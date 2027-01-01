@@ -73,7 +73,7 @@ namespace LiberaFx.Unity.Editor
         {
             var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
             if (gpuProgram != null)
-                Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = gpuProgram, spawnRate = 100, sizeScale = 1 } });
+                Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = gpuProgram } });
             var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(File.ReadAllBytes(path));
             var owner = new GameObject(gpuProgram == null ? "CPU metaball" : "GPU metaball");

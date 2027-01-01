@@ -518,7 +518,7 @@ namespace LiberaFx.Unity.Editor
             Place(bytes);
             var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
             Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding
-                { nodeId = File.ReadAllText(Path.Combine(pointSetFixtures, "gpu-point-set.node.txt")).Trim(), spawnRate = 1, sizeScale = 1 } });
+                { nodeId = File.ReadAllText(Path.Combine(pointSetFixtures, "gpu-point-set.node.txt")).Trim() } });
             Set(effect, "engineBindings", bindings);
             Require(Ok(effect.Play()) && !effect.IsPlaying && errors.Count == 0, "Play waits: " + effect.LastError);
             Is(LiberaFxEffectState.Loading, "While the library is not bound");

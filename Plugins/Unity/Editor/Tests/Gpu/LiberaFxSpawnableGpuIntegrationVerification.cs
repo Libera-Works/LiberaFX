@@ -329,17 +329,14 @@ namespace LiberaFx.Unity.Editor
 
             var programs = settings.FindProperty("gpuPrograms");
             programs.arraySize = 2;
-            SetGpuBinding(programs.GetArrayElementAtIndex(0), finiteGpuNodeId, 20);
-            SetGpuBinding(programs.GetArrayElementAtIndex(1), rootGpuNodeId, 20);
+            SetGpuBinding(programs.GetArrayElementAtIndex(0), finiteGpuNodeId);
+            SetGpuBinding(programs.GetArrayElementAtIndex(1), rootGpuNodeId);
             settings.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        private static void SetGpuBinding(SerializedProperty binding, string nodeId, float spawnRate)
+        private static void SetGpuBinding(SerializedProperty binding, string nodeId)
         {
             binding.FindPropertyRelative("nodeId").stringValue = nodeId;
-            binding.FindPropertyRelative("spawnRate").floatValue = spawnRate;
-            // The binding repeats the authored sprite renderer's size scale (1 by default); a different value is refused.
-            binding.FindPropertyRelative("sizeScale").floatValue = 1;
             // A sprite's textures come through its material: no simulation textures here.
             binding.FindPropertyRelative("textures").arraySize = 0;
         }

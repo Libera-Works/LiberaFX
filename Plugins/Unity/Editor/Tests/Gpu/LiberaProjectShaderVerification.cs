@@ -244,7 +244,7 @@ namespace LiberaFx.Unity.Editor
                 // The binding that an import writes for the effect's GPU particle. Its id is new in each fixture, which has it in a file.
                 var particle = File.ReadAllText(Path.Combine(directory, Path.ChangeExtension(file, ".node.txt"))).Trim();
                 typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", BindingFlags.NonPublic | BindingFlags.Instance)
-                    .SetValue(bindings, new[] { new LiberaFxUnityGpuProgramBinding { nodeId = particle, sizeScale = 1 } });
+                    .SetValue(bindings, new[] { new LiberaFxUnityGpuProgramBinding { nodeId = particle } });
                 asset.SetPackageBytes(bytes);
                 owner.SetActive(false);
                 var effect = owner.AddComponent<LiberaFxEffect>();

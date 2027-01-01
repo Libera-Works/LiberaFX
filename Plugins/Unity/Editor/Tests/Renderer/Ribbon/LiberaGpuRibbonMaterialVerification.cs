@@ -96,7 +96,7 @@ namespace LiberaFx.Unity.Editor
             var name = lines[current][0];
             var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
             Set(bindings, "gpuPrograms", name.EndsWith("cpu", StringComparison.Ordinal) ? Array.Empty<LiberaFxUnityGpuProgramBinding>()
-                : new[] { new LiberaFxUnityGpuProgramBinding { nodeId = lines[current][1], spawnRate = 1, sizeScale = 1 } });
+                : new[] { new LiberaFxUnityGpuProgramBinding { nodeId = lines[current][1] } });
             Set(bindings, "renderAssets", Array.Empty<LiberaFxUnityRenderAssetBinding>());
             Set(bindings, "materials", new[] { new LiberaFxUnityMaterialBinding { assetIdentity = "/Game/LiberaTests/M_RibbonSurface",
                 material = red, tintPropertyName = "_Color" } });

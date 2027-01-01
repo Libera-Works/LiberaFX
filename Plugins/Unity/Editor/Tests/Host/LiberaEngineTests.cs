@@ -211,7 +211,7 @@ namespace LiberaFx.Unity.Editor
             typeof(LiberaFxUnityBindingAsset).GetField("materials", hidden).SetValue(bindings, wanted.colored.Select(Colored).ToArray());
             typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", hidden).SetValue(bindings,
                 wanted.gpu.Where(system => system.node != "")
-                    .Select(system => new LiberaFxUnityGpuProgramBinding { nodeId = system.node, spawnRate = 0, sizeScale = 1 }).ToArray());
+                    .Select(system => new LiberaFxUnityGpuProgramBinding { nodeId = system.node }).ToArray());
             var owner = new GameObject(wanted.effect);
             owner.transform.SetPositionAndRotation(Vector(wanted.position), Turned(wanted.turn, wanted.about));
             owner.transform.localScale = Vector(wanted.scale);

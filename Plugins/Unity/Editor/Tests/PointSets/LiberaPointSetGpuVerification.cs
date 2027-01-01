@@ -48,7 +48,7 @@ namespace LiberaFx.Unity.Editor
                 camera.tag = "MainCamera";
                 var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
                 var field = typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-                field.SetValue(bindings, new[] { new LiberaFxUnityGpuProgramBinding { nodeId = node, spawnRate = 1, sizeScale = 1 } });
+                field.SetValue(bindings, new[] { new LiberaFxUnityGpuProgramBinding { nodeId = node } });
                 // #244: soft libraries are imported .lfxpts assets bound to the effect's slot (a lazy reference needs a
                 // persistent asset).
                 const string libraryFolder = "Assets/LiberaPointSetLibraries";

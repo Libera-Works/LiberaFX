@@ -122,7 +122,7 @@ ENDCG } } }
                 Set("materials", new[] { new LiberaFxUnityMaterialBinding { assetIdentity = "/Game/LiberaTests/M_Parameters", material = material } });
                 var programs = LiberaTestGpuPrograms.NodeIds(bytes);
                 if (programs.Count != 0)
-                    Set("gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = programs[0], spawnRate = 1, sizeScale = 1 } });
+                    Set("gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = programs[0] } });
                 var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 asset.SetPackageBytes(bytes);
                 var owner = new GameObject(names[column]);

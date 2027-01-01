@@ -98,7 +98,7 @@ namespace LiberaFx.Unity.Editor
                 mesh = mesh, defaultMaterials = new[] { material } } });
             var programs = LiberaTestGpuPrograms.NodeIds(bytes);
             if (programs.Count != 0)
-                Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = programs[0], spawnRate = 1, sizeScale = 1 } });
+                Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = programs[0] } });
             var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             owned.Add(asset);
             asset.SetPackageBytes(bytes);

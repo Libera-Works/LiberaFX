@@ -226,7 +226,7 @@ namespace LiberaFx.Unity.Editor
             Require(programs.Count != 0, "The package names its GPU programs: " + path);
             typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", BindingFlags.NonPublic | BindingFlags.Instance)
                 .SetValue(bindings, programs
-                    .Select(id => new LiberaFxUnityGpuProgramBinding { nodeId = id, sizeScale = 1 }).ToArray());
+                    .Select(id => new LiberaFxUnityGpuProgramBinding { nodeId = id }).ToArray());
             if (!cube) // the models' mesh and material
             {
                 var primitive = Own(GameObject.CreatePrimitive(PrimitiveType.Cube));

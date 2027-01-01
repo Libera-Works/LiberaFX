@@ -81,7 +81,7 @@ namespace LiberaFx.Unity.Editor
                 Box(new Vector3(5, 5, Step / 2), new Vector3(10, 10, Step));
                 var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
                 var field = typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-                field.SetValue(bindings, new[] { new LiberaFxUnityGpuProgramBinding { nodeId = node, spawnRate = 1, sizeScale = 1 } });
+                field.SetValue(bindings, new[] { new LiberaFxUnityGpuProgramBinding { nodeId = node } });
                 var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 asset.SetPackageBytes(bytes);
                 effects.Clear();

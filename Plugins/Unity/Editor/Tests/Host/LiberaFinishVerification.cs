@@ -263,7 +263,7 @@ namespace LiberaFx.Unity.Editor
             var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
             var systems = name.StartsWith("finish-cpu") || name == "finish-launch" ? new string[0] : name.Contains("rockets") ? new[] { ".rockets", ".sparks" } : new[] { ".gpu" };
             Set(bindings, "gpuPrograms", systems.Select(system => new LiberaFxUnityGpuProgramBinding
-                { nodeId = ids[name + system], spawnRate = name == "finish" ? 30 : 0, sizeScale = 1 }).ToArray());
+                { nodeId = ids[name + system] }).ToArray());
             var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(bytes);
             var owner = new GameObject(name);

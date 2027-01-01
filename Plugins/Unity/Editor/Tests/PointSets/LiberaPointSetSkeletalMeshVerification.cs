@@ -48,7 +48,7 @@ namespace LiberaFx.Unity.Editor
                 camera.tag = "MainCamera";
                 var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
                 var field = typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-                field.SetValue(bindings, new[] { new LiberaFxUnityGpuProgramBinding { nodeId = node, spawnRate = 1, sizeScale = 1 } });
+                field.SetValue(bindings, new[] { new LiberaFxUnityGpuProgramBinding { nodeId = node } });
                 var cube = UnityEngine.Object.Instantiate(Resources.GetBuiltinResource<Mesh>("Cube.fbx"));
                 var weights = new BoneWeight[cube.vertexCount];
                 for (var i = 0; i < weights.Length; ++i) weights[i] = new BoneWeight { boneIndex0 = 0, weight0 = 1 };

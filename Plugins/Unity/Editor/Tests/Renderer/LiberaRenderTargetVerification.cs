@@ -170,7 +170,7 @@ namespace LiberaFx.Unity.Editor
             // The fixture's GPU Particle id is fresh per compile: read it from the package manifest.
             var programs = LiberaTestGpuPrograms.NodeIds(bytes);
             if (programs.Count != 0)
-                Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = programs[0], spawnRate = 1, sizeScale = 1 } });
+                Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = programs[0] } });
             MeshBindings(name, bindings);
             var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(bytes);

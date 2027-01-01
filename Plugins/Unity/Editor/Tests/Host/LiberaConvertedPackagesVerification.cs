@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using UnityEditor;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -12,7 +13,7 @@ namespace LiberaFx.Unity.Editor
     /// Assets) and plays: it is seen, Stop takes it away, and Play shows it again. GpuFireworks: GPU particles whose children start where
     /// they end. No binding asset is made for them (#509), as in a first try. GpuFluidVelocity: GPU particles in a Fluid 2D. GpuRibbonDust: GPU and CPU particles in one effect.
     /// Then another package takes the place of the file while the component stays as it is, and last a binding asset that somebody made for an older
-    /// version of the effect (another size, a texture that nothing reads any more) does no harm.
+    /// version of the effect (saved with the spawn rate and the size that a binding had until 2027-01-01, and a texture that nothing reads any more) does no harm.
     /// As Unreal's Libera.Runtime.ConvertedPackages. Fixtures: Tests/Fixtures/converted-effects.txt, written by regen-fixtures.py; set
     /// LIBERAFX_UNITY_CONVERTED_FIXTURES. Exits the Editor (0 = pass).
     /// </summary>
@@ -21,6 +22,7 @@ namespace LiberaFx.Unity.Editor
     {
         const string Key = "LiberaConvertedPackagesVerification.Active";
         const string AssetPath = "Assets/LiberaConvertedPackagesVerification.lfxp";
+        const string BindingsPath = "Assets/LiberaConvertedPackagesVerification.asset";
         const int Size = 640;
 
         // Steps to play, then metres: what the camera looks at above the effect, and how far away it stands.
@@ -95,11 +97,18 @@ namespace LiberaFx.Unity.Editor
         {
             var bindings = LiberaPerViewVerification.GpuBindings(package);
             Require(bindings && bindings.GpuPrograms.Length > 0, "The package has GPU particles to bind.");
+            var ids = bindings.GpuPrograms.Select(entry => entry.nodeId).ToArray();
+            AssetDatabase.CreateAsset(bindings, BindingsPath);
+            AssetDatabase.SaveAssets();
+            var saved = Regex.Replace(File.ReadAllText(BindingsPath), @"^( *)- nodeId:.*$", "$0\n$1  spawnRate: 7\n$1  sizeScale: 3", RegexOptions.Multiline);
+            Require(Regex.Matches(saved, "sizeScale: 3").Count == ids.Length, "The old asset is written as text:\n" + saved);
+            Resources.UnloadAsset(bindings);
+            File.WriteAllText(BindingsPath, saved);
+            AssetDatabase.ImportAsset(BindingsPath, ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
+            bindings = AssetDatabase.LoadAssetAtPath<LiberaFxUnityBindingAsset>(BindingsPath);
+            Require(bindings && bindings.GpuPrograms.Select(entry => entry.nodeId).SequenceEqual(ids), "An asset saved with a spawn rate and a size loads.");
             foreach (var entry in bindings.GpuPrograms)
-            {
-                entry.sizeScale = 3;
                 entry.textures = new[] { new LiberaGpuTextureBinding { resourceId = "GoneFlowMap", texture = Texture2D.grayTexture } };
-            }
             return bindings;
         }
 
@@ -168,6 +177,7 @@ namespace LiberaFx.Unity.Editor
             SessionState.EraseBool(Key);
             Time.captureFramerate = 0;
             AssetDatabase.DeleteAsset(AssetPath);
+            AssetDatabase.DeleteAsset(BindingsPath);
             if (error != null) Debug.LogError("Converted packages FAILED: " + error);
             else Debug.Log("PASS: Unity imports and plays what the command line converter writes\n" + report);
             EditorApplication.isPlaying = false;

@@ -250,7 +250,7 @@ namespace LiberaFx.Unity.Editor
             if (programs.Count == 0) return null;
             var list = new List<LiberaFxUnityGpuProgramBinding>();
             foreach (var id in programs)
-                list.Add(new LiberaFxUnityGpuProgramBinding { nodeId = id, spawnRate = 100, sizeScale = 1 });
+                list.Add(new LiberaFxUnityGpuProgramBinding { nodeId = id });
             var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
             typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
                 .SetValue(bindings, list.ToArray());
