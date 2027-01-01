@@ -367,9 +367,9 @@ public sealed partial class GraphWorkspaceViewModel
          .. AvailableNodeDefinitions.Any(definition => definition.Kind == NamedNodePreset.MaterialKind)
              ? ProceduralResourceSchema.MaterialPresets.Select(name => new NamedNodePreset(NamedNodePreset.Material, name))
              : [],
-         // #165: External Points that read bones, under the name people look for.
          // #612: a Graph Group that is shown as text.
          .. CanCreateCode ? [new NamedNodePreset(NamedNodePreset.Code, "Code")] : Array.Empty<NamedNodePreset>(),
+         // #165: External Points that read bones, under the name people look for.
          .. IsAttributeLayer ? [new NamedNodePreset(NamedNodePreset.Bones, "Bones")] : Array.Empty<NamedNodePreset>(),
          // #526: what an effect can ask for on the screen: Output Properties with these names.
          .. IsRootGraph ? PostProcessModules.Properties.Select(property => new NamedNodePreset(NamedNodePreset.PostProcess, property.Name)) : []];

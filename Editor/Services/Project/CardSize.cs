@@ -1,3 +1,4 @@
+using LiberaFx.Converter.Language;
 using LiberaFx.Models.Appearance;
 using LiberaFx.Models.Graph;
 
@@ -10,6 +11,7 @@ namespace LiberaFx.Services.Project;
 internal static class CardSize
 {
     private const double Header = 84, Row = 24, Field = InputSize.Height + 4, Advanced = 18;
+    internal const double CodeWidth = 300;
 
     internal readonly record struct Card(double Width, double Height, IReadOnlyDictionary<string, double> Inputs, IReadOnlyDictionary<string, double> Outputs)
     {
@@ -65,6 +67,8 @@ internal static class CardSize
         // One that only draws lights, or nothing, has no such pin.
         if (node.Kind.Value == "CpuParticle" && node.ChildGraph?.Nodes.Any(item => CpuParticleSchema.IsRendererInput(item.Kind)) != true) (minWidth, extra) = (0, 0);
         if (node.Kind.Value == "CpuParticle" && outputs.Length > 0) minWidth = 620; // the pins of its outputs get as much room as its long inputs
+        // A Code node has the first lines of its text in the place of the line of a group (#612).
+        if (node.ChildGraph?.Code is { } code) (minWidth, extra) = (CodeWidth, CodeText.OnCard(code) is var (first, more) ? (first.Count + Math.Min(more, 1)) * 15 + 9 : 0);
         // The rows of a particle's renderers are a little taller, those of its numbers are not: seen from the third one on.
         extra += 10 * Math.Max(0, inputs.Count(port => port.Id.StartsWith("cpu:", StringComparison.Ordinal) && !(port.PortType ?? "").StartsWith("Float", StringComparison.Ordinal)) - 2);
         // An image node with a name of its own shows its kind below it (20), and may have the mark that says how often it runs (16).

@@ -204,6 +204,7 @@ internal static class GraphFlowLayoutTests
 
         void Check(GraphSnapshot graph, string path)
         {
+            if (graph.Code is not null) return; // #612: the nodes of a text have no place, nobody sees them
             graphs++;
             problems.AddRange(SnapshotLayout.Problems(graph.Nodes, graph.Connections).Select(problem => path + ": " + problem));
             // A graph in blocks: every card in a frame, and the frames beside each other.
@@ -399,7 +400,10 @@ internal static class GraphFlowLayoutTests
         // The pins of a noise show longer names than its definition has.
         var noise = Card("Fbm", "Noise");
         var place = Card("FloatX3", "Place");
-        GraphNodeSnapshot[] nodes = [bare, headed, plain, noise with { X = 900 }, place];
+        // A Code node shows the first lines of its text: all of a short one, three and "more" of a long one.
+        GraphNodeSnapshot Code(string name, string text) { var id = Guid.NewGuid(); return Card("GraphGroup", name, LiberaFx.Converter.Language.CodeText.Read(text, id).Graph) with { Id = id }; }
+        var (shortCode, longCode) = (Code("Short code", "A : input Scalar = 0\noutput B = A * 2"), Code("Long code", "A : input Scalar = 0\nb = A + 1\nc = b + 1\nd = c + 1\ne = d + 1\nf = e + 1\noutput G = f"));
+        GraphNodeSnapshot[] nodes = [bare, headed, plain, noise with { X = 900 }, place, shortCode, longCode];
         GraphConnectionSnapshot[] wires = [new(place.Id, noise.Id, "position")];
         var sizes = SnapshotLayout.Sizes(nodes, wires);
         Require(sizes[headed.Id].Height - sizes[plain.Id].Height == 48, $"Two lines above pins are reckoned with {sizes[headed.Id].Height - sizes[plain.Id].Height}, not 48.");
@@ -413,7 +417,7 @@ internal static class GraphFlowLayoutTests
             Pump(window);
             view.FrameAll();
             Pump(window);
-            foreach (var (name, node, tooHigh) in new[] { ("bare particle", bare, 12), ("group with lines above its pins", headed, 40), ("group with plain pins", plain, 40), ("noise", noise, 12) })
+            foreach (var (name, node, tooHigh) in new[] { ("bare particle", bare, 12), ("group with lines above its pins", headed, 40), ("group with plain pins", plain, 40), ("noise", noise, 12), ("short Code node", shortCode, 12), ("long Code node", longCode, 12) })
             {
                 var real = view.GetVisualDescendants().OfType<GraphNodeView>().Single(card => card.DataContext is GraphNodeViewModel model && model.Id == node.Id).Bounds;
                 var size = sizes[node.Id];

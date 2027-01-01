@@ -363,11 +363,10 @@ public sealed partial class GraphNodeViewModel : ObservableObject
                 (HasExpandableParameters ? 30.0 : 0.0) +
                 (HasAdvanced ? 76.0 : 0.0) +
                 (HasReferences ? Services.CardPictures.PictureRow.Button : 0.0);
-            if (IsCode) inlineMin = Math.Max(inlineMin, CodeWidth);
             var headerMinWidth = 16.0 + Math.Clamp(DisplayName.Length * 7.8 + 12.0, 64.0, 180.0) + headerButtonsWidth;
             var minWidth = Math.Max(
                 !HasConstantEditor && VisibleInputPortItems.Any(item => item.Parameter is not null) ? 280.0 : NodeWidth,
-                Math.Max(inlineWithOutputs, headerMinWidth));
+                Math.Max(inlineWithOutputs, Math.Max(headerMinWidth, IsCode ? Services.Project.CardSize.CodeWidth : 0)));
             return Math.Clamp(Math.Ceiling(Math.Max(needed, inlineWithOutputs)), minWidth, MaxCardWidth);
         }
     }

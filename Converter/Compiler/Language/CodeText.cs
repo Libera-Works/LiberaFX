@@ -26,7 +26,7 @@ public sealed record CodeWritten(string? Text, IReadOnlyList<(Guid Node, string 
 /// inside another, so nothing behind this file knows of the text, and nothing is joined. This file knows both ways and not which of them is saved: that is <see cref="GraphSnapshot.Code"/>,
 /// which <see cref="EffectReader"/> and <see cref="EffectPrinter"/> put into the file.
 /// </summary>
-public static class CodeText
+public static partial class CodeText
 {
     public const int MaxLines = 400, MaxLetters = 4096, MaxCalculations = 1024;
 
@@ -37,6 +37,17 @@ public static class CodeText
     internal const string PinsKey = "pins";
 
     /// <summary>The name of a calculation inside a line. No line can have it, as a name in the text has no #.</summary>
+    /// <summary>What the card of a Code node shows: the lines that calculate, all of them up to four, else the first three and a row with the number of the others.
+    /// The inputs are pins already, and what goes to an output stands at the end. A layout without the card reckons with the same rows.</summary>
+    internal static (IReadOnlyList<string> First, int More) OnCard(string text)
+    {
+        string[] lines = [.. Lines(text).Select(line => line.Trim()).Where(line => line.Length > 0 && !line.StartsWith("//", StringComparison.Ordinal) && !InputLine().IsMatch(line))];
+        return lines.Length <= 4 ? (lines, 0) : (lines[..3], lines.Length - 3);
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^(?:`(?:[^`\\]|\\.)*`|[\p{L}_][\p{L}\p{N}_]*)\s*:\s*input\b", System.Text.RegularExpressions.RegexOptions.CultureInvariant)]
+    private static partial System.Text.RegularExpressions.Regex InputLine();
+
     internal static string Part(string line, int number) => $"{line}#{number}";
 
     /// <summary>The id of the node with this name in the text of this card.</summary>

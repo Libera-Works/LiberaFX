@@ -208,7 +208,7 @@
         "particleID": {"x":30,"y":1250,"title":"Particle ID"},
         "ownPoint": {"x":360,"y":1232,"title":"Own point"},
         "itsPlaceInTheWord": {"x":730,"y":1232,"title":"Its place in the word"},
-        "whenItLetsGo": {"x":1418,"y":1178,"title":"When it lets go"},
+        "whenItLetsGo": {"x":1418,"y":1194,"title":"When it lets go"},
         "letter": {"x":1088,"y":1169,"title":"Letter"},
         "letterPlace": {"x":1088,"y":1307,"title":"LetterPlace"},
         "itsWayWithTheFlow": {"x":1418,"y":998,"title":"Its way with the flow"},
