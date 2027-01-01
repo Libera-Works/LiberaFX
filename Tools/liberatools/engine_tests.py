@@ -16,7 +16,7 @@ import traceback
 import uuid
 from pathlib import Path
 
-VERSION = 12
+VERSION = 13
 
 
 class Wrong(Exception):
@@ -42,7 +42,7 @@ class Effect:
                  plays: bool = True, published: tuple = (), instances: dict[str, tuple[str, tuple]] | None = None,
                  textures: dict[str, tuple] | None = None, rows: str = 'top', mips: bool = False, spline: tuple = (), fluids: bool = False, topologies: tuple = (),
                  meshes: dict[str, str] | None = None, depth: bool = False, orthographic: bool = False, compute: bool | None = None,
-                 colored: tuple = (), glowing: tuple = ()):
+                 colored: tuple = (), glowing: tuple = (), profile: str = '', when_finished: str = ''):
         """effect: below the fixtures, with a .txt of '<role> <node id>' lines beside it (names of the systems; not needed for GPU systems
         alone). cpu: the roles of the CPU systems that are read, or role -> cell(). gpu: role -> capacity of the GPU systems that are read;
         with 0, or one that several have, they are taken in the order of the engine. manual_root: the root does not end by itself. names:
@@ -59,7 +59,8 @@ class Effect:
         light of its own. depth: the Scene Depth shows the plane z = 0, seen from z = 5 against z. orthographic: this view has no
         perspective and is 8 m wide, and a step .5 m high fills the quarter of it where x and y are above 2. compute: whether the
         topologies of the CPU particles are made on the graphics card, else as the engine has it. topologies: the roles of the GPU systems whose joined lines, and whose
-        particles as they are drawn, every read has."""
+        particles as they are drawn, every read has. profile: the text of a platform profile (.lfxprofile) that the component or node brings.
+        when_finished: 'hide': it goes out of sight when it is over, to be used again (When Finished)."""
         self.effect, self.manual_root, self.position, self.gpu = effect, manual_root, list(position), gpu or {}
         self.cpu = dict(cpu) if isinstance(cpu, dict) else {role: '' for role in cpu}
         self.names = names or re.sub(r'\.lfxp$', '.txt', effect)
@@ -68,6 +69,7 @@ class Effect:
         self.plays, self.published, self.instances = plays, list(published), instances or {}
         self.textures, self.rows, self.mips, self.spline, self.fluids, self.topologies = textures or {}, rows, mips, spline, fluids, list(topologies)
         self.colored, self.glowing = list(colored), list(glowing)
+        self.profile, self.when_finished = profile, when_finished
         self.orthographic = orthographic
         self.meshes, self.depth, self.compute = meshes or {}, depth, '' if compute is None else 'on' if compute else 'off'
 
@@ -84,6 +86,7 @@ class Effect:
                              for identity, (width, texels) in ((identity, given if len(given) == 2 else (2, given)) for identity, given in self.textures.items())],
                 'depth': self.depth, 'orthographic': self.orthographic, 'compute': self.compute,
                 'colored': self.colored, 'glowing': self.glowing,
+                'profile': self.profile, 'whenFinished': self.when_finished,
                 'meshes': [{'identity': identity, 'shape': shape} for identity, shape in self.meshes.items()],
                 'spline': _knots(self.spline),
                 'instances': [{'role': role, 'node': str(uuid.UUID(bytes=(fixtures / file).read_bytes())), 'values': list(names)}
@@ -206,6 +209,10 @@ class Scene:
         """The effect hangs on another object, which stands there, and lies in its origin."""
         return self._add('newParent', position=list(position), turn=turn, about=list(about), of=of)
 
+    def carry(self, of: int = 0) -> 'Scene':
+        """What the effect hangs on is hung on yet another object, and everything stays where it is."""
+        return self._add('carry', of=of)
+
     def publish(self, source: str, shared: str, points: list[tuple], how: str = 'local', position: tuple = (0, 0, 0),
                 attributes: dict[str, list[tuple]] | None = None) -> 'Scene':
         """A Point Source of the engine at position publishes points (of the world) under a shared name. how: as 'local' points, as 'children'
@@ -235,6 +242,24 @@ class Scene:
         """An object of the engine that feels the published Fields. Read.felt[name] has what it feels at each of these places."""
         return self._add('receiver', source=name, tags=list(tags), points=[{'numbers': list(point)} for point in asks])
 
+    def body(self, name: str, position: tuple) -> 'Scene':
+        """A rigid body of the engine: a ball of 0.25 m and 5 kg that nothing slows down or pulls. Read.bodies[name] is its speed. Only steps that are
+        rendered move it."""
+        return self._add('body', source=name, position=list(position))
+
+    def box(self, middle: tuple, size: tuple) -> 'Scene':
+        """A solid box of the engine, which a camera sees."""
+        return self._add('box', position=list(middle), scale=list(size))
+
+    def physics_rate(self, steps: int) -> 'Scene':
+        """The physics of the engine takes so many steps in a second, however many pictures there are. An engine whose physics goes with the pictures
+        keeps its own."""
+        return self._add('physicsRate', frames=steps)
+
+    def hide(self, what: str = '', of: int = 0) -> 'Scene':
+        """The game hides the 'owner' of the effect, or the component or node of the 'effect' itself; '': both are shown again."""
+        return self._add('hide', how=what, of=of)
+
     def picture(self, name: str) -> 'Scene':
         """What the engine draws of this moment: Record.pictures[name], and Record.beside[name] of the second camera."""
         return self._add('picture', name=name)
@@ -242,6 +267,18 @@ class Scene:
     def look(self, view: View, beside: bool = False) -> 'Scene':
         """The camera, or the second one, looks from there from here on. Only eye, at, up and metres count."""
         return self._add('look', view=view.as_json(), on=beside)
+
+    def change_scene(self) -> 'Scene':
+        """The game goes to another scene. What the test holds goes with it, as what a game keeps."""
+        return self._add('changeScene')
+
+    def effect_camera(self, view: View, of: int = 0) -> 'Scene':
+        """The game gives the effect a camera of its own, which draws nothing."""
+        return self._add('effectCamera', view=view.as_json(), of=of)
+
+    def other_camera(self, view: View) -> 'Scene':
+        """The game shows another camera, which looks from there. The first one stays where it is. There are no pictures after it."""
+        return self._add('otherCamera', view=view.as_json())
 
     def spline(self, knots: tuple, closed: bool = True, of: int = 0) -> 'Scene':
         """The spline of the engine on the owner gets these knots; if it has none yet, it gets one."""
@@ -283,6 +320,14 @@ class Scene:
     def play(self, of: int = 0, answer: str = '') -> 'Scene':
         return self._add('play', of=of, answer=answer)
 
+    def profile(self, text: str, of: int = 0) -> 'Scene':
+        """The component or node brings this platform profile from the next start on, or none."""
+        return self._add('profile', source=text, of=of)
+
+    def prepare(self, hosts: int, of: int = 0) -> 'Scene':
+        """The game prepares so many playbacks of the effect, as while it loads."""
+        return self._add('prepare', frames=hosts, of=of)
+
     def lose(self, count: int) -> 'Scene':
         """The graphics card loses the next so many grids of fluids that the CPU has asked for."""
         return self._add('lose', frames=count)
@@ -299,6 +344,11 @@ class Scene:
     def set(self, name: str, *numbers: float, of: int = 0, answer: str = '') -> 'Scene':
         """The game sets a Property."""
         return self._add('set', name=name, numbers=list(numbers), of=of, answer=answer)
+
+    def set_place(self, name: str, place: tuple, kind: str = '', of: int = 0) -> 'Scene':
+        """The game sets a Property with the vector of the engine, in its axes and units. Without a kind it is a World Position, which says itself
+        what it is; 'place' and 'direction' say it for a plain Vector3."""
+        return self._add('setPlace', name=name, position=list(place), how=kind, of=of)
 
     def clear(self, name: str = '', of: int = 0, answer: str = '') -> 'Scene':
         """The Property has the value of the effect again; without a name all of them have."""
@@ -484,6 +534,7 @@ class Read:
         self.blended = {role: [tuple(place) for place in places] for role, places in raw['blended'].items()}   # with Render Interpolation: where the particles are drawn
         self.felt = {name: [Felt(count, influence, tuple(force)) for count, influence, *force in rows] for name, rows in raw['felt'].items()}
         self.pushes: int = raw['pushes']   # so many forces the published Fields gave to the physics of the engine in the last frame
+        self.bodies: dict[str, tuple[float, float, float]] = {name: tuple(speed) for name, speed in raw.get('bodies', {}).items()}   # metres in a second
         self.births: dict[str, Births] = {role: Births(*numbers) for role, numbers in raw['births'].items()}
         self.cpu = {role: self._particles(rows) for role, rows in raw['cpu'].items()}
         self.gpu = {role: self._particles(rows) for role, rows in raw['gpu'].items()}

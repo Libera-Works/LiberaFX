@@ -16,6 +16,7 @@ var camera: Camera3D
 var stage: Node   # what the scene plays in: the window, or a world of its own that is seen in pictures
 var beside: SubViewport   # what the second camera sees
 var folder: String
+var bodies := {}   # name -> RigidBody3D
 var probe: Variant   # asks the world about shared names
 var heard: Array[String] = []
 var signals: Array = []
@@ -53,8 +54,11 @@ func run() -> void:
 		record["told"] = warnings.told
 		if players:
 			players[0]._test_lose_fluid_readbacks(0)
-		for node in holders + sources.values() + receivers.values().map(func(item: Array) -> Node: return item[0]):
+		Engine.physics_ticks_per_second = 60
+		for node in holders + sources.values() + bodies.values() + receivers.values().map(func(item: Array) -> Node: return item[0]):
 			node.queue_free()
+		if players and scene["effects"].any(func(effect: Dictionary) -> bool: return effect["depth"]):
+			players[0].call("_test_set_scene_depth", PackedFloat32Array(), 0, 0, PackedFloat64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]), 0.0, 0.0)
 		if beside:
 			beside.queue_free()
 		if stage != root:
@@ -75,11 +79,16 @@ func play(scene: Dictionary, fixtures: String, record: Dictionary) -> String:
 	places = []
 	sources = {}
 	receivers = {}
+	bodies = {}
 	probe = null
 	heard = []
 	signals = []
 	var packages := {}
 	stage = root
+	if not current_scene: # as in a game, which changeScene replaces
+		var first := Node.new()
+		root.add_child(first)
+		current_scene = first
 	if scene.has("wrong"):
 		return scene["wrong"]
 	beside = null
@@ -170,6 +179,10 @@ void fragment() { ALBEDO = LiberaOutput(Color.rgb); }"
 				return "Bind the material " + identity
 		if effect["spline"]:
 			lay_spline(holder, effect["spline"], true)
+		if effect["profile"]:
+			bring_profile(player, effect["profile"])
+		if effect["whenFinished"]:
+			player.when_finished = 1   # Hide
 		player.autoplay = false
 		var kept: String = effect["effect"] + str(bytes[28])   # effects of the same file share their asset, as in a game
 		if not packages.has(kept):
@@ -208,6 +221,11 @@ void fragment() { ALBEDO = LiberaOutput(Color.rgb); }"
 				stage.add_child(other)
 				holders.append(other)
 				player.reparent(other, false)
+			"carry":
+				var hand := Node3D.new()
+				stage.add_child(hand)
+				holders.append(hand)
+				player.get_parent().reparent(hand)
 			"publish":
 				publish(step)
 				await process_frame   # it publishes in the frames of the engine
@@ -253,6 +271,27 @@ void fragment() { ALBEDO = LiberaOutput(Color.rgb); }"
 				receiver.tags = PackedStringArray(step["tags"])
 				stage.add_child(receiver)
 				receivers[step["source"]] = [receiver, step["points"].map(func(point: Dictionary) -> Vector3: return vector(point["numbers"]))]
+			"body":
+				var body := RigidBody3D.new()
+				bodies[step["source"]] = body
+				body.position = vector(step["position"])
+				body.mass = 5
+				body.gravity_scale = 0
+				body.linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
+				body.can_sleep = false
+				var ball := CollisionShape3D.new()
+				ball.shape = SphereShape3D.new()
+				ball.shape.radius = 0.25
+				body.add_child(ball)
+				stage.add_child(body)
+				await physics_frame
+				await physics_frame   # now others can find it
+				await process_frame
+			"physicsRate":
+				Engine.physics_ticks_per_second = int(step["frames"])
+			"hide":
+				player.get_parent().visible = step["how"] != "owner"
+				player.visible = step["how"] != "effect"
 			"picture":
 				for frame in 2:
 					await process_frame
@@ -297,11 +336,43 @@ void fragment() { ALBEDO = LiberaOutput(Color.rgb); }"
 				ClassDB.class_call_static("LiberaFxQuality", "set_tier", int(step["tier"]))
 			"lose":
 				player._test_lose_fluid_readbacks(int(step["frames"]))
+			"box":
+				var box := MeshInstance3D.new()
+				box.mesh = BoxMesh.new()
+				box.position = vector(step["position"])
+				box.scale = Vector3(step["scale"][0], step["scale"][1], step["scale"][2])
+				stage.add_child(box)
+				holders.append(box)
+			"changeScene":
+				var before := current_scene
+				current_scene = null
+				if before: before.queue_free()
+				var next := Node.new()
+				root.add_child(next)
+				current_scene = next
+			"effectCamera":
+				var own := Camera3D.new()
+				stage.add_child(own)
+				aim(own, step["view"])
+				player.camera_path = player.get_path_to(own)
+			"otherCamera":
+				var next := Camera3D.new()
+				stage.add_child(next)
+				aim(next, step["view"])
+				next.make_current()
+			"profile":
+				bring_profile(player, step["source"])
+			"prepare":
+				result = player.prewarm(int(step["frames"]), 1)
 			"play":
 				result = player.play()
 				player.set_process_internal(false)
 			"set":
 				result = player.set_property(step["name"], numbers(step))
+			"setPlace":
+				var place := vector(step["position"])
+				result = player.set_property(step["name"], place) if not step["how"] else player.set_property_spatial(step["name"],
+					{"place": 0, "direction": 2}[step["how"]], PackedFloat64Array([place.x, place.y, place.z]))
 			"clear":
 				result = player.clear_property(step["name"]) if step["name"] else player.clear_properties()
 			"setInitial":
@@ -325,7 +396,7 @@ void fragment() { ALBEDO = LiberaOutput(Color.rgb); }"
 					frames += 1
 				record["frames"][step["name"]] = frames
 			"read":
-				var found := {"effects": [], "heard": heard.duplicate(), "signals": signals.duplicate(), "published": {}, "instances": {}, "births": {}, "topologies": {}, "blended": {}, "felt": {}, "pushes": 0, "cpu": {}, "gpu": {}, "shared": {},
+				var found := {"effects": [], "heard": heard.duplicate(), "signals": signals.duplicate(), "published": {}, "instances": {}, "births": {}, "topologies": {}, "blended": {}, "felt": {}, "bodies": {}, "pushes": 0, "cpu": {}, "gpu": {}, "shared": {},
 					"dangling": Array(probe.get_unpublished_shared_point_names()) if probe else []}
 				for name in receivers:
 					var receiver: Node3D = receivers[name][0]
@@ -334,6 +405,9 @@ void fragment() { ALBEDO = LiberaOutput(Color.rgb); }"
 						var sample: Dictionary = receiver.query_at(at)
 						var force: Vector3 = sample["force"]
 						return [sample["count"], sample["influence"], force.x, force.y, -force.z])
+				for name in bodies:
+					var speed: Vector3 = bodies[name].linear_velocity
+					found["bodies"][name] = [speed.x, speed.y, -speed.z]
 				for name in scene["shared"]:
 					var stats: Dictionary = probe.get_shared_point_stats(name)
 					found["shared"][name] = [int(stats.get("publishers", 0)), int(stats.get("points", 0)), int(stats.get("readers", 0))]
@@ -363,7 +437,7 @@ func read(player: Variant, effect: Dictionary, only_ids: bool, found: Dictionary
 	var values := {}
 	for name in effect["values"]:
 		var value: Variant = player.get_property(name)
-		values[name] = [] if value == null else Array(value) if value is PackedFloat64Array else [float(value)]
+		values[name] = [] if value == null else Array(value) if value is PackedFloat64Array else [value.x, value.y, value.z] if value is Vector3 else [float(value)]
 	var nodes := {}
 	for wanted in effect["nodes"]:
 		nodes[wanted["role"]] = Array(player._read_value(wanted["node"]))
@@ -523,6 +597,17 @@ func aim(eye: Camera3D, view: Dictionary) -> void:
 		eye.far = away + maxf(4000, 4 * view["metres"])
 	eye.size = view["metres"]
 	eye.look_at_from_position(vector(view["eye"]), vector(view["at"]), vector(view["up"]))
+
+
+# The node brings this platform profile, or none.
+func bring_profile(player: Variant, text: String) -> void:
+	if not text:
+		player.runtime_profile = ""
+		return
+	var file := FileAccess.open("user://engine_tests_%d.lfxprofile" % players.find(player), FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
+	player.runtime_profile = file.get_path()
 
 
 # The spline of this owner, which gets one if it has none.
