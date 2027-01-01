@@ -289,7 +289,7 @@ bool FLiberaRibbonRenderer::Update(const FLiberaEffectPlay& owner, const liberaf
     if (!NativeCamera(owner, worldTransform, view, camera, error)) return false;
     // #109: Scalability in the ribbon's Render Graph follows the live tier (High when it is not Known).
     auto quality = liberafx::HostQualitySnapshot{};
-    ReadLiberaQualitySnapshot(GFrameCounter, quality);
+    ReadLiberaQualitySnapshot(GFrameCounter, quality, owner.Effect().PreviewQualityTier);
     quality.finish = Finish; // #290
     const auto result = liberafx::ribbon_adapter::updateFromHost(geometry_, definition_.native, history, host, scope, quality, time, camera);
     // #88: say once when a ComputeOnly topology runs on the CPU, and why.

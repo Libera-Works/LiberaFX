@@ -9,7 +9,6 @@
 
 namespace
 {
-int32 GQualityOverride = -1;
 int32 GQualityTier = -1;
 FAutoConsoleVariableRef CVarLiberaQualityTier(TEXT("libera.QualityTier"), GQualityTier,
     TEXT("LIBERA FX quality tier passed by the game: 0 Low, 1 Medium, 2 High, 3 Ultra, 4 Cinematic; -1 = not provided ")
@@ -28,24 +27,13 @@ int32 GetLiberaQualityTier()
     return GQualityTier >= 0 && GQualityTier <= 4 ? GQualityTier : -1;
 }
 
-void SetLiberaQualityOverride(int32 tier)
-{
-    check(IsInGameThread());
-    GQualityOverride = tier >= 0 && tier <= 4 ? tier : -1;
-}
-
-int32 GetLiberaQualityOverride()
-{
-    return GQualityOverride;
-}
-
-liberafx::Result ReadLiberaQualitySnapshot(uint64 frameSerial, liberafx::HostQualitySnapshot& snapshot)
+liberafx::Result ReadLiberaQualitySnapshot(uint64 frameSerial, liberafx::HostQualitySnapshot& snapshot, int32 previewTier)
 {
     snapshot = {};
     if (!IsInGameThread()) return liberafx::Result::Busy;
     snapshot.source = liberafx::HostQualitySource::HostPolicy;
     snapshot.frameSerial = frameSerial;
-    const auto tier = GQualityOverride >= 0 ? GQualityOverride : GetLiberaQualityTier();
+    const auto tier = previewTier >= 0 && previewTier <= 4 ? previewTier : GetLiberaQualityTier();
     if (tier >= 0)
     {
         snapshot.availability = liberafx::HostQualityAvailability::Known;

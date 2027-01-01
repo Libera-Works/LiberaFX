@@ -389,6 +389,7 @@ public:
     // #257: the span times (SpanTimes, ms summed over the frames since the last call) as process, world, complete,
     // render and frames; reading resets them.
     Dictionary _test_span_times();
+    godot::PackedStringArray _test_configuration_warnings() const { return _get_configuration_warnings(); }
     // #192: the vertices of each Procedural Model that plays, as they are drawn (PackedVector3Array, the mesh's space).
     godot::Array _test_read_model_vertices();
     // #394: the memory of the live instances' procedural resources, against their limit.
@@ -670,6 +671,9 @@ public:
     // add_child); otherwise it stops at the end of that frame (LiberaFxGodotPlayerState.cpp).
     void entersTree();
     void leavesTree();
+
+public:
+    godot::PackedStringArray _get_configuration_warnings() const override; // #526: values for the screen, and no Controller
 
 protected:
     static void _bind_methods();

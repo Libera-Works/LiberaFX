@@ -54,7 +54,8 @@ class Effect:
         where V is 0 in the engine (docs/site/engine-differences.md, Point Texture). mips: they have smaller copies, as an imported picture does. spline: the points of a
         closed Bezier curve of the engine on the owner, each (point, the handle that leaves it); the other handle points the other way (Scene.spline). fluids:
         every read has the fluids that Fields read, and what else of the graphics card comes back to the CPU. meshes: identity in the effect -> 'cube',
-        'cone' or 'plane', the shape of the engine, 1 m large, the cone with its tip up, the plane seen only from above. colored: the identities of Engine
+        'cone' or 'plane', the shape of the engine, 1 m large, the cone with its tip up, the plane seen only from above; or 'painted': two strips of the ground, x from
+        -.5 to -.1 with the vertex colour (.25, 0, 0, 1) and from .1 to .5 with (.5, .25, .75, 1). colored: the identities of Engine
         Materials that get one of the engine without light, which shows its parameter Color. glowing: of those that get one for a decal, black and with a grey
         light of its own. depth: the Scene Depth shows the plane z = 0, seen from z = 5 against z. orthographic: this view has no
         perspective and is 8 m wide, and a step .5 m high fills the quarter of it where x and y are above 2. compute: whether the

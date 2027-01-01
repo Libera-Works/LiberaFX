@@ -85,11 +85,11 @@ public:
 };
 
 /** The project's slot definitions (the settings' Project Asset, else the default slots of Core). A game loads them when it starts;
-    an asset that is missing or cannot be used leaves the list empty and logs an error. */
+    an asset that is missing or cannot be used gives the default slots and logs an error. */
 LIBERARUNTIMEFORUNREAL_API const TArray<FLiberaRenderTargetSlotDefinition>& GetLiberaRenderTargetSlots();
 
-/** Game thread: replaces the process's slot list (a list that comes another way, and tests; ReadLiberaRenderTargetSlots makes it). Worlds
-    created afterwards bind and draw the new list; packages are checked against it when they load. */
+/** Game thread: replaces the process's slot list (a list that comes another way, and tests; ReadLiberaRenderTargetSlots makes it). Every
+    world has the new list at once: what the game bound to a slot that is still there stays. Packages are checked against it when they load. */
 LIBERARUNTIMEFORUNREAL_API void SetLiberaRenderTargetSlots(TArray<FLiberaRenderTargetSlotDefinition> Slots);
 
 /** The slots of a block that ULiberaProjectAsset holds or `LiberaFxConverter slots` writes, for this version of LIBERA FX. No bytes at all
@@ -156,6 +156,9 @@ public:
 
     static ULiberaRenderTargetSubsystem* Find(const UWorld* World);
 
+    /** The list of slots is another one: bindings of slots that are gone end, and new slots get their own. */
+    void UseSlots();
+
 private:
     struct FBinding
     {
@@ -163,9 +166,11 @@ private:
         float Scale = 1.0f;
         // Kept alive while bound: the render thread copies into its resource.
         TStrongObjectPtr<UTextureRenderTarget2D> Texture;
+        bool bAutomatic = false; // made for the slot, not by the game
     };
     void PublishBindings();
 
     TMap<FName, FBinding> Bindings;
+    TSet<FName> Known; // the slots of the list in use: one that the game has unbound stays so
     TSharedPtr<FLiberaRenderTargetRegistry, ESPMode::ThreadSafe> Registry;
 };

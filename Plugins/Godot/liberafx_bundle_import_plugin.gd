@@ -75,6 +75,8 @@ func _import(source_file: String, save_path: String, options: Dictionary,
 	pkg.set("source_file", source_file)
 	pkg.set("auto_resolved_resources", ResourceAdapter.resolve_package_resources(bytes))
 	pkg.set("soft_libraries", Libraries.bind(source_file, bytes, options, extracted["libraries"]))
+	for text in ResourceAdapter.missing_resources(source_file, bytes):
+		push_warning("LIBERA FX: " + text)
 	RendererCheck.warn(source_file, bytes, textures)
 	return ResourceSaver.save(pkg, "%s.%s" % [save_path, _get_save_extension()])
 

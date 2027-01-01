@@ -37,9 +37,38 @@ namespace LiberaFx.Unity.Editor
 
         static LiberaFxGlobalId Id(int first) => new LiberaFxGlobalId(first.ToString("x2") + "b2c3d4-e5f6-4789-8abc-def012345678");
 
+        // The first of two games: with a project.lfxsettings in Resources, whose globals a script uses before the first scene loads (#647).
+        const string EarlyKey = "LiberaGlobalsVerification.Early", EarlyFolder = "Assets/LiberaGlobalsEarly";
+        static NativeResult early = NativeResult.NotReady;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterAssembliesLoaded)]
+        static void Early()
+        {
+            if (SessionState.GetBool(EarlyKey, false)) early = LiberaFxGlobals.SetProperty(Level, 2f);
+        }
+
+        static void EarlyGame()
+        {
+            Require(Resources.Load<LiberaFxGlobalsList>("project"), "The list in Resources.");
+            Require(early == NativeResult.Ok, "A call before the first scene knows the list in Resources: " + early);
+            Require(LiberaFxGlobals.TryGetProperty(Level, out float level) && level == 2, "Its value holds: " + level);
+            Require(LiberaFxGlobals.TryGetProperty(Wind, out double[] wind) && wind.Length == 3 && wind[1] == 2, "The others have the list's initial values.");
+        }
+
+        static string Fixtures()
+        {
+            var path = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_GAME_API_FIXTURE");
+            Require(!string.IsNullOrEmpty(path) && File.Exists(path), "Set LIBERAFX_UNITY_GAME_API_FIXTURE.");
+            return Path.GetDirectoryName(path);
+        }
+
         public static void Run()
         {
             File.WriteAllText(ResultPath, "STARTED\n");
+            Directory.CreateDirectory(EarlyFolder + "/Resources");
+            File.Copy(Path.Combine(Fixtures(), "GlobalSignals.lfxsettings"), EarlyFolder + "/Resources/project.lfxsettings", true);
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            SessionState.SetBool(EarlyKey, true);
             SessionState.SetBool(Key, true);
             EditorSettings.enterPlayModeOptionsEnabled = false;
             EditorApplication.delayCall += () =>
@@ -51,12 +80,25 @@ namespace LiberaFx.Unity.Editor
 
         static void Changed(PlayModeStateChange state)
         {
-            if (!SessionState.GetBool(Key, false) || state != PlayModeStateChange.EnteredPlayMode) return;
+            if (!SessionState.GetBool(Key, false)) return;
+            var isEarly = SessionState.GetBool(EarlyKey, false);
+            if (isEarly && state == PlayModeStateChange.EnteredEditMode)
+            {
+                SessionState.EraseBool(EarlyKey);
+                AssetDatabase.DeleteAsset(EarlyFolder);
+                EditorApplication.delayCall += () => EditorApplication.isPlaying = true;
+                return;
+            }
+            if (state != PlayModeStateChange.EnteredPlayMode) return;
             try
             {
-                var path = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_GAME_API_FIXTURE");
-                Require(!string.IsNullOrEmpty(path) && File.Exists(path), "Set LIBERAFX_UNITY_GAME_API_FIXTURE.");
-                var folder = Path.GetDirectoryName(path);
+                if (isEarly)
+                {
+                    EarlyGame();
+                    EditorApplication.isPlaying = false;
+                    return;
+                }
+                var folder = Fixtures();
                 package = File.ReadAllBytes(Path.Combine(folder, "GlobalSignals.lfxp"));
                 without = File.ReadAllBytes(Path.Combine(folder, "SignalBindings.lfxp"));
                 trulyRandomSystem = File.ReadAllBytes(Path.Combine(folder, "TrulyRandomSystem.lfxp"));
@@ -504,6 +546,8 @@ namespace LiberaFx.Unity.Editor
         {
             Time.captureFramerate = 0;
             SessionState.EraseBool(Key);
+            SessionState.EraseBool(EarlyKey);
+            AssetDatabase.DeleteAsset(EarlyFolder);
             if (error != null) File.WriteAllText(ResultPath, "FAIL: " + error + "\n");
             EditorApplication.isPlaying = false;
             EditorApplication.delayCall += () => EditorApplication.Exit(error == null ? 0 : 1);

@@ -3,6 +3,7 @@
 #include "LiberaDrawViews.h"
 
 #include "LiberaDrawPlacement.h"
+#include "LiberaEffectComponent.h"
 #include "Engine/World.h"
 #include "PrimitiveSceneInfoData.h"
 #include "SceneView.h"
@@ -49,7 +50,7 @@ int32& CurrentVariant()
 
 liberafx::levels::LodDraw Draw(const FScope& scope, int32 entry)
 {
-    return {scope.Key, scope.Levels.get(), entry, CurrentTier(scope.Levels->defaultTier), liberafx::levels::kLbNoFeatureLevel, scope.Fades[entry]};
+    return {scope.Key, scope.Levels.get(), entry, CurrentTier(scope.Owner.Get(), scope.Levels->defaultTier), liberafx::levels::kLbNoFeatureLevel, scope.Fades[entry]};
 }
 }
 
@@ -173,10 +174,11 @@ FScopedVariant::FScopedVariant(int32 variant) : Previous(Registry::CurrentVarian
 FScopedVariant::~FScopedVariant() { Registry::CurrentVariant() = Previous; }
 int32 CurrentVariant() { return Registry::CurrentVariant(); }
 
-uint32 CurrentTier(uint32 projectDefault)
+uint32 CurrentTier(const UObject* owner, uint32 projectDefault)
 {
+    const auto* effect = Cast<ULiberaEffectComponent>(owner);
     auto snapshot = liberafx::HostQualitySnapshot{};
-    if (ReadLiberaQualitySnapshot(GFrameCounter, snapshot) != liberafx::Result::Ok ||
+    if (ReadLiberaQualitySnapshot(GFrameCounter, snapshot, effect ? effect->PreviewQualityTier : -1) != liberafx::Result::Ok ||
         snapshot.availability != liberafx::HostQualityAvailability::Known)
         return std::min(projectDefault, liberafx::levels::kLbQualityTierCount - 1);
     return std::min(static_cast<uint32>(snapshot.tier), liberafx::levels::kLbQualityTierCount - 1);
@@ -200,7 +202,7 @@ void Apply(const UWorld* world, FSceneView& view)
         const auto* owner = scope ? scope->Owner.Get() : nullptr;
         if (!owner || owner->GetWorld() != world) continue;
         const auto& levels = *scope->Levels;
-        const auto tier = CurrentTier(levels.defaultTier);
+        const auto tier = CurrentTier(owner, levels.defaultTier);
         auto anchor = FVector::ZeroVector;
         auto effectToWorld = FMatrix::Identity;
         if (!LiberaDrawPlacement::AnchorFrame(owner, scope->Anchor.Get(), anchor, effectToWorld)) continue;

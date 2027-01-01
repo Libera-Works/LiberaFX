@@ -187,12 +187,13 @@ void ULiberaGlobals::Join(ULiberaEffectComponent& component, liberafx::Spawnable
         UE_LOG(LogLiberaGlobals, Error, TEXT("LIBERA FX: an effect cannot use the game's globals (%s)."),
             *UEnum::GetValueAsString(ToLiberaResult(result)));
     LiberaSharedEffects::UseGlobals(component.GetWorld(), store);
-    if (const auto mismatches = store->statistics().typeMismatches; mismatches > TypeMismatches)
-    {
-        TypeMismatches = mismatches;
-        UE_LOG(LogLiberaGlobals, Warning, TEXT("LIBERA FX: %s was exported when one of its globals had another type. That one keeps its "
-            "initial value and hears nothing. Export the effect again."), component.Package ? *component.Package->GetName() : TEXT("an effect"));
-    }
+}
+
+void ULiberaGlobals::WarnOfMismatches(const ULiberaEffectComponent& component, const liberafx::SpawnableHost& host)
+{
+    if (const auto mismatches = host.globalTypeMismatches(); mismatches != 0)
+        UE_LOG(LogLiberaGlobals, Warning, TEXT("LIBERA FX: %s was exported when %u of its globals had another type. They keep their initial values "
+            "and hear nothing. Export the effect again."), component.Package ? *component.Package->GetName() : TEXT("an effect"), mismatches);
 }
 
 // ---- The game's calls: any thread ----

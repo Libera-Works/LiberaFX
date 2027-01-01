@@ -47,6 +47,7 @@ private:
     void Prune();
 
     bool bControlled = false;
+    bool bToldUnseen = false;
     TMap<int32, FValues> LastValues;
     TSet<uint32> BlurredViews; // had places in their last frame
     TMap<uint64, FBuffer> Buffers; // Key

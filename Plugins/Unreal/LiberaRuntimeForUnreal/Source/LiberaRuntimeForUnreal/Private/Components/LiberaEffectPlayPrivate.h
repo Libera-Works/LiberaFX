@@ -49,10 +49,10 @@
 #include <memory>
 
 namespace LiberaSpawnableComponentDetail {
-inline auto PublishLiberaQuality(liberafx::SpawnableHost& host) -> liberafx::Result
+inline auto PublishLiberaQuality(liberafx::SpawnableHost& host, int32 previewTier) -> liberafx::Result
 {
     auto snapshot = liberafx::HostQualitySnapshot{};
-    auto result = ReadLiberaQualitySnapshot(GFrameCounter, snapshot);
+    auto result = ReadLiberaQualitySnapshot(GFrameCounter, snapshot, previewTier);
     if (result == liberafx::Result::Busy) return result;
     return host.setHostQuality(snapshot);
 }
@@ -159,7 +159,7 @@ inline auto PublishLiberaFrameInputs(liberafx::SpawnableHost& host, FLiberaEffec
         if (const auto result = effect.PublishPointSetPoses(host); result != liberafx::Result::Ok) return result;
     }
     TRACE_CPUPROFILER_EVENT_SCOPE(Libera_Advance_Quality);
-    return PublishLiberaQuality(host);
+    return PublishLiberaQuality(host, effect.Effect().PreviewQualityTier);
 }
 
 inline auto LiberaGuid(const uint8 bytes[16]) -> FGuid

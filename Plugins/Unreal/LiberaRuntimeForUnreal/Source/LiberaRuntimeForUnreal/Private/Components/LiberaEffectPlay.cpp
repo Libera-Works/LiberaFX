@@ -246,6 +246,7 @@ auto FLiberaEffectPlay::CreateHost() -> ELiberaRuntimeResult
         KeepReport(starting.get(), ToLiberaResult(result));
         return Refuse(ToLiberaResult(result));
     }
+    ULiberaGlobals::WarnOfMismatches(Effect(), *starting);
     Stage->Playing.Add(&Effect());
     Stage->ApplyScopes(Player.Get());
     Follow();

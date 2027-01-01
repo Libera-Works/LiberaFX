@@ -44,7 +44,7 @@ bool ReadMesh(UStaticMesh& mesh, FLiberaPointSetMeshBake& out)
                 const auto index = static_cast<uint32>(out.Vertices.Num() / FloatsPerVertex);
                 indexOf.Add(instance, index);
                 const auto channels = uvs.GetNumChannels();
-                const auto color = colors.IsValid() ? FLinearColor(colors[instance]) : FLinearColor::White;
+                const auto color = colors.IsValid() ? VertexColorValue(FLinearColor(colors[instance]).ToFColor(true)) : FLinearColor::White;
                 AddVertex(out.Vertices, positions[description->GetVertexInstanceVertex(instance)], normals[instance], tangents[instance],
                           signs[instance], channels > 0 ? uvs.Get(instance, 0) : FVector2f::ZeroVector,
                           channels > 1 ? uvs.Get(instance, 1) : FVector2f::ZeroVector, color);
@@ -67,7 +67,7 @@ bool ReadMesh(USkeletalMesh& mesh, FLiberaPointSetMeshBake& out)
         for (const auto& vertex : section.SoftVertices)
         {
             AddVertex(out.Vertices, vertex.Position, FVector3f(vertex.TangentZ), FVector3f(vertex.TangentX), vertex.TangentZ.W < 0 ? -1.0f : 1.0f,
-                      vertex.UVs[0], vertex.UVs[1], FLinearColor(vertex.Color));
+                      vertex.UVs[0], vertex.UVs[1], VertexColorValue(vertex.Color));
             for (auto k = 0; k < 4; ++k)
             {
                 const auto local = vertex.InfluenceBones[k];

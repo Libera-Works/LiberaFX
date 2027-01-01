@@ -1,4 +1,5 @@
 #if WITH_DEV_AUTOMATION_TESTS
+#include "AssetCompilingManager.h"
 #include "Camera/CameraComponent.h"
 #include "Components/LightComponent.h"
 #include "Components/SceneComponent.h"
@@ -50,6 +51,7 @@
 #include "RHIGlobals.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
+#include "StaticMeshAttributes.h"
 #include "TextureCompiler.h"
 #include "TextureResource.h"
 #include "UObject/Package.h"
@@ -94,6 +96,42 @@ TSharedPtr<FJsonValue> Row(std::initializer_list<double> values, bool onlyIds)
         if (onlyIds) break;
     }
     return MakeShared<FJsonValueArray>(row);
+}
+
+// Two strips of the ground with a vertex colour each, as an importer stores them: it takes the 8 bits of the file for sRGB.
+UStaticMesh *Painted(UObject &owner)
+{
+    auto *mesh = NewObject<UStaticMesh>(&owner, NAME_None, RF_Transient);
+    mesh->AddSourceModel();
+    auto &settings = mesh->GetSourceModel(0).BuildSettings;
+    settings.bRecomputeNormals = settings.bRecomputeTangents = settings.bGenerateLightmapUVs = false;
+    auto *description = mesh->CreateMeshDescription(0);
+    auto attributes = FStaticMeshAttributes(*description);
+    attributes.Register();
+    const auto slot = FName(TEXT("Painted"));
+    mesh->GetStaticMaterials().Add(FStaticMaterial(UMaterial::GetDefaultMaterial(MD_Surface), slot, slot));
+    const auto group = description->CreatePolygonGroup();
+    attributes.GetPolygonGroupMaterialSlotNames()[group] = slot;
+    for (const auto &[left, color] : {TPair<float, FColor>{-50.f, FColor(64, 0, 0)}, TPair<float, FColor>{10.f, FColor(128, 64, 191)}})
+    {
+        TArray<FVertexInstanceID> corners;
+        for (const auto &at : {FVector3f(-50, left, 0), FVector3f(-50, left + 40, 0), FVector3f(50, left + 40, 0), FVector3f(50, left, 0)})
+        {
+            const auto vertex = description->CreateVertex();
+            attributes.GetVertexPositions()[vertex] = at;
+            const auto corner = corners.Add_GetRef(description->CreateVertexInstance(vertex));
+            attributes.GetVertexInstanceNormals()[corner] = FVector3f(0, 0, 1);
+            attributes.GetVertexInstanceTangents()[corner] = FVector3f(1, 0, 0);
+            attributes.GetVertexInstanceBinormalSigns()[corner] = 1;
+            attributes.GetVertexInstanceColors()[corner] = FVector4f(FLinearColor(color));
+        }
+        description->CreateTriangle(group, {corners[0], corners[1], corners[2]});
+        description->CreateTriangle(group, {corners[0], corners[2], corners[3]});
+    }
+    mesh->CommitMeshDescription(0);
+    mesh->Build(true);
+    FAssetCompilingManager::Get().FinishAllCompilation();
+    return mesh;
 }
 
 // What the plugin warns of and its errors, while a scene plays.
@@ -806,6 +844,11 @@ struct FPlayer
         for (const auto &mesh : wanted.GetArrayField(TEXT("meshes")))
         {
             const auto identity = mesh->AsObject()->GetStringField(TEXT("identity")), shape = mesh->AsObject()->GetStringField(TEXT("shape"));
+            if (shape == TEXT("painted"))
+            {
+                effect->AssetBindings.Add({identity, Painted(*effect)});
+                continue;
+            }
             const auto path = shape == TEXT("plane") ? TEXT("/Engine/BasicShapes/Plane.Plane") : shape == TEXT("cone") ? TEXT("/Engine/BasicShapes/Cone.Cone") : TEXT("/Engine/BasicShapes/Cube.Cube");
             if (identity != path) effect->AssetBindings.Add({identity, LoadObject<UStaticMesh>(nullptr, path)});
         }

@@ -1,5 +1,6 @@
 #include "LiberaPostProcessScreen.h"
 
+#include "Algo/AnyOf.h"
 #include "Engine/BlendableInterface.h"
 #include "Engine/Texture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
@@ -48,10 +49,11 @@ bool ReadsBuffer(const UMaterialInterface& material, const TCHAR* name = LiberaP
     return material.GetTextureParameterValue(FName(name), texture);
 }
 
-// Whether the view needs the material: one of the modules that it reads is on, or it reads none.
-bool IsNeeded(const UMaterialInterface& material, const FLiberaPostProcessScreen::FValues& values)
+// Whether the view needs the material: one of the modules that it reads is on, or it reads none. reads: whether it reads any.
+bool IsNeeded(const UMaterialInterface& material, const FLiberaPostProcessScreen::FValues& values, bool* reads = nullptr)
 {
     auto any = ReadsBuffer(material);
+    if (reads) *reads = true;
     if (any && On(values, Module::Distortion)) return true;
     for (auto index = 0u; index < kLbModuleProperties; ++index)
     {
@@ -62,6 +64,7 @@ bool IsNeeded(const UMaterialInterface& material, const FLiberaPostProcessScreen
         if (On(values, property.module)) return true;
         any = true;
     }
+    if (reads) *reads = any;
     return !any;
 }
 
@@ -106,12 +109,21 @@ void FLiberaPostProcessScreen::SetupView(FSceneView& View, const ALiberaPostProc
     // The materials of a view are instances that belong to it, so each view has its own values.
     using FNode = FPostProcessMaterialNode;
     auto there = TSet<const UMaterialInterface*>{};
+    auto shows = bToldUnseen || Controller->Materials.ContainsByPredicate([](const auto& material) { return material != nullptr; });
     FBlendableEntry* at = nullptr;
     while (auto* node = View.FinalPostProcessSettings.BlendableManager.IterateBlendables<FNode>(at))
     {
         const auto* material = node->GetMaterialInterface();
         const auto* own = Cast<UMaterialInstanceDynamic>(material);
         there.Add(own ? own->Parent.Get() : material);
+        auto reads = false;
+        if (!shows && material && (!IsNeeded(*material, Values, &reads) || reads)) shows = true; // one of a volume
+    }
+    if (!shows && Algo::AnyOf(Values, [](const auto& entry) { return entry.module != Module{}; }))
+    {
+        bToldUnseen = true;
+        UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: effects change the screen, but the LIBERA Post Process Controller '%s' has none of the materials that show it, ")
+            TEXT("so nothing is seen of that. Add them to its Materials: a Controller that is placed anew has them. This is said once for each world."), *Controller->GetName());
     }
     for (const auto& material : Controller->Materials)
     {

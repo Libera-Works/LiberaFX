@@ -10,6 +10,7 @@
 #include "RenderingThread.h"
 #include "SceneView.h"
 #include "TextureResource.h"
+#include "UObject/UObjectIterator.h"
 
 #include "liberafx/engine/Renderer/LbTargetSlotBlock.h"
 #include <string>
@@ -36,14 +37,15 @@ TArray<FLiberaRenderTargetSlotDefinition> LoadSlots()
         if (asset) block = asset->GetRenderTargetSlots();
         if (block.IsEmpty())
         {
-            UE_LOG(LogLiberaRenderTargets, Error, TEXT("%s '%s' (Project Settings > Plugins > Libera Render Targets > Project Asset); no render target "
-                "slot is defined. Import the LIBERA editor's project.lfxsettings and choose the asset there."),
+            UE_LOG(LogLiberaRenderTargets, Error, TEXT("%s '%s' (Project Settings > Plugins > Libera Render Targets > Project Asset), so the default "
+                "slot is used. Import the LIBERA editor's project.lfxsettings and choose the asset there."),
                 asset ? TEXT("There are no render target slots in") : TEXT("There is no asset"), *setting.ToString());
-            return slots;
         }
     }
-    if (!ReadLiberaRenderTargetSlots(block, slots, error))
-        UE_LOG(LogLiberaRenderTargets, Error, TEXT("The render target slots of '%s' cannot be used: %s Reimport the asset."), *setting.ToString(), *error);
+    if (ReadLiberaRenderTargetSlots(block, slots, error)) return slots;
+    UE_LOG(LogLiberaRenderTargets, Error, TEXT("The render target slots of '%s' cannot be used, so the default slot is used: %s Reimport the asset."),
+        *setting.ToString(), *error);
+    ReadLiberaRenderTargetSlots({}, slots, error);
     return slots;
 }
 
@@ -113,6 +115,8 @@ void SetLiberaRenderTargetSlots(TArray<FLiberaRenderTargetSlotDefinition> Slots)
 {
     check(IsInGameThread());
     SlotList() = MoveTemp(Slots);
+    for (TObjectIterator<ULiberaRenderTargetSubsystem> it; it; ++it)
+        if (it->GetRegistry()) it->UseSlots();
 }
 
 #if WITH_EDITOR
@@ -300,15 +304,27 @@ void ULiberaRenderTargetSubsystem::Initialize(FSubsystemCollectionBase& Collecti
 {
     Super::Initialize(Collection);
     Registry = MakeShared<FLiberaRenderTargetRegistry, ESPMode::ThreadSafe>();
-    if (GetDefault<ULiberaRenderTargetSettings>()->bAutoCreateDefaultSlots)
+    UseSlots();
+}
+
+void ULiberaRenderTargetSubsystem::UseSlots()
+{
+    const auto creates = GetDefault<ULiberaRenderTargetSettings>()->bAutoCreateDefaultSlots;
+    auto names = TSet<FName>{};
+    for (const auto& slot : GetLiberaRenderTargetSlots())
     {
-        for (const auto& slot : GetLiberaRenderTargetSlots())
+        names.Add(slot.Name);
+        auto* binding = Bindings.Find(slot.Name);
+        if (!binding && creates && !Known.Contains(slot.Name))
         {
-            auto binding = FBinding{};
-            binding.Format = slot.Format;
-            Bindings.Add(slot.Name, MoveTemp(binding));
+            binding = &Bindings.Add(slot.Name);
+            binding->bAutomatic = true;
         }
+        if (binding && binding->bAutomatic) binding->Format = slot.Format;
     }
+    for (auto it = Bindings.CreateIterator(); it; ++it)
+        if (!names.Contains(it->Key)) it.RemoveCurrent();
+    Known = MoveTemp(names);
     PublishBindings();
 }
 
@@ -334,6 +350,7 @@ bool ULiberaRenderTargetSubsystem::RegisterRenderTargetFormat(FName Slot, ELiber
     binding.Format = Format;
     binding.Scale = scale;
     binding.Texture.Reset();
+    binding.bAutomatic = false;
     PublishBindings();
     return true;
 }
@@ -346,6 +363,7 @@ bool ULiberaRenderTargetSubsystem::RegisterRenderTarget(FName Slot, UTextureRend
     auto& binding = Bindings.FindOrAdd(Slot);
     binding.Scale = 1.0f;
     binding.Texture.Reset(Texture);
+    binding.bAutomatic = false;
     PublishBindings();
     return true;
 }

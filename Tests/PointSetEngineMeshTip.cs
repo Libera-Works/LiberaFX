@@ -33,6 +33,15 @@ internal static class PointSetEngineMeshTip
             graph.Nodes.Single(node => node.Kind.Value == "CpuParticle").Id.ToString("D"));
     }
 
+    /// <summary>painted-mesh.lfxp: particles at the points of a mesh of the engine whose vertex colour has a red of .35 or more.</summary>
+    public static void WritePainted(string directory)
+    {
+        var graph = PointSetGpuTests.EngineMesh(LiberaFx.Tests.MeshSurfaceFixture.Create(), "/Game/FX/Painted");
+        graph = Still(PointSetCompilationTests.Weighted(graph, "Color", "x", .35, .35), "vertex");
+        File.WriteAllBytes(Path.Combine(directory, "painted-mesh.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+        File.WriteAllText(Path.Combine(directory, "painted-mesh.system.txt"), graph.Nodes.Single(node => node.Kind.Value == "CpuParticle").Id.ToString("D"));
+    }
+
     // Launch the particles at 0 m/s without gravity, so each engine reads them where they were born. The tip picks mesh points
     // rather than places on the surface: a weighted triangle that touches the tip would spread them down the cone's side.
     internal static GraphSnapshot Still(GraphSnapshot graph, string? domain = null) => graph with

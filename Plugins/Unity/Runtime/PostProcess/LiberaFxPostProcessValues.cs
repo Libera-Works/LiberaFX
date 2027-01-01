@@ -27,6 +27,7 @@ namespace LiberaFx.Unity
             internal readonly bool[] on = new bool[Modules + 1];
             internal readonly float[,] values = new float[Modules + 1, 8];
             internal float distortionStrength;
+            internal bool shown; // a material of the screen has been there since the last Prepare
             internal readonly LiberaFxRadialBlur blur = new LiberaFxRadialBlur(); // #556
         }
 
@@ -38,6 +39,7 @@ namespace LiberaFx.Unity
         static readonly NativePostProcessModule[] merged = new NativePostProcessModule[Modules];
         static readonly float[] weights = new float[Modules];
         static NativePostProcessModule[] buffer = new NativePostProcessModule[32];
+        static bool reportedUnseen;
 
         /// <summary>Before the camera renders. distortion: what the camera's buffer Distortion will hold, or null when nothing draws into it.</summary>
         internal static unsafe void Prepare(Camera camera, RenderTexture distortion)
@@ -47,6 +49,13 @@ namespace LiberaFx.Unity
                 Prune();
                 views[camera] = view = new View();
             }
+            if (!view.shown && !reportedUnseen && Application.isPlaying && camera.cameraType == CameraType.Game && System.Array.IndexOf(view.on, true) >= 0)
+            {
+                reportedUnseen = true;
+                Debug.LogWarning("LIBERA FX: effects change the screen, but the camera '" + camera.name + "' has none of the materials that show it, so nothing is " +
+                    "seen of that. Press the button of the Libera Fx Post Process Controller, which adds them. This is said once.", camera);
+            }
+            view.shown = false;
             System.Array.Clear(view.on, 0, view.on.Length);
             System.Array.Clear(view.values, 0, view.values.Length);
             view.distortionStrength = 0;
@@ -89,6 +98,12 @@ namespace LiberaFx.Unity
         {
             if (camera && views.TryGetValue(camera, out var view)) view.blur.Release();
             views.Remove(camera);
+        }
+
+        /// <summary>A material of the screen belongs to this camera, whether its module is on or not.</summary>
+        internal static void HasMaterial(Camera camera)
+        {
+            if (camera && views.TryGetValue(camera, out var view)) view.shown = true;
         }
 
         /// <summary>#556: what draws the buffer of the radial blur of this camera, or null while nothing blurs.</summary>

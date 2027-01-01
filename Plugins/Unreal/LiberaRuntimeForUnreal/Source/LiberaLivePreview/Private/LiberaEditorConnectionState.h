@@ -36,8 +36,6 @@ struct FLiberaEditorConnectionState final : ILiberaEditorConnection
     bool hasPreviewBase = false;
     FTransform previewBaseRelative = FTransform::Identity;
     TArray<TWeakObjectPtr<ULiberaEffectComponent>> previewCopies;
-    // #145: this connection set the editor's tier preview; closing it gives the game its Effects Quality back.
-    bool qualityOverridden = false;
     bool lodDistanceOverridden = false;
 
     explicit FLiberaEditorConnectionState(ULiberaEditorConnectionComponent& owner) : component(owner), target(owner.Target) {}

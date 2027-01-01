@@ -1,6 +1,7 @@
 #include "LiberaGameApiScene.h"
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Async/Async.h"
+#include "Dom/JsonObject.h"
 #include "Engine/GameInstance.h"
 #include "LiberaGameIoEventLibrary.h"
 #include "LiberaGlobalGameIo.h"
@@ -9,8 +10,11 @@
 #include "LiberaRandom.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestWorld.h"
+#include "Misc/FileHelper.h"
 #include "Misc/ScopeExit.h"
 #include "Render/LiberaRenderTargets.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
 #include "UObject/Package.h"
 #include "UObject/StrongObjectPtr.h"
 #include "Engine/Engine.h"
@@ -29,6 +33,19 @@ using FRead = ULiberaGameIoEventLibrary;
 static FLiberaGlobalId Id(uint32 first) { return FLiberaGlobalId(FGuid(first << 24 | 0xb2c3d4, 0xe5f64789, 0x8abcdef0, 0x12345678)); }
 static const auto kLbWind = Id(0x11), kLbPlace = Id(0x12), kLbTint = Id(0x13), kLbFrame = Id(0x14), kLbLevel = Id(0x15), kLbOn = Id(0x16), kLbTurn = Id(0x17);
 static const auto kLbLightning = Id(0x21), kLbHit = Id(0x22), kLbBoom = Id(0x31), kLbTick = Id(0x32), kLbDone = Id(0x33);
+
+// What the plugin warns of about effects and globals.
+struct FLiberaWarnings : FOutputDevice
+{
+    TArray<FString>& Told;
+    explicit FLiberaWarnings(TArray<FString>& told) : Told(told) { GLog->AddOutputDevice(this); }
+    ~FLiberaWarnings() override { GLog->RemoveOutputDevice(this); }
+    bool CanBeUsedOnMultipleThreads() const override { return true; } // else a line comes later, on the thread of the log
+    void Serialize(const TCHAR* text, ELogVerbosity::Type verbosity, const FName&) override
+    {
+        if (verbosity == ELogVerbosity::Warning && FCString::Strstr(text, TEXT("LIBERA FX")) && IsInGameThread()) Told.Add(text);
+    }
+};
 
 // A running game: a game instance and the level it is in.
 struct FGame
@@ -203,6 +220,44 @@ static void EveryType(FAutomationTestBase& test, const FFixture& fixture)
         globals.GetPropertyLocation(kLbPlace, readPlace) == kLbOk && readPlace.Equals(place, 1e-3) && globals.GetPropertyTransform(kLbFrame, readFrame) == kLbOk &&
         readFrame.Equals(frame, 1e-3) && globals.GetPropertyBool(kLbOn, on) == kLbOk && on && globals.GetPropertyValues(kLbWind, values) == kLbOk && values == TArray<double>{4, 5, 6});
     test.TestTrue(TEXT("Clear"), globals.ClearProperty(kLbLevel) == kLbOk && globals.GetPropertyFloat(kLbLevel, number) == kLbOk && number == 0.5);
+}
+
+// An effect that was exported when a global had another type: it is named, and only it (#647).
+static void AnotherType(FAutomationTestBase& test, const FFixture& fixture)
+{
+    auto json = FString{};
+    if (!test.TestTrue(TEXT("Read the list"), FFileHelper::LoadFileToString(json, *fixture.ListFile))) return;
+    auto root = TSharedPtr<FJsonObject>{};
+    if (!test.TestTrue(TEXT("It is JSON"), FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(json), root) && root.IsValid())) return;
+    auto changed = 0;
+    for (const auto& item : root->GetArrayField(TEXT("globalGameIo")))
+        if (const auto& global = item->AsObject(); global->GetStringField(TEXT("name")) == TEXT("Level"))
+        {
+            global->SetStringField(TEXT("type"), TEXT("Vector3"));
+            global->RemoveField(TEXT("initial"));
+            ++changed;
+        }
+    if (!test.TestEqual(TEXT("The list has Level"), changed, 1)) return;
+    json.Reset();
+    FJsonSerializer::Serialize(root.ToSharedRef(), TJsonWriterFactory<>::Create(&json));
+    const auto utf8 = FTCHARToUTF8(*json);
+    auto block = TArray<uint8>{};
+    auto error = FString{};
+    if (!test.TestTrue(TEXT("Another list"), ConvertLiberaGlobals(TConstArrayView<uint8>(reinterpret_cast<const uint8*>(utf8.Get()), utf8.Length()), block, error)))
+        return test.AddError(error);
+    auto game = FGame(test);
+    test.TestEqual(TEXT("Use it"), game.Globals()->SetList(block), kLbOk);
+    auto warnings = TArray<FString>{};
+    auto heard = FLiberaWarnings(warnings);
+    game.Place(fixture.Asset);
+    game.Step();
+    test.TestTrue(*FString::Printf(TEXT("It is said with the name and the number: %s"), *FString::Join(warnings, TEXT(" | "))),
+        warnings.Num() == 1 && warnings[0].Contains(fixture.Asset->GetName()) && warnings[0].Contains(TEXT("1 of its globals")));
+    test.TestEqual(TEXT("The right list again"), game.Globals()->SetList(fixture.List), kLbOk);
+    warnings.Reset();
+    game.Place(fixture.Shared);
+    game.Step();
+    test.TestTrue(*FString::Printf(TEXT("Nothing is wrong with this one: %s"), *FString::Join(warnings, TEXT(" | "))), warnings.IsEmpty());
 }
 
 // #375: a rotation and a length, set, read back and read from an event; a Signal with a length.
@@ -596,6 +651,7 @@ bool FLiberaGlobalsTest::RunTest(const FString&)
     OnlyWhenUsed(*this, fixture);
     ProjectAsset(*this, fixture);
     EveryType(*this, fixture);
+    AnotherType(*this, fixture);
     RotationAndLength(*this, fixture);
     Handlers(*this, fixture);
     SeveralEffects(*this, fixture);

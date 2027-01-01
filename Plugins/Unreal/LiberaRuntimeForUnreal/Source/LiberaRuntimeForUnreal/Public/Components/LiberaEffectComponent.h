@@ -527,6 +527,7 @@ public:
     void ReadGroupLimits(TArray<FLiberaGroupLimit>& Groups) const; // #376
     FString GetPreviewReport() const; // #445, #352
     bool bKeepsPreviewReport = false; // set by the editor connection
+    int32 PreviewQualityTier = -1; // #109, set by the editor connection: 0 Low to 4 Cinematic instead of the game's tier; -1: the game's
     TSharedPtr<FLiberaGpuDrawBoxLog, ESPMode::ThreadSafe> DrawBoxes; // #413, set by the editor connection
     /** #285: this effect's limits and costs (see FLiberaEffectPlay::GetStatistics), NotDrawn included. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Performance")

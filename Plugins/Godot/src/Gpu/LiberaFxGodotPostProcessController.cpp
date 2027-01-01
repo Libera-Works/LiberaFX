@@ -160,10 +160,23 @@ PackedStringArray LiberaPostProcessController::_get_configuration_warnings() con
     return warnings;
 }
 
+// The effects of the scene that is open in the editor say there whether they have a Controller.
+void LiberaPostProcessController::tellEffects() const
+{
+    if (!inEditor() || !is_inside_tree()) return;
+    auto* root = get_tree()->get_edited_scene_root();
+    if (!root) return;
+    auto effects = root->find_children("*", "LiberaFxEffect", true, false);
+    if (root->is_class("LiberaFxEffect")) effects.append(root);
+    for (auto index = std::int64_t{}; index < effects.size(); ++index)
+        if (auto* effect = Object::cast_to<Node>(effects[index])) effect->update_configuration_warnings();
+}
+
 void LiberaPostProcessController::set_enabled(bool on)
 {
     enabled_ = on;
     update_configuration_warnings();
+    tellEffects();
 }
 
 void LiberaPostProcessController::_notification(int what)
@@ -171,6 +184,7 @@ void LiberaPostProcessController::_notification(int what)
     if (what == NOTIFICATION_ENTER_TREE)
     {
         screen_values::add(*this);
+        tellEffects();
         if (!screen_values::isSecond(*this)) return;
         update_configuration_warnings();
         if (!inEditor())
@@ -179,6 +193,7 @@ void LiberaPostProcessController::_notification(int what)
     else if (what == NOTIFICATION_EXIT_TREE)
     {
         screen_values::remove(*this);
+        tellEffects();
     }
 }
 

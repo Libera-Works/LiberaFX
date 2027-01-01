@@ -3,6 +3,8 @@
 #include "EngineModule.h"
 #include "EngineUtils.h"
 #include "FinalPostProcessSettings.h"
+#include "IDetailTreeNode.h"
+#include "IPropertyRowGenerator.h"
 #include "ImageUtils.h"
 #include "LegacyScreenPercentageDriver.h"
 #include "LiberaScopeTestScene.h"
@@ -13,6 +15,8 @@
 #include "Materials/MaterialInstanceConstant.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "Modules/ModuleManager.h"
+#include "PropertyEditorModule.h"
 #include "RHIGlobals.h"
 #include "Render/LiberaPostProcessController.h"
 #include "RendererInterface.h"
@@ -80,6 +84,24 @@ int32 Different(const TArray<FColor>& a, const TArray<FColor>& b, int32 by = 5)
     for (auto at = 0; at < FMath::Min(a.Num(), b.Num()); ++at)
         count += FMath::Max3(FMath::Abs(a[at].R - b[at].R), FMath::Abs(a[at].G - b[at].G), FMath::Abs(a[at].B - b[at].B)) > by;
     return count;
+}
+
+// Whether the Details panel of the effect says that its level has no Controller.
+bool Warns(ULiberaEffectComponent& effect)
+{
+    auto generator = FModuleManager::LoadModuleChecked<FPropertyEditorModule>("PropertyEditor").CreatePropertyRowGenerator({});
+    generator->SetObjects({&effect});
+    auto nodes = generator->GetRootTreeNodes();
+    for (auto at = 0; at < nodes.Num(); ++at)
+    {
+        auto keys = TArray<FString>{};
+        nodes[at]->GetFilterStrings(keys);
+        if (keys.Contains(TEXT("LIBERA Post Process Controller"))) return true;
+        auto children = TArray<TSharedRef<IDetailTreeNode>>{};
+        nodes[at]->GetChildren(children);
+        nodes.Append(children);
+    }
+    return false;
 }
 
 // How many pixels differ in the left and in the right half of the first view.
@@ -229,6 +251,7 @@ bool FLiberaPostProcessControllerTest::RunTest(const FString&)
     if (GUsingNullRHI) return LiberaTestSkip::Skip(*this, TEXT("rhi:real"), TEXT("The pictures need a real RHI."));
     AddExpectedMessage(TEXT("has no Controller for it"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 1);
     AddExpectedMessage(TEXT("already has a LIBERA Post Process Controller"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 1);
+    AddExpectedMessage(TEXT("has none of the materials that show"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 1);
 
     auto* wall = scene.World->SpawnActor<AStaticMeshActor>(FVector(700, 0, 0), FRotator(90, 0, 0));
     wall->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
@@ -246,7 +269,16 @@ bool FLiberaPostProcessControllerTest::RunTest(const FString&)
     TestEqual(TEXT("Without a Controller no module changes the screen"), Different(plain, stage.Show(TEXT("modules.lfxp"), TEXT("no-controller")), Noise), 0);
     TestEqual(TEXT("nor does Distortion"), Different(plain, stage.Show(TEXT("direct-distortion.lfxp"), TEXT("no-controller-Distortion")), Noise), 0);
 
+    if (!stage.Play(TEXT("modules.lfxp"))) return false;
+    TestTrue(TEXT("The Details panel says what the level lacks"), Warns(*scene.Effect));
+
     auto* controller = scene.World->SpawnActor<ALiberaPostProcessController>();
+    TestFalse(TEXT("and no more with a Controller"), Warns(*scene.Effect));
+    auto materials = MoveTemp(controller->Materials);
+    controller->Materials.Reset();
+    TestEqual(TEXT("A Controller without materials shows nothing, and the log says so once"), Different(plain, stage.Draw(TEXT("no-materials")), Noise), 0);
+    controller->Materials = MoveTemp(materials);
+    stage.End();
     if (!TestEqual(TEXT("The Controller has the shipped materials"), controller->Materials.Num(), 6)) return false;
     TestEqual(TEXT("A Controller without an effect changes nothing"), Different(plain, stage.Draw(TEXT("controller-alone")), Noise), 0);
     const auto only = [&](EModule module)

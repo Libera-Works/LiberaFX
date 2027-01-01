@@ -51,6 +51,7 @@ func run() -> void:
 	await frames(6)
 	expect(different(plain, await picture("no-controller")) == 0, "Without a Controller no module changes the screen")
 	expect(ear.missing == 1, "The log says once what to place (%d)" % ear.missing)
+	expect(warned(all), "The scene dock says it at the effect")
 	all.free()
 
 	for camera in cameras:
@@ -61,6 +62,7 @@ func run() -> void:
 	expect(different(plain, await picture("controller-alone")) == 0, "A Controller without an effect changes nothing")
 	expect(cameras[0].compositor == null, "and adds nothing to a camera")
 	all = play("modules")
+	expect(not warned(all), "With a Controller the scene dock says nothing")
 	for name: String in COMPARED:
 		only(COMPARED[name])
 		var now := await picture("new-" + name)
@@ -168,6 +170,10 @@ func run() -> void:
 	if failures == 0:
 		print("PASS: the Compositor and the rects show what the effects ask for, as the Controller lets them.")
 	quit(1 if failures else 0)
+
+
+func warned(effect: Variant) -> bool:
+	return effect.has_method("_test_configuration_warnings") and "\n".join(effect._test_configuration_warnings()).contains("LiberaPostProcessController")
 
 
 func build() -> void:

@@ -89,7 +89,7 @@ inline liberafx::Result SetLiberaRenderGraphQuality(liberafx::RenderGraphEvaluat
         if (result != liberafx::Result::Ok) return result;
     }
     auto snapshot = liberafx::HostQualitySnapshot{};
-    ReadLiberaQualitySnapshot(GFrameCounter, snapshot);
+    ReadLiberaQualitySnapshot(GFrameCounter, snapshot, owner.Effect().PreviewQualityTier);
     snapshot.finish = owner.HostFinishState(); // #290 Finish State
     return evaluator.setQuality(snapshot);
 }

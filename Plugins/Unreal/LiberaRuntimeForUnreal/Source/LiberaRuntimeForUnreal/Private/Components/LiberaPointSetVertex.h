@@ -5,6 +5,9 @@
 // #103: a vertex of FLiberaPointSetMeshBake, as Core's LiberaProceduralModelVertex.
 constexpr int32 FloatsPerVertex = 18;
 
+// The number that the mesh stores, as its author painted it and as the other engines and a material here read it: masks are kept in it.
+inline FLinearColor VertexColorValue(const FColor& stored) { return stored.ReinterpretAsLinear(); }
+
 inline void AddVertex(TArray<float>& out, const FVector3f& position, const FVector3f& normal, const FVector3f& tangent, float sign,
                const FVector2f& uv0, const FVector2f& uv1, const FLinearColor& color)
 {

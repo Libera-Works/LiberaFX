@@ -57,6 +57,7 @@ protected:
 private:
     godot::Callable addButton() const;
     void addToScene();
+    void tellEffects() const;
 
     bool enabled_ = true;
     double weight_ = 1;

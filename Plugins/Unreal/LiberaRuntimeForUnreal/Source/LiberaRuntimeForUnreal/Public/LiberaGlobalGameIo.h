@@ -128,6 +128,7 @@ public:
 
     bool HasStore() const; // false until the first use or the first effect with a global
     void Join(ULiberaEffectComponent& component, liberafx::SpawnableHost& host); // before its first step
+    static void WarnOfMismatches(const ULiberaEffectComponent& component, const liberafx::SpawnableHost& host); // after it: Core has compared them
     // #574: the playback of this game; the first use makes it, null after the game has ended.
     TSharedPtr<FLiberaStage> Stage();
     bool HasStage() const { return Playback.IsValid(); }
@@ -161,6 +162,5 @@ private:
     FIntVector Axes = FIntVector::ZeroValue; // of the first effect with a global (#162); zero until there is one
     double UnitsPerMetre = 0;
     bool bMixedBasisWarned = false;
-    uint64 TypeMismatches = 0;
     TSharedPtr<FLiberaStage> Playback;
 };

@@ -17,6 +17,7 @@ namespace LiberaFx.Unity
         void OnRenderImage(RenderTexture source, RenderTexture destination)
         {
             if (!view) view = GetComponent<Camera>();
+            if (material) LiberaFxPostProcessValues.HasMaterial(view);
             // Our shaders have one pass for URP and one for this pipeline (Graphics.Blit does not look at the pipeline of a SubShader); a material of
             // the game draws all its passes.
             if (!material || (module != LiberaFxPostProcessModule.None && !LiberaFxPostProcessValues.IsOn(view, module)))

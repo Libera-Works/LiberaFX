@@ -10,6 +10,7 @@
 #include "LiberaFxGodotWorld.h"
 #include <godot_cpp/core/math.hpp>
 
+#include <algorithm>
 #include <vector>
 
 namespace liberafx::godot_adapter {
@@ -57,6 +58,17 @@ auto asks(SpawnableHost& host, std::size_t& count) -> Result
 }
 
 } // namespace
+
+godot::PackedStringArray LiberaFxEffect::_get_configuration_warnings() const
+{
+    auto warnings = godot::PackedStringArray{};
+    if (!is_inside_tree() || screen_values::controllerOf(*this)) return warnings;
+    const auto& ports = packagePorts();
+    if (std::any_of(ports.begin(), ports.end(), [](const auto& port) { return post_process::propertyIndex(port.name.c_str()) >= 0; }))
+        warnings.push_back("This effect changes the screen, but the scene has no Controller for it, so nothing is seen of that. Add the node "
+            "LiberaPostProcessController to the scene.");
+    return warnings;
+}
 
 Result LiberaFxEffect::publishPostProcess(SpawnableHost& host) const
 {

@@ -155,6 +155,10 @@ func play(scene: Dictionary, fixtures: String, record: Dictionary) -> String:
 			if not player.call("_test_set_scene_depth", depth, 64, 64, PackedFloat64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 5]), zoom, zoom):
 				return "Give the depth"
 		for wanted in effect["meshes"]:
+			if wanted["shape"] == "painted":
+				if player.set_mesh_binding(wanted["identity"], painted()) != 0:
+					return "Bind the mesh " + wanted["identity"]
+				continue
 			var shape: PrimitiveMesh = {"cube": BoxMesh, "cone": CylinderMesh, "plane": PlaneMesh}[wanted["shape"]].new()
 			if shape is CylinderMesh:
 				shape.top_radius = 0.0
@@ -629,6 +633,24 @@ func bring_profile(player: Variant, text: String) -> void:
 	file.store_string(text)
 	file.close()
 	player.runtime_profile = file.get_path()
+
+
+# Two strips of the ground with a vertex colour each.
+func painted() -> ArrayMesh:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array()
+	arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array()
+	arrays[Mesh.ARRAY_COLOR] = PackedColorArray()
+	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7])
+	for strip in [[-0.5, Color(0.25, 0, 0)], [0.1, Color(0.5, 0.25, 0.75)]]:
+		for corner in [Vector2(0, -0.5), Vector2(0.4, -0.5), Vector2(0.4, 0.5), Vector2(0, 0.5)]:
+			arrays[Mesh.ARRAY_VERTEX].append(Vector3(strip[0] + corner.x, 0, corner.y))
+			arrays[Mesh.ARRAY_NORMAL].append(Vector3.UP)
+			arrays[Mesh.ARRAY_COLOR].append(strip[1])
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
 
 
 # The spline of this owner, which gets one if it has none.

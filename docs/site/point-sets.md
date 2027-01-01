@@ -120,7 +120,7 @@ A **Particle** card on the GPU has the same choice at its Spawn step: see [Point
 
 Put a **Point Set Weight** between the source and the **Point Set Output** (Source → Point Set Weight → Point Set Output; one per Point Set). It makes some points more likely to be picked:
 
-* **Attribute** and **Channel** choose the value, for example **Color**, **X / R / U** for the red of the vertex colour, or **Position**, **Y / G / V** for the height.
+* **Attribute** and **Channel** choose the value, for example **Color**, **X / R / U** for the red of the vertex colour, or **Position**, **Y / G / V** for the height. A vertex colour is the number that the mesh stores, 0 to 1, in every engine: red painted as 128 of 255 is 0.5.
 * **Low (weight 0)** and **High (weight 1)** map that value to a weight between 0 and 1 (High must be at least Low). A triangle weighs its area times the mean weight of its corners.
 * Set **Low** and **High** to the same value for a mask: points at or above it emit, the rest never do. Position Y with Low = High = 0.01 emits from the upper half only.
 

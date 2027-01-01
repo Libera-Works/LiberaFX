@@ -76,7 +76,7 @@ bool ReadRenderData(UStaticMesh& mesh, FLiberaPointSetMeshBake& out)
                   FVector3f(buffers.StaticMeshVertexBuffer.VertexTangentX(i)), tangentZ.W < 0 ? -1.0f : 1.0f,
                   uvChannels > 0 ? buffers.StaticMeshVertexBuffer.GetVertexUV(i, 0) : FVector2f::ZeroVector,
                   uvChannels > 1 ? buffers.StaticMeshVertexBuffer.GetVertexUV(i, 1) : FVector2f::ZeroVector,
-                  hasColor ? FLinearColor(buffers.ColorVertexBuffer.VertexColor(i)) : FLinearColor::White);
+                  hasColor ? VertexColorValue(buffers.ColorVertexBuffer.VertexColor(i)) : FLinearColor::White);
     }
     lod.IndexBuffer.GetCopy(out.Indices);
     // Sections (#101) in index order, named by their material slots.

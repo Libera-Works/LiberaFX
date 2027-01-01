@@ -3774,6 +3774,7 @@
       "questions": {
         "point_sets": {},
         "gpu_point_set_source": {},
+        "painted_mesh": {},
         "engine_mesh_preview": {
           "godot": ["engine_mesh_preview_smoke"],
           "unity": ["LiberaFx.Unity.Editor.LiberaEngineMeshPreviewVerification.Run"],

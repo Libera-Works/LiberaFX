@@ -4,8 +4,10 @@
 #include "DetailCategoryBuilder.h"
 #include "DetailLayoutBuilder.h"
 #include "DetailWidgetRow.h"
+#include "Engine/World.h"
 #include "IPropertyUtilities.h"
 #include "PropertyHandle.h"
+#include "Render/LiberaPostProcess.h"
 #include "ScopedTransaction.h"
 #include "Widgets/Colors/SColorBlock.h"
 #include "Widgets/Colors/SColorPicker.h"
@@ -13,6 +15,7 @@
 #include "Widgets/Input/SNumericEntryBox.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Text/STextBlock.h"
+#include "liberafx/engine/Renderer/LbPostProcess.h"
 
 #define LOCTEXT_NAMESPACE "LiberaEffectComponentDetails"
 
@@ -89,6 +92,15 @@ static auto Editor(const TSharedRef<IPropertyHandle>& list, const FLiberaGameIoP
     return box;
 }
 
+// #526: the effect gives values to the screen, and its world has nothing that shows them.
+static auto MissesController(const ULiberaEffectComponent& effect, const TArray<FLiberaGameIoPort>& ports) -> bool
+{
+    const auto* world = effect.GetWorld();
+    const auto* screen = world ? world->GetSubsystem<ULiberaPostProcessSubsystem>() : nullptr;
+    return screen && !screen->GetController() &&
+        ports.ContainsByPredicate([](const auto& port) { return liberafx::post_process::propertyIndex(TCHAR_TO_UTF8(*port.Name)) >= 0; });
+}
+
 static auto Text(const FLiberaGameIoPort& port) -> FText
 {
     if (port.bIsBool) return port.InitialValues[0] != 0 ? LOCTEXT("On", "on") : LOCTEXT("Off", "off");
@@ -154,7 +166,17 @@ void FLiberaEffectComponentDetails::CustomizeDetails(IDetailLayoutBuilder& build
     if (!first) return;
     for (const auto& object : objects)
         if (const auto* other = Cast<ULiberaEffectComponent>(object.Get()); !other || other->Package != first->Package) return;
-    for (const auto& port : first->GetGameIoPorts())
+    const auto ports = first->GetGameIoPorts();
+    if (MissesController(*first, ports))
+        builder.EditCategory("LiberaInputProperties", LOCTEXT("Category", "Libera Input Properties"), ECategoryPriority::Important)
+            .AddCustomRow(LOCTEXT("Controller", "LIBERA Post Process Controller"))
+            .WholeRowContent()
+            [
+                SNew(STextBlock).AutoWrapText(true).Font(IDetailLayoutBuilder::GetDetailFont()).ColorAndOpacity(FLinearColor(1, .6f, .1f))
+                .Text(LOCTEXT("NoController", "This effect changes the screen, but the level has no Controller for it, so nothing is seen of that. "
+                    "Place the actor LIBERA Post Process Controller in the level."))
+            ];
+    for (const auto& port : ports)
     {
         if (port.InitialValues.IsEmpty()) continue;
         const auto name = FText::FromString(port.Name);

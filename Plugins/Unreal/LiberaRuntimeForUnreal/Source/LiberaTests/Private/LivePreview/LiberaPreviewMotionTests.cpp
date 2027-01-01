@@ -4,7 +4,9 @@
 #include "LiberaTestWorld.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaEffectPlay.h"
+#include "LiberaQualityLibrary.h"
 #include "LiberaSpawnableAsset.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Misc/AutomationTest.h"
@@ -132,6 +134,45 @@ bool FLiberaPreviewMotionInstancesTest::RunTest(const FString&)
     TestTrue(TEXT("The copies follow the editor time"),
         FMath::IsNearlyEqual(FLiberaPreviewWithoutSocket::Instance(*connection, 2)->GetEffectTime(), effect->GetEffectTime(), 1e-5) &&
         FMath::IsNearlyEqual(effect->GetEffectTime(), 0.1, 1e-5));
+
+    // The editor's quality tier is that of its effect: the game beside it keeps its own.
+    const auto gameTier = ULiberaQualityLibrary::GetLiberaQualityTier();
+    ULiberaQualityLibrary::SetLiberaQualityTier(0);
+    auto* bystanderActor = world->SpawnActor<AActor>();
+    auto* bystander = NewObject<ULiberaEffectComponent>(bystanderActor);
+    bystander->bAutoPlay = false;
+    bystander->RegisterComponent();
+    auto* own = NewObject<ULiberaSpawnableAsset>(bystander);
+    TestTrue(TEXT("An effect of the game plays"), own->SetPackageBytes(package) == ELiberaRuntimeResult::Ok && bystander->SetPackage(own) == ELiberaRuntimeResult::Ok &&
+        bystander->Play() == ELiberaRuntimeResult::Ok);
+    const auto tierOf = [](const ULiberaEffectComponent* played)
+    {
+        const auto* host = played->GetPlay()->GetNativeHostForFields();
+        return host ? static_cast<int32>(host->hostQuality().tier) : -1;
+    };
+    const auto asks = [&](int32 tier)
+    {
+        const auto text = FTCHARToUTF8(*FString::Printf(TEXT("{\"type\":\"preview_quality\",\"tier\":%d}"), tier));
+        return FLiberaPreviewWithoutSocket::Receive(*connection, Frame(4, 0, 0, 0, 0, TConstArrayView<uint8>(reinterpret_cast<const uint8*>(text.Get()), text.Length())));
+    };
+    const auto tiers = [&](uint64 sequence, double time)
+    {
+        FLiberaPreviewWithoutSocket::Receive(*connection, Frame(2, sequence, sequence - 1, time, 0, {}));
+        evaluate();
+        bystander->TickComponent(1.f / 60, LEVELTICK_All, &bystander->PrimaryComponentTick);
+        FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.f / 60);
+        return TArray<int32>{tierOf(effect), tierOf(FLiberaPreviewWithoutSocket::Instance(*connection, 2)), tierOf(bystander)};
+    };
+    const auto shown = [](const TArray<int32>& list) { return FString::JoinBy(list, TEXT(", "), [](int32 tier) { return FString::FromInt(tier); }); };
+    TestTrue(TEXT("A tier is accepted"), asks(4));
+    const auto during = tiers(3, 0.15);
+    TestTrue(*FString::Printf(TEXT("The preview and its copy have the editor's tier 4, the game's effect its tier 0: %s"), *shown(during)), during == TArray<int32>{4, 4, 0});
+    TestTrue(TEXT("The editor gives it back"), asks(-1));
+    const auto after = tiers(4, 0.2);
+    TestTrue(*FString::Printf(TEXT("All have the game's tier: %s"), *shown(after)), after == TArray<int32>{0, 0, 0});
+    bystander->Stop();
+    bystanderActor->Destroy();
+    ULiberaQualityLibrary::SetLiberaQualityTier(gameTier);
 
     auto* removed = copy->GetOwner();
     TestTrue(TEXT("One matrix is accepted"), FLiberaPreviewWithoutSocket::Receive(*connection, Motion(TConstArrayView<double>(moved, 16))));

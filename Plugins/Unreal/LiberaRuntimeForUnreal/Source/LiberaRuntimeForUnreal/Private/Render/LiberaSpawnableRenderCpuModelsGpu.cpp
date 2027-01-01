@@ -96,7 +96,7 @@ bool FLiberaSpawnableRenderState::FImpl::MakeCpuGpuFrame(const FInstance& instan
         static_cast<float>(projection[2]), static_cast<float>(projection[3]));
     frame.SizeScale = system.DrawScale;
     auto quality = liberafx::HostQualitySnapshot{};
-    ReadLiberaQualitySnapshot(GFrameCounter, quality);
+    ReadLiberaQualitySnapshot(GFrameCounter, quality, Owner.Effect().PreviewQualityTier);
     // The GPU constant is tier + 1, 0 when the game has not provided one (reads High, as on the CPU).
     frame.QualityTier = quality.availability == liberafx::HostQualityAvailability::Unprovided ? 0u
         : static_cast<uint32>(quality.tier) + 1u;

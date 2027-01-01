@@ -255,7 +255,7 @@ namespace LiberaFx.Unity.Editor
         static LiberaFxUnityRenderAssetBinding Bound(Shape wanted) => new LiberaFxUnityRenderAssetBinding
         {
             assetIdentity = wanted.identity, defaultMaterials = new[] { new Material(Shader.Find("Libera/GPU Model Unlit")) },
-            mesh = wanted.shape.EndsWith("cube") ? UnityEngine.Object.Instantiate(Resources.GetBuiltinResource<Mesh>("Cube.fbx")) : wanted.shape == "plane" ? Plane() : Cone(),
+            mesh = wanted.shape.EndsWith("cube") ? UnityEngine.Object.Instantiate(Resources.GetBuiltinResource<Mesh>("Cube.fbx")) : wanted.shape == "plane" ? Plane() : wanted.shape == "painted" ? Painted() : Cone(),
         };
 
         // The model is white without a light, as its default material here.
@@ -275,6 +275,20 @@ namespace LiberaFx.Unity.Editor
             };
             mesh.RecalculateNormals();
             mesh.RecalculateTangents();
+            return mesh;
+        }
+
+        // Two strips of the ground with a vertex colour each.
+        static Mesh Painted()
+        {
+            var corners = new[] { new Vector3(0, 0, -.5f), new Vector3(0, 0, .5f), new Vector3(.4f, 0, .5f), new Vector3(.4f, 0, -.5f) };
+            var mesh = new Mesh
+            {
+                name = "LiberaPainted", vertices = new[] { -.5f, .1f }.SelectMany(left => corners.Select(corner => corner + new Vector3(left, 0, 0))).ToArray(),
+                colors = Enumerable.Repeat(new Color(.25f, 0, 0), 4).Concat(Enumerable.Repeat(new Color(.5f, .25f, .75f), 4)).ToArray(),
+                triangles = new[] { 0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7 }
+            };
+            mesh.RecalculateNormals();
             return mesh;
         }
 

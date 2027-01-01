@@ -90,9 +90,9 @@ void Apply(const UWorld* world, FSceneView& view);
 /// distance). Game thread.
 LIBERARUNTIMEFORUNREAL_API void SetDistanceOverride(double metres);
 LIBERARUNTIMEFORUNREAL_API double DistanceOverride();
-/// The quality tier LOD uses: the game's (or the profile's default) tier, else the project's default tier baked into
+/// The quality tier LOD uses for the effect owner: the one the editor shows it with, the game's (or the profile's default) tier, else the project's default tier baked into
 /// the scope's drawLevels (projectDefault; High when the project keeps it).
-LIBERARUNTIMEFORUNREAL_API uint32 CurrentTier(uint32 projectDefault = liberafx::levels::kLbDefaultQualityTier);
+LIBERARUNTIMEFORUNREAL_API uint32 CurrentTier(const UObject* owner, uint32 projectDefault = liberafx::levels::kLbDefaultQualityTier);
 /// The view key LOD uses for a view (its view state key, else one from the player and stereo index).
 uint64 ViewKey(const FSceneView& view);
 }

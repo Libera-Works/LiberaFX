@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 using UnityEngine;
 
 namespace LiberaFx.Unity
@@ -22,7 +23,8 @@ namespace LiberaFx.Unity
         // From any thread, under it: whether a game runs, its store, the list's block (#589) and the ids that were reported.
         private static readonly object gate = new object();
         private static readonly HashSet<LiberaFxGlobalId> told = new HashSet<LiberaFxGlobalId>();
-        private static bool running, hasList;
+        private static bool running, hasList, listRead;
+        private static int mainThread;
         private static ulong store;
         private static byte[] list;
 
@@ -32,16 +34,36 @@ namespace LiberaFx.Unity
             End();
             Application.quitting -= End;
             Application.quitting += End;
+            mainThread = Thread.CurrentThread.ManagedThreadId;
             lock (gate) running = true;
         }
 
-        // Before any script of a scene runs, as Resources belong to the main thread and the first call may come from another.
+        // Before any script of a scene runs, as Resources belong to the main thread and the first call may come from another. A script that
+        // runs earlier still has had it read by its first call; from another thread it made the globals without the list, which comes now.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void ReadList()
         {
-            var asset = Resources.Load<LiberaFxGlobalsList>("project");
-            lock (gate) list = asset ? asset.Globals : null;
+            ReadListOnce();
+            string error;
+            lock (gate)
+            {
+                if (store == 0 || hasList || list == null) return;
+                hasList = Load(store, list, out error) == NativeResult.Ok;
+                if (hasList) return;
+            }
+            ReportList(error);
         }
+
+        private static void ReadListOnce()
+        {
+            lock (gate)
+                if (!running || listRead) return;
+            var asset = Resources.Load<LiberaFxGlobalsList>("project");
+            lock (gate) (list, listRead) = (asset ? asset.Globals : null, true);
+        }
+
+        private static void ReportList(string error) =>
+            Debug.LogError("LIBERA FX: the globals of project.lfxsettings in Resources cannot be used. Import the file again. " + error);
 
         private static void End()
         {
@@ -50,7 +72,7 @@ namespace LiberaFx.Unity
             {
                 old = store;
                 store = 0;
-                running = hasList = false;
+                running = hasList = listRead = false;
                 list = null;
                 told.Clear();
             }
@@ -66,6 +88,7 @@ namespace LiberaFx.Unity
         {
             string error;
             ulong made;
+            if (Thread.CurrentThread.ManagedThreadId == mainThread) ReadListOnce();
             lock (gate)
             {
                 if (store != 0 || !running) return store;
@@ -77,7 +100,7 @@ namespace LiberaFx.Unity
                 store = made;
                 if (hasList || list == null) return made;
             }
-            Debug.LogError("LIBERA FX: the globals of project.lfxsettings in Resources cannot be used. Import the file again. " + error);
+            ReportList(error);
             return made;
         }
 

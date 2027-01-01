@@ -116,6 +116,7 @@ bool SyncPreviewInstances(FLiberaEditorConnectionState& state, ULiberaSpawnableA
         state.previewCopies.Add(copy);
         copy->bKeepsPreviewReport = true;
         copy->DrawBoxes = target->DrawBoxes;
+        copy->PreviewQualityTier = target->PreviewQualityTier;
         if (copy->SetPackage(package) != ELiberaRuntimeResult::Ok) return false;
         copy->TimeScale = target->TimeScale;
         if (copy->Restart() != ELiberaRuntimeResult::Ok) return false;
@@ -236,10 +237,12 @@ bool FLiberaEditorConnectionState::Create()
     engine.ended = [](void* user) { StateOf(user).EndEffect(true); };
     engine.setInstances = [](void* user, const double* matrices, uint32_t count) -> LiberaResult
         { return StateOf(user).SetInstances(matrices, count); };
-    engine.setQuality = [](void* user, int32_t tier) // #109 editor tier preview: -1 returns to Effects Quality
+    engine.setQuality = [](void* user, int32_t tier) // #109 editor tier preview of these effects alone: -1 returns to the game's
     {
-        SetLiberaQualityOverride(tier);
-        StateOf(user).qualityOverridden = tier >= 0;
+        auto& state = StateOf(user);
+        if (auto* effect = state.target.Get()) effect->PreviewQualityTier = tier;
+        for (const auto& copy : state.previewCopies)
+            if (auto* effect = copy.Get()) effect->PreviewQualityTier = tier;
     };
     engine.setLodDistance = [](void* user, double metres) // #146/#185 editor LOD preview for every view
     {
@@ -326,6 +329,7 @@ void FLiberaEditorConnectionState::EndEffect(bool restorePackage)
     if (auto* effect = target.Get())
     {
         component.RemoveTickPrerequisiteComponent(effect);
+        effect->PreviewQualityTier = -1;
         if (restorePackage && component.PreviewPackage && effect->Package == component.PreviewPackage)
         {
             effect->Stop();
@@ -334,9 +338,8 @@ void FLiberaEditorConnectionState::EndEffect(bool restorePackage)
     }
     component.PreviewPackage = nullptr;
     component.OriginalPackage = nullptr;
-    if (qualityOverridden) SetLiberaQualityOverride(-1);
     if (lodDistanceOverridden) LiberaLodViews::SetDistanceOverride(-1);
-    qualityOverridden = lodDistanceOverridden = false;
+    lodDistanceOverridden = false;
 }
 
 LiberaResult FLiberaEditorConnectionState::AcceptPackage(TConstArrayView<uint8> bytes, bool playing, double rate, double time)

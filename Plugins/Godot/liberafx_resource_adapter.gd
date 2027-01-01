@@ -494,6 +494,18 @@ static func resolve_package_resources(bytes: PackedByteArray) -> Dictionary:
 	return resolved
 
 
+## What the import says about the resources that the package names and the project does not have, a text for each (#647).
+static func missing_resources(source_file: String, bytes: PackedByteArray) -> Array[String]:
+	var texts: Array[String] = []
+	if not ClassDB.class_exists(&"LiberaFxEffect"):
+		return texts
+	for path: String in ClassDB.class_call_static(&"LiberaFxEffect", &"_package_resources", bytes):
+		# A file that is there and has not been imported yet is no fault.
+		if path.begins_with("res://") and not ResourceLoader.exists(path) and not FileAccess.file_exists(path):
+			texts.append("%s needs %s, which does not exist in this project. Restore it, export the effect for this project again, or bind another one in a script." % [source_file, path])
+	return texts
+
+
 ## Binds resolve_package_resources entries on an idle LiberaFxEffect.
 static func bind_resources(player: Node, entries: Dictionary) -> void:
 	for key in entries:

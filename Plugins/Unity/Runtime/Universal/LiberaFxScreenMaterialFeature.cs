@@ -14,6 +14,7 @@ namespace LiberaFx.Unity.Universal
 
         public override void AddRenderPasses(ScriptableRenderer renderer, ref RenderingData renderingData)
         {
+            if (passMaterial) LiberaFxPostProcessValues.HasMaterial(renderingData.cameraData.camera);
             if (module == LiberaFxPostProcessModule.None || LiberaFxPostProcessValues.IsOn(renderingData.cameraData.camera, module))
                 base.AddRenderPasses(renderer, ref renderingData);
         }

@@ -38,9 +38,7 @@ bool FLiberaQualitySnapshotTest::RunTest(const FString&)
 {
     using liberafx::Result;
     const auto previousTier = ULiberaQualityLibrary::GetLiberaQualityTier();
-    const auto previousOverride = GetLiberaQualityOverride();
     const auto previousEffects = Scalability::GetQualityLevels().EffectsQuality;
-    SetLiberaQualityOverride(-1);
 
     ULiberaQualityLibrary::SetLiberaQualityTier(-1);
     auto snapshot = liberafx::HostQualitySnapshot{};
@@ -68,10 +66,8 @@ bool FLiberaQualitySnapshotTest::RunTest(const FString&)
     TestEqual(TEXT("Out of range = not provided"), ULiberaQualityLibrary::GetLiberaQualityTier(), -1);
 
     ULiberaQualityLibrary::SetLiberaQualityTier(2);
-    SetLiberaQualityOverride(4);
-    ReadLiberaQualitySnapshot(75, snapshot);
-    TestEqual(TEXT("Editor preview override wins"), static_cast<int32>(snapshot.tier), 4);
-    SetLiberaQualityOverride(-1);
+    ReadLiberaQualitySnapshot(75, snapshot, 4);
+    TestEqual(TEXT("The tier of an effect in the editor's preview wins"), static_cast<int32>(snapshot.tier), 4);
 
     auto workerSnapshot = liberafx::HostQualitySnapshot{};
     auto worker = Async(EAsyncExecution::Thread, [&] { return ReadLiberaQualitySnapshot(76, workerSnapshot); });
@@ -82,7 +78,6 @@ bool FLiberaQualitySnapshotTest::RunTest(const FString&)
     levels.EffectsQuality = previousEffects;
     Scalability::SetQualityLevels(levels, true);
     ULiberaQualityLibrary::SetLiberaQualityTier(previousTier);
-    SetLiberaQualityOverride(previousOverride);
     return true;
 }
 #endif

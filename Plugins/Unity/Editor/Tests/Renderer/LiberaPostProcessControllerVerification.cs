@@ -32,7 +32,7 @@ namespace LiberaFx.Unity.Editor
         static LiberaFxPostProcessController controller;
         static RenderPipelineAsset previousPipeline;
         static readonly RenderTexture[] targets = new RenderTexture[2]; // URP: the same one twice
-        static int startFrame, warnings;
+        static int startFrame, warnings, unseen;
         static string report = "";
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "post-process-controller-verification.txt");
 
@@ -128,6 +128,7 @@ namespace LiberaFx.Unity.Editor
         static void Heard(string text, string stack, LogType type)
         {
             if (text.Contains("has no Controller for it")) ++warnings;
+            if (text.Contains("has none of the materials that show")) ++unseen;
         }
 
         static LiberaFxEffect Play(string path, Vector3 at = default)
@@ -172,10 +173,13 @@ namespace LiberaFx.Unity.Editor
                 Require(Different(plain, Render("no-controller")) == 0, "Without a Controller no module changes the screen.");
                 Require(warnings == 1, "The log says once what to place (" + warnings + ").");
 
+                controller = new GameObject("controller").AddComponent<LiberaFxPostProcessController>();
+                for (var frame = 0; frame < 2; ++frame)
+                    Require(Different(plain, Render("no-materials")) == 0, "A Controller without the materials changes nothing.");
+                Require(unseen == 1, "The log says once that the materials are missing (" + unseen + ").");
                 foreach (var item in LiberaFxPostProcessSetup.Incomplete()) LiberaFxPostProcessSetup.Add(item);
                 Require(LiberaFxPostProcessSetup.Incomplete().Length == 0, "Every material is there.");
                 if (!Urp) Require(cameras[0].GetComponents<LiberaFxScreenMaterial>().Length == 6 && cameras[0].GetComponents<LiberaFxScreenMaterial>().All(item => item.material), "Six materials on the camera.");
-                controller = new GameObject("controller").AddComponent<LiberaFxPostProcessController>();
                 Show(null);
                 Require(Different(plain, Render("controller-alone")) == 0, "A Controller without an effect changes nothing.");
                 Show(modules);
@@ -285,7 +289,7 @@ namespace LiberaFx.Unity.Editor
                 Require(second.IsSecond && !controller.IsSecond, "A second Controller does nothing.");
                 controller.enabled = second.enabled = false;
                 Require(Different(plain, Render("controller-off")) == 0, "A Controller that is off is none.");
-                Require(warnings == 1, "Still said once.");
+                Require(warnings == 1 && unseen == 1, "Still said once.");
                 File.WriteAllText(ResultPath, report + "PASS: the materials of the engine's own post process show what the effects ask for, as the Controller lets them\n");
                 Finish(null);
             }

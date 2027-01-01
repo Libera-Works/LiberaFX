@@ -355,6 +355,7 @@ internal static partial class PointSetGpuTests
             cpuMesh.Nodes.Single(node => node.Kind.Value == "CpuParticle").Id.ToString("D"));
         // #161: the same CPU particles from the tip of each engine's Z-up (Unreal) or Y-up cone only.
         PointSetEngineMeshTip.Write(directory);
+        PointSetEngineMeshTip.WritePainted(directory);
         // #192: from three copies of the engine's cube, made by a Procedural Model of the Attribute Graph.
         ModelInPlanTests.WriteEngineFixture(directory);
         // #105 Engine Spline: CPU particles spread along the spline each engine sends to slot Rail.

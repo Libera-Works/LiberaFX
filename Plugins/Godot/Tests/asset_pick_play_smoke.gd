@@ -18,6 +18,11 @@ func run() -> void:
 		if not check(GDExtensionManager.load_extension(EXTENSION) == GDExtensionManager.LOAD_STATUS_OK,
 				"Extension library loaded"):
 			return
+	# A project without it: the import names what is missing (the others say it in the same words).
+	var without: Variant = load("res://liberafx_resource_adapter.gd").call("missing_resources", PACKAGE_PATH, FileAccess.get_file_as_bytes(PACKAGE_PATH))
+	if not check(without is Array and without.size() == 1 and without[0].contains(PACKAGE_PATH + " needs " + MESH_PATH + ", which does not exist in this project."),
+			"The import says that the picked mesh is missing: %s" % [without]):
+		return
 	# The game project holds the mesh the editor picked.
 	if not check(ResourceSaver.save(BoxMesh.new(), MESH_PATH) == OK, "Save the picked mesh"):
 		return
@@ -33,6 +38,8 @@ func run() -> void:
 	package.set("package_bytes", bytes)
 	package.set("source_file", PACKAGE_PATH)
 	package.set("auto_resolved_resources", load("res://liberafx_resource_adapter.gd").resolve_package_resources(bytes))
+	if not check(load("res://liberafx_resource_adapter.gd").call("missing_resources", PACKAGE_PATH, bytes).is_empty(), "Nothing is missing now"):
+		return
 	var resolved: Dictionary = package.get("auto_resolved_resources")
 	if not check(resolved.has(MESH_PATH) and resolved[MESH_PATH] is Mesh,
 			"The import found the picked mesh: %s" % [resolved.keys()]):

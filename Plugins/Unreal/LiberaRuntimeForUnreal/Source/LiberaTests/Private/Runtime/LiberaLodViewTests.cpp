@@ -196,7 +196,7 @@ bool FLiberaLodViewTest::RunTest(const FString&)
     effect->RegisterComponent();
     if (!TestEqual(*FString::Printf(TEXT("Play: %s"), *effect->LastError), effect->Play(), ELiberaRuntimeResult::Ok)) return false;
     tick(3);
-    TestEqual(TEXT("The game tier reaches LOD"), LiberaLodViews::CurrentTier(), 2u);
+    TestEqual(TEXT("The game tier reaches LOD"), LiberaLodViews::CurrentTier(effect), 2u);
 
     if (GUsingNullRHI || !FParse::Param(FCommandLine::Get(), TEXT("LiberaDrawOrderPixels")))
     {

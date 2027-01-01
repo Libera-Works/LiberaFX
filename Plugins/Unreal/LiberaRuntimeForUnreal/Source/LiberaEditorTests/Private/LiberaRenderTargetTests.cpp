@@ -181,13 +181,20 @@ void TestProjectAsset(FAutomationTestBase& test)
     auto* settings = GetMutableDefault<ULiberaRenderTargetSettings>();
     const auto before = settings->ProjectAsset;
     const auto slots = GetLiberaRenderTargetSlots();
+    // A level that is open already, as in the editor when the list changes.
+    auto init = UWorld::InitializationValues().AllowAudioPlayback(false).CreatePhysicsScene(false).CreateNavigation(false).CreateAISystem(false);
+    auto* world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
+    auto* targets = ULiberaRenderTargetSubsystem::Find(world);
     ON_SCOPE_EXIT
     {
+        LiberaTestWorld::Destroy(world);
         settings->ProjectAsset = before;
         SetLiberaRenderTargetSlots(slots);
         IFileManager::Get().Delete(*file);
     };
     const auto only = [](const TCHAR* name) { return GetLiberaRenderTargetSlots().Num() == 1 && GetLiberaRenderTargetSlots()[0].Name == name; };
+    if (!test.TestNotNull(TEXT("The level has slots"), targets)) return;
+    const auto bound = [&](const TCHAR* name) { return targets->IsRenderTargetBound(name); };
     auto* factory = NewObject<ULiberaProjectFactory>();
     auto cancelled = false;
     test.TestTrue(TEXT("Write project settings"), write(TEXT("First")));
@@ -197,9 +204,15 @@ void TestProjectAsset(FAutomationTestBase& test)
     settings->ProjectAsset = asset;
     ReloadLiberaRenderTargetSlots();
     test.TestTrue(TEXT("The slots are those of the asset"), only(TEXT("First")));
+    test.TestTrue(TEXT("A level that is open draws into them"), bound(TEXT("First")) && !bound(TEXT("Distortion")));
     test.TestTrue(TEXT("Write them again"), write(TEXT("Second")));
     test.TestTrue(TEXT("The asset is reimported"), factory->Reimport(asset) == EReimportResult::Succeeded);
     test.TestTrue(TEXT("The slots follow it"), only(TEXT("Second")));
+    test.TestTrue(TEXT("and the level, too"), bound(TEXT("Second")) && !bound(TEXT("First")));
+    test.TestTrue(TEXT("The game takes a slot for itself"), targets->RegisterRenderTargetFormat(TEXT("Second"), ELiberaRenderTargetFormat::RGBA8, .5f));
+    targets->UnregisterRenderTarget(TEXT("Second"));
+    ReloadLiberaRenderTargetSlots();
+    test.TestFalse(TEXT("A slot that the game has given up stays so"), bound(TEXT("Second")));
     asset->ClearFlags(RF_Public | RF_Standalone);
     asset->MarkAsGarbage();
 
@@ -215,7 +228,7 @@ void TestProjectAsset(FAutomationTestBase& test)
     settings->ProjectAsset = TSoftObjectPtr<ULiberaProjectAsset>(FSoftObjectPath(TEXT("/Game/NoLiberaProject.NoLiberaProject")));
     CookLiberaProjectAsset(rules);
     ReloadLiberaRenderTargetSlots();
-    test.TestTrue(TEXT("An asset that is gone gives no slot"), rules.Num() == 1 && GetLiberaRenderTargetSlots().IsEmpty());
+    test.TestTrue(TEXT("Without its asset a project has the default slot, as in Unity and Godot"), rules.Num() == 1 && only(TEXT("Distortion")) && bound(TEXT("Distortion")));
 }
 }
 
