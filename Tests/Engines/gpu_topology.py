@@ -68,7 +68,7 @@ def neighbors(places: list[tuple]) -> set[tuple[int, int]]:
 
 
 def shortest_paths(places: list[tuple]) -> set[tuple[int, int]]:
-    """The links over which the first particle reaches every other one on the shortest way."""
+    """The links over which the oldest particle reaches every other one on the shortest way. After 30 steps none has died: the oldest is the first."""
     ways = [[] for _ in places]
     for a, b in neighbors(places):
         length = distance(places[a], places[b])
