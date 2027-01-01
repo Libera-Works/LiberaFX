@@ -52,7 +52,7 @@
 
 ## Numbers of a Field during play
 
-- Every number of a Field card that is a pin (`libera_node_describe` lists them: `radius`, `strength`, `delay`, `growth`, `offset` …) takes a wire
+- Every number of a Field card that is a pin (`libera_graph_describe_node_ports` lists them: `radius`, `strength`, `delay`, `growth`, `offset` …) takes a wire
   or a formula in the Field graph, like a pin anywhere else. Value nodes (maths, Effect Age, `InputProperty`) go into the
   Field graph itself; signals and particle values do not.
 - A value of the graph around is read by name: a `NamedRerouteDeclaration` there, a `NamedRerouteUsage` with the same
