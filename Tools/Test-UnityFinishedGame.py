@@ -1,13 +1,14 @@
 """Builds a small Unity game as one ships it, starts it, and checks that every effect in it is seen.
 
   python Tools/Test-UnityFinishedGame.py --unity-exe <Unity.exe> --converter <LiberaFxConverter.exe> --output G:/ug
-      (--plugin <works.libera.liberafx of a release> | --library <liberafx_native.dll>) [--games builtin-mono,builtin-il2cpp,urp-il2cpp,urpalone-il2cpp]
+      (--plugin <works.libera.liberafx of a release> | --library <liberafx_native.dll>) [--games shaders,builtin-mono,builtin-il2cpp,urp-il2cpp,urpalone-il2cpp]
 
 A new project gets the plugin as a user installs it, a scene with one effect for each kind of renderer (Tools/FinishedGame/shots.json)
 and a player without Development Build: Mono, or IL2CPP with Managed Stripping Level High. Each game runs with every graphics API that
 the build has and must end with 0. Its pictures are compared with the scene in the editor's Play mode. Pictures and logs: <output>/pictures, <output>/logs;
 <output>/pictures/<pipeline>.png shows all of them. For the release checklist, not for every landing: about 20 minutes for each
-pipeline. Run it below Invoke-WithEngineLock.py --engine unity."""
+pipeline. shaders is no game: a project with URP and HDRP, in which every part of every shader of the plugin must compile.
+Run it below Invoke-WithEngineLock.py --engine unity."""
 import argparse
 import json
 import re
@@ -21,7 +22,8 @@ from liberatools.packaging import PackagingFailed
 
 # urpalone (#606): the game uses effects and nothing else of ours, no Renderer Feature and no Controller. Nothing in it names our URP assembly,
 # so what registers itself there is in the game only when the linker is told to keep it.
-GAMES = ('builtin-mono', 'builtin-il2cpp', 'urp-mono', 'urp-il2cpp', 'urpalone-mono', 'urpalone-il2cpp')
+HDRP = 'com.unity.render-pipelines.high-definition'
+GAMES = ('shaders', 'builtin-mono', 'builtin-il2cpp', 'urp-mono', 'urp-il2cpp', 'urpalone-mono', 'urpalone-il2cpp')
 MISSING = re.compile(r'.*(DllNotFound|EntryPointNotFound|MissingMethod|TypeLoadException|not supported on this GPU|Shader .*(not found|missing)|script.*is missing).*', re.IGNORECASE)
 
 SHADERS = '^Warning: Shader warning in'   # the editor says these when it compiles a shader
@@ -42,7 +44,8 @@ class Project:
         there = unity_project.editor_data(editor) / 'Resources/PackageManager/BuiltInPackages'
         packages = {folder.name: '1.0.0' for folder in there.glob('com.unity.modules.*') if folder.is_dir() and folder.name not in ('com.unity.modules.nvidia', 'com.unity.modules.amd')}
         if self.pipeline != 'builtin':
-            packages[unity_project.URP] = unity_project.read_json(there / unity_project.URP / 'package.json')['version']
+            for name in (unity_project.URP, *((HDRP,) if self.pipeline == 'shaders' else ())):
+                packages[name] = unity_project.read_json(there / name / 'package.json')['version']
         for name in ('Assets/Effects', 'Assets/Editor', 'Packages', 'ProjectSettings'):
             (self.folder / name).mkdir(parents=True)
         unity_project.write_json(self.folder / 'Packages/manifest.json', {'dependencies': packages})
@@ -129,7 +132,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--unity-exe', type=files.full_path, required=True)
     finished_game.arguments(parser, 'Unity', processes.library_name('liberafx_native'))
-    parser.add_argument('--games', default='builtin-mono,builtin-il2cpp,urp-il2cpp,urpalone-il2cpp', help=f"of {', '.join(GAMES)}")
+    parser.add_argument('--games', default='shaders,builtin-mono,builtin-il2cpp,urp-il2cpp,urpalone-il2cpp', help=f"of {', '.join(GAMES)}")
     parser.add_argument('--keep-project', action='store_true', help='go on with the project of an earlier run (the plugin in it stays as it is)')
     parser.add_argument('--runtime-only', action='store_true', help=finished_game.RUNTIME_ONLY)
     options = parser.parse_args()
@@ -145,6 +148,9 @@ def main() -> int:
             project = Project(options, pipeline)
             try:
                 project.sources() if options.keep_project and project.folder.is_dir() else project.make()
+                if pipeline == 'shaders':
+                    project.editor('CompileShaders', pipeline, 60, ('-nographics',))
+                    continue
                 good &= project.reference()
                 if options.runtime_only:
                     project.runtime_alone()
