@@ -8,7 +8,7 @@
 #include "LiberaNativeRenderPrimitives.h"
 #include "LiberaProceduralMaterial.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectPlay.h"
 #include "LiberaGpuEffectRuntime.h"
 #include "UObject/UObjectHash.h"
 #include "SceneViewExtension.h"

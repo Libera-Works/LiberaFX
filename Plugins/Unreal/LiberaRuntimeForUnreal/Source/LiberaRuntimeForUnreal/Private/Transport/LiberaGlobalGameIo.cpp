@@ -11,7 +11,7 @@
 #include "LiberaSharedEffectWorld.h"
 #include "LiberaStage.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectPlay.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/ScopeLock.h"
 #include "Render/LiberaRenderTargets.h"

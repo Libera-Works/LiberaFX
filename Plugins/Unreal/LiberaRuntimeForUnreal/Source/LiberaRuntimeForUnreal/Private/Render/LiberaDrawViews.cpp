@@ -9,7 +9,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Gpu/LiberaGpuEffectRuntime.h"
 #include "LiberaLodViews.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectPlay.h"
 #include "Render/LiberaCameraProjection.h"
 #include "Render/LiberaRenderViewTokens.h"
 #include "SceneView.h"

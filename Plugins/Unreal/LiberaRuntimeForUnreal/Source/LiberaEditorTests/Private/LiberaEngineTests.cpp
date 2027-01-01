@@ -18,7 +18,7 @@
 #include "LiberaGpuVerification.h"
 #include "LiberaSpawnableAsset.h"
 #include "Components/LiberaEffectComponent.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectPlay.h"
 #include "Components/LiberaFieldComponents.h"
 #include "Components/LiberaPointSourceComponent.h"
 #include "Components/LiberaRenderViewsComponent.h"

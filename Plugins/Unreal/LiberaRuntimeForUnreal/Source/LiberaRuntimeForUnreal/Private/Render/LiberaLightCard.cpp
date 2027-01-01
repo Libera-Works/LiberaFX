@@ -1,5 +1,5 @@
 #include "LiberaLightCard.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectPlay.h"
 #include "Engine/World.h"
 #include "SceneInterface.h"
 

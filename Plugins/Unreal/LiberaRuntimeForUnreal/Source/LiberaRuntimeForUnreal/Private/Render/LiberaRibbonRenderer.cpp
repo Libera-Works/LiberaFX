@@ -2,7 +2,7 @@
 #include <array>
 #include "LiberaNativeRenderPrimitives.h"
 #include "LiberaMaterialLodFade.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectPlay.h"
 #include "Components/SceneComponent.h"
 #include "liberafx/engine/Particles/LbCpuParticles.h"
 #include "liberafx/engine/Renderer/LbRibbonHostUpdate.h"

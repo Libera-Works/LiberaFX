@@ -1,7 +1,7 @@
 #include "LiberaEngineLights.h"
 #include "LiberaNativeRenderPrimitives.h"
 #include "LiberaNativeRenderPrimitivesShared.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectPlay.h"
 
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"

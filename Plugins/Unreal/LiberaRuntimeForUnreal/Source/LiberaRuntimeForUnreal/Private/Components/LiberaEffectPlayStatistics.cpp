@@ -4,7 +4,7 @@
 // ("stat LiberaFX"). GPU time is engine-wide ("stat gpu": LiberaFX GPU Simulate, Render Graph, Fluid 3D); per effect
 // GPU time is not measured (limit gpu-time-per-effect).
 #include "Transport/LiberaSharedEffectWorld.h"
-#include "LiberaSpawnableComponentPrivate.h"
+#include "LiberaEffectPlayPrivate.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaEditorServices.h"
 #include "Render/LiberaSharedMaterials.h"

@@ -1,7 +1,7 @@
 #include "LiberaGameApiScene.h"
 #if WITH_DEV_AUTOMATION_TESTS
 #include "LiberaName.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectPlay.h"
 #include "Misc/ScopeExit.h"
 #include "Serialization/MemoryReader.h"
 #include "Serialization/MemoryWriter.h"

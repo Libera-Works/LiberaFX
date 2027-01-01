@@ -1,6 +1,6 @@
 #include "LiberaShippedMaterials.h"
 
-#include "Components/LiberaSpawnableComponent.h"
+#include "Components/LiberaEffectPlay.h"
 #include "HAL/FileManager.h"
 #include "LiberaMaterialGraph.h"
 #include "LiberaProceduralMaterial.h"

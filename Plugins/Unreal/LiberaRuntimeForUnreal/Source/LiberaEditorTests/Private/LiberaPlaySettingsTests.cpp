@@ -1,7 +1,7 @@
 #include "LiberaGameApiScene.h"
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
-#include "Components/LiberaSpawnableComponentPrivate.h"
+#include "Components/LiberaEffectPlayPrivate.h"
 #include "Engine/Engine.h"
 #include "LiberaGameTagsLibrary.h"
 #include "LiberaTestSkip.h"

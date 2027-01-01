@@ -1,6 +1,6 @@
 // ULiberaSpawnableComponent (private): shared includes, frame-input helpers and the execution
-// debugger state. Methods: LiberaSpawnableComponent.cpp (lifecycle, playback, frames, events),
-// LiberaSpawnableComponentControl.cpp, LiberaSpawnableComponentInspection.cpp.
+// debugger state. Methods: LiberaEffectPlay.cpp (lifecycle, playback, frames, events),
+// LiberaEffectPlayControl.cpp, LiberaEffectPlayInspection.cpp.
 #pragma once
 #include "LiberaEffectComponent.h"
 #include "Render/LiberaCameraProjection.h"

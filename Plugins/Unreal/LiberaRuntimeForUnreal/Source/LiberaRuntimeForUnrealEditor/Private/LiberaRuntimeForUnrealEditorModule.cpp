@@ -1,6 +1,6 @@
 #include "Modules/ModuleManager.h"
 #include "LiberaShippedMaterials.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectPlay.h"
 #include "Misc/CoreDelegates.h"
 #include "AssetToolsModule.h"
 #include "LiberaAssetTypeActions.h"

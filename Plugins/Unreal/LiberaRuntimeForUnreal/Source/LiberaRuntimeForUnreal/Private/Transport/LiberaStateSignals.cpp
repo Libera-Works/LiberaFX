@@ -2,7 +2,7 @@
 #include "LiberaGlobalGameIo.h"
 
 #include "Components/LiberaGameThread.h"
-#include "Components/LiberaSpawnableComponentPrivate.h"
+#include "Components/LiberaEffectPlayPrivate.h"
 #include "Engine/GameInstance.h"
 #include "LiberaEffectComponent.h"
 #include "Transport/LiberaSharedEffectWorld.h"

@@ -1,5 +1,5 @@
 #include "LiberaEffectComponent.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectPlay.h"
 #include "LiberaSpawnableRenderState.h"
 
 bool ULiberaSpawnableComponent::IsPreviewDebugDrawSuppressed() const { return Effect().bSuppressPreviewDebugDraw; }

@@ -1,9 +1,9 @@
 // #290 (docs/design/game-api.md §2.2, §2.3): the state of an effect and the calls that change it: play, restart, pause,
-// stop, and waiting for a soft Point Set library to be bound or loaded. CreateHost is in LiberaSpawnableComponent.cpp.
+// stop, and waiting for a soft Point Set library to be bound or loaded. CreateHost is in LiberaEffectPlay.cpp.
 #include "Transport/LiberaSharedEffectWorld.h"
 #include "Transport/LiberaStage.h"
-#include "LiberaSpawnableComponent.h"
-#include "LiberaSpawnableComponentPrivate.h"
+#include "LiberaEffectPlay.h"
+#include "LiberaEffectPlayPrivate.h"
 #include "Engine/AssetManager.h"
 #include "Engine/StreamableManager.h"
 #include "LiberaLibraryAsset.h"

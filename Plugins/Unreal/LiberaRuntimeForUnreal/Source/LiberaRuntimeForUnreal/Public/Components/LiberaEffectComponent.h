@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 #include "Components/SceneComponent.h"
 #include "LiberaRuntimeTypes.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectPlay.h"
 #include <cstddef>
 
 #include "LiberaEffectComponent.generated.h"

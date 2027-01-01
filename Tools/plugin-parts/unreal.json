@@ -142,11 +142,11 @@
     "LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaEffectComponentGameIo.cpp": {
       "::BakePointSetMeshes(": "button"
     },
-    "LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaSpawnableComponent.cpp": {
+    "LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaEffectPlay.cpp": {
       "LocalDebuggerInvitation": "saved",
       "OnPreRecreateScene": "event"
     },
-    "LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaSpawnableComponentPointSets.cpp": {
+    "LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaEffectPlayPointSets.cpp": {
       "::BakePointSetMeshes(": "button"
     },
     "LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/LiberaEditorServices.cpp": {
@@ -186,7 +186,7 @@
       "LocalDebuggerInvitation": "saved",
       "PostEditChangeProperty(": "called"
     },
-    "LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Components/LiberaSpawnableComponent.h": {
+    "LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaEffectPlay.h": {
       "BakePointSetMeshes(": "button",
       "LocalDebuggerInvitation": "saved"
     },

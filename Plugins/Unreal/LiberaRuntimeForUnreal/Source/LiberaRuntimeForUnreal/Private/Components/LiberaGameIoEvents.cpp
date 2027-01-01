@@ -5,7 +5,7 @@
 #include "LiberaEffectComponent.h"
 #include "LiberaGlobalGameIo.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponentPrivate.h"
+#include "LiberaEffectPlayPrivate.h"
 #include "Transport/LiberaStage.h"
 
 auto ULiberaSpawnableComponent::GetEventProperty(const FLiberaGameIoEvent& event, const FString& name,

@@ -3,7 +3,7 @@
 // applies one operation to each (SpawnableHost::applyGameTagOperation); a Stop that killed an instance releases the
 // component's host, render data and GPU buffers at once.
 #include "Components/LiberaEffectComponent.h"
-#include "Components/LiberaSpawnableComponent.h"
+#include "Components/LiberaEffectPlay.h"
 #include "LiberaGameTagsLibrary.h"
 #include "Transport/LiberaSharedEffectWorld.h"
 #include "Engine/Engine.h"

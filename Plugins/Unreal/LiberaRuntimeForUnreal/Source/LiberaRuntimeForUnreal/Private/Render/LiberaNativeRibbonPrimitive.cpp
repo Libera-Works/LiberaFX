@@ -11,7 +11,7 @@
 #include "LiberaDrawViews.h"
 #include "LiberaMaterialLodFade.h"
 
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectPlay.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"

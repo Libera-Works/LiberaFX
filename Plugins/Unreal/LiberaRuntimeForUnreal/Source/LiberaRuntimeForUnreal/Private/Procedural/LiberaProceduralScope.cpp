@@ -9,7 +9,7 @@
 #include "LiberaProceduralGpu.h"
 #include "LiberaGraphics.h"
 #include "LiberaNativeRenderPrimitives.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectPlay.h"
 #include "GameFramework/Actor.h"
 #include "Engine/World.h"
 #include "Engine/Texture2D.h"

@@ -1,4 +1,4 @@
-#include "Components/LiberaSpawnableComponent.h"
+#include "Components/LiberaEffectPlay.h"
 #include "Components/LiberaHostAccess.h"
 #include "Transport/LiberaSharedEffectWorld.h"
 

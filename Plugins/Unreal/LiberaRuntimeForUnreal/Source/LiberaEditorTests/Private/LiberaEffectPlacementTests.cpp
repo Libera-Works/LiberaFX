@@ -3,7 +3,7 @@
 #include "LiberaEffectActor.h"
 #include "LiberaTestWorld.h"
 #include "LiberaEffectComponent.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectPlay.h"
 #include "LiberaEffectActorFactory.h"
 #include "Components/LiberaFieldComponents.h"
 #include "LiberaSpawnableAsset.h"

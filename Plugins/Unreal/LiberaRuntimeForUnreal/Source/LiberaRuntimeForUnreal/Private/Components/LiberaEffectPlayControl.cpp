@@ -1,8 +1,8 @@
 // Game-facing control: signals, game and node properties, owner matrix, time scale, instance targets and values.
 #include "Transport/LiberaSharedEffectWorld.h"
 #include "Transport/LiberaStage.h"
-#include "LiberaSpawnableComponent.h"
-#include "LiberaSpawnableComponentPrivate.h"
+#include "LiberaEffectPlay.h"
+#include "LiberaEffectPlayPrivate.h"
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
 
 auto ULiberaSpawnableComponent::DispatchSignal(FGuid nodeId) -> ELiberaRuntimeResult

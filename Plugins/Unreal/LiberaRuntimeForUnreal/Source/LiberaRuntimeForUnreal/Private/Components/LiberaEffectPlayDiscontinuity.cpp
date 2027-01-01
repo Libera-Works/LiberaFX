@@ -3,7 +3,7 @@
 // camera cuts, the Owner Matrix, and the reserved __LFX_DISCONTINUITY (1 on the frame of a report, else 0), _KIND,
 // _PREVIOUS and _NEXT properties. Detected kinds: -1 re-attached, -2 teleport, -3 camera cut.
 #include "Transport/LiberaSharedEffectWorld.h"
-#include "LiberaSpawnableComponentPrivate.h"
+#include "LiberaEffectPlayPrivate.h"
 
 #include "Components/SceneComponent.h"
 #include "GameFramework/Actor.h"

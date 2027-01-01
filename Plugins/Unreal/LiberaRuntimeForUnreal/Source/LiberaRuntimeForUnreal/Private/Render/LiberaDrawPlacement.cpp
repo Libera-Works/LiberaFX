@@ -3,7 +3,7 @@
 
 #include "Components/SceneComponent.h"
 #include "GameFramework/Actor.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectPlay.h"
 #include "Render/LiberaRenderTargets.h"
 #include "LiberaDrawViews.h"
 #include "LiberaRenderCamera.h"

@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectPlay.h"
 #include "LiberaLiveGameEndpointComponent.generated.h"
 
 class FLiberaLiveGameSession;

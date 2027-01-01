@@ -4,7 +4,7 @@
 
 #include "Engine/World.h"
 #include "LiberaEffectActor.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectPlay.h"
 
 auto ULiberaEffectComponent::Start() -> ELiberaRuntimeResult
 {

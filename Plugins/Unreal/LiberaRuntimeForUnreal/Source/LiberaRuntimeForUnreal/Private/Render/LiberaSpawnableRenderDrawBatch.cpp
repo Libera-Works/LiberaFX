@@ -2,7 +2,7 @@
 // world's draw batches: one primitive and one run of the GPU chain per batch key. Each keeps its bounds, anchor and visibility as
 // member data.
 #include "LiberaSpawnableRenderStateImpl.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectPlay.h"
 #include "Render/LiberaCpuSpriteBatches.h"
 #include "Render/LiberaDrawViews.h"
 #include "Render/LiberaInstanceParameters.h"

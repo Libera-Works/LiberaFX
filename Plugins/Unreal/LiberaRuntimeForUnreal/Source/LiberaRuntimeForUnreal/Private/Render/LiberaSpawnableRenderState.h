@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Components/LiberaSpawnableComponent.h"
+#include "Components/LiberaEffectPlay.h"
 #include "PrimitiveComponentId.h"
 #include "liberafx/engine/Host/LbEffectPlan.h"
 #include "liberafx/engine/Renderer/LbCpuSpritePrepare.h"

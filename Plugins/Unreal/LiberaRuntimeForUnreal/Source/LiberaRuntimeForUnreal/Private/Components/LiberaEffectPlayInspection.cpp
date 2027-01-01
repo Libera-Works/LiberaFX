@@ -1,7 +1,7 @@
 // Inspection: the one way to the host (AccessHost), what games read of an effect, and render statistics.
 #include "Transport/LiberaSharedEffectWorld.h"
-#include "LiberaSpawnableComponent.h"
-#include "LiberaSpawnableComponentPrivate.h"
+#include "LiberaEffectPlay.h"
+#include "LiberaEffectPlayPrivate.h"
 
 FLiberaHostAccess ULiberaSpawnableComponent::AccessHost(FGuid containerId, int64 instanceId) const
 {

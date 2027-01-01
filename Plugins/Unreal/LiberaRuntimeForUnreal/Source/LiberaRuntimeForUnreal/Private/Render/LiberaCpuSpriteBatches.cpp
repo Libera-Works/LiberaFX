@@ -1,7 +1,7 @@
 #include "LiberaCpuSpriteBatches.h"
 #include "LiberaSpawnableRenderStateImpl.h"
 #include "LiberaNativeRenderPrimitives.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectPlay.h"
 #include "Procedural/LiberaSpriteMaterials.h"
 #include "Gpu/LiberaGpuCpuSprites.h"
 #include "Engine/StaticMesh.h"
