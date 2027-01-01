@@ -172,7 +172,7 @@ the view is evaluated again.
   one of them). Names are case-sensitive; separators in a list are `,` `;` and white space.
 - A camera's views are its tags plus every view an effect maps it to (`SetCameraView`).
 - A scope (effect root or Spawnable Group) draws only into cameras that draw its `renderView`. A view no camera draws
-  is drawn nowhere and logged once (after about 300 frames / 5 s without a camera).
+  is drawn nowhere and logged once (after 5 s without a camera).
 - The scope's view-dependent parts (Render Graph `Render View` rows and projection, ribbon Camera facing, Camera
   Wrap, Camera bounds) evaluate for the camera that draws its view: for `Game` the effect's Game camera, for another
   view the camera mapped to it, else the first tagged camera.
