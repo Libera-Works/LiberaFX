@@ -68,6 +68,7 @@ namespace LiberaFx.Unity
         internal LiberaFxVertexAnimation Movement { get; private set; }
         private readonly List<LiberaFxProceduralResource> dependencies = new List<LiberaFxProceduralResource>();
         private readonly Texture[] fragmentTextures = new Texture[LiberaProceduralNative.MaxMaterialTextures];
+        private int projectPictures; // #647: the slots with an Engine Texture, whose V is 0 at the bottom
         private readonly ulong[] dependencyRevisions = new ulong[LiberaProceduralNative.MaxMaterialTextures];
         private IntPtr adapter;
         private UploadVertex[] uploadVertices;
@@ -212,6 +213,7 @@ namespace LiberaFx.Unity
                 if (model || !resources.TryGetValue(producer, out var source) || source.model)
                     throw new InvalidOperationException("Invalid procedural texture reference.");
                 fragmentTextures[slot] = source.texture;
+                if (source.definition.kind == "EngineTexture") projectPictures |= 1 << slot;
                 dependencies.Add(source); ++source.leases;
             }
             connected = true;
@@ -282,7 +284,7 @@ namespace LiberaFx.Unity
             UsePixelProgramId = Shader.PropertyToID("_UsePixelProgram"), EmissionId = Shader.PropertyToID("_Emission");
         private static readonly int RowsId = Shader.PropertyToID("_Rows"),
             StepCountId = Shader.PropertyToID("_StepCount"), ResultInputId = Shader.PropertyToID("_ResultInput"),
-            LocalTimeId = Shader.PropertyToID("_LocalTime");
+            LocalTimeId = Shader.PropertyToID("_LocalTime"), ProjectPicturesId = Shader.PropertyToID("_LiberaProjectPictures");
         private static readonly int[] TextureIds = Enumerable.Range(0, LiberaProceduralNative.MaxMaterialTextures)
             .Select(slot => Shader.PropertyToID("_Texture_" + slot)).ToArray();
         /// <summary>#265 draw batching: what BindFragment puts in a draw's property block (the pixel program with this frame's
@@ -335,6 +337,7 @@ namespace LiberaFx.Unity
             block.SetFloat(LocalTimeId, FragmentTime);
             block.SetFloat(EmissionId, definition.emission);
             block.SetFloat(MetresPerUnitId, metresPerUnit);
+            block.SetInteger(ProjectPicturesId, projectPictures);
             for (var slot = 0; slot < fragmentTextures.Length; ++slot)
                 block.SetTexture(TextureIds[slot], fragmentTextures[slot] ? fragmentTextures[slot] : Texture2D.whiteTexture);
         }

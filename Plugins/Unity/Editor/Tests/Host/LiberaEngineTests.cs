@@ -30,7 +30,7 @@ namespace LiberaFx.Unity.Editor
         [Serializable] class Scene { public string name, wrong, only; public View view, beside; public string[] shared; public Effect[] effects; public Step[] steps; }
         [Serializable] class View { public float metres, fov; public float[] eye, at, up; public bool ground, white; public int size; public float[] sun; public string shows; }
         [Serializable] class Effect { public string effect, interpolate, compute, profile, whenFinished; public bool manualRoot, plays, fluids, depth, orthographic; public string[] published, topologies, colored; public Picture[] textures; public Shape[] meshes; public Knot[] spline; public Group[] instances; public float[] position, about, scale; public float turn; public string[] values; public ParticleSystem[] cpu, gpu, nodes; }
-        [Serializable] class Picture { public string identity, rows; public bool mips; public int width; public float[] texels; }
+        [Serializable] class Picture { public string identity, rows; public bool mips, painted; public int width; public float[] texels; }
         [Serializable] class Shape { public string identity, shape; }
         [Serializable] class Knot { public float[] point, before, after; }
         [Serializable] class Group { public string role, node; public string[] values; }
@@ -346,7 +346,9 @@ namespace LiberaFx.Unity.Editor
             var texels = Enumerable.Range(0, picture.texels.Length / 4).Select(index => new Color(picture.texels[index * 4], picture.texels[index * 4 + 1], picture.texels[index * 4 + 2], picture.texels[index * 4 + 3])).ToArray();
             texture.SetPixels(picture.rows == "v0" ? texels : Enumerable.Range(0, texture.height).Reverse().SelectMany(row => texels.Skip(row * picture.width).Take(picture.width)).ToArray());
             texture.Apply(picture.mips);
-            return new LiberaFxUnityRenderAssetBinding { assetIdentity = picture.identity, texture = texture, defaultMaterials = new[] { new Material(Shader.Find("Hidden/LiberaFx/Verification/VertexColor")) } };
+            RenderTexture target = null;
+            if (picture.painted) Graphics.Blit(texture, target = new RenderTexture(texture.width, texture.height, 0, RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear));
+            return new LiberaFxUnityRenderAssetBinding { assetIdentity = picture.identity, texture = target ? target : (Texture)texture, defaultMaterials = new[] { new Material(Shader.Find("Hidden/LiberaFx/Verification/VertexColor")) } };
         }
 
         /// <summary>The spline of this owner, which gets one if it has none.</summary>

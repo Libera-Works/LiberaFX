@@ -70,7 +70,7 @@
   "Messages.OuterWiresRemoved": "ピンがなくなったため、このグラフの外の線も外れました：{0}。元に戻すと、線も戻ります。",
   "Messages.HiddenGraphRemoved": "{0} が失われるため、編集を中止しました。",
   "Messages.HiddenGraphChanged": "この画面にない {0} が変わるため、編集を中止しました。",
-  "Messages.MaterialTextureUnwired": "{0} はテクスチャ {1} を読みますが、ピン「Texture {1}」に何もつながっていません。Procedural Texture か Engine Texture をつなぐか、中の Texture Sample を消してください。",
+  "Messages.MaterialTextureUnwired": "{0} はテクスチャ {1} を読みますが、ピン「Texture {1}」に何もつながっていません。Procedural Texture か「[[Editor.Node.EngineTexture]]」をつなぐか、中の Texture Sample を消してください。",
   "Messages.PendingConnectionDeleted": "接続元のノードが削除されたため、保留中の接続をキャンセルしました。",
   "Messages.UnknownEnumValue": "不明（{0}）",
   "Messages.EnterValidNumber": "有効な数値を入力してください。",

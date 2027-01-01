@@ -2066,6 +2066,7 @@ CPU/GPU sprite renderers, sprite editor/composition, atlas and flipbook (cur/nex
 | `split_screen` | **not asked yet**: the work for two cameras beside one | `LiberaSplitScreenVerification.Run` | **not asked yet**: the work for two cameras beside one | by hand: it counts the work and reads the buffers of each engine; the picture is the same |
 | `lit_sprites` | `lit_sprite_smoke` | `LiberaLitSpriteVerification.Run` | `Libera.Render.LitSprites` | by hand: the materials of the project are written in the language of each engine |
 | `sprite_sheets` (smoke) | the same test | the same test | the same test | [Tests/Engines/sprite_sheets.py](../../Tests/Engines/sprite_sheets.py) |
+| `engine_texture` | the same test | the same test | the same test | [Tests/Engines/engine_texture.py](../../Tests/Engines/engine_texture.py) |
 | `sprite_mips` | the same test | the same test | the same test | [Tests/Engines/sprite_mips.py](../../Tests/Engines/sprite_mips.py) |
 
 Also asks: `bone_attach`, `units`, `cpu_render_submission`, `frame_snapshots`, `many_renderers`

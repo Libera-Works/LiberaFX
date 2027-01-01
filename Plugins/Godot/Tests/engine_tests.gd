@@ -140,7 +140,18 @@ func play(scene: Dictionary, fixtures: String, record: Dictionary) -> String:
 				image.set_pixel(index % width, index / width, texel.linear_to_srgb() if RenderingServer.get_current_rendering_method() == "gl_compatibility" else texel)
 			if texture["mips"]:
 				image.generate_mipmaps()
-			player.set_texture_binding(texture["identity"], ImageTexture.create_from_image(image))
+			var picture: Texture2D = ImageTexture.create_from_image(image)
+			if texture["painted"]:
+				var target := SubViewport.new()
+				target.size = image.get_size()
+				target.transparent_bg = true
+				target.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+				var painting := TextureRect.new()
+				painting.texture = picture
+				target.add_child(painting)
+				player.add_child(target)
+				picture = target.get_texture()
+			player.set_texture_binding(texture["identity"], picture)
 		if RenderingServer.get_rendering_device() == null:
 			# Compatibility shows a still Procedural Texture from the picture that an import makes (liberafx_texture_assets.gd)
 			for texture: Dictionary in ClassDB.class_call_static("LiberaTextureAssets", "constant_textures", bytes):

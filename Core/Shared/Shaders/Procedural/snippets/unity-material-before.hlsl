@@ -10,3 +10,6 @@ float _LiberaExposure;
 #endif
 #define LIBERA_EXPOSURE _LiberaExposure
 #endif
+// #647: V is 0 on top in a material of LIBERA FX, and at the bottom in a texture of the project or a Render Texture: one bit for each slot that has one.
+uint _LiberaProjectPictures;
+float2 LiberaPicturePlace(float2 uv, uint slot) { return (_LiberaProjectPictures >> slot & 1u) != 0u ? float2(uv.x, 1.0 - uv.y) : uv; }

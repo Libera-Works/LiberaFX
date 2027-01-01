@@ -7,13 +7,16 @@
 #include "Components/SplineComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Dom/JsonObject.h"
+#include "Engine/Canvas.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshSocket.h"
 #include "Engine/Texture2D.h"
+#include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Actor.h"
+#include "Kismet/KismetRenderingLibrary.h"
 #include "LiberaFinishTestListener.h"
 #include "Gpu/LiberaGpuEffect.h"
 #include "LiberaGpuEffectRuntime.h"
@@ -169,7 +172,7 @@ struct FPlayer
         bool Playing() const { return component->GetState() == ELiberaEffectState::Playing || component->GetState() == ELiberaEffectState::Ending; }
     };
     TArray<FEffect> effects;
-    TArray<TStrongObjectPtr<UTexture2D>> textures;
+    TArray<TStrongObjectPtr<UTexture>> textures;
     TMap<FString, TStrongObjectPtr<ULiberaSpawnableAsset>> packages;
     UWorld *world = nullptr;
     ULiberaFinishTestListener *listener = nullptr;
@@ -523,7 +526,7 @@ struct FPlayer
     }
 
     // The first row is on top. An identity that is a path is found like an asset of the project, another one is bound.
-    void AddTexture(ULiberaEffectComponent &effect, const FString &identity, int32 width, const TArray<TSharedPtr<FJsonValue>> &numbers, bool mips)
+    void AddTexture(ULiberaEffectComponent &effect, const FString &identity, int32 width, const TArray<TSharedPtr<FJsonValue>> &numbers, bool mips, bool painted)
     {
         FString package, name;
         if (identity.StartsWith(TEXT("/Engine/"))) return;
@@ -532,7 +535,7 @@ struct FPlayer
             package = identity;
             name = FPaths::GetBaseFilename(identity);
         }
-        if (!package.IsEmpty() && FindObject<UTexture2D>(nullptr, *(package + TEXT(".") + name))) return;
+        if (!package.IsEmpty() && FindObject<UTexture>(nullptr, *(package + TEXT(".") + name))) return;
         TArray<FLinearColor> texels;
         texels.SetNum(numbers.Num() / 4);
         const auto height = texels.Num() / width;
@@ -549,7 +552,7 @@ struct FPlayer
         else
         {
             texture = UTexture2D::CreateTransient(width, height, PF_A32B32G32R32F);
-            texture->Rename(*name, CreatePackage(*package), REN_DontCreateRedirectors | REN_NonTransactional);
+            if (!painted) texture->Rename(*name, CreatePackage(*package), REN_DontCreateRedirectors | REN_NonTransactional);
             auto &mip = texture->GetPlatformData()->Mips[0];
             FMemory::Memcpy(mip.BulkData.Lock(LOCK_READ_WRITE), texels.GetData(), texels.NumBytes());
             mip.BulkData.Unlock();
@@ -557,6 +560,19 @@ struct FPlayer
             texture->UpdateResource();
         }
         textures.Emplace(texture);
+        if (!painted) return;
+        check(!package.IsEmpty());
+        auto *target = NewObject<UTextureRenderTarget2D>(CreatePackage(*package), *name);
+        target->RenderTargetFormat = RTF_RGBA16f;
+        target->InitAutoFormat(width, height);
+        target->UpdateResourceImmediate(true);
+        UCanvas *canvas = nullptr;
+        auto size = FVector2D::ZeroVector;
+        auto context = FDrawToRenderTargetContext{};
+        UKismetRenderingLibrary::BeginDrawCanvasToRenderTarget(world, target, canvas, size, context);
+        canvas->K2_DrawTexture(texture, FVector2D::ZeroVector, size, FVector2D::ZeroVector, FVector2D::UnitVector, FLinearColor::White, BLEND_Opaque);
+        UKismetRenderingLibrary::EndDrawCanvasToRenderTarget(world, context);
+        textures.Emplace(target);
     }
 
     // Each half as large as the one before it, down to one texel: the mean of four, as an import makes them.
@@ -840,7 +856,7 @@ struct FPlayer
         }
         effect->OnError.AddDynamic(listener, &ULiberaFinishTestListener::HearError);
         for (const auto &texture : wanted.GetArrayField(TEXT("textures")))
-            AddTexture(*effect, texture->AsObject()->GetStringField(TEXT("identity")), texture->AsObject()->GetIntegerField(TEXT("width")), texture->AsObject()->GetArrayField(TEXT("texels")), texture->AsObject()->GetBoolField(TEXT("mips")));
+            AddTexture(*effect, texture->AsObject()->GetStringField(TEXT("identity")), texture->AsObject()->GetIntegerField(TEXT("width")), texture->AsObject()->GetArrayField(TEXT("texels")), texture->AsObject()->GetBoolField(TEXT("mips")), texture->AsObject()->GetBoolField(TEXT("painted")));
         for (const auto &mesh : wanted.GetArrayField(TEXT("meshes")))
         {
             const auto identity = mesh->AsObject()->GetStringField(TEXT("identity")), shape = mesh->AsObject()->GetStringField(TEXT("shape"));

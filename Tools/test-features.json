@@ -4338,6 +4338,7 @@
           "byHand": "the materials of the project are written in the language of each engine"
         },
         "sprite_sheets": {},
+        "engine_texture": {},
         "sprite_mips": {}
       },
       "alsoAsks": ["bone_attach", "units", "cpu_render_submission", "frame_snapshots", "many_renderers"],

@@ -60,6 +60,9 @@ float _LiberaExposure;
 #endif
 #define LIBERA_EXPOSURE _LiberaExposure
 #endif
+// #647: V is 0 on top in a material of LIBERA FX, and at the bottom in a texture of the project or a Render Texture: one bit for each slot that has one.
+uint _LiberaProjectPictures;
+float2 LiberaPicturePlace(float2 uv, uint slot) { return (_LiberaProjectPictures >> slot & 1u) != 0u ? float2(uv.x, 1.0 - uv.y) : uv; }
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
@@ -1487,18 +1490,18 @@ float ParticleMaterialLane(ParticleMaterialValues particle, uint channel, uint k
 // The texture of a material's slot (#356). One place calls it, so the shader holds each texture once.
 float4 PixelTexture(uint slot, float2 uv, float4 slope)
 {
-    if(slot==0u) return _Texture_0.SampleGrad(sampler_trilinear_repeat,uv,slope.xy,slope.zw);
-    if(slot==1u) return _Texture_1.SampleGrad(sampler_trilinear_repeat,uv,slope.xy,slope.zw);
-    if(slot==2u) return _Texture_2.SampleGrad(sampler_trilinear_repeat,uv,slope.xy,slope.zw);
-    if(slot==3u) return _Texture_3.SampleGrad(sampler_trilinear_repeat,uv,slope.xy,slope.zw);
-    if(slot==4u) return _Texture_4.SampleGrad(sampler_trilinear_repeat,uv,slope.xy,slope.zw);
-    if(slot==5u) return _Texture_5.SampleGrad(sampler_trilinear_repeat,uv,slope.xy,slope.zw);
-    if(slot==6u) return _Texture_6.SampleGrad(sampler_trilinear_repeat,uv,slope.xy,slope.zw);
-    if(slot==7u) return _Texture_7.SampleGrad(sampler_trilinear_repeat,uv,slope.xy,slope.zw);
-    if(slot==8u) return _Texture_8.SampleGrad(sampler_trilinear_repeat,uv,slope.xy,slope.zw);
-    if(slot==9u) return _Texture_9.SampleGrad(sampler_trilinear_repeat,uv,slope.xy,slope.zw);
-    if(slot==10u) return _Texture_10.SampleGrad(sampler_trilinear_repeat,uv,slope.xy,slope.zw);
-    if(slot==11u) return _Texture_11.SampleGrad(sampler_trilinear_repeat,uv,slope.xy,slope.zw);
+    if(slot==0u) return _Texture_0.SampleGrad(sampler_trilinear_repeat,LiberaPicturePlace(uv,0),slope.xy,slope.zw);
+    if(slot==1u) return _Texture_1.SampleGrad(sampler_trilinear_repeat,LiberaPicturePlace(uv,1),slope.xy,slope.zw);
+    if(slot==2u) return _Texture_2.SampleGrad(sampler_trilinear_repeat,LiberaPicturePlace(uv,2),slope.xy,slope.zw);
+    if(slot==3u) return _Texture_3.SampleGrad(sampler_trilinear_repeat,LiberaPicturePlace(uv,3),slope.xy,slope.zw);
+    if(slot==4u) return _Texture_4.SampleGrad(sampler_trilinear_repeat,LiberaPicturePlace(uv,4),slope.xy,slope.zw);
+    if(slot==5u) return _Texture_5.SampleGrad(sampler_trilinear_repeat,LiberaPicturePlace(uv,5),slope.xy,slope.zw);
+    if(slot==6u) return _Texture_6.SampleGrad(sampler_trilinear_repeat,LiberaPicturePlace(uv,6),slope.xy,slope.zw);
+    if(slot==7u) return _Texture_7.SampleGrad(sampler_trilinear_repeat,LiberaPicturePlace(uv,7),slope.xy,slope.zw);
+    if(slot==8u) return _Texture_8.SampleGrad(sampler_trilinear_repeat,LiberaPicturePlace(uv,8),slope.xy,slope.zw);
+    if(slot==9u) return _Texture_9.SampleGrad(sampler_trilinear_repeat,LiberaPicturePlace(uv,9),slope.xy,slope.zw);
+    if(slot==10u) return _Texture_10.SampleGrad(sampler_trilinear_repeat,LiberaPicturePlace(uv,10),slope.xy,slope.zw);
+    if(slot==11u) return _Texture_11.SampleGrad(sampler_trilinear_repeat,LiberaPicturePlace(uv,11),slope.xy,slope.zw);
     return ((float4)(1.0));
 }
 float4 ParticleMaterialStandard(float age, float life, float seed)

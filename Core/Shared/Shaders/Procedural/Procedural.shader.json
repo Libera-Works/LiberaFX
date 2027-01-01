@@ -63,6 +63,7 @@
         },
         "unity": {
           "before": "snippets/unity-material-before.hlsl",
+          "gradients": { "Texture_#": "_Texture_#.SampleGrad(sampler_trilinear_repeat,LiberaPicturePlace({0},#),{1},{2})" },
           "constants": { "LocalTime": "LIBERA_PIXEL_TIME" }
         }
       },
