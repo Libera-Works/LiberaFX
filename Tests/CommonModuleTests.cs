@@ -18,6 +18,7 @@ internal static class CommonModuleTests
         VerifyCatalog();
         VerifyRuntime();
         VerifyRenderAndEmission();
+        VerifyRenderModules();
     }
 
     private static void VerifyCatalog()
@@ -233,6 +234,64 @@ internal static class CommonModuleTests
             Parameters: [new("name", "string", System.Text.Json.JsonSerializer.SerializeToElement("progress"))]));
         var system = nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind));
         return graph with { Nodes = nodes, Connections = [.. graph.Connections, new(nodes[^1].Id, system.Id, CpuParticleSchema.PortId(pin), "value")] };
+    }
+
+    // #346, #347: Fade by Distance and Twinkle in a sprite Render Graph, calculated by Core, and the GPU takes them.
+    private static void VerifyRenderModules()
+    {
+        var library = System.Runtime.InteropServices.NativeLibrary.Load(LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath());
+        try
+        {
+            T Export<T>(string name) where T : Delegate => System.Runtime.InteropServices.Marshal.GetDelegateForFunctionPointer<T>(System.Runtime.InteropServices.NativeLibrary.GetExport(library, name));
+            GraphNodeSnapshot Card(string kind, StandardModuleInstance module)
+            {
+                var definition = GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == kind);
+                var graph = RenderGraphSchema.CreateDefault(definition.Kind);
+                var output = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
+                var edges = graph.Connections.ToList();
+                foreach (var (pin, port) in new[] { ("Position", "position"), ("Color", "color"), ("Size", "size") })
+                {
+                    if (module.Node.ChildGraph!.Nodes.All(node => !GroupBoundarySchema.IsInput(node.Kind) || node.Name != pin)) continue;
+                    var edge = edges.Single(item => item.TargetNodeId == output.Id && item.TargetPortId == port);
+                    edges.Add(edge with { TargetNodeId = module.Node.Id, TargetPortId = module.In(pin) });
+                    if (pin == "Position") continue;
+                    edges.Remove(edge);
+                    edges.Add(new(module.Node.Id, output.Id, port, module.Out(pin)));
+                }
+                return new(Guid.NewGuid(), definition.Kind, kind, 0, 0, definition.PortType, definition.PortCategory, ChildGraph: GroupExposedItems.Materialize(new([.. graph.Nodes, module.Node], edges)));
+            }
+            StandardModuleInstance Made(Guid id, params (string, object)[] settings) => StandardModuleInstance.Create(id, Guid.NewGuid(), null, 0, 0, settings);
+            (double Alpha, double Width) At(StandardModuleInstance module, double x, double age, double seed)
+            {
+                var compiled = RenderGraphCompilation.Compile(Card("CpuParticleSpriteDraw", module));
+                Require(Export<ValueLogicTests.GraphCreate>("libera_render_graph_create")(compiled.Binary, (ulong)compiled.Binary.Length, out var graph) == 0, module.Asset.Name + " must load.");
+                try
+                {
+                    var (output, particle) = (new double[compiled.Stride], new byte[160]);
+                    foreach (var (offset, value) in new[] { (0, x), (48, 1d), (56, 1), (64, 1), (72, .5), (80, 2), (88, 2), (96, age), (104, 10) }) BitConverter.TryWriteBytes(particle.AsSpan(offset), value);
+                    BitConverter.TryWriteBytes(particle.AsSpan(112), (ulong)seed);
+                    Require(Export<ValueLogicTests.GraphEvaluate>("libera_render_graph_evaluate")(graph, particle, 1, IntPtr.Zero, 0, output) == 0, module.Asset.Name + " must run.");
+                    return (output[compiled.Outputs.Single(item => item.Id == "color").Offset + 3], output[compiled.Outputs.Single(item => item.Id == "size").Offset]);
+                }
+                finally { Export<ValueLogicTests.GraphDestroy>("libera_render_graph_destroy")(graph); }
+            }
+            static bool Near(double a, double b) => Math.Abs(a - b) < 1e-5;
+            foreach (var (full, gone, x, wanted) in new[] { (1d, 3d, 1.5, 1d), (1, 3, 3, .5), (1, 3, 5, 0), (3, 1, 1.5, 0), (3, 1, 3, .5), (3, 1, 5, 1), (2, 2, 9, 1) })
+            {
+                // Point at x = 1, so the distance is x - 1.
+                var got = At(Made(CpuParticleModuleLibrary.FadeByDistanceId, ("Point", new[] { 1d, 0, 0 }), ("Full At", full), ("Gone At", gone)), x, 0, 1);
+                Require(Near(got.Alpha, .5 * wanted) && Near(got.Width, 2 * wanted), $"Fade by Distance from {full} to {gone}, {x - 1} away: {got}, not {wanted} of it.");
+            }
+            foreach (var age in new[] { 0, .1, .125, .25, 1.05 })
+                Require(Near(At(Made(CpuParticleModuleLibrary.TwinkleId, ("Variation", 0d), ("Strength", .6)), 0, age, 7).Alpha, .5 * (1 - .6 * (1 - Math.Cos(age * 4 * Math.Tau)) / 2)), $"All twinkle together without Variation, at {age} s.");
+            var varied = Made(CpuParticleModuleLibrary.TwinkleId);
+            var own = Enumerable.Range(0, 100).Select(step => At(varied, 0, step / 100d, 7).Alpha).ToArray();
+            Require(own.Min() < .5 * .25 && own.Max() > .5 * .95 && own.All(alpha => alpha > .5 * .2 - 1e-5 && alpha < .5 + 1e-5), $"Twinkle goes from 1 - Strength to 1: {own.Min()} to {own.Max()}.");
+            foreach (var id in new[] { CpuParticleModuleLibrary.FadeByDistanceId, CpuParticleModuleLibrary.TwinkleId })
+                LiberaFx.Services.Gpu.GpuRenderGraph.Compile(Card("GpuParticleSpriteRenderer", Made(id)), new LiberaFx.Services.Gpu.GpuEditorState());
+        }
+        finally { System.Runtime.InteropServices.NativeLibrary.Free(library); }
+        Console.WriteLine("  Fade by Distance and Twinkle give their values in a Render Graph, and the GPU takes them");
     }
 
     // Stretch by Speed and Camera Offset in a sprite Render Graph, Spawn per Unit Distance in Emission: all compile.

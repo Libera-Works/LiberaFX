@@ -762,6 +762,48 @@
     "parameters": []
   },
   {
+    "id": "29000000-0000-4000-8000-00000000002d",
+    "nameKey": "Modules.KeepHeight.Name",
+    "descriptionKey": "Modules.KeepHeight.Description",
+    "categoryKey": "Modules.Category.Motion",
+    "phaseKey": "Modules.Phase.UpdateStep",
+    "unitsKey": "Modules.Units.KeepHeight",
+    "inputsKey": "Modules.Inputs.KeepHeight",
+    "outputsKey": "Modules.Outputs.KeepHeight",
+    "stateKey": "Modules.State.Stateless",
+    "backendKey": "Modules.Backend.GenericPortable",
+    "keywords": ["height", "flat", "level", "ground", "plane", "高さ", "平ら", "地面"],
+    "parameters": []
+  },
+  {
+    "id": "29000000-0000-4000-8000-00000000002e",
+    "nameKey": "Modules.FadeByDistance.Name",
+    "descriptionKey": "Modules.FadeByDistance.Description",
+    "categoryKey": "Modules.Category.Appearance",
+    "phaseKey": "Modules.Phase.Render",
+    "unitsKey": "Modules.Units.Distance",
+    "inputsKey": "Modules.Inputs.FadeByDistance",
+    "outputsKey": "Modules.Outputs.FadeByDistance",
+    "stateKey": "Modules.State.Stateless",
+    "backendKey": "Modules.Backend.GenericPortable",
+    "keywords": ["distance", "fade", "shrink", "point", "center", "距離", "フェード", "縮む", "中心"],
+    "parameters": []
+  },
+  {
+    "id": "29000000-0000-4000-8000-00000000002f",
+    "nameKey": "Modules.Twinkle.Name",
+    "descriptionKey": "Modules.Twinkle.Description",
+    "categoryKey": "Modules.Category.Appearance",
+    "phaseKey": "Modules.Phase.Render",
+    "unitsKey": "Modules.Units.Twinkle",
+    "inputsKey": "Modules.Inputs.Twinkle",
+    "outputsKey": "Modules.Outputs.Twinkle",
+    "stateKey": "Modules.State.Stateless",
+    "backendKey": "Modules.Backend.GenericPortable",
+    "keywords": ["twinkle", "flicker", "blink", "sparkle", "star", "またたき", "点滅", "きらめき", "星"],
+    "parameters": []
+  },
+  {
     "id": "29000000-0000-4000-8000-000000000030",
     "nameKey": "Modules.FlatOnGround.Name",
     "descriptionKey": "Modules.FlatOnGround.Description",

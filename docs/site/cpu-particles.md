@@ -205,6 +205,9 @@ Most layers need the same few steps. They are standard modules (locked Graph Gro
 | Update | **End in Water** | Sets Life to 0 when the particle is in the water of a Fluid 3D: wire the **Density** of a World Field that reads the water; see [Spray of water](point-sets.md#spray-of-water) |
 | Emission | **Spawn per Unit Distance** | Per Metre particles for each metre the emitter moves (at most Max Rate per second); add its Emitted Total into Spawn requests |
 | Render Graph | **Camera Offset** | Moves the drawn Position toward the camera; see [Render Graph](render-graph.md) |
+| Update | **Keep Height** | Takes the vertical part out of the velocity, for smoke that stays low; put it after the forces |
+| Render Graph | **Fade by Distance** | Fades and shrinks by the distance from a point: whole at Full At, gone at Gone At |
+| Render Graph | **Twinkle** | The alpha goes down and up, each particle at its own moment |
 | Render Graph | **Flat on Ground**, **Stretch by Speed**, **Model Look At** | Which way a sprite or a model faces; see [Which way it faces](render-graph.md#which-way-it-faces) |
 | Any | **One by One** | An Amount from 0 to 1 that starts later for each Number; see [One after the other](one-by-one.md) |
 

@@ -70,7 +70,7 @@ This reference covers 495 built-in authoring definitions. Some typed variants ar
   - [Procedural (95)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (15)](#family-group-topology)
-- [Standard Group Modules (52)](#standard-modules)
+- [Standard Group Modules (55)](#standard-modules)
 
 <span id="category-control"></span>
 ## Flow and lifecycle
@@ -6835,6 +6835,39 @@ Sets Life to 0 (the particle is removed) when it is in the water of a Fluid 3D. 
 - **Outputs:** Life.
 - **Phase:** Update step (caller invoked)
 - **Units:** Water From 0 to 1 (1 = all water); Not Before in seconds.
+- **State:** Stateless. No hidden particle state, scheduler, or random seed.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+
+### Keep Height
+
+Takes the vertical part out of the velocity, so smoke and dust stay low and flat. Put it last, after the forces. With a Strength below 1 a part of the vertical speed stays, and it is taken again in every step.
+
+- **Inputs:** Velocity, Strength.
+- **Outputs:** Velocity (Vector3).
+- **Phase:** Update step (caller invoked)
+- **Units:** Strength 0 to 1 (1 = no vertical speed).
+- **State:** Stateless. No hidden particle state, scheduler, or random seed.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+
+### Fade by Distance
+
+A Render Graph module: fades and shrinks by the distance from Point. The particle is whole at Full At and gone at Gone At; with Gone At below Full At it goes away near the point. Wire Color, Size or both. In Update, use Amount only and multiply it into a color that is made anew in each step, or the fading adds up.
+
+- **Inputs:** Position, Color, Size, Point, Full At and Gone At (m).
+- **Outputs:** Amount (0 to 1), Color, Size.
+- **Phase:** Render Graph
+- **Units:** Distances in metres; rates per second.
+- **State:** Stateless. No hidden particle state, scheduler, or random seed.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+
+### Twinkle
+
+A Render Graph module: the alpha goes down and up again, for sparks and stars. Variation gives each particle its own moment and a slightly different speed; at 0 all of them twinkle together.
+
+- **Inputs:** Color, Times per Second, Strength, Variation.
+- **Outputs:** Amount (0 to 1), Color.
+- **Phase:** Render Graph
+- **Units:** Times per Second; Strength and Variation 0 to 1.
 - **State:** Stateless. No hidden particle state, scheduler, or random seed.
 - **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
 

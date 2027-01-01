@@ -70,7 +70,7 @@ title: 標準ノード図鑑
   - [Procedural (95)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (15)](#family-group-topology)
-- [標準 Group モジュール (52)](#standard-modules)
+- [標準 Group モジュール (55)](#standard-modules)
 
 <span id="category-control"></span>
 ## 実行フローと寿命
@@ -6835,6 +6835,39 @@ Fluid 3D の水の中に入ると、Life を 0 にしてパーティクルを消
 - **出力:** Life。
 - **フェーズ:** 更新ステップ（呼び出し側が実行）
 - **単位:** Water From は 0〜1（1 ですべて水）。Not Before は秒。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+
+### 高さを保つ
+
+速度から上下の分を抜きます。煙や土ぼこりが、低く平らなまま広がります。力を足したあと、最後に置きます。Strength が 1 より小さいと上下の速さが少し残り、毎ステップ減っていきます。
+
+- **入力:** Velocity、Strength。
+- **出力:** 速度（Vector3）。
+- **フェーズ:** 更新ステップ（呼び出し側が実行）
+- **単位:** Strength は 0〜1（1 で上下の速さなし）。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+
+### 距離で消す
+
+Render Graph のモジュールです。Point からの距離で、薄くしたり縮めたりします。Full At ではそのまま、Gone At で消えます。Gone At を Full At より小さくすると、点の近くで消えます。Color と Size は、使うほうだけつなぎます。Update では Amount だけを使い、毎ステップ作り直す色に掛けてください。そうしないと、薄さが積み重なります。
+
+- **入力:** Position、Color、Size、Point、Full At と Gone At（m）。
+- **出力:** Amount（0〜1）、Color、Size。
+- **フェーズ:** Render Graph
+- **単位:** 距離は m、レートは 1 秒あたり。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+
+### またたき
+
+Render Graph のモジュールです。アルファが下がって、また戻ります。火花や星に使います。Variation で、粒ごとに時期と速さが少しずつずれます。0 なら、すべてが同時にまたたきます。
+
+- **入力:** Color、Times per Second、Strength、Variation。
+- **出力:** Amount（0〜1）、Color。
+- **フェーズ:** Render Graph
+- **単位:** Times per Second は 1 秒あたりの回数。Strength と Variation は 0〜1。
 - **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
 - **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
 

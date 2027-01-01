@@ -30,6 +30,9 @@ public static partial class CpuParticleModuleLibrary
     public static readonly Guid CameraOffsetId = Guid.Parse("29000000-0000-4000-8000-000000000029");
     public static readonly Guid OneByOneId = Guid.Parse("29000000-0000-4000-8000-00000000002b");
     public static readonly Guid EndInWaterId = Guid.Parse("29000000-0000-4000-8000-00000000002c");
+    public static readonly Guid KeepHeightId = Guid.Parse("29000000-0000-4000-8000-00000000002d");
+    public static readonly Guid FadeByDistanceId = Guid.Parse("29000000-0000-4000-8000-00000000002e");
+    public static readonly Guid TwinkleId = Guid.Parse("29000000-0000-4000-8000-00000000002f");
     public static readonly Guid FlatOnGroundId = Guid.Parse("29000000-0000-4000-8000-000000000030");
     public static readonly Guid StretchBySpeedId = Guid.Parse("29000000-0000-4000-8000-000000000031");
     public static readonly Guid ModelLookAtId = Guid.Parse("29000000-0000-4000-8000-000000000032");
@@ -66,7 +69,10 @@ public static partial class CpuParticleModuleLibrary
         (EndInWaterId, "End in Water", CreateEndInWater),
         (FlatOnGroundId, "Flat on Ground", CreateFlatOnGround),
         (StretchBySpeedId, "Stretch by Speed", CreateStretchBySpeed),
-        (ModelLookAtId, "Model Look At", CreateModelLookAt)
+        (ModelLookAtId, "Model Look At", CreateModelLookAt),
+        (KeepHeightId, "Keep Height", CreateKeepHeight),
+        (FadeByDistanceId, "Fade by Distance", CreateFadeByDistance),
+        (TwinkleId, "Twinkle", CreateTwinkle)
     ];
 
     /// <summary>The #170 modules, in menu order.</summary>
@@ -689,6 +695,80 @@ public static partial class CpuParticleModuleLibrary
         b.OutputVec3("X Axis", x);
         b.OutputVec3("Y Axis", facing, "up");
         b.OutputVec3("Z Axis", z);
+        return b.Build();
+    }
+
+    // The particle stays at its height: less of the vertical speed, none of it at Strength 1.
+    private static GraphSnapshot CreateKeepHeight()
+    {
+        var b = new Builder("KeepHeight");
+        var velocity = b.InputVec3("Velocity", [0, 0, 0]);
+        var strength = b.Unary("Saturate", b.InputFloat("Strength", 1d, setting: true), "Strength 0 to 1");
+        var rest = b.Node("Subtract", "1 - Strength", ("a", "float", 1d));
+        b.Connect(strength, rest, "b");
+        var lanes = b.Unary("BreakVector3", velocity, "Lanes");
+        var height = b.Node("Multiply", "Vertical speed");
+        b.Connect(lanes, height, "a", "y");
+        b.Connect(rest, height, "b");
+        var result = b.Node("ComposeVector3", "With less height");
+        b.Connect(lanes, result, "x", "x");
+        b.Connect(height, result, "y");
+        b.Connect(lanes, result, "z", "z");
+        b.OutputVec3("Velocity", result);
+        return b.Build();
+    }
+
+    // Full up to one distance from a point and gone at the other, whichever is larger. With the same number for both it does nothing.
+    private static GraphSnapshot CreateFadeByDistance()
+    {
+        var b = new Builder("FadeByDistance");
+        var position = b.InputVec3("Position", [0, 0, 0]);
+        var color = b.InputColor("Color", [1, 1, 1, 1]);
+        var size = b.InputVec2("Size", [1, 1]);
+        var point = b.InputVec3("Point", [0, 0, 0], setting: true);
+        var full = b.InputFloat("Full At", 1d, setting: true);
+        var gone = b.InputFloat("Gone At", 2d, setting: true);
+        var distance = b.Unary("LengthVector3", b.Binary("SubtractVector3", position, point, "Position - Point"), "Distance");
+        var share = b.Node("Remap", "1 at Full At, 0 at Gone At", ("outLower", "float", 1d), ("outUpper", "float", 0d));
+        b.Connect(distance, share, "a");
+        b.Connect(full, share, "inLower");
+        b.Connect(gone, share, "inUpper");
+        var amount = b.Unary("Saturate", share, "Amount 0 to 1");
+        b.OutputFloat("Amount", amount);
+        b.OutputColor("Color", WithAlpha(b, b.Unary("ColorToVector4", color, "RGBA"), amount, true));
+        b.OutputVec2("Size", Scale2(b, size, amount, "Smaller"));
+        return b.Build();
+    }
+
+    // Render Graph: the alpha goes down and up again, each particle at its own moment and a little faster or slower than the others.
+    private static GraphSnapshot CreateTwinkle()
+    {
+        var b = new Builder("Twinkle");
+        var particle = b.Node("RenderParticle", "Render Particle");
+        var color = FromParticle(b, particle, b.InputColor("Color", [1, 1, 1, 1]), "color");
+        var rate = b.InputFloat("Times per Second", 4d, setting: true);
+        var strength = b.Unary("Saturate", b.InputFloat("Strength", .8, setting: true), "Strength 0 to 1");
+        var variation = b.Unary("Saturate", b.InputFloat("Variation", 1d, setting: true), "Variation 0 to 1");
+        Guid Random(string name, double index, double min, double max)
+        {
+            var random = b.Node("RandomFloat", name, ("sampleIndex", "float", index), ("min", "float", min), ("max", "float", max));
+            b.Connect(particle, random, "seed", "seed");
+            return b.Binary("Multiply", random, variation, name + " × Variation");
+        }
+        var speed = b.Node("Add", "1 or a little else", ("b", "float", 1d));
+        b.Connect(Random("Faster or slower", 1040, -.3, .3), speed, "a");
+        var turns = b.Node("Multiply", "Turns");
+        b.Connect(particle, turns, "a", "age");
+        b.Connect(b.Binary("Multiply", rate, speed, "Times per second of this one"), turns, "b");
+        var turn = b.Unary("Fraction", b.Binary("Add", turns, Random("Own moment", 1041, 0, 1), "With its own moment"), "Part of a turn");
+        var angle = b.Node("Multiply", "Angle", ("b", "float", Math.Tau));
+        b.Connect(turn, angle, "a");
+        var wave = b.Node("Mad", "0 to 1", ("b", "float", -.5), ("c", "float", .5)); // (1 - Cos) / 2
+        b.Connect(b.Unary("Cos", angle, "Cosine"), wave, "a");
+        var amount = b.Node("Subtract", "1 - Strength × wave", ("a", "float", 1d));
+        b.Connect(b.Binary("Multiply", strength, wave, "Strength × wave"), amount, "b");
+        b.OutputFloat("Amount", amount);
+        b.OutputColor("Color", WithAlpha(b, b.Unary("ColorToVector4", color, "RGBA"), amount, true));
         return b.Build();
     }
 

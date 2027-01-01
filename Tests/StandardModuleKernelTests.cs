@@ -28,7 +28,7 @@ internal static class StandardModuleKernelTests
     {
         using var native = new GroupInputDefaultTests.NativeLibraryScope();
         var modules = CpuParticleModuleLibrary.CommonModuleIds.Except([CpuParticleModuleLibrary.SpawnPerUnitDistanceId, CpuParticleModuleLibrary.CameraOffsetId,
-                CpuParticleModuleLibrary.FlatOnGroundId, CpuParticleModuleLibrary.StretchBySpeedId, CpuParticleModuleLibrary.ModelLookAtId])
+                CpuParticleModuleLibrary.FlatOnGroundId, CpuParticleModuleLibrary.StretchBySpeedId, CpuParticleModuleLibrary.ModelLookAtId, CpuParticleModuleLibrary.TwinkleId])
             .Concat([CpuParticleModuleLibrary.SphereLocationId, CpuParticleModuleLibrary.BoxLocationId, CpuParticleModuleLibrary.TorusLocationId, CpuParticleModuleLibrary.ConeLocationId, CpuParticleModuleLibrary.NoiseForceId]).ToArray();
         foreach (var id in modules)
         {
@@ -108,6 +108,7 @@ internal static class StandardModuleKernelTests
                 "Delta" => Node("CpuParticleStepDelta"),
                 "Life" or "Rotation" or "Time" or "Number" or "Density" => Node("Float", ("value", "float", Pins[pin.Name].Value[0])),
                 "Color" => Node("Color", ("value", "color", Pins[pin.Name].Value)),
+                "Size" => Node("FloatX2", ("value", "vector2", Pins[pin.Name].Value)),
                 _ => Node("FloatX3", ("value", "vector3", Pins[pin.Name].Value))
             };
             nodes.Add(value);
