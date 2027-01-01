@@ -949,6 +949,7 @@ FUNCTION(libera_prepared_cache_stats, LiberaResult, LiberaPreparedCacheHandle, L
 FUNCTION(libera_prepared_cache_trim, LiberaResult, LiberaPreparedCacheHandle, uint32_t);
 FUNCTION(libera_prepared_cache_set_idle_trim, LiberaResult, LiberaPreparedCacheHandle, double);
 FUNCTION(libera_prepared_cache_update, LiberaResult, LiberaPreparedCacheHandle);
+FUNCTION(libera_prepared_cache_use_profile, LiberaResult, LiberaPreparedCacheHandle, LiberaRuntimeProfileHandle, uint8_t);
 FUNCTION(libera_worker_threads_create, LiberaResult, uint32_t, LiberaWorkerThreadsHandle*);
 FUNCTION(libera_worker_threads_main, LiberaResult, LiberaWorkerThreadsHandle, uint32_t);
 FUNCTION(libera_worker_threads_stop, LiberaResult, LiberaWorkerThreadsHandle);

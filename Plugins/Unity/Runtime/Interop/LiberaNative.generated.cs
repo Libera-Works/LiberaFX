@@ -3192,6 +3192,7 @@ namespace LiberaFx
         // liberafx/Numbers.h
         internal const int LIBERA_MAX_INSTANCES_PER_GROUP = 4096;
         internal const int LIBERA_MAX_TIME_SCALE = 1000000;
+        internal const int LIBERA_MAX_BUDGET_VIEWS = 64;
         internal const int LIBERA_MAX_WORKER_THREADS = 15;
         internal const int LIBERA_CLIP_STEPS_PER_SECOND = 30;
         internal const int LIBERA_CLIP_TOLERANCE_US = 100;
@@ -3795,6 +3796,8 @@ namespace LiberaFx
         internal static extern NativeResult libera_prepared_cache_set_idle_trim(ulong cache, double seconds);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_prepared_cache_update(ulong cache);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_prepared_cache_use_profile(ulong cache, ulong profile, byte tier);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_worker_threads_create(uint workers, out ulong outThreads);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

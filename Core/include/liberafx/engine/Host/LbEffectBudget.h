@@ -4,6 +4,8 @@
 // advances and turns the least significant ones Hidden or Stopped while a budget is exceeded. The decision is an input
 // of the advance (taken before any host runs), so the same inputs give the same states and the same results.
 
+#include "liberafx/Numbers.h"
+
 #include <array>
 #include <atomic>
 #include <cstdint>
@@ -39,7 +41,7 @@ enum class BudgetReason : std::uint8_t {
 
 inline constexpr std::size_t kLbBudgetCostCount = 3;     // effects, CPU particles, GPU particle slots
 inline constexpr std::size_t kLbMaxBudgetGroups = 64;    // corrupt-data guard, not a design limit
-inline constexpr std::size_t kLbMaxBudgetViews = 64;     // views an engine passes in one frame
+inline constexpr std::size_t kLbMaxBudgetViews = LIBERA_MAX_BUDGET_VIEWS; // views an engine passes in one frame
 inline constexpr std::size_t kLbMaxBudgetGroupName = 64; // bytes
 inline constexpr double kLbBudgetReturnFraction = 0.9;   // a reduced instance returns under 90 % of the limits
 inline constexpr double kLbBudgetMinimumHoldSeconds = 0.5; // and not before it was reduced this long (effect time)

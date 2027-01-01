@@ -438,6 +438,10 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_trim(L
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_set_idle_trim(LiberaPreparedCacheHandle cache,
     double seconds);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_update(LiberaPreparedCacheHandle cache);
+/* #647: both settings above as the platform profile has them for a tier (preparedHostPool, preparedPoolMemoryMiB,
+   preparedPoolIdleTrimSeconds). profile 0, or a key that it leaves out: the default. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_use_profile(LiberaPreparedCacheHandle cache,
+    LiberaRuntimeProfileHandle profile, uint8_t tier);
 
 /* An engine job system for libera_effect_world_create_ex. Return 1 when the job was accepted (it must run exactly
    once, on any thread, before the world's advance returns: Core waits for it), 0 when it was not and never will be

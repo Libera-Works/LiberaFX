@@ -2,6 +2,7 @@
 #include "LbInteropThreads.h"
 #include "LbInteropInternal.h"
 #include "liberafx/engine/Host/LbEffectWorld.h"
+#include "liberafx/engine/Host/LbPreparedPlayback.h"
 #include "liberafx/LiberaFX.h"
 
 namespace liberafx::interop_detail {
@@ -80,8 +81,9 @@ using namespace interop_playback_detail;
 
 using namespace liberafx::interop_detail;
 
-// LbInteropEffectWorld.cpp
+// LbInteropEffectWorld.cpp, LbInteropRuntimeProfile.cpp
 auto createEffectWorld(const liberafx::EffectWorldOptions& options, LiberaEffectWorldHandle* outWorld) -> LiberaResult;
+auto useRuntimeProfile(liberafx::host::PreparedPlaybackCache& cache, LiberaRuntimeProfileHandle profile, std::uint8_t tier) -> LiberaResult;
 auto effectWorldStats(LiberaEffectWorldHandle world, liberafx::EffectWorldStats& out) -> LiberaResult;
 
 extern "C" {
@@ -252,6 +254,16 @@ LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_set_idle_trim(LiberaPrepa
         if (result != LIBERA_OK) return result;
         owner->cache->setIdleTrimSeconds(seconds);
         return LIBERA_OK;
+    });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_use_profile(LiberaPreparedCacheHandle cache,
+    LiberaRuntimeProfileHandle profile, uint8_t tier)
+{
+    return guarded([&]() -> LiberaResult {
+        auto* owner = static_cast<NativePreparedCache*>(nullptr);
+        const auto result = ownedCache(cache, owner);
+        return result != LIBERA_OK ? result : useRuntimeProfile(*owner->cache, profile, tier);
     });
 }
 

@@ -6,6 +6,7 @@
 enum {
     LIBERA_MAX_INSTANCES_PER_GROUP = 4096,  /* of one Spawnable Group in one effect */
     LIBERA_MAX_TIME_SCALE = 1000000,
+    LIBERA_MAX_BUDGET_VIEWS = 64,           /* cameras that a world measures the budget from */
     LIBERA_MAX_WORKER_THREADS = 15,         /* the lanes of LiberaThreads without the thread that asks */
 
     LIBERA_CLIP_STEPS_PER_SECOND = 30,      /* the preview of a clip: no step is longer than a 30th of a second, */

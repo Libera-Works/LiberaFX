@@ -177,7 +177,7 @@ public:
     bool bUsePreparedHosts = true;
 
     /** #153: instances Prewarm prepares. The pool grows in chunks of this size while every one is in use, up to the
-        profile's preparedHostPool (default 65536) and preparedPoolMemoryMiB. */
+        profile's preparedHostPool (default 1024) and preparedPoolMemoryMiB. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Performance", meta = (ClampMin = "1", ClampMax = "65536"))
     int32 PreparedHostCapacity = 16;
 

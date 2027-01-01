@@ -66,12 +66,7 @@ namespace LiberaFx.Unity
             }
             // #153: the profile caps how far pools grow (preparedHostPool) and what they hold together (preparedPoolMemoryMiB).
             var tier = LiberaFxRuntimeProfile.Tier(default);
-            var maximum = LiberaFxRuntimeProfile.Limit(LiberaFxRuntimeProfile.PreparedHostPool, tier, 0);
-            var mebibytes = LiberaFxRuntimeProfile.Limit(LiberaFxRuntimeProfile.PreparedPoolMemoryMiB, tier, 0);
-            NativeInstance.Check(LiberaNative.libera_prepared_cache_set_limits(owner.preparedCache,
-                (uint)Math.Min(65536UL, maximum), 0, mebibytes > ulong.MaxValue / (1024 * 1024) ? ulong.MaxValue : mebibytes * 1024 * 1024));
-            NativeInstance.Check(LiberaNative.libera_prepared_cache_set_idle_trim(owner.preparedCache,
-                LiberaFxRuntimeProfile.Limit(LiberaFxRuntimeProfile.PreparedPoolIdleTrimSeconds, tier, 0)));
+            NativeInstance.Check(LiberaNative.libera_prepared_cache_use_profile(owner.preparedCache, LiberaFxRuntimeProfile.Handle, (byte)tier));
             var host = NativeSpawnableHostOptions.From(options);
             fixed (byte* source = bytes)
                 return LiberaNative.libera_prepared_cache_prepare(owner.preparedCache, source, (ulong)bytes.Length,

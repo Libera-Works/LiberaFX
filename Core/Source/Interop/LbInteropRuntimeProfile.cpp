@@ -2,6 +2,7 @@
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Host/LbRuntimeProfile.h"
 #include "liberafx/engine/Host/LbEffectWorld.h"
+#include "liberafx/engine/Host/LbPreparedPlayback.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 
 #include <algorithm>
@@ -75,6 +76,23 @@ auto useRuntimeProfile(liberafx::EffectWorld& world, LiberaRuntimeProfileHandle 
     const auto found = profiles().find(profile);
     if (found == profiles().end()) return LIBERA_INVALID_HANDLE;
     (void)liberafx::profile::setBudget(world, &found->second);
+    return LIBERA_OK;
+}
+
+// #647 (LbInteropPlayback.cpp): how far the prepared pools grow.
+auto useRuntimeProfile(liberafx::host::PreparedPlaybackCache& cache, LiberaRuntimeProfileHandle profile, std::uint8_t tier) -> LiberaResult
+{
+    if (tier >= liberafx::profile::kLbTierCount) return LIBERA_INVALID_ARGUMENT;
+    const auto at = static_cast<liberafx::HostQualityTier>(tier);
+    if (!profile)
+    {
+        cache.applyProfile({}, at);
+        return LIBERA_OK;
+    }
+    const std::lock_guard lock(profileMutex());
+    const auto found = profiles().find(profile);
+    if (found == profiles().end()) return LIBERA_INVALID_HANDLE;
+    cache.applyProfile(found->second, at);
     return LIBERA_OK;
 }
 

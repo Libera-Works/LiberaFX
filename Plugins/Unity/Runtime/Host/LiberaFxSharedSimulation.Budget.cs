@@ -19,8 +19,7 @@ namespace LiberaFx.Unity
         private static readonly List<LiberaFxEffect> budgetGone = new List<LiberaFxEffect>();
         private static int budgetHiddenFrame = -1;
         private static Camera[] budgetCameras = new Camera[8];
-        private static readonly double[] budgetViews = new double[BudgetMaximumViews * 3];
-        private const int BudgetMaximumViews = 64;
+        private static readonly double[] budgetViews = new double[LiberaNative.LIBERA_MAX_BUDGET_VIEWS * 3];
 
         /// <summary>Whether the budget hides the effect owning this transform (it or a parent is a hidden owner).</summary>
         internal static bool HiddenByBudget(Transform owner)
@@ -65,7 +64,7 @@ namespace LiberaFx.Unity
             if (Camera.allCamerasCount > budgetCameras.Length) budgetCameras = new Camera[Camera.allCamerasCount * 2];
             var cameras = Camera.GetAllCameras(budgetCameras);
             var count = 0;
-            for (var i = 0; i < cameras && count < BudgetMaximumViews; ++i)
+            for (var i = 0; i < cameras && count < LiberaNative.LIBERA_MAX_BUDGET_VIEWS; ++i)
             {
                 var camera = budgetCameras[i];
                 if (!camera || camera.cameraType != CameraType.Game) continue;

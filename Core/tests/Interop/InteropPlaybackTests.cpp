@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <iterator>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -109,7 +110,15 @@ int main(int argc, char** argv)
 
     auto cache = LiberaPreparedCacheHandle{};
     require(libera_prepared_cache_create(&cache) == LIBERA_OK && cache);
-    require(libera_prepared_cache_set_limits(cache, 2, 0, 0) == LIBERA_OK); // pools stop at two hosts
+    const auto text = std::string("[limits]\npreparedHostPool = 9\n[tier.Low]\npreparedHostPool = 2\n");
+    auto profile = LiberaRuntimeProfileHandle{};
+    char said[128];
+    require(libera_runtime_profile_parse(text.data(), static_cast<uint32_t>(text.size()), &profile, said, sizeof(said)) == LIBERA_OK);
+    require(libera_prepared_cache_use_profile(cache, profile, 200) == LIBERA_INVALID_ARGUMENT);
+    require(libera_prepared_cache_use_profile(cache, profile + 1000, 0) == LIBERA_INVALID_HANDLE);
+    require(libera_prepared_cache_use_profile(cache, 0, 0) == LIBERA_OK);
+    require(libera_prepared_cache_use_profile(cache, profile, 0) == LIBERA_OK); // pools stop at two hosts
+    require(libera_runtime_profile_release(profile) == LIBERA_OK);
     require(libera_prepared_cache_prepare(cache, bytes.data(), bytes.size(), 2, 1, nullptr) == LIBERA_OK);
     auto first = LiberaSpawnableHostHandle{}, second = LiberaSpawnableHostHandle{}, third = LiberaSpawnableHostHandle{};
     require(libera_prepared_cache_acquire(cache, bytes.data(), bytes.size(), 2, 1, nullptr, &first) == LIBERA_OK);
