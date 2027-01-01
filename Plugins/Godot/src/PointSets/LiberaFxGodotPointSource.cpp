@@ -6,6 +6,7 @@
 // #203 stage C: the shared world warns once about a name effects read that nothing publishes (a dangling read); the
 // dependency table and its hard checks are in LiberaFxGodotPackageDependencies.cpp.
 #include "LiberaFxGodotPlayer.h"
+#include "liberafx/Numbers.h"
 #include <godot_cpp/variant/packed_vector3_array.hpp>
 #include <godot_cpp/variant/typed_array.hpp>
 
@@ -55,12 +56,11 @@ std::vector<std::string> LiberaSharedEffectWorld::dangling_shared_reads() const
 // Twice a second: a name dangling for a second is warned about once (again after it was published and dangles anew).
 void LiberaSharedEffectWorld::reportDanglingReads()
 {
-    constexpr int64_t patience = 60, every = 30;
-    if (++advances_ % every != 0) return;
+    if (++advances_ % LIBERA_SHARED_POINTS_ASK_FRAMES != 0) return;
     const auto now = dangling_shared_reads();
     for (const auto& name : now) {
         const auto since = danglingSince_.emplace(name, advances_).first->second;
-        if (advances_ - since >= patience && std::find(danglingWarned_.begin(), danglingWarned_.end(), name) == danglingWarned_.end()) {
+        if (advances_ - since >= LIBERA_SHARED_POINTS_WAIT_FRAMES && std::find(danglingWarned_.begin(), danglingWarned_.end(), name) == danglingWarned_.end()) {
             danglingWarned_.push_back(name);
             godot::UtilityFunctions::push_warning(String("LIBERA FX: effects read the shared Point Set name '") + String::utf8(name.c_str()) +
                 "', but nothing publishes it. Add a LiberaPointSource with that shared name to the node that owns the points.");

@@ -14,7 +14,7 @@ namespace LiberaFx.Unity
     public static class LiberaFxWorkerThreads
     {
         /// <summary>Most workers (lanes = workers + 1, the caller included).</summary>
-        public const int MaximumWorkers = 15;
+        public const int MaximumWorkers = LiberaNative.LIBERA_MAX_WORKER_THREADS;
 
         static readonly object Gate = new object();
         static int workerCount = Math.Min(7, Math.Max(0, Environment.ProcessorCount - 1));

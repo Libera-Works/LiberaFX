@@ -627,4 +627,21 @@ LiberaResult LIBERA_INTEROP_CALL libera_procedural_adapter_pixel(LiberaProcedura
     return LIBERA_OK;
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_procedural_texture_problem(uint32_t resolution, uint32_t deviceMaximum, uint64_t availableBytes,
+    char* text, uint32_t capacity, uint32_t* outBytes)
+{
+    if (!outBytes || (!text && capacity != 0)) return LIBERA_INVALID_ARGUMENT;
+    *outBytes = 0;
+    if (capacity != 0) text[0] = '\0';
+    try
+    {
+        auto message = liberafx::procedural_adapter::textureSizeProblem(resolution, deviceMaximum);
+        if (message.empty()) message = liberafx::procedural_adapter::textureMemoryProblem(resolution, availableBytes);
+        *outBytes = static_cast<uint32_t>(message.size());
+        if (capacity != 0) text[message.copy(text, capacity - 1)] = '\0';
+    }
+    catch (const std::bad_alloc&) { return LIBERA_INSUFFICIENT_WORK; }
+    return LIBERA_OK;
+}
+
 } // extern "C"

@@ -11,7 +11,6 @@ namespace LiberaFx.Unity
     // C: a name effects read that nothing publishes for a second is warned about once (a dangling read).
     internal sealed unsafe partial class LiberaFxSharedSimulation
     {
-        private const int DanglingPatience = 60, DanglingEvery = 30;
         private long advances;
         private readonly Dictionary<string, long> danglingSince = new Dictionary<string, long>();
         private readonly HashSet<string> danglingWarned = new HashSet<string>();
@@ -78,17 +77,17 @@ namespace LiberaFx.Unity
             return names;
         }
 
-        // After each advance: twice a second, warn once about names dangling for DanglingPatience advances.
+        // After each advance: twice a second, warn once about names dangling for a second.
         private void ReportDanglingReads()
         {
-            if (++advances % DanglingEvery != 0) return;
+            if (++advances % LiberaNative.LIBERA_SHARED_POINTS_ASK_FRAMES != 0) return;
             if (danglingSince.Count == 0 && (LiberaNative.libera_effect_world_dangling_shared_reads(world, out var dangling) != NativeResult.Ok || dangling == 0)) return;
             danglingNow.Clear();
             foreach (var name in DanglingSharedReads())
             {
                 danglingNow.Add(name);
                 if (!danglingSince.TryGetValue(name, out var since)) danglingSince[name] = since = advances;
-                if (advances - since >= DanglingPatience && danglingWarned.Add(name))
+                if (advances - since >= LiberaNative.LIBERA_SHARED_POINTS_WAIT_FRAMES && danglingWarned.Add(name))
                     Debug.LogWarning($"LIBERA FX: effects read the shared Point Set name '{name}', but nothing publishes it. " +
                                      "Put a Libera Point Source with that shared name on the object that owns the points.");
             }

@@ -161,7 +161,6 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
     const std::vector<CpuParticleDraw>& draws,
     std::vector<CpuParticleRenderInstance>& renderables, godot::Node3D& node) -> Result
 {
-    constexpr auto maximumParticles = std::uint32_t{1000000}; // Native system capacity limit.
     if (draws.size() != renderables.size()) {
         return Result::InvalidBinary;
     }
@@ -361,7 +360,6 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
 auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const SpawnableScope& scope, const CpuParticleDraw& draw,
     CpuParticleRenderInstance& renderable, godot::Node3D& node) -> Result
 {
-    constexpr auto maximumParticles = std::uint32_t{1000000}; // Native system capacity limit.
     const auto instanceStride = renderable.instanceStride;
     renderable.skipped = true;
     // #144 stage 5: the draw in effect space (relative to O; the scope's identity without a Draw Matrix).
@@ -513,18 +511,12 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
     if (result != Result::Ok) {
         return result;
     }
-    if (count > maximumParticles) {
-        return Result::InvalidArgument;
-    }
     const auto sourceCount = count;
     const auto parts = draw.hasSpriteAnimation ? draw.spriteAnimation.partCount() : 1;
     count *= parts;
     if (count > renderable.capacity) {
         auto capacity = std::max(std::uint32_t{1}, renderable.capacity);
-        while (capacity < count) {
-            capacity = std::min(static_cast<std::uint32_t>(maximumParticles * std::max(std::size_t{1}, parts)),
-                                capacity * 2);
-        }
+        while (capacity < count) capacity *= 2;
         auto* server = godot::RenderingServer::get_singleton();
         if (!server) {
             return Result::InvalidArgument;

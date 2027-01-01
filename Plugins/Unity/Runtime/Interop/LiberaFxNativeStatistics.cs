@@ -166,7 +166,19 @@ namespace LiberaFx.Unity
         public const uint VisibilitySkips = 6;
         public const uint RendererMissing = 12; // #302
         public const uint GpuEventSpawns = 13; // #399
-        public const uint MaxInstancesPerGroup = 4096; // Core's kLbMaxInstancesPerGroup
+
+        /// <summary>#647: the warning about a Spawnable Group that left instances out. setting: what lowers the limit in Unity.</summary>
+        internal static string GroupLimitText(in LiberaFxGroupLimit group, string setting)
+        {
+            var report = new NativeInstanceLimitReport { rejected = group.Rejected, limit = group.Limit };
+            var text = new byte[2048];
+            fixed (byte* name = System.Text.Encoding.UTF8.GetBytes(group.Name + "\0"), own = System.Text.Encoding.UTF8.GetBytes(setting + "\0"), to = text)
+            {
+                NativeDescriptions.Require(LiberaNative.libera_instance_limit_text(&report, group.Memory ? 1u : 0u, name, own, to, (uint)text.Length, out var bytes),
+                    "libera_instance_limit_text");
+                return System.Text.Encoding.UTF8.GetString(text, 0, (int)Math.Min(bytes, text.Length - 1));
+            }
+        }
     }
 
     public sealed unsafe partial class NativeInstance

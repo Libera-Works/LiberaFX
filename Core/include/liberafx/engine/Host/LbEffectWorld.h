@@ -17,6 +17,8 @@ enum class EffectSchedule : std::uint8_t
     Static,   // longest first by the work estimate only
     None,     // frame order
 };
+// The most effects that one world steps together (EffectWorldOptions::maximumEffects). The others step one after another (LbStage.h).
+inline constexpr std::size_t kLbMaxWorldEffects = 65536;
 struct EffectWorldOptions final
 {
     std::size_t maximumEffects = 1024;

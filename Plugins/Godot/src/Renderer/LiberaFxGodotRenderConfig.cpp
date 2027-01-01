@@ -208,10 +208,7 @@ auto PackageRenderRenderer::readCpuSprite(const draw::Draw& described, const Tex
     draw.frameBlend = described.frameBlend;
     if (const auto& animation = described.spriteAnimation)
     {
-        // Godot's sprite timeline limits: 32 parts per frame, 1.2 million values.
-        if (animation->partCount > 32 || animation->values.size() > 1'200'000 ||
-            draw.spriteAnimation.configure(animation->values.data(), animation->values.size(), animation->partCount) !=
-                Result::Ok)
+        if (draw.spriteAnimation.configure(animation->values.data(), animation->values.size(), animation->partCount) != Result::Ok)
             return Result::InvalidBinary;
         draw.hasSpriteAnimation = true;
     }
@@ -225,7 +222,7 @@ auto PackageRenderRenderer::readCpuSprite(const draw::Draw& described, const Tex
         draw.gpuProgram = std::make_shared<const liberafx::draw::CpuSpriteGpuProgram>(*described.gpuRenderGraph);
     for (const auto slot : described.materialCustomSlots)
     {
-        if (slot < 0 || slot >= 1000000) return Result::InvalidBinary;
+        if (slot < 0) return Result::InvalidBinary;
         draw.materialCustomSlots.push_back(static_cast<std::uint32_t>(slot));
     }
     return Result::Ok;

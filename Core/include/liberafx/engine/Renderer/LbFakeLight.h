@@ -3,6 +3,7 @@
 // #150, #574 the arithmetic of the fake lights of one camera (docs/design/light-renderer.md section 7): how large their sum is, which
 // lights are in the buffer, and the constants of the passes (Core/Shared/Shaders/FakeLight). Every engine draws the passes itself.
 
+#include "liberafx/Numbers.h"
 #include "liberafx/engine/Renderer/LbLights.h"
 
 #include <algorithm>
@@ -84,7 +85,7 @@ LIBERA_RUNTIME_CORE_API void setProjection(FakeLightView& view, const std::array
 class FakeLightCameras final
 {
 public:
-    static constexpr auto kLbForgetFrames = std::uint64_t{120};
+    static constexpr auto kLbForgetFrames = std::uint64_t{LIBERA_FAKE_LIGHT_IDLE_FRAMES};
 
     // Once a picture that has a size. Sets view.step from its width and height. seen: whether the camera sees a light. False: there is nothing to
     // draw. frame counts up; a camera that has not come for 120 frames is forgotten.

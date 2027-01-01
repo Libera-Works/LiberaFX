@@ -75,6 +75,19 @@ namespace LiberaFx.Unity
                 return LiberaNative.libera_package_read_needs(data, (ulong)bytes.LongLength, id, out needs) == NativeResult.Ok ? needs : 0;
         }
 
+        internal static unsafe string NoLongestLifetime => System.Runtime.InteropServices.Marshal.PtrToStringAnsi((IntPtr)LiberaNative.libera_package_no_longest_lifetime());
+
+        /// <summary>#647: why this project cannot import the package, or null.</summary>
+        internal static unsafe string ImportProblem(byte[] bytes)
+        {
+            var text = new byte[1024];
+            fixed (byte* data = bytes ?? Array.Empty<byte>(), engine = Encoding.UTF8.GetBytes("Unity\0"), to = text)
+            {
+                var result = LiberaNative.libera_package_may_be_imported(data, (ulong)(bytes?.LongLength ?? 0), engine, to, (uint)text.Length, out var count);
+                return result == NativeResult.Ok ? null : count == 0 ? "The package is empty." : Encoding.UTF8.GetString(text, 0, (int)Math.Min(count, text.Length - 1));
+            }
+        }
+
         /// <summary>#416: where the seed of a play comes from when the placed effect sets none; false when it is no package.</summary>
         internal static unsafe bool ReadSeedSource(byte[] bytes, out uint source, out bool takesShared, out bool takesTrulyRandom)
         {

@@ -1,5 +1,6 @@
 // Package metadata through the C ABI (#139; Package.h).
 #include "liberafx/LiberaFX.h"
+#include "liberafx/engine/Host/LbAssetOverrides.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include "../Package/LbPackageLibraries.h"
 
@@ -8,6 +9,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <new>
+#include <string>
 #include <vector>
 
 LiberaResult LIBERA_INTEROP_CALL libera_package_seed_source(
@@ -21,6 +24,25 @@ LiberaResult LIBERA_INTEROP_CALL libera_package_seed_source(
     *takesTrulyRandom = found.takesTrulyRandom ? 1 : 0;
     return LIBERA_OK;
 }
+
+LiberaResult LIBERA_INTEROP_CALL libera_package_may_be_imported(
+    const uint8_t* bytes, uint64_t byteCount, const char* engine, char* text, uint32_t capacity, uint32_t* outBytes)
+{
+    if (!bytes || !engine || !outBytes || (!text && capacity != 0) || byteCount > SIZE_MAX) return LIBERA_INVALID_ARGUMENT;
+    *outBytes = 0;
+    if (capacity != 0) text[0] = '\0';
+    try
+    {
+        auto error = std::string{};
+        const auto result = liberafx::host::packageMayBeImported(bytes, static_cast<std::size_t>(byteCount), engine, error);
+        *outBytes = static_cast<uint32_t>(error.size());
+        if (capacity != 0) text[error.copy(text, capacity - 1)] = '\0';
+        return static_cast<LiberaResult>(result);
+    }
+    catch (const std::bad_alloc&) { return LIBERA_INSUFFICIENT_WORK; }
+}
+
+const char* LIBERA_INTEROP_CALL libera_package_no_longest_lifetime(void) { return liberafx::kLbNoLongestLifetime; }
 
 LiberaResult LIBERA_INTEROP_CALL libera_package_read_info(
     const uint8_t* bytes, uint64_t byteCount, LiberaPackageInfo* info)

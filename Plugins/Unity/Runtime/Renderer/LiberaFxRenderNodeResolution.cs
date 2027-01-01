@@ -117,8 +117,8 @@ namespace LiberaFx.Unity
                     "' does not supply the required Mesh.");
 
             var slots = proceduralModel ? 1 : asset.mesh.subMeshCount;
-            if (slots < 1 || slots > 256)
-                throw new InvalidOperationException("Render node material slot count is outside supported bounds.");
+            if (slots < 1)
+                throw new InvalidOperationException("The Mesh of Unity render asset binding '" + node.assetPath + "' has no submesh.");
             if (asset.defaultMaterials != null && asset.defaultMaterials.Length > slots ||
                 asset.defaultTintPropertyNames != null && asset.defaultTintPropertyNames.Length > slots)
                 throw new InvalidOperationException("Unity render asset binding defines unused material slots.");

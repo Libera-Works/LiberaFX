@@ -57,20 +57,10 @@ func _get_option_visibility(_path: String, _option_name: StringName, _options: D
 func _import(source_file: String, save_path: String, options: Dictionary,
 		_platform_variants: Array[String], _gen_files: Array[String]) -> Error:
 	var bytes := FileAccess.get_file_as_bytes(source_file)
-	if bytes.size() < 24:
-		return ERR_FILE_CORRUPT
-	var magic := bytes.slice(0, 4).get_string_from_ascii()
-	if magic != "LFXP":
+	var problem: String = ClassDB.class_call_static("LiberaFxEffect", "_package_problem", bytes)
+	if problem:
+		push_error("LIBERA FX: %s: %s" % [source_file, problem])
 		return ERR_INVALID_DATA
-	# #97: an exported package names the engine its asset references are for (Name.<engine>.lfxp);
-	# the string follows the 24-byte header (u32 length, UTF-8).
-	if bytes.size() >= 28:
-		var length := bytes.decode_u32(24)
-		if length > 0 and length <= 64 and 28 + length <= bytes.size():
-			var target := bytes.slice(28, 28 + length).get_string_from_utf8()
-			if target != "Godot":
-				push_error("LIBERA FX: %s was exported for '%s', not Godot. Import the .godot.lfxp file the editor wrote." % [source_file, target])
-				return ERR_INVALID_DATA
 	var textures: Variant = TextureAssets.update(source_file, bytes, options, _import_picture)
 	if textures == null:
 		return ERR_FILE_CORRUPT

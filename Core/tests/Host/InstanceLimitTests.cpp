@@ -74,6 +74,9 @@ void instances()
     LIBERAFX_CHECK(play.counter(StatisticsCounter::GroupInstanceRejects) == 7 && play.counter(StatisticsCounter::GroupMemoryRejects) == 0);
     LIBERAFX_CHECK(play.host->instanceLimitReport(false, report) == Result::Ok);
     LIBERAFX_CHECK(report.containerId == id(42) && report.rejected == 7 && report.limit == 4 && !report.memory);
+    const auto text = instanceLimitText(report, "Shot", "Max Active Per Template on the component");
+    LIBERAFX_CHECK(text.find("the Spawnable Group 'Shot' left out 7 new instance(s), over its limit of 4 live instances. ") == 0);
+    LIBERAFX_CHECK(text.find("lowered by Max Active Per Template on the component, or by maxActivePerTemplate") != std::string::npos);
     LIBERAFX_CHECK(play.host->instanceLimitReport(true, report) == Result::NotReady);
     play.step(1);
     play.step(1.5);

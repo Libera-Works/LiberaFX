@@ -10,6 +10,7 @@
 #include "LiberaFxGodotGpuWork.h"
 #include "liberafx/engine/Renderer/LbFakeLight.h"
 #include "Shaders/LiberaFakeLight.h"
+#include "liberafx/Numbers.h"
 
 #include <godot_cpp/classes/rd_texture_format.hpp>
 #include <godot_cpp/classes/rd_pipeline_color_blend_state_attachment.hpp>
@@ -36,7 +37,6 @@ using namespace godot;
 namespace {
 using RD = RenderingDevice;
 constexpr auto kLbLightBytes = std::uint32_t{32};
-constexpr auto kLbIdleFrames = 120;                  // without a light: then the targets go
 
 enum Program : int { Copy, Normals, Light, Resolve, kLbPrograms };
 // The resources of FakeLight.shader.json, in its order: their bindings.
@@ -378,7 +378,7 @@ void LiberaFakeLightEffect::_render_callback(int32_t type, RenderData* data)
             used(camera_, transform, 0);
             pass_->step = 0;
         }
-        if (++pass_->idle == kLbIdleFrames)
+        if (++pass_->idle == LIBERA_FAKE_LIGHT_IDLE_FRAMES)
         {
             pass_->freeTargets(*rd);
             call_deferred("_need", false);

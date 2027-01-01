@@ -12,6 +12,7 @@
 #include "LiberaFxGodotRandom.h"
 #include "liberafx/engine/Live/LbLiveGame.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
+#include <algorithm>
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/resource.hpp>
 #include <mutex>
@@ -367,7 +368,6 @@ int LiberaFxEffect::prewarm(int capacity, int workers)
 
 int LiberaFxEffect::prewarmBytes(const PackedByteArray& bytes, int capacity, int workers)
 {
-    if (capacity < 1 || capacity > 1024 || workers < 1 || workers > 16) { return code(Result::InvalidArgument); }
     auto options = SpawnableHostPoolOptions{};
     const auto registry = host::projectNodes();
     if (registry.policyCount && !registry.policies)
@@ -380,7 +380,7 @@ int LiberaFxEffect::prewarmBytes(const PackedByteArray& bytes, int capacity, int
     {
         options.host.customNodePolicies.assign(registry.policies, registry.policies + registry.policyCount);
     }
-    options.capacity = static_cast<std::size_t>(capacity); options.preparationWorkers = static_cast<std::size_t>(workers);
+    options.capacity = static_cast<std::size_t>(std::max(0, capacity)); options.preparationWorkers = static_cast<std::size_t>(std::max(0, workers));
     options.host.topologyBackend = hostTopologyBackend();
     applyLimits(options.host);
     const auto played = playedPackage(bytes); // #141: warm what the next play will create

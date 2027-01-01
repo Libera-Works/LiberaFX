@@ -33,6 +33,17 @@ int main()
     apply(profile, HostQualityTier::High, world);
     LIBERAFX_CHECK(world.maximumEffects == 256);
 
+    // #647: a number over what Core takes means as many as Core can, in every engine; it does not stop every effect.
+    RuntimeProfile large;
+    LIBERAFX_CHECK(parse("[limits]\nmaxEffects = 1000000\nmaxActivePerTemplate = 1000000\npreparedHostPool = 1000000\n", large, error) == Result::Ok);
+    LIBERAFX_CHECK(large.warnings.size() == 3 && large.warnings[0] == "line 2: maxEffects is at most 65536, which is used");
+    apply(large, HostQualityTier::High, world);
+    std::unique_ptr<EffectWorld> made;
+    LIBERAFX_CHECK(EffectWorld::create(world, made) == Result::Ok && made->stats().maximumEffects == kLbMaxWorldEffects);
+    SpawnableHostOptions many;
+    apply(large, HostQualityTier::High, many);
+    LIBERAFX_CHECK(many.maxActivePerTemplate == kLbMaxInstancesPerGroup);
+
     // #257: the valued signal firings an effect accepts per frame; 1 to 65536, default 256 when left out.
     RuntimeProfile signals;
     LIBERAFX_CHECK(parse("[limits]\nsignalValuesPerFrame = 2048\n", signals, error) == Result::Ok && signals.warnings.empty());

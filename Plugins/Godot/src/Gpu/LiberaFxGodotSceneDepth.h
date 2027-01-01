@@ -3,6 +3,7 @@
 // read through their SceneDepth slot (ops 55/56). LiberaSceneDepthEffect (a CompositorEffect)
 // linearizes the camera's depth after the opaque pass; particles read it on their next step.
 #pragma once
+#include "liberafx/Numbers.h"
 #include <godot_cpp/classes/compositor_effect.hpp>
 #include <godot_cpp/classes/render_data.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>
@@ -39,7 +40,7 @@ void releaseSceneDepth();
 // effect also writes a small copy (every step-th texel, at most kLbCpuSceneDepthSide a side) and reads it back
 // asynchronously; the shared world hands the newest one to Core. Camera: row-major, column vectors (Right, Up,
 // Forward, Position) in Godot world coordinates, Forward = the camera's -Z.
-inline constexpr int kLbCpuSceneDepthSide = 256;
+inline constexpr int kLbCpuSceneDepthSide = LIBERA_CPU_SCENE_DEPTH_SIDE;
 struct CpuSceneDepthImage final {
     std::vector<float> depth;
     int width = 0, height = 0;

@@ -189,6 +189,18 @@ void engineAssets(const std::filesystem::path& fixtures)
     auto lacks = [&](EngineAssetKind, std::string_view path) { ++asked; return path != missing; };
     require(overrides.add(stamped.data(), stamped.size(), package.targetEngine, "", lacks, asset, error) ==
         Result::NodeNotFound && error.find(missing) != std::string::npos && overrides.size() == 0);
+    // #647: what a game project may import, in every engine.
+    require(packageMayBeImported(cube.data(), cube.size(), package.targetEngine, error) == Result::Ok && error.empty());
+    require(packageMayBeImported(cube.data(), cube.size() - 1, package.targetEngine, error) != Result::Ok && !error.empty());
+    auto old = cube;
+    old[16] = 255; // another version
+    require(packageMayBeImported(old.data(), old.size(), package.targetEngine, error) == Result::UnsupportedBinary &&
+        error.find("another LIBERA FX version") != std::string::npos);
+    require(packageMayBeImported(cube.data(), kLbMaxPackageBytes + 1, package.targetEngine, error) == Result::InvalidArgument &&
+        error.find("512 MiB") != std::string::npos);
+    const auto told = missingEngineAssets(package, lacks);
+    require(told.find("'" + missing + "'") != std::string::npos && told.find("Bind it ") != std::string::npos);
+    require(missingEngineAssets(package, [](EngineAssetKind, std::string_view) { return true; }).empty());
     asked = 0;
     auto has = [&](EngineAssetKind, std::string_view) { ++asked; return true; };
     require(overrides.add(stamped.data(), stamped.size(), package.targetEngine, "", has, asset, error) == Result::Ok &&

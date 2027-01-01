@@ -258,6 +258,16 @@ table, look there.
   a Procedural Texture that no file shows does not start there.
   [What plays in Compatibility](godot-compatibility.md) lists it all. A ComputeOnly [topology backend](engine-integration.md#topology-backend)
   builds CPU particle topologies on the CPU there (the lines are the same).
+* **Values for materials in Compatibility, Godot:** the [material parameters](material-parameters.md) of all CPU particles
+  and Direct Draws on the screen share one picture, and the devices of that renderer promise only 4,096 rows of pixels.
+  Draws past it show the defaults of the parameters, and the log says so once.
+* **Named attributes in a GPU sprite's material, Unreal:** a particle of a mesh batch carries at most 156 numbers, the limit of
+  Unreal. An effect whose Procedural Material reads an attribute behind them does not start, and the log says so. Use fewer named attributes.
+* **A Procedural Texture larger than the graphics memory, Godot:** Godot does not tell a game how much graphics memory is left.
+  Unreal and Unity refuse such a texture with its size and what there is; in Godot its creation fails.
+* **Thousands of draws at once with Direct3D 12, Godot:** each draw takes places in a table of a fixed size. When it is full, Godot's log
+  says "not enough room in the RESOURCES descriptor heap" and pictures are wrong. An effect with more than 4,000 CPU particle draws at
+  once filled it. Raise the project setting `rendering/rendering_device/d3d12/max_resource_descriptors`, or use Vulkan.
 * **Reloading the extension, Godot:** not supported (`reloadable = false`): unloading it with `GDExtensionManager` in a
   running game after effects have played crashes Godot, so restart Godot instead.
 * **Bones moved by a `SkeletonModifier3D` (inverse kinematics), Godot:** a

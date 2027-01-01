@@ -57,31 +57,6 @@ auto FluidRenderBridge::allocate(const Fluid2DSettings& settings, FluidResources
     return *result;
 }
 
-auto FluidRenderBridge::uploadMap(const Ref<Texture2D>& texture, RID& output, String& error) -> Result
-{
-    if (texture.is_null()) return detail::error(error, "A Flow Map has no texture", Result::InvalidArgument);
-    auto result = std::make_shared<Result>(Result::NotReady);
-    auto message = std::make_shared<String>();
-    auto map = std::make_shared<RID>();
-    enqueue([this, texture, map, result, message]() {
-        auto bytes = std::uint64_t{};
-        *result = device_ ? gpu_runtime_detail::uploadFlowMap(*device_, texture, *map, bytes, *message)
-            : detail::error(*message, "Godot Fluid2D RenderingDevice is not initialized");
-    });
-    if (auto* server = RenderingServer::get_singleton()) server->force_sync();
-    error = *message;
-    output = *map;
-    return *result;
-}
-
-void FluidRenderBridge::releaseMaps(std::vector<RID> maps)
-{
-    enqueue([this, maps = std::move(maps)]() {
-        if (!device_) return;
-        for (const auto& map : maps) device_->free_rid(map);
-    });
-}
-
 auto FluidRenderBridge::release(FluidResources resources, String& error) -> Result
 {
     auto result = std::make_shared<Result>(Result::Ok);
@@ -224,7 +199,13 @@ auto FluidRenderBridge::stepOnRenderThread(const FluidResources& resources, cons
         input.worldFields = give(simulation.worldFields.buffer);
         input.worldFieldWords = blockWords;
     }
-    if (resources.sourceMap.is_valid()) input.sourceMap = give(resources.sourceMap);
+    if (resources.sourceMap.is_valid())
+    {
+        // The engine's own texture, asked for at each use: an import or the game may have given it another one.
+        const auto map = RenderingServer::get_singleton()->texture_get_rd_texture(resources.sourceMap);
+        if (!map.is_valid()) return false;
+        input.sourceMap = give(map);
+    }
     // Fluid Field (field-kinds.md §7.1): once per frame while a Field collects the tags, the coarse grids into the Divergence scratch.
     input.cpuGridTag = readers != 0 ? resources.fluidField->source->ask(placed) : 0;
     input.cpuGrid = input.cpuGridTag != 0 ? 1 : 0;
@@ -274,7 +255,7 @@ void FluidRenderBridge::releaseOnRenderThread(FluidResources& resources)
         device_->free_rid(resources.fieldOutput);
         resources.fieldOutput = RID{};
     }
-    resources.sourceMap = RID{}; // releaseMaps
+    resources.sourceMap = RID{}; // the program holds the texture
     if (resources.output.is_valid()) {
         device_->free_rid(resources.output);
         resources.output = RID{};

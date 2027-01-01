@@ -1,4 +1,5 @@
 #include "LiberaFxGodotRenderViews.h"
+#include "liberafx/Numbers.h"
 
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/node.hpp>
@@ -20,8 +21,6 @@
 namespace liberafx::godot_adapter::render_views {
 
 namespace {
-
-constexpr std::uint64_t unseenBeforeLog = 5000; // milliseconds (about 300 frames)
 
 // Namespace-scope state: no godot types here. Their constructors would run when the library loads, before
 // godot-cpp is initialised, and the library would fail to load (Windows error 1114).
@@ -224,7 +223,7 @@ auto cameraFor(const godot::String& view, const godot::Node* context, godot::Cam
     entry.lastCamera = found ? found->get_instance_id() : 0;
     const auto time = now();
     if (found) { entry.drawnFrame = time; entry.reported = false; }
-    else if (!entry.reported && time > entry.drawnFrame + unseenBeforeLog)
+    else if (!entry.reported && time > entry.drawnFrame + LIBERA_RENDER_VIEW_UNSEEN_MS)
     {
         entry.reported = true;
         godot::UtilityFunctions::push_warning("LiberaFX: Render View '", view, "' has no camera: add a Camera3D to group '",

@@ -177,6 +177,13 @@ void procedural(const char* path)
         libera_procedural_adapter_destroy(adapter);
     }
     require(kinds == 7);
+    char problem[512];
+    auto bytes = 0u;
+    require(libera_procedural_texture_problem(8192, 8192, 0, problem, sizeof(problem), &bytes) == LIBERA_OK && bytes == 0 && !problem[0]);
+    require(libera_procedural_texture_problem(8192, 4096, 1, problem, sizeof(problem), &bytes) == LIBERA_OK && bytes == std::strlen(problem) &&
+        std::strstr(problem, "4096 x 4096"));
+    require(libera_procedural_texture_problem(8192, 8192, 1024 * 1024, problem, 12, &bytes) == LIBERA_OK && bytes > 12 &&
+        std::strcmp(problem, "A Procedura") == 0);
     auto adapter = LiberaProceduralAdapterHandle{};
     require(libera_procedural_adapter_create(description, count, &adapter) == LIBERA_INVALID_ARGUMENT && !adapter);
     libera_render_description_destroy(description);

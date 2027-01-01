@@ -263,8 +263,8 @@ namespace LiberaFx.Unity
 
         private void BuildShallowSurface(Mesh target)
         {
-            var width = Math.Min(settings.width - 1, 128);
-            var height = Math.Min(settings.height - 1, 128);
+            var width = Math.Min(settings.width - 1, LiberaNative.LIBERA_FLUID_SURFACE_CELLS);
+            var height = Math.Min(settings.height - 1, LiberaNative.LIBERA_FLUID_SURFACE_CELLS);
             var vertices = new Vector3[(width + 1) * (height + 1)];
             var uv = new Vector2[vertices.Length];
             var triangles = new int[width * height * 6];

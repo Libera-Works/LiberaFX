@@ -136,7 +136,6 @@ auto PackageRenderRenderer::makeCpuMetaballRenderable(godot::Node3D& parent, con
 auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const SpawnableScope& scope,
     const CpuParticleDraw& draw, CpuParticleRenderInstance& renderable, godot::Node3D& node) -> Result
 {
-    constexpr auto maximumParticles = std::uint32_t{1000000}; // Native system capacity limit.
     auto* server = godot::RenderingServer::get_singleton();
     if (!server || renderable.metaballMesh.is_null() || !renderable.instance.isValid() || !renderable.renderEvaluator ||
         !draw.renderGraph)
@@ -202,7 +201,6 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
     auto count = std::size_t{};
     auto result = host.cpuParticleCount(scope, draw.systemNodeId.data(), count);
     if (result != Result::Ok) return result;
-    if (count > maximumParticles) return Result::InvalidArgument;
     auto spheres = std::vector<liberafx::metaball::Sphere>{};
     if (count > 0)
     {

@@ -126,6 +126,24 @@ auto engineAssets(const SpawnablePackage& package, std::vector<EngineAssetRefere
     return result;
 }
 
+// The package, when it was exported for this engine.
+auto loadFor(const std::uint8_t* bytes, std::size_t count, std::string_view engine, SpawnablePackage& package, std::string& error) -> Result
+{
+    const auto loaded = loadSpawnablePackage(bytes, count, package);
+    if (loaded != Result::Ok) {
+        error = loaded == Result::UnsupportedBinary
+            ? "The package was made by another LIBERA FX version; update the editor and the runtime together."
+            : "The package does not load (malformed or truncated).";
+        return loaded;
+    }
+    if (!package.targetEngine.empty() && package.targetEngine != engine) {
+        error = "The package was exported for " + package.targetEngine + ", not " + std::string(engine) + ". Use the file the editor wrote for " +
+            std::string(engine) + ".";
+        return Result::UnsupportedBinary;
+    }
+    return Result::Ok;
+}
+
 auto kindName(EngineAssetKind kind) -> const char*
 {
     switch (kind) {
@@ -149,6 +167,34 @@ auto packageEngineAssets(const std::uint8_t* bytes, std::size_t count, std::vect
         return loaded;
     }
     return engineAssets(package, out, error);
+}
+
+auto packageMayBeImported(const std::uint8_t* bytes, std::size_t count, std::string_view engine, std::string& error) -> Result
+{
+    error.clear();
+    if (count > kLbMaxPackageBytes) {
+        error = "The package has " + std::to_string(count >> 20) + " MiB; at most " + std::to_string(kLbMaxPackageBytes >> 20) + " MiB can be imported. [limit package-size: real constraint]";
+        return Result::InvalidArgument;
+    }
+    auto package = SpawnablePackage{};
+    if (const auto loaded = loadFor(bytes, count, engine, package, error); loaded != Result::Ok) return loaded;
+    auto references = std::vector<EngineAssetReference>{};
+    return engineAssets(package, references, &error);
+}
+
+auto missingEngineAssets(const SpawnablePackage& package, const std::function<bool(EngineAssetKind, std::string_view)>& hasAsset) -> std::string
+{
+    constexpr auto named = 4;
+    auto references = std::vector<EngineAssetReference>{};
+    if (!hasAsset || engineAssets(package, references, nullptr) != Result::Ok) return {};
+    auto out = std::string{};
+    auto count = 0;
+    for (const auto& reference : references)
+        if (!hasAsset(reference.kind, reference.path) && ++count <= named)
+            out += std::string(count == 1 ? "" : ", ") + kindName(reference.kind) + " '" + reference.path + "'";
+    if (count == 0) return {};
+    if (count > named) out += " and " + std::to_string(count - named) + " more";
+    return "The effect draws with what the game has not given it: " + out + ". Bind " + (count == 1 ? "it" : "them") + " on the effect or on its package.";
 }
 
 auto packageAssetId(const std::uint8_t* bytes, std::size_t count, AssetId& out) noexcept -> Result
@@ -240,17 +286,7 @@ auto AssetOverrideRegistry::add(const std::uint8_t* bytes, std::size_t count, st
         return Result::InvalidArgument;
     }
     auto package = SpawnablePackage{};
-    const auto loaded = loadSpawnablePackage(bytes, count, package);
-    if (loaded != Result::Ok) {
-        error = loaded == Result::UnsupportedBinary
-            ? "The package was made by another LIBERA FX version; update the editor and the runtime together."
-            : "The package does not load (malformed or truncated).";
-        return loaded;
-    }
-    if (!package.targetEngine.empty() && package.targetEngine != engine) {
-        error = "The package was exported for " + package.targetEngine + ", not " + std::string(engine) + ".";
-        return Result::UnsupportedBinary;
-    }
+    if (const auto loaded = loadFor(bytes, count, engine, package, error); loaded != Result::Ok) return loaded;
     if (isZero(package.assetId)) {
         error = "The package carries no asset identity: save the project in the editor and export it to the game once.";
         return Result::InvalidArgument;

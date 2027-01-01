@@ -21,6 +21,7 @@
 #include "liberafx/engine/Math/LbMathDeterminism.h"
 #include "liberafx/engine/Package/LbLibraries.h"
 #include "LiberaFxGodotLibrary.h"
+#include "liberafx/Numbers.h"
 #include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/project_settings.hpp>
 #include <godot_cpp/templates/hash_set.hpp>
@@ -32,7 +33,7 @@ namespace liberafx::godot_adapter {
 int LiberaFxEffect::set_time_scale(double ratio)
 {
     if (wrongThread("set_time_scale")) return code(Result::Busy);
-    if (!std::isfinite(ratio) || ratio < 0 || ratio > 1000000) return code(Result::InvalidArgument);
+    if (!std::isfinite(ratio) || ratio < 0 || ratio > LIBERA_MAX_TIME_SCALE) return code(Result::InvalidArgument);
     if (playing()) {
         const auto result = playing()->setTimeScale(ratio);
         if (result != Result::Ok) return code(result);
@@ -236,7 +237,10 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
         result = PackageRenderRenderer::create(*plan, meshBindings_, textureBindings_, materialBindings_,
             candidate->renderer, gpuError_, candidate->gpu.get());
     }
-    if (result != Result::Ok) return refused(result, "What the effect draws cannot be prepared: is a mesh, texture or material of the package not bound?");
+    if (result != Result::Ok && gpuError_.is_empty())
+        gpuError_ = String::utf8(host::missingEngineAssets(package, [this](host::EngineAssetKind kind, std::string_view path) {
+            return hasResourceBinding(kind, std::string(path)); }).c_str());
+    if (result != Result::Ok) return refused(result, "What the effect draws cannot be prepared");
     if (candidate->gpu)
         for (const auto& pack : candidate->gpu->nodePacks()) project_shader::note(pack, get_name()); // #326
     const auto viewLayers = views->layers;

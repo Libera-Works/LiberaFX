@@ -58,6 +58,19 @@ auto SpawnableHost::counters(
     return Result::Ok;
 }
 
+auto instanceLimitText(const InstanceLimitReport& report, std::string_view group, std::string_view setting) -> std::string
+{
+    auto out = "the Spawnable Group '" + std::string(group) + "' left out " + std::to_string(report.rejected) + " new instance(s), over its " +
+        (report.memory ? "memory limit of " + std::to_string(report.limit / 1024) + " KiB. " : "limit of " + std::to_string(report.limit) + " live instances. ") +
+        "Check its Life Time against how often it is spawned, and groups inside groups. ";
+    if (report.memory)
+        out += "If you need that much, raise " + std::string(setting) + ", or memoryPerTemplateKiB in the platform profile, whose value goes first.";
+    else if (report.limit < kLbMaxInstancesPerGroup)
+        out += "The limit is lowered by " + std::string(setting) + ", or by maxActivePerTemplate in the platform profile, whose value goes first.";
+    else out += "A group can not run more.";
+    return out;
+}
+
 auto SpawnableHost::instanceLimitReport(bool memory, InstanceLimitReport& out) const -> Result
 {
     out = {};

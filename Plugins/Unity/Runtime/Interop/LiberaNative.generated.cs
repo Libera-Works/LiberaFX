@@ -347,12 +347,11 @@ namespace LiberaFx
     internal unsafe partial struct NativeGpuParticleLayout
     {
         internal uint structSize, particleStrideBytes, uniformBufferBytes, instructionBytes, kernelThreadsX, maxRegisterWords;
-        internal uint maxParticlesPerPlayer, maxFlowSteps, maxTextureSlots, maxFlowBytes, flowHeaderBytes, fieldMappingRowsPerSlot;
-        internal uint discontinuityRow, discontinuityRowCount, fieldMappingRowCount, packetVersion, metadataVersion, attributeCount;
+        internal uint maxParticlesPerPlayer, maxFlowSteps, maxTextureSlots, flowHeaderBytes, fieldMappingRowsPerSlot, discontinuityRow;
+        internal uint discontinuityRowCount, fieldMappingRowCount, packetVersion, metadataVersion, attributeCount;
         internal fixed uint attributeTypes[9];
         internal uint uniformCount;
         internal fixed uint uniformByteOffsets[10];
-        internal uint reserved;
         internal ulong maxWorkBytes;
         internal double maxSpawnRate;
         internal fixed byte packetMagic[4];
@@ -3190,6 +3189,25 @@ namespace LiberaFx
         // liberafx/GpuPool.h
         internal const uint LIBERA_GPU_POOL_NONE = 4294967295;
 
+        // liberafx/Numbers.h
+        internal const int LIBERA_MAX_INSTANCES_PER_GROUP = 4096;
+        internal const int LIBERA_MAX_TIME_SCALE = 1000000;
+        internal const int LIBERA_MAX_WORKER_THREADS = 15;
+        internal const int LIBERA_CLIP_STEPS_PER_SECOND = 30;
+        internal const int LIBERA_CLIP_TOLERANCE_US = 100;
+        internal const int LIBERA_SHARED_POINTS_ASK_FRAMES = 30;
+        internal const int LIBERA_SHARED_POINTS_WAIT_FRAMES = 60;
+        internal const int LIBERA_BONE_SLOT_LOOK_AGAIN_FRAMES = 30;
+        internal const int LIBERA_RENDER_VIEW_UNSEEN_MS = 5000;
+        internal const int LIBERA_LOD_CAMERA_FORGET_FRAMES = 60;
+        internal const int LIBERA_FAKE_LIGHT_IDLE_FRAMES = 120;
+        internal const int LIBERA_CPU_SCENE_DEPTH_SIDE = 256;
+        internal const int LIBERA_FLUID_GRID_IDLE_BYTES = 268435456;
+        internal const int LIBERA_FLUID_SURFACE_CELLS = 128;
+        internal const int LIBERA_RADIAL_BLUR_FEWEST_TAPS = 8;
+        internal const int LIBERA_RADIAL_BLUR_DEFAULT_TAPS = 24;
+        internal const int LIBERA_RADIAL_BLUR_MOST_TAPS = 48;
+
         // liberafx/Vm.h
         internal const int LIBERA_GENERATOR_SPAWN = 1;
         internal const int LIBERA_GENERATOR_STOP = 2;
@@ -3603,6 +3621,10 @@ namespace LiberaFx
         internal static extern NativeResult libera_runtime_profile_warnings(ulong profile, byte* buffer, uint capacity, out uint outBytes);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_package_read_info(byte* bytes, ulong byteCount, ref NativePackageInfo outInfo);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_package_may_be_imported(byte* bytes, ulong byteCount, byte* engine, byte* text, uint capacity, out uint outBytes);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern byte* libera_package_no_longest_lifetime();
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_package_seed_source(byte* bytes, ulong byteCount, out uint outSource, out byte outTakesShared, out byte outTakesTrulyRandom);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
@@ -4221,6 +4243,8 @@ namespace LiberaFx
         internal static extern NativeResult libera_procedural_adapter_message(IntPtr adapter, byte* destination, ulong capacity, out ulong outByteCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_procedural_adapter_pixel(IntPtr adapter, out NativeProceduralPixelProgram* outProgram, out float* outRows, out uint outRowCount);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_procedural_texture_problem(uint resolution, uint deviceMaximum, ulong availableBytes, byte* text, uint capacity, out uint outBytes);
 
         // liberafx/renderer/RenderGraph.h
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
@@ -4863,6 +4887,8 @@ namespace LiberaFx
         internal static extern NativeResult libera_spawnable_host_counters(ulong host, ulong* counters, uint capacity, out uint outCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_instance_limit_report(ulong host, uint memory, out NativeInstanceLimitReport @out);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_instance_limit_text(NativeInstanceLimitReport* report, uint memory, byte* group, byte* setting, byte* text, uint capacity, out uint outBytes);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_copy_preview_report(ulong host, NativeResult error, byte* destination, ulong capacity, out ulong outByteCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

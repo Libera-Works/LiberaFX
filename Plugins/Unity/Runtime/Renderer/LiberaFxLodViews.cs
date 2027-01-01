@@ -12,7 +12,7 @@ namespace LiberaFx.Unity
     internal static partial class LiberaFxLodViews
     {
         static int prunedFrame = -1;
-        const int ForgetFrames = 60;
+        const int ForgetFrames = LiberaNative.LIBERA_LOD_CAMERA_FORGET_FRAMES;
 
         /// <summary>#146/#185 editor preview: a fixed distance in metres every camera uses instead of its own (-1 = Auto);
         /// a change is seen at once, also within a frame whose bands were already decided.</summary>

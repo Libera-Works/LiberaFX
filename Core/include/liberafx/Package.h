@@ -185,6 +185,13 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaPackageDependency {
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_package_read_info(
     const uint8_t* bytes, uint64_t byteCount, LiberaPackageInfo* outInfo);
 
+/* Whether a game project may import the package (#647): it loads, it was exported for engine ("Unity", or your engine definition's id), and
+   every scope reads. Otherwise *outBytes is the length of the reason without its NUL, and text receives it, NUL-terminated and cut to capacity. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_package_may_be_imported(
+    const uint8_t* bytes, uint64_t byteCount, const char* engine, char* text, uint32_t capacity, uint32_t* outBytes);
+/* Why LIBERA_PACKAGE_AUTO_DESTROY_WHEN_IDLE cannot end an effect with GPU work at the root without one of the two flags after it. */
+LIBERA_INTEROP_API const char* LIBERA_INTEROP_CALL libera_package_no_longest_lifetime(void);
+
 /* #416 (docs/design/game-seed.md): where the seed of a play comes from when the placed effect sets none. Read from the
    package's first 24 bytes, so an engine asks at the Play call. *outTakesShared: the play takes exactly one seed from the
    game's shared source (libera_random_play_seed); 0: it takes none.

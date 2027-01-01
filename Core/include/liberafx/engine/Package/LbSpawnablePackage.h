@@ -340,6 +340,10 @@ struct SpawnablePackageLibrarySlot final {
     std::vector<LibraryColumn> columns; // the library's attribute columns the effect reads (a bound file gives each)
 };
 
+// autoDestroyWhenIdle cannot end an effect whose root has GPU work without a known end (#290): what its player says.
+inline constexpr const char* kLbNoLongestLifetime = "GPU particles or a fluid at the effect root have no known longest lifetime, so the effect "
+    "cannot end automatically when idle. Give them one, or turn that setting off and call Finish or Stop.";
+
 struct SpawnablePackage final {
     std::uint32_t packageVersion = 0;
     // #141: the editor asset (.lfxproj) the package was exported from, as big-endian GUID bytes; all zero when the

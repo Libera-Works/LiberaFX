@@ -209,7 +209,7 @@ public static partial class SpawnableGroupPackageBinary
 
         writer.Flush();
         if (stream.Length > MaximumPackageBytes)
-            throw new InvalidDataException("Spawnable binary package exceeds the size limit.");
+            throw new InvalidDataException("The effect is too large: at most 512 MiB." + LimitRegistry.Cite("package-size"));
         stream.Position = 8;
         writer.Write(stream.Length);
         writer.Flush();
@@ -757,7 +757,7 @@ public static partial class SpawnableGroupPackageBinary
     {
         ArgumentNullException.ThrowIfNull(bytes);
         if (bytes.Length > MaximumBlobBytes || writer.BaseStream.Position > MaximumPackageBytes - bytes.Length - sizeof(int))
-            throw new InvalidDataException("Spawnable binary package blob exceeds the size limit.");
+            throw new InvalidDataException("The effect is too large: at most 512 MiB, and 256 MiB for one part of it." + LimitRegistry.Cite("package-size"));
         writer.Write(bytes.Length);
         writer.Write(bytes);
     }

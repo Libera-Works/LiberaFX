@@ -4,6 +4,7 @@
 /* LIBERA FX C interface, every entry. A custom engine may include only the entries it uses. */
 
 #include "liberafx/Base.h"
+#include "liberafx/Numbers.h"
 #include "liberafx/Math.h"
 #include "liberafx/Vm.h"
 #include "liberafx/Package.h"

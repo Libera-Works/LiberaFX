@@ -8,6 +8,7 @@ namespace liberafx {
 inline constexpr std::size_t kLbDefaultPreparedHosts = 16;
 inline constexpr std::size_t kLbDefaultMaximumPreparedHosts = 1024;
 inline constexpr std::size_t kLbMaxPreparedHosts = 65536;
+inline constexpr std::size_t kLbMaxPreparationWorkers = 16;
 
 struct SpawnableHostLease final {
     std::uint32_t slot = UINT32_MAX;
@@ -22,7 +23,7 @@ struct SpawnableHostPoolBudget final {
 struct SpawnableHostPoolOptions final {
     // Hosts prepared when the pool is created (1 to kLbMaxPreparedHosts).
     std::size_t capacity = kLbDefaultPreparedHosts;
-    // The most lanes preparation uses, the caller included (1 to 16); the lanes come from `threads`.
+    // The most lanes preparation uses, the caller included (1 to kLbMaxPreparationWorkers); the lanes come from `threads`.
     std::size_t preparationWorkers = 4;
     // #259: the game's threads (Core starts none). threads.parallelFor prepares hosts in parallel; threads.background
     // runs growth and the freeing of trimmed hosts off the owner thread. Unset, both happen on the owner thread

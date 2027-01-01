@@ -19,6 +19,15 @@ namespace LiberaFx.Unity
         {
             if (result != 0) throw new InvalidOperationException("Procedural " + call + " failed: " + (NativeResult)result);
         }
+
+        /// <summary>Null: this device can make a texture of this side. Otherwise Core's words. Unity knows only the whole graphics memory.</summary>
+        internal static string TextureProblem(int resolution)
+        {
+            var text = stackalloc byte[512];
+            Check(LiberaNative.libera_procedural_texture_problem((uint)resolution, (uint)SystemInfo.maxTextureSize,
+                (ulong)Math.Max(0, SystemInfo.graphicsMemorySize) << 20, text, 512, out var length), "texture");
+            return length == 0 ? null : System.Text.Encoding.UTF8.GetString(text, (int)Math.Min(length, 511));
+        }
     }
 
     /// <summary>LIBERA_PROCEDURAL_BLEND_*: how a Procedural Material goes onto what is behind it.</summary>

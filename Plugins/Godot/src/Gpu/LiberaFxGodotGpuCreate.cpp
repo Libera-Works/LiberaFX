@@ -144,7 +144,7 @@ auto PackageGpuRenderer::create(const host::EffectPlan& plan, SpawnableHost& hos
     }
     if (package.autoDestroyWhenIdle && !package.dynamicEmissionKeepAlive && !package.rootGpuLifetimeKnown && // #290
         (!impl->emitters.empty() || !rootFluids.empty() || !rootVolumes.empty())) {
-        return fail(error, "GPU particles or a fluid at the effect root have no known longest lifetime, so the effect cannot end automatically when idle: give them one, or turn that setting off and call finish or stop",
+        return fail(error, kLbNoLongestLifetime,
             Result::UnsupportedBinary);
     }
     auto scopeIndex = std::size_t{};

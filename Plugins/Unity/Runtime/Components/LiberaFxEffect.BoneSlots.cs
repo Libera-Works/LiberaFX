@@ -37,7 +37,7 @@ namespace LiberaFx.Unity
         }
 
         // A name or skeleton that is missing may come later (a weapon in the hand): it is looked for again after so many steps.
-        private const int BoneSlotLookAgain = 30;
+        private const int BoneSlotLookAgain = LiberaNative.LIBERA_BONE_SLOT_LOOK_AGAIN_FRAMES;
         private const uint MissingBone = uint.MaxValue;
 
         private sealed class BoneSlotState

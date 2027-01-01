@@ -28,6 +28,8 @@
 #define LIBERA_RUNTIME_CORE_API
 #endif
 
+namespace liberafx { struct SpawnablePackage; }
+
 namespace liberafx::host {
 
 using AssetId = std::array<std::uint8_t, 16>; // big-endian GUID bytes, as in packages; all zero = none
@@ -49,6 +51,16 @@ struct EngineAssetReference final {
 // draws excluded), each (kind, path) once, in package order. error (when given) says why a scope did not read.
 LIBERA_RUNTIME_CORE_API auto packageEngineAssets(const std::uint8_t* bytes, std::size_t count,
     std::vector<EngineAssetReference>& out, std::string* error = nullptr) -> Result;
+
+// Which of them an engine has not, for the player of an effect that cannot start (#647); empty when it has them all.
+LIBERA_RUNTIME_CORE_API auto missingEngineAssets(const SpawnablePackage& package,
+    const std::function<bool(EngineAssetKind, std::string_view)>& hasAsset) -> std::string;
+
+// Whether a game project may import the package (#647): it loads, it was exported for this engine, and every scope's draws and GPU
+// work read. error says why not. The largest package is the one the editor writes at most.
+inline constexpr std::size_t kLbMaxPackageBytes = 512u * 1024u * 1024u;
+LIBERA_RUNTIME_CORE_API auto packageMayBeImported(const std::uint8_t* bytes, std::size_t count, std::string_view engine,
+    std::string& error) -> Result;
 
 // The asset identity from the package header, without loading the package: zero when it carries none.
 // InvalidBinary when the bytes are not an LFXP package of this format.

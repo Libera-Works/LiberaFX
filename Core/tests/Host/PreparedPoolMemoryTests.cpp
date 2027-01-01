@@ -159,6 +159,15 @@ void trim(const std::string &root)
     LIBERAFX_CHECK(cache.update() == Result::Ok && cache.stats().hosts == kLbDefaultPreparedHosts);
     LIBERAFX_CHECK(cache.stats().trimmed >= 8 && cache.stats().peakActive == 24);
     LIBERAFX_CHECK(cache.trim() == Result::Ok);
+
+    // #647: a number out of range is taken as the nearest in range; the same numbers find the pool again.
+    auto small = host::PreparedPlaybackCache{};
+    auto wrong = SpawnableHostPoolOptions{};
+    wrong.capacity = 0;
+    wrong.preparationWorkers = 99;
+    auto playback = host::PlaybackHost{};
+    LIBERAFX_CHECK(small.prepare(bytes.data(), bytes.size(), wrong) == Result::Ok && small.stats().hosts == 1);
+    LIBERAFX_CHECK(small.acquire(bytes.data(), bytes.size(), wrong, playback) == Result::Ok && playback);
 }
 
 void largePackage(const std::string &root)

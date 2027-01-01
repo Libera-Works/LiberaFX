@@ -61,7 +61,6 @@ inline constexpr auto kLbPacketHeaderBytes = liberafx::gpu::kLbGpuPacketHeaderBy
 inline constexpr auto kLbInstructionBytes = liberafx::gpu::kLbGpuInstructionBytes;
 inline constexpr auto kLbMaxRegisterWords = liberafx::gpu::kLbGpuMaxRegisterWords;
 inline constexpr auto kLbMaxFlowResources = liberafx::gpu::kLbGpuMaxFlowResources;
-inline constexpr auto kLbMaxFlowBytes = liberafx::gpu::kLbGpuMaxFlowBytes;
 inline constexpr auto kLbFlowHeaderBytes = liberafx::gpu::kLbGpuFlowHeaderBytes;
 inline constexpr auto kLbMissing = std::numeric_limits<std::uint32_t>::max();
 
@@ -526,7 +525,6 @@ struct EmitterTemplate {
 auto fail(godot::String& error, const godot::String& detail,
     Result result = Result::InvalidBinary) -> Result;
 auto word(const std::uint8_t* bytes) -> std::uint32_t;
-auto floatWord(const std::uint8_t* bytes) -> float;
 void putWord(std::uint8_t* bytes, std::uint32_t value);
 void putFloat(std::uint8_t* bytes, float value);
 auto isFloat(std::uint32_t type) -> bool;

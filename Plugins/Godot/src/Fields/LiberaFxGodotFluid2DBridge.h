@@ -70,7 +70,7 @@ struct FluidResources final {
     RID output;
     RID fieldOutput;
     RID colorOutput;
-    RID sourceMap; // the texture of a Flow Map (model 4); the renderer owns it (uploadMap)
+    RID sourceMap; // the texture of a Flow Map (model 4); a texture of the RenderingServer, not ours
     std::shared_ptr<FluidSimulation> simulation = std::make_shared<FluidSimulation>();
     std::uint32_t worldFieldWords = 0; // main thread: of the newest frame
     std::uint64_t frame = 0;           // main thread: fluidGridFrame of the newest step
@@ -98,9 +98,6 @@ public:
     // The fluid as it begins, with its textures.
     auto allocate(const Fluid2DSettings& settings, FluidResources& output, String& error, const RID& sourceMap = {}) -> Result;
 
-    // The texture of Flow Maps, for as many fluids as show it, until releaseMaps (main thread; waits).
-    auto uploadMap(const Ref<Texture2D>& texture, RID& output, String& error) -> Result;
-    void releaseMaps(std::vector<RID> maps);
 
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
     auto testReadFields(const FluidResources& resources, std::uint64_t fieldBytes,

@@ -2,6 +2,7 @@
 // (true plays, false finishes), and what `clip_player` tells about the end of such a range.
 #include "../Host/LiberaFxGodotEditor.h"
 #include "LiberaFxGodotPlayer.h"
+#include "liberafx/Numbers.h"
 #include <godot_cpp/classes/animation.hpp>
 #include <godot_cpp/classes/animation_player.hpp>
 #include <algorithm>
@@ -14,8 +15,8 @@ using godot::AnimationPlayer;
 
 namespace player_clip_detail {
 
-inline constexpr auto kLbTimeTolerance = 1e-4; // seconds: key times and the player's position are rounded
-inline constexpr auto kLbLongestPreviewStep = 1.0 / 30; // as the other engines' previews
+inline constexpr auto kLbTimeTolerance = LIBERA_CLIP_TOLERANCE_US / 1e6; // seconds: key times and the player's position are rounded
+inline constexpr auto kLbLongestPreviewStep = 1.0 / LIBERA_CLIP_STEPS_PER_SECOND;
 
 static AnimationPlayer* playerOf(std::uint64_t id)
 {

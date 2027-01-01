@@ -259,7 +259,7 @@ namespace LiberaFx.Unity
         {
             if (float.IsNaN(rate) || float.IsInfinity(rate) || rate < 0)
                 throw new ArgumentOutOfRangeException(nameof(rate), "Spawn rate must be finite and nonnegative.");
-            if (float.IsNaN(sizeScale) || float.IsInfinity(sizeScale) || sizeScale <= 0 || sizeScale > 10000)
+            if (float.IsNaN(sizeScale) || float.IsInfinity(sizeScale) || sizeScale <= 0)
                 throw new ArgumentOutOfRangeException(nameof(sizeScale), "Sprite size scale must be finite and positive.");
             if (particlesOf != null && (!particlesOf.IsConfigured || particlesOf.Borrows || particlesOf.Capacity != next.Metadata.capacity))
                 throw new ArgumentException("These particles cannot be borrowed.", nameof(particlesOf));

@@ -46,8 +46,6 @@ namespace LiberaFx.Unity
     internal static class LiberaFxRenderViewFilter
     {
         internal const string Game = "Game";
-        // A Render View no camera drew for this many frames is logged once.
-        private const int UnseenFramesBeforeLog = 300;
 
         private static readonly List<LiberaFxRenderViews> tagged = new List<LiberaFxRenderViews>();
         private static readonly List<LiberaFxEffect> mappers = new List<LiberaFxEffect>();
@@ -76,7 +74,7 @@ namespace LiberaFx.Unity
         private static readonly Dictionary<Camera, CameraViews> known = new Dictionary<Camera, CameraViews>();
         // The UTF-8 of each scope view asked for.
         private static readonly Dictionary<string, byte[]> viewBytes = new Dictionary<string, byte[]>(StringComparer.Ordinal);
-        private static readonly Dictionary<string, (int first, int drawn, bool reported)> uses =
+        private static readonly Dictionary<string, (float drawn, bool reported)> uses =
             new Dictionary<string, (int, int, bool)>(StringComparer.Ordinal);
         private static int builtFrame = -1;
 
@@ -214,16 +212,16 @@ namespace LiberaFx.Unity
 
         internal static bool Valid(string name) => NativeRenderViews.ValidName(name);
 
-        // Logs once a Render View that no camera drew for UnseenFramesBeforeLog frames.
+        // Logs once a Render View that no camera drew for LIBERA_RENDER_VIEW_UNSEEN_MS.
         private static void Note(string view, bool drawn)
         {
-            var frame = Time.frameCount;
-            if (!uses.TryGetValue(view, out var use)) use = (frame, frame, false);
-            if (drawn) use = (use.first, frame, false);
-            else if (!use.reported && frame - Math.Max(use.first, use.drawn) > UnseenFramesBeforeLog)
+            var now = Time.realtimeSinceStartup;
+            if (!uses.TryGetValue(view, out var use)) use = (now, false);
+            if (drawn) use = (now, false);
+            else if (!use.reported && now - use.drawn > LiberaNative.LIBERA_RENDER_VIEW_UNSEEN_MS / 1000f)
             {
                 use.reported = true;
-                Debug.LogWarning($"LiberaFX: Render View '{view}' has no camera: no camera drew it for {UnseenFramesBeforeLog} frames. " +
+                Debug.LogWarning($"LiberaFX: Render View '{view}' has no camera: no camera drew it for {LiberaNative.LIBERA_RENDER_VIEW_UNSEEN_MS / 1000} seconds. " +
                     "Add a Libera Render Views component listing it to a camera, or map one with SetCameraView.");
             }
             uses[view] = use;

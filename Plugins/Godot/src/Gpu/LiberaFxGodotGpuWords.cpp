@@ -20,14 +20,6 @@ auto word(const std::uint8_t* bytes) -> std::uint32_t
         (std::uint32_t(bytes[2]) << 16) | (std::uint32_t(bytes[3]) << 24);
 }
 
-auto floatWord(const std::uint8_t* bytes) -> float
-{
-    const auto bits = word(bytes);
-    auto value = 0.0f;
-    std::memcpy(&value, &bits, sizeof(value));
-    return value;
-}
-
 void putWord(std::uint8_t* bytes, std::uint32_t value)
 {
     for (auto i = 0u; i < 4u; ++i)

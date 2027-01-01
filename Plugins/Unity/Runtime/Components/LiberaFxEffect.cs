@@ -8,8 +8,6 @@ namespace LiberaFx.Unity
     [DisallowMultipleComponent]
     public sealed partial class LiberaFxEffect : MonoBehaviour
     {
-        private const int MaximumTemplates = 512;
-
         [SerializeField] private LiberaFxEffectAsset package;
         [SerializeField] private LiberaFxUnityBindingAsset engineBindings;
         [SerializeField] private bool playOnEnable = true;
@@ -232,7 +230,7 @@ namespace LiberaFx.Unity
             set
             {
                 if (WrongThread(nameof(TimeScale))) return;
-                if (double.IsNaN(value) || double.IsInfinity(value) || value < 0 || value > 1000000)
+                if (double.IsNaN(value) || double.IsInfinity(value) || value < 0 || value > LiberaNative.LIBERA_MAX_TIME_SCALE)
                     throw new ArgumentOutOfRangeException(nameof(value));
                 if (host != null && host.SetTimeScale(value) != NativeResult.Ok)
                     throw new InvalidOperationException("The effect time scale could not be changed.");
@@ -434,14 +432,14 @@ namespace LiberaFx.Unity
         }
 
         private PreparedHostOptions PreparedOptions => new PreparedHostOptions {
-            capacity = (uint)Math.Min(1024, Math.Max(1, preparedHostCapacity)), preparationWorkers = (uint)Math.Max(1, preparationWorkers),
+            capacity = (uint)Math.Max(1, preparedHostCapacity), preparationWorkers = (uint)Math.Max(1, preparationWorkers),
             eventCapacity = (uint)Math.Max(1, eventCapacity), instructionBudget = instructionBudget,
             topologyBackend = (uint)LiberaFxTopology.Resolve(topologyBackend),
             maxActivePerTemplate = MaxActiveInUse, memoryBudgetBytesPerTemplate = MemoryBudgetInUse };
 
         // #376: the limits of one Spawnable Group: the profile's, else the component's. Prepared and ordinary hosts get the same.
         private uint MaxActiveInUse => (uint)Math.Min(uint.MaxValue, LiberaFxRuntimeProfile.Limit(LiberaFxRuntimeProfile.MaxActivePerTemplate,
-            LiberaFxRuntimeProfile.Tier(ReadHostQuality()), (ulong)Math.Max(0, Math.Min((int)StatisticsInterop.MaxInstancesPerGroup, m_MaxActivePerTemplate))));
+            LiberaFxRuntimeProfile.Tier(ReadHostQuality()), (ulong)Math.Max(0, Math.Min(LiberaNative.LIBERA_MAX_INSTANCES_PER_GROUP, m_MaxActivePerTemplate))));
         private ulong MemoryBudgetInUse => LiberaFxRuntimeProfile.Limit(LiberaFxRuntimeProfile.MemoryPerTemplateKiB,
             LiberaFxRuntimeProfile.Tier(ReadHostQuality()), ulong.MaxValue) is var kib && kib != ulong.MaxValue
                 ? Math.Min(ulong.MaxValue / 1024, kib) * 1024 : m_MemoryBudgetBytesPerTemplate <= 0 ? 0UL : (ulong)Math.Max(1024, m_MemoryBudgetBytesPerTemplate);
@@ -806,15 +804,13 @@ namespace LiberaFx.Unity
                 SpawnableTemplatePayloadKind.RenderConfiguration, out var render);
             var rootRender = GetPayload(renderResult, render);
             var countResult = candidate.GetTemplateCount(out var count);
-            if (countResult != NativeResult.Ok || count > MaximumTemplates)
-                throw new InvalidOperationException("Native template count is invalid or exceeds " + MaximumTemplates + ".");
+            if (countResult != NativeResult.Ok)
+                throw new InvalidOperationException("Could not read the Spawnable Groups: " + countResult + ".");
             var root = bindings.Prepare("root", rootRender, candidate, 0);
             root.procedural?.Open(candidate);
             if (packageInfo.AutoDestroyWhenIdle && !packageInfo.RootEmissionKeepAlive &&
                 !packageInfo.RootGpuLifetimeKnown && root.gpuContainerCount != 0) // #290
-                throw new NotSupportedException(
-                    "GPU particles or a fluid at the effect root have no known longest lifetime, so the effect cannot end " +
-                    "automatically when idle. Give them one, or turn that setting off and call Finish or Stop.");
+                throw new NotSupportedException(LiberaFxPackage.NoLongestLifetime);
 
             var templates = new Dictionary<LiberaFxTemplateKey, LiberaFxPreparedScope>();
             for (ulong index = 0; index < count; ++index)

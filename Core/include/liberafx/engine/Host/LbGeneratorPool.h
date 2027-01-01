@@ -1,5 +1,6 @@
 #pragma once
 
+#include "liberafx/Numbers.h"
 #include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include "liberafx/engine/Host/LbLifetime.h"
 #include <cstddef>
@@ -11,7 +12,7 @@ namespace liberafx {
 using GeneratorInstanceId = std::uint64_t;
 // #376: the most instances a Spawnable Group may run at once in one host, and the default: only an effect that starts
 // groups faster than they end gets there. Storage grows with the instances that run.
-inline constexpr std::size_t kLbMaxInstancesPerGroup = 4096;
+inline constexpr std::size_t kLbMaxInstancesPerGroup = LIBERA_MAX_INSTANCES_PER_GROUP;
 using GeneratorInstanceAccess = Result (*)(void *, Instance &) noexcept;
 // #264: several instances at once (instances[index] for ids[index]).
 using GeneratorInstancesAccess = Result (*)(void *, Instance *const *, std::size_t) noexcept;

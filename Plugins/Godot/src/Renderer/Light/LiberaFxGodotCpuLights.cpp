@@ -63,7 +63,7 @@ auto PackageRenderRenderer::updateCpuLights(SpawnableHost& host, const Spawnable
     input.unitsPerMetre = unit;
     input.view = seen;
     if (const auto result = renderable.lights->update(host, scope, input); result != Result::Ok) return result;
-    if (const auto* notice = renderable.lights->notice()) godot::UtilityFunctions::print(notice);
+    if (const auto* notice = renderable.lights->notice()) godot::UtilityFunctions::push_warning(notice);
     const auto place = renderable.lights->place();
     renderable.placed = godot::Transform3D(godot::Basis(), godot::Vector3(place[0], place[1], place[2]));
     renderable.hasPlaced = true;

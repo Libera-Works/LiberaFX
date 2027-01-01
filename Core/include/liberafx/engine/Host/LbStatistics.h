@@ -8,6 +8,12 @@
 #include <array>
 #include <cstdint>
 #include <cstring>
+#include <string>
+#include <string_view>
+
+#ifndef LIBERA_RUNTIME_CORE_API
+#define LIBERA_RUNTIME_CORE_API
+#endif
 
 namespace liberafx {
 
@@ -155,6 +161,8 @@ struct InstanceLimitReport final {
     std::uint64_t limit = 0;  // instances, or bytes when `memory`
     bool memory = false;
 };
+// The warning about it (#647). group: its name. setting: the engine's own setting that lowers this limit, as its user reads it.
+LIBERA_RUNTIME_CORE_API auto instanceLimitText(const InstanceLimitReport& report, std::string_view group, std::string_view setting) -> std::string;
 
 // What only the engine knows, replaced by each report (gauges of the last frame).
 struct EngineStatistics final {

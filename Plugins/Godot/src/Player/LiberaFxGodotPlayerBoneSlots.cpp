@@ -2,6 +2,7 @@
 // the Skeleton3D, hands over the names of its bones and of the Node3D below it, and gives the transforms of the chosen
 // ones in the owner's space before every advance.
 #include "LiberaFxGodotPlayer.h"
+#include "liberafx/Numbers.h"
 
 #include <algorithm>
 #include <godot_cpp/classes/bone_attachment3d.hpp>
@@ -13,7 +14,7 @@
 namespace liberafx::godot_adapter {
 namespace {
 // A name or skeleton that is missing may come later: it is looked for again after so many advances.
-constexpr int kBoneSlotLookAgain = 30;
+constexpr int kBoneSlotLookAgain = LIBERA_BONE_SLOT_LOOK_AGAIN_FRAMES;
 
 std::string boneSlotText(const godot::String& text) { return std::string(text.utf8().get_data()); }
 

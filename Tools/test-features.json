@@ -943,6 +943,7 @@
         "Editor/Services/Mcp/EffectNodeMcpTools.cs",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Effects.cs",
         "Editor/ViewModels/Panels/NodePropertiesPaneViewModel.Effect.cs",
+        "Tests/ManyGroupsFixture.cs",
         "Tests/EffectNodeTests.cs",
         "Tests/EffectNodeEndTests.cs", "Tests/EffectNodePlayTests.cs", "Tests/EffectNodeLateTests.cs", "Editor/Models/Graph/EffectAgeHints.cs", "Tests/InnerOnDestroyTests.cs", "Tests/InnerParticleSignalTests.cs", "Tests/RootDelayTests.cs",
         "Tests/PlacedPicturesFixture.cs", "Tests/ScopeDrawsFixture.cs", "Tests/ScopeLifeFixture.cs", "Tests/ScopeFixtureTests.cs",
@@ -957,6 +958,7 @@
         "effect_nodes": {},
         "scope_draws": {},
         "placed_pictures": {},
+        "how_many": {},
         "waiting_launchers": {}
       },
       "smoke": {
@@ -4616,6 +4618,7 @@
           "byHand": "what each engine allocates and frees",
           "open": {"unity": "as many copies of a material as templates"}
         },
+        "missing_assets": {},
         "models_drawn": {},
         "material_names": {},
         "saved_scene": {
@@ -5755,6 +5758,7 @@
         "Core/include/liberafx/GlobalGameIo.h",
         "Core/include/liberafx/LiberaFX.h",
         "Core/include/liberafx/Math.h",
+        "Core/include/liberafx/Numbers.h",
         "Core/include/liberafx/Particles.h",
         "Core/include/liberafx/PointSets.h",
         "Core/include/liberafx/Statistics.h",

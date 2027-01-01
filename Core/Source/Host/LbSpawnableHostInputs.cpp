@@ -2,6 +2,7 @@
 #include "LbSpawnableHostInternal.h"
 #include "LbNamedIoInternal.h"
 #include "liberafx/engine/Live/LbPackagePreviewContract.h"
+#include "liberafx/Numbers.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -402,7 +403,7 @@ auto SpawnableHost::setTimeScale(double ratio) -> Result {
   if (impl_->operationActive) {
     return Result::Busy;
   }
-  if (!std::isfinite(ratio) || ratio < 0 || ratio > 1000000) return Result::InvalidArgument;
+  if (!std::isfinite(ratio) || ratio < 0 || ratio > LIBERA_MAX_TIME_SCALE) return Result::InvalidArgument;
   impl_->timeScale = ratio;
   return Result::Ok;
 }

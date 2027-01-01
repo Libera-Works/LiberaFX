@@ -429,6 +429,7 @@ internal static class EffectNodeTests
         File.WriteAllBytes(Path.Combine(directory, LiberaFx.Tests.ScopeDrawsFixture.File),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(draws)));
         LiberaFx.Tests.ManyRenderersFixture.Write(directory);
+        LiberaFx.Tests.ManyGroupsFixture.Write(directory);
         LiberaFx.Tests.StageInputFixture.Write(directory);
         LiberaFx.Tests.ShapeNormalFixture.Write(directory);
         LiberaFx.Tests.ReadByIdFixture.Write(directory);

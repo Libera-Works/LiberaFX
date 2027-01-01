@@ -342,6 +342,11 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_adapter_me
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_adapter_pixel(
     LiberaProceduralAdapterHandle adapter, const LiberaProceduralPixelProgram** outProgram,
     const float** outRows, uint32_t* outRowCount);
+/* Why a device cannot make a Procedural Texture of resolution x resolution pixels (#647): *outBytes is the length of the message without its
+   NUL, 0 when it can; text receives it, NUL-terminated and cut to capacity. deviceMaximum: its largest side. availableBytes: the graphics
+   memory of this program, 0 when the engine does not know it. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_texture_problem(
+    uint32_t resolution, uint32_t deviceMaximum, uint64_t availableBytes, char* text, uint32_t capacity, uint32_t* outBytes);
 
 #pragma pack(pop)
 

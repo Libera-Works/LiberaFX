@@ -141,8 +141,6 @@ namespace LiberaFx.Unity
             var result = host.CpuParticleCount(containerId, instanceId, definition.systemIdBytes, out var count);
             if (result != NativeResult.Ok)
                 throw new InvalidOperationException("Could not read CPU particle count for " + definition.nodeId + ": " + result);
-            if (count > 1000000)
-                throw new InvalidOperationException("CPU particle count exceeds the native system capacity limit.");
             var total = (int)count;
             if (waitingModel != null && !waitingModel.Empty) waitingModel = null;
             if (waitingModel != null) total = 0; // nothing to draw yet

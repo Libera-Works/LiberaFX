@@ -31,7 +31,6 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuParticleLayout {
     uint32_t maxParticlesPerPlayer;
     uint32_t maxFlowSteps;
     uint32_t maxTextureSlots;         /* its own textures and Scene Depth: one each */
-    uint32_t maxFlowBytes;
     uint32_t flowHeaderBytes;
     uint32_t fieldMappingRowsPerSlot; /* FieldMappings: rows per texture slot */
     uint32_t discontinuityRow;        /* then the Owner Discontinuity rows */
@@ -43,7 +42,6 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuParticleLayout {
     uint32_t uniformCount;
     uint32_t uniformByteOffsets[10];  /* capacity, count, spawnStart, spawnCount, deltaTime, time, emitterSeed,
                                          spawnTotal (#213), emitterPosition, padding */
-    uint32_t reserved;
     uint64_t maxWorkBytes;
     double maxSpawnRate;
     char packetMagic[4];              /* "LGPK", not NUL-terminated */

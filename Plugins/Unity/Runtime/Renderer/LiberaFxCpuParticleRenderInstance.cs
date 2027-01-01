@@ -217,8 +217,6 @@ namespace LiberaFx.Unity
             var result = host.CpuParticleCount(containerId, instanceId, definition.systemIdBytes, out var count);
             if (result != NativeResult.Ok)
                 throw new InvalidOperationException("Could not read CPU particle count for " + definition.nodeId + ": " + result);
-            if (count > 1000000)
-                throw new InvalidOperationException("CPU particle count exceeds the native system capacity limit.");
             var parts = definition.spriteAnimation?.partCount ?? 1;
             if (count == 0 || parts == 0)
             {

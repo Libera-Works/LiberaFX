@@ -21,6 +21,7 @@
 //
 // Not thread safe: each engine uses one pool from one thread (or under its own lock).
 
+#include "liberafx/Numbers.h"
 #include "liberafx/engine/Fields/LbFluid2D.h"
 #include "liberafx/engine/Fields/LbFluid3D.h"
 
@@ -48,7 +49,7 @@ struct FluidGridKey final {
 // plus the two-float4 Published grid. Both are 144 bytes. Engines whose formats differ still count this.
 inline constexpr std::uint64_t kLbFluidGridBytesPerCell = 144;
 // The default idle limit when the game sets none.
-inline constexpr std::uint64_t kLbFluidGridDefaultIdleLimit = 256ull * 1024 * 1024;
+inline constexpr std::uint64_t kLbFluidGridDefaultIdleLimit = LIBERA_FLUID_GRID_IDLE_BYTES;
 
 inline auto fluidGridKey(const Fluid2DSettings& settings) noexcept -> FluidGridKey
 {

@@ -2,6 +2,7 @@
 #include "LiberaFxGodotFluid2DBridge.h"
 #include "../Renderer/LiberaFxGodotWorld.h"
 #include "liberafx/engine/Gpu/LbGpuFrame.h"
+#include "liberafx/Numbers.h"
 #include <cstring>
 #include <godot_cpp/variant/utility_functions.hpp>
 
@@ -162,24 +163,9 @@ struct PackageFluid2DRenderer::Impl {
     SpawnableHost* host = nullptr; // its graphics memory, for the fluids too
     std::string effectName;
     std::uint64_t reservedBytes = 0;
-    std::vector<std::pair<Ref<Texture2D>, RID>> maps; // the textures of the Flow Maps, each uploaded once
 
     // A Flow Map stands still once it was read.
     static auto steps(const Fluid2DProgram& program) -> bool { return program.settings.model != 4; }
-
-    auto mapOf(const Fluid2DProgram& program, RID& output, String& detail) -> Result
-    {
-        if (steps(program)) return Result::Ok;
-        const auto known = std::find_if(maps.begin(), maps.end(), [&](const auto& item) { return item.first == program.texture; });
-        if (known == maps.end())
-        {
-            const auto result = bridge->uploadMap(program.texture, output, detail);
-            if (result == Result::Ok) maps.emplace_back(program.texture, output);
-            return result;
-        }
-        output = known->second;
-        return Result::Ok;
-    }
 
     // A grid set refused by the pool cap (#123): output stays null and the fluid does not run.
     auto createState(const Fluid2DProgram& program, std::unique_ptr<FluidState>& output,
@@ -191,8 +177,7 @@ struct PackageFluid2DRenderer::Impl {
         state->memory = host->takeGraphicsMemory(bytes, 0, effectName, &why);
         if (!state->memory) return error(detail, String::utf8(why.c_str()), Result::InsufficientWork);
         state->program = program;
-        auto map = RID{};
-        if (const auto uploaded = mapOf(program, map, detail); uploaded != Result::Ok) return uploaded;
+        const auto map = steps(program) || program.texture.is_null() ? RID{} : program.texture->get_rid();
         const auto result = bridge->allocate(program.settings, state->resources, detail, map);
         if (result == kLbFluid2DDroppedByPool) {
             host->fluidLeftOut(liberafx::gpu::fluidGridKey(program.settings), fluid_pool::capacity());
@@ -247,8 +232,8 @@ struct PackageFluid2DRenderer::Impl {
         {
             auto mesh = Ref<ArrayMesh>{}; mesh.instantiate();
             auto vertices = PackedVector3Array{}; auto uv = PackedVector2Array{}; auto indices = PackedInt32Array{};
-            const auto columns = std::min(state.program.settings.width - 1, 128u);
-            const auto rows = std::min(state.program.settings.height - 1, 128u);
+            const auto columns = std::min(state.program.settings.width - 1, std::uint32_t{LIBERA_FLUID_SURFACE_CELLS});
+            const auto rows = std::min(state.program.settings.height - 1, std::uint32_t{LIBERA_FLUID_SURFACE_CELLS});
             for (auto y = 0u; y <= rows; ++y)
                 for (auto x = 0u; x <= columns; ++x)
                 {
@@ -333,11 +318,6 @@ struct PackageFluid2DRenderer::Impl {
         for (auto& state : active) {
             releaseState(state);
         }
-        if (!maps.empty()) {
-            auto rids = std::vector<RID>{};
-            for (const auto& map : maps) rids.push_back(map.second);
-            bridge->releaseMaps(std::move(rids));
-        }
         if (root) {
             root->queue_free();
         }
@@ -371,8 +351,7 @@ auto PackageFluid2DRenderer::create(std::vector<Fluid2DProgram> rootPrograms,
     }
     for (const auto& program : rootPrograms) {
         if (!liberafx::gpu::validFluid2DSettings(program.settings) ||
-            !std::isfinite(program.sizeScale) || program.sizeScale <= 0 ||
-            program.sizeScale > 10000) {
+            !std::isfinite(program.sizeScale) || program.sizeScale <= 0) {
             return error(detail, "Invalid Godot Fluid2D settings or renderer size",
                 Result::InvalidArgument);
         }
@@ -380,8 +359,7 @@ auto PackageFluid2DRenderer::create(std::vector<Fluid2DProgram> rootPrograms,
     for (const auto& definition : templates) {
         for (const auto& program : definition.programs) {
             if (!liberafx::gpu::validFluid2DSettings(program.settings) ||
-                !std::isfinite(program.sizeScale) || program.sizeScale <= 0 ||
-                program.sizeScale > 10000) {
+                !std::isfinite(program.sizeScale) || program.sizeScale <= 0) {
                 return error(detail, "Invalid Godot Fluid2D settings or renderer size",
                     Result::InvalidArgument);
             }
@@ -408,13 +386,6 @@ auto PackageFluid2DRenderer::create(std::vector<Fluid2DProgram> rootPrograms,
         }
         if (state) {
             impl->active.push_back(std::move(state));
-        }
-    }
-    // Now, so that no Spawnable Group waits for its texture in the middle of the play.
-    for (const auto& definition : impl->templates) {
-        for (const auto& program : definition.programs) {
-            auto map = RID{};
-            if (result = impl->mapOf(program, map, detail); result != Result::Ok) return result;
         }
     }
     out = std::unique_ptr<PackageFluid2DRenderer>(

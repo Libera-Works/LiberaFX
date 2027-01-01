@@ -218,6 +218,23 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_instance_limit_report(
   });
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_instance_limit_text(const LiberaInstanceLimitReport* report, uint32_t memory,
+    const char* group, const char* setting, char* text, uint32_t capacity, uint32_t* outBytes) {
+  if (!report || !group || !setting || !outBytes || (!text && capacity != 0)) return LIBERA_INVALID_ARGUMENT;
+  *outBytes = 0;
+  try {
+    auto full = liberafx::InstanceLimitReport{};
+    full.rejected = report->rejected;
+    full.limit = report->limit;
+    full.memory = memory != 0;
+    const auto message = liberafx::instanceLimitText(full, group, setting);
+    *outBytes = static_cast<uint32_t>(message.size());
+    if (capacity != 0) text[message.copy(text, capacity - 1)] = '\0';
+  }
+  catch (const std::bad_alloc&) { return LIBERA_INSUFFICIENT_WORK; }
+  return LIBERA_OK;
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_preview_report(
     LiberaSpawnableHostHandle host, LiberaResult error, uint8_t* destination, uint64_t capacity, uint64_t* outByteCount) {
   if (!outByteCount || (!destination && capacity) || error < 0 || error > 255) return LIBERA_INVALID_ARGUMENT;

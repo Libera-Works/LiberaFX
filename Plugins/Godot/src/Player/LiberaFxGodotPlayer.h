@@ -310,6 +310,7 @@ public:
     int play_package(const PackedByteArray& packageBytes);
     // Every engine asset the package names, in every scope and renderer (LiberaFxGodotPackageDependencies.cpp); for liberafx_resource_adapter.gd.
     static godot::PackedStringArray _package_resources(const PackedByteArray& packageBytes);
+    static String _package_problem(const PackedByteArray& packageBytes); // #647: empty when the project may import it
 
     int advance(double delta);
     // #179: advances this player and `others` (LiberaFxEffects of the same tree) by delta in one frame of the

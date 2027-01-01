@@ -32,7 +32,7 @@ func run() -> void:
 	renamed = FileAccess.get_file_as_bytes("res://TextureImportRenamed.lfxp")
 	two = FileAccess.get_file_as_bytes("res://TextureImportTwo.lfxp")
 	work = OS.get_cmdline_user_args()[0]
-	cases = [open_editor, effect_moved, settings, first_import_and_move, two_effects, edited_and_deleted, older_project_and_names, compatibility, equal_names, new_folder]
+	cases = [open_editor, effect_moved, settings, first_import_and_move, not_imported, two_effects, edited_and_deleted, older_project_and_names, compatibility, equal_names, new_folder]
 	var workers: Array[Thread] = []
 	for index in SIDE_BY_SIDE:
 		workers.append(Thread.new())
@@ -84,6 +84,18 @@ func first_import_and_move() -> void:
 	expect("moved, then the effect changed", project, ["mine/Flame.exr"], EFFECT, "mine/Flame.exr", true)
 	check(FileAccess.get_file_as_bytes(project.path_join("mine/Flame.exr")) != written, "The new picture is in the same file")
 	check(FileAccess.get_file_as_string(project.path_join("mine/Flame.exr.import")).contains("mipmaps/generate=true"), "The user's import settings stay")
+
+
+# #647: a package that cannot play is refused when it is imported, and the log says why.
+func not_imported() -> void:
+	var project := make("broken")
+	var old := original.duplicate()
+	old.encode_u32(16, 255)
+	put(project, "effects/old.lfxp", old)
+	put(project, "effects/cut.lfxp", original.slice(0, original.size() - 40))
+	var said := import_project(project)
+	check(said.contains("old.lfxp: The package was made by another LIBERA FX version"), "An old package is refused")
+	check(said.contains("cut.lfxp: The package does not load"), "A broken package is refused")
 
 
 # Without a RenderingDevice the CPU draws the file, and the effect plays from it. Another renderer finds the same file: the

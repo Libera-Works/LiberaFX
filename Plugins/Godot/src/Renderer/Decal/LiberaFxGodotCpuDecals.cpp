@@ -69,7 +69,6 @@ auto PackageRenderRenderer::makeCpuDecalRenderable(const CpuParticleDraw& draw, 
 auto PackageRenderRenderer::updateCpuDecals(SpawnableHost& host, const SpawnableScope& scope, const CpuParticleDraw& draw,
     CpuParticleRenderInstance& renderable, godot::Node3D& node) -> Result
 {
-    constexpr auto maximumDecals = std::size_t{65536};
     auto* server = godot::RenderingServer::get_singleton();
     if (!server || !renderable.renderEvaluator || !draw.renderGraph) return Result::InvalidBinary;
     // The draw transform, as the metaball surface's: the Draw Matrix under the coordinate basis, else the scope.
@@ -104,7 +103,6 @@ auto PackageRenderRenderer::updateCpuDecals(SpawnableHost& host, const Spawnable
     auto count = std::size_t{};
     auto result = host.cpuParticleCount(scope, draw.systemNodeId.data(), count);
     if (result != Result::Ok) return result;
-    if (count > maximumDecals) return Result::InsufficientWork;
     const auto& graph = *draw.renderGraph;
     const auto customStride = static_cast<std::size_t>(graph.customSlotCount());
     const auto stride = static_cast<std::size_t>(graph.stride());

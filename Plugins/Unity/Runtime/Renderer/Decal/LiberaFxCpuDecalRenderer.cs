@@ -48,8 +48,6 @@ namespace LiberaFx.Unity
             var result = host.CpuParticleCount(containerId, instanceId, definition.systemIdBytes, out var count);
             if (result != NativeResult.Ok)
                 throw new InvalidOperationException("Could not read CPU particle count for " + definition.nodeId + ": " + result);
-            if (count > 65536)
-                throw new InvalidOperationException("A CPU Decal Renderer draws at most 65536 decals.");
             var total = (int)count;
             projectors.Begin();
             // #146/#185: decals are scene objects, not per camera: placed while some camera's band draws them.

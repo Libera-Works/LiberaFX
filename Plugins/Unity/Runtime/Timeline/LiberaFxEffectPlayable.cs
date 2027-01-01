@@ -8,7 +8,7 @@ namespace LiberaFx.Unity.Timeline
     /// and end; outside it, the effect shows the time the director stands at.</summary>
     internal sealed class LiberaFxEffectPlayable : PlayableBehaviour
     {
-        private const double Tolerance = 1e-4, LongestPreviewStep = 1.0 / 30;
+        private const double Tolerance = LiberaNative.LIBERA_CLIP_TOLERANCE_US / 1e6, LongestPreviewStep = 1.0 / LiberaNative.LIBERA_CLIP_STEPS_PER_SECOND;
 
         internal LiberaFxEffectClip Clip;
         internal LiberaFxEffect Effect;

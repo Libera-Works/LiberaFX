@@ -2,6 +2,7 @@
 
 #include "liberafx/engine/Host/LbEffectWorld.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
+#include "liberafx/engine/Host/LbSpawnableHostPool.h"
 
 #include <algorithm>
 #include <charconv>
@@ -54,6 +55,18 @@ bool validName(std::string_view name) noexcept
         if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-' || c == ' ' || c == '.'))
             return false;
     return true;
+}
+
+// The most that Core takes for a key. A larger number means this one (#647): no engine has to know it, and no effect stops for it.
+std::uint64_t largest(Limit limit) noexcept
+{
+    switch (limit)
+    {
+    case Limit::MaxEffects: return kLbMaxWorldEffects;
+    case Limit::MaxActivePerTemplate: return kLbMaxInstancesPerGroup;
+    case Limit::PreparedHostPool: return kLbMaxPreparedHosts;
+    default: return std::numeric_limits<std::uint64_t>::max();
+    }
 }
 
 std::size_t clampSize(std::uint64_t value) noexcept
@@ -238,6 +251,11 @@ Result parse(std::string_view text, RuntimeProfile& out, std::string& error)
                 return fail("constraintIterations is 1 to 32");
             if (number == 0 && !budgetKey)
                 return fail(std::string(key) + " must be at least 1");
+            if (const auto most = largest(limit); number > most && !budgetKey)
+            {
+                out.warnings.push_back("line " + std::to_string(lineNumber) + ": " + std::string(key) + " is at most " + std::to_string(most) + ", which is used");
+                number = most;
+            }
             (section == Section::Limits ? out.limits : out.tiers[tier])[*index] = number;
             continue;
         }

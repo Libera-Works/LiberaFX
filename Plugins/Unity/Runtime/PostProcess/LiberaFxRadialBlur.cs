@@ -13,7 +13,8 @@ namespace LiberaFx.Unity
 #endif
     internal sealed class LiberaFxRadialBlur
     {
-        internal const int DefaultTaps = 24, FewestTaps = 8, MostTaps = 48;
+        internal const int DefaultTaps = LiberaNative.LIBERA_RADIAL_BLUR_DEFAULT_TAPS, FewestTaps = LiberaNative.LIBERA_RADIAL_BLUR_FEWEST_TAPS,
+            MostTaps = LiberaNative.LIBERA_RADIAL_BLUR_MOST_TAPS;
         const int PlacesPerDraw = 64, RowsPerPlace = 3, Part = 4; // snippets/unity-buffer.hlsl
 
         static readonly int PointsId = Shader.PropertyToID("_LiberaRadialBlurPoints");

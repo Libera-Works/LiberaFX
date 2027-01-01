@@ -33,7 +33,6 @@ inline constexpr std::uint32_t kLbGpuMaxFlowSteps = 64u;
 // Texture slots of one GPU Particle program (Spawn + Update): its own textures and Scene Depth each take one (limit gpu-texture-slots, Editor/Assets/Limits/Limits.json; GpuLimits.MaxTextureSlots).
 // The kernel binds FlowMap0-3 (GpuParticle.shader.json); more is a compile error.
 inline constexpr std::uint32_t kLbGpuMaxFlowResources = 4u;
-inline constexpr std::uint32_t kLbGpuMaxFlowBytes = 32u * 1024u * 1024u;
 inline constexpr std::uint32_t kLbGpuFlowHeaderBytes = kLbGpuMaxFlowResources * 16u;
 // FieldMappings: four float4 rows per texture slot, then the six #128 Owner Discontinuity rows
 // (LiberaGpuDiscontinuityRow() in GpuParticle.lsl), then the five #182 Emitter Delta rows: the Delta Matrix rows

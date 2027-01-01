@@ -111,7 +111,7 @@ EffectWorld::~EffectWorld()
 Result EffectWorld::create(const EffectWorldOptions &options, std::unique_ptr<EffectWorld> &out) noexcept
 {
     out.reset();
-    if (!options.maximumEffects || options.maximumEffects > 65536 || options.threads.lanes == 0 ||
+    if (!options.maximumEffects || options.maximumEffects > kLbMaxWorldEffects || options.threads.lanes == 0 ||
         options.threads.lanes > kLbMaxThreadLanes)
     {
         return Result::InvalidArgument;

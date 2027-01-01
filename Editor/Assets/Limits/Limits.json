@@ -388,6 +388,15 @@
       "fix": "Split the effect."
     },
     {
+      "id": "package-size",
+      "class": "constraint",
+      "title": "Package size",
+      "value": "512 MiB per effect",
+      "behavior": "compileError",
+      "description": "The editor writes, and a game project imports, an effect of at most 512 MiB, in every engine.",
+      "fix": "Use a library asset for large baked Point Sets, or split the effect."
+    },
+    {
       "id": "gpu-particle-counts",
       "class": "guard",
       "title": "GPU particle live count",

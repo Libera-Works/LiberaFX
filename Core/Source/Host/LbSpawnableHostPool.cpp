@@ -486,7 +486,7 @@ Result SpawnableHostPool::create(std::shared_ptr<const host::EffectPlan> plan, c
 {
     out.reset();
     if (!plan || !options.capacity || options.capacity>kLbMaxPreparedHosts || options.maximumCapacity>kLbMaxPreparedHosts ||
-        options.growthChunk>kLbMaxPreparedHosts || !options.preparationWorkers || options.preparationWorkers>16)
+        options.growthChunk>kLbMaxPreparedHosts || !options.preparationWorkers || options.preparationWorkers>kLbMaxPreparationWorkers)
         return Result::InvalidArgument;
     if (options.registryCount && !options.registry)
     {

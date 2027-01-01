@@ -101,24 +101,7 @@ namespace LiberaFx.Unity.Editor
 
         internal static void ValidateBytes(byte[] bytes)
         {
-            if (!HasSignature(bytes, "LFXP"))
-                throw new InvalidDataException("Expected a compiled .lfxp package (LFXP signature).");
-            // #97: an exported package names the engine its asset references are for (Name.<engine>.lfxp).
-            // The Core loader reads it (#139: libera_package_read_info), not a second header parser.
-            LiberaFxPackageInfo info;
-            try { info = LiberaFxPackage.ReadInfo(bytes); }
-            catch (InvalidOperationException error) { throw new InvalidDataException(error.Message); }
-            if (info.TargetEngine.Length > 0 && info.TargetEngine != "Unity")
-                throw new InvalidDataException("This package was exported for '" + info.TargetEngine +
-                    "', not Unity. Import the .unity.lfxp file the editor wrote.");
-            using (var validation = new NativeSpawnableHost(bytes)) { }
-        }
-
-        private static bool HasSignature(byte[] bytes, string signature)
-        {
-            return bytes != null && bytes.Length >= 4 &&
-                bytes[0] == signature[0] && bytes[1] == signature[1] &&
-                bytes[2] == signature[2] && bytes[3] == signature[3];
+            if (LiberaFxPackage.ImportProblem(bytes) is { } problem) throw new InvalidDataException(problem);
         }
 
         // #244: the library bound to each soft Point Set library slot (entry i = slot i), set in these import settings or by a

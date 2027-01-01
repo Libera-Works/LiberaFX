@@ -141,47 +141,6 @@ auto verifyEmitterOwnership() -> bool
     });
 }
 
-auto uploadFlowMap(RenderingDevice& device, const Ref<Texture2D>& texture, RID& rid, std::uint64_t& bytesUsed, String& error) -> Result
-{
-    const auto width = texture->get_width();
-    const auto height = texture->get_height();
-    if (width <= 0 || height <= 0 || width > 4096 || height > 4096) {
-        return fail(error, "Invalid Godot GPU FlowMap dimensions");
-    }
-    const auto bytes = static_cast<std::uint64_t>(width) * height * 16;
-    if (bytes + bytesUsed > kLbMaxFlowBytes) {
-        return fail(error, "Godot GPU FlowMap storage budget exceeded", Result::InsufficientWork);
-    }
-    auto image = texture->get_image();
-    if (image.is_null() || image->is_empty() || image->get_width() != width || image->get_height() != height) {
-        return fail(error, "Godot GPU FlowMap requires a readable Texture2D image", Result::InvalidArgument);
-    }
-    auto copy = image->duplicate();
-    auto* linear = Object::cast_to<Image>(copy.ptr());
-    if (!linear || (linear->is_compressed() && linear->decompress() != OK)) {
-        return fail(error, "Could not decompress Godot GPU FlowMap", Result::UnsupportedBinary);
-    }
-    linear->clear_mipmaps();
-    linear->convert(Image::FORMAT_RGBAF);
-    auto samples = linear->get_data();
-    if (static_cast<std::uint64_t>(samples.size()) != bytes) {
-        return fail(error, "Could not stage Godot GPU FlowMap texels", Result::InsufficientWork);
-    }
-    for (auto pixel = std::uint64_t{}; pixel < bytes / 16; ++pixel) {
-        const auto* input = samples.ptr() + pixel * 16;
-        if (!std::isfinite(floatWord(input)) || !std::isfinite(floatWord(input + 4))) {
-            return fail(error, "Godot GPU FlowMap contains nonfinite RG data", Result::NonFinite);
-        }
-    }
-    rid = raster::texture(device, RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT, RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT |
-        RenderingDevice::TEXTURE_USAGE_CAN_COPY_FROM_BIT, {width, height}, samples);
-    if (!rid.is_valid()) {
-        return fail(error, "Could not upload Godot GPU FlowMap texture", Result::NotReady);
-    }
-    bytesUsed += bytes;
-    return Result::Ok;
-}
-
 auto publishParticleTexture(RenderingDevice& device, const RID& pipeline, const Emitter& emitter) -> bool
 {
     const auto& resourceOwner = emitter.particleResources();

@@ -28,6 +28,9 @@ struct PreparedPlaybackCache::Impl final
         auto out = options;
         if (maximumCapacity) out.maximumCapacity = maximumCapacity;
         if (growthChunk) out.growthChunk = growthChunk;
+        // #647: the numbers of a component or a script; one out of range means the nearest in it, in every engine.
+        out.capacity = std::clamp(out.capacity, std::size_t{1}, kLbMaxPreparedHosts);
+        out.preparationWorkers = std::clamp(out.preparationWorkers, std::size_t{1}, kLbMaxPreparationWorkers);
         out.sharedBudget = budget;
         if (threads.parallelFor || threads.background) out.threads = threads;
         return out;

@@ -42,8 +42,6 @@ namespace LiberaFx.Unity
 
         enum Pass { Copy, Normals, Light, Resolve, ResolveNear, ResolveFar }
         const int BallVertices = 240; // FakeLight.lsl, LightVertexMain
-        const int MaximumLights = 65536; // of one camera, LIBERA_MAX_CAMERA_LIGHTS
-        const int IdleFrames = 120;   // without a light: then the buffer goes
 
         static readonly List<Set> sets = new List<Set>();
         static readonly List<Rows> gpuSets = new List<Rows>();
@@ -166,7 +164,7 @@ namespace LiberaFx.Unity
             }
             var unseen = new NativeFakeLightView();
             NativeInstance.Check(LiberaNative.libera_fake_light_next(view.id, (ulong)Time.frameCount, resolution, 0, null, ref unseen, null, out _));
-            if (++view.idle >= IdleFrames) Forget(camera, view);
+            if (++view.idle >= LiberaNative.LIBERA_FAKE_LIGHT_IDLE_FRAMES) Forget(camera, view);
             return null;
         }
 
@@ -220,7 +218,7 @@ namespace LiberaFx.Unity
             var n = (int)seen.step;
             int smallWidth = (width + n - 1) / n, smallHeight = (height + n - 1) / n;
             var count = view.count;
-            var particles = count == MaximumLights ? 1ul : 0ul; // the CPU lights alone reach the limit
+            var particles = count == LiberaNative.LIBERA_MAX_CAMERA_LIGHTS ? 1ul : 0ul; // the CPU lights alone reach the limit
             foreach (var rows in view.gpu) particles += (ulong)rows.runtime.LightCapacity;
             var room = (int)LiberaNative.libera_fake_light_room((uint)count, particles, out var notice);
             if (notice != null) Debug.LogWarning(System.Runtime.InteropServices.Marshal.PtrToStringAnsi((System.IntPtr)notice));

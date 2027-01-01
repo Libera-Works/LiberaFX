@@ -47,7 +47,7 @@ namespace LiberaFx.Unity
     /// <summary>One Core grid pool whose grid sets are Unity objects (main thread only).</summary>
     internal sealed unsafe class LiberaFluidGridPool
     {
-        internal const long DefaultIdleLimit = 256L * 1024 * 1024;
+        internal const long DefaultIdleLimit = LiberaNative.LIBERA_FLUID_GRID_IDLE_BYTES;
         private static readonly NativeFluidGridAllocate allocateCallback = AllocateCallback;
         private static readonly NativeFluidGridDestroy destroyCallback = DestroyCallback;
 

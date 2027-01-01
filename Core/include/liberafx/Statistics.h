@@ -200,6 +200,10 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaInstanceLimitReport {
 } LiberaInstanceLimitReport;
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_instance_limit_report(
     LiberaSpawnableHostHandle host, uint32_t memory, LiberaInstanceLimitReport* out);
+/* The warning about it (#647): group and setting (your own setting that lowers this limit) are UTF-8 with a NUL. *outBytes: its length
+   without the NUL; text receives it, NUL-terminated and cut to capacity. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_instance_limit_text(const LiberaInstanceLimitReport* report, uint32_t memory,
+    const char* group, const char* setting, char* text, uint32_t capacity, uint32_t* outBytes);
 /* #445, #352: what the editor's preview shows of a playing effect, as UTF-8 JSON (docs/design/preview-report.md):
    {"failure":{"result":9,"nodes":["uuid"]},"signals":[{"node":"uuid","count":3}]}.
    error: what the last advance or signal returned; with LIBERA_OK there is no "failure". nodes: the node that gave the error,

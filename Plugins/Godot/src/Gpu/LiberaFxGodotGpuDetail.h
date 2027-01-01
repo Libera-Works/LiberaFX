@@ -120,9 +120,6 @@ auto storageUniform(std::int32_t binding, const RID& resource) -> Ref<RDUniform>
 auto verifyEmitterOwnership() -> bool;
 #endif
 
-// The texels of a texture as RGBA32F (at most 4096 x 4096), which the caller owns: a Flow Map Field fills its grid from it.
-auto uploadFlowMap(RenderingDevice& device, const Ref<Texture2D>& texture, RID& rid, std::uint64_t& bytesUsed, String& error) -> Result;
-
 auto publishParticleTexture(RenderingDevice& device, const RID& pipeline, const Emitter& emitter) -> bool;
 
 auto samplerUniform(std::int32_t binding, const RID& sampler, const RID& texture) -> Ref<RDUniform>;

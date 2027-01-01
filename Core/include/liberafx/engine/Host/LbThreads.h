@@ -1,6 +1,7 @@
 #pragma once
 // #251 (docs/design/thread-provider.md): LIBERA FX never creates simulation threads. The game hands it either one
 // parallel-for function (form A) or threads of its own that run WorkerThreads::workerMain (form B).
+#include "liberafx/Numbers.h"
 #include "liberafx/engine/Host/LbRuntimeResult.h"
 
 #include <cstdint>
@@ -20,7 +21,7 @@ using ParallelForFunction = void (*)(void* user, std::uint32_t count, ParallelTa
 // take the job (it never runs then); Core then does that work on the calling thread.
 using BackgroundFunction = bool (*)(void* user, ParallelTask task, void* context) noexcept;
 
-inline constexpr std::uint32_t kLbMaxThreadLanes = 16;
+inline constexpr std::uint32_t kLbMaxThreadLanes = LIBERA_MAX_WORKER_THREADS + 1;
 
 struct Threads final {
     // Threads the parallel-for may run at once, the caller included. 1 = serial.

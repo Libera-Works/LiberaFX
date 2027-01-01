@@ -22,7 +22,7 @@ namespace LiberaFx.Unity
     // frame or two later; the shared world hands the newest one to Core.
     public static class LiberaFxSceneDepth
     {
-        internal const int CpuSide = 256;
+        internal const int CpuSide = LiberaNative.LIBERA_CPU_SCENE_DEPTH_SIDE;
         internal sealed class CpuImage
         {
             internal float[] depth;
