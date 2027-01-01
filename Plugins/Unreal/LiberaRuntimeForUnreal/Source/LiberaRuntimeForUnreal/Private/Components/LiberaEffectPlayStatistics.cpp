@@ -98,10 +98,11 @@ void FLiberaEffectPlay::ReportStatistics(liberafx::SpawnableHost& host)
     static_cast<void>(host.addEngineCount(liberafx::StatisticsCounter::GpuEventSpawns, spawnDrops - ReportedSpawnDrops));
     ReportedSpawnDrops = spawnDrops;
 
-    // #493: nothing is drawn with a material whose shaders are not there yet: say it. Four times a second is enough.
+    // #493: nothing is drawn with a material whose shaders are not there yet: say it. Four times a second is enough, and
+    // only while there is something to find: the engine takes some 0.2 ms to say whether one material compiles.
     constexpr auto kLbCompilingSeconds = 0.25;
     auto* editor = ILiberaEditorServices::Get();
-    if (const auto now = editor ? FPlatformTime::Seconds() : 0; editor && RenderState && now - CompilingChecked >= kLbCompilingSeconds)
+    if (const auto now = editor ? FPlatformTime::Seconds() : 0; editor && RenderState && now - CompilingChecked >= kLbCompilingSeconds && editor->IsAnyCompiling())
     {
         CompilingChecked = now;
         auto materials = TArray<UMaterialInterface*>{};

@@ -9,6 +9,7 @@
 #include "Materials/MaterialRenderProxy.h"
 #include "Misc/App.h"
 #include "RHI.h"
+#include "ShaderCompiler.h"
 #include "UObject/WeakObjectPtr.h"
 #include "UObject/WeakObjectPtrTemplates.h"
 
@@ -107,6 +108,11 @@ bool IsCompiling(const UMaterialInterface* material)
     if (!material) return false;
     const auto* base = material->GetMaterial();
     return material->IsCompiling() || (base && base->IsCompiling());
+}
+
+bool IsAnyCompiling()
+{
+    return !Known().IsEmpty() || (GShaderCompilingManager && GShaderCompilingManager->IsCompiling());
 }
 
 void Report(const TArray<UMaterialInterface*>& materials, const UObject& effect)

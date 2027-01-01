@@ -67,6 +67,8 @@ public:
     // Materials whose shaders the editor compiles (#493, #505, #518, #308).
     virtual void PrepareMaster(UMaterial& material) = 0;
     virtual bool IsCompiling(const UMaterialInterface* material) = 0;
+    /** Whether ReportCompiling has anything to find or to tell. Cheap: to look at the materials of an effect is not. */
+    virtual bool IsAnyCompiling() = 0;
     /** Logs what is new in materials, and what is ready now. Gives the number that still compile. */
     virtual int32 ReportCompiling(const TArray<UMaterialInterface*>& materials, const UObject& effect) = 0;
     /** One of LIBERA's masters that would be seen in the engine's grey now. */

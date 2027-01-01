@@ -35,6 +35,7 @@ public:
         LiberaCompilingMaterials::PrepareMaster(material);
     }
     virtual bool IsCompiling(const UMaterialInterface* material) override { return LiberaCompilingMaterials::IsCompiling(material); }
+    virtual bool IsAnyCompiling() override { return LiberaCompilingMaterials::IsAnyCompiling(); }
     virtual int32 ReportCompiling(const TArray<UMaterialInterface*>& materials, const UObject& effect) override
     {
         LiberaCompilingMaterials::Report(materials, effect);

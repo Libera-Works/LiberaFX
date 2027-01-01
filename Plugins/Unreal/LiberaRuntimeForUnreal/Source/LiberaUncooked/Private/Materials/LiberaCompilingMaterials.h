@@ -49,6 +49,9 @@ private:
 // Its shaders, or its parent's, are being compiled.
 bool IsCompiling(const UMaterialInterface* material);
 
+// The engine compiles shaders, or a material that was reported is not yet told to be ready.
+bool IsAnyCompiling();
+
 // Logs each of materials that is not known yet, with the effect that wants it.
 void Report(const TArray<UMaterialInterface*>& materials, const UObject& effect);
 
