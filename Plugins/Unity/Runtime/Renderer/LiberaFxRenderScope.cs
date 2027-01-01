@@ -345,6 +345,7 @@ namespace LiberaFx.Unity
             if (scopeObject)
             {
                 scopeObject.layer = owner.gameObject.layer;
+                foreach (var gpu in gpuPrograms) gpu.gameObject.layer = scopeObject.layer; // it draws on its own one
                 // #262 (instance-matrix.md): a Spawnable instance's scope object stands at its Instance Matrix
                 // position (the effect's world origin when the pin is unconnected), never at the owner: its renderers
                 // measure LOD, sort and centre their bounds there. Its transform places no geometry.

@@ -42,6 +42,7 @@ namespace LiberaFx.Unity
                 ref var item = ref items[index];
                 if (!(item.strength > 0)) continue;
                 var light = At((int)item.slot);
+                light.gameObject.layer = parent.gameObject.layer; // the effect may have another one now
                 light.transform.position = new Vector3((float)item.position[0], (float)item.position[1], (float)item.position[2]);
                 light.range = builtin ? item.radius * BuiltinRange : item.radius;
                 light.color = new Color(item.tint[0], item.tint[1], item.tint[2]).gamma;

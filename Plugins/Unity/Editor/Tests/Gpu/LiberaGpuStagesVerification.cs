@@ -42,6 +42,7 @@ namespace LiberaFx.Unity.Editor
             {
                 report = Compare();
                 report += CompareSlot();
+                report += Layer();
             }
             catch (Exception caught) { error = caught; }
             Application.logMessageReceived -= OnLog;
@@ -182,6 +183,41 @@ namespace LiberaFx.Unity.Editor
             Require(groups == 1 && systems >= 6, "The slot's systems share their stages once. " + result);
             Require(lit > 100 && different == 0, "The same slot texture. " + result);
             return result;
+        }
+
+        // A game moves a playing effect to another layer: the cameras of that one see its GPU particles from the next frame on, as they see those
+        // on the CPU.
+        static string Layer()
+        {
+            var directory = Environment.GetEnvironmentVariable("LIBERAFX_DRAW_ORDER_FIXTURES");
+            foreach (var effect in effects) Release(effect);
+            effects.Clear();
+            foreach (var file in new[] { "per-view-gpu.lfxp", "per-view-gpu-model.lfxp" }) Add(Path.Combine(directory, file), Vector3.zero);
+            var view = View(new Vector3(6, 3, -9)); // the cubes of per-view-gpu-model show only to a camera at X 0 or more
+            var report = "";
+            var time = 0.0;
+            foreach (var effect in effects)
+            {
+                int Lit(int effectLayer, int seenLayer)
+                {
+                    effect.gameObject.layer = effectLayer;
+                    for (var frame = 0; frame < (time == 0 ? 45 : 1); ++frame)
+                        Require(effect.AdvancePreview(time += 1.0 / 60) == NativeResult.Ok, "Advance: " + effect.LastError);
+                    view.cullingMask = 1 << seenLayer;
+                    Picture(view); // the first render may still prepare materials
+                    var picture = Picture(view);
+                    return Enumerable.Range(0, picture.Length / 4).Count(pixel => picture[pixel * 4] + picture[pixel * 4 + 1] + picture[pixel * 4 + 2] > 0.05f);
+                }
+                time = 0;
+                var (own, other, moved, left) = (Lit(0, 0), Lit(0, 8), Lit(8, 8), Lit(8, 0));
+                var result = $"Layer, {effect.name}: pixels lit on its layer {own}, on another {other}; moved there {moved}, and on the old one {left}\n";
+                report += result;
+                Require(own > 100 && other == 0, "Before it moves. " + result);
+                Require(moved > 100 && left == 0, "A playing effect takes its GPU particles to its new layer. " + result);
+                Release(effect);
+            }
+            effects.Clear();
+            return report;
         }
 
         static float[] Picture(Camera view)

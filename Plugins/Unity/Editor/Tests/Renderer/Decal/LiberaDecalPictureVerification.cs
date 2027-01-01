@@ -12,6 +12,7 @@ namespace LiberaFx.Unity.Editor
     /// right side is the box's +X and its top the box's +Z. The picture has a colour in each quarter: red and green above, blue
     /// and white below. decal-box.lfxp: the Direct Decal of 6 x 1 x 3 m at x = 4, turned 30 degrees. decal-picture-gpu.lfxp:
     /// one GPU decal of the same size at the origin, not turned. Points outside the box are black.
+    /// Then the playing effect moves to a layer that the camera does not draw: its decal goes with it, and comes back with it.
     /// Fixtures: LiberaFx.Tests --visual-check-fixtures DIR; set LIBERAFX_UNITY_VISUAL_CHECK_FIXTURES=DIR. Needs URP.
     /// </summary>
     [InitializeOnLoad]
@@ -23,7 +24,8 @@ namespace LiberaFx.Unity.Editor
         static Camera camera;
         static Material material;
         static RenderPipelineAsset previousPipeline;
-        static int startFrame, index;
+        static int startFrame, index, layer; // layer: what the effect lies on, 8: one that the camera does not draw
+        static bool moved; // it was on layer 8 already
         static double startTime;
         static string directory, report = "";
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "decal-picture-verification.txt");
@@ -69,6 +71,7 @@ namespace LiberaFx.Unity.Editor
                 camera.backgroundColor = Color.black;
                 camera.orthographic = true;
                 camera.orthographicSize = 2.5f;
+                camera.cullingMask = ~(1 << 8);
                 index = 0;
                 Play();
                 EditorApplication.update += Check;
@@ -99,6 +102,8 @@ namespace LiberaFx.Unity.Editor
             owner.SetActive(true);
             camera.transform.SetPositionAndRotation(new Vector3(MiddleX, 10, 0), Quaternion.LookRotation(Vector3.down, Vector3.forward));
             Require(effect.Play() == NativeResult.Ok, "Play: " + effect.LastError);
+            layer = 0;
+            moved = false;
             startFrame = Time.frameCount;
             startTime = EditorApplication.timeSinceStartup;
         }
@@ -117,14 +122,26 @@ namespace LiberaFx.Unity.Editor
                         return;
                     }
                 }
-                var name = index == 0 ? "decal-picture-direct" : "decal-picture-gpu";
+                var name = (index == 0 ? "decal-picture-direct" : "decal-picture-gpu") + (layer != 0 ? "-other-layer" : moved ? "-back" : "");
                 var image = LiberaVisualScene.Capture(camera, Width, Height, name);
                 var corners = Letters(image, (.06f, .92f), (.94f, .92f), (.06f, .08f), (.94f, .08f));
                 var middles = Letters(image, (.4f, .6f), (.6f, .6f), (.4f, .4f), (.6f, .4f));
                 var outside = Letters(image, (-.05f, .5f), (1.05f, .5f), (.5f, -.1f), (.5f, 1.1f));
                 report += $"{name}: corners {corners}, near the middle {middles}, outside {outside}\n";
+                if (layer != 0)
+                {
+                    Require(corners == "----" && middles == "----", "A playing effect takes its decal to its new layer, which this camera does not draw: " + report);
+                    Move(0);
+                    return;
+                }
                 Require(corners == "RGBW" && middles == "RGBW", "Red and green above, blue and white below: " + report);
                 Require(outside == "----", "Nothing outside the 6 x 3 m box: " + report);
+                if (!moved)
+                {
+                    moved = true;
+                    Move(8);
+                    return;
+                }
                 Require(effect.Stop() == NativeResult.Ok, "Stop: " + effect.LastError);
                 UnityEngine.Object.Destroy(effect.gameObject);
                 if (++index < 2) { Play(); return; }
@@ -133,6 +150,12 @@ namespace LiberaFx.Unity.Editor
                 Finish(null);
             }
             catch (Exception error) { EditorApplication.update -= Check; Finish(error); }
+        }
+
+        static void Move(int to)
+        {
+            effect.gameObject.layer = layer = to;
+            startFrame = Time.frameCount;
         }
 
         // u to the right and v up in the picture, 0 to 1, as the box lies on the ground.

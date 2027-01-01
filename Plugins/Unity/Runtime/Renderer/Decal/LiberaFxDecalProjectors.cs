@@ -130,6 +130,7 @@ namespace LiberaFx.Unity
             size?.Invoke(new Vector3(width.magnitude, length.magnitude, depth.magnitude));
             fade?.Invoke(Mathf.Clamp01(alpha));
             Tint(shown, projector, color);
+            projector.gameObject.layer = parent.gameObject.layer; // the effect may have another one now
             projector.gameObject.SetActive(true);
             ++shown;
         }
