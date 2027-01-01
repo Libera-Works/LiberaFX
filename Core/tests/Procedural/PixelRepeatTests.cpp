@@ -202,13 +202,19 @@ auto plainly(const Shape& shape, const Compiled& start, const Compiled& next, st
     return before.values;
 }
 
+#if !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__)
+constexpr auto kThreads = true;
+#else
+constexpr auto kThreads = false; // the build for the web cannot start a thread
+#endif
+
 void same(const char* name, const Shape& shape, const Picture& start, const Picture& next, std::uint32_t steps)
 {
     const auto first = compile(shape, start, false);
     auto ran = 0u;
     const auto quick = repeat(shape, first, compile(shape, next, false), steps, ran);
     auto ranShared = 0u;
-    const auto shared = repeat(shape, first, compile(shape, next, false), steps, ranShared, 3);
+    const auto shared = repeat(shape, first, compile(shape, next, false), steps, ranShared, kThreads ? 3 : 0);
     LIBERAFX_CHECK(ranShared == ran && std::memcmp(shared.data(), quick.data(), quick.size() * sizeof(float)) == 0);
     const auto plain = plainly(shape, first, compile(shape, next, true), steps);
     auto differ = 0;
@@ -335,9 +341,10 @@ void testStopped()
     for (const auto threads : {1u, 3u})
         for (const auto before : {true, false})
         {
+            if (!kThreads && (threads > 1 || !before)) continue;
             std::uint32_t ran = before ? 0xffffffffu : 0u;
-            auto other = std::thread([&] {
-                if (before) return;
+            auto other = std::thread{};
+            if (!before) other = std::thread([&] {
                 std::this_thread::sleep_for(std::chrono::milliseconds(30));
                 *static_cast<volatile std::uint32_t*>(&ran) = 0xffffffffu;
             });
@@ -345,7 +352,7 @@ void testStopped()
             const auto result = libera_procedural_pixel_repeat(&start.header, start.rows.data(), start.count(), &next.header, next.rows.data(), next.count(), 256, 0, 0,
                 kPixelMaximumRepeatSteps, threads, values.data(), 256 * 256, &ran);
             const auto took = std::chrono::steady_clock::now() - begin;
-            other.join();
+            if (other.joinable()) other.join();
             LIBERAFX_CHECK(result == LIBERA_NOT_READY && took < std::chrono::seconds(5));
         }
 }
