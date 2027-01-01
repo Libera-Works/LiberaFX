@@ -14,10 +14,10 @@ internal static class EffectNodeLateTests
     // Not the very first step: it has no length for the effect alone, and the length of a frame inside another effect.
     private static readonly int[] Steps = [1, 6, 20, 45, 90, 150, 240];
 
-    public static void Run(string library, List<string> different)
+    public static void Run(string library, List<string> different, int part)
     {
         var (effects, numbers) = (0, 0);
-        foreach (var path in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples"), "*.lfxproj").Order(StringComparer.Ordinal))
+        foreach (var path in EffectNodePlayTests.Samples(part))
         {
             var name = Path.GetFileNameWithoutExtension(path);
             if (Environment.GetEnvironmentVariable("LIBERAFX_EFFECT_NODE_ONLY") is { Length: > 0 } only && !name.Contains(only, StringComparison.Ordinal)) continue;
@@ -50,12 +50,11 @@ internal static class EffectNodeLateTests
             }
             catch (NativeHostException exception) { different.Add($"{name}, started late: {exception.Message}"); }
         }
-        Hints(different);
         Console.WriteLine($"Late Effect nodes: {effects} effects, {numbers} numbers of their graphs.");
     }
 
     // The Problems list names an Effect node whose effect reads the whole effect's time, unless it starts with the effect.
-    private static void Hints(List<string> different)
+    internal static void Hints(List<string> different)
     {
         EffectNodeAssets.LoadedEffect Reading(string kind, string port)
         {

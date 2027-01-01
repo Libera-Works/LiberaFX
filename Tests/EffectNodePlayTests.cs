@@ -42,11 +42,17 @@ internal static class EffectNodePlayTests
             $"{Count} at ({Middle[0]:F3}, {Middle[1]:F3}, {Middle[2]:F3}) spread ({Spread[0]:F3}, {Spread[1]:F3}, {Spread[2]:F3})");
     }
 
-    public static void Run(string library)
+    private const int Parts = 3;
+
+    /// <summary>The bundled effects of one part; the parts together are all of them (#649: one suite of four minutes was as long as a whole run).</summary>
+    internal static IEnumerable<string> Samples(int part) =>
+        Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples"), "*.lfxproj").Order(StringComparer.Ordinal).Where((_, index) => index % Parts == part);
+
+    public static void Run(string library, int part)
     {
         var different = new List<string>();
         var (compared, unseen, refused) = (0, 0, 0);
-        foreach (var path in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples"), "*.lfxproj").Order(StringComparer.Ordinal))
+        foreach (var path in Samples(part))
         {
             var name = Path.GetFileNameWithoutExtension(path);
             if (Environment.GetEnvironmentVariable("LIBERAFX_EFFECT_NODE_ONLY") is { Length: > 0 } only && !name.Contains(only, StringComparison.Ordinal)) continue;
@@ -93,13 +99,17 @@ internal static class EffectNodePlayTests
             }
             catch (Exception exception) when (exception is NativeHostException or InvalidDataException) { different.Add($"{name}: {exception.Message}"); }
         }
-        EffectNodeLateTests.Run(library, different);
-        PointsOfTheGame(library, different);
-        TaggedPointSet();
-        Unwired(different);
+        EffectNodeLateTests.Run(library, different, part);
+        if (part == 0)
+        {
+            EffectNodeLateTests.Hints(different);
+            PointsOfTheGame(library, different);
+            TaggedPointSet();
+            Unwired(different);
+        }
         if (different.Count != 0)
             throw new InvalidOperationException($"{different.Count} differences ({compared} effects compared, {unseen} without CPU particles, {refused} cannot be placed):\n" + string.Join("\n", different));
-        Console.WriteLine($"Effect node plays passed ({compared} effects look the same alone, in an Effect node away from the origin, in a node of a placed effect and twice; {unseen} have no CPU particles, {refused} cannot be placed).");
+        Console.WriteLine($"Effect node plays, part {part + 1} of {Parts}, passed ({compared} effects look the same alone, in an Effect node away from the origin, in a node of a placed effect and twice; {unseen} have no CPU particles, {refused} cannot be placed).");
 
         // An unconnected Emitter Matrix is the world origin (WorldOriginLowering), also when the runtime puts the Point Set at the
         // owner because it is tagged.

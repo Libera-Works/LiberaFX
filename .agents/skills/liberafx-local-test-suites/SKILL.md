@@ -308,7 +308,7 @@ The full pass takes tens of minutes. During development, run only the suites a c
 - A native test that reads a fixture runs only in `native-fixture-ctest`, not in `native-ctest`.
 - After each rebase run the converter's `shaders`, and renew the shipped samples once, at the top of the stack.
 - A Unity check that enters Play mode needs `"loop": true` in its registration.
-- A new file in `Tests/` that names `Plugins/` or `Tools/` needs its entry in `REVIEWED`; a new bundled sample must pass `--effect-node-plays`.
+- A new file in `Tests/` that names `Plugins/` or `Tools/` needs its entry in `REVIEWED`; a new bundled sample must pass `--effect-node-plays-1` to `-3` (each has a third of the samples; a new one shifts those after it).
 - Say in the report WHICH engine tests ran, on which commit. "Green" without names is not an answer.
 
 ## Engine locks: counted slots, and a measuring lock for timings (#269)

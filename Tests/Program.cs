@@ -2001,15 +2001,16 @@ internal static class Program
             InnerOnDestroyTests.Run(LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath());
             return;
         }
-        if (args is ["--effect-node-plays"])
+        if (args is ["--effect-node-plays-1"] or ["--effect-node-plays-2"] or ["--effect-node-plays-3"]) // a third of the bundled effects each (#649)
         {
             InitializeIsolatedUi();
-            EffectNodePlayTests.Run(LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath());
+            EffectNodePlayTests.Run(LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath(), args[0][^1] - '1');
             return;
         }
         if (args is ["--effect-node-ends"])
         {
             InitializeIsolatedUi();
+            EffectNodeEndTests.Run(LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath());
             return;
         }
         if (args is ["--effect-node"])
@@ -2019,7 +2020,6 @@ internal static class Program
             AppBuilder.Configure<App>().UsePlatformDetect().SetupWithoutStarting();
             EffectNodeTests.Run();
             LiberaFx.Tests.ScopeFixtureTests.Run(LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath());
-            EffectNodeEndTests.Run(LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath());
             return;
         }
         if (args is ["--instance-matrix-ui"])
