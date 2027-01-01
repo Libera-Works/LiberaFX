@@ -15,10 +15,11 @@ namespace LiberaFx.Tests;
 // Local Field (ui-root-cards §3): scopes = root + Spawnable Groups; a scope reads its own and
 // its ancestors' fluids, never a sibling's; packages name the ancestor fluids a scope reads.
 // #183: fluids and Flow Map Fields are stored in their scope's Local Field graph (LocalFieldTestGraphs.Container).
-internal static class LocalFieldTests
+internal static partial class LocalFieldTests
 {
     public static void Run()
     {
+        Numbers();
         var factory = new GraphWorkspaceViewModel(new UndoRedoManager());
         var rootFluid = Snapshot(factory, GpuParticleEditorService.CreateFluid(factory).Id) with { Name = "Root fluid" };
         var aFluid = Snapshot(factory, GpuParticleEditorService.CreateFluid(factory).Id) with { Name = "A fluid" };

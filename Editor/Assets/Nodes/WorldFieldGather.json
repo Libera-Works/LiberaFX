@@ -11,6 +11,10 @@
   "portType": "Float",
   "portCategory": "Parameter",
   "places": { "field": "usable", "localField": "usable" },
+  "inputPorts": [
+    { "id": "fullDensity", "name": "Full density", "portType": "Float", "category": "Parameter", "hint": "particles a cell", "displayNameKey": "Field.Param.FullDensity" },
+    { "id": "strength", "name": "Strength", "portType": "Float", "category": "Parameter", "displayNameKey": "Field.Param.Strength" }
+  ],
   "outputPorts": [
     {
       "id": "field",

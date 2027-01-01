@@ -6,7 +6,7 @@
   "name": "CpuParticlePointSetRuntimeReadColor",
   "group": "CPU Particles",
   "portType": "Color",
-  "portCategory": "Parameter",
+  "portCategory": "Parameter", "places": { "default": "usable", "field": "unusable", "localField": "unusable" },
   "inputPorts": [
     {
       "id": "location",

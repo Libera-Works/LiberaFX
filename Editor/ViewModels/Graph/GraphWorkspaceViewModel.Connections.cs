@@ -603,6 +603,7 @@ public sealed partial class GraphWorkspaceViewModel
             {
                 return declared;
             }
+            if (declaration is null && node.OuterName(usageName) is { } outer) return (outer.Category, outer.Type, false);
         }
         foreach (var edge in scene.Connections)
         {

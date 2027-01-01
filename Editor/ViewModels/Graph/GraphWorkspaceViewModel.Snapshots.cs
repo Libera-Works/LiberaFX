@@ -384,9 +384,9 @@ public sealed partial class GraphWorkspaceViewModel
 
     public static void ValidateSnapshot(GraphSnapshot snapshot) => GraphValidator.Validate(snapshot);
 
-    private static void ValidateSnapshot(GraphSnapshot snapshot, HashSet<Guid> allIds, int depth, GraphNodeKind? parent)
+    private static void ValidateSnapshot(GraphSnapshot snapshot, HashSet<Guid> allIds, int depth, GraphNodeKind? parent, OuterNames? outerNames = null)
     {
-        GraphValidator.Validate(snapshot, allIds, depth, parent);
+        GraphValidator.Validate(snapshot, allIds, depth, parent, outerNames);
     }
 
     // Undo, redo and a jump in the history come here, and so does every edit that makes a new snapshot of the whole graph.

@@ -98,22 +98,22 @@ internal static class ConstantFormula
     }
 
     /// <summary>The graph with a formula on the card. Throws <see cref="LineSyntaxException"/> for a wrong one.</summary>
-    public static GraphSnapshot WithFormula(GraphSnapshot graph, Guid id, string text, GraphNodeKind? owner, IReadOnlyDictionary<Guid, string>? names)
+    public static GraphSnapshot WithFormula(GraphSnapshot graph, Guid id, string text, GraphNodeKind? owner, IReadOnlyDictionary<Guid, string>? names, OuterNames? outer = null)
     {
         var constant = Of(graph.Nodes.First(node => node.Id == id))!.Value;
         var type = TypeOf(constant);
         if (FormulaText.Number(text, type) is { } number) return WithNumber(graph, id, number);
-        if (FormulaText.Parts(text, FormulaText.Width(type)) is not { } parts) return WithWhole(graph, id, text, owner, names);
-        try { return WithParts(graph, id, parts, owner, names); }
+        if (FormulaText.Parts(text, FormulaText.Width(type)) is not { } parts) return WithWhole(graph, id, text, owner, names, outer);
+        try { return WithParts(graph, id, parts, owner, names, outer); }
         catch (LineSyntaxException)
         {
             // The mistake is in one part; said for the text as it was typed, its column is right.
-            _ = WithWhole(graph, id, text, owner, names);
+            _ = WithWhole(graph, id, text, owner, names, outer);
             throw;
         }
     }
 
-    public static GraphSnapshot WithParts(GraphSnapshot graph, Guid id, IReadOnlyList<FormulaPart> parts, GraphNodeKind? owner, IReadOnlyDictionary<Guid, string>? names)
+    public static GraphSnapshot WithParts(GraphSnapshot graph, Guid id, IReadOnlyList<FormulaPart> parts, GraphNodeKind? owner, IReadOnlyDictionary<Guid, string>? names, OuterNames? outer = null)
     {
         if (parts.All(part => part.Text is null)) return WithNumber(graph, id, JsonSerializer.SerializeToElement(parts.Select(part => part.Number)));
         var (bare, node, constant) = Bare(graph, id);
@@ -124,11 +124,11 @@ internal static class ConstantFormula
             Parameters = [.. parts.Select((part, index) => new NodeParameterSnapshot(FormulaText.Lane(parts.Count, index), "float", JsonSerializer.SerializeToElement(part.Number)))]
         }, ComposeOut);
         for (var index = 0; index < parts.Count; index++)
-            if (parts[index].Text is { } text) result = With(result, id, FormulaText.Lane(parts.Count, index), text, owner, names);
+            if (parts[index].Text is { } text) result = With(result, id, FormulaText.Lane(parts.Count, index), text, owner, names, outer);
         return result;
     }
 
-    private static GraphSnapshot WithWhole(GraphSnapshot graph, Guid id, string text, GraphNodeKind? owner, IReadOnlyDictionary<Guid, string>? names)
+    private static GraphSnapshot WithWhole(GraphSnapshot graph, Guid id, string text, GraphNodeKind? owner, IReadOnlyDictionary<Guid, string>? names, OuterNames? outer)
     {
         var (bare, node, constant) = Bare(graph, id);
         var definition = GraphNodeDefinition.Find(NamedValues.Declaration)!;
@@ -140,16 +140,16 @@ internal static class ConstantFormula
             Kind = definition.Kind, PortType = definition.PortType, PortCategory = definition.PortCategory, IsPolymorphic = GraphPolymorphism.TryFamily(definition.Kind, out _),
             ConstantKind = constant, Parameters = [new(NamedValues.Name, "string", JsonSerializer.SerializeToElement(name))]
         }, NamedValues.Out);
-        result = With(result, id, NamedValues.In, text, owner, names);
+        result = With(result, id, NamedValues.In, text, owner, names, outer);
         var wanted = GraphNodeDefinition.Find(constant)!.PortType;
-        var given = GraphPolymorphism.Resolve(result)[id].GetOutputPortType(NamedValues.Out);
+        var given = GraphPolymorphism.Resolve(result, outer)[id].GetOutputPortType(NamedValues.Out);
         return given == wanted ? result
             : throw LineParser.Error(1, $"This field takes {GraphNodeDefinition.DisplayPortType(wanted)}, and the formula gives {GraphNodeDefinition.DisplayPortType(given ?? "")}.");
     }
 
-    private static GraphSnapshot With(GraphSnapshot graph, Guid id, string port, string text, GraphNodeKind? owner, IReadOnlyDictionary<Guid, string>? names)
+    private static GraphSnapshot With(GraphSnapshot graph, Guid id, string port, string text, GraphNodeKind? owner, IReadOnlyDictionary<Guid, string>? names, OuterNames? outer)
     {
-        var made = ExpressionNodes.ToNodes(graph, id, port, text, owner, names);
+        var made = ExpressionNodes.ToNodes(graph, id, port, text, owner, names, outer);
         return graph with { Nodes = [.. graph.Nodes, .. made.Nodes], Connections = [.. graph.Connections, .. made.Wires] };
     }
 

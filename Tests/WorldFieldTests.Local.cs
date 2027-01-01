@@ -32,7 +32,7 @@ internal static partial class WorldFieldTests
                 $"{kind} is shared by the World Field and Local Field graphs.");
         // #202: Collect Libera Particles is Local too (this effect's own sources only); the other collects stay World.
         foreach (var kind in new[] { "WorldFieldCollectFields", "WorldFieldCollectExternal", "WorldFieldCollectFluids",
-                     "WorldFieldSceneDepth", "WorldFieldSimulation", "Add", "CpuParticle" })
+                     "WorldFieldSceneDepth", "WorldFieldSimulation", "Delay", "CpuParticle" })
             Require(!Definition(kind).Places.IsUsable(NodePlace.LocalField), $"{kind} is not usable in a Local Field graph.");
         Require(Definition(GraphLayers.LocalFieldLayerKind).Places.Usable.SequenceEqual([NodePlace.Effect, NodePlace.Spawnable]),
             "The Local Field graph container sits in the Effect Graph root or a Spawnable Group.");
@@ -48,8 +48,8 @@ internal static partial class WorldFieldTests
         var menu = workspace.CreatableNodeKinds();
         Require(menu.Contains(new GraphNodeKind("WorldFieldProcedural")) && menu.Contains(new GraphNodeKind("WorldFieldPublishAttractor")) &&
                 menu.Contains(new GraphNodeKind("WorldFieldCollectParticles")) && !menu.Contains(new GraphNodeKind("WorldFieldCollectFields")) &&
-                !menu.Contains(new GraphNodeKind("Add")),
-            "The Local Field menu offers the Local kinds only: " + string.Join(", ", menu.Select(kind => kind.Value)));
+                menu.Contains(new GraphNodeKind("Add")) && !menu.Contains(new GraphNodeKind("Delay")) && !menu.Contains(new GraphNodeKind("CpuParticle")),
+            "The Local Field menu offers the Local kinds, and the nodes that give numbers: " + string.Join(", ", menu.Select(kind => kind.Value)));
         var swirl = workspace.CreateNode(new GraphNodeKind("WorldFieldProcedural"), 0, 0);
         workspace.SetParameter(swirl, "fieldName", JsonSerializer.SerializeToElement("Swirl"));
         Require(GraphLayers.IsHidden(GraphLayers.LocalFieldKind) && workspace.History.CanUndo, "Adding the Local Field graph and its Field is undoable.");

@@ -13,7 +13,11 @@ public enum WorldFieldSolver : byte { Velocity = 0, Fluid = 1, Baked = 2 }
 // One reading: result = Operation(result, Field B), Blend at what Weight answers (or Blend when Weight is -1). Carry (a Carry
 // Field, #455): the readings before it are taken where the velocity of B has carried them from; Blend is its seconds.
 public readonly record struct WorldFieldCompositeStep(WorldFieldCompositeOperation Operation, int B, int Weight, double Blend,
-    WorldFieldCompositeBy By = WorldFieldCompositeBy.Influence);
+    WorldFieldCompositeBy By = WorldFieldCompositeBy.Influence)
+{
+    /// <summary>Blend, when a node gives it.</summary>
+    public WorldFieldLiveNumber? Live { get; init; }
+}
 
 // First, then up to 8 readings; chains through input A (the Field of a Carry) are flattened, so First, B and Weight are never
 // Composite. At most one is a Carry, as everything before it is read twice.
@@ -109,7 +113,7 @@ public sealed partial record WorldFieldTable
                 return Row(name, WorldFieldKind.Composite, 1, strength, offset) with
                 {
                     Composite = new WorldFieldComposite(-2, [new WorldFieldCompositeStep((WorldFieldCompositeOperation)operation, -2, -1, blend,
-                        (WorldFieldCompositeBy)Choice(node, "by", 2, name, "By must be 0 (influence), 1 (density) or 2 (temperature)"))])
+                        (WorldFieldCompositeBy)Choice(node, "by", 2, name, "By must be 0 (influence), 1 (density) or 2 (temperature)")) { Live = Wired(node).FirstOrDefault() }])
                 };
             }
             case CarryKind:
@@ -119,7 +123,7 @@ public sealed partial record WorldFieldTable
                     throw new InvalidDataException($"Carry Field '{name}' Seconds must be 0.001 to {MaxCarrySeconds}.");
                 return Row(name, WorldFieldKind.Composite, 1, strength, offset) with
                 {
-                    Composite = new WorldFieldComposite(-2, [new WorldFieldCompositeStep(WorldFieldCompositeOperation.Carry, -2, -1, seconds)])
+                    Composite = new WorldFieldComposite(-2, [new WorldFieldCompositeStep(WorldFieldCompositeOperation.Carry, -2, -1, seconds) { Live = Wired(node).FirstOrDefault() }])
                 };
             }
             case ProceduralKind:

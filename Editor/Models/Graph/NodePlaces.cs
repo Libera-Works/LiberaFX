@@ -81,11 +81,11 @@ public sealed class NodePlaces
     private static readonly (string Key, NodePlace Spawn, NodePlace Update)[] Stages =
         [("cpuStage", NodePlace.CpuSpawn, NodePlace.CpuUpdate), ("gpuStage", NodePlace.GpuSpawn, NodePlace.GpuUpdate)];
 
-    /// <summary>The places of an ordinary node: every graph the CPU node evaluators run.</summary>
+    /// <summary>The places of an ordinary node: every graph the CPU node evaluators run, and the Field graphs, whose cards take its value as a number.</summary>
     public static readonly IReadOnlyList<NodePlace> DefaultPlaces = Array.AsReadOnly(new[]
     {
         NodePlace.Effect, NodePlace.Spawnable, NodePlace.Emission, NodePlace.CpuSpawn, NodePlace.CpuUpdate,
-        NodePlace.CpuRender, NodePlace.CustomTopology, NodePlace.PointAttributes, NodePlace.PreviewMotion
+        NodePlace.CpuRender, NodePlace.CustomTopology, NodePlace.PointAttributes, NodePlace.PreviewMotion, NodePlace.Field, NodePlace.LocalField
     });
 
     public static bool IsGpuStage(NodePlace place) => place is NodePlace.GpuSpawn or NodePlace.GpuUpdate;
@@ -95,6 +95,9 @@ public sealed class NodePlaces
     public static bool IsPure(NodePlace place) =>
         place is NodePlace.CpuRender or NodePlace.GpuRender or NodePlace.CustomTopology or NodePlace.PointAttributes or
             NodePlace.ProceduralTexture or NodePlace.ProceduralMaterial or NodePlace.ProceduralModel or NodePlace.PreviewMotion;
+
+    /// <summary>The World Field graph and the Local Field graphs: Fields, and the values that are their numbers.</summary>
+    public static bool IsFieldGraph(NodePlace place) => place is NodePlace.Field or NodePlace.LocalField;
 
     public static bool IsEffectLayer(NodePlace place) => place is not (NodePlace.Field or NodePlace.Topology or NodePlace.Attribute or NodePlace.LocalField or NodePlace.Constraint);
 

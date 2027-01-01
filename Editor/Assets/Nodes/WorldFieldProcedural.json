@@ -11,6 +11,17 @@
   "portType": "Float",
   "portCategory": "Parameter",
   "places": { "field": "usable", "localField": "usable" },
+  "inputPorts": [
+    { "id": "strength", "name": "Strength", "portType": "Float", "category": "Parameter", "displayNameKey": "Field.Param.Strength" },
+    { "id": "offset", "name": "Offset", "portType": "FloatX3", "category": "Parameter", "displayNameKey": "Field.Param.Offset" },
+    { "id": "frequency", "name": "Frequency (per metre)", "portType": "Float", "category": "Parameter", "displayNameKey": "Field.Param.Frequency" },
+    { "id": "octaves", "name": "Octaves", "portType": "Float", "category": "Parameter", "displayNameKey": "Field.Param.Octaves" },
+    { "id": "speed", "name": "Flow speed (per second)", "portType": "Float", "category": "Parameter", "displayNameKey": "Field.Param.Speed" },
+    { "id": "seed", "name": "Seed", "portType": "Float", "category": "Parameter", "displayNameKey": "Field.Param.Seed" },
+    { "id": "end", "name": "End", "portType": "FloatX3", "category": "Parameter", "hint": "from Offset", "displayNameKey": "Field.Param.End" },
+    { "id": "radius", "name": "Radius", "portType": "Float", "category": "Parameter", "displayNameKey": "Field.Param.Radius" },
+    { "id": "falloff", "name": "Falloff", "portType": "Float", "category": "Parameter", "hint": "power", "displayNameKey": "Field.Param.Falloff" }
+  ],
   "outputPorts": [
     {
       "id": "field",

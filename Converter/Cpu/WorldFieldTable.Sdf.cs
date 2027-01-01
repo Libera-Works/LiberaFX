@@ -11,7 +11,10 @@ public enum WorldFieldSdfPrimitive : byte { Sphere = 0, Box = 1, Capsule = 2, To
 
 /// <summary>One shape in the Field's local space; Rotation is a unit quaternion (x, y, z, w).</summary>
 public sealed record WorldFieldSdfShape(WorldFieldSdfOperation Operation, WorldFieldSdfPrimitive Primitive, double Smooth,
-    (double X, double Y, double Z) Center, (double X, double Y, double Z, double W) Rotation, (double X, double Y, double Z) Size);
+    (double X, double Y, double Z) Center, (double X, double Y, double Z, double W) Rotation, (double X, double Y, double Z) Size)
+{
+    public IReadOnlyList<WorldFieldLiveNumber> Live { get; init; } = [];
+}
 
 public sealed record WorldFieldSdf(WorldFieldSdfSource Source, WorldFieldSdfForce Force, double Hover, IReadOnlyList<WorldFieldSdfShape> Shapes)
 {
@@ -99,7 +102,7 @@ public sealed partial record WorldFieldTable
         foreach (var value in new[] { size.Item1, size.Item2, size.Item3 })
             if (!(value >= 0 && value <= 1e6)) throw new InvalidDataException($"SDF Field '{name}': a shape's Size must be 0 to 1000000.");
         return new WorldFieldSdfShape((WorldFieldSdfOperation)operation, (WorldFieldSdfPrimitive)primitive, smooth, center,
-            Quaternion(rotation.Item1, rotation.Item2, rotation.Item3), size);
+            Quaternion(rotation.Item1, rotation.Item2, rotation.Item3), size) { Live = Wired(node) };
     }
 
     /// <summary>Euler degrees (X, then Y, then Z, about the fixed axes) as a unit quaternion (x, y, z, w).</summary>

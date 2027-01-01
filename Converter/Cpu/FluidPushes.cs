@@ -65,7 +65,7 @@ public static class FluidPushes
         {
             try
             {
-                var hoisted = LocalFieldLowering.HoistProviders(effect);
+                var hoisted = LocalFieldLowering.Hoist(effect);
                 found.UnionWith(Find(hoisted, WorldFieldTable.Extract(hoisted)).Where(item => item.Value.InLoop).Select(item => item.Key));
             }
             catch (InvalidDataException) { }

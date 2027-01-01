@@ -32,7 +32,8 @@
       "portType": "Field",
       "category": "Parameter",
       "displayNameKey": "Field.Port.Weight"
-    }
+    },
+    { "id": "blend", "name": "Blend", "portType": "Float", "category": "Parameter", "displayNameKey": "Field.Param.Blend" }
   ],
   "outputPorts": [
     {

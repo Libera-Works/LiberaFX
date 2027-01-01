@@ -262,6 +262,9 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         graph = Services.Gpu.GpuKernelGroups.Expand(graph); // #360, the Graph Groups in the kernels of GPU Particles
         // #360, while a number in the graph is still a number. The own values of each use go in now: later steps replace or move their nodes.
         graph = GroupExposedItems.Materialize(FixedChoiceLowering.Lower(graph));
+        // #183: fluids and Flow Maps are stored in their scope's Local Field graph; they run as the scope's GPU work. The nodes that give a
+        // number of a Field go with them, before any pass looks for names, variables, Game Inputs or Owner Matrix in the graphs of the effect.
+        graph = LocalFieldLowering.Hoist(graph);
         graph = VariableLowering.Lower(graph); // #359, with the check of every variable of the document
         graph = RunsOnLowering.Lower(graph); // #562, while custom attributes have their names
         graph = ParticleAttributeLowering.Lower(graph); // #359, custom attributes of CPU particles from names to places
@@ -271,8 +274,6 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         var globalCards = graph.Nodes.Select(node => (node.Id, Card: GlobalGameIoCard.Read(node))).Where(item => item.Card is not null)
             .ToDictionary(item => item.Id, item => item.Card!);
         graph = SystemSeedLowering.Lower(graph, out var systemSeeds); // #416, while each system still has its Emission
-        // #183: fluids and Flow Maps are stored in their scope's Local Field graph; they run as the scope's GPU work.
-        graph = LocalFieldLowering.HoistProviders(graph);
         // #128: Camera Anchor becomes matrix math; each particle's On Camera Cut becomes Update / Emission nodes.
         graph = CameraFollowLowering.Lower(graph);
         graph = ParticleStayLowering.Lower(graph); // #465, when the Updates of GPU particles are complete

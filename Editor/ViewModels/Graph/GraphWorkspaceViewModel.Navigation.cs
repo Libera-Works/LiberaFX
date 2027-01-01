@@ -441,9 +441,9 @@ public sealed partial class GraphWorkspaceViewModel
             return LocalizationService.Shared.Get("Messages.OnDestroyPlacement");
         }
 
-        // The effect graph, a Graph Group or a Spawnable Group; Owner Matrix also beside what it places (as GraphValidator).
+        // The effect graph, a Graph Group or a Spawnable Group; some also beside what they feed (as GraphValidator).
         if (owner is not null && !InnerGameIoLowering.IsPlace(owner.Kind) && additions.Any(kind => GameIoSchema.IsNode(kind) && !GameIoSchema.IsInstanceNode(kind) &&
-                !(OwnerMatrixLowering.IsNode(kind) && GraphLayers.TakesOwnerMatrix(owner.Kind))))
+                !GraphLayers.TakesGameIo(owner.Kind, kind)))
         {
             return "Game I/O nodes must be placed directly in the effect graph, a Graph Group or a Spawnable Group.";
         }

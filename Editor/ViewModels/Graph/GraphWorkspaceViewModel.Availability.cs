@@ -11,6 +11,16 @@ public sealed partial class GraphWorkspaceViewModel
     /// <summary>The place of the graph this workspace shows.</summary>
     public NodePlace CurrentPlace => NodeAvailability.PlaceOf(_rootSnapshot, _graphPath);
 
+    /// <summary>The names of the graph around that this graph may use: those of a Field graph, null for every other.</summary>
+    internal OuterNames? CurrentOuterNames()
+    {
+        if (CurrentOwnerKind() is not { } owner || owner != GraphLayers.FieldKind && owner != GraphLayers.LocalFieldKind ||
+            _graphPath.Count == 0 || GraphAt(_rootSnapshot, [.. _graphPath.Take(_graphPath.Count - 1)]) is not { } around) return null;
+        if (!ReferenceEquals(_outerNames.Around, around)) _outerNames = (around, OuterNames.Of(around, owner));
+        return _outerNames.Names;
+    }
+    private (GraphSnapshot? Around, OuterNames? Names) _outerNames;
+
     public static string PlaceLabel(NodePlace place) => LocalizationService.Shared.Get("NodeAvailability.Place." + place);
 
     public static string AvailabilityMessage(NodeAvailabilityProblem problem) => problem.PortType is { } type
@@ -162,14 +172,14 @@ public sealed partial class GraphWorkspaceViewModel
         if (GraphNodeDefinition.Find(kind) is not { } definition) return false;
         var layer = place switch
         {
-            NodePlace.Field => "field",
-            NodePlace.Topology => "topology",
-            NodePlace.Attribute => "attribute",
-            NodePlace.LocalField => "localField",
-            NodePlace.Constraint => "constraint",
-            _ => "effect"
+            NodePlace.Field => GraphLayer.Field,
+            NodePlace.Topology => GraphLayer.Topology,
+            NodePlace.Attribute => GraphLayer.Attribute,
+            NodePlace.LocalField => GraphLayer.LocalField,
+            NodePlace.Constraint => GraphLayer.Constraint,
+            _ => GraphLayer.Effect
         };
-        return definition.Layers.Contains(layer, StringComparer.Ordinal) && IsLeafNode(kind);
+        return GraphLayers.Allows(definition, layer) && IsLeafNode(kind);
     }
 
     /// <summary>

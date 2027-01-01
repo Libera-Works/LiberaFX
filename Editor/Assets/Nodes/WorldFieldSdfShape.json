@@ -18,7 +18,11 @@
       "portType": "SdfShape",
       "category": "Parameter",
       "displayNameKey": "Field.Port.SdfPrevious"
-    }
+    },
+    { "id": "smooth", "name": "Smooth (m)", "portType": "Float", "category": "Parameter", "displayNameKey": "Field.Param.SdfSmooth" },
+    { "id": "center", "name": "Centre", "portType": "FloatX3", "category": "Parameter", "displayNameKey": "Field.Param.SdfCenter" },
+    { "id": "rotation", "name": "Rotation (degrees)", "portType": "FloatX3", "category": "Parameter", "displayNameKey": "Field.Param.SdfRotation" },
+    { "id": "size", "name": "Size", "portType": "FloatX3", "category": "Parameter", "displayNameKey": "Field.Param.SdfSize" }
   ],
   "outputPorts": [
     {

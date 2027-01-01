@@ -226,6 +226,7 @@ internal static partial class WorldFieldTests
         PlacedDerivedFields();
         PlacedFieldTables();
         PlacedFieldsPlay();
+        FieldNumbers();
         PlacedGpuSources();
         PointSetScopes();
         ConstraintFieldScopes();

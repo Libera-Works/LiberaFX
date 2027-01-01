@@ -11,6 +11,18 @@
   "portType": "Float",
   "portCategory": "Parameter",
   "places": { "field": "usable", "localField": "usable" },
+  "inputPorts": [
+    { "id": "radius", "name": "Radius", "portType": "Float", "category": "Parameter", "displayNameKey": "Field.Param.Radius" },
+    { "id": "strength", "name": "Strength", "portType": "Float", "category": "Parameter", "displayNameKey": "Field.Param.Strength" },
+    { "id": "offset", "name": "Offset", "portType": "FloatX3", "category": "Parameter", "displayNameKey": "Field.Param.Offset" },
+    { "id": "extent", "name": "Half size", "portType": "FloatX3", "category": "Parameter", "displayNameKey": "Field.Param.BoxHalfSize" },
+    { "id": "shell", "name": "Shell (m)", "portType": "Float", "category": "Parameter", "hint": "0 = the whole reach", "displayNameKey": "Field.Param.Shell" },
+    { "id": "growth", "name": "Growth (m/s)", "portType": "Float", "category": "Parameter", "displayNameKey": "Field.Param.Growth" },
+    { "id": "delay", "name": "Delay (seconds)", "portType": "Float", "category": "Parameter", "displayNameKey": "Field.Param.Delay" },
+    { "id": "direction", "name": "Direction", "portType": "FloatX3", "category": "Parameter", "displayNameKey": "Field.Param.Direction" },
+    { "id": "duration", "name": "Duration (seconds)", "portType": "Float", "category": "Parameter", "displayNameKey": "Field.Param.Duration" },
+    { "id": "linger", "name": "Linger (seconds)", "portType": "Float", "category": "Parameter", "hint": "in the air after it passes; 0 off", "displayNameKey": "Field.Param.Linger" }
+  ],
   "outputPorts": [
     {
       "id": "field",

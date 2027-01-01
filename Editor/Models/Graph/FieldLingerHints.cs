@@ -21,6 +21,8 @@ internal static class FieldLingerHints
         {
             if (node.Kind.Value == "WorldFieldPublishAttractor")
             {
+                // What a wire gives is known in play only.
+                if (graph.Connections.Any(wire => wire.TargetNodeId == node.Id && wire.TargetPortId is "linger" or "radius" or "extent")) continue;
                 if (Number(node, "linger", 0) > 0 && Size(node) is var size && size.Aggregate(1d, (cells, width) => cells * (Math.Floor(width) + 1)) > MostCells)
                     yield return (node.Id, node, size);
             }

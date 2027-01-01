@@ -12,6 +12,9 @@
   "portCategory": "Parameter",
   "needs": ["fluids"],
   "places": { "field": "usable" },
+  "inputPorts": [
+    { "id": "strength", "name": "Strength", "portType": "Float", "category": "Parameter", "displayNameKey": "Field.Param.Strength" }
+  ],
   "outputPorts": [
     {
       "id": "field",

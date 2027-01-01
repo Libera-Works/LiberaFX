@@ -50,6 +50,18 @@
   Enabled are set on the engine component, not in the graph. A Local Field graph cannot collect external shapes.
   Sample FieldActorSwarm (with Spring to Home).
 
+## Numbers of a Field during play
+
+- Every number of a Field card that is a pin (`libera_node_describe` lists them: `radius`, `strength`, `delay`, `growth`, `offset` …) takes a wire
+  or a formula in the Field graph, like a pin anywhere else. Value nodes (maths, Effect Age, `InputProperty`) go into the
+  Field graph itself; signals and particle values do not.
+- A value of the graph around is read by name: a `NamedRerouteDeclaration` there, a `NamedRerouteUsage` with the same
+  `name` in the Field graph. A name that the Field graph declares itself wins.
+- A Field has the numbers of the last finished step. `delay` counts until the Field has begun, a Burst pushes once,
+  `growth` adds up. A number out of range is brought to the nearest allowed one and told once (note FieldNumber).
+- Without a pin: grid `extent` and `cell`, `offset` of a Particle Field, `maxSources`, `thickness` of Scene Depth and the
+  settings of bakes. The refused wire says why. An SDF bake refuses wired shapes and a wired `radius`.
+
 ## Fluids
 
 - To let a fluid carry particles: tag a Fluid 2D / 3D, turn on its Write to World Field, collect it with **Collect

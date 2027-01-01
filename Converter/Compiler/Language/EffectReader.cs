@@ -230,6 +230,8 @@ public static partial class EffectReader
         private readonly HashSet<Guid> _ids = [];
         private readonly Dictionary<string, (string Graph, int Line)> _owners = new(StringComparer.Ordinal);
         private readonly Dictionary<string, EffectGraphText> _loose = new(StringComparer.Ordinal);
+        /// <summary>The Field graphs directly in the graph that is read now: each looks at its types when it gets that graph.</summary>
+        public List<Action<GraphSnapshot>> FieldGraphs { get; } = [];
 
         public EffectRead Run()
         {
@@ -847,19 +849,41 @@ public static partial class EffectReader
         private void Types(Row[] rows)
         {
             GraphSnapshot Graph() => new(rows.Select(row => row.Node).ToArray(), _wires);
+            if (owner == GraphLayers.FieldKind || owner == GraphLayers.LocalFieldKind)
+            {
+                foreach (var row in rows)
+                    if (row.Closed is null && GraphPolymorphism.TryFamily(row.Kind, out _)) row.Node = row.Node with { IsPolymorphic = true };
+                // Its names may be those of the graph around, whose types are known when that graph is read.
+                all.FieldGraphs.Add(around =>
+                {
+                    _notes.Clear();
+                    Types(rows, OuterNames.Of(around, owner));
+                    all.Report(_notes.Select(Said).OrderBy(problem => problem.Line).ThenBy(problem => problem.Column));
+                });
+                return;
+            }
+            Types(rows, null);
+            var fields = all.FieldGraphs.ToArray();
+            all.FieldGraphs.Clear();
+            foreach (var field in fields) field(Graph());
+        }
+
+        private void Types(Row[] rows, OuterNames? outer)
+        {
+            GraphSnapshot Graph() => new(rows.Select(row => row.Node).ToArray(), _wires);
             IReadOnlyDictionary<Guid, GraphNodeDefinition>? resolved = null;
             try
             {
                 foreach (var row in rows)
                     if (row.Closed is null && GraphPolymorphism.TryFamily(row.Kind, out _)) row.Node = row.Node with { IsPolymorphic = true };
-                resolved = GraphPolymorphism.Resolve(Graph());
+                resolved = GraphPolymorphism.Resolve(Graph(), outer);
                 var outputs = rows.Where(row => row.Closed is null && row.Line!.Form == LineForm.Output).ToArray();
                 foreach (var row in outputs)
                 {
                     var wire = _wires.First(item => item.TargetNodeId == row.Id);
                     if (resolved[wire.SourceNodeId].GetOutputPortType(wire.SourcePortId) is { } type && OutputDefinition(type) is { } output) row.Node = Node(row, output, true);
                 }
-                if (outputs.Length > 0) resolved = GraphPolymorphism.Resolve(Graph());
+                if (outputs.Length > 0) resolved = GraphPolymorphism.Resolve(Graph(), outer);
             }
             catch (Exception error) when (error is InvalidDataException or KeyNotFoundException or InvalidOperationException)
             {

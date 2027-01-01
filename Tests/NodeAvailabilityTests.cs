@@ -68,7 +68,7 @@ internal static class NodeAvailabilityTests
         foreach (var place in Enum.GetValues<NodePlace>())
         {
             var expected = place is NodePlace.Effect or NodePlace.Spawnable or NodePlace.Emission or NodePlace.CpuSpawn or NodePlace.CpuUpdate or
-                NodePlace.CpuRender or NodePlace.CustomTopology or NodePlace.PointAttributes or NodePlace.PreviewMotion;
+                NodePlace.CpuRender or NodePlace.CustomTopology or NodePlace.PointAttributes or NodePlace.PreviewMotion or NodePlace.Field or NodePlace.LocalField;
             Require(NodePlaces.Default.IsUsable(place) == expected, $"Default places disagree for {place}.");
         }
         var places = Parse("{ \"default\": \"usable\", \"gpuRender\": \"usable\", \"cpuRender\": \"unusable\", \"field\": \"lowered\" }");
@@ -155,11 +155,11 @@ internal static class NodeAvailabilityTests
             "Emitter Context belongs to Emission graphs.");
         Require(Offers(NodePlace.Effect, "OwnerMatrix") && Offers(NodePlace.Spawnable, "OwnerMatrix"),
             "Owner Matrix is usable in the effect root and in a Spawnable.");
-        Require(!Offers(NodePlace.Field, "Add") && Offers(NodePlace.GpuRender, "Add"),
-            "World Field menus must offer only Field nodes.");
+        Require(Offers(NodePlace.Field, "Add") && !Offers(NodePlace.Field, "Delay") && !Offers(NodePlace.Field, "CpuParticleAge") && Offers(NodePlace.GpuRender, "Add"),
+            "World Field menus offer Field nodes and the nodes that give their numbers.");
         // #202: Collect Libera Particles is also Local (this effect's own sources); the other collects stay World.
         Require(Offers(NodePlace.LocalField, "WorldFieldProcedural") && Offers(NodePlace.LocalField, "WorldFieldCollectParticles") &&
-                !Offers(NodePlace.LocalField, "WorldFieldCollectFields") && !Offers(NodePlace.LocalField, "Add"),
+                !Offers(NodePlace.LocalField, "WorldFieldCollectFields") && Offers(NodePlace.LocalField, "Add") && !Offers(NodePlace.LocalField, "Delay"),
             "Local Field menus offer the shared Field kinds and the Local Collect only (#120, #202).");
         graph.EnterScopeGraph([]);
     }

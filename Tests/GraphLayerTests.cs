@@ -31,11 +31,13 @@ internal static class GraphLayerTests
     {
         var comment = Definition("Comment");
         var multiply = Definition("Multiply");
+        var particle = Definition("CpuParticleId");
         Require(GraphLayers.Allows(comment, GraphLayer.Field) && GraphLayers.Allows(Definition("GraphGroup"), GraphLayer.Topology) &&
-            !GraphLayers.Allows(multiply, GraphLayer.Field) && GraphLayers.Allows(multiply, GraphLayer.Effect), "Definitions declare their layers.");
+            GraphLayers.Allows(multiply, GraphLayer.Field) && !GraphLayers.Allows(particle, GraphLayer.Field) && !GraphLayers.Allows(Definition("Delay"), GraphLayer.Field) &&
+            GraphLayers.Allows(multiply, GraphLayer.Effect), "Definitions declare their layers.");
         Require(string.Join(", ", GraphNodeDefinition.AuthoringCore.Where(item => GraphLayers.IsHidden(item.Kind)).Select(item => item.TypeName)) is var offered && offered.Length == 0,
             $"Add Node offers containers that no canvas shows: {offered}.");
-        Require(GraphLayers.PlacementError(multiply.Kind, GraphLayer.Field) is { } message && message.Contains("Effect Graph", StringComparison.Ordinal),
+        Require(GraphLayers.PlacementError(particle.Kind, GraphLayer.Field) is { } message && message.Contains("Effect Graph", StringComparison.Ordinal),
             "Placing an Effect node in the Field Graph explains where it belongs.");
 
         var root = new GraphSnapshot([Node(multiply)], []);
@@ -46,8 +48,9 @@ internal static class GraphLayerTests
         Require(GraphLayers.LayerOf(layered, [field.Id]) == GraphLayer.Field && GraphLayers.LayerOf(layered, []) == GraphLayer.Effect, "Paths map to layers.");
 
         Reject(layered with { Nodes = [.. layered.Nodes, field with { Id = Guid.NewGuid() }] }, "at most one");
-        Reject(WithChild(layered, GraphLayer.Field, Node(multiply)), "cannot be placed in the field graph");
-        var group = Node(Definition("GraphGroup")) with { ChildGraph = new GraphSnapshot([Node(multiply)], []) };
+        GraphValidator.ValidateDocument(WithChild(layered, GraphLayer.Field, Node(multiply))); // gives a number of a Field
+        Reject(WithChild(layered, GraphLayer.Field, Node(particle)), "cannot be placed in the field graph");
+        var group = Node(Definition("GraphGroup")) with { ChildGraph = new GraphSnapshot([Node(particle)], []) };
         Reject(WithChild(layered, GraphLayer.Field, group), "cannot be placed in the field graph");
         Reject(WithChild(layered, GraphLayer.Field, field with { Id = Guid.NewGuid() }), "directly in the document root");
         GraphValidator.ValidateDocument(WithChild(layered, GraphLayer.Field, Node(comment)));
@@ -98,8 +101,8 @@ internal static class GraphLayerTests
 
         Require(graph.EnterLayer(GraphLayer.Field) && graph.IsFieldLayer && graph.HasLayer(GraphLayer.Field), "Entering the Field Graph creates it.");
         Require(graph.Nodes.Count == 0, "The Field Graph starts empty.");
-        Require(!graph.CanCreateNode(Definition("Multiply").Kind, out var reason) && reason!.Contains("Field", StringComparison.Ordinal),
-            "Add Node refuses Effect nodes in the Field Graph.");
+        Require(graph.CanCreateNode(Definition("Multiply").Kind, out _) && !graph.CanCreateNode(Definition("CpuParticleId").Kind, out var reason) && reason!.Contains("Field", StringComparison.Ordinal),
+            "Add Node has the nodes that give numbers in the Field Graph, and refuses those of particles.");
         Require(graph.CanCreateNode(Definition("Comment").Kind, out _), "Comments are allowed in every graph.");
         graph.CreateNode(Definition("Comment").Kind);
         graph.SetEffectTags(["Ki.Blue", "Team.Ally"]);

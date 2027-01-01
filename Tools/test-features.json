@@ -3180,6 +3180,7 @@
         "Converter/Cpu/FlowMapFluid.cs",
         "Editor/Views/Graph/LocalFieldView.cs",
         "Tests/LocalFieldTests.cs",
+        "Tests/LocalFieldTests.Numbers.cs",
         "Editor/Assets/Nodes/FlowMapField.json"
       ],
       "dependsOn": ["world-field", "gpu-particles"],
@@ -6549,6 +6550,7 @@
       "summary": "Where each node is usable (node JSON places): menus, paste red frames, wire types, compile errors at the node, MCP catalog, GPU Render Graph agreement and the generated usable-node docs (#121).",
       "paths": [
         "Editor/Models/Graph/NodePlaces.cs",
+        "Editor/Models/Graph/OuterNames.cs",
         "Editor/Models/Graph/NodeAvailability.cs",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Availability.cs",
         "Tools/Write-NodeAvailability.py",

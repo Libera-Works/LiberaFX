@@ -40,8 +40,26 @@ public static class SdfBaker
         }
         var graph = GraphLayers.Find(root, GraphLayer.Field)?.ChildGraph ?? throw new InvalidDataException("The effect has no World Field graph.");
         var shapes = WorldFieldTable.SdfShapes(graph, sdfNode.Id, name);
+        // The bake does not play the effect, so it has the numbers in the boxes only.
+        if (WiredNumber(graph, sdfNode) is { } wired)
+            throw new InvalidDataException($"SDF Field '{name}': a node gives {wired}, and a bake would freeze it. Leave the Field without a bake, or write the number into the box.");
         if (shapes.Count == 0) throw new InvalidDataException($"SDF Field '{name}': wire SDF Shapes, or set Bake from mesh file.");
         return BakeShapes(shapes, resolution, radius, hash);
+    }
+
+    // The first number of the baked form that a node gives: of a shape in its chain, or how far the grid reaches.
+    private static string? WiredNumber(GraphSnapshot graph, GraphNodeSnapshot sdfNode)
+    {
+        var nodes = graph.Nodes.ToDictionary(node => node.Id);
+        var seen = new HashSet<Guid> { sdfNode.Id };
+        var open = new Stack<Guid>(seen);
+        while (open.TryPop(out var id))
+            foreach (var wire in graph.Connections.Where(wire => wire.TargetNodeId == id))
+            {
+                if (!WorldFieldTable.IsNumberPin(nodes[id].Kind.Value, wire.TargetPortId)) { if (seen.Add(wire.SourceNodeId)) open.Push(wire.SourceNodeId); }
+                else if (id != sdfNode.Id || wire.TargetPortId == "radius") return $"{wire.TargetPortId} of '{nodes[id].Name}'";
+            }
+        return null;
     }
 
     /// <summary>What the bake depends on: the Field's shapes and settings, and the mesh file's bytes.</summary>

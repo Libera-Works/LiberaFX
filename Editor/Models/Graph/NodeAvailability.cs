@@ -122,7 +122,8 @@ public static class NodeAvailability
 
     /// <summary>Whether values of <paramref name="portType"/> can flow in <paramref name="place"/>.</summary>
     public static bool Carries(NodePlace place, string portType) =>
-        !(NodePlaces.IsPure(place) && portType == "Signal") &&
+        !((NodePlaces.IsPure(place) || NodePlaces.IsFieldGraph(place)) && portType == "Signal") &&
+        (!NodePlaces.IsFieldGraph(place) || GpuRenderTypes.Contains(portType) || GraphEnumBranchSchema.IsEnumPort(portType) || portType is "Field" or "SdfShape" or "Comment") &&
         (place != NodePlace.GpuRender && !NodePlaces.IsGpuStage(place) || GpuRenderTypes.Contains(portType) || GraphEnumBranchSchema.IsEnumPort(portType) ||
             portType == "Comment" || // a block carries nothing
             portType is "Location" or "Signal" && NodePlaces.IsGpuStage(place)); // #562: a place on a shape is four numbers; a stage starts with a Signal

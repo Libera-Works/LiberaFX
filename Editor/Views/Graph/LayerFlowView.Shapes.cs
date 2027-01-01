@@ -29,7 +29,7 @@ public sealed partial class LayerFlowView
 
     private static bool IsShape(GraphNodeViewModel node) => ProceduralResourceSchema.Name(node.Definition.Kind) == "ProceduralModel";
 
-    private double HeightOf(GraphNodeViewModel node) => _graph?.IsAttributeLayer != true ? CardHeight :
+    private double HeightOf(GraphNodeViewModel node) => _graph is { } fields && IsFieldGraph(fields) ? FieldCardHeight(fields, node) : _graph?.IsAttributeLayer != true ? CardHeight :
         IsShape(node) ? ShapeCardHeight : GraphWorkspaceViewModel.IsText(node.Definition.Kind) ? TextCardHeight : CardHeight;
 
     /// <summary>The name of a shape as the cards and menus say it: a Disk is a Circle here.</summary>

@@ -20,7 +20,8 @@ internal static class GraphPortMessages
         if (reason.StartsWith("The source output port", StringComparison.Ordinal))
             text += $" Output ports of '{from}': {Ports(source.Definition.OutputPorts?.Select(port => port.Id).ToArray())}.";
         if (reason.StartsWith("The target input port", StringComparison.Ordinal))
-            text += $" Input ports of '{to}': {Ports(target.Definition.InputPorts?.Select(port => port.Id).ToArray())}.";
+            text += (LiberaFx.Converter.Cpu.WorldFieldTable.FixedNumber(target.Definition.Kind.Value, targetPort) is { } why ? $" No node can give {targetPort}: {why}" : "") +
+                $" Input ports of '{to}': {Ports(target.Definition.InputPorts?.Select(port => port.Id).ToArray())}.";
         if (wiredFrom is not null) text += $" The input is wired from {wiredFrom}.";
         return text;
     }

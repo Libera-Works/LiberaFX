@@ -54,6 +54,12 @@ public partial class GraphEditorView : UserControl
     {
         AddNodeMenu.Items.Clear();
         var entries = NodeCatalogViewModel.BuildEntries(graph, graph.GroupAssets, graph.NodeDefinitions);
+        FillNodeMenu(AddNodeMenu, entries, entry => AddCatalogEntryAt(graph, entry, _pastePosition));
+    }
+
+    /// <summary>The nodes that can be added, in menus by the groups of the node list.</summary>
+    internal static void FillNodeMenu(MenuItem menu, IReadOnlyList<NodeCatalogEntryViewModel> entries, Action<NodeCatalogEntryViewModel> add)
+    {
         var categories = new Dictionary<(MenuItem? Parent, string Segment), MenuItem>();
         foreach (var group in NodeCatalogViewModel.GroupEntries(entries))
         {
@@ -67,7 +73,7 @@ public partial class GraphEditorView : UserControl
                 {
                     categoryItem = new MenuItem { Header = segment };
                     categories[(parent, segment)] = categoryItem;
-                    if (parent is null) AddNodeMenu.Items.Add(categoryItem);
+                    if (parent is null) menu.Items.Add(categoryItem);
                     else parent.Items.Add(categoryItem);
                 }
                 parent = categoryItem;
@@ -84,7 +90,7 @@ public partial class GraphEditorView : UserControl
                 }
                 Controls.NotDrawnMark.Put(nodeItem, entry.NotDrawn);
                 var captured = entry;
-                nodeItem.Click += (_, _) => AddCatalogEntryAt(graph, captured, _pastePosition);
+                nodeItem.Click += (_, _) => add(captured);
                 parent!.Items.Add(nodeItem);
             }
         }

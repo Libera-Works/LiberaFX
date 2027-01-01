@@ -71,7 +71,7 @@ public sealed partial class GraphWorkspaceViewModel
             throw new InvalidOperationException("The node or input is locked.");
 
         var snapshot = CreateCurrentSnapshot();
-        var converted = ExpressionNodes.ToNodes(snapshot, owner.Id, portId, text, CurrentOwnerKind(), Lines?.Names);
+        var converted = ExpressionNodes.ToNodes(snapshot, owner.Id, portId, text, CurrentOwnerKind(), Lines?.Names, CurrentOuterNames());
 
         var ownedNodes = CollectOwnedExpressionNodes(owner.Id, portId);
         var ownedIds = ownedNodes.Select(node => node.Id).ToHashSet();

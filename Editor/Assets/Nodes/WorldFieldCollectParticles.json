@@ -11,6 +11,11 @@
   "portType": "Float",
   "portCategory": "Parameter",
   "places": { "field": "usable", "localField": "usable" },
+  "inputPorts": [
+    { "id": "radius", "name": "Radius", "portType": "Float", "category": "Parameter", "displayNameKey": "Field.Param.Radius" },
+    { "id": "offset", "name": "Offset", "portType": "FloatX3", "category": "Parameter", "displayNameKey": "Field.Center" },
+    { "id": "forget", "name": "Forget after (seconds)", "portType": "Float", "category": "Parameter", "hint": "outside", "displayNameKey": "Field.Forget" }
+  ],
   "outputPorts": [
     {
       "id": "field",

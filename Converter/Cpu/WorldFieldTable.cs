@@ -70,6 +70,12 @@ public sealed record WorldFieldDefinition(string Name, WorldFieldKind Kind, Libe
     public Guid? LocalId { get; init; }
     public Guid LocalScope { get; init; }
     public bool IsLocal => LocalId is not null;
+    /// <summary>The numbers of the card itself that nodes give (docs/design/field-inputs.md).</summary>
+    public IReadOnlyList<WorldFieldLiveNumber> Live { get; init; } = [];
+    /// <summary>All numbers of the row that nodes give, with the step of a Composite or the shape of an SDF that has it.</summary>
+    public IEnumerable<(WorldFieldLiveNumber Number, int Index)> LiveNumbers() => Live.Select(live => (live, 0))
+        .Concat((Composite?.Steps ?? []).SelectMany((step, index) => step.Live is { } live ? new[] { (live, index) } : []))
+        .Concat((Sdf?.Shapes ?? []).SelectMany((shape, index) => shape.Live.Select(live => (live, index))));
 }
 
 // How collected particles are read: separate points, or ribbons joining
@@ -91,7 +97,8 @@ public sealed partial record WorldFieldTable(IReadOnlyList<string> EffectTags, I
     // An effect without CPU particles still needs the CPU world when GPU particles read a
     // Field or when it publishes one (an explosion that is only a mesh still blows the wind).
     // A Local Primitive (#120) is made only for its readers, so it alone does not need the world.
-    public bool NeedsWorld => UsesGpu || Fields.Any(definition => definition.Kind == WorldFieldKind.PublishAttractor && !definition.IsLocal);
+    // The numbers that nodes give are read into it.
+    public bool NeedsWorld => UsesGpu || Fields.Any(definition => definition.LiveNumbers().Any()) || Fields.Any(definition => definition.Kind == WorldFieldKind.PublishAttractor && !definition.IsLocal);
 
     public int Find(string name)
     {
@@ -147,7 +154,7 @@ public sealed partial record WorldFieldTable(IReadOnlyList<string> EffectTags, I
                 if (fields.Any(field => field.Name == fluidName) || depths.Any(depth => depth.Name == fluidName))
                     throw new InvalidDataException($"A fluid and another Field, or two fluids, that are read as Fields are named '{fluidName}'. Rename one of them.");
                 rows[node.Id] = fields.Count;
-                fields.Add(Localize(FluidRow(node, fluidName), node, local));
+                fields.Add(Localize(WithLive(FluidRow(node, fluidName), node), node, local));
                 continue;
             }
             if (node.Kind.Value is CompositeKind or CarryKind or ProceduralKind or DerivedKind or LineVelocityKind or SimulationKind or SdfKind or GatherKind)
@@ -157,7 +164,7 @@ public sealed partial record WorldFieldTable(IReadOnlyList<string> EffectTags, I
                 if (fields.Any(field => field.Name == kindName) || depths.Any(depth => depth.Name == kindName))
                     throw new InvalidDataException($"Two Field nodes are named '{kindName}'. Field names must be unique.");
                 rows[node.Id] = fields.Count;
-                fields.Add(Localize(ReadKind(node, kindName, ReadsLines(node.Kind.Value) ? DerivedNumber(node, ref derived, numbers) : -1), node, local));
+                fields.Add(Localize(WithLive(ReadKind(node, kindName, ReadsLines(node.Kind.Value) ? DerivedNumber(node, ref derived, numbers) : -1), node), node, local));
                 continue;
             }
             if (node.Kind.Value == "WorldFieldSceneDepth")
@@ -238,10 +245,10 @@ public sealed partial record WorldFieldTable(IReadOnlyList<string> EffectTags, I
             if (!double.IsFinite(linger) || linger is < 0 or > 1e6) throw new InvalidDataException($"Field '{name}' Linger must be 0 to 1000000 seconds.");
             var combine = kind is WorldFieldKind.CollectFields or WorldFieldKind.CollectExternal
                 ? Choice(node, "combine", 2, name, "Combine must be 0 (add), 1 (strongest) or 2 (weakest)") : 0;
-            if (local is not null && (Bool(node, "physics", false) || linger > 0))
+            if (local is not null && (Bool(node, "physics", false) || linger > 0 || IsWired(node, "linger")))
                 throw new InvalidDataException($"Local Field '{name}' stays inside the effect: turn off Physics and set Linger to 0 (they write to the world). Use a World Field for that.");
             rows[node.Id] = fields.Count;
-            fields.Add(Localize(new WorldFieldDefinition(name, kind, (LiberaTagQueryMode)mode,
+            fields.Add(Localize(WithLive(new WorldFieldDefinition(name, kind, (LiberaTagQueryMode)mode,
                 publish ? tags : [], publish ? [] : tags,
                 radius, strength, kind != WorldFieldKind.CollectExternal && Bool(node, "excludeSelf", true), (uint)max, offset, (WorldFieldShape)shape,
                 memory, memory ? forget : 0.5)
@@ -250,7 +257,7 @@ public sealed partial record WorldFieldTable(IReadOnlyList<string> EffectTags, I
                 Direction = direction, TimeShape = (WorldFieldTimeShape)timeShape, Duration = duration,
                 Combine = (WorldFieldCombine)combine, Physics = publish && Bool(node, "physics", false), Linger = linger,
                 Shell = shell, Growth = growth, Delay = delay
-            }, node, local));
+            }, node), node, local));
         }
         ResolveWires(graph, fields, rows);
     }
@@ -328,7 +335,7 @@ public sealed partial record WorldFieldTable(IReadOnlyList<string> EffectTags, I
             writer.Write(field.Growth);
             writer.Write(field.Delay);
             WriteKind(writer, field);
-            writer.Write((byte)0); // the numbers that nodes give (docs/design/field-inputs.md): none yet
+            WriteLive(writer, field);
         }
     }
 

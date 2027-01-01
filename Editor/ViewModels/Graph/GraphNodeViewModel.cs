@@ -261,6 +261,8 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     public bool IsReroute => BaseDefinition.Kind.Value == "Reroute";
     public bool IsNamedRerouteDeclaration => BaseDefinition.Kind.Value == "NamedRerouteDeclaration";
     public bool IsNamedRerouteUsage => BaseDefinition.Kind.Value == "NamedRerouteUsage";
+    /// <summary>The value with this name of the graph around a Field graph; null everywhere else.</summary>
+    internal (GraphPortCategory Category, string Type)? OuterName(string name) => _workspace.CurrentOuterNames()?.Find(name);
     public bool IsNamedReroute => (IsNamedRerouteDeclaration || IsNamedRerouteUsage) && ConstantKind is null;
     public bool IsAnyReroute => IsReroute || IsNamedRerouteDeclaration || IsNamedRerouteUsage;
     // #621: a constant with a formula is another node inside; its card stays the one of the constant.

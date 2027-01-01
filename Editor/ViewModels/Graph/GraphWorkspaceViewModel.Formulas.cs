@@ -92,7 +92,7 @@ public sealed partial class GraphWorkspaceViewModel
 
     /// <summary>The names that a formula of this card can say.</summary>
     internal IReadOnlyList<(string Name, GraphNodeSnapshot Node, GraphNodeDefinition Definition, NodePins Pins)> FormulaNames(GraphNodeViewModel node) =>
-        Nodes.Contains(node) ? ExpressionNodes.Readable(CreateCurrentSnapshot(), node.Id, CurrentOwnerKind(), Lines?.Names) : [];
+        Nodes.Contains(node) ? ExpressionNodes.Readable(CreateCurrentSnapshot(), node.Id, CurrentOwnerKind(), Lines?.Names, CurrentOuterNames()) : [];
 
     internal string VariableTypeOf(string name) => Nodes.FirstOrDefault(node => VariableSchema.IsDeclaration(node.BaseDefinition.Kind) && VariableNameOf(node) == name) is { } card
         ? VariableSchema.TypeOf(card.Parameters) : "Float";
@@ -132,8 +132,8 @@ public sealed partial class GraphWorkspaceViewModel
         try
         {
             var graph = CreateCurrentSnapshot();
-            if (ConstantFormula.Of(SnapshotOf(node)) is not null) ConstantFormula.WithFormula(graph, node.Id, text, CurrentOwnerKind(), Lines?.Names);
-            else if (FormulaPort(node, value, out var port) && FormulaText.Number(text, value.Type) is null) ExpressionNodes.ToNodes(graph, node.Id, port, text, CurrentOwnerKind(), Lines?.Names);
+            if (ConstantFormula.Of(SnapshotOf(node)) is not null) ConstantFormula.WithFormula(graph, node.Id, text, CurrentOwnerKind(), Lines?.Names, CurrentOuterNames());
+            else if (FormulaPort(node, value, out var port) && FormulaText.Number(text, value.Type) is null) ExpressionNodes.ToNodes(graph, node.Id, port, text, CurrentOwnerKind(), Lines?.Names, CurrentOuterNames());
             return null;
         }
         catch (LineSyntaxException error) { return error; }
@@ -194,7 +194,7 @@ public sealed partial class GraphWorkspaceViewModel
         if (ConstantFormula.Of(SnapshotOf(node)) is not null)
         {
             RequireNotExposed(node);
-            ApplyLevel(ConstantFormula.WithFormula(CreateCurrentSnapshot(), node.Id, text, CurrentOwnerKind(), Lines?.Names), "Messages.History.SetExpression", node.Id);
+            ApplyLevel(ConstantFormula.WithFormula(CreateCurrentSnapshot(), node.Id, text, CurrentOwnerKind(), Lines?.Names, CurrentOuterNames()), "Messages.History.SetExpression", node.Id);
         }
         else if (FormulaPort(node, value, out var port))
         {
@@ -226,7 +226,7 @@ public sealed partial class GraphWorkspaceViewModel
         }
         RequireOpenForFormula(node, value);
         RequireNotExposed(node);
-        ApplyLevel(ConstantFormula.WithParts(CreateCurrentSnapshot(), node.Id, parts, CurrentOwnerKind(), Lines?.Names), "Messages.History.SetExpression", node.Id);
+        ApplyLevel(ConstantFormula.WithParts(CreateCurrentSnapshot(), node.Id, parts, CurrentOwnerKind(), Lines?.Names, CurrentOuterNames()), "Messages.History.SetExpression", node.Id);
         RaiseFormulaNames();
     }
 

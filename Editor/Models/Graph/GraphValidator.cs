@@ -28,11 +28,12 @@ public static class GraphValidator
 
     /// <summary>Checks a graph that is not in the document yet. <paramref name="parent"/>: the kind of node it will be
     /// inside; some nodes, like Owner Matrix, belong only inside certain kinds.</summary>
-    public static void Validate(GraphSnapshot snapshot, HashSet<Guid> allIds, int depth, GraphNodeKind? parent = null) =>
-        Validate(UnknownNodes.WithoutUnread(snapshot), allIds, depth, false, parent, false);
+    public static void Validate(GraphSnapshot snapshot, HashSet<Guid> allIds, int depth, GraphNodeKind? parent = null,
+        OuterNames? outerNames = null) =>
+        Validate(UnknownNodes.WithoutUnread(snapshot), allIds, depth, false, parent, false, null, outerNames);
 
     private static void Validate(GraphSnapshot snapshot, HashSet<Guid> allIds, int depth, bool insideSpawnable,
-        GraphNodeKind? parentKind, bool isDocumentRoot)
+        GraphNodeKind? parentKind, bool isDocumentRoot, GraphSnapshot? around = null, OuterNames? outerNames = null)
     {
         if (depth > 12) throw new InvalidDataException("The graph hierarchy is too deep.");
         ArgumentNullException.ThrowIfNull(snapshot);
@@ -48,9 +49,9 @@ public static class GraphValidator
         foreach (var node in snapshot.Nodes)
         {
             // Game I/O, Current Camera and Owner Matrix may sit in any Graph Group or Spawnable Group; compilation gives them
-            // their root ports (InnerGameIoLowering, OwnerMatrixLowering). Owner Matrix also beside what it places (GraphLayers.TakesOwnerMatrix).
+            // their root ports (InnerGameIoLowering, OwnerMatrixLowering). Some also beside what they feed (GraphLayers.TakesGameIo).
             if (node is not null && GameIoSchema.IsNode(node.Kind) && !GameIoSchema.IsInstanceNode(node.Kind) && depth != 0 &&
-                !InnerGameIoLowering.IsPlace(parentKind) && !(OwnerMatrixLowering.IsNode(node.Kind) && GraphLayers.TakesOwnerMatrix(parentKind)))
+                !InnerGameIoLowering.IsPlace(parentKind) && !GraphLayers.TakesGameIo(parentKind, node.Kind))
                 throw new InvalidDataException($"'{node.Name}' must be directly in the effect graph, a Graph Group or a Spawnable Group. Place it there and wire its value in.");
             if (node is not null && GameIoSchema.IsInstanceNode(node.Kind) &&
                 (isDocumentRoot || depth != 0 && parentKind != GraphNodeKind.SpawnableGroup))
@@ -102,7 +103,7 @@ public static class GraphValidator
             if (SequenceSchema.IsSequence(node.Kind)) _ = SequenceSchema.OutputCount(node.Parameters);
             if (node.ChildGraph is not null)
                 Validate(node.ChildGraph, allIds, depth + 1,
-                    insideSpawnable || node.Kind == GraphNodeKind.SpawnableGroup, node.Kind, false);
+                    insideSpawnable || node.Kind == GraphNodeKind.SpawnableGroup, node.Kind, false, snapshot);
             if (node.Kind == GraphNodeKind.SpawnableGroup &&
                 node.ChildGraph!.Nodes.Where(child => SpawnableGroupSchema.IsInput(child.Kind))
                     .Sum(child => SpawnableGroupSchema.InputWidth(child.PortType)) > SpawnableGroupSchema.MaxInputLanes)
@@ -119,7 +120,8 @@ public static class GraphValidator
         {
             throw new InvalidDataException("The project contains an invalid graph connection.");
         }
-        effectiveDefinitions = GraphPolymorphism.Resolve(snapshot).ToDictionary(pair => pair.Key, pair => pair.Value);
+        if (around is not null) outerNames = OuterNames.Of(around, parentKind);
+        effectiveDefinitions = GraphPolymorphism.Resolve(snapshot, outerNames).ToDictionary(pair => pair.Key, pair => pair.Value);
 
         var connections = new HashSet<(Guid SourceId, string? SourcePortId, Guid TargetId, string? TargetPortId)>();
         var occupiedInputs = new HashSet<(Guid TargetId, string PortId)>();
@@ -153,7 +155,10 @@ public static class GraphValidator
                        effectiveDefinitions[target.Id].GetInputPortCategory(port) != GraphPortCategory.Signal) &&
                       !occupiedInputs.Add((target.Id, port)) && !SharesOutput(target, port)) ||
                 !connections.Add((source.Id, connection.SourcePortId, target.Id, connection.TargetPortId)))
-                throw new InvalidDataException($"The project contains an invalid graph connection: {connection?.SourceNodeId}/{connection?.SourcePortId} -> {connection?.TargetNodeId}/{connection?.TargetPortId}.");
+                throw new InvalidDataException(connection is not null && nodes.TryGetValue(connection.TargetNodeId, out var card) &&
+                        LiberaFx.Converter.Cpu.WorldFieldTable.FixedNumber(card.Kind.Value, connection.TargetPortId) is { } reason
+                    ? $"'{card.Name}': no node can give {connection.TargetPortId}: {reason}"
+                    : $"The project contains an invalid graph connection: {connection?.SourceNodeId}/{connection?.SourcePortId} -> {connection?.TargetNodeId}/{connection?.TargetPortId}.");
             if (effectiveDefinitions[source.Id].GetOutputPortCategory(connection.SourcePortId) == GraphPortCategory.Signal &&
                 !occupiedSignalOutputs.Add((source.Id, connection.SourcePortId)))
                 throw new InvalidDataException("A Signal output can have only one destination. Use a Sequence node to branch.");
@@ -186,7 +191,7 @@ public static class GraphValidator
             var name = GetRerouteName(node);
             if (!string.IsNullOrWhiteSpace(name))
             {
-                if (!namedDeclarations.Contains(name) && unread.Count == 0)
+                if (!namedDeclarations.Contains(name) && outerNames?.Find(name) is null && unread.Count == 0)
                 {
                     throw new InvalidDataException($"Named reroute declaration '{name}' was not found.");
                 }

@@ -7,7 +7,7 @@ namespace LiberaFx.Converter.Cpu;
 internal static class CpuEmitterMatrixLowering
 {
     internal sealed record Binding(GraphSnapshot Graph, Guid[] Rows);
-    private static Guid Id(Guid owner, string role) => new(SHA256.HashData(
+    internal static Guid Id(Guid owner, string role) => new(SHA256.HashData(
         Encoding.UTF8.GetBytes($"LiberaFx.cpu-emitter.v1:{owner:D}:{role}")).AsSpan(0, 16), true);
     internal static GraphNodeSnapshot Node(string kind, Guid id, params (string Id, string Type, object Value)[] values)
     {

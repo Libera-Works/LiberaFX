@@ -31,7 +31,7 @@ internal static class GroupPlacesTests
     private static void VerifyWorkedOut()
     {
         string Places(GraphSnapshot graph) => string.Join(" ", Enum.GetValues<NodePlace>().Where(place => GroupPlaces.IsUsable(graph, place)).Select(NodePlaces.Id));
-        Require(Places(Of("GroupInputFloat", "Sin", "GroupOutputFloat")) == "effect spawnable emission cpuSpawn cpuUpdate gpuSpawn gpuUpdate cpuRender gpuRender customTopology pointAttributes previewMotion", "Maths works in every graph of numbers: " + Places(Of("Sin")));
+        Require(Places(Of("GroupInputFloat", "Sin", "GroupOutputFloat")) == "effect spawnable emission cpuSpawn cpuUpdate gpuSpawn gpuUpdate cpuRender gpuRender customTopology pointAttributes field localField previewMotion", "Maths works in every graph of numbers: " + Places(Of("Sin")));
         Require(Places(Of("CpuParticleAge")) == "cpuSpawn cpuUpdate gpuSpawn gpuUpdate", "A particle's Age keeps a group in the stages.");
         Require(Places(Of("Variable")) == "effect spawnable emission cpuUpdate gpuUpdate", "A Variable keeps a group out of Spawn: " + Places(Of("Variable")));
         Require(Places(Of("RenderParticle")) == "cpuRender gpuRender", "Render Particle keeps a group in Render Graphs: " + Places(Of("RenderParticle")));
@@ -57,7 +57,7 @@ internal static class GroupPlacesTests
         var graph = WithGroup(out var group, "Sin");
         var id = group.Id;
         IReadOnlyList<string>? Stored() => graph.GetNode(id).ChildGraph!.GroupPlaces;
-        graph.SetGroupPlaces(group, [NodePlace.Effect, NodePlace.CpuUpdate, NodePlace.Field]);
+        graph.SetGroupPlaces(group, [NodePlace.Effect, NodePlace.CpuUpdate, NodePlace.Topology]);
         Require(Stored()!.SequenceEqual(["effect", "cpuUpdate"]), "Only places where the group works can be chosen.");
         Require(graph.History.Undo() && Stored() is null && graph.History.Redo() && Stored()!.Count == 2, "Undo and redo of the choice.");
         using (var stream = new MemoryStream())
@@ -73,7 +73,7 @@ internal static class GroupPlacesTests
         graph.NavigateToGraph(0);
         Require(Stored()!.Count == 2, "An edit inside the group keeps the choice.");
         var refused = false;
-        try { graph.SetGroupPlaces(graph.GetNode(id), [NodePlace.Field]); } catch (ArgumentException) { refused = true; }
+        try { graph.SetGroupPlaces(graph.GetNode(id), [NodePlace.Topology]); } catch (ArgumentException) { refused = true; }
         Require(refused, "A group that is usable nowhere is refused.");
         graph.SetGroupPlaces(graph.GetNode(id), Enum.GetValues<NodePlace>());
         Require(Stored() is null, "Every place chosen is no choice: what is added inside later decides again.");

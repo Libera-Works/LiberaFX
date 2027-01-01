@@ -100,7 +100,7 @@ internal static class NodePlacesExportTests
                     GraphNodeDefinition.Find(new GraphNodeKind(GraphEnumBranchSchema.ValueKind(type))) is { } value => Node(value),
                 _ => null
             };
-            if (source is null || definition.TypeName == "PointSetSample" && port.Id == "curve" || !GraphNodeDefinition.Find(source.Kind)!.Places.IsUsable(place)) continue;
+            if (source is null || definition.TypeName == "PointSetSample" && port.Id == "curve" || place == NodePlace.LocalField && port.Id == "linger" /* writes to the world */ || !GraphNodeDefinition.Find(source.Kind)!.Places.IsUsable(place)) continue;
             nodes.Add(source);
             var output = GraphNodeDefinition.Find(source.Kind)!.OutputPorts;
             edges.Add(new(source.Id, node.Id, port.Id, output is { Count: > 0 } ? output[0].Id : null));

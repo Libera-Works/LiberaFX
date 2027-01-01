@@ -70,6 +70,10 @@ public static class GraphLayers
     /// <summary>A graph of cards where Owner Matrix may sit: it places a fluid (#183) or a Constraint Shape (#461).</summary>
     public static bool TakesOwnerMatrix(GraphNodeKind? kind) => kind == LocalFieldKind || kind == ParticleConstraintKind || kind == AttributeKind;
 
+    /// <summary>Whether a Game Input, an Owner Matrix or another card of the game may sit in a graph that is no group: beside what it feeds.</summary>
+    public static bool TakesGameIo(GraphNodeKind? owner, GraphNodeKind card) => OwnerMatrixLowering.IsNode(card) && TakesOwnerMatrix(owner) ||
+        card.Value == "InputProperty" && (owner == FieldKind || owner == LocalFieldKind);
+
     /// <summary>A scope container (Local Field or Local Topology graph): directly in the Effect Graph root or a Spawnable Group.</summary>
     public static bool IsScopeContainer(GraphNodeKind kind) => kind == LocalFieldKind || kind == LocalTopologyKind;
 
@@ -151,7 +155,9 @@ public static class GraphLayers
     };
 
     public static bool Allows(GraphNodeDefinition definition, GraphLayer layer) =>
-        definition.Layers.Contains(Name(layer), StringComparer.Ordinal);
+        definition.Layers.Contains(Name(layer), StringComparer.Ordinal) &&
+        (layer switch { GraphLayer.Field => NodePlace.Field, GraphLayer.LocalField => NodePlace.LocalField, _ => (NodePlace?)null } is not { } fields ||
+            NodeAvailability.UncarriedType(definition, fields) is null);
 
     // Which layer a graph path (from the document root) is in.
     public static GraphLayer LayerOf(GraphSnapshot root, IReadOnlyList<Guid> path)
@@ -398,11 +404,11 @@ public static class GraphLayers
         if (GraphNodeDefinition.Find(kind) is not { } definition || Allows(definition, layer)) return null;
         return layer switch
         {
-            GraphLayer.Field => $"'{definition.Name}' belongs in the Effect Graph. The World Field graph holds fields and their sources.",
+            GraphLayer.Field => $"'{definition.Name}' belongs in the Effect Graph. The World Field graph holds Fields, their sources and the values of their numbers.",
             GraphLayer.Topology => $"'{definition.Name}' belongs in the Effect Graph. The World Topology graph holds point sources and connection rules.",
             GraphLayer.Attribute => $"'{definition.Name}' belongs in the Effect Graph. The Attribute Graph holds Point Sets and their sources.",
             GraphLayer.Constraint => $"'{definition.Name}' cannot be placed in a particle's Constraint. It holds Constraint Shapes with the matrices that place them, and the Constraint Solver; math belongs in Spawn and Update.",
-            GraphLayer.LocalField => $"'{definition.Name}' cannot be placed in a Local Field graph. It holds Primitive, Procedural, Composite, SDF, Derived, Line Velocity and Particle Fields, fluids, Flow Map Fields and Owner Matrix.",
+            GraphLayer.LocalField => $"'{definition.Name}' cannot be placed in a Local Field graph. It holds Primitive, Procedural, Composite, SDF, Derived, Line Velocity and Particle Fields, fluids, Flow Map Fields, Owner Matrix and nodes that give a number.",
             _ => $"'{definition.Name}' belongs in the {(definition.Layers.Contains("field") ? "World Field" : definition.Layers.Contains("topology") ? "World Topology" : definition.Layers.Contains("localField") ? "Local Field" : definition.Layers.Contains("constraint") ? "particle's Constraint" : "Attribute")} graph."
         };
     }

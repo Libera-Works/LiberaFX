@@ -2527,7 +2527,7 @@ title: 標準ノード図鑑
 
 - **入力:** 既定値 `value`: `Bool`
 - **出力:** 定義上の既定ピン: `Bool`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、World Field、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
 - **設定と既定値:**
   - Default `value` (`bool`): `false`
 
@@ -2538,7 +2538,7 @@ title: 標準ノード図鑑
 
 - **入力:** 既定値 `value`: `Color`
 - **出力:** 定義上の既定ピン: `Color`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、World Field、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
 - **設定と既定値:**
   - Default `value` (`color`): `[0, 0, 0, 1]`
 
@@ -2549,7 +2549,7 @@ title: 標準ノード図鑑
 
 - **入力:** 既定値 `value`: `Float`
 - **出力:** 定義上の既定ピン: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、World Field、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
 - **設定と既定値:**
   - Default `value` (`float`): `0`
 
@@ -2560,7 +2560,7 @@ title: 標準ノード図鑑
 
 - **入力:** 既定値 `value`: `Int32`
 - **出力:** 定義上の既定ピン: `Int32`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、World Field、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
 - **設定と既定値:**
   - Default `value` (`int`): `0`
 
@@ -2571,7 +2571,7 @@ title: 標準ノード図鑑
 
 - **入力:** 既定値 `value`: `Matrix`
 - **出力:** 定義上の既定ピン: `Matrix`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、World Field、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
 
 <span id="node-groupinputsignal"></span>
 #### Group 入力 (Signal)
@@ -2589,7 +2589,7 @@ title: 標準ノード図鑑
 
 - **入力:** 既定値 `value`: `FloatX2`
 - **出力:** 定義上の既定ピン: `FloatX2`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、World Field、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
 - **設定と既定値:**
   - Default `value` (`vector2`): `[0, 0]`
 
@@ -2600,7 +2600,7 @@ title: 標準ノード図鑑
 
 - **入力:** 既定値 `value`: `FloatX3`
 - **出力:** 定義上の既定ピン: `FloatX3`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、World Field、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
 - **設定と既定値:**
   - Default `value` (`vector3`): `[0, 0, 0]`
 
@@ -2611,7 +2611,7 @@ title: 標準ノード図鑑
 
 - **入力:** 既定値 `value`: `FloatX4`
 - **出力:** 定義上の既定ピン: `FloatX4`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、World Field、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
 - **設定と既定値:**
   - Default `value` (`vector4`): `[0, 0, 0, 0]`
 
@@ -2622,7 +2622,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Bool`
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、World Field、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
 - **設定と既定値:**
   - Default `value` (`bool`): `false`
 
@@ -2633,7 +2633,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Color`
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、World Field、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
 - **設定と既定値:**
   - Default `value` (`color`): `[0, 0, 0, 1]`
 
@@ -2644,7 +2644,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、World Field、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
 - **設定と既定値:**
   - Default `value` (`float`): `0`
 
@@ -2655,7 +2655,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Int32`
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、World Field、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
 - **設定と既定値:**
   - Default `value` (`int`): `0`
 
@@ -2666,7 +2666,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Matrix`
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、World Field、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
 
 <span id="node-groupoutputsignal"></span>
 #### Group 出力 (Signal)
@@ -2684,7 +2684,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `FloatX2`
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、World Field、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
 - **設定と既定値:**
   - Default `value` (`vector2`): `[0, 0]`
 
@@ -2695,7 +2695,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `FloatX3`
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、World Field、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
 - **設定と既定値:**
   - Default `value` (`vector3`): `[0, 0, 0]`
 
@@ -2706,7 +2706,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `FloatX4`
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、World Field、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
 - **設定と既定値:**
   - Default `value` (`vector4`): `[0, 0, 0, 0]`
 
@@ -2719,7 +2719,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** Value `value`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group
+- **使える場所:** Effect Graph、Spawnable Group、World Field、Local Field
 - **設定と既定値:**
   - スコープ `scope` (`string`): `"Effect"`
   - 名前 `name` (`string`): `""`
@@ -3834,7 +3834,7 @@ title: 標準ノード図鑑
 
 `Fluid2D` — 2D の格子で煙・水・炎を計算します。ダブルクリックで Fluid Flow を開きます。Fluid2D のページを参照してください。
 
-- **入力:** 描画行列 `drawMatrix`: `Matrix`, Pushed by `pushedBy`: `Field`
+- **入力:** 描画行列 `drawMatrix`: `Matrix`, Pushed by `pushedBy`: `Field`, Field の強さ `fieldStrength`: `Float`
 - **出力:** Field `field`: `Field`
 - **使える場所:** Local Field
 - **エンジンに必要な機能:** 流体（[レンダラーごとの表](engine-differences.md#renderers)）
@@ -3849,7 +3849,7 @@ title: 標準ノード図鑑
 
 `Fluid3D` — 3D の格子で煙・炎・水のボリュームを計算します。Fluid 3D のページを参照してください。
 
-- **入力:** 描画行列 `drawMatrix`: `Matrix`, Pushed by `pushedBy`: `Field`
+- **入力:** 描画行列 `drawMatrix`: `Matrix`, Pushed by `pushedBy`: `Field`, Field の強さ `fieldStrength`: `Float`
 - **出力:** Field `field`: `Field`
 - **使える場所:** Local Field
 - **エンジンに必要な機能:** 流体（[レンダラーごとの表](engine-differences.md#renderers)）
@@ -4075,7 +4075,7 @@ title: 標準ノード図鑑
 
 `WorldFieldCarry` — 流れに運ばれる Field です。運ばれるものを Field に、運ぶものを Flow につなぎます（流体、Simulation Field、Particle Field など）。例: Noise を煙の流体に運ばせると、煙と一緒に渦を巻きます。秒数は、流れを何秒さかのぼってから最初に戻るかです。戻るところが見えないように、2 つの読み取りを混ぜます。絵が糸のようにちぎれるときは、秒数を小さくします。何も記憶しないので、ループしても時刻を飛ばしても同じ絵になります。Composite Field の連結の中に入れられる Carry Field は 1 つで、8 段のうちの 1 段と数えます。
 
-- **入力:** Field `source`: `Field`, 流れ `flow`: `Field`
+- **入力:** Field `source`: `Field`, 流れ `flow`: `Field`, 秒数 `seconds`: `Float`
 - **出力:** Field `field`: `Field`
 - **使える場所:** World Field、Local Field
 - **設定と既定値:**
@@ -4087,7 +4087,7 @@ title: 標準ノード図鑑
 
 `WorldFieldCollectExternal` — ゲーム側が Libera Field Source で登録した形（アクター、ボーン、ソケットに付けた球、カプセル、箱。タグ、速度、強さ、4 つの Channels つき）を毎フレーム集めます。World Field ノードでは、Distance が最も近い表面までの符号つき距離（内側は負）、Inside が形の内側で 1、Direction が表面の法線、Nearest Point が表面の点、Velocity が形の速度、Channels（詳細）が最も近い形の Channels です。Force の大きさは「押す強さ」×形の強さで、表面から「表面の外へ届く距離」離れると 0 になります。押し方の「外へ」は法線の向きに押し（強さが負なら引き寄せ）、「まわりを回る」は形の上向きの軸のまわりを回します。例: Libera.Hand タグの手が群れを散らし、手が離れると Spring で元の場所へ戻ります。
 
-- **入力:** 定義上の既定ピン: `Float`
+- **入力:** 表面の外へ届く距離 `radius`: `Float`, 押す強さ `strength`: `Float`
 - **出力:** Field `field`: `Field`
 - **使える場所:** World Field
 - **設定と既定値:**
@@ -4119,7 +4119,7 @@ title: 標準ノード図鑑
 
 `WorldFieldCollectFluids` — ワールド内のすべての Libera エフェクトから、タグが一致する Fluid 2D / Fluid 3D のシミュレーションを毎フレーム集めます。流体は「World Field に書き込む」をオンにすると参加し、タグは Tags ボタンで選びます。エンジンが各流体を GPU 上で粗いグリッド（各軸 64 セルまで）に縮めます。GPU パーティクルには、もっと細かいグリッド（各軸 256 セル、全体で 262144 セルまで。Fluid 3D なら 64 x 64 x 64）を GPU 上で写します。同じエフェクトの流体はそのフレームのグリッド、別のエフェクトの流体は 1 フレーム前のグリッドです。CPU で読むときは読み戻すので、2〜3 フレーム遅れます。だれも読まない流体に費用はかかりません。World Field ノードでは、Velocity が流体の速度（m/s）、Force が Velocity × 強さ、Influence が密度（最大 1）、Inside が流体の箱の内側で 1、Count がその点を含む流体の数です。重なった流体は速度を足し合わせます。Fluid 2D は平面のまわりに粗いセル 1 つ分の厚みを持ちます。例: Smoke タグの煙が、別のエフェクトの CPU パーティクルを運びます。
 
-- **入力:** 定義上の既定ピン: `Float`
+- **入力:** 強さ `strength`: `Float`
 - **出力:** Field `field`: `Field`
 - **使える場所:** World Field
 - **エンジンに必要な機能:** 流体（[レンダラーごとの表](engine-differences.md#renderers)）
@@ -4135,7 +4135,7 @@ title: 標準ノード図鑑
 
 `WorldFieldCollectParticles` — ワールド内のすべての Libera エフェクトから、タグが一致するパーティクルを毎フレーム集めます。タグは Tags ボタンで選びます。「タグの合わせ方」で「どれか」「すべて」「どれも無し」を選べます。形を「リボン」にすると、各システムの連続するパーティクルをリボン（軌跡のように）としてつなぎ、Along と Tangent を出します。「入ったものを覚える」をオンにすると、中心（Offset）から半径以内に入ったパーティクルごとに、入った時刻と順番を覚えます。外に出て「忘れるまで」の秒数がたつと忘れます。覚えたものは World Field の Captured などで読めるほか、World Topology グラフ のソースにも使えます（Field 名を入れる）。Effect Graph の World Field ノードでは Field 名で参照します。例: クリスタルが半径 5 以内の Ki タグのパーティクルを集め、Count で光らせます。
 
-- **入力:** 定義上の既定ピン: `Float`
+- **入力:** 半径 `radius`: `Float`, 中心（Offset） `offset`: `FloatX3`, 忘れるまで（秒）（外に出てから） `forget`: `Float`
 - **出力:** Field `field`: `Field`
 - **使える場所:** World Field、Local Field
 - **設定と既定値:**
@@ -4154,7 +4154,7 @@ title: 標準ノード図鑑
 
 `WorldFieldComposite` — このグラフの 2 つの Field を合成します。A と B に Field ノードの出力をワイヤでつなぎます。Add は力を足します（影響度は強い方）。Multiply は A に B の影響度（「使う値」で密度か温度も選べます）を掛けるマスクです（Noise × Primitive の球 = 球の中だけの乱流）。Blend は Blend の値、または Weight につないだ Field の影響度・密度・温度で A から B へ混ぜます。Max / Min は影響度が強い方 / 弱い方を選びます。もっと多くの Field を合成するときは、Composite を次の Composite の A につなぎます（最大 8 段）。例: (Noise × Bounds) + Bounds で、球の中で渦を巻き、外へ出たものを引き戻します。
 
-- **入力:** A `a`: `Field`, B `b`: `Field`, 重み `weight`: `Field`
+- **入力:** A `a`: `Field`, B `b`: `Field`, 重み `weight`: `Field`, 混ぜ具合 `blend`: `Float`
 - **出力:** Field `field`: `Field`
 - **使える場所:** World Field、Local Field
 - **設定と既定値:**
@@ -4168,7 +4168,7 @@ title: 標準ノード図鑑
 
 `WorldFieldDerived` — このエフェクトがすでに持っている線から作る Field です。Ribbon: 選んだ CPU パーティクルシステムの粒を、生まれた順につないだ軌跡。Topology: 選んだ Topology（◆）の線。Curve: 曲線の Point Set（Procedural Spline か Engine Spline。Engine Spline の 2 本目以降も含みます）。半径の中で、いちばん近い線までの Distance、Direction、Along、Tangent と、そこへ引き寄せる力（Direction × 強さ × 影響度）を返します。曲線では、線に沿った流れ（Tangent × 流れ）と線のまわりの渦（(Tangent × Direction) × 渦）も足します。読めるのはこのエフェクトだけです。
 
-- **入力:** 定義上の既定ピン: `Float`
+- **入力:** 半径 `radius`: `Float`, 強さ `strength`: `Float`, 流れ `flow`: `Float`, 渦 `swirl`: `Float`
 - **出力:** Field `field`: `Field`
 - **使える場所:** World Field、Local Field
 - **設定と既定値:**
@@ -4187,7 +4187,7 @@ title: 標準ノード図鑑
 
 `WorldFieldGather` — 1 つのパーティクルシステムの粒から作る Field です。同じスコープ（World Field グラフならルート）の CPU か GPU のパーティクルシステムを選びます。毎フレーム、粒を格子（Offset のまわりの箱の半分の大きさ、セルの大きさ。1 軸 64 セル、全部で 32768 セル、粒は 65536 個まで）に集めます。集めるもの Density: 力は混み合ったセルから押しのけます（密度の勾配を下る向き）。Velocity: Velocity は粒の平均の速度で、力 = Velocity × 強さ。Attribute: カスタム属性の平均（GPU は属性の名前、CPU はカスタム スロットの番号と属性のレーン数）。影響度 = セルの粒の数 ÷ 満杯の密度（1 まで）。Velocity と Attribute は、粒が満杯の密度より少ないセルでは弱まります。遅れ: CPU のシステムはフレーム開始時の粒を読みます（1 フレーム遅れ。自分の Field を自分が読むときも同じ）。GPU のシステムは GPU で集めて読み戻します（2〜3 フレーム遅れ）。
 
-- **入力:** 定義上の既定ピン: `Float`
+- **入力:** 満杯の密度（1 セルの粒の数） `fullDensity`: `Float`, 強さ `strength`: `Float`
 - **出力:** Field `field`: `Field`
 - **使える場所:** World Field、Local Field
 - **設定と既定値:**
@@ -4206,7 +4206,7 @@ title: 標準ノード図鑑
 
 `WorldFieldLineVelocity` — このエフェクトがすでに持っている線の速度です。半径の中で、選んだ Topology（◆）のいちばん近い線の、いちばん近い場所の Velocity を返します。Trail の点は、先頭がその点を置いたときの速度を覚えています。ほかの線の点は、いまの速度を返します。力は Velocity × 強さです。引き寄せる力はなく、離れても弱くなりません。同じ Topology の Derived Field と Composite Field の Multiply で合成すると、線の近くで強く、半径の端で 0 になります。速いリボンほど、煙やダストを遠くまで運びます。線は CPU パーティクルか Point Set から作ります。読む側は CPU パーティクルでも GPU パーティクルでもかまいません。読めるのはこのエフェクトだけです。
 
-- **入力:** 定義上の既定ピン: `Float`
+- **入力:** 半径 `radius`: `Float`, 強さ `strength`: `Float`
 - **出力:** Field `field`: `Field`
 - **使える場所:** World Field、Local Field
 - **設定と既定値:**
@@ -4220,7 +4220,7 @@ title: 標準ノード図鑑
 
 `WorldFieldProcedural` — 位置の式で作る、どこまでも続く Field です。Noise: カールノイズ（たまらずに渦を巻く流れ）で、影響度は 0〜1 のノイズです。周波数で渦の大きさ（1 m あたり）、オクターブ数で細かさ、流れる速さで時間とともに流れ、シードで別の模様になります。Gradient: Offset で 0、Offset + End で 1 になり、End の向きに 強さ × 影響度 で押します。Radial: Offset から外へ押し（強さが負なら引き寄せ）、半径で 0 になるまで Falloff の累乗で弱まります。端が無いので、Composite の Multiply で Primitive Field を掛けて範囲を決めるのが基本です。
 
-- **入力:** 定義上の既定ピン: `Float`
+- **入力:** 強さ `strength`: `Float`, Offset `offset`: `FloatX3`, 周波数（1 m あたり） `frequency`: `Float`, オクターブ数 `octaves`: `Float`, 流れる速さ `speed`: `Float`, シード `seed`: `Float`, 終点（Offset から） `end`: `FloatX3`, 半径 `radius`: `Float`, 弱まり方（累乗） `falloff`: `Float`
 - **出力:** Field `field`: `Field`
 - **使える場所:** World Field、Local Field
 - **設定と既定値:**
@@ -4241,7 +4241,7 @@ title: 標準ノード図鑑
 
 `WorldFieldPublishAttractor` — 近くのものを押す形の Field を、選んだタグを付けて公開します。他のエフェクトは Collect Libera Fields で読みます。形は点（半径の球）、箱（半分の大きさ。エフェクトの軸に沿います）、カプセル（エフェクトの Y に沿った線分。半分の長さ = 半分の大きさの Y）です。押す強さは芯で「強さ」、芯から「半径」離れると 0 になります。押し方: 「引き寄せ」は中心へ引き、「風」は Direction の向きに吹き、「渦」は Direction を軸に渦を巻きます。時間: 「ずっと」は続き、「一瞬」は Duration 秒だけ、「弱まる」は Duration 秒かけて 0 へ弱まります（エフェクトの開始から数えます）。「エンジンの物理も押す」をオンにすると、範囲内の剛体にも同じ力がかかります（一瞬のものは 1 回の衝撃）。Linger（秒）は押す力を空気に残します。Field が吹いている間は世界で共有する風のグリッド（1 m のセル）を満たし、終わった後は Linger 秒かけて弱まりながら広がります。Collect Libera Fields とエンジン側の Receiver は、その残った力も受けます。Offset は芯をエフェクトの原点から動かします。Shell（m）は、届く範囲のいちばん外側にある、その厚さの帯だけを押します（衝撃波）。Growth（m/秒）は時間とともに半径を広げます（負なら縮めます）。遅延（秒）は Field の開始を遅らせます。例: 爆発は、強さを負にした点で、時間は一瞬、エンジンの物理をオン。収縮してから爆発するには、引き寄せの Field（一瞬 0.5 秒）と、強さ負・Delay 0.5・Growth 20・Shell 1 の Field を重ねます。
 
-- **入力:** 定義上の既定ピン: `Float`
+- **入力:** 半径 `radius`: `Float`, 強さ `strength`: `Float`, Offset `offset`: `FloatX3`, 半分の大きさ `extent`: `FloatX3`, Shell（m）（0 = 届く範囲のすべて） `shell`: `Float`, Growth（m/秒） `growth`: `Float`, 遅延（秒） `delay`: `Float`, 方向 `direction`: `FloatX3`, Duration（秒） `duration`: `Float`, Linger（秒）（通りすぎた後に空中に残る時間。0 で無効） `linger`: `Float`
 - **出力:** Field `field`: `Field`
 - **使える場所:** World Field、Local Field
 - **設定と既定値:**
@@ -4279,7 +4279,7 @@ title: 標準ノード図鑑
 
 `WorldFieldSdf` — 表面までの符号付き距離です。内側は負で、外向きの法線（方向）と表面上の最も近い点（最近点）も、どこでも読めます。形状：Shapes につないだ SDF Shape の列を、オフセットに置いた Field のローカル空間で使います。焼き込み：形状またはメッシュファイル（OBJ）から「SDF を焼き込み」で作った距離の格子を使います。力のモード — 反発：半径の内で表面から外へ押す。吸着：表面へ引き、表面の外「浮かせる距離」の位置で止める。流れ：表面に沿って流す（流れの向きを表面に沿わせたもの）。なし：押さず、距離・方向・内側を読むためだけに使う。影響度は内側で 1、外では半径で 0 まで下がります。
 
-- **入力:** Shapes `shapes`: `SdfShape`
+- **入力:** Shapes `shapes`: `SdfShape`, 半径 `radius`: `Float`, 強さ `strength`: `Float`, Offset `offset`: `FloatX3`, 浮かせる距離（m） `hover`: `Float`, 流れの向き `direction`: `FloatX3`
 - **出力:** Field `field`: `Field`
 - **使える場所:** World Field、Local Field
 - **設定と既定値:**
@@ -4303,7 +4303,7 @@ title: 標準ノード図鑑
 
 `WorldFieldSdfShape` — SDF Field の形状の 1 つです。球（サイズ X = 半径）、箱（サイズ = 半分の大きさ）、カプセル（X = 半径、Y = Y 方向の半分の長さ）、トーラス（X = 輪の半径、Y = 管の半径、Y 軸まわり）、平面（+Y を向く XZ 平面）。Previous で形状をつなぎ、それぞれが前の形状に「演算」で合わさります（最初の形状が表面の始まり）。スムーズ演算は「滑らか」メートルにわたってなめらかにつなぎます。
 
-- **入力:** Previous `previous`: `SdfShape`
+- **入力:** Previous `previous`: `SdfShape`, 滑らか（m） `smooth`: `Float`, 中心 `center`: `FloatX3`, 回転（度） `rotation`: `FloatX3`, サイズ `size`: `FloatX3`
 - **出力:** 形状 `shape`: `SdfShape`
 - **使える場所:** World Field、Local Field
 - **設定と既定値:**
@@ -4319,7 +4319,7 @@ title: 標準ノード図鑑
 
 `WorldFieldSimulation` — 自分で動く風です。Offset のまわりの箱（半分の大きさ）をセルに分けた格子で、Source につないだ Field が毎フレーム速度を押します。風は自分の流れに乗って運ばれ、拡散で広がり、減衰の秒数で弱まります（0 で残り続けます）。Fluid はさらに風がたまらないようにするので、押した空気が渦や渦の輪になります。読む側は Velocity と、力 = Velocity × 強さ を受け取ります。1 軸 64 セル、全部で 32768 セルまで。計算は CPU で、GPU パーティクルも同じ格子を読みます。ノードプロパティの「焼き込み」で焼き込み秒数ぶんの格子をノードに保存すると、「焼き込みを再生」でシミュレーションの代わりにそれを再生します（どのエンジンでも同じ結果）。
 
-- **入力:** ソース `source`: `Field`
+- **入力:** ソース `source`: `Field`, Offset `offset`: `FloatX3`, 減衰（秒）（0 で残る） `decay`: `Float`, 拡散（0〜1） `diffusion`: `Float`, 強さ `strength`: `Float`
 - **出力:** Field `field`: `Field`
 - **使える場所:** World Field
 - **設定と既定値:**
@@ -4345,7 +4345,7 @@ title: 標準ノード図鑑
 
 - **入力:** In `in`: `Float`
 - **出力:** Out `out`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、World Field、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
 - **設定と既定値:**
   - Name `name` (`string`): `"Var"`
 
@@ -4356,7 +4356,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Out `out`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、World Field、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
 - **設定と既定値:**
   - Name `name` (`string`): `""`
 
@@ -4367,7 +4367,7 @@ title: 標準ノード図鑑
 
 - **入力:** In `in`: `Float`
 - **出力:** Out `out`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、World Field、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
 
 ### ノイズ {#family-group-noise}
 

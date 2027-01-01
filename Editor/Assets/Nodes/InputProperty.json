@@ -9,7 +9,7 @@
   "group": "Game I/O",
   "portType": "Float",
   "portCategory": "Parameter",
-  "places": { "effect": "usable", "spawnable": "usable" },
+  "places": { "effect": "usable", "spawnable": "usable", "field": "usable", "localField": "usable" },
   "outputPorts": [
     { "id": "value", "name": "Value", "portType": "Float", "category": "Parameter" }
   ],

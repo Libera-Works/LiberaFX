@@ -20,7 +20,8 @@
       "displayNameKey": "Gpu.DrawMatrix",
       "portType": "Matrix"
     },
-    { "id": "pushedBy", "name": "Pushed by", "displayNameKey": "Fluid.PushedBy", "portType": "Field", "category": "Parameter" }
+    { "id": "pushedBy", "name": "Pushed by", "displayNameKey": "Fluid.PushedBy", "portType": "Field", "category": "Parameter" },
+    { "id": "fieldStrength", "name": "Strength", "portType": "Float", "category": "Parameter", "displayNameKey": "Fluid.FieldStrength" }
   ],
   "outputPorts": [
     { "id": "field", "name": "Field", "portType": "Field", "category": "Parameter", "displayNameKey": "Field.Port.Field" }

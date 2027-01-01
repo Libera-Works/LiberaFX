@@ -44,7 +44,7 @@ Decided by the user on 2026-12-24:
 | Flow Map Field | GPU particles of the scope | `FlowMapFieldLowering` makes a texture and other operators of each reader | none (it stands still) |
 | World forces of a fluid | the fluid itself | a list of Field names in the settings of the fluid | as the Field |
 
-- `LocalFieldLowering.HoistProviders` takes fluids and Flow Maps out of the Local Field graph before the Field table is made. That is why a wire between a fluid and a Field is an error.
+- `LocalFieldLowering.Hoist` takes fluids and Flow Maps out of the Local Field graph before the Field table is made. That is why a wire between a fluid and a Field is an error.
 - So a fluid's velocity can move a particle, but nothing can be done with it before the particle reads it.
 
 ## 3. The row in the Field table
@@ -63,7 +63,7 @@ A row for all three cards. For a fluid it is a **Collect Libera Fluids of one fl
 - **Place and turn** come from the card's matrix pins, as today. A fluid row has a matrix of its own for each frame. The trial had no turn; the header needs the three rows that turn a velocity from the box to the world, because the GPU no longer passes through the CPU code that does it today.
 - **Inside** is 1 in the box. **Influence** is the density, cut at 1, as Collect Libera Fluids does now.
 - **Particle Field** and **Collect Libera Fluids** keep their cards. In Core they bind to the same grid block, so there is one reader.
-- `HoistProviders` stays only to find the programs that must run (a fluid is still a GPU program of its scope). It copies the program out and leaves the row; it no longer refuses wires.
+- `Hoist` stays only to find the programs that must run (a fluid is still a GPU program of its scope). It copies the program out and leaves the row; it no longer refuses wires.
 
 ## 4. What a wire carries
 

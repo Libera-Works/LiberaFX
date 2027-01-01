@@ -6,7 +6,7 @@
   "name": "CpuParticlePointSetRuntimeRead2",
   "group": "CPU Particles",
   "portType": "FloatX2",
-  "portCategory": "Parameter",
+  "portCategory": "Parameter", "places": { "default": "usable", "field": "unusable", "localField": "unusable" },
   "inputPorts": [
     {
       "id": "location",

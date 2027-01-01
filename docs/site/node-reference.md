@@ -2527,7 +2527,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Default `value`: `Bool`
 - **Outputs:** Implicit definition port: `Bool`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, World Field, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
 - **Settings and defaults:**
   - Default `value` (`bool`): `false`
 
@@ -2538,7 +2538,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Default `value`: `Color`
 - **Outputs:** Implicit definition port: `Color`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, World Field, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
 - **Settings and defaults:**
   - Default `value` (`color`): `[0, 0, 0, 1]`
 
@@ -2549,7 +2549,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Default `value`: `Float`
 - **Outputs:** Implicit definition port: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, World Field, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
 - **Settings and defaults:**
   - Default `value` (`float`): `0`
 
@@ -2560,7 +2560,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Default `value`: `Int32`
 - **Outputs:** Implicit definition port: `Int32`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, World Field, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
 - **Settings and defaults:**
   - Default `value` (`int`): `0`
 
@@ -2571,7 +2571,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Default `value`: `Matrix`
 - **Outputs:** Implicit definition port: `Matrix`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, World Field, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
 
 <span id="node-groupinputsignal"></span>
 #### Group Input (Signal)
@@ -2589,7 +2589,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Default `value`: `FloatX2`
 - **Outputs:** Implicit definition port: `FloatX2`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, World Field, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
 - **Settings and defaults:**
   - Default `value` (`vector2`): `[0, 0]`
 
@@ -2600,7 +2600,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Default `value`: `FloatX3`
 - **Outputs:** Implicit definition port: `FloatX3`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, World Field, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
 - **Settings and defaults:**
   - Default `value` (`vector3`): `[0, 0, 0]`
 
@@ -2611,7 +2611,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Default `value`: `FloatX4`
 - **Outputs:** Implicit definition port: `FloatX4`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, World Field, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
 - **Settings and defaults:**
   - Default `value` (`vector4`): `[0, 0, 0, 0]`
 
@@ -2622,7 +2622,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Bool`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, World Field, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
 - **Settings and defaults:**
   - Default `value` (`bool`): `false`
 
@@ -2633,7 +2633,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Color`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, World Field, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
 - **Settings and defaults:**
   - Default `value` (`color`): `[0, 0, 0, 1]`
 
@@ -2644,7 +2644,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Float`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, World Field, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
 - **Settings and defaults:**
   - Default `value` (`float`): `0`
 
@@ -2655,7 +2655,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Int32`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, World Field, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
 - **Settings and defaults:**
   - Default `value` (`int`): `0`
 
@@ -2666,7 +2666,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Matrix`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, World Field, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
 
 <span id="node-groupoutputsignal"></span>
 #### Group Output (Signal)
@@ -2684,7 +2684,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `FloatX2`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, World Field, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
 - **Settings and defaults:**
   - Default `value` (`vector2`): `[0, 0]`
 
@@ -2695,7 +2695,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `FloatX3`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, World Field, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
 - **Settings and defaults:**
   - Default `value` (`vector3`): `[0, 0, 0]`
 
@@ -2706,7 +2706,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `FloatX4`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, World Field, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
 - **Settings and defaults:**
   - Default `value` (`vector4`): `[0, 0, 0, 0]`
 
@@ -2719,7 +2719,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Float`
 - **Outputs:** Value `value`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group
+- **Usable in:** Effect Graph, Spawnable Group, World Field, Local Field
 - **Settings and defaults:**
   - Scope `scope` (`string`): `"Effect"`
   - Name `name` (`string`): `""`
@@ -3834,7 +3834,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 
 `Fluid2D` — Simulate smoke, water or fire on a 2D grid. Double-click to open its Fluid Flow; see Fluid2D.
 
-- **Inputs:** Draw Matrix `drawMatrix`: `Matrix`, Pushed by `pushedBy`: `Field`
+- **Inputs:** Draw Matrix `drawMatrix`: `Matrix`, Pushed by `pushedBy`: `Field`, Strength of the Field `fieldStrength`: `Float`
 - **Outputs:** Field `field`: `Field`
 - **Usable in:** Local Field
 - **Needs from the engine:** Fluids ([what each renderer can draw](engine-differences.md#renderers))
@@ -3849,7 +3849,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 
 `Fluid3D` — Simulate a smoke, fire or water volume on a 3D grid; see Fluid 3D.
 
-- **Inputs:** Draw Matrix `drawMatrix`: `Matrix`, Pushed by `pushedBy`: `Field`
+- **Inputs:** Draw Matrix `drawMatrix`: `Matrix`, Pushed by `pushedBy`: `Field`, Strength of the Field `fieldStrength`: `Float`
 - **Outputs:** Field `field`: `Field`
 - **Usable in:** Local Field
 - **Needs from the engine:** Fluids ([what each renderer can draw](engine-differences.md#renderers))
@@ -4075,7 +4075,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 
 `WorldFieldCarry` — Another Field, carried along by a flow. Wire what is carried to Field and who carries it to Flow (a fluid, a Simulation Field, a Particle Field...). Example: a Noise carried by a smoke fluid swirls with the smoke. Seconds is how far back the flow is followed before it starts again; two readings are mixed so that nobody sees that. When the picture is torn into threads, make Seconds smaller. Nothing is stored, so a loop or a jump in time gives the same picture. A chain of Composite Fields may hold one Carry Field, which counts as one of its 8 steps.
 
-- **Inputs:** Field `source`: `Field`, Flow `flow`: `Field`
+- **Inputs:** Field `source`: `Field`, Flow `flow`: `Field`, Seconds `seconds`: `Float`
 - **Outputs:** Field `field`: `Field`
 - **Usable in:** World Field, Local Field
 - **Settings and defaults:**
@@ -4087,7 +4087,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 
 `WorldFieldCollectExternal` — Collects the shapes the game registers with a Libera Field Source (spheres, capsules and boxes on actors, bones or sockets, with tags, velocity, a strength and four Channels), each frame. In a World Field node, Distance is the signed distance to the nearest surface (negative inside), Inside is 1 inside a shape, Direction is the surface normal, Nearest Point the surface point, Velocity the shape's velocity and Channels (advanced) the nearest shape's Channels. Force is Push strength × the shape's strength, fading to 0 at Reach outside the surface: Push Out pushes along the normal (a negative strength pulls in), Around wraps around the shape's up axis. Example: a hand tagged Libera.Hand scatters a swarm, and a Spring brings it home when the hand leaves.
 
-- **Inputs:** Implicit definition port: `Float`
+- **Inputs:** Reach outside the surface `radius`: `Float`, Push strength `strength`: `Float`
 - **Outputs:** Field `field`: `Field`
 - **Usable in:** World Field
 - **Settings and defaults:**
@@ -4119,7 +4119,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 
 `WorldFieldCollectFluids` — Collects the Fluid 2D and Fluid 3D simulations of every Libera effect in the world whose tags match, each frame. A fluid joins when its Write to World Field is on; choose its tags with the Tags button. The engine reduces each fluid to a coarse grid (at most 64 cells an axis) on the GPU. GPU particles get a finer grid (at most 256 cells an axis and 262144 cells: 64 x 64 x 64 of a Fluid 3D) by a copy on the GPU: that of this frame for a fluid of their own effect, that of the frame before for a fluid of another effect. For readers on the CPU it is read back, 2 to 3 frames late. A fluid that nobody reads costs nothing. In a World Field node, Velocity is the fluid's velocity (m/s), Force is Velocity x Strength, Influence is its density (up to 1), Inside is 1 inside a fluid's box and Count is how many fluids contain the point. Overlapping fluids add their velocities. A Fluid 2D is one coarse cell thick around its plane. Example: smoke tagged Smoke carries the CPU particles of another effect along.
 
-- **Inputs:** Implicit definition port: `Float`
+- **Inputs:** Strength `strength`: `Float`
 - **Outputs:** Field `field`: `Field`
 - **Usable in:** World Field
 - **Needs from the engine:** Fluids ([what each renderer can draw](engine-differences.md#renderers))
@@ -4135,7 +4135,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 
 `WorldFieldCollectParticles` — Collects the particles of every Libera effect in the world whose tags match, each frame. Choose tags with the Tags button; Match picks any tag, all tags or none of them. Use the Field name in a World Field node of the Effect Graph. Shape Ribbon joins consecutive particles of each system into ribbons (like a trail) for Along and Tangent. With Remember what comes in, the Field remembers each particle that came within Radius of its center (Offset): when and in which order. It forgets a particle that has been outside for Forget after seconds. World Field reads this as Captured and more, and a World Topology graph Source can use the Field by name. Example: a crystal collects particles tagged Ki within Radius 5 and glows by Count.
 
-- **Inputs:** Implicit definition port: `Float`
+- **Inputs:** Radius `radius`: `Float`, Center (offset) `offset`: `FloatX3`, Forget after (seconds) (outside) `forget`: `Float`
 - **Outputs:** Field `field`: `Field`
 - **Usable in:** World Field, Local Field
 - **Settings and defaults:**
@@ -4154,7 +4154,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 
 `WorldFieldComposite` — Combines two Fields of this graph, wired to A and B (wire a Field node's output). Add sums their forces (Influence is the stronger). Multiply masks A by B's Influence (or by its Density or Temperature, see By): Noise × a Primitive sphere is turbulence only inside the sphere. Blend mixes A to B by Blend, or by the Influence, Density or Temperature of the Field wired to Weight. Max and Min keep whichever has the stronger or weaker Influence. To combine more Fields, wire a Composite into the next one's A (up to 8 in a chain). Example: (Noise × Bounds) + Bounds swirls inside a ball and pulls strays back.
 
-- **Inputs:** A `a`: `Field`, B `b`: `Field`, Weight `weight`: `Field`
+- **Inputs:** A `a`: `Field`, B `b`: `Field`, Weight `weight`: `Field`, Blend `blend`: `Float`
 - **Outputs:** Field `field`: `Field`
 - **Usable in:** World Field, Local Field
 - **Settings and defaults:**
@@ -4168,7 +4168,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 
 `WorldFieldDerived` — A Field read from lines this effect already has. From Ribbon: the chosen CPU particle system of this effect, its particles joined in birth order like a trail. From Topology: the lines of the chosen topology (◆). From Curve: a curve Point Set (Procedural Spline or Engine Spline; an Engine Spline's extra splines too). Within Radius it gives Distance, Direction, Along and Tangent of the nearest line, and a Force that pulls toward it (Direction × Strength × Influence). A curve also adds Flow along the line (Tangent × Flow) and Swirl around it ((Tangent × Direction) × Swirl). Only this effect reads it.
 
-- **Inputs:** Implicit definition port: `Float`
+- **Inputs:** Radius `radius`: `Float`, Strength `strength`: `Float`, Flow `flow`: `Float`, Swirl `swirl`: `Float`
 - **Outputs:** Field `field`: `Field`
 - **Usable in:** World Field, Local Field
 - **Settings and defaults:**
@@ -4187,7 +4187,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 
 `WorldFieldGather` — A Field made from one particle system's particles. Choose a CPU or GPU particle system of the same scope (the root for the World Field graph). Each frame its particles are gathered into a grid (Half size around Offset, Cell size; at most 64 cells along an axis, 32768 in all, 65536 particles). Gather Density: Force pushes away from crowded cells (down the density gradient). Gather Velocity: Velocity is the particles' mean velocity and Force = Velocity × Strength. Gather Attribute: the mean of a custom attribute (a GPU attribute name, or a CPU custom slot number with Attribute lanes). Influence = particles in the cell ÷ Full density (at most 1); Velocity and Attribute fade where a cell holds fewer than Full density. Lag: a CPU system is read as of the frame start (1 frame late, also when a system reads its own Field); a GPU system is gathered on the GPU and read back (2–3 frames late).
 
-- **Inputs:** Implicit definition port: `Float`
+- **Inputs:** Full density (particles a cell) `fullDensity`: `Float`, Strength `strength`: `Float`
 - **Outputs:** Field `field`: `Field`
 - **Usable in:** World Field, Local Field
 - **Settings and defaults:**
@@ -4206,7 +4206,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 
 `WorldFieldLineVelocity` — The velocity of the lines this effect already has: the Velocity of the nearest place on the lines of the chosen topology (◆), within Radius. A Trail keeps the velocity its head had when it laid each point; the points of every other line give their velocity now. Force is Velocity × Strength. It does not pull and does not fade: combine it with a Derived Field of the same topology through Composite Field, Multiply, and it is strong near the line and 0 at the Radius. Then fast ribbons carry smoke or dust further than slow ones. The lines must come from CPU particles or a Point Set; CPU and GPU particles can read the Field. Only this effect reads it.
 
-- **Inputs:** Implicit definition port: `Float`
+- **Inputs:** Radius `radius`: `Float`, Strength `strength`: `Float`
 - **Outputs:** Field `field`: `Field`
 - **Usable in:** World Field, Local Field
 - **Settings and defaults:**
@@ -4220,7 +4220,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 
 `WorldFieldProcedural` — A Field made by a formula of the position, everywhere. Noise: curl noise (it swirls without piling up) whose Influence is a 0–1 noise; Frequency sets the size of its swirls (per metre), Octaves adds detail, Flow speed makes it drift with time and Seed picks another pattern. Gradient: Influence goes from 0 at Offset to 1 at Offset + End, pushing along End by Strength × Influence. Radial: pushes out from Offset (negative Strength pulls in), fading to 0 at Radius by the Falloff power. Procedural Fields have no edge, so mask them with a Primitive Field in a Composite (Multiply).
 
-- **Inputs:** Implicit definition port: `Float`
+- **Inputs:** Strength `strength`: `Float`, Offset `offset`: `FloatX3`, Frequency (per metre) `frequency`: `Float`, Octaves `octaves`: `Float`, Flow speed `speed`: `Float`, Seed `seed`: `Float`, End (from Offset) `end`: `FloatX3`, Radius `radius`: `Float`, Falloff (power) `falloff`: `Float`
 - **Outputs:** Field `field`: `Field`
 - **Usable in:** World Field, Local Field
 - **Settings and defaults:**
@@ -4241,7 +4241,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 
 `WorldFieldPublishAttractor` — Publishes a shape Field that pushes nearby things, tagged with the tags you choose; other effects read it with Collect Libera Fields. Shape is a Point (a sphere of Radius), a Box (Half size, along the effect's axes) or a Capsule (a segment along the effect's Y, half length = Half size Y). The push falls from Strength at the core to 0 at Radius outside it. Push: Pull in draws things to the center, Wind blows along Direction, Swirl turns around Direction. Time: Always keeps it, Burst lasts Duration seconds and Fade weakens to 0 over Duration, counted from the start of the effect. With Also push engine physics, rigid bodies in reach get the same push (a burst is one impulse). Linger (seconds) leaves the push in the air: while the Field blows it fills the world's shared wind grid (1 m cells), and after it ends the push fades over Linger seconds and spreads, so Collect Libera Fields and engine receivers still feel it. Offset moves the core from the effect's origin. Shell (metres) pushes only in a band that thick just inside the reach, like a shock wave. Growth (m/s) grows the Radius over time (negative shrinks it). Delay (seconds) starts the Field later. Examples: an explosion is a Point with negative Strength, Time Burst and engine physics; implode then explode is a Pull in Field with Time Burst 0.5 s and a second one with negative Strength, Delay 0.5, Growth 20 and Shell 1.
 
-- **Inputs:** Implicit definition port: `Float`
+- **Inputs:** Radius `radius`: `Float`, Strength `strength`: `Float`, Offset `offset`: `FloatX3`, Half size `extent`: `FloatX3`, Shell (m) (0 = the whole reach) `shell`: `Float`, Growth (m/s) `growth`: `Float`, Delay (seconds) `delay`: `Float`, Direction `direction`: `FloatX3`, Duration (seconds) `duration`: `Float`, Linger (seconds) (in the air after it passes; 0 off) `linger`: `Float`
 - **Outputs:** Field `field`: `Field`
 - **Usable in:** World Field, Local Field
 - **Settings and defaults:**
@@ -4279,7 +4279,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 
 `WorldFieldSdf` — A signed distance to a surface: negative inside, with the outward normal (Direction) and the closest surface point (Nearest), read everywhere. Shapes: the SDF Shape chain wired to Shapes, in the Field's local space at Offset. Baked: a distance grid made by Bake SDF from the shapes or from a mesh file (OBJ). Force mode — Repel: out of the surface within Radius; Attract: toward the surface, holding at Hover metres outside it; Flow: along the surface (Flow direction pressed onto it); None: no push, for reading Distance, Direction and Inside. Influence is 1 inside and fades to 0 at Radius outside.
 
-- **Inputs:** Shapes `shapes`: `SdfShape`
+- **Inputs:** Shapes `shapes`: `SdfShape`, Radius `radius`: `Float`, Strength `strength`: `Float`, Offset `offset`: `FloatX3`, Hover (m) `hover`: `Float`, Flow direction `direction`: `FloatX3`
 - **Outputs:** Field `field`: `Field`
 - **Usable in:** World Field, Local Field
 - **Settings and defaults:**
@@ -4303,7 +4303,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 
 `WorldFieldSdfShape` — One shape of an SDF Field: Sphere (Size X = radius), Box (Size = half size), Capsule (X = radius, Y = half length along Y), Torus (X = ring radius, Y = tube radius, around Y) or Plane (the XZ plane facing +Y). Chain shapes through Previous; each folds into the ones before it by Operation (the first one starts the surface). Smooth operations blend over Smooth metres.
 
-- **Inputs:** Previous `previous`: `SdfShape`
+- **Inputs:** Previous `previous`: `SdfShape`, Smooth (m) `smooth`: `Float`, Centre `center`: `FloatX3`, Rotation (degrees) `rotation`: `FloatX3`, Size `size`: `FloatX3`
 - **Outputs:** Shape `shape`: `SdfShape`
 - **Usable in:** World Field, Local Field
 - **Settings and defaults:**
@@ -4319,7 +4319,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 
 `WorldFieldSimulation` — Wind that moves on its own: a grid of cells (Half size around Offset, Cell size) whose velocity the Field wired to Source pushes every frame. The wind is carried along by itself, spreads by Diffusion and fades over Decay seconds (0 keeps it). Fluid also keeps it from piling up, so pushes roll up into swirls and vortex rings. Readers get Velocity, and Force = Velocity × Strength. At most 64 cells along an axis and 32768 in all; it runs on the CPU and GPU particles read the same grid. Bake (Node Properties) stores the grid for Bake Seconds in the node; Play Baked then plays it instead of simulating, the same on every engine.
 
-- **Inputs:** Source `source`: `Field`
+- **Inputs:** Source `source`: `Field`, Offset `offset`: `FloatX3`, Decay (seconds) (0 keeps) `decay`: `Float`, Diffusion (0–1) `diffusion`: `Float`, Strength `strength`: `Float`
 - **Outputs:** Field `field`: `Field`
 - **Usable in:** World Field
 - **Settings and defaults:**
@@ -4345,7 +4345,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** In `in`: `Float`
 - **Outputs:** Out `out`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, World Field, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
 - **Settings and defaults:**
   - Name `name` (`string`): `"Var"`
 
@@ -4356,7 +4356,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Out `out`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, World Field, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
 - **Settings and defaults:**
   - Name `name` (`string`): `""`
 
@@ -4367,7 +4367,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** In `in`: `Float`
 - **Outputs:** Out `out`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, World Field, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
 
 ### Noise {#family-group-noise}
 

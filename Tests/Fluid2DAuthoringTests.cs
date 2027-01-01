@@ -374,7 +374,7 @@ internal static class Fluid2DAuthoringTests
                     "A Direct Draw card's Engine Material must receive the generated texture binding.");
             }
             File.WriteAllBytes(Path.Combine(directory, mode + ".lfxp"), SpawnableGroupPackageBinary.Serialize(compiled));
-            var scopePrograms = GpuProgramDeliveryService.CreateExecutablePayload(LocalFieldLowering.HoistProviders(generatedMaterial is not null ||
+            var scopePrograms = GpuProgramDeliveryService.CreateExecutablePayload(LocalFieldLowering.Hoist(generatedMaterial is not null ||
                 owner is null ? snapshot : snapshot.Nodes.Single(item => item.Id == owner.Id).ChildGraph!));
             File.WriteAllBytes(Path.Combine(directory, mode + ".json"), scopePrograms);
             File.WriteAllBytes(Path.Combine(directory, mode + ".lfge"), UnityGpuFixtureExport.ScopeBlock(scopePrograms));

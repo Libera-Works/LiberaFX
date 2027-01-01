@@ -664,7 +664,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
             return;
         }
         var snapshot = CreateCurrentSnapshot();
-        var effective = GraphPolymorphism.Resolve(snapshot);
+        var effective = GraphPolymorphism.Resolve(snapshot, CurrentOuterNames());
         foreach (var node in Nodes)
         {
             node.ApplyResolvedDefinition(effective[node.Id]);

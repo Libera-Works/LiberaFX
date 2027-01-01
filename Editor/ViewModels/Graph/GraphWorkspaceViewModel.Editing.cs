@@ -436,6 +436,10 @@ public sealed partial class GraphWorkspaceViewModel
     public GraphNodeViewModel CreateNode(GraphNodeKind kind, double? x = null, double? y = null, bool isPolymorphic = false)
         => CreateNodeCore(kind, x, y, isPolymorphic);
 
+    /// <summary>A node that reads the value with this name of the graph around (docs/design/field-inputs.md); one undo step.</summary>
+    internal GraphNodeViewModel CreateNamedUsage(string name, double x, double y) => CreateNodeCore(new("NamedRerouteUsage"), x, y, false,
+        [new("name", "string", JsonSerializer.SerializeToElement(name))], name: name);
+
     /// <summary>A new Particle card, which runs on the CPU or the GPU from the start (#562); one undo step.</summary>
     public GraphNodeViewModel CreateParticle(bool onGpu, double? x = null, double? y = null) => CreateNodeCore(new("CpuParticle"), x, y, false,
         onGpu ? [new(RunsOnSetting.ParameterId, RunsOnSetting.ParameterType, JsonSerializer.SerializeToElement(RunsOnSetting.Gpu))] : null);

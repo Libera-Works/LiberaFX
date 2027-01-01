@@ -11,6 +11,12 @@
   "portType": "Float",
   "portCategory": "Parameter",
   "places": { "field": "usable", "localField": "usable" },
+  "inputPorts": [
+    { "id": "radius", "name": "Radius", "portType": "Float", "category": "Parameter", "displayNameKey": "Field.Param.Radius" },
+    { "id": "strength", "name": "Strength", "portType": "Float", "category": "Parameter", "displayNameKey": "Field.Param.Strength" },
+    { "id": "flow", "name": "Flow", "portType": "Float", "category": "Parameter", "displayNameKey": "Field.Param.Flow" },
+    { "id": "swirl", "name": "Swirl", "portType": "Float", "category": "Parameter", "displayNameKey": "Field.Param.Swirl" }
+  ],
   "outputPorts": [
     {
       "id": "field",

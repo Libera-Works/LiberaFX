@@ -51,6 +51,24 @@ This smoke has no motion of its own. Four simple Fields move it: one pulls it in
 
 **Tip:** put **Drag** after the push. Without it the particles get faster and faster and leave the picture.
 
+## Numbers that change while it plays {#numbers}
+
+A Field does not have to keep the numbers that you write into its boxes. A whirl can grow, a wind can get stronger with the speed of the character, and a blast can wait for a time that the game gives.
+
+- **With a formula:** write it into the box, for example `time * 2` as the **Radius**.
+- **With a wire:** right-click empty space and add the node that gives the number, for example **Effect Age**, **Multiply** or **Input Property**. Then drag from its bottom dot to the card of the Field. When several numbers fit, a list asks which one you mean. The card shows a pin with the name of each number that has a wire or a formula.
+- **With a value of the graph around:** give the value a name there with a **Named Reroute Declaration**. In the Field graph, take the name from **Add Node ▸ Value from the graph around**.
+
+What you can expect:
+
+- A Field uses the numbers of the step before. A value that the game changes reaches the Field one step later than it reaches a node.
+- **Delay** counts until the Field begins. Changing it after that does not stop the Field.
+- A **Burst** pushes once, also when its numbers change later.
+- **Growth** adds to the size that the Field already has, so the size never jumps.
+- A number that is not allowed, such as a Delay below 0, does not stop the effect. The nearest allowed number is used, and the **Problems** list says so.
+
+Some numbers stay fixed, such as the size of a grid: they decide how much memory the Field takes. The help text of such a box says why it has no pin.
+
 ## World or Local? {#where}
 
 Most kinds of Field are in both graphs. The question is who may feel them.

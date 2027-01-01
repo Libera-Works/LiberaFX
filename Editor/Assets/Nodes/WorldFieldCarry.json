@@ -28,7 +28,8 @@
       "portType": "Field",
       "category": "Parameter",
       "displayNameKey": "Field.Port.Flow"
-    }
+    },
+    { "id": "seconds", "name": "Seconds", "portType": "Float", "category": "Parameter", "displayNameKey": "Field.Param.CarrySeconds" }
   ],
   "outputPorts": [
     {

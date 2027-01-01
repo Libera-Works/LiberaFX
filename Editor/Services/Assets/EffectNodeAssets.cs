@@ -83,7 +83,7 @@ public static partial class EffectNodeAssets
         // #369: cards inside groups become pins like those of the root. Global cards (#290) and Current Camera stay in the
         // copy: the effect that is played in the end brings them to its root (InnerGameIoLowering).
         // A GPU particle's jump inputs take the effect's Owner Discontinuity here, as they do at the root when it compiles.
-        root = LiberaFx.Converter.Cpu.GpuDiscontinuityLowering.WirePorts(InnerGameIoLowering.LiftPins(GlobalGameIoLowering.Refresh(root, out _)));
+        root = LiberaFx.Converter.Cpu.GpuDiscontinuityLowering.WirePorts(InnerGameIoLowering.LiftPins(LiberaFx.Converter.Cpu.LocalFieldLowering.LiftInputs(GlobalGameIoLowering.Refresh(root, out _))));
         var definitions = GraphNodeDefinition.All.ToDictionary(item => item.Kind);
         // #377: a Field, Attribute or Topology graph stays in the copy; its names are the copy's own (EffectNodeSchema.EachEffect).
         var removed = root.Nodes.Where(node => GraphLayers.IsLayer(node.Kind) && node.ChildGraph is not { Nodes.Count: > 0 } && GraphLayers.ReadTags(node).Count == 0)

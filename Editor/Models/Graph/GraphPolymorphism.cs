@@ -140,7 +140,8 @@ public static class GraphPolymorphism
         return ReferenceEquals(pins, definition) || !node.IsPolymorphic || !TryFamily(node.Kind, out _) ? pins : Resolve(new GraphSnapshot([node], []))[node.Id];
     }
 
-    public static IReadOnlyDictionary<Guid, GraphNodeDefinition> Resolve(GraphSnapshot graph)
+    /// <param name="outer">The names of the graph around, which a Field graph may use.</param>
+    public static IReadOnlyDictionary<Guid, GraphNodeDefinition> Resolve(GraphSnapshot graph, OuterNames? outer = null)
     {
         var all = GraphNodeDefinition.ByKind;
         var nodes = graph.Nodes.ToDictionary(item => item.Id);
@@ -196,6 +197,7 @@ public static class GraphPolymorphism
                     {
                         pending.Enqueue(declaration.Id);
                     }
+                    else if (outer is not null && !declarationsByName.ContainsKey(name) && outer.Find(name) is { } found) return found;
                 }
                 else if (!upstream && nodes[current].Kind.Value == "NamedRerouteDeclaration" &&
                          usagesByDeclarationId.TryGetValue(current, out var usages))

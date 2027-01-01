@@ -16,7 +16,8 @@ internal static partial class ExpressionNodes
         string? portId,
         string text,
         GraphNodeKind? graphOwner = null,
-        IReadOnlyDictionary<Guid, string>? knownNames = null)
+        IReadOnlyDictionary<Guid, string>? knownNames = null,
+        OuterNames? outer = null)
     {
         ArgumentNullException.ThrowIfNull(graph);
         ArgumentNullException.ThrowIfNull(text);
@@ -35,7 +36,7 @@ internal static partial class ExpressionNodes
         var baseGraph = graph with { Nodes = baseNodes, Connections = baseWires };
 
         IReadOnlyDictionary<Guid, GraphNodeDefinition> resolvedBase;
-        try { resolvedBase = GraphPolymorphism.Resolve(baseGraph); }
+        try { resolvedBase = GraphPolymorphism.Resolve(baseGraph, outer); }
         catch (Exception error) when (error is InvalidDataException or KeyNotFoundException or InvalidOperationException or ArgumentException)
         {
             throw new InvalidOperationException($"Could not resolve graph types: {error.Message}", error);
@@ -219,7 +220,7 @@ internal static partial class ExpressionNodes
         };
 
         IReadOnlyDictionary<Guid, GraphNodeDefinition> resolved;
-        try { resolved = GraphPolymorphism.Resolve(combined); }
+        try { resolved = GraphPolymorphism.Resolve(combined, outer); }
         catch (Exception error) when (error is InvalidDataException or KeyNotFoundException or InvalidOperationException or ArgumentException)
         {
             throw LineParser.Error(1, error.Message);
@@ -429,7 +430,7 @@ internal static partial class ExpressionNodes
     }
 
     /// <summary>The nodes whose values an expression can name, by the names it says: all but the ones that are calculated from this input.</summary>
-    internal static IReadOnlyList<(string Name, GraphNodeSnapshot Node, GraphNodeDefinition Definition, NodePins Pins)> Readable(GraphSnapshot graph, Guid ownerId, GraphNodeKind? graphOwner, IReadOnlyDictionary<Guid, string>? knownNames)
+    internal static IReadOnlyList<(string Name, GraphNodeSnapshot Node, GraphNodeDefinition Definition, NodePins Pins)> Readable(GraphSnapshot graph, Guid ownerId, GraphNodeKind? graphOwner, IReadOnlyDictionary<Guid, string>? knownNames, OuterNames? outer = null)
     {
         var nodes = graph.Nodes.Where(node => node.Kind != GraphNodeKind.Comment && node.ExpressionOwner is null).Select(node => (node, EffectReader.IsClosed(node.Kind))).ToArray();
         var hidden = graph.Nodes.Where(node => node.ExpressionOwner is not null).Select(node => node.Id).ToHashSet();
@@ -437,7 +438,7 @@ internal static partial class ExpressionNodes
         var names = LineNames.Of(nodes, wires, knownNames ?? graph.Lines?.Names ?? new Dictionary<Guid, string>(), root: graphOwner is null, nameUnwired: true);
         var ids = nodes.Select((item, index) => (item.node.Id, names[index])).ToDictionary(item => item.Id, item => item.Item2);
         var later = ReachableDownstream(ownerId, graph.Connections);
-        var resolved = GraphPolymorphism.Resolve(graph);
+        var resolved = GraphPolymorphism.Resolve(graph, outer);
         return [.. nodes.Select((item, index) => (item.node, item.Item2, Name: names[index])).Where(item => !item.Item2 && !later.Contains(item.node.Id))
             .Select(item => (item.Name, item.node, resolved[item.node.Id], NodePins.Of(resolved[item.node.Id], item.node.ChildGraph, ids.GetValueOrDefault)))];
     }

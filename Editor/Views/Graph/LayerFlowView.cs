@@ -204,10 +204,12 @@ public sealed partial class LayerFlowView : GraphOverview
         _canvas.Children.Clear();
         _positions.Clear();
         var snapshot = graph.IsAttributeLayer ? graph.CreateCurrentSnapshot() : null;
-        foreach (var (id, point) in Layout(graph.Nodes, graph.Connections, graph.IsAttributeLayer ? HeightOf : null))
+        // The nodes of a formula are on the card that has it.
+        var cards = graph.Nodes.Where(node => !node.IsExpressionNode).ToArray();
+        foreach (var (id, point) in Layout(cards, graph.Connections, graph.IsAttributeLayer || IsFieldGraph(graph) ? HeightOf : null))
             _positions[id] = point;
         var width = _positions.Count == 0 ? 0 : _positions.Values.Max(point => point.X) + CardWidth + Margin0;
-        var height = _positions.Count == 0 ? 0 : graph.Nodes.Max(node => _positions[node.Id].Y + HeightOf(node)) + Margin0;
+        var height = _positions.Count == 0 ? 0 : cards.Max(node => _positions[node.Id].Y + HeightOf(node)) + Margin0;
         _contentWidth = width;
         _contentHeight = height;
         UpdateCanvasSize();
@@ -216,7 +218,7 @@ public sealed partial class LayerFlowView : GraphOverview
         {
             if (!_positions.TryGetValue(edge.Source.Id, out var from) || !_positions.TryGetValue(edge.Target.Id, out var to)) continue;
             var start = new Point(from.X + CardWidth / 2, from.Y + HeightOf(edge.Source));
-            var end = new Point(to.X + CardWidth / 2, to.Y);
+            var end = WireEnd(edge, to);
             var selected = graph.SelectedConnections.Contains(edge);
             var wire = WirePath(start, end, selected ? ThemeBrush("EffectSelectionBorderBrush") : ThemeBrush("EffectMutedForegroundBrush"), selected ? 3 : 2);
             if (snapshot is not null) MarkWire(wire, AbilityAt(snapshot, edge.Source.Id));
@@ -294,6 +296,12 @@ public sealed partial class LayerFlowView : GraphOverview
             body.Children.Add(edit);
             if (snapshot is not null) AddAttributeDetails(graph, node, snapshot, body);
         }
+        else if (node.IsGraphGroup)
+        {
+            var inside = new Button { Content = LocalizationService.Shared.Get("Cpu.RenderGraph.Open"), Padding = new Thickness(8, 2) };
+            inside.Click += (_, e) => { graph.EnterGraph(node); e.Handled = true; };
+            body.Children.Add(inside);
+        }
         // #183: a fluid in a Local Field graph opens its Fluid Flow.
         else if (GpuParticleEditorService.IsFluid(node.Definition.Kind))
         {
@@ -345,6 +353,7 @@ public sealed partial class LayerFlowView : GraphOverview
         var host = new Canvas { Width = CardWidth, Height = HeightOf(node) + 12 };
         host.Children.Add(card);
         Canvas.SetTop(card, 0);
+        AddNumberPins(graph, node, host);
         if (node.Definition.InputPorts is { Count: > 0 })
             host.Children.Add(Handle(CardWidth / 2 - 6, -6, input: true, node, graph));
         if (HasOutput(node))
@@ -363,7 +372,8 @@ public sealed partial class LayerFlowView : GraphOverview
     // collectors end a chain.
     private static bool HasOutput(GraphNodeViewModel node) =>
         node.Definition.OutputPorts is { Count: > 0 } ||
-        node.Definition.PortType is "Topology" or "Constraint" && node.Definition.Kind != TopologyLayer.OutputKind;
+        node.Definition.PortType is "Topology" or "Constraint" && node.Definition.Kind != TopologyLayer.OutputKind ||
+        node.Definition.OutputPorts is null && !IsFieldCard(node.Definition) && node.Definition.PortType is not ("Topology" or "Constraint" or "PointSet");
 
     private Control Handle(double x, double y, bool input, GraphNodeViewModel node, GraphWorkspaceViewModel graph)
     {
@@ -450,6 +460,7 @@ public sealed partial class LayerFlowView : GraphOverview
         CancelWire();
         if (other is null) return;
         var (from, to) = fromInput ? (other, source) : (source, other);
+        if (DropInFieldGraph(graph, from, to)) return;
         graph.RunAuthoringAction(() =>
         {
             if (!TryConnectFlow(graph, from, to, out var error, replaceExisting: true))
@@ -477,7 +488,7 @@ public sealed partial class LayerFlowView : GraphOverview
     {
         if (!_positions.TryGetValue(edge.Source.Id, out var from) || !_positions.TryGetValue(edge.Target.Id, out var to)) return false;
         var start = new Point(from.X + CardWidth / 2, from.Y + HeightOf(edge.Source));
-        var end = new Point(to.X + CardWidth / 2, to.Y);
+        var end = WireEnd(edge, to);
         var bend = Math.Max(30, (end.Y - start.Y) / 2);
         Point c1 = new(start.X, start.Y + bend), c2 = new(end.X, end.Y - bend);
         for (var i = 0; i <= 24; i++)
@@ -559,7 +570,7 @@ public sealed partial class LayerFlowView : GraphOverview
             add.Items.Add(new Separator());
         }
         foreach (var definition in graph.AvailableNodeDefinitions.Where(item =>
-                     GraphLayers.Allows(item, layer) &&
+                     GraphLayers.Allows(item, layer) && (!IsFieldGraph(graph) || IsFieldCard(item)) &&
                      item.Kind != GraphNodeKind.GraphGroup &&
                      item.Kind != GraphNodeKind.Comment &&
                      item.Kind.Value is not ("Reroute" or "NamedRerouteDeclaration" or "NamedRerouteUsage") &&
@@ -585,6 +596,7 @@ public sealed partial class LayerFlowView : GraphOverview
             });
             add.Items.Add(item);
         }
+        if (IsFieldGraph(graph)) AddValueMenus(graph, add, at);
         add.IsEnabled = editable && add.Items.Count > 0;
         var hasSelection = graph.SelectedNodes.Count > 0 || graph.SelectedConnections.Count > 0;
         var delete = new MenuItem { Header = text.Get("Layers.Context.Delete"), IsEnabled = editable && hasSelection, InputGesture = new KeyGesture(Key.Delete) };

@@ -34,10 +34,14 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
         ? LocalizationService.Shared.GetOrDefault(_exposedDescriptionKey, item.Description)
         : _definition.DisplayNameKey is { } key ? LocalizationService.Shared.GetOrDefault(key + "Help", Name) : Name;
     private string? Hint => IsMaterialSlot ? null : LocalizationService.Shared.GetHint(_definition.DisplayNameKey, _definition.Hint);
+    // Why a number of a Field card has no pin (docs/design/field-inputs.md).
+    private string? WhyFixed => LiberaFx.Converter.Cpu.WorldFieldTable.FixedNumberKey(_node.Definition.Kind.Value, _definition.Id) is { } why
+        ? LocalizationService.Shared.Get("Field.Fixed." + why) : null;
     /// <summary>The tooltip of the name: the whole name, for one that is cut, with its type or range, and the help.</summary>
-    public string NameTip => ParameterNames.Full(Name, Hint) + (Description.Length > 0 && Description != Name ? Environment.NewLine + Description : "");
+    public string NameTip => ParameterNames.Full(Name, Hint) + (Description.Length > 0 && Description != Name ? Environment.NewLine + Description : "") +
+        (WhyFixed is { } why ? Environment.NewLine + why : "");
     /// <summary>What a screen reader says after the name.</summary>
-    public string HelpText => string.Join(Environment.NewLine, new[] { Hint, Description != Name ? Description : null }.Where(text => !string.IsNullOrEmpty(text)));
+    public string HelpText => string.Join(Environment.NewLine, new[] { Hint, Description != Name ? Description : null, WhyFixed }.Where(text => !string.IsNullOrEmpty(text)));
     /// <summary>False for a value of an image node that its other choices do not use (the octaves of a Perlin noise).</summary>
     public bool IsInUse => _exposed is not null || _node.BaseDefinition.PixelOperator is null || IsEnabled;
     public string Type => _definition.Type;

@@ -58,7 +58,7 @@ internal static partial class WorldFieldTests
         Expect(() => Pushes([Named(a, "Nowhere")], []), "'Nowhere'");
         var hidden = Scope([Named(a, "Wind")], []);
         hidden = hidden with { Nodes = [.. hidden.Nodes, Node("SpawnableGroup") with { Name = "Other", ChildGraph = Scope([wind], []) }] };
-        Expect(() => WorldFieldTable.Extract(LocalFieldLowering.HoistProviders(hidden)).ValidateLocalReads(LocalFieldLowering.HoistProviders(hidden)), "reads Local Field 'Wind' of Other");
+        Expect(() => WorldFieldTable.Extract(LocalFieldLowering.Hoist(hidden)).ValidateLocalReads(LocalFieldLowering.Hoist(hidden)), "reads Local Field 'Wind' of Other");
         // A loop without a fluid stays an error.
         var second = Field(WorldFieldTable.CompositeKind, "Second", []);
         Expect(() => Pushes([carried, second, wind, a], [Into(second, carried, "a"), Into(wind, carried, "b"), Into(carried, second, "a"), Into(wind, second, "b"), Into(carried, a)]),

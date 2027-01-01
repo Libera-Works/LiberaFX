@@ -11,6 +11,10 @@
   "portType": "Float",
   "portCategory": "Parameter",
   "places": { "field": "usable" },
+  "inputPorts": [
+    { "id": "radius", "name": "Reach outside the surface", "portType": "Float", "category": "Parameter", "displayNameKey": "Field.Param.Reach" },
+    { "id": "strength", "name": "Push strength", "portType": "Float", "category": "Parameter", "displayNameKey": "Field.Param.PushStrength" }
+  ],
   "outputPorts": [
     {
       "id": "field",

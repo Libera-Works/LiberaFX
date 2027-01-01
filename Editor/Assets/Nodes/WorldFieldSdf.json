@@ -18,7 +18,12 @@
       "portType": "SdfShape",
       "category": "Parameter",
       "displayNameKey": "Field.Port.SdfShapes"
-    }
+    },
+    { "id": "radius", "name": "Radius", "portType": "Float", "category": "Parameter", "displayNameKey": "Field.Param.Radius" },
+    { "id": "strength", "name": "Strength", "portType": "Float", "category": "Parameter", "displayNameKey": "Field.Param.Strength" },
+    { "id": "offset", "name": "Offset", "portType": "FloatX3", "category": "Parameter", "displayNameKey": "Field.Param.Offset" },
+    { "id": "hover", "name": "Hover (m)", "portType": "Float", "category": "Parameter", "displayNameKey": "Field.Param.Hover" },
+    { "id": "direction", "name": "Flow direction", "portType": "FloatX3", "category": "Parameter", "displayNameKey": "Field.Param.FlowDirection" }
   ],
   "outputPorts": [
     {

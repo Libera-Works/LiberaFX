@@ -5,7 +5,7 @@ namespace LiberaFx.Converter.Cpu;
 
 internal static class RerouteLowering
 {
-    private static bool IsAnyRerouteKind(string kind) =>
+    internal static bool IsAnyRerouteKind(string kind) =>
         kind is "Reroute" or "NamedRerouteDeclaration" or "NamedRerouteUsage";
 
     private static string GetRerouteName(GraphNodeSnapshot node) =>
@@ -14,12 +14,15 @@ internal static class RerouteLowering
             ? value.GetString()?.Trim() ?? string.Empty
             : string.Empty;
 
-    public static GraphSnapshot Lower(GraphSnapshot graph)
+    /// <param name="keepOuterNames">A use of a name that the graph does not declare stays: it is one of the graph around.</param>
+    public static GraphSnapshot Lower(GraphSnapshot graph, bool keepOuterNames = false)
     {
         var nodes = graph.Nodes.Select(node => node.ChildGraph is { } child
             ? node with { ChildGraph = Lower(child) }
             : node).ToArray();
-        var rerouteNodes = nodes.Where(node => IsAnyRerouteKind(node.Kind.Value)).ToDictionary(node => node.Id);
+        var declared = nodes.Where(node => node.Kind.Value == "NamedRerouteDeclaration").Select(GetRerouteName).ToHashSet(StringComparer.Ordinal);
+        var rerouteNodes = nodes.Where(node => IsAnyRerouteKind(node.Kind.Value) &&
+            !(keepOuterNames && node.Kind.Value == "NamedRerouteUsage" && !declared.Contains(GetRerouteName(node)))).ToDictionary(node => node.Id);
         if (rerouteNodes.Count == 0)
         {
             return ReferenceEquals(nodes, graph.Nodes) ? graph : graph with { Nodes = nodes };

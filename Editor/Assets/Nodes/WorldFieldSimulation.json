@@ -18,7 +18,11 @@
       "portType": "Field",
       "category": "Parameter",
       "displayNameKey": "Field.Port.Source"
-    }
+    },
+    { "id": "offset", "name": "Offset", "portType": "FloatX3", "category": "Parameter", "displayNameKey": "Field.Param.Offset" },
+    { "id": "decay", "name": "Decay (seconds)", "portType": "Float", "category": "Parameter", "hint": "0 keeps", "displayNameKey": "Field.Param.Decay" },
+    { "id": "diffusion", "name": "Diffusion", "portType": "Float", "category": "Parameter", "hint": "0-1", "displayNameKey": "Field.Param.Diffusion" },
+    { "id": "strength", "name": "Strength", "portType": "Float", "category": "Parameter", "displayNameKey": "Field.Param.Strength" }
   ],
   "outputPorts": [
     {
