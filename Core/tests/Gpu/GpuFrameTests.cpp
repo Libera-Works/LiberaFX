@@ -762,6 +762,62 @@ void children()
     LIBERAFX_CHECK(over >= 8 && over <= 11);
 }
 
+// Each part of a system that has buffers of its own: 10 particles, and the number by hand.
+void countedParts()
+{
+    const auto system = [] {
+        auto program = gpu_payload::Program{};
+        program.capacity = 10;
+        program.particleLayout = gpu::kLbGpuFullParticleLayout;
+        return program;
+    };
+    constexpr auto kLbParticles = std::uint64_t{10 * 64};
+    // A neighbour rule: 2 x 4 points a particle, 18 rows of history and one more, 16 counters and one a particle.
+    for (const auto rule : {gpu_payload::TopologyRule::Spatial, gpu_payload::TopologyRule::Propagation, gpu_payload::TopologyRule::ShortestPath})
+    {
+        auto program = system();
+        auto draw = gpu_payload::TopologyDraw{};
+        draw.rule = rule;
+        draw.maxNeighbors = 4;
+        program.topologyDraws.push_back(draw);
+        const auto points = rule == gpu_payload::TopologyRule::ShortestPath ? 20 : 80;
+        LIBERAFX_CHECK(gpu::programBytes(program) == kLbParticles + points * 52 + 10 * 19 * 16 + 26 * 4);
+    }
+    // A chain: one row of history and of state that nobody uses, 8 counters. With a Render Graph: its registers and results for each point.
+    auto chain = system();
+    chain.topologyDraws.emplace_back();
+    LIBERAFX_CHECK(gpu::programBytes(chain) == kLbParticles + 10 * 52 + 64);
+    chain.topologyDraws[0].renderGraph = gpu_payload::RenderProgram{};
+    chain.topologyDraws[0].renderGraph->registers = 7;
+    chain.topologyDraws[0].renderGraph->stride = 12;
+    LIBERAFX_CHECK(gpu::programBytes(chain) == kLbParticles + 10 * 52 + 64 + 10 * 19 * 4);
+    // A rule graph: two points a particle, its registers and results, two ranks a particle and their number.
+    auto custom = system();
+    custom.topologyDraws.emplace_back();
+    custom.topologyDraws[0].rule = gpu_payload::TopologyRule::Custom;
+    custom.topologyDraws[0].custom = gpu_payload::CustomTopology{};
+    custom.topologyDraws[0].custom->packet.resize(64);
+    custom.topologyDraws[0].custom->registers = 6;
+    custom.topologyDraws[0].custom->stride = 3;
+    LIBERAFX_CHECK(gpu::programBytes(custom) == kLbParticles + 20 * 52 + 64 + 10 * (6 + 3) * 4 + 21 * 4);
+    // Two Constraints share the links (4 words and 9 a particle) and the solver's 5 rows; 3 shapes together.
+    auto constrained = system();
+    constrained.constraints.resize(2);
+    constrained.constraints[0].shapeCount = 1;
+    constrained.constraints[1].shapeCount = 2;
+    LIBERAFX_CHECK(gpu::programBytes(constrained) == kLbParticles + (4 + 90) * 4 + 50 * 16 + 3 * 32);
+    // Two sets of events and one of living particles: one buffer for the larger of the two.
+    auto events = system();
+    for (const auto& [kinds, slots] : {std::pair{1u, 20u}, std::pair{4u, 100u}, std::pair{0u, 500u}})
+    {
+        auto set = gpu_payload::PointSetPublish{};
+        set.events = kinds;
+        set.slots = slots;
+        events.pointSetPublishes.push_back(set);
+    }
+    LIBERAFX_CHECK(gpu::programBytes(events) == kLbParticles + 100 * 64);
+}
+
 void admission()
 {
     // The numbers of the plugins, worked out by hand.
@@ -780,7 +836,7 @@ void admission()
     trail.valueRows = 2;
     trail.subdivisions = 3;
     program.topologyDraws.push_back(trail);
-    bytes += 2700 * (52 + 64) + 64 + 900 * (56 + 32) + 32 + 100 * (8 * 5 * 16 + 16);
+    bytes += 2700 * (52 + 64) + 32 + 900 * (56 + 32) + 32 + 100 * (8 * 5 * 16 + 16);
     LIBERAFX_CHECK(gpu::programBytes(program) == bytes);
     program.fieldSource = gpu_payload::FieldSource{};
     program.fieldSource->slots = 1024;
@@ -793,6 +849,7 @@ void admission()
     program.pointSetPublishes.push_back(set);
     bytes += (16 + 1024 * 20) * 4 + 120 * 64 + 43 * 4;
     LIBERAFX_CHECK(gpu::programBytes(program) == bytes);
+    countedParts();
     auto fluid = gpu_payload::Fluid2D{};
     fluid.settings.width = 64;
     fluid.settings.height = 32;

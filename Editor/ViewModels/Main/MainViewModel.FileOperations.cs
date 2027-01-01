@@ -237,8 +237,8 @@ public sealed partial class MainViewModel
     internal static string DescribeExportError(Exception error) => error switch
     {
         Services.Native.PackageRefusedException refused => LocalizationService.Shared.Get(refused.Unsupported ? "Messages.Error.PackageUnsupported" : "Messages.Error.PackageInvalid", refused.Effect, refused.Engine),
-        Services.Native.GpuMemoryException { Scope: var scope, Detail: var detail } => LocalizationService.Shared.Get(scope.Group is null ? "Messages.Error.GpuMemory" : "Messages.Error.GroupGpuMemory",
-            scope.Effect, scope.MiB, Services.Native.GpuScopeMemory.LimitMiB, scope.Group) + detail,
+        Services.Native.GpuMemoryException { Scope: var scope } => LocalizationService.Shared.Get(scope.Group is null ? "Messages.Error.GpuMemory" : "Messages.Error.GroupGpuMemory",
+            scope.Effect, scope.MiB, Services.Native.GpuScopeMemory.LimitMiB, scope.Group) + scope.Detail,
         _ => error.Message
     };
 

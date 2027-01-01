@@ -21,8 +21,6 @@ public static class GpuFieldReadback
     /// <summary>Async readback arrives this many frames after the reduction (the engine keeps a ring of them).</summary>
     public const int MinimumLatencyFrames = 2, MaximumLatencyFrames = 3;
     public static int TransferBytes => HeaderBytes + Slots * SlotBytes;
-    /// <summary>GPU memory one source keeps: the table and its readback ring.</summary>
-    public static ulong OwnedBytes => (ulong)TransferBytes * (1 + MaximumLatencyFrames);
 
     public static double Cell(GraphNodeSnapshot node)
     {

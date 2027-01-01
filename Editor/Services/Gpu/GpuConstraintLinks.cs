@@ -148,13 +148,4 @@ public static class GpuConstraintLinks
 
     private static Guid LinkDrawId(Guid system, int index) =>
         new(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes($"LiberaFx.ConstraintLinks.v1:{system:D}:{index}")).AsSpan(0, 16), true);
-
-    /// <summary>GPU memory the link draws keep (their topology buffers) and the solver's Links buffer.</summary>
-    public static ulong OwnedBytes(GraphNodeSnapshot node, uint capacity)
-    {
-        if (Read(node) is not { Length: > 0 } pending) return 0;
-        var bytes = (ulong)(LiberaFx.Converter.Gpu.GpuConstraints.LinkHeaderWords + LiberaFx.Converter.Gpu.GpuConstraints.LinkWordsPerParticle * (long)capacity) * 4;
-        foreach (var item in pending) bytes += GpuProgramDeliveryService.GpuTopologyBytes(Decode(item) with { FilterLength = 0 }, capacity);
-        return bytes;
-    }
 }

@@ -31,6 +31,8 @@ public sealed record SpawnableTemplate(Guid ContainerId, Guid SignalTypeId, byte
     IReadOnlyList<SpawnableSignalPort>? SignalOutputs = null)
 {
     public byte[] GpuPrograms { get; init; } = [];
+    /// <summary>Not in the file: what the refusal of its graphics memory adds (GpuProgramDeliveryService.LargestInterpolate).</summary>
+    [JsonIgnore] public string LargestInterpolate { get; init; } = "";
     public Guid? ParentContainerId { get; init; }
     /// <summary>#376: the name of the group or Effect node, for messages and statistics (header flag 16384).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
@@ -165,6 +167,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     public byte[] RootRenderConfiguration { get; init; } = [];
     public IReadOnlyList<GraphNodeSnapshot> RootGpuContainers { get; init; } = [];
     public byte[] RootGpuPrograms { get; init; } = [];
+    /// <summary>As of a template.</summary>
+    [JsonIgnore] public string RootLargestInterpolate { get; init; } = "";
     public static readonly Guid SignalPassthroughTypeId = Guid.Parse("989fa5b5-485f-4e75-8542-9c5500000001");
 
     public static Guid SignalTypeId(Guid containerId, GraphSnapshot child)
@@ -549,7 +553,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                     new(onStart.SingleOrDefault()?.Id, life.SingleOrDefault()?.Id, ownerDestroy.SingleOrDefault()?.Id),
                     outputs, liveInputs.AsReadOnly(), capturedInputs.AsReadOnly(), signalInputs, signalOutputs)
                 {
-                    GpuPrograms = CreateGpuPrograms(gpuChild, childBuild.RenderConfiguration, childResources, visibleToChildren, node.Name),
+                    GpuPrograms = CreateGpuPrograms(gpuChild, childBuild.RenderConfiguration, childResources, visibleToChildren),
+                    LargestInterpolate = GpuProgramDeliveryService.LargestInterpolate(gpuChild),
                     ParentContainerId = ownerContainerId,
                     Name = SpawnableGroupPackageBinary.StoredName(node.Name),
                     InstanceMatrixInput = InstanceMatrixInput(node, inputs),
@@ -627,6 +632,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                 KeepsAlive(rootBuild, rootGpuLifetime) || HasDynamicEmission(rootBuild.CpuPrograms, rootBuild.RenderConfiguration, rootBuild.Graph),
             RootGpuContainers = PackageGpuContainers.Collect(rootBuild.Graph).ToArray(),
             RootGpuPrograms = CreateGpuPrograms(rootBuild.Graph, rootBuild.RenderConfiguration, resourceContext, GpuAncestorContext.Root),
+            RootLargestInterpolate = GpuProgramDeliveryService.LargestInterpolate(rootBuild.Graph),
             PointSetLibraries = options?.PointSets?.LibraryPayloads.Entries ?? [],
             CostWeight = PackageCostWeight.Of(graph),
             RootGpuLifetime = rootGpuLifetime,
@@ -724,9 +730,9 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     }
 
     private static byte[] CreateGpuPrograms(GraphSnapshot graph, byte[] renderConfiguration,
-        IRenderResourceBindingContext? resources, GpuAncestorContext ancestors, string? group = null)
+        IRenderResourceBindingContext? resources, GpuAncestorContext ancestors)
     {
-        var bytes = GpuProgramDeliveryService.CreateExecutablePayload(graph, resources: resources, ancestors: ancestors, group: group);
+        var bytes = GpuProgramDeliveryService.CreateExecutablePayload(graph, resources: resources, ancestors: ancestors);
         PackageReferences.Require(renderConfiguration, bytes, graph);
         if (renderConfiguration.Length == 0) return bytes;
         var render = JsonNode.Parse(renderConfiguration)!;

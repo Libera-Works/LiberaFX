@@ -118,13 +118,6 @@ public static class GpuPointSetSources
         Read(fluid) is { Length: > 0 } pending
             ? pending.Select(item => new GpuFluidSurfaceEvents(item.Set, SprayPoints(settings), item.Amount, item.FromSpeed)).ToArray() : null;
 
-    /// <summary>GPU memory of a water's surface events: the records and the snapshot. Never read back.</summary>
-    public static ulong SprayBytes(GraphNodeSnapshot fluid, Fluid3DSettings settings)
-    {
-        var points = SprayPoints(settings);
-        return (ulong)(Read(fluid)?.Length ?? 0) * ((ulong)points * GpuParticleLayout.FullBytes + (ulong)(RegionWords(points, 0) + ScratchWords(points, 0)) * 4);
-    }
-
     public static bool IsGpuSystem(GraphNodeSnapshot node) => node.KindDomain == "GpuParticle";
 
     /// <summary>The region's point capacity for a GPU particle system (its broken links with <paramref name="events"/> 4).</summary>
@@ -269,25 +262,6 @@ public static class GpuPointSetSources
 
     private static Guid PublishDrawId(Guid system, int set) =>
         new(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes($"LiberaFx.PointSetPublish.v1:{system:D}:{set}")).AsSpan(0, 16), true);
-
-    /// <summary>GPU memory a node's publishes keep: each snapshot and, at most, its readback ring.</summary>
-    public static ulong OwnedBytes(GraphNodeSnapshot node, uint capacity)
-    {
-        if (Read(node) is not { Length: > 0 } pending) return 0;
-        ulong bytes = 0;
-        foreach (var item in pending)
-        {
-            var topology = item.Route is null ? null : JsonSerializer.Deserialize<TopologyLayer.ParticleRoute>(item.Route, new JsonSerializerOptions(JsonSerializerDefaults.Web));
-            var slots = topology is null ? checked((int)capacity * Copies(item.Events)) : TopologyPointCapacity(topology, (int)capacity);
-            var points = topology is null ? PointsOf(capacity, item.Events) : Math.Min(slots, MaximumPoints);
-            var region = RegionWords(points, topology is null ? 0 : points, UserColumns(item.Events, item.Velocity));
-            bytes += (ulong)(region + ScratchWords(slots, topology is null ? 0 : slots) + region * MaximumLatencyFrames) * 4;
-        }
-        // #175: the system's Events buffer (two particle records per slot, ten with broken links) when an Event Points set reads it.
-        if (pending.Where(item => item.Events != 0).Select(item => Copies(item.Events)).DefaultIfEmpty().Max() is > 0 and var copies)
-            bytes += (ulong)capacity * (ulong)copies * GpuParticleLayout.FullBytes;
-        return bytes;
-    }
 
     /// <summary>
     /// What a Particle Points / Topology Points card's lag note says: not a GPU source (null), or a GPU source with the

@@ -57,13 +57,7 @@ public static class EnginePackageExport
         return EngineTargets.Effective(graph).Select(id =>
         {
             var engine = EngineTargets.Require(id);
-            SpawnableGroupPackage package;
-            try { package = BuildFor(graph, engine, connectedProject?.Invoke(id)); }
-            catch (InvalidDataException error) when (error.InnerException is Native.GpuMemoryException)
-            {
-                var large = (Native.GpuMemoryException)error.InnerException;
-                throw new Native.GpuMemoryException(large.Scope with { Effect = baseName }, large.Detail);
-            }
+            var package = BuildFor(graph, engine, connectedProject?.Invoke(id));
             var bytes = SpawnableGroupPackageBinary.Serialize(package);
             Native.PackageLoadCheck.Require(bytes, baseName, engine.DisplayName);
             return new EnginePackage(engine, FileName(baseName, engine), bytes)

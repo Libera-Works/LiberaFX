@@ -136,9 +136,4 @@ public static class GpuParticleFieldBinding
     private static Pending[]? Read(GraphNodeSnapshot node) =>
         node.Parameters?.FirstOrDefault(parameter => parameter.Id == ParameterId)?.Value is { ValueKind: JsonValueKind.String } text
             ? JsonSerializer.Deserialize<Pending[]>(text.GetString() ?? "[]") : null;
-
-    /// <summary>GPU memory a node's gathers keep: each grid and its readback ring.</summary>
-    public static ulong OwnedBytes(GraphNodeSnapshot node) =>
-        (ulong)(Read(node) ?? []).Sum(gather => (long)gather.Dims[0] * gather.Dims[1] * gather.Dims[2] * WorldFieldTable.GatherCellBytes) *
-        (1 + MaximumLatencyFrames);
 }

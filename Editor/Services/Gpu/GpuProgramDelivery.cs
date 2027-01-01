@@ -533,11 +533,11 @@ public static class GpuProgramDeliveryService
     }
 
     public static byte[] CreateExecutablePayload(GraphSnapshot graph, long programSequence = 0,
-        IRenderResourceBindingContext? resources = null, GpuAncestorContext? ancestors = null, string? group = null) =>
-        CreateExecutablePayloadCore(graph, programSequence, resources, ancestors, group);
+        IRenderResourceBindingContext? resources = null, GpuAncestorContext? ancestors = null) =>
+        CreateExecutablePayloadCore(graph, programSequence, resources, ancestors);
 
     private static byte[] CreateExecutablePayloadCore(GraphSnapshot graph, long programSequence,
-        IRenderResourceBindingContext? resources, GpuAncestorContext? context, string? group)
+        IRenderResourceBindingContext? resources, GpuAncestorContext? context)
     {
         var ancestors = context?.Fluids;
         var containers = Containers(graph).ToArray();
@@ -562,48 +562,12 @@ public static class GpuProgramDeliveryService
         foreach (var system in topologyDraws.Keys)
             if (!states.Any(item => item.Node.Id == system && !item.State.IsFluid))
                 throw new InvalidDataException($"Ribbon renderer '{topologyDraws[system][0].Name}' draws GPU particles of a system that is not in this scope.");
-        // #452: compiled here, because the budget counts what they need for every built point.
+        // #452: compiled before the scope's other work, so a graph with a fault is refused first.
         // #225: the material's lanes first, as the render configuration makes them alone (ParticleMaterialRenderCompilation.ApplyRibbons).
         var ribbonValues = states.SelectMany(item => (topologyDraws.GetValueOrDefault(item.Node.Id) ?? []).Select(draw =>
             (draw.Id, Values: ParticleMaterialRenderCompilation.RibbonValues(draw, RibbonMaterialSource(draw, flatNodes, flatIncoming), item.State.Program))))
             .ToDictionary(item => item.Id, item => item.Values);
         var ribbonGraphs = topologyDraws.Values.SelectMany(draws => draws).ToDictionary(draw => draw.Id, draw => RibbonRendererCompiler.CompileGpuRenderGraph(draw, ribbonValues[draw.Id]));
-        ulong ownedBytes = 0;
-        var interpolated = new List<InterpolatedRibbon>();
-        foreach (var item in states)
-        {
-            if (item.State.Fluid2D is { } fluid)
-                ownedBytes += (ulong)fluid.Width * fluid.Height * 144;
-            else if (item.State.Fluid3D is { } volume)
-                ownedBytes += Fluid3DCompiler.OwnedBytes(volume) + GpuPointSetSources.SprayBytes(item.Node, volume) +
-                    (GpuFieldReadback.Tags(item.Node).Count != 0 ? GpuFieldReadback.OwnedBytes : 0);
-            else
-            {
-                var compiled = GpuParticleEditorService.Compile(item.State);
-                var registerWords = compiled.RegisterKernels.Select(kernel => kernel.RegisterWords).DefaultIfEmpty().Max();
-                ownedBytes += compiled.ParticleBufferBytes + (ulong)compiled.Capacity * registerWords * 4 +
-                    (ulong)compiled.RegisterKernels.Sum(kernel => (long)kernel.SerializeLittleEndian().Length);
-                foreach (var draw in topologyDraws.GetValueOrDefault(item.Node.Id) ?? [])
-                {
-                    var route = TopologyLayer.ParticleRoute.Decode(draw)!;
-                    var bytes = GpuTopologyBytes(route, compiled.Capacity, ribbonValues[draw.Id].Rows) + RibbonRenderBytes(route, compiled.Capacity, ribbonGraphs[draw.Id]);
-                    ownedBytes += bytes;
-                    if (route.InterpolateNode is { } name)
-                        interpolated.Add(new(name, draw.Name, GpuPointSetSources.TopologyPointCapacity(route, (int)compiled.Capacity), bytes));
-                }
-                if (GpuFieldReadback.Tags(item.Node).Count != 0) ownedBytes += GpuFieldReadback.OwnedBytes;
-                ownedBytes += GpuParticleFieldBinding.OwnedBytes(item.Node);
-                ownedBytes += GpuPointSetSources.OwnedBytes(item.Node, compiled.Capacity);
-                ownedBytes += GpuConstraintLinks.OwnedBytes(item.Node, compiled.Capacity);
-            }
-        }
-        // Core counts the bytes of a scope for the game and for the export (GpuMemoryCheck). This sum has what Core's does not count yet: the buffers
-        // of the neighbour rules and of custom rules, the Render Graph of a ribbon, the links of Constraints, the read-backs. When Core counts them, it goes.
-        if (ownedBytes > (ulong)Native.GpuScopeMemory.LimitMiB * 1024 * 1024)
-        {
-            var refused = new Native.GpuMemoryException(new("", group, ownedBytes), LargestInterpolated(interpolated));
-            throw new InvalidDataException(refused.Message, refused); // the export adds the effect's name (EnginePackageExport)
-        }
         var generatedErrors = ValidateGeneratedResources(graph, ancestors);
         if (generatedErrors.Count != 0)
             throw new GpuValidationException(generatedErrors.Select(error => error.Diagnostic));
@@ -731,48 +695,21 @@ public static class GpuProgramDeliveryService
         return result.Length == 0 ? null : result;
     }
 
-    // History (trail: 3 float4 per point; neighbour rules: 18 float4 per slot), meta, points (3 float4
-    // each), segments and counters (neighbour rules: 16 + one per slot). With Interpolate (#409) a second set of points,
-    // segments and counters and one word per built point. valueRows (#225): a float4 each behind every point and trail point. The engines allocate the same.
-    internal static ulong GpuTopologyBytes(TopologyLayer.ParticleRoute route, uint capacity, int valueRows = 0)
-    {
-        var point = 48UL + 16UL * (ulong)valueRows;
-        if (route.GpuProgram is { } custom)
-        {
-            // Register words (#225, 4 bytes each) and the output row per slot, the ranks (2 per slot + count), 2 points and 1 segment per slot.
-            var registerWords = custom.Packet.Length == 0 ? 0UL : (ulong)RegisterWords(custom.Packet);
-            return capacity * (registerWords * 4 + (ulong)custom.Stride * 4 + 8 + 2 * point + 4) + 4 + 32 + 16 + Interpolated(2UL * capacity);
-        }
-        var neighbours = route.Rule is "spatial" or "shortestPath" or "propagation";
-        var points = route.Rule switch
-        {
-            "trail" => (ulong)capacity * (ulong)(route.TrailPoints + 1), "radial" or "shortestPath" => 2UL * capacity,
-            "spatial" or "propagation" => 2UL * capacity * (ulong)route.MaxNeighbors, "surfaceEdges" => 6UL * capacity, _ => capacity
-        };
-        var history = route.Rule == "trail" ? (ulong)capacity * (ulong)route.TrailPoints * point + (ulong)capacity * 16
-            : neighbours ? (ulong)capacity * 18 * 16 + (ulong)capacity * 16 : 16;
-        var counters = neighbours ? (16UL + capacity) * 4 : 32;
-        return history + points * point + points * 4 + counters + 32 + Interpolated(points);
-
-        ulong Interpolated(ulong built) => route.Subdivisions > 1 ? built * (ulong)route.Subdivisions * (point + 4) + built * 4 + 32 : 0;
-    }
-
     /// <summary>
-    /// #452: what a ribbon's Render Graph needs for every point the ribbon may have, those of Interpolate too: its registers and
-    /// its output row. The engines allocate the same (GpuTopologyRender).
+    /// For the refusal of a scope that needs too much graphics memory (<see cref="Native.GpuMemoryCheck"/>): the Interpolate node that makes the
+    /// most points of the scope's GPU ribbons (#452), or "" without one.
     /// </summary>
-    private static ulong RibbonRenderBytes(TopologyLayer.ParticleRoute route, uint capacity, GpuRenderProgram? graph) => graph is null ? 0
-        : (ulong)GpuPointSetSources.TopologyPointCapacity(route, (int)capacity) * (RegisterWords(graph.Base64) + (ulong)graph.Stride) * 4;
-
-    /// <summary>A ribbon with an Interpolate node (#452): the node, the renderer, the most points and all the ribbon's GPU memory.</summary>
-    private sealed record InterpolatedRibbon(string Node, string Renderer, int Points, ulong Bytes);
-
-    // Which Interpolate brings the most: the budget's message names it. Empty without one.
-    private static string LargestInterpolated(IReadOnlyList<InterpolatedRibbon> ribbons) => ribbons.MaxBy(ribbon => ribbon.Bytes) is not { } most ? ""
-        : string.Create(System.Globalization.CultureInfo.InvariantCulture, $" The Interpolate node '{most.Node}' gives Ribbon renderer '{most.Renderer}' up to {most.Points:N0} points; the ribbon needs {most.Bytes / (1024.0 * 1024):0.#} MiB. Lower the Pieces per link, the Trail points or the Capacity, or make the Render Graph smaller.");
-
-    // The register count of an LGPK packet (header word 4).
-    private static uint RegisterWords(string base64) => BitConverter.ToUInt32(Convert.FromBase64String(base64), 16);
+    internal static string LargestInterpolate(GraphSnapshot graph)
+    {
+        var nodes = ScopeNodes(graph).ToArray();
+        var found = nodes.Where(RibbonRendererCompiler.IsGpuTopology)
+            .Select(draw => (Ribbon: draw.Name, Route: TopologyLayer.ParticleRoute.Decode(draw)!)).Where(draw => draw.Route.InterpolateNode is not null)
+            .Select(draw => (Node: draw.Route.InterpolateNode, draw.Ribbon, Points: GpuPointSetSources.TopologyPointCapacity(draw.Route,
+                (int)GpuParticleEditorService.ReadState(nodes.First(node => node.Id == draw.Route.System)).Program.Capacity))).ToArray();
+        if (found.Length == 0) return "";
+        var most = found.MaxBy(draw => draw.Points);
+        return string.Create(System.Globalization.CultureInfo.InvariantCulture, $" The Interpolate node '{most.Node}' gives Ribbon renderer '{most.Ribbon}' up to {most.Points:N0} points. Lower the Pieces per link, the Trail points or the Capacity, or make the Render Graph smaller.");
+    }
 
     private static void RequireBudget(Guid nodeId, CompiledGpuProgram program)
     {

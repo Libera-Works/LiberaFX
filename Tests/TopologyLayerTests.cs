@@ -392,8 +392,8 @@ public static partial class TopologyLayerTests
         }
         Require(GpuTopologyDraws(Turned(2), out _)[0].TryGetProperty("renderGraph", out _), "A Render Graph over 131,072 points fits.");
         GpuTopologyDraws(Turned(16), out _); // one of 1,048,576 points too, but not four
-        Reject(() => GpuTopologyDraws(Turned(16, 4), out _), "The Interpolate node 'Rounder' gives Ribbon renderer");
-        Reject(() => GpuTopologyDraws(Turned(16, 4), out _), "up to 1,048,576 points");
+        Reject(() => LiberaFx.Services.Assets.EnginePackageExport.Compile(RibbonTestGraphs.Direct(Turned(16, 4)) with { TargetEngines = ["Godot"] }, "Big"), "The Interpolate node 'Rounder' gives Ribbon renderer");
+        Reject(() => LiberaFx.Services.Assets.EnginePackageExport.Compile(RibbonTestGraphs.Direct(Turned(16, 4)) with { TargetEngines = ["Godot"] }, "Big"), "up to 1,048,576 points");
     }
 
     // CPU particles drawn as Spatial (A) merged with a Chain (B), then filtered; `broken(false)` leaves B unconnected.
@@ -808,7 +808,7 @@ public static partial class TopologyLayerTests
     private static void Reject(Action action, string expected)
     {
         try { action(); }
-        catch (InvalidDataException error) when (error.Message.Contains(expected, StringComparison.Ordinal)) { return; }
+        catch (Exception error) when ((error is InvalidDataException or LiberaFx.Services.Native.GpuMemoryException) && error.Message.Contains(expected, StringComparison.Ordinal)) { return; }
         throw new InvalidOperationException($"Expected a rejection containing '{expected}'.");
     }
 

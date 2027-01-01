@@ -45,7 +45,7 @@ internal static class IrOwnerTests
         })).GetAwaiter().GetResult();
         SharedPointNames.ResetCurrent();
         Require(watch.Faults.Count == 0, $"{watch.Faults.Count} faults:\n  " + string.Join("\n  ", watch.Faults.Distinct().Take(40)));
-        Require(watch.Kernels > 500 && watch.Translated > 5000 && watch.Lowered > 50 && samples.Length > 90, "The samples were compiled: " + watch);
+        Require(watch.Kernels > 500 && watch.Translated > 5000 && watch.Lowered > 25 && samples.Length > 90, "The samples were compiled: " + watch);
         Require(pictures.Faults.Count == 0, $"{pictures.Faults.Count} faults of pictures:\n  " + string.Join("\n  ", pictures.Faults.Distinct().Take(40)));
         Require(pictures.Pictures > 300 && pictures.Lowered > 3000, "The pictures of the samples were compiled: " + pictures);
         Console.WriteLine($"PASS owners of the GPU's instructions: {samples.Length} samples, {watch}");

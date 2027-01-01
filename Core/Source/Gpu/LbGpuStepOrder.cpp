@@ -1,6 +1,7 @@
 #include "liberafx/engine/Gpu/LbGpuStepOrder.h"
 #include "liberafx/engine/Fields/LbFluid3DLight.h"
 #include "liberafx/engine/Gpu/LbGpuFrame.h"
+#include "liberafx/engine/Gpu/LbGpuWork.h"
 #include "liberafx/engine/Renderer/LbRenderGraph.h"
 
 #include <algorithm>
@@ -112,19 +113,33 @@ auto programBytes(const gpu_payload::Program& program) noexcept -> std::uint64_t
         const auto rows = std::uint64_t{draw.valueRows};
         // The points with their values, and the copy of those for a material (#341).
         bytes.add(draw.pointCapacity(program.capacity), 52 + rows * 32);
-        bytes.add(64);
+        // What the rule keeps: history, one row a particle, counters with the draw arguments, and the tables of a rule graph.
+        const auto input = gpu_work::topologyInput(draw, program.capacity);
+        const auto sizes = gpu_work::topologySizes(input);
+        bytes.add(std::uint64_t{sizes.history} + sizes.meta, 16);
+        bytes.add(std::uint64_t{sizes.counters} + sizes.drawnCounters + sizes.ranks + sizes.outputs, 4);
+        bytes.add(capacity, std::uint64_t{gpu_work::customTopologyRegisters(input)} * 4);
         // #409: with Interpolate the build has points of its own, each with a word for where its strip starts.
-        if (draw.subdivisions > 1)
-        {
-            bytes.add(draw.builtCapacity(program.capacity), 56 + rows * 16);
-            bytes.add(32);
-        }
-        if (draw.rule == gpu_payload::TopologyRule::Trail) bytes.add(capacity, draw.trailPoints * (3 + rows) * 16 + 16);
-        else bytes.add(16);
+        if (draw.subdivisions > 1) bytes.add(draw.builtCapacity(program.capacity), 56 + rows * 16);
+        if (draw.renderGraph) bytes.add(draw.pointCapacity(program.capacity), (std::uint64_t{draw.renderGraph->registers} + draw.renderGraph->stride) * 4);
+    }
+    if (!program.constraints.empty())
+    {
+        // The links and the solver's rows, once for all Constraints of the system, and the shapes of each.
+        const auto& constraints = program.constraints[0];
+        bytes.add(capacity, std::uint64_t{constraints.linkWordsPerParticle} * 4 + std::uint64_t{constraints.scratchFloat4PerParticle} * 16);
+        bytes.add(4, 4);
+        for (const auto& each : program.constraints) bytes.add(each.shapeCount, 32);
     }
     bytes.add(gpu_frame_detail::sourceBytes(program.fieldSource));
     for (const auto& field : program.particleFields) bytes.add(std::uint64_t{field.dims[0]} * field.dims[1], std::uint64_t{field.dims[2]} * 16 * 4);
-    for (const auto& set : program.pointSetPublishes) bytes.add(std::uint64_t{set.regionWords} * 4 + set.scratchWords, 4);
+    auto events = std::uint32_t{}; // one buffer, as large as the set that needs the most copies of the particles
+    for (const auto& set : program.pointSetPublishes)
+    {
+        bytes.add(std::uint64_t{set.regionWords} * 4 + set.scratchWords, 4);
+        if (set.events != 0) events = std::max(events, set.slots);
+    }
+    bytes.add(events, kLbGpuFullParticleBytes);
     return bytes.sum;
 }
 
