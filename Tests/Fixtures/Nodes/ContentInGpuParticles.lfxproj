@@ -1,0 +1,513 @@
+{
+  "format": 1,
+  "assetId": "98cf9676-7e85-403d-b3e5-8ff289fdb622",
+  "graphs": {
+    "main": {
+      "code": [
+        "GpuCurl100k = particles(emitterMatrix: ownerMatrix, runsOn: .Gpu, capacity: 100000)",
+        "ownerMatrix = ownerMatrix()",
+        "attributeGraph = attributeLayer()"
+      ],
+      "layout": {
+        "GpuCurl100k": {
+          "x": 349,
+          "y": 0
+        },
+        "ownerMatrix": {
+          "x": 0,
+          "y": 0,
+          "title": "Owner Matrix"
+        },
+        "attributeGraph": {
+          "x": 0,
+          "y": 138,
+          "title": "Attribute Graph"
+        }
+      },
+      "ids": {
+        "GpuCurl100k": "61b3bdba-4637-490c-bbbe-43274b62273f",
+        "ownerMatrix": "03db3dfb-3ffb-07d8-ce31-11d22a04b6d3",
+        "attributeGraph": "4db4b24e-8807-4e8c-b4d0-a8c8f7fab53a"
+      }
+    },
+    "GpuCurl100k": {
+      "code": [
+        "emission = emission()",
+        "gpuSpriteRenderer = particle.spriteRenderer(material: `Particle Input Material`, boundsMode: 'Fixed', boundsCenter: (0, 2.5, 0), boundsExtent: (7, 7, 7))",
+        "`Particle Input Material` : input Material",
+        "spawn = particle.spawn()",
+        "update = particle.update()"
+      ],
+      "layout": {
+        "emission": {
+          "x": 0,
+          "y": 0,
+          "title": "Emission"
+        },
+        "gpuSpriteRenderer": {
+          "x": 330,
+          "y": 120,
+          "title": "GPU Sprite Renderer"
+        },
+        "Particle Input Material": {
+          "x": 0,
+          "y": 138
+        },
+        "spawn": {
+          "x": 0,
+          "y": 276,
+          "title": "Spawn"
+        },
+        "update": {
+          "x": 0,
+          "y": 414,
+          "title": "Update"
+        }
+      },
+      "ids": {
+        "emission": "649aaa4a-1385-261b-fc07-ab14dbbba079",
+        "gpuSpriteRenderer": "4e965f57-25c4-0cae-e7dd-500aa7981ca2",
+        "Particle Input Material": "f213f727-f030-85c0-c8fa-05e93527d87d",
+        "spawn": "1b11fa2b-2f59-7031-fb76-6c1f4fa6b6d9",
+        "update": "6e15c1cb-58e9-7a23-405c-e123c62f34d8"
+      }
+    },
+    "GpuCurl100k/emission": {
+      "code": [
+        "emissionStart = emissionStart()",
+        "on emissionStart {",
+        "  initialBurst = burst(value: 0)",
+        "}",
+        "emitterRate = emitterRate(rate: 12500)",
+        "add = emitterRate + initialBurst",
+        "output `Spawn requests` = add"
+      ],
+      "layout": {
+        "emissionStart": {
+          "x": 0,
+          "y": 162,
+          "title": "Emission Start"
+        },
+        "initialBurst": {
+          "x": 330,
+          "y": 162,
+          "title": "Initial Burst"
+        },
+        "emitterRate": {
+          "x": 330,
+          "y": 0,
+          "title": "Emitter Rate"
+        },
+        "add": {
+          "x": 782,
+          "y": 69,
+          "title": "Add"
+        },
+        "Spawn requests": {
+          "x": 1152,
+          "y": 69
+        }
+      },
+      "ids": {
+        "emissionStart": "838f405d-a9c9-4639-76c8-e775e3df1a2d",
+        "initialBurst": "a0568833-21f9-5736-5f74-77aa1846f9e4",
+        "emitterRate": "ff521664-02d0-880c-6035-ffc1eaedaa14",
+        "add": "520755da-9ffb-2da1-88a6-c8b8adaa0ff8",
+        "Spawn requests": "9c7839a4-3c7b-f677-6ce6-30f63f8a5b48"
+      }
+    },
+    "GpuCurl100k/gpuSpriteRenderer": {
+      "code": [
+        "facing = render.facing()",
+        "rollAxes = render.rollAxes(right: facing, up: facing.up, angle: renderParticle.rotation)",
+        "renderParticle = render.particle()",
+        "render.output(position: renderParticle, right: rollAxes, up: rollAxes.up, size: renderParticle.size, color: renderParticle.color)"
+      ],
+      "layout": {
+        "facing": {
+          "x": 0,
+          "y": 348,
+          "title": "Facing"
+        },
+        "rollAxes": {
+          "x": 460,
+          "y": 195,
+          "title": "Roll Axes"
+        },
+        "renderParticle": {
+          "x": 0,
+          "y": 0,
+          "title": "Render Particle"
+        },
+        "output": {
+          "x": 900,
+          "y": 171,
+          "title": "Render Output"
+        }
+      },
+      "ids": {
+        "facing": "863087db-6fec-4d2a-9798-ba974f1c9cd5",
+        "rollAxes": "a1e7a4a7-79b2-4cb0-b44a-190bef1dfc64",
+        "renderParticle": "dfa87b7b-b5f8-48c8-8a15-67e2413e7992",
+        "output": "8c2b11f7-171f-4155-9e9e-2d0c66969c08"
+      }
+    },
+    "GpuCurl100k/spawn": {
+      "code": [
+        "spawn = particle.stageEvent()",
+        "on spawn {",
+        "  particle.write(position: emitFromShape, velocity: moved20, color: toColor, size: vector2_, life: scalar)",
+        "}",
+        "vector4_ = (0.01, 0.03, 0.16, 0)",
+        "toColor = vector4ToColor(vector4_)",
+        "scalar = 12",
+        "emitFromShape = emitFromShape(pointSet: 'GpuCurl100k sphere', pick: 'inside', followEmitter: true)",
+        "vector2_ = (0.022, 0.022)",
+        "vector3_ = (0, 0, 0)",
+        "numberA = randomScalar(sampleIndex: 5, max: 31)",
+        "even_sphere = evenDirections(number: numberA, count: 32, shape: 'sphere')",
+        "even_sphere_b = evenDirections(number: numberA, count: numberA, shape: 'sphere')",
+        "even_half = evenDirections(number: numberA, count: 32, shape: 'half')",
+        "even_half_b = evenDirections(number: numberA, count: numberA, shape: 'half')",
+        "even_circle = evenDirections(number: numberA, count: 32, shape: 'circle')",
+        "even_circle_b = evenDirections(number: numberA, count: numberA, shape: 'circle')",
+        "sumA = even_sphere + even_half",
+        "sumB = sumA + even_circle",
+        "sumC = sumB + even_sphere_b",
+        "sumD = sumC + even_half_b",
+        "sumE = sumD + even_circle_b",
+        "remapA = remap(value: numberA, inLower: 0, inUpper: 4, outLower: 1, outUpper: 3)",
+        "remapF = remap(value: numberA, inLower: 4, inUpper: 4, outLower: 1, outUpper: 3)",
+        "remapV = remap(value: sumE, inLower: -1, inUpper: 1, outLower: -2, outUpper: 2)",
+        "remapAF = remapA + remapF",
+        "remapAV = scalarToVector3(remapAF)",
+        "gone = multiplyVector3(remapV, remapAV)",
+        "twoP00 = twoPointTransform(start: gone, end: sumE, width: remapA, lengthAxis: .X, pivot: .Center)",
+        "moved00 = transformPoint(matrix: twoP00, point: (0.1, 0.2, 0.3))",
+        "twoP11 = twoPointTransform(start: moved00, end: sumE, width: remapA, lengthAxis: .Y, pivot: .Start)",
+        "moved11 = transformPoint(matrix: twoP11, point: (0.1, 0.2, 0.3))",
+        "twoP20 = twoPointTransform(start: moved11, end: sumE, width: remapA, lengthAxis: .Z, pivot: .Center)",
+        "moved20 = transformPoint(matrix: twoP20, point: (0.1, 0.2, 0.3))"
+      ],
+      "layout": {
+        "spawn": {
+          "x": 527,
+          "y": 0,
+          "title": "Spawn"
+        },
+        "write": {
+          "x": 1009,
+          "y": 396,
+          "title": "Spawn output"
+        },
+        "vector4_": {
+          "x": 0,
+          "y": 608,
+          "title": "Vector4"
+        },
+        "toColor": {
+          "x": 527,
+          "y": 608,
+          "title": "To Color"
+        },
+        "scalar": {
+          "x": 527,
+          "y": 934,
+          "title": "Scalar"
+        },
+        "emitFromShape": {
+          "x": 527,
+          "y": 138,
+          "title": "Emit from Shape"
+        },
+        "vector2_": {
+          "x": 527,
+          "y": 746,
+          "title": "Vector2"
+        },
+        "vector3_": {
+          "x": 527,
+          "y": 420,
+          "title": "Vector3"
+        }
+      },
+      "ids": {
+        "spawn": "2a406ffa-04d9-b4f5-1081-e73f81dbbecc",
+        "write": "f3e2ee74-cf77-c2d6-eca2-5b5c040232ef",
+        "vector4_": "ec8e7897-0ca3-6e66-c487-92efac9c4e47",
+        "toColor": "e10db281-bd24-b68f-d944-1a14cca7124a",
+        "scalar": "5de090b4-2ffc-dc7f-98ca-e2950cf212be",
+        "emitFromShape": "a59ab2cc-bc35-6e02-51e4-a63e7afa5d26",
+        "vector2_": "65be7cfa-309a-77e6-8527-a50dae9a7200",
+        "vector3_": "7afcf058-604a-7391-efee-f75124b0d5c7"
+      }
+    },
+    "GpuCurl100k/update": {
+      "code": [
+        "update = particle.stageEvent()",
+        "on update {",
+        "  particle.write(position: moved20, velocity: add2, color: toColor)",
+        "}",
+        "particleAttributes = particle.read()",
+        "multiply = multiplyVector3(particleAttributes, (0.65, 0.65, 0.65))",
+        "time = time()",
+        "multiply2 = multiplyVector3((0, 0.3, 0), toVector3)",
+        "toVector3 = scalarToVector3(time)",
+        "multiply3 = multiplyVector3(multiply2, (0.33, 0.33, 0.33))",
+        "add = multiply + multiply3",
+        "curlNoise = curlNoise(position: add, seed: 17, octaves: 3, gain: 0.5)",
+        "multiply4 = multiplyVector3(curlNoise, (1.2, 1.2, 1.2))",
+        "add2 = addVector3(multiply4, (0, 0.3, 0))",
+        "dot = dotVector3(add2, add2)",
+        "multiply5 = 0.44 * dot",
+        "multiply6 = multiply5 * multiply5",
+        "add3 = 0.25 + dot",
+        "clamp = clamp(particleAttributes.age, 0, 1)",
+        "subtract = particleAttributes.life - particleAttributes.age",
+        "clamp2 = clamp(subtract, 0, 1)",
+        "multiply7 = clamp * clamp2",
+        "composeVector4 = vector4(multiply6, multiply5, add3, multiply7)",
+        "toColor = vector4ToColor(composeVector4)",
+        "multiply8 = add2 * toVector3_2",
+        "toVector3_2 = scalarToVector3(particleAttributes.stepDelta)",
+        "add4 = particleAttributes + multiply8",
+        "numberA = particleAttributes.age * 3",
+        "even_sphere = evenDirections(number: numberA, count: 32, shape: 'sphere')",
+        "even_sphere_b = evenDirections(number: numberA, count: numberA, shape: 'sphere')",
+        "even_half = evenDirections(number: numberA, count: 32, shape: 'half')",
+        "even_half_b = evenDirections(number: numberA, count: numberA, shape: 'half')",
+        "even_circle = evenDirections(number: numberA, count: 32, shape: 'circle')",
+        "even_circle_b = evenDirections(number: numberA, count: numberA, shape: 'circle')",
+        "sumA = even_sphere + even_half",
+        "sumB = sumA + even_circle",
+        "sumC = sumB + even_sphere_b",
+        "sumD = sumC + even_half_b",
+        "sumE = sumD + even_circle_b",
+        "remapA = remap(value: numberA, inLower: 0, inUpper: 4, outLower: 1, outUpper: 3)",
+        "remapF = remap(value: numberA, inLower: 4, inUpper: 4, outLower: 1, outUpper: 3)",
+        "remapV = remap(value: sumE, inLower: -1, inUpper: 1, outLower: -2, outUpper: 2)",
+        "remapAF = remapA + remapF",
+        "remapAV = scalarToVector3(remapAF)",
+        "gone = multiplyVector3(remapV, remapAV)",
+        "twoP00 = twoPointTransform(start: gone, end: sumE, width: remapA, lengthAxis: .X, pivot: .Center)",
+        "moved00 = transformPoint(matrix: twoP00, point: (0.1, 0.2, 0.3))",
+        "twoP11 = twoPointTransform(start: moved00, end: sumE, width: remapA, lengthAxis: .Y, pivot: .Start)",
+        "moved11 = transformPoint(matrix: twoP11, point: (0.1, 0.2, 0.3))",
+        "twoP20 = twoPointTransform(start: moved11, end: sumE, width: remapA, lengthAxis: .Z, pivot: .Center)",
+        "moved20 = transformPoint(matrix: twoP20, point: (0.1, 0.2, 0.3))"
+      ],
+      "layout": {
+        "update": {
+          "x": 4888,
+          "y": 0,
+          "title": "Update"
+        },
+        "write": {
+          "x": 5258,
+          "y": 96,
+          "title": "Update output"
+        },
+        "particleAttributes": {
+          "x": 660,
+          "y": 128,
+          "title": "Particle attributes"
+        },
+        "multiply": {
+          "x": 1127,
+          "y": 178,
+          "title": "Multiply"
+        },
+        "time": {
+          "x": 0,
+          "y": 524,
+          "title": "Time"
+        },
+        "multiply2": {
+          "x": 660,
+          "y": 476,
+          "title": "Multiply"
+        },
+        "toVector3": {
+          "x": 330,
+          "y": 524,
+          "title": "To Vector3"
+        },
+        "multiply3": {
+          "x": 1127,
+          "y": 364,
+          "title": "Multiply"
+        },
+        "add": {
+          "x": 1594,
+          "y": 259,
+          "title": "Add"
+        },
+        "curlNoise": {
+          "x": 1964,
+          "y": 259,
+          "title": "CurlNoise"
+        },
+        "multiply4": {
+          "x": 2404,
+          "y": 259,
+          "title": "Multiply"
+        },
+        "add2": {
+          "x": 2871,
+          "y": 259,
+          "title": "Add"
+        },
+        "dot": {
+          "x": 3338,
+          "y": 356,
+          "title": "Dot"
+        },
+        "multiply5": {
+          "x": 3778,
+          "y": 238,
+          "title": "Multiply"
+        },
+        "multiply6": {
+          "x": 4148,
+          "y": 214,
+          "title": "Multiply"
+        },
+        "add3": {
+          "x": 4148,
+          "y": 376,
+          "title": "Add"
+        },
+        "clamp": {
+          "x": 3778,
+          "y": 458,
+          "title": "Clamp"
+        },
+        "subtract": {
+          "x": 3338,
+          "y": 692,
+          "title": "Subtract"
+        },
+        "clamp2": {
+          "x": 3778,
+          "y": 692,
+          "title": "Clamp"
+        },
+        "multiply7": {
+          "x": 4148,
+          "y": 562,
+          "title": "Multiply"
+        },
+        "composeVector4": {
+          "x": 4518,
+          "y": 312,
+          "title": "Compose Vector4"
+        },
+        "toColor": {
+          "x": 4888,
+          "y": 300,
+          "title": "To Color"
+        },
+        "multiply8": {
+          "x": 4518,
+          "y": 150,
+          "title": "Multiply"
+        },
+        "toVector3_2": {
+          "x": 4148,
+          "y": 76,
+          "title": "To Vector3"
+        },
+        "add4": {
+          "x": 4888,
+          "y": 138,
+          "title": "Add"
+        }
+      },
+      "ids": {
+        "update": "c782fc0d-9cb0-45a5-1dee-9b39496e1021",
+        "write": "e2f52f6e-e282-8f8e-0f5a-11e9ea1d92e6",
+        "particleAttributes": "0d3dd8e5-5b9a-fc79-44ee-1bae7408ee8c",
+        "multiply": "4bf52de6-c9f8-bcaa-b02e-5627ca8168d9",
+        "time": "aca4f32f-4587-1aa9-feae-9da2423c2555",
+        "multiply2": "4ad1e03d-240c-1ca9-883b-b16716540243",
+        "toVector3": "16de09d6-6d8c-526f-a56a-c69dbe30a1a2",
+        "multiply3": "8dd84d2c-ed30-82ba-0a16-1db6e53174e4",
+        "add": "fc063202-9291-683b-8446-97cca614273b",
+        "curlNoise": "fed2863b-59c0-7309-16bf-4562ed74f125",
+        "multiply4": "9c3838f5-122c-daf6-d7c1-999f1d29ab8e",
+        "add2": "35873f79-1d0e-a020-1594-b72f2a684db6",
+        "dot": "028b1780-98d8-ed6a-ec23-fc3de2ae9cd3",
+        "multiply5": "981596e1-80b1-3044-6993-da585bf5e40f",
+        "multiply6": "34222fe0-2b79-972e-140a-9f0124acac7e",
+        "add3": "1716deb9-e52c-bef7-9241-1e8db940f3c0",
+        "clamp": "b431071a-71b0-5004-89f5-cb6645a530d6",
+        "subtract": "77e5f666-f19f-ce61-0d47-ccd8ccb9b8ff",
+        "clamp2": "d1501577-146e-e9cd-f105-40c36c6a5672",
+        "multiply7": "23dd5d69-fafb-989c-f3db-3e53b7cb3755",
+        "composeVector4": "8ca622c9-7a0b-653c-4fd8-956286524545",
+        "toColor": "de2cd6bb-9f35-a5c9-cead-412775ce346a",
+        "multiply8": "f87cd2ff-e9b5-2f35-2501-fb2171a54613",
+        "toVector3_2": "b23baeee-3eca-8ea4-8286-13835e867702",
+        "add4": "d2caa43a-44f0-01cb-13d3-4eb9b6174b49"
+      }
+    },
+    "attributeGraph": {
+      "code": [
+        "`Procedural Model` = model(pointSetName: 'GpuCurl100k sphere')"
+      ],
+      "layout": {
+        "Procedural Model": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      "ids": {
+        "Procedural Model": "d0f1ecda-b7e0-47c5-bab0-8ad180d9f046"
+      }
+    },
+    "attributeGraph/Procedural Model": {
+      "code": [
+        "geometryShape = geometry.shape(shape: 'Sphere', segmentsU: 32, segmentsV: 16, size: (3, 3, 3), innerRadius: 0.6, sweepDegrees: 360, turns: 2, tubeRadius: 0.1, capped: true, pivotMode: 'Center', pivot: (0, 0, 0), pivotVertex: 0)",
+        "geometry.result(geometry: geometryShape)"
+      ],
+      "layout": {
+        "geometryShape": {
+          "x": 0,
+          "y": 0,
+          "title": "Geometry Shape"
+        },
+        "result": {
+          "x": 462,
+          "y": 0,
+          "title": "Geometry Result"
+        }
+      },
+      "ids": {
+        "geometryShape": "efaac569-105c-0b97-562b-27dc3855fe79",
+        "result": "6ffa1b08-bc4f-caa0-6eea-6fc30ddeaac9"
+      }
+    }
+  },
+  "dependencies": {
+    "ToolVersion": "0.0.0-dev",
+    "ProjectFormatVersion": 1,
+    "PackageFormatVersion": 1,
+    "CustomNodes": [],
+    "Groups": [],
+    "EngineAssets": []
+  },
+  "history": {
+    "RootId": "9f6a72f1-b5b1-4cc6-8ae4-f9d20d42a8f3",
+    "CurrentNodeId": "9f6a72f1-b5b1-4cc6-8ae4-f9d20d42a8f3",
+    "TimelineRevisionId": "51ccc815-f4ef-41eb-a92a-e5c1361b22e5",
+    "NextBranchNumber": 1,
+    "Entries": [
+      {
+        "Id": "9f6a72f1-b5b1-4cc6-8ae4-f9d20d42a8f3",
+        "Description": "Start",
+        "BranchName": "Main"
+      }
+    ],
+    "Archives": []
+  }
+}

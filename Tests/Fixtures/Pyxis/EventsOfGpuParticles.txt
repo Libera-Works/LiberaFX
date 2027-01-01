@@ -1,0 +1,702 @@
+Picture Glint material: 24 instructions
+  v0 = PictureUv Float4                                                 ; (picture)
+  v1 = Constant Float4 (1, 1, 1, 1)                                     ; Glint material/imageConstant3, also Glint material/imageInvert, Glint material/imageInvert2
+  v2 = Constant Float4 (0.5, 0.5, 2, 0)                                 ; Glint material/imageRadial, also Glint material/imageRadial2
+  v3 = Radial Float4 v0, v2                                             ; Glint material/imageRadial
+  v4 = Subtract Float4 v1, v3                                           ; Glint material/imageInvert
+  v5 = Constant Float4 (14, 14, 14, 14)                                 ; Glint material/imagePower
+  v6 = PowerPositive Float4 v4, v5                                      ; Glint material/imagePower
+  v7 = Constant Float4 (3, 3, 3, 3)                                     ; Glint material/imagePower2, also Glint material/imagePower3
+  v8 = PowerPositive Float4 v4, v7                                      ; Glint material/imagePower2
+  v9 = Constant Float4 (0.05, 0.05, 0.05, 0.05)                         ; Glint material/imageConstant
+  v10 = Multiply Float4 v8, v9                                          ; Glint material/imageMultiply
+  v11 = Add Float4 v6, v10                                              ; Glint material/imageAdd
+  v12 = Constant Float4 (1, 26, 0, 0)                                   ; Glint material/imageTransformUV
+  v13 = Constant Float4 (0, 0.5, 0.5, 0)                                ; Glint material/imageTransformUV
+  v14 = TransformUv Float4 v0, v12, v13                                 ; Glint material/imageTransformUV
+  v15 = Radial Float4 v14, v2                                           ; Glint material/imageRadial2
+  v16 = Subtract Float4 v1, v15                                         ; Glint material/imageInvert2
+  v17 = PowerPositive Float4 v16, v7                                    ; Glint material/imagePower3
+  v18 = Constant Float4 (0.6, 0.6, 0.6, 0.6)                            ; Glint material/imageConstant2
+  v19 = Multiply Float4 v17, v18                                        ; Glint material/imageMultiply2
+  v20 = Add Float4 v11, v19                                             ; Glint material/imageAdd2
+  v21 = Saturate Float4 v20                                             ; Glint material/imageSaturate
+  v22 = AlphaMask Float4 v1, v21                                        ; Glint material/imageAlphaMask
+  PictureResult v22                                                     ; (picture)
+
+Picture Star material: 31 instructions
+  v0 = PictureUv Float4                                                 ; (picture)
+  v1 = Constant Float4 (1, 0.5, 0.13, 1)                                ; Star material/lineColor
+  v2 = Constant Float4 (0.5, 0.5, 2, 0)                                 ; Star material/distanceFromTheMiddle, also Star material/distanceInTheFlatShape
+  v3 = Radial Float4 v0, v2                                             ; Star material/distanceFromTheMiddle
+  v4 = CurveLut Float4 table [(0, 130816, 1.1920929E-07, 0) (512, 0, 0, 0) links 1] v3 ; Star material/softCourse
+  v5 = Particle Float4 variant 1                                        ; Star material/particleColor, also Star material/colorOfTheStar
+  v6 = Constant Float4 (3, 3, 3, 3)                                     ; Star material/alpha, also Star material/heatOfTheStar
+  v7 = Swizzle Float4 v5, v6                                            ; Star material/alpha, also Star material/heatOfTheStar
+  v8 = CurveLut Float4 table [(0, 130816, 5.9604645E-08, 0.4) (512, 0, 0, 0) links 1] v7 ; Star material/widthOverTheHeat
+  v9 = Multiply Float4 v4, v8                                           ; Star material/narrowerAsItCools
+  v10 = CurveLut Float4 table [(0, 130816, 1.1920929E-07, 0) (512, 0, 0, 0) links 1] v9 ; Star material/glow
+  v11 = Multiply Float4 v1, v10                                         ; Star material/coloredGlow
+  v12 = CurveLut Float4 table [(0, 130816, 4.7683716E-07, 0) (512, 0, 0, 0) links 1] v9 ; Star material/whiteCore
+  v13 = Add Float4 v11, v12                                             ; Star material/glowAndWhiteCore
+  v14 = ColorRamp Float4 table [(6, 0, 0, 0) (0, 0.08, 0.2, 0.4) (0.7, 1, 0, 0) (0, 0, 0, 1) and 5 rows] v7 ; Star material/coolingDown
+  v15 = Multiply Float4 v13, v14                                        ; Star material/lightThatCools
+  v16 = Multiply Float4 v15, v5                                         ; Star material/dimmedByTheRibbon
+  v17 = Constant Float4 (1, 39, 0, 0)                                   ; Star material/veryFlat
+  v18 = Constant Float4 (0, 0.5, 0.5, 0)                                ; Star material/veryFlat
+  v19 = TransformUv Float4 v0, v17, v18                                 ; Star material/veryFlat
+  v20 = Radial Float4 v19, v2                                           ; Star material/distanceInTheFlatShape
+  v21 = Constant Float4 (1, 1, 1, 1)                                    ; Star material/brightInTheMiddle
+  v22 = Subtract Float4 v21, v20                                        ; Star material/brightInTheMiddle
+  v23 = Constant Float4 (4.5, 4.5, 4.5, 4.5)                            ; Star material/thin
+  v24 = PowerPositive Float4 v22, v23                                   ; Star material/thin
+  v25 = Constant Float4 (4.2, 2.2, 0.6, 0)                              ; Star material/colorOfTheGlint
+  v26 = Multiply Float4 v24, v25                                        ; Star material/glint
+  v27 = Multiply Float4 v26, v7                                         ; Star material/glintFades
+  v28 = Add Float4 v16, v27                                             ; Star material/starAndGlint
+  v29 = OutputChannels Float4 table [(0, 1, 2, -1) (0, 0, 0, 1)] v28, v28, v28 ; (89e9b18d)
+  PictureResult v29                                                     ; (picture)
+
+Picture Soft glow material: 9 instructions
+  v0 = PictureUv Float4                                                 ; (picture)
+  v1 = Constant Float4 (1, 1, 1, 1)                                     ; Soft glow material/imageConstant, also Soft glow material/imageInvert
+  v2 = Constant Float4 (0.5, 0.5, 2, 0)                                 ; Soft glow material/imageRadial
+  v3 = Radial Float4 v0, v2                                             ; Soft glow material/imageRadial
+  v4 = Subtract Float4 v1, v3                                           ; Soft glow material/imageInvert
+  v5 = Constant Float4 (3.6, 3.6, 3.6, 3.6)                             ; Soft glow material/imagePower
+  v6 = PowerPositive Float4 v4, v5                                      ; Soft glow material/imagePower
+  v7 = AlphaMask Float4 v1, v6                                          ; Soft glow material/imageAlphaMask
+  PictureResult v7                                                      ; (picture)
+
+Picture Trail material: 19 instructions
+  v0 = PictureUv Float4                                                 ; (picture)
+  v1 = Constant Float4 (1, 0.5, 0.13, 1)                                ; Trail material/lineColor
+  v2 = Constant Float4 (0, 1, 0, 0)                                     ; Trail material/acrossTheLine
+  v3 = Linear Float4 v0, v2                                             ; Trail material/acrossTheLine
+  v4 = CurveLut Float4 table [(0, 130816, 5.9604645E-08, 0) (512, 0, 0, 0) links 1] v3 ; Trail material/softCourse
+  v5 = Particle Float4 variant 1                                        ; Trail material/particleColor
+  v6 = Constant Float4 (3, 3, 3, 3)                                     ; Trail material/alpha
+  v7 = Swizzle Float4 v5, v6                                            ; Trail material/alpha
+  v8 = CurveLut Float4 table [(0, 130816, 5.9604645E-08, 0.4) (512, 0, 0, 0) links 1] v7 ; Trail material/widthOverTheHeat
+  v9 = Multiply Float4 v4, v8                                           ; Trail material/narrowerAsItCools
+  v10 = CurveLut Float4 table [(0, 130816, 1.1920929E-07, 0) (512, 0, 0, 0) links 1] v9 ; Trail material/glow
+  v11 = Multiply Float4 v1, v10                                         ; Trail material/coloredGlow
+  v12 = CurveLut Float4 table [(0, 130816, 4.7683716E-07, 0) (512, 0, 0, 0) links 1] v9 ; Trail material/whiteCore
+  v13 = Add Float4 v11, v12                                             ; Trail material/glowAndWhiteCore
+  v14 = ColorRamp Float4 table [(6, 0, 0, 0) (0, 0.08, 0.2, 0.4) (0.7, 1, 0, 0) (0, 0, 0, 1) and 5 rows] v7 ; Trail material/coolingDown
+  v15 = Multiply Float4 v13, v14                                        ; Trail material/lightThatCools
+  v16 = Multiply Float4 v15, v5                                         ; Trail material/dimmedByTheRibbon
+  v17 = OutputChannels Float4 table [(0, 1, 2, -1) (0, 0, 0, 1)] v16, v16, v16 ; (89e9b18d)
+  PictureResult v17                                                     ; (picture)
+
+CPU Glitter/emission: 89 instructions
+  v0 = Parameter Float 0.4                                              ; Rockets/emission/emitterRate
+  v1 = CallParameter Float EmitterRate v0                               ; Rockets/emission/emitterRate
+  v2 = Parameter Float 1                                                ; (65829e72)
+  v3 = Move Float v2                                                    ; (65829e72)
+  v4 = Parameter Float 0                                                ; Flash/emission/emitterRate
+  v5 = CallParameter Float EmitterRate v4                               ; Flash/emission/emitterRate
+  v6 = Parameter Float 0                                                ; (7f503180)
+  v7 = Parameter Float 3                                                ; (7f503180)
+  v8 = Multiply Float v6, v7                                            ; (7f503180)
+  v9 = Parameter Float 1                                                ; (fa6eef83)
+  v10 = Move Float v9                                                   ; (fa6eef83)
+  v11 = Parameter Float 0                                               ; Stars/emission/emitterRate
+  v12 = CallParameter Float EmitterRate v11                             ; Stars/emission/emitterRate
+  v13 = Parameter Float 0                                               ; Stars/emission/_96PerEvent
+  v14 = Parameter Float 96                                              ; Stars/emission/_96PerEvent
+  v15 = Multiply Float v13, v14                                         ; Stars/emission/_96PerEvent
+  v16 = Parameter Float 1                                               ; (2dc0c294)
+  v17 = Move Float v16                                                  ; (2dc0c294)
+  v18 = Parameter Float 0                                               ; Glitter/emission/emitterRate
+  v19 = CallParameter Float EmitterRate v18                             ; Glitter/emission/emitterRate
+  v20 = Parameter Float 0                                               ; Glitter/emission/_1PerEvent
+  v21 = Parameter Float 1                                               ; Glitter/emission/_1PerEvent
+  v22 = Multiply Float v20, v21                                         ; Glitter/emission/_1PerEvent
+  v23 = Parameter Float 1                                               ; (a9e5e05f)
+  v24 = Move Float v23                                                  ; (a9e5e05f)
+  v25 = Parameter Float4 (1, 0, 0, 0)                                   ; (28dbc56f)
+  v26 = Move Float4 v25                                                 ; (28dbc56f)
+  v27 = Parameter Float4 (0, 1, 0, 0)                                   ; (3a3967c4)
+  v28 = Move Float4 v27                                                 ; (3a3967c4)
+  v29 = Parameter Float4 (0, 0, 1, 0)                                   ; (4f7a6b1a)
+  v30 = Move Float4 v29                                                 ; (4f7a6b1a)
+  v31 = Parameter Float4 (0, 0, 0, 1)                                   ; (3382605f)
+  v32 = Move Float4 v31                                                 ; (3382605f)
+  v33 = CallSignal 989fa5b5-485f-4e75-8542-9c5500000001                 ; (4b09adfe)
+  v34 = MatrixCompose Matrix3x4 v26, v28, v30                           ; ownerMatrix
+  v35 = CallSignal 989fa5b5-485f-4e75-8542-9c5500000001                 ; (9e40f016)
+  v36 = Parameter Float4 (0, 0, 0, 1)                                   ; (97f79f4b)
+  v37 = Parameter Float4 (0, 0, 0, 1)                                   ; (b46c9947)
+  v38 = Parameter Float4 (0, 0, 0, 1)                                   ; (21444354)
+  v39 = Parameter Float4 (0, 0, 0, 1)                                   ; (6895a3d8)
+  v40 = CallSignal 989fa5b5-485f-4e75-8542-9c5500000001                 ; Rockets/emission/emissionStart
+  v41 = CallSignal 989fa5b5-485f-4e75-8542-9c5500000001                 ; (b14a86a1)
+  v42 = Move Float4 v34                                                 ; (f6778d14)
+  v43 = Move Float4 v34[4]                                              ; (c148e5c3)
+  v44 = Move Float4 v34[8]                                              ; (24ef4242)
+  v45 = Move Float4 v36                                                 ; (953918e2)
+  v46 = Move Float4 v34                                                 ; (347791a9)
+  v47 = Move Float4 v34[4]                                              ; (f8311de3)
+  v48 = Move Float4 v34[8]                                              ; (0cb8e53d)
+  v49 = Move Float4 v37                                                 ; (477cbd4b)
+  v50 = Move Float4 v34                                                 ; (dd479923)
+  v51 = Move Float4 v34[4]                                              ; (d6fc0cc5)
+  v52 = Move Float4 v34[8]                                              ; (6a4ab3f0)
+  v53 = Move Float4 v38                                                 ; (4618e627)
+  v54 = Move Float4 v34                                                 ; (e7539f4a)
+  v55 = Move Float4 v34[4]                                              ; (110fbee5)
+  v56 = Move Float4 v34[8]                                              ; (24d4a54f)
+  v57 = Move Float4 v39                                                 ; (3f25a555)
+  v58 = Parameter Float 0.1                                             ; (bf628c77)
+  v59 = CallSignal Delay v58                                            ; (bf628c77)
+  v60 = CallSignal 989fa5b5-485f-4e75-8542-9c5500000001                 ; Flash/emission/emissionStart
+  v61 = CallSignal 989fa5b5-485f-4e75-8542-9c5500000001                 ; (463fb70e)
+  v62 = CallSignal 989fa5b5-485f-4e75-8542-9c5500000001                 ; (3db89eae)
+  v63 = Parameter Float 0                                               ; Flash/emission/initialBurst
+  v64 = Logical Float EmissionBurst v63                                 ; Flash/emission/initialBurst
+  v65 = CallSignal 989fa5b5-485f-4e75-8542-9c5500000001                 ; Stars/emission/emissionStart
+  v66 = CallSignal 989fa5b5-485f-4e75-8542-9c5500000001                 ; Glitter/emission/emissionStart
+  v67 = CallSignal 989fa5b5-485f-4e75-8542-9c5500000001                 ; (d01de4f8)
+  v68 = Parameter Float 0.5                                             ; (5d5525e5)
+  v69 = CallSignal Delay v68                                            ; (5d5525e5)
+  v70 = Add Float v5, v64                                               ; Flash/emission/add
+  v71 = Parameter Float 0                                               ; Stars/emission/initialBurst
+  v72 = Logical Float EmissionBurst v71                                 ; Stars/emission/initialBurst
+  v73 = Parameter Float 0                                               ; Glitter/emission/initialBurst
+  v74 = Logical Float EmissionBurst v73                                 ; Glitter/emission/initialBurst
+  v75 = Parameter Float 0.25                                            ; (350c5b0b)
+  v76 = CallSignal Delay v75                                            ; (350c5b0b)
+  v77 = Add Float v70, v8                                               ; Flash/emission/requestedTotal
+  v78 = Add Float v12, v72                                              ; Stars/emission/add
+  v79 = Add Float v19, v74                                              ; Glitter/emission/add
+  v80 = Parameter Float 1                                               ; Rockets/emission/initialBurst
+  v81 = Logical Float EmissionBurst v80                                 ; Rockets/emission/initialBurst
+  v82 = Move Float v77                                                  ; Flash/emission/Spawn requests
+  v83 = Add Float v78, v15                                              ; Stars/emission/requestedTotal
+  v84 = Add Float v79, v22                                              ; Glitter/emission/requestedTotal
+  v85 = Add Float v1, v81                                               ; Rockets/emission/add
+  v86 = Move Float v83                                                  ; Stars/emission/Spawn requests
+  v87 = Move Float v84                                                  ; Glitter/emission/Spawn requests
+  v88 = Move Float v85                                                  ; Rockets/emission/Spawn requests
+
+GPU Render Stars/gpuRibbonRenderer: 24 instructions
+  # ReadsAttribute: Age, Color, Lifetime, Position, Size
+  v0 = Constant Float 0                                                 ; (ef420118), also (16066a1a), (4bbf8051), (ad81037f), Stars/gpuRibbonRenderer/_1NormalizedAge, Stars/gpuRibbonRenderer/fadeInBelowTheGlow
+  v1 = ReadAttribute Float3 Position                                    ; (6f4282b3)
+  v2 = ReadAttribute Float2 Size                                        ; (e5259d68)
+  v3 = ReadAttribute Float Age                                          ; (38776858), also (b7b5f32b)
+  v4 = ReadAttribute Float Lifetime                                     ; (38776858)
+  v5 = Divide Float v3, v4                                              ; (38776858)
+  v6 = ReadAttribute Float4 Color                                       ; (9c7dccab)
+  v7 = Constant Float3 (0, 0, 0)                                        ; (13e3de16)
+  v8 = Constant Float 1                                                 ; Stars/gpuRibbonRenderer/_1NormalizedAge
+  v9 = Lerp Float v8, v0, v5                                            ; Stars/gpuRibbonRenderer/_1NormalizedAge
+  v10 = Constant Float 0.09                                             ; Stars/gpuRibbonRenderer/fadeInBelowTheGlow
+  v11 = Smoothstep Float v0, v10, v3                                    ; Stars/gpuRibbonRenderer/fadeInBelowTheGlow
+  v12 = Compose Float4 v9, v9, v9, v9                                   ; Stars/gpuRibbonRenderer/fade4
+  v13 = Compose Float4 v11, v11, v11, v11                               ; Stars/gpuRibbonRenderer/fadeIn4
+  v14 = Multiply Float4 v6, v12                                         ; Stars/gpuRibbonRenderer/alphaAlongTheTrail
+  v15 = Constant Float4 (1, 1, 1, 0)                                    ; Stars/gpuRibbonRenderer/notTheAlpha
+  v16 = Multiply Float4 v13, v15                                        ; Stars/gpuRibbonRenderer/notTheAlpha
+  v17 = Constant Float4 (0, 0, 0, 1)                                    ; Stars/gpuRibbonRenderer/onlyTheAlpha
+  v18 = Multiply Float4 v14, v17                                        ; Stars/gpuRibbonRenderer/onlyTheAlpha
+  v19 = Add Float4 v18, v16                                             ; Stars/gpuRibbonRenderer/whiteTheMaterialHasTheColor
+  WriteAttribute output:9 v7                                            ; (13e3de16)
+  WriteAttribute output:0 v1                                            ; (c9126aeb)
+  WriteAttribute output:3 v2                                            ; (8979fcbb)
+  WriteAttribute output:5 v19                                           ; (6a345711)
+
+GPU Spawn spawn: 48 instructions
+  # ReadsAttribute: Seed
+  # WritesAttribute: Color, Lifetime, Position, Size, Velocity
+  # Uniform: emitterRow0, emitterRow1, emitterRow2
+  v0 = Constant Float4 (5, 3.4, 1.2, 1)                                 ; (spawn00000)
+  v1 = Constant Float 0.9                                               ; (spawn00001)
+  v2 = Constant Float2 (3.2, 3.2)                                       ; (spawn00002)
+  v3 = ReadAttribute UInt Seed                                          ; (spawn00003)
+  v4 = Constant UInt 1                                                  ; (spawn00005)
+  v5 = Add UInt v3, v4                                                  ; (spawn00006)
+  v6 = Constant UInt 2                                                  ; (spawn00007)
+  v7 = Add UInt v3, v6                                                  ; (spawn00008)
+  v8 = Constant UInt 3                                                  ; (spawn00009)
+  v9 = Add UInt v3, v8                                                  ; (spawn00010)
+  v10 = Constant UInt 4                                                 ; (spawn00011)
+  v11 = Add UInt v3, v10                                                ; (spawn00012)
+  v12 = Constant UInt 0                                                 ; (spawn00013)
+  v13 = Random Float v5, v12                                            ; (spawn00014)
+  v14 = Random Float v7, v12                                            ; (spawn00015)
+  v15 = Random Float v9, v12                                            ; (spawn00016)
+  v16 = Random Float v11, v12                                           ; (spawn00017)
+  v17 = Constant Float 10                                               ; (spawn00018)
+  v18 = Multiply Float v13, v17                                         ; (spawn00019)
+  v19 = Constant Float 4                                                ; (spawn00020)
+  v20 = Multiply Float v14, v19                                         ; (spawn00021)
+  v21 = Constant Float 3                                                ; (spawn00022)
+  v22 = Multiply Float v15, v21                                         ; (spawn00023)
+  v23 = Multiply Float v16, v21                                         ; (spawn00024)
+  v24 = Constant Float 5                                                ; (spawn00025)
+  v25 = Subtract Float v18, v24                                         ; (spawn00026)
+  v26 = Constant Float 2                                                ; (spawn00027)
+  v27 = Subtract Float v20, v26                                         ; (spawn00028)
+  v28 = Constant Float 1.5                                              ; (spawn00029)
+  v29 = Subtract Float v22, v28                                         ; (spawn00030)
+  v30 = Constant Float 19                                               ; (spawn00031)
+  v31 = Add Float v30, v23                                              ; (spawn00032)
+  v32 = Constant Float 0                                                ; (spawn00033)
+  v33 = Compose Float3 v29, v31, v32                                    ; (spawn00037)
+  v34 = Constant Float 1                                                ; (spawn00038)
+  v35 = Compose Float4 v25, v32, v27, v34                               ; (spawn00039)
+  v36 = ReadUniform Float4 emitterRow0                                  ; (spawn_emitterRow0)
+  v37 = Dot Float v36, v35                                              ; (spawn00040)
+  v38 = ReadUniform Float4 emitterRow1                                  ; (spawn_emitterRow1)
+  v39 = Dot Float v38, v35                                              ; (spawn00041)
+  v40 = ReadUniform Float4 emitterRow2                                  ; (spawn_emitterRow2)
+  v41 = Dot Float v40, v35                                              ; (spawn00042)
+  v42 = Compose Float3 v37, v39, v41                                    ; (spawn00045)
+  WriteAttribute Color v0                                               ; (w2)
+  WriteAttribute Lifetime v1                                            ; (w4)
+  WriteAttribute Position v42                                           ; (w0)
+  WriteAttribute Size v2                                                ; (w3)
+  WriteAttribute Velocity v33                                           ; (w1)
+
+GPU Update update: 11 instructions
+  # ReadsAttribute: Position, Velocity
+  # WritesAttribute: Position, Velocity
+  # Uniform: deltaTime
+  v0 = ReadUniform Float deltaTime                                      ; (update00000)
+  v1 = ReadAttribute Float3 Velocity                                    ; (update00001)
+  v2 = ReadAttribute Float3 Position                                    ; (update00002)
+  v3 = Compose Float3 v0, v0, v0                                        ; (update00003)
+  v4 = Constant Float3 (0, -21, 0)                                      ; (update00004)
+  v5 = Multiply Float3 v4, v3                                           ; (update00005)
+  v6 = Add Float3 v1, v5                                                ; (update00006)
+  v7 = Multiply Float3 v6, v3                                           ; (update00007)
+  v8 = Add Float3 v2, v7                                                ; (update00008)
+  WriteAttribute Position v8                                            ; (w0)
+  WriteAttribute Velocity v6                                            ; (w1)
+
+GPU Render Rockets/gpuSpriteRenderer: 38 instructions
+  # ReadsAttribute: Color, Position, Rotation, Size
+  # Uniform: drawRow0, drawRow1, drawRow2, sizeScale, viewRow0, viewRow1, viewRow2
+  v0 = ReadUniform Float4 viewRow0                                      ; (4bc4b90d)
+  v1 = ReadUniform Float4 viewRow1                                      ; (565203bd)
+  v2 = ReadUniform Float4 viewRow2                                      ; (3cc82030)
+  v3 = Constant Float 0                                                 ; (7de537e4), also (96c13595), (c209e5a0), (6eafeaf5)
+  v4 = ReadAttribute Float3 Position                                    ; (8aa48dd5)
+  v5 = Constant Float 1                                                 ; (8aa48dd5)
+  v6 = Compose Float4 v4.x, v4.y, v4.z, v5                              ; (8aa48dd5)
+  v7 = ReadUniform Float4 drawRow0                                      ; (8aa48dd5)
+  v8 = Dot Float v7, v6                                                 ; (8aa48dd5)
+  v9 = ReadUniform Float4 drawRow1                                      ; (8aa48dd5)
+  v10 = Dot Float v9, v6                                                ; (8aa48dd5)
+  v11 = ReadUniform Float4 drawRow2                                     ; (8aa48dd5)
+  v12 = Dot Float v11, v6                                               ; (8aa48dd5)
+  v13 = Compose Float3 v8, v10, v12                                     ; (8aa48dd5)
+  v14 = ReadAttribute Float2 Size                                       ; (3dfbd678)
+  v15 = ReadUniform Float sizeScale                                     ; (3dfbd678)
+  v16 = Multiply Float2 v14, v15                                        ; (3dfbd678)
+  v17 = ReadAttribute Float4 Color                                      ; (b7928452)
+  v18 = ReadAttribute Float Rotation                                    ; (62da2871)
+  v19 = Cos Float v18                                                   ; (4dec8a3b)
+  v20 = Sin Float v18                                                   ; (2f4f9845)
+  v21 = Compose Float4 v0.x, v1.x, v2.x, v3                             ; (c43dc414)
+  v22 = Compose Float4 v0.y, v1.y, v2.y, v3                             ; (fb572617)
+  v23 = Compose Float3 v19, v19, v19                                    ; (1f5b99ea)
+  v24 = Compose Float3 v20, v20, v20                                    ; (8a266948)
+  v25 = Compose Float3 v21.x, v21.y, v21.z                              ; (37230bc4)
+  v26 = Compose Float3 v22.x, v22.y, v22.z                              ; (9fdf1907)
+  v27 = Multiply Float3 v25, v23                                        ; (37e1114d)
+  v28 = Multiply Float3 v25, v24                                        ; (e3df1280)
+  v29 = Multiply Float3 v26, v24                                        ; (f8480e87)
+  v30 = Multiply Float3 v26, v23                                        ; (f66d8ff7)
+  v31 = Add Float3 v27, v29                                             ; (c6d02576)
+  v32 = Subtract Float3 v30, v28                                        ; (150cccb8)
+  WriteAttribute output:0 v13                                           ; (cca0a242)
+  WriteAttribute output:9 v16                                           ; (1aabc50c)
+  WriteAttribute output:11 v17                                          ; (41be87a1)
+  WriteAttribute output:3 v31                                           ; (b9b93183)
+  WriteAttribute output:6 v32                                           ; (f69b72f4)
+
+GPU Spawn spawn: 40 instructions
+  # WritesAttribute: Color, Lifetime, Position, Size, Velocity
+  # Uniform: emitterRow0, emitterRow1, emitterRow2, spawnIndex
+  # PointSet: Burst
+  v0 = Constant Float4 (3, 1.7, 0.5, 1)                                 ; (spawn00000)
+  v1 = Constant Float 0.75                                              ; (spawn00001)
+  v2 = Constant Float2 (11, 11)                                         ; (spawn00003)
+  v3 = Constant Float3 (0, 0, 0)                                        ; (spawn00004)
+  v4 = ReadUniform Float spawnIndex                                     ; (spawn00005)
+  v5 = Constant Float 0.5                                               ; (spawn00006)
+  v6 = Add Float v4, v5                                                 ; (spawn00007)
+  v7 = Constant Float 3                                                 ; (spawn00008)
+  v8 = Divide Float v6, v7                                              ; (spawn00009)
+  v9 = Constant Float 1                                                 ; (spawn00010)
+  v10 = Divide Float v8, v9                                             ; (spawn00011)
+  v11 = Floor Float v10                                                 ; (spawn00012)
+  v12 = Multiply Float v11, v9                                          ; (spawn00013)
+  v13 = PointSetCount Float                                             ; (spawn00014)
+  v14 = Constant Float 0                                                ; (spawn00015)
+  v15 = Add Float v13, v14                                              ; (spawn00016)
+  v16 = Subtract Float v15, v9                                          ; (spawn00017)
+  v17 = Min Float v12, v16                                              ; (spawn00018)
+  v18 = PointSetSample Float4 v17                                       ; (spawn00019)
+  v19 = Multiply Float v12, v7                                          ; (spawn00020)
+  v20 = PointSetRead Float3 v18                                         ; (spawn00021)
+  v21 = Subtract Float v4, v19                                          ; (spawn00022)
+  v22 = Compose Float4 v20.x, v20.y, v20.z, v9                          ; (spawn00026)
+  v23 = Add Float v1, v21                                               ; (spawn00027)
+  v24 = Constant Float 2                                                ; (spawn00028)
+  v25 = Divide Float v21, v24                                           ; (spawn00029)
+  v26 = Compose Float3 v25, v25, v25                                    ; (spawn00034)
+  v27 = Add Float3 v3, v26                                              ; (spawn00036)
+  v28 = ReadUniform Float4 emitterRow0                                  ; (spawn_emitterRow0)
+  v29 = Dot Float v28, v22                                              ; (spawn00030)
+  v30 = ReadUniform Float4 emitterRow1                                  ; (spawn_emitterRow1)
+  v31 = Dot Float v30, v22                                              ; (spawn00031)
+  v32 = ReadUniform Float4 emitterRow2                                  ; (spawn_emitterRow2)
+  v33 = Dot Float v32, v22                                              ; (spawn00032)
+  v34 = Compose Float3 v29, v31, v33                                    ; (spawn00037)
+  WriteAttribute Color v0                                               ; (w2)
+  WriteAttribute Lifetime v23                                           ; (w4)
+  WriteAttribute Position v34                                           ; (w0)
+  WriteAttribute Size v2                                                ; (w3)
+  WriteAttribute Velocity v27                                           ; (w1)
+
+GPU Update update: 11 instructions
+  # ReadsAttribute: Age, Color, Lifetime
+  # WritesAttribute: Color
+  v0 = ReadAttribute Float4 Color                                       ; (update00000)
+  v1 = ReadAttribute Float Age                                          ; (update00001)
+  v2 = ReadAttribute Float Lifetime                                     ; (update00002)
+  v3 = Divide Float v1, v2                                              ; (update00003)
+  v4 = Constant Float 1                                                 ; (update00008)
+  v5 = Subtract Float v4, v3                                            ; (update00009)
+  v6 = Saturate Float v5                                                ; (update00010)
+  v7 = Constant Float 5                                                 ; (update00011)
+  v8 = FPow Float v6, v7                                                ; (update00012)
+  v9 = Compose Float4 v0.x, v0.y, v0.z, v8                              ; (update00013)
+  WriteAttribute Color v9                                               ; (w0)
+
+GPU Render Flash/gpuSpriteRenderer: 38 instructions
+  # ReadsAttribute: Color, Position, Rotation, Size
+  # Uniform: drawRow0, drawRow1, drawRow2, sizeScale, viewRow0, viewRow1, viewRow2
+  v0 = ReadUniform Float4 viewRow0                                      ; (d89608d5)
+  v1 = ReadUniform Float4 viewRow1                                      ; (2c26718c)
+  v2 = ReadUniform Float4 viewRow2                                      ; (efcf8e44)
+  v3 = Constant Float 0                                                 ; (a3d5f422), also (4b05791a), (696ad320), (e0415e96)
+  v4 = ReadAttribute Float3 Position                                    ; (4d859346)
+  v5 = Constant Float 1                                                 ; (4d859346)
+  v6 = Compose Float4 v4.x, v4.y, v4.z, v5                              ; (4d859346)
+  v7 = ReadUniform Float4 drawRow0                                      ; (4d859346)
+  v8 = Dot Float v7, v6                                                 ; (4d859346)
+  v9 = ReadUniform Float4 drawRow1                                      ; (4d859346)
+  v10 = Dot Float v9, v6                                                ; (4d859346)
+  v11 = ReadUniform Float4 drawRow2                                     ; (4d859346)
+  v12 = Dot Float v11, v6                                               ; (4d859346)
+  v13 = Compose Float3 v8, v10, v12                                     ; (4d859346)
+  v14 = ReadAttribute Float2 Size                                       ; (502f0ab9)
+  v15 = ReadUniform Float sizeScale                                     ; (502f0ab9)
+  v16 = Multiply Float2 v14, v15                                        ; (502f0ab9)
+  v17 = ReadAttribute Float4 Color                                      ; (20441867)
+  v18 = ReadAttribute Float Rotation                                    ; (a0736ae5)
+  v19 = Cos Float v18                                                   ; (51b4dd73)
+  v20 = Sin Float v18                                                   ; (1abfabbf)
+  v21 = Compose Float4 v0.x, v1.x, v2.x, v3                             ; (cf45d6da)
+  v22 = Compose Float4 v0.y, v1.y, v2.y, v3                             ; (9607ec6b)
+  v23 = Compose Float3 v19, v19, v19                                    ; (4aac0dc9)
+  v24 = Compose Float3 v20, v20, v20                                    ; (1484d31c)
+  v25 = Compose Float3 v21.x, v21.y, v21.z                              ; (804607be)
+  v26 = Compose Float3 v22.x, v22.y, v22.z                              ; (adf8cc53)
+  v27 = Multiply Float3 v25, v23                                        ; (12a8acc1)
+  v28 = Multiply Float3 v25, v24                                        ; (eb61039e)
+  v29 = Multiply Float3 v26, v24                                        ; (bb535cea)
+  v30 = Multiply Float3 v26, v23                                        ; (0684e8a1)
+  v31 = Add Float3 v27, v29                                             ; (52c93056)
+  v32 = Subtract Float3 v30, v28                                        ; (afa2e6f4)
+  WriteAttribute output:0 v13                                           ; (10195ab0)
+  WriteAttribute output:9 v16                                           ; (a12647bc)
+  WriteAttribute output:11 v17                                          ; (14d40c3d)
+  WriteAttribute output:3 v31                                           ; (dac47a04)
+  WriteAttribute output:6 v32                                           ; (2ac06219)
+
+GPU Spawn spawn: 62 instructions
+  # ReadsAttribute: Seed
+  # WritesAttribute: Color, Lifetime, Position, Size, Twinkle, Velocity
+  # Uniform: emitterRow0, emitterRow1, emitterRow2, spawnIndex
+  # PointSet: Burst
+  v0 = Constant Float4 (1, 1, 1, 1)                                     ; (spawn00000)
+  v1 = Constant Float2 (0.45, 0.45)                                     ; (spawn00001)
+  v2 = ReadUniform Float spawnIndex                                     ; (spawn00002)
+  v3 = ReadAttribute UInt Seed                                          ; (spawn00004)
+  v4 = Constant Float 96                                                ; (spawn00005)
+  v5 = Divide Float v2, v4                                              ; (spawn00006)
+  v6 = Constant UInt 1                                                  ; (spawn00007)
+  v7 = Add UInt v3, v6                                                  ; (spawn00008)
+  v8 = Constant UInt 2                                                  ; (spawn00009)
+  v9 = Add UInt v3, v8                                                  ; (spawn00010)
+  v10 = Constant UInt 3                                                 ; (spawn00011)
+  v11 = Add UInt v3, v10                                                ; (spawn00012)
+  v12 = Constant Float 1                                                ; (spawn00013)
+  v13 = Divide Float v5, v12                                            ; (spawn00014)
+  v14 = Floor Float v13                                                 ; (spawn00015)
+  v15 = Multiply Float v14, v12                                         ; (spawn00016)
+  v16 = Constant UInt 0                                                 ; (spawn00017)
+  v17 = Random Float v7, v16                                            ; (spawn00018)
+  v18 = Random Float v9, v16                                            ; (spawn00019)
+  v19 = Random Float v11, v16                                           ; (spawn00020)
+  v20 = Multiply Float v15, v4                                          ; (spawn00021)
+  v21 = PointSetSample Float4 v15                                       ; (spawn00022)
+  v22 = Subtract Float v2, v20                                          ; (spawn00023)
+  v23 = Constant Float 2.5                                              ; (spawn00024)
+  v24 = Multiply Float v17, v23                                         ; (spawn00025)
+  v25 = Constant Float 0.8                                              ; (spawn00026)
+  v26 = Multiply Float v18, v25                                         ; (spawn00027)
+  v27 = PointSetRead Float3 v21                                         ; (spawn00028)
+  v28 = Constant Float 11.5                                             ; (spawn00029)
+  v29 = Add Float v28, v24                                              ; (spawn00030)
+  v30 = Constant Float 2                                                ; (spawn00031)
+  v31 = Add Float v30, v26                                              ; (spawn00032)
+  v32 = Compose Float4 v27.x, v27.y, v27.z, v12                         ; (spawn00036)
+  v33 = Compose Float3 v29, v29, v29                                    ; (spawn00037)
+  v34 = Multiply Float v30, v22                                         ; (spawn00042)
+  v35 = Constant Float 2.399963                                         ; (spawn00043)
+  v36 = Multiply Float v22, v35                                         ; (spawn00044)
+  v37 = Add Float v34, v12                                              ; (spawn00046)
+  v38 = FCos Float v36                                                  ; (spawn00047)
+  v39 = FSin Float v36                                                  ; (spawn00048)
+  v40 = Divide Float v37, v4                                            ; (spawn00050)
+  v41 = Subtract Float v12, v40                                         ; (spawn00051)
+  v42 = Multiply Float v41, v41                                         ; (spawn00052)
+  v43 = Subtract Float v12, v42                                         ; (spawn00053)
+  v44 = Sqrt Float v43                                                  ; (spawn00054)
+  v45 = Multiply Float v38, v44                                         ; (spawn00055)
+  v46 = Multiply Float v39, v44                                         ; (spawn00056)
+  v47 = Compose Float3 v45, v41, v46                                    ; (spawn00059)
+  v48 = Multiply Float3 v47, v33                                        ; (spawn00060)
+  v49 = ReadUniform Float4 emitterRow0                                  ; (spawn_emitterRow0)
+  v50 = Dot Float v49, v32                                              ; (spawn00038)
+  v51 = ReadUniform Float4 emitterRow1                                  ; (spawn_emitterRow1)
+  v52 = Dot Float v51, v32                                              ; (spawn00039)
+  v53 = ReadUniform Float4 emitterRow2                                  ; (spawn_emitterRow2)
+  v54 = Dot Float v53, v32                                              ; (spawn00040)
+  v55 = Compose Float3 v50, v52, v54                                    ; (spawn00049)
+  WriteAttribute Color v0                                               ; (w2)
+  WriteAttribute Lifetime v31                                           ; (w4)
+  WriteAttribute Position v55                                           ; (w0)
+  WriteAttribute Size v1                                                ; (w3)
+  WriteAttribute Twinkle v19                                            ; (w5)
+  WriteAttribute Velocity v48                                           ; (w1)
+
+GPU Update update: 46 instructions
+  # ReadsAttribute: Age, Color, Lifetime, Position, Twinkle, Velocity
+  # WritesAttribute: Color, Position, Velocity
+  # Uniform: deltaTime
+  # Event: 
+  v0 = ReadUniform Float deltaTime                                      ; (update00000)
+  v1 = Constant Float3 (0, -4.8, 0)                                     ; (update00001)
+  v2 = ReadAttribute Float3 Velocity                                    ; (update00002)
+  v3 = ReadAttribute Float3 Position                                    ; (update00003)
+  v4 = ReadAttribute Float4 Color                                       ; (update00004)
+  v5 = ReadAttribute Float Twinkle                                      ; (update00005)
+  v6 = ReadAttribute Float Age                                          ; (update00006)
+  v7 = ReadAttribute Float Lifetime                                     ; (update00007)
+  v8 = Constant Float 0.5                                               ; (update00008)
+  v9 = Constant Float -1.75                                             ; (update00009)
+  v10 = Multiply Float v9, v0                                           ; (update00010)
+  v11 = Compose Float3 v0, v0, v0                                       ; (update00011)
+  v12 = Divide Float v6, v7                                             ; (update00012)
+  v13 = Constant Float 3                                                ; (update00013)
+  v14 = Multiply Float v6, v13                                          ; (update00014)
+  v15 = Multiply Float v0, v13                                          ; (update00015)
+  v16 = FExp Float v10                                                  ; (update00016)
+  v17 = Multiply Float3 v1, v11                                         ; (update00017)
+  v18 = Saturate Float v12                                              ; (update00018)
+  v19 = Add Float v14, v5                                               ; (update00019)
+  v20 = Compose Float3 v16, v16, v16                                    ; (update00020)
+  v21 = Multiply Float v18, v18                                         ; (update00025)
+  v22 = Subtract Float v19, v15                                         ; (update00026)
+  v23 = Constant Float 1                                                ; (update00027)
+  v24 = Divide Float v19, v23                                           ; (update00028)
+  v25 = Floor Float v24                                                 ; (update00029)
+  v26 = Multiply Float v25, v23                                         ; (update00030)
+  v27 = Multiply Float3 v2, v20                                         ; (update00031)
+  v28 = Subtract Float v23, v21                                         ; (update00032)
+  v29 = Divide Float v22, v23                                           ; (update00033)
+  v30 = Floor Float v29                                                 ; (update00034)
+  v31 = Multiply Float v30, v23                                         ; (update00035)
+  v32 = Add Float3 v27, v17                                             ; (update00036)
+  v33 = Compose Float4 v4.x, v4.y, v4.z, v28                            ; (update00037)
+  v34 = Subtract Float v26, v31                                         ; (update00038)
+  v35 = Multiply Float3 v32, v11                                        ; (update00039)
+  v36 = Add Float3 v3, v35                                              ; (update00040)
+  v37 = Constant Float 0                                                ; (update00041)
+  v38 = GreaterThan Bool v34, v8                                        ; (update00042)
+  v39 = Select Float v38, v23, v37                                      ; (update00043)
+  v40 = GreaterThan Bool v39, v8                                        ; (update00044)
+  v41 = Select Float v40, v23, v37                                      ; (update00045)
+  v42 = EmitEvent Float v41                                             ; (update00046)
+  WriteAttribute Color v33                                              ; (w2)
+  WriteAttribute Position v36                                           ; (w0)
+  WriteAttribute Velocity v32                                           ; (w1)
+
+GPU Render Stars/gpuSpriteRenderer: 38 instructions
+  # ReadsAttribute: Color, Position, Rotation, Size
+  # Uniform: drawRow0, drawRow1, drawRow2, sizeScale, viewRow0, viewRow1, viewRow2
+  v0 = ReadUniform Float4 viewRow0                                      ; (2b1c6aec)
+  v1 = ReadUniform Float4 viewRow1                                      ; (d1cd67fd)
+  v2 = ReadUniform Float4 viewRow2                                      ; (c6843220)
+  v3 = Constant Float 0                                                 ; (f19738b4), also (43511722), (711e38b5), (d4da4146)
+  v4 = ReadAttribute Float3 Position                                    ; (021b7193)
+  v5 = Constant Float 1                                                 ; (021b7193)
+  v6 = Compose Float4 v4.x, v4.y, v4.z, v5                              ; (021b7193)
+  v7 = ReadUniform Float4 drawRow0                                      ; (021b7193)
+  v8 = Dot Float v7, v6                                                 ; (021b7193)
+  v9 = ReadUniform Float4 drawRow1                                      ; (021b7193)
+  v10 = Dot Float v9, v6                                                ; (021b7193)
+  v11 = ReadUniform Float4 drawRow2                                     ; (021b7193)
+  v12 = Dot Float v11, v6                                               ; (021b7193)
+  v13 = Compose Float3 v8, v10, v12                                     ; (021b7193)
+  v14 = ReadAttribute Float2 Size                                       ; (81ac9732)
+  v15 = ReadUniform Float sizeScale                                     ; (81ac9732)
+  v16 = Multiply Float2 v14, v15                                        ; (81ac9732)
+  v17 = ReadAttribute Float4 Color                                      ; (203c7f8c)
+  v18 = ReadAttribute Float Rotation                                    ; (abbd9d69)
+  v19 = Cos Float v18                                                   ; (b386e283)
+  v20 = Sin Float v18                                                   ; (31e50bee)
+  v21 = Compose Float4 v0.x, v1.x, v2.x, v3                             ; (52ac6749)
+  v22 = Compose Float4 v0.y, v1.y, v2.y, v3                             ; (02b03012)
+  v23 = Compose Float3 v19, v19, v19                                    ; (0d5f584e)
+  v24 = Compose Float3 v20, v20, v20                                    ; (b5348954)
+  v25 = Compose Float3 v21.x, v21.y, v21.z                              ; (facbffff)
+  v26 = Compose Float3 v22.x, v22.y, v22.z                              ; (468669df)
+  v27 = Multiply Float3 v25, v23                                        ; (51022bba)
+  v28 = Multiply Float3 v25, v24                                        ; (d56b997f)
+  v29 = Multiply Float3 v26, v24                                        ; (638ef5d8)
+  v30 = Multiply Float3 v26, v23                                        ; (f16f486a)
+  v31 = Add Float3 v27, v29                                             ; (da548cc2)
+  v32 = Subtract Float3 v30, v28                                        ; (792673f8)
+  WriteAttribute output:0 v13                                           ; (b2810f94)
+  WriteAttribute output:9 v16                                           ; (7e4b86ae)
+  WriteAttribute output:11 v17                                          ; (a67d29cd)
+  WriteAttribute output:3 v31                                           ; (77d16785)
+  WriteAttribute output:6 v32                                           ; (e0cbdbbd)
+
+GPU Spawn spawn: 46 instructions
+  # ReadsAttribute: Seed
+  # WritesAttribute: Color, Lifetime, Position, Size, Velocity
+  # Uniform: emitterRow0, emitterRow1, emitterRow2, spawnIndex
+  # PointSet: Sparkle
+  v0 = Constant Float4 (6, 3.6, 1.2, 1)                                 ; (spawn00000)
+  v1 = ReadUniform Float spawnIndex                                     ; (spawn00001)
+  v2 = Constant Float2 (0.34, 0.34)                                     ; (spawn00003)
+  v3 = ReadAttribute UInt Seed                                          ; (spawn00004)
+  v4 = Constant Float 1                                                 ; (spawn00005)
+  v5 = Divide Float v1, v4                                              ; (spawn00006)
+  v6 = Floor Float v5                                                   ; (spawn00007)
+  v7 = Multiply Float v6, v4                                            ; (spawn00008)
+  v8 = Constant UInt 1                                                  ; (spawn00009)
+  v9 = Add UInt v3, v8                                                  ; (spawn00010)
+  v10 = Constant UInt 2                                                 ; (spawn00011)
+  v11 = Add UInt v3, v10                                                ; (spawn00012)
+  v12 = Constant UInt 3                                                 ; (spawn00013)
+  v13 = Add UInt v3, v12                                                ; (spawn00014)
+  v14 = Constant UInt 4                                                 ; (spawn00015)
+  v15 = Add UInt v3, v14                                                ; (spawn00016)
+  v16 = PointSetSample Float4 #1 v7                                     ; (spawn00017)
+  v17 = Constant UInt 0                                                 ; (spawn00018)
+  v18 = Random Float v9, v17                                            ; (spawn00019)
+  v19 = Random Float v11, v17                                           ; (spawn00020)
+  v20 = Random Float v13, v17                                           ; (spawn00021)
+  v21 = Random Float v15, v17                                           ; (spawn00022)
+  v22 = PointSetRead Float3 v16                                         ; (spawn00023)
+  v23 = Compose Float4 v22.x, v22.y, v22.z, v4                          ; (spawn00027)
+  v24 = Constant Float 0.5                                              ; (spawn00028)
+  v25 = Subtract Float v18, v24                                         ; (spawn00029)
+  v26 = Subtract Float v19, v24                                         ; (spawn00030)
+  v27 = Subtract Float v20, v24                                         ; (spawn00031)
+  v28 = Multiply Float v21, v24                                         ; (spawn00032)
+  v29 = Constant Float 0.35                                             ; (spawn00039)
+  v30 = Add Float v29, v28                                              ; (spawn00040)
+  v31 = Compose Float3 v25, v26, v27                                    ; (spawn00042)
+  v32 = Constant Float3 (0.6, 0.6, 0.6)                                 ; (spawn00044)
+  v33 = Multiply Float3 v31, v32                                        ; (spawn00045)
+  v34 = ReadUniform Float4 emitterRow0                                  ; (spawn_emitterRow0)
+  v35 = Dot Float v34, v23                                              ; (spawn00033)
+  v36 = ReadUniform Float4 emitterRow1                                  ; (spawn_emitterRow1)
+  v37 = Dot Float v36, v23                                              ; (spawn00034)
+  v38 = ReadUniform Float4 emitterRow2                                  ; (spawn_emitterRow2)
+  v39 = Dot Float v38, v23                                              ; (spawn00035)
+  v40 = Compose Float3 v35, v37, v39                                    ; (spawn00043)
+  WriteAttribute Color v0                                               ; (w2)
+  WriteAttribute Lifetime v30                                           ; (w4)
+  WriteAttribute Position v40                                           ; (w0)
+  WriteAttribute Size v2                                                ; (w3)
+  WriteAttribute Velocity v33                                           ; (w1)
+
+GPU Update update: 20 instructions
+  # ReadsAttribute: Age, Color, Lifetime, Position, Velocity
+  # WritesAttribute: Color, Position, Velocity
+  # Uniform: deltaTime
+  v0 = ReadAttribute Float4 Color                                       ; (update00000)
+  v1 = ReadAttribute Float Age                                          ; (update00001)
+  v2 = ReadAttribute Float Lifetime                                     ; (update00002)
+  v3 = ReadUniform Float deltaTime                                      ; (update00003)
+  v4 = ReadAttribute Float3 Velocity                                    ; (update00004)
+  v5 = ReadAttribute Float3 Position                                    ; (update00005)
+  v6 = Divide Float v1, v2                                              ; (update00006)
+  v7 = Compose Float3 v3, v3, v3                                        ; (update00007)
+  v8 = Saturate Float v6                                                ; (update00012)
+  v9 = Constant Float3 (0, -0.7, 0)                                     ; (update00013)
+  v10 = Multiply Float3 v9, v7                                          ; (update00014)
+  v11 = Constant Float 1                                                ; (update00015)
+  v12 = Subtract Float v11, v8                                          ; (update00016)
+  v13 = Add Float3 v4, v10                                              ; (update00017)
+  v14 = Compose Float4 v0.x, v0.y, v0.z, v12                            ; (update00018)
+  v15 = Multiply Float3 v13, v7                                         ; (update00019)
+  v16 = Add Float3 v5, v15                                              ; (update00020)
+  WriteAttribute Color v14                                              ; (w2)
+  WriteAttribute Position v16                                           ; (w0)
+  WriteAttribute Velocity v13                                           ; (w1)
+
+GPU Render Glitter/gpuSpriteRenderer: 38 instructions
+  # ReadsAttribute: Color, Position, Rotation, Size
+  # Uniform: drawRow0, drawRow1, drawRow2, sizeScale, viewRow0, viewRow1, viewRow2
+  v0 = ReadUniform Float4 viewRow0                                      ; (71020038)
+  v1 = ReadUniform Float4 viewRow1                                      ; (c7cee117)
+  v2 = ReadUniform Float4 viewRow2                                      ; (7d126f39)
+  v3 = Constant Float 0                                                 ; (244229cd), also (27be24cf), (04af5166), (1b759ad4)
+  v4 = ReadAttribute Float3 Position                                    ; (2ea9c296)
+  v5 = Constant Float 1                                                 ; (2ea9c296)
+  v6 = Compose Float4 v4.x, v4.y, v4.z, v5                              ; (2ea9c296)
+  v7 = ReadUniform Float4 drawRow0                                      ; (2ea9c296)
+  v8 = Dot Float v7, v6                                                 ; (2ea9c296)
+  v9 = ReadUniform Float4 drawRow1                                      ; (2ea9c296)
+  v10 = Dot Float v9, v6                                                ; (2ea9c296)
+  v11 = ReadUniform Float4 drawRow2                                     ; (2ea9c296)
+  v12 = Dot Float v11, v6                                               ; (2ea9c296)
+  v13 = Compose Float3 v8, v10, v12                                     ; (2ea9c296)
+  v14 = ReadAttribute Float2 Size                                       ; (4c615da6)
+  v15 = ReadUniform Float sizeScale                                     ; (4c615da6)
+  v16 = Multiply Float2 v14, v15                                        ; (4c615da6)
+  v17 = ReadAttribute Float4 Color                                      ; (9bb30592)
+  v18 = ReadAttribute Float Rotation                                    ; (08f0cc7e)
+  v19 = Cos Float v18                                                   ; (b4e36100)
+  v20 = Sin Float v18                                                   ; (1cef27ba)
+  v21 = Compose Float4 v0.x, v1.x, v2.x, v3                             ; (96fe5601)
+  v22 = Compose Float4 v0.y, v1.y, v2.y, v3                             ; (49629d9d)
+  v23 = Compose Float3 v19, v19, v19                                    ; (b4c18f65)
+  v24 = Compose Float3 v20, v20, v20                                    ; (53a326c6)
+  v25 = Compose Float3 v21.x, v21.y, v21.z                              ; (82104944)
+  v26 = Compose Float3 v22.x, v22.y, v22.z                              ; (02518890)
+  v27 = Multiply Float3 v25, v23                                        ; (a34777d6)
+  v28 = Multiply Float3 v25, v24                                        ; (e2d62125)
+  v29 = Multiply Float3 v26, v24                                        ; (a9b0bf0b)
+  v30 = Multiply Float3 v26, v23                                        ; (0fa20dc4)
+  v31 = Add Float3 v27, v29                                             ; (3a527dd4)
+  v32 = Subtract Float3 v30, v28                                        ; (f1accd63)
+  WriteAttribute output:0 v13                                           ; (9f992152)
+  WriteAttribute output:9 v16                                           ; (abdd4f95)
+  WriteAttribute output:11 v17                                          ; (abb8e680)
+  WriteAttribute output:3 v31                                           ; (e2a9d4eb)
+  WriteAttribute output:6 v32                                           ; (a4639e8b)

@@ -1,0 +1,1651 @@
+{
+  "format": 1,
+  "assetId": "3cb8d09d-e7ea-4733-b4c9-4293e433d135",
+  "graphs": {
+    "main": {
+      "code": [
+        "Water = material(resolution: 256, blend: 'additive', emission: 1, doubleSided: true)",
+        "Rain = particles(emitterMatrix: ownerMatrix, Material: Water, capacity: 2048)",
+        "Splash = particles(emitterMatrix: ownerMatrix, Material: Water, capacity: 4096)",
+        "`Roof model` = model()",
+        "roof = directDraw(drawMatrix: roofPlacement, `Particle Input Model`: `Roof model`, `Particle Input Material`: `Roof material`)",
+        "`Roof material` = material(resolution: 256, blend: 'opaque', emission: 1, doubleSided: true)",
+        "roofPlacement = transform(position: (0, 2, 0))",
+        "`Ground model` = model()",
+        "ground = directDraw(drawMatrix: groundPlacement, `Particle Input Model`: `Ground model`, `Particle Input Material`: `Ground material`)",
+        "`Ground material` = material(resolution: 256, blend: 'additive', emission: 1, doubleSided: true)",
+        "groundPlacement = transform(position: (0, 0.005, 0))",
+        "ownerMatrix = ownerMatrix()",
+        "attributeGraph = attributeLayer()"
+      ],
+      "layout": {
+        "Water": {
+          "x": 0,
+          "y": 217
+        },
+        "Rain": {
+          "x": 467,
+          "y": 0
+        },
+        "Splash": {
+          "x": 467,
+          "y": 248
+        },
+        "Roof model": {
+          "x": 0,
+          "y": 838
+        },
+        "roof": {
+          "x": 467,
+          "y": 805,
+          "title": "Roof"
+        },
+        "Roof material": {
+          "x": 0,
+          "y": 1088
+        },
+        "roofPlacement": {
+          "x": 0,
+          "y": 556,
+          "title": "Roof placement"
+        },
+        "Ground model": {
+          "x": 0,
+          "y": 1632
+        },
+        "ground": {
+          "x": 467,
+          "y": 1599,
+          "title": "Ground"
+        },
+        "Ground material": {
+          "x": 0,
+          "y": 1882
+        },
+        "groundPlacement": {
+          "x": 0,
+          "y": 1350,
+          "title": "Ground placement"
+        },
+        "ownerMatrix": {
+          "x": 0,
+          "y": 79,
+          "title": "Owner Matrix"
+        },
+        "attributeGraph": {
+          "x": 0,
+          "y": 2144,
+          "title": "Attribute Graph"
+        }
+      },
+      "ids": {
+        "Water": "1264ee10-671e-4384-935f-ca440c0ab740",
+        "Rain": "5aa8612b-a9db-4735-857c-56a2e7a6c511",
+        "Splash": "072b3b5e-5292-4761-a31c-9464c3cd042f",
+        "Roof model": "6b3a82e0-06c8-4ac5-9483-ac246f38dac4",
+        "roof": "51014dd8-c532-4fd3-80d8-88e7ba0e531f",
+        "Roof material": "c4d759c6-3ac2-45b5-94bd-b5ec7de0e741",
+        "roofPlacement": "0a7b0266-b04d-45b2-879b-b225acad31df",
+        "Ground model": "d4731723-2f67-4f7d-a68b-db0171a5b7c9",
+        "ground": "67ae6957-0a0e-4611-8458-fda4aa2a0034",
+        "Ground material": "a504b041-1802-44fb-9f3d-7c56ff533122",
+        "groundPlacement": "24923be4-eece-4a1c-a71a-7e93d690b1d4",
+        "ownerMatrix": "e8ebc493-5bc5-c708-d3bb-5291c011f933",
+        "attributeGraph": "cb47c1ac-a739-4aac-9865-8d09441a2ed8"
+      }
+    },
+    "Water": {
+      "code": [
+        "acrossTheLine = image.linear(directionU: 1, directionV: 0, offset: 0)",
+        "softCourse = image.curve(acrossTheLine, curve: @, outside: 'hold')",
+        "alongTheLine = image.linear(directionU: 0, directionV: 1, offset: 0)",
+        "softEnds = image.curve(alongTheLine, curve: @, outside: 'hold')",
+        "withSoftEnds = softCourse * softEnds",
+        "particleColor = image.particleColor()",
+        "alpha = image.channel(particleColor, channel: 3)",
+        "weakerWithTheAlpha = withSoftEnds * alpha",
+        "lineColor = image.constant(red: 0.5, green: 0.72, blue: 1, alpha: 1)",
+        "glow = image.curve(weakerWithTheAlpha, curve: @, outside: 'hold')",
+        "coloredGlow = lineColor * glow",
+        "whiteCore = image.curve(weakerWithTheAlpha, curve: @, outside: 'hold')",
+        "glowAndWhiteCore = coloredGlow + whiteCore",
+        "image.result(color: glowAndWhiteCore, r: glowAndWhiteCore, g: glowAndWhiteCore, b: glowAndWhiteCore, channels: true, rComponent: 0, rConstant: 0, gComponent: 1, gConstant: 0, bComponent: 2, bConstant: 0, aComponent: 0, aConstant: 1)"
+      ],
+      "data": {
+        "softCourse": {
+          "values": {
+            "curve": {
+              "type": "curve",
+              "value": [
+                {
+                  "time": 0,
+                  "value": 0,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.07500000000000001,
+                  "value": 0.026,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.15000000000000002,
+                  "value": 0.103,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.21999999999999997,
+                  "value": 0.221,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.29000000000000004,
+                  "value": 0.382,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.355,
+                  "value": 0.57,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.41000000000000003,
+                  "value": 0.753,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.44,
+                  "value": 0.858,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.46,
+                  "value": 0.924,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.4775,
+                  "value": 0.972,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.49,
+                  "value": 0.994,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.4995,
+                  "value": 1,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.5005,
+                  "value": 1,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.51,
+                  "value": 0.994,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.5225,
+                  "value": 0.972,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.54,
+                  "value": 0.924,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.56,
+                  "value": 0.858,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.59,
+                  "value": 0.753,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.645,
+                  "value": 0.57,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.71,
+                  "value": 0.382,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.78,
+                  "value": 0.221,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.85,
+                  "value": 0.103,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.925,
+                  "value": 0.026,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 1,
+                  "value": 0,
+                  "interpolation": "linear"
+                }
+              ]
+            }
+          }
+        },
+        "softEnds": {
+          "values": {
+            "curve": {
+              "type": "curve",
+              "value": [
+                {
+                  "time": 0,
+                  "value": 0,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.01,
+                  "value": 0.55,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.03,
+                  "value": 1,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.97,
+                  "value": 1,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.99,
+                  "value": 0.55,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 1,
+                  "value": 0,
+                  "interpolation": "linear"
+                }
+              ]
+            }
+          }
+        },
+        "glow": {
+          "values": {
+            "curve": {
+              "type": "curve",
+              "value": [
+                {
+                  "time": 0,
+                  "value": 0,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.010999999940395355,
+                  "value": 0.0007999999797903001,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.04600000008940697,
+                  "value": 0.004699999932199717,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.10300000011920929,
+                  "value": 0.020400000736117363,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.18299999833106995,
+                  "value": 0.0697999969124794,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.2849999964237213,
+                  "value": 0.181099995970726,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.38199999928474426,
+                  "value": 0.3266454205151561,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.4790000021457672,
+                  "value": 0.48521060108008385,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.5699999928474426,
+                  "value": 0.6140196200767996,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.6679999828338623,
+                  "value": 0.6837145985154152,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.753000020980835,
+                  "value": 0.6543125025033945,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.8399999737739563,
+                  "value": 0.5298560163440698,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.9079999923706055,
+                  "value": 0.3685941162511348,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.953000009059906,
+                  "value": 0.2326727943226814,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.9769999980926514,
+                  "value": 0.21301201474714304,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.9940000176429749,
+                  "value": 0.5738400162792203,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 1,
+                  "value": 1.0800000429153442,
+                  "interpolation": "linear"
+                }
+              ]
+            }
+          }
+        },
+        "whiteCore": {
+          "values": {
+            "curve": {
+              "type": "curve",
+              "value": [
+                {
+                  "time": 0,
+                  "value": 0,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.010999999940395355,
+                  "value": 0,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.04600000008940697,
+                  "value": 0,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.10300000011920929,
+                  "value": 0,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.18299999833106995,
+                  "value": 0,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.2849999964237213,
+                  "value": 0,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.38199999928474426,
+                  "value": 0.0006546000553151604,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.4790000021457672,
+                  "value": 0.006889400217993558,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.5699999928474426,
+                  "value": 0.03368040130487682,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.6679999828338623,
+                  "value": 0.11408540596685413,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.753000020980835,
+                  "value": 0.24818749816715702,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.8399999737739563,
+                  "value": 0.44414398979520797,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.9079999923706055,
+                  "value": 0.6303058800295354,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.953000009059906,
+                  "value": 0.7702272100642205,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.9769999980926514,
+                  "value": 0.9703880201573369,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.9940000176429749,
+                  "value": 2.6141599474811557,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 1,
+                  "value": 4.919999957084656,
+                  "interpolation": "linear"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "layout": {
+        "acrossTheLine": {
+          "x": 0,
+          "y": 44,
+          "title": "Across the line"
+        },
+        "softCourse": {
+          "x": 330,
+          "y": 44,
+          "title": "Soft course"
+        },
+        "alongTheLine": {
+          "x": 0,
+          "y": 302,
+          "title": "Along the line"
+        },
+        "softEnds": {
+          "x": 330,
+          "y": 302,
+          "title": "Soft ends"
+        },
+        "withSoftEnds": {
+          "x": 660,
+          "y": 200,
+          "title": "With soft ends"
+        },
+        "particleColor": {
+          "x": 330,
+          "y": 560,
+          "title": "Particle Color"
+        },
+        "alpha": {
+          "x": 660,
+          "y": 482,
+          "title": "Alpha"
+        },
+        "weakerWithTheAlpha": {
+          "x": 990,
+          "y": 328,
+          "title": "Weaker with the alpha"
+        },
+        "lineColor": {
+          "x": 1320,
+          "y": 0,
+          "title": "Line color"
+        },
+        "glow": {
+          "x": 1320,
+          "y": 258,
+          "title": "Glow"
+        },
+        "coloredGlow": {
+          "x": 1650,
+          "y": 117,
+          "title": "Colored glow"
+        },
+        "whiteCore": {
+          "x": 1650,
+          "y": 399,
+          "title": "White core"
+        },
+        "glowAndWhiteCore": {
+          "x": 1980,
+          "y": 246,
+          "title": "Glow and white core"
+        },
+        "result": {
+          "x": 2310,
+          "y": 210,
+          "title": "Image Result"
+        }
+      },
+      "ids": {
+        "acrossTheLine": "211a8162-acff-62c7-c2c5-65b194543c8d",
+        "softCourse": "9efc30a4-689e-d795-ffde-0c8e769b137c",
+        "alongTheLine": "bf25b29b-7530-9e2d-36d9-0e3d107204bb",
+        "softEnds": "1c5b2cf0-2b34-fbd5-8dfe-5c1c3b2daedc",
+        "withSoftEnds": "8d284e75-9267-3082-3fb6-47a6613b73c3",
+        "particleColor": "4a45ebb2-3046-8a4e-fc25-ee08cd084a76",
+        "alpha": "5e9ebd83-a1f9-2853-e803-7e2e20076bf3",
+        "weakerWithTheAlpha": "bc6dd4ed-a0be-acac-2d1d-43d028d442da",
+        "lineColor": "d27bffa4-1cce-34ea-57bc-5b83ee2f973d",
+        "glow": "a55a4ec4-442d-3155-448b-64d704607a8a",
+        "coloredGlow": "1b4598d5-d33d-43a8-16b5-39ebbb8fe2b9",
+        "whiteCore": "6f0ea1a4-62bf-9a2f-f59e-30ac47338096",
+        "glowAndWhiteCore": "ca269427-4e70-d871-c368-a9c6e1ab1b37",
+        "result": "15a1c4d2-1ed4-2ac2-93f1-0617d19206c3"
+      }
+    },
+    "Rain": {
+      "code": [
+        "emission = emission()",
+        "spawn = particle.spawn()",
+        "update = particle.update()",
+        "Material : input Material",
+        "cpuSpriteRenderer = particle.spriteRenderer(material: Material)"
+      ],
+      "layout": {
+        "emission": {
+          "x": 0,
+          "y": 0,
+          "title": "Emission"
+        },
+        "spawn": {
+          "x": 0,
+          "y": 276,
+          "title": "Spawn"
+        },
+        "update": {
+          "x": 0,
+          "y": 414,
+          "title": "Update"
+        },
+        "Material": {
+          "x": 0,
+          "y": 138
+        },
+        "cpuSpriteRenderer": {
+          "x": 330,
+          "y": 120,
+          "title": "CPU Sprite Renderer"
+        }
+      },
+      "ids": {
+        "emission": "6ddeedad-ed76-4ff3-a0d9-facadd6e8688",
+        "spawn": "b47fe65d-225c-494f-bc2e-fc190f9c3ef5",
+        "update": "5215c605-58cb-4269-bffc-85a8a99024d1",
+        "Material": "5a70632c-2bf1-4994-a1b5-80cb862c5078",
+        "cpuSpriteRenderer": "514a06b2-31a7-428d-9aec-0a919e0a84a4"
+      }
+    },
+    "Rain/emission": {
+      "code": [
+        "emissionStart = emissionStart()",
+        "on emissionStart {",
+        "  initialBurst = burst(value: 0)",
+        "}",
+        "emitterRate = emitterRate(rate: 420)",
+        "add = emitterRate + initialBurst",
+        "output `Spawn requests` = add"
+      ],
+      "layout": {
+        "emissionStart": {
+          "x": 0,
+          "y": 162,
+          "title": "Emission Start"
+        },
+        "initialBurst": {
+          "x": 330,
+          "y": 162,
+          "title": "Initial Burst"
+        },
+        "emitterRate": {
+          "x": 330,
+          "y": 0,
+          "title": "Emitter Rate"
+        },
+        "add": {
+          "x": 782,
+          "y": 69,
+          "title": "Add"
+        },
+        "Spawn requests": {
+          "x": 1152,
+          "y": 69
+        }
+      },
+      "ids": {
+        "emissionStart": "9c693dee-a8de-c2dd-7b54-fb320c4158c9",
+        "initialBurst": "7569de9a-7917-fe36-7a5d-0b3a2c8a019f",
+        "emitterRate": "dec32178-c8d5-6723-eb5c-4c9dfe2c0118",
+        "add": "6a34b7b4-d501-4989-77c4-fe1398be8d98",
+        "Spawn requests": "078737dd-95dd-2c79-ff39-43f541bfc257"
+      }
+    },
+    "Rain/spawn": {
+      "code": [
+        "spawn = particle.stageEvent()",
+        "on spawn {",
+        "  particle.write(position: rainArea, velocity: slantingFall, color: color_, size: size, life: life)",
+        "}",
+        "rainArea = emitFromShape(pointSet: 'Rain area', pick: 'inside', offset: (0, 5, 0), followEmitter: false)",
+        "slantingFall = (1.6, -8, 0)",
+        "life = 3",
+        "size = (0.03, 0.16)",
+        "color_ = color(value: (1, 1, 1, 0.55))"
+      ],
+      "layout": {
+        "spawn": {
+          "x": 0,
+          "y": 0,
+          "title": "Spawn"
+        },
+        "write": {
+          "x": 482,
+          "y": 396,
+          "title": "Spawn output"
+        },
+        "rainArea": {
+          "x": 0,
+          "y": 138,
+          "title": "Rain area"
+        },
+        "slantingFall": {
+          "x": 0,
+          "y": 420,
+          "title": "Slanting fall"
+        },
+        "life": {
+          "x": 0,
+          "y": 934,
+          "title": "Life"
+        },
+        "size": {
+          "x": 0,
+          "y": 746,
+          "title": "Size"
+        },
+        "color_": {
+          "x": 0,
+          "y": 608,
+          "title": "Color"
+        }
+      },
+      "ids": {
+        "spawn": "b87f4891-0898-45d2-84b1-b3d461171b02",
+        "write": "72a1353b-60ab-4075-85ab-4635ebc6fa89",
+        "rainArea": "8c7c382d-a3a2-4b40-a847-c2f7fb155e9a",
+        "slantingFall": "97229dde-0c5e-49d1-9922-86a3ae28a4eb",
+        "life": "48a9aa04-9470-4a32-9ff0-642fc1148016",
+        "size": "a31250cf-8f35-4bde-ad2d-050c32feb00b",
+        "color_": "fa3ac989-c7b8-4ef4-be71-db7585e1c2ea"
+      }
+    },
+    "Rain/update": {
+      "code": [
+        "update = particle.stageEvent()",
+        "on update {",
+        "  particle.write(position: ground, velocity: ground.velocity)",
+        "}",
+        "particleAttributes = particle.read()",
+        "integrateMotion = particle.integrateMotion(position: particleAttributes, velocity: particleAttributes.velocity, acceleration: (0, -9.81, 0), delta: particleAttributes.stepDelta)",
+        "roof = collideBox(position: integrateMotion, velocity: integrateMotion.velocity, radius: 0.01, bounce: 0, friction: 0.02, center: (0, 2, 0), halfSize: (1.2, 0.25, 1.2))",
+        "ground = collidePlane(position: roof, velocity: roof.velocity, radius: 0.01, bounce: 0, friction: 0.02, normal: (0, 1, 0))",
+        "hitTheGround = compare(ground.hit, half, operation: .Greater, mode: .EachUpdate)",
+        "half = 0.5",
+        "on hitTheGround {",
+        "  particle.emitEvent()",
+        "  particle.setLife(value: 0)",
+        "}"
+      ],
+      "layout": {
+        "update": {
+          "x": 1306,
+          "y": 188,
+          "title": "Update"
+        },
+        "write": {
+          "x": 1788,
+          "y": 199,
+          "title": "Update output"
+        },
+        "particleAttributes": {
+          "x": 0,
+          "y": 308,
+          "title": "Particle attributes"
+        },
+        "integrateMotion": {
+          "x": 342,
+          "y": 326,
+          "title": "Integrate Motion"
+        },
+        "roof": {
+          "x": 824,
+          "y": 326,
+          "title": "Roof"
+        },
+        "ground": {
+          "x": 1306,
+          "y": 326,
+          "title": "Ground"
+        },
+        "hitTheGround": {
+          "x": 1788,
+          "y": 31,
+          "title": "Hit the ground?"
+        },
+        "half": {
+          "x": 1306,
+          "y": 0,
+          "title": "Half"
+        },
+        "emitEvent": {
+          "x": 2118,
+          "y": 55,
+          "title": "Emit Event"
+        },
+        "setLife": {
+          "x": 2448,
+          "y": 55,
+          "title": "Life 0"
+        }
+      },
+      "ids": {
+        "update": "e183a823-93ec-4aed-ab95-053bf6deb5ab",
+        "write": "6de70735-ab7a-4b56-afc1-3f3f1be10ea1",
+        "particleAttributes": "8c4c0ea2-2bb2-4832-bf0f-41dcd4b3f5f3",
+        "integrateMotion": "457072f3-cb7b-4a61-b3c2-52ba5aca474d",
+        "roof": "ca62afbc-5245-4788-91db-254b0950b1f1",
+        "ground": "439c933a-f5b3-4565-8dbc-dc1d1b150091",
+        "hitTheGround": "cd945d5e-4130-4d69-bbd3-281049ffc2d0",
+        "half": "13960acf-2fd7-4461-b666-3e5e3be4ca4a",
+        "emitEvent": "72b603d4-5c63-42f7-a9ae-62cb764be186",
+        "setLife": "70377ef8-355d-415e-8a65-2087024fbc89"
+      }
+    },
+    "Rain/cpuSpriteRenderer": {
+      "code": [
+        "renderParticle = render.particle()",
+        "render.output(position: renderParticle, right: rollAxes, up: rollAxes.up, size: multiplyVector2, color: renderParticle.color)",
+        "facing = render.facing(mode: .Velocity)",
+        "rollAxes = render.rollAxes(right: facing, up: facing.up, angle: renderParticle.rotation)",
+        "lengthVector3 = lengthVector3(renderParticle.velocity)",
+        "multiply = lengthVector3 * 0.14",
+        "add = multiply + 1",
+        "composeVector4 = vector4(1, add, 1, 1)",
+        "vector4ToVector2 = vector4ToVector2(composeVector4)",
+        "multiplyVector2 = renderParticle.size * vector4ToVector2"
+      ],
+      "layout": {
+        "renderParticle": {
+          "x": 0,
+          "y": 99,
+          "title": "Render Particle"
+        },
+        "output": {
+          "x": 2780,
+          "y": 69,
+          "title": "Render Output"
+        },
+        "facing": {
+          "x": 1880,
+          "y": 0,
+          "title": "Facing"
+        },
+        "rollAxes": {
+          "x": 2340,
+          "y": 24,
+          "title": "Roll Axes"
+        },
+        "lengthVector3": {
+          "x": 330,
+          "y": 306,
+          "title": "LengthVector3"
+        },
+        "multiply": {
+          "x": 770,
+          "y": 306,
+          "title": "Multiply"
+        },
+        "add": {
+          "x": 1140,
+          "y": 306,
+          "title": "Add"
+        },
+        "composeVector4": {
+          "x": 1510,
+          "y": 258,
+          "title": "Compose Vector4"
+        },
+        "vector4ToVector2": {
+          "x": 1880,
+          "y": 258,
+          "title": "Vector4 to Vector2"
+        },
+        "multiplyVector2": {
+          "x": 2340,
+          "y": 210,
+          "title": "Multiply Vector2"
+        }
+      },
+      "ids": {
+        "renderParticle": "3b782e6f-cb55-4b66-a74b-07517ca5510f",
+        "output": "dc3b299f-7d36-489e-a691-193e5f761fd5",
+        "facing": "2b9525e2-40c9-4ce8-8a17-2b07d6288394",
+        "rollAxes": "4935e6c3-9e13-4227-ba1c-708915ace95a",
+        "lengthVector3": "3c6de0be-62c5-4797-950c-af436bc430ad",
+        "multiply": "b3b74b9f-124f-4ac5-a192-fa177041ea80",
+        "add": "3d9af643-5e22-4bf2-b7e4-080982d37852",
+        "composeVector4": "a1c47289-21c7-49e7-819b-d3a7c53ca52d",
+        "vector4ToVector2": "ed13d705-6ee4-4b52-83f8-34b69af506a8",
+        "multiplyVector2": "43153792-682c-4aa0-870f-20dad0739e39"
+      }
+    },
+    "Splash": {
+      "code": [
+        "emission = emission()",
+        "spawn = particle.spawn()",
+        "update = particle.update()",
+        "Material : input Material",
+        "cpuSpriteRenderer = particle.spriteRenderer(material: Material)"
+      ],
+      "layout": {
+        "emission": {
+          "x": 0,
+          "y": 0,
+          "title": "Emission"
+        },
+        "spawn": {
+          "x": 0,
+          "y": 276,
+          "title": "Spawn"
+        },
+        "update": {
+          "x": 0,
+          "y": 414,
+          "title": "Update"
+        },
+        "Material": {
+          "x": 0,
+          "y": 138
+        },
+        "cpuSpriteRenderer": {
+          "x": 330,
+          "y": 120,
+          "title": "CPU Sprite Renderer"
+        }
+      },
+      "ids": {
+        "emission": "0d2a3f36-e322-4a00-9e4a-cff1cb75a1c3",
+        "spawn": "ba337f3b-7c25-425e-a5a3-e1a59095456f",
+        "update": "8321a507-9247-40f4-9f45-90bb3f9f213a",
+        "Material": "bb80a2d9-6119-4925-877f-74801105c61d",
+        "cpuSpriteRenderer": "e28af3f2-7957-49d4-8fe5-61d65c75c26a"
+      }
+    },
+    "Splash/emission": {
+      "code": [
+        "emissionStart = emissionStart()",
+        "on emissionStart {",
+        "  initialBurst = burst(value: 20, delay: 0.1, repeats: 3, interval: 0.25)",
+        "}",
+        "emitterRate = emitterRate(rate: 0)",
+        "add = emitterRate + initialBurst",
+        "output `Spawn requests` = requestedTotal",
+        "requestedTotal = add + perEvent",
+        "perEvent = burstPerEvent(pointSet: 'Ground hits', perEvent: 5)"
+      ],
+      "layout": {
+        "emissionStart": {
+          "x": 0,
+          "y": 162,
+          "title": "Emission Start"
+        },
+        "initialBurst": {
+          "x": 330,
+          "y": 162,
+          "title": "Initial Burst"
+        },
+        "emitterRate": {
+          "x": 330,
+          "y": 0,
+          "title": "Emitter Rate"
+        },
+        "add": {
+          "x": 782,
+          "y": 108,
+          "title": "Add"
+        },
+        "Spawn requests": {
+          "x": 1522,
+          "y": 177
+        },
+        "eventsSoFar": {
+          "x": 330,
+          "y": 348,
+          "title": "Events so far"
+        },
+        "_5PerEvent": {
+          "x": 782,
+          "y": 270,
+          "title": "× 5 per event"
+        },
+        "requestedTotal": {
+          "x": 1152,
+          "y": 177,
+          "title": "Requested total"
+        }
+      },
+      "ids": {
+        "emissionStart": "5eb4879c-9291-5170-5826-91966e7693fc",
+        "initialBurst": "111d6d3b-2794-4f55-c3a1-979c40f6c270",
+        "emitterRate": "bded9891-10a8-d514-83bd-272a3221998b",
+        "add": "86711e77-6699-6dfc-40a9-2308c037dcbd",
+        "Spawn requests": "d1d1bd13-31b4-9213-20c5-65b690fc328f",
+        "eventsSoFar": "b6765dcf-2884-4e42-9911-24fa1c842d7f",
+        "_5PerEvent": "d0c1a50d-8033-4087-8a2a-11a410f9aabb",
+        "requestedTotal": "35d140db-2e49-4f16-ae35-46d51e5c4f95"
+      }
+    },
+    "Splash/spawn": {
+      "code": [
+        "spawn = particle.stageEvent()",
+        "on spawn {",
+        "  particle.write(position: eventValues, velocity: withPart, color: color_, size: size, life: lifeByNumber)",
+        "}",
+        "eventValues = pointSet.read(location: itsEvent.location)",
+        "outwardSpeed = multiplyVector3(randomDirection, (1.1, 0.6, 1.1))",
+        "randomDirection = randomInSphere(sampleIndex: 21)",
+        "outwardUp = addVector3(outwardSpeed, (0, 1.7, 0))",
+        "life = 0.36",
+        "size = (0.03, 0.05)",
+        "color_ = color(value: (1, 1, 1, 0.8))",
+        "itsEvent = eventOfParticle(pointSet: 'Ground hits')",
+        "byPart = scalarToVector3(itsEvent.part)",
+        "byNumber = itsEvent.event + itsEvent.place",
+        "withPart = outwardUp + byPart",
+        "lifeByNumber = life + byNumber"
+      ],
+      "layout": {
+        "spawn": {
+          "x": 1537,
+          "y": 0,
+          "title": "Spawn"
+        },
+        "write": {
+          "x": 2004,
+          "y": 362,
+          "title": "Spawn output"
+        },
+        "spawnIndex": {
+          "x": 0,
+          "y": 120,
+          "title": "Spawn Index"
+        },
+        "_5PerEvent": {
+          "x": 330,
+          "y": 120,
+          "title": "÷ 5 per event"
+        },
+        "eventIndex": {
+          "x": 700,
+          "y": 120,
+          "title": "Event index"
+        },
+        "itsEvent": {
+          "x": 1070,
+          "y": 102,
+          "title": "Its event"
+        },
+        "eventValues": {
+          "x": 1537,
+          "y": 138,
+          "title": "Event values"
+        },
+        "outwardSpeed": {
+          "x": 1070,
+          "y": 402,
+          "title": "Outward speed"
+        },
+        "randomDirection": {
+          "x": 700,
+          "y": 402,
+          "title": "Random direction"
+        },
+        "outwardUp": {
+          "x": 1537,
+          "y": 366,
+          "title": "Outward + up"
+        },
+        "life": {
+          "x": 1537,
+          "y": 878,
+          "title": "Life"
+        },
+        "size": {
+          "x": 1537,
+          "y": 690,
+          "title": "Size"
+        },
+        "color_": {
+          "x": 1537,
+          "y": 552,
+          "title": "Color"
+        }
+      },
+      "ids": {
+        "spawn": "95d3517d-e2df-4a22-9937-72af20346620",
+        "write": "e66dde75-7c39-4825-b005-c7ccd6a06345",
+        "spawnIndex": "5d1551fc-dd2e-4cb6-9116-3a53b844274f",
+        "_5PerEvent": "7a72e679-8a93-4380-ab3e-e44820a4595e",
+        "eventIndex": "9e23c3a4-04de-4578-b930-a0510ba2aaf6",
+        "itsEvent": "abfedc61-df5d-471c-bc64-2d14ecb35738",
+        "eventValues": "72b06334-c71d-4245-94f5-603b78f51daa",
+        "outwardSpeed": "6dacc2fb-001b-46a4-b78b-241cfd5d0351",
+        "randomDirection": "9a605149-ce7b-48f8-b4c7-78f50abb4618",
+        "outwardUp": "1d992234-46e5-4146-acc3-3cae6b254e33",
+        "life": "b9122221-ca9a-45fa-881b-734f23c865c9",
+        "size": "4019c88c-ecff-47fe-97e4-45fbc3405c2b",
+        "color_": "2a810f46-0507-451d-a350-2361abac3e3f"
+      }
+    },
+    "Splash/update": {
+      "code": [
+        "update = particle.stageEvent()",
+        "on update {",
+        "  particle.write(position: integrateMotion, velocity: integrateMotion.velocity)",
+        "}",
+        "particleAttributes = particle.read()",
+        "integrateMotion = particle.integrateMotion(position: particleAttributes, velocity: particleAttributes.velocity, acceleration: (0, -9.81, 0), delta: particleAttributes.stepDelta)"
+      ],
+      "layout": {
+        "update": {
+          "x": 342,
+          "y": 0,
+          "title": "Update"
+        },
+        "write": {
+          "x": 824,
+          "y": 39,
+          "title": "Update output"
+        },
+        "particleAttributes": {
+          "x": 0,
+          "y": 120,
+          "title": "Particle attributes"
+        },
+        "integrateMotion": {
+          "x": 342,
+          "y": 138,
+          "title": "Integrate Motion"
+        }
+      },
+      "ids": {
+        "update": "589397a8-224e-4d68-8805-a3afffedd26d",
+        "write": "b2ea5e7e-725c-462a-8d39-aadd9a314959",
+        "particleAttributes": "3f6c67fc-3f58-4caf-be29-e53e938d8d4f",
+        "integrateMotion": "9753a781-bac1-4f5c-8089-adf65991bbc2"
+      }
+    },
+    "Splash/cpuSpriteRenderer": {
+      "code": [
+        "renderParticle = render.particle()",
+        "render.output(position: renderParticle, right: rollAxes, up: rollAxes.up, size: multiplyVector2, color: renderParticle.color)",
+        "facing = render.facing(mode: .Velocity)",
+        "rollAxes = render.rollAxes(right: facing, up: facing.up, angle: renderParticle.rotation)",
+        "lengthVector3 = lengthVector3(renderParticle.velocity)",
+        "multiply = lengthVector3 * 0.3",
+        "add = multiply + 1",
+        "composeVector4 = vector4(1, add, 1, 1)",
+        "vector4ToVector2 = vector4ToVector2(composeVector4)",
+        "multiplyVector2 = renderParticle.size * vector4ToVector2"
+      ],
+      "layout": {
+        "renderParticle": {
+          "x": 0,
+          "y": 99,
+          "title": "Render Particle"
+        },
+        "output": {
+          "x": 2780,
+          "y": 69,
+          "title": "Render Output"
+        },
+        "facing": {
+          "x": 1880,
+          "y": 0,
+          "title": "Facing"
+        },
+        "rollAxes": {
+          "x": 2340,
+          "y": 24,
+          "title": "Roll Axes"
+        },
+        "lengthVector3": {
+          "x": 330,
+          "y": 306,
+          "title": "LengthVector3"
+        },
+        "multiply": {
+          "x": 770,
+          "y": 306,
+          "title": "Multiply"
+        },
+        "add": {
+          "x": 1140,
+          "y": 306,
+          "title": "Add"
+        },
+        "composeVector4": {
+          "x": 1510,
+          "y": 258,
+          "title": "Compose Vector4"
+        },
+        "vector4ToVector2": {
+          "x": 1880,
+          "y": 258,
+          "title": "Vector4 to Vector2"
+        },
+        "multiplyVector2": {
+          "x": 2340,
+          "y": 210,
+          "title": "Multiply Vector2"
+        }
+      },
+      "ids": {
+        "renderParticle": "eb1c754c-d764-47fd-9b9f-0ce60126c546",
+        "output": "dd200e73-383a-4ea1-8ddb-f216cd5a30ec",
+        "facing": "4e521875-fbbe-489f-a55c-6434c64beefa",
+        "rollAxes": "a8edb015-09c3-455b-8e4d-7b60cc870abc",
+        "lengthVector3": "a0f39597-4fbf-42a6-980d-832440edc8f5",
+        "multiply": "2bd41845-fd8e-43dc-9ae9-a7e9551f09ff",
+        "add": "d0a7f59b-af33-4821-ab95-de676d4cb271",
+        "composeVector4": "91bde7ff-cbf5-4dc4-b428-fc5b7129418c",
+        "vector4ToVector2": "e1a41c08-855a-4010-ba78-8e587aafcbd0",
+        "multiplyVector2": "fbe7a1a7-bf5f-4c11-b4b3-359eb6ba77c4"
+      }
+    },
+    "Roof model": {
+      "code": [
+        "geometryShape = geometry.shape(shape: 'Box', segmentsU: 1, segmentsV: 1, size: (2.4, 0.5, 2.4), innerRadius: 0.6, sweepDegrees: 360, turns: 2, tubeRadius: 0.1, capped: true, pivotMode: 'Center', pivot: (0, 0, 0), pivotVertex: 0)",
+        "geometry.result(geometry: geometryShape)"
+      ],
+      "layout": {
+        "geometryShape": {
+          "x": 0,
+          "y": 0,
+          "title": "Geometry Shape"
+        },
+        "result": {
+          "x": 462,
+          "y": 0,
+          "title": "Geometry Result"
+        }
+      },
+      "ids": {
+        "geometryShape": "e2909777-e95e-7680-34f8-41d90fe55161",
+        "result": "4c11e2db-ac89-d005-fde0-ff94691e4c4d"
+      }
+    },
+    "roof": {
+      "code": [
+        "directModelRenderer = particle.modelRenderer(model: `Particle Input Model`, material: `Particle Input Material`)",
+        "`Particle Input Model` : input Model",
+        "`Particle Input Material` : input Material"
+      ],
+      "layout": {
+        "directModelRenderer": {
+          "x": 330,
+          "y": 39,
+          "title": "Direct Model Renderer"
+        },
+        "Particle Input Model": {
+          "x": 0,
+          "y": 0
+        },
+        "Particle Input Material": {
+          "x": 0,
+          "y": 138
+        }
+      },
+      "ids": {
+        "directModelRenderer": "f48be17a-e7c4-4dd4-8321-3f4e7b77cb4a",
+        "Particle Input Model": "90d036bd-8627-4b17-8e49-c3a1e44d3b70",
+        "Particle Input Material": "f5827854-ac4d-4cdc-b76e-a110f57014d1"
+      }
+    },
+    "roof/directModelRenderer": {
+      "code": [
+        "renderParticle = render.particle()",
+        "render.output(position: renderParticle, xAxis: orientAxes, yAxis: orientAxes.yAxis, zAxis: orientAxes.zAxis, color: renderParticle.color)",
+        "renderContext = render.context()",
+        "orientAxes = render.orientAxes(matrix: renderContext, orientation: renderParticle.orientation)"
+      ],
+      "layout": {
+        "renderParticle": {
+          "x": 0,
+          "y": 0,
+          "title": "Render Particle"
+        },
+        "output": {
+          "x": 857,
+          "y": 171,
+          "title": "Render Output"
+        },
+        "renderContext": {
+          "x": 0,
+          "y": 348,
+          "title": "Render Context"
+        },
+        "orientAxes": {
+          "x": 330,
+          "y": 195,
+          "title": "Orient Axes"
+        }
+      },
+      "ids": {
+        "renderParticle": "3ac023a3-9c9e-4b02-81f3-ea4c24e0088b",
+        "output": "9541beaa-9e0c-41c2-b3c4-f69e60375489",
+        "renderContext": "78f1a94a-6d91-41b7-9da3-aa96c9539707",
+        "orientAxes": "07e693f5-b429-49e1-b22f-b76b33bfc65a"
+      }
+    },
+    "Roof material": {
+      "code": [
+        "across = image.linear(directionU: 1, directionV: 0, offset: 0)",
+        "leftAndRightEdge = image.curve(across, curve: @, outside: 'hold')",
+        "up = image.linear(directionU: 0, directionV: 1, offset: 0)",
+        "upperAndLowerEdge = image.curve(up, curve: @, outside: 'hold')",
+        "edges = image.min(leftAndRightEdge, upperAndLowerEdge)",
+        "blueGray = image.constant(red: 0.3, green: 0.36, blue: 0.46, alpha: 1)",
+        "color_ = edges * blueGray",
+        "image.result(color: color_)"
+      ],
+      "data": {
+        "leftAndRightEdge": {
+          "values": {
+            "curve": {
+              "type": "curve",
+              "value": [
+                {
+                  "time": 0,
+                  "value": 1,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.02,
+                  "value": 0.8,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.035,
+                  "value": 0.16,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.5,
+                  "value": 0.1,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.965,
+                  "value": 0.16,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.98,
+                  "value": 0.8,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 1,
+                  "value": 1,
+                  "interpolation": "linear"
+                }
+              ]
+            }
+          }
+        },
+        "upperAndLowerEdge": {
+          "values": {
+            "curve": {
+              "type": "curve",
+              "value": [
+                {
+                  "time": 0,
+                  "value": 1,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.02,
+                  "value": 0.8,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.035,
+                  "value": 0.2,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.965,
+                  "value": 0.06,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.98,
+                  "value": 0.8,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 1,
+                  "value": 1,
+                  "interpolation": "linear"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "layout": {
+        "across": {
+          "x": 0,
+          "y": 0,
+          "title": "Across"
+        },
+        "leftAndRightEdge": {
+          "x": 330,
+          "y": 0,
+          "title": "Left and right edge"
+        },
+        "up": {
+          "x": 0,
+          "y": 258,
+          "title": "Up"
+        },
+        "upperAndLowerEdge": {
+          "x": 330,
+          "y": 258,
+          "title": "Upper and lower edge"
+        },
+        "edges": {
+          "x": 660,
+          "y": 117,
+          "title": "Edges"
+        },
+        "blueGray": {
+          "x": 660,
+          "y": 399,
+          "title": "Blue gray"
+        },
+        "color_": {
+          "x": 990,
+          "y": 246,
+          "title": "Color"
+        },
+        "result": {
+          "x": 1320,
+          "y": 246,
+          "title": "Image Result"
+        }
+      },
+      "ids": {
+        "across": "b9743574-3242-fd06-507a-eec323f2771a",
+        "leftAndRightEdge": "906a4baf-5df4-7345-1ca0-a925ead49021",
+        "up": "6c99068d-e41d-5344-a27b-cda2f0398661",
+        "upperAndLowerEdge": "be73d90a-dc9b-a36d-e68a-25c77304db3c",
+        "edges": "cf6988e2-a8e8-b39e-f599-11cb66d4fef5",
+        "blueGray": "ac027cf4-b3c1-5c02-e658-205d4863cb8f",
+        "color_": "2f1165ff-e2b0-2fbb-2091-f11a7071de3e",
+        "result": "8e2d0631-4db3-2243-dc2d-729ea369d81c"
+      }
+    },
+    "Ground model": {
+      "code": [
+        "geometryShape = geometry.shape(shape: 'Disk', segmentsU: 48, segmentsV: 1, size: (6, 6, 6), innerRadius: 0.6, sweepDegrees: 360, turns: 2, tubeRadius: 0.1, capped: true, pivotMode: 'Origin', pivot: (0, 0, 0), pivotVertex: 0)",
+        "geometry.result(geometry: geometryShape)"
+      ],
+      "layout": {
+        "geometryShape": {
+          "x": 0,
+          "y": 0,
+          "title": "Geometry Shape"
+        },
+        "result": {
+          "x": 462,
+          "y": 0,
+          "title": "Geometry Result"
+        }
+      },
+      "ids": {
+        "geometryShape": "987201f0-5ec2-fa4f-5ce8-f13d2b383f64",
+        "result": "989212e9-db0e-2185-0629-6647c857997f"
+      }
+    },
+    "ground": {
+      "code": [
+        "directModelRenderer = particle.modelRenderer(model: `Particle Input Model`, material: `Particle Input Material`)",
+        "`Particle Input Model` : input Model",
+        "`Particle Input Material` : input Material"
+      ],
+      "layout": {
+        "directModelRenderer": {
+          "x": 330,
+          "y": 39,
+          "title": "Direct Model Renderer"
+        },
+        "Particle Input Model": {
+          "x": 0,
+          "y": 0
+        },
+        "Particle Input Material": {
+          "x": 0,
+          "y": 138
+        }
+      },
+      "ids": {
+        "directModelRenderer": "aef26885-6079-48af-870e-48831c2dad20",
+        "Particle Input Model": "9c485522-e8a0-45b1-a931-f83da5c39bff",
+        "Particle Input Material": "bf71d8b2-84be-4332-95ac-1982347777b2"
+      }
+    },
+    "ground/directModelRenderer": {
+      "code": [
+        "renderParticle = render.particle()",
+        "render.output(position: renderParticle, xAxis: orientAxes, yAxis: orientAxes.yAxis, zAxis: orientAxes.zAxis, color: renderParticle.color)",
+        "renderContext = render.context()",
+        "orientAxes = render.orientAxes(matrix: renderContext, orientation: renderParticle.orientation)"
+      ],
+      "layout": {
+        "renderParticle": {
+          "x": 0,
+          "y": 0,
+          "title": "Render Particle"
+        },
+        "output": {
+          "x": 857,
+          "y": 171,
+          "title": "Render Output"
+        },
+        "renderContext": {
+          "x": 0,
+          "y": 348,
+          "title": "Render Context"
+        },
+        "orientAxes": {
+          "x": 330,
+          "y": 195,
+          "title": "Orient Axes"
+        }
+      },
+      "ids": {
+        "renderParticle": "061801a0-7a1b-489c-910d-a3bc836e068a",
+        "output": "1e004f5c-fc24-4106-87ce-234d43d82ee7",
+        "renderContext": "c617c494-a042-499a-a183-f7893ee12419",
+        "orientAxes": "da1d5ca0-dbbb-4b34-aa4a-62696bb47056"
+      }
+    },
+    "Ground material": {
+      "code": [
+        "outFromTheMiddle = image.linear(directionU: 0, directionV: 1, offset: 0)",
+        "fadesOut = image.curve(outFromTheMiddle, curve: @, outside: 'hold')",
+        "blueGray = image.constant(red: 0.16, green: 0.2, blue: 0.27, alpha: 1)",
+        "color_ = fadesOut * blueGray",
+        "image.result(color: color_)"
+      ],
+      "data": {
+        "fadesOut": {
+          "values": {
+            "curve": {
+              "type": "curve",
+              "value": [
+                {
+                  "time": 0,
+                  "value": 0.5,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.5,
+                  "value": 0.36,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 1,
+                  "value": 0,
+                  "interpolation": "linear"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "layout": {
+        "outFromTheMiddle": {
+          "x": 0,
+          "y": 0,
+          "title": "Out from the middle"
+        },
+        "fadesOut": {
+          "x": 330,
+          "y": 0,
+          "title": "Fades out"
+        },
+        "blueGray": {
+          "x": 330,
+          "y": 258,
+          "title": "Blue gray"
+        },
+        "color_": {
+          "x": 660,
+          "y": 117,
+          "title": "Color"
+        },
+        "result": {
+          "x": 990,
+          "y": 117,
+          "title": "Image Result"
+        }
+      },
+      "ids": {
+        "outFromTheMiddle": "63bae26c-52e2-cf64-7ec3-2d7e654fd43e",
+        "fadesOut": "2bcd7ab0-b8e2-bbba-5eda-20100776b719",
+        "blueGray": "275ab34d-d335-4ea5-9e26-1b2e08dbdbe6",
+        "color_": "833395e4-d412-2b39-c191-5a715aea0305",
+        "result": "374c22e4-4013-0256-dff8-8abc653ac67f"
+      }
+    },
+    "attributeGraph": {
+      "code": [
+        "groundHits = pointSet.events(system: 'Rain', events: 'emitted')",
+        "pointSet.output(model: groundHits, name: 'Ground hits')",
+        "`Procedural Model` = model(pointSetName: 'Rain area')"
+      ],
+      "layout": {
+        "groundHits": {
+          "x": 0,
+          "y": 0,
+          "title": "Ground hits"
+        },
+        "output": {
+          "x": 410,
+          "y": 0,
+          "title": "Point Set"
+        },
+        "Procedural Model": {
+          "x": 0,
+          "y": 138
+        }
+      },
+      "ids": {
+        "groundHits": "b6effbe7-3370-40b8-ae03-93cbc454d7f2",
+        "output": "395057e0-b0ed-44e3-84be-1b23dcc1f6f8",
+        "Procedural Model": "7422bd18-9c5e-465d-9115-7993e6884878"
+      }
+    },
+    "attributeGraph/Procedural Model": {
+      "code": [
+        "geometryShape = geometry.shape(shape: 'Box', segmentsU: 1, segmentsV: 1, size: (4, 0.4, 4), innerRadius: 0.6, sweepDegrees: 360, turns: 2, tubeRadius: 0.1, capped: true, pivotMode: 'Center', pivot: (0, 0, 0), pivotVertex: 0)",
+        "geometry.result(geometry: geometryShape)"
+      ],
+      "layout": {
+        "geometryShape": {
+          "x": 0,
+          "y": 0,
+          "title": "Geometry Shape"
+        },
+        "result": {
+          "x": 462,
+          "y": 0,
+          "title": "Geometry Result"
+        }
+      },
+      "ids": {
+        "geometryShape": "ca1ee898-3172-85d9-261f-9e5419f23e55",
+        "result": "46c924fa-ba74-b819-35c1-ebffb429268f"
+      }
+    }
+  },
+  "dependencies": {
+    "ToolVersion": "0.0.0-dev",
+    "ProjectFormatVersion": 1,
+    "PackageFormatVersion": 1,
+    "CustomNodes": [],
+    "Groups": [],
+    "EngineAssets": []
+  },
+  "history": {
+    "RootId": "bf2e3e9d-e235-476c-9ff4-ac2a73ae4aa0",
+    "CurrentNodeId": "bf2e3e9d-e235-476c-9ff4-ac2a73ae4aa0",
+    "TimelineRevisionId": "f0b64c6e-0d7e-4628-88b0-db57ba0303cc",
+    "NextBranchNumber": 1,
+    "Entries": [
+      {
+        "Id": "bf2e3e9d-e235-476c-9ff4-ac2a73ae4aa0",
+        "Description": "Start",
+        "BranchName": "Main"
+      }
+    ],
+    "Archives": []
+  }
+}

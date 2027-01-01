@@ -1,0 +1,497 @@
+{
+  "format": 1,
+  "assetId": "8652fde4-f717-4897-b8e8-4c12a9c64d9f",
+  "graphs": {
+    "main": {
+      "code": [
+        "Fountain = particles(emitterMatrix: two_00, Material: `Glow material`, capacity: 4096, burst: 0, rate: 300)",
+        "`Glow texture` = texture()",
+        "`Glow material` = material(texture0: `Glow texture`, blend: 'additive')",
+        "ownerMatrix = ownerMatrix()",
+        "age1 = instanceAge()",
+        "wireUp = vector3(age1, 1, 0)",
+        "wireStart = vector3(0, age1, 0)",
+        "even_sphere_fixed = evenDirections(number: 3, count: 8, shape: 'sphere')",
+        "even_sphere_wired = evenDirections(number: age1, count: age1, shape: 'sphere')",
+        "even_sphere_number = evenDirections(number: age1, count: 7, shape: 'sphere')",
+        "even_half_fixed = evenDirections(number: 3, count: 8, shape: 'half')",
+        "even_half_wired = evenDirections(number: age1, count: age1, shape: 'half')",
+        "even_half_number = evenDirections(number: age1, count: 7, shape: 'half')",
+        "even_circle_fixed = evenDirections(number: 3, count: 8, shape: 'circle')",
+        "even_circle_wired = evenDirections(number: age1, count: age1, shape: 'circle')",
+        "even_circle_number = evenDirections(number: age1, count: 7, shape: 'circle')",
+        "remap_fixed = remap(value: 0.3, inLower: 0, inUpper: 2, outLower: 1, outUpper: 5)",
+        "remap_value = remap(value: age1, inLower: 0, inUpper: 2, outLower: 1, outUpper: 5)",
+        "remap_flat = remap(value: age1, inLower: 2, inUpper: 2, outLower: 1, outUpper: 5)",
+        "remap_wired = remap(value: age1, inLower: age1, inUpper: 2, outLower: 1, outUpper: age1)",
+        "remap_v3 = remap(value: wireUp, inLower: 0, inUpper: 2, outLower: 1, outUpper: 5)",
+        "two_00 = twoPointTransform(start: wireStart, end: wireUp, lengthAxis: .X, pivot: .Center)",
+        "two_fixed_00 = twoPointTransform(start: (0, 0, 0), end: (0, 2, 1), width: 0.5, lengthAxis: .X, pivot: .Center)",
+        "two_01 = twoPointTransform(start: wireStart, end: wireUp, lengthAxis: .X, pivot: .Start)",
+        "two_fixed_01 = twoPointTransform(start: (0, 0, 0), end: (0, 2, 1), width: 0.5, lengthAxis: .X, pivot: .Start)",
+        "two_10 = twoPointTransform(start: wireStart, end: wireUp, lengthAxis: .Y, pivot: .Center)",
+        "two_fixed_10 = twoPointTransform(start: (0, 0, 0), end: (0, 2, 1), width: 0.5, lengthAxis: .Y, pivot: .Center)",
+        "two_11 = twoPointTransform(start: wireStart, end: wireUp, lengthAxis: .Y, pivot: .Start)",
+        "two_fixed_11 = twoPointTransform(start: (0, 0, 0), end: (0, 2, 1), width: 0.5, lengthAxis: .Y, pivot: .Start)",
+        "two_20 = twoPointTransform(start: wireStart, end: wireUp, lengthAxis: .Z, pivot: .Center)",
+        "two_fixed_20 = twoPointTransform(start: (0, 0, 0), end: (0, 2, 1), width: 0.5, lengthAxis: .Z, pivot: .Center)",
+        "two_21 = twoPointTransform(start: wireStart, end: wireUp, lengthAxis: .Z, pivot: .Start)",
+        "two_fixed_21 = twoPointTransform(start: (0, 0, 0), end: (0, 2, 1), width: 0.5, lengthAxis: .Z, pivot: .Start)"
+      ],
+      "layout": {
+        "Fountain": {
+          "x": 719,
+          "y": 45
+        },
+        "Glow texture": {
+          "x": 0,
+          "y": 138
+        },
+        "Glow material": {
+          "x": 356,
+          "y": 138
+        },
+        "ownerMatrix": {
+          "x": 356,
+          "y": 0,
+          "title": "Owner Matrix"
+        }
+      },
+      "ids": {
+        "Fountain": "b514998c-16bb-40cc-86f6-316f44e6c6f3",
+        "Glow texture": "b6484fdf-fb41-4844-8e65-7c971061d0fb",
+        "Glow material": "be74cdad-7644-42a8-ba46-c3659ba4188c",
+        "ownerMatrix": "5efb9da8-1b7f-0094-3f29-eb843fd6be3c"
+      }
+    },
+    "Fountain": {
+      "code": [
+        "emission = emission()",
+        "spawn = particle.spawn()",
+        "update = particle.update()",
+        "Material : input Material",
+        "proceduralGlow = particle.spriteRenderer(material: Material)"
+      ],
+      "layout": {
+        "emission": {
+          "x": 0,
+          "y": 0,
+          "title": "Emission"
+        },
+        "spawn": {
+          "x": 0,
+          "y": 276,
+          "title": "Spawn"
+        },
+        "update": {
+          "x": 0,
+          "y": 414,
+          "title": "Update"
+        },
+        "Material": {
+          "x": 0,
+          "y": 138
+        },
+        "proceduralGlow": {
+          "x": 330,
+          "y": 120,
+          "title": "Procedural glow"
+        }
+      },
+      "ids": {
+        "emission": "b825ea33-8266-fd60-280c-0540f5b6c973",
+        "spawn": "b457caf0-b190-4f70-a95f-5af3b878138b",
+        "update": "d74c2cfa-24b5-499a-9490-24464af0e583",
+        "Material": "59324194-099a-4dea-b835-eaa41fbb4ce6",
+        "proceduralGlow": "bfd6f196-162c-4ae9-be03-f58897b64430"
+      }
+    },
+    "Fountain/emission": {
+      "code": [
+        "emissionStart = emissionStart()",
+        "on emissionStart {",
+        "  initialBurst = burst(value: 0)",
+        "}",
+        "emitterRate = emitterRate(rate: 300)",
+        "add = emitterRate + initialBurst",
+        "output `Spawn requests` = add"
+      ],
+      "layout": {
+        "emissionStart": {
+          "x": 0,
+          "y": 162,
+          "title": "Emission Start"
+        },
+        "initialBurst": {
+          "x": 330,
+          "y": 162,
+          "title": "Initial Burst"
+        },
+        "emitterRate": {
+          "x": 330,
+          "y": 0,
+          "title": "Emitter Rate"
+        },
+        "add": {
+          "x": 782,
+          "y": 69,
+          "title": "Add"
+        },
+        "Spawn requests": {
+          "x": 1152,
+          "y": 69
+        }
+      },
+      "ids": {
+        "emissionStart": "cddb31f5-e677-e32e-31f1-4163d2efa8ce",
+        "initialBurst": "8cd7ea6c-4ef0-dac3-99ce-a2c6c84a6712",
+        "emitterRate": "51e0494d-6776-07a9-1247-c7559505dd3f",
+        "add": "9fc68deb-92a8-ad6f-a2a4-b3241cdfe6a0",
+        "Spawn requests": "e6dd9411-f65d-37cd-17ec-583b287a841b"
+      }
+    },
+    "Fountain/spawn": {
+      "code": [
+        "spawn = particle.stageEvent()",
+        "on spawn {",
+        "  particle.write(position: emitterPosition, velocity: upwardVelocity, color: initialTint, size: glowDiameter, life: particleLifetime)",
+        "}",
+        "emitterInput = particle.emitterInput()",
+        "emitterPosition = decomposeTransform(matrix: emitterInput)",
+        "deterministicRandomDirection = randomInSphere(sampleIndex: 21)",
+        "spread = multiplyVector3(deterministicRandomDirection, (1.6, 0.8, 1.6))",
+        "upwardVelocity = addVector3(spread, (0, 7.4, 0))",
+        "particleLifetime = 1.6",
+        "glowDiameter = (0.2, 0.2)",
+        "initialTint = color(value: (0.35, 1.1, 2.4, 1))"
+      ],
+      "layout": {
+        "spawn": {
+          "x": 837,
+          "y": 0,
+          "title": "Spawn"
+        },
+        "write": {
+          "x": 1334,
+          "y": 363,
+          "title": "Spawn output"
+        },
+        "emitterInput": {
+          "x": 370,
+          "y": 126,
+          "title": "Emitter input"
+        },
+        "emitterPosition": {
+          "x": 837,
+          "y": 138,
+          "title": "Emitter position"
+        },
+        "deterministicRandomDirection": {
+          "x": 0,
+          "y": 384,
+          "title": "Deterministic random direction"
+        },
+        "spread": {
+          "x": 370,
+          "y": 384,
+          "title": "Spread"
+        },
+        "upwardVelocity": {
+          "x": 837,
+          "y": 372,
+          "title": "Upward velocity"
+        },
+        "particleLifetime": {
+          "x": 837,
+          "y": 884,
+          "title": "Particle lifetime"
+        },
+        "glowDiameter": {
+          "x": 837,
+          "y": 696,
+          "title": "Glow diameter"
+        },
+        "initialTint": {
+          "x": 837,
+          "y": 558,
+          "title": "Initial tint"
+        }
+      },
+      "ids": {
+        "spawn": "a481d3f8-f4d9-437d-a512-3d9d783b35f7",
+        "write": "c8507c6b-430e-4d05-8ac5-39f5b12bfbd0",
+        "emitterInput": "2aa543e4-052a-48dc-9d29-c03e34618581",
+        "emitterPosition": "fccb99ba-746b-4f94-b017-5dc1b7a8944d",
+        "deterministicRandomDirection": "4ff7dc17-f34c-4fa9-990e-8748c8b149e7",
+        "spread": "4e09ecb4-930a-465d-bf09-933912278630",
+        "upwardVelocity": "efcf27c9-fcd7-49d2-a364-73d0e2eee70a",
+        "particleLifetime": "f71f8d8e-754d-4bdb-b1b0-5c90e735df14",
+        "glowDiameter": "f7298a9a-85d1-429a-afd8-c8140a63fe74",
+        "initialTint": "abac65f3-e92d-45e2-ad70-26003def1d84"
+      }
+    },
+    "Fountain/update": {
+      "code": [
+        "update = particle.stageEvent()",
+        "particleAttributes = particle.read()",
+        "velocityGravity = particle.integrateMotion(position: particleAttributes, velocity: particleAttributes.velocity, acceleration: (0, -9.81, 0), delta: particleAttributes.stepDelta)",
+        "normalizeAge = group(Age: particleAttributes.age, Life: particleAttributes.life)",
+        "fadeOutCurve = curve(time: normalizeAge)",
+        "tintAndOpacity = vector4(0.35, 1.1, 2.4, fadeOutCurve)",
+        "particleColor = vector4ToColor(tintAndOpacity)",
+        "on update {",
+        "  particle.write(position: velocityGravity, velocity: velocityGravity.velocity, color: particleColor)",
+        "}"
+      ],
+      "data": {
+        "normalizeAge": {
+          "GroupAsset": {
+            "Id": "29000000-0000-4000-8000-000000000009",
+            "Revision": 1,
+            "Locked": false
+          }
+        },
+        "fadeOutCurve": {
+          "Curve": {
+            "Keys": [
+              {
+                "TimeSeconds": 0,
+                "Value": 1,
+                "InSlope": 0,
+                "OutSlope": 0,
+                "Interpolation": "Linear"
+              },
+              {
+                "TimeSeconds": 1,
+                "Value": 0,
+                "InSlope": 0,
+                "OutSlope": 0,
+                "Interpolation": "Linear"
+              }
+            ]
+          }
+        }
+      },
+      "layout": {
+        "update": {
+          "x": 1437,
+          "y": 0,
+          "title": "Update"
+        },
+        "particleAttributes": {
+          "x": 0,
+          "y": 120,
+          "title": "Particle attributes"
+        },
+        "velocityGravity": {
+          "x": 1437,
+          "y": 138,
+          "title": "Velocity + gravity"
+        },
+        "normalizeAge": {
+          "x": 342,
+          "y": 534,
+          "title": "Normalize Age"
+        },
+        "fadeOutCurve": {
+          "x": 734,
+          "y": 516,
+          "title": "Fade out curve"
+        },
+        "tintAndOpacity": {
+          "x": 1067,
+          "y": 372,
+          "title": "Tint and opacity"
+        },
+        "particleColor": {
+          "x": 1437,
+          "y": 372,
+          "title": "Particle color"
+        },
+        "write": {
+          "x": 1919,
+          "y": 120,
+          "title": "Update output"
+        }
+      },
+      "ids": {
+        "update": "042b3d95-aa74-49b7-a37d-1bed6edbc07f",
+        "particleAttributes": "5584b228-96f1-48ff-8888-a7642bdd2048",
+        "velocityGravity": "a1bc1501-f038-416b-af1a-1e657113634a",
+        "normalizeAge": "f9ef05fe-0251-4bc4-88e7-cc3f702029ee",
+        "fadeOutCurve": "3830b68d-d86d-4ddd-ab18-81d7ba944526",
+        "tintAndOpacity": "15a41b1b-d97d-4fe2-b64b-e21c78ee8930",
+        "particleColor": "0b8dfa34-9f47-4bc7-90ff-37706251cea8",
+        "write": "1048aa48-9db1-457c-92d2-ea5e7620c814"
+      }
+    },
+    "Fountain/update/normalizeAge": {
+      "code": [
+        "Age : input Scalar = 0",
+        "Life : input Scalar = 1",
+        "safeLife = max(Life, 1E-06)",
+        "ageLife = Age / safeLife",
+        "clamp01 = clamp(ageLife)",
+        "output `Normalized Age` = clamp01"
+      ],
+      "layout": {
+        "Age": {
+          "x": 330,
+          "y": 0
+        },
+        "Life": {
+          "x": 0,
+          "y": 138
+        },
+        "safeLife": {
+          "x": 330,
+          "y": 138,
+          "title": "Safe Life"
+        },
+        "ageLife": {
+          "x": 700,
+          "y": 57,
+          "title": "Age / Life"
+        },
+        "clamp01": {
+          "x": 1070,
+          "y": 57,
+          "title": "Clamp 0-1"
+        },
+        "Normalized Age": {
+          "x": 1440,
+          "y": 57
+        }
+      },
+      "ids": {
+        "Age": "48346e05-ecab-48de-abcb-130b5028a5ca",
+        "Life": "40fc9cdb-56f1-4a30-a9fd-90d1a34cf616",
+        "safeLife": "911a4a56-fbb0-4059-bf1d-a35d0b015d5e",
+        "ageLife": "2be9971b-abef-4c8f-974b-ba2b25e4266e",
+        "clamp01": "c9db3345-9084-4551-bbd5-d96de9c3622b",
+        "Normalized Age": "db4a7341-d4f4-4ec7-94dc-e6caa8986914"
+      }
+    },
+    "Fountain/proceduralGlow": {
+      "code": [
+        "facing = render.facing()",
+        "rollAxes = render.rollAxes(right: facing, up: facing.up, angle: renderParticle.rotation)",
+        "renderParticle = render.particle()",
+        "render.output(position: renderParticle, right: rollAxes, up: rollAxes.up, size: renderParticle.size, color: renderParticle.color)"
+      ],
+      "layout": {
+        "facing": {
+          "x": 0,
+          "y": 348,
+          "title": "Facing"
+        },
+        "rollAxes": {
+          "x": 460,
+          "y": 195,
+          "title": "Roll Axes"
+        },
+        "renderParticle": {
+          "x": 0,
+          "y": 0,
+          "title": "Render Particle"
+        },
+        "output": {
+          "x": 900,
+          "y": 171,
+          "title": "Render Output"
+        }
+      },
+      "ids": {
+        "facing": "0c0224c7-a2be-43d1-ae8d-2a7ee53b1221",
+        "rollAxes": "1da0e160-9cd3-4756-93e0-406203cf6579",
+        "renderParticle": "96349a5a-8b2e-40f0-ba61-3817fcec0da7",
+        "output": "66a26627-c13e-4672-b4f0-0a58d93dd0b6"
+      }
+    },
+    "Glow texture": {
+      "code": [
+        "imageRadial = image.radial(centerU: 0.5, centerV: 0.5, scale: 2)",
+        "imageInvert = image.invert(imageRadial)",
+        "imageSaturate = image.saturate(imageInvert)",
+        "image.result(color: imageSaturate)"
+      ],
+      "layout": {
+        "imageRadial": {
+          "x": 0,
+          "y": 0,
+          "title": "Image Radial"
+        },
+        "imageInvert": {
+          "x": 330,
+          "y": 0,
+          "title": "Image Invert"
+        },
+        "imageSaturate": {
+          "x": 660,
+          "y": 0,
+          "title": "Image Saturate"
+        },
+        "result": {
+          "x": 990,
+          "y": 0,
+          "title": "Image Result"
+        }
+      },
+      "ids": {
+        "imageRadial": "1bdda52f-c309-529b-d104-864de37cc7ba",
+        "imageInvert": "d4d8277b-724b-3579-6be4-7859ccfd1bff",
+        "imageSaturate": "835e4aba-1bef-435b-a69e-5e4f145ff917",
+        "result": "04c1a8ac-2eec-ac34-6e88-7f88071a6e60"
+      }
+    },
+    "Glow material": {
+      "code": [
+        "imageTextureSample = image.textureSample(textureSlot: 0)",
+        "image.result(color: imageTextureSample)"
+      ],
+      "layout": {
+        "imageTextureSample": {
+          "x": 0,
+          "y": 0,
+          "title": "Image Texture Sample"
+        },
+        "result": {
+          "x": 330,
+          "y": 0,
+          "title": "Image Result"
+        }
+      },
+      "ids": {
+        "imageTextureSample": "0fcc5856-5726-bb7f-048e-77bf8c83f10f",
+        "result": "70091418-d58d-c08d-a99f-95830210612b"
+      }
+    }
+  },
+  "dependencies": {
+    "ToolVersion": "0.0.0-dev",
+    "ProjectFormatVersion": 1,
+    "PackageFormatVersion": 1,
+    "CustomNodes": [],
+    "Groups": [
+      {
+        "Id": "29000000-0000-4000-8000-000000000009",
+        "Revision": 1
+      }
+    ],
+    "EngineAssets": []
+  },
+  "history": {
+    "RootId": "4042797f-9da0-448e-a89e-8a4fad4e9cca",
+    "CurrentNodeId": "4042797f-9da0-448e-a89e-8a4fad4e9cca",
+    "TimelineRevisionId": "465ebed4-8538-4690-9190-8bb0be7fb624",
+    "NextBranchNumber": 1,
+    "Entries": [
+      {
+        "Id": "4042797f-9da0-448e-a89e-8a4fad4e9cca",
+        "Description": "Start",
+        "BranchName": "Main"
+      }
+    ],
+    "Archives": []
+  }
+}

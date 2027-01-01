@@ -1556,6 +1556,7 @@
         "Converter/Gpu/GpuVela.cs",
         "Converter/Gpu/GpuVelaCalls.generated.cs",
         "Tests/Fixtures/Pyxis/**",
+        "Tests/Fixtures/Nodes/**",
         "Converter/Gpu/GpuOwners.cs",
         "Converter/Ir/**",
         "Converter/Gpu/GpuDsl.cs",
@@ -7288,6 +7289,7 @@
   "unassigned": [
     {"kind": "dotnet", "name": "--preview-range-lengths", "reason": "diagnostic listing of every sample's measured length"},
     {"kind": "dotnet", "name": "--not-drawn-cost", "reason": "measurement (prints what the check of the renderers costs); run by a full .NET pass only"},
+    {"kind": "dotnet", "name": "--pyxis-count", "reason": "measurement (counts what a further pass over Pyxis would take out of the samples)"},
     {"kind": "dotnet", "name": "--engine-comparison-fixtures", "reason": "fixture writer (Tools/Benchmarks engine comparisons)"},
     {"kind": "dotnet", "name": "--project-shader-timing-fixtures", "reason": "fixture writer (Tools/Benchmarks/Measure-ProjectShader.py)"},
     {"kind": "dotnet", "name": "--procedural-program-fixture", "reason": "fixture writer"},

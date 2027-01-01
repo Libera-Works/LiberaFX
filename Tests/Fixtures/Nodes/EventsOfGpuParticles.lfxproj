@@ -1,0 +1,3710 @@
+{
+  "format": 1,
+  "assetId": "4d752553-5457-47bc-b626-8c23bcb9716b",
+  "settings": {
+    "AutoDestroyWhenIdle": false
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "Rockets = particles(emitterMatrix: ownerMatrix, `Particle Input Material`: `Glint material`, sourceName: 'Rockets', runsOn: .Gpu, capacity: 16)",
+        "Flash = particles(emitterMatrix: ownerMatrix, `Particle Input Material`: `Soft glow material`, runsOn: .Gpu, capacity: 8)",
+        "Stars = particles(emitterMatrix: ownerMatrix, `Particle Input Material`: `Star material`, `Particle Input Material2`: `Trail material`, sourceName: 'Stars', runsOn: .Gpu, capacity: 1024, attributes: '[{\"name\":\"Twinkle\",\"type\":\"Float\"}]')",
+        "Glitter = particles(emitterMatrix: ownerMatrix, `Particle Input Material`: `Glint material`, runsOn: .Gpu, capacity: 2048)",
+        "`Glint material` = material(resolution: 256, blend: 'additive', emission: 1, doubleSided: true)",
+        "`Star material` = material(resolution: 256, blend: 'additive', emission: 1, doubleSided: true)",
+        "`Soft glow material` = material(resolution: 256, blend: 'additive', emission: 1, doubleSided: true)",
+        "`Trail material` = material(resolution: 256, blend: 'additive', emission: 1, doubleSided: true)",
+        "ownerMatrix = ownerMatrix()",
+        "attributeGraph = attributeLayer()"
+      ],
+      "layout": {
+        "Rockets": {
+          "x": 402,
+          "y": 248
+        },
+        "Flash": {
+          "x": 402,
+          "y": 0
+        },
+        "Stars": {
+          "x": 402,
+          "y": 744
+        },
+        "Glitter": {
+          "x": 402,
+          "y": 496
+        },
+        "Glint material": {
+          "x": 0,
+          "y": 440
+        },
+        "Star material": {
+          "x": 0,
+          "y": 702
+        },
+        "Soft glow material": {
+          "x": 0,
+          "y": 40
+        },
+        "Trail material": {
+          "x": 0,
+          "y": 964
+        },
+        "ownerMatrix": {
+          "x": 0,
+          "y": 302,
+          "title": "Owner Matrix"
+        },
+        "attributeGraph": {
+          "x": 0,
+          "y": 1226,
+          "title": "Attribute Graph"
+        }
+      },
+      "ids": {
+        "Rockets": "c76cc4c1-131f-4fe5-8655-d3c88ea7bde0",
+        "Flash": "9adb0827-b6f9-4487-8d96-09beabb2cb2e",
+        "Stars": "4501dd9d-f8ea-4e1d-a178-cf8a1d5db13c",
+        "Glitter": "03bac30a-9b17-4234-a74e-120d45644ff0",
+        "Glint material": "4d66f04a-dc75-401a-9070-d823de8b38ba",
+        "Star material": "aa730b55-2dc5-4904-b6a1-ae2980e3f587",
+        "Soft glow material": "e2fe72a5-9301-46f3-a140-58e1b3130b53",
+        "Trail material": "702e1eb2-405b-4bb5-9b25-a46a1e558f37",
+        "ownerMatrix": "b16fc47f-55d0-a658-3095-4a90d70d2686",
+        "attributeGraph": "7e41d21f-18ad-4e71-b59f-c612c8731b11"
+      }
+    },
+    "Rockets": {
+      "code": [
+        "emission = emission()",
+        "gpuSpriteRenderer = particle.spriteRenderer(material: `Particle Input Material`, boundsMode: 'Fixed', boundsCenter: (0, 8, 0), boundsExtent: (17, 14, 13))",
+        "`Particle Input Material` : input Material",
+        "spawn = particle.spawn()",
+        "update = particle.update()"
+      ],
+      "layout": {
+        "emission": {
+          "x": 0,
+          "y": 0,
+          "title": "Emission"
+        },
+        "gpuSpriteRenderer": {
+          "x": 330,
+          "y": 120,
+          "title": "GPU Sprite Renderer"
+        },
+        "Particle Input Material": {
+          "x": 0,
+          "y": 138
+        },
+        "spawn": {
+          "x": 0,
+          "y": 276,
+          "title": "Spawn"
+        },
+        "update": {
+          "x": 0,
+          "y": 414,
+          "title": "Update"
+        }
+      },
+      "ids": {
+        "emission": "fc496369-d5a3-fefa-0a3a-af3753def1c2",
+        "gpuSpriteRenderer": "0f8b29fe-c95d-9d62-d71b-957d89d0b7c9",
+        "Particle Input Material": "098e795f-cd04-7106-195c-5c3f61526673",
+        "spawn": "2640abd5-ae5a-fab4-c309-d39e90e6de79",
+        "update": "0ef5fa28-1909-1b66-c0df-b079e2e5ca2b"
+      }
+    },
+    "Rockets/emission": {
+      "code": [
+        "emissionStart = emissionStart()",
+        "on emissionStart {",
+        "  initialBurst = burst(delay: 0.1, repeats: 3, interval: 0.25, value: 1)",
+        "}",
+        "emitterRate = emitterRate(rate: 0.4)",
+        "add = emitterRate + initialBurst",
+        "output `Spawn requests` = add"
+      ],
+      "layout": {
+        "emissionStart": {
+          "x": 0,
+          "y": 162,
+          "title": "Emission Start"
+        },
+        "initialBurst": {
+          "x": 330,
+          "y": 162,
+          "title": "Initial Burst"
+        },
+        "emitterRate": {
+          "x": 330,
+          "y": 0,
+          "title": "Emitter Rate"
+        },
+        "add": {
+          "x": 782,
+          "y": 69,
+          "title": "Add"
+        },
+        "Spawn requests": {
+          "x": 1152,
+          "y": 69
+        }
+      },
+      "ids": {
+        "emissionStart": "dda3be33-bb95-3c9a-8f47-e4f91da40b04",
+        "initialBurst": "0b1da8fc-5622-1093-d169-152e986b174d",
+        "emitterRate": "cbe5c599-a447-f625-bf4b-7d5af265c13d",
+        "add": "5334a4f5-512d-292f-d106-36419460b51a",
+        "Spawn requests": "ee1666a0-0a17-731c-996e-f39e3f21e575"
+      }
+    },
+    "Rockets/gpuSpriteRenderer": {
+      "code": [
+        "facing = render.facing()",
+        "rollAxes = render.rollAxes(right: facing, up: facing.up, angle: renderParticle.rotation)",
+        "renderParticle = render.particle()",
+        "render.output(position: renderParticle, right: rollAxes, up: rollAxes.up, size: renderParticle.size, color: renderParticle.color)"
+      ],
+      "layout": {
+        "facing": {
+          "x": 0,
+          "y": 348,
+          "title": "Facing"
+        },
+        "rollAxes": {
+          "x": 460,
+          "y": 195,
+          "title": "Roll Axes"
+        },
+        "renderParticle": {
+          "x": 0,
+          "y": 0,
+          "title": "Render Particle"
+        },
+        "output": {
+          "x": 900,
+          "y": 171,
+          "title": "Render Output"
+        }
+      },
+      "ids": {
+        "facing": "9e11947c-e1b0-43f5-9fdb-6229308aa3d4",
+        "rollAxes": "2e194a10-a062-471e-9f36-46b80701563a",
+        "renderParticle": "e00d20e9-d655-466d-9e10-484db01e781b",
+        "output": "1e45c87a-468b-45ef-841c-f65205973cb5"
+      }
+    },
+    "Rockets/spawn": {
+      "code": [
+        "spawn = particle.stageEvent()",
+        "on spawn {",
+        "  particle.write(position: toTheEmitter, velocity: startOnTheGround.Velocity, color: toColor, size: vector2_, life: scalar)",
+        "}",
+        "vector4_ = (5, 3.4, 1.2, 1)",
+        "toColor = vector4ToColor(vector4_)",
+        "scalar = 0.9",
+        "vector2_ = (3.2, 3.2)",
+        "startOnTheGround = group(`Left or right`: random, `Near or far`: random2, Slant: random3, `Slow or fast`: random4)",
+        "random = randomScalar(seed: add, sampleIndex: 0)",
+        "particleAttributes = particle.read()",
+        "add = particleAttributes.seed + 1",
+        "random2 = randomScalar(seed: add2, sampleIndex: 0)",
+        "add2 = particleAttributes.seed + 2",
+        "random3 = randomScalar(seed: add3, sampleIndex: 0)",
+        "add3 = particleAttributes.seed + 3",
+        "random4 = randomScalar(seed: add4, sampleIndex: 0)",
+        "add4 = particleAttributes.seed + 4",
+        "toTheEmitter = transformPoint(matrix: emitterInput, point: startOnTheGround)",
+        "emitterInput = particle.emitterInput()"
+      ],
+      "layout": {
+        "spawn": {
+          "x": 1609,
+          "y": 236,
+          "title": "Spawn"
+        },
+        "write": {
+          "x": 2049,
+          "y": 456,
+          "title": "Spawn output"
+        },
+        "vector4_": {
+          "x": 1082,
+          "y": 699,
+          "title": "Vector4"
+        },
+        "toColor": {
+          "x": 1609,
+          "y": 536,
+          "title": "To Color"
+        },
+        "scalar": {
+          "x": 1609,
+          "y": 862,
+          "title": "Scalar"
+        },
+        "vector2_": {
+          "x": 1609,
+          "y": 674,
+          "title": "Vector2"
+        },
+        "startOnTheGround": {
+          "x": 1082,
+          "y": 459,
+          "title": "Start on the ground"
+        },
+        "random": {
+          "x": 712,
+          "y": 0,
+          "title": "Random"
+        },
+        "particleAttributes": {
+          "x": 0,
+          "y": 285,
+          "title": "Particle attributes"
+        },
+        "add": {
+          "x": 342,
+          "y": 0,
+          "title": "Add"
+        },
+        "random2": {
+          "x": 712,
+          "y": 330,
+          "title": "Random"
+        },
+        "add2": {
+          "x": 342,
+          "y": 330,
+          "title": "Add"
+        },
+        "random3": {
+          "x": 712,
+          "y": 660,
+          "title": "Random"
+        },
+        "add3": {
+          "x": 342,
+          "y": 660,
+          "title": "Add"
+        },
+        "random4": {
+          "x": 712,
+          "y": 990,
+          "title": "Random"
+        },
+        "add4": {
+          "x": 342,
+          "y": 990,
+          "title": "Add"
+        },
+        "toTheEmitter": {
+          "x": 1609,
+          "y": 374,
+          "title": "To the emitter"
+        },
+        "emitterInput": {
+          "x": 1082,
+          "y": 201,
+          "title": "Emitter Input"
+        }
+      },
+      "ids": {
+        "spawn": "0719f87b-c48b-4cbe-dd2d-e47f5f4013bc",
+        "write": "3415487f-f9d3-3c82-2968-16097424dd13",
+        "vector4_": "4c588af3-0124-92fb-722e-b0d9eef376e9",
+        "toColor": "9497346d-47fd-a97e-91ae-f272e23b4268",
+        "scalar": "351ec8ea-2c96-6f1c-1b02-8ed8a9dee986",
+        "vector2_": "04180047-622f-ed69-ea34-d7ba19069811",
+        "startOnTheGround": "7246bf6b-8ffc-480c-b5b3-f0403769744f",
+        "random": "fdc4c2ac-6e74-b330-bb08-bdda2bc6484a",
+        "particleAttributes": "40ff5f72-44e4-53f3-95e9-fbea869d63f7",
+        "add": "188e9733-06fb-a169-2450-748635d65a39",
+        "random2": "d277eaea-fa93-1c65-5f63-94bc264d5b9c",
+        "add2": "be6ca349-140a-282d-73bf-15694098128e",
+        "random3": "5b90fb33-b8ae-780f-cfee-9cf707b282e1",
+        "add3": "c5dd5553-1f2d-c028-2763-7bf25c10ed88",
+        "random4": "bf2edd87-346a-9472-1d82-35e27383bcba",
+        "add4": "68ed69d3-9913-3393-8b14-03bd24b9f909",
+        "toTheEmitter": "2419d8e1-417e-859b-cebd-d0b61cfa2f40",
+        "emitterInput": "e6f6b63d-5d08-4d78-996e-0ac068f9b1d2"
+      }
+    },
+    "Rockets/spawn/startOnTheGround": {
+      "code": [
+        "`Left or right` : input Scalar = 0",
+        "_10M = `Left or right` * 10",
+        "_5MToTheLeftOrRight = _10M - 5",
+        "`Near or far` : input Scalar = 0",
+        "_4M = `Near or far` * 4",
+        "_2MNearOrFar = _4M - 2",
+        "onTheGround = vector3(_5MToTheLeftOrRight, 0, _2MNearOrFar)",
+        "output Place = onTheGround",
+        "Slant : input Scalar = 0",
+        "_3MS = Slant * 3",
+        "_15MSToASide = _3MS - 1.5",
+        "`Slow or fast` : input Scalar = 0",
+        "upTo3More = `Slow or fast` * 3",
+        "_19To22MSUp = 19 + upTo3More",
+        "upALittleSlanted = vector3(_15MSToASide, _19To22MSUp, 0)",
+        "output Velocity = upALittleSlanted"
+      ],
+      "layout": {
+        "Left or right": {
+          "x": 0,
+          "y": 0
+        },
+        "_10M": {
+          "x": 330,
+          "y": 0,
+          "title": "10 m"
+        },
+        "_5MToTheLeftOrRight": {
+          "x": 700,
+          "y": 0,
+          "title": "5 m to the left or right"
+        },
+        "Near or far": {
+          "x": 0,
+          "y": 186
+        },
+        "_4M": {
+          "x": 330,
+          "y": 186,
+          "title": "4 m"
+        },
+        "_2MNearOrFar": {
+          "x": 700,
+          "y": 186,
+          "title": "2 m near or far"
+        },
+        "onTheGround": {
+          "x": 1070,
+          "y": 57,
+          "title": "On the ground"
+        },
+        "Place": {
+          "x": 1440,
+          "y": 57
+        },
+        "Slant": {
+          "x": 0,
+          "y": 372
+        },
+        "_3MS": {
+          "x": 330,
+          "y": 372,
+          "title": "3 m/s"
+        },
+        "_15MSToASide": {
+          "x": 700,
+          "y": 372,
+          "title": "1.5 m/s to a side"
+        },
+        "Slow or fast": {
+          "x": 0,
+          "y": 606
+        },
+        "upTo3More": {
+          "x": 330,
+          "y": 606,
+          "title": "Up to 3 more"
+        },
+        "_19To22MSUp": {
+          "x": 700,
+          "y": 558,
+          "title": "19 to 22 m/s up"
+        },
+        "upALittleSlanted": {
+          "x": 1070,
+          "y": 453,
+          "title": "Up, a little slanted"
+        },
+        "Velocity": {
+          "x": 1440,
+          "y": 453
+        }
+      },
+      "ids": {
+        "Left or right": "eec93b70-b1d1-4590-8dc2-cd604a99279a",
+        "_10M": "b43d2c4f-f0c1-4067-becb-fb2bdf97c704",
+        "_5MToTheLeftOrRight": "75e3388e-21cb-4b0e-bab5-4d75b7c52548",
+        "Near or far": "b54e9b54-427b-48b1-b3a0-86a9b7486ad6",
+        "_4M": "1fec1d8a-94fe-4904-9e61-b9f87a86b5c5",
+        "_2MNearOrFar": "1db27ffd-884f-4a26-ad46-8a31199d6ee6",
+        "onTheGround": "b600774e-2847-4d76-93d0-a24a57409a75",
+        "Place": "ad651b3e-a203-4c89-bf95-f3d87d9fe285",
+        "Slant": "b83ecc89-5e55-4cee-bb12-9cd0ee64cc88",
+        "_3MS": "9f90eeeb-b2dd-4912-83f5-9caab2a89c08",
+        "_15MSToASide": "ac11f5c2-5590-4349-aefd-9cd290093166",
+        "Slow or fast": "24c14951-d32f-4e05-b78f-545ca74594cb",
+        "upTo3More": "5ba1767b-2f0f-47bd-8790-50db30e6d0de",
+        "_19To22MSUp": "25be13f9-bc48-4406-9b81-955807f003d3",
+        "upALittleSlanted": "da8ea15a-48ba-4556-9174-36f7a2f125d1",
+        "Velocity": "991098e4-641b-4318-9bc3-941e6d4a9e65"
+      }
+    },
+    "Rockets/update": {
+      "code": [
+        "update = particle.stageEvent()",
+        "on update {",
+        "  particle.write(position: add2, velocity: add)",
+        "}",
+        "particleAttributes = particle.read()",
+        "multiply = multiplyVector3((0, -21, 0), toVector3)",
+        "toVector3 = scalarToVector3(particleAttributes.stepDelta)",
+        "add = particleAttributes.velocity + multiply",
+        "multiply2 = add * toVector3",
+        "add2 = particleAttributes + multiply2"
+      ],
+      "layout": {
+        "update": {
+          "x": 1879,
+          "y": 0,
+          "title": "Update"
+        },
+        "write": {
+          "x": 2249,
+          "y": 39,
+          "title": "Update output"
+        },
+        "particleAttributes": {
+          "x": 0,
+          "y": 92,
+          "title": "Particle attributes"
+        },
+        "multiply": {
+          "x": 672,
+          "y": 158,
+          "title": "Multiply"
+        },
+        "toVector3": {
+          "x": 342,
+          "y": 196,
+          "title": "To Vector3"
+        },
+        "add": {
+          "x": 1139,
+          "y": 134,
+          "title": "Add"
+        },
+        "multiply2": {
+          "x": 1509,
+          "y": 162,
+          "title": "Multiply"
+        },
+        "add2": {
+          "x": 1879,
+          "y": 138,
+          "title": "Add"
+        }
+      },
+      "ids": {
+        "update": "10788a17-8e19-a047-fd09-caf8c11e2ef2",
+        "write": "b99c4b7f-7206-4448-24e3-e4577629bf49",
+        "particleAttributes": "72fd1bfa-4b1a-61d3-dde7-562d580d192a",
+        "multiply": "12ba3e3e-701c-c536-7614-755975f746ee",
+        "toVector3": "085d1653-976f-c181-9a7a-ccc84272a9a4",
+        "add": "97a90b9c-f973-ac8d-b1c4-61fcc5904753",
+        "multiply2": "bbd28eff-cdbf-3dfe-396b-83e0a7771c18",
+        "add2": "fe1fbda0-7f90-6561-7ea3-8eab7158a7a4"
+      }
+    },
+    "Flash": {
+      "code": [
+        "emission = emission()",
+        "gpuSpriteRenderer = particle.spriteRenderer(material: `Particle Input Material`, boundsMode: 'Fixed', boundsCenter: (0, 8, 0), boundsExtent: (17, 14, 13))",
+        "`Particle Input Material` : input Material",
+        "spawn = particle.spawn()",
+        "update = particle.update()"
+      ],
+      "layout": {
+        "emission": {
+          "x": 0,
+          "y": 0,
+          "title": "Emission"
+        },
+        "gpuSpriteRenderer": {
+          "x": 330,
+          "y": 120,
+          "title": "GPU Sprite Renderer"
+        },
+        "Particle Input Material": {
+          "x": 0,
+          "y": 138
+        },
+        "spawn": {
+          "x": 0,
+          "y": 276,
+          "title": "Spawn"
+        },
+        "update": {
+          "x": 0,
+          "y": 414,
+          "title": "Update"
+        }
+      },
+      "ids": {
+        "emission": "1e07769f-7970-8ae7-60f1-3256f64ab707",
+        "gpuSpriteRenderer": "d2224c66-17dd-c139-0452-e2323e342a00",
+        "Particle Input Material": "9442e5aa-2de8-323f-33a6-cd55142e1d98",
+        "spawn": "d09812f6-c863-cda6-43ba-49d708825c74",
+        "update": "35e7521d-ee38-8ba1-366a-1d69794a9db7"
+      }
+    },
+    "Flash/emission": {
+      "code": [
+        "emissionStart = emissionStart()",
+        "on emissionStart {",
+        "  initialBurst = burst(value: 0)",
+        "}",
+        "emitterRate = emitterRate(rate: 0)",
+        "add = emitterRate + initialBurst",
+        "output `Spawn requests` = requestedTotal",
+        "requestedTotal = add + perEvent",
+        "perEvent = burstPerEvent(pointSet: 'Burst', perEvent: 3)"
+      ],
+      "layout": {
+        "emissionStart": {
+          "x": 0,
+          "y": 162,
+          "title": "Emission Start"
+        },
+        "initialBurst": {
+          "x": 330,
+          "y": 162,
+          "title": "Initial Burst"
+        },
+        "emitterRate": {
+          "x": 330,
+          "y": 0,
+          "title": "Emitter Rate"
+        },
+        "add": {
+          "x": 782,
+          "y": 108,
+          "title": "Add"
+        },
+        "Spawn requests": {
+          "x": 1522,
+          "y": 177
+        },
+        "eventsSoFar": {
+          "x": 330,
+          "y": 348,
+          "title": "Events so far"
+        },
+        "_1PerEvent": {
+          "x": 782,
+          "y": 270,
+          "title": "× 1 per event"
+        },
+        "requestedTotal": {
+          "x": 1152,
+          "y": 177,
+          "title": "Requested total"
+        }
+      },
+      "ids": {
+        "emissionStart": "8541f4dd-2c17-9caa-066a-e325daad35c5",
+        "initialBurst": "cdeb25ba-c3e0-bd20-92ad-244246998def",
+        "emitterRate": "32bfdefe-2314-4f03-7141-a9a270f90c28",
+        "add": "b9a0580f-a19e-920e-7a14-4997b8f7f1d0",
+        "Spawn requests": "ea56abbc-b161-2853-53f2-9ed51a86ef2c",
+        "eventsSoFar": "7c3a0908-f878-42e7-9a48-11f8d37194b4",
+        "_1PerEvent": "5c6b8017-1565-4d02-ae30-b94a1a6e9bfe",
+        "requestedTotal": "ef0d9043-0f00-43b0-90eb-082f52b7f64a"
+      }
+    },
+    "Flash/gpuSpriteRenderer": {
+      "code": [
+        "facing = render.facing()",
+        "rollAxes = render.rollAxes(right: facing, up: facing.up, angle: renderParticle.rotation)",
+        "renderParticle = render.particle()",
+        "render.output(position: renderParticle, right: rollAxes, up: rollAxes.up, size: renderParticle.size, color: renderParticle.color)"
+      ],
+      "layout": {
+        "facing": {
+          "x": 0,
+          "y": 348,
+          "title": "Facing"
+        },
+        "rollAxes": {
+          "x": 460,
+          "y": 195,
+          "title": "Roll Axes"
+        },
+        "renderParticle": {
+          "x": 0,
+          "y": 0,
+          "title": "Render Particle"
+        },
+        "output": {
+          "x": 900,
+          "y": 171,
+          "title": "Render Output"
+        }
+      },
+      "ids": {
+        "facing": "2872a262-b9bd-4ebc-9bd1-7b220c7e25ee",
+        "rollAxes": "f0fe4042-9d74-467a-a3a1-d5b2e89fc09c",
+        "renderParticle": "9408d7f4-be50-401f-bd25-73fa7d072143",
+        "output": "91d093c7-5ff2-4fb4-9c58-707929ab3231"
+      }
+    },
+    "Flash/spawn": {
+      "code": [
+        "spawn = particle.stageEvent()",
+        "on spawn {",
+        "  particle.write(position: toTheEmitter, velocity: withPart, color: toColor, size: vector2_, life: lifeByPart)",
+        "}",
+        "vector4_ = (3, 1.7, 0.5, 1)",
+        "toColor = vector4ToColor(vector4_)",
+        "scalar = 0.75",
+        "readPointAttributes = pointSet.read(location: itsEvent.location)",
+        "toTheEmitter = transformPoint(matrix: emitterInput, point: readPointAttributes)",
+        "emitterInput = particle.emitterInput()",
+        "vector2_ = (11, 11)",
+        "vector3_ = (0, 0, 0)",
+        "itsEvent = eventOfParticle(pointSet: 'Burst')",
+        "byPart = scalarToVector3(itsEvent.part)",
+        "withPart = vector3_ + byPart",
+        "lifeByPart = scalar + itsEvent.place"
+      ],
+      "layout": {
+        "spawn": {
+          "x": 1597,
+          "y": 0,
+          "title": "Spawn"
+        },
+        "write": {
+          "x": 2044,
+          "y": 316,
+          "title": "Spawn output"
+        },
+        "vector4_": {
+          "x": 1070,
+          "y": 495,
+          "title": "Vector4"
+        },
+        "toColor": {
+          "x": 1597,
+          "y": 488,
+          "title": "To Color"
+        },
+        "scalar": {
+          "x": 1597,
+          "y": 814,
+          "title": "Scalar"
+        },
+        "burst": {
+          "x": 700,
+          "y": 267,
+          "title": "Burst"
+        },
+        "spawnIndex": {
+          "x": 0,
+          "y": 285,
+          "title": "Spawn Index"
+        },
+        "floor": {
+          "x": 330,
+          "y": 285,
+          "title": "Floor"
+        },
+        "readPointAttributes": {
+          "x": 1070,
+          "y": 267,
+          "title": "Read Point Attributes"
+        },
+        "toTheEmitter": {
+          "x": 1597,
+          "y": 138,
+          "title": "To the emitter"
+        },
+        "emitterInput": {
+          "x": 1070,
+          "y": 9,
+          "title": "Emitter Input"
+        },
+        "vector2_": {
+          "x": 1597,
+          "y": 626,
+          "title": "Vector2"
+        },
+        "vector3_": {
+          "x": 1597,
+          "y": 300,
+          "title": "Vector3"
+        }
+      },
+      "ids": {
+        "spawn": "f84ecd06-6ac5-7900-f68d-fa8b8ef82db7",
+        "write": "e36199c6-1092-e31d-76b5-bbd01a260954",
+        "vector4_": "1bdf63d2-02e3-ad3e-d56f-d8fae62e4f74",
+        "toColor": "d88aa4ff-f0be-6cfb-8213-8e74808a9a63",
+        "scalar": "ba55affc-f266-49c0-54e6-27c9049abcd3",
+        "burst": "6e7aa52f-aa30-7da1-d001-ea6e73268b37",
+        "spawnIndex": "f1ba3e3e-002f-0e1b-7550-83ed324ca5ec",
+        "floor": "70a16822-3520-8fd0-4217-b3b231f1e388",
+        "readPointAttributes": "3c65262c-5f26-c18b-2275-ef9dd259c726",
+        "toTheEmitter": "6ab8eee4-b478-3c83-a9e4-d4f6b30cdf6f",
+        "emitterInput": "25a82b4f-ce5b-698e-66a8-d1f282711ba2",
+        "vector2_": "f231737d-9892-686b-b967-b5c3dfba8f2c",
+        "vector3_": "81ba0650-e6e4-e9fd-908c-42cdf1fcc429"
+      }
+    },
+    "Flash/update": {
+      "code": [
+        "update = particle.stageEvent()",
+        "on update {",
+        "  particle.write(color: toColor)",
+        "}",
+        "particleAttributes = particle.read()",
+        "break = breakVector4(toVector4)",
+        "toVector4 = colorToVector4(particleAttributes.color)",
+        "divide = particleAttributes.age / particleAttributes.life",
+        "subtract = 1 - divide",
+        "saturate = saturate(subtract)",
+        "pow = pow(saturate, 5)",
+        "composeVector4 = vector4(break, break.y, break.z, pow)",
+        "toColor = vector4ToColor(composeVector4)"
+      ],
+      "layout": {
+        "update": {
+          "x": 2192,
+          "y": 0,
+          "title": "Update"
+        },
+        "write": {
+          "x": 2522,
+          "y": 15,
+          "title": "Update output"
+        },
+        "particleAttributes": {
+          "x": 0,
+          "y": 198,
+          "title": "Particle attributes"
+        },
+        "break": {
+          "x": 1452,
+          "y": 60,
+          "title": "Break"
+        },
+        "toVector4": {
+          "x": 1082,
+          "y": 60,
+          "title": "To Vector4"
+        },
+        "divide": {
+          "x": 342,
+          "y": 336,
+          "title": "Divide"
+        },
+        "subtract": {
+          "x": 712,
+          "y": 288,
+          "title": "Subtract"
+        },
+        "saturate": {
+          "x": 1082,
+          "y": 288,
+          "title": "Saturate"
+        },
+        "pow": {
+          "x": 1452,
+          "y": 270,
+          "title": "Pow"
+        },
+        "composeVector4": {
+          "x": 1822,
+          "y": 138,
+          "title": "Compose Vector4"
+        },
+        "toColor": {
+          "x": 2192,
+          "y": 138,
+          "title": "To Color"
+        }
+      },
+      "ids": {
+        "update": "f21f9f55-dc50-acf2-5788-d4489dfd3fb7",
+        "write": "c5782c52-5d13-67aa-34a6-47445d27389a",
+        "particleAttributes": "07896e6e-c9b9-50eb-4a72-c28fbbd3c840",
+        "break": "4c784c60-47b7-feb2-d3db-79e645bd1958",
+        "toVector4": "38c97801-bb78-eaac-1116-a6ca5b51f2a4",
+        "divide": "30a3f424-0ce8-84e7-41e2-60ba634840b4",
+        "subtract": "24d17c4b-af0b-aa88-ede7-8a4a8c019e13",
+        "saturate": "86678c2e-1bcb-d22b-e848-933156e1478b",
+        "pow": "629cb72d-a3b6-44ba-7791-2ed400f188c1",
+        "composeVector4": "a4fa7937-1205-3d57-29fb-f5643d0aa284",
+        "toColor": "febcaedd-9606-f3c0-8b37-31a65e91b948"
+      }
+    },
+    "Stars": {
+      "code": [
+        "emission = emission()",
+        "gpuSpriteRenderer = particle.spriteRenderer(material: `Particle Input Material`, boundsMode: 'Fixed', boundsCenter: (0, 8, 0), boundsExtent: (17, 14, 13))",
+        "`Particle Input Material` : input Material",
+        "connect = particleConnectLayer()",
+        "gpuRibbonRenderer = particle.ribbonRenderer(material: `Particle Input Material2`, topology: 'Trails', width: 1, boundsMode: 'Fixed', boundsCenter: (0, 8, 0), boundsExtent: (17, 14, 13))",
+        "`Particle Input Material2` : input Material",
+        "spawn = particle.spawn()",
+        "update = particle.update()"
+      ],
+      "layout": {
+        "emission": {
+          "x": 0,
+          "y": 0,
+          "title": "Emission"
+        },
+        "gpuSpriteRenderer": {
+          "x": 330,
+          "y": 120,
+          "title": "GPU Sprite Renderer"
+        },
+        "Particle Input Material": {
+          "x": 0,
+          "y": 138
+        },
+        "connect": {
+          "x": 0,
+          "y": 276,
+          "title": "Connect"
+        },
+        "gpuRibbonRenderer": {
+          "x": 330,
+          "y": 396,
+          "title": "GPU Ribbon Renderer"
+        },
+        "Particle Input Material2": {
+          "x": 0,
+          "y": 414,
+          "title": "Particle Input Material"
+        },
+        "spawn": {
+          "x": 0,
+          "y": 552,
+          "title": "Spawn"
+        },
+        "update": {
+          "x": 0,
+          "y": 690,
+          "title": "Update"
+        }
+      },
+      "ids": {
+        "emission": "41f6d8ba-9868-d696-0f55-424b3bce2ea1",
+        "gpuSpriteRenderer": "9a1d3599-d357-4241-859d-8a828691b08b",
+        "Particle Input Material": "231e3283-9fd5-b861-5881-a439c7206ece",
+        "connect": "5ceb3513-d236-54cb-82ce-01c044ebb18f",
+        "gpuRibbonRenderer": "686170cf-f646-4efb-b928-c927a1e56a47",
+        "Particle Input Material2": "d244e3a0-f5d9-455b-9cbd-1239e79c7ed4",
+        "spawn": "d55f1d2b-678c-965e-7d53-66b1a0e5d443",
+        "update": "f103a823-71a2-f2f7-9b54-016419ba2876"
+      }
+    },
+    "Stars/emission": {
+      "code": [
+        "emissionStart = emissionStart()",
+        "on emissionStart {",
+        "  initialBurst = burst(value: 0)",
+        "}",
+        "emitterRate = emitterRate(rate: 0)",
+        "add = emitterRate + initialBurst",
+        "output `Spawn requests` = requestedTotal",
+        "eventsSoFar = pointSet.count(pointSet: 'Burst', domain: 'events')",
+        "_96PerEvent = eventsSoFar * 96",
+        "requestedTotal = add + _96PerEvent"
+      ],
+      "layout": {
+        "emissionStart": {
+          "x": 0,
+          "y": 162,
+          "title": "Emission Start"
+        },
+        "initialBurst": {
+          "x": 330,
+          "y": 162,
+          "title": "Initial Burst"
+        },
+        "emitterRate": {
+          "x": 330,
+          "y": 0,
+          "title": "Emitter Rate"
+        },
+        "add": {
+          "x": 782,
+          "y": 108,
+          "title": "Add"
+        },
+        "Spawn requests": {
+          "x": 1522,
+          "y": 177
+        },
+        "eventsSoFar": {
+          "x": 330,
+          "y": 348,
+          "title": "Events so far"
+        },
+        "_96PerEvent": {
+          "x": 782,
+          "y": 270,
+          "title": "× 96 per event"
+        },
+        "requestedTotal": {
+          "x": 1152,
+          "y": 177,
+          "title": "Requested total"
+        }
+      },
+      "ids": {
+        "emissionStart": "ba9d4bba-6c0c-c7cb-be91-3af5798488b1",
+        "initialBurst": "3a2316db-e4b3-e0bd-75a7-a867c31f2581",
+        "emitterRate": "1b1a62b3-5d4c-9e22-3dec-315ab0e725e0",
+        "add": "2733b3f4-53b5-ca8a-c356-e6d0d1f4e481",
+        "Spawn requests": "e3e07d54-9b68-a2e8-07b4-3010e0f987d1",
+        "eventsSoFar": "6cfe2a73-0be5-43aa-ade3-b9001199666a",
+        "_96PerEvent": "2eb2a6e9-d8eb-4415-9c2a-0a374406d71f",
+        "requestedTotal": "dfaae252-74dd-4700-916c-45e5b05026d4"
+      }
+    },
+    "Stars/gpuSpriteRenderer": {
+      "code": [
+        "facing = render.facing()",
+        "rollAxes = render.rollAxes(right: facing, up: facing.up, angle: renderParticle.rotation)",
+        "renderParticle = render.particle()",
+        "render.output(position: renderParticle, right: rollAxes, up: rollAxes.up, size: renderParticle.size, color: renderParticle.color)"
+      ],
+      "layout": {
+        "facing": {
+          "x": 0,
+          "y": 348,
+          "title": "Facing"
+        },
+        "rollAxes": {
+          "x": 460,
+          "y": 195,
+          "title": "Roll Axes"
+        },
+        "renderParticle": {
+          "x": 0,
+          "y": 0,
+          "title": "Render Particle"
+        },
+        "output": {
+          "x": 900,
+          "y": 171,
+          "title": "Render Output"
+        }
+      },
+      "ids": {
+        "facing": "35c6c327-e995-472d-bd7c-7c3697ae78af",
+        "rollAxes": "1422899a-36a1-43dc-9807-7ed71aefb8ad",
+        "renderParticle": "a749fdef-2c48-4648-bc41-459796a7cc32",
+        "output": "01034e28-30b3-46cf-b50f-82bb5b753648"
+      }
+    },
+    "Stars/connect": {
+      "code": [
+        "topologyGraph = particleTopologyLayer()"
+      ],
+      "layout": {
+        "topologyGraph": {
+          "x": 0,
+          "y": 0,
+          "title": "Topology Graph"
+        }
+      },
+      "ids": {
+        "topologyGraph": "ba935e4e-3623-4c3d-afa3-08b690fc0d12"
+      }
+    },
+    "Stars/connect/topologyGraph": {
+      "code": [
+        "source = topology.source()",
+        "trailOfEachStar = topology.trail(points: source, maxAge: 1.1, tailWidth: 1, tailAlpha: 1)",
+        "topology.output(points: trailOfEachStar, name: 'Trails')"
+      ],
+      "data": {
+        "trailOfEachStar": {
+          "held": {
+            "points": {
+              "type": "int",
+              "value": 64
+            }
+          }
+        }
+      },
+      "layout": {
+        "source": {
+          "x": 0,
+          "y": 18,
+          "title": "Source"
+        },
+        "trailOfEachStar": {
+          "x": 330,
+          "y": 0,
+          "title": "Trail of each star"
+        },
+        "output": {
+          "x": 700,
+          "y": 0,
+          "title": "Topology Output"
+        }
+      },
+      "ids": {
+        "source": "da2ab046-1184-4abc-aae8-fb319e81927f",
+        "trailOfEachStar": "b0266773-bd36-44b9-9247-0c066dd37900",
+        "output": "0d880889-9b03-4765-b568-4cb906ba4297"
+      }
+    },
+    "Stars/gpuRibbonRenderer": {
+      "code": [
+        "renderView = render.view()",
+        "matrixAxes(matrix: renderView)",
+        "renderParticle = render.particle()",
+        "render.output(position: renderParticle, size: renderParticle.size, color: heatInTheAlpha)",
+        "_1NormalizedAge = lerp(1, 0, renderParticle.normalizedAge)",
+        "colorAsVector = colorToVector4(renderParticle.color)",
+        "fade4 = scalarToVector4(_1NormalizedAge)",
+        "alphaAlongTheTrail = colorAsVector * fade4",
+        "onlyTheAlpha = multiplyVector4(alphaAlongTheTrail, (0, 0, 0, 1))",
+        "whiteTheMaterialHasTheColor = addVector4(onlyTheAlpha, notTheAlpha)",
+        "fadeInBelowTheGlow = smoothstep(renderParticle.age, 0, 0.09)",
+        "fadeIn4 = scalarToVector4(fadeInBelowTheGlow)",
+        "notTheAlpha = multiplyVector4(fadeIn4, (1, 1, 1, 0))",
+        "heatInTheAlpha = vector4ToColor(whiteTheMaterialHasTheColor)"
+      ],
+      "data": {
+        "whiteTheMaterialHasTheColor": {
+          "held": {
+            "b": {
+              "type": "vector4",
+              "value": [
+                1,
+                1,
+                1,
+                0
+              ]
+            }
+          }
+        }
+      },
+      "layout": {
+        "renderView": {
+          "x": 0,
+          "y": 409,
+          "title": "Render View"
+        },
+        "matrixAxes": {
+          "x": 330,
+          "y": 398,
+          "title": "Matrix Axes"
+        },
+        "renderParticle": {
+          "x": 0,
+          "y": 61,
+          "title": "Render Particle"
+        },
+        "output": {
+          "x": 2844,
+          "y": 101,
+          "title": "Render Output"
+        },
+        "_1NormalizedAge": {
+          "x": 330,
+          "y": 138,
+          "title": "1 − Normalized Age"
+        },
+        "colorAsVector": {
+          "x": 700,
+          "y": 0,
+          "title": "Color as vector"
+        },
+        "fade4": {
+          "x": 700,
+          "y": 138,
+          "title": "Fade ×4"
+        },
+        "alphaAlongTheTrail": {
+          "x": 1070,
+          "y": 68,
+          "title": "Alpha along the trail"
+        },
+        "onlyTheAlpha": {
+          "x": 1440,
+          "y": 68,
+          "title": "Only the alpha"
+        },
+        "whiteTheMaterialHasTheColor": {
+          "x": 1987,
+          "y": 149,
+          "title": "White, the material has the color"
+        },
+        "fadeInBelowTheGlow": {
+          "x": 700,
+          "y": 276,
+          "title": "Fade in below the glow"
+        },
+        "fadeIn4": {
+          "x": 1070,
+          "y": 254,
+          "title": "Fade in ×4"
+        },
+        "notTheAlpha": {
+          "x": 1440,
+          "y": 254,
+          "title": "Not the alpha"
+        },
+        "heatInTheAlpha": {
+          "x": 2514,
+          "y": 149,
+          "title": "Heat in the alpha"
+        }
+      },
+      "ids": {
+        "renderView": "ea177e82-4301-461f-9b46-4f4acd264b79",
+        "matrixAxes": "d1e12a17-5ce9-46d9-bcc7-c477043f76f5",
+        "renderParticle": "49df398e-57aa-4916-bd59-8f5d9dde1333",
+        "output": "9a462213-9488-440c-a613-edb099241a54",
+        "_1NormalizedAge": "65af0dbc-b4ba-4f23-9223-7f45b9939309",
+        "colorAsVector": "3d0ab703-7978-4772-b8da-8ddf7a31f476",
+        "fade4": "a13201a3-3249-4eb6-94f4-f771d8a8a219",
+        "alphaAlongTheTrail": "1c75f4e2-e4a5-4560-bcc8-05a1f338d46d",
+        "onlyTheAlpha": "6dc464d4-1bc0-4359-b870-602cbb6fbea0",
+        "whiteTheMaterialHasTheColor": "4994d7fb-c9c8-4f8f-8b91-c7d4cb49b18f",
+        "fadeInBelowTheGlow": "a240b5c0-77d3-4bd1-8f77-6484f4e57f62",
+        "fadeIn4": "a3ff2897-d56e-4dc5-b8ff-38b90574bf7d",
+        "notTheAlpha": "16a66f2d-cc5c-49da-946c-c0ee0c1b66af",
+        "heatInTheAlpha": "7f1a9e13-d3be-410f-84aa-2343fa5facdc"
+      }
+    },
+    "Stars/spawn": {
+      "code": [
+        "spawn = particle.stageEvent()",
+        "on spawn {",
+        "  particle.write(position: toTheEmitter, velocity: ownSpeedAndLife, color: toColor, size: vector2_, life: ownSpeedAndLife.Life, `attribute:Twinkle`: random3, attributes: '[{\"name\":\"Twinkle\",\"type\":\"Float\"}]')",
+        "}",
+        "vector4_ = (1, 1, 1, 1)",
+        "toColor = vector4ToColor(vector4_)",
+        "vector2_ = (0.45, 0.45)",
+        "burst = pointSet.sample(index: whichRocketWhichStar, pointSet: 'Burst', domain: 'vertex')",
+        "whichRocketWhichStar = group()",
+        "readPointAttributes = pointSet.read(location: burst)",
+        "toTheEmitter = transformPoint(matrix: emitterInput, point: readPointAttributes)",
+        "emitterInput = particle.emitterInput()",
+        "ownSpeedAndLife = group(Direction: evenOnABall, `Slow or fast`: random, `Short or long`: random2)",
+        "evenOnABall = group(Star: whichRocketWhichStar.Star)",
+        "random = randomScalar(seed: add, sampleIndex: 0)",
+        "particleAttributes = particle.read(attributes: '[{\"name\":\"Twinkle\",\"type\":\"Float\"}]')",
+        "add = particleAttributes.seed + 1",
+        "random2 = randomScalar(seed: add2, sampleIndex: 0)",
+        "add2 = particleAttributes.seed + 2",
+        "random3 = randomScalar(seed: add3, sampleIndex: 0)",
+        "add3 = particleAttributes.seed + 3"
+      ],
+      "layout": {
+        "spawn": {
+          "x": 1297,
+          "y": 369,
+          "title": "Spawn"
+        },
+        "write": {
+          "x": 1737,
+          "y": 688,
+          "title": "Spawn output"
+        },
+        "vector4_": {
+          "x": 770,
+          "y": 1314,
+          "title": "Vector4"
+        },
+        "toColor": {
+          "x": 1297,
+          "y": 885,
+          "title": "To Color"
+        },
+        "vector2_": {
+          "x": 1297,
+          "y": 1023,
+          "title": "Vector2"
+        },
+        "burst": {
+          "x": 400,
+          "y": 258,
+          "title": "Burst"
+        },
+        "whichRocketWhichStar": {
+          "x": 0,
+          "y": 369,
+          "title": "Which rocket, which star"
+        },
+        "readPointAttributes": {
+          "x": 770,
+          "y": 258,
+          "title": "Read Point Attributes"
+        },
+        "toTheEmitter": {
+          "x": 1297,
+          "y": 507,
+          "title": "To the emitter"
+        },
+        "emitterInput": {
+          "x": 770,
+          "y": 0,
+          "title": "Emitter Input"
+        },
+        "ownSpeedAndLife": {
+          "x": 1297,
+          "y": 669,
+          "title": "Own speed and life"
+        },
+        "evenOnABall": {
+          "x": 770,
+          "y": 486,
+          "title": "Even on a ball"
+        },
+        "random": {
+          "x": 770,
+          "y": 654,
+          "title": "Random"
+        },
+        "particleAttributes": {
+          "x": 0,
+          "y": 774,
+          "title": "Particle attributes"
+        },
+        "add": {
+          "x": 400,
+          "y": 654,
+          "title": "Add"
+        },
+        "random2": {
+          "x": 770,
+          "y": 984,
+          "title": "Random"
+        },
+        "add2": {
+          "x": 400,
+          "y": 984,
+          "title": "Add"
+        },
+        "random3": {
+          "x": 1297,
+          "y": 1211,
+          "title": "Random"
+        },
+        "add3": {
+          "x": 770,
+          "y": 1502,
+          "title": "Add"
+        }
+      },
+      "ids": {
+        "spawn": "e7f376eb-ae2a-5ab0-b941-8eed05f78071",
+        "write": "fbdc0c83-7bf6-7247-fc05-63f14d84c8c6",
+        "vector4_": "64487eef-7a4d-afba-b310-19c24a2ef134",
+        "toColor": "f71f7305-84a3-10e0-6146-89f18ae67b58",
+        "vector2_": "9ac2fbce-495c-eed0-65d0-94cb77e34257",
+        "burst": "a772ea25-4cf7-7a24-3961-9f73c90d51e8",
+        "whichRocketWhichStar": "66293355-67af-47a7-b6e3-93d26fefc94e",
+        "readPointAttributes": "a596967e-59b1-b6f1-98b9-277cc6548973",
+        "toTheEmitter": "b5f9ebc6-4f3f-42c6-ab6c-4c9626500385",
+        "emitterInput": "ce64f039-2c6f-1286-7c61-26b1e2bf56cd",
+        "ownSpeedAndLife": "4efa03ac-e30b-4647-913c-80b1687ae56f",
+        "evenOnABall": "c291450c-3bf9-4013-abd7-f46b95894bd8",
+        "random": "510591db-4ec3-7712-fe6c-b1c0b80b590e",
+        "particleAttributes": "0b96ea17-9554-58e6-468a-455fc443d299",
+        "add": "ce926b8b-4852-453e-7977-cce654a1d21e",
+        "random2": "23dff661-b074-91a2-a1c8-a6df5e832712",
+        "add2": "d726f898-ceee-a33b-5478-953f7173ff72",
+        "random3": "0bda7ec0-9bb9-8fbc-7375-d69bdde32e06",
+        "add3": "30a1ef3f-57fb-2d88-8c71-f984e9e393c2"
+      }
+    },
+    "Stars/spawn/whichRocketWhichStar": {
+      "code": [
+        "numberOfThisStar = particle.spawnIndex()",
+        "_96StarsForEachRocket = numberOfThisStar / 96",
+        "itsRocket = floor(_96StarsForEachRocket)",
+        "output Rocket = itsRocket",
+        "starsOfTheRocketsBefore = itsRocket * 96",
+        "numberInItsRocket = numberOfThisStar - starsOfTheRocketsBefore",
+        "output Star = numberInItsRocket"
+      ],
+      "layout": {
+        "numberOfThisStar": {
+          "x": 0,
+          "y": 49,
+          "title": "Number of this star"
+        },
+        "_96StarsForEachRocket": {
+          "x": 330,
+          "y": 93,
+          "title": "96 stars for each rocket"
+        },
+        "itsRocket": {
+          "x": 700,
+          "y": 93,
+          "title": "Its rocket"
+        },
+        "Rocket": {
+          "x": 1070,
+          "y": 186
+        },
+        "starsOfTheRocketsBefore": {
+          "x": 1070,
+          "y": 0,
+          "title": "Stars of the rockets before"
+        },
+        "numberInItsRocket": {
+          "x": 1440,
+          "y": 5,
+          "title": "Number in its rocket"
+        },
+        "Star": {
+          "x": 1810,
+          "y": 5
+        }
+      },
+      "ids": {
+        "numberOfThisStar": "7396990e-d19d-4102-80ed-9b4a003d58d9",
+        "_96StarsForEachRocket": "b87f3706-5b9b-4174-bb3a-e44896746607",
+        "itsRocket": "01f658e0-da66-48f2-b8d1-5b5a36d51693",
+        "Rocket": "c51b022a-e9d3-4d35-9d06-54b3be0f3997",
+        "starsOfTheRocketsBefore": "54e1355d-5a4a-43d4-8212-640b7589356d",
+        "numberInItsRocket": "8d15b0dd-bc3d-4fb1-ada7-1d3735d2d50a",
+        "Star": "d089f2ed-1f35-4887-b92c-30d678c435da"
+      }
+    },
+    "Stars/spawn/ownSpeedAndLife": {
+      "code": [
+        "Direction : input Vector3 = (0, 0, 0)",
+        "`Slow or fast` : input Scalar = 0",
+        "upTo25More = `Slow or fast` * 2.5",
+        "_115To14MS = 11.5 + upTo25More",
+        "thrownOut = Direction * _115To14MS",
+        "output Velocity = thrownOut",
+        "`Short or long` : input Scalar = 0",
+        "upTo08More = `Short or long` * 0.8",
+        "_2To28Seconds = 2 + upTo08More",
+        "output Life = _2To28Seconds"
+      ],
+      "layout": {
+        "Direction": {
+          "x": 700,
+          "y": 0
+        },
+        "Slow or fast": {
+          "x": 0,
+          "y": 186
+        },
+        "upTo25More": {
+          "x": 330,
+          "y": 186,
+          "title": "Up to 2.5 more"
+        },
+        "_115To14MS": {
+          "x": 700,
+          "y": 138,
+          "title": "11.5 to 14 m/s"
+        },
+        "thrownOut": {
+          "x": 1147,
+          "y": 57,
+          "title": "Thrown out"
+        },
+        "Velocity": {
+          "x": 1517,
+          "y": 57
+        },
+        "Short or long": {
+          "x": 0,
+          "y": 372
+        },
+        "upTo08More": {
+          "x": 330,
+          "y": 372,
+          "title": "Up to 0.8 more"
+        },
+        "_2To28Seconds": {
+          "x": 700,
+          "y": 324,
+          "title": "2 to 2.8 seconds"
+        },
+        "Life": {
+          "x": 1147,
+          "y": 324
+        }
+      },
+      "ids": {
+        "Direction": "9ed03a4e-b107-4cce-b9f0-bfd15a349f86",
+        "Slow or fast": "e20512ce-602d-45d5-b85f-c3ce5f2cdeb3",
+        "upTo25More": "c0ed3250-ceab-4e88-bbbb-326b10031068",
+        "_115To14MS": "5f8fb9e8-cd56-41f2-be52-21bce983bb5a",
+        "thrownOut": "5b93edd5-2fb3-4e7a-b69c-7f1279a56d72",
+        "Velocity": "61479c42-fcd6-462a-a0aa-bad4c9b9b617",
+        "Short or long": "b27fbf5d-ad56-4c2a-a039-0cab468e53a8",
+        "upTo08More": "9ab7c910-ff9d-49e7-b3fa-8e79f132f64f",
+        "_2To28Seconds": "91737407-9cab-4a64-9021-483d82c3d44e",
+        "Life": "a89dbf14-b001-4b0b-99db-a0f102303f6d"
+      }
+    },
+    "Stars/spawn/evenOnABall": {
+      "code": [
+        "Star : input Scalar = 0",
+        "twice = 2 * Star",
+        "middleOfItsStep = twice + 1",
+        "wayFromTheTop = middleOfItsStep / 96",
+        "heightOnTheBall1To1 = 1 - wayFromTheTop",
+        "heightSquared = heightOnTheBall1To1 * heightOnTheBall1To1",
+        "restToTheRadius1 = 1 - heightSquared",
+        "radiusThere = sqrt(restToTheRadius1)",
+        "goldenAngle = Star * 2.399963",
+        "cosine = cos(goldenAngle)",
+        "toTheSide = cosine * radiusThere",
+        "sine = sin(goldenAngle)",
+        "forward = sine * radiusThere",
+        "direction = vector3(toTheSide, heightOnTheBall1To1, forward)",
+        "output Direction = direction"
+      ],
+      "layout": {
+        "Star": {
+          "x": 0,
+          "y": 244
+        },
+        "twice": {
+          "x": 330,
+          "y": 188,
+          "title": "Twice"
+        },
+        "middleOfItsStep": {
+          "x": 700,
+          "y": 188,
+          "title": "Middle of its step"
+        },
+        "wayFromTheTop": {
+          "x": 1070,
+          "y": 188,
+          "title": "Way from the top"
+        },
+        "heightOnTheBall1To1": {
+          "x": 1440,
+          "y": 140,
+          "title": "Height on the ball, 1 to -1"
+        },
+        "heightSquared": {
+          "x": 1810,
+          "y": 116,
+          "title": "Height squared"
+        },
+        "restToTheRadius1": {
+          "x": 2180,
+          "y": 68,
+          "title": "Rest to the radius 1"
+        },
+        "radiusThere": {
+          "x": 2550,
+          "y": 156,
+          "title": "Radius there"
+        },
+        "goldenAngle": {
+          "x": 2180,
+          "y": 254,
+          "title": "Golden angle"
+        },
+        "cosine": {
+          "x": 2550,
+          "y": 0,
+          "title": "Cosine"
+        },
+        "toTheSide": {
+          "x": 2920,
+          "y": 73,
+          "title": "To the side"
+        },
+        "sine": {
+          "x": 2550,
+          "y": 294,
+          "title": "Sine"
+        },
+        "forward": {
+          "x": 2920,
+          "y": 235,
+          "title": "Forward"
+        },
+        "direction": {
+          "x": 3290,
+          "y": 130,
+          "title": "Direction"
+        },
+        "Direction": {
+          "x": 3660,
+          "y": 130
+        }
+      },
+      "ids": {
+        "Star": "8e34e8e8-85b7-4dce-97fb-4cdd4e7e9e3a",
+        "twice": "cbd0d65d-a497-4647-a55b-0d1803bc9b08",
+        "middleOfItsStep": "7ba27e73-85ad-497c-974a-ce2bda009ee2",
+        "wayFromTheTop": "5e24eecd-b04e-4722-a977-d3e64ea0dcf7",
+        "heightOnTheBall1To1": "9a9d30be-2fae-4975-ac2c-1ebea502377f",
+        "heightSquared": "802f72f7-bf76-4046-bde2-e887dd8937de",
+        "restToTheRadius1": "cd50c12e-5a4f-4e35-a5a3-3041b7f5d5ad",
+        "radiusThere": "2899f7a7-9e93-4dcf-95ec-3f7296ba3482",
+        "goldenAngle": "877c0799-349e-43c6-8e84-8c77d3575990",
+        "cosine": "26e0da4a-b143-4db5-95fe-05b5abe3a5b7",
+        "toTheSide": "a3405bcc-ea2f-4557-a6a1-97db0962c5f7",
+        "sine": "6f16788c-07ca-4358-8a80-2f38252b0ca9",
+        "forward": "5a99c179-2130-452c-92f0-5ee5eae7a5e2",
+        "direction": "727c9d37-4391-477a-a76a-16300c3901e9",
+        "Direction": "b28bc4dc-5471-49b9-be04-a47a67746cff"
+      }
+    },
+    "Stars/update": {
+      "code": [
+        "update = particle.stageEvent()",
+        "on update {",
+        "  particle.write(position: fallBrakedByTheAir.Place, velocity: fallBrakedByTheAir, color: toColor, attributes: '[{\"name\":\"Twinkle\",\"type\":\"Float\"}]')",
+        "}",
+        "fallBrakedByTheAir = group(Velocity: particleAttributes.velocity, Position: particleAttributes)",
+        "particleAttributes = particle.read(attributes: '[{\"name\":\"Twinkle\",\"type\":\"Float\"}]')",
+        "darkAtTheEnd = group(Color: toVector4)",
+        "toVector4 = colorToVector4(particleAttributes.color)",
+        "toColor = vector4ToColor(darkAtTheEnd)",
+        "emitsAnEvent = compare(threeTimesASecond, scalar, operation: .Greater, mode: .EachUpdate)",
+        "threeTimesASecond = group(Twinkle: particleAttributes.`attribute:Twinkle`)",
+        "scalar = 0.5",
+        "on emitsAnEvent {",
+        "  particle.emitEvent()",
+        "}"
+      ],
+      "layout": {
+        "update": {
+          "x": 1079,
+          "y": 0,
+          "title": "Update"
+        },
+        "write": {
+          "x": 1479,
+          "y": 106,
+          "title": "Update output"
+        },
+        "fallBrakedByTheAir": {
+          "x": 1079,
+          "y": 138,
+          "title": "Fall, braked by the air"
+        },
+        "particleAttributes": {
+          "x": 0,
+          "y": 184,
+          "title": "Particle attributes"
+        },
+        "darkAtTheEnd": {
+          "x": 730,
+          "y": 330,
+          "title": "Dark at the end"
+        },
+        "toVector4": {
+          "x": 342,
+          "y": 320,
+          "title": "To Vector4"
+        },
+        "toColor": {
+          "x": 1079,
+          "y": 330,
+          "title": "To Color"
+        },
+        "emitsAnEvent": {
+          "x": 730,
+          "y": 525,
+          "title": "Emits an event"
+        },
+        "threeTimesASecond": {
+          "x": 342,
+          "y": 458,
+          "title": "Three times a second"
+        },
+        "scalar": {
+          "x": 342,
+          "y": 626,
+          "title": "Scalar"
+        },
+        "emitEvent": {
+          "x": 1079,
+          "y": 549,
+          "title": "Emit Event"
+        }
+      },
+      "ids": {
+        "update": "fc74df57-0f46-d4a5-cf18-6ae1b10a3b23",
+        "write": "b00dea00-8d5a-a788-f70d-a233ff3c43de",
+        "fallBrakedByTheAir": "84ccd2bb-b388-4700-8da5-f37cdd9ac34a",
+        "particleAttributes": "b405795d-4860-9bdc-a0d9-3fd268fce200",
+        "darkAtTheEnd": "36b19f98-ba6b-4b6c-8d13-a5c2b23b75f7",
+        "toVector4": "5b29e63f-7131-76cc-0461-cfb9b14e4e5b",
+        "toColor": "44295775-ce24-9e80-5d8d-86e6b802735e",
+        "emitsAnEvent": "82912971-e4c3-f8d3-e8db-e21417303e53",
+        "threeTimesASecond": "94aed944-7903-483a-9f42-916e2427c750",
+        "scalar": "86f86bed-4457-fcce-41b3-2e47d64658a3",
+        "emitEvent": "0b32731b-0531-e730-a7c4-fd23a0233419"
+      }
+    },
+    "Stars/update/fallBrakedByTheAir": {
+      "code": [
+        "particle = particle.read()",
+        "Velocity : input Vector3 = (0, 0, 0)",
+        "airInThisStep = -1.75 * particle.stepDelta",
+        "speedThatStays = exp(airInThisStep)",
+        "brakedByTheAir = Velocity * speedThatStays",
+        "gravity = (0, -4.8, 0)",
+        "fallInThisStep = gravity * particle.stepDelta",
+        "speedNow = brakedByTheAir + fallInThisStep",
+        "output Velocity2 = speedNow",
+        "Position : input Vector3 = (0, 0, 0)",
+        "wayInThisStep = speedNow * particle.stepDelta",
+        "placeNow = Position + wayInThisStep",
+        "output Place = placeNow"
+      ],
+      "layout": {
+        "particle": {
+          "x": 0,
+          "y": 138,
+          "title": "Particle"
+        },
+        "Velocity": {
+          "x": 700,
+          "y": 50
+        },
+        "airInThisStep": {
+          "x": 330,
+          "y": 206,
+          "title": "Air in this step"
+        },
+        "speedThatStays": {
+          "x": 700,
+          "y": 188,
+          "title": "Speed that stays"
+        },
+        "brakedByTheAir": {
+          "x": 1147,
+          "y": 138,
+          "title": "Braked by the air"
+        },
+        "gravity": {
+          "x": 700,
+          "y": 344,
+          "title": "Gravity"
+        },
+        "fallInThisStep": {
+          "x": 1147,
+          "y": 300,
+          "title": "Fall in this step"
+        },
+        "speedNow": {
+          "x": 1517,
+          "y": 207,
+          "title": "Speed now"
+        },
+        "Velocity2": {
+          "x": 1887,
+          "y": 138,
+          "title": "Velocity"
+        },
+        "Position": {
+          "x": 1887,
+          "y": 0
+        },
+        "wayInThisStep": {
+          "x": 1887,
+          "y": 276,
+          "title": "Way in this step"
+        },
+        "placeNow": {
+          "x": 2334,
+          "y": 122,
+          "title": "Place now"
+        },
+        "Place": {
+          "x": 2704,
+          "y": 122
+        }
+      },
+      "ids": {
+        "particle": "c2905944-8031-498a-ba06-ed516f4b2c12",
+        "Velocity": "02ac4522-606b-4e68-b7a1-4d37e549e2e2",
+        "airInThisStep": "ddc2c884-898d-4094-935e-5945f7b16f86",
+        "speedThatStays": "89b8dc31-8bc9-4b40-9fe6-fa59d9fb49dc",
+        "brakedByTheAir": "d6e6804e-d87e-456b-9f89-0ad159b82c3e",
+        "gravity": "df4c8e87-540c-477d-afd3-388488524754",
+        "fallInThisStep": "68678fa8-59a1-4f81-abb6-6c03fb82d290",
+        "speedNow": "fbb825e9-9174-4370-9d53-de63a14ed0ca",
+        "Velocity2": "59170220-c023-41f0-a092-02309995bf45",
+        "Position": "d12eba84-fcc4-4cd3-afc3-01b052b5c2ff",
+        "wayInThisStep": "2c28c7c8-342b-47fe-9d59-5ad8b2e63812",
+        "placeNow": "76ccb67e-8e45-4cba-a35d-439f9908821d",
+        "Place": "a76c819b-899e-44b3-949f-d7f3931505ca"
+      }
+    },
+    "Stars/update/darkAtTheEnd": {
+      "code": [
+        "Color : input Vector4",
+        "redGreenBlue = breakVector4(Color)",
+        "particle = particle.read()",
+        "particle2 = particle.read()",
+        "partOfItsLife = particle.age / particle2.life",
+        "partOfItsLife0To1 = saturate(partOfItsLife)",
+        "squared = partOfItsLife0To1 * partOfItsLife0To1",
+        "brightForLong = 1 - squared",
+        "withTheNewAlpha = vector4(redGreenBlue, redGreenBlue.y, redGreenBlue.z, brightForLong)",
+        "output Faded = withTheNewAlpha"
+      ],
+      "layout": {
+        "Color": {
+          "x": 1070,
+          "y": 18
+        },
+        "redGreenBlue": {
+          "x": 1597,
+          "y": 18,
+          "title": "Red, green, blue"
+        },
+        "particle": {
+          "x": 0,
+          "y": 0,
+          "title": "Particle"
+        },
+        "particle2": {
+          "x": 0,
+          "y": 348,
+          "title": "Particle"
+        },
+        "partOfItsLife": {
+          "x": 330,
+          "y": 288,
+          "title": "Part of its life"
+        },
+        "partOfItsLife0To1": {
+          "x": 700,
+          "y": 288,
+          "title": "Part of its life, 0 to 1"
+        },
+        "squared": {
+          "x": 1070,
+          "y": 276,
+          "title": "Squared"
+        },
+        "brightForLong": {
+          "x": 1597,
+          "y": 228,
+          "title": "Bright for long"
+        },
+        "withTheNewAlpha": {
+          "x": 1967,
+          "y": 87,
+          "title": "With the new alpha"
+        },
+        "Faded": {
+          "x": 2337,
+          "y": 87
+        }
+      },
+      "ids": {
+        "Color": "575d7325-8d81-4470-85fa-44e281e482a5",
+        "redGreenBlue": "f6507f8e-a04a-4479-8fba-f0eab35953a7",
+        "particle": "1c13eaae-6079-4c45-90c2-79be64fa6d78",
+        "particle2": "cb94ee3c-4245-49d2-b163-704eda633b91",
+        "partOfItsLife": "e02e42d6-1966-4105-9b21-3e4ff5343201",
+        "partOfItsLife0To1": "7ed9f781-ab20-4807-b447-7db3529b696b",
+        "squared": "9ce702b6-ecea-4b03-afeb-77572fb0b674",
+        "brightForLong": "c8981452-79a7-43aa-91ad-eee8fa42b410",
+        "withTheNewAlpha": "83a2916d-11d9-424e-9079-c22ee4b514e1",
+        "Faded": "d3938a75-0fd0-404e-9d63-6ffc1e7dabb5"
+      }
+    },
+    "Stars/update/threeTimesASecond": {
+      "code": [
+        "particle = particle.read()",
+        "threeASecond = particle.age * 3",
+        "Twinkle : input Scalar = 0",
+        "turnsSoFar = threeASecond + Twinkle",
+        "particle2 = particle.read()",
+        "turnsInThisStep = particle2.stepDelta * 3",
+        "turnsBeforeThisStep = turnsSoFar - turnsInThisStep",
+        "wholeTurns = floor(turnsSoFar)",
+        "wholeTurnsBefore = floor(turnsBeforeThisStep)",
+        "_1WhenATurnIsFull = wholeTurns - wholeTurnsBefore",
+        "output Now = _1WhenATurnIsFull"
+      ],
+      "layout": {
+        "particle": {
+          "x": 0,
+          "y": 0,
+          "title": "Particle"
+        },
+        "threeASecond": {
+          "x": 330,
+          "y": 138,
+          "title": "Three a second"
+        },
+        "Twinkle": {
+          "x": 330,
+          "y": 672
+        },
+        "turnsSoFar": {
+          "x": 700,
+          "y": 370,
+          "title": "Turns so far"
+        },
+        "particle2": {
+          "x": 330,
+          "y": 324,
+          "title": "Particle"
+        },
+        "turnsInThisStep": {
+          "x": 700,
+          "y": 532,
+          "title": "Turns in this step"
+        },
+        "turnsBeforeThisStep": {
+          "x": 1070,
+          "y": 486,
+          "title": "Turns before this step"
+        },
+        "wholeTurns": {
+          "x": 1440,
+          "y": 300,
+          "title": "Whole turns"
+        },
+        "wholeTurnsBefore": {
+          "x": 1440,
+          "y": 486,
+          "title": "Whole turns before"
+        },
+        "_1WhenATurnIsFull": {
+          "x": 1810,
+          "y": 380,
+          "title": "1 when a turn is full"
+        },
+        "Now": {
+          "x": 2180,
+          "y": 380
+        }
+      },
+      "ids": {
+        "particle": "bae739e6-1ead-4dd5-9502-5d7cab3948eb",
+        "threeASecond": "8abbf951-e25a-47bf-be4e-9282e73f37cb",
+        "Twinkle": "c1192b65-9e32-4bc2-8578-f2ae55c3a1bd",
+        "turnsSoFar": "dac0f303-b4a0-4929-80a6-d92c7f9750d1",
+        "particle2": "91e0260d-d4a3-4ae3-a782-3ec03d677a41",
+        "turnsInThisStep": "cc329646-3f85-4d2d-8836-9a88bbcc66a3",
+        "turnsBeforeThisStep": "354c348d-7e26-49ef-929a-2b3303a3907a",
+        "wholeTurns": "df50f2c0-f138-45fb-972f-78e45ed0244e",
+        "wholeTurnsBefore": "73862b2b-3dc4-481b-a6a0-3afe0f1b5800",
+        "_1WhenATurnIsFull": "def40fe0-aa4c-4285-b7ae-076904dc9ed0",
+        "Now": "8428f973-f959-4d77-ae30-a45c73a21f0e"
+      }
+    },
+    "Glitter": {
+      "code": [
+        "emission = emission()",
+        "gpuSpriteRenderer = particle.spriteRenderer(material: `Particle Input Material`, boundsMode: 'Fixed', boundsCenter: (0, 8, 0), boundsExtent: (17, 14, 13))",
+        "`Particle Input Material` : input Material",
+        "spawn = particle.spawn()",
+        "update = particle.update()"
+      ],
+      "layout": {
+        "emission": {
+          "x": 0,
+          "y": 0,
+          "title": "Emission"
+        },
+        "gpuSpriteRenderer": {
+          "x": 330,
+          "y": 120,
+          "title": "GPU Sprite Renderer"
+        },
+        "Particle Input Material": {
+          "x": 0,
+          "y": 138
+        },
+        "spawn": {
+          "x": 0,
+          "y": 276,
+          "title": "Spawn"
+        },
+        "update": {
+          "x": 0,
+          "y": 414,
+          "title": "Update"
+        }
+      },
+      "ids": {
+        "emission": "1fdb79ed-8504-853d-d740-914133584e97",
+        "gpuSpriteRenderer": "01d6ab74-ecf3-33bb-3c38-031344d4fc98",
+        "Particle Input Material": "d2f5cfe4-b76e-160b-ef6a-8c9f38aaff10",
+        "spawn": "6e1bb56d-1f87-6de0-89e1-4b6b0e4a880e",
+        "update": "19fa45bc-ac05-e59f-3784-ecff07007472"
+      }
+    },
+    "Glitter/emission": {
+      "code": [
+        "emissionStart = emissionStart()",
+        "on emissionStart {",
+        "  initialBurst = burst(value: 0)",
+        "}",
+        "emitterRate = emitterRate(rate: 0)",
+        "add = emitterRate + initialBurst",
+        "output `Spawn requests` = requestedTotal",
+        "eventsSoFar = pointSet.count(pointSet: 'Sparkle', domain: 'events')",
+        "_1PerEvent = eventsSoFar * 1",
+        "requestedTotal = add + _1PerEvent"
+      ],
+      "layout": {
+        "emissionStart": {
+          "x": 0,
+          "y": 162,
+          "title": "Emission Start"
+        },
+        "initialBurst": {
+          "x": 330,
+          "y": 162,
+          "title": "Initial Burst"
+        },
+        "emitterRate": {
+          "x": 330,
+          "y": 0,
+          "title": "Emitter Rate"
+        },
+        "add": {
+          "x": 782,
+          "y": 108,
+          "title": "Add"
+        },
+        "Spawn requests": {
+          "x": 1522,
+          "y": 177
+        },
+        "eventsSoFar": {
+          "x": 330,
+          "y": 348,
+          "title": "Events so far"
+        },
+        "_1PerEvent": {
+          "x": 782,
+          "y": 270,
+          "title": "× 1 per event"
+        },
+        "requestedTotal": {
+          "x": 1152,
+          "y": 177,
+          "title": "Requested total"
+        }
+      },
+      "ids": {
+        "emissionStart": "2fb4a1aa-c21d-5f5b-3922-75e4abcd4448",
+        "initialBurst": "139617eb-4599-939f-22e2-9529c6f70d7c",
+        "emitterRate": "3697887c-753c-4466-2955-839122ba664b",
+        "add": "cec963b4-e136-09c9-d858-59fd075e238a",
+        "Spawn requests": "b7b57dec-d1dc-0f1b-f255-4cb58932087f",
+        "eventsSoFar": "c7305ab4-41cf-472e-8c54-7b20424eedcb",
+        "_1PerEvent": "6f403061-7ce9-4564-8008-4f91002760ac",
+        "requestedTotal": "7df25912-ed72-4767-8cb4-2107c7341fbc"
+      }
+    },
+    "Glitter/gpuSpriteRenderer": {
+      "code": [
+        "facing = render.facing()",
+        "rollAxes = render.rollAxes(right: facing, up: facing.up, angle: renderParticle.rotation)",
+        "renderParticle = render.particle()",
+        "render.output(position: renderParticle, right: rollAxes, up: rollAxes.up, size: renderParticle.size, color: renderParticle.color)"
+      ],
+      "layout": {
+        "facing": {
+          "x": 0,
+          "y": 348,
+          "title": "Facing"
+        },
+        "rollAxes": {
+          "x": 460,
+          "y": 195,
+          "title": "Roll Axes"
+        },
+        "renderParticle": {
+          "x": 0,
+          "y": 0,
+          "title": "Render Particle"
+        },
+        "output": {
+          "x": 900,
+          "y": 171,
+          "title": "Render Output"
+        }
+      },
+      "ids": {
+        "facing": "031b4fe0-6607-4aef-9e8b-aaae24b9940e",
+        "rollAxes": "7c533814-6222-4fc5-a389-002c7a4bbb6f",
+        "renderParticle": "2601abae-5975-433f-8b7d-e75d66be5044",
+        "output": "6b0a0444-3348-42fa-a8b6-044cf6eeffa2"
+      }
+    },
+    "Glitter/spawn": {
+      "code": [
+        "spawn = particle.stageEvent()",
+        "on spawn {",
+        "  particle.write(position: toTheEmitter, velocity: aSmallPushAShortLife, color: toColor, size: vector2_, life: aSmallPushAShortLife.Life)",
+        "}",
+        "vector4_ = (6, 3.6, 1.2, 1)",
+        "toColor = vector4ToColor(vector4_)",
+        "sparkle = pointSet.sample(index: floor, pointSet: 'Sparkle', domain: 'vertex')",
+        "spawnIndex = particle.spawnIndex()",
+        "floor = floor(spawnIndex)",
+        "readPointAttributes = pointSet.read(location: sparkle)",
+        "toTheEmitter = transformPoint(matrix: emitterInput, point: readPointAttributes)",
+        "emitterInput = particle.emitterInput()",
+        "vector2_ = (0.34, 0.34)",
+        "aSmallPushAShortLife = group(`Left or right, 0 to 1`: random, `Down or up, 0 to 1`: random2, `Near or far, 0 to 1`: random3, `Short or long`: random4)",
+        "random = randomScalar(seed: add, sampleIndex: 0)",
+        "particleAttributes = particle.read()",
+        "add = particleAttributes.seed + 1",
+        "random2 = randomScalar(seed: add2, sampleIndex: 0)",
+        "add2 = particleAttributes.seed + 2",
+        "random3 = randomScalar(seed: add3, sampleIndex: 0)",
+        "add3 = particleAttributes.seed + 3",
+        "random4 = randomScalar(seed: add4, sampleIndex: 0)",
+        "add4 = particleAttributes.seed + 4"
+      ],
+      "layout": {
+        "spawn": {
+          "x": 1597,
+          "y": 546,
+          "title": "Spawn"
+        },
+        "write": {
+          "x": 2094,
+          "y": 806,
+          "title": "Spawn output"
+        },
+        "vector4_": {
+          "x": 1070,
+          "y": 1806,
+          "title": "Vector4"
+        },
+        "toColor": {
+          "x": 1597,
+          "y": 1086,
+          "title": "To Color"
+        },
+        "sparkle": {
+          "x": 700,
+          "y": 222,
+          "title": "Sparkle"
+        },
+        "spawnIndex": {
+          "x": 0,
+          "y": 240,
+          "title": "Spawn Index"
+        },
+        "floor": {
+          "x": 330,
+          "y": 240,
+          "title": "Floor"
+        },
+        "readPointAttributes": {
+          "x": 1070,
+          "y": 258,
+          "title": "Read Point Attributes"
+        },
+        "toTheEmitter": {
+          "x": 1597,
+          "y": 684,
+          "title": "To the emitter"
+        },
+        "emitterInput": {
+          "x": 1070,
+          "y": 0,
+          "title": "Emitter Input"
+        },
+        "vector2_": {
+          "x": 1597,
+          "y": 1224,
+          "title": "Vector2"
+        },
+        "aSmallPushAShortLife": {
+          "x": 1597,
+          "y": 846,
+          "title": "A small push, a short life"
+        },
+        "random": {
+          "x": 1070,
+          "y": 486,
+          "title": "Random"
+        },
+        "particleAttributes": {
+          "x": 330,
+          "y": 771,
+          "title": "Particle attributes"
+        },
+        "add": {
+          "x": 700,
+          "y": 522,
+          "title": "Add"
+        },
+        "random2": {
+          "x": 1070,
+          "y": 816,
+          "title": "Random"
+        },
+        "add2": {
+          "x": 700,
+          "y": 816,
+          "title": "Add"
+        },
+        "random3": {
+          "x": 1070,
+          "y": 1146,
+          "title": "Random"
+        },
+        "add3": {
+          "x": 700,
+          "y": 1146,
+          "title": "Add"
+        },
+        "random4": {
+          "x": 1070,
+          "y": 1476,
+          "title": "Random"
+        },
+        "add4": {
+          "x": 700,
+          "y": 1476,
+          "title": "Add"
+        }
+      },
+      "ids": {
+        "spawn": "23886891-6d0f-d853-b2bf-dfeb23e01d1a",
+        "write": "567fe660-5525-6e6e-38af-6302f49ec05b",
+        "vector4_": "6022e07f-e61b-3071-1b74-748771303801",
+        "toColor": "b58ead68-68a3-fde2-7a21-754c3b7cefaf",
+        "sparkle": "829ae1d5-6301-b86e-6883-ac1b519820df",
+        "spawnIndex": "de212d66-1890-762f-8734-3864bd928d90",
+        "floor": "62cd42cc-9272-22cf-347a-edd0e71f360a",
+        "readPointAttributes": "c0b6214a-2f18-9e36-b292-8d1917356ee4",
+        "toTheEmitter": "9b3a7dad-a506-978e-a516-79295c168fc6",
+        "emitterInput": "f98d241a-529d-443d-4d51-a08290e8eb79",
+        "vector2_": "cae4d366-94c1-cfe3-9de5-3954fe81f04f",
+        "aSmallPushAShortLife": "15bbe1f5-6473-4e68-9eb2-7b9c2d0ce42c",
+        "random": "cca78b1f-3180-a47e-4682-8ed44180999e",
+        "particleAttributes": "be2cdfb5-af47-320b-c350-dae5b005db29",
+        "add": "f3b00d17-e67e-726e-1484-b283de56cc4c",
+        "random2": "3aadad6f-6a65-6e7a-6947-50455c09515f",
+        "add2": "ee270ad2-74ad-b683-4054-97b85961196b",
+        "random3": "0454013f-e935-fcf9-73ac-91f5605a4411",
+        "add3": "feb96221-23b3-2264-4ce2-0c734215aa86",
+        "random4": "4d7c0d70-1d89-ef80-98a9-ccc41801c88b",
+        "add4": "0369db3a-6b02-e8c7-1a66-8c9bcae7a383"
+      }
+    },
+    "Glitter/spawn/aSmallPushAShortLife": {
+      "code": [
+        "`Left or right, 0 to 1` : input Scalar = 0",
+        "leftOrRight = `Left or right, 0 to 1` - 0.5",
+        "`Down or up, 0 to 1` : input Scalar = 0",
+        "downOrUp = `Down or up, 0 to 1` - 0.5",
+        "`Near or far, 0 to 1` : input Scalar = 0",
+        "nearOrFar = `Near or far, 0 to 1` - 0.5",
+        "toAnySide = vector3(leftOrRight, downOrUp, nearOrFar)",
+        "upTo03MS = toAnySide * 0.6",
+        "output Velocity = upTo03MS",
+        "`Short or long` : input Scalar = 0",
+        "upTo05More = `Short or long` * 0.5",
+        "_035To085Seconds = 0.35 + upTo05More",
+        "output Life = _035To085Seconds"
+      ],
+      "layout": {
+        "Left or right, 0 to 1": {
+          "x": 0,
+          "y": 0
+        },
+        "leftOrRight": {
+          "x": 330,
+          "y": 0,
+          "title": "Left or right"
+        },
+        "Down or up, 0 to 1": {
+          "x": 0,
+          "y": 186
+        },
+        "downOrUp": {
+          "x": 330,
+          "y": 186,
+          "title": "Down or up"
+        },
+        "Near or far, 0 to 1": {
+          "x": 0,
+          "y": 372
+        },
+        "nearOrFar": {
+          "x": 330,
+          "y": 372,
+          "title": "Near or far"
+        },
+        "toAnySide": {
+          "x": 700,
+          "y": 162,
+          "title": "To any side"
+        },
+        "upTo03MS": {
+          "x": 1070,
+          "y": 162,
+          "title": "Up to 0.3 m/s"
+        },
+        "Velocity": {
+          "x": 1440,
+          "y": 162
+        },
+        "Short or long": {
+          "x": 0,
+          "y": 558
+        },
+        "upTo05More": {
+          "x": 330,
+          "y": 558,
+          "title": "Up to 0.5 more"
+        },
+        "_035To085Seconds": {
+          "x": 700,
+          "y": 510,
+          "title": "0.35 to 0.85 seconds"
+        },
+        "Life": {
+          "x": 1070,
+          "y": 510
+        }
+      },
+      "ids": {
+        "Left or right, 0 to 1": "d6998b74-d584-4c1d-9bdc-41ace40721a1",
+        "leftOrRight": "7b2d373c-6851-43de-bfc7-22ef8bfe6dbc",
+        "Down or up, 0 to 1": "60f76b43-5619-4149-921d-27cf886ca3b0",
+        "downOrUp": "e7019234-a53b-409e-b8de-70a9e83df7d5",
+        "Near or far, 0 to 1": "6403ee5f-16f6-4df4-9ef6-de189dacc8ac",
+        "nearOrFar": "80430197-feba-4b82-89e2-27ab4bcac5d1",
+        "toAnySide": "ac3af494-14c9-4082-8d84-615afc899020",
+        "upTo03MS": "02c4c937-015b-411d-8a44-237224f56b55",
+        "Velocity": "fd19785e-04d8-44db-99af-2202381f19c9",
+        "Short or long": "8b50d335-11ca-49b6-a664-7457a6c7aa60",
+        "upTo05More": "5333eb6d-15ab-4108-8554-71a197aa01f4",
+        "_035To085Seconds": "191fb189-e2d8-4186-9bbb-673faf53061c",
+        "Life": "f8f3907b-3cd3-4559-bf0e-306d375e337f"
+      }
+    },
+    "Glitter/update": {
+      "code": [
+        "update = particle.stageEvent()",
+        "on update {",
+        "  particle.write(position: add2, velocity: add, color: toColor)",
+        "}",
+        "particleAttributes = particle.read()",
+        "break = breakVector4(toVector4)",
+        "toVector4 = colorToVector4(particleAttributes.color)",
+        "divide = particleAttributes.age / particleAttributes.life",
+        "saturate = saturate(divide)",
+        "subtract = 1 - saturate",
+        "composeVector4 = vector4(break, break.y, break.z, subtract)",
+        "toColor = vector4ToColor(composeVector4)",
+        "multiply = multiplyVector3((0, -0.7, 0), toVector3)",
+        "toVector3 = scalarToVector3(particleAttributes.stepDelta)",
+        "add = particleAttributes.velocity + multiply",
+        "multiply2 = add * toVector3",
+        "add2 = particleAttributes + multiply2"
+      ],
+      "layout": {
+        "update": {
+          "x": 1919,
+          "y": 0,
+          "title": "Update"
+        },
+        "write": {
+          "x": 2289,
+          "y": 96,
+          "title": "Update output"
+        },
+        "particleAttributes": {
+          "x": 0,
+          "y": 173,
+          "title": "Particle attributes"
+        },
+        "break": {
+          "x": 1179,
+          "y": 268,
+          "title": "Break"
+        },
+        "toVector4": {
+          "x": 712,
+          "y": 292,
+          "title": "To Vector4"
+        },
+        "divide": {
+          "x": 342,
+          "y": 526,
+          "title": "Divide"
+        },
+        "saturate": {
+          "x": 712,
+          "y": 526,
+          "title": "Saturate"
+        },
+        "subtract": {
+          "x": 1179,
+          "y": 478,
+          "title": "Subtract"
+        },
+        "composeVector4": {
+          "x": 1549,
+          "y": 312,
+          "title": "Compose Vector4"
+        },
+        "toColor": {
+          "x": 1919,
+          "y": 300,
+          "title": "To Color"
+        },
+        "multiply": {
+          "x": 712,
+          "y": 106,
+          "title": "Multiply"
+        },
+        "toVector3": {
+          "x": 342,
+          "y": 164,
+          "title": "To Vector3"
+        },
+        "add": {
+          "x": 1179,
+          "y": 106,
+          "title": "Add"
+        },
+        "multiply2": {
+          "x": 1549,
+          "y": 150,
+          "title": "Multiply"
+        },
+        "add2": {
+          "x": 1919,
+          "y": 138,
+          "title": "Add"
+        }
+      },
+      "ids": {
+        "update": "1fa75ca8-1d67-14be-57dd-2a9b77f06836",
+        "write": "1fe7a751-6e49-8b4a-ceea-c24339097b19",
+        "particleAttributes": "1da1417f-81b9-429c-086a-4668232a10f1",
+        "break": "1153de48-2c53-671d-bcf9-3a065b37416d",
+        "toVector4": "f7622135-8361-6808-0823-95bb6eda2a79",
+        "divide": "5811b898-7598-99d9-ed12-5fe98b20a61e",
+        "saturate": "87c0671a-eaa1-f55b-5134-daf72a232068",
+        "subtract": "597eaf96-67a5-2b4b-5249-1d4892748a17",
+        "composeVector4": "d643fc5a-09e8-b887-90fa-200dbfd5bcf2",
+        "toColor": "11f405aa-d46d-3236-6fc7-a769b15f07be",
+        "multiply": "e2d01f77-2543-e2c1-4e10-fb6a3fad42eb",
+        "toVector3": "f1ad22a8-32f2-c909-c53f-8c17848a0d37",
+        "add": "b559a995-2d43-8830-e465-4c5462e69287",
+        "multiply2": "e33148ca-dc1a-2315-9ec6-ea9a0ff110de",
+        "add2": "e397065d-d6cb-de40-3d1f-605625357a01"
+      }
+    },
+    "Glint material": {
+      "code": [
+        "imageRadial = image.radial(centerU: 0.5, centerV: 0.5, scale: 2)",
+        "imageInvert = image.invert(imageRadial)",
+        "imagePower = image.power(imageInvert, power: 14)",
+        "imagePower2 = image.power(imageInvert, power: 3)",
+        "imageConstant = image.constant(red: 0.05, green: 0.05, blue: 0.05, alpha: 0.05)",
+        "imageMultiply = imagePower2 * imageConstant",
+        "imageTransformUV = image.transformUV(scaleU: 1, scaleV: 26, offsetU: 0, offsetV: 0, angle: 0, centerU: 0.5, centerV: 0.5)",
+        "imageRadial2 = image.radial(uv: imageTransformUV, centerU: 0.5, centerV: 0.5, scale: 2)",
+        "imageInvert2 = image.invert(imageRadial2)",
+        "imagePower3 = image.power(imageInvert2, power: 3)",
+        "imageConstant2 = image.constant(red: 0.6, green: 0.6, blue: 0.6, alpha: 0.6)",
+        "imageMultiply2 = imagePower3 * imageConstant2",
+        "imageAdd = imagePower + imageMultiply",
+        "imageAdd2 = imageAdd + imageMultiply2",
+        "imageSaturate = image.saturate(imageAdd2)",
+        "imageConstant3 = image.constant(red: 1, green: 1, blue: 1, alpha: 1)",
+        "imageAlphaMask = image.alphaMask(color: imageConstant3, mask: imageSaturate)",
+        "image.result(color: imageAlphaMask)"
+      ],
+      "layout": {
+        "imageRadial": {
+          "x": 0,
+          "y": 45,
+          "title": "Image Radial"
+        },
+        "imageInvert": {
+          "x": 330,
+          "y": 45,
+          "title": "Image Invert"
+        },
+        "imagePower": {
+          "x": 990,
+          "y": 0,
+          "title": "Image Power"
+        },
+        "imagePower2": {
+          "x": 660,
+          "y": 90,
+          "title": "Image Power"
+        },
+        "imageConstant": {
+          "x": 660,
+          "y": 312,
+          "title": "Image Constant"
+        },
+        "imageMultiply": {
+          "x": 990,
+          "y": 222,
+          "title": "Image Multiply"
+        },
+        "imageTransformUV": {
+          "x": 0,
+          "y": 534,
+          "title": "Image Transform UV"
+        },
+        "imageRadial2": {
+          "x": 330,
+          "y": 534,
+          "title": "Image Radial"
+        },
+        "imageInvert2": {
+          "x": 660,
+          "y": 534,
+          "title": "Image Invert"
+        },
+        "imagePower3": {
+          "x": 990,
+          "y": 468,
+          "title": "Image Power"
+        },
+        "imageConstant2": {
+          "x": 990,
+          "y": 690,
+          "title": "Image Constant"
+        },
+        "imageMultiply2": {
+          "x": 1320,
+          "y": 456,
+          "title": "Image Multiply"
+        },
+        "imageAdd": {
+          "x": 1320,
+          "y": 210,
+          "title": "Image Add"
+        },
+        "imageAdd2": {
+          "x": 1650,
+          "y": 321,
+          "title": "Image Add"
+        },
+        "imageSaturate": {
+          "x": 1980,
+          "y": 321,
+          "title": "Image Saturate"
+        },
+        "imageConstant3": {
+          "x": 1980,
+          "y": 99,
+          "title": "Image Constant"
+        },
+        "imageAlphaMask": {
+          "x": 2310,
+          "y": 198,
+          "title": "Image Alpha Mask"
+        },
+        "result": {
+          "x": 2640,
+          "y": 198,
+          "title": "Image Result"
+        }
+      },
+      "ids": {
+        "imageRadial": "d2fa874f-8702-bf8f-627f-da37fae35a55",
+        "imageInvert": "5ed8b14e-9668-89cf-4171-cc3e2ecdd61c",
+        "imagePower": "2f895157-9637-4a23-218a-d98b27cfea83",
+        "imagePower2": "906be893-d03c-e9b2-8086-0c67169b72af",
+        "imageConstant": "887dfe0c-37bd-9c69-1a51-0fb14c485a0e",
+        "imageMultiply": "90ebe4d8-8102-ff83-37af-a6e58aae29b5",
+        "imageTransformUV": "ab56b6c6-eda3-ecfa-05d4-4c5bebf6b368",
+        "imageRadial2": "f06aa844-b55e-064d-44b8-c77320dcf454",
+        "imageInvert2": "9c4b60d9-05d7-ab09-0f65-6ca804ccf6da",
+        "imagePower3": "248da194-feef-d6c9-ea32-3d2f48d44fa1",
+        "imageConstant2": "29a4f177-9180-5259-7292-cad797393d99",
+        "imageMultiply2": "411e18e1-db95-e966-f02f-cf8106e19fad",
+        "imageAdd": "f3dcb7b6-4c8e-2e03-a013-1da1735fb4bd",
+        "imageAdd2": "82e1cb22-c5fe-d0a1-d270-f6284c8fad48",
+        "imageSaturate": "334f6c54-333e-f8b1-a253-141c3147bf7c",
+        "imageConstant3": "08abbdbf-4b57-a53d-e6da-0e3dff4ba480",
+        "imageAlphaMask": "14a46cfa-baa5-a007-a170-a4d0cb985959",
+        "result": "844ea1f6-bddf-b95d-e9c6-ca53eb231609"
+      }
+    },
+    "Star material": {
+      "code": [
+        "distanceFromTheMiddle = image.radial(centerU: 0.5, centerV: 0.5, scale: 2)",
+        "softCourse = image.curve(distanceFromTheMiddle, curve: @, outside: 'hold')",
+        "particleColor = image.particleColor()",
+        "alpha = image.channel(particleColor, channel: 3)",
+        "widthOverTheHeat = image.curve(alpha, curve: @, outside: 'hold')",
+        "narrowerAsItCools = softCourse * widthOverTheHeat",
+        "lineColor = image.constant(red: 1, green: 0.5, blue: 0.13, alpha: 1)",
+        "glow = image.curve(narrowerAsItCools, curve: @, outside: 'hold')",
+        "coloredGlow = lineColor * glow",
+        "whiteCore = image.curve(narrowerAsItCools, curve: @, outside: 'hold')",
+        "glowAndWhiteCore = coloredGlow + whiteCore",
+        "coolingDown = image.colorRamp(alpha, startRed: 0, startGreen: 0, startBlue: 0, startAlpha: 1, endRed: 3, endGreen: 2.8, endBlue: 2, endAlpha: 1, lower: 0, upper: 1, keys: @, between: 'linear')",
+        "lightThatCools = glowAndWhiteCore * coolingDown",
+        "dimmedByTheRibbon = lightThatCools * particleColor",
+        "veryFlat = image.transformUV(scaleU: 1, scaleV: 39, offsetU: 0, offsetV: 0, angle: 0, centerU: 0.5, centerV: 0.5)",
+        "distanceInTheFlatShape = image.radial(uv: veryFlat, centerU: 0.5, centerV: 0.5, scale: 2)",
+        "brightInTheMiddle = image.invert(distanceInTheFlatShape)",
+        "thin = image.power(brightInTheMiddle, power: 4.5)",
+        "colorOfTheGlint = image.constant(red: 4.2, green: 2.2, blue: 0.6, alpha: 0)",
+        "glint = thin * colorOfTheGlint",
+        "colorOfTheStar = image.particleColor()",
+        "heatOfTheStar = image.channel(colorOfTheStar, channel: 3)",
+        "glintFades = glint * heatOfTheStar",
+        "starAndGlint = dimmedByTheRibbon + glintFades",
+        "image.result(color: starAndGlint, r: starAndGlint, g: starAndGlint, b: starAndGlint, channels: true, rComponent: 0, rConstant: 0, gComponent: 1, gConstant: 0, bComponent: 2, bConstant: 0, aComponent: 0, aConstant: 1)"
+      ],
+      "data": {
+        "softCourse": {
+          "values": {
+            "curve": {
+              "type": "curve",
+              "value": [
+                {
+                  "time": 0,
+                  "value": 1,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.001,
+                  "value": 1,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.02,
+                  "value": 0.994,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.045,
+                  "value": 0.972,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.08,
+                  "value": 0.924,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.12,
+                  "value": 0.858,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.18,
+                  "value": 0.753,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.29,
+                  "value": 0.57,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.42,
+                  "value": 0.382,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.56,
+                  "value": 0.221,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.7,
+                  "value": 0.103,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.85,
+                  "value": 0.026,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 1,
+                  "value": 0,
+                  "interpolation": "linear"
+                }
+              ]
+            }
+          }
+        },
+        "widthOverTheHeat": {
+          "values": {
+            "curve": {
+              "type": "curve",
+              "value": [
+                {
+                  "time": 0,
+                  "value": 0.4,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.15,
+                  "value": 0.66,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.35,
+                  "value": 0.84,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.6,
+                  "value": 0.93,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.85,
+                  "value": 0.972,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 1,
+                  "value": 1,
+                  "interpolation": "linear"
+                }
+              ]
+            }
+          }
+        },
+        "glow": {
+          "values": {
+            "curve": {
+              "type": "curve",
+              "value": [
+                {
+                  "time": 0,
+                  "value": 0,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.010999999940395355,
+                  "value": 0.0007999999797903001,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.04600000008940697,
+                  "value": 0.004699999932199717,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.10300000011920929,
+                  "value": 0.020400000736117363,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.18299999833106995,
+                  "value": 0.0697999969124794,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.2849999964237213,
+                  "value": 0.181099995970726,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.38199999928474426,
+                  "value": 0.3266454205151561,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.4790000021457672,
+                  "value": 0.48521060108008385,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.5699999928474426,
+                  "value": 0.6140196200767996,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.6679999828338623,
+                  "value": 0.6837145985154152,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.753000020980835,
+                  "value": 0.6543125025033945,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.8399999737739563,
+                  "value": 0.5298560163440698,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.9079999923706055,
+                  "value": 0.3685941162511348,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.953000009059906,
+                  "value": 0.2326727943226814,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.9769999980926514,
+                  "value": 0.21301201474714304,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.9940000176429749,
+                  "value": 0.5738400162792203,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 1,
+                  "value": 1.0800000429153442,
+                  "interpolation": "linear"
+                }
+              ]
+            }
+          }
+        },
+        "whiteCore": {
+          "values": {
+            "curve": {
+              "type": "curve",
+              "value": [
+                {
+                  "time": 0,
+                  "value": 0,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.010999999940395355,
+                  "value": 0,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.04600000008940697,
+                  "value": 0,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.10300000011920929,
+                  "value": 0,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.18299999833106995,
+                  "value": 0,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.2849999964237213,
+                  "value": 0,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.38199999928474426,
+                  "value": 0.0006546000553151604,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.4790000021457672,
+                  "value": 0.006889400217993558,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.5699999928474426,
+                  "value": 0.03368040130487682,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.6679999828338623,
+                  "value": 0.11408540596685413,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.753000020980835,
+                  "value": 0.24818749816715702,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.8399999737739563,
+                  "value": 0.44414398979520797,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.9079999923706055,
+                  "value": 0.6303058800295354,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.953000009059906,
+                  "value": 0.7702272100642205,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.9769999980926514,
+                  "value": 0.9703880201573369,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.9940000176429749,
+                  "value": 2.6141599474811557,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 1,
+                  "value": 4.919999957084656,
+                  "interpolation": "linear"
+                }
+              ]
+            }
+          }
+        },
+        "coolingDown": {
+          "values": {
+            "keys": {
+              "type": "colorKeys",
+              "value": [
+                {
+                  "position": 0.08,
+                  "color": [
+                    0.1,
+                    0.012,
+                    0.002,
+                    1
+                  ]
+                },
+                {
+                  "position": 0.2,
+                  "color": [
+                    0.55,
+                    0.09,
+                    0.012,
+                    1
+                  ]
+                },
+                {
+                  "position": 0.4,
+                  "color": [
+                    1.6,
+                    0.6,
+                    0.09,
+                    1
+                  ]
+                },
+                {
+                  "position": 0.7,
+                  "color": [
+                    2.5,
+                    1.75,
+                    0.5,
+                    1
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "layout": {
+        "distanceFromTheMiddle": {
+          "x": 360,
+          "y": 332,
+          "title": "Distance from the middle"
+        },
+        "softCourse": {
+          "x": 690,
+          "y": 332,
+          "title": "Soft course"
+        },
+        "particleColor": {
+          "x": 30,
+          "y": 569,
+          "title": "Particle Color"
+        },
+        "alpha": {
+          "x": 360,
+          "y": 619,
+          "title": "Alpha"
+        },
+        "widthOverTheHeat": {
+          "x": 690,
+          "y": 590,
+          "title": "Width over the heat"
+        },
+        "narrowerAsItCools": {
+          "x": 1020,
+          "y": 448,
+          "title": "Narrower as it cools"
+        },
+        "lineColor": {
+          "x": 1350,
+          "y": 120,
+          "title": "Line color"
+        },
+        "glow": {
+          "x": 1350,
+          "y": 378,
+          "title": "Glow"
+        },
+        "coloredGlow": {
+          "x": 1680,
+          "y": 237,
+          "title": "Colored glow"
+        },
+        "whiteCore": {
+          "x": 1680,
+          "y": 519,
+          "title": "White core"
+        },
+        "glowAndWhiteCore": {
+          "x": 2010,
+          "y": 366,
+          "title": "Glow and white core"
+        },
+        "coolingDown": {
+          "x": 2010,
+          "y": 648,
+          "title": "Cooling down"
+        },
+        "lightThatCools": {
+          "x": 2340,
+          "y": 495,
+          "title": "Light that cools"
+        },
+        "dimmedByTheRibbon": {
+          "x": 2670,
+          "y": 495,
+          "title": "Dimmed by the ribbon"
+        },
+        "veryFlat": {
+          "x": 3090,
+          "y": 120,
+          "title": "Very flat"
+        },
+        "distanceInTheFlatShape": {
+          "x": 3420,
+          "y": 120,
+          "title": "Distance in the flat shape"
+        },
+        "brightInTheMiddle": {
+          "x": 3750,
+          "y": 120,
+          "title": "Bright in the middle"
+        },
+        "thin": {
+          "x": 4080,
+          "y": 120,
+          "title": "Thin"
+        },
+        "colorOfTheGlint": {
+          "x": 4080,
+          "y": 378,
+          "title": "Color of the glint"
+        },
+        "glint": {
+          "x": 4410,
+          "y": 276,
+          "title": "Glint"
+        },
+        "colorOfTheStar": {
+          "x": 4080,
+          "y": 636,
+          "title": "Color of the star"
+        },
+        "heatOfTheStar": {
+          "x": 4410,
+          "y": 558,
+          "title": "Heat of the star"
+        },
+        "glintFades": {
+          "x": 4740,
+          "y": 405,
+          "title": "Glint fades"
+        },
+        "starAndGlint": {
+          "x": 5070,
+          "y": 381,
+          "title": "Star and glint"
+        },
+        "result": {
+          "x": 5400,
+          "y": 345,
+          "title": "Image Result"
+        }
+      },
+      "ids": {
+        "distanceFromTheMiddle": "a36fc31d-c7f6-3f52-b13c-6e7aacb1bf61",
+        "softCourse": "eadc3baa-8cb2-6ff2-171d-b475cab0106e",
+        "particleColor": "7022949c-545f-ee86-bb97-7e98228a2402",
+        "alpha": "7ae2ece4-0d4a-c1d7-f9ac-38acf34429ae",
+        "widthOverTheHeat": "5dc72009-c57d-b91e-a941-f9b7b34b3571",
+        "narrowerAsItCools": "45de8067-03ad-b012-937c-b2966e59de4c",
+        "lineColor": "a25040e3-3d66-aa84-338b-bddedb1def87",
+        "glow": "448186aa-7dd9-15e5-506f-209ec5088091",
+        "coloredGlow": "a362bdbf-ddce-12bb-2d00-c466e1ce6e4f",
+        "whiteCore": "0b8a7d17-6aa5-cc22-d6c8-65d99982a201",
+        "glowAndWhiteCore": "601ab807-113f-be30-3e9d-ef46c76e3452",
+        "coolingDown": "baa99caa-d77b-5b93-41a8-c66b27786ca8",
+        "lightThatCools": "c76d94bf-67e8-214e-e2ca-91fd97f94ea9",
+        "dimmedByTheRibbon": "1f0450da-c1a4-a1b2-0cc8-a07c29fc7864",
+        "veryFlat": "ec647889-ae15-3099-bd6b-0ea7d56b3ecf",
+        "distanceInTheFlatShape": "0b3edb33-7e03-99a3-4b96-919189150c01",
+        "brightInTheMiddle": "5cd99ede-05fd-703a-8732-dfdd1eb25195",
+        "thin": "c3f96a66-1dda-ca99-5eb4-7818353191ca",
+        "colorOfTheGlint": "1eafd620-64a5-7f74-93b0-74a611cda02a",
+        "glint": "94ed371a-b334-0bab-f457-402c0cbeb03e",
+        "colorOfTheStar": "92703c9e-4113-0491-33d2-7e0ebe99ca78",
+        "heatOfTheStar": "b33e30ee-5d0a-4179-c6ba-53a31a6aaef1",
+        "glintFades": "ff9fde64-f995-0b6b-a9c5-94362350c57e",
+        "starAndGlint": "1e5170ae-0ee6-0911-8b54-18c659048960",
+        "result": "e3e9cc07-5548-8787-532d-7867ce3b59da"
+      }
+    },
+    "Soft glow material": {
+      "code": [
+        "imageRadial = image.radial(centerU: 0.5, centerV: 0.5, scale: 2)",
+        "imageInvert = image.invert(imageRadial)",
+        "imagePower = image.power(imageInvert, power: 3.6)",
+        "imageConstant = image.constant(red: 1, green: 1, blue: 1, alpha: 1)",
+        "imageAlphaMask = image.alphaMask(color: imageConstant, mask: imagePower)",
+        "image.result(color: imageAlphaMask)"
+      ],
+      "layout": {
+        "imageRadial": {
+          "x": 0,
+          "y": 222,
+          "title": "Image Radial"
+        },
+        "imageInvert": {
+          "x": 330,
+          "y": 222,
+          "title": "Image Invert"
+        },
+        "imagePower": {
+          "x": 660,
+          "y": 222,
+          "title": "Image Power"
+        },
+        "imageConstant": {
+          "x": 660,
+          "y": 0,
+          "title": "Image Constant"
+        },
+        "imageAlphaMask": {
+          "x": 990,
+          "y": 99,
+          "title": "Image Alpha Mask"
+        },
+        "result": {
+          "x": 1320,
+          "y": 99,
+          "title": "Image Result"
+        }
+      },
+      "ids": {
+        "imageRadial": "5e57a534-682a-c465-d1ea-531f6aa836a6",
+        "imageInvert": "e7803e34-05e2-db45-c5a0-7201b85341fe",
+        "imagePower": "d89e291c-7b17-20cb-da98-40ddd3905d5d",
+        "imageConstant": "6c5e2076-2a5f-0be0-f9e2-68a1d3f7580f",
+        "imageAlphaMask": "8cd5f007-9e86-fc94-c818-126b040fe081",
+        "result": "ba852530-fbdf-28ca-9a10-9b76b604d1ea"
+      }
+    },
+    "Trail material": {
+      "code": [
+        "acrossTheLine = image.linear(directionU: 0, directionV: 1, offset: 0)",
+        "softCourse = image.curve(acrossTheLine, curve: @, outside: 'hold')",
+        "particleColor = image.particleColor()",
+        "alpha = image.channel(particleColor, channel: 3)",
+        "widthOverTheHeat = image.curve(alpha, curve: @, outside: 'hold')",
+        "narrowerAsItCools = softCourse * widthOverTheHeat",
+        "lineColor = image.constant(red: 1, green: 0.5, blue: 0.13, alpha: 1)",
+        "glow = image.curve(narrowerAsItCools, curve: @, outside: 'hold')",
+        "coloredGlow = lineColor * glow",
+        "whiteCore = image.curve(narrowerAsItCools, curve: @, outside: 'hold')",
+        "glowAndWhiteCore = coloredGlow + whiteCore",
+        "coolingDown = image.colorRamp(alpha, startRed: 0, startGreen: 0, startBlue: 0, startAlpha: 1, endRed: 3, endGreen: 2.8, endBlue: 2, endAlpha: 1, lower: 0, upper: 1, keys: @, between: 'linear')",
+        "lightThatCools = glowAndWhiteCore * coolingDown",
+        "dimmedByTheRibbon = lightThatCools * particleColor",
+        "image.result(color: dimmedByTheRibbon, r: dimmedByTheRibbon, g: dimmedByTheRibbon, b: dimmedByTheRibbon, channels: true, rComponent: 0, rConstant: 0, gComponent: 1, gConstant: 0, bComponent: 2, bConstant: 0, aComponent: 0, aConstant: 1)"
+      ],
+      "data": {
+        "softCourse": {
+          "values": {
+            "curve": {
+              "type": "curve",
+              "value": [
+                {
+                  "time": 0,
+                  "value": 0,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.07500000000000001,
+                  "value": 0.026,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.15000000000000002,
+                  "value": 0.103,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.21999999999999997,
+                  "value": 0.221,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.29000000000000004,
+                  "value": 0.382,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.355,
+                  "value": 0.57,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.41000000000000003,
+                  "value": 0.753,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.44,
+                  "value": 0.858,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.46,
+                  "value": 0.924,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.4775,
+                  "value": 0.972,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.49,
+                  "value": 0.994,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.4995,
+                  "value": 1,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.5005,
+                  "value": 1,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.51,
+                  "value": 0.994,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.5225,
+                  "value": 0.972,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.54,
+                  "value": 0.924,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.56,
+                  "value": 0.858,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.59,
+                  "value": 0.753,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.645,
+                  "value": 0.57,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.71,
+                  "value": 0.382,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.78,
+                  "value": 0.221,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.85,
+                  "value": 0.103,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.925,
+                  "value": 0.026,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 1,
+                  "value": 0,
+                  "interpolation": "linear"
+                }
+              ]
+            }
+          }
+        },
+        "widthOverTheHeat": {
+          "values": {
+            "curve": {
+              "type": "curve",
+              "value": [
+                {
+                  "time": 0,
+                  "value": 0.4,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.15,
+                  "value": 0.66,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.35,
+                  "value": 0.84,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.6,
+                  "value": 0.93,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.85,
+                  "value": 0.972,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 1,
+                  "value": 1,
+                  "interpolation": "linear"
+                }
+              ]
+            }
+          }
+        },
+        "glow": {
+          "values": {
+            "curve": {
+              "type": "curve",
+              "value": [
+                {
+                  "time": 0,
+                  "value": 0,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.010999999940395355,
+                  "value": 0.0007999999797903001,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.04600000008940697,
+                  "value": 0.004699999932199717,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.10300000011920929,
+                  "value": 0.020400000736117363,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.18299999833106995,
+                  "value": 0.0697999969124794,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.2849999964237213,
+                  "value": 0.181099995970726,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.38199999928474426,
+                  "value": 0.3266454205151561,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.4790000021457672,
+                  "value": 0.48521060108008385,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.5699999928474426,
+                  "value": 0.6140196200767996,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.6679999828338623,
+                  "value": 0.6837145985154152,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.753000020980835,
+                  "value": 0.6543125025033945,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.8399999737739563,
+                  "value": 0.5298560163440698,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.9079999923706055,
+                  "value": 0.3685941162511348,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.953000009059906,
+                  "value": 0.2326727943226814,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.9769999980926514,
+                  "value": 0.21301201474714304,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.9940000176429749,
+                  "value": 0.5738400162792203,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 1,
+                  "value": 1.0800000429153442,
+                  "interpolation": "linear"
+                }
+              ]
+            }
+          }
+        },
+        "whiteCore": {
+          "values": {
+            "curve": {
+              "type": "curve",
+              "value": [
+                {
+                  "time": 0,
+                  "value": 0,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.010999999940395355,
+                  "value": 0,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.04600000008940697,
+                  "value": 0,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.10300000011920929,
+                  "value": 0,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.18299999833106995,
+                  "value": 0,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.2849999964237213,
+                  "value": 0,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.38199999928474426,
+                  "value": 0.0006546000553151604,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.4790000021457672,
+                  "value": 0.006889400217993558,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.5699999928474426,
+                  "value": 0.03368040130487682,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.6679999828338623,
+                  "value": 0.11408540596685413,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.753000020980835,
+                  "value": 0.24818749816715702,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.8399999737739563,
+                  "value": 0.44414398979520797,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.9079999923706055,
+                  "value": 0.6303058800295354,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.953000009059906,
+                  "value": 0.7702272100642205,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.9769999980926514,
+                  "value": 0.9703880201573369,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 0.9940000176429749,
+                  "value": 2.6141599474811557,
+                  "interpolation": "linear"
+                },
+                {
+                  "time": 1,
+                  "value": 4.919999957084656,
+                  "interpolation": "linear"
+                }
+              ]
+            }
+          }
+        },
+        "coolingDown": {
+          "values": {
+            "keys": {
+              "type": "colorKeys",
+              "value": [
+                {
+                  "position": 0.08,
+                  "color": [
+                    0.1,
+                    0.012,
+                    0.002,
+                    1
+                  ]
+                },
+                {
+                  "position": 0.2,
+                  "color": [
+                    0.55,
+                    0.09,
+                    0.012,
+                    1
+                  ]
+                },
+                {
+                  "position": 0.4,
+                  "color": [
+                    1.6,
+                    0.6,
+                    0.09,
+                    1
+                  ]
+                },
+                {
+                  "position": 0.7,
+                  "color": [
+                    2.5,
+                    1.75,
+                    0.5,
+                    1
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "layout": {
+        "acrossTheLine": {
+          "x": 330,
+          "y": 212,
+          "title": "Across the line"
+        },
+        "softCourse": {
+          "x": 660,
+          "y": 212,
+          "title": "Soft course"
+        },
+        "particleColor": {
+          "x": 0,
+          "y": 449,
+          "title": "Particle Color"
+        },
+        "alpha": {
+          "x": 330,
+          "y": 499,
+          "title": "Alpha"
+        },
+        "widthOverTheHeat": {
+          "x": 660,
+          "y": 470,
+          "title": "Width over the heat"
+        },
+        "narrowerAsItCools": {
+          "x": 990,
+          "y": 328,
+          "title": "Narrower as it cools"
+        },
+        "lineColor": {
+          "x": 1320,
+          "y": 0,
+          "title": "Line color"
+        },
+        "glow": {
+          "x": 1320,
+          "y": 258,
+          "title": "Glow"
+        },
+        "coloredGlow": {
+          "x": 1650,
+          "y": 117,
+          "title": "Colored glow"
+        },
+        "whiteCore": {
+          "x": 1650,
+          "y": 399,
+          "title": "White core"
+        },
+        "glowAndWhiteCore": {
+          "x": 1980,
+          "y": 246,
+          "title": "Glow and white core"
+        },
+        "coolingDown": {
+          "x": 1980,
+          "y": 528,
+          "title": "Cooling down"
+        },
+        "lightThatCools": {
+          "x": 2310,
+          "y": 375,
+          "title": "Light that cools"
+        },
+        "dimmedByTheRibbon": {
+          "x": 2640,
+          "y": 375,
+          "title": "Dimmed by the ribbon"
+        },
+        "result": {
+          "x": 2970,
+          "y": 339,
+          "title": "Image Result"
+        }
+      },
+      "ids": {
+        "acrossTheLine": "a93ae678-649d-6a2a-2296-e02a46b917b7",
+        "softCourse": "10e3283f-e8df-3e98-4b8a-a364c553bf65",
+        "particleColor": "9d423cc4-dc8c-b2fc-1e15-a21fd20e1e55",
+        "alpha": "6893a872-3d1a-786b-257e-7307dd6cb7b0",
+        "widthOverTheHeat": "452c9598-7356-267c-4250-c43cc9e673de",
+        "narrowerAsItCools": "656d47b5-331f-ed22-a393-73c461890781",
+        "lineColor": "ec585368-0ee2-dc2b-46d5-18b206a1e5ef",
+        "glow": "c3d6f24c-d271-1db2-72fe-6a402ff56b3d",
+        "coloredGlow": "eaf287cd-fb26-5b80-3bff-6bf5aae2c637",
+        "whiteCore": "670b81b6-a60d-e969-3c14-fb6b4ea6e902",
+        "glowAndWhiteCore": "546638f8-28aa-8ce0-9026-f5e6e3431d9b",
+        "coolingDown": "8c634a6b-29cc-9930-e236-6ab8153e8eac",
+        "lightThatCools": "e3dc56b6-310f-267c-ffb5-8adbf01784c4",
+        "dimmedByTheRibbon": "4d9edd37-d90d-5fdb-631d-67722590e2fb",
+        "result": "159f2117-c6a4-3ac3-2923-594e8200c2c7"
+      }
+    },
+    "attributeGraph": {
+      "code": [
+        "burstEvents = pointSet.events(system: 'Rockets', events: 'death')",
+        "pointSet.output(model: burstEvents, name: 'Burst')",
+        "sparkleEvents = pointSet.events(system: 'Stars', events: 'emitted')",
+        "output2 = pointSet.output(model: sparkleEvents, name: 'Sparkle')"
+      ],
+      "layout": {
+        "burstEvents": {
+          "x": 0,
+          "y": 0,
+          "title": "Burst events"
+        },
+        "output": {
+          "x": 330,
+          "y": 0,
+          "title": "Burst"
+        },
+        "sparkleEvents": {
+          "x": 0,
+          "y": 138,
+          "title": "Sparkle events"
+        },
+        "output2": {
+          "x": 330,
+          "y": 138,
+          "title": "Sparkle"
+        }
+      },
+      "ids": {
+        "burstEvents": "34519c47-0fa3-414c-95de-3d6f31292f01",
+        "output": "9cdf0f1a-0d12-4c12-9c06-7ae6c36836b0",
+        "sparkleEvents": "cac79124-557d-47b4-a66a-32b3d8ce6718",
+        "output2": "0c3edcba-468e-4da7-ae6e-d75012d49d93"
+      }
+    }
+  },
+  "dependencies": {
+    "ToolVersion": "0.0.0-dev",
+    "ProjectFormatVersion": 1,
+    "PackageFormatVersion": 1,
+    "CustomNodes": [],
+    "Groups": [],
+    "EngineAssets": []
+  },
+  "history": {
+    "RootId": "04bebc52-884a-419b-bf76-c71c09a53bbc",
+    "CurrentNodeId": "04bebc52-884a-419b-bf76-c71c09a53bbc",
+    "TimelineRevisionId": "3b693993-bcc6-4413-be99-f159a8243712",
+    "NextBranchNumber": 1,
+    "Entries": [
+      {
+        "Id": "04bebc52-884a-419b-bf76-c71c09a53bbc",
+        "Description": "Start",
+        "BranchName": "Main"
+      }
+    ],
+    "Archives": []
+  }
+}

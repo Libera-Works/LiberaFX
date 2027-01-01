@@ -520,7 +520,7 @@ P7 must answer before P8 begins: when such a shader is compiled (at export, by t
 still show at once, so the VM stays for that and as the reference. Only a result that is much slower, or a compile time that a project cannot bear, goes back to the user.
 
 **P1 is built (2026-12-31).** `Converter/Ir/IrText.cs` writes a program, each target names what it has (`IIrNames`), and `IrListing` hands every program to one listener as it is written. The text shows a program after its
-passes; a node is named by its line in the effect, one that the converter made stands in brackets. `Tests --pyxis-text` holds four samples against `Tests/Fixtures/Pyxis`.
+passes; a node is named by its line in the effect, one that the converter made stands in brackets. `Tests --pyxis-text` holds four samples, and the cards that no sample has (`Tests/Fixtures/Nodes`), against `Tests/Fixtures/Pyxis`.
 
 **P2 is built (2026-12-31).** `Editor/Assets/Vm/Operations.json` has 157 operations, each once, with real types and its number on each target. A name in an interpreter is `LIBERA_OP_…`, in a picture
 `LIBERA_STEP_…`; the generator refuses a number there. No package changed by a byte, and the compiled shaders are the same. `IrCatalogue.Fault` holds an instruction against its entry, and `Tests --ir-owners` asks

@@ -870,6 +870,12 @@ internal static class Program
             LiberaFx.Tests.IrOwnerTests.Run();
             return;
         }
+        if (args is ["--pyxis-count"] or ["--pyxis-count", _])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.PyxisCount.Run(args.ElementAtOrDefault(1));
+            return;
+        }
         if (args is ["--ir-heads"])
         {
             InitializeIsolatedUi();

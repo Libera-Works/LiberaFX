@@ -1,0 +1,891 @@
+CPU Rain/spawn: 17 instructions
+  # WritesAttribute: Color, Lifetime, Position, Size, Velocity
+  v0 = CallSignal CpuParticleStageEvent                                 ; Rain/spawn/spawn
+  v1 = Constant Float3 (1.6, -8, 0)                                     ; Rain/spawn/slantingFall
+  v2 = Move Float3 v1                                                   ; Rain/spawn/slantingFall
+  v3 = Constant Float 3                                                 ; Rain/spawn/life
+  v4 = Move Float v3                                                    ; Rain/spawn/life
+  v5 = Constant Float2 (0.03, 0.16)                                     ; Rain/spawn/size
+  v6 = Move Float2 v5                                                   ; Rain/spawn/size
+  v7 = Constant Float4 (1, 1, 1, 0.55)                                  ; Rain/spawn/color_
+  v8 = Move Float4 v7                                                   ; Rain/spawn/color_
+  v9 = Constant Float3 (0, 5, 0)                                        ; (57466b20)
+  v10 = Constant Float3 (2, 0.2, 2)                                     ; (57466b20)
+  v11 = CallParameter Float3 CpuParticleEmitterRuntimeBox v9, v10       ; (57466b20)
+  v12 = CallSignal CpuParticleSetPosition v11                           ; (0e9e28e6)
+  v13 = CallSignal CpuParticleSetVelocity v2                            ; (34a02530)
+  v14 = CallSignal CpuParticleSetColor v8                               ; (22db5424)
+  v15 = CallSignal CpuParticleSetSize v6                                ; (bf37ccc1)
+  v16 = CallSignal CpuParticleSetLife v4                                ; (ffb4751c)
+
+CPU Rain/update: 28 instructions
+  # ReadsAttribute: Position, Velocity
+  # WritesAttribute: Lifetime, Position, Velocity
+  # Uniform: deltaTime
+  v0 = CallSignal CpuParticleStageEvent                                 ; Rain/update/update
+  v1 = Constant Float 0.5                                               ; Rain/update/half
+  v2 = Move Float v1                                                    ; Rain/update/half
+  v3 = ReadAttribute Float3 CpuParticlePosition                         ; (67828f2a)
+  v4 = ReadAttribute Float3 CpuParticleVelocity                         ; (5209f2d3)
+  v5 = ReadAttribute Float CpuParticleStepDelta                         ; (9840d73f)
+  v6 = Broadcast Float3 v5                                              ; (cdb73f6b)
+  v7 = Constant Float3 (0, -9.81, 0)                                    ; (1841fd62)
+  v8 = Multiply Float3 v7, v6                                           ; (1841fd62)
+  v9 = Add Float3 v4, v8                                                ; (6eb073b9)
+  v10 = Multiply Float3 v9, v6                                          ; (a7114073)
+  v11 = Add Float3 v3, v10                                              ; (b9ad1c93)
+  v12 = Constant Float 0.01                                             ; Rain/update/roof, also Rain/update/ground
+  v13 = Constant Float 0                                                ; Rain/update/roof, also Rain/update/ground
+  v14 = Constant Float 0.02                                             ; Rain/update/roof, also Rain/update/ground
+  v15 = Constant Float3 (0, 2, 0)                                       ; Rain/update/roof
+  v16 = Constant Float3 (1.2, 0.25, 1.2)                                ; Rain/update/roof
+  v17 = CallParameter Float3+Float3+Float CollideBox v11, v9, v12, v13, v14, v15, v16, v13 ; Rain/update/roof
+  v18 = Constant Float3 (0, 0, 0)                                       ; Rain/update/ground
+  v19 = Constant Float3 (0, 1, 0)                                       ; Rain/update/ground
+  v20 = CallParameter Float3+Float3+Float CollidePlane v17, v17[4], v12, v13, v14, v18, v19 ; Rain/update/ground
+  v21 = CallSignal CpuParticleSetPosition v20                           ; (028f7237)
+  v22 = Logical Float e9778c40-209b-4ce8-918d-35c000000001 v20[8], v2   ; Rain/update/hitTheGround
+  v23 = CallSignal CpuParticleSetVelocity v20[4]                        ; (ddd6c76d)
+  v24 = Parameter Float 0                                               ; Rain/update/emitEvent
+  v25 = CallSignal CpuParticleEmitEvent v24                             ; Rain/update/emitEvent
+  v26 = Parameter Float 0                                               ; Rain/update/setLife
+  v27 = CallSignal CpuParticleSetLife v26                               ; Rain/update/setLife
+
+CPU Splash/spawn: 40 instructions
+  # ReadsAttribute: Seed
+  # WritesAttribute: Color, Lifetime, Position, Size, Velocity
+  # Uniform: spawnIndex
+  v0 = CallSignal CpuParticleStageEvent                                 ; Splash/spawn/spawn
+  v1 = Constant Float 0.36                                              ; Splash/spawn/life
+  v2 = Move Float v1                                                    ; Splash/spawn/life
+  v3 = Constant Float2 (0.03, 0.05)                                     ; Splash/spawn/size
+  v4 = Move Float2 v3                                                   ; Splash/spawn/size
+  v5 = Constant Float4 (1, 1, 1, 0.8)                                   ; Splash/spawn/color_
+  v6 = Move Float4 v5                                                   ; Splash/spawn/color_
+  v7 = CallParameter Float CpuParticleSpawnIndex                        ; (4017d2a1)
+  v8 = Constant Float 0                                                 ; (e80025e1), also Splash/spawn/randomDirection, (dc493d74), (17ad4584)
+  v9 = CallParameter Float CpuParticlePointSetRuntimeCount v8, v8       ; (e80025e1)
+  v10 = ReadAttribute Float CpuParticleSeed                             ; (505cf3f1)
+  v11 = Constant Float 0.5                                              ; (d01088a0)
+  v12 = Add Float v7, v11                                               ; (d01088a0)
+  v13 = Constant Float 1                                                ; (982d734b), also (4c187ce7)
+  v14 = Subtract Float v9, v13                                          ; (982d734b)
+  v15 = Constant Float 21                                               ; Splash/spawn/randomDirection
+  v16 = CallParameter Float3 RandomInSphere v10, v15, v8                ; Splash/spawn/randomDirection
+  v17 = Constant Float 5                                                ; (f110df4d), also (e6faace9)
+  v18 = Divide Float v12, v17                                           ; (f110df4d)
+  v19 = Constant Float3 (1.1, 0.6, 1.1)                                 ; Splash/spawn/outwardSpeed
+  v20 = Multiply Float3 v16, v19                                        ; Splash/spawn/outwardSpeed
+  v21 = CallParameter Float Floor v18, v13                              ; (4c187ce7)
+  v22 = Constant Float3 (0, 1.7, 0)                                     ; Splash/spawn/outwardUp
+  v23 = Add Float3 v20, v22                                             ; Splash/spawn/outwardUp
+  v24 = Multiply Float v21, v17                                         ; (e6faace9)
+  v25 = CallParameter Float Min v21, v14                                ; (2ae07676)
+  v26 = Subtract Float v7, v24                                          ; (2e67edd5)
+  v27 = CallParameter Float4 CpuParticlePointSetRuntimeSample v8, v8, v25, v8 ; (dc493d74)
+  v28 = Add Float v21, v26                                              ; Splash/spawn/byNumber
+  v29 = Constant Float 4                                                ; (59addbf5)
+  v30 = Divide Float v26, v29                                           ; (59addbf5)
+  v31 = CallParameter Float3 CpuParticlePointSetRuntimeRead3 v27, v8    ; (17ad4584)
+  v32 = Add Float v2, v28                                               ; Splash/spawn/lifeByNumber
+  v33 = Broadcast Float3 v30                                            ; Splash/spawn/byPart
+  v34 = CallSignal CpuParticleSetPosition v31                           ; (3d6608d9)
+  v35 = Add Float3 v23, v33                                             ; Splash/spawn/withPart
+  v36 = CallSignal CpuParticleSetVelocity v35                           ; (79620142)
+  v37 = CallSignal CpuParticleSetColor v6                               ; (7cadeb3a)
+  v38 = CallSignal CpuParticleSetSize v4                                ; (c3cf3c86)
+  v39 = CallSignal CpuParticleSetLife v32                               ; (d8ef616b)
+
+CPU Splash/update: 12 instructions
+  # ReadsAttribute: Position, Velocity
+  # WritesAttribute: Position, Velocity
+  # Uniform: deltaTime
+  v0 = CallSignal CpuParticleStageEvent                                 ; Splash/update/update
+  v1 = ReadAttribute Float3 CpuParticlePosition                         ; (f2515d0a)
+  v2 = ReadAttribute Float3 CpuParticleVelocity                         ; (61fbe1da)
+  v3 = ReadAttribute Float CpuParticleStepDelta                         ; (0796abec)
+  v4 = Broadcast Float3 v3                                              ; (5920e2bd)
+  v5 = Constant Float3 (0, -9.81, 0)                                    ; (6c796d79)
+  v6 = Multiply Float3 v5, v4                                           ; (6c796d79)
+  v7 = Add Float3 v2, v6                                                ; (3ceeab84)
+  v8 = Multiply Float3 v7, v4                                           ; (6ab4fd8b)
+  v9 = Add Float3 v1, v8                                                ; (4545acc3)
+  v10 = CallSignal CpuParticleSetPosition v9                            ; (e8a7ebea)
+  v11 = CallSignal CpuParticleSetVelocity v7                            ; (70df6fc4)
+
+CPU: 14 instructions
+  # WritesAttribute: Color, Lifetime, Position, Size, Velocity
+  v0 = CallSignal CpuParticleStageEvent                                 ; (cdf58ae7)
+  v1 = Constant Float3 (0, 0, 0)                                        ; (87eb8d43), also (6bf0b71d)
+  v2 = Move Float3 v1                                                   ; (87eb8d43), also (6bf0b71d)
+  v3 = Constant Float 1E+09                                             ; (c7c2410b)
+  v4 = Move Float v3                                                    ; (c7c2410b)
+  v5 = Constant Float2 (1, 1)                                           ; (ce353f5d)
+  v6 = Move Float2 v5                                                   ; (ce353f5d)
+  v7 = Constant Float4 (1, 1, 1, 1)                                     ; (66a1e160)
+  v8 = Move Float4 v7                                                   ; (66a1e160)
+  v9 = CallSignal CpuParticleSetPosition v2                             ; (143e24ef)
+  v10 = CallSignal CpuParticleSetVelocity v2                            ; (9a01b429)
+  v11 = CallSignal CpuParticleSetColor v8                               ; (6482b0d3)
+  v12 = CallSignal CpuParticleSetSize v6                                ; (129a5018)
+  v13 = CallSignal CpuParticleSetLife v4                                ; (3ada40be)
+
+CPU: 1 instructions
+  v0 = CallSignal CpuParticleStageEvent                                 ; (2a3e7fa9)
+
+CPU: 14 instructions
+  # WritesAttribute: Color, Lifetime, Position, Size, Velocity
+  v0 = CallSignal CpuParticleStageEvent                                 ; (c0dde9b8)
+  v1 = Constant Float3 (0, 0, 0)                                        ; (8d2aeb1b), also (66edc615)
+  v2 = Move Float3 v1                                                   ; (8d2aeb1b), also (66edc615)
+  v3 = Constant Float 1E+09                                             ; (6c2c8d5a)
+  v4 = Move Float v3                                                    ; (6c2c8d5a)
+  v5 = Constant Float2 (1, 1)                                           ; (5f37f3c8)
+  v6 = Move Float2 v5                                                   ; (5f37f3c8)
+  v7 = Constant Float4 (1, 1, 1, 1)                                     ; (7236f2d8)
+  v8 = Move Float4 v7                                                   ; (7236f2d8)
+  v9 = CallSignal CpuParticleSetPosition v2                             ; (8d7c6e4b)
+  v10 = CallSignal CpuParticleSetVelocity v2                            ; (3b6c9415)
+  v11 = CallSignal CpuParticleSetColor v8                               ; (b3c37157)
+  v12 = CallSignal CpuParticleSetSize v6                                ; (ca06ffb2)
+  v13 = CallSignal CpuParticleSetLife v4                                ; (b355a2c3)
+
+CPU: 1 instructions
+  v0 = CallSignal CpuParticleStageEvent                                 ; (c6ed3fde)
+
+CPU Rain/cpuSpriteRenderer: 62 instructions
+  # ReadsAttribute: Color, Position, Rotation, Size, Velocity
+  # Uniform: viewProjection, viewRow0, viewRow1, viewRow2, viewRow3
+  v0 = Parameter Float4 (1, 0, 0, 0)                                    ; (684ebd1d)
+  v1 = Move Float4 v0                                                   ; (684ebd1d)
+  v2 = Parameter Float4 (0, 1, 0, 0)                                    ; (0eda9fc8)
+  v3 = Move Float4 v2                                                   ; (0eda9fc8)
+  v4 = Parameter Float4 (0, 0, 1, 0)                                    ; (9b4198ed)
+  v5 = Move Float4 v4                                                   ; (9b4198ed)
+  v6 = Parameter Float4 (0, 0, 0, 1)                                    ; (15616c6b)
+  v7 = Move Float4 v6                                                   ; (15616c6b)
+  v8 = Parameter Float 1E-06                                            ; (2eca892b)
+  v9 = Move Float v8                                                    ; (2eca892b)
+  v10 = Parameter Float3 (0, 0, 0)                                      ; (00508e10)
+  v11 = Move Float3 v10                                                 ; (00508e10)
+  v12 = Parameter Float4 (1, 1, 1, 1)                                   ; (670a20b2)
+  v13 = Move Float4 v12                                                 ; (670a20b2)
+  v14 = Parameter Float3 (0, 0, 0)                                      ; (88ef8fcc)
+  v15 = Move Float3 v14                                                 ; (88ef8fcc)
+  v16 = Parameter Float2 (0, 0)                                         ; (dcc1b557)
+  v17 = Move Float2 v16                                                 ; (dcc1b557)
+  v18 = Parameter Float 0                                               ; (365cd135)
+  v19 = Move Float v18                                                  ; (365cd135)
+  v20 = Parameter Float4 (0, 1.5707964, 1, 0.1)                         ; (203eb2bb)
+  v21 = Move Float4 v20                                                 ; (203eb2bb)
+  v22 = MatrixCompose Matrix v1, v3, v5, v7                             ; (d31b7a7f)
+  v23 = Move Float3 v11                                                 ; (9bb30798)
+  v24 = Move Float4 v13                                                 ; (78904fc0)
+  v25 = CallParameter Float LengthVector3 v15                           ; Rain/cpuSpriteRenderer/lengthVector3
+  v26 = CallParameter Float3 NormalizeVector3 v15                       ; (cee4318d)
+  v27 = CallParameter Float Cos v19                                     ; (a08c9a56)
+  v28 = CallParameter Float Sin v19                                     ; (c184c26e)
+  v29 = MatrixAxes Float3+Float3+Float3+Float3 v22                      ; (25aebdc6)
+  v30 = Parameter Float 0.14                                            ; Rain/cpuSpriteRenderer/multiply
+  v31 = Multiply Float v25, v30                                         ; Rain/cpuSpriteRenderer/multiply
+  v32 = Broadcast Float3 v27                                            ; (92784fda)
+  v33 = Broadcast Float3 v28                                            ; (4abd1604)
+  v34 = CallParameter Float Saturate v21                                ; (b67d08d1)
+  v35 = Subtract Float3 v11, v29.translation                            ; (03052ab7)
+  v36 = Parameter Float 1                                               ; Rain/cpuSpriteRenderer/add
+  v37 = Add Float v31, v36                                              ; Rain/cpuSpriteRenderer/add
+  v38 = CallParameter Float3 NormalizeVector3 v35                       ; (dc242f05)
+  v39 = Parameter Float 1                                               ; Rain/cpuSpriteRenderer/composeVector4
+  v40 = Parameter Float 1                                               ; Rain/cpuSpriteRenderer/composeVector4
+  v41 = Parameter Float 1                                               ; Rain/cpuSpriteRenderer/composeVector4
+  v42 = CallParameter Float4 ComposeVector4 v39, v37, v40, v41          ; Rain/cpuSpriteRenderer/composeVector4
+  v43 = CallParameter Float3 LerpVector3 v38, v29.zAxis, v34            ; (4ad6dcd2)
+  v44 = Resize Float2 v42                                               ; Rain/cpuSpriteRenderer/vector4ToVector2
+  v45 = CallParameter Float3 NormalizeVector3 v43                       ; (7825f53e)
+  v46 = Multiply Float2 v17, v44                                        ; Rain/cpuSpriteRenderer/multiplyVector2
+  v47 = CallParameter Float3 CrossVector3 v26, v45                      ; (3e17695f)
+  v48 = Move Float2 v46                                                 ; (4c4ac4c7)
+  v49 = CallParameter Float LengthVector3 v47                           ; (66c23db5)
+  v50 = CallParameter Float3 NormalizeVector3 v47                       ; (3e00d27f)
+  v51 = CallParameter Float Step v49, v9                                ; (29ac0013)
+  v52 = CallParameter Float3 LerpVector3 v29, v50, v51                  ; (0a116adb)
+  v53 = CallParameter Float3 LerpVector3 v29.yAxis, v26, v51            ; (4a3fe32e)
+  v54 = Multiply Float3 v52, v32                                        ; (37d066c9)
+  v55 = Multiply Float3 v52, v33                                        ; (4c48dc74)
+  v56 = Multiply Float3 v53, v33                                        ; (fa2d1500)
+  v57 = Multiply Float3 v53, v32                                        ; (135febae)
+  v58 = Add Float3 v54, v56                                             ; (82314c9f)
+  v59 = Subtract Float3 v57, v55                                        ; (551b5cff)
+  v60 = Move Float3 v58                                                 ; (f9c7f653)
+  v61 = Move Float3 v59                                                 ; (8e4ef572)
+
+GPU Render Rain/cpuSpriteRenderer: 70 instructions
+  # ReadsAttribute: Color, Position, Rotation, Size, Velocity
+  # Uniform: drawRow0, drawRow1, drawRow2, sizeScale, viewProjection, viewRow0, viewRow1, viewRow2
+  v0 = ReadUniform Float4 viewRow0                                      ; (684ebd1d)
+  v1 = ReadUniform Float4 viewRow1                                      ; (0eda9fc8)
+  v2 = ReadUniform Float4 viewRow2                                      ; (9b4198ed)
+  v3 = Constant Float 0                                                 ; (b22e4063), also (b0c6adae), (b23aa940), (26a82169), (88ef8fcc), (29ac0013)
+  v4 = Constant Float 1E-06                                             ; (2eca892b)
+  v5 = ReadAttribute Float3 Position                                    ; (00508e10)
+  v6 = Constant Float 1                                                 ; (00508e10), also Rain/cpuSpriteRenderer/add, Rain/cpuSpriteRenderer/composeVector4, (29ac0013)
+  v7 = Compose Float4 v5.x, v5.y, v5.z, v6                              ; (00508e10)
+  v8 = ReadUniform Float4 drawRow0                                      ; (00508e10), also (88ef8fcc)
+  v9 = Dot Float v8, v7                                                 ; (00508e10)
+  v10 = ReadUniform Float4 drawRow1                                     ; (00508e10), also (88ef8fcc)
+  v11 = Dot Float v10, v7                                               ; (00508e10)
+  v12 = ReadUniform Float4 drawRow2                                     ; (00508e10), also (88ef8fcc)
+  v13 = Dot Float v12, v7                                               ; (00508e10)
+  v14 = Compose Float3 v9, v11, v13                                     ; (00508e10)
+  v15 = ReadAttribute Float4 Color                                      ; (670a20b2)
+  v16 = ReadAttribute Float3 Velocity                                   ; (88ef8fcc)
+  v17 = Compose Float4 v16.x, v16.y, v16.z, v3                          ; (88ef8fcc)
+  v18 = Dot Float v8, v17                                               ; (88ef8fcc)
+  v19 = Dot Float v10, v17                                              ; (88ef8fcc)
+  v20 = Dot Float v12, v17                                              ; (88ef8fcc)
+  v21 = Compose Float3 v18, v19, v20                                    ; (88ef8fcc)
+  v22 = ReadAttribute Float2 Size                                       ; (dcc1b557)
+  v23 = ReadUniform Float sizeScale                                     ; (dcc1b557)
+  v24 = Multiply Float2 v22, v23                                        ; (dcc1b557)
+  v25 = ReadAttribute Float Rotation                                    ; (365cd135)
+  v26 = ReadUniform Float4 viewProjection                               ; (203eb2bb)
+  v27 = Length Float v21                                                ; Rain/cpuSpriteRenderer/lengthVector3
+  v28 = Normalize Float3 v21                                            ; (cee4318d)
+  v29 = Cos Float v25                                                   ; (a08c9a56)
+  v30 = Sin Float v25                                                   ; (c184c26e)
+  v31 = Compose Float4 v0.x, v1.x, v2.x, v3                             ; (6ebfae31)
+  v32 = Compose Float4 v0.y, v1.y, v2.y, v3                             ; (ff18065a)
+  v33 = Compose Float4 v0.z, v1.z, v2.z, v3                             ; (21ba32d4)
+  v34 = Compose Float4 v0.w, v1.w, v2.w, v3                             ; (cc7d6bb5)
+  v35 = Constant Float 0.14                                             ; Rain/cpuSpriteRenderer/multiply
+  v36 = Multiply Float v27, v35                                         ; Rain/cpuSpriteRenderer/multiply
+  v37 = Compose Float3 v29, v29, v29                                    ; (92784fda)
+  v38 = Compose Float3 v30, v30, v30                                    ; (4abd1604)
+  v39 = Saturate Float v26.x                                            ; (b67d08d1)
+  v40 = Compose Float3 v31.x, v31.y, v31.z                              ; (8def296b)
+  v41 = Compose Float3 v32.x, v32.y, v32.z                              ; (980c6ac6)
+  v42 = Compose Float3 v33.x, v33.y, v33.z                              ; (ad540928)
+  v43 = Compose Float3 v34.x, v34.y, v34.z                              ; (2f22cf27)
+  v44 = Add Float v36, v6                                               ; Rain/cpuSpriteRenderer/add
+  v45 = Subtract Float3 v14, v43                                        ; (03052ab7)
+  v46 = Compose Float4 v6, v44, v6, v6                                  ; Rain/cpuSpriteRenderer/composeVector4
+  v47 = Normalize Float3 v45                                            ; (dc242f05)
+  v48 = Compose Float2 v46.x, v46.y                                     ; Rain/cpuSpriteRenderer/vector4ToVector2
+  v49 = Lerp Float3 v47, v42, v39                                       ; (4ad6dcd2)
+  v50 = Multiply Float2 v24, v48                                        ; Rain/cpuSpriteRenderer/multiplyVector2
+  v51 = Normalize Float3 v49                                            ; (7825f53e)
+  v52 = Cross Float3 v28, v51                                           ; (3e17695f)
+  v53 = Length Float v52                                                ; (66c23db5)
+  v54 = Normalize Float3 v52                                            ; (3e00d27f)
+  v55 = LessThan Bool v53, v4                                           ; (29ac0013)
+  v56 = Select Float v55, v3, v6                                        ; (29ac0013)
+  v57 = Lerp Float3 v40, v54, v56                                       ; (0a116adb)
+  v58 = Lerp Float3 v41, v28, v56                                       ; (4a3fe32e)
+  v59 = Multiply Float3 v57, v37                                        ; (37d066c9)
+  v60 = Multiply Float3 v57, v38                                        ; (4c48dc74)
+  v61 = Multiply Float3 v58, v38                                        ; (fa2d1500)
+  v62 = Multiply Float3 v58, v37                                        ; (135febae)
+  v63 = Add Float3 v59, v61                                             ; (82314c9f)
+  v64 = Subtract Float3 v62, v60                                        ; (551b5cff)
+  WriteAttribute output:0 v14                                           ; (9bb30798)
+  WriteAttribute output:11 v15                                          ; (78904fc0)
+  WriteAttribute output:9 v50                                           ; (4c4ac4c7)
+  WriteAttribute output:3 v63                                           ; (f9c7f653)
+  WriteAttribute output:6 v64                                           ; (8e4ef572)
+
+CPU Splash/cpuSpriteRenderer: 62 instructions
+  # ReadsAttribute: Color, Position, Rotation, Size, Velocity
+  # Uniform: viewProjection, viewRow0, viewRow1, viewRow2, viewRow3
+  v0 = Parameter Float4 (1, 0, 0, 0)                                    ; (6dbb4b34)
+  v1 = Move Float4 v0                                                   ; (6dbb4b34)
+  v2 = Parameter Float4 (0, 1, 0, 0)                                    ; (bef8de2e)
+  v3 = Move Float4 v2                                                   ; (bef8de2e)
+  v4 = Parameter Float4 (0, 0, 1, 0)                                    ; (4454f7b9)
+  v5 = Move Float4 v4                                                   ; (4454f7b9)
+  v6 = Parameter Float4 (0, 0, 0, 1)                                    ; (613ae4fb)
+  v7 = Move Float4 v6                                                   ; (613ae4fb)
+  v8 = Parameter Float 1E-06                                            ; (caa68cea)
+  v9 = Move Float v8                                                    ; (caa68cea)
+  v10 = Parameter Float3 (0, 0, 0)                                      ; (20d370cb)
+  v11 = Move Float3 v10                                                 ; (20d370cb)
+  v12 = Parameter Float4 (1, 1, 1, 1)                                   ; (3f062cf6)
+  v13 = Move Float4 v12                                                 ; (3f062cf6)
+  v14 = Parameter Float3 (0, 0, 0)                                      ; (5b3c2775)
+  v15 = Move Float3 v14                                                 ; (5b3c2775)
+  v16 = Parameter Float2 (0, 0)                                         ; (59834872)
+  v17 = Move Float2 v16                                                 ; (59834872)
+  v18 = Parameter Float 0                                               ; (b6a93435)
+  v19 = Move Float v18                                                  ; (b6a93435)
+  v20 = Parameter Float4 (0, 1.5707964, 1, 0.1)                         ; (05f3d547)
+  v21 = Move Float4 v20                                                 ; (05f3d547)
+  v22 = MatrixCompose Matrix v1, v3, v5, v7                             ; (e3fa52ed)
+  v23 = Move Float3 v11                                                 ; (2e8485b2)
+  v24 = Move Float4 v13                                                 ; (7d7678eb)
+  v25 = CallParameter Float LengthVector3 v15                           ; Splash/cpuSpriteRenderer/lengthVector3
+  v26 = CallParameter Float3 NormalizeVector3 v15                       ; (be68844c)
+  v27 = CallParameter Float Cos v19                                     ; (57afca4f)
+  v28 = CallParameter Float Sin v19                                     ; (31e1f89a)
+  v29 = MatrixAxes Float3+Float3+Float3+Float3 v22                      ; (a189ea01)
+  v30 = Parameter Float 0.3                                             ; Splash/cpuSpriteRenderer/multiply
+  v31 = Multiply Float v25, v30                                         ; Splash/cpuSpriteRenderer/multiply
+  v32 = Broadcast Float3 v27                                            ; (48f24348)
+  v33 = Broadcast Float3 v28                                            ; (dec83a41)
+  v34 = CallParameter Float Saturate v21                                ; (bf007bdc)
+  v35 = Subtract Float3 v11, v29.translation                            ; (cd7d60d7)
+  v36 = Parameter Float 1                                               ; Splash/cpuSpriteRenderer/add
+  v37 = Add Float v31, v36                                              ; Splash/cpuSpriteRenderer/add
+  v38 = CallParameter Float3 NormalizeVector3 v35                       ; (6d7558a1)
+  v39 = Parameter Float 1                                               ; Splash/cpuSpriteRenderer/composeVector4
+  v40 = Parameter Float 1                                               ; Splash/cpuSpriteRenderer/composeVector4
+  v41 = Parameter Float 1                                               ; Splash/cpuSpriteRenderer/composeVector4
+  v42 = CallParameter Float4 ComposeVector4 v39, v37, v40, v41          ; Splash/cpuSpriteRenderer/composeVector4
+  v43 = CallParameter Float3 LerpVector3 v38, v29.zAxis, v34            ; (798936ce)
+  v44 = Resize Float2 v42                                               ; Splash/cpuSpriteRenderer/vector4ToVector2
+  v45 = CallParameter Float3 NormalizeVector3 v43                       ; (05679698)
+  v46 = Multiply Float2 v17, v44                                        ; Splash/cpuSpriteRenderer/multiplyVector2
+  v47 = CallParameter Float3 CrossVector3 v26, v45                      ; (c604901b)
+  v48 = Move Float2 v46                                                 ; (50a3cc1c)
+  v49 = CallParameter Float LengthVector3 v47                           ; (43e9c588)
+  v50 = CallParameter Float3 NormalizeVector3 v47                       ; (b46a0c86)
+  v51 = CallParameter Float Step v49, v9                                ; (3a8f6943)
+  v52 = CallParameter Float3 LerpVector3 v29, v50, v51                  ; (5c778cc7)
+  v53 = CallParameter Float3 LerpVector3 v29.yAxis, v26, v51            ; (c6a93454)
+  v54 = Multiply Float3 v52, v32                                        ; (5bf4f0b1)
+  v55 = Multiply Float3 v52, v33                                        ; (ebc84cfc)
+  v56 = Multiply Float3 v53, v33                                        ; (7c5c36ed)
+  v57 = Multiply Float3 v53, v32                                        ; (12ef6ca7)
+  v58 = Add Float3 v54, v56                                             ; (536179d8)
+  v59 = Subtract Float3 v57, v55                                        ; (f1da0ddc)
+  v60 = Move Float3 v58                                                 ; (23541f6b)
+  v61 = Move Float3 v59                                                 ; (5cd34105)
+
+GPU Render Splash/cpuSpriteRenderer: 70 instructions
+  # ReadsAttribute: Color, Position, Rotation, Size, Velocity
+  # Uniform: drawRow0, drawRow1, drawRow2, sizeScale, viewProjection, viewRow0, viewRow1, viewRow2
+  v0 = ReadUniform Float4 viewRow0                                      ; (6dbb4b34)
+  v1 = ReadUniform Float4 viewRow1                                      ; (bef8de2e)
+  v2 = ReadUniform Float4 viewRow2                                      ; (4454f7b9)
+  v3 = Constant Float 0                                                 ; (acafde9a), also (8d644e80), (4fac2bae), (a1f03ee1), (5b3c2775), (3a8f6943)
+  v4 = Constant Float 1E-06                                             ; (caa68cea)
+  v5 = ReadAttribute Float3 Position                                    ; (20d370cb)
+  v6 = Constant Float 1                                                 ; (20d370cb), also Splash/cpuSpriteRenderer/add, Splash/cpuSpriteRenderer/composeVector4, (3a8f6943)
+  v7 = Compose Float4 v5.x, v5.y, v5.z, v6                              ; (20d370cb)
+  v8 = ReadUniform Float4 drawRow0                                      ; (20d370cb), also (5b3c2775)
+  v9 = Dot Float v8, v7                                                 ; (20d370cb)
+  v10 = ReadUniform Float4 drawRow1                                     ; (20d370cb), also (5b3c2775)
+  v11 = Dot Float v10, v7                                               ; (20d370cb)
+  v12 = ReadUniform Float4 drawRow2                                     ; (20d370cb), also (5b3c2775)
+  v13 = Dot Float v12, v7                                               ; (20d370cb)
+  v14 = Compose Float3 v9, v11, v13                                     ; (20d370cb)
+  v15 = ReadAttribute Float4 Color                                      ; (3f062cf6)
+  v16 = ReadAttribute Float3 Velocity                                   ; (5b3c2775)
+  v17 = Compose Float4 v16.x, v16.y, v16.z, v3                          ; (5b3c2775)
+  v18 = Dot Float v8, v17                                               ; (5b3c2775)
+  v19 = Dot Float v10, v17                                              ; (5b3c2775)
+  v20 = Dot Float v12, v17                                              ; (5b3c2775)
+  v21 = Compose Float3 v18, v19, v20                                    ; (5b3c2775)
+  v22 = ReadAttribute Float2 Size                                       ; (59834872)
+  v23 = ReadUniform Float sizeScale                                     ; (59834872)
+  v24 = Multiply Float2 v22, v23                                        ; (59834872)
+  v25 = ReadAttribute Float Rotation                                    ; (b6a93435)
+  v26 = ReadUniform Float4 viewProjection                               ; (05f3d547)
+  v27 = Length Float v21                                                ; Splash/cpuSpriteRenderer/lengthVector3
+  v28 = Normalize Float3 v21                                            ; (be68844c)
+  v29 = Cos Float v25                                                   ; (57afca4f)
+  v30 = Sin Float v25                                                   ; (31e1f89a)
+  v31 = Compose Float4 v0.x, v1.x, v2.x, v3                             ; (6080e502)
+  v32 = Compose Float4 v0.y, v1.y, v2.y, v3                             ; (bdb739fe)
+  v33 = Compose Float4 v0.z, v1.z, v2.z, v3                             ; (ead3314d)
+  v34 = Compose Float4 v0.w, v1.w, v2.w, v3                             ; (fe011249)
+  v35 = Constant Float 0.3                                              ; Splash/cpuSpriteRenderer/multiply
+  v36 = Multiply Float v27, v35                                         ; Splash/cpuSpriteRenderer/multiply
+  v37 = Compose Float3 v29, v29, v29                                    ; (48f24348)
+  v38 = Compose Float3 v30, v30, v30                                    ; (dec83a41)
+  v39 = Saturate Float v26.x                                            ; (bf007bdc)
+  v40 = Compose Float3 v31.x, v31.y, v31.z                              ; (371deeee)
+  v41 = Compose Float3 v32.x, v32.y, v32.z                              ; (19a5cef6)
+  v42 = Compose Float3 v33.x, v33.y, v33.z                              ; (b5b063f8)
+  v43 = Compose Float3 v34.x, v34.y, v34.z                              ; (6b52626e)
+  v44 = Add Float v36, v6                                               ; Splash/cpuSpriteRenderer/add
+  v45 = Subtract Float3 v14, v43                                        ; (cd7d60d7)
+  v46 = Compose Float4 v6, v44, v6, v6                                  ; Splash/cpuSpriteRenderer/composeVector4
+  v47 = Normalize Float3 v45                                            ; (6d7558a1)
+  v48 = Compose Float2 v46.x, v46.y                                     ; Splash/cpuSpriteRenderer/vector4ToVector2
+  v49 = Lerp Float3 v47, v42, v39                                       ; (798936ce)
+  v50 = Multiply Float2 v24, v48                                        ; Splash/cpuSpriteRenderer/multiplyVector2
+  v51 = Normalize Float3 v49                                            ; (05679698)
+  v52 = Cross Float3 v28, v51                                           ; (c604901b)
+  v53 = Length Float v52                                                ; (43e9c588)
+  v54 = Normalize Float3 v52                                            ; (b46a0c86)
+  v55 = LessThan Bool v53, v4                                           ; (3a8f6943)
+  v56 = Select Float v55, v3, v6                                        ; (3a8f6943)
+  v57 = Lerp Float3 v40, v54, v56                                       ; (5c778cc7)
+  v58 = Lerp Float3 v41, v28, v56                                       ; (c6a93454)
+  v59 = Multiply Float3 v57, v37                                        ; (5bf4f0b1)
+  v60 = Multiply Float3 v57, v38                                        ; (ebc84cfc)
+  v61 = Multiply Float3 v58, v38                                        ; (7c5c36ed)
+  v62 = Multiply Float3 v58, v37                                        ; (12ef6ca7)
+  v63 = Add Float3 v59, v61                                             ; (536179d8)
+  v64 = Subtract Float3 v62, v60                                        ; (f1da0ddc)
+  WriteAttribute output:0 v14                                           ; (2e8485b2)
+  WriteAttribute output:11 v15                                          ; (7d7678eb)
+  WriteAttribute output:9 v50                                           ; (50a3cc1c)
+  WriteAttribute output:3 v63                                           ; (23541f6b)
+  WriteAttribute output:6 v64                                           ; (5cd34105)
+
+CPU: 79 instructions
+  # ReadsAttribute: Color, Orientation, Position
+  # Uniform: drawRow0, drawRow1, drawRow2, drawRow3
+  v0 = Parameter Float4 (1, 0, 0, 0)                                    ; (416f437c)
+  v1 = Move Float4 v0                                                   ; (416f437c)
+  v2 = Parameter Float4 (0, 1, 0, 0)                                    ; (91333b59)
+  v3 = Move Float4 v2                                                   ; (91333b59)
+  v4 = Parameter Float4 (0, 0, 1, 0)                                    ; (b155faa3)
+  v5 = Move Float4 v4                                                   ; (b155faa3)
+  v6 = Parameter Float4 (0, 0, 0, 1)                                    ; (2536efc5)
+  v7 = Move Float4 v6                                                   ; (2536efc5)
+  v8 = Parameter Float 2                                                ; (c2ba79d0)
+  v9 = Move Float v8                                                    ; (c2ba79d0)
+  v10 = Parameter Float3 (2, 2, 2)                                      ; (9ccc3618)
+  v11 = Move Float3 v10                                                 ; (9ccc3618)
+  v12 = Parameter Float3 (1, 0, 0)                                      ; (16a41684)
+  v13 = Move Float3 v12                                                 ; (16a41684)
+  v14 = Parameter Float3 (0, 1, 0)                                      ; (809fe73a)
+  v15 = Move Float3 v14                                                 ; (809fe73a)
+  v16 = Parameter Float3 (0, 0, 1)                                      ; (458026e6)
+  v17 = Move Float3 v16                                                 ; (458026e6)
+  v18 = Parameter Float3 (0, 0, 0)                                      ; (f32a8eb8)
+  v19 = Move Float3 v18                                                 ; (f32a8eb8)
+  v20 = Parameter Float4 (1, 1, 1, 1)                                   ; (1fc4568e)
+  v21 = Move Float4 v20                                                 ; (1fc4568e)
+  v22 = Parameter Float4 (0, 0, 0, 0)                                   ; (b5c6c4df)
+  v23 = Move Float4 v22                                                 ; (b5c6c4df)
+  v24 = Parameter Float3 (1, 1, 1)                                      ; (1ebccc37)
+  v25 = Move Float3 v24                                                 ; (1ebccc37)
+  v26 = MatrixCompose Matrix3x4 v1, v3, v5                              ; (345a790e)
+  v27 = Move Float3 v19                                                 ; (5ab38dd2)
+  v28 = Move Float4 v21                                                 ; (f169063d)
+  v29 = CallParameter Float4 NormalizeVector4 v23                       ; (30ecdfac)
+  v30 = MatrixAxes Float3+Float3+Float3+Float3 v26                      ; (f76407c6)
+  v31 = Resize Float3 v29                                               ; (50052b3d)
+  v32 = Multiply Float v29.w, v9                                        ; (767dc99d)
+  v33 = CallParameter Float3 CrossVector3 v31, v13                      ; (bf35348e)
+  v34 = CallParameter Float3 CrossVector3 v31, v15                      ; (0a6238bf)
+  v35 = CallParameter Float3 CrossVector3 v31, v17                      ; (ba596f1c)
+  v36 = Broadcast Float3 v32                                            ; (b6da4843)
+  v37 = CallParameter Float3 CrossVector3 v31, v33                      ; (173c3154)
+  v38 = CallParameter Float3 CrossVector3 v31, v34                      ; (c3002d09)
+  v39 = CallParameter Float3 CrossVector3 v31, v35                      ; (58a62158)
+  v40 = Multiply Float3 v33, v36                                        ; (ea9630bd)
+  v41 = Multiply Float3 v34, v36                                        ; (4f4c457a)
+  v42 = Multiply Float3 v35, v36                                        ; (25409d67)
+  v43 = Multiply Float3 v37, v11                                        ; (46671667)
+  v44 = Multiply Float3 v38, v11                                        ; (855c4f3d)
+  v45 = Multiply Float3 v39, v11                                        ; (b299aee4)
+  v46 = Add Float3 v13, v40                                             ; (b2a2929c)
+  v47 = Add Float3 v15, v41                                             ; (e3fabcc4)
+  v48 = Add Float3 v17, v42                                             ; (28ebed2a)
+  v49 = Add Float3 v46, v43                                             ; (f4c065f3)
+  v50 = Add Float3 v47, v44                                             ; (045860cc)
+  v51 = Add Float3 v48, v45                                             ; (003ae689)
+  v52 = Broadcast Float3 v49                                            ; (a8887ea3)
+  v53 = Broadcast Float3 v49.y                                          ; (c2da36ae)
+  v54 = Broadcast Float3 v49.z                                          ; (abc74b5e)
+  v55 = Broadcast Float3 v50                                            ; (1b8f0127)
+  v56 = Broadcast Float3 v50.y                                          ; (90bd10f9)
+  v57 = Broadcast Float3 v50.z                                          ; (e6a1a600)
+  v58 = Broadcast Float3 v51                                            ; (6f67732d)
+  v59 = Broadcast Float3 v51.y                                          ; (0b9b6e6d)
+  v60 = Broadcast Float3 v51.z                                          ; (3b29c6ac)
+  v61 = Multiply Float3 v30, v52                                        ; (66448514)
+  v62 = Multiply Float3 v30.yAxis, v53                                  ; (12287664)
+  v63 = Multiply Float3 v30.zAxis, v54                                  ; (06ff0753)
+  v64 = Multiply Float3 v30, v55                                        ; (b4080a07)
+  v65 = Multiply Float3 v30.yAxis, v56                                  ; (43ccfdb9)
+  v66 = Multiply Float3 v30.zAxis, v57                                  ; (ddf22977)
+  v67 = Multiply Float3 v30, v58                                        ; (684aa7c8)
+  v68 = Multiply Float3 v30.yAxis, v59                                  ; (d536c30b)
+  v69 = Multiply Float3 v30.zAxis, v60                                  ; (63c0cff5)
+  v70 = Add Float3 v61, v62                                             ; (6146a266)
+  v71 = Add Float3 v64, v65                                             ; (214d2db6)
+  v72 = Add Float3 v67, v68                                             ; (f5088385)
+  v73 = Add Float3 v70, v63                                             ; (298c7086)
+  v74 = Add Float3 v71, v66                                             ; (e09b4dd8)
+  v75 = Add Float3 v72, v69                                             ; (53eb3755)
+  v76 = Move Float3 v73                                                 ; (0e72a43d)
+  v77 = Move Float3 v74                                                 ; (c880a697)
+  v78 = Move Float3 v75                                                 ; (fe773465)
+
+GPU Render roof/directModelRenderer: 77 instructions
+  # ReadsAttribute: Color, CpuOrientation, Position
+  # Uniform: drawRow0, drawRow1, drawRow2
+  v0 = ReadUniform Float4 drawRow0                                      ; (416f437c), also (f32a8eb8)
+  v1 = ReadUniform Float4 drawRow1                                      ; (91333b59), also (f32a8eb8)
+  v2 = ReadUniform Float4 drawRow2                                      ; (b155faa3), also (f32a8eb8)
+  v3 = Constant Float 2                                                 ; (c2ba79d0)
+  v4 = Constant Float3 (2, 2, 2)                                        ; (9ccc3618)
+  v5 = Constant Float3 (1, 0, 0)                                        ; (16a41684)
+  v6 = Constant Float3 (0, 1, 0)                                        ; (809fe73a)
+  v7 = Constant Float3 (0, 0, 1)                                        ; (458026e6)
+  v8 = Constant Float 0                                                 ; (002a50ba), also (1d471faa), (9aa02d4c), (7b27e45b)
+  v9 = ReadAttribute Float3 Position                                    ; (f32a8eb8)
+  v10 = Constant Float 1                                                ; (f32a8eb8)
+  v11 = Compose Float4 v9.x, v9.y, v9.z, v10                            ; (f32a8eb8)
+  v12 = Dot Float v0, v11                                               ; (f32a8eb8)
+  v13 = Dot Float v1, v11                                               ; (f32a8eb8)
+  v14 = Dot Float v2, v11                                               ; (f32a8eb8)
+  v15 = Compose Float3 v12, v13, v14                                    ; (f32a8eb8)
+  v16 = ReadAttribute Float4 Color                                      ; (1fc4568e)
+  v17 = ReadAttribute Float4 CpuOrientation                             ; (b5c6c4df)
+  v18 = Constant Float3 (1, 1, 1)                                       ; (1ebccc37)
+  v19 = Normalize Float4 v17                                            ; (30ecdfac)
+  v20 = Compose Float4 v0.x, v1.x, v2.x, v8                             ; (210a86b1)
+  v21 = Compose Float4 v0.y, v1.y, v2.y, v8                             ; (16f43417)
+  v22 = Compose Float4 v0.z, v1.z, v2.z, v8                             ; (07f48306)
+  v23 = Compose Float3 v19.x, v19.y, v19.z                              ; (50052b3d)
+  v24 = Compose Float3 v20.x, v20.y, v20.z                              ; (da100634)
+  v25 = Compose Float3 v21.x, v21.y, v21.z                              ; (776165c2)
+  v26 = Compose Float3 v22.x, v22.y, v22.z                              ; (86ed2d22)
+  v27 = Multiply Float v19.w, v3                                        ; (767dc99d)
+  v28 = Cross Float3 v23, v5                                            ; (bf35348e)
+  v29 = Cross Float3 v23, v6                                            ; (0a6238bf)
+  v30 = Cross Float3 v23, v7                                            ; (ba596f1c)
+  v31 = Compose Float3 v27, v27, v27                                    ; (b6da4843)
+  v32 = Cross Float3 v23, v28                                           ; (173c3154)
+  v33 = Cross Float3 v23, v29                                           ; (c3002d09)
+  v34 = Cross Float3 v23, v30                                           ; (58a62158)
+  v35 = Multiply Float3 v28, v31                                        ; (ea9630bd)
+  v36 = Multiply Float3 v29, v31                                        ; (4f4c457a)
+  v37 = Multiply Float3 v30, v31                                        ; (25409d67)
+  v38 = Multiply Float3 v32, v4                                         ; (46671667)
+  v39 = Multiply Float3 v33, v4                                         ; (855c4f3d)
+  v40 = Multiply Float3 v34, v4                                         ; (b299aee4)
+  v41 = Add Float3 v5, v35                                              ; (b2a2929c)
+  v42 = Add Float3 v6, v36                                              ; (e3fabcc4)
+  v43 = Add Float3 v7, v37                                              ; (28ebed2a)
+  v44 = Add Float3 v41, v38                                             ; (f4c065f3)
+  v45 = Add Float3 v42, v39                                             ; (045860cc)
+  v46 = Add Float3 v43, v40                                             ; (003ae689)
+  v47 = Compose Float3 v44.x, v44.x, v44.x                              ; (a8887ea3)
+  v48 = Compose Float3 v44.y, v44.y, v44.y                              ; (c2da36ae)
+  v49 = Compose Float3 v44.z, v44.z, v44.z                              ; (abc74b5e)
+  v50 = Compose Float3 v45.x, v45.x, v45.x                              ; (1b8f0127)
+  v51 = Compose Float3 v45.y, v45.y, v45.y                              ; (90bd10f9)
+  v52 = Compose Float3 v45.z, v45.z, v45.z                              ; (e6a1a600)
+  v53 = Compose Float3 v46.x, v46.x, v46.x                              ; (6f67732d)
+  v54 = Compose Float3 v46.y, v46.y, v46.y                              ; (0b9b6e6d)
+  v55 = Compose Float3 v46.z, v46.z, v46.z                              ; (3b29c6ac)
+  v56 = Multiply Float3 v24, v47                                        ; (66448514)
+  v57 = Multiply Float3 v25, v48                                        ; (12287664)
+  v58 = Multiply Float3 v26, v49                                        ; (06ff0753)
+  v59 = Multiply Float3 v24, v50                                        ; (b4080a07)
+  v60 = Multiply Float3 v25, v51                                        ; (43ccfdb9)
+  v61 = Multiply Float3 v26, v52                                        ; (ddf22977)
+  v62 = Multiply Float3 v24, v53                                        ; (684aa7c8)
+  v63 = Multiply Float3 v25, v54                                        ; (d536c30b)
+  v64 = Multiply Float3 v26, v55                                        ; (63c0cff5)
+  v65 = Add Float3 v56, v57                                             ; (6146a266)
+  v66 = Add Float3 v59, v60                                             ; (214d2db6)
+  v67 = Add Float3 v62, v63                                             ; (f5088385)
+  v68 = Add Float3 v65, v58                                             ; (298c7086)
+  v69 = Add Float3 v66, v61                                             ; (e09b4dd8)
+  v70 = Add Float3 v67, v64                                             ; (53eb3755)
+  WriteAttribute output:12 v18                                          ; (1ebccc37)
+  WriteAttribute output:0 v15                                           ; (5ab38dd2)
+  WriteAttribute output:15 v16                                          ; (f169063d)
+  WriteAttribute output:3 v68                                           ; (0e72a43d)
+  WriteAttribute output:6 v69                                           ; (c880a697)
+  WriteAttribute output:9 v70                                           ; (fe773465)
+
+CPU: 79 instructions
+  # ReadsAttribute: Color, Orientation, Position
+  # Uniform: drawRow0, drawRow1, drawRow2, drawRow3
+  v0 = Parameter Float4 (1, 0, 0, 0)                                    ; (76c58442)
+  v1 = Move Float4 v0                                                   ; (76c58442)
+  v2 = Parameter Float4 (0, 1, 0, 0)                                    ; (5caba1a1)
+  v3 = Move Float4 v2                                                   ; (5caba1a1)
+  v4 = Parameter Float4 (0, 0, 1, 0)                                    ; (d713d925)
+  v5 = Move Float4 v4                                                   ; (d713d925)
+  v6 = Parameter Float4 (0, 0, 0, 1)                                    ; (9285ff71)
+  v7 = Move Float4 v6                                                   ; (9285ff71)
+  v8 = Parameter Float 2                                                ; (f10aa835)
+  v9 = Move Float v8                                                    ; (f10aa835)
+  v10 = Parameter Float3 (2, 2, 2)                                      ; (2d4687d5)
+  v11 = Move Float3 v10                                                 ; (2d4687d5)
+  v12 = Parameter Float3 (1, 0, 0)                                      ; (90b06580)
+  v13 = Move Float3 v12                                                 ; (90b06580)
+  v14 = Parameter Float3 (0, 1, 0)                                      ; (35e54544)
+  v15 = Move Float3 v14                                                 ; (35e54544)
+  v16 = Parameter Float3 (0, 0, 1)                                      ; (9a6b3406)
+  v17 = Move Float3 v16                                                 ; (9a6b3406)
+  v18 = Parameter Float3 (0, 0, 0)                                      ; (28c1d504)
+  v19 = Move Float3 v18                                                 ; (28c1d504)
+  v20 = Parameter Float4 (1, 1, 1, 1)                                   ; (0411ba02)
+  v21 = Move Float4 v20                                                 ; (0411ba02)
+  v22 = Parameter Float4 (0, 0, 0, 0)                                   ; (33c9e7b2)
+  v23 = Move Float4 v22                                                 ; (33c9e7b2)
+  v24 = Parameter Float3 (1, 1, 1)                                      ; (76e85190)
+  v25 = Move Float3 v24                                                 ; (76e85190)
+  v26 = MatrixCompose Matrix3x4 v1, v3, v5                              ; (a03bbc60)
+  v27 = Move Float3 v19                                                 ; (1a31318e)
+  v28 = Move Float4 v21                                                 ; (6c2cb9cf)
+  v29 = CallParameter Float4 NormalizeVector4 v23                       ; (92a32573)
+  v30 = MatrixAxes Float3+Float3+Float3+Float3 v26                      ; (cd3c1e45)
+  v31 = Resize Float3 v29                                               ; (ca62e694)
+  v32 = Multiply Float v29.w, v9                                        ; (50e503f2)
+  v33 = CallParameter Float3 CrossVector3 v31, v13                      ; (5f1f7d9d)
+  v34 = CallParameter Float3 CrossVector3 v31, v15                      ; (04825f19)
+  v35 = CallParameter Float3 CrossVector3 v31, v17                      ; (e93f3d48)
+  v36 = Broadcast Float3 v32                                            ; (18f563ad)
+  v37 = CallParameter Float3 CrossVector3 v31, v33                      ; (7300f4e2)
+  v38 = CallParameter Float3 CrossVector3 v31, v34                      ; (79ae132d)
+  v39 = CallParameter Float3 CrossVector3 v31, v35                      ; (a0a76f51)
+  v40 = Multiply Float3 v33, v36                                        ; (4e004da5)
+  v41 = Multiply Float3 v34, v36                                        ; (06b3a25d)
+  v42 = Multiply Float3 v35, v36                                        ; (ce5be6da)
+  v43 = Multiply Float3 v37, v11                                        ; (37b0d5cc)
+  v44 = Multiply Float3 v38, v11                                        ; (51beda67)
+  v45 = Multiply Float3 v39, v11                                        ; (d11ac145)
+  v46 = Add Float3 v13, v40                                             ; (49c31cf8)
+  v47 = Add Float3 v15, v41                                             ; (769c1308)
+  v48 = Add Float3 v17, v42                                             ; (6cca1a84)
+  v49 = Add Float3 v46, v43                                             ; (a80aa2c4)
+  v50 = Add Float3 v47, v44                                             ; (0a1a7839)
+  v51 = Add Float3 v48, v45                                             ; (6ad4f0c4)
+  v52 = Broadcast Float3 v49                                            ; (5b229411)
+  v53 = Broadcast Float3 v49.y                                          ; (ac9e13f5)
+  v54 = Broadcast Float3 v49.z                                          ; (60ef9a55)
+  v55 = Broadcast Float3 v50                                            ; (cda702d7)
+  v56 = Broadcast Float3 v50.y                                          ; (8388c082)
+  v57 = Broadcast Float3 v50.z                                          ; (0e4c2ccb)
+  v58 = Broadcast Float3 v51                                            ; (e0884618)
+  v59 = Broadcast Float3 v51.y                                          ; (9d311e47)
+  v60 = Broadcast Float3 v51.z                                          ; (827517a4)
+  v61 = Multiply Float3 v30, v52                                        ; (0b9e3561)
+  v62 = Multiply Float3 v30.yAxis, v53                                  ; (93ca4413)
+  v63 = Multiply Float3 v30.zAxis, v54                                  ; (1ebc055d)
+  v64 = Multiply Float3 v30, v55                                        ; (4dc2950e)
+  v65 = Multiply Float3 v30.yAxis, v56                                  ; (0a504297)
+  v66 = Multiply Float3 v30.zAxis, v57                                  ; (c6f99ed9)
+  v67 = Multiply Float3 v30, v58                                        ; (e9dfa9cb)
+  v68 = Multiply Float3 v30.yAxis, v59                                  ; (4487f7fd)
+  v69 = Multiply Float3 v30.zAxis, v60                                  ; (bbd010cd)
+  v70 = Add Float3 v61, v62                                             ; (689384e4)
+  v71 = Add Float3 v64, v65                                             ; (24a004ed)
+  v72 = Add Float3 v67, v68                                             ; (52a6cfb0)
+  v73 = Add Float3 v70, v63                                             ; (0281aa86)
+  v74 = Add Float3 v71, v66                                             ; (88a43812)
+  v75 = Add Float3 v72, v69                                             ; (7ca77805)
+  v76 = Move Float3 v73                                                 ; (3e53d159)
+  v77 = Move Float3 v74                                                 ; (491ce0ba)
+  v78 = Move Float3 v75                                                 ; (996c5442)
+
+GPU Render ground/directModelRenderer: 77 instructions
+  # ReadsAttribute: Color, CpuOrientation, Position
+  # Uniform: drawRow0, drawRow1, drawRow2
+  v0 = ReadUniform Float4 drawRow0                                      ; (76c58442), also (28c1d504)
+  v1 = ReadUniform Float4 drawRow1                                      ; (5caba1a1), also (28c1d504)
+  v2 = ReadUniform Float4 drawRow2                                      ; (d713d925), also (28c1d504)
+  v3 = Constant Float 2                                                 ; (f10aa835)
+  v4 = Constant Float3 (2, 2, 2)                                        ; (2d4687d5)
+  v5 = Constant Float3 (1, 0, 0)                                        ; (90b06580)
+  v6 = Constant Float3 (0, 1, 0)                                        ; (35e54544)
+  v7 = Constant Float3 (0, 0, 1)                                        ; (9a6b3406)
+  v8 = Constant Float 0                                                 ; (4761eaa8), also (34f2f731), (4e797462), (c48739eb)
+  v9 = ReadAttribute Float3 Position                                    ; (28c1d504)
+  v10 = Constant Float 1                                                ; (28c1d504)
+  v11 = Compose Float4 v9.x, v9.y, v9.z, v10                            ; (28c1d504)
+  v12 = Dot Float v0, v11                                               ; (28c1d504)
+  v13 = Dot Float v1, v11                                               ; (28c1d504)
+  v14 = Dot Float v2, v11                                               ; (28c1d504)
+  v15 = Compose Float3 v12, v13, v14                                    ; (28c1d504)
+  v16 = ReadAttribute Float4 Color                                      ; (0411ba02)
+  v17 = ReadAttribute Float4 CpuOrientation                             ; (33c9e7b2)
+  v18 = Constant Float3 (1, 1, 1)                                       ; (76e85190)
+  v19 = Normalize Float4 v17                                            ; (92a32573)
+  v20 = Compose Float4 v0.x, v1.x, v2.x, v8                             ; (4527c23c)
+  v21 = Compose Float4 v0.y, v1.y, v2.y, v8                             ; (e3a46c93)
+  v22 = Compose Float4 v0.z, v1.z, v2.z, v8                             ; (2c478d9d)
+  v23 = Compose Float3 v19.x, v19.y, v19.z                              ; (ca62e694)
+  v24 = Compose Float3 v20.x, v20.y, v20.z                              ; (ced1c50d)
+  v25 = Compose Float3 v21.x, v21.y, v21.z                              ; (f44616bf)
+  v26 = Compose Float3 v22.x, v22.y, v22.z                              ; (d67af42e)
+  v27 = Multiply Float v19.w, v3                                        ; (50e503f2)
+  v28 = Cross Float3 v23, v5                                            ; (5f1f7d9d)
+  v29 = Cross Float3 v23, v6                                            ; (04825f19)
+  v30 = Cross Float3 v23, v7                                            ; (e93f3d48)
+  v31 = Compose Float3 v27, v27, v27                                    ; (18f563ad)
+  v32 = Cross Float3 v23, v28                                           ; (7300f4e2)
+  v33 = Cross Float3 v23, v29                                           ; (79ae132d)
+  v34 = Cross Float3 v23, v30                                           ; (a0a76f51)
+  v35 = Multiply Float3 v28, v31                                        ; (4e004da5)
+  v36 = Multiply Float3 v29, v31                                        ; (06b3a25d)
+  v37 = Multiply Float3 v30, v31                                        ; (ce5be6da)
+  v38 = Multiply Float3 v32, v4                                         ; (37b0d5cc)
+  v39 = Multiply Float3 v33, v4                                         ; (51beda67)
+  v40 = Multiply Float3 v34, v4                                         ; (d11ac145)
+  v41 = Add Float3 v5, v35                                              ; (49c31cf8)
+  v42 = Add Float3 v6, v36                                              ; (769c1308)
+  v43 = Add Float3 v7, v37                                              ; (6cca1a84)
+  v44 = Add Float3 v41, v38                                             ; (a80aa2c4)
+  v45 = Add Float3 v42, v39                                             ; (0a1a7839)
+  v46 = Add Float3 v43, v40                                             ; (6ad4f0c4)
+  v47 = Compose Float3 v44.x, v44.x, v44.x                              ; (5b229411)
+  v48 = Compose Float3 v44.y, v44.y, v44.y                              ; (ac9e13f5)
+  v49 = Compose Float3 v44.z, v44.z, v44.z                              ; (60ef9a55)
+  v50 = Compose Float3 v45.x, v45.x, v45.x                              ; (cda702d7)
+  v51 = Compose Float3 v45.y, v45.y, v45.y                              ; (8388c082)
+  v52 = Compose Float3 v45.z, v45.z, v45.z                              ; (0e4c2ccb)
+  v53 = Compose Float3 v46.x, v46.x, v46.x                              ; (e0884618)
+  v54 = Compose Float3 v46.y, v46.y, v46.y                              ; (9d311e47)
+  v55 = Compose Float3 v46.z, v46.z, v46.z                              ; (827517a4)
+  v56 = Multiply Float3 v24, v47                                        ; (0b9e3561)
+  v57 = Multiply Float3 v25, v48                                        ; (93ca4413)
+  v58 = Multiply Float3 v26, v49                                        ; (1ebc055d)
+  v59 = Multiply Float3 v24, v50                                        ; (4dc2950e)
+  v60 = Multiply Float3 v25, v51                                        ; (0a504297)
+  v61 = Multiply Float3 v26, v52                                        ; (c6f99ed9)
+  v62 = Multiply Float3 v24, v53                                        ; (e9dfa9cb)
+  v63 = Multiply Float3 v25, v54                                        ; (4487f7fd)
+  v64 = Multiply Float3 v26, v55                                        ; (bbd010cd)
+  v65 = Add Float3 v56, v57                                             ; (689384e4)
+  v66 = Add Float3 v59, v60                                             ; (24a004ed)
+  v67 = Add Float3 v62, v63                                             ; (52a6cfb0)
+  v68 = Add Float3 v65, v58                                             ; (0281aa86)
+  v69 = Add Float3 v66, v61                                             ; (88a43812)
+  v70 = Add Float3 v67, v64                                             ; (7ca77805)
+  WriteAttribute output:12 v18                                          ; (76e85190)
+  WriteAttribute output:0 v15                                           ; (1a31318e)
+  WriteAttribute output:15 v16                                          ; (6c2cb9cf)
+  WriteAttribute output:3 v68                                           ; (3e53d159)
+  WriteAttribute output:6 v69                                           ; (491ce0ba)
+  WriteAttribute output:9 v70                                           ; (996c5442)
+
+Picture Water: 19 instructions
+  v0 = PictureUv Float4                                                 ; (picture)
+  v1 = Constant Float4 (0.5, 0.72, 1, 1)                                ; Water/lineColor
+  v2 = Constant Float4 (1, 0, 0, 0)                                     ; Water/acrossTheLine
+  v3 = Linear Float4 v0, v2                                             ; Water/acrossTheLine
+  v4 = CurveLut Float4 table [(0, 130816, 5.9604645E-08, 0) (512, 0, 0, 0) links 1] v3 ; Water/softCourse
+  v5 = Constant Float4 (0, 1, 0, 0)                                     ; Water/alongTheLine
+  v6 = Linear Float4 v0, v5                                             ; Water/alongTheLine
+  v7 = CurveLut Float4 table [(0, 130816, 1.1920929E-07, 0) (512, 0, 0, 0) links 1] v6 ; Water/softEnds
+  v8 = Multiply Float4 v4, v7                                           ; Water/withSoftEnds
+  v9 = Particle Float4 variant 1                                        ; Water/particleColor
+  v10 = Constant Float4 (3, 3, 3, 3)                                    ; Water/alpha
+  v11 = Swizzle Float4 v9, v10                                          ; Water/alpha
+  v12 = Multiply Float4 v8, v11                                         ; Water/weakerWithTheAlpha
+  v13 = CurveLut Float4 table [(0, 130816, 1.1920929E-07, 0) (512, 0, 0, 0) links 1] v12 ; Water/glow
+  v14 = Multiply Float4 v1, v13                                         ; Water/coloredGlow
+  v15 = CurveLut Float4 table [(0, 130816, 4.7683716E-07, 0) (512, 0, 0, 0) links 1] v12 ; Water/whiteCore
+  v16 = Add Float4 v14, v15                                             ; Water/glowAndWhiteCore
+  v17 = OutputChannels Float4 table [(0, 1, 2, -1) (0, 0, 0, 1)] v16, v16, v16 ; (89e9b18d)
+  PictureResult v17                                                     ; (picture)
+
+Picture Roof material: 11 instructions
+  v0 = PictureUv Float4                                                 ; (picture)
+  v1 = Constant Float4 (1, 0, 0, 0)                                     ; Roof material/across
+  v2 = Linear Float4 v0, v1                                             ; Roof material/across
+  v3 = CurveLut Float4 table [(0, 130816, 5.9604645E-08, 0.10012625) (512, 0, 0, 0) links 1] v2 ; Roof material/leftAndRightEdge
+  v4 = Constant Float4 (0, 1, 0, 0)                                     ; Roof material/up
+  v5 = Linear Float4 v0, v4                                             ; Roof material/up
+  v6 = CurveLut Float4 table [(0, 130816, 5.9604645E-08, 0.06003388) (512, 0, 0, 0) links 1] v5 ; Roof material/upperAndLowerEdge
+  v7 = Min Float4 v3, v6                                                ; Roof material/edges
+  v8 = Constant Float4 (0.3, 0.36, 0.46, 1)                             ; Roof material/blueGray
+  v9 = Multiply Float4 v7, v8                                           ; Roof material/color_
+  PictureResult v9                                                      ; (picture)
+
+Picture Ground material: 7 instructions
+  v0 = PictureUv Float4                                                 ; (picture)
+  v1 = Constant Float4 (0, 1, 0, 0)                                     ; Ground material/outFromTheMiddle
+  v2 = Linear Float4 v0, v1                                             ; Ground material/outFromTheMiddle
+  v3 = CurveLut Float4 table [(0, 130816, 5.9604645E-08, 0) (512, 0, 0, 0) links 1] v2 ; Ground material/fadesOut
+  v4 = Constant Float4 (0.16, 0.2, 0.27, 1)                             ; Ground material/blueGray
+  v5 = Multiply Float4 v3, v4                                           ; Ground material/color_
+  PictureResult v5                                                      ; (picture)
+
+CPU Splash/emission: 84 instructions
+  v0 = Parameter Float 420                                              ; Rain/emission/emitterRate
+  v1 = CallParameter Float EmitterRate v0                               ; Rain/emission/emitterRate
+  v2 = Parameter Float 0                                                ; Splash/emission/emitterRate
+  v3 = CallParameter Float EmitterRate v2                               ; Splash/emission/emitterRate
+  v4 = Parameter Float4 (0, 2, 0, 0)                                    ; (8173f502)
+  v5 = CallParameter Float PointSetCount v4                             ; (8173f502)
+  v6 = Parameter Float 0                                                ; (afeb9ec9)
+  v7 = CallParameter Float EmitterRate v6                               ; (afeb9ec9)
+  v8 = Parameter Float3 (0, 2, 0)                                       ; roofPlacement
+  v9 = Parameter Float3 (0, 0, 0)                                       ; roofPlacement
+  v10 = Parameter Float3 (1, 1, 1)                                      ; roofPlacement
+  v11 = Parameter Int 0                                                 ; roofPlacement
+  v12 = ComposeTransform Matrix3x4 v8, v9, v10, v11                     ; roofPlacement
+  v13 = Parameter Float 0                                               ; (9ca322be)
+  v14 = CallParameter Float EmitterRate v13                             ; (9ca322be)
+  v15 = Parameter Float3 (0, 0.005, 0)                                  ; groundPlacement
+  v16 = Parameter Float3 (0, 0, 0)                                      ; groundPlacement
+  v17 = Parameter Float3 (1, 1, 1)                                      ; groundPlacement
+  v18 = Parameter Int 0                                                 ; groundPlacement
+  v19 = ComposeTransform Matrix3x4 v15, v16, v17, v18                   ; groundPlacement
+  v20 = Parameter Float4 (1, 0, 0, 0)                                   ; (f77697f4)
+  v21 = Move Float4 v20                                                 ; (f77697f4)
+  v22 = Parameter Float4 (0, 1, 0, 0)                                   ; (b9df8bbe)
+  v23 = Move Float4 v22                                                 ; (b9df8bbe)
+  v24 = Parameter Float4 (0, 0, 1, 0)                                   ; (e502f9fb)
+  v25 = Move Float4 v24                                                 ; (e502f9fb)
+  v26 = Parameter Float4 (0, 0, 0, 1)                                   ; (0d028b34)
+  v27 = Move Float4 v26                                                 ; (0d028b34)
+  v28 = CallSignal 989fa5b5-485f-4e75-8542-9c5500000001                 ; (1a086821)
+  v29 = Parameter Float 5                                               ; (0e279e37)
+  v30 = Multiply Float v5, v29                                          ; (0e279e37)
+  v31 = Parameter Float4 (0, 0, 0, 1)                                   ; (9d89d3bb)
+  v32 = Parameter Float4 (0, 0, 0, 1)                                   ; (d5218422)
+  v33 = MatrixCompose Matrix3x4 v21, v23, v25                           ; ownerMatrix
+  v34 = CallSignal 989fa5b5-485f-4e75-8542-9c5500000001                 ; (45cdc6f1)
+  v35 = Move Float4 v12                                                 ; (3b25e080)
+  v36 = Move Float4 v12[4]                                              ; (0caff9c3)
+  v37 = Move Float4 v12[8]                                              ; (baa2a975)
+  v38 = Move Float4 v31                                                 ; (5ec44a26)
+  v39 = Move Float4 v19                                                 ; (85340536)
+  v40 = Move Float4 v19[4]                                              ; (65cff909)
+  v41 = Move Float4 v19[8]                                              ; (0095bfc6)
+  v42 = Move Float4 v32                                                 ; (74561f06)
+  v43 = Parameter Float4 (0, 0, 0, 1)                                   ; (f5e927c0)
+  v44 = Parameter Float4 (0, 0, 0, 1)                                   ; (0d588f81)
+  v45 = CallSignal 989fa5b5-485f-4e75-8542-9c5500000001                 ; Rain/emission/emissionStart
+  v46 = CallSignal 989fa5b5-485f-4e75-8542-9c5500000001                 ; (33336b36)
+  v47 = Move Float4 v33                                                 ; (1fe5351b)
+  v48 = Move Float4 v33[4]                                              ; (1fe5351a)
+  v49 = Move Float4 v33[8]                                              ; (1fe53519)
+  v50 = Move Float4 v43                                                 ; (1fe53518)
+  v51 = Move Float4 v33                                                 ; (42666f6e)
+  v52 = Move Float4 v33[4]                                              ; (42666f6f)
+  v53 = Move Float4 v33[8]                                              ; (42666f6c)
+  v54 = Move Float4 v44                                                 ; (42666f6d)
+  v55 = Parameter Float 0                                               ; Rain/emission/initialBurst
+  v56 = Logical Float EmissionBurst v55                                 ; Rain/emission/initialBurst
+  v57 = CallSignal 989fa5b5-485f-4e75-8542-9c5500000001                 ; Splash/emission/emissionStart
+  v58 = CallSignal 989fa5b5-485f-4e75-8542-9c5500000001                 ; (1270e6f7)
+  v59 = Add Float v1, v56                                               ; Rain/emission/add
+  v60 = Parameter Float 0.1                                             ; (cd75342d)
+  v61 = CallSignal Delay v60                                            ; (cd75342d)
+  v62 = CallSignal 989fa5b5-485f-4e75-8542-9c5500000001                 ; (fdc52fbc)
+  v63 = CallSignal 989fa5b5-485f-4e75-8542-9c5500000001                 ; (3e5eb2cb)
+  v64 = Move Float v59                                                  ; Rain/emission/Spawn requests
+  v65 = CallSignal 989fa5b5-485f-4e75-8542-9c5500000001                 ; (648e40b5)
+  v66 = Parameter Float 1                                               ; (662eacb8)
+  v67 = Logical Float EmissionBurst v66                                 ; (662eacb8)
+  v68 = Parameter Float 1                                               ; (08fc825a)
+  v69 = Logical Float EmissionBurst v68                                 ; (08fc825a)
+  v70 = CallSignal 989fa5b5-485f-4e75-8542-9c5500000001                 ; (d181c5b0)
+  v71 = Parameter Float 0.5                                             ; (511d7505)
+  v72 = CallSignal Delay v71                                            ; (511d7505)
+  v73 = Add Float v7, v67                                               ; (97da993e)
+  v74 = Add Float v14, v69                                              ; (337ff84d)
+  v75 = Parameter Float 0.25                                            ; (8521ffc6)
+  v76 = CallSignal Delay v75                                            ; (8521ffc6)
+  v77 = Move Float v73                                                  ; (29475ffb)
+  v78 = Move Float v74                                                  ; (917fcdce)
+  v79 = Parameter Float 20                                              ; Splash/emission/initialBurst
+  v80 = Logical Float EmissionBurst v79                                 ; Splash/emission/initialBurst
+  v81 = Add Float v3, v80                                               ; Splash/emission/add
+  v82 = Add Float v81, v30                                              ; Splash/emission/requestedTotal
+  v83 = Move Float v82                                                  ; Splash/emission/Spawn requests
