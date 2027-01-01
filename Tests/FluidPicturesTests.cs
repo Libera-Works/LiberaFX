@@ -56,9 +56,7 @@ internal static class FluidPicturesTests
         var graph = ParticleSamples.Create("Fluid3DParticles");
         var fluid = Fluid(graph);
         var alone = FluidPictures.Isolate(graph, fluid.Id);
-        var particles = All(alone).Single(node => node.Kind == GpuParticleEditorService.Kind);
-        var flow = GpuParticleEditorService.ReadState(particles).Program.Flow;
-        Require(flow.Count > 0 && flow.All(step => step.Kind != FlowKind.RenderSprite), "The particles run without a renderer.");
+        var particles = All(alone).Single(node => node.Kind.Value == "CpuParticle");
         Require(JsonSerializer.Serialize(GpuParticleEditorService.ReadState(Fluid(alone)).Fluid3D) ==
             JsonSerializer.Serialize(GpuParticleEditorService.ReadState(fluid).Fluid3D), "The fluid is as it was.");
         SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(alone));

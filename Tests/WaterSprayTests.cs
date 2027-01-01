@@ -26,8 +26,9 @@ internal static class WaterSprayTests
 
         var once = ParticleSamples.AddSpray(plain, water.Id, out var drops);
         Check(once, 1);
+        Require(once.Nodes.All(node => node.Kind.Value != "GpuParticle"), "The drops are a Particle that runs on the GPU.");
         var card = once.Nodes.Single(node => node.Id == drops);
-        Require(card.Name == ParticleSamples.SprayDropsName && card.ChildGraph!.Nodes.Any(node => node.GroupAsset?.Id == CpuParticleModuleLibrary.EndInWaterId),
+        Require(card.Name == ParticleSamples.SprayDropsName && card.ChildGraph!.Nodes.Any(node => node.ChildGraph?.Nodes.Any(inner => inner.GroupAsset?.Id == CpuParticleModuleLibrary.EndInWaterId) == true),
             "The drops end by the module End in Water.");
         Require(plain.Nodes.All(node => once.Nodes.Any(other => other.Id == node.Id)), "Nothing of the effect is lost.");
         // Two sprays of one water stand beside each other.
@@ -50,7 +51,7 @@ internal static class WaterSprayTests
 
     private static void Check(GraphSnapshot graph, int sprays)
     {
-        var table = PointSetTable.Extract(graph);
+        var table = PointSetTable.Extract(RunsOnLowering.Lower(graph));
         Require(table.Sets.Count(set => set is { Events: PointSetTable.SprayEvents, CpuRead: false }) == sprays, $"{sprays} Event Points of the water.");
         var package = SpawnableGroupPackage.Compile(graph);
         Require(System.Text.Encoding.UTF8.GetString(package.RootGpuPrograms).Contains("\"perEvent\":30", StringComparison.Ordinal), "The drops are born at the points, on the GPU.");

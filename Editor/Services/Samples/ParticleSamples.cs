@@ -378,20 +378,7 @@ public static partial class ParticleSamples
         }, (GpuParticleEditorService.ParameterId, "gpuState",
             JsonSerializer.SerializeToElement(new GpuEditorState { Fluid3D = settings }, GpuParticleEditorService.Json)),
             ("fieldCell", "float", .1d), (FluidPushes.Pin, "string", name == "Fluid3DWorldField" ? "Pull" : ""));
-        if (name is "Fluid3DParticles" or "Fluid3DWorldField")
-        {
-            var program = name == "Fluid3DParticles" ? GpuSamples.CreateVolumeVelocityParticles("Fluid 3D smoke") : GpuSamples.CreateWorldFieldSeekers("Smoke");
-            var particles = root.Add("GpuParticle", name == "Fluid3DParticles" ? "Particles in the smoke" : "Particles seeking the smoke",
-                (GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(new GpuEditorState
-                {
-                    Program = program,
-                    RendererSettings = new() { ["renderStep"] = new(SizeScale: 1) }
-                }, GpuParticleEditorService.Json)));
-            var texture = root.Add("ProceduralTexture", "Glow texture");
-            var material = root.Add("ProceduralMaterial", "Glow material");
-            root.Wire(texture, material, "texture0", "value");
-            root.WireGpu(material, particles);
-        }
+        if (name is "Fluid3DParticles" or "Fluid3DWorldField") root.Add(Cards(name == "Fluid3DParticles" ? SmokeParticles : SmokeSeekers));
         root.Comment(name switch
         {
             "Fluid3DFire" => "Fluid3DFire · fuel burns above the ignition temperature, heats the air and leaves smoke.\n" +

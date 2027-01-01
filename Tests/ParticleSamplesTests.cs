@@ -220,6 +220,7 @@ internal static class ParticleSamplesTests
             }
             else if (name.StartsWith("Fluid3D", StringComparison.Ordinal))
             {
+                if (graph.Nodes.Any(node => node.Kind.Value == "GpuParticle")) throw new InvalidOperationException(name + " makes an old GPU Particle card; GPU particles are a Particle that runs on the GPU.");
                 // Fluid 3D (fluid-3d.md §10): one fixed-kernel program per Fluid3D node in the GPU payload.
                 using var gpu = JsonDocument.Parse(package.RootGpuPrograms);
                 var volumes = gpu.RootElement.GetProperty("fluid3DPrograms");
@@ -229,7 +230,7 @@ internal static class ParticleSamplesTests
                     throw new InvalidOperationException(name + " must deliver its Fluid 3D node as one fluid3DPrograms entry.");
                 if (name == "Fluid3DParticles")
                 {
-                    var consumer = graph.Nodes.Single(node => node.Kind.Value == "GpuParticle");
+                    var consumer = LiberaFx.Converter.Cpu.RunsOnLowering.Lower(graph).Nodes.Single(node => node.Kind.Value == "GpuParticle");
                     var update = GpuParticleEditorService.ReadState(consumer).Program.Kernels.Single(kernel => kernel.Stage == KernelStage.Update);
                     if (!new[] { "velocity", "density" }.All(output => update.Nodes.Any(node => node.Op == GpuOp.WorldField &&
                             node.Resource == producer.Name && node.ComponentIndex == GpuWorldFields.Outputs[output])) ||
