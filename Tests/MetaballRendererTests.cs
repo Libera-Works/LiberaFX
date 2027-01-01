@@ -87,13 +87,14 @@ public static class MetaballRendererTests
     public static GraphSnapshot GpuEngineMaterialSample()
     {
         var graph = ParticleSamples.Create("GpuMetaball");
-        var gpu = graph.Nodes.Single(node => GpuParticleEditorService.IsGpu(node.Kind));
+        var gpu = graph.Nodes.Single(node => node.Kind.Value == "CpuParticle");
         var definition = GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == "EngineMaterial");
         var material = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, gpu.X - 320, gpu.Y + 200,
             definition.PortType, definition.PortCategory, Parameters:
             [new("materialSchema", "string", JsonSerializer.SerializeToElement(
                 RenderNodeSchema.EncodeMaterials([new(0, GpuEngineMaterialPath, "M_MetaballSurface", [])])))]);
-        var (synchronized, pin) = GpuRenderGraph.RendererPin(gpu);
+        var synchronized = gpu with { ChildGraph = ParticleSamples.Builder.WithRendererInputs(gpu.ChildGraph!) };
+        var pin = RendererInputs.OuterPin(synchronized.ChildGraph, synchronized.ChildGraph!.Nodes.Single(node => node.Name == "GPU Metaball Renderer").Id, RendererInputs.MaterialPort)!;
         return graph with
         {
             Nodes = [.. graph.Nodes.Select(node => node.Id == gpu.Id ? synchronized : node), material],
@@ -138,6 +139,11 @@ public static class MetaballRendererTests
             binding["renderGraph"]!["outputs"]!.AsArray().Select(output => (string)output!["id"]!).Order()
                 .SequenceEqual(["color", "position", "radius", "weight"]),
             "GPU Metaball Renderer packages its metaball settings and Render Graph outputs: " + binding.ToJsonString());
+
+        // The style that the MCP tool puts into a graph draws its droplets too.
+        using var styled = JsonDocument.Parse(SpawnableGroupPackage.Compile(ParticleSamples.ForDocument("GpuMetaball")).RootGpuPrograms);
+        Require(styled.RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings")[0].GetProperty("renderer").GetString() == "builtin:metaball",
+            "The style GpuMetaball has its GPU Metaball Renderer.");
 
         // 2b. An Engine Material on the GPU Metaball Renderer packages as the engine material (Godot draws it
         // when its shader includes libera_metaball.gdshaderinc; engine-differences.md).

@@ -10,35 +10,7 @@ public static partial class ParticleSamples
     private static GraphSnapshot Metaball(string name)
     {
         var root = new Builder();
-        if (name == "GpuMetaball")
-        {
-            var program = GpuSamples.CreateEmitter(32);
-            var spawn = GpuDsl.Compile("""
-                @Position = emitterPosition;
-                @Velocity = float3(0, 0, 0);
-                @Lifetime = 4;
-                @Size = float2(2, 2);
-                @Color = float4(0.1, 0.65, 1, 1);
-                """, "spawn", KernelStage.Spawn);
-            var update = GpuDsl.Compile("""
-                @Position += float3(sin(time) * 0.08, 0.04, cos(time) * 0.08) * dt;
-                """, "update", KernelStage.Update);
-            program = program with
-            {
-                Id = "metaballCloud", SpawnRate = 8, Kernels = [spawn, update],
-                Flow = program.Flow.Select(step => step.Kind == FlowKind.Spawn
-                    ? step with { SpawnShape = new() { Kind = GpuSpawnShapeKind.Sphere, Radius = 0.35 } }
-                    : step.Kind == FlowKind.RenderSprite ? step with { Resource = null } : step).ToList()
-            };
-            var render = program.Flow.Single(step => step.Kind == FlowKind.RenderSprite);
-            var state = new GpuEditorState
-            {
-                Program = program,
-                RendererSettings = new() { [render.Id] = new(Renderer: GpuSpriteRenderer.Metaball) }
-            };
-            root.Add("GpuParticle", "Fusing GPU droplets", (GpuParticleEditorService.ParameterId, "gpuState",
-                JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)));
-        }
+        if (name == "GpuMetaball") root.Add(Cards(MetaballDroplets));
         else
         {
             var renderer = new Builder();

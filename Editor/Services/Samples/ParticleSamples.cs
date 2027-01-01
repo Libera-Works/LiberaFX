@@ -558,6 +558,12 @@ public static partial class ParticleSamples
             _nodes[^1] = _nodes[^1] with { Curve = curve };
             return id;
         }
+        public void Add(GraphSnapshot cards)
+        {
+            _nodes.AddRange(cards.Nodes);
+            _edges.AddRange(cards.Connections);
+            foreach (var node in cards.Nodes) _blocks.Take(node.Id);
+        }
         public GraphNodeSnapshot Node(Guid id) => _nodes.Single(item => item.Id == id);
         public void Replace(Guid id, GraphNodeSnapshot node) => _nodes[_nodes.FindIndex(item => item.Id == id)] = node;
         public void SetParameter(Guid node, string id, string type, object value)
