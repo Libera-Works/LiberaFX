@@ -4899,7 +4899,8 @@
         "decal_angle": {},
         "decal_far": {},
         "decal_bright": {},
-        "decal_glow": {}
+        "decal_glow": {},
+        "decal_mirrored": {}
       },
       "smoke": {
         "dotnet": ["--decal-renderer"],

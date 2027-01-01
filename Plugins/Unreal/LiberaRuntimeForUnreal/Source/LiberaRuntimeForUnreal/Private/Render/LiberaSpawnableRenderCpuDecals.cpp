@@ -69,7 +69,9 @@ bool FLiberaSpawnableRenderState::FImpl::PlaceDecal(FLiberaDecalPool& pool, int3
         return true;
     }
     const auto rotation = FRotationMatrix::MakeFromXY(-depth, -length).ToQuat();
-    decal->SetWorldLocationAndRotation(center, rotation);
+    // #647: a rotation cannot mirror, so the decal of a mirrored box gets a negative scale along its picture's U.
+    const auto mirrored = ((depth ^ length) | width) < 0;
+    decal->SetWorldTransform(FTransform(rotation, center, FVector(1, 1, mirrored ? -1 : 1)));
     decal->DecalSize = FVector(depth.Size() * 0.5, length.Size() * 0.5, width.Size() * 0.5);
     decal->MarkRenderStateDirty();
 #if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 3)

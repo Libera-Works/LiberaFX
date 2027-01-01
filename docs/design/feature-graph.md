@@ -2263,6 +2263,7 @@ CPU / Direct / GPU Decal Renderer (#171, #175): a box per particle projected by 
 | `decal_far` | the same test | the same test | the same test | [Tests/Engines/decal_far.py](../../Tests/Engines/decal_far.py) |
 | `decal_bright` | the same test | the same test | the same test | [Tests/Engines/decal_bright.py](../../Tests/Engines/decal_bright.py) |
 | `decal_glow` | the same test | the same test | the same test | [Tests/Engines/decal_glow.py](../../Tests/Engines/decal_glow.py) |
+| `decal_mirrored` | the same test | the same test | the same test | [Tests/Engines/decal_mirrored.py](../../Tests/Engines/decal_mirrored.py) |
 
 #### Geometry Plan (`geometry-plan`)
 

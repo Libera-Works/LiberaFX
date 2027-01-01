@@ -36,12 +36,13 @@ namespace LiberaFx.Unity
         private readonly List<Component> projectors = new List<Component>();
         // What a frame writes, per projector: a delegate allocates nothing, PropertyInfo.SetValue does at each call (#388).
         private readonly List<(Action<Vector3> size, Action<float> fade)> setters = new List<(Action<Vector3>, Action<float>)>();
+        private readonly List<bool> mirrored = new List<bool>(); // per projector: it shows its picture mirrored
         // Per projector: the coloured copy it draws with (null while white), its colour, and whether the copy is that colour
         // or the nearest one (LiberaFxDecalColors.Limit).
         private readonly List<LiberaFxDecalColors.Entry> tinted = new List<LiberaFxDecalColors.Entry>();
         private readonly List<Color> tints = new List<Color>();
         private readonly List<bool> nearest = new List<bool>();
-        private readonly PropertyInfo materialProperty, sizeProperty, pivotProperty, fadeProperty, startAngleProperty, endAngleProperty;
+        private readonly PropertyInfo materialProperty, sizeProperty, pivotProperty, fadeProperty, startAngleProperty, endAngleProperty, uvScaleProperty, uvBiasProperty;
         private NativeDecalBox[] boxes = Array.Empty<NativeDecalBox>();
         private int shown;
         private bool disposed;
@@ -74,6 +75,8 @@ namespace LiberaFx.Unity
                 fadeProperty = ProjectorType.GetProperty("fadeFactor");
                 startAngleProperty = ProjectorType.GetProperty("startAngleFade");
                 endAngleProperty = ProjectorType.GetProperty("endAngleFade");
+                uvScaleProperty = ProjectorType.GetProperty("uvScale");
+                uvBiasProperty = ProjectorType.GetProperty("uvBias");
                 colors = LiberaFxDecalColors.Open(SourceMaterial);
             }
             else if (!warned)
@@ -123,6 +126,14 @@ namespace LiberaFx.Unity
                 return;
             var projector = Projector(shown);
             projector.transform.SetPositionAndRotation(center, Quaternion.LookRotation(-depth, length));
+            // #647: the picture's right is the width's direction, also where the box is mirrored; a projector only turns.
+            var mirror = Vector3.Dot(Vector3.Cross(depth, length), width) < 0;
+            if (mirrored[shown] != mirror)
+            {
+                mirrored[shown] = mirror;
+                uvScaleProperty?.SetValue(projector, new Vector2(mirror ? -1 : 1, 1));
+                uvBiasProperty?.SetValue(projector, new Vector2(mirror ? 1 : 0, 0));
+            }
             var (size, fade) = setters[shown];
             size?.Invoke(new Vector3(width.magnitude, length.magnitude, depth.magnitude));
             fade?.Invoke(Mathf.Clamp01(alpha));
@@ -243,6 +254,7 @@ namespace LiberaFx.Unity
                 tinted.Add(null);
                 tints.Add(Color.white);
                 nearest.Add(false);
+                mirrored.Add(false);
             }
             return projectors[index];
         }

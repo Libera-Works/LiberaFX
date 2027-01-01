@@ -39,8 +39,11 @@
 #include "LiberaTestWorld.h"
 #include "Materials/Material.h"
 #include "MaterialDomain.h"
+#include "Materials/MaterialExpressionComponentMask.h"
 #include "Materials/MaterialExpressionConstant.h"
 #include "Materials/MaterialExpressionMultiply.h"
+#include "Materials/MaterialExpressionStep.h"
+#include "Materials/MaterialExpressionTextureCoordinate.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/Base64.h"
@@ -601,7 +604,8 @@ struct FPlayer
     }
 
     // For a decal: black, with a grey light of its own in the decal's colour.
-    static UMaterial *Glowing(UObject &owner)
+    // half: only the left half of its picture is there.
+    static UMaterial *Glowing(UObject &owner, bool half = false)
     {
         auto *material = NewObject<UMaterial>(&owner, NAME_None, RF_Transient);
         material->MaterialDomain = MD_DeferredDecal;
@@ -618,6 +622,19 @@ struct FPlayer
         for (auto *node : TArray<UMaterialExpression *>{color, grey, full, light}) add(node);
         material->GetEditorOnlyData()->EmissiveColor.Connect(0, light);
         material->GetEditorOnlyData()->Opacity.Connect(0, full);
+        if (half)
+        {
+            auto *uv = NewObject<UMaterialExpressionTextureCoordinate>(material);
+            auto *across = NewObject<UMaterialExpressionComponentMask>(material);
+            across->R = 1;
+            across->G = across->B = across->A = 0;
+            across->Input.Connect(0, uv);
+            auto *left = NewObject<UMaterialExpressionStep>(material);
+            left->Y.Connect(0, across);
+            left->ConstX = .5f;
+            for (auto *node : TArray<UMaterialExpression *>{uv, across, left}) add(node);
+            material->GetEditorOnlyData()->Opacity.Connect(0, left);
+        }
         material->PostEditChange();
         return material;
     }
@@ -870,6 +887,7 @@ struct FPlayer
         }
         for (const auto &identity : wanted.GetArrayField(TEXT("colored"))) effect->AssetBindings.Add({identity->AsString(), Colored(*effect)});
         for (const auto &identity : wanted.GetArrayField(TEXT("glowing"))) effect->AssetBindings.Add({identity->AsString(), Glowing(*effect)});
+        for (const auto &identity : wanted.GetArrayField(TEXT("halved"))) effect->AssetBindings.Add({identity->AsString(), Glowing(*effect, true)});
         if (const auto &spline = wanted.GetArrayField(TEXT("spline")); !spline.IsEmpty()) LaySpline(*actor, spline, true);
         effects.Add({wanted, actor, effect, transform});
         actor->AddInstanceComponent(effect);

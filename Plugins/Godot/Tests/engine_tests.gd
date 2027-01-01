@@ -203,6 +203,13 @@ void fragment() { ALBEDO = LiberaOutput(Color.rgb); }"
 			glow.emission_texture = filled(Color(.4, .4, .4))
 			if player.set_material_binding(identity, glow) != 0:
 				return "Bind the material " + identity
+		for identity in effect["halved"]:
+			var image := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+			image.fill_rect(Rect2i(0, 0, 32, 64), Color.WHITE)
+			var half := StandardMaterial3D.new()
+			half.albedo_texture = ImageTexture.create_from_image(image)
+			if player.set_material_binding(identity, half) != 0:
+				return "Bind the material " + identity
 		if effect["spline"]:
 			lay_spline(holder, effect["spline"], true)
 		if effect["profile"]:
