@@ -2,7 +2,7 @@
 #include "LiberaGameApiScene.h"
 #include "LiberaLibraryAsset.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestWorld.h"
 #include "Async/Async.h"
@@ -429,7 +429,7 @@ static void WaitsForLibrary(FGameScene& scene, const FString& directory)
     library->RemoveFromRoot();
 }
 
-// #416: the low-level component, whose Package a game writes directly while the one before waits for a library.
+// #416: a game gives the component another package while the one before waits for a library. It waits on; Restart takes the new one.
 static void AnotherEffectWhileWaiting(FGameScene& scene, const FString& directory, ULiberaSpawnableAsset* other)
 {
     TArray<uint8> bytes;
@@ -439,7 +439,7 @@ static void AnotherEffectWhileWaiting(FGameScene& scene, const FString& director
     auto* waiting = NewObject<ULiberaSpawnableAsset>();
     if (!scene.Check(waiting->SetPackageBytes(bytes) == kLbOk, TEXT("Accept the effect that waits"))) return;
     scene.Place(nullptr);
-    auto* component = NewObject<ULiberaSpawnableComponent>(scene.Actor);
+    auto* component = NewObject<ULiberaEffectComponent>(scene.Actor);
     component->bAutoPlay = false;
     component->Package = waiting;
     component->RegisterComponent();
@@ -447,8 +447,12 @@ static void AnotherEffectWhileWaiting(FGameScene& scene, const FString& director
     scene.Check(component->GetState() == ELiberaEffectState::Loading, TEXT("Its library is not bound"));
     const auto waited = component->GetInstanceSeed();
     component->Package = other;
-    for (auto frame = 0; frame < 2; ++frame) component->TickComponent(static_cast<float>(kLbStep), LEVELTICK_All, &component->PrimaryComponentTick);
-    scene.Check(component->bIsPlaying, *FString::Printf(TEXT("The other effect plays (%s)"), *component->LastError));
+    const auto step = [&] { for (auto frame = 0; frame < 2; ++frame) component->TickComponent(static_cast<float>(kLbStep), LEVELTICK_All, &component->PrimaryComponentTick); };
+    step();
+    scene.Check(component->GetState() == ELiberaEffectState::Loading && component->GetInstanceSeed() == waited, TEXT("The one before waits on, with its seed"));
+    scene.Check(component->Restart() == kLbOk, TEXT("Restart takes the other effect"));
+    step();
+    scene.Check(component->IsPlaying(), *FString::Printf(TEXT("The other effect plays (%s)"), *component->LastError));
     const auto played = component->GetInstanceSeed();
     scene.Check(component->Restart() == kLbOk && waited != 0 && played != waited && played == component->GetInstanceSeed(),
         *FString::Printf(TEXT("Its own seed is %lld; it played with %lld, and the one before waited with %lld"), component->GetInstanceSeed(), played, waited));

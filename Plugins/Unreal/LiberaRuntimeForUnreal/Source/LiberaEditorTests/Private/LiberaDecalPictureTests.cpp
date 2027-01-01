@@ -14,7 +14,7 @@
 #include "GameFramework/Actor.h"
 #include "LiberaTestShaders.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "LiberaTestCapture.h"
 #include "LiberaTestFrame.h"
 #include "LiberaTestSkip.h"
@@ -184,7 +184,7 @@ bool FLiberaDecalPictureTest::RunTest(const FString&)
         auto* root = NewObject<USceneComponent>(actor);
         actor->SetRootComponent(root);
         root->RegisterComponent();
-        auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
+        auto* effect = NewObject<ULiberaEffectComponent>(actor);
         effect->bAutoPlay = false;
         effect->Package = package;
         effect->AssetBindings.Add({TEXT("/Game/LiberaTests/DecalBox.DecalBox"), decalMaterial});
@@ -193,7 +193,7 @@ bool FLiberaDecalPictureTest::RunTest(const FString&)
         effect->EffectCameraOverride = camera;
         actor->AddInstanceComponent(effect);
         effect->RegisterComponent();
-        const auto toHost = effect->EffectToHostMatrix();
+        const auto toHost = effect->GetPlay()->EffectToHostMatrix();
         const auto world3 = [&](double x, double y, double z) { return toHost.TransformPosition(FVector(x, y, z)); };
         const auto metre = (world3(1, 0, 0) - world3(0, 0, 0)).Size();
 
@@ -240,7 +240,6 @@ bool FLiberaDecalPictureTest::RunTest(const FString&)
         for (auto frame = 0; frame < 30; ++frame) // GPU rows are read back some frames late
         {
             effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
-            effect->UpdateOwnerPresentation();
             FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
             ENQUEUE_RENDER_COMMAND(LiberaDecalPictureFrameEnd)([](FRHICommandListImmediate& commands) { commands.SubmitAndBlockUntilGPUIdle(); });
             LiberaTestFrame::End();

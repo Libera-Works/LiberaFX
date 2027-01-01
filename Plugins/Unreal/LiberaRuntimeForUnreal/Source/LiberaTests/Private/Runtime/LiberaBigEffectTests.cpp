@@ -17,7 +17,7 @@
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformTime.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionTextureSampleParameter2D.h"
 #include "Misc/AutomationTest.h"
@@ -108,7 +108,7 @@ static FRun Run(FAutomationTestBase& test, ULiberaSpawnableAsset* package, const
     auto* root = NewObject<USceneComponent>(actor);
     actor->SetRootComponent(root);
     root->RegisterComponent();
-    auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
+    auto* effect = NewObject<ULiberaEffectComponent>(actor);
     effect->bAutoPlay = false;
     effect->Package = package;
     auto* camera = NewObject<UCameraComponent>(actor);
@@ -171,14 +171,14 @@ static FRun Run(FAutomationTestBase& test, ULiberaSpawnableAsset* package, const
     run.Render = render;
     run.Ok &= effect->LastResult == ELiberaRuntimeResult::Ok;
     if (!system.IsValid()) return run; // the digest of the render data has every instance's particles
-    run.Ok &= effect->ReadCpuParticleCount(system, run.Live) == ELiberaRuntimeResult::Ok;
+    run.Ok &= effect->GetPlay()->ReadCpuParticleCount(system, run.Live) == ELiberaRuntimeResult::Ok;
     auto hash = uint64{1469598103934665603ull};
     TArray<liberafx::CpuParticleSnapshot> snapshots;
     TArray<liberafx::CpuParticleTiming> timings;
     snapshots.SetNumZeroed(static_cast<int32>(run.Live));
     timings.SetNumZeroed(static_cast<int32>(run.Live));
     auto written = SIZE_T{};
-    if (run.Live) run.Ok &= effect->ReadCpuParticleBatch(FGuid{}, 0, system, 0, snapshots.GetData(), timings.GetData(), run.Live,
+    if (run.Live) run.Ok &= effect->GetPlay()->ReadCpuParticleBatch(FGuid{}, 0, system, 0, snapshots.GetData(), timings.GetData(), run.Live,
                                                          written) == ELiberaRuntimeResult::Ok;
     Mix(hash, snapshots.GetData(), sizeof(liberafx::CpuParticleSnapshot) * written);
     for (SIZE_T particle = 0; particle < written; ++particle)

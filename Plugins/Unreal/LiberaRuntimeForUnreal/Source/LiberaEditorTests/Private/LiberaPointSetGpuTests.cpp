@@ -10,7 +10,7 @@
 #include "LiberaGpuEffectRuntime.h"
 #include "LiberaGpuVerification.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -80,7 +80,7 @@ bool FLiberaPointSetGpuTest::RunTest(const FString &)
         auto *root = NewObject<USceneComponent>(actor);
         actor->SetRootComponent(root);
         root->RegisterComponent();
-        auto *effect = NewObject<ULiberaSpawnableComponent>(actor);
+        auto *effect = NewObject<ULiberaEffectComponent>(actor);
         effect->bAutoPlay = false;
         effect->Package = package;
         // Effect axes = host axes, 1 host unit per metre: effect space is world space.
@@ -143,7 +143,6 @@ bool FLiberaPointSetGpuTest::RunTest(const FString &)
         for (auto step = 0; step < 10; ++step)
         {
             effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
-            effect->UpdateOwnerPresentation();
             FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
         }
         FlushRenderingCommands();

@@ -10,7 +10,6 @@
 #include "LiberaEffectComponent.h"
 #include "LiberaFinishTestListener.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestWorld.h"
 #include "Misc/AutomationTest.h"
@@ -119,7 +118,7 @@ struct FScene
 static int32 Primitives(ULiberaEffectComponent& effect)
 {
     auto found = TArray<FLiberaNativePrimitiveSortInfo>{};
-    if (auto* playback = effect.GetOwner()->FindComponentByClass<ULiberaSpawnableComponent>()) playback->GetNativePrimitiveSortInfo(found);
+    if (auto* playback = effect.GetOwner()->FindComponentByClass<ULiberaEffectComponent>()) playback->GetNativePrimitiveSortInfo(found);
     return found.Num();
 }
 

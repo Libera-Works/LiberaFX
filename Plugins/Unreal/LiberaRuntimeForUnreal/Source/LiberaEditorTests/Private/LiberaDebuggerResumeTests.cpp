@@ -8,7 +8,7 @@
 #include "LiberaGlobalGameIo.h"
 #include "LiberaProjectFactory.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestWorld.h"
 #include "Misc/AutomationTest.h"
@@ -56,7 +56,7 @@ bool FLiberaPackageDebuggerResumeTest::RunTest(const FString&)
     auto* actor = world->SpawnActor<AActor>();
     auto* asset = NewObject<ULiberaSpawnableAsset>(actor);
     if (!TestEqual(TEXT("Load package asset"), asset->SetPackageBytes(bytes), ok)) return false;
-    auto* component = NewObject<ULiberaSpawnableComponent>(actor);
+    auto* component = NewObject<ULiberaEffectComponent>(actor);
     component->bAutoPlay = false;
     component->Package = asset;
     actor->AddInstanceComponent(component);
@@ -77,13 +77,13 @@ bool FLiberaPackageDebuggerResumeTest::RunTest(const FString&)
     // One frame of the debugger: the tick that hands it to the worker, and those that wait for it.
     const auto frame = [&] {
         tick();
-        return controller.Until([&] { if (component->HasPendingDebugWork()) tick(); return !component->HasPendingDebugWork(); });
+        return controller.Until([&] { if (component->GetPlay()->HasPendingDebugWork()) tick(); return !component->GetPlay()->HasPendingDebugWork(); });
     };
 
     tick(); // it has played with its world before the debugger comes (before the first frame: --playback-table)
 
     controller.Restart();
-    if (!TestEqual(TEXT("Attach"), component->AttachExecutionDebugger(component->GetDebuggerGeneration(), FGuid{}, 0, controller.Invitation), ok) ||
+    if (!TestEqual(TEXT("Attach"), component->AttachPackageDebugger(component->GetPackageDebuggerGeneration(), FGuid{}, 0, controller.Invitation), ok) ||
         !TestTrue(TEXT("Connect"), controller.Connect() && controller.Exchange(1) && controller.Frame[5] == 0))
         return false;
     globals->SendSignalFloat(hit, 1);
@@ -93,14 +93,14 @@ bool FLiberaPackageDebuggerResumeTest::RunTest(const FString&)
     controller.Restart();
     if (!TestTrue(TEXT("Arm Pause"), controller.Exchange(4) && controller.Frame[5] == 0)) return false;
     tick();
-    if (!TestTrue(TEXT("The frame stands in the debugger"), controller.Paused() && component->HasPendingDebugWork())) return false;
+    if (!TestTrue(TEXT("The frame stands in the debugger"), controller.Paused() && component->GetPlay()->HasPendingDebugWork())) return false;
     component->SetPaused(true);
     globals->SendSignalFloat(hit, 2);
     TestEqual(TEXT("Resume while the worker has the effect"), component->SetPaused(false), ok);
-    TestTrue(TEXT("It still stands"), component->HasPendingDebugWork());
+    TestTrue(TEXT("It still stands"), component->GetPlay()->HasPendingDebugWork());
     controller.Restart();
     TestTrue(TEXT("Go on"), controller.Exchange(6) && controller.Frame[5] == 0);
-    TestTrue(TEXT("The frame ends"), controller.Until([&] { tick(); return !component->HasPendingDebugWork(); }));
+    TestTrue(TEXT("The frame ends"), controller.Until([&] { tick(); return !component->GetPlay()->HasPendingDebugWork(); }));
     TestTrue(TEXT("More frames"), frame() && frame());
     TestTrue(TEXT("What was sent in the pause is not heard after it"), booms == TArray<double>{1});
     globals->SendSignalFloat(hit, 3);

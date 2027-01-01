@@ -5,7 +5,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -54,7 +54,7 @@ bool FLiberaCpuSceneDepthTest::RunTest(const FString &)
     auto *root = NewObject<USceneComponent>(actor);
     actor->SetRootComponent(root);
     root->RegisterComponent();
-    auto *effect = NewObject<ULiberaSpawnableComponent>(actor);
+    auto *effect = NewObject<ULiberaEffectComponent>(actor);
     effect->bAutoPlay = false;
     effect->Package = package;
     // Effect axes = host axes, 1 host unit per metre: effect space is world space (the floor is the plane Y = 0).
@@ -84,10 +84,9 @@ bool FLiberaCpuSceneDepthTest::RunTest(const FString &)
     for (auto step = 0; step < 150; ++step)
     {
         effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
-        effect->UpdateOwnerPresentation();
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
         SIZE_T count = 0;
-        if (effect->ReadCpuParticleBatch(FGuid(), 0, system, 0, snapshots, nullptr, UE_ARRAY_COUNT(snapshots), count) != ELiberaRuntimeResult::Ok)
+        if (effect->GetPlay()->ReadCpuParticleBatch(FGuid(), 0, system, 0, snapshots, nullptr, UE_ARRAY_COUNT(snapshots), count) != ELiberaRuntimeResult::Ok)
             continue;
         for (SIZE_T i = 0; i < count; ++i) lowest = FMath::Min(lowest, float(snapshots[i].position[1]));
         seen = FMath::Max(seen, static_cast<int32>(count));

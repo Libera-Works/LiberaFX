@@ -6,7 +6,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -46,7 +46,7 @@ bool FLiberaBudgetTest::RunTest(const FString &)
     if (!TestNotNull(TEXT("Isolated game world"), world)) return false;
     ON_SCOPE_EXIT { LiberaTestWorld::Destroy(world); };
 
-    ULiberaSpawnableComponent *effects[2] = {};
+    ULiberaEffectComponent *effects[2] = {};
     for (auto i = 0; i < 2; ++i)
     {
         auto *actor = world->SpawnActor<AActor>();
@@ -54,7 +54,7 @@ bool FLiberaBudgetTest::RunTest(const FString &)
         actor->SetRootComponent(root);
         root->RegisterComponent();
         actor->SetActorLocation(FVector(i * 3000, 0, 0));
-        auto *effect = NewObject<ULiberaSpawnableComponent>(actor);
+        auto *effect = NewObject<ULiberaEffectComponent>(actor);
         effect->bAutoPlay = false;
         effect->bSkipUnseenDraws = false; // no view renders here: a running effect builds every frame
         effect->Package = package;
@@ -79,7 +79,6 @@ bool FLiberaBudgetTest::RunTest(const FString &)
             world->TimeSeconds += 1.0 / 60;
             for (auto *effect : effects) effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
             FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
-            for (auto *effect : effects) effect->UpdateOwnerPresentation();
             world->SendAllEndOfFrameUpdates();
             LiberaTestFrame::End();
         }
@@ -87,7 +86,7 @@ bool FLiberaBudgetTest::RunTest(const FString &)
     const auto built = [&](int32 i) {
         int64 value = 0, skipped = 0;
         int32 skipping = 0;
-        effects[i]->GetDrawVisibility(value, skipped, skipping);
+        effects[i]->GetPlay()->GetDrawVisibility(value, skipped, skipping);
         return value;
     };
     const auto off = [&](int32 i) {

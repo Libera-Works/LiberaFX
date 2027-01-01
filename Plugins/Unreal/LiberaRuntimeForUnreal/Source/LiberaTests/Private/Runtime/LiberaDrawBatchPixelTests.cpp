@@ -10,7 +10,7 @@
 #include "GameFramework/Actor.h"
 #include "HAL/IConsoleManager.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -105,7 +105,7 @@ bool LiberaDrawBatchPixels(FAutomationTestBase& test, const FString& path, bool 
     camera->SetWorldLocationAndRotation(eye, FRotator::ZeroRotator);
     constexpr int32 kLbEffects = 8;
     const float dilations[kLbEffects]{1, 0.25f, 2, 0.5f, 1.5f, 1, 0.75f, 1.25f};
-    TArray<ULiberaSpawnableComponent*> effects;
+    TArray<ULiberaEffectComponent*> effects;
     TArray<AActor*> actors;
     for (auto index = 0; index < kLbEffects; ++index)
     {
@@ -117,7 +117,7 @@ bool LiberaDrawBatchPixels(FAutomationTestBase& test, const FString& path, bool 
         root->RegisterComponent();
         actor->SetActorLocation(location);
         actor->CustomTimeDilation = dilations[index];
-        auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
+        auto* effect = NewObject<ULiberaEffectComponent>(actor);
         effect->bAutoPlay = false;
         effect->Package = package;
         effect->EffectCameraOverride = camera;
@@ -162,7 +162,6 @@ bool LiberaDrawBatchPixels(FAutomationTestBase& test, const FString& path, bool 
             {
                 const auto dilation = frozen ? 0.0f : effect->GetOwner()->CustomTimeDilation;
                 effect->TickComponent(dilation / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
-                effect->UpdateOwnerPresentation();
             }
             FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, frozen ? 0.0f : 1.0f / 60);
             world->SendAllEndOfFrameUpdates();
@@ -369,7 +368,7 @@ void LiberaDrawBatchDeadParticles(FAutomationTestBase& test, const FString& path
     cameraActor->SetRootComponent(camera);
     camera->RegisterComponent();
     camera->SetWorldLocationAndRotation(FVector(-900, 0, 0), FRotator::ZeroRotator);
-    TArray<ULiberaSpawnableComponent*> effects;
+    TArray<ULiberaEffectComponent*> effects;
     for (const auto side : {-200.0, 200.0})
     {
         auto* actor = world->SpawnActor<AActor>();
@@ -377,7 +376,7 @@ void LiberaDrawBatchDeadParticles(FAutomationTestBase& test, const FString& path
         actor->SetRootComponent(root);
         root->RegisterComponent();
         actor->SetActorLocation(FVector(0, side, 0));
-        auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
+        auto* effect = NewObject<ULiberaEffectComponent>(actor);
         effect->bAutoPlay = false;
         effect->Package = package;
         effect->EffectCameraOverride = camera;
@@ -394,7 +393,6 @@ void LiberaDrawBatchDeadParticles(FAutomationTestBase& test, const FString& path
         for (auto* effect : effects)
         {
             effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
-            effect->UpdateOwnerPresentation();
         }
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
         world->SendAllEndOfFrameUpdates();

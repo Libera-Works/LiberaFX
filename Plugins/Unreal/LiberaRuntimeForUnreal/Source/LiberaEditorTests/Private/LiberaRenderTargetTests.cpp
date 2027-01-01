@@ -14,7 +14,7 @@
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "HAL/FileManager.h"
 #include "LiberaProjectAsset.h"
 #include "LiberaProjectFactory.h"
@@ -341,7 +341,7 @@ bool FLiberaRenderTargetTest::RunTest(const FString&)
         auto* root = NewObject<USceneComponent>(actor);
         actor->SetRootComponent(root);
         root->RegisterComponent();
-        auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
+        auto* effect = NewObject<ULiberaEffectComponent>(actor);
         effect->bAutoPlay = false;
         effect->Package = package;
         effect->AssetBindings.Add({SlotUnlitIdentity, unlit});
@@ -350,7 +350,7 @@ bool FLiberaRenderTargetTest::RunTest(const FString&)
         // The default effect axes (effect Y up = host Z) and 100 host units per metre: particles rise from the origin;
         // the Direct Draw sits at (1, 2, 3) m in effect space.
         const auto direct = FString(file).Contains(TEXT("direct"));
-        const auto aim = effect->EffectToHostMatrix().TransformPosition(direct ? FVector(1, 2, 3) : FVector(0, .6, 0));
+        const auto aim = effect->GetPlay()->EffectToHostMatrix().TransformPosition(direct ? FVector(1, 2, 3) : FVector(0, .6, 0));
         constexpr auto distance = 250.0;
         // Looking along host +X at the camera-facing quads, the background behind them.
         const auto eye = aim - FVector(distance, 0, 0);
@@ -421,7 +421,6 @@ bool FLiberaRenderTargetTest::RunTest(const FString&)
             for (auto frame = 0; frame < frames; ++frame)
             {
                 effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
-                effect->UpdateOwnerPresentation();
                 FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
                 LiberaTestFrame::End();
             }

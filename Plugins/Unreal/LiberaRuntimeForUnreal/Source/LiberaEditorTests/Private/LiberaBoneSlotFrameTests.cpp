@@ -9,7 +9,6 @@
 #include "GameFramework/WorldSettings.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestWorld.h"
 #include "Misc/AutomationTest.h"
@@ -56,7 +55,7 @@ struct FBoneWalkStage
     AActor *Actor = nullptr;
     USkeletalMeshComponent *Mesh = nullptr;
     ULiberaEffectComponent *Effect = nullptr;
-    ULiberaSpawnableComponent *Playback = nullptr;
+    ULiberaEffectComponent *Playback = nullptr;
 
     FBoneWalkStage()
     {
@@ -105,7 +104,7 @@ struct FBoneWalkStage
         Effect->RegisterComponent();
         if (bones) Effect->SetBoneSlot(TEXT("Bullets"), TEXT("foot_r, hand_l, head"), Mesh);
         const auto result = Effect->Restart();
-        Playback = Actor->FindComponentByClass<ULiberaSpawnableComponent>();
+        Playback = Actor->FindComponentByClass<ULiberaEffectComponent>();
         // The effect is now first in the engine's lists: without a rule it would tick first.
         Mesh->SetComponentTickEnabled(false);
         Mesh->SetComponentTickEnabled(true);
@@ -133,7 +132,7 @@ struct FBoneWalkStage
     {
         liberafx::CpuParticleSnapshot snapshots[16];
         SIZE_T count = 0;
-        if (!Playback || Playback->ReadCpuParticleBatch(FGuid(), 0, system, 0, snapshots, nullptr, UE_ARRAY_COUNT(snapshots), count) != ELiberaRuntimeResult::Ok)
+        if (!Playback || Playback->GetPlay()->ReadCpuParticleBatch(FGuid(), 0, system, 0, snapshots, nullptr, UE_ARRAY_COUNT(snapshots), count) != ELiberaRuntimeResult::Ok)
             return false;
         for (SIZE_T index = 0; index < count; ++index)
         {

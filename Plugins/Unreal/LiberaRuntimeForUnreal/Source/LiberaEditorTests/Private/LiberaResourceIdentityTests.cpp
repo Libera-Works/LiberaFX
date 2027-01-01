@@ -11,7 +11,7 @@
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -283,7 +283,7 @@ bool FLiberaResourceIdentityTest::RunTest(const FString&)
         }
         ON_SCOPE_EXIT { LiberaTestWorld::Destroy(world); };
         auto* actor = world->SpawnActor<AActor>();
-        auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
+        auto* effect = NewObject<ULiberaEffectComponent>(actor);
         effect->bAutoPlay = false;
         effect->Package = package;
         actor->AddInstanceComponent(effect);

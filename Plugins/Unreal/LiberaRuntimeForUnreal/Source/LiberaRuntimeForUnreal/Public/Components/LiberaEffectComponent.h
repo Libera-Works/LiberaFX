@@ -510,6 +510,8 @@ public:
     ELiberaRuntimeResult GetEventProperty(const FLiberaGameIoEvent& event, const FString& name, TArray<double>& values) const;
     ELiberaRuntimeResult GetEventPropertyInWorld(const FLiberaGameIoEvent& event, const FString& name, ELiberaSpatialValueKind kind,
         TArray<double>& world) const;
+    // C++ only, for the tests and tools of LIBERA FX: what plays the package. It is there before the first Play too.
+    ULiberaSpawnableComponent* GetPlay() const;
     // C++ only: what plays now; null while nothing does.
     const liberafx::SpawnableHost* GetNativeHostForFields() const;
 

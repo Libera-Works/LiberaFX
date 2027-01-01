@@ -68,6 +68,12 @@ ULiberaSpawnableComponent* ULiberaEffectComponent::EnsurePackagePlayback()
     return PackagePlayback;
 }
 
+ULiberaSpawnableComponent* ULiberaEffectComponent::GetPlay() const
+{
+    if (!IsValid(this) || IsBeingDestroyed()) return PackagePlayback;
+    return const_cast<ULiberaEffectComponent*>(this)->EnsurePackagePlayback();
+}
+
 auto ULiberaEffectComponent::StartPackage() -> ELiberaRuntimeResult
 {
     auto* playback = EnsurePackagePlayback();

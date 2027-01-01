@@ -8,7 +8,6 @@
 #include "LiberaEffectComponent.h"
 #include "LiberaGameTagsLibrary.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -55,13 +54,13 @@ bool FLiberaGameTagTest::RunTest(const FString&)
         LiberaTestWorld::Destroy(world);
         GEngine->DestroyWorldContext(world);
     };
-    auto spawn = [&](ULiberaSpawnableAsset* asset, TArray<FString> tags) -> ULiberaSpawnableComponent*
+    auto spawn = [&](ULiberaSpawnableAsset* asset, TArray<FString> tags) -> ULiberaEffectComponent*
     {
         auto* actor = world->SpawnActor<AActor>();
         auto* root = NewObject<USceneComponent>(actor);
         actor->SetRootComponent(root);
         root->RegisterComponent();
-        auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
+        auto* effect = NewObject<ULiberaEffectComponent>(actor);
         effect->bAutoPlay = false;
         effect->Package = asset;
         effect->GameTags = MoveTemp(tags);
@@ -74,14 +73,14 @@ bool FLiberaGameTagTest::RunTest(const FString&)
     auto* plain = spawn(fountain, {});
     auto* listener = spawn(gameio, {TEXT("Battle")});
     if (!enemy || !field || !plain || !listener) return false;
-    TArray<ULiberaSpawnableComponent*> all{enemy, field, plain, listener};
+    TArray<ULiberaEffectComponent*> all{enemy, field, plain, listener};
     auto frames = [&](int32 count, double realDelta = 1.0 / 60)
     {
         for (auto index = 0; index < count; ++index)
         {
             world->DeltaRealTimeSeconds = realDelta;
             for (auto* effect : all)
-                if (effect->GetGameTagHost())
+                if (effect->GetPlay()->GetGameTagHost())
                 {
                     const auto dilation = effect->GetOwner()->CustomTimeDilation;
                     effect->TickComponent(dilation / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
@@ -89,9 +88,9 @@ bool FLiberaGameTagTest::RunTest(const FString&)
             FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
         }
     };
-    auto timeOf = [](ULiberaSpawnableComponent* effect)
+    auto timeOf = [](ULiberaEffectComponent* effect)
     {
-        auto* host = effect->GetGameTagHost();
+        auto* host = effect->GetPlay()->GetGameTagHost();
         return host ? host->timeSnapshot().effectTime : -1.0;
     };
     frames(5);
@@ -102,7 +101,7 @@ bool FLiberaGameTagTest::RunTest(const FString&)
     auto mark = timeOf(enemy);
     frames(5);
     TestTrue(TEXT("Hide(Battle) hides the enemy, not the field"),
-        enemy->GetGameTagHost()->displayHidden() && !field->GetGameTagHost()->displayHidden());
+        enemy->GetPlay()->GetGameTagHost()->displayHidden() && !field->GetPlay()->GetGameTagHost()->displayHidden());
     TestTrue(TEXT("A hidden effect's time goes on"), timeOf(enemy) > mark);
 
     TestEqual(TEXT("HideAndFreeze(Battle.Enemy)"),
@@ -119,21 +118,22 @@ bool FLiberaGameTagTest::RunTest(const FString&)
     TestEqual(TEXT("Show(Battle)"), ULiberaGameTagsLibrary::ShowEffectsByGameTags(world, battle, false, none), 2);
     mark = timeOf(enemy);
     frames(5);
-    TestTrue(TEXT("Show(Battle) shows and thaws the enemy"), !enemy->GetGameTagHost()->displayHidden() && timeOf(enemy) > mark);
+    TestTrue(TEXT("Show(Battle) shows and thaws the enemy"), !enemy->GetPlay()->GetGameTagHost()->displayHidden() && timeOf(enemy) > mark);
 
     auto stopped = ULiberaGameTagsLibrary::StopEffectsByGameTags(world, battle, TEXT("trigger"), false, none);
     TestTrue(*FString::Printf(TEXT("Stop(Battle, trigger): %d matched, %d signalled, %d killed"), stopped.Matched,
                  stopped.Signalled, stopped.Killed),
         stopped.Matched == 2 && stopped.Signalled == 1 && stopped.Killed == 1);
-    TestTrue(TEXT("The effect without a trigger Signal is released at once"), !enemy->bIsPlaying && !enemy->GetGameTagHost());
-    TestTrue(TEXT("The listening effect is signalled, not killed"), listener->GetGameTagHost() != nullptr);
+    TestTrue(TEXT("The effect without a trigger Signal is released at once"), !enemy->IsPlaying() && !enemy->GetPlay()->GetGameTagHost());
+    TestTrue(TEXT("The listening effect is signalled, not killed"), listener->GetPlay()->GetGameTagHost() != nullptr);
     stopped = ULiberaGameTagsLibrary::StopEffectsByGameTags(world, battle, TEXT("trigger"), false, none);
     TestTrue(TEXT("A repeated Stop does nothing"), stopped.Signalled == 0 && stopped.Killed == 0);
     ULiberaGameTagsLibrary::StopEffectsByGameTags(world, battle, FString(), false, none);
-    TestTrue(TEXT("An empty Signal name stops at once"), listener->GetGameTagHost() == nullptr);
+    TestTrue(TEXT("An empty Signal name stops at once"), listener->GetPlay()->GetGameTagHost() == nullptr);
 
     // Time source: the game delta is 0 (paused or dilated to 0); Use Real Time advances by the real delta.
-    field->bUseRealTime = true;
+    field->bUseRealTime = true; // counts from the next start
+    TestEqual(TEXT("Start with Use Real Time"), field->Restart(), ELiberaRuntimeResult::Ok);
     field->GetOwner()->CustomTimeDilation = 0;
     plain->GetOwner()->CustomTimeDilation = 0;
     frames(1);
@@ -200,13 +200,13 @@ bool FLiberaGameTagTest::RunTest(const FString&)
         for (const auto& primitive : primitives) count += primitive.Visibility.StartsWith(TEXT("off")) == off ? 1 : 0;
         return count;
     };
-    const auto pausedTime = paused->TimeSeconds;
+    const auto pausedTime = paused->GetEffectTime();
     TestTrue(TEXT("A paused effect is still drawn"), draws(false) > 0 && draws(true) == 0);
     TestEqual(TEXT("Hide matches a paused effect"), ULiberaGameTagsLibrary::HideEffectsByGameTags(world, cutscene, false, none), 1);
     TestTrue(TEXT("Hide hides a paused effect now"), paused->GetNativeHostForFields()->displayHidden() && draws(false) == 0);
     TestEqual(TEXT("Show matches a paused effect"), ULiberaGameTagsLibrary::ShowEffectsByGameTags(world, cutscene, false, none), 1);
     TestTrue(TEXT("Show draws a paused effect now"), !paused->GetNativeHostForFields()->displayHidden() && draws(false) > 0);
-    TestTrue(TEXT("It stays paused"), !paused->bIsPlaying && paused->TimeSeconds == pausedTime);
+    TestTrue(TEXT("It stays paused"), paused->IsPaused() && paused->GetEffectTime() == pausedTime);
     stopped = ULiberaGameTagsLibrary::StopEffectsByGameTags(world, cutscene, FString(), false, none);
     TestTrue(TEXT("Stop stops a paused effect"), stopped.Matched == 1 && stopped.Killed == 1 && !paused->GetNativeHostForFields());
     paused->Stop();
@@ -263,13 +263,13 @@ bool FLiberaGamePauseTest::RunTest(const FString&)
     world->InitializeActorsForPlay(FURL());
     world->GetWorldSettings()->NotifyBeginPlay();
     TestTrue(TEXT("The isolated world has begun play"), world->HasBegunPlay());
-    auto spawn = [&](bool realTime) -> ULiberaSpawnableComponent*
+    auto spawn = [&](bool realTime) -> ULiberaEffectComponent*
     {
         auto* actor = world->SpawnActor<AActor>();
         auto* root = NewObject<USceneComponent>(actor);
         actor->SetRootComponent(root);
         root->RegisterComponent();
-        auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
+        auto* effect = NewObject<ULiberaEffectComponent>(actor);
         effect->bAutoPlay = false;
         effect->bUseRealTime = realTime;
         effect->Package = asset;
@@ -280,9 +280,9 @@ bool FLiberaGamePauseTest::RunTest(const FString&)
     auto* ordinary = spawn(false);
     auto* realTime = spawn(true);
     if (!ordinary || !realTime) return false;
-    auto timeOf = [](ULiberaSpawnableComponent* effect)
+    auto timeOf = [](ULiberaEffectComponent* effect)
     {
-        auto* host = effect->GetGameTagHost();
+        auto* host = effect->GetPlay()->GetGameTagHost();
         return host ? host->timeSnapshot().effectTime : -1.0;
     };
     auto frames = [&](int32 count)
@@ -307,7 +307,7 @@ bool FLiberaGamePauseTest::RunTest(const FString&)
     const auto realMark = timeOf(realTime);
     frames(10);
     TestEqual(TEXT("Paused: the ordinary effect stands still"), timeOf(ordinary), ordinaryMark);
-    TestTrue(TEXT("Paused: it is still drawn"), ordinary->GetRenderObjectCount() > 0 && !ordinary->GetGameTagHost()->displayHidden());
+    TestTrue(TEXT("Paused: it is still drawn"), ordinary->GetRenderObjectCount() > 0 && !ordinary->GetPlay()->GetGameTagHost()->displayHidden());
     TestTrue(*FString::Printf(TEXT("Paused: Use Real Time keeps advancing (%f -> %f)"), realMark, timeOf(realTime)), timeOf(realTime) > realMark);
 
     world->GetWorldSettings()->SetPauserPlayerState(nullptr);

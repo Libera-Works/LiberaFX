@@ -22,7 +22,7 @@
 #include "Gpu/LiberaGpuEffectRuntime.h"
 #include "HAL/PlatformTime.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "Materials/Material.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
@@ -73,7 +73,7 @@ bool FLiberaGpuChildrenTest::RunTest(const FString&)
         auto* world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
         if (!TestNotNull(TEXT("Isolated game world"), world)) return false;
         GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
-        ULiberaSpawnableComponent* effect = nullptr;
+        ULiberaEffectComponent* effect = nullptr;
         ON_SCOPE_EXIT
         {
             if (effect) effect->Stop();
@@ -87,7 +87,7 @@ bool FLiberaGpuChildrenTest::RunTest(const FString&)
         root->RegisterComponent();
         auto* camera = NewObject<UCameraComponent>(actor);
         camera->RegisterComponent();
-        effect = NewObject<ULiberaSpawnableComponent>(actor);
+        effect = NewObject<ULiberaEffectComponent>(actor);
         effect->bAutoPlay = false;
         effect->Package = package;
         effect->EffectCameraOverride = camera;
@@ -111,7 +111,6 @@ bool FLiberaGpuChildrenTest::RunTest(const FString&)
                 const auto start = FPlatformTime::Seconds();
                 effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
                 FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
-                effect->UpdateOwnerPresentation();
                 if (view)
                 {
                     ++GFrameCounter;
@@ -271,7 +270,7 @@ bool FLiberaGpuChildrenBatchedTest::RunTest(const FString&)
         auto* world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
         if (!TestNotNull(TEXT("Isolated game world"), world)) return false;
         GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
-        ULiberaSpawnableComponent* effect = nullptr;
+        ULiberaEffectComponent* effect = nullptr;
         ON_SCOPE_EXIT
         {
             if (effect) effect->Stop();
@@ -285,7 +284,7 @@ bool FLiberaGpuChildrenBatchedTest::RunTest(const FString&)
         root->RegisterComponent();
         auto* camera = NewObject<UCameraComponent>(actor);
         camera->RegisterComponent();
-        effect = NewObject<ULiberaSpawnableComponent>(actor);
+        effect = NewObject<ULiberaEffectComponent>(actor);
         effect->bAutoPlay = false;
         effect->Package = package;
         effect->EffectCameraOverride = camera;
@@ -301,7 +300,6 @@ bool FLiberaGpuChildrenBatchedTest::RunTest(const FString&)
                 world->TimeSeconds += 1.0 / 60;
                 effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
                 FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
-                effect->UpdateOwnerPresentation();
                 LiberaTestFrame::End();
             }
         };
@@ -405,7 +403,7 @@ bool FLiberaGpuChildrenReleaseTest::RunTest(const FString&)
         LiberaTestWorld::Destroy(world);
         GEngine->DestroyWorldContext(world);
     };
-    auto effects = TArray<ULiberaSpawnableComponent*>{};
+    auto effects = TArray<ULiberaEffectComponent*>{};
     for (auto index = 0; index < 8; ++index)
     {
         auto* package = NewObject<ULiberaSpawnableAsset>();
@@ -417,7 +415,7 @@ bool FLiberaGpuChildrenReleaseTest::RunTest(const FString&)
         root->SetWorldLocation(FVector(index * 2000.0, 0, 0));
         auto* camera = NewObject<UCameraComponent>(actor);
         camera->RegisterComponent();
-        auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
+        auto* effect = NewObject<ULiberaEffectComponent>(actor);
         effect->bAutoPlay = false;
         effect->Package = package;
         effect->EffectCameraOverride = camera;
@@ -436,7 +434,6 @@ bool FLiberaGpuChildrenReleaseTest::RunTest(const FString&)
         world->TimeSeconds += 1.0 / 60;
         for (auto* effect : effects) effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
-        for (auto* effect : effects) effect->UpdateOwnerPresentation();
         LiberaTestFrame::End();
     }
     const auto playing = LiberaGpuReadDispatchCounts().LiveParticleResources;

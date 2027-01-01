@@ -11,7 +11,7 @@
 #include "GameFramework/Actor.h"
 #include "HAL/Event.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestWorld.h"
 #include "Misc/AutomationTest.h"
@@ -33,7 +33,7 @@ struct FScene
 {
     UWorld* World = nullptr;
     AActor* Actor = nullptr;
-    ULiberaSpawnableComponent* Effect = nullptr;
+    ULiberaEffectComponent* Effect = nullptr;
     TArray<ASceneCapture2D*> Captures;
     const FVector Origin = FVector(200, 100, 50), Eye = Origin - FVector(800, 0, 0);
     double Step = 1.0 / 60;
@@ -64,7 +64,6 @@ struct FScene
             World->TimeSeconds += Step;
             World->RealTimeSeconds += 1.0 / 60; // goes on in a pause; while it stands still, the renderer ignores its occlusion results
             Effect->TickComponent(static_cast<float>(Step), LEVELTICK_All, &Effect->PrimaryComponentTick);
-            Effect->UpdateOwnerPresentation();
             FWorldDelegates::OnWorldPostActorTick.Broadcast(World, LEVELTICK_All, static_cast<float>(Step));
             World->SendAllEndOfFrameUpdates();
             if (render)
@@ -86,7 +85,7 @@ struct FScene
     FCounts Counts() const
     {
         auto value = FCounts{};
-        Effect->GetDrawVisibility(value.Built, value.Skipped, value.Skipping);
+        Effect->GetPlay()->GetDrawVisibility(value.Built, value.Skipped, value.Skipping);
         return value;
     }
 
@@ -162,7 +161,7 @@ bool FLiberaVisibilityLateRenderTest::RunTest(const FString&)
     scene.Actor->SetRootComponent(root);
     root->RegisterComponent();
     scene.Actor->SetActorLocation(scene.Origin);
-    auto* effect = scene.Effect = NewObject<ULiberaSpawnableComponent>(scene.Actor);
+    auto* effect = scene.Effect = NewObject<ULiberaEffectComponent>(scene.Actor);
     effect->bAutoPlay = false;
     effect->Package = package;
     scene.Actor->AddInstanceComponent(effect);

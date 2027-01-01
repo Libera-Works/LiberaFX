@@ -7,7 +7,6 @@
 #include "GameFramework/WorldSettings.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestWorld.h"
 #include "Misc/AutomationTest.h"
@@ -124,7 +123,7 @@ bool FLiberaQueueAfterRestartTest::RunTest(const FString&)
     actor->SetRootComponent(effect);
     effect->RegisterComponent();
     TestEqual(TEXT("The pool of one host is prepared"), effect->Prewarm(), ELiberaRuntimeResult::Ok);
-    const auto* playback = actor->FindComponentByClass<ULiberaSpawnableComponent>();
+    const auto* playback = actor->FindComponentByClass<ULiberaEffectComponent>();
     constexpr auto kLbDelta = 0.02f;
     constexpr auto kLbPlays = 16; // the pool grows by a host or two on another thread, so the same host may come a few plays later
     auto again = 0;
@@ -135,9 +134,9 @@ bool FLiberaQueueAfterRestartTest::RunTest(const FString&)
         effect->Stop();
         if (!TestEqual(name(TEXT("starts")), effect->Restart(), ELiberaRuntimeResult::Ok)) break;
         TestTrue(name(TEXT("plays a host of the pool")), effect->UsesPreparedStorage());
-        again += asked.Contains(playback->RenderHost());
+        again += asked.Contains(playback->GetPlay()->RenderHost());
         effect->TickComponent(kLbDelta, LEVELTICK_All, nullptr);
-        asked.Add(playback->RenderHost());
+        asked.Add(playback->GetPlay()->RenderHost());
         TestEqual(name(TEXT("its first frame waits for the world")), static_cast<double>(effect->GetEffectTime()), 0.0);
     }
     AddInfo(FString::Printf(TEXT("%d plays had the host of a stopped play that had asked for the same frame"), again));

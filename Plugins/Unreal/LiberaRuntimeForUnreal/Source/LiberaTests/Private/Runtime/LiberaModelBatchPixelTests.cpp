@@ -12,7 +12,7 @@
 #include "GameFramework/Actor.h"
 #include "HAL/IConsoleManager.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "LiberaTestCapture.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestWorld.h"
@@ -120,7 +120,7 @@ bool Run(FAutomationTestBase& test, const FString& root, const FCase& item)
     cameraActor->SetRootComponent(camera);
     camera->RegisterComponent();
     const float dilations[kLbEffects]{1, 0.25f, 2, 0.5f, 1.5f, 1, 0.75f, 1.25f};
-    TArray<ULiberaSpawnableComponent*> effects;
+    TArray<ULiberaEffectComponent*> effects;
     for (auto index = 0; index < kLbEffects; ++index)
     {
         auto* actor = world->SpawnActor<AActor>();
@@ -133,7 +133,7 @@ bool Run(FAutomationTestBase& test, const FString& root, const FCase& item)
         actor->SetActorRotation(FRotator(15.0 * index, 35.0 * index, 0));
         actor->SetActorScale3D(FVector(0.6 + 0.1 * index));
         actor->CustomTimeDilation = dilations[index];
-        auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
+        auto* effect = NewObject<ULiberaEffectComponent>(actor);
         effect->bAutoPlay = false;
         effect->Package = package;
         effect->EffectCameraOverride = camera;
@@ -170,7 +170,6 @@ bool Run(FAutomationTestBase& test, const FString& root, const FCase& item)
             for (auto* effect : effects)
             {
                 effect->TickComponent(frozen ? 0.0f : effect->GetOwner()->CustomTimeDilation / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
-                effect->UpdateOwnerPresentation();
             }
             FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, frozen ? 0.0f : 1.0f / 60);
             world->SendAllEndOfFrameUpdates();

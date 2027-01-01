@@ -65,13 +65,13 @@ UMaterial* NewMaterial(EBlendMode blend)
 }
 
 // An effect on an actor of its own that does not play yet.
-ULiberaSpawnableComponent* NewEffect(UWorld& world)
+ULiberaEffectComponent* NewEffect(UWorld& world)
 {
     auto* actor = world.SpawnActor<AActor>();
     auto* root = NewObject<USceneComponent>(actor);
     actor->SetRootComponent(root);
     root->RegisterComponent();
-    auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
+    auto* effect = NewObject<ULiberaEffectComponent>(actor);
     effect->bAutoPlay = false;
     actor->AddInstanceComponent(effect);
     return effect;
@@ -116,7 +116,7 @@ bool FLiberaCompilingMaterialTest::RunTest(const FString&)
     auto* root = NewObject<USceneComponent>(actor);
     actor->SetRootComponent(root);
     root->RegisterComponent();
-    auto* owner = NewObject<ULiberaSpawnableComponent>(actor);
+    auto* owner = NewObject<ULiberaEffectComponent>(actor);
     owner->bAutoPlay = false;
     actor->AddInstanceComponent(owner);
     owner->RegisterComponent();
@@ -139,7 +139,7 @@ bool FLiberaCompilingMaterialTest::RunTest(const FString&)
         if (index < 3)
         {
             item.Instanced = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
-            created = item.Instanced->CreateWithInstances(*owner, cube, materials, {place}, {FLinearColor::White}, FTransform::Identity);
+            created = item.Instanced->CreateWithInstances(*owner->GetPlay(), cube, materials, {place}, {FLinearColor::White}, FTransform::Identity);
         }
         else
         {
@@ -147,7 +147,7 @@ bool FLiberaCompilingMaterialTest::RunTest(const FString&)
                 item.Vertices.Emplace(corner, FVector3f(1, 0, 0), FVector3f(0, -1, 0), FVector2f::ZeroVector, FColor::White);
             item.Indices = {0, 1, 2, 0, 2, 3};
             item.Ribbon = MakeUnique<FLiberaNativeRibbonPrimitive>();
-            created = item.Ribbon->Create(*owner, material, place) &&
+            created = item.Ribbon->Create(*owner->GetPlay(), material, place) &&
                 item.Ribbon->SetGeometry(item.Vertices, item.Indices, item.Upload, place);
         }
         if (!TestTrue(*FString::Printf(TEXT("%s: registered"), item.Name), created)) return false;
@@ -342,8 +342,8 @@ bool FLiberaMaterialsOnDemandTest::RunTest(const FString&)
         auto upload = FRenderCommandFence{};
         ON_SCOPE_EXIT { upload.Wait(); };
         if (!TestTrue(name + TEXT(": registered"), surface
-                ? ribbon.Create(*owner, material.Get(), FTransform::Identity) && ribbon.SetGeometry(vertices, indices, upload, FTransform::Identity)
-                : primitive.CreateWithInstances(*owner, cube, materials, {FTransform::Identity}, {FLinearColor::White}, FTransform::Identity)) ||
+                ? ribbon.Create(*owner->GetPlay(), material.Get(), FTransform::Identity) && ribbon.SetGeometry(vertices, indices, upload, FTransform::Identity)
+                : primitive.CreateWithInstances(*owner->GetPlay(), cube, materials, {FTransform::Identity}, {FLinearColor::White}, FTransform::Identity)) ||
             !TestTrue(name + TEXT(": the first picture"), count(lit, strange))) return false;
         const auto middle = [&] { return pixels[128 * 256 + 128].ToString(); };
         TestTrue(*FString::Printf(TEXT("%s: %d pixels in the first picture, the middle %s"), *name, lit, *middle()), lit == 0);
@@ -491,7 +491,6 @@ bool FLiberaMaterialsOnDemandTest::RunTest(const FString&)
         const auto step = [&](float seconds)
         {
             effect->TickComponent(seconds, LEVELTICK_All, &effect->PrimaryComponentTick);
-            effect->UpdateOwnerPresentation();
             FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, seconds); // the sprites of a world are drawn together
         };
         for (auto frame = 0; frame < 100; ++frame) step(1.0f / 60); // a particle a second: the first one is there

@@ -8,7 +8,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "LiberaTestFrame.h"
 #include "LiberaTestWorld.h"
 #include "Misc/AutomationTest.h"
@@ -82,7 +82,7 @@ bool FLiberaPerViewBenchmark::RunTest(const FString&)
             auto* world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
             if (!TestNotNull(TEXT("Isolated game world"), world)) return false;
             GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
-            TArray<ULiberaSpawnableComponent*> effects;
+            TArray<ULiberaEffectComponent*> effects;
             ON_SCOPE_EXIT
             {
                 for (auto* effect : effects) effect->Stop();
@@ -115,7 +115,7 @@ bool FLiberaPerViewBenchmark::RunTest(const FString&)
                 actor->SetRootComponent(root);
                 root->RegisterComponent();
                 actor->SetActorLocation(FVector((index % 8 - 3.5) * 150, (index / 8 - 3.5) * 150, 0));
-                auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
+                auto* effect = NewObject<ULiberaEffectComponent>(actor);
                 effect->bAutoPlay = false;
                 effect->Package = package;
                 effect->EffectCameraOverride = lens;
@@ -134,7 +134,6 @@ bool FLiberaPerViewBenchmark::RunTest(const FString&)
                 for (auto* effect : effects)
                 {
                     effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
-                    effect->UpdateOwnerPresentation();
                 }
                 FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
                 world->SendAllEndOfFrameUpdates();

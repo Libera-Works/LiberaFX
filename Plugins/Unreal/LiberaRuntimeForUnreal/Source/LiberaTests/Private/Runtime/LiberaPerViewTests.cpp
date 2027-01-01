@@ -10,7 +10,7 @@
 #include "GameFramework/Actor.h"
 #include "HAL/IConsoleManager.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "LiberaOwnMaterials.h"
 #include "LiberaTestCapture.h"
 #include "LiberaTestFrame.h"
@@ -92,7 +92,7 @@ bool FLiberaPerViewTest::RunTest(const FString&)
     auto* world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
     if (!TestNotNull(TEXT("Isolated game world"), world)) return false;
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
-    ULiberaSpawnableComponent* effect = nullptr;
+    ULiberaEffectComponent* effect = nullptr;
     ON_SCOPE_EXIT
     {
         gpuPath->Set(previousPath, ECVF_SetByCode);
@@ -144,7 +144,6 @@ bool FLiberaPerViewTest::RunTest(const FString&)
     {
         ++GFrameCounter;
         effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
-        effect->UpdateOwnerPresentation();
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
         world->SendAllEndOfFrameUpdates();
         for (auto index = from; index < from + count; ++index) views[index]->CaptureScene();
@@ -216,7 +215,7 @@ bool FLiberaPerViewTest::RunTest(const FString&)
             for (auto* view : views) view->CaptureSource = item.bModel && !item.bUnlit ? ESceneCaptureSource::SCS_BaseColor : ESceneCaptureSource::SCS_FinalColorHDR;
             place(views[0], 1);
             place(views[1], -1);
-            effect = NewObject<ULiberaSpawnableComponent>(actor);
+            effect = NewObject<ULiberaEffectComponent>(actor);
             effect->bAutoPlay = false;
             effect->Package = package;
             if (item.bWired) effect->AssetBindings.Add({TEXT("builtin:unlit-color"), unlitColor()});
@@ -227,7 +226,7 @@ bool FLiberaPerViewTest::RunTest(const FString&)
             FSeen first[2], swapped[2], paused[2];
             look(item.Frames, name, first);
             if (item.bWired)
-                TestEqual(*(name + TEXT(": two views, one material")), LiberaOwnMaterials::Count(*effect), 1);
+                TestEqual(*(name + TEXT(": two views, one material")), LiberaOwnMaterials::Count(*effect->GetPlay()), 1);
             // The cameras change places: each view follows its own camera.
             place(views[0], -1);
             place(views[1], 1);
@@ -271,11 +270,11 @@ bool FLiberaPerViewTest::RunTest(const FString&)
             !TestEqual(TEXT("Accept per-view-camera-box.lfxp"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok))
             return false;
         for (auto* view : views) view->CaptureSource = ESceneCaptureSource::SCS_FinalColorHDR;
-        effect = NewObject<ULiberaSpawnableComponent>(actor);
+        effect = NewObject<ULiberaEffectComponent>(actor);
         effect->bAutoPlay = false;
         effect->Package = package;
         effect->EffectCameraOverride = scopeCamera;
-        const auto cube = effect->EffectToHostMatrix().TransformPosition(FVector(1, 2, 3));
+        const auto cube = effect->GetPlay()->EffectToHostMatrix().TransformPosition(FVector(1, 2, 3));
         const auto from = FVector(400, 300, 0);
         actor->SetActorLocation(cube + from * 20);
         scopeCamera->SetWorldLocation(actor->GetActorLocation() + FVector(0, 0, 200));
@@ -305,7 +304,7 @@ bool FLiberaPerViewTest::RunTest(const FString&)
                 FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, fixture))) ||
             !TestEqual(*FString::Printf(TEXT("Accept %s"), fixture), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok))
             return false;
-        effect = NewObject<ULiberaSpawnableComponent>(actor);
+        effect = NewObject<ULiberaEffectComponent>(actor);
         effect->bAutoPlay = false;
         effect->Package = package;
         effect->EffectCameraOverride = scopeCamera;

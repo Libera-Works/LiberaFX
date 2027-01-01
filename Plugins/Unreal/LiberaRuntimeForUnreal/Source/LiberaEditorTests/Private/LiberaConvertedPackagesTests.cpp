@@ -3,7 +3,7 @@
 #include "Components/SceneCaptureComponent2D.h"
 #include "LiberaScopeTestScene.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "LiberaSpawnableFactory.h"
 #include "LiberaTestSkip.h"
 #include "Misc/AutomationTest.h"

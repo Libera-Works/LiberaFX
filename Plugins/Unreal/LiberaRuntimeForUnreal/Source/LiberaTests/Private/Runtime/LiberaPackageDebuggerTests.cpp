@@ -1,5 +1,5 @@
 #if WITH_DEV_AUTOMATION_TESTS && PLATFORM_WINDOWS
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "Components/LiberaHostAccess.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaTestDebugger.h"
@@ -63,40 +63,41 @@ bool FLiberaPackageDebuggerWorkerTest::RunTest(const FString&)
     if (!TestNotNull(TEXT("Debugger test owner"), actor)) return false;
     auto* asset = NewObject<ULiberaSpawnableAsset>(actor);
     if (!TestEqual(TEXT("Load package asset"), asset->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
-    auto* component = NewObject<ULiberaSpawnableComponent>(actor);
+    auto* component = NewObject<ULiberaEffectComponent>(actor);
     component->bAutoPlay = false;
     component->Package = asset;
     actor->AddInstanceComponent(component);
     component->RegisterComponent();
+    const auto* play = component->GetPlay(); // also asked after the component is destroyed
     const auto refused = [&](const TCHAR* when, ELiberaRuntimeResult why) // every way to the host gives the same answer
     {
         auto value = FVector4{};
         auto width = int32{};
         auto count = uint32{};
-        for (const auto& host : {component->AccessHost(), component->AccessHost(id(0), 1)})
+        for (const auto& host : {play->AccessHost(), play->AccessHost(id(0), 1)})
             TestTrue(FString::Printf(TEXT("%s: no access to the host"), when), !host && host.Result == why);
         TestEqual(FString::Printf(TEXT("%s: a value of the effect"), when), component->ReadRootValue(id(16), value, width), why);
         TestEqual(FString::Printf(TEXT("%s: a value of the child"), when), component->ReadChildValue(id(0), 1, id(16), value, width), why);
-        TestEqual(FString::Printf(TEXT("%s: the particles"), when), component->ReadCpuParticleCount(id(16), count), why);
+        TestEqual(FString::Printf(TEXT("%s: the particles"), when), play->ReadCpuParticleCount(id(16), count), why);
         TestEqual(FString::Printf(TEXT("%s: the interpolation"), when), component->SetRenderInterpolation(true), why);
-        TestEqual(FString::Printf(TEXT("%s: the blend"), when), component->ReadRenderBlend(), -1.0f);
+        TestEqual(FString::Printf(TEXT("%s: the blend"), when), play->ReadRenderBlend(), -1.0f);
     };
     refused(TEXT("Before Play"), ELiberaRuntimeResult::NotReady);
     if (!TestEqual(TEXT("OnStart creates the only child"), component->Play(), ELiberaRuntimeResult::Ok)) return false;
     constexpr auto firstChild = int64{1}; // This fixture starts one child in a new host.
     {
-        const auto effect = component->AccessHost(), child = component->AccessHost(id(0), firstChild);
+        const auto effect = play->AccessHost(), child = play->AccessHost(id(0), firstChild);
         TestTrue(TEXT("The effect and its child have one host"), effect && effect.Host == child.Host && !effect.Container() && child.Container());
-        TestEqual(TEXT("A group without an instance is refused"), component->AccessHost(id(0), 0).Result, ELiberaRuntimeResult::InvalidArgument);
-        TestEqual(TEXT("An instance without a group is refused"), component->AccessHost(FGuid(), firstChild).Result, ELiberaRuntimeResult::InvalidArgument);
+        TestEqual(TEXT("A group without an instance is refused"), play->AccessHost(id(0), 0).Result, ELiberaRuntimeResult::InvalidArgument);
+        TestEqual(TEXT("An instance without a group is refused"), play->AccessHost(FGuid(), firstChild).Result, ELiberaRuntimeResult::InvalidArgument);
         auto value = FVector4{};
         auto width = int32{};
         TestEqual(TEXT("A child that does not live has no values"), component->ReadChildValue(id(0), 99, id(16), value, width), ELiberaRuntimeResult::InvalidHandle);
     }
-    auto generation = component->GetDebuggerGeneration();
+    auto generation = component->GetPackageDebuggerGeneration();
     controller.Restart();
     if (!TestEqual(TEXT("Attach exact child on game thread"),
-            component->AttachExecutionDebugger(generation, id(0), firstChild, controller.Invitation), ELiberaRuntimeResult::Ok) ||
+            component->AttachPackageDebugger(generation, id(0), firstChild, controller.Invitation), ELiberaRuntimeResult::Ok) ||
         !TestTrue(TEXT("Connect and report scope"), controller.Connect() && exchange(1) && frame[5] == 0 &&
             decode(2424) == static_cast<uint64>(generation) && decode(2432) == firstChild &&
             FMemory::Memcmp(frame.data() + 2440, ids.GetData(), 16) == 0) ||

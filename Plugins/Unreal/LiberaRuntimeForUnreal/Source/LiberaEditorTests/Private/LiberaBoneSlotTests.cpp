@@ -9,7 +9,6 @@
 #include "GameFramework/Actor.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -136,11 +135,11 @@ bool FLiberaBoneSlotTest::RunTest(const FString &)
     const auto follows = [&](const FBoneSlotCharacter &character, int32 point, const TCHAR *socket, const TCHAR *what,
                              const FVector &added = FVector::ZeroVector)
     {
-        auto *playback = character.Actor->FindComponentByClass<ULiberaSpawnableComponent>();
+        auto *playback = character.Actor->FindComponentByClass<ULiberaEffectComponent>();
         liberafx::CpuParticleSnapshot snapshots[16];
         SIZE_T count = 0;
         if (!TestNotNull(TEXT("Playback"), playback) ||
-            !TestEqual(TEXT("Read CPU particles"), playback->ReadCpuParticleBatch(FGuid(), 0, system, 0, snapshots, nullptr, UE_ARRAY_COUNT(snapshots), count),
+            !TestEqual(TEXT("Read CPU particles"), playback->GetPlay()->ReadCpuParticleBatch(FGuid(), 0, system, 0, snapshots, nullptr, UE_ARRAY_COUNT(snapshots), count),
                        ELiberaRuntimeResult::Ok))
             return;
         for (SIZE_T index = 0; index < count; ++index)

@@ -18,7 +18,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestWorld.h"
 #include "Materials/Material.h"
@@ -121,7 +121,6 @@ public:
         for (auto* effect : Effects)
         {
             effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
-            effect->UpdateOwnerPresentation();
         }
         FWorldDelegates::OnWorldPostActorTick.Broadcast(World, LEVELTICK_All, 1.0f / 60);
         World->SendAllEndOfFrameUpdates();
@@ -208,7 +207,7 @@ private:
         actor->SetRootComponent(root);
         root->RegisterComponent();
         actor->SetActorLocation(FVector((index / side) * 150.0, (index % side - side / 2.0) * 150.0, 0));
-        auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
+        auto* effect = NewObject<ULiberaEffectComponent>(actor);
         effect->bAutoPlay = false;
         effect->Package = Package.Get();
         effect->EffectCameraOverride = Camera;
@@ -242,7 +241,7 @@ private:
     UWorld* World = nullptr;
     UCameraComponent* Camera = nullptr;
     USceneCaptureComponent2D* View = nullptr;
-    TArray<ULiberaSpawnableComponent*> Effects;
+    TArray<ULiberaEffectComponent*> Effects;
     TStrongObjectPtr<ULiberaSpawnableAsset> Package;
     TStrongObjectPtr<UMaterial> Shown;
 };

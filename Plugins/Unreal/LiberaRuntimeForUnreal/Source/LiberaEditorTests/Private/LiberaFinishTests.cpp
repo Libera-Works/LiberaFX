@@ -12,7 +12,7 @@
 #include "LiberaGpuEffectRuntime.h"
 #include "LiberaGpuVerification.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestWorld.h"
 #include "Misc/AutomationTest.h"
@@ -53,7 +53,7 @@ struct FScene
     UTextureRenderTarget2D* Target = nullptr;
     UCameraComponent* Camera = nullptr;
     AActor* Actor = nullptr;
-    ULiberaSpawnableComponent* Effect = nullptr;
+    ULiberaEffectComponent* Effect = nullptr;
     ULiberaFinishTestListener* Listener = nullptr;
 
     bool Load(const TCHAR* name, bool automatic = false)
@@ -68,7 +68,7 @@ struct FScene
         auto* root = NewObject<USceneComponent>(Actor);
         Actor->SetRootComponent(root);
         root->RegisterComponent();
-        Effect = NewObject<ULiberaSpawnableComponent>(Actor);
+        Effect = NewObject<ULiberaEffectComponent>(Actor);
         Effect->bAutoPlay = false;
         Effect->Package = package;
         Effect->EffectCameraOverride = Camera;
@@ -91,7 +91,6 @@ struct FScene
         {
             World->TimeSeconds += 1.0 / 60;
             Effect->TickComponent(1.0f / 60, LEVELTICK_All, &Effect->PrimaryComponentTick);
-            Effect->UpdateOwnerPresentation();
             FWorldDelegates::OnWorldPostActorTick.Broadcast(World, LEVELTICK_All, 1.0f / 60);
             World->SendAllEndOfFrameUpdates();
             View->CaptureScene(); // every frame is drawn, as in a game: what no view sees is not brought up to date
@@ -158,12 +157,12 @@ struct FScene
         auto count = uint32{};
         if (cpu)
         {
-            Effect->ReadCpuParticleCount(Ids[TEXT("finish.cpu")], count);
+            Effect->GetPlay()->ReadCpuParticleCount(Ids[TEXT("finish.cpu")], count);
             for (auto index = 0u; index < count; ++index)
             {
                 uint64 particle = 0;
                 double x, y, z, r, g, b, a, sx, sy;
-                if (Effect->ReadCpuParticleAt(Ids[TEXT("finish.cpu")], index, particle, x, y, z, r, g, b, a, sx, sy) == ELiberaRuntimeResult::Ok)
+                if (Effect->GetPlay()->ReadCpuParticleAt(Ids[TEXT("finish.cpu")], index, particle, x, y, z, r, g, b, a, sx, sy) == ELiberaRuntimeResult::Ok)
                     worst = FMath::Max(worst, FVector::Dist(FVector(x, y, z), FVector(-kLbSide, 0, 0) + offset));
             }
         }
@@ -212,7 +211,7 @@ static void ValuesAndFade(FScene& scene)
     const auto bright = scene.Brightness();
     test.TestEqual(TEXT("Finish"), scene.Effect->Finish(), ELiberaRuntimeResult::Ok);
     scene.Step(30);
-    test.TestTrue(TEXT("Finish waits for the GPU particles"), scene.Effect->bIsPlaying && scene.Effect->GetState() != ELiberaEffectState::Finished);
+    test.TestTrue(TEXT("Finish waits for the GPU particles"), scene.Effect->GetPlay()->bIsPlaying && scene.Effect->GetState() != ELiberaEffectState::Finished);
     scene.Particles(true, 0.5, 0.25, TEXT("0.5 s after Finish"));
     test.TestEqual(TEXT("A second Finish with a time"), scene.Effect->Finish(1), ELiberaRuntimeResult::Ok);
     scene.Step(12);
@@ -344,7 +343,7 @@ static void Rockets(FScene& scene)
         {
             scene.Step();
             auto now = uint32{};
-            if (scene.Effect->GetState() != ELiberaEffectState::Finished && scene.Effect->ReadCpuParticleCount(scene.Ids[TEXT("finish-cpu-rockets.sparks")], now) == ELiberaRuntimeResult::Ok)
+            if (scene.Effect->GetState() != ELiberaEffectState::Finished && scene.Effect->GetPlay()->ReadCpuParticleCount(scene.Ids[TEXT("finish-cpu-rockets.sparks")], now) == ELiberaRuntimeResult::Ok)
                 sparks = FMath::Max(sparks, now);
         }
         test.TestTrue(*FString::Printf(TEXT("CPU rockets burst, and not after Finish: Finish called %d, %u sparks"), finishing, sparks),
@@ -360,7 +359,7 @@ static void Launch(FScene& scene)
     auto& test = scene.Test;
     if (!scene.Play(TEXT("finish-launch"))) return;
     scene.Step(90);
-    test.TestTrue(TEXT("The flight goes on until the Signal"), scene.Effect->bIsPlaying && scene.Effect->GetState() != ELiberaEffectState::Finished);
+    test.TestTrue(TEXT("The flight goes on until the Signal"), scene.Effect->GetPlay()->bIsPlaying && scene.Effect->GetState() != ELiberaEffectState::Finished);
     scene.Heard({}, TEXT("The flight"));
     test.TestEqual(TEXT("The effect takes the game's Signal"), scene.Effect->SendSignal(TEXT("hit")), ELiberaRuntimeResult::Ok);
     auto frames = 0;

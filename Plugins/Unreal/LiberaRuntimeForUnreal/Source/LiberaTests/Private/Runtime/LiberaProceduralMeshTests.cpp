@@ -9,7 +9,7 @@
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "LiberaTestCapture.h"
 #include "LiberaTestFrame.h"
 #include "LiberaTestWorld.h"
@@ -99,11 +99,11 @@ bool FLiberaProceduralMeshTest::RunTest(const FString&)
     auto* root = NewObject<USceneComponent>(actor);
     actor->SetRootComponent(root);
     root->RegisterComponent();
-    auto* owner = NewObject<ULiberaSpawnableComponent>(actor);
+    auto* owner = NewObject<ULiberaEffectComponent>(actor);
     owner->bAutoPlay = false;
     actor->AddInstanceComponent(owner);
     owner->RegisterComponent();
-    const auto basis = owner->EffectCoordinateBasis();
+    const auto basis = owner->GetPlay()->EffectCoordinateBasis();
     auto error = FString{};
     auto* master = LiberaProceduralMaterial::ResolveSprite(liberafx::procedural_adapter::Blend::Opaque, error, true);
     if (!TestNotNull(*FString::Printf(TEXT("The master: %s"), *error), master)) return false;
@@ -157,7 +157,7 @@ bool FLiberaProceduralMeshTest::RunTest(const FString&)
     {
         if (primitive) return primitive->Update(transforms, colors, FTransform::Identity);
         primitive = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
-        return primitive->CreateWithInstances(*owner, mesh, MakeArrayView(materials), transforms, colors, FTransform::Identity);
+        return primitive->CreateWithInstances(*owner->GetPlay(), mesh, MakeArrayView(materials), transforms, colors, FTransform::Identity);
     };
 
     auto model = FLiberaProceduralMesh(basis);

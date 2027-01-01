@@ -11,7 +11,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -67,7 +67,7 @@ bool FLiberaUnitsDecalTest::RunTest(const FString&)
     actor->SetRootComponent(root);
     root->RegisterComponent();
     actor->SetActorLocation(FVector(300, -200, 50));
-    auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
+    auto* effect = NewObject<ULiberaEffectComponent>(actor);
     effect->bAutoPlay = false;
     effect->Package = package;
     actor->AddInstanceComponent(effect);
@@ -77,7 +77,6 @@ bool FLiberaUnitsDecalTest::RunTest(const FString&)
     for (auto frame = 1; frame <= 10; ++frame)
     {
         effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
-        effect->UpdateOwnerPresentation();
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
         LiberaTestFrame::End();
         if (GShaderCompilingManager) GShaderCompilingManager->FinishAllCompilation(); // #518: the editor shows a decal when its shaders are there
@@ -92,7 +91,7 @@ bool FLiberaUnitsDecalTest::RunTest(const FString&)
     TestTrue(TEXT("The decal is its Render Graph size in metres (x 100 cm, once)"), actual.Equals(expected, 0.01));
     // Game I/O outputs back to the world: effect (1, 2, 3) m relative to the origin O is O + (300, 100, 200) cm; a
     // vector only turns and scales; a transform's translation gets O and its rotation turns with the axes.
-    const auto origin = effect->EffectOriginHost();
+    const auto origin = effect->GetPlay()->EffectOriginHost();
     AddInfo(FString::Printf(TEXT("Effect origin %s cm"), *origin.ToString()));
     TestTrue(TEXT("An effect position is an Unreal world location"),
         effect->EffectLocationToWorld(FVector(1, 2, 3)).Equals(origin + FVector(300, 100, 200), 1e-6));

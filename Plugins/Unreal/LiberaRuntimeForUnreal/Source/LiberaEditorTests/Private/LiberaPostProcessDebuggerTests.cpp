@@ -56,11 +56,11 @@ bool FLiberaPostProcessDebuggerTest::RunTest(const FString&)
         FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, file));
         auto controller = LiberaTestDebugger::FController(bytes);
         if (!TestEqual(FString::Printf(TEXT("%s: attach to the effect"), file),
-                scene.Effect->AttachExecutionDebugger(scene.Effect->GetDebuggerGeneration(), FGuid(), 0, controller.Invitation), ELiberaRuntimeResult::Ok)
+                scene.Effect->AttachPackageDebugger(scene.Effect->GetPackageDebuggerGeneration(), FGuid(), 0, controller.Invitation), ELiberaRuntimeResult::Ok)
             || !TestTrue(FString::Printf(TEXT("%s: the debugger connects"), file), controller.Connect() && controller.Exchange(1)))
             return;
         scene.Effect->TickComponent(1.0f / 60, LEVELTICK_All, &scene.Effect->PrimaryComponentTick); // the worker has the step until the next tick
-        TestTrue(FString::Printf(TEXT("%s: the worker has the host"), file), scene.Effect->AccessHost().Result == ELiberaRuntimeResult::Busy);
+        TestTrue(FString::Printf(TEXT("%s: the worker has the host"), file), scene.Effect->GetPlay()->AccessHost().Result == ELiberaRuntimeResult::Busy);
         TestTrue(FString::Printf(TEXT("%s: the last answer stays"), file), collect(*scene.Effect, aside) == before);
         TestTrue(FString::Printf(TEXT("%s: and it stays again"), file), collect(*scene.Effect, camera) == before);
         scene.Effect->DetachExecutionDebugger();
@@ -70,11 +70,11 @@ bool FLiberaPostProcessDebuggerTest::RunTest(const FString&)
     };
 
     // Each answer as numbers that can be compared.
-    run(TEXT("post-process.lfxp"), FVector(300, 60, 40), [&](const ULiberaSpawnableComponent& effect, const double (&from)[16])
+    run(TEXT("post-process.lfxp"), FVector(300, 60, 40), [&](const ULiberaEffectComponent& effect, const double (&from)[16])
     {
         TArray<ModuleEntry> entries;
         TArray<float> numbers;
-        const auto any = effect.CollectPostProcessModules(from, projection, entries);
+        const auto any = effect.GetPlay()->CollectPostProcessModules(from, projection, entries);
         TestEqual(TEXT("It says whether there is one"), any, !entries.IsEmpty());
         for (const auto& entry : entries)
         {
@@ -83,11 +83,11 @@ bool FLiberaPostProcessDebuggerTest::RunTest(const FString&)
         }
         return numbers;
     });
-    run(TEXT("radial-blur-cards.lfxp"), FVector(500, 100, 0), [&](const ULiberaSpawnableComponent& effect, const double (&from)[16])
+    run(TEXT("radial-blur-cards.lfxp"), FVector(500, 100, 0), [&](const ULiberaEffectComponent& effect, const double (&from)[16])
     {
         std::vector<RadialBlurPoint> points;
         TArray<float> numbers;
-        effect.CollectRadialBlur(from, projection, points);
+        effect.GetPlay()->CollectRadialBlur(from, projection, points);
         for (const auto& point : points) numbers.Append({point.u, point.v, point.reach, point.strength, point.depth});
         return numbers;
     });

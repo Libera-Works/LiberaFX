@@ -2,7 +2,7 @@
 
 #include "LiberaNativeRenderPrimitives.h"
 #include "LiberaTestWorld.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -29,7 +29,7 @@ bool FLiberaNativeRenderPrimitiveTest::RunTest(const FString&)
         return false;
     }
     auto actor = world->SpawnActor<AActor>();
-    auto owner = NewObject<ULiberaSpawnableComponent>(actor);
+    auto owner = NewObject<ULiberaEffectComponent>(actor);
     actor->AddInstanceComponent(owner);
     owner->RegisterComponent();
     auto* mesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
@@ -47,7 +47,7 @@ bool FLiberaNativeRenderPrimitiveTest::RunTest(const FString&)
     {
         auto primitive = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
         TestTrue(TEXT("Instanced scene primitive registers without an ISM Component"),
-            primitive->Create(*owner, mesh, MakeArrayView(materials), FTransform::Identity));
+            primitive->Create(*owner->GetPlay(), mesh, MakeArrayView(materials), FTransform::Identity));
         auto transforms = TArray<FTransform>{
             FTransform(FRotator::ZeroRotator, FVector(0, 0, 10), FVector(1)),
             FTransform(FRotator::ZeroRotator, FVector(20, 0, 10), FVector(1)),
@@ -75,7 +75,7 @@ bool FLiberaNativeRenderPrimitiveTest::RunTest(const FString&)
         {
             auto models = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
             models->bSplitMirrored = true;
-            TestTrue(TEXT("Models register"), models->CreateWithInstances(*owner, mesh, MakeArrayView(materials), transforms, colors, FTransform::Identity));
+            TestTrue(TEXT("Models register"), models->CreateWithInstances(*owner->GetPlay(), mesh, MakeArrayView(materials), transforms, colors, FTransform::Identity));
             TestFalse(TEXT("Nothing is mirrored: one primitive"), models->HasMirrored());
             auto turned = transforms;
             turned[1].SetScale3D(FVector(-1, 1, 1));
@@ -91,7 +91,7 @@ bool FLiberaNativeRenderPrimitiveTest::RunTest(const FString&)
         // #335: GPU-written instances have no copy on the CPU (the engine would upload it for every GPU write), and stay
         // out of what reads instance transforms there (distance fields, Lumen's surface cache: engine asserts).
         auto compute = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
-        TestTrue(TEXT("GPU-written primitive registers"), compute->CreateForCompute(*owner, mesh, MakeArrayView(materials), 1000, 16));
+        TestTrue(TEXT("GPU-written primitive registers"), compute->CreateForCompute(*owner->GetPlay(), mesh, MakeArrayView(materials), 1000, 16));
         if (const auto* proxy = compute->GetSceneDesc() ? compute->GetSceneDesc()->GetSceneProxy() : nullptr;
             TestNotNull(TEXT("GPU-written proxy"), proxy))
         {
@@ -110,7 +110,7 @@ bool FLiberaNativeRenderPrimitiveTest::RunTest(const FString&)
 
         auto plane = MakeUnique<FLiberaNativeRibbonPrimitive>();
         TestTrue(TEXT("Ribbon descriptor registers without a Component"),
-            plane->Create(*owner, material, FTransform::Identity));
+            plane->Create(*owner->GetPlay(), material, FTransform::Identity));
         auto vertices = TArray<FDynamicMeshVertex>{};
         vertices.Emplace(FVector3f(0, 0, 0), FVector3f(1, 0, 0), FVector3f(0, 0, 1),
             FVector2f(0, 0), FColor::White);

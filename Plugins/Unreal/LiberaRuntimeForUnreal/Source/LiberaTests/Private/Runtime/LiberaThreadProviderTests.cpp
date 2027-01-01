@@ -14,7 +14,7 @@
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformTime.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionTextureSampleParameter2D.h"
 #include "Misc/AutomationTest.h"
@@ -96,7 +96,7 @@ static FRun Run(FAutomationTestBase& test, const TArray<FEffect>& effects, const
         return run;
     }
     ON_SCOPE_EXIT { LiberaTestWorld::Destroy(world); };
-    TArray<ULiberaSpawnableComponent*> components;
+    TArray<ULiberaEffectComponent*> components;
     for (auto index = 0; index < kinds.Num(); ++index)
     {
         auto* actor = world->SpawnActor<AActor>();
@@ -104,7 +104,7 @@ static FRun Run(FAutomationTestBase& test, const TArray<FEffect>& effects, const
         actor->SetRootComponent(root);
         root->RegisterComponent();
         actor->SetActorLocation(FVector(100.0 * (index % 12), 100.0 * (index / 12), 0));
-        auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
+        auto* effect = NewObject<ULiberaEffectComponent>(actor);
         effect->bAutoPlay = false;
         effect->Package = effects[kinds[index]].Package;
         auto* camera = NewObject<UCameraComponent>(actor);
@@ -162,18 +162,18 @@ static FRun Run(FAutomationTestBase& test, const TArray<FEffect>& effects, const
     for (auto index = 0; index < components.Num(); ++index)
     {
         auto* effect = components[index];
-        run.Ok &= effect->LastResult == ELiberaRuntimeResult::Ok && effect->LastSimulationBatchSize == components.Num();
+        run.Ok &= effect->LastResult == ELiberaRuntimeResult::Ok && effect->GetPlay()->LastSimulationBatchSize == components.Num();
         if (!digest) continue;
         auto hash = uint64{1469598103934665603ull};
         auto count = uint32{};
-        run.Ok &= effect->ReadCpuParticleCount(effects[kinds[index]].System, count) == ELiberaRuntimeResult::Ok;
+        run.Ok &= effect->GetPlay()->ReadCpuParticleCount(effects[kinds[index]].System, count) == ELiberaRuntimeResult::Ok;
         Mix(hash, &count, sizeof(count));
         TArray<liberafx::CpuParticleSnapshot> snapshots;
         TArray<liberafx::CpuParticleTiming> timings;
         snapshots.SetNumZeroed(static_cast<int32>(count));
         timings.SetNumZeroed(static_cast<int32>(count));
         auto written = SIZE_T{};
-        if (count) run.Ok &= effect->ReadCpuParticleBatch(FGuid{}, 0, effects[kinds[index]].System, 0, snapshots.GetData(),
+        if (count) run.Ok &= effect->GetPlay()->ReadCpuParticleBatch(FGuid{}, 0, effects[kinds[index]].System, 0, snapshots.GetData(),
                                                          timings.GetData(), count, written) == ELiberaRuntimeResult::Ok;
         Mix(hash, snapshots.GetData(), sizeof(liberafx::CpuParticleSnapshot) * written);
         for (SIZE_T particle = 0; particle < written; ++particle)

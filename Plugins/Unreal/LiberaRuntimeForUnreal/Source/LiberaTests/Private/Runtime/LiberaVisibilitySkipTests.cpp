@@ -10,7 +10,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -61,7 +61,7 @@ bool FLiberaVisibilitySkipTest::RunTest(const FString&)
     actor->SetRootComponent(root);
     root->RegisterComponent();
     actor->SetActorLocation(origin);
-    auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
+    auto* effect = NewObject<ULiberaEffectComponent>(actor);
     effect->bAutoPlay = false;
     effect->Package = package;
     actor->AddInstanceComponent(effect);
@@ -94,7 +94,6 @@ bool FLiberaVisibilitySkipTest::RunTest(const FString&)
         {
             world->TimeSeconds += 1.0 / 60;
             effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
-            effect->UpdateOwnerPresentation();
             FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
             world->SendAllEndOfFrameUpdates();
             FlushRenderingCommands();
@@ -106,7 +105,7 @@ bool FLiberaVisibilitySkipTest::RunTest(const FString&)
     const auto counts = [&]
     {
         auto value = FCounts{};
-        effect->GetDrawVisibility(value.Built, value.Skipped, value.Skipping);
+        effect->GetPlay()->GetDrawVisibility(value.Built, value.Skipped, value.Skipping);
         return value;
     };
     const auto states = [&]
@@ -170,7 +169,7 @@ bool FLiberaVisibilitySkipTest::RunTest(const FString&)
         TArray<float> vertices;
         int64 compute = 0, cpu = 0;
         int32 fallback = 0;
-        effect->GetTopologyRibbons(vertices, compute, cpu, fallback);
+        effect->GetPlay()->GetTopologyRibbons(vertices, compute, cpu, fallback);
         return TPair<int32, int64>(vertices.Num(), cpu);
     };
     frame(20);

@@ -14,7 +14,6 @@
 #include "LevelSequencePlayer.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestWorld.h"
 #include "Misc/AutomationTest.h"
@@ -153,13 +152,13 @@ static bool play(FAutomationTestBase& test, const FLiberaHumanoidTable& table, c
                     landed.Add({now, place, effect->GetComponentScale().X, {beside(TEXT("foot_r"), TEXT("toes_r")), beside(TEXT("foot_l"), TEXT("toes_l"))}});
                     continue;
                 }
-                ULiberaSpawnableComponent* playback = nullptr; // the trail before may still be there
-                TInlineComponentArray<ULiberaSpawnableComponent*> playbacks(*actor);
+                ULiberaEffectComponent* playback = nullptr; // the trail before may still be there
+                TInlineComponentArray<ULiberaEffectComponent*> playbacks(*actor);
                 for (auto* each : playbacks)
-                    if (each->PlacementSource == effect) playback = each;
+                    if (each == effect) playback = each;
                 liberafx::CpuParticleSnapshot snapshots[64];
                 SIZE_T count = 0;
-                if (playback) playback->ReadCpuParticleBatch(FGuid(), 0, TrailParticles, 0, snapshots, nullptr, UE_ARRAY_COUNT(snapshots), count);
+                if (playback) playback->GetPlay()->ReadCpuParticleBatch(FGuid(), 0, TrailParticles, 0, snapshots, nullptr, UE_ARRAY_COUNT(snapshots), count);
                 if (!seenBefore)
                 {
                     particles.Reset();
@@ -176,7 +175,7 @@ static bool play(FAutomationTestBase& test, const FLiberaHumanoidTable& table, c
                     if (old) continue;
                     ++born;
                     // Effect space is metres with Z ahead: Unreal's X, Y, Z are its Z, X, Y.
-                    worst = FMath::Max(worst, FVector::Dist(playback->EffectOriginHost() + FVector(particle.position[2], particle.position[0], particle.position[1]) * 100, tip));
+                    worst = FMath::Max(worst, FVector::Dist(playback->GetPlay()->EffectOriginHost() + FVector(particle.position[2], particle.position[0], particle.position[1]) * 100, tip));
                     const auto direction = FVector(particle.color[2], particle.color[0], particle.color[1]).GetSafeNormal();
                     tilt = FMath::Max(tilt, FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(direction | along, -1.0, 1.0))));
                 }

@@ -117,14 +117,7 @@ struct FPlayer
         FTransform transform;
         bool sees = false; // the depth that the scene asks for
         // What the component of the user plays with; it has the values that only tests read.
-        ULiberaSpawnableComponent *Inner() const
-        {
-            TArray<UObject *> objects;
-            GetObjectsWithOuter(actor, objects, EGetObjectsFlags::None);
-            for (auto *object : objects)
-                if (auto *found = Cast<ULiberaSpawnableComponent>(object)) return found;
-            return nullptr;
-        }
+        ULiberaSpawnableComponent *Inner() const { return component->GetPlay(); }
         bool Playing() const { return component->GetState() == ELiberaEffectState::Playing || component->GetState() == ELiberaEffectState::Ending; }
     };
     TArray<FEffect> effects;

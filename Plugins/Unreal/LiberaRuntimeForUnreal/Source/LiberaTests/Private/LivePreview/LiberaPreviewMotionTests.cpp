@@ -4,7 +4,6 @@
 #include "LiberaTestWorld.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Misc/AutomationTest.h"
@@ -201,15 +200,15 @@ bool FLiberaPreviewMotionWorldFieldsTest::RunTest(const FString&)
     // The wind (force y) the Leaf particle 1 of an instance recorded in its colour (g), and its shared frame size.
     const auto wind = [&](ULiberaEffectComponent* instance, int32& batch) -> double
     {
-        auto* playback = instance && instance->GetOwner() ? instance->GetOwner()->FindComponentByClass<ULiberaSpawnableComponent>() : nullptr;
-        batch = playback ? playback->LastSimulationBatchSize : -1;
+        auto* playback = instance && instance->GetOwner() ? instance->GetOwner()->FindComponentByClass<ULiberaEffectComponent>() : nullptr;
+        batch = playback ? playback->GetPlay()->LastSimulationBatchSize : -1;
         auto count = uint32{};
-        if (!playback || playback->ReadCpuParticleCount(leaf, count) != ELiberaRuntimeResult::Ok) return -1;
+        if (!playback || playback->GetPlay()->ReadCpuParticleCount(leaf, count) != ELiberaRuntimeResult::Ok) return -1;
         for (auto index = uint32{}; index < count; ++index)
         {
             auto id = uint64{};
             double x, y, z, r, g, b, a, sx, sy;
-            if (playback->ReadCpuParticleAt(leaf, index, id, x, y, z, r, g, b, a, sx, sy) == ELiberaRuntimeResult::Ok && id == 1) return g;
+            if (playback->GetPlay()->ReadCpuParticleAt(leaf, index, id, x, y, z, r, g, b, a, sx, sy) == ELiberaRuntimeResult::Ok && id == 1) return g;
         }
         return -1;
     };

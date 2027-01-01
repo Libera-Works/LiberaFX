@@ -15,7 +15,7 @@
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "LiberaTestCapture.h"
 #include "LiberaTestFrame.h"
 #include "LiberaTestSkip.h"
@@ -70,7 +70,7 @@ bool FLiberaLitSpriteTest::RunTest(const FString&)
     auto* world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
     if (!TestNotNull(TEXT("Isolated game world"), world)) return false;
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
-    auto effects = TArray<ULiberaSpawnableComponent*>{};
+    auto effects = TArray<ULiberaEffectComponent*>{};
     ON_SCOPE_EXIT
     {
         for (auto* effect : effects) effect->Stop();
@@ -108,7 +108,7 @@ bool FLiberaLitSpriteTest::RunTest(const FString&)
         for (const auto& material : materials)
         {
             auto* actor = world->SpawnActor<AActor>();
-            auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
+            auto* effect = NewObject<ULiberaEffectComponent>(actor);
             effect->bAutoPlay = false;
             effect->Package = package.Get();
             effect->EffectCameraOverride = camera;
@@ -145,7 +145,6 @@ bool FLiberaLitSpriteTest::RunTest(const FString&)
         for (auto* effect : effects)
         {
             effect->TickComponent(seconds, LEVELTICK_All, &effect->PrimaryComponentTick);
-            effect->UpdateOwnerPresentation();
         }
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, seconds);
         world->SendAllEndOfFrameUpdates();

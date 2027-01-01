@@ -10,7 +10,7 @@
 #include "Gpu/LiberaGpuEffectRuntime.h"
 #include "LiberaNativeRenderPrimitives.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "LiberaTestFrame.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestWorld.h"
@@ -58,7 +58,7 @@ bool FLiberaGpuOnlyInstancesTest::RunTest(const FString&)
     auto* world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
     if (!TestNotNull(TEXT("Isolated game world"), world)) return false;
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
-    ULiberaSpawnableComponent* effect = nullptr;
+    ULiberaEffectComponent* effect = nullptr;
     TUniquePtr<FLiberaNativeInstancedMeshPrimitive> blue;
     ON_SCOPE_EXIT
     {
@@ -104,7 +104,7 @@ bool FLiberaGpuOnlyInstancesTest::RunTest(const FString&)
     actor->SetRootComponent(root);
     root->RegisterComponent();
     actor->SetActorLocation(origin);
-    effect = NewObject<ULiberaSpawnableComponent>(actor);
+    effect = NewObject<ULiberaEffectComponent>(actor);
     effect->bAutoPlay = false;
     effect->Package = package;
     actor->AddInstanceComponent(effect);
@@ -127,7 +127,6 @@ bool FLiberaGpuOnlyInstancesTest::RunTest(const FString&)
     {
         world->TimeSeconds += 1.0 / 60;
         effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
-        effect->UpdateOwnerPresentation();
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
     };
     const auto bluePixels = [&](const TCHAR* name)
@@ -171,7 +170,7 @@ bool FLiberaGpuOnlyInstancesTest::RunTest(const FString&)
     {
         auto materials = TArray<TObjectPtr<UMaterialInterface>>{material};
         blue = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
-        return blue->CreateForCompute(*effect, mesh, materials, runtime->GetStepInstanceCount(flow), 16);
+        return blue->CreateForCompute(*effect->GetPlay(), mesh, materials, runtime->GetStepInstanceCount(flow), 16);
     };
     const auto write = [&]
     {

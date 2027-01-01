@@ -107,6 +107,7 @@ bool SyncPreviewInstances(FLiberaEditorConnectionState& state, ULiberaSpawnableA
         auto* copy = NewObject<ULiberaEffectComponent>(actor, NAME_None, RF_Transient, target);
         // #209: the template copied the target's attachment; the copy hangs on its own root, offset as the target is
         // from its actor's root.
+        actor->AddOwnedComponent(copy); // the engine leaves it to us where the target was added to its actor by hand
         copy->SetupAttachment(actorRoot);
         copy->SetRelativeTransform(target->GetAttachParent() == root ? target->GetRelativeTransform() : FTransform::Identity);
         copy->bAutoPlay = false;

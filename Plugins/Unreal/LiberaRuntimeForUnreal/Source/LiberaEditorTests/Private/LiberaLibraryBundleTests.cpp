@@ -5,7 +5,7 @@
 #include "GameFramework/Actor.h"
 #include "HAL/FileManager.h"
 #include "LiberaBundleFactory.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "Misc/PackageName.h"
 #include "UObject/SavePackage.h"
 #include "LiberaTestSkip.h"
@@ -167,7 +167,7 @@ struct FLiberaPendingPlayState
     FString Mount, Folder;
     UWorld* World = nullptr;
     TStrongObjectPtr<ULiberaSpawnableAsset> Effect, Broken; // Broken: bound to a library that does not exist
-    TWeakObjectPtr<ULiberaSpawnableComponent> Waiting, Stopped, Failing;
+    TWeakObjectPtr<ULiberaEffectComponent> Waiting, Stopped, Failing;
     double Deadline = 0;
     int32 FramesAfter = 0;
     ~FLiberaPendingPlayState()
@@ -190,7 +190,7 @@ bool FLiberaPendingPlayCheck::Update()
     auto* stopped = State->Stopped.Get();
     auto* failing = State->Failing.Get();
     if (!Test->TestTrue(TEXT("The components live"), waiting && stopped && failing)) return true;
-    if ((!waiting->bIsPlaying || failing->GetState() == ELiberaEffectState::Loading) && State->FramesAfter == 0)
+    if ((!waiting->IsPlaying() || failing->GetState() == ELiberaEffectState::Loading) && State->FramesAfter == 0)
     {
         if (FPlatformTime::Seconds() < State->Deadline) return false;
         Test->AddError(FString::Printf(TEXT("The effect that was not stopped never played (%s), or the one without its library never played (%s)"),
@@ -198,7 +198,7 @@ bool FLiberaPendingPlayCheck::Update()
         return true;
     }
     if (++State->FramesAfter < 10) return false; // the stopped one's load would have completed in the same frames
-    Test->TestFalse(TEXT("An effect stopped while loading does not play"), stopped->bIsPlaying);
+    Test->TestFalse(TEXT("An effect stopped while loading does not play"), stopped->IsPlaying());
     Test->TestTrue(TEXT("It is Idle"), stopped->GetState() == ELiberaEffectState::Idle);
     Test->TestNull(TEXT("It has no instance"), stopped->GetNativeHostForFields());
     Test->TestTrue(FString::Printf(TEXT("A library that cannot be loaded: the effect plays without its points (%s)"), *failing->LastError),
@@ -264,7 +264,7 @@ bool FLiberaLibraryPendingStopTest::RunTest(const FString&)
     auto spawn = [&](ULiberaSpawnableAsset* asset)
     {
         auto* actor = state->World->SpawnActor<AActor>();
-        auto* component = NewObject<ULiberaSpawnableComponent>(actor);
+        auto* component = NewObject<ULiberaEffectComponent>(actor);
         component->bAutoPlay = false;
         component->Package = asset;
         actor->AddInstanceComponent(component);

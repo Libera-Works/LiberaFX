@@ -9,7 +9,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -169,7 +169,7 @@ bool FLiberaSharedChandelierTest::RunTest(const FString &)
     auto *root = NewObject<USceneComponent>(actor);
     actor->SetRootComponent(root);
     root->RegisterComponent();
-    auto *effect = NewObject<ULiberaSpawnableComponent>(actor);
+    auto *effect = NewObject<ULiberaEffectComponent>(actor);
     effect->bAutoPlay = false;
     effect->Package = package;
     actor->AddInstanceComponent(effect);
@@ -215,7 +215,7 @@ bool FLiberaSharedChandelierTest::RunTest(const FString &)
     }
     TArray<ULiberaPointSourceComponent *> sources;
     TMap<FString, AActor *> actors;
-    ULiberaSpawnableComponent *secondEffect = nullptr; // #367, from the first check on
+    ULiberaEffectComponent *secondEffect = nullptr; // #367, from the first check on
     const auto tick = [&] {
         for (auto *source : sources)
             if (IsValid(source)) source->TickComponent(1.0f / 60, LEVELTICK_All, &source->PrimaryComponentTick);
@@ -279,7 +279,7 @@ bool FLiberaSharedChandelierTest::RunTest(const FString &)
     arrowActor->SetActorTransform(FTransform(look, ToUnreal(arrows.Owner), ToUnreal(arrows.OwnerScale) / 100));
     auto *arrowPackage = NewObject<ULiberaSpawnableAsset>();
     if (!TestEqual(TEXT("Accept the arrows"), arrowPackage->SetPackageBytes(arrowBytes), ELiberaRuntimeResult::Ok)) return false;
-    auto *arrowEffect = NewObject<ULiberaSpawnableComponent>(arrowActor);
+    auto *arrowEffect = NewObject<ULiberaEffectComponent>(arrowActor);
     arrowEffect->bAutoPlay = false;
     arrowEffect->Package = arrowPackage;
     arrowActor->AddInstanceComponent(arrowEffect);
@@ -314,12 +314,12 @@ bool FLiberaSharedChandelierTest::RunTest(const FString &)
     const auto flames = [&] {
         TArray<FFlame> out;
         uint32 count = 0;
-        if (effect->ReadCpuParticleCount(system, count) != ELiberaRuntimeResult::Ok) return out;
+        if (effect->GetPlay()->ReadCpuParticleCount(system, count) != ELiberaRuntimeResult::Ok) return out;
         for (uint32 index = 0; index < count; ++index)
         {
             uint64 id = 0;
             double x, y, z, r, g, b, a, sx, sy;
-            if (effect->ReadCpuParticleAt(system, index, id, x, y, z, r, g, b, a, sx, sy) == ELiberaRuntimeResult::Ok)
+            if (effect->GetPlay()->ReadCpuParticleAt(system, index, id, x, y, z, r, g, b, a, sx, sy) == ELiberaRuntimeResult::Ok)
                 out.Add({FVector(x, y, z), sx});
         }
         return out;
@@ -354,12 +354,12 @@ bool FLiberaSharedChandelierTest::RunTest(const FString &)
     {
         TSet<int32> found;
         uint32 count = 0;
-        TestTrue(TEXT("The arrow effect spawns particles"), arrowEffect->ReadCpuParticleCount(arrows.System, count) == ELiberaRuntimeResult::Ok && count > 0);
+        TestTrue(TEXT("The arrow effect spawns particles"), arrowEffect->GetPlay()->ReadCpuParticleCount(arrows.System, count) == ELiberaRuntimeResult::Ok && count > 0);
         for (uint32 index = 0; index < count; ++index)
         {
             uint64 id = 0;
             double x, y, z, r, g, b, a, sx, sy;
-            if (!TestEqual(TEXT("Read an arrow particle"), arrowEffect->ReadCpuParticleAt(arrows.System, index, id, x, y, z, r, g, b, a, sx, sy), ELiberaRuntimeResult::Ok))
+            if (!TestEqual(TEXT("Read an arrow particle"), arrowEffect->GetPlay()->ReadCpuParticleAt(arrows.System, index, id, x, y, z, r, g, b, a, sx, sy), ELiberaRuntimeResult::Ok))
                 return false;
             const auto at = arrows.Owner + FVector(x, y, z);
             const auto target = arrows.Targets.IndexOfByPredicate([&](const FVector &item) { return item.Equals(at, arrows.Tolerance); });

@@ -11,7 +11,7 @@
 #include "LiberaGpuEffectRuntime.h"
 #include "LiberaGpuVerification.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "Misc/AutomationTest.h"
 #include "Rendering/SkeletalMeshLODModel.h"
 #include "Rendering/SkeletalMeshModel.h"
@@ -91,7 +91,7 @@ bool FLiberaPointSetSkeletalMeshTest::RunTest(const FString &)
     pose->MorphTargetWeights.Init(0.0f, skeletal->GetMorphTargets().Num());
     pose->MorphTargetWeights[skeletal->GetMorphTargets().IndexOfByKey(lift)] = 1.0f;
     AddInfo(FString::Printf(TEXT("root bone in component space: %s"), *pose->GetComponentSpaceTransforms()[0].GetLocation().ToString()));
-    auto *effect = NewObject<ULiberaSpawnableComponent>(actor);
+    auto *effect = NewObject<ULiberaEffectComponent>(actor);
     effect->bAutoPlay = false;
     effect->Package = package;
     effect->EffectAxes = FIntVector(2, 3, 1);
@@ -124,7 +124,6 @@ bool FLiberaPointSetSkeletalMeshTest::RunTest(const FString &)
     for (auto step = 0; step < 10; ++step)
     {
         effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
-        effect->UpdateOwnerPresentation();
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
     }
     FlushRenderingCommands();

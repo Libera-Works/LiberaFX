@@ -8,7 +8,7 @@
 #include "GameFramework/Actor.h"
 #include "Gpu/LiberaGpuEffectRuntime.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "LiberaTestFrame.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestWorld.h"
@@ -67,7 +67,7 @@ bool FLiberaGpuStagesTest::RunTest(const FString&)
         auto* world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
         if (!TestNotNull(TEXT("Isolated game world"), world)) return false;
         GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
-        auto effects = TArray<ULiberaSpawnableComponent*>{};
+        auto effects = TArray<ULiberaEffectComponent*>{};
         ON_SCOPE_EXIT
         {
             for (auto* effect : effects) effect->Stop();
@@ -109,7 +109,7 @@ bool FLiberaGpuStagesTest::RunTest(const FString&)
             actor->SetRootComponent(root);
             root->RegisterComponent();
             actor->SetActorLocation(FVector(index * 30.0, index * -20.0, 0));
-            auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
+            auto* effect = NewObject<ULiberaEffectComponent>(actor);
             effect->bAutoPlay = false;
             effect->Package = packages[index];
             effect->MaxActivePerTemplate = 64;
@@ -128,7 +128,6 @@ bool FLiberaGpuStagesTest::RunTest(const FString&)
                 world->TimeSeconds += 1.0 / 60;
                 for (auto* effect : effects) effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
                 FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
-                for (auto* effect : effects) effect->UpdateOwnerPresentation();
                 ++GFrameCounter;
                 world->SendAllEndOfFrameUpdates();
                 for (auto* view : views)
@@ -232,7 +231,7 @@ bool FLiberaGpuStagesSlotTest::RunTest(const FString&)
     auto* world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
     if (!TestNotNull(TEXT("Isolated game world"), world)) return false;
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
-    auto effects = TArray<ULiberaSpawnableComponent*>{};
+    auto effects = TArray<ULiberaEffectComponent*>{};
     ON_SCOPE_EXIT
     {
         ULiberaGpuEffectRuntime::SetGpuStaged(true);
@@ -268,7 +267,7 @@ bool FLiberaGpuStagesSlotTest::RunTest(const FString&)
         owner->SetRootComponent(root);
         root->RegisterComponent();
         owner->SetActorLocation(FVector(index * 10.0, index * 30.0 - 100, 0));
-        auto* effect = NewObject<ULiberaSpawnableComponent>(owner);
+        auto* effect = NewObject<ULiberaEffectComponent>(owner);
         effect->bAutoPlay = false;
         effect->Package = package;
         owner->AddInstanceComponent(effect);
@@ -279,7 +278,6 @@ bool FLiberaGpuStagesSlotTest::RunTest(const FString&)
     for (auto frame = 0; frame < 45; ++frame)
     {
         for (auto* effect : effects) effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
-        for (auto* effect : effects) effect->UpdateOwnerPresentation();
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
         LiberaTestFrame::End();
     }

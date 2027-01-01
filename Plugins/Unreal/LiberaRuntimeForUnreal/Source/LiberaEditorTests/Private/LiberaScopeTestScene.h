@@ -20,7 +20,7 @@
 #include "GameFramework/Actor.h"
 #include "LiberaTestShaders.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "LiberaTestCapture.h"
 #include "LiberaTestFrame.h"
 #include "LiberaTestWorld.h"
@@ -45,7 +45,7 @@ struct FScopeScene
     FAutomationTestBase& Test;
     UWorld* World = nullptr;
     AActor* Actor = nullptr;
-    ULiberaSpawnableComponent* Effect = nullptr;
+    ULiberaEffectComponent* Effect = nullptr;
 
     explicit FScopeScene(FAutomationTestBase& test) : Test(test)
     {
@@ -81,14 +81,14 @@ struct FScopeScene
         auto* root = NewObject<USceneComponent>(Actor);
         Actor->SetRootComponent(root);
         root->RegisterComponent();
-        Effect = NewObject<ULiberaSpawnableComponent>(Actor);
+        Effect = NewObject<ULiberaEffectComponent>(Actor);
         Effect->bAutoPlay = false;
         Effect->bSkipUnseenDraws = false;
         Effect->Package = package;
     }
 
     // A place of the effect (metres) in the world.
-    FVector World3(double x, double y, double z) const { return Effect->EffectToHostMatrix().TransformPosition(FVector(x, y, z)); }
+    FVector World3(double x, double y, double z) const { return Effect->GetPlay()->EffectToHostMatrix().TransformPosition(FVector(x, y, z)); }
 
     void Register()
     {
@@ -106,7 +106,6 @@ struct FScopeScene
     {
         World->TimeSeconds += 1.0 / 60;
         Effect->TickComponent(1.0f / 60, LEVELTICK_All, &Effect->PrimaryComponentTick);
-        Effect->UpdateOwnerPresentation();
         FWorldDelegates::OnWorldPostActorTick.Broadcast(World, LEVELTICK_All, 1.0f / 60);
         LiberaTestFrame::End();
     }

@@ -5,7 +5,7 @@
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "LiberaScopeTestScene.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "LiberaTestFrame.h"
 #include "LiberaTestSkip.h"
 #include "Materials/Material.h"

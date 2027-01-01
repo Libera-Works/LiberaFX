@@ -2,7 +2,7 @@
 #include "LiberaGpuEffectRuntime.h"
 #include "LiberaNativeRenderRhiTestSupport.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "LiberaTestFrame.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestWorld.h"
@@ -47,7 +47,7 @@ bool FLiberaFluidOffAtLevelTest::RunTest(const FString&)
         auto* root = NewObject<USceneComponent>(actor);
         actor->SetRootComponent(root);
         root->RegisterComponent();
-        auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
+        auto* effect = NewObject<ULiberaEffectComponent>(actor);
         effect->bAutoPlay = false;
         effect->Package = package;
         actor->AddInstanceComponent(effect);
@@ -148,7 +148,7 @@ bool FLiberaRendererChangesTest::RunTest(const FString&)
     if (!TestNotNull(TEXT("Isolated world"), world)) return false;
     const auto full = world->GetFeatureLevel();
     auto* actor = world->SpawnActor<AActor>();
-    auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
+    auto* effect = NewObject<ULiberaEffectComponent>(actor);
     effect->bAutoPlay = false;
     effect->Package = package;
     actor->AddInstanceComponent(effect);
@@ -191,7 +191,7 @@ bool FLiberaRendererChangesTest::RunTest(const FString&)
     change(ERHIFeatureLevel::ES3_1);
     TestEqual(TEXT("Nothing of the old renderer is left when the new one draws"), parts().Gpu, 0);
     step();
-    TestTrue(TEXT("It plays on in the mobile renderer: ") + effect->LastError, effect->bIsPlaying);
+    TestTrue(TEXT("It plays on in the mobile renderer: ") + effect->LastError, effect->IsPlaying());
     const auto mobile = parts();
     TestEqual(TEXT("The GPU sprite is off there"), mobile.Gpu, 0);
     TestTrue(TEXT("The sprites that are on there are drawn"), mobile.Cpu > 0);
@@ -206,7 +206,7 @@ bool FLiberaRendererChangesTest::RunTest(const FString&)
     effect->Stop();
     change(ERHIFeatureLevel::ES3_1);
     step();
-    TestFalse(TEXT("A stopped effect does not begin again"), effect->bIsPlaying);
+    TestFalse(TEXT("A stopped effect does not begin again"), effect->IsPlaying());
     world->SetFeatureLevel(full);
     effect->DestroyComponent();
     LiberaTestWorld::Destroy(world);

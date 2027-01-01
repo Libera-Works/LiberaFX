@@ -7,7 +7,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionTextureSampleParameter2D.h"
 #include "Misc/AutomationTest.h"
@@ -71,14 +71,14 @@ bool FLiberaSharedSimulationTest::RunTest(const FString &)
     auto *alphaMaterial = DuplicateObject<UMaterial>(material, GetTransientPackage());
     alphaMaterial->BlendMode = BLEND_Translucent;
     alphaMaterial->PostEditChange();
-    TArray<ULiberaSpawnableComponent *> effects;
+    TArray<ULiberaEffectComponent *> effects;
     for (auto i = 0; i < 8; ++i)
     {
         auto *actor = world->SpawnActor<AActor>();
         auto *root = NewObject<USceneComponent>(actor);
         actor->SetRootComponent(root);
         root->RegisterComponent();
-        auto *effect = NewObject<ULiberaSpawnableComponent>(actor);
+        auto *effect = NewObject<ULiberaEffectComponent>(actor);
         effect->bAutoPlay = false;
         effect->Package = package;
         auto *camera = NewObject<UCameraComponent>(actor);
@@ -113,17 +113,17 @@ bool FLiberaSharedSimulationTest::RunTest(const FString &)
     tick();
     for (auto *effect : effects)
     {
-        TestEqual(TEXT("Eight instances share one simulation frame"), effect->LastSimulationBatchSize, 8);
+        TestEqual(TEXT("Eight instances share one simulation frame"), effect->GetPlay()->LastSimulationBatchSize, 8);
         TestEqual(TEXT("Shared advance succeeded"), effect->LastResult, ELiberaRuntimeResult::Ok);
     }
-    const auto pausedTime = effects[0]->RealTimeSeconds;
+    const auto pausedTime = effects[0]->GetSteppedSeconds();
     for (auto *effect : effects)
     {
         effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
     }
     effects[0]->SetPaused(true);
     FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
-    TestEqual(TEXT("Queued pause does not consume an unexecuted clock step"), effects[0]->RealTimeSeconds, pausedTime);
+    TestEqual(TEXT("Queued pause does not consume an unexecuted clock step"), effects[0]->GetSteppedSeconds(), pausedTime);
     TestEqual(TEXT("Resume paused playback"), effects[0]->Play(), ELiberaRuntimeResult::Ok);
     tick();
     for (auto *effect : effects)
@@ -134,13 +134,13 @@ bool FLiberaSharedSimulationTest::RunTest(const FString &)
     TestEqual(TEXT("Recycle queued playback"), effects[0]->Play(), ELiberaRuntimeResult::Ok);
     FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
     // The component has asked for this frame: the new play has it, from its beginning, as if it had been played before the tick.
-    TestEqual(TEXT("The new play takes part in the frame"), effects[1]->LastSimulationBatchSize, 8);
-    TestEqual(TEXT("Nothing of the old play is left in it"), static_cast<double>(effects[0]->RealTimeSeconds), 1.0 / 60, 1e-6);
+    TestEqual(TEXT("The new play takes part in the frame"), effects[1]->GetPlay()->LastSimulationBatchSize, 8);
+    TestEqual(TEXT("Nothing of the old play is left in it"), static_cast<double>(effects[0]->GetSteppedSeconds()), 1.0 / 60, 1e-6);
     tick();
     tick();
     for (auto *effect : effects)
     {
-        TestEqual(TEXT("Recycled playback rejoins shared frame"), effect->LastSimulationBatchSize, 8);
+        TestEqual(TEXT("Recycled playback rejoins shared frame"), effect->GetPlay()->LastSimulationBatchSize, 8);
         TestEqual(TEXT("Return prepared playback"), effect->Stop(), ELiberaRuntimeResult::Ok);
     }
     AddInfo(TEXT("Prepared pooling, UE task jobs, gathered frames, queued Stop/restart identity and reuse passed."));

@@ -3,7 +3,6 @@
 #include "LiberaEffectComponent.h"
 #include "LiberaEditorConnectionStatistics.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "liberafx/engine/Host/LbEffectMemory.h"
 #include "LiberaTestSkip.h"
@@ -152,7 +151,7 @@ bool FLiberaFullEventQueueTest::RunTest(const FString&)
             nullptr, true, ERHIFeatureLevel::Num, &init);
         if (!TestNotNull(TEXT("World"), world)) return false;
         auto actor = world->SpawnActor<AActor>();
-        auto component = NewObject<ULiberaSpawnableComponent>(actor);
+        auto component = NewObject<ULiberaEffectComponent>(actor);
         component->bAutoPlay = false;
         component->Package = asset;
         component->EventCapacity = 2;
@@ -168,7 +167,7 @@ bool FLiberaFullEventQueueTest::RunTest(const FString&)
         {
             for (auto shot = 0; shot < kShots; ++shot)
                 TestTrue(TEXT("A shot is taken"),
-                    component->RenderHost()->fireGameSignal("fire") == liberafx::Result::Ok);
+                    component->GetPlay()->RenderHost()->fireGameSignal("fire") == liberafx::Result::Ok);
         };
         const auto alive = [&]
         {
@@ -187,16 +186,16 @@ bool FLiberaFullEventQueueTest::RunTest(const FString&)
             // apart from the frame below, which must meet a refusal of its own.
             fire();
             TestTrue(TEXT("The host refuses to advance while the events wait"),
-                component->RenderHost()->advance(component->RealTimeSeconds, 0) == liberafx::Result::QueueRejected);
+                component->GetPlay()->RenderHost()->advance(component->GetSteppedSeconds(), 0) == liberafx::Result::QueueRejected);
             frame();
             TestEqual(TEXT("The first shots spawned"), alive(), kShots);
-            const auto before = component->RealTimeSeconds;
+            const auto before = component->GetSteppedSeconds();
             fire();
             frame();
-            TestTrue(TEXT("The effect plays on"), component->bIsPlaying && component->LastResult == ELiberaRuntimeResult::Ok);
+            TestTrue(TEXT("The effect plays on"), component->IsPlaying() && component->LastResult == ELiberaRuntimeResult::Ok);
             TestEqual(TEXT("Every shot spawned"), alive(), 2 * kShots);
-            TestEqual(TEXT("The time moved by the whole frame"), component->RealTimeSeconds, before + double(kDelta), 1e-9);
-            TestEqual(TEXT("So did the host's"), component->RenderHost()->timeSnapshot().realTime, before + double(kDelta), 1e-9);
+            TestEqual(TEXT("The time moved by the whole frame"), component->GetSteppedSeconds(), before + double(kDelta), 1e-9);
+            TestEqual(TEXT("So did the host's"), component->GetPlay()->RenderHost()->timeSnapshot().realTime, before + double(kDelta), 1e-9);
             // Parameters set while paused advance by no time at all, and also read the events first.
             component->SetPaused(true);
             fire();
@@ -236,7 +235,7 @@ bool FLiberaSharedModelMemoryTest::RunTest(const FString&)
         nullptr, true, ERHIFeatureLevel::Num, &init);
     if (!TestNotNull(TEXT("World"), world)) return false;
     auto actor = world->SpawnActor<AActor>();
-    auto component = NewObject<ULiberaSpawnableComponent>(actor);
+    auto component = NewObject<ULiberaEffectComponent>(actor);
     component->bAutoPlay = false;
     component->Package = asset;
     actor->AddInstanceComponent(component);
@@ -244,26 +243,26 @@ bool FLiberaSharedModelMemoryTest::RunTest(const FString&)
     const auto frame = [&](int32 shots)
     {
         for (auto shot = 0; shot < shots; ++shot)
-            TestTrue(TEXT("A shot is taken"), component->RenderHost()->fireGameSignal("fire") == liberafx::Result::Ok);
+            TestTrue(TEXT("A shot is taken"), component->GetPlay()->RenderHost()->fireGameSignal("fire") == liberafx::Result::Ok);
         component->TickComponent(kDelta, LEVELTICK_All, nullptr);
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, kDelta);
     };
     if (TestEqual(TEXT("The weapon plays"), component->Play(), ELiberaRuntimeResult::Ok))
     {
         frame(0);
-        const auto before = component->GetRetainedRenderBytes();
-        for (auto round = 0; round < 2 && component->bIsPlaying; ++round)
+        const auto before = component->GetPlay()->GetRetainedRenderBytes();
+        for (auto round = 0; round < 2 && component->IsPlaying(); ++round)
         {
             frame(1);
-            const auto one = component->GetRetainedRenderBytes() - before;
+            const auto one = component->GetPlay()->GetRetainedRenderBytes() - before;
             TestTrue(TEXT("The shots would not fit with a model each"), one * kShots > liberafx::kLbEffectMemoryBytes);
-            for (auto index = 0; index < 3 && component->bIsPlaying; ++index) frame(66);
-            TestTrue(TEXT("The effect plays on"), component->bIsPlaying && component->LastResult == ELiberaRuntimeResult::Ok);
+            for (auto index = 0; index < 3 && component->IsPlaying(); ++index) frame(66);
+            TestTrue(TEXT("The effect plays on"), component->IsPlaying() && component->LastResult == ELiberaRuntimeResult::Ok);
             TestEqual(TEXT("Every shot is drawn"), component->GetRenderObjectCount(), kShots);
-            TestEqual(TEXT("The shared model counts once"), component->GetRetainedRenderBytes() - before, one);
-            for (auto index = 0; index < 30 && component->bIsPlaying; ++index) frame(0);
+            TestEqual(TEXT("The shared model counts once"), component->GetPlay()->GetRetainedRenderBytes() - before, one);
+            for (auto index = 0; index < 30 && component->IsPlaying(); ++index) frame(0);
             TestEqual(TEXT("Every shot ended"), component->GetRenderObjectCount(), 0);
-            TestEqual(TEXT("Nothing is counted any more"), component->GetRetainedRenderBytes(), before);
+            TestEqual(TEXT("Nothing is counted any more"), component->GetPlay()->GetRetainedRenderBytes(), before);
         }
     }
     component->Stop();
@@ -305,7 +304,7 @@ bool FLiberaFluidMemoryTest::RunTest(const FString&)
 #if WITH_EDITOR
         actor->SetActorLabel(TEXT("Weapon")); // a label goes before the name
 #endif
-        auto component = NewObject<ULiberaSpawnableComponent>(actor);
+        auto component = NewObject<ULiberaEffectComponent>(actor);
         component->bAutoPlay = false;
         component->Package = asset;
         actor->AddInstanceComponent(component);
@@ -313,10 +312,10 @@ bool FLiberaFluidMemoryTest::RunTest(const FString&)
         if (TestEqual(name + TEXT(": plays"), component->Play(), ELiberaRuntimeResult::Ok))
         {
             for (auto shot = 0; shot < item.Shots; ++shot)
-                TestTrue(TEXT("A shot is taken"), component->RenderHost()->fireGameSignal("fire") == liberafx::Result::Ok);
+                TestTrue(TEXT("A shot is taken"), component->GetPlay()->RenderHost()->fireGameSignal("fire") == liberafx::Result::Ok);
             component->TickComponent(1.0f / 60, LEVELTICK_All, nullptr);
             FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
-            TestEqual(FString::Printf(TEXT("%s: goes on (%s)"), *name, *component->LastError), bool(component->bIsPlaying), item.bFits);
+            TestEqual(FString::Printf(TEXT("%s: goes on (%s)"), *name, *component->LastError), component->IsPlaying(), item.bFits);
             if (!item.bFits) TestTrue(TEXT("It says why: ") + component->LastError, component->LastError.Contains(expected));
         }
         component->Stop();

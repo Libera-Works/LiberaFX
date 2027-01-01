@@ -24,7 +24,7 @@
 #include "ImageCore.h"
 #include "ImageUtils.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -120,7 +120,7 @@ bool FLiberaLodViewTest::RunTest(const FString&)
     auto* world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
     if (!TestNotNull(TEXT("Isolated game world"), world)) return false;
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
-    ULiberaSpawnableComponent* effect = nullptr;
+    ULiberaEffectComponent* effect = nullptr;
     ON_SCOPE_EXIT
     {
         SetLiberaQualityTier(previousTier);
@@ -148,7 +148,6 @@ bool FLiberaLodViewTest::RunTest(const FString&)
         for (auto frame = 0; frame < frames; ++frame)
         {
             effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
-            effect->UpdateOwnerPresentation();
             FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
             LiberaTestFrame::End();
         }
@@ -188,7 +187,7 @@ bool FLiberaLodViewTest::RunTest(const FString&)
     actor->SetRootComponent(root);
     root->RegisterComponent();
     actor->SetActorLocation(origin);
-    effect = NewObject<ULiberaSpawnableComponent>(actor);
+    effect = NewObject<ULiberaEffectComponent>(actor);
     effect->bAutoPlay = false;
     effect->Package = package;
     effect->EffectCameraOverride = camera;
@@ -355,7 +354,7 @@ bool FLiberaLodViewTest::RunTest(const FString&)
         TestTrue(*(FString(fixture) + TEXT(": ") + TEXT("5 m view at the same time: fully shown (red)")), shown.FindRef(TEXT("red")) > 20 &&
             shown.FindRef(TEXT("yellow")) == 0);
         if (FString(fixture) == TEXT("quality-lod-fade-model.lfxp"))
-            TestEqual(TEXT("A Procedural Material model with two LOD Fade values: one material"), LiberaOwnMaterials::Count(*effect), 1);
+            TestEqual(TEXT("A Procedural Material model with two LOD Fade values: one material"), LiberaOwnMaterials::Count(*effect->GetPlay()), 1);
     }
 
     // #254/#258 a red Trail ribbon near-only with no transition: with both views at 30 m the CPU ribbon is listed "off

@@ -16,7 +16,7 @@
 #include "LiberaGpuVerification.h"
 #include "LiberaTestShaders.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "LiberaTestFrame.h"
 #include "LiberaTestWorld.h"
 #include "Misc/AutomationTest.h"
@@ -45,7 +45,7 @@ const TCHAR* PoolModeName(ELbPoolMode mode)
 struct FLbPoolScopeScene
 {
     UWorld* World = nullptr;
-    TArray<ULiberaSpawnableComponent*> Effects;
+    TArray<ULiberaEffectComponent*> Effects;
     TArray<AActor*> Actors;
     ELbPoolMode Mode = ELbPoolMode::Pooled;
 
@@ -69,7 +69,7 @@ struct FLbPoolScopeScene
             root->SetWorldLocation(FVector(index % 25 * 2000.0, index / 25 * 2000.0, 0));
             auto* camera = NewObject<UCameraComponent>(actor);
             camera->RegisterComponent();
-            auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
+            auto* effect = NewObject<ULiberaEffectComponent>(actor);
             effect->bAutoPlay = false;
             effect->Package = package;
             effect->EffectCameraOverride = camera;
@@ -108,7 +108,6 @@ struct FLbPoolScopeScene
         World->TimeSeconds += 1.0 / 60;
         for (auto* effect : Effects) effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
         FWorldDelegates::OnWorldPostActorTick.Broadcast(World, LEVELTICK_All, 1.0f / 60);
-        for (auto* effect : Effects) effect->UpdateOwnerPresentation();
     }
     bool Fire(FAutomationTestBase& test, int32 from, int32 to)
     {

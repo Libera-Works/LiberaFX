@@ -5,7 +5,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "LiberaTestFrame.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestWorld.h"
@@ -52,7 +52,7 @@ bool FLiberaProjectRendererMissingTest::RunTest(const FString&)
         auto* root = NewObject<USceneComponent>(actor);
         actor->SetRootComponent(root);
         root->RegisterComponent();
-        auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
+        auto* effect = NewObject<ULiberaEffectComponent>(actor);
         effect->bAutoPlay = false;
         effect->Package = package;
         actor->AddInstanceComponent(effect);
@@ -63,7 +63,6 @@ bool FLiberaProjectRendererMissingTest::RunTest(const FString&)
             for (auto frame = 0; frame < 6; ++frame)
             {
                 effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
-                effect->UpdateOwnerPresentation();
                 FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
                 LiberaTestFrame::End();
                 if (GShaderCompilingManager) GShaderCompilingManager->FinishAllCompilation(); // #518: the editor shows a decal when its shaders are there

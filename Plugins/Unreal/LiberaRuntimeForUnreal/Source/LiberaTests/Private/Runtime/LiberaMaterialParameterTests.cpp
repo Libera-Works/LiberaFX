@@ -24,7 +24,7 @@
 #include "MaterialExpressionLiberaParameter.h"
 #include "LiberaProjectShaders.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "LiberaMaterialParameterScene.h"
 #include "LiberaTestCapture.h"
 #include "LiberaTestSkip.h"
@@ -286,7 +286,7 @@ bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* ma
     const auto materialsBefore = LiberaSharedMaterials::Count();
     const auto texturesBefore = ProceduralTextures();
     const auto dispatchesBefore = LiberaGpuInstanceParameterDispatches();
-    auto effects = TArray<ULiberaSpawnableComponent*>{};
+    auto effects = TArray<ULiberaEffectComponent*>{};
     ON_SCOPE_EXIT { for (auto* effect : effects) effect->Stop(); FlushRenderingCommands(); };
     for (auto index = 0; index < kLbEffects; ++index)
     {
@@ -297,7 +297,7 @@ bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* ma
         root->RegisterComponent();
         actor->SetActorTransform(FTransform(pose.bPair && !pose.Texture && !pose.bUpright ? FQuat(0.1, 0.2, 0.3, 0.92736185).GetNormalized() : pose.Turn.Quaternion(), place,
             FVector(1, pose.bMirrored ? -1 : 1, 1) * pose.Scale));
-        auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
+        auto* effect = NewObject<ULiberaEffectComponent>(actor);
         effect->bAutoPlay = false;
         effect->Package = package.Get();
         // Inside an effect positions are relative to its instance origin (#144), its place by default. Here it is the
@@ -352,7 +352,6 @@ bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* ma
         for (auto* effect : effects)
         {
             effect->TickComponent(seconds, LEVELTICK_All, &effect->PrimaryComponentTick);
-            effect->UpdateOwnerPresentation();
         }
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, seconds);
         world->SendAllEndOfFrameUpdates();
@@ -373,9 +372,9 @@ bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* ma
     }
     shown.Textures = ProceduralTextures() - texturesBefore;
     shown.ParameterDispatches = LiberaGpuInstanceParameterDispatches() - dispatchesBefore;
-    shown.HostToEffect = effects[0]->EffectToHostMatrix().Inverse();
+    shown.HostToEffect = effects[0]->GetPlay()->EffectToHostMatrix().Inverse();
     test.TestTrue(*FString::Printf(TEXT("%s: the origin the effects started at"), name),
-        effects[1]->EffectOriginHost().Equals(!ownOrigin ? FVector::ZeroVector : pose.bPair ? FVector(0, -100, 0) : kLbPlaces[1], 0.01));
+        effects[1]->GetPlay()->EffectOriginHost().Equals(!ownOrigin ? FVector::ZeroVector : pose.bPair ? FVector(0, -100, 0) : kLbPlaces[1], 0.01));
     LiberaCpuSpriteBatches::Stats(world, shown.Batches, shown.Members);
     for (auto* effect : effects)
     {
@@ -534,7 +533,7 @@ ELiberaRuntimeResult PlayOnce(const FString& path, FString& error)
         .CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false);
     auto* world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
-    auto* effect = NewObject<ULiberaSpawnableComponent>(world->SpawnActor<AActor>());
+    auto* effect = NewObject<ULiberaEffectComponent>(world->SpawnActor<AActor>());
     effect->bAutoPlay = false;
     effect->Package = package.Get();
     effect->AssetBindings.Add({kLbMaterial, NewMaterial()});

@@ -11,7 +11,6 @@
 #include "GameFramework/Actor.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaSpawnableComponent.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -33,10 +32,9 @@ UWorld* CreateTestWorld()
     return UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
 }
 
-void Step(UWorld* world, ULiberaSpawnableComponent* effect)
+void Step(UWorld* world, ULiberaEffectComponent* effect)
 {
     effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
-    effect->UpdateOwnerPresentation();
     FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
     LiberaTestFrame::End();
 }
@@ -111,7 +109,7 @@ bool FLiberaEngineContentSocketAttachTest::RunTest(const FString&)
     effectRoot->RegisterComponent();
     effectActor->AttachToComponent(pose, FAttachmentTransformRules::KeepRelativeTransform, bone);
     TestTrue(TEXT("The effect actor hangs on the bone"), effectRoot->GetAttachSocketName() == bone);
-    auto* effect = NewObject<ULiberaSpawnableComponent>(effectActor);
+    auto* effect = NewObject<ULiberaEffectComponent>(effectActor);
     effect->bAutoPlay = false;
     effect->Package = package;
     effect->EffectCameraOverride = camera;
