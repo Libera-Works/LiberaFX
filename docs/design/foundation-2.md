@@ -425,7 +425,7 @@ A new node that needs work of its own on the graphics card does not reach it yet
 Core hands out one finished list instead (`PooledSteps`, C: `LiberaGpuWorkPooled`). The engine reports what happened, in its order: kind, chunk, slot, buffers, values. Order, batches, rounds, registers, names of the buffers and the copy are Core's.
 Only the last row stays in an engine, and the copy of the textures, because only the engine holds them.
 
-**Counted in Unity, really converted (branch `feat/f4-unity-pool-queue`):** 131 lines of C# by hand are gone (and 18 generated ones, and the copy shader with its 27). Core grew by 62 lines, once for all engines. Nothing moved to another file of the plugin. The plan expected 410 lines for
+**Counted in Unity, really converted (branch `feat/f4-unity-pool-queue`):** 131 lines of C# by hand are gone (and 18 generated ones, and the copy shader with its 27). Core grew by 66 lines, once for all engines. The particles are the same as without pools, also with fixed steps and scene depth (LiberaGpuPoolVerification). Nothing moved to another file of the plugin. The plan expected 410 lines for
 all of F4 in Unity. What else it gives: a list that fails has one place to say so, a fixed step needs no second shader, and the lists of several rounds are one submission.
 By the same kind of reading, and not counted: Godot about 150 of 383 lines, Unreal about 90 of 222 (with its queue). In Unreal the slots are taken, and a system that was stopped is left out, on the render thread: that stays.
 
@@ -457,6 +457,10 @@ Core would hand out the **buffers by number, with size, stride, first content an
 
 **Recommended order:** A in Godot and Unreal is optional and can wait for the files to be open anyway. **C before B**, because a list for a whole step needs the buffers by number, or the plugin packs them all at once instead of one by one. Trial for C and B together: one system with a constraint and a ribbon in Unity. D last. F7 uses C.
 F5 and F6 need C as well, for the buffers of the drawing side.
+
+**Objects of the engine that Unity's GPU particles still have (decided 2027-01-01).** `LiberaGpuParticleRuntime` is a plain object that the render scope owns, since the lone play is gone (2027-01-01). The object of a scope stays: decals and engine lights hang on
+it, and sorting, LOD and bounds take its place. `LiberaGpuRetirement` waits. It is a component only for its coroutines: read-backs, one frame, a fence, then a buffer goes. **Open point: who looks at the waiting buffers once a frame when no effect is left?** Just then they wait.
+Two candidates: `LiberaFxSharedSimulation`, if it always outlives the last effect (not checked), or an entry in the player loop of Unity. A mistake here is a leak, or a buffer that goes while the graphics card reads it.
 
 ## 3. Pyxis, one language
 
