@@ -280,8 +280,10 @@ auto SpawnableHost::advanceFrameImpl(double at, double delta, bool effectWorld, 
     impl_->clearFixedSteps();
     impl_->warmSteps = false;
   }
-  const auto still = impl_->timeScale == 0;
-  if (still) impl_->noteStillOwner();
+  const auto noTime = impl_->started && !impl_->pendingPump && std::isfinite(at) && at >= 0 &&
+      ticks::ticksFromSeconds(at) == (fixed ? impl_->fixedInputTicks : impl_->realTicks);
+  const auto still = impl_->timeScale == 0 || noTime;
+  if (std::exchange(impl_->resumed, false) || still) impl_->noteStillOwner();
   const auto result = [&] {
     auto ownerWay = Impl::OwnerWay{*impl_};
     return fixed ? advanceFixedImpl(at, delta, effectWorld, allSteps) : advanceStepImpl(at, delta, effectWorld);

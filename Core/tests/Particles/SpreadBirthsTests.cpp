@@ -102,6 +102,7 @@ public:
     void drawLastStep() { LIBERAFX_CHECK(libera_spawnable_host_set_render_interpolation(host, 0) == LIBERA_OK); }
     void quality(std::uint8_t tier) { LIBERAFX_CHECK(libera_spawnable_host_set_quality(host, 1, tier, 1, ++serial) == LIBERA_OK); }
     void freeze(bool on) { LIBERAFX_CHECK(libera_spawnable_host_set_frozen(host, on ? 1 : 0) == LIBERA_OK); }
+    void pause(bool on) { LIBERAFX_CHECK(libera_spawnable_host_set_owner_state(host, 0, on ? 1 : 0) == LIBERA_OK); }
     std::vector<Particle> read(const Id& system) const
     {
         auto out = std::vector<Particle>{};
@@ -409,7 +410,8 @@ void wholeSteps(const std::filesystem::path& directory)
     std::cout << "PASS: a life of whole steps ends with its last step\n";
 }
 
-// An emitter that goes 10 m while its system is off (a Stop row of the quality tier) or while the effect rests, and a late start: the births
+// An emitter that goes 10 m while its system is off (a Stop row of the quality tier) or while the effect rests (frozen, advanced by 0
+// seconds, or paused and so not advanced at all), and a late start: the births
 // after it are where the emitter is, not on a line over those 10 m, and they do not inherit the 10 m as velocity. The
 // particles that lived through a rest still follow the emitter by them. A jump that the game reports is another matter: its Spawn has the
 // whole Emitter Delta (docs/design/spread-births.md).
@@ -419,19 +421,22 @@ void away(const std::filesystem::path& directory)
     const auto cpu = readId(names, "cpu"), gpu = readId(names, "gpu"), follow = readId(names, "follow"), inherit = readId(names, "inherit");
     constexpr auto kLbFps = 60; // one fixed step a frame
     constexpr auto kLbStep = kLbSpeed / kLbFps; // the way of one frame, metres
-    enum class Gap { Stop, Rest, LateStart };
+    enum class Gap { Stop, Rest, NoTime, Pause, LateStart };
     for (const auto* name : {"stopped-births.lfxp", "stopped-births-fixed.lfxp"})
-        for (const auto gap : {Gap::Stop, Gap::Rest, Gap::LateStart}) {
+        for (const auto gap : {Gap::Stop, Gap::Rest, Gap::NoTime, Gap::Pause, Gap::LateStart}) {
             auto player = Player(readFile(directory / name));
             player.drawLastStep();
             player.quality(2);
-            auto frame = gap == Gap::LateStart ? 90 : 0;
+            auto frame = gap == Gap::LateStart ? 90 : 0, stood = 0; // stood: the frames in which the clock did not go on
+            auto stands = false;
             auto shift = 0.0, here = 0.0, origin = kLbStart[0] + frame * kLbStep; // the effect's origin is its owner's first place
             const auto advance = [&] {
                 auto owner = ownerAt(static_cast<double>(frame) / kLbFps, kLbSpeed, 0);
                 owner[3] += shift;
                 here = owner[3] - origin;
-                player.advance(static_cast<double>(frame) / kLbFps, frame ? 1.0 / kLbFps : 0, owner);
+                stood += stands;
+                if (!stands || gap == Gap::NoTime)
+                    player.advance(static_cast<double>(frame - stood) / kLbFps, frame && !stands ? 1.0 / kLbFps : 0, owner);
                 ++frame;
             };
             const auto youngest = [&](const Id& system) {
@@ -440,13 +445,19 @@ void away(const std::filesystem::path& directory)
             };
             if (gap != Gap::LateStart) {
                 while (frame < 20) advance();
-                gap == Gap::Stop ? player.quality(0) : player.freeze(true);
+                stands = gap == Gap::NoTime || gap == Gap::Pause;
+                if (gap == Gap::Stop) player.quality(0);
+                else if (gap == Gap::Rest) player.freeze(true);
+                else if (gap == Gap::Pause) player.pause(true);
                 for (auto count = 0; count < 5; ++count) {
                     shift += 2;
                     advance();
                     LIBERAFX_CHECK(player.read(cpu).empty() == (gap == Gap::Stop));
                 }
-                gap == Gap::Stop ? player.quality(2) : player.freeze(false);
+                stands = false;
+                if (gap == Gap::Stop) player.quality(2);
+                else if (gap == Gap::Rest) player.freeze(false);
+                else if (gap == Gap::Pause) player.pause(false);
             }
             const auto oldest = youngest(cpu), oldestInherited = youngest(inherit);
             advance(); // the first frame back

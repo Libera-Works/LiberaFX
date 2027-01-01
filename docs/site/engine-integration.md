@@ -271,7 +271,8 @@ like a `.lfxp`: the component converts it to Unreal units and axes
 ([Units](engine-differences.md#units)).
 
 **Playing and stopping.** `Play` starts the effect at 0, goes on when it is paused, and does nothing when it plays
-already; `Restart` always starts again. `SetPaused` stops the time and keeps the picture. `Finish` lets the effect
+already; `Restart` always starts again. `SetPaused` stops the time and keeps the picture
+(a pause of the whole engine: [births after it](cpu-particles.md#births-after-an-engine-pause)). `Finish` lets the effect
 end and `Stop` removes it at once ([Finish and Stop](signals-and-lifecycle.md#finish)); `Stop` with the name of an
 Input Signal sends that Signal and leaves the end to the effect. `GetState` tells what the effect does:
 

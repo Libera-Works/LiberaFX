@@ -137,7 +137,7 @@ Result SpawnableHost::Impl::resetUserInputsForPoolReuse() noexcept
     host.boneSlots.clear(); // #165
     host.boneOwner = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     host.boneOwnerJumped = false;
-    host.ownerJumped = host.ownerRested = host.gpuRested = false;
+    host.ownerJumped = host.ownerRested = host.gpuRested = host.resumed = false;
     host.rootGpuBirthTracks.clear();
     host.gpuBirthRows.clear();
     if (!host.pointSetMeshes->sets.empty())

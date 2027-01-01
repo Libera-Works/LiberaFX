@@ -613,6 +613,7 @@ struct SpawnableHost::Impl final {
   bool boneOwnerJumped = false;
   bool ownerJumped = false; // #437: until a step has run; read by every CPU world (useEmitterJump)
   bool ownerRested = false; // the owner went elsewhere while the effect stood still (noteStillOwner); lives as long as ownerJumped
+  bool resumed = false;     // after a pause, until the next advance
   std::uint64_t stepNumber = 0; // #624: of the step that runs, from 1 (useEmitterJump)
   std::vector<shared_points::Read> sharedPointReads; // #201: what the package reads, gathered once by initialize
   PointSetMessages pointSetMessages; // #192

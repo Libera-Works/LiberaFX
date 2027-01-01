@@ -256,7 +256,8 @@ MCP ツール `gpu_export_bundle` に `lfxgpuPath` を渡すと GPU で動かす
 Unreal の単位と軸に変換します（[単位](engine-differences.md#units)）。
 
 **再生と停止。** `Play` は 0 秒から始めます。一時停止中なら続きから進め、再生中なら何もしません。
-`Restart` はいつでも最初からやり直します。`SetPaused` は時間だけを止め、絵は残します。`Finish` はエフェクトを
+`Restart` はいつでも最初からやり直します。`SetPaused` は時間だけを止め、絵は残します
+（エンジン全体の一時停止は[その後の発生](cpu-particles.md#births-after-an-engine-pause)）。`Finish` はエフェクトを
 自然に終わらせ、`Stop` はすぐに消します（[Finish と Stop](signals-and-lifecycle.md#finish)）。`Stop` に入力 Signal の
 名前を渡すと、その Signal を送り、終わり方はエフェクトに任せます。今の状態は `GetState` で分かります。
 

@@ -175,7 +175,11 @@ auto SpawnableHost::setStateSignals(std::shared_ptr<StateSignals> signals) noexc
 }
 
 void SpawnableHost::setOwnerHidden(bool hidden) noexcept { impl_->play.ownerHidden = hidden; }
-void SpawnableHost::setPaused(bool paused) noexcept { impl_->play.paused = paused; }
+void SpawnableHost::setPaused(bool paused) noexcept
+{
+    impl_->resumed = impl_->resumed || (impl_->play.paused && !paused);
+    impl_->play.paused = paused;
+}
 
 void SpawnableHost::endPlay(GoneReason reason) noexcept
 {
