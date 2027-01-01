@@ -3088,12 +3088,12 @@
       ],
       "layout": {
         "_1Lifts": {"x":0,"y":0,"title":"1 Lifts"},
-        "_2Turns": {"x":0,"y":138,"title":"2 Turns"},
-        "_3Spreads": {"x":440,"y":253,"title":"3 Spreads"},
-        "_4Tears": {"x":880,"y":339,"title":"4 Tears"},
-        "_12": {"x":440,"y":57,"title":"1 + 2"},
-        "_123": {"x":880,"y":143,"title":"1 + 2 + 3"},
-        "composite": {"x":1320,"y":229,"title":"All four: the snow reads this"}
+        "_2Turns": {"x":0,"y":594,"title":"2 Turns"},
+        "_3Spreads": {"x":460,"y":529,"title":"3 Spreads"},
+        "_4Tears": {"x":987,"y":639,"title":"4 Tears"},
+        "_12": {"x":460,"y":285,"title":"1 + 2"},
+        "_123": {"x":987,"y":395,"title":"1 + 2 + 3"},
+        "composite": {"x":1447,"y":505,"title":"All four: the snow reads this"}
       },
       "ids": {
         "_1Lifts": "5511ff42-946a-449b-946e-9b5739ae15d7",

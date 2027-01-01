@@ -1109,7 +1109,7 @@ Every sample compiles, can be pasted, keeps what it shows, and its file is what 
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--particle-samples` (smoke), `--bundled-samples` (smoke) |
+| Logic | .NET | `--particle-samples` (smoke), `--bundled-samples` (smoke), `--authoring-batch` |
 
 #### Hit Marks (`hit-marks`)
 

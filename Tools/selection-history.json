@@ -721,6 +721,14 @@
       "Tools": ["Test-UntranslatedTexts.py"] } },
     { "run": "2027-01-01 landing", "red": ["--past-assets"], "note": "found by the landing run only", "files": {
       "Converter/Cpu": ["OwnerDrawRows.cs"],
-      "Tests": ["FixedStepFixtures.cs"] } }
+      "Tests": ["FixedStepFixtures.cs"] } },
+    { "run": "2027-01-02 landing", "red": ["--authoring-batch"], "note": "found by the landing run only", "files": {
+      "Editor/Assets/Samples": ["CpuSnowGlobe.lfxproj", "Samples.json"],
+      "Editor/Models/Graph": ["SharedPointNames.cs"],
+      "Editor/Services/Assets": ["BundledSamples.cs"],
+      "Editor/ViewModels/Graph": ["NodeParameterEditorViewModel.SharedPoints.cs"],
+      "Tests/Fixtures/Procedural": ["GeometryPlans.json", "PixelPrograms.json"],
+      "Tests": ["LinkedStandardModuleTests.cs", "Program.cs", "SnowGlobeTests.cs", "VelaPrograms.cs"],
+      "Tests/PastAssets/Samples": ["CpuSnowGlobe.json"] } }
   ]
 }

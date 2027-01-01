@@ -6787,7 +6787,7 @@
       "paths": ["Editor/Assets/Samples/**", "Tests/Fixtures/Graphs/**", "Tests/SampleFiles.cs"],
       "dependsOn": ["samples"],
       "tests": {
-        "dotnet": ["--particle-samples", "--bundled-samples"]
+        "dotnet": ["--particle-samples", "--bundled-samples", "--authoring-batch"]
       },
       "smoke": {
         "dotnet": ["--particle-samples", "--bundled-samples"]
