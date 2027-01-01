@@ -224,7 +224,8 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
         auto view = std::array<double, 16>{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
         auto projection = defaultHostProjection();
         auto* viewport = node.get_viewport();
-        auto* chosen = render_views::cameraFor(draw.sort.view, &node, viewport ? viewport->get_camera_3d() : nullptr); // #128
+        auto* chosen = render_views::cameraFor(draw.sort.view, &node, !draw.target.slot.empty() ? render_views::effectCamera(&node) // #647
+            : viewport ? viewport->get_camera_3d() : nullptr); // #128
         if (const auto id = lod_views::variantCamera(lodKey(renderable))) // #285 a surface split per camera
             if (auto* own = godot::Object::cast_to<godot::Camera3D>(godot::ObjectDB::get_instance(id))) chosen = own;
         if (auto* camera = chosen)

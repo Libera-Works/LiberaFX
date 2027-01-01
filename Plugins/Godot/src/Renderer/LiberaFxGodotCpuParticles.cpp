@@ -649,7 +649,8 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
     auto* viewport = node.get_viewport();
     // #128: a scope in another Render View evaluates for the camera that draws it; #285 a draw split per camera, for
     // the current group's camera.
-    auto* chosen = render_views::cameraFor(draw.sort.view, &node, viewport ? viewport->get_camera_3d() : nullptr);
+    auto* chosen = render_views::cameraFor(draw.sort.view, &node, !draw.target.slot.empty() ? render_views::effectCamera(&node) // one picture of it for every camera (#647)
+        : viewport ? viewport->get_camera_3d() : nullptr);
     if (const auto id = lod_views::variantCamera(lodKey(renderable)))
         if (auto* own = godot::Object::cast_to<godot::Camera3D>(godot::ObjectDB::get_instance(id))) chosen = own;
     if (auto* camera = chosen)
