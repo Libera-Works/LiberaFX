@@ -1,6 +1,6 @@
 # Code node: a part of the graph as text (#612)
 
-**Status:** design, 2026-12-31. Built on 2027-01-01: piece 1 of section 8, the text and its nodes (section 11). No card shows it yet. It stands on [effect-ir.md](effect-ir.md) (the language Carina, Pyxis), [graph-group-inputs.md](graph-group-inputs.md) and the formulas in number fields (#621).
+**Status:** design, 2026-12-31. Built on 2027-01-01: piece 1 of section 8, the text and its nodes (section 11). No card shows it yet. The user saw a picture of the card and the open text on 2027-01-01 (section 1.1). It stands on [effect-ir.md](effect-ir.md) (the language Carina, Pyxis), [graph-group-inputs.md](graph-group-inputs.md) and the formulas in number fields (#621).
 Marked: **decided** (the user, in an issue or a skill), **recommended** (this page), **tried** (run for this page).
 
 ## In short
@@ -13,11 +13,23 @@ What has to be built is the language for several calculations in a line, the fie
 ## 1. What the user sees
 
 - **Code** in the node list, everywhere a Graph Group of values can stand: Effect Graph, Spawnable Group, Spawn and Update on the CPU and the GPU, Render Graph. Not in pictures (Procedural Texture and Material) until groups can stand there (#464).
-- The card shows its name, its pins and the first lines. A double click opens the text where a group opens its graph. Beside the text stands a list of its inputs and outputs.
-- Pins come from the lines `x : input Scalar = 0` and `output y = …`. The "+" of the card writes such a line. So the text is the only place that says what the pins are.
+- The card shows its name, its pins and the first lines. A double click opens the text where a group opens its graph.
+- **The Inspector has its inputs and outputs** (the user, 2027-01-01; section 1.1), also when the card is only selected.
+- Pins come from the lines `x : input Scalar = 0` and `output y = …`. An edit in the Inspector writes such a line. So the text is the only place that says what the pins are.
 - **A mistake** is underlined at its place, with the message below and near names proposed. The last text without a mistake plays on (recommended; proposed for #621 too). Pins and wires stay while the text is wrong.
 - **Completion** is the one of #621, with the inputs and lines of this text added.
 - Right click on cards: **Turn into code**. Right click on a Code node: **Turn into nodes**.
+
+### 1.1 The Inspector
+
+**Decided** by the user on 2027-01-01, with the picture at hand: inputs, outputs and any parameter that is needed later belong in the Inspector.
+
+- The list beside the text in the picture is the Inspector panel itself. The code view has no list of its own.
+- Selecting the card in the graph, without opening it, already shows its inputs and outputs there: name, type, value, add, rename, change type, reorder and remove.
+- Opened by a double click, the text takes the place of the graph, and the same Inspector stands beside it with the same content.
+- An edit in the Inspector changes the lines in the text, an edit in the text changes the Inspector. There is one Undo for both.
+
+Beside each line of the open text stands its value now, calculated with the values of the inputs in the text, as the picture has it.
 
 ### Example
 
@@ -161,13 +173,13 @@ long texts turns out badly in piece 2, look at a ready-made control then.
 | --- | --- | --- |
 | 1 | What is a Code node? | a Graph Group shown as text |
 | 2 | Which language? The issue says "the one of the kernel text, made larger" | Carina, decided the day after the issue. Kernel text stays as it is |
-| 3 | What is the truth, text or nodes? | the text, for Code nodes only |
-| 4 | Where do pins come from? | from the text; the "+" writes a line |
+| 3 | What is the truth, text or nodes? | the text, for Code nodes only (**agreed**, see below) |
+| 4 | Where do pins come from? | from the text; the Inspector writes its lines (**decided**, section 1.1) |
 | 5 | A wrong text while playing | the last good one plays on |
-| 6 | Choice in a line | `c ? yes : no` |
+| 6 | Choice in a line | `c ? yes : no` (**agreed**, see below) |
 | 7 | Loops in the first version? | no, piece 7 |
 
-**Only the user can say:** 3 and 6. In 3 the price is that a Code node cannot be edited half as text, half as cards. In 6 the question is what an artist reads more easily: `Age > 2 ? red : blue` or `select(Age > 2, blue, red)`. The second needs nothing new, but the order is that of the card: False first.
+**3 and 6 were put to the user** with the picture on 2027-01-01. The user went on to the details without an objection, so they count as agreed: the text is the truth, `condition ? a : b`, and the value beside each line. In 3 the price is that a Code node cannot be edited half as text, half as cards. In 6 the question was what an artist reads more easily: `Age > 2 ? red : blue` or `select(Age > 2, blue, red)`. The second needs nothing new, but the order is that of the card: False first.
 
 ## 10. Not in it
 
@@ -186,7 +198,7 @@ Piece 1 of section 8, without anything to see. `Converter/Compiler/Language`:
 | `EffectReader.cs`, `EffectPrinter.cs` | `"view": "code"` in the `settings` of a graph, the text in its `code` |
 | `GraphSnapshot.Code` | the text beside the nodes that it gives |
 
-- **Question 3 of section 9 is still open.** Only `GraphSnapshot.Code` and its few lines in the reader and the printer say that the text is the truth. If the nodes are to be it, the file has the nodes with the same mark, and the text is made by `Write`; the reading stays as it is. What is lost then is the look of the text: empty lines, spaces, and comments behind a line.
+- **The text is the truth** (question 3 of section 9). Only `GraphSnapshot.Code` and its few lines in the reader and the printer say so; `CodeText` reads and writes a text and does not know what is saved.
 - **When nodes and text differ,** because something changed the nodes of a Code node without its text, the nodes are saved, as an ordinary Graph Group: they are what plays. The graph editor can do this until piece 2, as it still opens the group as cards.
 - **A name of a line has no `#`,** as the calculations inside a line are called by it. An input and an output cannot have one name, as both are lines: when a group with two such pins is written, one of them gets a number.
 - **A pin stays when only its value is wrong** (`Life : input Scalar = oops`), so the wires around the card stay too.
