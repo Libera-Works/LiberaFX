@@ -50,13 +50,13 @@ namespace LiberaFx.Unity
 
         /// <summary>
         /// A view's camera: its unscaled world transform and projection in Unity units (mode 0 perspective / 1
-        /// orthographic, vertical FOV in radians or orthographic height, aspect, near). engineCut: the engine itself
-        /// cut (for example another camera than last frame). invalid = no camera this frame.
+        /// orthographic, vertical FOV in radians or orthographic height, aspect, near). camera: which one it is; another one
+        /// than in the last frame is a cut. invalid = no camera this frame.
         /// </summary>
         public NativeResult SetCamera(ulong view, bool valid, UnityEngine.Matrix4x4 transform, double mode, double fovOrHeight,
-            double aspect, double near, bool engineCut)
+            double aspect, double near, ulong camera)
         {
-            var sample = new NativeCameraSample { structSize = (uint)sizeof(NativeCameraSample), valid = valid ? 1u : 0u, engineCut = engineCut ? 1u : 0u };
+            var sample = new NativeCameraSample { structSize = (uint)sizeof(NativeCameraSample), valid = valid ? 1u : 0u, camera = camera };
             if (valid)
             {
                 for (var row = 0; row < 4; ++row)

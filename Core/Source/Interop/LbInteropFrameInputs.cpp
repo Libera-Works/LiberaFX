@@ -88,6 +88,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_set_camera_by_id(
     auto value = liberafx::host::CameraSample{};
     value.valid = sample->valid != 0;
     value.engineCut = sample->engineCut != 0;
+    value.camera = sample->camera;
     std::copy(sample->transform, sample->transform + 16, value.transform.begin());
     std::copy(sample->projection, sample->projection + 4, value.projection.begin());
     inputs->inputs.setCamera(liberafx::NameId::of(view), value);

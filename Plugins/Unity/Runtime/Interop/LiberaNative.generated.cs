@@ -1105,6 +1105,7 @@ namespace LiberaFx
     internal unsafe partial struct NativeCameraSample
     {
         internal uint structSize, valid, engineCut, reserved;
+        internal ulong camera;
         internal fixed double transform[16];
         internal fixed double projection[4];
     }

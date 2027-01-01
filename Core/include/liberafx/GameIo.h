@@ -177,8 +177,9 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaFrameInputSettings {
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaCameraSample {
     uint32_t structSize;
     uint32_t valid;
-    uint32_t engineCut;   /* the engine reported a cut (a cut flag, a camera switch) */
+    uint32_t engineCut;   /* the engine reported a cut */
     uint32_t reserved;
+    uint64_t camera;      /* which camera this is: another one than in the last frame is a cut; 0: not known */
     double transform[16];
     double projection[4]; /* mode 0 perspective / 1 orthographic, vertical FOV (radians) or height, aspect, near */
 } LiberaCameraSample;

@@ -37,8 +37,15 @@ godot::Camera3D* render_views::effectCamera(const Node* node)
 
 std::uint64_t LiberaFxEffect::ownerParentIdentity() const
 {
-    const auto* parent = get_parent();
-    return parent ? static_cast<std::uint64_t>(parent->get_instance_id()) : 0;
+    return attachedTo_;
+}
+
+// All that it hangs on: a parent that gets another parent leaves the tree and enters it again with this node (#647).
+void LiberaFxEffect::findAttachment()
+{
+    attachedTo_ = 0;
+    for (const auto* node = get_parent(); node; node = node->get_parent())
+        attachedTo_ = (attachedTo_ ^ static_cast<std::uint64_t>(node->get_instance_id())) * 1099511628211u;
 }
 
 void LiberaFxEffect::resetDiscontinuity()

@@ -1,10 +1,10 @@
 """A GPU particle knows when its owner jumped, how far, and why (Owner Discontinuity, #128, #404).
 
-It keeps Color = (jumps so far, Kind, Distance, 1), Velocity = Offset, and Position = the point (1, 2, 3), moved by the Delta Matrix. An
+Another camera of the game is told too, however near it is, and a parent that gets another parent (#647). It keeps Color = (jumps so far, Kind, Distance, 1), Velocity = Offset, and Position = the point (1, 2, 3), moved by the Delta Matrix. An
 ordinary move is no jump. Positions inside an effect count from where its owner stood at first."""
-from liberatools.engine_tests import Record, Scene, distance, must, turned
+from liberatools.engine_tests import Record, Scene, View, distance, must, turned
 
-BEGIN, REATTACH = ((1, .5, 1), 17, (0, 1, 0)), -1
+BEGIN, REATTACH, CAMERA_CUT = ((1, .5, 1), 17, (0, 1, 0)), -1, -3
 MOVED = ((1.25, .5, 1), 17, (0, 1, 0))
 FROM, TO = ((2, -1, 4), 40, (1, 2, 3)), ((-3, .5, 1), -63, (-1, 1, .5))
 JUMP = ((0, 3, 2), 52, (1, 0, 0))
@@ -12,7 +12,9 @@ PARENT = ((-1, 1, -1), -23, (0, 0, 1))
 NONE = ((0, 0, 0), 0, (0, 1, 0))
 SCENES = {'jumps': Scene('emitter-delta/owner-jump.lfxp', manual_root=True, position=BEGIN[0], turn=BEGIN[1], about=BEGIN[2], gpu={'gpu': 0})
           .step(5).read('begin').report_discontinuity(FROM, TO, 7).step(5).read('told').place(*MOVED).step(5).read('moved')
-          .place(*JUMP).report_jump(3).step(5).read('jumped').new_parent(*PARENT).step(5).read('parent')}
+          .place(*JUMP).report_jump(3).step(5).read('jumped').new_parent(*PARENT).step(5).read('parent'),
+          'near': Scene('emitter-delta/owner-jump.lfxp', manual_root=True, gpu={'gpu': 0}).step(5).other_camera(View(8, (0, 0, -19))).step(5).read('another camera')
+          .new_parent((0, 0, 0)).step(5).read('a parent').carry().step(5).read('its parent')}
 WANTED = {'begin': (0, 0, NONE, NONE), 'told': (1, 7, FROM, TO), 'moved': (1, 7, FROM, TO), 'jumped': (2, 3, MOVED, JUMP), 'parent': (3, REATTACH, JUMP, PARENT)}
 
 
@@ -23,6 +25,9 @@ def through(point: tuple, before: tuple, after: tuple) -> tuple:
 
 
 def check(records: dict[str, Record]) -> None:
+    told = {when: next(iter(read.gpu['gpu'].values())).color[:2] for when, read in records['near'].reads.items()}
+    wanted = {'another camera': (1, CAMERA_CUT), 'a parent': (2, REATTACH), 'its parent': (3, REATTACH)}
+    must(told == wanted, f'(jumps, kind) are {told}, not {wanted}')
     for when, (jumps, kind, before, after) in WANTED.items():
         found = records['jumps'][when].gpu['gpu']
         must(len(found) > 0, f'{when}: no GPU particle lives')

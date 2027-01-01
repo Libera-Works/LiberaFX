@@ -14,7 +14,6 @@ namespace LiberaFx.Unity
         // component samples Unity. The views are known by the numbers of their names (#593). Another camera than last frame is the engine's own cut.
         private readonly Dictionary<ulong, (string view, Camera camera)> namedViews = new Dictionary<ulong, (string view, Camera camera)>();
         private readonly Dictionary<ulong, Vector3> lastViewPositions = new Dictionary<ulong, Vector3>();
-        private readonly Dictionary<ulong, Camera> lastViewCameras = new Dictionary<ulong, Camera>();
         private NativeFrameInputs frameInputs;
         private readonly LiberaFxSharedNameList frameInputViews = new LiberaFxSharedNameList();
         private int frameInputsFrame = -1;
@@ -60,7 +59,6 @@ namespace LiberaFx.Unity
             NativeInstance.Check(frameInputs.Reset());
             frameInputsFrame = -1;
             lastViewPositions.Clear();
-            lastViewCameras.Clear();
             NativeInstance.Check(NativeFrameInputs.CameraViews(current, out var views));
             frameInputViews.Read(views);
             NativeInstance.Check(NativeFrameInputs.NeedsGameCamera(current, out gameCameraNeeded));
@@ -165,26 +163,23 @@ namespace LiberaFx.Unity
         private NativeResult SampleView(ulong view)
         {
             var camera = ResolveView(view);
-            var engineCut = camera && lastViewCameras.TryGetValue(view, out var previous) && previous != camera;
-            if (camera)
-            {
-                lastViewPositions[view] = camera.transform.position;
-                lastViewCameras[view] = camera;
-            }
-            else
+            if (!camera)
             {
                 lastViewPositions.Remove(view);
-                lastViewCameras.Remove(view);
+                return frameInputs.SetCamera(view, false, Matrix4x4.identity, 0, 0, 0, 0, 0);
             }
-            if (!camera) return frameInputs.SetCamera(view, false, Matrix4x4.identity, 0, 0, 0, 0, false);
+            lastViewPositions[view] = camera.transform.position;
             // Unscaled camera transform; Unity's field of view is vertical; lengths in Unity units.
             return frameInputs.SetCamera(view, true, Matrix4x4.TRS(camera.transform.position, camera.transform.rotation, Vector3.one),
                 camera.orthographic ? 1 : 0, camera.orthographic ? camera.orthographicSize * 2 : camera.fieldOfView * Mathf.Deg2Rad,
-                camera.aspect, camera.nearClipPlane, engineCut);
+                camera.aspect, camera.nearClipPlane, (uint)camera.GetHashCode());
         }
 
-        // Owner Matrix (#92): this GameObject's transform; the parent's identity detects re-attaching (#128). Identity: GetHashCode (GetInstanceID is an error on Unity 7.0).
-        private NativeResult SampleOwner() =>
-            frameInputs.SetOwner(transform.localToWorldMatrix, transform.parent ? (ulong)(uint)transform.parent.GetHashCode() : 0ul);
+        // Owner Matrix (#92): this GameObject's transform; the number of its attachment detects re-attaching (#128).
+        private NativeResult SampleOwner() => frameInputs.SetOwner(transform.localToWorldMatrix, attachment);
+
+        private ulong attachment = 1;
+        // Unity says it too when a parent of the parent changed (#647).
+        private void OnTransformParentChanged() => ++attachment;
     }
 }

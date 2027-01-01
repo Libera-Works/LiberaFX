@@ -27,6 +27,7 @@ inline auto cameraSample(godot::Camera3D* camera) -> host::CameraSample
     auto sample = host::CameraSample{};
     if (!camera || !camera->is_inside_tree()) return sample;
     sample.valid = true;
+    sample.camera = static_cast<std::uint64_t>(camera->get_instance_id());
     sample.transform = hostTransform(camera->get_global_transform().orthonormalized());
     if (!hostProjection(camera, sample.projection)) sample.projection = {};
     return sample;

@@ -39,8 +39,9 @@ struct CameraSample final {
     // mode (0 perspective, 1 orthographic), vertical field of view in radians or orthographic height in host units,
     // aspect (width / height), near plane in host units.
     std::array<double, 4> projection{};
-    // The engine itself reported a camera cut this frame (a cut flag, a camera switch). Core adds the distance rule.
+    // The engine itself reported a camera cut this frame. Core adds the distance rule and another camera.
     bool engineCut = false;
+    std::uint64_t camera = 0; // which camera of the engine this is: another one than in the last frame is a cut (#647); 0: not known
 };
 
 struct FrameInputSettings final {
@@ -97,7 +98,8 @@ public:
     // #593: `view` is a shared name (LbSharedName.h); the call by text registers it, with a lock.
     void setCamera(NameId view, const CameraSample& sample);
     void setCamera(const char* view, const CameraSample& sample);
-    // The owner's world transform (scale kept) and the identity of what it is attached to (0: nothing).
+    // The owner's world transform (scale kept) and the identity of what it is attached to, which changes too when that one is
+    // attached to something else (#647): a weapon that goes from the hand to the back takes its effect along.
     void setOwner(const HostTransform& transform, std::uint64_t parentIdentity);
     // The game reported a discontinuity (kind >= 0; negative values are clamped to 0): the owner jumped from where
     // it was last frame to where setOwner puts it this frame.
@@ -123,6 +125,7 @@ private:
         bool sampled = false;     // set this frame
         bool hasLast = false;
         HostTransform last{};
+        std::uint64_t lastCamera = 0;
         bool cut = false;
     };
     struct Report final {

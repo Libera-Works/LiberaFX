@@ -54,6 +54,7 @@ void LiberaFxEffect::leavesTree()
 void LiberaFxEffect::entersTree()
 {
     findBoneAttachments();
+    findAttachment();
     if (!outOfTree_) return;
     outOfTree_ = false;
     if (player_) static_cast<void>(player_->hold(false));

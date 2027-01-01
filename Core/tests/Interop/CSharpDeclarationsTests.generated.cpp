@@ -1410,13 +1410,14 @@ static_assert(offsetof(LiberaFrameInputSettings, cameraCutDiscontinuity) == 8, "
 static_assert(offsetof(LiberaFrameInputSettings, reserved) == 12, "LiberaFrameInputSettings.reserved");
 static_assert(offsetof(LiberaFrameInputSettings, cameraCutDistance) == 16, "LiberaFrameInputSettings.cameraCutDistance");
 static_assert(offsetof(LiberaFrameInputSettings, teleportDistance) == 24, "LiberaFrameInputSettings.teleportDistance");
-static_assert(sizeof(LiberaCameraSample) == 176, "LiberaCameraSample");
+static_assert(sizeof(LiberaCameraSample) == 184, "LiberaCameraSample");
 static_assert(offsetof(LiberaCameraSample, structSize) == 0, "LiberaCameraSample.structSize");
 static_assert(offsetof(LiberaCameraSample, valid) == 4, "LiberaCameraSample.valid");
 static_assert(offsetof(LiberaCameraSample, engineCut) == 8, "LiberaCameraSample.engineCut");
 static_assert(offsetof(LiberaCameraSample, reserved) == 12, "LiberaCameraSample.reserved");
-static_assert(offsetof(LiberaCameraSample, transform) == 16, "LiberaCameraSample.transform");
-static_assert(offsetof(LiberaCameraSample, projection) == 144, "LiberaCameraSample.projection");
+static_assert(offsetof(LiberaCameraSample, camera) == 16, "LiberaCameraSample.camera");
+static_assert(offsetof(LiberaCameraSample, transform) == 24, "LiberaCameraSample.transform");
+static_assert(offsetof(LiberaCameraSample, projection) == 152, "LiberaCameraSample.projection");
 FUNCTION(libera_frame_inputs_create, LiberaResult, LiberaFrameInputsHandle*);
 FUNCTION(libera_frame_inputs_destroy, void, LiberaFrameInputsHandle);
 FUNCTION(libera_frame_inputs_set_settings, LiberaResult, LiberaFrameInputsHandle, const LiberaFrameInputSettings*);

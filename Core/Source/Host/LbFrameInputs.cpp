@@ -217,12 +217,17 @@ void FrameInputs::decide(double unitsPerMetre)
     {
         const auto valid = entry.sampled && entry.sample.valid;
         entry.cut = valid && (entry.sample.engineCut ||
+            (entry.hasLast && entry.sample.camera && entry.lastCamera && entry.sample.camera != entry.lastCamera) ||
             (settings.cameraCutDistance > 0 && entry.hasLast &&
                 distance(entry.sample.transform, entry.last) / unitsPerMetre > settings.cameraCutDistance));
         if (entry.cut && entry.hasLast && settings.cameraCutDiscontinuity && entry.name == kLbGameViewId && primed_)
             queue(entry.last, entry.sample.transform, static_cast<std::int32_t>(DiscontinuityKind::CameraCut));
         entry.hasLast = valid;
-        if (valid) entry.last = entry.sample.transform;
+        if (valid)
+        {
+            entry.last = entry.sample.transform;
+            entry.lastCamera = entry.sample.camera;
+        }
     }
     if (hasOwner_)
     {

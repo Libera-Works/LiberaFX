@@ -97,10 +97,11 @@ void rules(SpawnableHost& host)
 {
     auto inputs = FrameInputs{};
     inputs.settings.teleportDistance = 5;
-    auto frame = [&](double cameraX, double ownerX, std::uint64_t parent, bool engineCut = false) {
+    auto frame = [&](double cameraX, double ownerX, std::uint64_t parent, bool engineCut = false, std::uint64_t which = 0) {
         inputs.beginFrame();
         auto sample = camera(cameraX);
         sample.engineCut = engineCut;
+        sample.camera = which;
         inputs.setCamera(kLbGameView, sample);
         inputs.setOwner(at(ownerX, 0, 0), parent);
         require(inputs.publish(host) == Result::Ok);
@@ -119,6 +120,12 @@ void rules(SpawnableHost& host)
     // The engine's own cut flag counts without a jump.
     frame(21, 1, 7, true);
     require(inputs.cut(kLbGameView));
+    // Another camera at the same place is a cut too (#647), the same one and one that is not known are none.
+    for (const auto& [which, cut] : {std::pair{1, false}, std::pair{1, false}, std::pair{2, true}, std::pair{2, false}, std::pair{0, false}})
+    {
+        frame(21, 1, 7, false, static_cast<std::uint64_t>(which));
+        require(inputs.cut(kLbGameView) == cut && inputs.discontinuityPublished() == cut);
+    }
     // The owner moves 6 m (> 5 m): a teleport.
     frame(21, 7, 7);
     require(!inputs.cut(kLbGameView) && inputs.discontinuityKind() == static_cast<std::int32_t>(DiscontinuityKind::Teleport));
