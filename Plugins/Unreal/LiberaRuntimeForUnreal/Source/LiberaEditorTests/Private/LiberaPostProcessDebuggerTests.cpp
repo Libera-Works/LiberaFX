@@ -10,6 +10,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "Render/LiberaCameraProjection.h"
 #include "liberafx/engine/Renderer/LbPostProcess.h"
 #include "liberafx/engine/Renderer/LbRadialBlur.h"
 
@@ -26,10 +27,11 @@ bool FLiberaPostProcessDebuggerTest::RunTest(const FString&)
     FString directory;
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaPostProcessFixtures="), directory))
         return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaPostProcessFixtures"));
-    // Right, Up and Forward are the columns: Y, Z and X of the engine. The second camera stands 1 m to the side.
+    // Right, Up and Forward are the columns: Y, Z and X of the engine. The second camera stands 8 m to the side: the flash is full up to 5 m, and gone from 15 m on.
     const double camera[16]{0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1};
-    const double aside[16]{0, 0, 1, 0, 1, 0, 0, 100, 0, 1, 0, 0, 0, 0, 0, 1};
-    const double projection[4]{1, 1, 0, 0};
+    const double aside[16]{0, 0, 1, 0, 1, 0, 0, 800, 0, 1, 0, 0, 0, 0, 0, 1};
+    const auto view = LiberaDefaultHostProjection();
+    const double projection[4]{view.X, view.Y, view.Z, view.W};
 
     const auto run = [&](const TCHAR* file, const FVector& place, auto collect)
     {
