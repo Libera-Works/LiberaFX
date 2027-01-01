@@ -14,6 +14,23 @@ public static partial class EffectReader
         private readonly HashSet<string> _pictures = new(StringComparer.Ordinal);
         private bool IsInPicture(string path) => path == EffectFile.Main ? file.Settings[CodeText.PictureKey] is JsonValue value && value.TryGetValue(out bool picture) && picture : _pictures.Contains(path);
 
+        /// <summary>Reads only the first turn of each <c>sum 8 { … }</c>, to know the type of its value.</summary>
+        public bool IsProbe { get; init; }
+        private static readonly IReadOnlyDictionary<string, string> NoTypes = new Dictionary<string, string>();
+
+        // Null when the first turn has a mistake: then it is said once, and not for each turn.
+        private static IReadOnlyDictionary<string, string>? TurnTypes(IReadOnlyList<string> code, Guid card, bool picture)
+        {
+            var probe = new EffectFile();
+            if (picture) probe.Settings[CodeText.PictureKey] = true;
+            probe.Graphs.Add(EffectFile.Main, new() { Code = [.. code] });
+            var read = new Reading(probe, new Dictionary<(string, int), (int, string)>(), false) { IsProbe = true }.RunCode(card, null);
+            if (read.HasMistakes) return null;
+            if (picture) return NoTypes; // every value has four channels there
+            var types = GraphPolymorphism.Resolve(read.Graph);
+            return read.Graph.Nodes.Where(node => node.Name.Contains('#') && node.Name.EndsWith('=')).ToDictionary(node => node.Name, node => types[node.Id].GetOutputPortType(types[node.Id].OutputPorts?.FirstOrDefault()?.Id) ?? types[node.Id].PortType, StringComparer.Ordinal);
+        }
+
         private bool IsCode(string path, GraphNodeKind? owner, EffectGraphText text)
         {
             var settings = path == EffectFile.Main ? file.Settings : text.Settings;
@@ -35,7 +52,8 @@ public static partial class EffectReader
             var pins = ((path == EffectFile.Main ? file.Settings : text.Settings)[CodeText.PinsKey] as JsonArray)?.Select(Text).OfType<string>().ToArray() ?? [];
             // Somebody who repaired the text in the file has done with them.
             if (pins.Length > 0 && !ReadCode(string.Join('\n', text.Code), _cards[path], new Dictionary<string, Guid>(), null, IsInPicture(path)).HasMistakes) pins = [];
-            var rows = CodeText.Rows(text.Code, line => Closed(path, line), pins, IsInPicture(path));
+            var types = IsProbe ? null : CodeTurns.Has(text.Code) ? TurnTypes(text.Code, _cards[path], IsInPicture(path)) : NoTypes;
+            var rows = CodeText.Rows(text.Code, line => Closed(path, line), types, pins, IsInPicture(path));
             var graph = new GraphReading(this, path, new() { Code = text.Code, Ids = text.Ids, Rest = text.Rest }, IsInPicture(path) ? CodePictures.Owner : GraphNodeKind.GraphGroup, 0, rows).Run(places);
             return graph with { Code = string.Join('\n', text.Code) };
         }
@@ -65,7 +83,7 @@ public static partial class EffectReader
             if (_problems.All(problem => problem.Kind == EffectProblemKind.Note))
                 try { GraphValidator.Validate(graph); }
                 catch (Exception error) when (error is InvalidDataException or ArgumentException or KeyNotFoundException) { Wrong(NodeAvailability.TryGetNode(error, out var node, out _) ? node : null, error.Message); }
-            return new(graph, [.. _problems.OrderBy(problem => problem.Line).ThenBy(problem => problem.Column)], places);
+            return new(graph, [.. _problems.Distinct().OrderBy(problem => problem.Line).ThenBy(problem => problem.Column)], places);
         }
     }
 

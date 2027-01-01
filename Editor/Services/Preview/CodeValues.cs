@@ -27,7 +27,8 @@ internal sealed class CodeValues : IDisposable
     /// <summary>Whether the values are those of the last text.</summary>
     public bool IsReady { get; private set; }
 
-    public void Follow(GraphSnapshot level)
+    /// <param name="places">Where each node stands in the text. With them the lines between curly brackets have the value of their first turn.</param>
+    public void Follow(GraphSnapshot level, IReadOnlyDictionary<Guid, CodePlace>? places = null)
     {
         if (_disposed) return;
         var asked = ++_asked;
@@ -38,8 +39,12 @@ internal sealed class CodeValues : IDisposable
             var found = new Dictionary<string, (ILineValue?, bool)>(StringComparer.Ordinal);
             var picture = PictureTypes.IsPicture(level.Nodes);
             var graph = picture ? level : WithConstants(level);
-            foreach (var node in level.Nodes.Where(node => !node.Name.Contains('#') && !EffectReader.IsClosed(node.Kind)).Take(Most))
+            // The last calculation of a line is its value.
+            var inTurn = places is null ? [] : level.Nodes.Where(node => CodeTurns.Of(node.Name) is (0, _) && places.ContainsKey(node.Id))
+                .GroupBy(node => places[node.Id].Line).ToDictionary(group => group.MaxBy(node => CodeTurns.Of(node.Name)!.Value.Number)!.Id, group => group.Key);
+            foreach (var node in level.Nodes.Where(node => (!node.Name.Contains('#') || inTurn.ContainsKey(node.Id)) && !EffectReader.IsClosed(node.Kind)).Take(Most))
             {
+                var name = inTurn.TryGetValue(node.Id, out var line) ? InTurn(line) : node.Name;
                 if (asked != _asked) break;
                 var (source, port) = (node.Id, (string?)null);
                 if (GroupBoundarySchema.IsOutput(node.Kind))
@@ -50,8 +55,8 @@ internal sealed class CodeValues : IDisposable
                 else if (graph.Connections.FirstOrDefault(wire => wire.SourceNodeId == node.Id) is { } read) port = read.SourcePortId;
                 else port = GraphNodeDefinition.Find(graph.Nodes.First(item => item.Id == node.Id).Kind)?.OutputPorts is { Count: > 0 } ports ? ports[0].Id : null;
                 // In a picture a line without a number is one that each pixel has its own of.
-                if (picture) found[node.Name] = (PictureValue.Create(graph, source, port), false);
-                else if (FormulaSampler.Create(graph, source, port) is { } sampler) found[node.Name] = (sampler, TypeOf(level, node.Id, GroupBoundarySchema.IsOutput(node.Kind) ? null : port) == "Bool" || TypeOf(graph, source, port) == "Bool");
+                if (picture) found[name] = (PictureValue.Create(graph, source, port), false);
+                else if (FormulaSampler.Create(graph, source, port) is { } sampler) found[name] = (sampler, TypeOf(level, node.Id, GroupBoundarySchema.IsOutput(node.Kind) ? null : port) == "Bool" || TypeOf(graph, source, port) == "Bool");
             }
             Dispatcher.UIThread.Post(() => Take(asked, found));
         }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
@@ -137,6 +142,11 @@ internal sealed class CodeValues : IDisposable
         foreach (var (sampler, _) in old.Values) sampler?.Dispose();
         if (ReferenceEquals(_samplers, found)) _changed();
     }
+
+    private static string InTurn(int line) => $"#{line}"; // no line has such a name
+
+    /// <summary>The value of a line between curly brackets in its first turn.</summary>
+    public string? FirstTurn(int line) => Now(InTurn(line)) is { } value ? "0: " + value : null;
 
     /// <summary>The value of a line now, as it is shown; null when there is none.</summary>
     public string? Now(string line)

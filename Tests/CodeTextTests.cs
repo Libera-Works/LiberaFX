@@ -20,7 +20,7 @@ internal static class CodeTextTests
 
         output Brightness = clamp(fade * flicker)
         """;
-    private static readonly Guid Card = new("6d1f0a52-0b5c-4f0e-9d53-3b1c5d2f7a11");
+    internal static readonly Guid Card = new("6d1f0a52-0b5c-4f0e-9d53-3b1c5d2f7a11");
 
     public static void Run()
     {
@@ -48,7 +48,7 @@ internal static class CodeTextTests
         foreach (var page in new[] { "code-node.md", "ja/code-node.md" })
         {
             var texts = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Docs", page)).ReplaceLineEndings("\n").Split("```text\n").Skip(1).Select(part => part[..part.IndexOf("```", StringComparison.Ordinal)]).ToArray();
-            Require(texts.Length == 3, $"{page} has {texts.Length} texts.");
+            Require(texts.Length == 7, $"{page} has {texts.Length} texts.");
             foreach (var text in texts)
                 if (!text.Contains("image.", StringComparison.Ordinal)) Good(text);
                 else Require(CodeText.Read(text, Card, null, NodePlace.ProceduralMaterial).Problems is [], $"{page}: {text}");
@@ -277,7 +277,7 @@ internal static class CodeTextTests
     private const string Update = "Fountain/update", Path_ = Update + "/embers";
 
     /// <summary>The fountain with a group in its Update that says how bright a particle is.</summary>
-    private static EffectFile Fountain(bool gpu, EffectGraphText inside)
+    internal static EffectFile Fountain(bool gpu, EffectGraphText inside)
     {
         var file = EffectFile.Read(System.IO.File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", "CpuFountain.lfxproj")));
         file.History = null;
@@ -290,10 +290,10 @@ internal static class CodeTextTests
         return file;
     }
 
-    private static EffectGraphText Code(string text) => new() { Code = [.. text.ReplaceLineEndings("\n").Split('\n')], Settings = new() { ["view"] = "code" } };
+    internal static EffectGraphText Code(string text) => new() { Code = [.. text.ReplaceLineEndings("\n").Split('\n')], Settings = new() { ["view"] = "code" } };
     private static GraphNodeSnapshot Embers(GraphSnapshot graph) => graph.Nodes.Single(node => node.Name == "Fountain").ChildGraph!.Nodes.Single(node => node.Kind.Value == "CpuParticleUpdate" || node.Name.Contains("Update", StringComparison.OrdinalIgnoreCase))
         .ChildGraph!.Nodes.Single(node => node.Name == "embers");
-    private static GraphSnapshot With(GraphSnapshot graph, Func<GraphNodeSnapshot, GraphNodeSnapshot> change) => graph with
+    internal static GraphSnapshot With(GraphSnapshot graph, Func<GraphNodeSnapshot, GraphNodeSnapshot> change) => graph with
         { Nodes = [.. graph.Nodes.Select(node => node.Name == "embers" ? change(node) : node.ChildGraph is { } child ? node with { ChildGraph = With(child, change) } : node)] };
 
     private static void Saved()

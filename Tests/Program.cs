@@ -1303,6 +1303,11 @@ internal static class Program
             LiberaFx.Tests.CodePictureTests.Run();
             return;
         }
+        if (args is ["--code-turns"])
+        {
+            LiberaFx.Tests.CodeTurnsTests.Run();
+            return;
+        }
         if (args is ["--code-text"])
         {
             LiberaFx.Tests.CodeTextTests.Run();

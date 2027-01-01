@@ -122,9 +122,9 @@ internal sealed partial class LineParser
                 arguments[index] = arguments[index] with { Value = Constant(literal) };
     }
 
-    private WireOperand Add(LineForm form, string word, int column, List<LineArgument> arguments, int start)
+    private WireOperand Add(LineForm form, string word, int column, List<LineArgument> arguments, int start, string? name = null)
     {
-        var name = _nameOf(_lines.Count);
+        name ??= NextName();
         _lines.Add(new(form, name, word, column, arguments));
         return new(name, null, start);
     }
@@ -154,7 +154,7 @@ internal sealed partial class LineParser
             Need(')', "after the calculation in brackets");
             return value;
         }
-        return IsCall() ? Invoke() : Found(Operand());
+        return Turns() ?? (IsCall() ? Invoke() : Found(Operand()));
     }
 
     // (1, 2, 3) is a vector, (1 + 2) and (1) are brackets.

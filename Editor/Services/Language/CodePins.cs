@@ -18,7 +18,7 @@ internal static partial class CodePins
     [GeneratedRegex(@"^(?<lead>\s*)(?<name>" + Name + @")(?<mid>\s*:\s*input\s+)(?<type>[\p{L}_][\p{L}\p{N}_.]*)(?:(?<is>\s*=\s*)(?<value>.*?))?(?<rest>\s*)$", RegexOptions.CultureInvariant)]
     private static partial Regex Input();
 
-    [GeneratedRegex(@"^(?<lead>\s*output\s+)(?<name>" + Name + @")(?<is>\s*=\s*)(?<value>.*?)(?<rest>\s*)$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?<lead>\s*output\s+)(?<name>" + Name + @")(?<is>\s*=\s*)(?<value>.*?)(?<rest>\s*)$", RegexOptions.CultureInvariant | RegexOptions.Singleline)]
     private static partial Regex Output();
 
     /// <summary>The types that an input can have, as the text says them.</summary>
@@ -30,10 +30,9 @@ internal static partial class CodePins
     public static IReadOnlyList<CodePin> Of(string text)
     {
         var pins = new List<CodePin>();
-        var lines = Lines(text);
-        for (var index = 0; index < lines.Length; index++)
-            if (Match(lines[index], out var isInput, out _) is { } found)
-                pins.Add(new(index, isInput, Words.Raw(found.Groups["name"].Value) ?? found.Groups["name"].Value, isInput ? found.Groups["type"].Value : "", found.Groups["value"].Value));
+        foreach (var line in Joined(text))
+            if (Match(line.Text, out var isInput, out _) is { } found)
+                pins.Add(new(line.Number - 1, isInput, Words.Raw(found.Groups["name"].Value) ?? found.Groups["name"].Value, isInput ? found.Groups["type"].Value : "", found.Groups["value"].Value));
         return pins;
     }
 
@@ -79,7 +78,7 @@ internal static partial class CodePins
         var line = isInput ? $"{name} : input Scalar = 0" : $"output {name} = 0";
         if (lines is [""]) lines.Clear();
         int at;
-        if (pins.LastOrDefault(pin => pin.IsInput == isInput) is { } last) at = last.Line + 1;
+        if (pins.LastOrDefault(pin => pin.IsInput == isInput) is { } last) at = last.Line + CountOf(text, last);
         else if (isInput)
         {
             // Under what is said about the whole text at its top.
@@ -99,7 +98,7 @@ internal static partial class CodePins
     public static string Remove(string text, CodePin pin)
     {
         var lines = Lines(text).ToList();
-        lines.RemoveAt(pin.Line);
+        lines.RemoveRange(pin.Line, CountOf(text, pin));
         return string.Join('\n', lines);
     }
 
@@ -109,9 +108,10 @@ internal static partial class CodePins
         var pins = Of(text).Where(other => other.IsInput == pin.IsInput).ToList();
         var at = pins.FindIndex(other => other.Line == pin.Line) + step;
         if (at < 0 || at >= pins.Count) return text;
-        var lines = Lines(text);
-        (lines[pin.Line], lines[pins[at].Line]) = (lines[pins[at].Line], lines[pin.Line]);
-        return string.Join('\n', lines);
+        var lines = Joined(text).ToArray();
+        var (one, other) = (Array.FindIndex(lines, line => line.Number == pin.Line + 1), Array.FindIndex(lines, line => line.Number == pins[at].Line + 1));
+        (lines[one], lines[other]) = (lines[other], lines[one]);
+        return string.Join('\n', lines.Select(line => line.Text));
     }
 
     /// <summary>What the comments say; one behind a line with the name of the line.</summary>
@@ -127,8 +127,13 @@ internal static partial class CodePins
         return said;
     }
 
-    /// <summary>The names that the lines of a text have.</summary>
-    public static IEnumerable<string> Names(string text) => Lines(text).Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal)).Select(EffectReader.Guess).OfType<string>();
+    /// <summary>The names that the lines of a text have, those between curly brackets too, and "index" when there are turns.</summary>
+    public static IEnumerable<string> Names(string text)
+    {
+        var lines = Joined(text);
+        var names = lines.Where(line => !line.Text.TrimStart().StartsWith("//", StringComparison.Ordinal)).SelectMany(line => CodeTurns.Names(line).Append(EffectReader.Guess(line.Text))).OfType<string>();
+        return CodeTurns.Has(Lines(text)) ? names.Append(CodeTurns.Index) : names;
+    }
 
     /// <summary>Another name for the pin, and for everything in the text that reads it. Null when the name is empty or taken.</summary>
     public static string? Rename(string text, CodePin pin, string name)
@@ -155,9 +160,11 @@ internal static partial class CodePins
             if (c is '\'' or '`' || Words.IsStart(c))
             {
                 var end = at + 1;
+                var isOpen = false; // somebody is typing a name in backticks
                 if (c is '\'' or '`')
                 {
                     while (end < line.Length && line[end] != c) end += line[end] == '\\' ? 2 : 1;
+                    isOpen = end >= line.Length;
                     end = Math.Min(end + 1, line.Length);
                 }
                 else while (end < line.Length && Words.IsPart(line[end])) end++;
@@ -166,7 +173,7 @@ internal static partial class CodePins
                 while (next < line.Length && line[next] == ' ') next++;
                 var follows = next < line.Length ? line[next] : '\0';
                 var isLabel = follows == ':' && choices.Peek() == 0;
-                var reads = c != '\'' && !afterDot && !isLabel && follows != '(' && !(start && (isOwn || follows == '=')) && (Words.Raw(word) ?? word) == old;
+                var reads = c != '\'' && !isOpen && !afterDot && !isLabel && follows != '(' && !(start && (isOwn || follows == '=')) && (Words.Raw(word) ?? word) == old;
                 result.Append(reads ? now : word);
                 if (!(start && word == "output")) start = false;
                 afterDot = false;
@@ -196,15 +203,16 @@ internal static partial class CodePins
 
     private static string Change(string text, CodePin pin, Func<Match, string, string?> change)
     {
-        var lines = Lines(text);
-        if (pin.Line >= lines.Length || Match(lines[pin.Line], out _, out var comment) is not { } found) return text;
-        lines[pin.Line] = (change(found, comment) ?? found.Value) + comment;
-        return string.Join('\n', lines);
+        var lines = Joined(text).ToArray();
+        var at = Array.FindIndex(lines, line => line.Number == pin.Line + 1);
+        if (at < 0 || Match(lines[at].Text, out _, out var comment) is not { } found) return text;
+        lines[at] = lines[at] with { Text = (change(found, comment) ?? found.Value) + comment };
+        return string.Join('\n', lines.Select(line => line.Text));
     }
 
     private static Match? Match(string line, out bool isInput, out string comment)
     {
-        var end = CommentAt(line);
+        var end = line.Contains('\n') ? line.Length : CommentAt(line); // what stands between curly brackets has comments of its own
         (var code, comment) = (line[..end], line[end..]);
         isInput = true;
         if (Input().Match(code) is { Success: true } input) return input;
@@ -229,4 +237,7 @@ internal static partial class CodePins
     }
 
     internal static string[] Lines(string text) => CodeText.Lines(text);
+    // With all that stands in the curly brackets of a line.
+    private static IReadOnlyList<CodeTurns.Line> Joined(string text) => CodeTurns.Join(Lines(text));
+    private static int CountOf(string text, CodePin pin) => Joined(text).FirstOrDefault(line => line.Number == pin.Line + 1)?.Count ?? 1;
 }

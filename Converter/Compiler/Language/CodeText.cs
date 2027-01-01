@@ -120,8 +120,8 @@ public static partial class CodeText
     private static Dictionary<string, int> Parts(string text)
     {
         var names = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var (line, index) in Lines(text).Select((line, index) => (line, index)))
-            if (!line.TrimStart().StartsWith("//", StringComparison.Ordinal) && EffectReader.Guess(line) is { } name) names.TryAdd(name, index + 1);
+        foreach (var line in CodeTurns.Join(Lines(text)))
+            if (!line.Text.TrimStart().StartsWith("//", StringComparison.Ordinal) && EffectReader.Guess(line.Text) is { } name) names.TryAdd(name, line.Number);
         return names;
     }
 
@@ -155,16 +155,19 @@ public static partial class CodeText
     /// <summary>Takes the text apart. Every mistake is a row of its own.</summary>
     /// <param name="closed">Why a line cannot stay although it can be read, or null.</param>
     /// <param name="picture">The text stands in the graph of a picture.</param>
-    internal static IReadOnlyList<Row> Rows(IReadOnlyList<string> text, Func<int, (int Column, string Message)?> closed, IReadOnlyList<string>? pins = null, bool picture = false)
+    /// <param name="types">The types of the values of its turns (<see cref="TurnContext"/>).</param>
+    internal static IReadOnlyList<Row> Rows(IReadOnlyList<string> text, Func<int, (int Column, string Message)?> closed, IReadOnlyDictionary<string, string>? types, IReadOnlyList<string>? pins = null, bool picture = false)
     {
+        var all = CodeTurns.Join(text.Count > MaxLines ? [.. text.Take(MaxLines)] : text);
+        var inside = new Dictionary<string, int>(StringComparer.Ordinal); // the names between curly brackets
         // First only what the lines are called and what they are: a name can be read above the line that has it.
         var lines = new Dictionary<string, EffectLine>(StringComparer.Ordinal);
         var names = new Dictionary<string, int>(StringComparer.Ordinal);
-        for (var index = 0; index < Math.Min(text.Count, MaxLines); index++)
-            if (Parse(text[index], null, picture, out _) is [.., var line] && names.TryAdd(line.Name!, index + 1)) lines.Add(line.Name!, line);
+        foreach (var said in all)
+            if (Parse(said.Text, null, picture, out _, new(null) { Inside = (name, column) => inside.TryAdd(name, said.At(column).Line) }) is [.., var line] && names.TryAdd(line.Name!, said.Number)) lines.Add(line.Name!, line);
         // A line that is wrong has its name too, so that the ones that read it are not wrong as well.
-        for (var index = 0; index < Math.Min(text.Count, MaxLines); index++)
-            if (Parse(text[index], null, picture, out var wrong) is null && EffectReader.Guess(text[index]) is { } name && !name.Contains('#') && !text[index].TrimStart().StartsWith("//", StringComparison.Ordinal)) names.TryAdd(name, index + 1);
+        foreach (var said in all)
+            if (Parse(said.Text, null, picture, out _) is null && EffectReader.Guess(said.Text) is { } name && !name.Contains('#') && !said.Text.TrimStart().StartsWith("//", StringComparison.Ordinal)) names.TryAdd(name, said.Number);
 
         var kept = new Dictionary<string, (int Line, IReadOnlyList<EffectLine> Parts)>(StringComparer.Ordinal);
         foreach (var pin in pins ?? [])
@@ -173,15 +176,16 @@ public static partial class CodeText
 
         var rows = new List<Row>();
         var calculations = 0;
-        for (var index = 0; index < text.Count; index++)
+        var turns = new TurnContext(types) { LineOf = name => names.TryGetValue(name, out var line) ? line : null };
+        foreach (var said in all)
         {
-            var (number, raw) = (index + 1, text[index]);
-            if (index == MaxLines)
+            var (number, raw) = (said.Number, said.Text);
+            var parts = Parse(raw, (parser, wire) =>
             {
-                rows.Add(new(number, "", $"#{number}", null, (1, $"A Code node has at most {MaxLines} lines.")));
-                break;
-            }
-            var parts = Parse(raw, (parser, wire) => picture ? ReadInPicture(parser, wire, lines, names) : Read(parser, wire, lines, names), picture, out var wrong);
+                if (!names.ContainsKey(wire.Name) && wire.Name == CodeTurns.Index) throw LineParser.Error(wire.Column, $"'{CodeTurns.Index}' counts only in the curly brackets of sum, average, min and max.");
+                if (!names.ContainsKey(wire.Name) && inside.TryGetValue(wire.Name, out var there)) throw LineParser.Error(wire.Column, $"'{wire.Name}' stands in the curly brackets of line {there} and counts only there.");
+                return picture ? ReadInPicture(parser, wire, lines, names) : Read(parser, wire, lines, names);
+            }, picture, out var wrong, turns);
             if (parts is { Count: 0 }) continue;
             if (parts is not null)
             {
@@ -196,7 +200,7 @@ public static partial class CodeText
             if (wrong is null)
             {
                 calculations += parts!.Count(IsCalculation);
-                Add(rows, number, raw, parts!);
+                Add(rows, said, parts!);
                 continue;
             }
             // A pin stays when only its value is wrong, so its wires do too.
@@ -206,15 +210,17 @@ public static partial class CodeText
             if (stays is null && own is not null && names.GetValueOrDefault(own) == number && kept.TryGetValue(own, out var old)) stays = old.Parts[^1];
             if (stays is not null) kept.Remove(stays.Name!);
             var called = stays is null && own is not null && names.GetValueOrDefault(own) == number ? own : $"#{number}";
-            rows.Add(new(number, raw.Trim(), called, null, wrong));
-            if (stays is { Form: LineForm.Output }) stays = stays with { Arguments = [new(null, new WireOperand(called, null, wrong.Value.Column), wrong.Value.Column)] };
-            if (stays is not null) rows.Add(new(number, raw.Trim(), stays.Name!, stays));
+            var place = said.At(wrong.Value.Column);
+            rows.Add(new(place.Line, raw.Trim(), called, null, (place.Column, wrong.Value.Message)));
+            if (stays is { Form: LineForm.Output }) stays = stays with { Arguments = [new(null, new WireOperand(called, null, place.Column), place.Column)] };
+            if (stays is not null) rows.Add(new(place.Line, raw.Trim(), stays.Name!, stays));
         }
+        if (text.Count > MaxLines) rows.Add(new(MaxLines + 1, "", $"#{MaxLines + 1}", null, (1, $"A Code node has at most {MaxLines} lines.")));
         foreach (var (name, (line, parts)) in kept.OrderBy(pin => pin.Value.Line))
         {
             if (rows.Any(row => row.Name == name)) continue;
             var said = new List<Row>();
-            Add(said, line, "", parts);
+            Add(said, new(line, "", 1), parts);
             var at = rows.FindIndex(row => !row.IsKept && row.Number >= line);
             rows.InsertRange(at < 0 ? rows.Count : at, said.Select(row => row with
             {
@@ -227,17 +233,17 @@ public static partial class CodeText
 
     private static bool IsCalculation(EffectLine line) => line.Form is not (LineForm.Input or LineForm.Output);
 
-    private static IReadOnlyList<EffectLine>? Parse(string raw, Func<LineParser, WireOperand, Operand>? found, bool picture, out (int Column, string Message)? wrong)
+    private static IReadOnlyList<EffectLine>? Parse(string raw, Func<LineParser, WireOperand, Operand>? found, bool picture, out (int Column, string Message)? wrong, TurnContext? turns = null)
     {
         wrong = null;
-        if (raw.Length > MaxLetters)
+        if (raw.Length > MaxLetters && Lines(raw).Any(line => line.Length > MaxLetters))
         {
             wrong = (MaxLetters + 1, $"A line has at most {MaxLetters} letters.");
             return null;
         }
         try
         {
-            var lines = LineParser.ParseCode(raw, Part, found, picture);
+            var lines = LineParser.ParseCode(raw, Part, found, picture, turns ?? new(null));
             // An input is known here already, with its type and its value: when something is wrong with them, its pin stays.
             if (lines is [{ Form: LineForm.Input } input]) EffectReader.CheckInput(input);
             return lines;
@@ -284,19 +290,36 @@ public static partial class CodeText
             : throw LineParser.Error(wire.Column, $"'{wire.Name}.{wire.Pin}' has no number: a calculation gives its value.");
     }
 
-    private static void Add(List<Row> rows, int number, string raw, IReadOnlyList<EffectLine> parts)
+    private static void Add(List<Row> rows, CodeTurns.Line said, IReadOnlyList<EffectLine> parts)
     {
         var line = parts[^1];
         var arguments = new Dictionary<string, int>(StringComparer.Ordinal);
         for (var index = 0; index < line.Arguments.Count; index++)
             if (line.Arguments[index].Value is WireOperand wire) arguments.TryAdd(wire.Name, index);
         // Whoever reads a calculation stands behind it.
+        var last = 0;
         for (var index = parts.Count - 2; index >= 0; index--)
-            if (arguments.TryGetValue(parts[index].Name!, out var argument))
-                foreach (var inner in parts[index].Arguments)
-                    if (inner.Value is WireOperand wire) arguments.TryAdd(wire.Name, argument);
+        {
+            // What nothing reads, between curly brackets, belongs to what is calculated behind it.
+            if (!arguments.TryGetValue(parts[index].Name!, out var argument)) arguments.Add(parts[index].Name!, argument = last);
+            last = argument;
+            foreach (var inner in parts[index].Arguments)
+                if (inner.Value is WireOperand wire) arguments.TryAdd(wire.Name, argument);
+        }
         foreach (var part in parts)
-            rows.Add(new(number, raw.Trim(), part.Name!, part, Argument: ReferenceEquals(part, line) ? null : (line.Name!, arguments[part.Name!])));
+        {
+            var (number, own) = Placed(said, part);
+            rows.Add(new(number, said.Text.Trim(), part.Name!, own, Argument: ReferenceEquals(part, line) ? null : (line.Name!, arguments[part.Name!])));
+        }
+    }
+
+    // A calculation between curly brackets has a line and columns of its own. An argument that stands in another line is shown where the calculation is.
+    private static (int Number, EffectLine Line) Placed(CodeTurns.Line said, EffectLine part)
+    {
+        if (said.Count == 1) return (said.Number, part);
+        var place = said.At(part.WordColumn);
+        int Column(int column) => said.At(column) is var other && other.Line == place.Line ? other.Column : place.Column;
+        return (place.Line, part with { WordColumn = place.Column, Arguments = [.. part.Arguments.Select(item => item with { Column = Column(item.Column), Value = item.Value with { Column = Column(item.Value.Column) } })] });
     }
 
     /// <summary>The pin of a line whose value cannot be read; null for a line that says none.</summary>

@@ -29,7 +29,9 @@ rows).
   language. The nodes behind the text change only by it; `libera_graph_read` gives the text. A choice calculates both
   sides. In the graph of a Procedural Texture or Material the same calls mean the image nodes, what only a picture has
   begins with `image.` (`image.uv`, `image.textureSample(uv: ...)`), `s.alpha` is one channel, and there are no
-  conditions: `no + (yes - no) * step(x, edge)`. Rules: docs page `code-node`.
+  conditions: `no + (yes - no) * step(x, edge)`. The same calculation several times, such as a
+  blur over the neighbours of a pixel: `average 4 { … }`, `sum`, `min` or `max`, with `index` from 0 and the value of a
+  turn in the last line. Every turn costs the same again. Rules: docs page `code-node`.
 - `libera_graph_apply_plan`: one wrong value and nothing changes; the answer names every wrong one. Use `layout:
   "flow"` and omit x/y for nodes that may be placed automatically. Existing nodes never move.
 - Group Input, Group Output, Spawn Input, Particle Input and Particle Output are one row each in

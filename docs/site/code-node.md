@@ -76,6 +76,77 @@ output Size = strong ? 2 : 1
 
 Both sides of a choice are calculated, and one of them is taken. So a choice does not save time.
 
+## Look at the neighbours: several turns {#turns}
+
+A blur mixes a pixel with the ones above, below, left and right of it. The calculation is the same four times, only the direction differs. Write it once, and say how often and what to do with the results:
+
+```text
+step : input Scalar = 0.01
+
+around = average 4 {
+    angle = index * 1.5708
+    image.textureSample(uv: image.uv + vector2(cos(angle), sin(angle)) * step)
+}
+
+output Blurred = around
+```
+
+`index` is 0, 1, 2 and 3, so the angle points right, down, left and up. `average` takes the middle of the four colours. This text belongs in the graph of a [Procedural Material](#picture).
+
+| You write | You get | Good for |
+| --- | --- | --- |
+| `average 4 { … }` | the middle of the values | a blur |
+| `max 8 { … }` | the largest value | an outline |
+| `sum 4 { … }` | all values added | waves on top of each other |
+| `min 6 { … }` | the smallest value | the distance to the nearest point |
+
+**An outline:** the strongest alpha around a pixel, without its own.
+
+```text
+width : input Scalar = 0.01
+
+own = image.textureSample()
+near = max 8 {
+    angle = index * 0.7854
+    s = image.textureSample(uv: image.uv + vector2(cos(angle), sin(angle)) * width)
+    s.alpha
+}
+
+output Outline = near - own.alpha
+```
+
+**Waves:** each one is faster and weaker than the one before.
+
+```text
+Age : input Scalar = 0
+
+output Height = sum 4 {
+    n = index + 1
+    sin(Age * n) / n
+}
+```
+
+**The nearest of six points** on a circle:
+
+```text
+Position : input Vector3
+
+output Distance = min 6 {
+    angle = index * 1.0472
+    lengthVector3(Position - vector3(cos(angle), 0, sin(angle)) * 50)
+}
+```
+
+- **The last line** in the curly brackets is the value of a turn. The lines above it may have names, which count only there.
+- **Inside you can read everything outside:** inputs, other lines and the result of another block. An input or output cannot stand inside, nor can a second block.
+- **A short one fits in one line:** `sum 3 { n = index + 1; sin(Age * n) }`.
+- **The number of turns** is a plain number from 1 to 64. All turns are calculated, none ends early. So 8 turns cost 8 times as much as one.
+- **Vectors and colours** are taken part by part, a colour with its alpha.
+- **A random number** is the same in every turn. For another one in each, write `randomScalar(sampleIndex: index)`.
+- Beside a line inside stands its value in the first turn, as `0: 1.00`.
+
+**Turn into nodes** gives the cards of every turn. When you turn those back into code, you get a line for each, and no block.
+
 ## Inputs and outputs in the Inspector {#inspector}
 
 Select the Code node, or open it: the **Inspector** shows its inputs and outputs. You can change a name, a type and a value there, add a pin with **+**, and move or remove one with **…**. Each edit changes only the line of its pin. When you change a name, the lines that read it follow.

@@ -24,6 +24,10 @@ internal sealed partial class FormulaInk : TextBlock
     [GeneratedRegex(@"(?<c>//[^\n]*)|`[^`\n]*`?|'[^'\n]*'?|(?<n>(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)|(?<w>[\p{L}_][\p{L}\p{N}_.]*)(?<f>\s*\()?", RegexOptions.CultureInvariant)]
     private static partial Regex Words();
 
+    // sum 8 { … }
+    [GeneratedRegex(@"^(?:sum|average|min|max) +\d+ *\{", RegexOptions.CultureInvariant)]
+    private static partial Regex Turns();
+
     /// <param name="isFormula">Whether the text of the box is a formula now; another one is drawn by the box itself.</param>
     public FormulaInk(TextBox box, Func<string, bool> isFormula)
     {
@@ -103,7 +107,7 @@ internal sealed partial class FormulaInk : TextBlock
             else if (word.Groups["n"].Success) yield return (word.Index, word.Length, "FormulaNumberBrush");
             else if (!name.Success) yield return (word.Index, word.Length, "FormulaValueBrush");
             else if (word.Value == "output" && IsLineStart(text, word.Index) || word.Value == "input" && text[..word.Index].TrimEnd().EndsWith(':') || IsTypeOfInput(text, word.Index)) continue;
-            else yield return (name.Index, name.Length, word.Groups["f"].Success || isCode && name.Value is ("and" or "or" or "not") ? "FormulaFunctionBrush" : "FormulaValueBrush");
+            else yield return (name.Index, name.Length, word.Groups["f"].Success || isCode && (name.Value is "and" or "or" or "not" || Turns().IsMatch(text[name.Index..Math.Min(text.Length, name.Index + 16)])) ? "FormulaFunctionBrush" : "FormulaValueBrush");
         }
     }
 

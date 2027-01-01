@@ -120,7 +120,7 @@ internal sealed partial class LineParser
     {
         public bool Is(char sign) => Kind == Kind.Sign && Text.Length == 1 && Text[0] == sign;
         public bool IsName => Kind is Kind.Word or Kind.Name;
-        public override string ToString() => Kind == Kind.End ? "the end of the line" : $"'{(Text.Length <= 40 ? Text : Text[..40] + "…")}'";
+        public override string ToString() => Kind == Kind.End || Is('\n') ? "the end of the line" : $"'{(Text.Length <= 40 ? Text : Text[..40] + "…")}'";
     }
 
     private readonly List<Token> _tokens = [];
@@ -369,8 +369,18 @@ internal sealed partial class LineParser
         {
             var c = line[at];
             var start = at;
-            if (char.IsWhiteSpace(c)) at++;
-            else if (_isCode && c == '/' && at + 1 < line.Length && line[at + 1] == '/') break;
+            // Only between the curly brackets of a Code node (CodeTurns) has the text of a line more than one.
+            if (_isCode && (c == '\n' || c == ';' && _tokens.Any(token => token.Is('{'))))
+            {
+                _tokens.Add(new(Kind.Sign, c.ToString(), start + 1));
+                at++;
+            }
+            else if (char.IsWhiteSpace(c)) at++;
+            else if (_isCode && c == '/' && at + 1 < line.Length && line[at + 1] == '/')
+            {
+                at = line.IndexOf('\n', at);
+                if (at < 0) break;
+            }
             else if (Words.IsStart(c))
             {
                 while (at < line.Length && Words.IsPart(line[at])) at++;

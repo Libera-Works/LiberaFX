@@ -10,9 +10,10 @@ internal sealed partial class LineParser
     /// <param name="found">Asked for each name that is read. It can add a line for it (<see cref="Extra"/>) and give that one.</param>
     /// <param name="picture">The text stands in the graph of a picture (<see cref="CodePictures"/>).</param>
     /// <returns>The lines that this one is, in the order in which they are calculated; the last one has the name. None for a line with nothing but a comment.</returns>
-    internal static IReadOnlyList<EffectLine> ParseCode(string text, Func<string, int, string> part, Func<LineParser, WireOperand, Operand>? found, bool picture = false)
+    internal static IReadOnlyList<EffectLine> ParseCode(string text, Func<string, int, string> part, Func<LineParser, WireOperand, Operand>? found, bool picture = false, TurnContext? turns = null)
     {
         var parser = new LineParser(text, code: true) { _found = found, _isPicture = picture };
+        if (turns is not null) parser._turns = turns;
         if (parser.Now.Kind == Kind.End) return [];
         parser.Code(part);
         if (parser.Now.Kind != Kind.End) throw parser.Wrong($"{parser.Now} is too much here.");
@@ -57,7 +58,7 @@ internal sealed partial class LineParser
             throw Error(first.Column, "This is no line of a Code node: 'name = …', 'name : input Type' or 'output name = …' is expected.");
         var name = Take().Text;
         // The line itself is the first.
-        _nameOf = index => part(name, index + 2);
+        (_own, _nameOf) = (name, index => part(name, index + 2));
         Need('=', "after the name of the output");
         var at = Now.Column;
         var result = Whole();
@@ -67,11 +68,11 @@ internal sealed partial class LineParser
             var value = result as WireOperand ?? (result is LiteralOperand own ? Constant(own) : throw Error(at, "A value is missing."));
             _lines.Add(new(LineForm.Output, name, "output", first.Column, [new(null, value, at)]));
         }
-        else if (result is WireOperand { Pin: null } wire && _lines.Count > 0 && wire.Name == _lines[^1].Name) _lines[^1] = _lines[^1] with { Name = name };
+        else if (result is WireOperand { Pin: null } wire && _lines.Count > 0 && wire.Name == _lines[^1].Name && !wire.Name.EndsWith('=')) _lines[^1] = _lines[^1] with { Name = name };
         else _lines.Add(new(result is LiteralOperand ? LineForm.Value : LineForm.Named, name, "", at, [new(null, result, at)]));
     }
 
     private Operand Found(Operand operand) => _isCode && operand is LiteralOperand { Kind: LiteralKind.Data } data
         ? throw Error(data.Column, "A curve or a table cannot stand in a Code node. Put its card outside, and bring its value in by an input.")
-        : _found is not null && operand is WireOperand wire ? _found(this, wire) : operand;
+        : operand is not WireOperand wire ? operand : InBrackets(wire) ?? (_found is not null ? _found(this, wire) : wire);
 }

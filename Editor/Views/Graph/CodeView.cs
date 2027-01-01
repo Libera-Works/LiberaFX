@@ -247,7 +247,7 @@ public sealed class CodeView : UserControl
         _count.Text = LocalizationService.Shared.Get("Code.Calculations", calculations);
         // What only the GPU refuses is said above, and "on the CPU only" beside "on the GPU" reads as the opposite.
         _sides.Text = onGpu.Count > 0 ? "" : LocalizationService.Shared.Get(graph.IsPictureGraph ? "Code.Runs.Picture" : cpu && gpu ? "Code.Runs.Both" : cpu ? "Code.Runs.Cpu" : gpu ? "Code.Runs.Gpu" : "Code.Runs.Here");
-        _seen?.Follow(code);
+        _seen?.Follow(code, graph.ReadCode(path)!.Places);
         Here();
     }
 
@@ -314,7 +314,9 @@ public sealed class CodeView : UserControl
     {
         if (!Dispatcher.UIThread.CheckAccess()) { Dispatcher.UIThread.Post(ShowValues); return; }
         if (_seen is not { } seen || _graph is not { } graph || _path is not { } path || graph.CodeAt(path) is not { Code: { } text }) return;
-        _values.Text = string.Join('\n', CodeText.Lines(text).Select(line => line.TrimStart().StartsWith("//", StringComparison.Ordinal) || EffectReader.Guess(line) is not { } name ? "" : seen.Now(name) ?? ""));
+        // Beside the first line of turns stands what comes out, beside the lines between its brackets the first turn.
+        _values.Text = string.Join('\n', CodeTurns.Join(CodeText.Lines(text)).SelectMany(line => Enumerable.Range(0, line.Count).Select(below => below > 0 ? seen.FirstTurn(line.Number + below) ?? ""
+            : line.Text.TrimStart().StartsWith("//", StringComparison.Ordinal) || EffectReader.Guess(line.Text) is not { } name ? "" : seen.Now(name) ?? "")));
         ToolTip.SetTip(_values, LocalizationService.Shared.Get(graph.IsPictureGraph ? "Code.ValuesHelp.Picture" : "Code.ValuesHelp"));
     }
 

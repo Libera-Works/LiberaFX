@@ -16,18 +16,20 @@ internal sealed class CodeCompletion(GraphWorkspaceViewModel graph, Func<GraphSn
         var at = caret - start;
         if (at > CodePins.CommentAt(line)) return null;
         var head = line[..at];
-        var equals = head.IndexOf('=', StringComparison.Ordinal);
-        if (equals < 0) return Head(start, line, head, asked);
-        if (head[..equals].Contains(':')) return null; // the value of an input is no calculation
-        var offer = Words(line).Offer(line[(equals + 1)..], at - equals - 1, asked);
-        offer = offer is null ? null : offer with { Start = offer.Start + start + equals + 1 };
+        var (own, inside) = CodeTurns.At(text, start + at);
+        var begin = Begin(head, inside || own.Number <= text.AsSpan(0, start).Count('\n'));
+        if (begin < 0) return Head(start, line, head, asked);
+        if (!inside && head[..begin].Contains(':')) return null; // the value of an input is no calculation
+        var offer = Words(own.Text).Offer(line[begin..], at - begin, asked);
+        offer = offer is null ? null : offer with { Start = offer.Start + start + begin };
+        var from = at;
+        while (from > begin && Converter.Language.Words.IsPart(line[from - 1])) from--;
+        offer = WithTurns(offer, own, inside, line, begin, from, at, start, asked);
         if (graph.IsPictureGraph) return offer; // it has no conditions
         // Behind a value "and" and "or" go on; before one stands "not".
-        var from = at;
-        while (from > equals + 1 && Converter.Language.Words.IsPart(line[from - 1])) from--;
         if (from == at || from > 0 && line[from - 1] is '.' or '`') return offer;
         var before = line[..from].TrimEnd();
-        var behindValue = before.Length > 0 && (Converter.Language.Words.IsPart(before[^1]) || before[^1] is ')' or '`') && !(before.EndsWith(" and", StringComparison.Ordinal) || before.EndsWith(" or", StringComparison.Ordinal) || before.EndsWith(" not", StringComparison.Ordinal));
+        var behindValue = before.Length > 0 && (Converter.Language.Words.IsPart(before[^1]) || before[^1] is ')' or '`' or '}') && !(before.EndsWith(" and", StringComparison.Ordinal) || before.EndsWith(" or", StringComparison.Ordinal) || before.EndsWith(" not", StringComparison.Ordinal));
         var texts = LocalizationService.Shared;
         var signs = (behindValue ? new[] { "and", "or" } : ["not"]).Where(word => word.StartsWith(line[from..at], StringComparison.Ordinal) && word.Length > at - from)
             .Select(word => new CompletionEntry(word, word + " ", "", texts.Get("Code.Completion." + word), "")).ToArray();
@@ -39,8 +41,50 @@ internal sealed class CodeCompletion(GraphWorkspaceViewModel graph, Func<GraphSn
     {
         var (start, line) = LineAt(text, caret);
         var at = caret - start;
-        return line.IndexOf('=', StringComparison.Ordinal) is var equals && equals < 0 || at <= equals || at > CodePins.CommentAt(line) || line[..equals].Contains(':') ? null
-            : Words(line).Hint(line[(equals + 1)..], at - equals - 1);
+        if (at > CodePins.CommentAt(line)) return null;
+        var (own, inside) = CodeTurns.At(text, start + at);
+        var begin = Begin(line[..at], inside || own.Number <= text.AsSpan(0, start).Count('\n'));
+        return begin < 0 || !inside && line[..begin].Contains(':') ? null : Words(own.Text).Hint(line[begin..], at - begin);
+    }
+
+    // Where the calculation begins that the end of this text stands in; -1 in front of the "=" of a line.
+    private static int Begin(string head, bool inTurns)
+    {
+        var equals = head.IndexOf('=', StringComparison.Ordinal);
+        var bracket = head.LastIndexOfAny(['{', '}', ';']);
+        if (bracket < 0 && !inTurns) return equals < 0 ? -1 : equals + 1;
+        // Between curly brackets a line may have a name or none.
+        for (var at = bracket + 1; at < head.Length; at++)
+            if (head[at] == '=') return at + 1 < head.Length && head[at + 1] == '=' || at > 0 && head[at - 1] is '<' or '>' or '!' ? bracket + 1 : at + 1;
+        return bracket + 1;
+    }
+
+    // What counts only between curly brackets, and the four words that they follow.
+    private static CompletionOffer? WithTurns(CompletionOffer? offer, CodeTurns.Line own, bool inside, string line, int begin, int from, int at, int start, bool asked)
+    {
+        var typed = line[from..at];
+        if (typed.Length == 0 && !asked || from > 0 && line[from - 1] is '.' or '`') return offer;
+        var before = line[begin..from].TrimEnd();
+        if (before.Length > 0 && (Converter.Language.Words.IsPart(before[^1]) || before[^1] is ')' or '`' or '}')) return offer; // a value stands there
+        var texts = LocalizationService.Shared;
+        var found = new List<CompletionEntry>();
+        if (inside)
+        {
+            var itself = begin > 0 && line[begin - 1] == '=' ? line[(line[..(begin - 1)].LastIndexOfAny(['{', '}', ';']) + 1)..(begin - 1)].Trim() : null;
+            foreach (var name in CodeTurns.Names(own).Distinct().Select(name => Converter.Language.Words.Name(name)).Where(name => name != itself)) found.Add(new(name, name, "", texts.Get("Code.Completion.Inside"), ""));
+            found.Add(new(CodeTurns.Index, CodeTurns.Index, "", texts.Get("Code.Completion.Index"), ""));
+        }
+        else
+        {
+            var margin = new string(' ', line.Length - line.TrimStart().Length);
+            foreach (var word in CodeTurns.Words) found.Add(new($"{word} 8 {{ … }}", $"{word} 8 {{\n{margin}    \n{margin}}}", "", texts.Get("Code.Completion." + word), "", CaretBack: margin.Length + 2));
+        }
+        found.RemoveAll(entry => !entry.Label.StartsWith(typed, StringComparison.OrdinalIgnoreCase) || entry.Label == typed);
+        if (found.Count == 0) return offer;
+        if (offer is null) return new(start + from, at - from, found);
+        // The names in the brackets first; the words behind what begins with the same letters.
+        var place = inside ? 0 : typed.Length == 0 ? offer.Entries.Count : offer.Entries.TakeWhile(entry => entry.Label.StartsWith(typed, StringComparison.OrdinalIgnoreCase)).Count();
+        return offer with { Entries = [.. offer.Entries.Take(place), .. found, .. offer.Entries.Skip(place)] };
     }
 
     private static (int Start, string Line) LineAt(string text, int caret)

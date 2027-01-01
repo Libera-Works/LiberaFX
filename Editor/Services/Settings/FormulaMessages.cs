@@ -52,6 +52,25 @@ internal static class FormulaMessages
     // #612: what only the text of a Code node can have. Asked first there.
     private static readonly (string Key, Regex Said)[] KnownInCode =
     [
+        ("Code.Mistake.Turns.Call", Of(@"There is no call '(.+)'\. 'a \+ b' adds two values, and .*")),
+        ("Code.Mistake.Turns.Count", Of(@"How many turns\? Write '(.+)'\.")),
+        ("Code.Mistake.Turns.Number", Of(@"The number of turns is a plain number from 1 to (\d+)\.")),
+        ("Code.Mistake.Turns.Brackets", Of(@"The turns stand in curly brackets: '(.+)'\.")),
+        ("Code.Mistake.Turns.Inside", Of(@"One of these cannot stand inside another yet\.")),
+        ("Code.Mistake.Turns.Bool", Of(@"The value of a turn is true or false\..*")),
+        ("Code.Mistake.Turns.Type", Of(@"'(.+)' takes numbers, vectors and colours, not (.+)\.")),
+        ("Code.Mistake.Turns.Open", Of(@"This '\{' is not closed: .*")),
+        ("Code.Mistake.Turns.Empty", Of(@"The curly brackets are empty\..*")),
+        ("Code.Mistake.Turns.Pins", Of(@"Inputs and outputs stand outside of the curly brackets\.")),
+        ("Code.Mistake.Turns.Nameless", Of(@"Only the last line in the curly brackets has no name: .*")),
+        ("Code.Mistake.Turns.Last", Of(@"The last line in the curly brackets is the value of the turn\. Write '(.+)' below it\.")),
+        ("Code.Mistake.Turns.IndexName", Of(@"'index' is the number of the turn\. Take another name\.")),
+        ("Code.Mistake.Turns.Twice", Of(@"The name '(.+)' stands twice in the curly brackets\.")),
+        ("Code.Mistake.Turns.IndexTaken", Of(@"The name 'index' is taken by line (\d+), and .*")),
+        ("Code.Mistake.Turns.IndexPart", Of(@"'index' is one number and has no parts\.")),
+        ("Code.Mistake.Turns.FixedPart", Of(@"'(.+)' is a fixed value here and has no parts\.")),
+        ("Code.Mistake.Turns.IndexOutside", Of(@"'index' counts only in the curly brackets of .*")),
+        ("Code.Mistake.Turns.NameOutside", Of(@"'(.+)' stands in the curly brackets of line (\d+) and counts only there\.")),
         ("Code.Mistake.GpuNumber", Of(@"'.+' takes a number (?:or the particle's Seed )?on '(.+)' in a GPU kernel, not a computed value\.")),
         ("Code.Mistake.GpuWhole", Of(@"'.+': '(.+)' must be a whole number from 0 to (\d+)\.")),
         ("Code.Mistake.GpuSeed", Of(@"In a GPU kernel the particle's Seed goes only to the Seed of a Random node\.")),
@@ -98,9 +117,12 @@ internal static class FormulaMessages
     ];
     private static readonly Regex Near = new(@"^(.+) Did you mean (.+)\?$", RegexOptions.CultureInvariant);
 
+    private static readonly Regex Turn = new(@"^Turn (\d+): (.+)$", RegexOptions.CultureInvariant | RegexOptions.Singleline);
+
     /// <summary>A mistake in the text of a Code node, with the name that was probably meant.</summary>
     public static string InCode(string message)
     {
+        if (Turn.Match(message) is { Success: true } turn) return LocalizationService.Shared.Get("Code.Mistake.Turn", turn.Groups[1].Value, InCode(turn.Groups[2].Value));
         var near = Near.Match(message);
         if (near.Success) message = near.Groups[1].Value;
         return (Find(KnownInCode, message) ?? Find(Known, message) ?? MessageLocalization.Error(message)) + (near.Success ? LocalizationService.Shared.Get("Formula.Suggest", near.Groups[2].Value) : "");

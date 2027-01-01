@@ -71,7 +71,7 @@ Carina as it is, with these additions. All but the first two are for the text of
 | `a > b`, `<`, `>=`, `<=` | Compare | new |
 | `not a`, `a and b`, `a or b` | Not, And, Or | new |
 | `c ? yes : no` | Select on a Bool | new |
-| `sum 8 { … }`, `average`, `min`, `max` | the calculations of each turn, and what joins them (section 2.2) | decided, last |
+| `sum 8 { … }`, `average`, `min`, `max` | the calculations of each turn, and what joins them (section 2.2) | built |
 
 - **No `let`.** The issue asked for it on 2026-12-29; on the next day `name = value` was decided for Carina. A line that begins with `let` gets the message that it is not needed.
 - **No line changes a name that has a value.** Order means nothing, as everywhere in Carina.
@@ -85,7 +85,7 @@ Carina as it is, with these additions. All but the first two are for the text of
 
 ### 2.2 Several turns, one value: `sum`, `average`, `min`, `max`
 
-**Decided** by the user on 2027-01-01: the purpose is the name. **Nothing of it is built yet**; it waits until the old forms are gone from the reader (#564), as both change the same file, and the user sees the picture first.
+**Decided** by the user on 2027-01-01: the purpose is the name. **Built** on 2027-01-01, in the graph of a picture too. `CodeTurns` joins the lines of a block and has the words, `LineParser.Turns` writes the turns out. To know the type of a turn's value, the reader reads the text once with the first turn only.
 
 ![A blur with average, an outline with max, waves with sum and the distance to the nearest point with min, and what they cost](../images/code-node-sum.png)
 
@@ -130,11 +130,11 @@ Add, Min and Max take Scalar and vectors today, and refuse a Color and an Int (t
 
 To find the nearest of several points, and not only its distance, `min` is not enough. That needs the general form below.
 
-**What the reader has to learn** (looked at on 2027-01-01, nothing changed)
+**How the reader does it**
 
 - **`max 8 { … }` beside `max(a, b)`:** clear after two words. A name, then a number, is a mistake in every line of today ("'8' is too much here"). So `max` and `sum` stay free as names: `max = 3` and `max + max(1, max)` still read as they do now.
-- **Names inside fit.** A calculation inside a line has a name that nobody can write (`waves#2`), and its owner is the argument of the line that it ends in. A line of a turn becomes `waves#3.n`, and the same rule finds its owner. A line that nothing reads belongs to the block. Changing 4 to 5 adds the nodes of one turn, and those of the others keep their ids.
-- **What is work:** today a line of the text is a line of the calculation. Lines from `{` to its `}` have to be joined first, and a mistake has to say the line as well as the column. The list of pins in the Inspector, the completion list and the names of a text with a mistake look at single lines, and must leave out those in a block.
+- **Names inside fit.** A calculation inside a line has a name that nobody can write (`waves#2`), and its owner is the argument of the line that it ends in. A calculation in a turn is `waves#1.0.2`: the block of the line, the turn, the calculation. The same rule finds its owner. A line that nothing reads belongs to the block. Changing 4 to 5 adds the nodes of one turn, and those of the others keep their ids.
+- **Lines from `{` to its `}` are joined first,** and a place in them is a line and a column again. While the `}` is missing, the block ends at the latest before the next input or output, so the pins stay. The pins in the Inspector, the list of words and the names of a text with a mistake all take the joined lines.
 
 **Messages**
 
@@ -179,7 +179,7 @@ The line above, written out by hand, in the Update of the sample CPU Fountain, o
 | Written shader: instructions of FXC | 701 | 1,061 | 3,569 | 45 |
 | Written shader: time of FXC, one run beside other work | 0.3 s | 0.5 s | 2.1 s | 0.03 s |
 
-What stands in the brackets decides, not the number: a Curl Noise in each of 16 turns took FXC 8 s ([foundation-2.md](foundation-2.md), P7). **Time in play is not measured.** It needs a quiet machine, and is part of the work when this is built.
+What stands in the brackets decides, not the number: a Curl Noise in each of 16 turns took FXC 8 s ([foundation-2.md](foundation-2.md), P7). **Time in play is not measured.** It needs a quiet machine, and is open.
 
 **What somebody sees**
 
@@ -292,7 +292,7 @@ The limits of the place count as for cards. A Code node of its own: 400 lines, 4
 | 5 | AI tool, pages EN and JA, operator skill, a sample that reads well (**built**) | S–M | 2 |
 | 6 | Owner on the GPU in messages (**built**, section 11) | S | – |
 | 7 | **Built.** In the graph of a picture (section 2.3) | M | the old forms gone from the reader (#564) |
-| 8 | `sum`, `average`, `min`, `max` (section 2.2, **decided**), with blur, outline, waves and nearest point as tests and on the page | M | 3, 7, #564 |
+| 8 | **Built.** `sum`, `average`, `min`, `max` (section 2.2), with blur, outline, waves and nearest point as tests and on the page | M | 3, 7, #564 |
 
 1 to 5 are the first version. Files: `Converter/Compiler/Language` (a new `CodeText.cs`, `LineParser.Expression.cs`), `Editor/Models/Graph` (`GraphSnapshot`, `EffectForm` in the compiler), `Editor/ViewModels/Graph` (`GraphWorkspaceViewModel.Code.cs`), a new view in `Editor/Views/Graph`,
 `Editor/Services/Mcp`, `docs/site/carina.md`, a page `code-node.md`. No file of Core or of a plugin.

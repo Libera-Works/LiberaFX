@@ -522,6 +522,10 @@
         "Editor/Services/Project/ProjectFileService.cs",
         "Editor/ViewModels/Main/MainViewModel.ProjectPaths.cs",
         "Tests/SavedGraph.cs",
+        "Converter/Compiler/Language/CodeTurns.cs",
+        "Converter/Compiler/Language/LineParser.Turns.cs",
+        "Tests/CodeTurnsTests.cs",
+        "Tests/CodeNodeTests.Turns.cs",
         "Editor/Services/Project/GraphSteps.cs",
         "Editor/Services/Project/GpuParticleCards.cs",
         "Editor/Services/Project/ProjectDocumentWriter.cs",
@@ -529,7 +533,7 @@
       ],
       "dependsOn": ["graph-model", "vfx-program"],
       "tests": {
-        "dotnet": ["--effect-language", "--code-text", "--code-pictures", "--code-node", "--expression-nodes", "--formula-fields", "--formula-many", "--project-text", "--project-save"]
+        "dotnet": ["--effect-language", "--code-text", "--code-turns", "--code-pictures", "--code-node", "--expression-nodes", "--formula-fields", "--formula-many", "--project-text", "--project-save"]
       },
       "smoke": {
         "dotnet": ["--effect-language", "--expression-nodes"]

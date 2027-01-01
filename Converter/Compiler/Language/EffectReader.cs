@@ -410,6 +410,12 @@ public static partial class EffectReader
             if (row.Closed is not null) return;
             _changed = true;
             row.Closed = message;
+            // In the turns behind the first one a mistake is said once, with its turn.
+            if (code is not null && !all.IsProbe && CodeTurns.Of(row.Name) is var (turn, _))
+            {
+                if (_problems.Any(problem => problem.Line == row.Number && problem.Column == column)) return;
+                if (turn > 0) message = CodeTurns.Said(turn, message);
+            }
             _problems.Add(new(path, row.Number, column, message, EffectProblemKind.Closed));
         }
 
