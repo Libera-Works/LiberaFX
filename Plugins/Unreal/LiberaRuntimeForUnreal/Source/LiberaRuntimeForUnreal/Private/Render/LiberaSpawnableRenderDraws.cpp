@@ -118,10 +118,16 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const liberafx::host::EffectP
                 plane.Material.Reset(LiberaProceduralMaterial::Resolve(surface.Blend, surface.bDoubleSided, error, true));
                 if (!plane.Material.IsValid()) return Fail(error);
             }
-            else if (plane.Material.Reset(Resolve<UMaterialInterface>(plane.Definition.hostMaterialPath, EKind::Material)); !plane.Material.IsValid())
-                return Fail(TEXT("Missing Material binding: ") + plane.Definition.hostMaterialPath);
+            else
+            {
+                plane.Material.Reset(Resolve<UMaterialInterface>(plane.Definition.hostMaterialPath, EKind::Material));
+                if (!plane.Material.IsValid()) return Fail(TEXT("Missing Material binding: ") + plane.Definition.hostMaterialPath);
+                for (const auto& input : plane.Definition.materialInputs)
+                    if (!Takes(plane.Material.Get(), FMaterialParameterInfo(input.ParameterName), input.bScalar ? TEXT("scalar") : TEXT("vector"))) return false;
+            }
             for (const auto& hostTex : plane.Definition.hostTextures)
             {
+                if (!Takes(plane.Material.Get(), FMaterialParameterInfo(hostTex.Key), TEXT("texture"))) return false;
                 auto* resolvedTex = Resolve<UTexture>(hostTex.Value, EKind::Texture);
                 if (!resolvedTex)
                 {
@@ -150,6 +156,15 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const liberafx::host::EffectP
         definition.CpuParticles.Add(MoveTemp(particles));
     }
     return true;
+}
+
+bool FLiberaSpawnableRenderState::FImpl::Takes(UMaterialInterface* material, const FMaterialParameterInfo& parameter, const FString& kind)
+{
+    const auto has = ParametersOf(material, kind);
+    if (has.Contains(parameter)) return true;
+    const auto names = FString::JoinBy(has, TEXT(", "), [](const FMaterialParameterInfo& item) { return item.Name.ToString(); });
+    return Fail(FString::Printf(TEXT("The material %s has no %s parameter '%s' that the effect sets. It has: %s."), *GetPathNameSafe(material), *kind,
+        *parameter.Name.ToString(), names.IsEmpty() ? TEXT("none") : *names));
 }
 
 // A model a renderer draws (a CPU Model Renderer's model after the Material pin merge, or a GPU Model Renderer's).
@@ -189,9 +204,8 @@ bool FLiberaSpawnableRenderState::FImpl::ReadModelMaterials(const liberafx::draw
         if (!Finite(input.Defaults)) return Fail(TEXT("Non-finite render defaults."));
         if (input.bMaterial)
         {
-            if (!draw.Materials.IsValidIndex(input.Slot) ||
-                !HasParameter(draw.Materials[input.Slot].Get(), input.Parameter, input.Kind))
-                return Fail(TEXT("Requested material parameter is unavailable."));
+            if (!draw.Materials.IsValidIndex(input.Slot)) return Fail(TEXT("Invalid material slot or identity."));
+            if (!Takes(draw.Materials[input.Slot].Get(), input.Parameter, input.Kind)) return false;
         }
         else if (input.Id != TEXT("position") && input.Id != TEXT("rotation") &&
             input.Id != TEXT("scale") && input.Id != TEXT("tint") && input.Id != TEXT("frame") &&
@@ -214,9 +228,8 @@ bool FLiberaSpawnableRenderState::FImpl::ReadModelMaterials(const liberafx::draw
     for (const auto& source : model.textures)
     {
         auto texture = FDraw::FTexture{source.slot, DescribedTextureParameter(source), {}};
-        if (!draw.Materials.IsValidIndex(texture.Slot) ||
-            !HasParameter(draw.Materials[texture.Slot].Get(), texture.Parameter, TEXT("texture")))
-            return Fail(TEXT("Requested material texture parameter is unavailable."));
+        if (!draw.Materials.IsValidIndex(texture.Slot)) return Fail(TEXT("Invalid material slot or identity."));
+        if (!Takes(draw.Materials[texture.Slot].Get(), texture.Parameter, TEXT("texture"))) return false;
         if (source.path.empty()) continue;
         const auto path = Text(source.path);
         texture.Texture.Reset(Resolve<UTexture>(path, EKind::Texture));
@@ -254,8 +267,8 @@ bool FLiberaSpawnableRenderState::FImpl::ReadEngineMaterial(const std::vector<li
     for (const auto& source : textures)
     {
         auto texture = FDraw::FTexture{source.slot, DescribedTextureParameter(source), {}};
-        if (texture.Slot != 0 || !HasParameter(resolved, texture.Parameter, TEXT("texture")))
-            return Fail(FString::Printf(TEXT("Requested %s material texture parameter is unavailable."), what));
+        if (texture.Slot != 0) return Fail(FString::Printf(TEXT("Invalid %s Engine Material slot."), what));
+        if (!Takes(resolved, texture.Parameter, TEXT("texture"))) return false;
         if (source.path.empty()) continue;
         const auto path = Text(source.path);
         texture.Texture.Reset(Resolve<UTexture>(path, EKind::Texture));
@@ -266,8 +279,8 @@ bool FLiberaSpawnableRenderState::FImpl::ReadEngineMaterial(const std::vector<li
     {
         auto input = DescribedInput(source);
         if (!input.bMaterial || input.Slot != 0) return Fail(FString::Printf(TEXT("Invalid %s material input."), what));
-        if (!Finite(input.Defaults) || !HasParameter(resolved, input.Parameter, input.Kind))
-            return Fail(FString::Printf(TEXT("Requested %s material parameter is unavailable."), what));
+        if (!Finite(input.Defaults)) return Fail(TEXT("Non-finite render defaults."));
+        if (!Takes(resolved, input.Parameter, input.Kind)) return false;
         material.Inputs.Add(MoveTemp(input));
     }
     return true;

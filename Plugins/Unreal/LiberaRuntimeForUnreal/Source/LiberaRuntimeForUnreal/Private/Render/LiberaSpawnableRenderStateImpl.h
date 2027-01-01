@@ -262,14 +262,19 @@ inline bool Finite(const FVector4& value)
     return true;
 }
 
-inline bool HasParameter(UMaterialInterface* material, const FMaterialParameterInfo& info, const FString& kind)
+inline TArray<FMaterialParameterInfo> ParametersOf(UMaterialInterface* material, const FString& kind)
 {
     auto infos = TArray<FMaterialParameterInfo>{};
     auto ids = TArray<FGuid>{};
     if (kind == TEXT("scalar")) material->GetAllScalarParameterInfo(infos, ids);
     else if (kind == TEXT("vector")) material->GetAllVectorParameterInfo(infos, ids);
     else if (kind == TEXT("texture")) material->GetAllTextureParameterInfo(infos, ids);
-    return infos.Contains(info);
+    return infos;
+}
+
+inline bool HasParameter(UMaterialInterface* material, const FMaterialParameterInfo& info, const FString& kind)
+{
+    return ParametersOf(material, kind).Contains(info);
 }
 
 struct FInput
@@ -628,6 +633,7 @@ struct FLiberaSpawnableRenderState::FImpl
         return editor ? editor->CheckParameters(parameters) : FString{};
     }
     bool Fail(const FString& message, ELiberaRuntimeResult result = ELiberaRuntimeResult::InvalidValueType);
+    bool Takes(UMaterialInterface* material, const FMaterialParameterInfo& parameter, const FString& kind); // #647: else it fails and names the parameter
     // #285 (LiberaSpawnableRenderCpuModelsGpu.cpp, drawing.md): a draw on an instanced primitive (sprite, model) whose
     // material lacks "Used with Instanced Static Meshes" is not drawn: draw.NotDrawn gets the material and the fix, warned
     // once and listed in NotDrawn (statistics). The flag is read, never set. True when every material allows it.
