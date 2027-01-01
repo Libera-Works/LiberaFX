@@ -33,6 +33,7 @@ public:
         {
             auto* decal = NewObject<UDecalComponent>(actor, NAME_None, RF_Transient);
             if (!decal) return nullptr;
+            decal->FadeScreenSize = 0; // #647: a small one is drawn too, as in every engine
             decal->SetupAttachment(actor->GetRootComponent());
             decal->RegisterComponent();
             decal->SetDecalMaterial(material);
