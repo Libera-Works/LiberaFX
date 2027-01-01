@@ -58,10 +58,3 @@
   8-bit vertex color is clamped to 0–1.
 - Presets (face the camera, along the ground) and **Ribbon Facing**:
   [renderers-and-render-graphs](renderers-and-render-graphs.md#orientation).
-
-## Old drafts
-
-- Trail / Chain *drafts* and the topology "DAG" from early previews cannot compile, and the tools that write them are
-  legacy. Opening the file again moves a draft into the Topology Graph. Use `libera_graph_inspect_particle_topology`
-  only to find drafts; remove a draft with `libera_graph_delete_topology_draft` and rebuild the line in the Topology
-  Graph. Do not create new drafts.
