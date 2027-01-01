@@ -384,7 +384,7 @@ Unreal では、利用者が触る Libera Effect そのものをシーンコン�
   [ゲーム側からの Field](fields.md#fields-from-the-game)を参照してください。
 - **Actor Field:** Field Source はボーンごとに形を置き（Unreal `Bones`：付けた親のボーンかソケット。Unity `bones`：Transform。
   Godot `bones` と `skeleton`）、読む側の押す強さを掛け（`Strength`）、エフェクトが **Channels** として読む 4 つの値を送り（`Channels` / `channels`）、
-  指定したエフェクトから見えなくし（`IgnoredEffects` / `ignoredEffects` / `ignored_effects`）、オフにできます（`bEnabled`、Unity はコンポーネントの有効チェック、
+  指定したエフェクトから見えなくし（`IgnoredEffects` / `ignoredEffects` / `ignored_effects`。Unreal の Blueprint からは `SetEffectIgnored`）、オフにできます（`bEnabled`、Unity はコンポーネントの有効チェック、
   Godot `enabled`）。まわりを回る（Around）は Transform の上向きの軸のまわりを回ります。
   [Actor Field](fields.md#actor-field-characters-that-push-effects)を参照してください。
 - **シーン深度（Scene depth）:** Unity は `LiberaFxSceneDepth.Capture(camera)` で深度を渡し、Godot は現在のカメラの Compositor（Forward+ / Mobile）に `LiberaSceneDepthEffect` を追加し、Unreal はディファードレンダリングのベースパス後に深度を取得します。 CPU パーティクルが **シーンの深度に衝突** を使うと、各エンジンは小さなコピー（1 辺 256 テクセルまで。1〜2 フレーム遅れ）も読み戻し、共有のエフェクトワールドが進む前に渡します。独自エンジンでは `libera_effect_world_set_scene_depth` で自分の画像を渡します（視線方向のホスト単位のリニア深度。0 行目が上、0 は何も描かれていない所、1 辺 1024 まで。カメラは行優先の行列で、列が Right・Up・Forward・Position。`p00` と `p11` は投影行列の [0][0] と [1][1] で、Orthographic のカメラでは両方とも負にします）。`libera_spawnable_host_uses_scene_depth` で、それを必要とするエフェクトがあるかどうかがわかります。

@@ -622,7 +622,7 @@ They take node ids, or only a tool needs them. The editor's live connection and 
 
 | | Unreal | Unity | Godot |
 | --- | --- | --- | --- |
-| `NotifyEndRequest`, `NotifyChildEndRequest`, `DispatchSignal` / `DispatchNodeSignal`, `SetNodeParameter(s)`, `ApplyParameterDelta`, reading by node id | C++ only | `internal` | bound with a leading `_`, not documented |
+| `NotifyEndRequest`, `NotifyChildEndRequest`, `DispatchSignal` / `DispatchNodeSignal`, `SetNodeParameters`, `ApplyParameterDelta`, reading by node id | C++ only | `internal` | bound with a leading `_`, not documented |
 
 ### 3.7 What was saved before is not carried over
 

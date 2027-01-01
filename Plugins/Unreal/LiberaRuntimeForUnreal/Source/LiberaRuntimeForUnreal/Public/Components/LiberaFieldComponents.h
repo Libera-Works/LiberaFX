@@ -4,6 +4,7 @@
 #include "Components/ActorComponent.h"
 #include "Components/LiberaSharedNameList.h"
 #include "Components/SceneComponent.h"
+#include "Engine/EngineTypes.h"
 #include "LiberaFieldComponents.generated.h"
 
 // World Field glue for Unreal (world-layers.md §8). Libera effects in this world
@@ -114,14 +115,21 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera FX|Field")
     TArray<FName> Bones;
 
-    // Effects that do not see this source (for example the player's own aura).
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera FX|Field")
-    TArray<TObjectPtr<ULiberaEffectComponent>> IgnoredEffects;
+    // Effects that do not see this source (for example the player's own aura). References, as the Details panel offers no component of the level
+    // for a plain pointer.
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera FX|Field",
+        meta = (UseComponentPicker, AllowAnyActor, AllowedClasses = "/Script/LiberaRuntimeForUnreal.LiberaEffectComponent"))
+    TArray<FComponentReference> IgnoredEffects;
+
+    // Adds an effect to Ignored Effects, or takes it out, while the game runs.
+    UFUNCTION(BlueprintCallable, Category = "Libera FX|Field")
+    void SetEffectIgnored(ULiberaEffectComponent* Effect, bool bIgnored = true);
 
     virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction *ThisTickFunction) override;
     virtual void OnUnregister() override;
 
 private:
+    ULiberaEffectComponent* FindIgnored(const FComponentReference& reference) const;
     void RemoveShapes(int32 keep);
     FLiberaSharedNameList TagNames;
     // Entry i's last location (for its velocity); its shape id is derived from this component and i.

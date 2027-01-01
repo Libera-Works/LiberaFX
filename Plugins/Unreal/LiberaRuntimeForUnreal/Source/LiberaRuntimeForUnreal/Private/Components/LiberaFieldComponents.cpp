@@ -32,8 +32,9 @@ void ULiberaFieldSourceComponent::TickComponent(float DeltaTime, ELevelTick Tick
     }
     // Effects this source ignores, resolved to their current native instance every frame (a replayed effect is new).
     TArray<const liberafx::SpawnableHost *> ignored;
-    for (const auto &effect : IgnoredEffects)
+    for (const auto &reference : IgnoredEffects)
     {
+        const auto *effect = FindIgnored(reference);
         const auto *host = effect ? effect->GetNativeHostForFields() : nullptr;
         if (host && ignored.Num() < static_cast<int32>(liberafx::kLbMaxIgnoredEffects)) ignored.AddUnique(host);
     }
@@ -96,6 +97,20 @@ void ULiberaFieldSourceComponent::TickComponent(float DeltaTime, ELevelTick Tick
     }
     RemoveShapes(entries);
     RegisteredCount = entries;
+}
+
+ULiberaEffectComponent *ULiberaFieldSourceComponent::FindIgnored(const FComponentReference &reference) const
+{
+    // The engine looks in the own actor when the other one is gone, where a component of the same name may be.
+    if (!reference.OtherActor.IsExplicitlyNull() && !reference.OtherActor.IsValid()) return nullptr;
+    return Cast<ULiberaEffectComponent>(reference.GetComponent(GetOwner()));
+}
+
+void ULiberaFieldSourceComponent::SetEffectIgnored(ULiberaEffectComponent *Effect, bool bIgnored)
+{
+    if (!Effect) return;
+    IgnoredEffects.RemoveAll([&](const FComponentReference &reference) { return FindIgnored(reference) == Effect; });
+    if (bIgnored) IgnoredEffects.AddDefaulted_GetRef().OverrideComponent = Effect;
 }
 
 void ULiberaFieldSourceComponent::RemoveShapes(int32 keep)

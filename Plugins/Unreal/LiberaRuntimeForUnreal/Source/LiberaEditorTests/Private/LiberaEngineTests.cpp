@@ -244,7 +244,13 @@ struct FPlayer
                 auto *field = CastChecked<ULiberaFieldSourceComponent>(sources[step.GetStringField(TEXT("source"))]);
                 field->bEnabled = step.GetBoolField(TEXT("on"));
                 field->IgnoredEffects.Reset();
-                if (const auto index = step.GetIntegerField(TEXT("index")); index >= 0) field->IgnoredEffects.Add(effects[index].component);
+                if (const auto index = step.GetIntegerField(TEXT("index")); index >= 0)
+                {
+                    // As the picker of the Details panel writes it: the actor, and the path of the component in it.
+                    auto& ignored = field->IgnoredEffects.AddDefaulted_GetRef();
+                    ignored.OtherActor = effects[index].component->GetOwner();
+                    ignored.PathToComponent = effects[index].component->GetPathName(effects[index].component->GetOwner());
+                }
                 const auto kind = step.GetIntegerField(TEXT("kind"));
                 if (kind == 1)   // a socket of the mesh that it stands on
                 {

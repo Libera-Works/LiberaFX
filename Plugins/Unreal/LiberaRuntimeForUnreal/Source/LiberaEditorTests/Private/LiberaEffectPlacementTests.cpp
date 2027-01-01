@@ -53,12 +53,19 @@ bool FLiberaEffectPlacementTest::RunTest(const FString&)
         TestEqual(TEXT("Dropped asset can be recovered from the actor"), factory->GetAssetFromActorInstance(actor), static_cast<UObject*>(package));
         TestTrue(TEXT("Matching asset slot is assigned without playback"),
             actor->EffectComponent->Package == package && !actor->EffectComponent->IsPlaying());
-        // A Field Source of another actor ignores the effect: chosen in the Details, which sets the list by text, and never played.
+        // A Field Source of another actor ignores the effect, which never played. The list is set by text, as the Details panel does.
         auto* source = NewObject<ULiberaFieldSourceComponent>(world->SpawnActor<AActor>());
         const auto* list = FindFProperty<FProperty>(source->GetClass(), GET_MEMBER_NAME_CHECKED(ULiberaFieldSourceComponent, IgnoredEffects));
+        TestTrue(TEXT("The picker of Ignored Effects offers the effects of the level"), list && list->HasMetaData(TEXT("UseComponentPicker")) &&
+            list->HasMetaData(TEXT("AllowAnyActor")) && FindObject<UClass>(nullptr, *list->GetMetaData(TEXT("AllowedClasses"))) == ULiberaEffectComponent::StaticClass());
         TestTrue(TEXT("An effect in the level can be chosen in Ignored Effects before it plays"), list &&
-            list->ImportText_InContainer(*FString::Printf(TEXT("(\"%s\")"), *actor->EffectComponent->GetPathName()), source, source, PPF_None) &&
-            source->IgnoredEffects.Num() == 1 && source->IgnoredEffects[0] == actor->EffectComponent);
+            list->ImportText_InContainer(*FString::Printf(TEXT("((OtherActor=\"%s\",PathToComponent=\"%s\"))"), *actor->GetPathName(),
+                *actor->EffectComponent->GetPathName(actor)), source, source, PPF_None) &&
+            source->IgnoredEffects.Num() == 1 && source->IgnoredEffects[0].GetComponent(source->GetOwner()) == actor->EffectComponent);
+        source->SetEffectIgnored(actor->EffectComponent, true);
+        TestEqual(TEXT("An effect is ignored once"), source->IgnoredEffects.Num(), 1);
+        source->SetEffectIgnored(actor->EffectComponent, false);
+        TestTrue(TEXT("It can be taken out again"), source->IgnoredEffects.IsEmpty());
         actor->Destroy();
     }
     LiberaTestWorld::Destroy(world);
