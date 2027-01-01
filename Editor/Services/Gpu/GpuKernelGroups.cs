@@ -144,7 +144,7 @@ public static partial class GpuKernelGroups
         try { return Expand(group, program, card, used, types, Place(kernel), results); }
         catch (InvalidDataException error) when (!NodeAvailability.TryGetNode(error, out _, out _))
         {
-            throw new InvalidDataException($"Graph Group '{group.Name}' in the kernel '{kernel.Id}': {error.Message}", error);
+            throw new InvalidDataException($"Graph Group '{group.Name}' in the kernel '{kernel.Id}': {Converter.Language.CodeText.Where(child, error)}{error.Message}", error);
         }
     }
 

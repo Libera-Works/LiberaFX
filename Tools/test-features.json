@@ -509,6 +509,7 @@
         "Editor/Views/Graph/CodeView.cs",
         "Tests/CodeNodeTests.cs",
         "Tests/CodeNodeTests.More.cs",
+        "Tests/CodeNodeTests.Shared.cs",
         "Tests/CodeSignTests.cs",
         "Tests/FormulaFieldTests.cs",
         "Tests/FormulaManyTests.cs",

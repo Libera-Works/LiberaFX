@@ -88,12 +88,18 @@ A pin keeps its wires while its name stays. When you remove a pin, or give it a 
 
 A mistake has a wave below it, and the first one is said at the foot of the page with its line. On the graph, the node shows it too. The last text without a mistake plays on until you have repaired it. Pins and wires stay meanwhile.
 
+Some calculations run on the CPU but not on the GPU. If the particle card has **Runs on** set to GPU, such a line is marked in the same way, and its message begins with **On the GPU**. An example is a noise whose **Octaves** is calculated.
+
 ## Turn nodes into code, and back {#turn}
 
 - **Nodes into code:** select them, right-click one and choose **Turn into Code**. The names of the cards become the names of the lines, and wires to the outside become pins. If a card cannot be written as text, a message names it and nothing changes.
 - **Code into nodes:** right-click the Code node and choose **Turn into nodes**, or press the same button in the Inspector. You get a Graph Group with ordinary cards; your comments become one comment card.
 
 Each is one step of Undo, and the effect looks the same before and after.
+
+## Use it in other effects {#share}
+
+In the Inspector, **Group asset** saves the Code node to the project library, and **Usable in** lists where it can be used. Both are there on the selected card and beside the open text. They work as for every [Graph Group](groups.md#reuse-it-in-other-effects): a locked asset shows its text for reading only.
 
 ## What stays outside {#outside}
 

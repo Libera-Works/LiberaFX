@@ -1,5 +1,6 @@
 using System.Text.Json;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Converter.Language;
 
 namespace LiberaFx.Models.Graph;
 
@@ -67,10 +68,16 @@ public static class RunsOnProblems
         foreach (var (card, path, error) in RunsOnLowering.Refused(root))
         {
             if (found.Any(item => !item.Problem.Plays && item.Problem.Path.Contains(card.Id))) continue;
-            var start = $"'{card.Name}' cannot run on the GPU: ";
+            var (node, at, start) = (card, path, $"'{card.Name}' cannot run on the GPU: ");
+            if (NodeAvailability.TryGetNode(error, out var id, out _) && id != card.Id && CodeText.Find(card.ChildGraph, id) is { } line)
+            {
+                // The line of a Code node: who shows the problem says which one it is.
+                (node, at) = (line.Node, [.. path, card.Id, .. line.Path.SkipLast(1)]);
+                start += $"'{line.Card.Name}', line {line.Place.Line}: ";
+            }
             var text = error.Message.StartsWith(start, StringComparison.Ordinal) ? error.Message[start.Length..] : error.Message;
             var reason = new RunsOnReason("Kernel", text);
-            found.Add((new(card, path, NodePlace.Effect, null) { Reason = reason }, reason));
+            found.Add((new(node, at, NodePlace.Effect, null) { Reason = reason }, reason));
         }
         return found;
     }

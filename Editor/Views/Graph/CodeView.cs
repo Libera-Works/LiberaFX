@@ -240,8 +240,10 @@ public sealed class CodeView : UserControl
         _box.IsReadOnly = graph.IsCodeLocked(path);
         AutomationProperties.SetName(_box, LocalizationService.Shared.Get("Code.Name"));
         ShowNumbers();
-        ShowMistakes(graph.ReadCode(path)!);
+        var onGpu = graph.CodeProblemsOnGpu(path);
+        ShowMistakes([.. graph.ReadCode(path)!.Problems, .. onGpu]);
         var (calculations, cpu, gpu) = GraphWorkspaceViewModel.CodeCost(code);
+        gpu &= onGpu.Count == 0;
         _count.Text = LocalizationService.Shared.Get("Code.Calculations", calculations);
         _sides.Text = LocalizationService.Shared.Get(cpu && gpu ? "Code.Runs.Both" : cpu ? "Code.Runs.Cpu" : gpu ? "Code.Runs.Gpu" : "Code.Runs.Here");
         _seen?.Follow(code);
@@ -265,13 +267,13 @@ public sealed class CodeView : UserControl
         _box.MinHeight = lines * LineHeight + 24;
     }
 
-    private void ShowMistakes(CodeRead read)
+    private void ShowMistakes(IReadOnlyList<EffectProblem> problems)
     {
         var text = _box.Text ?? "";
         var lines = CodeText.Lines(text);
         var starts = new int[lines.Length];
         for (var index = 1; index < lines.Length; index++) starts[index] = starts[index - 1] + lines[index - 1].Length + 1;
-        var found = read.Problems.Where(problem => problem.Kind != EffectProblemKind.Note && problem.Line >= 1 && problem.Line <= lines.Length).ToArray();
+        var found = problems.Where(problem => problem.Kind != EffectProblemKind.Note && problem.Line >= 1 && problem.Line <= lines.Length).ToArray();
         _ink.Mistakes = [.. found.Select(problem => Word(lines[problem.Line - 1], problem.Column - 1) is var (at, length) ? (starts[problem.Line - 1] + at, length) : default)];
         _mistakes.Children.Clear();
         _mistakeFrame.IsVisible = found.Length > 0;

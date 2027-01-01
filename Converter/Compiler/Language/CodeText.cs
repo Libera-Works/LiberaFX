@@ -124,6 +124,22 @@ public static partial class CodeText
     /// <summary>Where the nodes of a Code node stand in its text: for a message that names a node.</summary>
     public static IReadOnlyDictionary<Guid, CodePlace> Places(GraphNodeSnapshot card) => card.ChildGraph is { Code: { } text } graph ? Read(text, card.Id, graph).Places : new Dictionary<Guid, CodePlace>();
 
+    /// <summary>The Code node in which a node stands, as the way to that node, and its line. Null for a node that is a card.</summary>
+    internal static (GraphNodeSnapshot Card, GraphNodeSnapshot Node, IReadOnlyList<Guid> Path, CodePlace Place)? Find(GraphSnapshot? graph, Guid node)
+    {
+        foreach (var card in graph?.Nodes ?? [])
+        {
+            if (card.ChildGraph is not { } child) continue;
+            if (child.Code is not null && child.Nodes.FirstOrDefault(item => item.Id == node) is { } line) return Places(card).TryGetValue(node, out var place) ? (card, line, [card.Id, node], place) : null;
+            if (Find(child, node) is { } inside) return inside with { Path = [card.Id, .. inside.Path] };
+        }
+        return null;
+    }
+
+    /// <summary>For a mistake that only shows when the GPU's operators are made: "'embers', line 3: ", or nothing when its node is a card.</summary>
+    internal static string Where(GraphSnapshot? graph, Exception error) =>
+        NodeAvailability.Marked(error) is { } node && Find(graph, node) is { } found ? $"'{found.Card.Name}', line {found.Place.Line}: " : "";
+
     /// <summary>One calculation of the text, or a line that cannot be read.</summary>
     /// <param name="Argument">For a calculation inside a line: the argument of that line that it is part of.</param>
     internal sealed record Row(int Number, string Raw, string Name, EffectLine? Line, (int Column, string Message)? Wrong = null, (string Line, int Argument)? Argument = null)

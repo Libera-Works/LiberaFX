@@ -41,7 +41,9 @@ public sealed partial class GraphWorkspaceViewModel
     }
 
     /// <summary>The first mistake of a text, in the language of the editor and with its line.</summary>
-    internal static string? CodeProblem(CodeRead read) => read.Problems.FirstOrDefault(problem => problem.Kind != EffectProblemKind.Note) is { } problem
+    internal static string? CodeProblem(CodeRead read) => CodeProblem(read.Problems);
+
+    internal static string? CodeProblem(IReadOnlyList<EffectProblem> problems) => problems.FirstOrDefault(problem => problem.Kind != EffectProblemKind.Note) is { } problem
         ? LocalizationService.Shared.Get("Code.Mistake", problem.Line, FormulaMessages.InCode(problem.Message)) : null;
 
     /// <summary>How many calculations the text has, and whether both sides can do them.</summary>

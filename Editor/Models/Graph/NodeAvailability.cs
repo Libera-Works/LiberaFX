@@ -50,6 +50,18 @@ public static class NodeAvailability
         return false;
     }
 
+    private const string TranslatedKey = "LiberaFx.Translated";
+
+    /// <summary>The step that makes the operators of the GPU out of a node says which one it cannot make. It does not know where that stands: <see cref="Converter.Language.CodeText.Where"/> finds its line.</summary>
+    internal static void Mark(Exception error, Guid nodeId) { if (!error.Data.Contains(TranslatedKey)) error.Data[TranslatedKey] = nodeId; }
+
+    internal static Guid? Marked(Exception error)
+    {
+        for (Exception? current = error; current is not null; current = current.InnerException)
+            if (current.Data[TranslatedKey] is Guid id) return id;
+        return null;
+    }
+
     /// <summary>Value types a GPU Render Graph and a GPU kernel evaluate (matrices are lowered to rows first).</summary>
     private static readonly HashSet<string> GpuRenderTypes = new(StringComparer.Ordinal)
         { "Float", "Int32", "Bool", "FloatX2", "FloatX3", "FloatX4", "Color", "Matrix", "Matrix3x3", "Matrix3x4", "Matrix4x4" };

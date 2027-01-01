@@ -5,6 +5,7 @@ using System.Text.Json.Serialization;
 using Avalonia.Threading;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Converter.Language;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Project;
@@ -605,7 +606,8 @@ public sealed partial class LiberaFxMcpTools
         result["notRunning"] = new JsonArray([.. RunsOnProblems.All(root).Where(item => item.Problem.Node.Id == card || item.Problem.Path.Contains(card)).Select(item => (JsonNode)new JsonObject
         {
             ["nodeId"] = item.Problem.Node.Id.ToString("D"), ["name"] = item.Problem.Node.Name, ["place"] = NodeAvailability.OwnerNames(root, item.Problem.Path),
-            ["reason"] = NodeAvailability.Describe(item.Problem), ["effectStillPlays"] = item.Problem.Plays
+            ["reason"] = NodeAvailability.Describe(item.Problem), ["effectStillPlays"] = item.Problem.Plays,
+            ["line"] = CodeText.Find(root, item.Problem.Node.Id)?.Place.Line // of the text, when it stands in a Code node
         })]);
         return result.ToJsonString(JsonOptions);
     }

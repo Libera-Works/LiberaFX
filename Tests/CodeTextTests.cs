@@ -403,6 +403,20 @@ internal static class CodeTextTests
         return (graph, card.Id, [.. card.ChildGraph!.Nodes.Select(node => node.Id)]);
     }
 
+    /// <summary>The sample with a Code node in the Render Graph of its particles, which the GPU runs for every particle that is drawn.</summary>
+    internal static GraphSnapshot InARenderGraph(string text)
+    {
+        const string glow = "Fountain/proceduralGlow";
+        var file = Fountain(false, Code(Ember));
+        var lines = file.Graphs[glow].Code;
+        lines[lines.FindIndex(line => line.StartsWith("render.output(", StringComparison.Ordinal))] = "render.output(position: renderParticle, right: rollAxes, up: rollAxes.up, size: twinkle.Size, color: renderParticle.color)";
+        lines.Add("twinkle = group(Turn: renderParticle.rotation)");
+        file.Graphs.Add(glow + "/twinkle", Code(text));
+        var read = EffectReader.Read(file);
+        Require(read.Problems.Count == 0, "Not read: " + string.Join("; ", read.Problems));
+        return read.Graph;
+    }
+
     // ---- Damaged texts
 
     private static void DamagedTexts()

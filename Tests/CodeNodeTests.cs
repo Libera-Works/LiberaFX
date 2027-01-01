@@ -7,6 +7,7 @@ using Avalonia.VisualTree;
 using LiberaFx.Converter.Language;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.Language;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Settings;
@@ -33,7 +34,7 @@ internal static partial class CodeNodeTests
         {
             var failed = new List<string>();
             foreach (var part in new Action[] { Pins, Messages, MadeAndWired, InTheInspector, Typing, MistakeAndBack, SavedAndOpened, SameAsCards, NothingIsSentWithAMistake,
-                         TypedTextStays, MenuOfAPin, NamesInUse, InputMethod, ManyLines, Conditions, FromTheSearch, IntoCode, IntoCodeRefused, OnlyByItsText, ByAnAssistant, FloatingInspector })
+                         TypedTextStays, MenuOfAPin, NamesInUse, InputMethod, ManyLines, Conditions, FromTheSearch, IntoCode, IntoCodeRefused, OnlyByItsText, ByAnAssistant, FloatingInspector, SharedAsset, OnlyOnTheGpu, LineInARenderGraph })
             {
                 Speak("en");
                 try { part(); }
@@ -117,9 +118,9 @@ internal static partial class CodeNodeTests
         }
     }
 
-    private static void With(Action<Shown> look, GraphSnapshot? first = null, double width = 1180, double height = 620)
+    private static void With(Action<Shown> look, GraphSnapshot? first = null, double width = 1180, double height = 620, GroupAssetCatalog? catalog = null)
     {
-        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager(), catalog);
         if (first is not null) graph.InitializeFromSnapshot(first);
         using var pane = new NodePropertiesPaneViewModel(new ActiveGraphProvider(graph));
         var (canvas, inspector) = (new GraphEditorView { DataContext = graph }, new NodePropertiesView { DataContext = pane });

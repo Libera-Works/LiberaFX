@@ -52,6 +52,9 @@ internal static class FormulaMessages
     // #612: what only the text of a Code node can have. Asked first there.
     private static readonly (string Key, Regex Said)[] KnownInCode =
     [
+        ("Code.Mistake.GpuNumber", Of(@"'.+' takes a number (?:or the particle's Seed )?on '(.+)' in a GPU kernel, not a computed value\.")),
+        ("Code.Mistake.GpuWhole", Of(@"'.+': '(.+)' must be a whole number from 0 to (\d+)\.")),
+        ("Code.Mistake.GpuSeed", Of(@"In a GPU kernel the particle's Seed goes only to the Seed of a Random node\.")),
         ("Code.Mistake.Lines", Of(@"A Code node has at most (\d+) lines\.")),
         ("Code.Mistake.Letters", Of(@"A line has at most (\d+) letters\.")),
         ("Code.Mistake.Calculations", Of(@"A Code node has at most (\d+) calculations\.")),

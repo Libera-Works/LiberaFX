@@ -1,5 +1,6 @@
 using System.Text.Json;
 using LiberaFx.Converter.Gpu;
+using LiberaFx.Converter.Language;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Sprite;
@@ -136,7 +137,10 @@ public static class RunsOnLowering
         }
         catch (InvalidDataException error) when (!NodeAvailability.TryGetNode(error, out _, out _))
         {
-            throw NodeAvailability.NodeError($"'{card.Name}' cannot run on the GPU: {error.Message}", card.Id, path);
+            var text = $"'{card.Name}' cannot run on the GPU: {CodeText.Where(card.ChildGraph, error)}{error.Message}";
+            // #612: a line of a Code node is found in its text.
+            throw NodeAvailability.Marked(error) is { } node && CodeText.Find(card.ChildGraph, node) is { } line
+                ? NodeAvailability.NodeError(text, node, [.. path, card.Id, .. line.Path.SkipLast(1)]) : NodeAvailability.NodeError(text, card.Id, path);
         }
     }
 

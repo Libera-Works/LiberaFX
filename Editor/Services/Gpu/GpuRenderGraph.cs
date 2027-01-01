@@ -624,6 +624,16 @@ public static partial class GpuRenderGraph
 
         private static void Translate(Translation translation, GraphNodeDefinition definition)
         {
+            try { TranslateNode(translation, definition); }
+            catch (InvalidDataException error)
+            {
+                NodeAvailability.Mark(error, translation.Node.Id);
+                throw;
+            }
+        }
+
+        private static void TranslateNode(Translation translation, GraphNodeDefinition definition)
+        {
             if (Translations.TryGetValue(translation.Name, out var translate)) translate(translation);
             else if (GraphEnumBranchSchema.TryGetValueDefinition(definition.Kind, out _)) EnumValue(translation);
             else if (GraphEnumBranchSchema.TryGetSelector(definition.Kind, out _, out _, out var cases)) EnumSelect(translation, cases);
@@ -633,6 +643,12 @@ public static partial class GpuRenderGraph
         }
 
         public KernelGraph Build(RenderGraphCompilation.LoweredGraph lowered)
+        {
+            try { return BuildRender(lowered); }
+            catch (InvalidDataException error) when (Converter.Language.CodeText.Where(renderer.ChildGraph, error) is { Length: > 0 } where) { throw new InvalidDataException(where + error.Message, error); }
+        }
+
+        private KernelGraph BuildRender(RenderGraphCompilation.LoweredGraph lowered)
         {
             var graph = lowered.Graph;
             var inputs = lowered.Inputs.ToDictionary(input => input.NodeId);

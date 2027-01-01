@@ -82,7 +82,7 @@ public sealed class CodeInspectorView : UserControl
         _inputs.Show([.. pins.Where(pin => pin.IsInput)], code, !locked);
         _outputs.Show([.. pins.Where(pin => !pin.IsInput)], code, !locked);
         var read = _graph.ReadCode(_path);
-        _mistake.Text = read is null ? null : GraphWorkspaceViewModel.CodeProblem(read);
+        _mistake.Text = read is null ? null : GraphWorkspaceViewModel.CodeProblem([.. read.Problems, .. _graph.CodeProblemsOnGpu(_path)]);
         _mistake.IsVisible = _mistake.Text is not null;
         _note.Text = LocalizationService.Shared.Get("Code.ValuesHelp");
         _toCards.Content = LocalizationService.Shared.Get("Code.ToCards");
