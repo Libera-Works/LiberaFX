@@ -169,6 +169,13 @@ void FLiberaSpawnableRenderState::FImpl::AddMaterialValues(const FDraw& draw, in
         if (texture.Slot == slot) values.Texture(texture.Parameter, texture.Texture.Get());
 }
 
+UMaterialInstanceDynamic* FLiberaSpawnableRenderState::FImpl::ShareMaterial(const LiberaSharedMaterials::FValues& values)
+{
+    auto* material = LiberaSharedMaterials::Share(values);
+    if (material && Owner.Package && Owner.AssetBindings.IsEmpty()) Owner.Package->Keep(Owner.EffectCoordinateBasis(), *material);
+    return material;
+}
+
 UMaterialInstanceDynamic* FLiberaSpawnableRenderState::FImpl::MakeSpriteMaterial(const FCpuParticleDraw& system, TOptional<float> particleValues,
     bool isChangedLater)
 {
@@ -188,7 +195,7 @@ UMaterialInstanceDynamic* FLiberaSpawnableRenderState::FImpl::MakeSpriteMaterial
     }
     AddMaterialValues(system.SpriteMaterial, 0, values);
     if (particleValues) values.Scalar(TEXT("ParticleValuesEnabled"), *particleValues);
-    return !isChangedLater && HasConstantMaterial(system) ? LiberaSharedMaterials::Share(values) : LiberaSharedMaterials::Make(values);
+    return !isChangedLater && HasConstantMaterial(system) ? ShareMaterial(values) : LiberaSharedMaterials::Make(values);
 }
 
 bool FLiberaSpawnableRenderState::FImpl::SpawnCpuSprite(const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch)

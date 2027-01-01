@@ -5123,7 +5123,7 @@
         "Tests/PictureNodeControlTests.cs", "Tests/PictureNodeTests.cs", "Tests/PictureTextureTests.cs", "Tests/NormalSlotTests.cs", "Tests/PictureRepeatTests*.cs", "Tests/SnowCrystalTests*.cs", "Editor/Assets/Modules/5420000000004000800000000000000*.lfxgroup", "Editor/Models/Graph/PictureTypes.cs", "Tests/PictureTypesTests.cs", "Editor/Models/Graph/PictureGroups.cs", "Tests/NoiseCardTests.cs", "Tests/NoiseDocumentationCapture.cs", "docs/site/noises.md", "docs/site/ja/noises.md", "docs/site/images/editor/noise-*", "docs/site/images/word-rim.png", "docs/site/images/editor/draw-lines-*", "Tests/TileCardTests.cs", "Tests/TileCellFixture.cs", "Tests/PictureMathsTests.cs", "Tests/DistanceToLinesTests*.cs", "Tests/LineDistanceFixture.cs", "Tests/FresnelFixture.cs",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Procedural.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Procedural/LiberaProcedural*",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaProceduralMeshTests.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaProceduralMeshTests.cpp", "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaAssetKeepsTests.cpp", "Plugins/Godot/Tests/asset_keeps_smoke.gd", "Plugins/Unity/Editor/Tests/Procedural/LiberaFxAssetKeepsVerification.cs*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaProceduralGpu.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Procedural/**",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaProcedural.usf",
@@ -5177,6 +5177,12 @@
           "open": {"unreal": "a material with and without the exposure"}
         },
         "light_color": {},
+        "asset_keeps": {
+          "godot": ["asset_keeps_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaFxAssetKeepsVerification.Run"],
+          "unreal": ["Libera.Runtime.AssetKeepsWhatIsShared"],
+          "byHand": "it looks for the meshes, textures and materials of each engine and unloads the asset as that engine does"
+        },
         "procedural_resources": {},
         "double_sided": {},
         "moving_model_buffers": {

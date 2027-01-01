@@ -115,7 +115,7 @@ namespace LiberaFx.Unity
             ulong instanceId, double startTime, ulong seed, bool suppressDebugDraw = false,
             LiberaFxRenderStatisticsCounter statistics = null, CoordinateBasis? coordinateBasis = null,
             ulong parentInstanceId = 0, Func<string, ulong, LiberaFxRenderScope> findScope = null, NativeSpawnableHost host = null,
-            LiberaGpuFrames frames = null)
+            LiberaGpuFrames frames = null, LiberaFxEffectAsset asset = null)
         {
             var scope = new LiberaFxRenderScope(owner, isRoot, containerId,
                 instanceId, startTime, statistics)
@@ -156,6 +156,7 @@ namespace LiberaFx.Unity
                     var producer = LiberaFxProceduralResource.Acquire(procedural, resource, scope.proceduralResources, statistics,
                         coordinateBasis);
                     scope.proceduralResources.Add(resource.nodeId, producer);
+                    if (asset) asset.Keep(producer, coordinateBasis ?? CoordinateBasis.Unity);
                     scope.memory.Take(producer.MemoryBytes, producer.number);
                 }
                 foreach (var producer in scope.proceduralResources.Values)

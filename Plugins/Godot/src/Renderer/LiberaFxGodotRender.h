@@ -86,6 +86,7 @@ public:
     ~PackageRenderRenderer();
 
     // `host` has the graphics memory of the effect; `error`: what does not fit, with `effectName`.
+    void setKept(std::shared_ptr<KeptResources> kept) { procedural_->setKept(std::move(kept)); }
     auto attach(godot::Node& owner, const CoordinateBasis& coordinates, SpawnableHost& host, const std::string& effectName, godot::String& error) -> Result;
     // For each Spawnable instance that began or ended, then updateValues once a frame, never while the host advances on a worker.
     auto handleEvent(const SpawnableHostEvent& event, PackageGpuRenderer* gpu,

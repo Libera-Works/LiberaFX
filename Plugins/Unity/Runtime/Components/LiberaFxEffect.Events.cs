@@ -100,7 +100,7 @@ namespace LiberaFx.Unity
             if (late && current.ReadScopeEmissionEnd(item.ContainerId, item.InstanceId, out _) == NativeResult.InvalidHandle) return null; // gone since
             var scope = LiberaFxRenderScope.CreatePending(transform, definition, false,
                 item.ContainerId, item.InstanceId, item.Time, item.Seed, suppressPreviewDebugDraw,
-                renderStatistics, current.CoordinateBasis, item.ParentInstanceId, FindLiveScope, current, gpuFrames);
+                renderStatistics, current.CoordinateBasis, item.ParentInstanceId, FindLiveScope, current, gpuFrames, playedPackage);
             if (scope == null) return null;
             try
             {

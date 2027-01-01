@@ -8,6 +8,7 @@
 #include "Engine/Texture2D.h"
 #include "Misc/SecureHash.h"
 #include "Materials/Material.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 #include "LiberaNativeState.h"
 #include "Gpu/LiberaGpuEffect.h"
@@ -18,6 +19,7 @@
 #endif
 #include "liberafx/engine/Host/LbAssetOverrides.h"
 #include "liberafx/engine/Host/LbEffectPlan.h"
+#include "liberafx/engine/Math/LbCoordinateBasis.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 
@@ -38,6 +40,8 @@ void ULiberaSpawnableAsset::HoldPlans(std::shared_ptr<const liberafx::host::Effe
     std::shared_ptr<const liberafx::host::EffectPlan> bound)
 {
     check(IsInGameThread());
+    if (!own || KeptOf.lock() != own) LetGo(); // of another package
+    KeptOf = own;
     OwnPlan = std::move(own);
     BoundPlan = std::move(bound);
 }
@@ -51,6 +55,39 @@ std::shared_ptr<const liberafx::host::EffectPlan> ULiberaSpawnableAsset::PlayedP
     if (played.Bytes.IsEmpty() || LiberaReadPlayedPackage(*this, played, plan, problem) != liberafx::Result::Ok) return nullptr;
     OwnPlan = plan;
     return plan;
+}
+
+void ULiberaSpawnableAsset::KeepFor(const liberafx::CoordinateBasis& basis)
+{
+    check(IsInGameThread());
+    const auto asked = TArray<double, TInlineAllocator<4>>{double(basis.axes[0]), double(basis.axes[1]), double(basis.axes[2]), basis.unitsPerMetre};
+    if (KeptBasis == asked) return;
+    LetGo();
+    KeptBasis = asked;
+}
+
+void ULiberaSpawnableAsset::Keep(const liberafx::CoordinateBasis& basis, std::shared_ptr<const void> made)
+{
+    KeepFor(basis);
+    if (made) Kept.insert(std::move(made));
+}
+
+void ULiberaSpawnableAsset::Keep(const liberafx::CoordinateBasis& basis, UMaterialInstanceDynamic& made)
+{
+    KeepFor(basis);
+    KeptMaterials.Add(&made);
+}
+
+void ULiberaSpawnableAsset::LetGo()
+{
+    Kept.clear();
+    KeptMaterials.Reset();
+}
+
+void ULiberaSpawnableAsset::BeginDestroy()
+{
+    HoldPlans(nullptr, nullptr);
+    Super::BeginDestroy();
 }
 
 auto ULiberaSpawnableAsset::SetPackageBytes(TConstArrayView<uint8> bytes) -> ELiberaRuntimeResult

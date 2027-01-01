@@ -66,7 +66,7 @@ UMaterialInstanceDynamic* FLiberaSpawnableRenderState::FImpl::MakeMetaballMateri
         values.Scalar(TEXT("Emission"), 1.0f);
     }
     AddMaterialValues(system.SpriteMaterial, 0, values);
-    auto* material = HasConstantMaterial(system) ? LiberaSharedMaterials::Share(values) : LiberaSharedMaterials::Make(values);
+    auto* material = HasConstantMaterial(system) ? ShareMaterial(values) : LiberaSharedMaterials::Make(values);
     if (!material) Fail(TEXT("Could not create a metaball material."));
     return material;
 }

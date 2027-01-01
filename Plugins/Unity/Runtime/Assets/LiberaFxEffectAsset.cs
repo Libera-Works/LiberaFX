@@ -115,6 +115,7 @@ namespace LiberaFx.Unity
             var place = bound ? 1 : 0;
             planProblem = null;
             if (ReferenceEquals(planBytes[place], bytes)) return;
+            if (!bound) LetGo(); // of another package
             var plan = IntPtr.Zero;
             fixed (byte* data = bytes)
             {
@@ -166,8 +167,29 @@ namespace LiberaFx.Unity
             planBytes[place] = null;
         }
 
+        // What the plays of the effect share and had to build (models and pictures): it is there for the next play also when none is left,
+        // and goes with this asset or with its package. That of the last play's axes and units. No texture asset may come here: that may
+        // be of somebody else (docs/design/limits-and-costs.md, "What stays while an effect is loaded").
+        [NonSerialized] private readonly System.Collections.Generic.HashSet<LiberaFxProceduralResource> kept = new System.Collections.Generic.HashSet<LiberaFxProceduralResource>();
+        [NonSerialized] private CoordinateBasis keptBasis;
+
+        internal void Keep(LiberaFxProceduralResource made, CoordinateBasis basis)
+        {
+            if (made.sharedKey == null || made.ReadsFile) return;
+            if (!keptBasis.Equals(basis)) LetGo();
+            keptBasis = basis;
+            if (kept.Add(made)) made.Lease();
+        }
+
+        private void LetGo()
+        {
+            foreach (var made in kept) made.Dispose();
+            kept.Clear();
+        }
+
         private void OnDisable()
         {
+            LetGo();
             ReleasePlan(0);
             ReleasePlan(1);
         }
@@ -176,6 +198,7 @@ namespace LiberaFx.Unity
         {
             ReleasePlan(0);
             ReleasePlan(1);
+            LetGo();
             packageBytes = bytes;
             importChecked = false;
             told.Clear();

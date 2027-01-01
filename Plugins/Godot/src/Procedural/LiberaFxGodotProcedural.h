@@ -14,9 +14,24 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace liberafx::godot_adapter {
+// What the plays of an effect share and had to build: the effect's package resource keeps it (docs/design/limits-and-costs.md, "What stays
+// while an effect is loaded"). That of the last play's axes and units.
+struct KeptResources final
+{
+    std::unordered_set<std::shared_ptr<const void>> items;
+    CoordinateBasis basis{};
+    void keep(const CoordinateBasis& builtFor, std::shared_ptr<const void> made)
+    {
+        if (basis.axes != builtFor.axes || basis.unitsPerMetre != builtFor.unitsPerMetre) items.clear();
+        basis = builtFor;
+        items.insert(std::move(made));
+    }
+};
+
 class ProceduralPackageRenderer final
 {
 public:
@@ -34,6 +49,8 @@ public:
         const std::unordered_map<std::string, godot::Ref<godot::Texture2D>>& textures) -> Result;
     // `basis` is the player's coordinate basis: Procedural Models are converted into it, axes and units (#162).
     // `host` has the graphics memory of the effect; error: why the resources do not fit (`effectName` is in it).
+    // What the scopes build goes there too.
+    void setKept(std::shared_ptr<KeptResources> kept);
     auto attach(godot::Node3D& owner, const CoordinateBasis& basis, SpawnableHost& host, const std::string& effectName, godot::String& error) -> Result;
     auto handleEvent(const SpawnableHostEvent& event, godot::String& error) -> Result;
     auto update(SpawnableHost& host, double time) -> Result;

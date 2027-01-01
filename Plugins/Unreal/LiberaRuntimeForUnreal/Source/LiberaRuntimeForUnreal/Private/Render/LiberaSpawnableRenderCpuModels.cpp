@@ -160,7 +160,7 @@ bool FLiberaSpawnableRenderState::FImpl::MakeModelMaterials(const FDraw& draw,
                 [&](const auto& input) { return input.bMaterial && input.Slot == slot && input.Source.IsValid(); });
             auto values = LiberaSharedMaterials::FValues{material};
             AddMaterialValues(draw, slot, values);
-            material = constant ? LiberaSharedMaterials::Share(values) : LiberaSharedMaterials::Make(values);
+            material = constant ? ShareMaterial(values) : LiberaSharedMaterials::Make(values);
             if (!material) return Fail(TEXT("Could not create a CPU model material."));
         }
         // The material is never changed (#285): no usage flag is set; the route follows the flags it has.

@@ -5,12 +5,15 @@
 #include "LiberaRuntimeTypes.h"
 #include "UObject/SoftObjectPath.h"
 #include <memory>
+#include <unordered_set>
 #include <vector>
 #include "LiberaSpawnableAsset.generated.h"
 
+namespace liberafx { struct CoordinateBasis; }
 namespace liberafx::host { class EffectPlan; }
 
 class UAssetImportData;
+class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class UTexture2D;
 class ULiberaLibraryAsset;
@@ -160,9 +163,23 @@ public:
     // What Core has read of the package that the next Play plays, without its soft libraries: read and held now when no play did. Null: it is broken.
     std::shared_ptr<const liberafx::host::EffectPlan> PlayedPlan() const;
 
+    // What the plays of the effect share and had to build (models, pictures, materials) belongs to the asset: it is there for the next
+    // play also when none is left, and goes with the asset or with its package. Nothing that is a component's own may come here.
+    // basis: what it was built for; the asset keeps that of the last play. Game thread.
+    void Keep(const liberafx::CoordinateBasis& basis, std::shared_ptr<const void> made);
+    void Keep(const liberafx::CoordinateBasis& basis, UMaterialInstanceDynamic& made);
+    virtual void BeginDestroy() override;
+
 private:
+    void KeepFor(const liberafx::CoordinateBasis& basis);
+    void LetGo();
     mutable std::shared_ptr<const liberafx::host::EffectPlan> OwnPlan; // PlayedPlan
     std::shared_ptr<const liberafx::host::EffectPlan> BoundPlan;
+    std::weak_ptr<const liberafx::host::EffectPlan> KeptOf; // whose plays Kept is of: PlayedPlan may change OwnPlan alone
+    std::unordered_set<std::shared_ptr<const void>> Kept;
+    TArray<double, TInlineAllocator<4>> KeptBasis;
+    UPROPERTY(Transient, DuplicateTransient)
+    TSet<TObjectPtr<UMaterialInstanceDynamic>> KeptMaterials;
     // Transient invalidation token for an already-playing LFSA16 owner.
     uint64 PackageRevision = 1;
     TSet<FString> Told;

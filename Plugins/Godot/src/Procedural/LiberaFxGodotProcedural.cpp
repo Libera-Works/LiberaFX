@@ -236,6 +236,7 @@ struct ProceduralPackageRenderer::Impl
     godot::Ref<godot::ImageTexture> black; // #488: a fluid without a picture; made when a material needs it
     FluidPicture fluidPicture;
     SpawnableHost* host = nullptr;
+    std::shared_ptr<KeptResources> kept;
     std::string effectName;
     auto create(const procedural_godot::Definition& definition, const procedural_godot::Id& container,
         std::uint64_t instance, double time, godot::String& error) -> Result;
@@ -281,11 +282,25 @@ auto ProceduralPackageRenderer::Impl::create(const Definition& definition, const
                 key.push_back(slot);
                 key.insert(key.end(), id, id + sizeof(unique));
             };
+            // No texture asset is kept: that may be of somebody else.
+            auto files = data.file.is_valid();
+            const auto keep = [&](const std::shared_ptr<Resource>& made)
+            {
+                if (made->key.empty() || !kept) return;
+                if (!files) kept->keep(basis, made);
+                else if (made->sharedProgram) kept->keep(basis, made->programTexture);
+            };
             addFile(0xFF, data.file);
             for (auto slot = std::size_t{}; slot < data.textures.size(); ++slot)
-                if (!data.textures[slot].empty()) addFile(static_cast<std::uint8_t>(slot), definition.resources.at(data.textures[slot]).file);
+                if (!data.textures[slot].empty())
+                {
+                    const auto& file = definition.resources.at(data.textures[slot]).file;
+                    addFile(static_cast<std::uint8_t>(slot), file);
+                    files |= file.is_valid();
+                }
             if (auto shared = cache.find(key))
             {
+                keep(shared);
                 scope->resources.emplace(id, std::move(shared));
                 continue;
             }
@@ -297,6 +312,7 @@ auto ProceduralPackageRenderer::Impl::create(const Definition& definition, const
             {
                 if (const auto made = makeAnimation(*data.animation, basis, resource); made != Result::Ok) return made;
                 cache.insert(key, retainedResource);
+                keep(retainedResource);
                 scope->resources.emplace(id, std::move(retainedResource));
                 continue;
             }
@@ -327,6 +343,7 @@ auto ProceduralPackageRenderer::Impl::create(const Definition& definition, const
                 if (phase == 2) makeProgram(resource);
             }
             cache.insert(key, retainedResource);
+            keep(retainedResource);
             scope->resources.emplace(id, std::move(retainedResource));
         }
     }
@@ -367,6 +384,7 @@ auto ProceduralPackageRenderer::prepare(const host::EffectPlan& plan, const Bind
     }
     return Result::Ok;
 }
+void ProceduralPackageRenderer::setKept(std::shared_ptr<KeptResources> kept) { impl_->kept = std::move(kept); }
 void ProceduralPackageRenderer::setFluidPictures(FluidPicture pictures) { impl_->fluidPicture = std::move(pictures); }
 auto ProceduralPackageRenderer::showsDye(const draw::Id& container, const std::string& resourceId) const -> bool
 {

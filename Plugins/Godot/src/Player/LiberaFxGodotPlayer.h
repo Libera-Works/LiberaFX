@@ -200,6 +200,7 @@ class LiberaFxHeldPlan final : public godot::RefCounted {
 
 public:
     std::shared_ptr<const liberafx::host::EffectPlan> plan;
+    std::shared_ptr<KeptResources> kept = std::make_shared<KeptResources>();
 
 protected:
     static void _bind_methods() {}

@@ -11,6 +11,7 @@
 #include "LiberaGraphics.h"
 #include "LiberaNativeRenderPrimitives.h"
 #include "LiberaEffectPlay.h"
+#include "LiberaSpawnableAsset.h"
 #include "GameFramework/Actor.h"
 #include "Engine/World.h"
 #include "Engine/Texture2D.h"
@@ -161,6 +162,7 @@ bool FLiberaProceduralScope::Create(FLiberaEffectPlay& owner,
     {
         auto model = FLiberaVertexAnimationModel::Find(animation, owner.EffectCoordinateBasis(), error);
         if (!model) return false;
+        if (owner.Package) owner.Package->Keep(owner.EffectCoordinateBasis(), model);
         Impl->Animations.emplace(id, std::move(model));
     }
     for (auto phase = 0u; phase < 3; ++phase)
@@ -184,9 +186,22 @@ bool FLiberaProceduralScope::Create(FLiberaEffectPlay& owner,
                 key.push_back(slot);
                 key.insert(key.end(), bytes, bytes + sizeof(unique));
             };
+            // The effect's asset keeps what this builds, but no texture asset: that may be of somebody else.
+            auto files = data.File.IsValid();
+            const auto keep = [&](const std::shared_ptr<FImpl::FResource>& made)
+            {
+                if (made->Key.empty() || !owner.Package) return;
+                if (!files) owner.Package->Keep(owner.EffectCoordinateBasis(), made);
+                else if (made->bSharedProgram) owner.Package->Keep(owner.EffectCoordinateBasis(), made->Program);
+            };
             addFile(0xFF, data.File);
             for (auto slot = 0; slot < LIBERA_PIXEL_MAX_TEXTURES; ++slot)
-                if (!data.Textures[slot].IsEmpty()) addFile(static_cast<uint8>(slot), definition->Resources.at(data.Textures[slot]).File);
+                if (!data.Textures[slot].IsEmpty())
+                {
+                    const auto& file = definition->Resources.at(data.Textures[slot]).File;
+                    addFile(static_cast<uint8>(slot), file);
+                    files |= file.IsValid();
+                }
             // #162: a model's vertices are converted into the owner's host basis, so the basis is part of its key.
             const auto basis = owner.EffectCoordinateBasis();
             if (!key.empty() && phase == 0)
@@ -197,6 +212,7 @@ bool FLiberaProceduralScope::Create(FLiberaEffectPlay& owner,
             }
             if (auto shared = cache.find(key))
             {
+                keep(shared);
                 Impl->Resources.emplace(id, std::move(shared));
                 continue;
             }
@@ -232,6 +248,7 @@ bool FLiberaProceduralScope::Create(FLiberaEffectPlay& owner,
                 }
             }
             cache.insert(key, resource);
+            keep(resource);
             Impl->Resources.emplace(id, std::move(resource));
         }
     }

@@ -43,7 +43,7 @@ UMaterialInstanceDynamic* FLiberaSpawnableRenderState::FImpl::MakeDecalMaterial(
     auto values = LiberaSharedMaterials::FValues{base};
     if (!system.Material.IsValid()) values.Texture(TEXT("Texture"), MakeWhiteTexture());
     AddMaterialValues(system.SpriteMaterial, 0, values);
-    return LiberaSharedMaterials::Share(values); // #300: nothing sets it later; the colour is the component's
+    return ShareMaterial(values); // #300: nothing sets it later; the colour is the component's
 }
 
 bool FLiberaSpawnableRenderState::FImpl::PlaceDecal(FLiberaDecalPool& pool, int32 index, const liberafx::decal::Box& box,

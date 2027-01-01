@@ -732,6 +732,8 @@ struct FLiberaSpawnableRenderState::FImpl
         const FDefinition& definition, FCpuParticleDraw& draw);
     // particleValues: what ParticleValuesEnabled is from the start. isChangedLater: the caller sets more on it, so no other draw may have it.
     UMaterialInstanceDynamic* MakeSpriteMaterial(const FCpuParticleDraw& system, TOptional<float> particleValues = {}, bool isChangedLater = false);
+    // LiberaSharedMaterials::Share; the effect's asset keeps the material for its next play. Not one that may be of a component's own assets.
+    UMaterialInstanceDynamic* ShareMaterial(const LiberaSharedMaterials::FValues& values);
     static void AddMaterialValues(const FDraw& draw, int32 slot, LiberaSharedMaterials::FValues& values);
     // #300: nothing sets this renderer's material after it is made (no pixel program, no animated parameter), so every
     // effect of the template draws with one instance (LiberaSharedMaterials).

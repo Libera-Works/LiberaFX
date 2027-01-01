@@ -18,6 +18,11 @@ namespace LiberaFx.Unity
             new Dictionary<string, WeakReference<LiberaFxProceduralResource>>(StringComparer.Ordinal);
         private int leases = 1;
         private bool disposed;
+        /// <summary>Disposed, or Unity destroyed its objects, as at the end of play mode: no new effect may draw with it.</summary>
+        private bool Gone => disposed || !ReferenceEquals(mesh, null) && !mesh || !ReferenceEquals(texture, null) && !texture;
+        internal void Lease() => ++leases;
+        /// <summary>#357: it shows a texture of the project, or reads one that does.</summary>
+        internal bool ReadsFile => definition.file || dependencies.Exists(dependency => dependency.definition.file);
         internal string sharedKey;
         internal readonly LiberaFxProceduralDefinition definition;
 
@@ -39,7 +44,7 @@ namespace LiberaFx.Unity
             for (var slot = 0; key != null && slot < definition.textures.Length; ++slot)
                 if (definition.textures[slot] != null && resources.TryGetValue(definition.textures[slot], out var read) && read.definition.file)
                     key += "|" + slot + " file " + read.definition.file.GetHashCode();
-            if (key != null && cache.TryGetValue(key, out var weak) && weak.TryGetTarget(out var shared) && !shared.disposed)
+            if (key != null && cache.TryGetValue(key, out var weak) && weak.TryGetTarget(out var shared) && !shared.Gone)
             {
                 ++shared.leases;
                 return shared;

@@ -754,7 +754,7 @@ namespace LiberaFx.Unity
                 gpuFrames = new LiberaGpuFrames();
                 rootRenderScope = LiberaFxRenderScope.CreatePending(transform, plan.root,
                     true, null, 0, 0, rootSeed, suppressPreviewDebugDraw,
-                    renderStatistics, coordinateBasis, host: candidate, frames: gpuFrames)
+                    renderStatistics, coordinateBasis, host: candidate, frames: gpuFrames, asset: playedPackage)
                     ?? throw new InvalidOperationException("The effect is gone.");
 
                 var current = host;

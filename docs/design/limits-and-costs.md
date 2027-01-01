@@ -202,6 +202,26 @@ Trail when a particle is born.
 
 The test is `liberafx_spawnable_host_pool_tests --steady <package>`: 240 frames after the first 600 may not allocate.
 
+### What stays while an effect is loaded (#647)
+
+The plays of an effect share what has to be built for it. An explosion that comes, goes and comes again a second later must not
+build it again, so it belongs to the loaded effect asset (`ULiberaSpawnableAsset`, `LiberaFxEffectAsset`, the package resource in
+Godot) by a plain reference, and not to the plays. The rule is the same in the three engines:
+
+| Kept | Never kept |
+| --- | --- |
+| a Procedural Model, a Procedural Texture, the program of a Procedural Material: constant ones, which all plays share | one that changes with time or with a value: it is its play's own |
+| the model and the texture of a Vertex Animation | a texture of the project that shows a picture of the effect, and a material that reads one: it may be of somebody else |
+| in Unreal, a material with the values of a renderer | the material of a component that has its own assets: they may be of a level |
+
+It goes with the asset, and when the asset gets another package. The asset keeps what was built for the axes and units of its last
+play. There is no time limit and no count: an effect has as many of them as its graph has cards. The lists through which effects find
+what another one built hold nothing themselves.
+
+Core's `EffectPlan` is not the owner, though the asset holds that too: the last one to let a plan go can be a worker thread, and the
+objects of an engine must go on its game thread. The question to the engines is `asset_keeps` (`Tools/test-features.json`): play, take it
+away, play again (nothing is built), another package, an unloaded asset (nothing is left).
+
 ## GPU
 
 The GpuParticle kernel binds 4 UAVs (Particles, Registers, Events, SpawnState) and 8 SRVs (Instructions, WorldFieldData,
