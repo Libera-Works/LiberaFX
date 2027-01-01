@@ -30,6 +30,9 @@
 #include "LiberaTestSkip.h"
 #include "LiberaTestWorld.h"
 #include "Materials/Material.h"
+#include "MaterialDomain.h"
+#include "Materials/MaterialExpressionConstant.h"
+#include "Materials/MaterialExpressionMultiply.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/Base64.h"
@@ -378,7 +381,7 @@ struct FPlayer
     }
 
     // The first row is on top. An identity that is a path is found like an asset of the project, another one is bound.
-    void AddTexture(ULiberaEffectComponent &effect, const FString &identity, int32 width, const TArray<TSharedPtr<FJsonValue>> &numbers)
+    void AddTexture(ULiberaEffectComponent &effect, const FString &identity, int32 width, const TArray<TSharedPtr<FJsonValue>> &numbers, bool mips)
     {
         FString package, name;
         if (identity.StartsWith(TEXT("/Engine/"))) return;
@@ -408,9 +411,57 @@ struct FPlayer
             auto &mip = texture->GetPlatformData()->Mips[0];
             FMemory::Memcpy(mip.BulkData.Lock(LOCK_READ_WRITE), texels.GetData(), texels.NumBytes());
             mip.BulkData.Unlock();
+            if (mips) AddMips(*texture, MoveTemp(texels), width, height);
             texture->UpdateResource();
         }
         textures.Emplace(texture);
+    }
+
+    // Each half as large as the one before it, down to one texel: the mean of four, as an import makes them.
+    static void AddMips(UTexture2D &texture, TArray<FLinearColor> texels, int32 width, int32 height)
+    {
+        texture.NeverStream = true;
+        while (width > 1 || height > 1)
+        {
+            const auto wide = FMath::Max(width / 2, 1), high = FMath::Max(height / 2, 1);
+            TArray<FLinearColor> half;
+            for (auto y = 0; y < high; ++y)
+                for (auto x = 0; x < wide; ++x)
+                {
+                    const auto right = FMath::Min(x * 2 + 1, width - 1), below = FMath::Min(y * 2 + 1, height - 1);
+                    half.Add((texels[y * 2 * width + x * 2] + texels[y * 2 * width + right] + texels[below * width + x * 2] + texels[below * width + right]) / 4.f);
+                }
+            auto *mip = new FTexture2DMipMap(wide, high);
+            texture.GetPlatformData()->Mips.Add(mip);
+            mip->BulkData.Lock(LOCK_READ_WRITE);
+            FMemory::Memcpy(mip->BulkData.Realloc(half.NumBytes()), half.GetData(), half.NumBytes());
+            mip->BulkData.Unlock();
+            texels = MoveTemp(half);
+            width = wide;
+            height = high;
+        }
+    }
+
+    // For a decal: black, with a grey light of its own in the decal's colour.
+    static UMaterial *Glowing(UObject &owner)
+    {
+        auto *material = NewObject<UMaterial>(&owner, NAME_None, RF_Transient);
+        material->MaterialDomain = MD_DeferredDecal;
+        material->BlendMode = BLEND_Translucent;
+        const auto add = [material](UMaterialExpression *node) { material->GetExpressionCollection().AddExpression(node); };
+        // The engine does not export this class.
+        auto *color = NewObject<UMaterialExpression>(material, FindObject<UClass>(nullptr, TEXT("/Script/Engine.MaterialExpressionDecalColor")));
+        auto *grey = NewObject<UMaterialExpressionConstant>(material), *full = NewObject<UMaterialExpressionConstant>(material);
+        grey->R = .1f; // in linear light
+        full->R = 1;
+        auto *light = NewObject<UMaterialExpressionMultiply>(material);
+        light->A.Connect(0, color);
+        light->B.Connect(0, grey);
+        for (auto *node : TArray<UMaterialExpression *>{color, grey, full, light}) add(node);
+        material->GetEditorOnlyData()->EmissiveColor.Connect(0, light);
+        material->GetEditorOnlyData()->Opacity.Connect(0, full);
+        material->PostEditChange();
+        return material;
     }
 
     static UMaterial *Colored(UObject &owner)
@@ -624,7 +675,7 @@ struct FPlayer
             effect->OnSignal.AddDynamic(listener, &ULiberaFinishTestListener::Hear);
         }
         for (const auto &texture : wanted.GetArrayField(TEXT("textures")))
-            AddTexture(*effect, texture->AsObject()->GetStringField(TEXT("identity")), texture->AsObject()->GetIntegerField(TEXT("width")), texture->AsObject()->GetArrayField(TEXT("texels")));
+            AddTexture(*effect, texture->AsObject()->GetStringField(TEXT("identity")), texture->AsObject()->GetIntegerField(TEXT("width")), texture->AsObject()->GetArrayField(TEXT("texels")), texture->AsObject()->GetBoolField(TEXT("mips")));
         for (const auto &mesh : wanted.GetArrayField(TEXT("meshes")))
         {
             const auto identity = mesh->AsObject()->GetStringField(TEXT("identity")), shape = mesh->AsObject()->GetStringField(TEXT("shape"));
@@ -632,6 +683,7 @@ struct FPlayer
             if (identity != path) effect->AssetBindings.Add({identity, LoadObject<UStaticMesh>(nullptr, path)});
         }
         for (const auto &identity : wanted.GetArrayField(TEXT("colored"))) effect->AssetBindings.Add({identity->AsString(), Colored(*effect)});
+        for (const auto &identity : wanted.GetArrayField(TEXT("glowing"))) effect->AssetBindings.Add({identity->AsString(), Glowing(*effect)});
         if (const auto &spline = wanted.GetArrayField(TEXT("spline")); !spline.IsEmpty()) LaySpline(*actor, spline, true);
         effects.Add({wanted, actor, effect, transform});
         actor->AddInstanceComponent(effect);
