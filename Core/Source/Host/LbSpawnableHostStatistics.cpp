@@ -1,5 +1,6 @@
 // #128 limits and costs (docs/design/limits-and-costs.md): one effect's statistics.
 #include "LbSpawnableHostInternal.h"
+#include "liberafx/engine/Fields/LbFluidGridPool.h"
 
 namespace liberafx {
 
@@ -205,6 +206,18 @@ auto SpawnableHost::addEngineCount(StatisticsCounter counter, std::uint64_t coun
     if (index >= impl_->engineCounts.size() || !limits::kLbCounters[index].engine) return Result::InvalidArgument;
     impl_->engineCounts[index] += count;
     return Result::Ok;
+}
+
+void SpawnableHost::fluidLeftOut(const gpu::FluidGridKey& fluid, std::uint64_t cap)
+{
+    static_cast<void>(addEngineCount(StatisticsCounter::FluidDrops, 1));
+    if (std::exchange(impl_->toldFluidLeftOut, true)) return;
+    const auto volume = fluid.kind == gpu::FluidGridKind::Fluid3D;
+    const auto mebibytes = [](std::uint64_t bytes) { return std::to_string((bytes + 1024 * 1024 - 1) / (1024 * 1024)); };
+    impl_->pointSetMessages.add(std::string("A Fluid ") + (volume ? "3D" : "2D") + " of " + std::to_string(fluid.width) + " x " + std::to_string(fluid.height) +
+        (volume ? " x " + std::to_string(fluid.depth) : std::string{}) + " cells does not run: it needs " + mebibytes(gpu::fluidGridBytes(fluid)) +
+        " MiB, and all fluids of the game together may have " + mebibytes(cap) +
+        " MiB (fluidMemoryMiB in the platform profile). The rest of the effect plays. Use smaller grids, or raise fluidMemoryMiB.");
 }
 
 } // namespace liberafx

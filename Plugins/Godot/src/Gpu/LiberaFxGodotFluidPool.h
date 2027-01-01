@@ -33,6 +33,7 @@ auto prewarm(const liberafx::gpu::FluidGridKey& key, std::uint32_t count, const 
 
 // Main thread. Capacity 0 = unlimited (the runtime profile's fluidMemoryMiB sets it).
 void setCapacity(std::uint64_t bytes);
+auto capacity() -> std::uint64_t;
 void trim();
 auto statistics() -> liberafx::gpu::FluidGridPoolStatistics;
 // Extension uninitialize: idle sets and the shared fluid bridges.

@@ -76,7 +76,7 @@ public:
     void synchronizePresentation(bool exiting = false);
     auto isEmpty() const noexcept -> bool;
     // #128: grid bytes of the running fluids (added to bytes) and every fluid the pool cap dropped (added to dropped).
-    void costs(std::uint64_t& bytes, std::uint64_t& dropped) const noexcept;
+    void costs(std::uint64_t& bytes) const noexcept;
     auto outputTexture(const FluidNodeId& node, const FluidNodeId& container,
         GeneratorInstanceId instance, bool fields = false, bool straight = false) const -> godot::Ref<godot::Texture2D>;
     // Fluid Field sources: each tagged fluid's coarse grid downloads.

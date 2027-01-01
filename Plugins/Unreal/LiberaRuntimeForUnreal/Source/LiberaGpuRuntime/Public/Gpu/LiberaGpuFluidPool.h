@@ -22,6 +22,7 @@ struct FLiberaFluidGridRequest
 LIBERAGPURUNTIME_API void LiberaPrewarmFluidGrids(TArray<FLiberaFluidGridRequest> Requests);
 // Bytes of live + idle sets; 0 = unlimited (the profile's fluidMemoryMiB). Idle sets over it are freed.
 LIBERAGPURUNTIME_API void LiberaSetFluidPoolCapacity(uint64 Bytes);
+LIBERAGPURUNTIME_API uint64 LiberaFluidPoolCapacity();
 // Frees every idle set (level unload, memory pressure). Live sets are untouched.
 LIBERAGPURUNTIME_API void LiberaTrimFluidPool();
 LIBERAGPURUNTIME_API liberafx::gpu::FluidGridPoolStatistics LiberaReadFluidPoolStatistics();

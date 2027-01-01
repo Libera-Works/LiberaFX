@@ -4,6 +4,7 @@
 #include "LiberaSpawnableRenderStateImpl.h"
 #include "LiberaEffectComponent.h"
 #include "Render/LiberaPostProcess.h"
+#include "Gpu/LiberaGpuFluidPool.h"
 
 void FLiberaSpawnableRenderState::FImpl::BeginVisibilityFrame()
 {
@@ -84,6 +85,14 @@ void FLiberaSpawnableRenderState::GetDrawVisibility(int64& built, int64& skipped
 }
 
 uint64 FLiberaSpawnableRenderState::GpuEventSpawnDrops() const { return Impl->EventSpawnDrops->load(); }
+
+void FLiberaSpawnableRenderState::ReportFluidsLeftOut(liberafx::SpawnableHost& host) const
+{
+    auto fluid = liberafx::gpu::FluidGridKey{};
+    for (const auto& instance : Impl->Instances)
+        for (const auto& gpu : instance->Gpu)
+            if (gpu && gpu->TakeFluidLeftOut(fluid)) host.fluidLeftOut(fluid, LiberaFluidPoolCapacity());
+}
 
 void FLiberaSpawnableRenderState::GpuCapacity(uint64& capacity, uint64& bytes) const
 {

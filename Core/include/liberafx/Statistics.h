@@ -258,6 +258,10 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_report
    LIBERA_STATISTICS_RENDERER_MISSING, LIBERA_STATISTICS_GPU_EVENT_SPAWNS). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_add_engine_count(
     LiberaSpawnableHostHandle host, uint32_t counter, uint64_t count);
+/* The engine's fluid pool had no room for a fluid of this effect under its cap (bytes; fluidMemoryMiB of the profile): it does not run. Counts it in
+   LIBERA_STATISTICS_FLUID_DROPS; libera_spawnable_host_point_set_message has the text, once. depth: 0 for a Fluid 2D. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fluid_left_out(
+    LiberaSpawnableHostHandle host, uint32_t width, uint32_t height, uint32_t depth, uint64_t cap);
 
 /* The limit registry. Strings are static (valid for the life of the library). */
 LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_limit_count(void);

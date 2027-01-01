@@ -85,6 +85,8 @@ func run() -> void:
 	print("Capped: ", capped)
 	if not check(capped.drops == trimmed.drops + 1 and capped.live == 0, "the volume over the cap is dropped and counted"):
 		return
+	if not check(player.get_statistics()["counters"]["fluidDrops"]["value"] == 1, "the effect's statistics count the fluid"):
+		return
 	player.stop()
 	pool("set_capacity_mib", [0])
 	print("PASS: Godot fluid grid pool prewarm, reuse, return, trim and cap")

@@ -2,6 +2,7 @@
 // and one effect's statistics (advance timing, engine report, engine-counted drops). CPU particle counts and drops per
 // system are covered in CpuParticleTests (world) and the .NET --statistics suite (host through the C ABI).
 #include "../Vm/ProgramFixture.h"
+#include "liberafx/engine/Fields/LbFluidGridPool.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "liberafx/engine/Host/LbStatistics.h"
 #include <algorithm>
@@ -85,7 +86,13 @@ void hostStatistics()
     report.gpuCapacity = 4096; report.gpuBytes = 1 << 20; report.vertices = 400; report.gpuTimeNs = 12000; report.instances = 9;
     report.gpuTimeValid = true;
     host->reportEngineStatistics(report);
-    LIBERAFX_CHECK(host->addEngineCount(StatisticsCounter::FluidDrops, 2) == Result::Ok);
+    // A fluid that the pool left out: each counts, the first one is said.
+    auto said = std::string{};
+    LIBERAFX_CHECK(!host->nextPointSetMessage(said));
+    host->fluidLeftOut({gpu::FluidGridKind::Fluid3D, 64, 64, 32}, 16ull << 20);
+    host->fluidLeftOut({gpu::FluidGridKind::Fluid2D, 256, 256, 1}, 16ull << 20);
+    LIBERAFX_CHECK(host->nextPointSetMessage(said) && said.rfind("A Fluid 3D of 64 x 64 x 32 cells does not run: it needs 18 MiB, and all fluids of the game together may have 16 MiB", 0) == 0);
+    LIBERAFX_CHECK(!host->nextPointSetMessage(said));
     LIBERAFX_CHECK(host->addEngineCount(StatisticsCounter::VisibilitySkips, 5) == Result::Ok);
     LIBERAFX_CHECK(host->addEngineCount(StatisticsCounter::VisibilitySkips, 1) == Result::Ok);
     LIBERAFX_CHECK(host->addEngineCount(StatisticsCounter::RendererMissing, 1) == Result::Ok);

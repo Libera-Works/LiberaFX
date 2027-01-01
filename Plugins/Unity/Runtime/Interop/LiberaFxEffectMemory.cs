@@ -34,10 +34,13 @@ namespace LiberaFx.Unity
             fixed (byte* name = effect) Keep(LiberaNative.libera_effect_memory_take_fluid(host.RuntimeHandle, payload.Handle, kind, index, name, out var share, message, 1024), share, message);
         }
 
-        /// <summary>The fluid that was counted last does not run: the cap of the fluid pool refused its grids (#123).</summary>
-        internal void GiveBackLast()
+        /// <summary>A fluid does not run: the cap of the fluid pool refused its grids (#123). Core counts and says it. counted: it was the last one that was taken here.</summary>
+        internal void LeftOut(LiberaFluidGridDroppedException fluid, bool counted)
         {
-            if (shares.Count == 0) return;
+            if (host == null) return;
+            var depth = fluid.key.kind == LiberaFluidGridKind.Fluid3D ? (uint)fluid.key.depth : 0u;
+            LiberaNative.libera_spawnable_host_fluid_left_out(host.RuntimeHandle, (uint)fluid.key.width, (uint)fluid.key.height, depth, (ulong)fluid.cap);
+            if (!counted) return;
             LiberaNative.libera_effect_memory_release(shares[shares.Count - 1]);
             shares.RemoveAt(shares.Count - 1);
         }

@@ -67,7 +67,7 @@ struct FPrimitiveSceneDesc;
 class FLiberaGpuMetaballSurface;
 struct FLiberaGpuTopologySurface;
 namespace liberafx::point_set { struct SurfaceEdges; }
-namespace liberafx::gpu { struct Fluid2DSettings; struct Fluid3DSettings; struct Fluid3DSceneLight; }
+namespace liberafx::gpu { struct FluidGridKey; struct Fluid2DSettings; struct Fluid3DSettings; struct Fluid3DSceneLight; }
 
 // One GPU particle system or fluid of an effect's instance. Whoever plays it owns it, and its graphics memory goes with it.
 class LIBERAGPURUNTIME_API FLiberaGpuEffectRuntime
@@ -155,6 +155,8 @@ public:
     // #399: counts here the children of GPU Event Points that had no room in the system, 2-3 frames late (the render thread adds).
     void SetEventSpawnDrops(TSharedPtr<std::atomic<uint64>, ESPMode::ThreadSafe> drops) { EventSpawnDrops = MoveTemp(drops); }
     bool IsFluid3D() const;
+    // True once when the cap of the fluid pool refused the grids of this fluid, a frame or two late.
+    bool TakeFluidLeftOut(liberafx::gpu::FluidGridKey& fluid) const;
     const liberafx::gpu::Fluid3DSettings* GetFluid3DSettings() const; // null: this is no Fluid 3D
 
     // Effect coordinate basis used by Render Graphs: the view is converted into effect space and

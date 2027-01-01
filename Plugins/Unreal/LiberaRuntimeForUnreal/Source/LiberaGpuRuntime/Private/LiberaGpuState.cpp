@@ -104,9 +104,9 @@ void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, doubl
         if (!FluidGrid)
         {
             bFluidDropped = true;
-            UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: a Fluid 2D (%ux%u) did not start: %s."), FluidSettings.width, FluidSettings.height,
-                acquired == FluidGridAcquire::Dropped ? TEXT("the fluid memory cap (fluidMemoryMiB) is full")
-                    : TEXT("its grid could not be allocated"));
+            if (acquired == FluidGridAcquire::Dropped) bFluidLeftOut = true; // Core says it
+            else
+                UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: a Fluid 2D (%ux%u) did not start: its grid could not be allocated."), FluidSettings.width, FluidSettings.height);
             return;
         }
         FluidFields = FluidGrid->Grid.Fields;

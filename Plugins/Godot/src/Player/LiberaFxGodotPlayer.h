@@ -876,7 +876,7 @@ private:
     void report_statistics(liberafx::SpawnableHost& host);
     bool warnGroupLimit(const liberafx::SpawnableHost& host, liberafx::StatisticsCounter counter) const;
     static godot::String groupName(const liberafx::SpawnableHost& host, const liberafx::InstanceLimitReport& report);
-    std::uint64_t reportedVisibilitySkips_ = 0, reportedFluidDrops_ = 0, reportedSpawnDrops_ = 0;
+    std::uint64_t reportedVisibilitySkips_ = 0, reportedSpawnDrops_ = 0;
     String runtimeProfilePath_;
     std::optional<liberafx::profile::RuntimeProfile> runtimeProfile_;
     int64_t maxActivePerTemplate_ = 0, memoryBudgetBytesPerTemplate_ = 0; // #376: 0 = the runtime's own limit

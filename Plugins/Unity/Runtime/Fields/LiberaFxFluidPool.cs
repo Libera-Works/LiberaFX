@@ -15,7 +15,10 @@ namespace LiberaFx.Unity
     /// <summary>Thrown when the fluid memory cap refuses a grid: the scope skips that fluid.</summary>
     internal sealed class LiberaFluidGridDroppedException : Exception
     {
-        internal LiberaFluidGridDroppedException(string message) : base(message) { }
+        internal readonly LiberaFluidGridKey key;
+        internal readonly long cap;
+
+        internal LiberaFluidGridDroppedException(LiberaFluidGridKey key, long cap) : base("The fluid memory cap has no room for a " + key + " fluid.") { this.key = key; this.cap = cap; }
     }
 
     /// <summary>
@@ -28,7 +31,7 @@ namespace LiberaFx.Unity
     public static class LiberaFxFluidPool
     {
         private static LiberaFluidGridPool pool;
-        private static bool hooked, dropWarned;
+        private static bool hooked;
 
         private static LiberaFluidGridPool Pool => pool ??= new LiberaFluidGridPool(Allocate, Destroy);
 
@@ -73,11 +76,7 @@ namespace LiberaFx.Unity
                 case LiberaFluidGridAcquire.Allocated:
                     return grid;
                 case LiberaFluidGridAcquire.Dropped:
-                    var message = "LIBERA FX: a " + key + " fluid exceeds the fluid memory cap (" + Pool.Capacity / (1024 * 1024) +
-                        " MiB, profile fluidMemoryMiB); it does not run.";
-                    if (!dropWarned) Debug.LogWarning(message);
-                    dropWarned = true;
-                    throw new LiberaFluidGridDroppedException(message);
+                    throw new LiberaFluidGridDroppedException(key, Pool.Capacity);
                 default:
                     throw new InvalidOperationException("Could not allocate the " + key + " fluid grids.");
             }

@@ -122,6 +122,12 @@ void LiberaSetFluidPoolCapacity(uint64 Bytes)
     if (Pool().capacity() != Bytes) Pool().setCapacity(Bytes, DestroyGrid);
 }
 
+uint64 LiberaFluidPoolCapacity()
+{
+    FScopeLock lock(&PoolLock());
+    return Pool().capacity();
+}
+
 void LiberaTrimFluidPool()
 {
     FScopeLock lock(&PoolLock());

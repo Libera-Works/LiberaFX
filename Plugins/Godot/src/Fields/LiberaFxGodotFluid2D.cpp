@@ -162,8 +162,6 @@ struct PackageFluid2DRenderer::Impl {
     SpawnableHost* host = nullptr; // its graphics memory, for the fluids too
     std::string effectName;
     std::uint64_t reservedBytes = 0;
-    bool reportedDrop = false;
-    std::uint64_t droppedCount = 0; // #128: every dropped fluid, for the effect statistics
     std::vector<std::pair<Ref<Texture2D>, RID>> maps; // the textures of the Flow Maps, each uploaded once
 
     // A Flow Map stands still once it was read.
@@ -197,12 +195,7 @@ struct PackageFluid2DRenderer::Impl {
         if (const auto uploaded = mapOf(program, map, detail); uploaded != Result::Ok) return uploaded;
         const auto result = bridge->allocate(program.settings, state->resources, detail, map);
         if (result == kLbFluid2DDroppedByPool) {
-            if (!reportedDrop) {
-                UtilityFunctions::push_warning("LIBERA FX: a Fluid 2D domain was dropped: ", detail,
-                    ". Raise fluidMemoryMiB or use smaller grids.");
-            }
-            reportedDrop = true;
-            ++droppedCount;
+            host->fluidLeftOut(liberafx::gpu::fluidGridKey(program.settings), fluid_pool::capacity());
             detail = String{};
             return Result::Ok;
         }
@@ -717,10 +710,9 @@ void PackageFluid2DRenderer::synchronizePresentation(bool exiting)
     }
 }
 
-void PackageFluid2DRenderer::costs(std::uint64_t& bytes, std::uint64_t& dropped) const noexcept
+void PackageFluid2DRenderer::costs(std::uint64_t& bytes) const noexcept
 {
     bytes += impl_->reservedBytes;
-    dropped += impl_->droppedCount;
 }
 
 auto PackageFluid2DRenderer::isEmpty() const noexcept -> bool

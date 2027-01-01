@@ -268,6 +268,7 @@ struct LIBERAGPURUNTIME_API FLiberaGpuState : FLiberaGpuPixelMaterial
     TUniquePtr<FLiberaFluidGridLease> FluidGrid;
     // The pool cap refused the grid: the fluid does not run (counted once, never retried).
     bool bFluidDropped = false;
+    std::atomic<bool> bFluidLeftOut{false}; // the cap did it; the game thread takes it for Core
     // Effect space in Unreal world for pushing Fields.
     FMatrix44f FluidEffectToHost = FMatrix44f::Identity;
     // Tests: the pushing Field rows and word count of the last fluid step.

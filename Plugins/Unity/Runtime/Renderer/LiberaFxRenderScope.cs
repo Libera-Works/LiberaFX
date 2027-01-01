@@ -165,12 +165,12 @@ namespace LiberaFx.Unity
                 }
                 foreach (var producer in scope.proceduralResources.Values)
                     if (producer.definition.kind == "ProceduralMaterial") scope.proceduralOrder.Add(producer);
-                // #123: a fluid the fluid memory cap refuses does not run (warned once); the effect keeps running.
+                // #123: a fluid the fluid memory cap refuses does not run ; the effect keeps running.
                 foreach (var fluid in prepared.fluidPrograms ?? Array.Empty<LiberaFxPreparedFluidProgram>())
                 {
                     scope.memory.TakeFluid(fluid.payload, LiberaNative.LIBERA_GPU_SYSTEM_FLUID2D, fluid.index);
                     try { scope.fluidPrograms.Add(new LiberaFluid2DInstance(renderParent, fluid, statistics, sources)); }
-                    catch (LiberaFluidGridDroppedException) { scope.memory.GiveBackLast(); }
+                    catch (LiberaFluidGridDroppedException refused) { scope.memory.LeftOut(refused, true); }
                 }
                 foreach (var material in scope.proceduralOrder)
                     material.ConnectFluids((producer, output) => scope.TryGetOwnGeneratedOutput(producer, output, out var picture) ? picture : null);
@@ -179,9 +179,9 @@ namespace LiberaFx.Unity
                     // A water that throws points is a GPU system, which counts by itself.
                     if (volume.surfaceEvents.Length == 0) scope.memory.TakeFluid(volume.payload, LiberaNative.LIBERA_GPU_SYSTEM_FLUID3D, volume.index);
                     try { scope.volumePrograms.Add(new LiberaFluid3DInstance(renderParent, volume, unchecked((uint)seed), sources)); }
-                    catch (LiberaFluidGridDroppedException)
+                    catch (LiberaFluidGridDroppedException refused)
                     {
-                        if (volume.surfaceEvents.Length == 0) scope.memory.GiveBackLast();
+                        scope.memory.LeftOut(refused, volume.surfaceEvents.Length == 0);
                         continue;
                     }
                     if (volume.surfaceEvents.Length == 0) continue;

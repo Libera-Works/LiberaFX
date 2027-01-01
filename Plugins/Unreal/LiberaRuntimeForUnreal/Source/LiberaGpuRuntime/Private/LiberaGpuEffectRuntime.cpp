@@ -450,6 +450,13 @@ const liberafx::gpu::Fluid3DSettings* FLiberaGpuEffectRuntime::GetFluid3DSetting
     return Fluid3DConfiguration ? &Fluid3DConfiguration->Settings : nullptr;
 }
 
+bool FLiberaGpuEffectRuntime::TakeFluidLeftOut(liberafx::gpu::FluidGridKey& fluid) const
+{
+    if (!State || !(State->Volume ? State->Volume->bLeftOut : State->bFluidLeftOut).exchange(false)) return false;
+    fluid = State->Volume ? liberafx::gpu::fluidGridKey(State->Volume->Settings) : liberafx::gpu::fluidGridKey(State->FluidSettings);
+    return true;
+}
+
 bool FLiberaGpuEffectRuntime::IsFluid3D() const
 {
     return Fluid3DConfiguration.IsValid();

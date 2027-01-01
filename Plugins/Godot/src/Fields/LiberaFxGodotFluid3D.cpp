@@ -84,8 +84,6 @@ struct PackageFluid3DRenderer::Impl {
     SpawnableHost* host = nullptr; // its graphics memory, for the fluids too
     std::string effectName;
     std::uint64_t reservedBytes = 0;
-    bool reportedDrop = false;
-    std::uint64_t droppedCount = 0; // #128: every dropped fluid, for the effect statistics
 
     // A grid set refused by the pool cap (#123): out stays null and the volume does not run.
     auto createState(const Fluid3DProgram& program, std::unique_ptr<VolumeState>& out, String& detail) -> Result
@@ -102,10 +100,7 @@ struct PackageFluid3DRenderer::Impl {
         const auto result = bridge->allocate(program.settings, program.described, state->resources, detail);
         if (result == fluid3d::kLbDroppedByPool)
         {
-            if (!reportedDrop)
-                UtilityFunctions::push_warning("LIBERA FX: a Fluid 3D volume was dropped: ", detail, ". Raise fluidMemoryMiB or use smaller grids.");
-            reportedDrop = true;
-            ++droppedCount;
+            host->fluidLeftOut(liberafx::gpu::fluidGridKey(program.settings), fluid_pool::capacity());
             detail = String{};
             return Result::Ok;
         }
@@ -409,10 +404,9 @@ auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double
     return Result::Ok;
 }
 
-void PackageFluid3DRenderer::costs(std::uint64_t& bytes, std::uint64_t& dropped) const noexcept
+void PackageFluid3DRenderer::costs(std::uint64_t& bytes) const noexcept
 {
     bytes += impl_->reservedBytes;
-    dropped += impl_->droppedCount;
 }
 
 auto PackageFluid3DRenderer::isEmpty() const noexcept -> bool

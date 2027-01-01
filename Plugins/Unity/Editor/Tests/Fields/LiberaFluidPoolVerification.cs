@@ -122,6 +122,7 @@ namespace LiberaFx.Unity.Editor
                         Note("capped", dropped);
                         Require(dropped.drops == capped.drops + 1 && volume.RootVolumesForDiagnostics.Count == 0,
                             "Over the cap the volume is dropped and counted; the effect still plays");
+                        Require(System.Linq.Enumerable.Single(volume.Statistics.Counters, counter => counter.Id == "fluidDrops").Value == 1, "The effect's statistics count the fluid");
                         volume.Stop();
                         LiberaFxRuntimeProfile.Clear();
                         EditorApplication.update -= Update;

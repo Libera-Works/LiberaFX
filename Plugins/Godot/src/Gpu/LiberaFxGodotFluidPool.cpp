@@ -125,6 +125,12 @@ auto prewarm(const FluidGridKey& key, std::uint32_t count, const Allocate& alloc
     return pool().prewarm(key, count, allocate);
 }
 
+auto capacity() -> std::uint64_t
+{
+    std::lock_guard<std::mutex> lock(poolMutex());
+    return pool().capacity();
+}
+
 void setCapacity(std::uint64_t bytes)
 {
     runOnRenderThread([bytes]() {

@@ -130,6 +130,11 @@ bool FLiberaFluidPoolPrewarmTest::RunTest(const FString&)
         log(TEXT("before the cap"), beforeDrop);
         log(TEXT("under the cap"), dropped);
         TestEqual(FString::Printf(TEXT("%s over the cap is dropped once"), name), dropped.Drops, beforeDrop.Drops + 1);
+        auto counters = TMap<FString, uint64>{};
+        auto values = uint32{};
+        step(1.f / 30.f); // read() waited for the render thread; the next step tells Core
+        TestTrue(FString::Printf(TEXT("%s has statistics"), name), component->ReadStatisticsCounters(counters, values));
+        TestEqual(FString::Printf(TEXT("%s: the effect's statistics count the fluid"), name), counters.FindRef(TEXT("fluidDrops")), uint64(1));
         TestEqual(FString::Printf(TEXT("%s dropped fluid allocates nothing"), name), dropped.Allocations, beforeDrop.Allocations);
         component->Stop();
         LiberaSetFluidPoolCapacity(0);

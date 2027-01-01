@@ -1,6 +1,7 @@
 // #128 limits and costs: the statistics C ABI (liberafx/Statistics.h).
 #include "LbInteropInternal.h"
 #include "liberafx/LiberaFX.h"
+#include "liberafx/engine/Fields/LbFluidGridPool.h"
 #include "liberafx/engine/Host/LbStatistics.h"
 
 #include <algorithm>
@@ -187,6 +188,17 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_add_engine_count(
     auto native = findSpawnableHost(host);
     if (!native) return LIBERA_INVALID_HANDLE;
     return toLiberaResult(native->addEngineCount(static_cast<liberafx::StatisticsCounter>(counter), count));
+  });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fluid_left_out(
+    LiberaSpawnableHostHandle host, uint32_t width, uint32_t height, uint32_t depth, uint64_t cap) {
+  return guardedSpawnable(host, [&]() -> LiberaResult {
+    auto native = findSpawnableHost(host);
+    if (!native) return LIBERA_INVALID_HANDLE;
+    using namespace liberafx::gpu;
+    native->fluidLeftOut(depth != 0 ? FluidGridKey{FluidGridKind::Fluid3D, width, height, depth} : FluidGridKey{FluidGridKind::Fluid2D, width, height, 1}, cap);
+    return LIBERA_OK;
   });
 }
 

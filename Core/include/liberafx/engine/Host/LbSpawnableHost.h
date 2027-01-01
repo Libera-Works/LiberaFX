@@ -32,7 +32,7 @@
 namespace liberafx {
 namespace point_set { struct SurfaceEdges; }
 class EffectWorld;
-namespace gpu { class GpuSource; class GpuSystem; class GpuFrames; }
+namespace gpu { class GpuSource; class GpuSystem; class GpuFrames; struct FluidGridKey; }
 namespace gpu_payload { struct PointSetPublish; struct ParticleField; }
 class GlobalGameIo;
 namespace host { class EffectPlan; }
@@ -595,6 +595,9 @@ public:
     void reportEngineStatistics(const EngineStatistics& values) noexcept;
     /// #128 adds to a counter only the engine can count (LbLimits: CounterEntry::engine); InvalidArgument otherwise.
     Result addEngineCount(StatisticsCounter counter, std::uint64_t count) noexcept;
+    // The engine's fluid pool had no room for a fluid of this effect under its cap (bytes; fluidMemoryMiB of the profile), so it does not run. Counts
+    // it (fluidDrops), and nextPointSetMessage says it, the first one of this playback only. Owner thread.
+    void fluidLeftOut(const gpu::FluidGridKey& fluid, std::uint64_t cap);
     // #110 Bake: the root effect's Simulation Field grid (see CpuParticleWorld::fieldGrid).
     // #110 Bake (Flow Map): samples the root effect's World Field `field` at effect-space positions after the last
     // advance (standalone hosts; NotReady inside an EffectWorld or before the first advance).

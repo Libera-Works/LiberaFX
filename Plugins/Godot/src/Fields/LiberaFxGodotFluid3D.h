@@ -66,7 +66,7 @@ public:
     auto lastStep() const noexcept -> std::uint32_t;
     auto isEmpty() const noexcept -> bool;
     // #128: grid bytes of the running fluids (added to bytes) and every fluid the pool cap dropped (added to dropped).
-    void costs(std::uint64_t& bytes, std::uint64_t& dropped) const noexcept;
+    void costs(std::uint64_t& bytes) const noexcept;
     // #399: the waters' Point Sets of the running fluids, for recordPointSetPublishes of this frame. They live until the
     // render thread releases the fluid; one released before then has no records any more.
     auto pointSets() const -> std::vector<std::shared_ptr<fluid3d::SurfaceEvents>>;
