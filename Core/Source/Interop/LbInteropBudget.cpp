@@ -12,7 +12,7 @@
 using namespace liberafx::interop_detail;
 
 auto effectWorldFind(LiberaEffectWorldHandle world, liberafx::EffectWorld*& out) -> LiberaResult;
-auto runtimeProfileBudgets(LiberaRuntimeProfileHandle profile, std::array<liberafx::BudgetTable, 5>& out) -> LiberaResult;
+auto useRuntimeProfile(liberafx::EffectWorld& world, LiberaRuntimeProfileHandle profile) -> LiberaResult;
 
 static_assert(sizeof(LiberaBudgetReport) == 64 && offsetof(LiberaBudgetReport, costs) == 40);
 static_assert(sizeof(LiberaBudgetUsage) == 56);
@@ -34,10 +34,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_effect_world_set_profile_budget(LiberaEf
     return guarded([&]() -> LiberaResult {
         auto* native = static_cast<liberafx::EffectWorld*>(nullptr);
         if (const auto found = effectWorldFind(world, native); found != LIBERA_OK) return found;
-        if (!profile) return toLiberaResult(native->setBudget(nullptr, 0));
-        auto tables = std::array<liberafx::BudgetTable, 5>{};
-        if (const auto read = runtimeProfileBudgets(profile, tables); read != LIBERA_OK) return read;
-        return toLiberaResult(native->setBudget(tables.data(), tables.size()));
+        return useRuntimeProfile(*native, profile);
     });
 }
 

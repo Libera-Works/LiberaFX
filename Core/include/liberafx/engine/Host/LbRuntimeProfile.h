@@ -108,7 +108,7 @@ private:
     std::uint64_t owner_ = 0, revision_ = 0;
     bool set_ = false, orphan_ = false;
 };
-/// The budget of every tier of the profile for a world, or none. False: it limits nothing.
+/// The budget of every tier of the profile for a world, or none, and its maxEffects (of its default tier). False: the budget limits nothing.
 LIBERA_RUNTIME_CORE_API bool setBudget(EffectWorld& world, const RuntimeProfile* profile) noexcept;
 
 } // namespace profile

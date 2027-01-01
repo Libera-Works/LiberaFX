@@ -73,7 +73,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaEffectFrame {
    per frame; preflight errors execute nothing. Host handles may occur once.
    worldDelta (finite, >= 0): the seconds of this frame, by which the world's own Fields age (Linger). It does not
    depend on what a single effect catches up. In a frame without effects call libera_effect_world_pass_time.
-   workerThreads: a LiberaWorkerThreadsHandle (Playback.h, #251) or 0 for one thread. */
+   maximumEffects: 0 = 1024. workerThreads: a LiberaWorkerThreadsHandle (Playback.h, #251) or 0 for one thread. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_create(
     uint32_t maximumEffects, uint64_t workerThreads, LiberaEffectWorldHandle* outWorld);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_advance(
@@ -554,7 +554,7 @@ typedef struct LiberaBudgetGroupUsage {
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_set_views(
     LiberaEffectWorldHandle world, const double* positions, uint32_t count);
 /* The budget of every quality tier from a profile (budgetEffects, maxCpuParticles, maxGpuParticles, [budget.<Group>]);
-   profile 0 removes the budget. Every limit is unlimited unless the profile sets a number (the default: no budget, no
+   and its maxEffects, of its default tier; profile 0 removes both. Every limit is unlimited unless the profile sets a number (the default: no budget, no
    ranking work, nothing hidden or stopped). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_set_profile_budget(
     LiberaEffectWorldHandle world, LiberaRuntimeProfileHandle profile);

@@ -64,13 +64,17 @@ LiberaResult copyText(const std::string& text, char* buffer, uint32_t capacity, 
 using namespace interop_runtime_profile_detail;
 
 // #233 (LbInteropBudget.cpp): the budget of every tier of a profile.
-auto runtimeProfileBudgets(LiberaRuntimeProfileHandle profile, std::array<liberafx::BudgetTable, 5>& out) -> LiberaResult
+auto useRuntimeProfile(liberafx::EffectWorld& world, LiberaRuntimeProfileHandle profile) -> LiberaResult
 {
+    if (const auto taken = world.setBudget(nullptr, 0); taken != liberafx::Result::Ok || !profile) // Busy: nothing has changed
+    {
+        if (taken == liberafx::Result::Ok) (void)liberafx::profile::setBudget(world, nullptr);
+        return liberafx::interop_detail::toLiberaResult(taken);
+    }
     const std::lock_guard lock(profileMutex());
     const auto found = profiles().find(profile);
     if (found == profiles().end()) return LIBERA_INVALID_HANDLE;
-    for (auto tier = 0u; tier < out.size(); ++tier)
-        out[tier] = liberafx::profile::budget(found->second, static_cast<liberafx::HostQualityTier>(tier));
+    (void)liberafx::profile::setBudget(world, &found->second);
     return LIBERA_OK;
 }
 

@@ -34,7 +34,6 @@ void stagesForgetWorld(const liberafx::EffectWorld &world); // LbInteropPlayer.c
 auto createEffectWorld(const liberafx::EffectWorldOptions &options, LiberaEffectWorldHandle *outWorld) -> LiberaResult
 {
     *outWorld = 0;
-    const auto maximumEffects = options.maximumEffects;
     return guarded(
         [&]() -> LiberaResult
         {
@@ -48,7 +47,6 @@ auto createEffectWorld(const liberafx::EffectWorldOptions &options, LiberaEffect
             {
                 return LIBERA_INSUFFICIENT_WORK;
             }
-            owner.frames.resize(maximumEffects);
             const auto handle = nextHandle++;
             {
                 const auto lock = std::lock_guard<std::mutex>(readbacksMutex);
@@ -90,7 +88,7 @@ int32_t LIBERA_INTEROP_CALL libera_effect_world_create(uint32_t maximumEffects, 
     }
     *outWorld = 0;
     auto options = liberafx::EffectWorldOptions{};
-    options.maximumEffects = maximumEffects;
+    if (maximumEffects) options.maximumEffects = maximumEffects;
     const auto threads = toThreads(0, nullptr, nullptr, workerThreads, options.threads);
     if (threads != LIBERA_OK) return threads;
     return createEffectWorld(options, outWorld);
@@ -162,10 +160,11 @@ int32_t LIBERA_INTEROP_CALL libera_effect_world_advance(LiberaEffectWorldHandle 
             {
                 return LIBERA_BUSY;
             }
-            if (count > owner.frames.size())
+            if (count > owner.world->stats().maximumEffects)
             {
                 return LIBERA_INSUFFICIENT_WORK;
             }
+            if (owner.frames.size() < count) owner.frames.resize(count);
             for (auto index = 0u; index < count; ++index)
             {
                 // The hosts belong to the game thread (owner.hosts), also while a task that claimed the world advances.

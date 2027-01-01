@@ -140,6 +140,15 @@ int main()
         LIBERAFX_CHECK(EffectWorld::create({}, budgeted) == Result::Ok && !setBudget(*budgeted, nullptr));
         LIBERAFX_CHECK(game.offer("[limits]\nbudgetEffects = unlimited\n", 0, "", error) == Result::Ok && !setBudget(*budgeted, game.get()));
         LIBERAFX_CHECK(game.offer(one, 0, "", error) == Result::Ok && setBudget(*budgeted, game.get()));
+        // #647: how many effects step together comes with the same call, also when the world is there already.
+        const auto together = [&](const char* text) {
+            LIBERAFX_CHECK(game.offer(text, 0, "", error) == Result::Ok);
+            (void)setBudget(*budgeted, game.get());
+            return budgeted->stats().maximumEffects;
+        };
+        LIBERAFX_CHECK(together("[limits]\nmaxEffects = 2\n") == 2 && together("[limits]\nmaxEffects = 5000\n") == 5000);
+        LIBERAFX_CHECK(together("[profile]\ndefaultTier = Low\n[limits]\nmaxEffects = 9\n[tier.Low]\nmaxEffects = 3\n") == 3);
+        LIBERAFX_CHECK(together("[limits]\nbudgetEffects = 1\n") == 1024 && together("") == 1024);
     }
     LIBERAFX_CHECK(limitKey(Limit::MaxGpuParticles) == "maxGpuParticles" && tierName(HostQualityTier::Cinematic) == "Cinematic");
 

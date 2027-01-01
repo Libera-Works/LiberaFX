@@ -366,6 +366,8 @@ bool setBudget(EffectWorld& world, const RuntimeProfile* profile) noexcept
             limited = limited || limits(tables[tier].world) ||
                 std::any_of(tables[tier].groups.begin(), tables[tier].groups.end(), [&](const auto& group) { return limits(group.limits); });
         }
+        const auto effects = profile ? profile->limit(Limit::MaxEffects, profile->defaultTier.value_or(HostQualityTier::High)) : std::nullopt;
+        (void)world.setMaximumEffects(effects ? clampSize(*effects) : 0);
         return world.setBudget(profile ? tables.data() : nullptr, profile ? tables.size() : 0) == Result::Ok && limited;
     }
     catch (...) { return false; }

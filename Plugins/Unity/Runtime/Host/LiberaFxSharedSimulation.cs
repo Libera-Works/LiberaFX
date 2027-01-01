@@ -12,10 +12,6 @@ namespace LiberaFx.Unity
     [DefaultExecutionOrder(32000)]
     internal sealed unsafe partial class LiberaFxSharedSimulation : MonoBehaviour
     {
-        private const int MaximumEffects = 1024;
-        // #109: the platform profile's maxEffects (at the profile's default tier), capped at the reserved 1024.
-        private static uint ProfiledMaximumEffects => (uint)Math.Min((ulong)MaximumEffects, LiberaFxRuntimeProfile.Limit(
-            LiberaFxRuntimeProfile.MaxEffects, LiberaFxRuntimeProfile.Tier(default), (ulong)MaximumEffects));
         private static LiberaFxSharedSimulation instance;
         // Core's prepared playback cache: keyed by the package bytes and host options; acquired hosts keep their pool.
         private ulong preparedCache;
@@ -46,7 +42,7 @@ namespace LiberaFx.Unity
         private void SceneLoaded(Scene loaded, LoadSceneMode mode) { if (mode == LoadSceneMode.Single) ++scene; }
         private void MakeWorld()
         {
-            NativeInstance.Check(LiberaNative.libera_effect_world_create(ProfiledMaximumEffects, LiberaFxWorkerThreads.Handle, out world));
+            NativeInstance.Check(LiberaNative.libera_effect_world_create(0, LiberaFxWorkerThreads.Handle, out world));
             if (globals != 0) NativeInstance.Check(LiberaNative.libera_effect_world_set_global_io(world, globals));
         }
         private static LiberaFxSharedSimulation Ensure()

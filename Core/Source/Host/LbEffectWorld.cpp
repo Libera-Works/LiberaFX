@@ -74,6 +74,16 @@ struct EffectWorld::Impl final
     // #289: every host this world advanced and that is still alive (game-tag operations); reserved to maximumEffects.
     std::vector<SpawnableHost *> instances;
     std::unique_ptr<GlobalGameIoReader> globals; // #290
+    std::size_t madeFor = 0; // the maximumEffects of create
+    void makeRoom(std::size_t effects)
+    {
+        order.resize(effects);
+        unique.resize(effects);
+        ownerIndices.resize(effects);
+        bigIndices.resize(effects);
+        resting.resize(effects);
+        instances.reserve(effects);
+    }
     void consume() noexcept
     {
         for (;;)
@@ -120,12 +130,8 @@ Result EffectWorld::create(const EffectWorldOptions &options, std::unique_ptr<Ef
     {
         auto impl = std::make_unique<Impl>();
         impl->options = options;
-        impl->order.resize(options.maximumEffects);
-        impl->unique.resize(options.maximumEffects);
-        impl->ownerIndices.resize(options.maximumEffects);
-        impl->bigIndices.resize(options.maximumEffects);
-        impl->resting.resize(options.maximumEffects);
-        impl->instances.reserve(options.maximumEffects);
+        impl->madeFor = options.maximumEffects;
+        impl->makeRoom(options.maximumEffects);
         out.reset(new EffectWorld(std::move(impl)));
         return Result::Ok;
     }
@@ -915,6 +921,26 @@ Result EffectWorld::setBudget(const BudgetTable *tiers, std::size_t count) noexc
 {
     if (impl_->owner != std::this_thread::get_id() || impl_->active) return Result::Busy;
     return effect_world_budget::setTiers(impl_->budget, tiers, count);
+}
+
+Result EffectWorld::setMaximumEffects(std::size_t count) noexcept
+{
+    auto &impl = *impl_;
+    if (impl.owner != std::this_thread::get_id() || impl.active) return Result::Busy;
+    if (!count) count = impl.madeFor;
+    if (count > kLbMaxWorldEffects) return Result::InvalidArgument;
+    if (count == impl.options.maximumEffects) return Result::Ok;
+    try
+    {
+        // Never smaller than now, so that a failure leaves room for what is allowed.
+        impl.makeRoom(std::max(count, impl.options.maximumEffects));
+    }
+    catch (...)
+    {
+        return Result::InsufficientWork;
+    }
+    impl.options.maximumEffects = count;
+    return Result::Ok;
 }
 
 Result EffectWorld::setGlobalGameIo(std::shared_ptr<GlobalGameIo> globals) noexcept

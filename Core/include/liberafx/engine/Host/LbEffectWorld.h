@@ -133,6 +133,8 @@ class LIBERA_RUNTIME_CORE_API EffectWorld final
     // uses the tier of the first host of an advance (one tier per world). budgetUsage: the last decision's totals.
     Result setViews(const double *positions, std::size_t count, const std::uint64_t *scenes = nullptr) noexcept;
     Result setBudget(const BudgetTable *tiers, std::size_t count) noexcept;
+    // #647 another EffectWorldOptions::maximumEffects, owner thread, between advances; 0: the one the world was made with.
+    Result setMaximumEffects(std::size_t count) noexcept;
     BudgetUsage budgetUsage() const noexcept;
     // One budget group of the last decision (index < budgetUsage().groups; else InvalidArgument).
     Result budgetGroupUsage(std::size_t index, BudgetGroupUsage &out) const noexcept;
