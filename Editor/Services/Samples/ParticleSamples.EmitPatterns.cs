@@ -16,7 +16,6 @@ public static partial class ParticleSamples
     public const string BulletHellName = "BulletHell";
     public const string BulletHellSlot = "Bullets";
     public const int BulletHellCapacity = 2048;
-    public static readonly string[] ElementHitSignals = ["HitFire", "HitIce", "HitThunder"];
     private const string SignalValueTypeEnum = "enum:1e309707-1fa0-4d38-aed9-42d000000002";
     private const int SignalValueWorldPosition = 7;
 

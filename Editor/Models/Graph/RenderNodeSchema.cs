@@ -210,21 +210,6 @@ public static class RenderNodeSchema
         Decode(schemaJson ?? EmptySchemaJson).FirstOrDefault(item =>
             item.Id == pinId && item.Kind is "scalar" or "vector");
 
-    public static bool TryDescribePin(string? schemaJson, string? pinId, out RenderMaterialParameter? parameter)
-    {
-        parameter = Decode(schemaJson ?? EmptySchemaJson).FirstOrDefault(item =>
-            item.Id == pinId && item.Kind is "scalar" or "vector");
-        return parameter is not null;
-    }
-
-    public static void ValidateSchemaParameter(
-        GraphNodeDefinition definition,
-        IReadOnlyList<NodeParameterSnapshot>? parameters)
-    {
-        if (!IsRenderNode(definition)) return;
-        _ = Effective(definition, parameters);
-    }
-
     public static void ValidateNodeParameters(
         GraphNodeDefinition definition,
         IReadOnlyList<NodeParameterSnapshot>? parameters)

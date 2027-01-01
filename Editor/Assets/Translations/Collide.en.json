@@ -30,10 +30,5 @@
   "Collide.Thickness": "Thickness (m)",
   "Collide.Out.Position": "Position",
   "Collide.Out.Velocity": "Velocity",
-  "Collide.Out.Hit": "Hit",
-  "Collide.ShapeOption.0": "Plane (ground)",
-  "Collide.ShapeOption.1": "Sphere",
-  "Collide.ShapeOption.2": "Box",
-  "Collide.ShapeOption.3": "Inside a sphere",
-  "Collide.ShapeOption.4": "Inside a box"
+  "Collide.Out.Hit": "Hit"
 }

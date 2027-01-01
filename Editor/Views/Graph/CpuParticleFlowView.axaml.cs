@@ -25,7 +25,6 @@ public sealed record CpuParticleFlowStage(GraphNodeViewModel? Node, string Title
     /// <summary>The Target's render target slot; null for the Framebuffer.</summary>
     public string? TargetSlot { get; init; }
     public bool HasAction => !IsTarget && ButtonText.Length > 0;
-    public bool HasAnyAction => HasAction || CanRemove;
     public bool HasNodeDisplayName => Node is not null;
     public bool CanAddRenderer { get; init; } = true;
     public IReadOnlyList<CpuParticleFlowStage>? Children { get; init; }

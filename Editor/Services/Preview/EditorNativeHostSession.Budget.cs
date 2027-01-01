@@ -21,8 +21,6 @@ public sealed partial class EditorNativeHostSession
     private ulong _budgetProfile;
     private readonly WorldFrame[] _worldFrames = new WorldFrame[1];
 
-    public bool UsesBudget => _budgetProfile != 0;
-
     /// <summary>From now on the session advances through an effect world with this profile's budget (.lfxprofile text).</summary>
     public void UseBudgetProfile(string profileText)
     {

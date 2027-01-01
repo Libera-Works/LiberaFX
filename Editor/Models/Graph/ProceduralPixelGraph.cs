@@ -21,7 +21,6 @@ public static class ProceduralPixelGraph
     private const string LinkParameter = "link";
     private const string Lanes = "rgba";
     private const double RowHeight = 280;
-    private const string ComposeInputs = "xyzw";
     private const string ChannelsParameter = "channels", ChannelNames = "xyzw";
     private static readonly Guid ResultStage = new("89e9b18d-9ea2-48c0-bb26-a890000000ff");
     // Particle Param's values 0-3, 4-7 and 8-11, which the compiler sets between its passes.

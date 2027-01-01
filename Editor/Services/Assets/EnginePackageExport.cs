@@ -88,7 +88,7 @@ public static class EnginePackageExport
         var (wiredGraph, wiredDocument) = EngineTextureWiring.Apply(graph, document);
         graph = wiredGraph;
         document = wiredDocument!;
-        ResourceIdentityExport.ValidateScopedResourceNodes(graph, document, allowEffectResourceNodes: true);
+        ResourceIdentityExport.ValidateScopedResourceNodes(graph, document);
         var resolver = new ResourceIdentityResolver(document, project, new StoredProbe(document, project));
         var nodes = ResourceIdentityExport.ScopedNodes(graph);
         foreach (var use in document.Uses)

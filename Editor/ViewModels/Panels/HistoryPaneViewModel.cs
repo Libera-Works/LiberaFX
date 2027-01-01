@@ -287,7 +287,6 @@ public sealed class HistoryEntryViewModel : ObservableObject
     public double Width { get; }
     public double Height { get; }
     public string ToolTipText => IsArchive ? LocalizationService.Shared.Get("History.ArchiveHelp") : $"{Description}\n{BranchName}";
-    public string PinButtonText => IsPinned ? "◆" : "◇";
     public string PinToolTip => LocalizationService.Shared.Get(IsPinned ? "Messages.UnpinState" : "Messages.PinState");
 
     public IRelayCommand NavigateCommand { get; }

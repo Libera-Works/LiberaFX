@@ -48,7 +48,6 @@
   "Resources.ProjectRootUnavailable": "Physical Root is unavailable. Save this project as a .lfxproj file first.",
   "Resources.PhysicalFolderSelected": "A project folder is selected. Folders and local files are not engine asset references.",
   "Resources.PhysicalFileSelected": "A local file is selected. Local paths are not engine asset references.",
-  "Resources.PhysicalItemCount": "{0} items in the project root.",
   "Resources.PhysicalRootReadFailed": "Could not read the physical project root: {0}",
   "Resources.PhysicalFolderCreated": "Created a folder in the physical project root.",
   "Resources.PhysicalFolderFailed": "Could not create the physical project folder: {0}",

@@ -62,9 +62,6 @@ public sealed partial class GraphWorkspaceViewModel
         return EnterLocalTopologyGraph(LocalFieldScopes.ScopeOfPath(LocalFieldScopeTree(), _graphPath).GraphPath);
     }
 
-    /// <summary>The number of ◆ names in every scope's Local Topology graph (the root's Local card).</summary>
-    public int LocalTopologyCount => LocalFieldScopes.Build(_document._rootSnapshot, "Root").DepthFirst().Sum(scope => scope.TopologyNames.Count());
-
     /// <summary>#202: what the root page shows (Point Set badges, used arrows, the two triangles).</summary>
     public Models.Graph.RootFlow BuildRootFlow() => Models.Graph.RootFlow.Build(_document._rootSnapshot);
 }

@@ -34,8 +34,6 @@ public static class GpuPointSetSources
     /// <summary>The points a system's particles, events or broken links fill at most.</summary>
     private static int PointsOf(uint capacity, int events) =>
         (int)(events == PointSetTable.BrokenEvents ? Math.Min(capacity * 8L, MaximumBrokenLinks) : Math.Min(capacity, (uint)MaximumPoints));
-    /// <summary>Scratch words after the region in the engine's snapshot (Core gpu_point_set::scratchWords).</summary>
-    public static long ScratchWords(int slots, int segments) => 2L * Chunks(slots) + 4L * Chunks(segments) + 4;
     private static long Chunks(int elements) => (elements + 63L) / 64;
 
     /// <summary>

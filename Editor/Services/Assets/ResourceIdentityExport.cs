@@ -189,8 +189,7 @@ public static class ResourceIdentityExport
         return JsonSerializer.SerializeToUtf8Bytes(manifest, Options);
     }
 
-    internal static void ValidateScopedResourceNodes(GraphSnapshot graph, ResourceIdentityDocument document,
-        bool allowEffectResourceNodes)
+    internal static void ValidateScopedResourceNodes(GraphSnapshot graph, ResourceIdentityDocument document)
     {
         var nodes = ResourceIdentityExport.ScopedNodes(graph);
         foreach (var binding in document.Uses.Select(use => (use.InstancePath, use.NodeId))
@@ -198,8 +197,8 @@ public static class ResourceIdentityExport
         {
             if (!nodes.TryGetValue((ResourceIdentityScope.Key(binding.InstancePath), binding.NodeId), out var node) ||
                 !RenderProgramBindings.IsRenderNode(node.Kind) && !PointSetMeshResolution.IsResourceNode(node.Kind) &&
-                !(allowEffectResourceNodes && (GraphNodeDefinition.Find(node.Kind)?.TypeName is "EngineMaterial" or "EngineModel" ||
-                    GpuParticleEditorService.IsGpu(node.Kind) || CpuParticleSchema.Name(node.Kind) == "CpuParticleSpriteDraw")))
+                GraphNodeDefinition.Find(node.Kind)?.TypeName is not ("EngineMaterial" or "EngineModel") &&
+                !GpuParticleEditorService.IsGpu(node.Kind) && CpuParticleSchema.Name(node.Kind) != "CpuParticleSpriteDraw")
                 throw new InvalidDataException($"Resource mapping refers to a missing or unsupported render node {binding.NodeId}.");
         }
     }

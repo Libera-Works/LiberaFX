@@ -54,12 +54,6 @@ public sealed class AppUpdateService
         SaveSettings();
     }
 
-    public void ClearSkippedVersion()
-    {
-        _skippedVersion = null;
-        SaveSettings();
-    }
-
     public static string GetCurrentVersion()
     {
         var assembly = typeof(App).Assembly;

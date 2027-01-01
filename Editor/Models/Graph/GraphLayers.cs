@@ -241,9 +241,6 @@ public static class GraphLayers
     public static GraphSnapshot StripLayers(GraphSnapshot root) =>
         root.Nodes.Any(node => IsLayer(node.Kind)) ? root with { Nodes = root.Nodes.Where(node => !IsLayer(node.Kind)).ToArray() } : root;
 
-    // Re-attaches the containers of previousRoot to an Effect root rebuilt from the canvas.
-    public static GraphSnapshot KeepLayers(GraphSnapshot effectRoot, GraphSnapshot previousRoot) => KeepHidden(effectRoot, previousRoot);
-
     // A scope as a canvas shows it: hidden containers removed.
     public static GraphSnapshot StripHidden(GraphSnapshot scope) =>
         scope.Nodes.Any(node => IsHidden(node.Kind)) ? scope with { Nodes = scope.Nodes.Where(node => !IsHidden(node.Kind)).ToArray() } : scope;

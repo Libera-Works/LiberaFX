@@ -59,12 +59,6 @@ public sealed class GroupAssetCatalog : IDisposable
         Refresh();
     }
 
-    public void RegisterStandardModules(IEnumerable<StandardGroupModuleDefinition> definitions)
-    {
-        _standard.Register(definitions);
-        Refresh();
-    }
-
     public GroupAsset CloneToProject(Guid id, string? name = null)
     {
         var source = Load(id);

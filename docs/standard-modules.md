@@ -103,9 +103,9 @@ File-backed modules use `Editor/Assets/Modules/manifest.json` plus one
 uses the deterministic graph in `Services/BillboardGraphLibrary.cs`.
 Runtime providers can register
 groups on the active `GroupAssetCatalog` using
-`RegisterStandardModules(IEnumerable<StandardGroupModuleDefinition>)`.
+`RegisterStandardModule(StandardGroupModuleDefinition)`.
 Registration validates stable metadata/asset IDs, a locked asset, exposed
-parameter references, and the graph before adding any module; each catalog
+parameter references, and the graph before adding the module; each catalog
 refresh then exposes it to search and insertion. See the record definitions in
 `Services/StandardGroupAssetLibrary.cs` before adding more modules.
 

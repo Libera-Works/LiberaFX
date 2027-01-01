@@ -53,7 +53,6 @@
   "PictureNodes.WavesHelp": "How many waves fit into one cell.",
   "PictureNodes.Spread": "Spread (degrees)",
   "PictureNodes.SpreadHelp": "How much the direction differs from cell to cell. 0: all waves run the same way.",
-  "PictureNodes.SeedHelp": "Another number gives another picture of the same kind. Wire Particle Seed to the Seed input to give each particle its own.",
   "PictureNodes.Scroll": "Scroll",
   "PictureNodes.ScrollHelp": "Whole turns in the time below, so the end meets the start. 0 stands still.",
   "PictureNodes.ScrollSeconds": "Scroll seconds",

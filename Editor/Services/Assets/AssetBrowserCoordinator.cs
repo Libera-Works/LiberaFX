@@ -311,11 +311,6 @@ public sealed class AssetBrowserCoordinator : IDisposable
         return true;
     }
 
-    public bool TryAssign(EngineAsset asset, Guid? selectedPeer, ResourceAssignmentTarget? target,
-        out string error)
-        => TrySelect(asset, new AssetBrowserAssetReference(AssetBrowserRootKind.VirtualEngine,
-            asset.Engine, asset.Path, selectedPeer), selectedPeer, target, out error);
-
     public bool TrySelect(EngineAsset? asset, AssetBrowserAssetReference? reference,
         Guid? selectedPeer, ResourceAssignmentTarget? target, out string error)
     {

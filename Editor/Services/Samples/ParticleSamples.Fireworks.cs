@@ -437,9 +437,6 @@ public static partial class ParticleSamples
         Pixel(17, 3, 6, []), Pixel(17, 13, 12, []), Pixel(24, 14, 0, [])
     ]);
 
-    // The star at the tip of a trail: the round end of the same glowing line, and the glint on top.
-    private static (ProceduralRecipe, PictureSteps) StarMaterial => Star(GlowingLineMaterial.Create([1, .5f, .13f], cooling: true, round: true));
-
     private static (ProceduralRecipe, PictureSteps) Star(ProceduralRecipe end)
     {
         var first = (uint)end.Operations.Length;

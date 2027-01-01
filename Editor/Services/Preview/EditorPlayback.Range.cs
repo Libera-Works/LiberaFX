@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Input;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Settings;
 
@@ -49,7 +49,6 @@ public sealed partial class EditorPlayback
 
     public bool IsAutoRange => _customRange is null;
     public bool IsEndless => _endless;
-    public PreviewTimeRange? CustomRange => _customRange;
     public EffectLength AutoLength => _autoLength;
 
     /// <summary>Auto: "Auto 2.35 s", "Auto ∞" or "Auto …" while measuring; empty for a Custom range.</summary>

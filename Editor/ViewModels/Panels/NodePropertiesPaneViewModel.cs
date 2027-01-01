@@ -416,8 +416,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
             OnPropertyChanged(nameof(CanEditRootWarmup));
             RefreshNodeLockState();
         }
-        if (e.PropertyName is nameof(GraphWorkspaceViewModel.IsSpawnableOnlyGraph) or
-            nameof(GraphWorkspaceViewModel.ContainingSpawnable))
+        if (e.PropertyName == nameof(GraphWorkspaceViewModel.ContainingSpawnable))
             RefreshNodeLockState();
         if (e.PropertyName == nameof(GraphWorkspaceViewModel.IsReadOnly)) RefreshNodeLockState();
         if (e.PropertyName == nameof(GraphWorkspaceViewModel.SelectionCount))

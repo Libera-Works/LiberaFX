@@ -16,8 +16,6 @@ public sealed record DynamicPinGroupDefinition(
 
 public static class DynamicPinSchema
 {
-    public const int AbsoluteMaxPins = 64;
-
     public static string PinId(DynamicPinGroupDefinition group, int index) =>
         group.IdPrefix + index.ToString(CultureInfo.InvariantCulture);
 

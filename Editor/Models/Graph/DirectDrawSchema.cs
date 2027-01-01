@@ -117,8 +117,6 @@ public static class DirectDrawSchema
         child.Connections.FirstOrDefault(edge => edge.TargetNodeId == sprite.Id && edge.TargetPortId == "material") is { } edge
             ? CpuParticleSchema.PortId(edge.SourceNodeId) : null;
 
-    public static bool IsRibbonCard(GraphNodeKind kind) => CpuParticleSchema.IsRibbonRenderer(kind);
-
     /// <summary>Only renderers (Sprite, Model, Metaball, Ribbon, Decal, Light), their Material inputs and comments live in a Direct Draw.</summary>
     public static void Validate(GraphNodeSnapshot node)
     {

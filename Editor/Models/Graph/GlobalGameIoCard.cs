@@ -13,7 +13,6 @@ public sealed record GlobalGameIoCard(string Kind, Guid Id, string Name, int? Ty
     public const string IdParameter = "globalId";
     public const string InitialParameter = "globalInitial";
     public const string GlobalScope = "Global";
-    public const string EffectScope = "Effect";
     /// <summary>The names of the ports in the program; the package's globals say what they are.</summary>
     public const string ReservedPrefix = "__LFX_GLOBAL_";
     private const string NameParameter = "name";

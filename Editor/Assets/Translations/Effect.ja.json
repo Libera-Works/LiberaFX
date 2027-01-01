@@ -17,7 +17,6 @@
   "Effect.NotEffect": "Effect ノードを選択してください。",
   "Effect.NotAProject": "Effect ノードはエフェクトファイル（.lfxproj）を再生します。",
   "Effect.ReadOnly": "'{0}' は Effect ノードです。中身は別のファイルのものです。編集するにはそのファイルを開くか、[[Effect.MakeUnique]] でここにコピーしてください。",
-  "Effect.DropHint": "エフェクト（.lfxproj）をドロップすると、このエフェクトの中で再生します",
   "Effect.CatalogGroup": "エフェクト",
   "Effect.MakeUniqueMissing": "Effect ノード '{0}'：ファイルが見つからないので、コピーする中身がありません。",
   "Effect.MakeUniqueGraphs": "Effect ノード '{0}'：エフェクトに Field・Attribute・Topology のどれかのグラフがあり、Spawnable Group には入れられません。エフェクトを開いて編集してください。",

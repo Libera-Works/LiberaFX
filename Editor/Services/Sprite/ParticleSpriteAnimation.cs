@@ -83,6 +83,4 @@ public sealed record ParticleSpriteAnimation(
         return new(1, parts.Length, values.ToArray());
     }
 
-    public static object? CompileNode(System.Text.Json.JsonElement animation, System.Text.Json.JsonElement composition) =>
-        Compile(SpriteAnimationData.Deserialize(animation), SpriteCompositionData.Deserialize(composition));
 }

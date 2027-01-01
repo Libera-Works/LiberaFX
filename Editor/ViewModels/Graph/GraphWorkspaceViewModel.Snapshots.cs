@@ -242,8 +242,6 @@ public sealed partial class GraphWorkspaceViewModel
         OnPropertyChanged(nameof(IsFieldLayer));
         OnPropertyChanged(nameof(IsTopologyLayer));
         OnPropertyChanged(nameof(IsEffectLayer));
-        OnPropertyChanged(nameof(IsDirectSpawnableGraph));
-        OnPropertyChanged(nameof(IsSpawnableOnlyGraph));
         OnPropertyChanged(nameof(IsReadOnly));
         OnPropertyChanged(nameof(IsCpuParticleOverview));
         OnPropertyChanged(nameof(IsCodeGraph));

@@ -19,9 +19,6 @@ public static class RibbonRendererSchema
     public static readonly GraphNodeKind CpuKind = new(CpuKindName);
     public static readonly GraphNodeKind GpuKind = new(GpuKindName);
 
-    /// <summary>The engine white texture the samples and tests give a ribbon (an engine asset identity).</summary>
-    public const string WhiteTexture = "/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture";
-
     /// <summary>
     /// #286: set by <see cref="Lift"/> on a card lifted out of a Direct Draw. One Draw Matrix per point, the drawer's: such a
     /// card places every point it draws (a list, a history, a Point Set, Field or particle ◆) with the Direct Draw's Draw

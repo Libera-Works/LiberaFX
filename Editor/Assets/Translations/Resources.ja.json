@@ -48,7 +48,6 @@
   "Resources.ProjectRootUnavailable": "Physical Root は利用できません。先に .lfxproj としてプロジェクトを保存してください。",
   "Resources.PhysicalFolderSelected": "プロジェクトフォルダーを選択しました。フォルダーやローカルファイルはエンジンアセット参照ではありません。",
   "Resources.PhysicalFileSelected": "ローカルファイルを選択しました。ローカルパスはエンジンアセット参照ではありません。",
-  "Resources.PhysicalItemCount": "プロジェクトルートに {0} 件あります。",
   "Resources.PhysicalRootReadFailed": "Physical Root を読み込めません: {0}",
   "Resources.PhysicalFolderCreated": "Physical Root 配下にフォルダーを作成しました。",
   "Resources.PhysicalFolderFailed": "Physical Root にフォルダーを作成できません: {0}",

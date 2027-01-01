@@ -28,11 +28,6 @@ public static class InstanceMatrixLowering
     public static Guid InputId(Guid group) =>
         new(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.instance-matrix:{group:D}")).AsSpan(0, 16));
 
-    /// <summary>The instance matrix's Spawn Input (Matrix) of a group's template: its Effect node Matrix input, or the
-    /// hidden input this pass adds.</summary>
-    public static Guid MatrixInputId(Guid group, GraphSnapshot? template) =>
-        EffectNodeSchema.MatrixInput(template)?.Id ?? InputId(group);
-
     /// <summary>The template node id of row 0 of a lowered Spawnable Group's instance matrix (null before this pass).</summary>
     public static Guid? RowZero(GraphNodeSnapshot group) => InputOf(group) is { } input ? SpawnInputMatrixLowering.RowId(input, 0) : null;
 

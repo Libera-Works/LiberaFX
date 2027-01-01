@@ -53,7 +53,6 @@
   "PictureNodes.WavesHelp": "1 つのセルに入る波の数です。",
   "PictureNodes.Spread": "ばらつき（度）",
   "PictureNodes.SpreadHelp": "向きがセルごとにどれだけ変わるかです。0 ではすべて同じ向きです。",
-  "PictureNodes.SeedHelp": "数を変えると、同じ種類の別の絵になります。シード入力に「パーティクルのシード」をつなぐと、粒子ごとに違う絵になります。",
   "PictureNodes.Scroll": "スクロール",
   "PictureNodes.ScrollHelp": "下の秒数で整数回だけ流れるので、終わりと始まりがつながります。0 では動きません。",
   "PictureNodes.ScrollSeconds": "スクロールの秒数",

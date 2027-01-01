@@ -33,11 +33,6 @@ public static class GraphLogicalSchema
     public const string SignalOutput = "signal";
     public const string SignalInput = "signal";
     public const string ValueOutput = "value";
-    public const byte AndInputSlotA = 0;
-    public const byte AndInputSlotB = 1;
-    public const byte ResetInputSlot = 2;
-    public const byte SignalToNumberInputSlot = 0;
-    public const byte SignalToNumberResetSlot = 1;
 
     public static readonly IReadOnlyList<string> CompareInputPortIds = Array.AsReadOnly(new[] { InputA, InputB });
     public static readonly IReadOnlyList<string> GateSignalInputPortIds =

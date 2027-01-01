@@ -33,7 +33,6 @@
   "Asset.AddModel": "Add model",
   "Asset.AddSprite": "Add sprite",
   "Asset.Assign": "Assign to selected target",
-  "Asset.Close": "Close",
   "Asset.SelectPeer": "Select the Unreal editor to query.",
   "Asset.NoPeer": "No supported Unreal editor is connected.",
   "Asset.PeerDisconnected": "The selected Unreal editor is no longer connected.",

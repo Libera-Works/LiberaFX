@@ -80,9 +80,6 @@ public static class GameIoSchema
     public static bool IsNode(GraphNodeKind kind) => IsInstanceNode(kind) || kind.Value is
         "InputProperty" or "InputSignal" or "OutputProperty" or "OutputSignal" or "OwnerMatrix" or "CurrentCamera";
 
-    public static bool IsInternalOutputSignal(GraphNodeKind kind) =>
-        kind.Value == "GameIoRuntimeOutputSignal";
-
     public static bool HasCurrentCamera(GraphSnapshot graph) =>
         graph.Nodes.Any(node => node.Kind == CurrentCameraKind);
 

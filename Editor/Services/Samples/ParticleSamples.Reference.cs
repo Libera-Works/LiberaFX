@@ -599,7 +599,6 @@ public static partial class ParticleSamples
         Add(24, "Opacity 0 to 1", Add(18, "Not too bright", Add(17, "Lines and marks", lines, marks), Add(1, "Brightness", 0, 0, .75f, .75f, .75f, .75f)));
         return (Light([.. steps]), blocks);
     }
-    private static ProceduralRecipe DiskGlowMaterial => Light([Pixel(5, 0, 0, [.5f, .5f, 2]), Pixel(25, 1, 0, []), Pixel(23, 2, 0, [1.8f])]);
     private static (float At, float Red, float Green, float Blue, float Alpha)[] FireColours =>
         [(0, 1, .05f, .01f, 0), (.2f, 1.3f, .16f, .01f, .5f), (.45f, 1.8f, .5f, .05f, .85f), (.85f, 2.3f, 1.15f, .22f, 1)];
 
@@ -715,14 +714,6 @@ public static partial class ParticleSamples
         var placement = root.Add("Transform", name + " placement", ("position", "vector3", new[] { 0, .01, 0 }), ("rotation", "vector3", new[] { 90d, 0, 0 }), ("scale", "vector3", new[] { radius, radius, 1 }));
         if (owner is { } at) root.Wire(at, placement, "parent", "value");
         AddDirectModel(root, name, new ProceduralRecipe { Shape = 14, SegmentsU = 1, SegmentsV = 1, Size = [2, 2, 1] }, color, placement, fadeSeconds, material);
-    }
-
-    // The same standing upright, 5 cm behind what turns in front of it.
-    private static void AddUprightGlow(Builder root, string name, double radius, double height, double[] color, Guid owner)
-    {
-        var placement = root.Add("Transform", name + " placement", ("position", "vector3", new[] { 0, height, .05 }), ("scale", "vector3", new[] { radius, radius, 1 }));
-        root.Wire(owner, placement, "parent", "value");
-        AddDirectModel(root, name, new ProceduralRecipe { Shape = 14, SegmentsU = 1, SegmentsV = 1, Size = [2, 2, 1] }, color, placement, material: DiskGlowMaterial);
     }
 
     // A ring-like model turning about its axis by degreesPerSecond; upright stands it on the XY plane.

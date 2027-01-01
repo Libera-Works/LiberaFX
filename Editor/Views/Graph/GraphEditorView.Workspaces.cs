@@ -123,18 +123,6 @@ public partial class GraphEditorView
         ShowNodesButton.SetCurrentValue(Avalonia.Controls.Primitives.ToggleButton.IsCheckedProperty, graph.IsCardGraph);
     }
 
-    internal void OpenEmissionWorkspace(GraphWorkspaceViewModel source, Guid nodeId)
-    {
-        if (_specializedDocument is not { } document || !ReferenceEquals(source.Document, document)) return;
-        var path = source.GraphPath.ToArray();
-        CloseSpecializedWorkspace();
-        document.NavigateToNode(path, nodeId, frameSelection: false);
-        if (document.Nodes.FirstOrDefault(n => n.Id == nodeId) is not { } owner || !document.EnterGraph(owner)) return;
-        var stage = document.Nodes.SingleOrDefault(n => LiberaFx.Models.Graph.ParticleEmission.IsStage(n.Definition.Kind));
-        if (stage is not null) document.EnterGraph(stage);
-        document.ActivateEditingWorkspace();
-    }
-
     internal void OpenConnectCard(object? sender, Guid nodeId, Guid? card)
     {
         if (sender is not GraphWorkspaceViewModel source || _specializedDocument is not { } document ||

@@ -167,13 +167,6 @@ public partial class SpriteEditorView : UserControl
         }
         catch (Exception ex) { model.SetError(HandlerFailure.Report(this, ex, "Sprite")); }
     }
-    private void OnScrub(object? sender, RangeBaseValueChangedEventArgs e)
-    {
-        if (sender is Slider { IsFocused: false, IsPointerOver: false } ||
-            _model is null || _model.Frames.Count == 0) return;
-        if (_model is not null)
-            _model.SelectFrame(Math.Clamp((int)Math.Round(e.NewValue), 0, _model.Frames.Count - 1));
-    }
 
     private async void OnOpenLocal(object? sender, RoutedEventArgs e)
     {

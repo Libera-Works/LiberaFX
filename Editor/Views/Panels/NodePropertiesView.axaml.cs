@@ -268,15 +268,6 @@ public partial class NodePropertiesView : UserControl
         if (DataContext is NodePropertiesPaneViewModel pane) pane.RefreshLocalizedText();
     }
 
-    private void OnDisconnectClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is NodePropertiesPaneViewModel pane &&
-            sender is Button { Tag: GraphConnectionViewModel connection })
-        {
-            pane.Graph.DisconnectConnection(connection);
-        }
-    }
-
     // #351 Vertex Animation.
     private async void OnChooseVertexAnimationClick(object? sender, RoutedEventArgs e)
     {

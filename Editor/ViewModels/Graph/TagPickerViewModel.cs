@@ -173,7 +173,6 @@ public sealed class TagTreeItem : ObservableObject
     public string Tag { get; }
     public string Label { get; }
     public string Description { get; }
-    public bool HasDescription => Description.Length > 0;
     public ObservableCollection<TagTreeItem> Children { get; } = [];
 
     public bool IsChecked

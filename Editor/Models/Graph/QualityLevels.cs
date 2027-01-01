@@ -85,8 +85,6 @@ public static class QualityLevels
         return used.Length > 0 ? used : Enumerable.Range(0, TierCount).ToArray();
     }
 
-    public static LodPreset? FindPreset(Guid id) => _presets.FirstOrDefault(preset => preset.Id == id);
-
     public static void ValidateTiers(IReadOnlyList<QualityTierSlot>? tiers, int? defaultTier)
     {
         if (tiers is not null)

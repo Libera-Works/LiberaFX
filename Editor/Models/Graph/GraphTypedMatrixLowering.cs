@@ -31,8 +31,6 @@ public static class GraphTypedMatrixLowering
         "QuaternionToMatrix", SelectSchema.RuntimeMatrixKind
     };
 
-    private static readonly string[] MatrixInputs = ["matrix", "parent", "local"];
-
     public static MatrixLoweringResult Lower(GraphSnapshot graph, bool forRows = false)
     {
         var definitions = GraphNodeDefinition.All.ToDictionary(item => item.Kind);

@@ -12,7 +12,6 @@
   "Layouts.Delete": "Delete",
   "Layouts.Name": "New preset name (1–64 characters)",
   "Layouts.Create": "Create from current layout",
-  "Layouts.Close": "Close",
   "Layouts.NameExists": "A preset with this name already exists. Select it and use Update selected.",
   "Layouts.LoadFailed": "Could not restore window layouts from {0}: {1} Default layout is active. The original file is preserved; repair it or explicitly create/save a preset to replace it.",
   "Layouts.SaveFailed": "Could not save window layouts to {0}: {1} Check the name and folder permissions. The previous saved settings are unchanged.",

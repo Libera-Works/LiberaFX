@@ -61,8 +61,6 @@
   "Fluid.Settings": "2D シミュレーション設定",
   "Fluid.AutomaticPlane": "出力面：自動／オン／オフ",
   "Fluid.AutomaticPlaneHint": "自動では、別の描画が提供出力を使う場合にこの面を隠します。面をオフにしても計算は続きます。",
-  "Fluid.GeneratedSource": "同じスコープ内の提供出力",
-  "Fluid.BindGeneratedSource": "提供出力を使う",
   "Fluid.Validated": "2D フルイドの設定を確認しました。接続したエンジンで再生すると確認できます。",
   "Fluid.Apply": "適用",
   "Fluid.IntegerRequired": "0 以上の整数を入力してください。",

@@ -186,24 +186,6 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         (Nodes.Contains(node) || ReferenceEquals(ContainingSpawnable, node));
 
     public bool IsRootGraph => _graphPath.Count == 0;
-    public bool IsDirectSpawnableGraph => _graphPath.Count == 1 &&
-        _rootSnapshot.Nodes.Any(node => node.Id == _graphPath[0] && node.Kind == GraphNodeKind.SpawnableGroup);
-    public bool IsSpawnableOnlyGraph
-    {
-        get
-        {
-            if (_graphPath.Count == 0) return false;
-            var graph = _rootSnapshot;
-            foreach (var id in _graphPath)
-            {
-                var node = graph.Nodes.FirstOrDefault(item => item.Id == id);
-                if (node?.Kind != GraphNodeKind.SpawnableGroup || node.ChildGraph is not { } child)
-                    return false;
-                graph = child;
-            }
-            return true;
-        }
-    }
     public IReadOnlyList<Guid> CurrentGraphPath => _graphPath.ToArray();
 
     /// <summary>#369: neither the switch nor a Life Time at the root ends the effect.</summary>

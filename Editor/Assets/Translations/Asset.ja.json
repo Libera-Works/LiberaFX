@@ -33,7 +33,6 @@
   "Asset.AddModel": "モデルを追加",
   "Asset.AddSprite": "スプライトを追加",
   "Asset.Assign": "選択した対象へ割り当て",
-  "Asset.Close": "閉じる",
   "Asset.SelectPeer": "問い合わせ先の Unreal エディターを選択してください。",
   "Asset.NoPeer": "対応する Unreal エディターが接続されていません。",
   "Asset.PeerDisconnected": "選択した Unreal エディターは切断されています。",

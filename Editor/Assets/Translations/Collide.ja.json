@@ -30,10 +30,5 @@
   "Collide.Thickness": "厚さ（m）",
   "Collide.Out.Position": "位置",
   "Collide.Out.Velocity": "速度",
-  "Collide.Out.Hit": "Hit",
-  "Collide.ShapeOption.0": "平面（地面）",
-  "Collide.ShapeOption.1": "球",
-  "Collide.ShapeOption.2": "箱",
-  "Collide.ShapeOption.3": "球の中",
-  "Collide.ShapeOption.4": "箱の中"
+  "Collide.Out.Hit": "Hit"
 }
