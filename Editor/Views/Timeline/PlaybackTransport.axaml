@@ -43,7 +43,9 @@
                             </StackPanel>
                             <StackPanel Spacing="4" IsVisible="{Binding ShowMotionPad}">
                                 <TextBlock Text="{DynamicResource Text.Timeline.MotionPadHelp}" TextWrapping="Wrap" Opacity="0.75" />
-                                <viewsTimeline:PreviewMotionPad x:Name="MotionPad" Extent="{Binding MotionPadExtent}" HorizontalAlignment="Left" />
+                                <Border Classes="editor-canvas" HorizontalAlignment="Left">
+                                    <viewsTimeline:PreviewMotionPad x:Name="MotionPad" Extent="{Binding MotionPadExtent}" />
+                                </Border>
                                 <Grid ColumnDefinitions="Auto,64" RowDefinitions="Auto,Auto" ColumnSpacing="6" RowSpacing="4">
                                     <TextBlock Text="{DynamicResource Text.Timeline.MotionHeight}" VerticalAlignment="Center" />
                                     <TextBox viewsControls:NumberDrag.Kind="Real" Grid.Column="1" x:Name="MotionHeight" Text="{Binding DragHeightText, UpdateSourceTrigger=LostFocus}" />

@@ -73,10 +73,10 @@
                 </StackPanel>
             </ScrollViewer>
         </Border>
-        <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled"
-                      Background="{DynamicResource EffectCurveBackgroundBrush}">
-            <viewsTimeline:TimelineCanvas x:Name="Canvas" MinHeight="{Binding CanvasHeight}" VerticalAlignment="Stretch"
-                                  HeaderBackground="{DynamicResource EffectSurfaceBrush}" />
-        </ScrollViewer>
+        <Border Grid.Row="2" Classes="editor-canvas" Margin="8,4">
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                <viewsTimeline:TimelineCanvas x:Name="Canvas" MinHeight="{Binding CanvasHeight}" VerticalAlignment="Stretch" />
+            </ScrollViewer>
+        </Border>
     </Grid>
 </UserControl>

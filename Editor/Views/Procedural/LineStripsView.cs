@@ -27,7 +27,7 @@ public sealed class LineStripsView : StackPanel
         _model = model;
         Spacing = 6;
         Canvas = new(model);
-        Children.Add(Canvas);
+        Children.Add(new Border { Classes = { "editor-canvas" }, Child = Canvas });
         var point = new UniformGrid { Columns = 2, ColumnSpacing = 8, RowSpacing = 4, MaxWidth = 320, HorizontalAlignment = HorizontalAlignment.Left };
         for (var index = 0; index < _numbers.Length; ++index)
         {

@@ -280,9 +280,11 @@
                         <viewsControls:EditorIconView Icon="Info"/>
                     </Border>
                 </WrapPanel>
-                <ScrollViewer Grid.Row="1" MaxHeight="180" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
-                    <viewsSprite:SpriteTimeline x:Name="Timeline"/>
-                </ScrollViewer>
+                <Border Grid.Row="1" Classes="editor-canvas">
+                    <ScrollViewer MaxHeight="180" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                        <viewsSprite:SpriteTimeline x:Name="Timeline"/>
+                    </ScrollViewer>
+                </Border>
                 <WrapPanel Grid.Row="2" Orientation="Horizontal" ItemSpacing="6" LineSpacing="4">
                     <Border Classes="editor-toolbar-group" Padding="4,2">
                         <StackPanel Orientation="Horizontal" Spacing="2">

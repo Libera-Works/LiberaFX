@@ -55,6 +55,10 @@ Match `Editor/Views/EditorChrome.axaml` across both XAML and C# code-behind view
   - Give flow/overview cards consistent padding (`12,10`–`16`), `SemiBold` title, `EffectMutedForegroundBrush` description/summary, optional state badges, hover/selected feedback (`EffectSelectionBorderBrush`), `↓` flow connectors between ordered stages, and right-click `Move Up` / `Move Down` / `Remove` (plus drag-to-reorder where ordered).
   - Avoid redundant inline delete/open buttons inside cards when selection → Inspector and right-click → Remove already cover them.
 
+- **Areas that draw time or a curve themselves** (user, 2027-01-01): the control derives from `Views/Controls/EditorCanvas` (colours of the scheme, font and sizes of the editor; no `new Typeface`, no fixed colour) and stands in a
+  `Border.editor-canvas`, which has the border, the round corners and the clip of the other areas. Its ruler and its column of names lie on `EffectSurfaceBrush`. Strong colour is for what is chosen and for the playhead (`CurveSelected`); a bar is quiet, with the same
+  border as the frame (`TextControlBorderBrush`; `EffectBorderBrush` is not seen on the dark schemes). Docked: margin 8,4. A time axis leaves `Room` at both ends, so that a key at time 0 is whole.
+  A Signal is a diamond in `GraphSignal`, a key of a curve is round in `CurveKey`.
 - **3D pictures drawn by the editor itself** (model, curve, point preview) project with `Views/Controls/EffectOrbit`, and with nothing of their own: effect space is left-handed, so a projection written by habit shows everything mirrored. They look along +Z (right is on the right, text can be read); only the picture of a model file starts at the front. What is near follows a drag.
 
 ## 5. Theme & Localization Compliance

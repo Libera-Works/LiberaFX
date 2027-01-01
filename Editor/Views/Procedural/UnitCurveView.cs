@@ -38,8 +38,7 @@ public sealed class UnitCurveView : StackPanel
     {
         Editor = new CurveKeysEditor(_model.Value.Curve, PictureNodeText.Get("Curve.In"), PictureNodeText.Get("Curve.Out"));
         Editor.Committed += _model.SetCurve;
-        var canvas = Editor.Children[0];
-        PictureNodeText.Describe(canvas, PictureNodeText.Get("Curve.Name"), PictureNodeText.Get("Curve.Help"));
+        PictureNodeText.Describe(Editor.Canvas, PictureNodeText.Get("Curve.Name"), PictureNodeText.Get("Curve.Help"));
         _curveHost.Content = Editor;
         _outsideLabel.Text = PictureNodeText.Get("Curve.Outside");
         PictureNodeText.Describe(_outside, PictureNodeText.Get("Curve.Outside"), PictureNodeText.Get("Curve.OutsideHelp"));

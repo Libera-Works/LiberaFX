@@ -4,24 +4,15 @@ using Avalonia.Input;
 using Avalonia.Media;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Views.Controls;
 
 namespace LiberaFx.Views.Gpu;
 
 /// <summary>
 /// Interactive inline curve editor control for <see cref="GpuCurveData"/> in the GPU node inspector.
 /// </summary>
-public sealed class GpuCurveCanvas : Control
+public sealed class GpuCurveCanvas : EditorCanvas
 {
-    private static readonly IBrush BgBrush = new SolidColorBrush(Color.Parse("#141821"));
-    private static readonly Pen BorderPen = new(new SolidColorBrush(Color.Parse("#2A3140")), 1);
-    private static readonly Pen GridPen = new(new SolidColorBrush(Color.Parse("#222836")), 1);
-    private static readonly Pen AxisPen = new(new SolidColorBrush(Color.Parse("#364154")), 1);
-    private static readonly Pen CurvePen = new(new SolidColorBrush(Color.Parse("#38BDF8")), 2);
-    private static readonly IBrush KeyFill = new SolidColorBrush(Color.Parse("#60A5FA"));
-    private static readonly IBrush SelectedKeyFill = new SolidColorBrush(Color.Parse("#F59E0B"));
-    private static readonly Pen KeyStroke = new(new SolidColorBrush(Color.Parse("#0F172A")), 1.5);
-    private static readonly Pen SelectedKeyStroke = new(Brushes.White, 1.5);
-
     private List<GpuCurveKey> _keys = [new(0, 0), new(1, 1)];
     private int _selectedIndex;
     private int _dragIndex = -1;
@@ -29,7 +20,6 @@ public sealed class GpuCurveCanvas : Control
     public GpuCurveCanvas()
     {
         Focusable = true;
-        ClipToBounds = true;
         Height = 160;
     }
 
@@ -117,18 +107,19 @@ public sealed class GpuCurveCanvas : Control
     public override void Render(DrawingContext context)
     {
         var rect = new Rect(Bounds.Size);
-        context.DrawRectangle(BgBrush, BorderPen, rect, 4, 4);
+        context.DrawRectangle(Ink("CurveBackground"), null, rect);
         if (Bounds.Width < 24 || Bounds.Height < 24) return;
 
         var b = GetBounds();
+        var (grid, axis) = (InkPen("CurveGrid"), InkPen("CurveAxis"));
         for (var i = 0; i <= 4; i++)
         {
             var frac = i * 0.25;
             var gx = b.Plot.X + frac * b.Plot.Width;
-            context.DrawLine(i is 0 or 4 ? AxisPen : GridPen, new Point(gx, b.Plot.Top), new Point(gx, b.Plot.Bottom));
+            context.DrawLine(i is 0 or 4 ? axis : grid, new Point(gx, b.Plot.Top), new Point(gx, b.Plot.Bottom));
             var gy = ToScreen(0, frac, b).Y;
             if (gy >= b.Plot.Top && gy <= b.Plot.Bottom)
-                context.DrawLine(i is 0 or 4 ? AxisPen : GridPen, new Point(b.Plot.Left, gy), new Point(b.Plot.Right, gy));
+                context.DrawLine(i is 0 or 4 ? axis : grid, new Point(b.Plot.Left, gy), new Point(b.Plot.Right, gy));
         }
 
         var curve = Curve;
@@ -144,13 +135,13 @@ public sealed class GpuCurveCanvas : Control
                 else ctx.LineTo(pt);
             }
         }
-        context.DrawGeometry(null, CurvePen, geo);
+        context.DrawGeometry(null, InkPen("CurveLine", 2), geo);
 
         for (var i = 0; i < _keys.Count; i++)
         {
             var pt = ToScreen(_keys[i].Time, _keys[i].Value, b);
             var selected = i == _selectedIndex;
-            context.DrawEllipse(selected ? SelectedKeyFill : KeyFill, selected ? SelectedKeyStroke : KeyStroke, pt, selected ? 5.5 : 4.5, selected ? 5.5 : 4.5);
+            context.DrawEllipse(Ink(selected ? "CurveSelected" : "CurveKey"), null, pt, selected ? 5.5 : 4.5, selected ? 5.5 : 4.5);
         }
     }
 

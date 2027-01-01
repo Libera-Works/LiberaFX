@@ -77,6 +77,15 @@
         <Setter Property="CornerRadius" Value="{DynamicResource EditorChromeCornerRadius}" />
         <Setter Property="Padding" Value="10" />
     </Style>
+    <!-- The frame of an area that draws time or a curve itself (EditorCanvas). It cuts the area off at its corners.
+         The border is that of the fields: EffectBorderBrush lies so close to the surface in the dark schemes that no frame is seen. -->
+    <Style Selector="Border.editor-canvas">
+        <Setter Property="Background" Value="{DynamicResource EffectCurveBackgroundBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource TextControlBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{DynamicResource EditorChromeCornerRadius}" />
+        <Setter Property="ClipToBounds" Value="True" />
+    </Style>
     <Style Selector="Border.editor-toolbar-group">
         <Setter Property="Background" Value="{DynamicResource EffectWindowBackgroundBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource EditorChromeDividerBrush}" />

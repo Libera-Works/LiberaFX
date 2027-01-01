@@ -10,10 +10,11 @@ using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Panels;
+using LiberaFx.Views.Controls;
 
 namespace LiberaFx.Views.Timeline;
 
-public sealed class FCurveCanvas : Control
+public sealed class FCurveCanvas : EditorCanvas
 {
     private CurveEditorViewModel? _model;
     private GraphNodeViewModel? _framedNode;
@@ -35,22 +36,7 @@ public sealed class FCurveCanvas : Control
     public FCurveCanvas()
     {
         Focusable = true;
-        ClipToBounds = true;
     }
-
-    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnAttachedToVisualTree(e);
-        ThemeSettingsService.EditorColorsChanged += OnEditorColorsChanged;
-    }
-
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        ThemeSettingsService.EditorColorsChanged -= OnEditorColorsChanged;
-        base.OnDetachedFromVisualTree(e);
-    }
-
-    private void OnEditorColorsChanged(object? sender, EventArgs e) => InvalidateVisual();
 
     protected override void OnDataContextChanged(EventArgs e)
     {
@@ -65,7 +51,7 @@ public sealed class FCurveCanvas : Control
     public override void Render(DrawingContext context)
     {
         base.Render(context);
-        context.DrawRectangle(ThemeSettingsService.EditorRenderBrush("CurveBackground"), null, new Rect(Bounds.Size));
+        context.DrawRectangle(Ink("CurveBackground"), null, new Rect(Bounds.Size));
         if (_model?.Node != _framedNode && Bounds.Width > 0 && Bounds.Height > 0)
         {
             _framedNode = _model?.Node;
@@ -82,7 +68,7 @@ public sealed class FCurveCanvas : Control
             DrawCurve(context, display.Curve, _model.RuntimeCurve(display.Node, display.Curve),
                 new Pen(brush, ReferenceEquals(display.Node, _model.Node) ? 2 : 1.5));
         }
-        var selected = ThemeSettingsService.EditorRenderBrush("CurveSelected");
+        var selected = Ink("CurveSelected");
         if (_model.Curve is { } curve && _model.VisibleCurves.Any(item => ReferenceEquals(item.Node, _model.Node)))
             DrawKeys(context, curve, selected);
         if (_model.PlayheadFrame is { } frame)
@@ -92,8 +78,8 @@ public sealed class FCurveCanvas : Control
             context.DrawLine(new Pen(selected, 1.5), new Point(x, 0), new Point(x, Bounds.Height));
         }
         if (_dragMode == DragMode.Select)
-            context.DrawRectangle(ThemeSettingsService.EditorRenderBrush("SelectionFill"),
-                new Pen(ThemeSettingsService.EditorRenderBrush("SelectionBorder")), SelectionRect(_pointerStart, _selectionEnd));
+            context.DrawRectangle(Ink("SelectionFill"),
+                new Pen(Ink("SelectionBorder")), SelectionRect(_pointerStart, _selectionEnd));
     }
 
     public void FrameAll()
@@ -136,9 +122,12 @@ public sealed class FCurveCanvas : Control
 
     private void DrawGrid(DrawingContext context)
     {
-        var grid = new Pen(ThemeSettingsService.EditorRenderBrush("CurveGrid"));
-        var axis = new Pen(ThemeSettingsService.EditorRenderBrush("CurveAxis"));
-        var label = ThemeSettingsService.EditorRenderBrush("CurveLabel");
+        var grid = new Pen(Ink("CurveGrid"));
+        var axis = new Pen(Ink("CurveAxis"));
+        var label = Ink("CurveLabel");
+        var ruler = Text("0", label, caption: true).Height + 4;
+        context.DrawRectangle(Ground("EffectSurfaceBrush"), null, new Rect(0, 0, Bounds.Width, ruler));
+        context.DrawLine(grid, new Point(0, ruler), new Point(Bounds.Width, ruler));
         var stepX = GridStep(_scaleX);
         var stepY = GridStep(_scaleY);
         var left = (0 - _origin.X) / _scaleX;
@@ -149,13 +138,13 @@ public sealed class FCurveCanvas : Control
         {
             var x = _origin.X + value * _scaleX;
             context.DrawLine(index == 0 ? axis : grid, new Point(x, 0), new Point(x, Bounds.Height));
-            DrawLabel(context, ScaleText.Of(value, stepX), new Point(x + 3, 2), label);
+            DrawCaption(context, ScaleText.Of(value, stepX), new Point(x + 3, 2));
         }
         foreach (var (index, value) in ScaleText.Lines(bottom, top, stepY))
         {
             var y = _origin.Y - value * _scaleY;
             context.DrawLine(index == 0 ? axis : grid, new Point(0, y), new Point(Bounds.Width, y));
-            DrawLabel(context, ScaleText.Of(value, stepY), new Point(3, y + 2), label);
+            if (y >= ruler) DrawCaption(context, ScaleText.Of(value, stepY), new Point(3, y + 2));
         }
     }
 
@@ -165,13 +154,6 @@ public sealed class FCurveCanvas : Control
         var magnitude = Math.Pow(10, Math.Floor(Math.Log10(raw)));
         var unit = raw / magnitude;
         return (unit <= 1 ? 1 : unit <= 2 ? 2 : unit <= 5 ? 5 : 10) * magnitude;
-    }
-
-    private static void DrawLabel(DrawingContext context, string number, Point point, IBrush label)
-    {
-        var text = new FormattedText(number,
-            CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface("Arial"), 10, label);
-        context.DrawText(text, point);
     }
 
     // #270: the line is the value the curve runs with (its table, when tables are on); keys stay where they were set.
@@ -218,8 +200,8 @@ public sealed class FCurveCanvas : Control
 
     private void DrawKeys(DrawingContext context, FCurveSnapshot curve, IBrush selected)
     {
-        var keyBrush = ThemeSettingsService.EditorRenderBrush("CurveKey");
-        var handlePen = new Pen(ThemeSettingsService.EditorRenderBrush("CurveHandle"));
+        var keyBrush = Ink("CurveKey");
+        var handlePen = new Pen(Ink("CurveHandle"));
         var keys = curve.Keys;
         for (var index = 0; index < keys.Count; index++)
         {

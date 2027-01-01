@@ -2,8 +2,10 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Media.Immutable;
 using LiberaFx.Models.Graph;
 using LiberaFx.ViewModels.Procedural;
+using LiberaFx.Views.Controls;
 
 namespace LiberaFx.Views.Procedural;
 
@@ -11,16 +13,9 @@ namespace LiberaFx.Views.Procedural;
 /// #467: the strips of a Distance to Lines node with their widths. A point is dragged to its place and holds to the points of other strips;
 /// a double click puts a point into a line, or beside the lines lets the selected strip go on; Delete or a right click removes one.
 /// </summary>
-public sealed class LineStripsCanvas : Control
+public sealed class LineStripsCanvas : EditorCanvas
 {
     private const double PointReach = 11, LineReach = 7, Largest = 320;
-    private static readonly IBrush Ground = new SolidColorBrush(Color.Parse("#141821")), Picture = new SolidColorBrush(Color.Parse("#1B2130"));
-    private static readonly Pen Edge = new(new SolidColorBrush(Color.Parse("#364154"))), Grid = new(new SolidColorBrush(Color.Parse("#222836")));
-    private static readonly IBrush Line = new SolidColorBrush(Color.Parse("#4438BDF8")), SelectedLine = new SolidColorBrush(Color.Parse("#8838BDF8"));
-    private static readonly Pen Middle = new(new SolidColorBrush(Color.Parse("#7738BDF8"))), SelectedMiddle = new(new SolidColorBrush(Color.Parse("#38BDF8")), 1.5);
-    private static readonly IBrush PointFill = new SolidColorBrush(Color.Parse("#60A5FA")), SelectedFill = new SolidColorBrush(Color.Parse("#F59E0B"));
-    private static readonly Pen PointStroke = new(new SolidColorBrush(Color.Parse("#0F172A")), 1.5), SelectedStroke = new(Brushes.White, 1.5);
-
     private readonly LineStripsViewModel _model;
     private Rect? _held; // the part of the plane that is shown stays while a point is dragged
     private bool _dragging;
@@ -29,7 +24,6 @@ public sealed class LineStripsCanvas : Control
     {
         _model = model;
         Focusable = true;
-        ClipToBounds = true;
         MinHeight = 120;
         AttachedToVisualTree += (_, _) => _model.Changed += InvalidateVisual;
         DetachedFromVisualTree += (_, _) => _model.Changed -= InvalidateVisual;
@@ -68,12 +62,13 @@ public sealed class LineStripsCanvas : Control
 
     public override void Render(DrawingContext context)
     {
-        context.DrawRectangle(Ground, Edge, new Rect(Bounds.Size), 4, 4);
-        context.DrawRectangle(Picture, Edge, new Rect(ToScreen(0, 0), ToScreen(1, 1)));
+        var grid = InkPen("CurveGrid");
+        context.DrawRectangle(Ink("CurveBackground"), null, new Rect(Bounds.Size));
+        context.DrawRectangle(Ground("EffectSurfaceBrush"), InkPen("CurveAxis"), new Rect(ToScreen(0, 0), ToScreen(1, 1)));
         for (var step = 1; step < 4; ++step)
         {
-            context.DrawLine(Grid, ToScreen(step * .25, 0), ToScreen(step * .25, 1));
-            context.DrawLine(Grid, ToScreen(0, step * .25), ToScreen(1, step * .25));
+            context.DrawLine(grid, ToScreen(step * .25, 0), ToScreen(step * .25, 1));
+            context.DrawLine(grid, ToScreen(0, step * .25), ToScreen(1, step * .25));
         }
         var strips = _model.Strips;
         for (var index = 0; index < strips.Length; ++index)
@@ -88,6 +83,8 @@ public sealed class LineStripsCanvas : Control
                 if (index != _model.Strip || point != _model.Point) Dot(context, strips[index].Points[point], false, index == _model.Strip ? 4.5 : 3);
         if (_model.SelectedPoint is { } chosen) Dot(context, chosen, true, 5.5);
     }
+
+    private static ImmutableSolidColorBrush Line(double opacity) => new(Ink("CurveLine").Color, opacity);
 
     private void Piece(DrawingContext context, PictureLinePoint from, PictureLinePoint to, bool selected)
     {
@@ -106,13 +103,13 @@ public sealed class LineStripsCanvas : Control
                 draw.LineTo(a - side * from.Width);
                 draw.EndFigure(true);
             }
-            context.DrawGeometry(selected ? SelectedLine : Line, null, body);
+            context.DrawGeometry(Line(selected ? .53 : .27), null, body);
         }
-        context.DrawLine(selected ? SelectedMiddle : Middle, a, b);
+        context.DrawLine(selected ? InkPen("CurveLine", 1.5) : new Pen(Line(.47)), a, b);
     }
 
     private void Dot(DrawingContext context, PictureLinePoint point, bool selected, double radius) =>
-        context.DrawEllipse(selected ? SelectedFill : PointFill, selected ? SelectedStroke : PointStroke, ToScreen(point.X, point.Y), radius, radius);
+        context.DrawEllipse(Ink(selected ? "CurveSelected" : "CurveKey"), null, ToScreen(point.X, point.Y), radius, radius);
 
     // The selected strip comes first: a branch begins at a point of another strip.
     private (int Strip, int Point)? PointAt(Point place, bool others = false)

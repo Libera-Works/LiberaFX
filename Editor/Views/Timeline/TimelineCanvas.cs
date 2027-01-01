@@ -8,15 +8,15 @@ using Avalonia.Media.Immutable;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Panels;
+using LiberaFx.Views.Controls;
 
 namespace LiberaFx.Views.Timeline;
 
-public sealed class TimelineCanvas : Control
+public sealed class TimelineCanvas : EditorCanvas
 {
     private const double Header = 28;
-    private const double NameWidth = 160;
-    public static readonly StyledProperty<IBrush?> HeaderBackgroundProperty =
-        AvaloniaProperty.Register<TimelineCanvas, IBrush?>(nameof(HeaderBackground));
+    internal const double NameWidth = 190; // as the column of names of the F-Curve
+    internal const double Room = 8; // free at both ends, so that a key at the first or last time is whole
     private TimelineViewModel? _model;
     private double _start;
     private double _end = 120;
@@ -31,26 +31,8 @@ public sealed class TimelineCanvas : Control
     private Guid _revision;
     private Guid? _dragKey;
 
-    static TimelineCanvas() => AffectsRender<TimelineCanvas>(HeaderBackgroundProperty);
+    public TimelineCanvas() => Focusable = true;
 
-    public IBrush? HeaderBackground
-    {
-        get => GetValue(HeaderBackgroundProperty);
-        set => SetValue(HeaderBackgroundProperty, value);
-    }
-
-    public TimelineCanvas() { ClipToBounds = true; Focusable = true; }
-    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnAttachedToVisualTree(e);
-        ThemeSettingsService.EditorColorsChanged += ColorsChanged;
-    }
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        ThemeSettingsService.EditorColorsChanged -= ColorsChanged;
-        base.OnDetachedFromVisualTree(e);
-    }
-    private void ColorsChanged(object? sender, EventArgs e) => InvalidateVisual();
     protected override void OnDataContextChanged(EventArgs e)
     {
         if (_model is not null) { _model.PropertyChanged -= Changed; _model.Playback.PropertyChanged -= Changed; }
@@ -60,11 +42,11 @@ public sealed class TimelineCanvas : Control
         base.OnDataContextChanged(e);
     }
     private void Changed(object? sender, PropertyChangedEventArgs e) => InvalidateVisual();
-    private double Scale => Math.Max(1, Bounds.Width - NameWidth) / Math.Max(1, _end - _start);
-    private double X(double displayTime) => NameWidth + (displayTime - _start) * Scale;
+    private double Scale => Math.Max(1, Bounds.Width - NameWidth - 2 * Room) / Math.Max(1, _end - _start);
+    private double X(double displayTime) => NameWidth + Room + (displayTime - _start) * Scale;
     private double DisplayTime(double timeSeconds) => _model?.Playback.DisplayUnits(timeSeconds) ?? timeSeconds;
     private double TimeSeconds(double displayTime) => _model?.Playback.TimeSecondsFromDisplay(displayTime) ?? displayTime;
-    private double DisplayPosition(double x) => _start + (x - NameWidth) / Scale;
+    private double DisplayPosition(double x) => _start + (x - NameWidth - Room) / Scale;
     private double SnapDisplayTime(double displayTime) =>
         _model?.Playback.ShowSeconds == true ? displayTime : Math.Round(displayTime);
 
@@ -91,38 +73,35 @@ public sealed class TimelineCanvas : Control
     public override void Render(DrawingContext context)
     {
         base.Render(context);
-        var background = ThemeSettingsService.EditorRenderBrush("CurveBackground");
-        var surface = HeaderBackground is ISolidColorBrush solid
-            ? new ImmutableSolidColorBrush(solid.Color, solid.Opacity) : HeaderBackground ?? background;
-        context.DrawRectangle(background, null, new Rect(Bounds.Size));
+        var surface = Ground("EffectSurfaceBrush");
+        context.DrawRectangle(Ink("CurveBackground"), null, new Rect(Bounds.Size));
         context.DrawRectangle(surface, null, new Rect(0, 0, Math.Min(NameWidth, Bounds.Width), Bounds.Height));
         context.DrawRectangle(surface, null, new Rect(0, 0, Bounds.Width, Math.Min(Header, Bounds.Height)));
         if (_model is null) return;
-        var grid = new Pen(ThemeSettingsService.EditorRenderBrush("CurveGrid"));
-        var label = ThemeSettingsService.EditorRenderBrush("CurveLabel");
-        var line = ThemeSettingsService.EditorRenderBrush("CurveLine");
-        var selected = ThemeSettingsService.EditorRenderBrush("CurveSelected");
-        var handle = ThemeSettingsService.EditorRenderBrush("CurveHandle");
+        var grid = InkPen("CurveGrid");
+        var selected = Ink("CurveSelected");
         context.DrawLine(grid, new(NameWidth, 0), new(NameWidth, Bounds.Height));
         context.DrawLine(grid, new(0, Header), new(Bounds.Width, Header));
         var rawStep = 75 / Scale;
         var magnitude = Math.Pow(10, Math.Floor(Math.Log10(rawStep)));
         var step = Math.Ceiling(rawStep / magnitude) * magnitude;
-        foreach (var (_, frame) in ScaleText.Lines(_start, _end, step))
+        foreach (var (_, frame) in ScaleText.Lines(DisplayPosition(NameWidth), DisplayPosition(Bounds.Width), step))
         {
             context.DrawLine(grid, new(X(frame), 0), new(X(frame), Bounds.Height));
-            DrawText(context, ScaleText.Of(frame, step), new(X(frame) + 3, 5), label);
+            var number = Text(ScaleText.Of(frame, step), Ink("CurveLabel"), caption: true);
+            if (X(frame) >= NameWidth && X(frame) + 3 + number.Width <= Bounds.Width) context.DrawText(number, new(X(frame) + 3, 5));
         }
         for (var index = 0; index < _model.Tracks.Count; index++)
         {
             var track = _model.Tracks[index];
             var y = Header + index * 32;
             if (track == _model.SelectedTrack)
-                context.DrawRectangle(new ImmutableSolidColorBrush(Colors.White, 0.04), null,
+                context.DrawRectangle(Ink("SelectionFill"), null,
                     new Rect(0, y, Bounds.Width, 31));
             context.DrawLine(grid, new(0, y + 31), new(Bounds.Width, y + 31));
-            using (context.PushClip(new Rect(4, y, NameWidth - 8, 31)))
-                DrawText(context, track.Name, new(6, y + 8), label);
+            var name = Text(track.Name, Ink("CurveLabel"));
+            (name.MaxTextWidth, name.MaxLineCount, name.Trimming) = (NameWidth - 16, 1, TextTrimming.CharacterEllipsis);
+            context.DrawText(name, new(8, y + (31 - name.Height) / 2));
             if (track.IsSignal)
             {
                 using var clip = context.PushClip(new Rect(NameWidth, Header,
@@ -141,8 +120,9 @@ public sealed class TimelineCanvas : Control
                         geometry.LineTo(center + new Vector(-6, 0));
                         geometry.EndFigure(true);
                     }
-                    context.DrawGeometry(key.Id == _model.SelectedSignalKey?.Id && track == _model.SelectedTrack
-                        ? selected : line, null, shape);
+                    // In some schemes a Signal and what is chosen have one colour: the outline tells them apart.
+                    var chosen = key.Id == _model.SelectedSignalKey?.Id && track == _model.SelectedTrack;
+                    context.DrawGeometry(chosen ? selected : Ink("GraphSignal"), chosen ? InkPen("CurveKey", 1.5) : null, shape);
                 }
                 continue;
             }
@@ -152,7 +132,7 @@ public sealed class TimelineCanvas : Control
                 (ReferenceEquals(track, _drag) && _stretching ? _previewDelta : 0);
             using (context.PushClip(new Rect(NameWidth, Header, Math.Max(0, Bounds.Width - NameWidth), Math.Max(0, Bounds.Height - Header))))
             {
-                context.DrawRectangle(line, new Pen(track == _model.SelectedTrack ? selected : handle),
+                context.DrawRectangle(surface, track == _model.SelectedTrack ? new Pen(selected) : new Pen(Ground("TextControlBorderBrush")),
                     new Rect(X(start), y + 5, Math.Max(6, (end - start) * Scale), 21), 3, 3);
                 if (track.Node.Curve is { Keys.Count: > 0 } curve)
                 {
@@ -165,16 +145,7 @@ public sealed class TimelineCanvas : Control
                     {
                         var keyDisplay = trackStartDisplay + (DisplayTime(key.TimeSeconds) - trackStartDisplay) * stretchScale + offset;
                         var center = new Point(X(keyDisplay), y + 15.5);
-                        var diamond = new StreamGeometry();
-                        using (var g = diamond.Open())
-                        {
-                            g.BeginFigure(center + new Vector(0, -4), true);
-                            g.LineTo(center + new Vector(4, 0));
-                            g.LineTo(center + new Vector(0, 4));
-                            g.LineTo(center + new Vector(-4, 0));
-                            g.EndFigure(true);
-                        }
-                        context.DrawGeometry(handle, null, diamond);
+                        context.DrawEllipse(Ink("CurveKey"), null, center, 3.5, 3.5); // round as in the F-Curve: a diamond is a Signal
                     }
                 }
             }
@@ -194,10 +165,6 @@ public sealed class TimelineCanvas : Control
             context.DrawGeometry(selected, null, marker);
         }
     }
-
-    private static void DrawText(DrawingContext context, string value, Point point, IBrush brush) =>
-        context.DrawText(new FormattedText(value, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
-            new Typeface("Arial"), 11, brush), point);
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {

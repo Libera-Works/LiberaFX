@@ -47,7 +47,7 @@ public sealed class TimelineViewModel : Tool
             else RejectNumber();
         }
     }
-    public double CanvasHeight => Math.Max(150, 28 + Tracks.Count * 32);
+    public double CanvasHeight => 28 + Tracks.Count * 32;
     public string Status => LocalizationService.Shared.Get(_statusKey ?? "Timeline.Hint");
     public Guid Revision => _graph.History.CurrentNodeId;
 

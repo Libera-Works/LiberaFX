@@ -87,7 +87,7 @@ public sealed class PointSetViewerWindow : Window
         }
         bar.Children.Add(_summary);
         var body = new Grid { ColumnDefinitions = new ColumnDefinitions("2*,6,3*") };
-        body.Children.Add(new Border { Background = new SolidColorBrush(Color.FromRgb(16, 18, 24)), Child = IsCurve ? _curveView : _viewport });
+        body.Children.Add(new Border { Classes = { "editor-canvas" }, Background = new SolidColorBrush(Color.FromRgb(16, 18, 24)), Child = IsCurve ? _curveView : _viewport });
         var splitter = new GridSplitter { ResizeDirection = GridResizeDirection.Columns };
         Grid.SetColumn(splitter, 1);
         body.Children.Add(splitter);

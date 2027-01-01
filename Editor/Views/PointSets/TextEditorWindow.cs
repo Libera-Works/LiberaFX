@@ -63,7 +63,7 @@ internal sealed class TextEditorWindow : Window
         Grid.SetColumn(_weight, 1);
         weight.Children.Add(_weight);
         var left = Rows("*,Auto,Auto", _font, weight, fold);
-        var right = Rows("Auto,Auto,*,Auto,Auto", new TextBlock { Text = _text.Get("Text.Text") }, _words, _preview, _problem,
+        var right = Rows("Auto,Auto,*,Auto,Auto", new TextBlock { Text = _text.Get("Text.Text") }, _words, new Border { Classes = { "editor-canvas" }, Child = _preview }, _problem,
             new ScrollViewer { Content = _about, MaxHeight = 130 });
 
         _ok.Content = _text.Get("Panels.Ok");

@@ -6,11 +6,12 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using LiberaFx.ViewModels.Panels;
+using LiberaFx.Views.Controls;
 
 namespace LiberaFx.Views.Timeline;
 
 /// <summary>Horizontal color gradient bar aligned with the F-Curve time axis for RGBA color curves.</summary>
-public sealed class CurveColorBar : Control
+public sealed class CurveColorBar : EditorCanvas
 {
     private CurveEditorViewModel? _model;
     private double _originX = 50;
@@ -18,7 +19,6 @@ public sealed class CurveColorBar : Control
 
     public CurveColorBar()
     {
-        ClipToBounds = true;
         Cursor = new Cursor(StandardCursorType.Hand);
     }
 
@@ -50,7 +50,7 @@ public sealed class CurveColorBar : Control
         if (_model is not { IsColorBarVisible: true } || Bounds.Width <= 0 || Bounds.Height <= 0) return;
 
         var rect = new Rect(0, 0, Bounds.Width, Bounds.Height);
-        var borderPen = new Pen(new ImmutableSolidColorBrush(Color.FromRgb(80, 86, 104)), 1);
+        var borderPen = InkPen("CurveGrid");
         const double step = 3;
 
         if (_model.SelectedColorBarMode == ColorBarDisplayMode.SplitRgbAlpha)
@@ -116,11 +116,11 @@ public sealed class CurveColorBar : Control
             var px = _originX + DisplayTime(playback.TimeSeconds) * _scaleX;
             if (px >= 0 && px <= Bounds.Width)
             {
-                context.DrawLine(new Pen(Brushes.Orange, 1.5), new Point(px, 0), new Point(px, Bounds.Height));
+                context.DrawLine(InkPen("CurveSelected", 1.5), new Point(px, 0), new Point(px, Bounds.Height));
             }
         }
 
-        context.DrawRectangle(null, borderPen, rect);
+        context.DrawLine(borderPen, default, new Point(Bounds.Width, 0));
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)

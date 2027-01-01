@@ -496,8 +496,7 @@
                     </Border>
                 </viewsControls:LazyPart>
                 <viewsControls:LazyPart Grid.Row="5" When="{Binding HasEaseCurve}">
-                    <Border Margin="8,0,8,8" Height="76" CornerRadius="3" ClipToBounds="True"
-                            BorderThickness="1" BorderBrush="{DynamicResource EffectBorderBrush}"
+                    <Border Classes="editor-canvas" Margin="8,0,8,8" Height="76"
                             ToolTip.Tip="{DynamicResource Text.ScalarMath.EaseCurve}">
                         <viewsGraph:EaseCurveView AutomationProperties.Name="{DynamicResource Text.ScalarMath.EaseCurve}" />
                     </Border>

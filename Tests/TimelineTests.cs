@@ -1,8 +1,11 @@
 using System.Buffers.Binary;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Tests;
@@ -115,8 +118,43 @@ internal static class TimelineTests
             Dispatcher.UIThread.RunJobs();
             if (view.FindControl<TimelineCanvas>("Canvas")!.Bounds.Width <= 0)
                 throw new InvalidOperationException("The Timeline workspace did not create its editable canvas.");
+            VerifyFrameKeepsTimes(window, view, timeline);
         }
         finally { window.Close(); }
+    }
+
+    // The area of time stands in its frame with a free edge, and a press still sets the time under the pointer: what the frame takes, the scale does not.
+    private static void VerifyFrameKeepsTimes(Window window, TimelineView view, TimelineViewModel timeline)
+    {
+        var canvas = view.FindControl<TimelineCanvas>("Canvas")!;
+        var frame = canvas.GetVisualAncestors().OfType<Border>().First(border => border.Classes.Contains("editor-canvas"));
+        var (place, shown) = (frame.TranslatePoint(default, view)!.Value, canvas.TranslatePoint(default, frame)!.Value);
+        if (place.X <= 0 || shown.X <= 0 || !frame.ClipToBounds || frame.Bounds.Right >= view.Bounds.Width)
+            throw new InvalidOperationException($"The area of time has no frame with a free edge: {place}, {shown}.");
+        canvas.FrameAll();
+        timeline.Playback.ShowSeconds = true;
+        canvas.FrameAll();
+        const double names = TimelineCanvas.NameWidth + TimelineCanvas.Room;
+        var (from, to) = (Math.Min(timeline.Playback.RangeStartSeconds, timeline.Tracks.Min(track => track.Start)),
+            Math.Max(timeline.Playback.RangeEndSeconds, timeline.Tracks.Max(track => track.Start + track.Duration)));
+        using var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
+        foreach (var part in new[] { 0.0, .25, .5, 1 })
+        {
+            var at = canvas.TranslatePoint(new Point(names + part * (canvas.Bounds.Width - names - TimelineCanvas.Room), 10), window)!.Value;
+            canvas.RaiseEvent(new PointerPressedEventArgs(canvas, pointer, window, at, 0, new(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed), KeyModifiers.None));
+            canvas.RaiseEvent(new PointerReleasedEventArgs(canvas, pointer, window, at, 1, new(RawInputModifiers.None, PointerUpdateKind.LeftButtonReleased), KeyModifiers.None, MouseButton.Left));
+            var expected = from + part * (to - from);
+            if (Math.Abs(timeline.Playback.TimeSeconds - expected) > 1e-6)
+                throw new InvalidOperationException($"A press at {part:P0} of the time area set {timeline.Playback.TimeSeconds} s, not {expected} s.");
+        }
+        timeline.Playback.ShowSeconds = false;
+        // As high as its rows, and nothing more: then there is nothing to scroll.
+        var scroll = canvas.GetVisualAncestors().OfType<ScrollViewer>().First();
+        window.Height += 28 + 32 * timeline.Tracks.Count + 2 - scroll.Viewport.Height;
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        if (scroll.Extent.Height > scroll.Viewport.Height + .01)
+            throw new InvalidOperationException($"The rows fit, but the area of time scrolls: {scroll.Extent.Height} in {scroll.Viewport.Height}.");
     }
 
     private static void VerifyCurveCompilation(GraphWorkspaceViewModel graph)

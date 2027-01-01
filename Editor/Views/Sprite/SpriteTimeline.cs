@@ -7,10 +7,11 @@ using Avalonia.VisualTree;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Panels;
+using LiberaFx.Views.Controls;
 
 namespace LiberaFx.Views.Sprite;
 
-public sealed class SpriteTimeline : Control
+public sealed class SpriteTimeline : EditorCanvas
 {
     private SpriteEditorViewModel? Model => DataContext as SpriteEditorViewModel;
     private double _scale = 80, _pressX, _initialDuration, _pointerX;
@@ -25,7 +26,6 @@ public sealed class SpriteTimeline : Control
     {
         Height = 136;
         Focusable = true;
-        ClipToBounds = true;
         LanguageTexts.Follow(this, () =>
         {
             Avalonia.Automation.AutomationProperties.SetName(this, LocalizationService.Shared.Get("Sprite.Timeline"));
@@ -70,15 +70,17 @@ public sealed class SpriteTimeline : Control
         return model.Frames.Count - 1;
     }
 
-    private IBrush Brush(string key) => this.FindResource(key) as IBrush ?? Brushes.Transparent;
-
     public override void Render(DrawingContext context)
     {
         base.Render(context);
-        var foreground = Brush("EffectForegroundBrush");
-        var muted = Brush("EffectMutedForegroundBrush");
-        var border = Brush("EffectBorderBrush");
-        context.DrawRectangle(Brush("EffectWindowBackgroundBrush"), null, new Rect(Bounds.Size));
+        var foreground = Ground("EffectForegroundBrush");
+        var muted = Ground("EffectMutedForegroundBrush");
+        var border = Ground("EffectBorderBrush");
+        var surface = Ground("EffectSurfaceBrush");
+        var grid = InkPen("CurveGrid");
+        context.DrawRectangle(Ink("CurveBackground"), null, new Rect(Bounds.Size));
+        context.DrawRectangle(surface, null, new Rect(0, 0, Bounds.Width, 24));
+        context.DrawLine(grid, new Point(0, 24), new Point(Bounds.Width, 24));
         if (Model is not { } model) return;
         var scroll = this.FindAncestorOfType<ScrollViewer>();
         var visibleLeft = scroll?.Offset.X ?? 0;
@@ -98,7 +100,7 @@ public sealed class SpriteTimeline : Control
             {
                 var cell = model.Cells.FirstOrDefault(item => item.Id == frame.CellId);
                 var selected = ReferenceEquals(part, model.SelectedPart) && frame.Id == model.SelectedSequenceFrame?.Id;
-                context.DrawRectangle(Brush("EffectSurfaceBrush"),
+                context.DrawRectangle(Ground("EffectSurfaceBrush"),
                     new Pen(selected ? foreground : border, selected ? 2 : 1), rect);
                 using (context.PushClip(rect.Deflate(3)))
                 {
@@ -133,8 +135,8 @@ public sealed class SpriteTimeline : Control
                 context.DrawLine(new Pen(foreground, 2), new Point(keyX + 4, y + 8), new Point(keyX, y + 13));
                 context.DrawLine(new Pen(foreground, 2), new Point(keyX, y + 13), new Point(keyX - 4, y + 8));
             }
-            context.DrawRectangle(Brush("EffectWindowBackgroundBrush"), null,
-                new Rect(visibleLeft, y, HeaderWidth - 4, 100));
+            context.DrawRectangle(surface, null, new Rect(visibleLeft, y, HeaderWidth - 4, 100));
+            context.DrawLine(grid, new Point(visibleLeft + HeaderWidth - 4, 0), new Point(visibleLeft + HeaderWidth - 4, Bounds.Height));
             using (context.PushClip(new Rect(visibleLeft + 4, y, HeaderWidth - 12, 100)))
             {
                 Text(context, part.Name, new Point(visibleLeft + 8, y + 22),
@@ -144,14 +146,12 @@ public sealed class SpriteTimeline : Control
             }
         }
         var playhead = HeaderWidth + model.Playhead * TimeScale;
-        context.DrawLine(new Pen(foreground, 2), new Point(playhead, 20), new Point(playhead, Height));
+        context.DrawLine(InkPen("CurveSelected", 2), new Point(playhead, 0), new Point(playhead, Height));
         if (_dragIndex >= 0 && !_resize && _moved)
             context.DrawLine(new Pen(foreground, 3), new Point(_pointerX, 26), new Point(_pointerX, 126));
     }
 
-    private static void Text(DrawingContext context, string value, Point point, IBrush brush) =>
-        context.DrawText(new FormattedText(value, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
-            Typeface.Default, 12, brush), point);
+    private void Text(DrawingContext context, string value, Point point, IBrush brush) => context.DrawText(Text(value, brush, caption: true), point);
 
     private void Pressed(object? sender, PointerPressedEventArgs e)
     {

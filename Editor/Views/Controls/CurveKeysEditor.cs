@@ -26,7 +26,7 @@ public sealed class CurveKeysEditor : StackPanel
     {
         Spacing = 4;
         _canvas = new GpuCurveCanvas { Curve = curve };
-        Children.Add(_canvas);
+        Children.Add(new Border { Classes = { "editor-canvas" }, Child = _canvas });
         AutomationProperties.SetName(_time, timeLabel);
         AutomationProperties.SetName(_value, valueLabel);
         Procedural.PictureNodeText.Follow(this, ShowModes);
@@ -54,6 +54,8 @@ public sealed class CurveKeysEditor : StackPanel
         Ready("0→1→0", new(0, 0), new(.5, 1), new(1, 0));
         Children.Add(ready);
     }
+
+    internal GpuCurveCanvas Canvas => _canvas;
 
     /// <summary>The curve from outside, for example after undo.</summary>
     public GpuCurveData Curve

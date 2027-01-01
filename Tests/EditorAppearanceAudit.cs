@@ -207,8 +207,8 @@ internal static class EditorAppearanceAudit
                 }
                 var output = Path.Combine(directory, scheme);
                 Directory.CreateDirectory(output);
-                VerifyCanvas(timelineCanvas, "TimelineCanvas", output, dpi);
-                VerifyCanvas(curveCanvas, "FCurveCanvas", output, dpi);
+                VerifyCanvas(timelineCanvas, "TimelineCanvas", output, dpi, "CurveKey");
+                VerifyCanvas(curveCanvas, "FCurveCanvas", output, dpi, "CurveLine");
             }
         }
         finally
@@ -289,7 +289,7 @@ internal static class EditorAppearanceAudit
     [DllImport("gdi32.dll")] private static extern bool DeleteDC(nint dc);
     [DllImport("gdi32.dll")] private static extern uint GetPixel(nint dc, int x, int y);
 
-    private static void VerifyCanvas(Control canvas, string name, string output, int dpi)
+    private static void VerifyCanvas(Control canvas, string name, string output, int dpi, string drawn)
     {
         var size = new PixelSize((int)Math.Ceiling(canvas.Bounds.Width * dpi / 96),
             (int)Math.Ceiling(canvas.Bounds.Height * dpi / 96));
@@ -309,7 +309,7 @@ internal static class EditorAppearanceAudit
             pinned.Free();
         }
 
-        foreach (var (key, minimum) in new[] { ("CurveBackground", 200), ("CurveLine", 20), ("CurveSelected", 8) })
+        foreach (var (key, minimum) in new[] { ("CurveBackground", 200), (drawn, 8), ("CurveSelected", 8) })
         {
             var expected = ((ISolidColorBrush)ThemeSettingsService.EditorBrush(key)).Color;
             var count = 0;

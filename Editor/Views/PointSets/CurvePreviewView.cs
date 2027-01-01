@@ -11,7 +11,7 @@ namespace LiberaFx.Views.PointSets;
 // normal ticks along it, and the frame at selected knots in Curve Matrix colours (X normal red, Y binormal green,
 // Z tangent blue). Drag empty
 // space to orbit, the wheel to zoom; drag a knot or a handle to move it in the view plane; click to select.
-public sealed class CurvePreviewView : Control
+public sealed class CurvePreviewView : Controls.EditorCanvas
 {
     // What a press grabbed: a knot's position (offset 0) or one of its handles (3 arrive, 6 leave).
     public readonly record struct Grab(int Knot, int Offset);
@@ -25,7 +25,7 @@ public sealed class CurvePreviewView : Control
     private bool _frozen;
     private IReadOnlySet<int> _knots = new HashSet<int>(), _segments = new HashSet<int>();
 
-    public CurvePreviewView() { ClipToBounds = true; Cursor = new Cursor(StandardCursorType.SizeAll); }
+    public CurvePreviewView() => Cursor = new Cursor(StandardCursorType.SizeAll);
 
     // A click (no drag): the knot (or handle's knot) and the segment under the cursor, or -1.
     public event Action<int, int>? Picked;
@@ -141,9 +141,7 @@ public sealed class CurvePreviewView : Control
             }
             context.DrawEllipse(highlighted ? accent : dot, new Pen(Brushes.Black, 1), P(x, y, z), highlighted ? 5.5 : 4, highlighted ? 5.5 : 4);
         }
-        var font = new Typeface("Arial");
-        context.DrawText(new FormattedText("Y ↑", System.Globalization.CultureInfo.InvariantCulture,
-            FlowDirection.LeftToRight, font, 11, Brushes.LightGreen), new Point(6, 6));
+        context.DrawText(Text("Y ↑", Brushes.LightGreen, caption: true), new Point(6, 6));
     }
 
     // The knot or handle nearest to a screen point (within 9 pixels); handles only on Bezier curves.

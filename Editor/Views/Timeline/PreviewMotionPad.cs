@@ -7,6 +7,7 @@ using Avalonia.Media.Immutable;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Settings;
+using LiberaFx.Views.Controls;
 
 namespace LiberaFx.Views.Timeline;
 
@@ -15,7 +16,7 @@ namespace LiberaFx.Views.Timeline;
 /// like moving an actor with a manipulator in an engine viewport. It also shows a Path's points and the owner's
 /// current place. Dragging calls <see cref="EditorPlayback.DragTo"/> (live, not a document edit).
 /// </summary>
-public sealed class PreviewMotionPad : Control
+public sealed class PreviewMotionPad : EditorCanvas
 {
     public static readonly StyledProperty<double> ExtentProperty =
         AvaloniaProperty.Register<PreviewMotionPad, double>(nameof(Extent), 5);
@@ -127,12 +128,12 @@ public sealed class PreviewMotionPad : Control
     {
         var size = Math.Min(Bounds.Width, Bounds.Height);
         if (size <= 0) return;
-        var background = ThemeSettingsService.EditorRenderBrush("CurveBackground");
-        var grid = new Pen(ThemeSettingsService.EditorRenderBrush("CurveGrid"));
-        var line = ThemeSettingsService.EditorRenderBrush("CurveLine");
-        var selected = ThemeSettingsService.EditorRenderBrush("CurveSelected");
-        var handle = ThemeSettingsService.EditorRenderBrush("CurveHandle");
-        context.DrawRectangle(background, grid, new Rect(0, 0, size, size));
+        var background = Ink("CurveBackground");
+        var grid = new Pen(Ink("CurveGrid"));
+        var line = Ink("CurveLine");
+        var selected = Ink("CurveSelected");
+        var handle = Ink("CurveHandle");
+        context.DrawRectangle(background, null, new Rect(0, 0, size, size));
         var extent = SafeExtent;
         var step = GridStep(extent);
         for (var value = -Math.Floor(extent / step) * step; value <= extent; value += step)

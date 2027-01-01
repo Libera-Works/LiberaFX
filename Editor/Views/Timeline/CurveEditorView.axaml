@@ -92,61 +92,63 @@
                 </StackPanel>
             </ScrollViewer>
         </Border>
-        <Grid Grid.Row="2" ColumnDefinitions="190,*">
-            <Border Background="{DynamicResource EffectSurfaceBrush}"
-                    BorderBrush="{DynamicResource EditorChromeDividerBrush}"
-                    BorderThickness="0,0,1,0" Padding="6">
-                <Grid RowDefinitions="Auto,*" RowSpacing="4">
-                    <TextBox PlaceholderText="{DynamicResource Text.Panels.SearchCurves}" Text="{Binding ChannelSearch, Mode=TwoWay}" />
-                    <ScrollViewer Grid.Row="1">
-                        <ItemsControl ItemsSource="{Binding FilteredChannelGroups}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate DataType="vmPanels:CurveChannelGroupViewModel">
-                                    <Expander IsExpanded="True" Margin="0,2" Padding="2"
-                                              Background="Transparent" BorderThickness="0">
-                                        <Expander.Header>
-                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
-                                                       FontSize="{DynamicResource EditorCaptionFontSize}"
-                                                       Foreground="{DynamicResource EffectForegroundBrush}" />
-                                        </Expander.Header>
-                                        <ItemsControl ItemsSource="{Binding Channels}" Margin="6,2,0,0">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate DataType="vmPanels:CurveChannelViewModel">
-                                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="4" Margin="0,1">
-                                                        <CheckBox IsChecked="{Binding IsVisible}"
-                                                                  MinHeight="22" Padding="0"
-                                                                  ToolTip.Tip="{DynamicResource Text.Panels.ShowHideCurve}"
-                                                                  AutomationProperties.Name="{DynamicResource Text.Panels.ShowHideCurve}" />
-                                                        <Button Grid.Column="1" Classes="editor-tool"
-                                                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                                                                Tag="{Binding}" Click="OnChannelClick" Padding="6,2"
-                                                                AutomationProperties.Name="{Binding Label}">
-                                                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                                                <Border Width="3" Height="14" CornerRadius="1.5"
-                                                                        Background="{Binding Brush}" VerticalAlignment="Center" />
-                                                                <TextBlock Text="{Binding Label}" VerticalAlignment="Center"
-                                                                           FontSize="{DynamicResource EditorCaptionFontSize}"
-                                                                           Foreground="{DynamicResource EffectForegroundBrush}" />
-                                                            </StackPanel>
-                                                        </Button>
-                                                    </Grid>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </Expander>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </ScrollViewer>
+        <Border Grid.Row="2" Classes="editor-canvas" Margin="8,4">
+            <Grid ColumnDefinitions="190,*">
+                <Border Background="{DynamicResource EffectSurfaceBrush}"
+                        BorderBrush="{DynamicResource EditorChromeDividerBrush}"
+                        BorderThickness="0,0,1,0" Padding="6,2">
+                    <Grid RowDefinitions="Auto,*" RowSpacing="2">
+                        <TextBox PlaceholderText="{DynamicResource Text.Panels.SearchCurves}" Text="{Binding ChannelSearch, Mode=TwoWay}" />
+                        <ScrollViewer Grid.Row="1">
+                            <ItemsControl ItemsSource="{Binding FilteredChannelGroups}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="vmPanels:CurveChannelGroupViewModel">
+                                        <Expander IsExpanded="True" Margin="0,2" Padding="2"
+                                                  Background="Transparent" BorderThickness="0">
+                                            <Expander.Header>
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
+                                                           FontSize="{DynamicResource EditorCaptionFontSize}"
+                                                           Foreground="{DynamicResource EffectForegroundBrush}" />
+                                            </Expander.Header>
+                                            <ItemsControl ItemsSource="{Binding Channels}" Margin="6,2,0,0">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate DataType="vmPanels:CurveChannelViewModel">
+                                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="4" Margin="0,1">
+                                                            <CheckBox IsChecked="{Binding IsVisible}"
+                                                                      MinHeight="22" Padding="0"
+                                                                      ToolTip.Tip="{DynamicResource Text.Panels.ShowHideCurve}"
+                                                                      AutomationProperties.Name="{DynamicResource Text.Panels.ShowHideCurve}" />
+                                                            <Button Grid.Column="1" Classes="editor-tool"
+                                                                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                                                    Tag="{Binding}" Click="OnChannelClick" Padding="6,2"
+                                                                    AutomationProperties.Name="{Binding Label}">
+                                                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                                                    <Border Width="3" Height="14" CornerRadius="1.5"
+                                                                            Background="{Binding Brush}" VerticalAlignment="Center" />
+                                                                    <TextBlock Text="{Binding Label}" VerticalAlignment="Center"
+                                                                               FontSize="{DynamicResource EditorCaptionFontSize}"
+                                                                               Foreground="{DynamicResource EffectForegroundBrush}" />
+                                                                </StackPanel>
+                                                            </Button>
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </Expander>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Grid>
+                </Border>
+                <Grid Grid.Column="1" RowDefinitions="*,Auto" ClipToBounds="True">
+                    <viewsTimeline:FCurveCanvas x:Name="CurveCanvas" ClipToBounds="True" />
+                    <viewsTimeline:CurveColorBar Grid.Row="1" x:Name="ColorBar"
+                                                 Height="{Binding ColorBarHeight}"
+                                                 IsVisible="{Binding IsColorBarVisible}" />
                 </Grid>
-            </Border>
-            <Grid Grid.Column="1" RowDefinitions="*,Auto" ClipToBounds="True">
-                <viewsTimeline:FCurveCanvas x:Name="CurveCanvas" ClipToBounds="True" />
-                <viewsTimeline:CurveColorBar Grid.Row="1" x:Name="ColorBar"
-                                             Height="{Binding ColorBarHeight}"
-                                             IsVisible="{Binding IsColorBarVisible}" />
             </Grid>
-        </Grid>
+        </Border>
         <Border Grid.Row="3" Classes="editor-bar" BorderThickness="0,1,0,0">
             <TextBlock Classes="editor-label" Text="{Binding Status}" TextTrimming="CharacterEllipsis" />
         </Border>

@@ -1,17 +1,16 @@
 using System.ComponentModel;
 using System.Text.Json;
 using Avalonia;
-using Avalonia.Controls;
 using Avalonia.Media;
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
+using LiberaFx.Views.Controls;
 
 namespace LiberaFx.Views.Graph;
 
 /// <summary>#448: the curve of an Ease card: time to the right, the result upwards. The two lines are 0 and 1; a curve that passes them
 /// gets the room for it.</summary>
-public sealed class EaseCurveView : Control
+public sealed class EaseCurveView : EditorCanvas
 {
     private const int Points = 65;
     private GraphNodeViewModel? _node;
@@ -56,7 +55,7 @@ public sealed class EaseCurveView : Control
         var (low, high) = (Math.Min(0, values.Min()), Math.Max(1, values.Max()));
         const double room = 6;
         Point At(double time, double value) => new(room + time * (Bounds.Width - 2 * room), Bounds.Height - room - (value - low) / (high - low) * (Bounds.Height - 2 * room));
-        var ends = new Pen(ThemeSettingsService.EditorBrush("CurveAxis"), 1);
+        var ends = InkPen("CurveAxis");
         context.DrawLine(ends, At(0, 0), At(1, 0));
         context.DrawLine(ends, At(0, 1), At(1, 1));
         var line = new StreamGeometry();
@@ -65,6 +64,6 @@ public sealed class EaseCurveView : Control
             stream.BeginFigure(At(0, values[0]), false);
             for (var index = 1; index < values.Length; index++) stream.LineTo(At(index / (values.Length - 1d), values[index]));
         }
-        context.DrawGeometry(null, new Pen(ThemeSettingsService.EditorBrush("GraphParameter"), 2), line);
+        context.DrawGeometry(null, InkPen("CurveLine", 2), line);
     }
 }
