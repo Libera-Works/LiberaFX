@@ -23,7 +23,7 @@ To add a feature, add it to `Tools/test-features.json` with its files, dependenc
 run `python Tools/Write-FeatureGraph.py`.
 
 What the engines are asked is a table in each feature: a question is written once and every engine plays it, or it says why not
-([engine-tests.md](engine-tests.md)). 223 questions to the engines about 86 features: 103 written once for all, 120 by hand with a reason, 0 still to be shared; 42 time(s) an engine is not asked yet.
+([engine-tests.md](engine-tests.md)). 229 questions to the engines about 86 features: 109 written once for all, 120 by hand with a reason, 0 still to be shared; 42 time(s) an engine is not asked yet.
 
 ```mermaid
 flowchart LR
@@ -2045,6 +2045,7 @@ CPU/GPU sprite renderers, sprite editor/composition, atlas and flipbook (cur/nex
 | `split_screen` | **not asked yet**: the work for two cameras beside one | `LiberaSplitScreenVerification.Run` | **not asked yet**: the work for two cameras beside one | by hand: it counts the work and reads the buffers of each engine; the picture is the same |
 | `lit_sprites` | `lit_sprite_smoke` | `LiberaLitSpriteVerification.Run` | `Libera.Render.LitSprites` | by hand: the materials of the project are written in the language of each engine |
 | `sprite_sheets` (smoke) | the same test | the same test | the same test | [Tests/Engines/sprite_sheets.py](../../Tests/Engines/sprite_sheets.py) |
+| `sprite_mips` | the same test | the same test | the same test | [Tests/Engines/sprite_mips.py](../../Tests/Engines/sprite_mips.py) |
 
 Also asks: `bone_attach`, `units`, `cpu_render_submission`, `frame_snapshots`, `many_renderers`
 
@@ -2234,6 +2235,10 @@ CPU / Direct / GPU Decal Renderer (#171, #175): a box per particle projected by 
 | `decal_picture` | `decal_box_smoke` | `LiberaDecalPictureVerification.Run` | `Libera.Runtime.DecalPicture` | by hand: the materials of the project are written in the language of each engine |
 | `decal_off` | the same test | the same test | the same test | [Tests/Engines/decal_off.py](../../Tests/Engines/decal_off.py) |
 | `decal_box` | the same test | the same test | the same test | [Tests/Engines/decal_box.py](../../Tests/Engines/decal_box.py) |
+| `decal_angle` | the same test | the same test | the same test | [Tests/Engines/decal_angle.py](../../Tests/Engines/decal_angle.py) |
+| `decal_far` | the same test | the same test | the same test | [Tests/Engines/decal_far.py](../../Tests/Engines/decal_far.py) |
+| `decal_bright` | the same test | the same test | the same test | [Tests/Engines/decal_bright.py](../../Tests/Engines/decal_bright.py) |
+| `decal_glow` | the same test | the same test | the same test | [Tests/Engines/decal_glow.py](../../Tests/Engines/decal_glow.py) |
 
 #### Geometry Plan (`geometry-plan`)
 
@@ -2371,6 +2376,7 @@ Renderer sortGroup / sortOrder parameters, scope Sort Groups (root SortGroups, a
 | `render_views` | the same test | the same test | the same test | [Tests/Engines/render_views.py](../../Tests/Engines/render_views.py) |
 | `view_place` | `view_place_smoke` | no such feature: the View Place exists in Godot only | no such feature: the View Place exists in Godot only | by hand: reads the engine's own frame: its cameras, its post process, its depth |
 | `per_view` | the same test | the same test | the same test | [Tests/Engines/per_view.py](../../Tests/Engines/per_view.py) |
+| `per_view_far` | the same test | the same test | the same test | [Tests/Engines/per_view_far.py](../../Tests/Engines/per_view_far.py) |
 | `per_view_saves_work` | **not asked yet**: one build for two cameras | `LiberaPerViewVerification.Run` | `Libera.Runtime.PerView` | by hand: counts how often a plugin reads the particles, its own materials and its warnings when two cameras draw: no picture shows it |
 | `which_camera` | **not asked yet**: which camera is asked when several draw | `LiberaDecalCameraVerification.Run`, `LiberaEffectCameraVerification.Run`, `LiberaTextureCameraVerification.Run` | **not asked yet**: which camera is asked when several draw | by hand: every engine has cameras of its own kind |
 
