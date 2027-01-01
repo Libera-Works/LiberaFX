@@ -80,7 +80,7 @@ public sealed partial class GraphWorkspaceViewModel
         OpenLocalFieldNode(entry.OwnerPath, target.Id);
     }
 
-    private bool ApplyDrawOrderEdit(Func<GraphSnapshot, GraphSnapshot> edit, string descriptionKey)
+    private bool ApplyDrawOrderEdit(Func<GraphSnapshot, GraphSnapshot> edit, string descriptionKey, bool wholeDocument = false)
     {
         var root = _document;
         if (root.IsReadOnly) return false;
@@ -93,7 +93,7 @@ public sealed partial class GraphWorkspaceViewModel
             return false;
         }
         if (ReferenceEquals(after, before) || GraphSnapshot.ContentEquals(before, after)) return false;
-        root.ExecuteEdit(new ReplaceGraphSnapshotCommand(root, before, after, LocalizationService.Shared.Get(descriptionKey)) { Canvas = [] });
+        root.ExecuteEdit(new ReplaceGraphSnapshotCommand(root, before, after, LocalizationService.Shared.Get(descriptionKey)) { Canvas = wholeDocument ? null : [] });
         return true;
     }
 

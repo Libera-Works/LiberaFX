@@ -312,6 +312,11 @@ internal static class QualityViewTests
                 Require(Cards(flow) is { Length: > 3 } stages && stages.All(card => card.Opacity == strength), "the stages of a particle that is off are not half transparent.");
             else Require(graph.Nodes.All(node => node.IsFaded), "the graph of a particle that is off is not half transparent.");
             graph.EnterScopeGraph([]);
+            // The table has the fluids too, and a new LOD distance is written into every row.
+            var fluid = GpuParticleEditorService.CreateFluid(graph, 500, 440);
+            Require(graph.SetQualityOn(fluid.Id, Low, false), "a fluid cannot be switched off.");
+            Require(graph.AddLodBand(Low), "a LOD distance cannot be added while a fluid is off.");
+            Require(graph.History.Undo() && graph.History.Undo() && graph.History.Undo(), "the LOD distance and the switch are one undo step each.");
             var gpuView = new GpuWorkspaceView();
             var gpuWindow = new Window { Content = gpuView, Width = 700, Height = 700 };
             gpuWindow.Show();

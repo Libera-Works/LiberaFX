@@ -91,42 +91,42 @@ public sealed partial class GraphWorkspaceViewModel
 
     /// <summary>#233: the effect's budget group, priority and When over budget (quality-lod.md §8.3).</summary>
     public bool SetEffectBudget(EffectBudget budget) =>
-        ApplyDrawOrderEdit(root => DrawLevelsEdits.SetBudget(root, budget), "Messages.History.QualityLodEdit");
+        ApplyQualityEdit(root => DrawLevelsEdits.SetBudget(root, budget));
 
     public bool SetLodHysteresis(double hysteresis) =>
-        ApplyDrawOrderEdit(root => DrawLevelsEdits.SetHysteresis(root, hysteresis), "Messages.History.QualityLodEdit");
+        ApplyQualityEdit(root => DrawLevelsEdits.SetHysteresis(root, hysteresis));
 
     /// <summary>#249: the effect's LOD transition window in seconds (null = the project's value).</summary>
     public bool SetLodTransition(double? seconds) =>
-        ApplyDrawOrderEdit(root => DrawLevelsEdits.SetTransition(root, seconds), "Messages.History.QualityLodEdit");
+        ApplyQualityEdit(root => DrawLevelsEdits.SetTransition(root, seconds));
 
     /// <summary>A tier uses a project preset, or (null) custom bands.</summary>
     public bool SetLodPreset(int tier, Guid? presetId) =>
-        ApplyDrawOrderEdit(root => DrawLevelsEdits.SetPreset(root, tier, presetId, QualityLevels.Presets), "Messages.History.QualityLodEdit");
+        ApplyQualityEdit(root => DrawLevelsEdits.SetPreset(root, tier, presetId, QualityLevels.Presets));
 
     public bool SetLodBands(int tier, IReadOnlyList<double> bands) =>
-        ApplyDrawOrderEdit(root => DrawLevelsEdits.SetBands(root, tier, bands), "Messages.History.QualityLodEdit");
+        ApplyQualityEdit(root => DrawLevelsEdits.SetBands(root, tier, bands));
 
     /// <summary>The "+ LOD" button: a band at 20 m, or twice the last border.</summary>
     public bool AddLodBand(int tier) =>
-        ApplyDrawOrderEdit(root => DrawLevelsEdits.AddBand(root, tier, DrawLevelsEdits.NextBandDistance(root, tier)), "Messages.History.QualityLodEdit");
+        ApplyQualityEdit(root => DrawLevelsEdits.AddBand(root, tier, DrawLevelsEdits.NextBandDistance(root, tier)));
 
     public bool AddLodBand(int tier, double distance) =>
-        ApplyDrawOrderEdit(root => DrawLevelsEdits.AddBand(root, tier, distance), "Messages.History.QualityLodEdit");
+        ApplyQualityEdit(root => DrawLevelsEdits.AddBand(root, tier, distance));
 
     public bool MoveLodBand(int tier, int band, double distance) =>
-        ApplyDrawOrderEdit(root => DrawLevelsEdits.MoveBand(root, tier, band, distance), "Messages.History.QualityLodEdit");
+        ApplyQualityEdit(root => DrawLevelsEdits.MoveBand(root, tier, band, distance));
 
     public bool RemoveLodBand(int tier, int band) =>
-        ApplyDrawOrderEdit(root => DrawLevelsEdits.RemoveBand(root, tier, band), "Messages.History.QualityLodEdit");
+        ApplyQualityEdit(root => DrawLevelsEdits.RemoveBand(root, tier, band));
 
     /// <summary>A row's membership at one tier: All LODs, some bands, or never.</summary>
     public bool SetDrawLevel(Guid nodeId, int tier, TierMembership membership) =>
-        ApplyDrawOrderEdit(root => DrawLevelsEdits.SetMembership(root, nodeId, tier, membership), "Messages.History.QualityLodEdit");
+        ApplyQualityEdit(root => DrawLevelsEdits.SetMembership(root, nodeId, tier, membership));
 
     /// <summary>#391 a row's check at a Feature Level (1..3).</summary>
     public bool SetFeatureLevelOn(Guid nodeId, int level, bool on) =>
-        ApplyDrawOrderEdit(root => DrawLevelsEdits.SetFeatureLevelOn(root, nodeId, level, on), "Messages.History.QualityLodEdit");
+        ApplyQualityEdit(root => DrawLevelsEdits.SetFeatureLevelOn(root, nodeId, level, on));
 
     /// <summary>
     /// #391 the Feature Level columns of the table: the levels of the renderers that the project checks for the effect's engines, with these
@@ -143,13 +143,17 @@ public sealed partial class GraphWorkspaceViewModel
 
     /// <summary>#231 a row's When off: Stop (its simulation stops where it is off at the tier) or Hide.</summary>
     public bool SetQualityStop(Guid nodeId, bool stop) =>
-        ApplyDrawOrderEdit(root => DrawLevelsEdits.SetStop(root, nodeId, stop), "Messages.History.QualityLodEdit");
+        ApplyQualityEdit(root => DrawLevelsEdits.SetStop(root, nodeId, stop));
 
     /// <summary>The Quality Profiles check of a row at a tier.</summary>
     public bool SetQualityOn(Guid nodeId, int tier, bool on) =>
-        ApplyDrawOrderEdit(root => DrawLevelsEdits.SetTierOn(root, nodeId, tier, on), "Messages.History.QualityLodEdit");
+        ApplyQualityEdit(root => DrawLevelsEdits.SetTierOn(root, nodeId, tier, on));
 
     /// <summary>A row's check in one LOD of a tier (band = the band count: beyond the last LOD).</summary>
     public bool SetLodOn(Guid nodeId, int tier, int band, bool on) =>
-        ApplyDrawOrderEdit(root => DrawLevelsEdits.SetLodOn(root, nodeId, tier, band, on), "Messages.History.QualityLodEdit");
+        ApplyQualityEdit(root => DrawLevelsEdits.SetLodOn(root, nodeId, tier, band, on));
+
+    // The table has the rows of every scope, also those of the fluids in its Local Field graph, and a moved LOD distance changes each of them.
+    private bool ApplyQualityEdit(Func<GraphSnapshot, GraphSnapshot> edit) =>
+        ApplyDrawOrderEdit(edit, "Messages.History.QualityLodEdit", wholeDocument: true);
 }
