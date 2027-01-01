@@ -2290,6 +2290,7 @@
       "questions": {
         "fixed_step": {},
         "fixed_step_ribbon": {},
+        "hidden_owner": {},
         "owner_follow": {},
         "owner_frames": {
           "unreal": ["Libera.Runtime.OwnerFrames"],
