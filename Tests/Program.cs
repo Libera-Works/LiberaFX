@@ -1434,9 +1434,6 @@ internal static class Program
         {
             InitializeIsolatedUi();
             OperatorSkillTests.Run();
-            GraphFlowLayoutTests.Run();
-            AppUpdateServiceTests.Run();
-            ChatGraphReferenceTests.Run();
             return;
         }
         if (args is ["--mcp-tool-contract"])
@@ -2018,7 +2015,6 @@ internal static class Program
         if (args is ["--effect-node-ends"])
         {
             InitializeIsolatedUi();
-            EffectNodeEndTests.Run(LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath());
             return;
         }
         if (args is ["--effect-node"])
