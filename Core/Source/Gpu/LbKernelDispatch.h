@@ -15,6 +15,9 @@ auto dispatch(int w, int h, int d, int threads, const Kernel& kernel) -> void
 #if defined(__SANITIZE_ADDRESS__)
     threads = 1; // AddressSanitizer keeps a record of every thread that ever ran, and this starts new ones for each dispatch.
 #endif
+#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
+    threads = 1; // the build for the web cannot start a thread
+#endif
     const auto part = [&](int worker) {
         for (auto z = worker; z < d; z += threads)
             for (auto y = 0; y < h; ++y)
