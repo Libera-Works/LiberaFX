@@ -7,7 +7,7 @@ extends SceneTree
 
 const PackageScript := preload("res://liberafx_package.gd")
 const STEP := 1.0 / 60.0
-const INVALID_ARGUMENT := 1
+const NOT_READY := 7
 const BUSY := 5
 
 var failures := 0
@@ -278,7 +278,7 @@ func other_threads() -> void:
 	effect.free()
 	effect = ClassDB.instantiate("LiberaFxEffect")
 	effect.package = package_of("RootGameIo")
-	check(effect.play() == INVALID_ARGUMENT, "outside the tree is another answer")
+	check(effect.play() == NOT_READY, "outside the tree the effect is not ready")
 	effect.free()
 
 
