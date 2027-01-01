@@ -18,7 +18,7 @@ SCENES = {'driven': scene}
 
 def check(records: dict[str, Record]) -> None:
     reads = [records['driven'][str(step)] for step in range(STEPS)]
-    heard = [tuple(read.effects[0].values[name] for name in VALUES) for read in reads]
+    heard = [tuple(read.effects[0].values[name][0] for name in VALUES) for read in reads]
     must(heard[0] == (4, 2) and heard[1] == (3, 1.5) and len(set(heard)) > 8, f'a node gets the numbers of the game in the same step: {heard}')
     for side in ('cpu', 'gpu'):
         seen = []

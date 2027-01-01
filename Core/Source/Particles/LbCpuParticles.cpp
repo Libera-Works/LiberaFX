@@ -22,7 +22,9 @@ bool CpuParticleWorld::publishesFields(double time) const noexcept
 {
     return std::any_of(impl_->worldFields.begin(), impl_->worldFields.end(), [&](const auto& field) {
         // A Local Field (#120) is read only inside the effect, so it never keeps an idle effect alive.
-        return field.kind == world_field::Kind::PublishAttractor && !field.local && !field.waiting && world_field::timeScale(field, time) > 0;
+        // One that still waits for its Delay is to come, as a Signal behind a Delay is (#393).
+        return field.kind == world_field::Kind::PublishAttractor && !field.local &&
+            (field.waiting || (!field.play.begun && time < field.delay) || world_field::timeScale(field, time) > 0);
     });
 }
 

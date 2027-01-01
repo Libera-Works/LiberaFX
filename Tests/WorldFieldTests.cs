@@ -391,6 +391,7 @@ internal static partial class WorldFieldTests
         File.WriteAllBytes(Path.Combine(directory, "gust-once.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(OwnerPlaced(Gust())))));
         File.WriteAllBytes(Path.Combine(directory, "gust-later.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(OwnerPlaced(
             Wired(Gust(), GraphLayers.FieldKind, "delay", [Node("Float", Parameter("value", "float", .5))], []))))));
+        File.WriteAllBytes(Path.Combine(directory, "gust-box-later.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(OwnerPlaced(Gust(("delay", .5)))))));
         foreach (var (name, seconds) in new[] { ("gust-warm", .1), ("gust-past", 2d) }) // the burst lasts 0.25 s
             File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(OwnerPlaced(Gust())) with { WarmupTime = seconds })));
         File.WriteAllBytes(Path.Combine(directory, "whirl.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(OwnerPlaced(Gust(("timeShape", 0d), ("forceMode", 2d)))))));

@@ -31,7 +31,7 @@ Choices, switches, names and tags stay fixed: they decide which code and which w
 **What a change during play means**
 
 - **All but the ones below:** it counts at once, for the whole Field. There is no memory of the earlier number.
-- **Delay** counts until the Field begins. It begins at the first step whose age has reached the Delay of that moment; the beginning is the Delay itself, but not earlier than the step before. Afterwards a change of Delay does nothing.
+- **Delay** counts until the Field begins. It begins at the first step whose age has reached the Delay of that moment; the beginning is the Delay itself, but not earlier than the step before. Afterwards a change of Delay does nothing. An effect does not end as idle while a Field that it publishes still waits for its Delay, whether the number is in the box or comes from a pin.
 - **Duration:** the present number counts. A Field that is over stays over.
 - **Burst with physics:** one push, with the numbers of the step in which it begins.
 - **Growth** adds up: metres grown so far + Growth × step. The reach is Radius + metres grown, so Radius can be wired as well.

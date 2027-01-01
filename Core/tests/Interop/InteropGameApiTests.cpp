@@ -803,6 +803,51 @@ void fieldsStayPublished(const Bytes &source, const Bytes &reader)
     require(strength(wind(world.value, place)) < found, "Left out, it is gone: the test sees the Field.");
 }
 
+// An effect that has only a burst behind a Delay, as a number in the box or from a node, lasts until the burst is over: the CPU and the
+// GPU particles of another effect hear it, and it pushes once.
+void delayedBurstIsHeard(const Bytes &source, const Bytes &reader, const Id &system)
+{
+    auto world = World{};
+    auto gust = Host(source), leaf = Host(reader);
+    constexpr std::uint8_t kLbRoot[16]{};
+    const auto basis = LiberaCoordinateBasis{1, 2, 3, 1};
+    auto cpuSteps = 0, gpuSteps = 0;
+    auto pushes = std::uint32_t{};
+    for (auto step = 0; step <= 60; ++step)
+    {
+        const auto time = step / 60.0, delta = step ? 1 / 60.0 : 0;
+        LiberaEffectFrame frames[]{{gust.value, time, delta, LIBERA_NOT_READY, 0}, {leaf.value, time, delta, LIBERA_NOT_READY, 0}};
+        check(libera_effect_world_advance(world.value, frames, 2, delta), "advance");
+        check(frames[0].result, "the burst");
+        check(frames[1].result, "the reader");
+        auto count = std::uint32_t{};
+        check(libera_effect_world_physics_events(world.value, &basis, nullptr, 0, &count), "events");
+        pushes += count;
+
+        auto particle = LiberaCpuParticleSnapshot{};
+        check(libera_spawnable_host_cpu_particle_at(leaf.value, system.data(), 0, &particle), "particle");
+        const auto cpu = particle.color[1] > 0;
+        auto size = std::uint32_t{};
+        check(libera_spawnable_host_world_field_gpu_data(leaf.value, kLbRoot, 0, -1, nullptr, 0, &size), "words");
+        require(size >= 32 + 24, "The GPU particles read the wind.");
+        auto words = std::vector<std::uint32_t>(size);
+        check(libera_spawnable_host_world_field_gpu_data(leaf.value, kLbRoot, 0, -1, words.data(), size, &size), "words");
+        auto gpu = false; // word 4 of a Field: its attractors, 5: where they are; the strength is word 7 of 24
+        for (auto row = 0u; row < words[32 + 4]; ++row)
+        {
+            auto strength = 0.0f;
+            std::memcpy(&strength, &words[words[32 + 5] + 24 * row + 7], sizeof strength);
+            gpu = gpu || strength > 0;
+        }
+        require(!(cpu || gpu) || (time > 0.5 - 1e-9 && time < 0.75 + 2.5 / 60), "The wind blows from its Delay on, for its Duration.");
+        cpuSteps += cpu;
+        gpuSteps += gpu;
+    }
+    require(cpuSteps >= 14 && cpuSteps <= 16 && gpuSteps == cpuSteps,
+            "CPU and GPU particles hear a delayed burst for 0.25 s, not for " + std::to_string(cpuSteps) + " and " + std::to_string(gpuSteps) + " of 60 steps a second.");
+    require(pushes == 1, "And it pushes once, not " + std::to_string(pushes) + " times.");
+}
+
 // What a blast leaves in the air ages by the world's delta, not by what one effect catches up. Another scene begins without it (#647).
 void airAgesByTheWorld(const Bytes &explosion, const Bytes &other)
 {
@@ -989,6 +1034,8 @@ void run(const std::filesystem::path &root)
     fieldsPushBodies(read(root / "wf" / "gust.lfxp"), read(root / "wf" / "gust-once.lfxp"), read(root / "wf" / "whirl.lfxp"),
                      read(root / "wf" / "gust-warm.lfxp"), read(root / "wf" / "gust-past.lfxp"));
     fieldsStayPublished(read(root / "wf" / "gust.lfxp"), fountain);
+    for (const auto *late : {"gust-box-later.lfxp", "gust-later.lfxp"})
+        delayedBurstIsHeard(read(root / "wf" / late), read(root / "wf" / "wind-reader.lfxp"), readId(root / "wf" / "wind-reader.txt", "cpu"));
     airAgesByTheWorld(read(root / "wf" / "blast.lfxp"), fountain);
     std::cout << "PASS: all-steps and hold frames, and the world's delta\n";
 }

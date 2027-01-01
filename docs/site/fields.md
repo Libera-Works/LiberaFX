@@ -85,7 +85,7 @@ Two effects that read each other are fine: each reads the other's previous frame
 | **Offset** | Moves the core from the effect's origin. |
 | **Shell** | Metres. Pushes only in a band this thick at the outer edge of the reach, strongest in its middle, like a shock wave (0 = the whole reach). |
 | **Growth** | Metres a second the Radius grows (negative shrinks it; at 0 the Field is gone). |
-| **Delay** | Seconds before the Field starts; Time, Growth and Duration count from then. |
+| **Delay** | Seconds before the Field starts; Time, Growth and Duration count from then. An effect whose Field still waits does not end as idle. |
 
 Example: an explosion is a Point with a negative Strength, Time **Burst** and engine physics on; a gust is a Box with Push **Wind** and Time **Fade**.
 

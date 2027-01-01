@@ -125,6 +125,18 @@ internal static partial class WorldFieldTests
         level = level with { Nodes = [.. level.Nodes.Where(node => node.Id != half.Id)], Connections = [] };
         Require(LiberaFx.Converter.Language.ExpressionNodes.ToNodes(level, level.Nodes[0].Id, "extent", "room * 0.5", GraphLayers.FieldKind, new Dictionary<Guid, string> { [use.Id] = "room" },
             OuterNames.Of(roomy, GraphLayers.FieldKind)).Nodes.Count > 0, "A formula with a vector of the graph around.");
+        // An effect that only has a Field does not end before the Field begins; afterwards it ends.
+        foreach (var late in new[] { Gust(("delay", .5)), Wired(Gust(), GraphLayers.FieldKind, "delay", [Node("Float", Parameter("value", "float", .5))], []) })
+        {
+            using var waits = new EditorNativeHostSession(SpawnableGroupPackage.Compile(late with { AutoDestroyWhenIdle = true }), PreviewNativeLibrary.ResolveLibraryPath());
+            var ended = new List<bool>();
+            for (var step = 0; step < 12; step++)
+            {
+                waits.Advance(step * .1, step == 0 ? 0 : .1);
+                ended.Add(!waits.RootVisible);
+            }
+            Require(!ended[6] && ended[^1], "An effect waits for its Field, and ends after it: " + string.Join(' ', ended));
+        }
         EveryNumberPlays();
         FluidNumber();
         Console.WriteLine("The numbers of Fields from nodes: constants, time, names, Game Inputs, placed effects, groups and every pin passed.");
