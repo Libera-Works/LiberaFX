@@ -34,7 +34,7 @@ internal static class FormulaFieldTests
         {
             Speak("en");
             var failed = new List<string>();
-            foreach (var part in new Action[] { Digits, WholeValue, OnePart, Constants, ReadsAnotherCard, Mistakes, TypingIsOneStep, Expanded, Words, Messages, Values, Fields })
+            foreach (var part in new Action[] { Digits, WholeValue, OnePart, Constants, ReadsAnotherCard, ReadsEveryType, Mistakes, TypingIsOneStep, Expanded, Words, Messages, Values, Fields })
             {
                 Speak("en");
                 try { part(); }
@@ -184,6 +184,23 @@ internal static class FormulaFieldTests
         Require(graph.ExpressionInputWires.Count == 1, "There is no line from the output that the formula reads.");
         var read = Converter.Language.EffectReader.Read(Converter.Language.EffectPrinter.Print(graph.CreateSnapshot()));
         Require(read.Graph.Nodes.Any(node => node.ReadsParameter == new ParameterReference(clamp.Id, "c")), "The file does not say which number is read.");
+    }
+
+    /// <summary>Every type of a value that can be read has its constant, and the constant takes the value of the other card.</summary>
+    private static void ReadsEveryType()
+    {
+        foreach (var (type, kind, number) in new[] { ("float", "Float", "2.5"), ("int", "Int32", "3"), ("bool", "Bool", "true"), ("vector2", "FloatX2", "[1,2]"), ("vector3", "FloatX3", "[1,2,3]"),
+                     ("vector4", "FloatX4", "[1,2,3,4]"), ("color", "Color", "[0.2,0.4,2,0.5]") })
+        {
+            var constant = Converter.Language.ParameterReads.Constant(type);
+            Require(constant?.TypeName == kind && constant.Parameters is [{ Id: "value" } own] && own.Type == type, $"A value of the type {type} has no constant.");
+            var source = new GraphNodeSnapshot(Guid.NewGuid(), constant!.Kind, "source", 0, 0, constant.PortType, constant.PortCategory,
+                Parameters: [new("value", type, System.Text.Json.JsonDocument.Parse(number).RootElement)]);
+            var read = Converter.Language.ParameterReads.Make(source, constant.Parameters[0], Guid.NewGuid(), "read");
+            Require(read.Kind == constant.Kind && read.Parameters!.Single().Value.GetRawText() == number && read.ReadsParameter == new ParameterReference(source.Id, "value"), $"A {type} is not read.");
+            Require(Converter.Language.ParameterReads.Follow(read, new Dictionary<Guid, GraphNodeSnapshot> { [source.Id] = source }) == read, $"A {type} loses its mark.");
+        }
+        Require(Converter.Language.ParameterReads.Constant("string") is null, "A text is no value of a calculation.");
     }
 
     private static void Mistakes()

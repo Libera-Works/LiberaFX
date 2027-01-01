@@ -23,7 +23,7 @@ internal static class ParameterReads
         "vector2" => GraphNodeDefinition.Find(new("FloatX2")),
         "vector3" => GraphNodeDefinition.Find(new("FloatX3")),
         "vector4" => GraphNodeDefinition.Find(new("FloatX4")),
-        "color" => GraphNodeDefinition.Find(new("Color")),
+        "color" => GraphNodeDefinition.TryFind("LiberaFx.Color", out var color) ? color : null, // its kind is its type id, not its name
         _ => null
     };
 

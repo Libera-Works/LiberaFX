@@ -73,7 +73,7 @@ internal static class ConstantFormula
 
     /// <summary>A constant without inputs whose value a formula can take the place of.</summary>
     public static GraphNodeKind? Of(GraphNodeSnapshot node) => node.ConstantKind ?? (node.ReadsParameter is null && Is(node.Kind) ? node.Kind : null);
-    public static bool Is(GraphNodeKind kind) => GraphNodeDefinition.Find(kind) is { InputPorts: null, Parameters: [{ Id: ParameterReads.Value } value] } && ParameterReads.Constant(value.Type)?.Kind == kind;
+    public static bool Is(GraphNodeKind kind) => GraphNodeDefinition.Find(kind) is { InputPorts: null, Parameters: [{ Id: ParameterReads.Value } value] } && value.Type != "color" && ParameterReads.Constant(value.Type)?.Kind == kind;
     public static string TypeOf(GraphNodeKind constant) => GraphNodeDefinition.Find(constant)!.Parameters[0].Type;
 
     /// <summary>The numbers and formulas in the boxes of a card that is composed; null for another one.</summary>

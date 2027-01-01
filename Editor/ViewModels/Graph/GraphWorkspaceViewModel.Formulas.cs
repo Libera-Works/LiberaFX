@@ -147,7 +147,7 @@ public sealed partial class GraphWorkspaceViewModel
             : GraphValidator.HasExpressionInput(node.Definition, port) && node.Definition.GetInputPortCategory(port) == GraphPortCategory.Parameter;
     }
 
-    internal bool TakesFormula(GraphNodeViewModel node, NodeParameterDefinition value) => ParameterReads.Constant(value.Type) is not null && !node.IsExpressionNode &&
+    internal bool TakesFormula(GraphNodeViewModel node, NodeParameterDefinition value) => value.Type != "color" && ParameterReads.Constant(value.Type) is not null && !node.IsExpressionNode &&
         (node.ConstantKind is not null || ConstantFormula.Is(node.BaseDefinition.Kind) || FormulaPort(node, value, out _));
 
     /// <summary>The formula of a value: its whole text, and what each box of a vector has. Null while it is a number or a wire of its own.</summary>
