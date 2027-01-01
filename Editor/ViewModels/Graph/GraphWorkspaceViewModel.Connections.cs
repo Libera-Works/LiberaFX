@@ -153,7 +153,7 @@ public sealed partial class GraphWorkspaceViewModel
         }
 
         if (allowAutoConversion &&
-            TryResolveAutoConversion(CurrentScene(), source, target, targetPortId, sourcePortId, out var conversionRule) &&
+            TryResolveAutoConversion(CurrentScene(), source, target, targetPortId, sourcePortId, replaceExisting, out var conversionRule) &&
             conversionRule is not null)
         {
             var midX = Math.Round((source.X + target.X) * 0.5);
@@ -282,14 +282,10 @@ public sealed partial class GraphWorkspaceViewModel
             return error;
         }
 
-        var sourceEffective = source.IsAnyReroute
-            ? ResolveReroutePort(scene, source)
-            : (source.Definition.GetOutputPortCategory(sourcePortId),
-               source.Definition.GetOutputPortType(sourcePortId) ?? source.PortType, source.IsPolymorphic);
-        var targetEffective = target.IsAnyReroute
-            ? ResolveReroutePort(scene, target)
-            : (target.Definition.GetInputPortCategory(targetPortId),
-               target.Definition.GetInputPortType(targetPortId) ?? target.PortType, target.IsPolymorphic);
+        // The wire that the new one takes the place of says nothing about the types.
+        var typed = replaceExisting ? Without(scene, target, targetPortId) : scene;
+        var sourceEffective = OutputEnd(typed, source, sourcePortId);
+        var targetEffective = InputEnd(typed, target, targetPortId);
 
         // #121: a wire carries only value types this place can carry (no Signals in a Render Graph, only GPU values
         // in a GPU Render Graph). Reroutes and group boundaries take their type from the wire, so this guards them.
@@ -315,18 +311,14 @@ public sealed partial class GraphWorkspaceViewModel
 
         if (sourceEffective is { } srcEff && targetEffective is { } dstEff &&
             !SelectTakes(scene, source, srcEff.PortType, srcEff.Category, target, dstEff.PortType, targetPortId) &&
-            (srcEff.Category != dstEff.Category ||
-             (!source.IsPolymorphic && !target.IsPolymorphic && !source.IsAnyReroute && !target.IsAnyReroute &&
-              !GraphMatrixTypes.Compatible(srcEff.PortType, dstEff.PortType) && !PictureGroups.Takes(place, srcEff.PortType, dstEff.PortType)) ||
-             // A node that takes its type from its wires takes a value through a reroute as it does without one.
-             ((source.IsAnyReroute || target.IsAnyReroute) && !dstEff.IsPolymorphic && !GraphMatrixTypes.Compatible(srcEff.PortType, dstEff.PortType))))
+            (srcEff.Category != dstEff.Category || !MayFit(typed, srcEff, dstEff)))
         {
             if ((allowAutoConversion || takeType) && TypeFromWire(scene, source, sourcePortId, target, targetPortId, replaceExisting) is not null)
             {
                 // The card takes the type of the wire.
             }
             else if (allowAutoConversion &&
-                TryResolveAutoConversion(scene, source, target, targetPortId, sourcePortId, out _))
+                TryResolveAutoConversion(scene, source, target, targetPortId, sourcePortId, replaceExisting, out _))
             {
                 // A unique explicit conversion node will be auto-inserted on connection.
             }
@@ -388,7 +380,7 @@ public sealed partial class GraphWorkspaceViewModel
     }
 
     /// <summary>#359: a Select without a wire takes the type of its first one (<see cref="SelectSchema"/>); its chooser takes a number or a Bool.</summary>
-    private static bool SelectTakes(WireScene scene, GraphNodeViewModel source, string sourceType, GraphPortCategory category, GraphNodeViewModel target,
+    private bool SelectTakes(WireScene scene, GraphNodeViewModel source, string sourceType, GraphPortCategory category, GraphNodeViewModel target,
         string targetType, string? targetPortId)
     {
         if (category != GraphPortCategory.Parameter) return false;
@@ -396,8 +388,8 @@ public sealed partial class GraphWorkspaceViewModel
             connection.Target == select && connection.TargetPortId != replaced && SelectSchema.IsValuePort(connection.TargetPortId));
         if (SelectSchema.IsNode(target.BaseDefinition.Kind) && SelectSchema.Accepts(target.Definition, targetPortId, sourceType,
                 Untyped(target, targetPortId) && scene.Connections.Where(connection => connection.Source == target).All(connection =>
-                    connection.Target.IsPolymorphic || connection.Target.IsAnyReroute || GraphMatrixTypes.Compatible(sourceType,
-                        connection.Target.Definition.GetInputPortType(connection.TargetPortId) ?? connection.Target.PortType)))) return true;
+                    connection.Target.IsAnyReroute || InputEnd(scene, connection.Target, connection.TargetPortId) is { } next &&
+                        WireTypes.MayFit([sourceType], next.Node.BaseDefinition.Kind, next.Node.IsPolymorphic, next.Port, next.PortType, PictureGroups.IsPicture(CurrentPlace))))) return true;
         return SelectSchema.IsNode(source.BaseDefinition.Kind) && !target.IsAnyReroute && SelectSchema.Carries(targetType) &&
             Untyped(source, null) && !scene.Connections.Any(connection => connection.Source == source) &&
             target.Definition.GetInputPortCategory(targetPortId) == GraphPortCategory.Parameter;
@@ -409,26 +401,17 @@ public sealed partial class GraphWorkspaceViewModel
         GraphNodeViewModel target,
         string? targetPortId,
         string? sourcePortId,
+        bool replaceExisting,
         out GraphConversionRule? rule)
     {
         rule = null;
-        var sourceEffective = source.IsAnyReroute
-            ? ResolveReroutePort(scene, source)
-            : (source.Definition.GetOutputPortCategory(sourcePortId),
-               source.Definition.GetOutputPortType(sourcePortId) ?? source.PortType, source.IsPolymorphic);
-        var targetEffective = target.IsAnyReroute
-            ? ResolveReroutePort(scene, target)
-            : (target.Definition.GetInputPortCategory(targetPortId),
-               target.Definition.GetInputPortType(targetPortId) ?? target.PortType, target.IsPolymorphic);
+        var typed = replaceExisting ? Without(scene, target, targetPortId) : scene;
+        var sourceEffective = OutputEnd(typed, source, sourcePortId);
+        var targetEffective = InputEnd(typed, target, targetPortId);
         if (sourceEffective is not { Category: GraphPortCategory.Parameter } srcEff ||
             targetEffective is not { Category: GraphPortCategory.Parameter } dstEff ||
-            dstEff.IsPolymorphic || GraphMatrixTypes.Compatible(srcEff.PortType, dstEff.PortType) ||
+            MayFit(typed, srcEff, dstEff) ||
             SelectTakes(scene, source, srcEff.PortType, srcEff.Category, target, dstEff.PortType, targetPortId))
-        {
-            return false;
-        }
-
-        if ((source.IsPolymorphic || target.IsPolymorphic) && !source.IsAnyReroute && !target.IsAnyReroute)
         {
             return false;
         }
@@ -588,8 +571,55 @@ public sealed partial class GraphWorkspaceViewModel
             ? value.GetString()?.Trim()
             : null;
 
-    /// <summary>The first real port in the chain of a reroute; IsPolymorphic when its node takes its type from its wires.</summary>
-    private static (GraphPortCategory Category, string PortType, bool IsPolymorphic)? ResolveReroutePort(
+    /// <summary>A real port at one end of a wire, with the type that it has now.</summary>
+    private readonly record struct WireEnd(GraphNodeViewModel Node, string? Port, bool IsOutput)
+    {
+        public GraphPortCategory Category => IsOutput ? Node.Definition.GetOutputPortCategory(Port) : Node.Definition.GetInputPortCategory(Port);
+        public string PortType => (IsOutput ? Node.Definition.GetOutputPortType(Port) : Node.Definition.GetInputPortType(Port)) ?? Node.PortType;
+    }
+
+    private static WireEnd? OutputEnd(WireScene scene, GraphNodeViewModel node, string? port) => node.IsAnyReroute ? ResolveReroutePort(scene, node) : new(node, port, true);
+    private static WireEnd? InputEnd(WireScene scene, GraphNodeViewModel node, string? port) => node.IsAnyReroute ? ResolveReroutePort(scene, node) : new(node, port, false);
+
+    private static WireScene Without(WireScene scene, GraphNodeViewModel target, string? port) =>
+        scene with { Connections = scene.Connections.Where(wire => wire.Target != target || wire.TargetPortId != port).ToArray() };
+
+    /// <summary>#644: whether the types of a wire fit, or can still fit once the nodes that take their type from their wires have all of them (<see cref="WireTypes"/>).</summary>
+    private bool MayFit(WireScene scene, WireEnd source, WireEnd target)
+    {
+        var gives = TypesOf(scene, source);
+        var picture = PictureGroups.IsPicture(CurrentPlace);
+        return target.IsOutput ? gives.Any(type => TypesOf(scene, target).Any(other => WireTypes.Fits(type, other, target.Node.BaseDefinition.Kind, false, null, picture)))
+            : WireTypes.MayFit(gives, target.Node.BaseDefinition.Kind, target.Node.IsPolymorphic, target.Port, target.PortType, picture);
+    }
+
+    private static IEnumerable<string> TypesOf(WireScene scene, WireEnd end) => !end.IsOutput
+        ? WireTypes.OfInput(end.Node.BaseDefinition.Kind, end.Node.IsPolymorphic, end.Port, end.PortType)
+        : IsOpen(scene, end.Node) && GraphPolymorphism.TryFamily(end.Node.BaseDefinition.Kind, out var family)
+            ? family.Variants.Values.Select(variant => variant.GetOutputPortType(end.Port) ?? variant.PortType).Distinct() : [end.PortType];
+
+    /// <summary>The types that an output can have, for a list of nodes that could follow it.</summary>
+    internal IReadOnlyList<string> OutputTypes(GraphNodeViewModel node, string? port) => [.. TypesOf(CurrentScene(), new(node, port, true))];
+
+    /// <summary>Whether a further wire can still change the type of a node that takes it from its wires.</summary>
+    private static bool IsOpen(WireScene scene, GraphNodeViewModel node, HashSet<GraphNodeViewModel>? visited = null)
+    {
+        if (!(visited ??= []).Add(node)) return false;
+        if (SelectSchema.IsNode(node.BaseDefinition.Kind))
+            return !scene.Connections.Any(wire => wire.Target == node && SelectSchema.IsValuePort(wire.TargetPortId));
+        if (!node.IsPolymorphic || !GraphPolymorphism.TryFamily(node.BaseDefinition.Kind, out var family)) return false;
+        var open = false;
+        foreach (var port in family.DomainInputs)
+        {
+            var wire = scene.Connections.FirstOrDefault(item => item.Target == node && item.TargetPortId == port);
+            if (wire.Source is null || OutputEnd(scene, wire.Source, wire.SourcePortId) is not { IsOutput: true } given || IsOpen(scene, given.Node, visited)) open = true;
+            else if (given.PortType != GraphPolymorphism.ScalarType) return false;
+        }
+        return open;
+    }
+
+    /// <summary>The first real port in the chain of a reroute.</summary>
+    private static WireEnd? ResolveReroutePort(
         WireScene scene, GraphNodeViewModel node, HashSet<Guid>? visited = null)
     {
         visited ??= [];
@@ -611,8 +641,7 @@ public sealed partial class GraphWorkspaceViewModel
             {
                 if (!edge.Source.IsAnyReroute)
                 {
-                    return (edge.Source.Definition.GetOutputPortCategory(edge.SourcePortId),
-                        edge.Source.Definition.GetOutputPortType(edge.SourcePortId) ?? edge.Source.PortType, edge.Source.IsPolymorphic);
+                    return new(edge.Source, edge.SourcePortId, true);
                 }
                 if (ResolveReroutePort(scene, edge.Source, visited) is { } upstream) return upstream;
             }
@@ -620,8 +649,7 @@ public sealed partial class GraphWorkspaceViewModel
             {
                 if (!edge.Target.IsAnyReroute)
                 {
-                    return (edge.Target.Definition.GetInputPortCategory(edge.TargetPortId),
-                        edge.Target.Definition.GetInputPortType(edge.TargetPortId) ?? edge.Target.PortType, edge.Target.IsPolymorphic);
+                    return new(edge.Target, edge.TargetPortId, false);
                 }
                 if (ResolveReroutePort(scene, edge.Target, visited) is { } downstream) return downstream;
             }

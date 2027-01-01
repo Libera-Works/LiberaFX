@@ -1226,8 +1226,8 @@ public static partial class EffectReader
     {
         var gives = resolved[source.Id].GetOutputPortType(wire.SourcePortId);
         var takes = resolved[target.Id].GetInputPortType(wire.TargetPortId);
-        if (gives is null || takes is null || GraphMatrixTypes.Compatible(gives, takes) || GraphPolymorphism.CanBroadcast(target, wire.TargetPortId, gives, takes) ||
-            PictureGroups.Takes(level, gives, takes)) return null;
+        if (gives is null || takes is null || WireTypes.Fits(gives, takes, target.Kind, target.IsPolymorphic, wire.TargetPortId, picture: false) ||
+            WireTypes.Fits(gives, takes, target.Kind, target.IsPolymorphic, wire.TargetPortId, PictureGroups.IsPicture(level))) return null;
         return $"This pin takes {GraphNodeDefinition.DisplayPortType(takes)}, and '{said ?? source.Name}' gives {GraphNodeDefinition.DisplayPortType(gives)}.";
     }
 }

@@ -113,9 +113,9 @@ public static class GraphPolymorphism
         return new(file.ScalarType, converters, families, hidden);
     }
 
-    public static bool CanBroadcast(GraphNodeSnapshot target, string? port, string? sourceType, string? targetType) =>
-        target.IsPolymorphic && port is not null && sourceType == ScalarType && targetType is not null &&
-        TryFamily(target.Kind, out var family) && family.BroadcastInputs.Contains(port) &&
+    public static bool CanBroadcast(GraphNodeKind target, bool polymorphic, string? port, string? sourceType, string? targetType) =>
+        polymorphic && port is not null && sourceType == ScalarType && targetType is not null &&
+        TryFamily(target, out var family) && family.BroadcastInputs.Contains(port) &&
         family.Variants.ContainsKey(targetType) && Data.Value.Converters.ContainsKey(targetType);
 
     public static GraphNodeDefinition BroadcastConverter(string targetType) => Data.Value.Converters[targetType];
@@ -375,7 +375,7 @@ public static class GraphPolymorphism
                 var target = original[edge.TargetNodeId];
                 var sourceType = resolved[edge.SourceNodeId].GetOutputPortType(edge.SourcePortId);
                 var targetType = resolved[edge.TargetNodeId].GetInputPortType(edge.TargetPortId);
-                if (!CanBroadcast(target, edge.TargetPortId, sourceType, targetType))
+                if (!CanBroadcast(target.Kind, target.IsPolymorphic, edge.TargetPortId, sourceType, targetType))
                 {
                     edges.Add(edge);
                     continue;

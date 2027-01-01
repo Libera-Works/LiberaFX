@@ -268,6 +268,9 @@ public partial class GraphEditorView : UserControl
         {
             return target.InputPorts is { Count: > 0 } || hasUnnamedInput;
         }
+        var given = workspace.OutputTypes(source, sourcePortId);
+        var picture = PictureGroups.IsPicture(workspace.CurrentPlace);
+        bool MayFit(string? port, string type) => WireTypes.MayFit(given, target.Kind, GraphPolymorphism.TryFamily(target.Kind, out _), port, type, picture);
         if (workspace.CanTakeType(target.Kind, srcCategory == GraphPortCategory.Signal ? "Signal" : srcType)) return true;
         if (SelectSchema.IsNode(target.Kind)) return srcCategory == GraphPortCategory.Parameter && SelectSchema.Carries(srcType);
         if (target.InputPorts is { Count: > 0 } inputs)
@@ -277,9 +280,7 @@ public partial class GraphEditorView : UserControl
                 var dstCategory = target.GetInputPortCategory(port.Id);
                 var dstType = target.GetInputPortType(port.Id) ?? target.PortType;
                 return dstCategory == srcCategory &&
-                    (dstType == srcType ||
-                     source.IsPolymorphic ||
-                     GraphPolymorphism.TryFamily(target.Kind, out _) ||
+                    (MayFit(port.Id, dstType) ||
                      (srcCategory == GraphPortCategory.Parameter &&
                       conversions.Resolve(srcType, dstType).Status == GraphConversionStatus.Unique));
             });
@@ -287,9 +288,7 @@ public partial class GraphEditorView : UserControl
         if (hasUnnamedInput)
         {
             return target.PortCategory == srcCategory &&
-                   (target.PortType == srcType ||
-                    source.IsPolymorphic ||
-                    GraphPolymorphism.TryFamily(target.Kind, out _) ||
+                   (MayFit(null, target.PortType) ||
                     (srcCategory == GraphPortCategory.Parameter &&
                      conversions.Resolve(srcType, target.PortType).Status == GraphConversionStatus.Unique));
         }

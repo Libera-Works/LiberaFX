@@ -23,8 +23,8 @@ public static class GraphTypeDiagnostics
             {
                 var source = effective[connection.SourceNodeId].GetOutputPortType(connection.SourcePortId);
                 var target = effective[connection.TargetNodeId].GetInputPortType(connection.TargetPortId);
-                if (source is not null && target is not null && !GraphMatrixTypes.Compatible(source, target) && !PictureGroups.Takes(here, source, target) &&
-                    !GraphPolymorphism.CanBroadcast(nodes[connection.TargetNodeId], connection.TargetPortId, source, target))
+                if (source is not null && target is not null && nodes[connection.TargetNodeId] is var node &&
+                    !WireTypes.Fits(source, target, node.Kind, node.IsPolymorphic, connection.TargetPortId, PictureGroups.IsPicture(here)))
                     result.Add(new(connection.TargetNodeId, connection.TargetPortId,
                         connection.SourceNodeId, source, target)
                     { Conversion = conversions.Resolve(source, target) });

@@ -60,12 +60,8 @@ public sealed partial class GraphWorkspaceViewModel
     private TakenType? TypeFromWire(WireScene scene, GraphNodeViewModel source, string? sourcePortId, GraphNodeViewModel target, string? targetPortId, bool replaceExisting)
     {
         if (!BoundaryTypes.TryFamily(source.BaseDefinition.Kind, out _) && !BoundaryTypes.TryFamily(target.BaseDefinition.Kind, out _)) return null;
-        var from = source.IsAnyReroute ? ResolveReroutePort(scene, source)
-            : (source.Definition.GetOutputPortCategory(sourcePortId), source.Definition.GetOutputPortType(sourcePortId) ?? source.PortType, false);
-        var to = target.IsAnyReroute ? ResolveReroutePort(scene, target)
-            : (target.Definition.GetInputPortCategory(targetPortId), target.Definition.GetInputPortType(targetPortId) ?? target.PortType, false);
-        if (from is not { } output || to is not { } input) return null;
-        static string Type((GraphPortCategory Category, string PortType, bool) end) => end.Category == GraphPortCategory.Signal ? "Signal" : end.PortType;
+        if (OutputEnd(scene, source, sourcePortId) is not { } output || InputEnd(scene, target, targetPortId) is not { } input) return null;
+        static string Type(WireEnd end) => end.Category == GraphPortCategory.Signal ? "Signal" : end.PortType;
         if (Type(output) == Type(input) || output.Category == input.Category && (GraphMatrixTypes.Compatible(output.PortType, input.PortType) ||
             SelectTakes(scene, source, output.PortType, output.Category, target, input.PortType, targetPortId))) return null;
 

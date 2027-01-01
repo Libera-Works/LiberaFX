@@ -25,6 +25,7 @@ internal static class ConnectionRuleTests
         // A pair of ends is tried once, and again only where the place carries their types otherwise.
         var tried = new HashSet<(End, End, bool, bool)>();
         var chained = new HashSet<(string?, string?)>();
+        var wrongs = new List<string>();
         int ends = 0, pairs = 0, chains = 0;
         // A node that a plan cannot hold even without a wire (a hidden layer) stands for no end.
         var plannable = new Dictionary<GraphNodeKind, bool>();
@@ -40,9 +41,9 @@ internal static class ConnectionRuleTests
             // The ends are read from nodes that never enter the graph: hundreds of them there make every edit slow.
             var nodes = graph.CreatableNodeKinds().Where(kind => kind != GraphNodeKind.Comment).Select(kind => GraphNodeDefinition.Find(kind)).OfType<GraphNodeDefinition>()
                 .Select(definition => new GraphNodeViewModel(graph, definition, definition.Name, 0, 0, id: Guid.NewGuid(), isPolymorphic: GraphPolymorphism.TryFamily(definition.Kind, out _))).ToArray();
-            var outputs = nodes.SelectMany(node => Pins(node, node.Definition.OutputPorts?.Select(port => port.Id), node.Definition.GetOutputPortCategory, node.Definition.GetOutputPortType)).GroupBy(pin => pin.End)
+            var outputs = nodes.SelectMany(node => Pins(node, node.Definition.OutputPorts?.Select(port => port.Id), node.Definition.GetOutputPortCategory, node.Definition.GetOutputPortType, true)).GroupBy(pin => pin.End)
                 .Select(same => same.FirstOrDefault(Plannable)).OfType<Pin>().ToArray();
-            var inputs = nodes.SelectMany(node => Pins(node, node.Definition.InputPorts?.Select(port => port.Id), node.Definition.GetInputPortCategory, node.Definition.GetInputPortType)).GroupBy(pin => pin.End)
+            var inputs = nodes.SelectMany(node => Pins(node, node.Definition.InputPorts?.Select(port => port.Id), node.Definition.GetInputPortCategory, node.Definition.GetInputPortType, false)).GroupBy(pin => pin.End)
                 .Select(same => same.FirstOrDefault(Plannable)).OfType<Pin>().ToArray();
             var open = outputs.SelectMany(output => inputs.Select(input => (Output: output, Input: input)))
                 .Where(pair => !(IsFurtherEnum(pair.Output.End, outputs) || IsFurtherEnum(pair.Input.End, inputs)) || pair.Output.End.Type == pair.Input.End.Type)
@@ -57,7 +58,12 @@ internal static class ConnectionRuleTests
             {
                 if (In(true, output) is not { } source || In(false, input) is not { } target) continue; // one of a kind, and there already
                 pairs++;
-                if (single.CanConnectNodes(source, target, out var error, input.Port, output.Port)) accepted.Add((output, input));
+                if (single.CanConnectNodes(source, target, out var error, input.Port, output.Port))
+                {
+                    accepted.Add((output, input));
+                    // #644: what the editor takes is no type error for the compiler. Another wire can still give a type to an output that takes its own from its wires.
+                    if (output.End.Special != "open" && WrongTypes(graph, Pairs([(output, input)]), place) is { } wrong) wrongs.Add($"{place}: {Text(output)} -> {Text(input)}: {wrong}");
+                }
                 else
                 {
                     if (Applies(graph, Pairs([(output, input)]), out _)) differences.Add(new(place, "pair", Text(output), Text(input), false, error ?? ""));
@@ -94,7 +100,42 @@ internal static class ConnectionRuleTests
         if (Environment.GetEnvironmentVariable("LIBERAFX_CONNECTION_RULE_REPORT") is { Length: > 0 } report)
             File.WriteAllLines(report, differences.Select(item => string.Join('\t', item.Place, item.What, item.Connects ? "plan refuses" : "plan accepts", item.Source, item.Target, item.Reason.ReplaceLineEndings(" "))));
         Require(differences.Count == 0, $"A plan and a single wire disagree {differences.Count} times: " + string.Join(Environment.NewLine, differences.Take(20)));
+        Require(wrongs.Count == 0, $"The editor takes {wrongs.Count} wires that the compiler refuses:" + Environment.NewLine + string.Join(Environment.NewLine, wrongs.Take(40)));
         OrderOfWires(graph);
+        SettledTypes(graph);
+    }
+
+    private static string? WrongTypes(GraphWorkspaceViewModel graph, LiberaGraphEditPlan plan, NodePlace place)
+    {
+        try { graph.ApplyPlan(plan); }
+        catch (Exception exception) when (exception is InvalidOperationException or ArgumentException or InvalidDataException) { return null; } // the plans' own check tells it
+        var wrong = GraphTypeDiagnostics.Analyze(graph.CreateCurrentSnapshot(), includeChildren: false, place: place);
+        graph.History.Undo();
+        return wrong.Count == 0 ? null : $"{wrong[0].SourceType}, expected {wrong[0].ExpectedType}";
+    }
+
+    // #644: a node that takes its type from its wires is held to it once they have given it, also through a reroute and a second such node.
+    private static void SettledTypes(GraphWorkspaceViewModel graph)
+    {
+        graph.EnterScopeGraph([]);
+        GraphNodeKind number = new("Float"), vector = new("FloatX3"), add = new("Add"), abs = new("Abs"), make = new("ScalarToVector3"), lerp = new("Lerp"), cross = new("CrossVector3"), reroute = new("Reroute");
+        string? Out(GraphNodeKind kind) => GraphNodeDefinition.Find(kind)!.OutputPorts is { } ports ? ports[0].Id : null;
+        foreach (var (fits, kinds, wires) in new (bool, GraphNodeKind[], (int, string?, int, string?)[])[]
+                 {
+                     (false, [vector, add, make], [(0, Out(vector), 1, "a"), (1, Out(add), 2, "a")]),
+                     (false, [vector, add, reroute, make], [(0, Out(vector), 1, "a"), (1, Out(add), 2, "in"), (2, "out", 3, "a")]),
+                     (false, [vector, add, abs, lerp], [(0, Out(vector), 1, "a"), (1, Out(add), 2, "a"), (2, Out(abs), 3, "c")]),
+                     (false, [number, abs, cross], [(0, Out(number), 1, "a"), (1, Out(abs), 2, "a")]),
+                     (true, [number, add, cross, vector], [(0, Out(number), 1, "a"), (1, Out(add), 2, "a"), (3, Out(vector), 1, "b")]),
+                     (true, [number, add, abs, lerp], [(0, Out(number), 1, "a"), (1, Out(add), 2, "a"), (2, Out(abs), 3, "c")]),
+                 })
+        {
+            var plan = Nodes(kinds, wires);
+            var text = string.Join(", ", wires.Select(wire => $"{kinds[wire.Item1].Value} -> {kinds[wire.Item3].Value}.{wire.Item4}"));
+            Require(Connects(graph, plan, out var error) == fits, $"Wire by wire ({text}): {error ?? "accepted"}");
+            Require(Applies(graph, plan, out var reason) == fits, $"In a plan ({text}): {reason}");
+            if (fits) Require(WrongTypes(graph, plan, NodePlace.Effect) is null, $"A type problem ({text}).");
+        }
     }
 
     // A number that scales a vector, by a wire of its own and through reroutes: the compiler converts it, so no order of the wires refuses it.
@@ -126,14 +167,21 @@ internal static class ConnectionRuleTests
     }
 
     private static IEnumerable<Pin> Pins(GraphNodeViewModel node, IEnumerable<string>? ports,
-        Func<string?, GraphPortCategory> category, Func<string?, string?> type)
+        Func<string?, GraphPortCategory> category, Func<string?, string?> type, bool output)
     {
         var special = node.IsNamedRerouteDeclaration ? "declaration" : node.IsNamedRerouteUsage ? "usage" : node.IsReroute ? "reroute" :
             SelectSchema.IsNode(node.BaseDefinition.Kind) ? "select" : "";
         foreach (var id in ports is null ? new string?[] { null } : ports.ToArray<string?>())
             if (type(id) is not null)
+            {
+                // Of a node that takes its type from its wires, a pin whose type they do not change is an end of its own.
+                if (node.IsPolymorphic && GraphPolymorphism.TryFamily(node.BaseDefinition.Kind, out var family))
+                    special = output
+                        ? family.Variants.Values.Select(variant => variant.GetOutputPortType(id)).Distinct().Count() > 1 ? "open" : "fixed"
+                        : family.DomainInputs.Contains(id ?? "") ? family.FallbackType + (family.BroadcastInputs.Contains(id ?? "") ? " spread" : "") : "fixed";
                 yield return new(node, id, new(category(id), type(id), id is null, node.IsPolymorphic,
                     special == "select" ? "select" + (id == SelectSchema.ChooserPort ? " chooser" : "") : special));
+            }
     }
 
     private static string Name(Pin pin) => $"{pin.Node.BaseDefinition.Kind.Value}.{pin.Port}";

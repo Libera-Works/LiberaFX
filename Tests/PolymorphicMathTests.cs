@@ -180,11 +180,14 @@ public static class PolymorphicMathTests
         var generic = graph.CreateNode(GraphNodeKind.Add, isPolymorphic: true);
         var consumer2 = graph.CreateNode(GraphNodeKind.AddVector2);
         var consumer3 = graph.CreateNode(GraphNodeKind.AddVector3);
-        Require(graph.TryConnectNodes(first, generic, out _, "a") &&
-                graph.TryConnectNodes(scalar, generic, out _, "b") &&
+        // While a pin of the generic node is free, its type is open, so both consumers may take it. The last wire then settles it.
+        Require(graph.TryConnectNodes(scalar, generic, out _, "b") &&
                 graph.TryConnectNodes(generic, consumer2, out _, "a") &&
-                graph.TryConnectNodes(generic, consumer3, out _, "a"),
-            "Vector-first inference and fanout connections must succeed.");
+                graph.TryConnectNodes(generic, consumer3, out _, "a") &&
+                graph.TryConnectNodes(first, generic, out _, "a"),
+            "Fanout connections of an open node and the wire that gives it its type must succeed.");
+        Require(!graph.CanConnectNodes(generic, consumer2, out _, "b") && graph.CanConnectNodes(generic, consumer3, out _, "b"),
+            "A settled node connects as its type says (#644).");
         Require(generic.PortType == "FloatX3" && !generic.HasDiagnostics &&
                 consumer2.HasDiagnostics && !consumer3.HasDiagnostics, "Only incompatible consumers must be diagnosed.");
         graph.DisconnectConnection(graph.Connections.Single(edge => edge.Target == generic && edge.TargetPortId == "a"));

@@ -347,6 +347,7 @@
         "Editor/Models/Graph/GraphTypeDiagnostics.cs",
         "Editor/Models/Graph/GraphValidator.cs",
         "Editor/Models/Graph/GraphValueType.cs",
+        "Editor/Models/Graph/WireTypes.cs",
         "Editor/Models/Graph/LiberaGraphEditPlan.cs",
         "Editor/Models/Graph/LiberaTags.cs",
         "Editor/Models/Graph/NodeParameter.cs",
