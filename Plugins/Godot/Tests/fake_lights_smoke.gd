@@ -35,6 +35,7 @@ class NoteLog:
 	# What Godot itself refuses, such as a texture that a pass reads and draws into: the picture may be right all the same.
 	func _log_error(_function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool,
 			error_type: int, _backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type == ERROR_TYPE_WARNING: _log_message(rationale if rationale else code, false) # the plugin's notes are warnings
 		if error_type == ERROR_TYPE_ERROR and file.begins_with("servers/rendering"):
 			lock.lock()
 			refused["%s (%s:%d)" % [rationale if rationale else code, file, line]] = true
