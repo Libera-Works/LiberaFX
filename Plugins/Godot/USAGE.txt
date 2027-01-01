@@ -384,7 +384,8 @@ LiberaFxFluidPool.prewarm(package_bytes, copies) while loading to create them
 ahead of the first play, trim() to free idle grids and statistics() for the
 counters. runtime_profile fluidMemoryMiB caps live + idle grids; a fluid that
 does not fit does not start (counted, warned once). Smoke: fluid_pool_smoke.
-The fluids of one player may hold 512 MiB together. Unsupported renderers,
+The fluids of one player may hold 512 MiB together, and its GPU particles another
+512 MiB (Core counts them). Procedural resources: 256 MiB. Textures and meshes are not counted. Unsupported renderers,
 invalid settings and devices unable to provide the required storage/sampleable
 RGBA16F texture fail visibly through `get_gpu_error()`.
 

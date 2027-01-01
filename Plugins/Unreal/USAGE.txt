@@ -112,7 +112,8 @@ GPU Fluid2D smoke/ink
   snapshots stay GpuParticle with gpuState.fluid2D marking fluid mode. Mixed
   particle/fluid scopes and SpawnableGroup template scopes use the same package
   host. Settings are validated transactionally, including IDs and scope limits.
-  All that is live in one effect may hold 512 MiB (Core counts it). Optional content is determined by
+  The GPU particles and fluids that are live in one effect may hold 512 MiB (Core counts them); its procedural
+  resources are in the same sum when a further scope starts. Textures and meshes are not counted. Optional content is determined by
   field presence and type, not a historical manifest-version branch.
   Unreal dispatches the shipped LiberaFluid2D global shader only; package shader
   source is never compiled or executed. Each fluid owns seven float4 grid
