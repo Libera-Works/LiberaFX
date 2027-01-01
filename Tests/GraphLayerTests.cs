@@ -33,7 +33,8 @@ internal static class GraphLayerTests
         var multiply = Definition("Multiply");
         Require(GraphLayers.Allows(comment, GraphLayer.Field) && GraphLayers.Allows(Definition("GraphGroup"), GraphLayer.Topology) &&
             !GraphLayers.Allows(multiply, GraphLayer.Field) && GraphLayers.Allows(multiply, GraphLayer.Effect), "Definitions declare their layers.");
-        Require(!GraphNodeDefinition.AuthoringCore.Any(item => GraphLayers.IsLayer(item.Kind)), "Layer containers never appear in Add Node.");
+        Require(string.Join(", ", GraphNodeDefinition.AuthoringCore.Where(item => GraphLayers.IsHidden(item.Kind)).Select(item => item.TypeName)) is var offered && offered.Length == 0,
+            $"Add Node offers containers that no canvas shows: {offered}.");
         Require(GraphLayers.PlacementError(multiply.Kind, GraphLayer.Field) is { } message && message.Contains("Effect Graph", StringComparison.Ordinal),
             "Placing an Effect node in the Field Graph explains where it belongs.");
 
