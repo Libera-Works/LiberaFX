@@ -11,13 +11,12 @@ using LiberaFx.Models.Graph;
 namespace LiberaFx.Views.Controls;
 
 /// <summary>Circular Hue/Saturation color wheel matching Unreal Engine's Color Picker.</summary>
-public sealed class UeColorWheel : Control
+public sealed class UeColorWheel : ColorDragControl
 {
     private WriteableBitmap? _wheelBitmap;
     private int _bitmapSize;
     private double _hue;
     private double _saturation;
-    private bool _dragging;
 
     public double Hue
     {
@@ -113,40 +112,7 @@ public sealed class UeColorWheel : Control
         context.DrawEllipse(null, new Pen(Brushes.White, 1.5), new Point(sx, sy), 5, 5);
     }
 
-    protected override void OnPointerPressed(PointerPressedEventArgs e)
-    {
-        base.OnPointerPressed(e);
-        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
-        _dragging = true;
-        e.Pointer.Capture(this);
-        UpdateFromPointer(e.GetPosition(this));
-        e.Handled = true;
-    }
-
-    protected override void OnPointerMoved(PointerEventArgs e)
-    {
-        base.OnPointerMoved(e);
-        if (!_dragging) return;
-        UpdateFromPointer(e.GetPosition(this));
-        e.Handled = true;
-    }
-
-    protected override void OnPointerReleased(PointerReleasedEventArgs e)
-    {
-        base.OnPointerReleased(e);
-        if (!_dragging) return;
-        _dragging = false;
-        e.Pointer.Capture(null);
-        e.Handled = true;
-    }
-
-    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
-    {
-        base.OnPointerCaptureLost(e);
-        _dragging = false;
-    }
-
-    private void UpdateFromPointer(Point pos)
+    private protected override void DragTo(Point pos)
     {
         var side = Math.Min(Bounds.Width, Bounds.Height);
         if (side <= 4) return;
@@ -201,10 +167,9 @@ public sealed class UeColorWheel : Control
 }
 
 /// <summary>Horizontal or vertical gradient slider bar for RGB, HSV, and Alpha channels.</summary>
-public sealed class UeGradientBar : Control
+public sealed class UeGradientBar : ColorDragControl
 {
     private double _normalizedValue;
-    private bool _dragging;
 
     public bool IsVertical { get; set; }
     public bool ShowCheckerboard { get; set; }
@@ -289,13 +254,31 @@ public sealed class UeGradientBar : Control
         }
     }
 
+    private protected override void DragTo(Point pos)
+    {
+        var t = IsVertical
+            ? 1.0 - pos.Y / Math.Max(1, Bounds.Height)
+            : pos.X / Math.Max(1, Bounds.Width);
+        _normalizedValue = Math.Clamp(t, 0, 1);
+        InvalidateVisual();
+        ValueChanged?.Invoke(_normalizedValue);
+    }
+}
+
+/// <summary>A colour is taken from it by pressing and dragging.</summary>
+public abstract class ColorDragControl : Control
+{
+    private bool _dragging;
+
+    private protected abstract void DragTo(Point pos);
+
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
         _dragging = true;
         e.Pointer.Capture(this);
-        UpdateFromPointer(e.GetPosition(this));
+        DragTo(e.GetPosition(this));
         e.Handled = true;
     }
 
@@ -303,7 +286,7 @@ public sealed class UeGradientBar : Control
     {
         base.OnPointerMoved(e);
         if (!_dragging) return;
-        UpdateFromPointer(e.GetPosition(this));
+        DragTo(e.GetPosition(this));
         e.Handled = true;
     }
 
@@ -320,15 +303,5 @@ public sealed class UeGradientBar : Control
     {
         base.OnPointerCaptureLost(e);
         _dragging = false;
-    }
-
-    private void UpdateFromPointer(Point pos)
-    {
-        var t = IsVertical
-            ? 1.0 - pos.Y / Math.Max(1, Bounds.Height)
-            : pos.X / Math.Max(1, Bounds.Width);
-        _normalizedValue = Math.Clamp(t, 0, 1);
-        InvalidateVisual();
-        ValueChanged?.Invoke(_normalizedValue);
     }
 }

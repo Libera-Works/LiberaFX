@@ -19,7 +19,7 @@ namespace LiberaFx.Views.Graph;
 // The Local Field screen (ui-root-cards §3): the scopes — Root and each Spawnable Group —
 // sit in a row joined by parent → child lines; each scope lists its fields (Fluid 2D /
 // Fluid 3D outputs) and can add more. A scope sees its own and its ancestors' fields.
-public sealed class LocalFieldView : UserControl
+public sealed class LocalFieldView : GraphOverview
 {
     internal const double ColumnWidth = 240;
     private const double ColumnSpacing = 272;
@@ -29,9 +29,6 @@ public sealed class LocalFieldView : UserControl
     // Top-left like the other overview screens: in a large window the columns do not float in the middle.
     private readonly Canvas _canvas = new() { Background = Brushes.Transparent, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
     private readonly TextBlock _title = new() { FontSize = 18, FontWeight = FontWeight.SemiBold, Margin = new Thickness(16, 10, 16, 4) };
-    private GraphWorkspaceViewModel? _graph;
-    private bool _attached;
-    private bool _refreshQueued;
 
     public LocalFieldView()
     {
@@ -47,76 +44,15 @@ public sealed class LocalFieldView : UserControl
         });
         Content = root;
         this.Bind(BackgroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectWindowBackgroundBrush"));
-        ActualThemeVariantChanged += (_, _) => QueueRefresh();
-        AttachedToVisualTree += (_, _) => { _attached = true; Observe(); Refresh(); };
-        DetachedFromVisualTree += (_, _) => { _attached = false; Observe(); };
     }
 
     private static IBrush ThemeBrush(string key) =>
         Application.Current?.TryGetResource(key, Application.Current.ActualThemeVariant, out var value) == true && value is IBrush brush
             ? brush : Brushes.Gray;
 
-    protected override void OnDataContextChanged(EventArgs e)
-    {
-        base.OnDataContextChanged(e);
-        Observe();
-        Refresh();
-    }
+    private protected override bool Follows(string? property) => property is nameof(GraphWorkspaceViewModel.IsLocalFieldOverview) or nameof(GraphWorkspaceViewModel.RendererJudge) or nameof(GraphWorkspaceViewModel.FadedNodes) or nameof(GraphWorkspaceViewModel.IsReadOnly) or nameof(GraphWorkspaceViewModel.DocumentName);
 
-    private void Observe()
-    {
-        if (_graph is not null)
-        {
-            _graph.PropertyChanged -= OnGraphChanged;
-            _graph.History.StateChanged -= OnHistoryChanged;
-            LocalizationService.Shared.LanguageChanged -= OnLanguageChanged;
-        }
-        _graph = _attached ? DataContext as GraphWorkspaceViewModel : null;
-        if (_graph is null) return;
-        _graph.PropertyChanged += OnGraphChanged;
-        _graph.History.StateChanged += OnHistoryChanged;
-        LocalizationService.Shared.LanguageChanged += OnLanguageChanged;
-    }
-
-    private bool _needsLanguageRefresh;
-
-    private void OnLanguageChanged(object? sender, EventArgs e)
-    {
-        if (!IsVisible)
-        {
-            _needsLanguageRefresh = true;
-            return;
-        }
-        QueueRefresh();
-    }
-
-    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
-    {
-        base.OnPropertyChanged(change);
-        if (change.Property == IsVisibleProperty && IsVisible && _needsLanguageRefresh)
-        {
-            _needsLanguageRefresh = false;
-            QueueRefresh();
-        }
-    }
-
-    private void OnHistoryChanged(object? sender, EventArgs e) => QueueRefresh();
-
-    private void OnGraphChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName is nameof(GraphWorkspaceViewModel.IsLocalFieldOverview) or nameof(GraphWorkspaceViewModel.RendererJudge) or nameof(GraphWorkspaceViewModel.FadedNodes) or nameof(GraphWorkspaceViewModel.IsReadOnly) or
-            nameof(GraphWorkspaceViewModel.DocumentName))
-            QueueRefresh();
-    }
-
-    private void QueueRefresh()
-    {
-        if (_refreshQueued) return;
-        _refreshQueued = true;
-        Avalonia.Threading.Dispatcher.UIThread.Post(() => { _refreshQueued = false; Refresh(); }, Avalonia.Threading.DispatcherPriority.Background);
-    }
-
-    private void Refresh()
+    internal override void Refresh()
     {
         _canvas.Children.Clear();
         if (_graph is not { IsLocalFieldOverview: true } graph) return;

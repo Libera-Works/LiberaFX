@@ -378,16 +378,7 @@ public sealed partial class GraphWorkspaceViewModel
         _graphPath.Clear();
         RestoreCurrentGraph(snapshot);
         RefreshBreadcrumbs();
-        OnPropertyChanged(nameof(AutoDestroyWhenIdle));
-        OnPropertyChanged(nameof(TargetEngines));
-        OnPropertyChanged(nameof(WarmupTime));
-        OnPropertyChanged(nameof(WarmupFps));
-        OnPropertyChanged(nameof(FixedStepRate));
-        OnPropertyChanged(nameof(FixedStepMaxSteps));
-        OnPropertyChanged(nameof(Seed));
-        OnPropertyChanged(nameof(GameTags));
-        OnPropertyChanged(nameof(PreviewRange));
-        OnPropertyChanged(nameof(PreviewMotion));
+        TellEffectSettings();
         _history.Clear();
     }
 
@@ -405,16 +396,7 @@ public sealed partial class GraphWorkspaceViewModel
         ValidateSnapshot(snapshot);
         _hierarchyCache.Clear();
         _rootSnapshot = snapshot;
-        OnPropertyChanged(nameof(AutoDestroyWhenIdle));
-        OnPropertyChanged(nameof(TargetEngines));
-        OnPropertyChanged(nameof(WarmupTime));
-        OnPropertyChanged(nameof(WarmupFps));
-        OnPropertyChanged(nameof(FixedStepRate));
-        OnPropertyChanged(nameof(FixedStepMaxSteps));
-        OnPropertyChanged(nameof(Seed));
-        OnPropertyChanged(nameof(GameTags));
-        OnPropertyChanged(nameof(PreviewRange));
-        OnPropertyChanged(nameof(PreviewMotion));
+        TellEffectSettings();
         var graph = snapshot;
         var validDepth = 0;
         foreach (var id in _graphPath)
@@ -487,25 +469,49 @@ public sealed partial class GraphWorkspaceViewModel
             Connections.ReplaceAll(cached.Connections);
             var nodesById = cached.Nodes.ToDictionary(n => n.Id);
             SetSelection(selectedIds.Where(nodesById.ContainsKey).Select(id => nodesById[id]));
-            _nextNodeIndex = Nodes.Count;
-            _pendingOutputNode = null;
-            _pendingOutputPortId = null;
-            _pendingInputNode = null;
-            _pendingInputPortId = null;
-            ConnectionPreviewPoint = null;
-            OnPropertyChanged(nameof(PendingOutputNode));
-            OnPropertyChanged(nameof(PendingInputNode));
-            OnPropertyChanged(nameof(PendingOutputPortId));
+            ForgetPendingWire();
         }
         finally { _restoringGraph = false; }
+        RefreshWholeGraph();
+        foreach (var refresh in cached.Missed)
+            foreach (var node in cached.Nodes) refresh(node);
+        cached.Missed.Clear();
+    }
+
+    private void ForgetPendingWire()
+    {
+        _nextNodeIndex = Nodes.Count;
+        _pendingOutputNode = null;
+        _pendingOutputPortId = null;
+        _pendingInputNode = null;
+        _pendingInputPortId = null;
+        ConnectionPreviewPoint = null;
+        OnPropertyChanged(nameof(PendingOutputNode));
+        OnPropertyChanged(nameof(PendingInputNode));
+        OnPropertyChanged(nameof(PendingOutputPortId));
+    }
+
+    private void RefreshWholeGraph()
+    {
         RefreshAdvancedConnections();
         RefreshSelectedConnections();
         RefreshSignalOrder();
         RefreshExpressionInputWires();
         RefreshTypeDiagnostics();
-        foreach (var refresh in cached.Missed)
-            foreach (var node in cached.Nodes) refresh(node);
-        cached.Missed.Clear();
+    }
+
+    private void TellEffectSettings()
+    {
+        OnPropertyChanged(nameof(AutoDestroyWhenIdle));
+        OnPropertyChanged(nameof(TargetEngines));
+        OnPropertyChanged(nameof(WarmupTime));
+        OnPropertyChanged(nameof(WarmupFps));
+        OnPropertyChanged(nameof(FixedStepRate));
+        OnPropertyChanged(nameof(FixedStepMaxSteps));
+        OnPropertyChanged(nameof(Seed));
+        OnPropertyChanged(nameof(GameTags));
+        OnPropertyChanged(nameof(PreviewRange));
+        OnPropertyChanged(nameof(PreviewMotion));
     }
 
     /// <summary>The connections go because another level opens, not because somebody removed them.</summary>
@@ -596,22 +602,10 @@ public sealed partial class GraphWorkspaceViewModel
         }
 
         SetSelection(selectedIds.Where(nodesById.ContainsKey).Select(id => nodesById[id]));
-        _nextNodeIndex = Nodes.Count;
-        _pendingOutputNode = null;
-        _pendingOutputPortId = null;
-        _pendingInputNode = null;
-        _pendingInputPortId = null;
-        ConnectionPreviewPoint = null;
-        OnPropertyChanged(nameof(PendingOutputNode));
-        OnPropertyChanged(nameof(PendingInputNode));
-        OnPropertyChanged(nameof(PendingOutputPortId));
+        ForgetPendingWire();
         }
         finally { _restoringGraph = false; }
-        RefreshAdvancedConnections();
-        RefreshSelectedConnections();
-        RefreshSignalOrder();
-        RefreshExpressionInputWires();
-        RefreshTypeDiagnostics();
+        RefreshWholeGraph();
         // A card that stays may offer names that another node, or another graph of the effect, has: Point Sets, variables, Fields.
         foreach (var node in nodes.Where(node => ReferenceEquals(shown.GetValueOrDefault(node.Id), node)))
             foreach (var parameter in node.InlineParameters) parameter.RefreshNameChoices();

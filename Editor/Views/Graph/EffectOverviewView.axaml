@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+<viewsGraph:GraphOverview xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:viewsControls="using:LiberaFx.Views.Controls"
              xmlns:viewsGraph="using:LiberaFx.Views.Graph"
@@ -185,4 +185,4 @@
             </Grid>
         </StackPanel>
     </ScrollViewer>
-</UserControl>
+</viewsGraph:GraphOverview>

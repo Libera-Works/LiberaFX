@@ -21,7 +21,7 @@ namespace LiberaFx.Views.Graph;
 // effect's bands, each Spawnable instance measuring from its own position) with "+ LOD"; selecting a card opens its
 // LODs in the Inspector (QualityLodInspector). No LOD = the checks above at every distance. Every change is one undo
 // step. Notes list what a compile would warn about.
-public sealed class QualityLodView : UserControl
+public sealed class QualityLodView : GraphOverview
 {
     private readonly StackPanel _list = new() { Spacing = 6, Margin = new Thickness(16, 0, 16, 24), HorizontalAlignment = HorizontalAlignment.Left };
     private readonly TextBlock _title = new() { Margin = new Thickness(16, 10, 0, 4) };
@@ -30,9 +30,6 @@ public sealed class QualityLodView : UserControl
     private readonly QualityLodInspector _inspector = new();
     private readonly Border _inlineInspector = new() { Padding = new Thickness(8), CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), MaxWidth = 520, HorizontalAlignment = HorizontalAlignment.Left };
     private ActiveGraphProvider? _inspectorProvider;
-    private GraphWorkspaceViewModel? _graph;
-    private bool _attached;
-    private bool _refreshQueued;
 
     public QualityLodView()
     {
@@ -58,59 +55,24 @@ public sealed class QualityLodView : UserControl
         Content = root;
         this.Bind(BackgroundProperty, new DynamicResourceExtension("EffectWindowBackgroundBrush"));
         _inspector.Changed += QueueRefresh;
-        AttachedToVisualTree += (_, _) => { _attached = true; Observe(); Refresh(); };
-        DetachedFromVisualTree += (_, _) => { _attached = false; PublishInspector(); Observe(); };
         PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) PublishInspector(); };
     }
 
     /// <summary>The Inspector content for the selected tier card (shown inline when no main window supplies an Inspector).</summary>
     internal QualityLodInspector Inspector => _inspector;
 
-    protected override void OnDataContextChanged(EventArgs e)
+    private protected override bool Follows(string? property) => property is nameof(GraphWorkspaceViewModel.IsQualityLodOverview) or nameof(GraphWorkspaceViewModel.IsReadOnly) or nameof(GraphWorkspaceViewModel.SelectedQualityLodTier);
+    private protected override bool IsEditing => _inspector.Editing;
+    private protected override void Follow(GraphWorkspaceViewModel graph) =>
+        _inspectorProvider = TopLevel.GetTopLevel(this)?.DataContext is ViewModels.Main.MainViewModel main ? main.ActiveGraphProvider : null;
+    private protected override void Leave(GraphWorkspaceViewModel graph)
     {
-        base.OnDataContextChanged(e);
-        Observe();
-        Refresh();
+        if (IsAttached) return;
+        PublishInspector(); // takes back what it gave the Inspector
+        _inspectorProvider = null;
     }
 
-    private void Observe()
-    {
-        if (_graph is not null)
-        {
-            _graph.PropertyChanged -= OnGraphChanged;
-            _graph.History.StateChanged -= OnHistoryChanged;
-            LocalizationService.Shared.LanguageChanged -= OnLanguageChanged;
-        }
-        _graph = _attached ? DataContext as GraphWorkspaceViewModel : null;
-        _inspectorProvider = _attached && TopLevel.GetTopLevel(this)?.DataContext is ViewModels.Main.MainViewModel main ? main.ActiveGraphProvider : null;
-        if (_graph is null) return;
-        _graph.PropertyChanged += OnGraphChanged;
-        _graph.History.StateChanged += OnHistoryChanged;
-        LocalizationService.Shared.LanguageChanged += OnLanguageChanged;
-    }
-
-    private void OnLanguageChanged(object? sender, EventArgs e) => QueueRefresh();
-
-    private void OnHistoryChanged(object? sender, EventArgs e)
-    {
-        if (!_inspector.Editing) QueueRefresh();
-    }
-
-    private void OnGraphChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName is nameof(GraphWorkspaceViewModel.IsQualityLodOverview) or nameof(GraphWorkspaceViewModel.IsReadOnly)
-            or nameof(GraphWorkspaceViewModel.SelectedQualityLodTier))
-            QueueRefresh();
-    }
-
-    private void QueueRefresh()
-    {
-        if (_refreshQueued) return;
-        _refreshQueued = true;
-        Avalonia.Threading.Dispatcher.UIThread.Post(() => { _refreshQueued = false; Refresh(); }, Avalonia.Threading.DispatcherPriority.Background);
-    }
-
-    internal void Refresh()
+    internal override void Refresh()
     {
         _inlineInspector.Child = null;
         _list.Children.Clear();
@@ -155,7 +117,7 @@ public sealed class QualityLodView : UserControl
     private void PublishInspector()
     {
         if (_inspectorProvider is not { } provider) return;
-        if (_attached && IsVisible && _graph is { IsQualityLodOverview: true, SelectedQualityLodTier: { } tier })
+        if (IsAttached && IsVisible && _graph is { IsQualityLodOverview: true, SelectedQualityLodTier: { } tier })
         {
             _inlineInspector.Child = null;
             provider.ActiveGpuContainerId = null;

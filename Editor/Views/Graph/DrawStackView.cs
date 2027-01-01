@@ -20,7 +20,7 @@ namespace LiberaFx.Views.Graph;
 // Spawnable Group) has its Framebuffer section, split into Sort Groups (name and Global Order editable), and one plain
 // section per Render Texture slot. Entries are renderer cards; dragging one changes its order, Sort Group, or Target
 // inside its scope. Single click selects; double-click or the Open button navigates to the node.
-public sealed class DrawStackView : UserControl
+public sealed class DrawStackView : GraphOverview
 {
     private const double DragThreshold = 4;
     private const double AutoScrollEdge = 48;
@@ -32,9 +32,6 @@ public sealed class DrawStackView : UserControl
     private readonly Border _indicator = new() { Height = 2, Margin = new Thickness(0, -1), IsHitTestVisible = false };
     private readonly ScrollViewer _scroller;
     private readonly List<Section> _sections = [];
-    private GraphWorkspaceViewModel? _graph;
-    private bool _attached;
-    private bool _refreshQueued;
     private bool _editingGroupHeader;
     private Guid? _selectedId;
     private Drag? _drag;
@@ -75,74 +72,12 @@ public sealed class DrawStackView : UserControl
         root.Children.Add(_scroller);
         Content = root;
         this.Bind(BackgroundProperty, new DynamicResourceExtension("EffectWindowBackgroundBrush"));
-        ActualThemeVariantChanged += (_, _) => QueueRefresh();
-        AttachedToVisualTree += (_, _) => { _attached = true; Observe(); Refresh(); };
-        DetachedFromVisualTree += (_, _) => { _attached = false; Observe(); };
     }
 
-    protected override void OnDataContextChanged(EventArgs e)
-    {
-        base.OnDataContextChanged(e);
-        Observe();
-        Refresh();
-    }
+    private protected override bool Follows(string? property) => property is nameof(GraphWorkspaceViewModel.IsDrawOrderOverview) or nameof(GraphWorkspaceViewModel.FadedNodes) or nameof(GraphWorkspaceViewModel.IsReadOnly);
+    private protected override bool IsEditing => _editingGroupHeader;
 
-    private void Observe()
-    {
-        if (_graph is not null)
-        {
-            _graph.PropertyChanged -= OnGraphChanged;
-            _graph.History.StateChanged -= OnHistoryChanged;
-            LocalizationService.Shared.LanguageChanged -= OnLanguageChanged;
-        }
-        _graph = _attached ? DataContext as GraphWorkspaceViewModel : null;
-        if (_graph is null) return;
-        _graph.PropertyChanged += OnGraphChanged;
-        _graph.History.StateChanged += OnHistoryChanged;
-        LocalizationService.Shared.LanguageChanged += OnLanguageChanged;
-    }
-
-    private bool _needsLanguageRefresh;
-
-    private void OnLanguageChanged(object? sender, EventArgs e)
-    {
-        if (!IsVisible)
-        {
-            _needsLanguageRefresh = true;
-            return;
-        }
-        QueueRefresh();
-    }
-
-    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
-    {
-        base.OnPropertyChanged(change);
-        if (change.Property == IsVisibleProperty && IsVisible && _needsLanguageRefresh)
-        {
-            _needsLanguageRefresh = false;
-            QueueRefresh();
-        }
-    }
-
-    private void OnHistoryChanged(object? sender, EventArgs e)
-    {
-        if (!_editingGroupHeader) QueueRefresh();
-    }
-
-    private void OnGraphChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName is nameof(GraphWorkspaceViewModel.IsDrawOrderOverview) or nameof(GraphWorkspaceViewModel.FadedNodes) or nameof(GraphWorkspaceViewModel.IsReadOnly))
-            QueueRefresh();
-    }
-
-    private void QueueRefresh()
-    {
-        if (_refreshQueued) return;
-        _refreshQueued = true;
-        Avalonia.Threading.Dispatcher.UIThread.Post(() => { _refreshQueued = false; Refresh(); }, Avalonia.Threading.DispatcherPriority.Background);
-    }
-
-    internal void Refresh()
+    internal override void Refresh()
     {
         _list.Children.Clear();
         _sections.Clear();

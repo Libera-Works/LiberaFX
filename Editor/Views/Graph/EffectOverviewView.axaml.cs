@@ -13,75 +13,14 @@ namespace LiberaFx.Views.Graph;
 // Local each a Field / Topology / Constraint triangle; the Draw card (Draw Stack, Quality and LOD) at the bottom. What the
 // cards show comes from RootFlow; "Edit Graph" and each triangle tile's Edit button (#245) enter a graph; the breadcrumb's
 // document crumb comes back.
-public partial class EffectOverviewView : UserControl
+public partial class EffectOverviewView : GraphOverview
 {
-    private GraphWorkspaceViewModel? _graph;
-    private bool _attached;
 
     public EffectOverviewView()
     {
         InitializeComponent();
-        AttachedToVisualTree += (_, _) => { _attached = true; Observe(); Refresh(); };
-        DetachedFromVisualTree += (_, _) => { _attached = false; Observe(); };
     }
 
-    protected override void OnDataContextChanged(EventArgs e)
-    {
-        base.OnDataContextChanged(e);
-        Observe();
-        Refresh();
-    }
-
-    private void Observe()
-    {
-        LocalizationService.Shared.LanguageChanged -= OnLanguageChanged;
-        if (_graph is not null)
-        {
-            _graph.PropertyChanged -= OnGraphChanged;
-            _graph.History.StateChanged -= OnHistoryChanged;
-        }
-        Services.PointSets.PointSetCardStats.Changed -= OnStatsChanged;
-        _graph = _attached ? DataContext as GraphWorkspaceViewModel : null;
-        if (_graph is null) return;
-        _graph.PropertyChanged += OnGraphChanged;
-        _graph.History.StateChanged += OnHistoryChanged;
-        Services.PointSets.PointSetCardStats.Changed += OnStatsChanged;
-        LocalizationService.Shared.LanguageChanged += OnLanguageChanged;
-    }
-
-    private bool _needsLanguageRefresh;
-
-    private void OnLanguageChanged(object? sender, EventArgs e)
-    {
-        if (!IsVisible)
-        {
-            _needsLanguageRefresh = true;
-            return;
-        }
-        Refresh();
-    }
-
-    protected override void OnPropertyChanged(Avalonia.AvaloniaPropertyChangedEventArgs change)
-    {
-        base.OnPropertyChanged(change);
-        if (change.Property == IsVisibleProperty && IsVisible && _needsLanguageRefresh)
-        {
-            _needsLanguageRefresh = false;
-            Refresh();
-        }
-    }
-    // An edit from elsewhere (an agent, Undo) while the page is open: once for all steps of it.
-    private bool _historyRefreshQueued;
-    private void OnHistoryChanged(object? sender, EventArgs e)
-    {
-        if (_historyRefreshQueued || _graph is not { IsRootOverview: true }) return;
-        _historyRefreshQueued = true;
-        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-        {
-            _historyRefreshQueued = false;
-            Refresh();
-        });
-    }
 
     private void OnCommentLostFocus(object? sender, RoutedEventArgs e) => CommitComment();
 
@@ -101,14 +40,11 @@ public partial class EffectOverviewView : UserControl
         EffectComment.Text = graph.EffectComment;
     }
 
-    private void OnStatsChanged() => Avalonia.Threading.Dispatcher.UIThread.Post(Refresh);
+    private void OnStatsChanged() => Avalonia.Threading.Dispatcher.UIThread.Post(QueueRefresh);
 
-    private void OnGraphChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName is nameof(GraphWorkspaceViewModel.IsRootOverview) or nameof(GraphWorkspaceViewModel.DocumentName) or
-            nameof(GraphWorkspaceViewModel.IsReadOnly) or nameof(GraphWorkspaceViewModel.AutoDestroyWhenIdle) or nameof(GraphWorkspaceViewModel.RendererJudge))
-            Refresh();
-    }
+    private protected override bool Follows(string? property) => property is nameof(GraphWorkspaceViewModel.IsRootOverview) or nameof(GraphWorkspaceViewModel.DocumentName) or nameof(GraphWorkspaceViewModel.IsReadOnly) or nameof(GraphWorkspaceViewModel.AutoDestroyWhenIdle) or nameof(GraphWorkspaceViewModel.RendererJudge);
+    private protected override void Follow(GraphWorkspaceViewModel graph) => Services.PointSets.PointSetCardStats.Changed += OnStatsChanged;
+    private protected override void Leave(GraphWorkspaceViewModel graph) => Services.PointSets.PointSetCardStats.Changed -= OnStatsChanged;
 
     /// <summary>The flow the cards show now (tests read it).</summary>
     public RootFlow? Flow { get; private set; }
@@ -116,7 +52,7 @@ public partial class EffectOverviewView : UserControl
     private readonly Dictionary<string, Action> _openNotDrawn = [];
     private void OnNotDrawnOpen(object? sender, RoutedEventArgs e) => _openNotDrawn[((Control)sender!).Name!]();
 
-    private void Refresh()
+    internal override void Refresh()
     {
         if (_graph is null || !_graph.IsRootOverview) return;
         var text = LocalizationService.Shared;

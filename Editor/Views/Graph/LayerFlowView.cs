@@ -24,7 +24,7 @@ namespace LiberaFx.Views.Graph;
 // nodes that flow from top to bottom: sources at the top, what they feed below. It is a view of the
 // current graph level; every edit goes through the workspace (undo, Inspector). Node positions are
 // not used: the flow is laid out from the wires, so older graphs need no conversion.
-public sealed partial class LayerFlowView : UserControl
+public sealed partial class LayerFlowView : GraphOverview
 {
     private const double CardWidth = 220;
     // Attribute cards are taller: they show counts, the Output's thumbnail and its tags.
@@ -43,11 +43,8 @@ public sealed partial class LayerFlowView : UserControl
     private readonly Dictionary<Guid, Point> _positions = [];
     private double _contentWidth;
     private double _contentHeight;
-    private GraphWorkspaceViewModel? _graph;
-    private bool _attached;
     private GraphNodeViewModel? _wireSource;
     private Path? _pendingWire;
-    private bool _refreshQueued;
     private bool _wireFromInput;
     private Point? _marqueeStart;
     private bool _marqueeAdditive;
@@ -77,7 +74,6 @@ public sealed partial class LayerFlowView : UserControl
         Content = root;
         this.Bind(BackgroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectWindowBackgroundBrush"));
         Focusable = true;
-        ActualThemeVariantChanged += (_, _) => QueueRefresh();
         this.GetResourceObservable("EditorInputGrownHeight").Subscribe(new Avalonia.Reactive.AnonymousObserver<object?>(_ => QueueRefresh())); // the cards of shapes are as high as their inputs need
 
         // A press on empty canvas starts a box selection (Ctrl adds to the selection).
@@ -120,8 +116,6 @@ public sealed partial class LayerFlowView : UserControl
                 e.Handled = true;
             }
         };
-        AttachedToVisualTree += (_, _) => { _attached = true; Observe(); Refresh(); _savedFiles.Start(); };
-        DetachedFromVisualTree += (_, _) => { _attached = false; Observe(); _savedFiles.Stop(); };
         TakePointFiles();
     }
 
@@ -129,74 +123,25 @@ public sealed partial class LayerFlowView : UserControl
         Application.Current?.TryGetResource(key, Application.Current.ActualThemeVariant, out var value) == true && value is IBrush brush
             ? brush : Brushes.Gray;
 
-    protected override void OnDataContextChanged(EventArgs e)
-    {
-        base.OnDataContextChanged(e);
-        Observe();
-        Refresh();
-    }
-
-    private void Observe()
-    {
-        if (_graph is not null)
-        {
-            _graph.Nodes.CollectionChanged -= OnCollectionChanged;
-            _graph.Connections.CollectionChanged -= OnCollectionChanged;
-            _graph.PropertyChanged -= OnGraphChanged;
-            _graph.History.StateChanged -= OnHistoryChanged;
-            LocalizationService.Shared.LanguageChanged -= OnLanguageChanged;
-            Services.PointSets.PointSetCardStats.Changed -= OnStatsChanged;
-        }
-        _graph = _attached ? DataContext as GraphWorkspaceViewModel : null;
-        if (_graph is null) return;
-        _graph.Nodes.CollectionChanged += OnCollectionChanged;
-        _graph.Connections.CollectionChanged += OnCollectionChanged;
-        _graph.PropertyChanged += OnGraphChanged;
-        _graph.History.StateChanged += OnHistoryChanged;
-        LocalizationService.Shared.LanguageChanged += OnLanguageChanged;
-        Services.PointSets.PointSetCardStats.Changed += OnStatsChanged;
-    }
-
     // Point counts arrive on a worker thread.
     private void OnStatsChanged() => Avalonia.Threading.Dispatcher.UIThread.Post(QueueRefresh);
 
     private void OnCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) => QueueRefresh();
-    private void OnHistoryChanged(object? sender, EventArgs e) => QueueRefresh();
-    private bool _needsLanguageRefresh;
 
-    private void OnLanguageChanged(object? sender, EventArgs e)
+    private protected override bool Follows(string? property) => property is nameof(GraphWorkspaceViewModel.IsLayerFlow) or nameof(GraphWorkspaceViewModel.RendererJudge) or nameof(GraphWorkspaceViewModel.FadedNodes) or nameof(GraphWorkspaceViewModel.SelectedNode) or nameof(GraphWorkspaceViewModel.SelectionCount) or nameof(GraphWorkspaceViewModel.IsReadOnly) or nameof(Models.Graph.SharedPointNames);
+    private protected override void Follow(GraphWorkspaceViewModel graph)
     {
-        if (!IsVisible)
-        {
-            _needsLanguageRefresh = true;
-            return;
-        }
-        QueueRefresh();
+        graph.Nodes.CollectionChanged += OnCollectionChanged;
+        graph.Connections.CollectionChanged += OnCollectionChanged;
+        Services.PointSets.PointSetCardStats.Changed += OnStatsChanged;
+        _savedFiles.Start();
     }
-
-    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    private protected override void Leave(GraphWorkspaceViewModel graph)
     {
-        base.OnPropertyChanged(change);
-        if (change.Property == IsVisibleProperty && IsVisible && _needsLanguageRefresh)
-        {
-            _needsLanguageRefresh = false;
-            QueueRefresh();
-        }
-    }
-
-    private void OnGraphChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName is nameof(GraphWorkspaceViewModel.IsLayerFlow) or nameof(GraphWorkspaceViewModel.RendererJudge) or nameof(GraphWorkspaceViewModel.FadedNodes) or nameof(GraphWorkspaceViewModel.SelectedNode) or
-            nameof(GraphWorkspaceViewModel.SelectionCount) or nameof(GraphWorkspaceViewModel.IsReadOnly) or
-            nameof(Models.Graph.SharedPointNames))
-            QueueRefresh();
-    }
-
-    private void QueueRefresh()
-    {
-        if (_refreshQueued) return;
-        _refreshQueued = true;
-        Avalonia.Threading.Dispatcher.UIThread.Post(() => { _refreshQueued = false; Refresh(); }, Avalonia.Threading.DispatcherPriority.Background);
+        graph.Nodes.CollectionChanged -= OnCollectionChanged;
+        graph.Connections.CollectionChanged -= OnCollectionChanged;
+        Services.PointSets.PointSetCardStats.Changed -= OnStatsChanged;
+        _savedFiles.Stop();
     }
 
     // Rank = longest path from a node without inputs; order within a rank follows the canvas position.
@@ -228,7 +173,7 @@ public sealed partial class LayerFlowView : UserControl
         return result;
     }
 
-    private void Refresh()
+    internal override void Refresh()
     {
         _rebuilding = true;
         try { Rebuild(); }
