@@ -1,0 +1,335 @@
+{
+  "asset": "CpuPointSetFireworks",
+  "load": {
+    "problems": [],
+    "nodes": 650,
+    "connections": 662,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 5,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 5,
+      "proceduralResources": 4,
+      "sortGroups": 1
+    }
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Flash",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Glitter",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Outline",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Rockets",
+            "count": 1,
+            "min": [
+              0.223,
+              7.2018,
+              1.8154
+            ],
+            "max": [
+              0.223,
+              7.2018,
+              1.8154
+            ],
+            "mean": [
+              0.223,
+              7.2018,
+              1.8154
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Tail",
+            "count": 42,
+            "min": [
+              -0.3297,
+              -0.2519,
+              1.8093
+            ],
+            "max": [
+              0.1836,
+              6.7836,
+              1.9428
+            ],
+            "mean": [
+              0.022,
+              4.4885,
+              1.8559
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Flash",
+            "count": 1,
+            "min": [
+              0.5702,
+              9.1677,
+              1.7527
+            ],
+            "max": [
+              0.5702,
+              9.1677,
+              1.7527
+            ],
+            "mean": [
+              0.5702,
+              9.1677,
+              1.7527
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Glitter",
+            "count": 76,
+            "min": [
+              -0.3147,
+              8.3049,
+              1.7342
+            ],
+            "max": [
+              1.4543,
+              10.0909,
+              1.7701
+            ],
+            "mean": [
+              0.5746,
+              9.1905,
+              1.7531
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Outline",
+            "count": 140,
+            "min": [
+              -0.908,
+              7.7523,
+              1.7527
+            ],
+            "max": [
+              2.0468,
+              10.6835,
+              1.7527
+            ],
+            "mean": [
+              0.5697,
+              9.1676,
+              1.7527
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Rockets",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Tail",
+            "count": 42,
+            "min": [
+              0.022,
+              5.4722,
+              1.7183
+            ],
+            "max": [
+              0.5224,
+              9.0816,
+              1.9329
+            ],
+            "mean": [
+              0.3687,
+              8.1036,
+              1.7933
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Flash",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Glitter",
+            "count": 680,
+            "min": [
+              -4.3195,
+              5.025,
+              1.527
+            ],
+            "max": [
+              5.4477,
+              14.2736,
+              1.9588
+            ],
+            "mean": [
+              0.5593,
+              9.2215,
+              1.7544
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Outline",
+            "count": 140,
+            "min": [
+              -4.3289,
+              4.9992,
+              1.7527
+            ],
+            "max": [
+              5.4588,
+              14.2985,
+              1.7527
+            ],
+            "mean": [
+              0.5701,
+              9.1677,
+              1.7527
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Rockets",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Tail",
+            "count": 0
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Flash",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Glitter",
+            "count": 645,
+            "min": [
+              -4.488,
+              4.7115,
+              1.5256
+            ],
+            "max": [
+              5.4913,
+              14.3808,
+              1.9761
+            ],
+            "mean": [
+              0.5228,
+              9.0129,
+              1.7555
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Outline",
+            "count": 140,
+            "min": [
+              -4.375,
+              4.9613,
+              1.7527
+            ],
+            "max": [
+              5.515,
+              14.3665,
+              1.7527
+            ],
+            "mean": [
+              0.5702,
+              9.1678,
+              1.7527
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Rockets",
+            "count": 1,
+            "min": [
+              3.6921,
+              9.0818,
+              1.442
+            ],
+            "max": [
+              3.6921,
+              9.0818,
+              1.442
+            ],
+            "mean": [
+              3.6921,
+              9.0818,
+              1.442
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Tail",
+            "count": 49,
+            "min": [
+              2.9199,
+              2.3628,
+              1.1278
+            ],
+            "max": [
+              3.6334,
+              8.8893,
+              1.4262
+            ],
+            "mean": [
+              3.3631,
+              7.1297,
+              1.3435
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

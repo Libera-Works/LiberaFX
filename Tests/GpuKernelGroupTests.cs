@@ -466,7 +466,7 @@ internal static class GpuKernelGroupTests
         let spread = float3(random(@Seed, 4u) + random(@Seed, 5u), random(@Seed, 6u) + random(@Seed, 7u), random(@Seed, 8u) + random(@Seed, 9u)) - float3(1, 1, 1);
         let beside = pointSetRead("Position", pointSetSample("Path:curve", random(@Seed, 10u))) + spread * 3.2;
         let place = select(lessthan(random(@Seed, 11u), 0.5), box, beside);
-        @Position = place + float3(fbm(place * 0.35, 3u, 3i, 0.5), fbm(place * 0.35, 4u, 3i, 0.5), fbm(place * 0.35, 5u, 3i, 0.5)) * 6;
+        @Position = transformPoint(emitterMatrix, place + float3(fbm(place * 0.35, 3u, 3i, 0.5), fbm(place * 0.35, 4u, 3i, 0.5), fbm(place * 0.35, 5u, 3i, 0.5)) * 6);
         @Velocity = float3(0, 0, 0);
         @Lifetime = 1000;
         @Heat = 0;
@@ -496,11 +496,14 @@ internal static class GpuKernelGroupTests
         var others = new List<string>();
         foreach (var (sample, heat, update) in new[] { (ParticleSamples.RibbonDustName, "@Heat", DustStirred), (ParticleSamples.RibbonSleeveName, "@Heat * @Heat", DustGripped) })
         {
-            var dust = ParticleSamples.Create(sample).Nodes.Single(node => node.Kind == GpuParticleEditorService.Kind);
+            var dust = LiberaFx.Converter.Cpu.RunsOnLowering.Lower(ParticleSamples.Create(sample)).Nodes.Single(node => node.Kind == GpuParticleEditorService.Kind);
             var program = Expanded(dust).Program;
             var options = new DslLoweringOptions { AttributeDeclarations = [.. program.Attributes] };
             var look = DustLook.Replace("HEAT", heat, StringComparison.Ordinal);
-            foreach (var before in new[] { GpuDsl.Compile(DustSpawn + look, "spawn", KernelStage.Spawn, options: options), GpuDsl.Compile(update + DustMoves + look, "update", KernelStage.Update, options: options) })
+            KernelGraph[] text = [GpuDsl.Compile(DustSpawn + look, "spawn", KernelStage.Spawn, options: options), GpuDsl.Compile(update + DustMoves + look, "update", KernelStage.Update, options: options)];
+            // The card is compiled with the rows of the emitter's matrix, so the text is read with them too.
+            program = WithRows(program);
+            foreach (var before in WithRows(program with { Kernels = [.. text] }).Kernels)
             {
                 var after = program.Kernels.Single(kernel => kernel.Id == before.Id);
                 Require(before.Writes.Select(write => write.Attribute).Order(StringComparer.Ordinal).SequenceEqual(after.Writes.Select(write => write.Attribute).Order(StringComparer.Ordinal)), $"{sample}/{before.Id}: the same attributes are written.");
@@ -520,13 +523,16 @@ internal static class GpuKernelGroupTests
         Require(others.Count == 0, "Another formula than before the groups:\n" + string.Join("\n", others));
     }
 
-    // The operators that a write needs, without constants and reads: a group reads the time of the step for itself, which is no work.
+    private static GpuProgram WithRows(GpuProgram program) => GpuMatrixLowering.RemoveMatrices(GpuLowering.Run(program, GpuLoweringStage.Early));
+
+    // The operators that a write needs, without constants and reads: a group reads the time of the step for itself, which is no work. Nor is
+    // the vector that a node makes of one number (Compose) for the next: the text says the number itself.
     private static int Operators(KernelGraph kernel)
     {
         var read = new HashSet<string>(StringComparer.Ordinal);
         var waiting = new Stack<string>(kernel.Writes.Select(write => write.Value));
         while (waiting.TryPop(out var id)) if (read.Add(id)) foreach (var input in kernel.Nodes.Single(node => node.Id == id).Inputs) waiting.Push(input);
-        return kernel.Nodes.Count(node => read.Contains(node.Id) && node.Op is not (GpuOp.Constant or GpuOp.ReadAttribute or GpuOp.ReadUniform));
+        return kernel.Nodes.Count(node => read.Contains(node.Id) && node.Op is not (GpuOp.Constant or GpuOp.ReadAttribute or GpuOp.ReadUniform or GpuOp.Compose));
     }
 
     // The operators behind a value as text. A vector of one number, and a vector of constants, read the same however they are made; 1 × a value is the value.

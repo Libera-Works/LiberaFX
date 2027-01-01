@@ -1,0 +1,110 @@
+{
+  "asset": "FootstepDust",
+  "load": {
+    "problems": [],
+    "nodes": 283,
+    "connections": 286,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 2,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 2,
+      "proceduralResources": 4,
+      "sortGroups": 1
+    }
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Dust",
+            "count": 23,
+            "min": [
+              -0.2162,
+              0.0835,
+              -0.2284
+            ],
+            "max": [
+              0.2129,
+              0.1167,
+              0.2102
+            ],
+            "mean": [
+              -0.0618,
+              0.0982,
+              -0.003
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Grit",
+            "count": 0
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": true,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Dust",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Grit",
+            "count": 0
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": true,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Dust",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Grit",
+            "count": 0
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": true,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Dust",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Grit",
+            "count": 0
+          }
+        ]
+      }
+    ]
+  }
+}

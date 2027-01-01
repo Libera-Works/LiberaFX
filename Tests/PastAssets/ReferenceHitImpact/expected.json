@@ -4,7 +4,7 @@
     "problems": [],
     "nodes": 130,
     "connections": 145,
-    "historyEntries": 1
+    "historyEntries": 0
   },
   "compile": {
     "ok": true,
@@ -18,10 +18,6 @@
       "proceduralResources": 7,
       "sortGroups": 1
     }
-  },
-  "info": {
-    "packageBytes": 69937,
-    "packageSha256": "27925f24fbe9eef33a3a6b5c26b9d526847fa5414ecb574707b95708190ec1d9"
   },
   "play": {
     "step": "1/60",

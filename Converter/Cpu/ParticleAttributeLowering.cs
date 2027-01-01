@@ -51,7 +51,7 @@ public static class ParticleAttributeLowering
                     NodeAvailability.NodeError($"{message} Node {node.Id:D} in '{NodeAvailability.OwnerNames(root, path)}'.", node.Id, path);
                 if (IsLowered(node)) nodes.Add(node);
                 else if (CpuParticleSchema.IsContainer(node.Kind)) nodes.Add(Container(node, path, Error));
-                else if (IsNumberedCard(node.Kind) && particle is not null) throw Error($"'{node.Name}' has the number of a custom attribute. " + RenderParticleCustomSchema.OldNumber);
+                else if (IsNumberedCard(node.Kind) && particle is not null) throw Error($"'{node.Name}' has the number of a custom attribute. " + RenderParticleCustomSchema.ByName);
                 else if (ParticleAttributeSchema.IsStageCard(node.Kind)) nodes.Add(StageCard(node, particle, nodes, edges, Error));
                 else if (ParticleAttributeSchema.IsUse(node.Kind)) Use(node, particle, nodes, edges, Error);
                 else if (RenderParticleCustomSchema.Is(node.Kind) && NodeAvailability.PlaceOf(root, path) != NodePlace.GpuRender) RenderRead(node, particle, nodes, edges, Error);
@@ -123,7 +123,7 @@ public static class ParticleAttributeLowering
             if (particle is null) return node; // a stage that is compiled on its own has numbers already
             if (edges.Any(edge => edge.SourceNodeId == node.Id && ParticleAttributeSchema.NumberIn(edge.SourcePortId) is not null ||
                     edge.TargetNodeId == node.Id && ParticleAttributeSchema.NumberIn(edge.TargetPortId) is not null))
-                throw error($"A wire of '{node.Name}' goes to a custom attribute by its number. " + RenderParticleCustomSchema.OldNumber);
+                throw error($"A wire of '{node.Name}' goes to a custom attribute by its number. " + RenderParticleCustomSchema.ByName);
             var types = ParticleAttributeSchema.Read(node.Parameters).ToDictionary(attribute => attribute.Name, attribute => attribute.Type, StringComparer.Ordinal);
             var b = new CameraLoweringBuilder("ParticleAttribute", node, nodes, edges);
             foreach (var name in edges.Where(edge => edge.SourceNodeId == node.Id).Select(edge => ParticleAttributeSchema.NameIn(edge.SourcePortId)).OfType<string>().Distinct().ToArray())
@@ -174,6 +174,6 @@ public static class ParticleAttributeLowering
         }
 
         private static string Named(GraphNodeSnapshot node, Func<string, InvalidDataException> error) => ParticleAttributeSchema.NameOf(node.Parameters) is { Length: > 0 } name ? name
-            : throw error($"'{node.Name}' names no custom attribute: choose one of its CPU particle's. " + RenderParticleCustomSchema.OldNumber);
+            : throw error($"'{node.Name}' names no custom attribute: choose one of its CPU particle's. " + RenderParticleCustomSchema.ByName);
     }
 }

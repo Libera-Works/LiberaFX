@@ -1,0 +1,135 @@
+{
+  "asset": "CpuScanDome",
+  "load": {
+    "problems": [],
+    "nodes": 278,
+    "connections": 297,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 1,
+    "gpuContainers": 0,
+    "gameIoPorts": 3,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 2,
+      "proceduralResources": 2,
+      "sortGroups": 1
+    }
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Joints",
+            "count": 812,
+            "min": [
+              -11.9531,
+              -11.9978,
+              -11.9814
+            ],
+            "max": [
+              11.9807,
+              11.9702,
+              11.9492
+            ],
+            "mean": [
+              0.0024,
+              -0.0011,
+              -0.0307
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Joints",
+            "count": 812,
+            "min": [
+              -11.9531,
+              -11.9978,
+              -11.9814
+            ],
+            "max": [
+              11.9807,
+              11.9702,
+              11.9492
+            ],
+            "mean": [
+              0.0024,
+              -0.0011,
+              -0.0307
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Joints",
+            "count": 812,
+            "min": [
+              -11.9531,
+              -11.9978,
+              -11.9814
+            ],
+            "max": [
+              11.9807,
+              11.9702,
+              11.9492
+            ],
+            "mean": [
+              0.0024,
+              -0.0011,
+              -0.0307
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Joints",
+            "count": 812,
+            "min": [
+              -11.9531,
+              -11.9978,
+              -11.9814
+            ],
+            "max": [
+              11.9807,
+              11.9702,
+              11.9492
+            ],
+            "mean": [
+              0.0024,
+              -0.0011,
+              -0.0307
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

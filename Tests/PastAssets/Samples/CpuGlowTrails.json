@@ -1,0 +1,215 @@
+{
+  "asset": "CpuGlowTrails",
+  "load": {
+    "problems": [],
+    "nodes": 99,
+    "connections": 94,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 2,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 3,
+      "proceduralResources": 5,
+      "sortGroups": 1
+    }
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Glow heads",
+            "count": 6,
+            "min": [
+              -1.4326,
+              0.5414,
+              -1.5354
+            ],
+            "max": [
+              1.4326,
+              1.1654,
+              1.5354
+            ],
+            "mean": [
+              0,
+              0.9067,
+              0
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Sparks",
+            "count": 60,
+            "min": [
+              -1.9808,
+              0.7894,
+              -1.9995
+            ],
+            "max": [
+              1.9998,
+              2.7248,
+              1.9997
+            ],
+            "mean": [
+              0.029,
+              1.6492,
+              0.0326
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Glow heads",
+            "count": 6,
+            "min": [
+              -2.0542,
+              0.3657,
+              -2.0901
+            ],
+            "max": [
+              2.0542,
+              1.1211,
+              2.0901
+            ],
+            "mean": [
+              0,
+              0.6352,
+              0
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Sparks",
+            "count": 72,
+            "min": [
+              -1.9999,
+              0.62,
+              -1.9986
+            ],
+            "max": [
+              1.9958,
+              2.7405,
+              1.9991
+            ],
+            "mean": [
+              0.1128,
+              1.7405,
+              -0.1432
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Glow heads",
+            "count": 6,
+            "min": [
+              -1.5176,
+              0.9443,
+              -1.7067
+            ],
+            "max": [
+              1.5176,
+              1.6329,
+              1.7067
+            ],
+            "mean": [
+              0,
+              1.3121,
+              0
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Sparks",
+            "count": 72,
+            "min": [
+              -2,
+              0.6714,
+              -1.9999
+            ],
+            "max": [
+              1.9962,
+              2.7678,
+              1.9924
+            ],
+            "mean": [
+              0.228,
+              1.692,
+              0.0033
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Glow heads",
+            "count": 6,
+            "min": [
+              -2.3476,
+              0.2169,
+              -2.2317
+            ],
+            "max": [
+              2.3476,
+              1.119,
+              2.2317
+            ],
+            "mean": [
+              0,
+              0.7609,
+              0
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Sparks",
+            "count": 72,
+            "min": [
+              -1.9963,
+              0.5514,
+              -1.9999
+            ],
+            "max": [
+              1.9752,
+              2.7663,
+              1.9992
+            ],
+            "mean": [
+              0.2892,
+              1.7466,
+              -0.1857
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

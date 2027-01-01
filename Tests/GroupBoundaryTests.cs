@@ -499,14 +499,7 @@ internal static class GroupBoundaryTests
         graph.CreateNode(new GraphNodeKind("GroupInputFloat"));
         var child = graph.CreateCurrentSnapshot();
         GraphValidator.Validate(child);
-        var rootNode = child.Nodes.Single();
-        var document = new EarlierProject
-        {
-            FormatVersion = 1,
-            Nodes = [new(rootNode.Id, rootNode.Name, rootNode.Kind.Value, rootNode.X, rootNode.Y,
-                Parameters: rootNode.Parameters)]
-        };
-        using (var stream = new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(document)))
+        using (var stream = new MemoryStream(SavedGraph.Bytes(child)))
         {
             try
             {

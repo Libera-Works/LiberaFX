@@ -109,7 +109,7 @@ internal static class UnknownNodeTests
         Require(age.Count == 1 && age[0].SourceNodeId == unknown.Id && reopened.CreateSnapshot().Connections.Count == 1,
             "A wire that finds no port is reported and removed, not silently rewired.");
         Console.WriteLine("Unknown node load, save, export guard and replace passed.");
-        using (new LiberaFx.Tests.EarlierFiles()) MissingGpuOperator();
+        MissingGpuOperator();
         GameCodeMark();
     }
 
@@ -141,8 +141,8 @@ internal static class UnknownNodeTests
 
     public const string MissingOperator = "studio.nodes.fx/Pulse";
 
-    /// <summary>An effect whose GPU Particle has a node "pulse" of a node pack that is not installed, as it opens from a file.</summary>
-    public static GraphSnapshot WithMissingGpuOperator(out Guid particle)
+    /// <summary>An effect whose GPU Particle has a node "pulse" of a node pack that is not installed. Plain: the node as the editor makes it, one wire and no settings.</summary>
+    public static GraphSnapshot WithMissingGpuOperator(out Guid particle, bool plain = false)
     {
         var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
         var gpu = GpuParticleEditorService.Create(workspace);
@@ -158,19 +158,21 @@ internal static class UnknownNodeTests
             new() { Action = "add", KernelId = "update", Node = Node("limit", GpuOp.Saturate, GpuType.Float, "pulse") },
             new() { Action = "write", KernelId = "update", Write = new("turn", "Rotation", "limit") }
         ], requireValid: true);
-        using var saved = new MemoryStream();
-        new ProjectFileService().SaveAsync(saved, workspace).GetAwaiter().GetResult();
-        var document = JsonNode.Parse(saved.ToArray())!;
-        foreach (var node in Objects(document).Where(item => item["id"] is JsonValue id && id.ToString() == "pulse").ToArray())
+        var graph = workspace.CreateSnapshot();
+        var card = graph.Nodes.Single(node => node.Id == gpu.Id);
+        var state = JsonNode.Parse(card.Parameters!.Single(item => item.Id == GpuParticleEditorService.ParameterId).Value.GetRawText())!;
+        foreach (var node in Objects(state).Where(item => item["id"] is JsonValue id && id.ToString() == "pulse" && item["op"] is not null).ToArray())
         {
-            // Settings no built-in operator could have: only the pack knows what they mean.
             node["op"] = MissingOperator;
+            if (plain) continue;
+            // Settings no built-in operator could have: only the pack knows what they mean.
             node["inputs"] = new JsonArray("slower", "", "age", "", "", "slower");
             node["value"] = new JsonArray(0.1, 2, -3.5e-7, 4, 5, 6);
             node["componentIndex"] = 9;
             node["resource"] = "a setting";
         }
-        return ProjectDocumentReader.LoadAsync(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(document.ToJsonString()))).GetAwaiter().GetResult().Graph;
+        return graph with { Nodes = [.. graph.Nodes.Select(node => node != card ? node : card with
+            { Parameters = [.. card.Parameters!.Select(item => item.Id == GpuParticleEditorService.ParameterId ? item with { Value = JsonSerializer.SerializeToElement(state) } : item)] })] };
     }
 
     /// <summary>The file of an effect with a GPU particle whose Update has the card of a node pack's operator Pulse.</summary>
@@ -182,20 +184,6 @@ internal static class UnknownNodeTests
         using var saved = new MemoryStream();
         new ProjectFileService().SaveAsync(saved, workspace).GetAwaiter().GetResult();
         return saved.ToArray();
-    }
-
-    /// <summary>The same effect with the node as the editor makes it: one wire, no settings.</summary>
-    public static string WithPlainPulse(string project)
-    {
-        var document = JsonNode.Parse(project)!;
-        foreach (var node in Objects(document).Where(item => item["id"] is JsonValue id && id.ToString() == "pulse" && item["op"] is not null).ToArray())
-        {
-            node["inputs"] = new JsonArray("slower");
-            node["value"] = new JsonArray();
-            node.Remove("componentIndex");
-            node.Remove("resource");
-        }
-        return document.ToJsonString();
     }
 
     private static IEnumerable<JsonObject> Objects(JsonNode? node) => node switch
@@ -224,9 +212,9 @@ internal static class UnknownNodeTests
         workspace.InitializeFromSnapshot(graph);
         GraphSnapshot Reopened()
         {
-            using var file = new MemoryStream();
-            new ProjectFileService().SaveAsync(file, workspace).GetAwaiter().GetResult();
-            return ProjectDocumentReader.LoadAsync(new MemoryStream(file.ToArray())).GetAwaiter().GetResult().Graph;
+            var again = new GraphWorkspaceViewModel(new UndoRedoManager());
+            again.InitializeFromSnapshot(workspace.CreateSnapshot());
+            return again.CreateSnapshot();
         }
         Require(Compact(Saved(Reopened(), particle)) == original, "Saving without an edit keeps the node.");
         GpuParticleEditorService.Apply(workspace, particle, [

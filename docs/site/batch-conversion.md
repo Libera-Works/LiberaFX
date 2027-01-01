@@ -150,8 +150,8 @@ also prevents deleted or renamed effects from lingering in distribution.
 
 ## Bring files of an earlier version into today's form {#upgrade}
 
-`upgrade` writes files of an earlier version in today's form, as [opening and saving them in the editor](authoring.md#open-a-project-from-an-earlier-version) does.
-The effects stay the same. Commit or copy your files first, and convert when nobody else is working on them, as earlier versions of LIBERA FX cannot open the new files.
+`upgrade` is for the versions after the first release: it will write files of an earlier version in the form of the newer one. Until then the form has one version,
+so `upgrade` finds nothing to change, and it names files of [earlier previews](troubleshooting.md#earlier-previews) as files that cannot be read. Commit or copy your files first, and convert when nobody else is working on them, as earlier versions of LIBERA FX cannot open the new files.
 
 ```powershell
 .\LiberaFxConverter.exe upgrade "C:\FX\Source" --check

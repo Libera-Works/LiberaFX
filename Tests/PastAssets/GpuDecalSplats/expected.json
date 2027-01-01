@@ -4,7 +4,7 @@
     "problems": [],
     "nodes": 37,
     "connections": 34,
-    "historyEntries": 1,
+    "historyEntries": 0,
     "gpuBirths": [
       {
         "name": "Scorch marks under GPU particles",
@@ -36,10 +36,6 @@
       "gpuEmitterTransforms": 1,
       "sortGroups": 1
     }
-  },
-  "info": {
-    "packageBytes": 7819,
-    "packageSha256": "7de6d48bfab1a16cc59b8bbc636302a3111666a489e296fdb06c12fc9d0fc6f8"
   },
   "play": {
     "step": "1/60",

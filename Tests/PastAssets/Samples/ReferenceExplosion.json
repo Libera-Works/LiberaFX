@@ -1,0 +1,240 @@
+{
+  "asset": "ReferenceExplosion",
+  "load": {
+    "problems": [],
+    "nodes": 588,
+    "connections": 601,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 4,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 6,
+      "proceduralResources": 10,
+      "sortGroups": 1
+    }
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Debris sparks",
+            "count": 120,
+            "min": [
+              -5.8098,
+              -5.9683,
+              -4.5734
+            ],
+            "max": [
+              5.7459,
+              4.4585,
+              5.2761
+            ],
+            "mean": [
+              -0.1238,
+              -1.2846,
+              0.3104
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Fireball",
+            "count": 30,
+            "min": [
+              -1.2288,
+              -1.0773,
+              -1.2991
+            ],
+            "max": [
+              1.3464,
+              1.615,
+              1.361
+            ],
+            "mean": [
+              -0.0567,
+              0.2797,
+              -0.1249
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Flash",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Smoke",
+            "count": 26,
+            "min": [
+              -1.6304,
+              -1.1417,
+              -1.4774
+            ],
+            "max": [
+              1.4724,
+              1.8909,
+              1.5158
+            ],
+            "mean": [
+              0.0093,
+              0.2974,
+              -0.0741
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Debris sparks",
+            "count": 50,
+            "min": [
+              -9.0217,
+              -11.951,
+              -7.5247
+            ],
+            "max": [
+              9.1949,
+              2.7863,
+              8.5769
+            ],
+            "mean": [
+              -0.2746,
+              -4.5786,
+              0.2877
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Fireball",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Flash",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Smoke",
+            "count": 26,
+            "min": [
+              -2.0689,
+              -1.4099,
+              -1.81
+            ],
+            "max": [
+              1.891,
+              2.4173,
+              1.9266
+            ],
+            "mean": [
+              0.011,
+              0.4274,
+              -0.0911
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Debris sparks",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Fireball",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Flash",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Smoke",
+            "count": 26,
+            "min": [
+              -2.3153,
+              -1.5605,
+              -1.9968
+            ],
+            "max": [
+              2.1262,
+              2.713,
+              2.1574
+            ],
+            "mean": [
+              0.012,
+              0.5003,
+              -0.1007
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Debris sparks",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Fireball",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Flash",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Smoke",
+            "count": 6,
+            "min": [
+              -1.9988,
+              -0.5459,
+              -1.4296
+            ],
+            "max": [
+              1.724,
+              1.0468,
+              2.1945
+            ],
+            "mean": [
+              -0.3321,
+              0.4068,
+              -0.2192
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

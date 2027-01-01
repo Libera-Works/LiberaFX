@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices;
-using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using LiberaFx.Models.Graph;
@@ -8,13 +7,14 @@ using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Project;
+using LiberaFx.Services.Samples;
 using LiberaFx.Services.Settings;
 
 /// <summary>
-/// #117 stage 4: past assets. Every folder under Tests/PastAssets holds one project file frozen as it was saved
-/// (asset.json says where from and when) and expected.json, the summary the current build must reproduce: load
-/// problems (none), compile result, package structure and the CPU particle state at fixed times when the native
-/// preview runtime is stepped from zero with fixed 1/60 s steps (time and determinism contract, promises 1 and 2).
+/// #117 stage 4: what an effect was is what it is. The current build must reproduce a recorded summary: load problems (none), compile result,
+/// package structure and the CPU particle state at fixed times when the native preview runtime is stepped from zero with fixed 1/60 s steps
+/// (time and determinism contract, promises 1 and 2). Recorded are every bundled sample (Tests/PastAssets/Samples/Name.json) and the projects
+/// under Tests/PastAssets, which no sample is: a folder with the project, asset.json (where from) and expected.json.
 /// What is and is not comparable: docs/design/past-assets.md.
 /// </summary>
 internal static class PastAssetTests
@@ -24,49 +24,61 @@ internal static class PastAssetTests
     public const string SharedNames = "sharedPointNames";
     public static readonly int[] CheckpointFrames = [30, 60, 120, 180];
 
+    private const string Samples = "Samples";
+
+    private sealed record Asset(string Name, string Project, string Expected, IReadOnlyList<SharedPointName> SharedNames);
+
+    private static IReadOnlyList<SharedPointName> SharedNamesOf(string folder) =>
+        JsonNode.Parse(File.ReadAllText(Path.Combine(folder, "asset.json")))![SharedNames] is { } names ? SharedPointNames.Parse(names.ToJsonString()) : [];
+
     public static void Run(string? folder, bool update)
     {
         var root = Resolve(folder, update);
-        if (!update) PastFluidFormTests.Run();
-        var assets = Directory.GetDirectories(root).OrderBy(path => path, StringComparer.Ordinal).ToArray();
-        if (assets.Length == 0) throw new InvalidOperationException($"No past assets under {root}.");
+        var assets = Directory.GetDirectories(root).Where(path => Path.GetFileName(path) != Samples).Select(path => new Asset(Path.GetFileName(path),
+            Directory.GetFiles(path, "*" + ProjectFileService.FileExtension).SingleOrDefault()
+                ?? throw new InvalidDataException($"{Path.GetFileName(path)}: the folder needs exactly one {ProjectFileService.FileExtension} file."),
+            Path.Combine(path, "expected.json"), SharedNamesOf(path))).ToList();
+        var failures = new List<string>();
+        var recorded = Path.Combine(root, Samples);
+        if (Directory.Exists(recorded))
+        {
+            var folderOfSamples = Path.Combine(root, "..", "..", "Editor", "Assets", "Samples") is var ours && Directory.Exists(ours) ? ours : Path.Combine(AppContext.BaseDirectory, "Assets", "Samples");
+            var samples = Directory.GetFiles(folderOfSamples, "*" + ProjectFileService.FileExtension)
+                .Select(path => new Asset(Path.GetFileNameWithoutExtension(path), path, Path.Combine(recorded, Path.GetFileNameWithoutExtension(path) + ".json"), ParticleSamples.AllSharedNames)).ToArray();
+            foreach (var file in Directory.GetFiles(recorded).Except(samples.Select(sample => sample.Expected), StringComparer.OrdinalIgnoreCase))
+                failures.Add($"{Path.GetFileName(file)}: there is no bundled sample of that name");
+            assets.AddRange(samples);
+        }
+        assets.Sort((left, right) => string.CompareOrdinal(left.Name, right.Name));
+        if (assets.Count == 0) throw new InvalidOperationException($"No past assets under {root}.");
         var actualRoot = Path.Combine(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")!, "past-assets");
         Directory.CreateDirectory(actualRoot);
         using var groups = new GroupAssetCatalog(new TeamProfilesService(Path.Combine(actualRoot, "profiles.json")));
         using var native = new Native();
-        var failures = new List<string>();
         var changed = 0;
-        if (!update && Path.Combine(root, "..", "..", "Editor", "Assets", "Samples") is var samples && Directory.Exists(samples))
-            PastAssetFreeze.Verify(samples, directory => HardFailures(Summarize(Directory.GetFiles(directory, "*" + ProjectFileService.FileExtension).Single(), groups, native)));
-        foreach (var directory in assets)
+        foreach (var (name, project, expectedPath, sharedNames) in assets)
         {
-            var name = Path.GetFileName(directory);
-            var project = Directory.GetFiles(directory, "*" + ProjectFileService.FileExtension).SingleOrDefault()
-                ?? throw new InvalidDataException($"{name}: the folder needs exactly one {ProjectFileService.FileExtension} file.");
-            var actual = Summarize(project, groups, native);
+            var actual = Summarize(project, sharedNames, groups, native);
             var text = actual.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n";
             File.WriteAllText(Path.Combine(actualRoot, name + ".actual.json"), text);
             // Load problems and compile failures are never recorded as expected: a past asset must open and compile.
             var hard = HardFailures(actual);
             if (hard.Count > 0) failures.Add($"{name}: " + string.Join("; ", hard));
-            var expectedPath = Path.Combine(directory, "expected.json");
             var expected = File.Exists(expectedPath) ? JsonNode.Parse(File.ReadAllText(expectedPath)) as JsonObject : null;
-            var diff = expected is null ? ["(no expected.json)"] : Diff(expected, actual);
-            var info = expected is null ? [] : InfoChanges(expected, actual);
+            var diff = expected is null ? ["(nothing recorded)"] : Diff(expected, actual);
             if (update)
             {
                 if (hard.Count > 0) continue;
-                if (diff.Count > 0 || info.Count > 0)
+                if (diff.Count > 0)
                 {
                     File.WriteAllText(expectedPath, text);
                     changed++;
-                    Console.WriteLine($"{name}: expected.json rewritten ({diff.Count} compared and {info.Count} info changes).");
+                    Console.WriteLine($"{name}: {Path.GetFileName(expectedPath)} rewritten ({diff.Count} changes).");
                 }
                 continue;
             }
-            foreach (var line in info) Console.WriteLine($"{name}: info only, not compared: {line}");
             if (diff.Count == 0) { Console.WriteLine($"{name}: matches."); continue; }
-            Console.WriteLine($"{name}: {diff.Count} difference(s) from expected.json (- expected, + actual):");
+            Console.WriteLine($"{name}: {diff.Count} difference(s) from what is recorded (- expected, + actual):");
             foreach (var line in diff) Console.WriteLine("    " + line);
             failures.Add($"{name}: {diff.Count} difference(s)");
         }
@@ -74,8 +86,8 @@ internal static class PastAssetTests
             throw new InvalidOperationException("Past assets failed:\n  " + string.Join("\n  ", failures) +
                 $"\nActual summaries: {actualRoot}. If a change is intended, run --past-assets-update (docs/design/past-assets.md).");
         Console.WriteLine(update
-            ? $"Past assets updated: {changed} of {assets.Length} expected.json files rewritten."
-            : $"Past assets passed: {assets.Length} assets.");
+            ? $"Past assets updated: {changed} of {assets.Count} summaries rewritten."
+            : $"Past assets passed: {assets.Count} assets.");
     }
 
     /// <summary>Tests/PastAssets: the argument, LIBERAFX_PAST_ASSETS, the nearest one above the working folder,
@@ -94,11 +106,10 @@ internal static class PastAssetTests
         throw new InvalidOperationException("Tests/PastAssets was not found; pass its folder or run from the repository.");
     }
 
-    private static JsonObject Summarize(string projectPath, GroupAssetCatalog groups, Native native)
+    private static JsonObject Summarize(string projectPath, IReadOnlyList<SharedPointName> sharedNames, GroupAssetCatalog groups, Native native)
     {
         var summary = new JsonObject { ["asset"] = Path.GetFileNameWithoutExtension(projectPath) };
-        var about = JsonNode.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(projectPath)!, "asset.json")))!;
-        SharedPointNames.Current = about[SharedNames] is { } names ? SharedPointNames.Parse(names.ToJsonString()) : [];
+        SharedPointNames.Current = sharedNames;
         var problems = new JsonArray();
         var load = new JsonObject { ["problems"] = problems };
         summary["load"] = load;
@@ -155,11 +166,6 @@ internal static class PastAssetTests
             ["warmupTime"] = package.WarmupTime,
             ["render"] = RenderShape(package)
         };
-        summary["info"] = new JsonObject
-        {
-            ["packageBytes"] = bytes.Length,
-            ["packageSha256"] = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant()
-        };
         summary["play"] = native.Play(graph, package, bytes);
         return summary;
     }
@@ -171,23 +177,20 @@ internal static class PastAssetTests
         {
             foreach (var node in scope.Nodes)
             {
-                // A card that the conversion refuses is a GpuParticle still.
-                var old = node.Kind == GpuParticleEditorService.Kind;
-                if (old || CpuParticleSchema.IsContainer(node.Kind) && RunsOnSetting.OnGpu(node))
+                if (CpuParticleSchema.IsContainer(node.Kind) && RunsOnSetting.OnGpu(node))
                 {
                     double Value(string id, double usual) => node.Parameters?.FirstOrDefault(item => item.Id == id)?.Value is { } value
                         ? value.ValueKind is JsonValueKind.True or JsonValueKind.False ? value.GetBoolean() ? 1 : 0 : value.GetDouble() : usual;
                     JsonArray Of(string kind, string id) => new([.. (ParticleEmission.Stage(node.ChildGraph)?.ChildGraph?.Nodes ?? [])
                         .Where(item => CpuParticleSchema.Name(item.Kind) == kind)
                         .Select(item => JsonValue.Create(item.Parameters?.FirstOrDefault(value => value.Id == id)?.Value.GetDouble() ?? 0))]);
-                    var program = old ? GpuParticleEditorService.ReadState(node).Program : null;
                     result.Add(new JsonObject
                     {
                         ["name"] = node.Name,
                         ["rates"] = Of("EmitterRate", "rate"),
                         ["bursts"] = Of("EmissionBurst", "value"),
-                        ["capacity"] = program?.Capacity ?? Value("capacity", 1024),
-                        ["seed"] = program is null ? Value("seed", 1) : program.Seed ?? 1,
+                        ["capacity"] = Value("capacity", 1024),
+                        ["seed"] = Value("seed", 1),
                         ["seedFrom"] = Value("seedFrom", 0),
                         ["spreadBirths"] = Value("spreadBirths", 1),
                         ["whenLifeEnds"] = Value("whenLifeEnds", 0),
@@ -263,7 +266,7 @@ internal static class PastAssetTests
 
     // ---- Comparison -------------------------------------------------------------------------------------------------
 
-    /// <summary>Readable differences of every compared value ("info" is not compared). Counts and text must match;
+    /// <summary>Readable differences of every recorded value. Counts and text must match;
     /// positions may differ by 1e-3 + 1e-4 x |expected|.</summary>
     internal static List<string> Diff(JsonObject expected, JsonObject actual)
     {
@@ -277,14 +280,6 @@ internal static class PastAssetTests
         }
         lines.AddRange(right.Where(pair => !left.ContainsKey(pair.Key)).Select(pair => $"+ {pair.Key} = {pair.Value}"));
         return lines;
-    }
-
-    private static List<string> InfoChanges(JsonObject expected, JsonObject actual)
-    {
-        var left = expected["info"] is JsonObject a ? Flatten(a, "info") : [];
-        var right = actual["info"] is JsonObject b ? Flatten(b, "info") : [];
-        return left.Keys.Union(right.Keys).Where(key => left.GetValueOrDefault(key) != right.GetValueOrDefault(key))
-            .Select(key => $"{key}: {left.GetValueOrDefault(key) ?? "(none)"} -> {right.GetValueOrDefault(key) ?? "(none)"}").ToList();
     }
 
     // Positions (min / max / mean) get the tolerance; counts, flags, names and structure are exact.
@@ -306,7 +301,7 @@ internal static class PastAssetTests
             {
                 case JsonObject obj:
                     foreach (var (key, child) in obj)
-                        if (!(at.Length == 0 && key == "info")) Visit(child, at.Length == 0 ? key : at + "." + key);
+                        Visit(child, at.Length == 0 ? key : at + "." + key);
                     break;
                 case JsonArray array:
                     // Arrays of objects with a "scope" / "system" / "time" label are keyed by it, so an added item

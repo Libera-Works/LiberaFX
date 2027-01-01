@@ -178,8 +178,7 @@ public partial class MainViewModel
         SetFileStatus(restored is null ? "Messages.ProjectOpened" : "Messages.ProjectRestored", name);
         if (project.LostHistoryEntries > 0)
         {
-            var message = project.HistoryInOldForm ? "Messages.ProjectHistoryOldForm"
-                : project.History is null ? "Messages.ProjectHistoryUnreadable" : "Messages.ProjectHistoryDamaged";
+            var message = project.History is null ? "Messages.ProjectHistoryUnreadable" : "Messages.ProjectHistoryDamaged";
             SetFileStatus(message, name, project.LostHistoryEntries);
             document.HistoryNote = LocalizationService.Shared.Get(message, name, project.LostHistoryEntries);
             Log.Add("Project", document.HistoryNote);

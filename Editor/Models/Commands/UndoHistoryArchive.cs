@@ -303,9 +303,6 @@ public sealed record UndoRedoHistoryEntry
     public Guid? ArchiveId { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int ArchiveIndex { get; init; }
-    /// <summary>The file had this entry's graph as text, the form before #417. It is not read, only noticed, so that the editor can say so.</summary>
-    [JsonInclude, JsonPropertyName("State"), JsonConverter(typeof(PresenceConverter)), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    internal bool HadStateAsText { get; init; }
     [JsonIgnore] internal UndoHistoryArchive? Archive { get; private set; }
     [JsonIgnore] public GraphSnapshot State
     {
@@ -326,27 +323,6 @@ public sealed record UndoRedoHistoryEntry
     /// <summary>The same entry with its state in a block, or as an open graph.</summary>
     internal UndoRedoHistoryEntry In(UndoHistoryArchive? archive, int index, GraphSnapshot? state = null) =>
         this with { UncompressedState = state, ArchiveId = archive?.Id, Archive = archive, ArchiveIndex = index };
-}
-
-/// <summary>True for any value that stands in the file; the value itself is skipped.</summary>
-internal sealed class PresenceConverter : JsonConverter<bool>
-{
-    public override bool Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options) => reader.TrySkip();
-    public override void Write(Utf8JsonWriter writer, bool value, JsonSerializerOptions options) => writer.WriteBooleanValue(value);
-}
-
-/// <summary>A history whose parts are not what they should be is an empty one, which counts as damaged: the graph still opens.</summary>
-internal sealed class TolerantHistoryConverter : JsonConverter<UndoRedoHistorySnapshot>
-{
-    public override UndoRedoHistorySnapshot? Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
-    {
-        var history = reader;
-        reader.TrySkip();
-        try { return JsonSerializer.Deserialize<UndoRedoHistorySnapshot>(ref history, options); }
-        catch (JsonException) { return new(Guid.Empty, Guid.Empty, Guid.Empty, 0, []); }
-    }
-    public override void Write(Utf8JsonWriter writer, UndoRedoHistorySnapshot value, JsonSerializerOptions options) =>
-        JsonSerializer.Serialize(writer, value, options);
 }
 
 public sealed record UndoRedoHistorySnapshot

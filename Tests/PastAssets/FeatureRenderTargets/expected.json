@@ -2,9 +2,9 @@
   "asset": "FeatureRenderTargets",
   "load": {
     "problems": [],
-    "nodes": 51,
-    "connections": 52,
-    "historyEntries": 1,
+    "nodes": 76,
+    "connections": 82,
+    "historyEntries": 0,
     "gpuBirths": [
       {
         "name": "GPU Particle",
@@ -37,10 +37,6 @@
       "proceduralResources": 3,
       "renderTargetSlots": 1
     }
-  },
-  "info": {
-    "packageBytes": 25600,
-    "packageSha256": "28f3d4e8360be2e465319eaf1abea9353cd07dfbf7d1955c942be35977353862"
   },
   "play": {
     "step": "1/60",

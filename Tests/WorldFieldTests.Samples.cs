@@ -37,7 +37,10 @@ internal static partial class WorldFieldTests
         var pace = Math.Sqrt(carried[0] * carried[0] + carried[1] * carried[1] + carried[2] * carried[2]);
         Require(pace is > 2 and < 20 && carried[0] > 0, $"The dust near a ribbon is carried along: {carried[0]:0.##}, {carried[1]:0.##}, {carried[2]:0.##} m/s.");
         Require(Carried(1, [-1.5, 5.6, 1])[..3].All(value => value == 0), "No ribbon, nothing is carried.");
-        Require(ParticleSamples.RibbonDustRibbons * ParticleSamples.RibbonDustTrailPoints * 2 <= 4096, "The Derived Field reads all of the ribbons.");
+        double Setting(GraphNodeSnapshot node, string id) => node.Parameters!.Single(item => item.Id == id).Value.GetDouble();
+        IEnumerable<GraphNodeSnapshot> All(GraphSnapshot graph) => graph.Nodes.SelectMany(node => node.ChildGraph is { } child ? All(child).Prepend(node) : [node]);
+        var heads = dust.Nodes.Single(node => node.Name == "Ribbon heads");
+        Require(Setting(heads, "capacity") * Setting(All(heads.ChildGraph!).Single(node => node.Name == "Trail of each head"), "points") * 2 is > 0 and <= 4096, "The Derived Field reads all of the ribbons.");
         // GpuRibbonSleeve: its Fields read only the last half second, so the light has left the place at 3 s, while the ribbons are still there.
         var sleeve = ParticleSamples.Create(ParticleSamples.RibbonSleeveName);
         GraphValidator.ValidateDocument(sleeve);

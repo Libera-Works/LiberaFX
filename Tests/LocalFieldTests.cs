@@ -113,6 +113,10 @@ internal static class LocalFieldTests
     // Field graph places it.
     private static void VerifyStorage(GraphSnapshot document, GraphNodeSnapshot rootFluid, Guid consumerId)
     {
+        // The reader of B has kernels written by hand, which no file holds: a Particle card stands in its place.
+        GraphSnapshot Saved(GraphSnapshot level) => level with { Nodes = [.. level.Nodes.Select(node => node.Id == consumerId ? WaitForSignalTests.System(0, false) with { Id = consumerId }
+            : node.ChildGraph is { } child ? node with { ChildGraph = Saved(child) } : node)] };
+        document = Saved(document);
         var history = new UndoRedoManager();
         var graph = new GraphWorkspaceViewModel(history);
         graph.InitializeFromSnapshot(document);
@@ -179,7 +183,7 @@ internal static class LocalFieldTests
             graph.PasteDocument(LiberaFx.Services.Samples.ParticleSamples.Create("GpuFluidVelocity"), 40 + copy * 600, 40);
         var document = graph.CreateSnapshot();
         var fluids = LocalFieldTestGraphs.LocalGraph(document)!.Nodes.Where(node => node.Kind == GpuParticleEditorService.FluidKind).ToArray();
-        var readers = document.Nodes.Where(node => node.Kind == GpuParticleEditorService.Kind).ToArray();
+        var readers = LiberaFx.Converter.Cpu.RunsOnLowering.Lower(document).Nodes.Where(node => node.Kind == GpuParticleEditorService.Kind).ToArray();
         var read = readers.Select(node => GpuParticleEditorService.ReadState(node).Program).SelectMany(GpuWorldFields.Used).Distinct().ToArray();
         Require(fluids.Length == 2 && readers.Length == 2 && read.Length == 2 && read.All(name => fluids.Any(fluid => fluid.Name == name)),
             "Two pasted copies of a fluid sample share one Local Field graph, and each particle reads its own copy of the fluid.");

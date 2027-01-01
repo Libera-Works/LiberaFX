@@ -310,31 +310,39 @@ internal static class ConversionChainTests
         Require(((string)second["text"]!).Contains((string)second["ChildGraph"]!["Nodes"]![0]!["Id"]!, StringComparison.Ordinal), "a text inside a copied card names the old id.");
     }
 
+    /// <summary>Makes a Cos of each Sin of a real file, when it is repaired.</summary>
+    private sealed class SineStep(bool repaired = false) : IConversionStep
+    {
+        public string Id => "sine";
+        public string Title => "Cosine.";
+        public bool IsOldForm(JsonObject node) => (string?)node["Kind"] == "Sin";
+        public void Convert(GraphLevel level, JsonObject node) => node["Kind"] = repaired ? "Cos" : throw new CouldNotConvertException("Not yet.");
+    }
+
     // The real reader and writer: the card is an unknown node, its content comes back as it was, and it stops the export.
     private static void ReaderKeepsTheCard()
     {
-        var sine = Node(First, "Old", "Bad", trouble: "refuse");
-        sine["value"] = 0.10;
-        var project = Graph(sine, new JsonObject { ["Id"] = Third.ToString("D"), ["Kind"] = "Float", ["Name"] = "Number", ["X"] = 0, ["Y"] = 0 });
-        project["Connections"]!.AsArray().Add(Wire(Third, First));
-        var converted = Practice(new TestStep()).Convert(Bytes(project));
-        LoadedLiberaFxProject Load(ReadOnlyMemory<byte> bytes) => ProjectDocumentReader.LoadAsync(new MemoryStream(bytes.ToArray())).GetAwaiter().GetResult();
-        var graph = Load(converted.Bytes).Graph;
-        Require(UnknownNodes.Find(graph).Single() is { Name: "Bad" } card && card.Kind.Value == SealedNode.KindPrefix + First.ToString("D") && graph.Connections.Count == 1, "the reader does not keep the card and its wire.");
-        try { UnknownNodes.RequireNone(graph); Require(false, "a sealed card does not stop the export."); }
-        catch (InvalidDataException ex) { Require(ex.Message.Contains("'Bad'", StringComparison.Ordinal), "the export error does not name the card: " + ex.Message); }
-        var workspace = new LiberaFx.ViewModels.Graph.GraphWorkspaceViewModel(new());
-        workspace.InitializeFromSnapshot(graph);
-        using var saved = new MemoryStream();
-        new ProjectFileService().SaveAsync(saved, workspace).GetAwaiter().GetResult();
-        var raw = Parse(converted.Bytes)["Nodes"]!.AsArray().Single(node => (string?)node!["Id"] == First.ToString("D"))!["Parameters"]![0]!["Value"]!;
-        Require(Load(saved.ToArray()).Graph.Nodes.Single(node => node.Id == First).Parameters!.Single().Value.GetRawText() == raw.ToJsonString(), "saving changes the raw node in the card.");
+        static GraphNodeSnapshot Real(Guid id, string kind, string name) => GraphNodeDefinition.Find(new(kind)) is { } definition
+            ? new(id, definition.Kind, name, 0, 0, definition.PortType, definition.PortCategory) : throw new InvalidOperationException($"There is no node {kind}.");
+        static LoadedLiberaFxProject Load(byte[] bytes) => ProjectDocumentReader.LoadAsync(new MemoryStream(bytes)).GetAwaiter().GetResult();
+        var file = SavedGraph.Bytes(new([Real(Third, "Float", "Number"), Real(First, "Sin", "Bad")], [new(Third, First, "a")]));
         var before = FileConversion.Chain;
         try
         {
-            FileConversion.Chain = Practice(new TestStep(repaired: true));
+            FileConversion.Chain = Practice(new SineStep());
+            var graph = Load(file).Graph;
+            Require(UnknownNodes.Find(graph).Single() is { Name: "Bad" } card && card.Kind.Value == SealedNode.KindPrefix + First.ToString("D") && graph.Connections.Count == 1, "the reader does not keep the card and its wire.");
+            try { UnknownNodes.RequireNone(graph); Require(false, "a sealed card does not stop the export."); }
+            catch (InvalidDataException ex) { Require(ex.Message.Contains("'Bad'", StringComparison.Ordinal), "the export error does not name the card: " + ex.Message); }
+            var workspace = new LiberaFx.ViewModels.Graph.GraphWorkspaceViewModel(new());
+            workspace.InitializeFromSnapshot(graph);
+            using var saved = new MemoryStream();
+            new ProjectFileService().SaveAsync(saved, workspace).GetAwaiter().GetResult();
+            string Raw(GraphSnapshot level) => level.Nodes.Single(node => node.Id == First).Parameters!.Single().Value.GetRawText();
+            Require(Raw(Load(saved.ToArray()).Graph) == Raw(graph), "saving changes the raw node in the card.");
+            FileConversion.Chain = Practice(new SineStep(repaired: true));
             var opened = Load(saved.ToArray());
-            Require(opened.Conversion is { Result.Changed: true } && opened.Graph.Nodes.Any(node => node.Id == First && node.Kind.Value == "New"), "after a save, the repaired step does not open the card.");
+            Require(opened.Conversion is { Result.Changed: true } && opened.Graph.Nodes.Any(node => node.Id == First && node.Kind.Value == "Cos"), "after a save, the repaired step does not open the card.");
         }
         finally { FileConversion.Chain = before; }
     }
@@ -353,7 +361,7 @@ internal static class ConversionChainTests
         Require(ConversionChain.Default.CurrentVersion == FormatVersions.Project && FormatVersions.Project == FormatVersions.GroupAsset, "the chain does not end with today's version of projects and modules.");
     }
 
-    // Conversion/Steps/<Name>/Pairs/<case>.in.json and .out.json, where the DLL of the step is LiberaFx.Conversion.<Name>.
+    // The step of the tests, and every step that the chain has: Conversion/Steps/<Name>/Pairs/<case>.in.json and .out.json, where the DLL of the step is LiberaFx.Conversion.<Name>.
     private static void Pairs()
     {
         Pairs(new TestStep(), Path.Combine(GodotPackagePreviewTests.FindRepositoryRoot(), "Tests", "Fixtures", "ConversionPairs", "TestStep"));

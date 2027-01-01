@@ -371,7 +371,7 @@ public static class GraphLayers
             if (IsLayer(node.Kind)) return;
             if (PreviewMotionGraph.Is(node.Kind)) throw new InvalidDataException("The preview's Motion graph belongs directly in the document root.");
             if (ParticleConnect.IsCard(node.Kind))
-                throw new InvalidDataException("This project was saved before particles had the stage Connect, and it cannot be opened. Make the Topology and the Constraint of its particles again as cards of Connect.");
+                throw new InvalidDataException("The Topology and the Constraint of a particle belong directly inside its stage Connect.");
             if (node.Kind == ParticleConnectKind)
                 throw new InvalidDataException("The stage Connect belongs directly inside a CPU or GPU particle.");
             if (node.Kind == LocalTopologyKind)

@@ -16,7 +16,7 @@ namespace LiberaFx.Services.Samples;
 public static partial class ParticleSamples
 {
     public const string PointSetFireworksName = "CpuPointSetFireworks";
-    public const int FireworkStarsPerRocket = 130, WillowStarsPerRocket = 96;
+    public const int FireworkStarsPerRocket = 130;
     private static readonly double[] RocketColour = [5, 3.2, 1.4, 1];
 
     private static GraphSnapshot PointSetFireworks()
@@ -64,80 +64,6 @@ public static partial class ParticleSamples
             $"3. Attribute Graph には Point Set「Shape」もあります。閉じた Procedural Spline（半径 1 の星）です。n 番目の火花は輪郭の n ÷ {count} の位置を読みます（Sample Curve）。その場所（破裂した点のまわり {reach} m）が Target で、全員が同じ速さでその向きへ飛び出します。Update では Spring が火花を Target へ引きます。中央から丸く開き、飛びながら星の形になります。点を動かせば別の形になります。\n" +
             "4. ロケットは毎ステップ、火花はときどき、Emit Event を通ります。その点が「Rising」と「Sparkle」に入り、Tail と Glitter がそこから始まります。");
         return root.Graph with { AutoDestroyWhenIdle = false };
-    }
-
-    // #212: GpuFireworks. The rockets, their deaths, the stars, their trails and the glitter never reach the CPU.
-    private static GraphSnapshot GpuWillow()
-    {
-        var root = new Builder();
-        var rockets = FireGpu(root, "Rockets", 16, ParticleEmission.Create(Guid.NewGuid(), .4, 1), WillowRockets());
-        root.SetParameter(rockets, TopologyLayer.ProducerParameter, "string", "Rockets");
-        var flash = FireGpu(root, "Flash", 8, OnEvents("Burst", 1), WillowFlash());
-        var stars = FireGpu(root, "Stars", 1024, OnEvents("Burst", WillowStarsPerRocket), WillowStars());
-        root.SetParameter(stars, TopologyLayer.ProducerParameter, "string", "Stars");
-        var glitter = FireGpu(root, "Glitter", 2048, OnEvents("Sparkle", 1), WillowGlitter());
-        var glint = FireMaterial(root, "Glint material", GlintMaterial);
-        root.WireGpu(glint, rockets);
-        root.WireGpu(root.AddProcedural("ProceduralMaterial", "Star material", StarMaterial), stars);
-        root.WireGpu(glint, glitter);
-        root.WireGpu(FireMaterial(root, "Soft glow material", SoftMaterial), flash);
-        var trail = FireMaterial(root, "Trail material", GlowingLineMaterial.Create([1, .5f, .13f], soft: GlowingLineMaterial.SoftEnds.None, cooling: true));
-        FireTrails(root, stars, trail);
-        // The rockets burst 9 to 11 m up and throw their stars 8 m far: seen from below, the default box around the origin is out of view.
-        foreach (var system in new[] { rockets, flash, stars, glitter }) GpuBounds(root, system, RendererBounds.Fixed, [0, 8, 0], [17, 14, 13]);
-        var sets = new Builder();
-        FireEvents(sets, "Burst", "Rockets", "death");
-        FireEvents(sets, "Sparkle", "Stars", "emitted");
-        root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", sets.Graph);
-        root.Comment("GpuFireworks (#212) · GPU Rockets die → Burst (GPU Event Points) → GPU Stars, born on the GPU\n" +
-            $"A willow: the stars fall on long trails. The Emission of Stars counts Burst (Events so far × {WillowStarsPerRocket}), so each rocket that dies spawns {WillowStarsPerRocket} stars on the GPU, with no CPU in between. In Spawn, " +
-            $"Floor(Spawn Index ÷ {WillowStarsPerRocket}) picks the rocket's death and the remainder gives the direction. Each star's Topology graph keeps a Trail that the GPU Ribbon Renderer draws. Three times a second a star goes through Emit Event, and the Glitter is born there.\n" +
-            $"柳の花火です。星が長い尾を引いて落ちます。Stars の Emission が Burst を数える（これまでのイベント数 × {WillowStarsPerRocket}）ので、GPU のロケットが 1 つ消えるたびに、CPU を通さずに {WillowStarsPerRocket} 個の星が GPU で生まれます。Spawn では " +
-            $"Floor(生成インデックス ÷ {WillowStarsPerRocket}) が消えたロケットを選び、割った余りが向きになります。星の Topology Graph の Trail を GPU Ribbon Renderer が描きます。星は 1 秒に 3 回 Emit Event を通り、そこで Glitter が生まれます。");
-        return root.Graph with { AutoDestroyWhenIdle = false };
-
-        static GraphNodeSnapshot OnEvents(string set, int each) =>
-            ParticleEmission.Create(Guid.NewGuid(), 0, 0) with { ChildGraph = Emission(0, set, each) };
-    }
-
-    private static Guid FireGpu(Builder root, string name, uint capacity, GraphNodeSnapshot emission, (KernelCards Spawn, KernelCards Update) stages)
-    {
-        var program = GpuSamples.CreateEmitter(capacity) with
-        {
-            Id = "fireworks" + name, Attributes = name == "Stars" ? WillowStarAttributes : [.. ParticleAbi.Attributes],
-            Kernels = [stages.Spawn.Kernel, stages.Update.Kernel]
-        };
-        var child = new GraphSnapshot([emission, .. stages.Spawn.Groups, .. stages.Update.Groups], []);
-        var state = GpuParticleEditorService.WithEmissionDefaults(new GpuEditorState { Program = program, RendererSettings = new() { ["renderStep"] = new(SizeScale: 1) } }, child);
-        return root.AddChild("GpuParticle", name, child,
-            (GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)));
-    }
-
-    // A Trail of each star drawn by a GPU Ribbon Renderer as a Glowing Line, thinner and weaker toward its old end.
-    private static void FireTrails(Builder root, Guid system, Guid material)
-    {
-        var particle = GraphLayers.EnsureParticleTopology(root.Node(system), out var container);
-        var source = container.ChildGraph!.Nodes.Single(node => node.Kind == TopologyLayer.SourceKind);
-        var rules = new Builder();
-        var rule = rules.Add(TopologyLayer.TrailKind.Value, "Trail of each star", ("points", "int", 64), ("maxAge", "float", 1.1),
-            ("tailWidth", "float", 1d), ("tailAlpha", "float", 1d));
-        rules.Wire(rule, rules.Add(TopologyLayer.OutputKind.Value, "Topology Output", (TopologyLayer.OutputParameter, "string", "Trails")), TopologyLayer.DrawPort);
-        var made = rules.Graph;
-        var topology = new GraphSnapshot([source, .. made.Nodes.Select(node => node with { Y = node.Y + 200 })],
-            [new(source.Id, rule, TopologyLayer.DrawPort), .. made.Connections]);
-        var flow = new Builder();
-        flow.Add(RibbonRendererSchema.GpuKindName, "GPU Ribbon Renderer", (TopologyLayer.DrawParameter, "string", "Trails"), ("width", "float", 1d));
-        var card = flow.Graph.Nodes.Single();
-        var ribbon = card with { X = 720, Y = 600, ChildGraph = GlowAlongRibbon(card.ChildGraph!, under: .09) };
-        particle = ParticleConnect.WithGraph(particle, container.Id, topology);
-        var child = particle.ChildGraph!;
-        child = Builder.WithRendererInputs(child with
-        {
-            Nodes = [.. child.Nodes, ribbon]
-        });
-        root.Replace(system, particle with { ChildGraph = child });
-        var pin = child.Connections.Single(edge => edge.TargetNodeId == ribbon.Id && edge.TargetPortId == RendererInputs.MaterialPort).SourceNodeId;
-        root.Wire(material, system, CpuParticleSchema.PortId(pin), "value");
     }
 
     // Two Spawnable Groups: "Launch" (a rocket, 1.2 s) hands its end point to "Burst" when it is destroyed. A Sequence and a

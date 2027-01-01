@@ -1,0 +1,69 @@
+{
+  "asset": "GpuCurl100k",
+  "load": {
+    "problems": [],
+    "nodes": 52,
+    "connections": 56,
+    "historyEntries": 1,
+    "gpuBirths": [
+      {
+        "name": "GpuCurl100k",
+        "rates": [
+          12500
+        ],
+        "bursts": [
+          0
+        ],
+        "capacity": 100000,
+        "seed": 1,
+        "seedFrom": 0,
+        "spreadBirths": 1,
+        "whenLifeEnds": 0,
+        "ageStopsAt": 1
+      }
+    ]
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 0,
+    "gpuContainers": 1,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "gpuBirthSpread": 1,
+      "gpuBurstTriggers": 1,
+      "gpuEmitterTransforms": 1,
+      "sortGroups": 1
+    }
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      }
+    ]
+  }
+}

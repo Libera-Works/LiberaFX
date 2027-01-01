@@ -4,7 +4,7 @@
     "problems": [],
     "nodes": 134,
     "connections": 141,
-    "historyEntries": 1,
+    "historyEntries": 0,
     "gpuBirths": [
       {
         "name": "Glow heads",
@@ -52,10 +52,6 @@
       "proceduralResources": 1,
       "sortGroups": 1
     }
-  },
-  "info": {
-    "packageBytes": 10905,
-    "packageSha256": "164d4ead0b292b34b7fb57b33f57d60f4215a8dffce8c79bc497ac5b4fb46f8a"
   },
   "play": {
     "step": "1/60",

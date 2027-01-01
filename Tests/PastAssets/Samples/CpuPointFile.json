@@ -1,0 +1,135 @@
+{
+  "asset": "CpuPointFile",
+  "load": {
+    "problems": [],
+    "nodes": 40,
+    "connections": 34,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 1,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 1,
+      "proceduralResources": 2,
+      "sortGroups": 1
+    }
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Shell dust",
+            "count": 2400,
+            "min": [
+              -1.4457,
+              0,
+              -1.4377
+            ],
+            "max": [
+              1.4436,
+              0.064,
+              1.4424
+            ],
+            "mean": [
+              -0.0095,
+              0.0338,
+              -0.0074
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Shell dust",
+            "count": 2400,
+            "min": [
+              -1.3093,
+              0,
+              -1.1877
+            ],
+            "max": [
+              1.3648,
+              0.512,
+              1.169
+            ],
+            "mean": [
+              -0.0084,
+              0.2702,
+              -0.0057
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Shell dust",
+            "count": 2400,
+            "min": [
+              -1.1122,
+              0,
+              -0.4188
+            ],
+            "max": [
+              1.1395,
+              1.936,
+              0.4191
+            ],
+            "mean": [
+              -0.0048,
+              1.0215,
+              -0.0003
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Shell dust",
+            "count": 2400,
+            "min": [
+              -1.1333,
+              0,
+              -0.392
+            ],
+            "max": [
+              1.1333,
+              2,
+              0.3941
+            ],
+            "mean": [
+              -0.0046,
+              1.0553,
+              -0.0001
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

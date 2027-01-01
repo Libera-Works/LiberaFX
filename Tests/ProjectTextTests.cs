@@ -8,6 +8,7 @@ using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Models.Project;
 using LiberaFx.Services.Assets;
+using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Project;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Main;
@@ -45,7 +46,6 @@ internal static class ProjectTextTests
             RefusedSave(directory);
             Modules(directory);
             Earlier(directory);
-            PastAssets();
         }
         finally { Directory.Delete(directory, true); }
         Console.WriteLine("Projects as text: small changes, damaged files, closed lines, modules and the form before passed.");
@@ -103,12 +103,6 @@ internal static class ProjectTextTests
         foreach (var name in names) workspace.RenameNode(workspace.CreateNode(GraphNodeKind.GraphGroup), name);
         var saved = SavedGraph.Bytes(workspace.CreateSnapshot());
         Require(SavedGraph.Same(workspace.CreateSnapshot(), Load(saved).Graph) && Encoding.UTF8.GetString(saved).Contains("火花の速さ", StringComparison.Ordinal), "a name in another writing does not come back, or is not readable.");
-
-        // #395: a card nobody named takes today's name of its node; one with a name of its own and an input keep theirs.
-        static string Old(string kind, string name) => $"{{\"Id\":\"{Guid.NewGuid():D}\",\"Kind\":\"{kind}\",\"Name\":\"{name}\",\"X\":0,\"Y\":0}}";
-        var former = Load(Encoding.UTF8.GetBytes("{\"FormatVersion\": 1, \"Nodes\": [" + string.Join(',', Old("RandomFloat", "Random Float"), Old("RandomFloat", "My speed"),
-            Old("BoolToFloat", "Bool to Float"), Old("SpawnInputFloat", "Spawn Input (Float)")) + "], \"Connections\": []}")).Graph.Nodes.Select(node => node.Name).Order(StringComparer.Ordinal);
-        Require(former.SequenceEqual(["Bool to Scalar", "My speed", "Random Scalar", "Spawn Input (Float)"]), "names of an older file: " + string.Join(", ", former));
     }
 
     private static void Refused()
@@ -121,7 +115,7 @@ internal static class ProjectTextTests
         lines.Insert(at, "<<<<<<< HEAD");
         Refuses(Encoding.UTF8.GetBytes(string.Join('\n', lines)), $"line {at + 1} ");
         Refuses(Encoding.UTF8.GetBytes("{\"format\": 2, \"graphs\": {}}"), "format 2");
-        Refuses(Encoding.UTF8.GetBytes("{\"FormatVersion\": 99, \"Nodes\": [], \"Connections\": []}"), "newer version");
+        Refuses(Encoding.UTF8.GetBytes("{\"FormatVersion\": 99, \"Nodes\": [], \"Connections\": []}"), "earlier previews");
         Refuses([], "whole JSON");
 
         static void Refuses(byte[] bytes, string words)
@@ -236,55 +230,35 @@ internal static class ProjectTextTests
         var graph = Load(File.ReadAllBytes(Sample("HitFlash"))).Graph with { AssetId = null, TargetEngines = null };
         var made = library.Create("モジュール", graph);
         var file = Directory.GetFiles(Path.Combine(directory, "library"), "*.lfxgroup").Single();
-        Require(EffectFile.Is(File.ReadAllBytes(file)) && File.ReadAllText(file).Contains("モジュール", StringComparison.Ordinal), "a module is not saved as text.");
+        Require(EffectFile.Read(File.ReadAllBytes(file)).Module is not null && File.ReadAllText(file).Contains("モジュール", StringComparison.Ordinal), "a module is not saved as text.");
         var back = library.Load(made.Id);
         Require(back.Name == "モジュール" && back.Revision == 1 && !back.Locked && back.Graph.AssetId is null && SavedGraph.Same(graph, back.Graph), "a module is another one after it was saved.");
         try { Load(File.ReadAllBytes(file)); Require(false, "a module opens as a project."); }
         catch (InvalidDataException) { }
     }
 
-    // A file of the form before: it opens, says so, is saved as text and keeps the original beside it.
+    // A file without the member "format", as every preview before the text saved it, and a file with a GPU Particle card: one sentence, and the file stays as it is.
     private static void Earlier(string directory)
     {
-        var path = Path.Combine(directory, "Before.lfxproj");
-        var graph = Load(File.ReadAllBytes(Sample("HitFlash"))).Graph;
-        var clamp = GraphNodeDefinition.Find(new("Clamp"))!;
-        var old = new GraphNodeSnapshot(Guid.NewGuid(), clamp.Kind, "Old limits", 0, 0, clamp.PortType, clamp.PortCategory, Parameters: [new("min", "float", JsonSerializer.SerializeToElement(0.25))]);
-        var json = JsonNode.Parse(SavedGraph.EarlierBytes(graph with { Nodes = [.. graph.Nodes, old] }))!;
-        json["FromTomorrow"] = 5;
-        var original = Encoding.UTF8.GetBytes(json.ToJsonString());
-        File.WriteAllBytes(path, original);
-        var main = new MainViewModel();
-        var shown = 0;
-        main.ShowConversionReport = _ => shown++;
-        var document = Wait(main.OpenLocalProjectAsync(path));
-        var notes = document.Converted!.Result.Notes;
-        Require(shown == 1 && document.IsDirty && notes.Any(note => note.NodeId == old.Id && note.Text.Contains("min = 0.25", StringComparison.Ordinal)) && notes.Any(note => note.Text.Contains("'FromTomorrow'", StringComparison.Ordinal)),
-            "the report does not name what was removed: " + string.Join("; ", notes.Select(note => note.Text)));
-        Require(File.ReadAllBytes(path).AsSpan().SequenceEqual(original), "opening changed the file.");
-        Wait(main.SaveLocalProjectAsync(path, overwrite: true));
-        Require(EffectFile.Is(File.ReadAllBytes(path)) && File.ReadAllBytes(Path.Combine(directory, "Before.v1.lfxproj~")).AsSpan().SequenceEqual(original) && document.Converted is null, "the original is not beside the new file.");
-        Require(Load(File.ReadAllBytes(path)) is { Conversion.Result.Changed: false }, "the new file is converted again.");
-        main.DisposeStorageFiles();
-    }
-
-    // Every effect that an earlier version saved: the same effect from the text, with the same package.
-    private static void PastAssets()
-    {
-        var folder = PastAssetTests.Resolve(null, false);
-        var files = Directory.GetFiles(folder, "*.lfxproj", SearchOption.AllDirectories);
-        Require(files.Length > 100, "the past assets are not there.");
-        var clock = Stopwatch.StartNew();
-        var removed = 0;
-        Parallel.ForEach(files, file =>
+        const string sentence = "earlier previews do not open any more";
+        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+        GpuParticleEditorService.Create(workspace);
+        var kernels = SavedGraph.Bytes(workspace.CreateSnapshot());
+        var json = Encoding.UTF8.GetBytes("""{"FormatVersion":1,"Nodes":[],"Connections":[]}""");
+        foreach (var (name, bytes) in new[] { ("Json.lfxproj", json), ("Kernels.lfxproj", kernels), ("Module.lfxgroup", json) })
         {
-            var project = Load(File.ReadAllBytes(file));
-            Require(project.Conversion!.Result.Changed, $"{file} is in today's form; it has to stay as it was.");
-            Interlocked.Add(ref removed, project.Conversion.Result.Notes.Count(note => note.NodeId != Guid.Empty));
-            Require(project.Conversion.Result.Notes.All(note => note.Kind == LiberaFx.Conversion.ConversionNoteKind.Changed), $"{file}: {project.Conversion.Result.Notes.FirstOrDefault(note => note.Kind != LiberaFx.Conversion.ConversionNoteKind.Changed)}");
-            var again = Load(Written(project));
-            Require(again.Problems.All(problem => problem.Kind == EffectProblemKind.Note) && SavedGraph.Same(project.Graph, again.Graph), $"{file} is another effect as text.");
-        });
-        Console.WriteLine($"{files.Length} past assets are converted, {removed} nodes lost values that nothing reads ({clock.ElapsedMilliseconds} ms).");
+            var path = Path.Combine(directory, name);
+            File.WriteAllBytes(path, bytes);
+            try
+            {
+                if (name.EndsWith(".lfxproj", StringComparison.Ordinal)) Wait(new MainViewModel().OpenLocalProjectAsync(path));
+                else GroupAssetLibrary.ReadAsset(new MemoryStream(bytes));
+                Require(false, $"{name} opens.");
+            }
+            catch (InvalidDataException error) { Require(error.Message.Contains(sentence, StringComparison.Ordinal), $"{name}: {error.Message}"); }
+            var upgraded = Wait(FileUpgrade.RunAsync(path, write: true)).Single();
+            Require(upgraded.State == UpgradeState.Failed && upgraded.Error!.Contains(sentence, StringComparison.Ordinal), $"{name}: the upgrade says {upgraded.State}, {upgraded.Error}");
+            Require(File.ReadAllBytes(path).AsSpan().SequenceEqual(bytes) && Directory.GetFiles(directory, Path.GetFileNameWithoutExtension(name) + ".*").Length == 1, $"{name} was changed.");
+        }
     }
 }

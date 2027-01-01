@@ -268,7 +268,7 @@ internal static class VariableTests
                 nodes.AddRange(seen);
                 edges.AddRange(seen.Select((node, lane) => new GraphConnectionSnapshot(source.Id, node.Id, "a", first.Length > 1 ? "xyzw"[lane].ToString() : port)));
                 var content = new GraphSnapshot([.. nodes], [.. edges]);
-                var emission = ParticleEmission.Migrate(ParticleGoalTests.Container());
+                var emission = ParticleEmission.Complete(ParticleGoalTests.Container());
                 GraphSnapshot Beside(params GraphNodeSnapshot[] more) => new([.. emission.Nodes, .. more], emission.Connections); // an effect without a particle ends at once
                 var graphs = new List<(string, GraphSnapshot)> { ("the Effect Graph", Beside(content.Nodes.ToArray()) with { Connections = [.. emission.Connections, .. edges] }) };
                 if (wired) graphs.AddRange([("a group", Beside(Node("GraphGroup") with { ChildGraph = content })),

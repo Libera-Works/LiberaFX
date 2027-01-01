@@ -68,7 +68,7 @@ internal static class SampleSpawnSourceTests
             }
         }
         // What the editor and the package compiler see (the document reader adds a missing Emission stage).
-        Visit(ParticleEmission.Migrate(graph));
+        Visit(ParticleEmission.Complete(graph));
         var package = SpawnableGroupPackage.Compile(graph);
         var missing = Unspawned(package.RootGpuPrograms, package.RootRenderConfiguration)
             .Concat(package.Templates.SelectMany(t => Unspawned(t.GpuPrograms, t.RenderConfiguration))).ToArray();

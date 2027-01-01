@@ -191,14 +191,8 @@ public static class GpuParticleEditorService
     }
     public static GpuProgram ReadProgram(GraphNodeSnapshot node) => ReadState(node).Program;
 
-    /// <summary>What a saved state has that cannot be read: the first GPU node with an unknown operator name (#294), or a Constraints
-    /// section, which became the Constraint cards of the particle's Connect (#469), or an old way to read a fluid (#455). Null when
-    /// there is none.</summary>
-    public static string? OperatorProblem(JsonElement state) => PastFluidForms.Problem(state) is { } past ? past :
-        state.ValueKind != JsonValueKind.Object || !state.TryGetProperty("program", out var program) ? null
-            : program.ValueKind == JsonValueKind.Object && program.TryGetProperty("constraints", out var constraints) && constraints.ValueKind == JsonValueKind.Object
-                ? "the project has the Constraints section of an older preview. A GPU particle now takes a Constraint card in its Connect: make the particle and its Constraint again."
-                : GpuOperatorNames.Problem(program);
+    /// <summary>What a saved state has that cannot be read: the first GPU node with an unknown operator name (#294). Null when there is none.</summary>
+    public static string? OperatorProblem(JsonElement state) => state.ValueKind != JsonValueKind.Object || !state.TryGetProperty("program", out var program) ? null : GpuOperatorNames.Problem(program);
 
     /// <summary>#320: the GPU nodes anywhere in a graph whose operator no installed node pack has (they are kept, as UnknownNodes are).</summary>
     public static IEnumerable<(GraphNodeSnapshot Particle, GpuNode Node)> MissingOperators(GraphSnapshot graph)

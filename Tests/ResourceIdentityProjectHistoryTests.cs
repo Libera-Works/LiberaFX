@@ -57,36 +57,16 @@ internal static class ResourceIdentityProjectHistoryTests
         Require(restored.History.Redo() && restored.ResourceIdentities?.Resources.Single().Id == resourceId,
             "Loaded history cannot redo resource registration.");
 
-        // A pre-identity project remains references-first: a legacy path is retained verbatim
-        // and does not become an ID or a binding merely because it looks like an engine path.
-        var legacyDefinition = GraphNodeDefinition.All.Single(item => item.TypeName == "EngineModel");
-        var legacyId = Guid.NewGuid();
-        var legacyNode = new LiberaFx.Models.Project.EarlierNode(legacyId, "Model",
-            legacyDefinition.Kind.Value, 0, 0, Parameters:
-            [new("assetPath", "string", JsonSerializer.SerializeToElement("/Game/Old/Old.Old"))]);
-        var legacyState = new GraphSnapshot(
-        [
-            new GraphNodeSnapshot(legacyId, legacyDefinition.Kind, "Model", 0, 0,
-                legacyDefinition.PortType, legacyDefinition.PortCategory,
-                Parameters: legacyNode.Parameters)
-        ], []);
-        var historyId = Guid.NewGuid();
-        var legacy = new LiberaFx.Models.Project.EarlierProject
-        {
-            FormatVersion = LiberaFx.Models.FormatVersions.Project,
-            Nodes = [legacyNode],
-            Connections = [],
-            History = new UndoRedoHistorySnapshot(historyId, historyId, Guid.NewGuid(), 1,
-                [new UndoRedoHistoryEntry(historyId, null, null, "Start", "Main", false, legacyState)])
-        };
-        using var legacyStream = new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(legacy));
-        var migrated = ProjectDocumentReader.LoadAsync(legacyStream).GetAwaiter().GetResult();
-        Require(migrated.Graph.ResourceIdentities is null &&
-            migrated.Graph.Nodes.Single().Parameters!.Single(item => item.Id == "assetPath")
-                .Value.GetString() == "/Game/Old/Old.Old",
-            "Legacy resource data was erased or implicitly migrated.");
+        // A project without identities stays so: a path is kept as it is and does not become an ID or a binding because it looks like an engine path.
+        var plainDefinition = GraphNodeDefinition.All.Single(item => item.TypeName == "EngineModel");
+        var plain = new GraphSnapshot([new GraphNodeSnapshot(Guid.NewGuid(), plainDefinition.Kind, "Model", 0, 0, plainDefinition.PortType, plainDefinition.PortCategory,
+            Parameters: [new("assetPath", "string", JsonSerializer.SerializeToElement("/Game/Old/Old.Old"))])], []);
+        var opened = ProjectDocumentReader.LoadAsync(new MemoryStream(SavedGraph.Bytes(plain))).GetAwaiter().GetResult();
+        Require(opened.Graph.ResourceIdentities is null &&
+            opened.Graph.Nodes.Single().Parameters!.Single(item => item.Id == "assetPath").Value.GetString() == "/Game/Old/Old.Old",
+            "The path of a resource without an identity was lost or became one.");
 
-        VerifyScopedClipboard(legacyState, identities);
+        VerifyScopedClipboard(plain, identities);
     }
 
     private static void VerifyScopedClipboard(GraphSnapshot child, ResourceIdentityDocument registry)

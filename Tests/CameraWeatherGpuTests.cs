@@ -22,18 +22,18 @@ internal static partial class CameraWeatherTests
 
     private static void VerifyGpuJumps(Host native, RootValue rootValue, ChildValue childValue)
     {
-        // Snow: a 3 m jump leaves Happened (the far-jump gate) at 0; a 100 m jump sets it, so Update kills.
+        // Snow: a 3 m jump leaves the far-jump gate at 0; a 100 m jump sets it, so Update kills. The gate is an input of the Update, and
+        // the inputs of a Particle card on the GPU travel in the rows of the discontinuity: one number is the first of the row Offset.
         var snow = ParticleSamples.Create(ParticleSamples.GpuCameraSnowFollow);
-        RequireReads(snow, "discontinuity");
+        RequireReads(snow, "discontinuityOffset");
         var (nearRows, nearAfter) = PlayGpu(native, rootValue, snow, Moved(3));
-        Require(nearRows[0][0] == 0 && nearRows[0][2] > 2.9 && nearRows[0][2] < 3.1,
-            "A near jump: the far-jump gate stays 0 (the flakes are kept); Distance is still reported.");
+        Require(nearRows[1][0] == 0, "A near jump: the far-jump gate stays 0 (the flakes are kept).");
         var (farRows, farAfter) = PlayGpu(native, rootValue, snow, Moved(100));
-        Require(farRows[0][0] == 1, "A far jump sets the GPU snow's Happened (the far-jump gate).");
-        Require(nearAfter[0][0] == 0 && farAfter[0][0] == 0, "Happened is 0 again on the frame after the jump.");
+        Require(farRows[1][0] == 1, "A far jump sets the GPU snow's far-jump gate.");
+        Require(nearAfter[1][0] == 0 && farAfter[1][0] == 0, "The gate is 0 again on the frame after the jump.");
         const double dt = 1 / 60.0;
         // Update: @Lifetime = lerp(@Lifetime, 0, discontinuity * (Age > dt)): an older flake dies, a newborn one lives.
-        double Life(double life, double age, double[][] rows) => life + (0 - life) * rows[0][0] * (age > dt ? 1 : 0);
+        double Life(double life, double age, double[][] rows) => life + (0 - life) * rows[1][0] * (age > dt ? 1 : 0);
         Require(Life(8, 0.5, farRows) == 0 && Life(8, dt, farRows) == 8 && Life(8, 0.5, nearRows) == 8,
             "GPU snow Update: a far jump kills the flakes born before it, keeps this step's (the burst) and a near jump keeps all.");
 
@@ -49,10 +49,15 @@ internal static partial class CameraWeatherTests
         var moved = Move([1, 0.5, 6], rows);
         Require(Math.Abs(moved[0] - 6) < 1e-6 && Math.Abs(moved[1] - 0.5) < 1e-6 && Math.Abs(moved[2] + 1) < 1e-6,
             $"GPU dust Update: a mote 6 m ahead moves to 6 m ahead along +X (got {string.Join(", ", moved)}).");
-        // The snow's Delta Matrix input is unconnected, so it is wired to Owner Discontinuity's own Delta Matrix.
-        Require(farAfter.Skip(2).Select((row, i) => row[i]).All(v => Math.Abs(v - 1) < 1e-9),
+        // The same dust without a wire to its Delta Matrix input: that input is wired to Owner Discontinuity's own Delta Matrix.
+        var bare = dust with { Connections = [.. dust.Connections.Where(edge => edge.TargetPortId != "discontinuityDelta")] };
+        Require(bare.Connections.Count == dust.Connections.Count - 1, "The dust has one wire to its Delta Matrix input.");
+        var (bareNear, _) = PlayGpu(native, rootValue, bare, Moved(3));
+        Require(bareNear[0][2] > 2.9 && bareNear[0][2] < 3.1, "Distance is reported.");
+        var (bareFar, bareAfter) = PlayGpu(native, rootValue, bare, Moved(100));
+        Require(bareAfter.Skip(2).Select((row, i) => row[i]).All(v => Math.Abs(v - 1) < 1e-9),
             "Without a jump the auto-wired Delta Matrix is the identity.");
-        Require(Math.Abs(farRows[3][3]) < 1e-9 && Math.Abs(farRows[2][3] - 100) < 1e-6 && Math.Abs(farRows[1][0] - 100) < 1e-6,
+        Require(Math.Abs(bareFar[3][3]) < 1e-9 && Math.Abs(bareFar[2][3] - 100) < 1e-6 && Math.Abs(bareFar[1][0] - 100) < 1e-6,
             "On the far jump the auto-wired Delta Matrix and Offset carry the 100 m move.");
 
         // #377: an Effect node's instance has the same rows in the same frames.
@@ -70,7 +75,7 @@ internal static partial class CameraWeatherTests
 
     private static void RequireReads(GraphSnapshot sample, string uniform)
     {
-        var gpu = Flatten(sample).Single(node => node.Kind.Value == "GpuParticle");
+        var gpu = Flatten(LiberaFx.Converter.Cpu.RunsOnLowering.Lower(sample)).Single(node => node.Kind.Value == "GpuParticle");
         var update = GpuParticleEditorService.ReadState(gpu).Program.Kernels.Single(kernel => kernel.Stage == LiberaFx.Converter.Gpu.KernelStage.Update);
         Require(update.Nodes.Any(node => node.Uniform == uniform), $"The GPU Update reads '{uniform}'.");
     }

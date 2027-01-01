@@ -179,7 +179,7 @@ internal static class WaitForSignalTests
     }
 
     // A CPU particle container with a life of 1.5 s: `burst` at its start, or 3 with a Signal.
-    internal static GraphNodeSnapshot System(int burst, bool withSignal, double rate = 0)
+    internal static GraphNodeSnapshot System(int burst, bool withSignal, double rate = 0, double seconds = 1.5)
     {
         var system = FinishFixtures.Node("CpuParticle");
         system = system with { ChildGraph = CpuParticleSchema.CreateChild(system.Kind) };
@@ -196,7 +196,7 @@ internal static class WaitForSignalTests
         system = With(system, draw with { Parameters = [FinishFixtures.Parameter("assetPath", "string", "builtin:white")] });
         var spawn = Stage(system, "CpuParticleSpawn");
         var entry = spawn.ChildGraph!.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleStageEvent");
-        var life = FinishFixtures.Node("CpuParticleSetLife", FinishFixtures.Parameter("value", "float", 1.5));
+        var life = FinishFixtures.Node("CpuParticleSetLife", FinishFixtures.Parameter("value", "float", seconds));
         return With(system, spawn with { ChildGraph = new([entry, life], [new(entry.Id, life.Id, "signal", "then")]) });
     }
 
@@ -214,17 +214,5 @@ internal static class WaitForSignalTests
         return new GraphSnapshot([start, go, effect], [new(start.Id, effect.Id, "spawn", "then"), new(go.Id, effect.Id, pin, "then")]) { AutoDestroyWhenIdle = false }.Alike();
     }
 
-    internal static void Write(string path, GraphSnapshot graph)
-    {
-        var state = Guid.NewGuid();
-        var document = new EarlierProject
-        {
-            Nodes = graph.Nodes.Select(node => new EarlierNode(node.Id, node.Name, node.Kind.ToString(), node.X, node.Y,
-                node.Curve, node.ChildGraph, node.Parameters, node.GroupAsset, node.IsPolymorphic, node.GroupOverrides)).ToList(),
-            Connections = graph.Connections.Select(edge => new EarlierConnection(edge.SourceNodeId, edge.TargetNodeId, edge.TargetPortId, edge.SourcePortId)).ToList(),
-            AssetId = graph.AssetId, AutoDestroyWhenIdle = graph.AutoDestroyWhenIdle, Seed = graph.Seed,
-            History = new(state, state, Guid.NewGuid(), 1, [new(state, null, null, Path.GetFileName(path), "Main", false, graph)])
-        };
-        File.WriteAllText(path, JsonSerializer.Serialize(document, new JsonSerializerOptions { Converters = { new JsonStringEnumConverter() } }));
-    }
+    internal static void Write(string path, GraphSnapshot graph) => File.WriteAllBytes(path, SavedGraph.Bytes(graph));
 }

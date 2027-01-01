@@ -495,7 +495,6 @@ public static partial class CpuParticleCompilationTests
         VerifyMatrixInputs();
         ParticleMaterialTests.Run();
         VerifyParticleMaterials();
-        VerifyBurstTriggerLowering();
         VerifyDeltaMatrixAndTrMatrix();
         var graph = Fixture();
         GraphValidator.ValidateDocument(graph);
@@ -907,45 +906,6 @@ public static partial class CpuParticleCompilationTests
     }
     private static bool Cpu(GraphNodeSnapshot node) => CpuParticleSchema.IsContainer(node.Kind);
     private static GraphNodeDefinition Definition(string name) => GraphNodeDefinition.All.Single(item => item.TypeName == name);
-    private static void VerifyBurstTriggerLowering()
-    {
-        // 1. CPU Particle: OnStart -> CpuParticle.burstTrigger with burstCount=12
-        var cpuGraph = ParticleSamples.Create("CpuFountain");
-        var system = cpuGraph.Nodes.Single(Cpu);
-        var start = Node("OnStart");
-        var cpuParams = (system.Parameters ?? []).Where(p => p.Id is not "rate" and not "burst" and not "burstCount")
-            .Concat([Parameter("rate", "float", 0d), Parameter("burst", "int", 0), Parameter("burstCount", "float", 12d)]).ToArray();
-        var cpuWithBurst = new GraphSnapshot(
-            cpuGraph.Nodes.Select(n => n.Id == system.Id ? n with { Parameters = cpuParams } : n).Append(start).ToArray(),
-            cpuGraph.Connections.Append(new GraphConnectionSnapshot(start.Id, system.Id, "burstTrigger", "then")).ToArray());
-        cpuWithBurst = ParticleEmission.Migrate(cpuWithBurst);
-        GraphValidator.ValidateDocument(cpuWithBurst);
-        var cpuPkg = SpawnableGroupPackage.Compile(cpuWithBurst);
-        var expectedBurstTypeId = Guid.Parse("e9778c40-209b-4ce8-918d-35c000000008").ToByteArray(bigEndian: true);
-        Require(cpuPkg.ParentBytecode.AsSpan().IndexOf(expectedBurstTypeId) >= 0,
-            "Migrated CPU bursts must compile into the shared emission accumulator.");
-
-        // 2. GPU Particle: OnStart -> GpuParticle.burstTrigger with wired burstCount=24
-        var gpuGraph = ParticleSamples.Create("GpuCurl100k");
-        var gpuNode = gpuGraph.Nodes.Single(n => n.Kind.Value == "GpuParticle");
-        var gpuStart = Node("OnStart");
-        var countNode = Node("Float", Parameter("value", "float", 24d));
-        var gpuWithBurst = new GraphSnapshot(
-            gpuGraph.Nodes.Concat([gpuStart, countNode]).ToArray(),
-            gpuGraph.Connections.Concat([
-                new GraphConnectionSnapshot(gpuStart.Id, gpuNode.Id, "burstTrigger", "then"),
-                new GraphConnectionSnapshot(countNode.Id, gpuNode.Id, "burstCount")
-            ]).ToArray());
-        gpuWithBurst = ParticleEmission.Migrate(gpuWithBurst);
-        GraphValidator.ValidateDocument(gpuWithBurst);
-        var gpuPkg = SpawnableGroupPackage.Compile(gpuWithBurst);
-        using var renderDoc = JsonDocument.Parse(gpuPkg.RootRenderConfiguration);
-        Require(renderDoc.RootElement.TryGetProperty("gpuBurstTriggers", out var triggers) &&
-            triggers.GetArrayLength() == 1 &&
-            triggers[0].GetProperty("nodeId").GetString() == gpuNode.Id.ToString("D"),
-            "GPU burstTrigger must emit gpuBurstTriggers metadata in render_config.");
-    }
-
     private static void VerifyDeltaMatrixAndTrMatrix()
     {
         var trGraph = new GraphSnapshot(

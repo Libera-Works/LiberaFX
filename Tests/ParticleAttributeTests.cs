@@ -212,7 +212,7 @@ internal static class ParticleAttributeTests
 
     private static void VerifyErrors()
     {
-        const string old = "choose the attribute by its name";
+        const string old = "Choose the attribute by its name";
         GraphSnapshot Update(GraphNodeSnapshot card, string? port, string to = "life", params (string, string)[] attributes) => ParticleAttributeFixtures.With(
             ParticleGoalTests.Edit(ParticleGoalTests.Container(), update: stage => stage with { Nodes = [.. stage.Nodes, card],
                 Connections = [.. stage.Connections.Where(edge => edge.TargetPortId != to), new(card.Id, Of(stage, "CpuParticleAttributesOutput").Id, to, port)] }), attributes);
@@ -222,9 +222,9 @@ internal static class ParticleAttributeTests
         var none = Card("CpuParticleReadAttribute", "Float", "");
         Fails("No name", "names no custom attribute", Update(none, "value"), none.Id);
         var number = Node("CpuParticleCustomRead", ("slot", "int", 3));
-        Fails("The numbered card of an older preview", old, Update(number, "value"), number.Id);
+        Fails("A numbered card", old, Update(number, "value"), number.Id);
         var stageInput = Node("CpuParticleAttributesInput", ("customCount", "int", 2));
-        Fails("A numbered pin of an older preview", old, Update(stageInput, "custom1"), stageInput.Id);
+        Fails("A numbered pin", old, Update(stageInput, "custom1"), stageInput.Id);
         Fails("Two of one name", "Two custom attributes are named", WithList(ParticleGoalTests.Container(), new("A", "Float"), new("A", "Color")));
 
         // Another list on the particle, and the cards as they were.

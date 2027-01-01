@@ -39,7 +39,9 @@ public static class GraphClipboard
             toCheck = result.Notes.Where(note => note.Kind == ConversionNoteKind.PleaseCheck).ToArray();
             if (result.Changed) json = graph.ToJsonString(new() { MaxDepth = 256 });
         }
-        return JsonSerializer.Deserialize<GraphSnapshot>(json) ?? throw Empty();
+        var nodes = JsonSerializer.Deserialize<GraphSnapshot>(json) ?? throw Empty();
+        GpuParticleCards.Refuse(nodes);
+        return nodes;
     }
 
     private static InvalidDataException Empty() => new(LocalizationService.Shared.Get("Editor.ClipboardEmpty"));

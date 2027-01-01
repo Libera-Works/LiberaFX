@@ -519,15 +519,13 @@ internal static class Program
         if (args is ["--node-pack-sample"] or ["--node-pack-sample", _])
         {
             InitializeIsolatedUi();
-            if (args.Length > 1) NodePackSampleTests.Write(args[1]);
-            else NodePackSampleTests.Run();
+            NodePackSampleTests.Run();
             return;
         }
         if (args is ["--node-pack-handler-sample"] or ["--node-pack-handler-sample", _])
         {
             InitializeIsolatedUi();
-            if (args.Length > 1) NodePackHandlerSampleTests.Write(args[1]);
-            else NodePackHandlerSampleTests.Run();
+            NodePackHandlerSampleTests.Run();
             return;
         }
         if (args is ["--project-shader-timing-fixtures", var projectShaderBenchmark])
@@ -776,12 +774,6 @@ internal static class Program
         {
             InitializeIsolatedUi();
             LiberaFx.Tests.HostPointSetTests.Run();
-            return;
-        }
-        if (args is ["--kernel-conversion", ..])
-        {
-            InitializeIsolatedUi();
-            LiberaFx.Tests.KernelConversionTests.Run(args.ElementAtOrDefault(1), args.ElementAtOrDefault(2));
             return;
         }
         if (args is ["--particle-parity"] or ["--particle-parity", "write" or "list"])
@@ -2051,18 +2043,11 @@ internal static class Program
             TimeContractTests.Run();
             return;
         }
-        // #117 stage 4 (docs/design/past-assets.md): frozen past assets against their recorded summaries.
+        // #117 stage 4 (docs/design/past-assets.md): the samples and the past assets against their recorded summaries.
         if (args is ["--past-assets", ..] or ["--past-assets-update", ..] && args.Length <= 2)
         {
             InitializeIsolatedUi();
             PastAssetTests.Run(args.Length == 2 ? args[1] : null, update: args[0] == "--past-assets-update");
-            return;
-        }
-        if (args is ["--past-assets-freeze", var pastAssetFolder, var pastAssetSamples, var pastAssetCommit, .. var pastAssetName] && pastAssetName.Length <= 1)
-        {
-            InitializeIsolatedUi();
-            LiberaFx.Models.Graph.SharedPointNames.Current = LiberaFx.Services.Samples.ParticleSamples.AllSharedNames;
-            PastAssetFreeze.Run(pastAssetFolder, pastAssetSamples, pastAssetCommit, pastAssetName.FirstOrDefault());
             return;
         }
         if (args is ["--post-process-fixtures", var postProcessDirectory])

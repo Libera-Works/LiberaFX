@@ -23,7 +23,6 @@ internal static class RunsOnEditorTests
         ThereAndBack();
         Sentences();
         Lists();
-        Hints();
         Console.WriteLine("Runs on in the editor: the switch and back, sentences, pins, lists and MCP passed.");
     }
 
@@ -136,38 +135,6 @@ internal static class RunsOnEditorTests
         }
         graph.DeleteNode(graph.GetNode(windId));
         Converter.Cpu.SpawnableGroupPackage.Compile(graph.DocumentSnapshot());
-    }
-
-    /// <summary>What the editor says of the end of an effect, of its lengths and of what is read back is the same for an old GPU particle and for the card made of it.</summary>
-    private static void Hints()
-    {
-        var (effects, said) = (0, 0);
-        var problems = new List<string>();
-        foreach (var file in Directory.EnumerateFiles(Path.Combine(GodotPackagePreviewTests.FindRepositoryRoot(), "Tests", "PastAssets"), "*.lfxproj", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
-        {
-            GraphSnapshot old;
-            using (new EarlierFiles())
-            using (var stream = File.OpenRead(file)) old = Task.Run(() => ProjectDocumentReader.LoadAsync(stream)).GetAwaiter().GetResult().Graph;
-            if (EarlierForm.Steps(old) is not { Result: { Changed: true } result, Graph: var today } || result.Notes.Any(note => note.Kind == LiberaFx.Conversion.ConversionNoteKind.CouldNotConvert)) continue;
-            effects++;
-            foreach (var (what, look) in new (string, Func<GraphSnapshot, string>)[]
-            {
-                ("lifetime", graph => Services.Gpu.GpuRootLifetime.InEditor(graph) is { } life ? $"{life.Seconds:0.####} {string.Join(' ', life.Unbounded.Select(program => program.Name))}" : "none"),
-                ("goes on", graph => string.Join(' ', IdleEndHints.GoesOn(graph).Select(item => $"{item.Node.Name}:{item.Cause}"))),
-                ("end", graph => string.Join(' ', IdleEndHints.Of(graph))),
-                ("counts", graph => RootFlow.Build(graph).Effect.ToString()),
-                ("points", graph => string.Join(' ', (GraphLayers.Find(graph, GraphLayer.Attribute)?.ChildGraph?.Nodes ?? []).Select(node => $"{node.Name}:{Services.Gpu.GpuPointSetSources.Lag(graph, node)}"))),
-                ("fields", graph => string.Join(' ', new[] { GraphLayers.Find(graph, GraphLayer.Field), GraphLayers.LocalField(graph) }.SelectMany(layer => layer?.ChildGraph?.Nodes ?? [])
-                    .Select(node => $"{node.Name}:{Services.Gpu.GpuFieldReadback.Sources(graph, node).Count}:{Services.Gpu.GpuParticleFieldBinding.Lag(graph, node)}")))
-            })
-            {
-                var (before, now) = (look(old), look(today));
-                said += before.Length;
-                if (before != now) problems.Add($"{Path.GetFileNameWithoutExtension(file)}, {what}: '{before}' is '{now}' now");
-            }
-        }
-        Require(effects > 10 && said > 0 && problems.Count == 0, $"{effects} effects; the editor says something else of a converted one:\n" + string.Join('\n', problems));
-        Console.WriteLine($"The hints of {effects} effects are the same for the old GPU particle and for the card.");
     }
 
     private static string ChatRun(Task<string> task)

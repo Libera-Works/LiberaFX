@@ -561,15 +561,15 @@ internal static partial class MaterialParameterFixtures
         EngineModelEntries();
         LiveShapeEntries();
         ModelShapeEntries();
-        // #225: a GPU renderer's link names an attribute; an older preview's number is refused with the script that converts it.
+        // #225: a GPU renderer's link names an attribute; a number is refused.
         foreach (var renderer in new[] { "gpu-model", "gpu-sprite" })
         {
-            Refused(MaterialParameterList.Current, RendererGraph(renderer, link, Link(link, "Custom", 0)), "choose the attribute by its name");
+            Refused(MaterialParameterList.Current, RendererGraph(renderer, link, Link(link, "Custom", 0)), "Choose the attribute by its name");
             Refused(MaterialParameterList.Current, RendererGraph(renderer, link, Link(link, GpuAttribute(new("Gone", GpuType.Float)), 0)), "was removed");
         }
         foreach (var renderer in new[] { "cpu-model", "cpu-sprite" }) // #359: and a CPU renderer's
         {
-            Refused(MaterialParameterList.Current, RendererGraph(renderer, link, Link(link, "Custom", 0)), "choose the attribute by its name");
+            Refused(MaterialParameterList.Current, RendererGraph(renderer, link, Link(link, "Custom", 0)), "Choose the attribute by its name");
             Refused(MaterialParameterList.Current, RendererGraph(renderer, link, Link(link, ParticleAttributeFixtures.Pin("Gone"), 0)), "does not have");
         }
         // Without a link it reads the attribute of its own name, exactly as with a link to it; a name or a number of values that no

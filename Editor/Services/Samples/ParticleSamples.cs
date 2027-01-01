@@ -23,10 +23,10 @@ public static partial class ParticleSamples
             .. GlowTrailNames, .. ReferenceNames, .. CollideNames, CpuDriftHome, GpuDecalLights, GpuStandardModules,
             SoundSignalsName, ElementHitsName, SolarSystemName, BulletHellName, PetalsName, TornadoName, VineName, DomeBurstName, SlashName, ShockwaveName, EnergyBallName, SimpleFlameName, CandleFlameName, FlameInWindName, SplineBeamName, ScanDomeName, SparkPortalName, RibbonDustName, RibbonSleeveName, PointSetBandName, DroneShowBreakName, HitMarkName, HitMarkFireName, HitMarkCriticalName, HitShieldName, DarkFlameName, ToonFlameName, OneByOneName, ButterfliesName, SwordTrailName, FootstepDustName];
 
-    public static GraphSnapshot Create(string name) => Place(CreateAuthored(name), name);
+    public static GraphSnapshot Create(string name) => FromFiles.Contains(name, StringComparer.Ordinal) ? FromFile(name) : Place(CreateAuthored(name), name);
 
-    /// <summary>A sample as a document has it: the GPU particles that are written here as kernels are Particle cards (#562).</summary>
-    public static GraphSnapshot ForDocument(string name) => ParticleEmission.Migrate(Create(name)) is var made && Project.EarlierForm.Steps(made) is { } steps ? steps.Graph : made;
+    /// <summary>A sample as a document has it, with what its cards get when somebody makes them.</summary>
+    public static GraphSnapshot ForDocument(string name) => ParticleEmission.Complete(Create(name));
 
     /// <summary>Places the graph at the owner and lays it out, as every bundled sample is.</summary>
     internal static GraphSnapshot Place(GraphSnapshot graph, string name) => Services.Project.SnapshotLayout.ArrangeAll(SampleOwnerWiring.Wire(graph, name));
@@ -47,8 +47,6 @@ public static partial class ParticleSamples
         if (name == ElementHitsName) return ElementHits(); // #257
         if (name == SolarSystemName) return SolarSystem();
         if (name == BulletHellName) return BulletHell(); // #257
-        if (name == GpuDecalLights) return GpuDecal();
-        if (name == GpuStandardModules) return GpuModules();
         if (name.StartsWith("Reference", StringComparison.Ordinal)) return Reference(name);
         if (name == "DistortionShockwave") return DistortionShockwave();
         if (name == "DistortionTrailFade") return DistortionTrailFade();
@@ -72,8 +70,6 @@ public static partial class ParticleSamples
         if (name == SoundSignalsName) return SoundSignals(); // #352
         if (name == DroneShowBreakName) return DroneShow();
         if (name is CameraRainVolume or CameraSnowFollow or CameraDustAhead) return Weather(name);
-        if (name == GpuCameraSnowFollow) return WeatherGpu();
-        if (name == "GpuFluidVelocity") return FluidVelocity();
         if (name == "FieldTethers") return FieldTethers();
         if (name == "FieldExplosion") return FieldExplosion();
         if (name == "FieldPlasmaBall") return FieldPlasmaBall();
@@ -108,13 +104,9 @@ public static partial class ParticleSamples
         if (name is LightningStrikeName or LightningStrikeToonName or LightningStrikeInkName) return LightningStrike(name);
         if (name == SplineBeamName) return SplineBeam();
         if (name == ScanDomeName) return ScanDome(); // #476
-        if (name == RibbonDustName) return RibbonDust();
-        if (name == RibbonSleeveName) return RibbonSleeve();
-        if (name == PointSetBandName) return PointSetBand();
         if (name == SharedChandelierName) return SharedChandelier();
         if (name == SharedChainsName) return SharedChains();
         if (name == PointSetFireworksName) return PointSetFireworks();
-        if (name == "GpuFireworks") return GpuWillow(); // #212
         if (CollideNames.Contains(name, StringComparer.Ordinal)) return Collide(name);
         if (name is LitSmokeName or LitExplosionName) return LitFluid3D(name);
         if (name == SpraySampleName) return SpraySample(); // #399
@@ -143,53 +135,21 @@ public static partial class ParticleSamples
             {
                 RendererSettings = new() { ["renderStep"] = new(SizeScale: 1) }
             };
-            if (name == "GpuCurl100k")
+            var model = name == "FluidShallowWater" ? Fluid2DModel.ShallowWater : Fluid2DModel.Combustion;
+            var fluid = Fluid2DPresets.Create(model);
+            fluid = name switch
             {
-                state = state with { Program = GpuSamples.CreateCurlCloud() };
-            }
-            else if (name == "GpuCurlTurbulence")
-            {
-                state = state with { Program = GpuSamples.CreateCurlTurbulence() };
-            }
-            else
-            {
-                var model = name switch
-                {
-                    "FluidShallowWater" => Fluid2DModel.ShallowWater,
-                    _ => Fluid2DModel.Combustion
-                };
-                var fluid = Fluid2DPresets.Create(model);
-                fluid = name switch
-                {
-                    "FluidFire" => FireColumn(fluid),
-                    "FluidShallowWater" => CirclingWater(fluid),
-                    _ => fluid
-                };
-                // The bundled fluids look the same at every exposure (docs/design/fluid-3d.md §5.3).
-                state = state with { Fluid2D = fluid with { ExposureCompensation = 1 },
-                    FluidRenderer = new(Fluid2DPresets.RendererMaterial(model), 1) };
-            }
-            var gpuNode = root.Add(state.Fluid2D is null ? "GpuParticle" : GpuParticleEditorService.FluidKind.Value, name, (GpuParticleEditorService.ParameterId, "gpuState",
-                JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)));
-            if (name == "GpuCurlTurbulence")
-            {
-                var tex = root.Add("ProceduralTexture", "Glow texture");
-                var mat = root.Add("ProceduralMaterial", "Glow material");
-                root.Wire(tex, mat, "texture0", "value");
-                root.WireGpu(mat, gpuNode);
-            }
-            // They live 12 s and rise all the time: up to 8 m (Curl100k) and 6.5 m.
-            if (name == "GpuCurl100k") GpuBounds(root, gpuNode, RendererBounds.Fixed, [0, 2.5, 0], [7, 7, 7]);
-            if (name == "GpuCurlTurbulence") GpuBounds(root, gpuNode, RendererBounds.Fixed, [0, 2.5, 0], [5, 6, 5]);
+                "FluidFire" => FireColumn(fluid),
+                "FluidShallowWater" => CirclingWater(fluid),
+                _ => fluid
+            };
+            // The bundled fluids look the same at every exposure (docs/design/fluid-3d.md §5.3).
+            state = state with { Fluid2D = fluid with { ExposureCompensation = 1 }, FluidRenderer = new(Fluid2DPresets.RendererMaterial(model), 1) };
+            root.Add(GpuParticleEditorService.FluidKind.Value, name, (GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)));
         }
         // The two starters show the two ways a particle is born (cpu-particles.md#continuous-or-burst):
         // CpuFountain only by Emitter Rate, CpuRadial only by Emission Start → Initial Burst.
-        root.Comment(name == "GpuCurlTurbulence"
-            ? "GpuCurlTurbulence · X right / Y up / Z forward · metres\n" +
-              "Curl Noise moves the particles; Turbulence varies its strength.\n" +
-              "Capacity 4,096; 320 particles per second. Preview: 60 FPS, frames 0–1200.\n" +
-              "カールノイズで動かし、タービュランスで強さを変化。実 GPU の接続先で確認してください。"
-            : name == "CpuFountain"
+        root.Comment(name == "CpuFountain"
             ? "CpuFountain · continuous emission · X right / Y up / Z forward · metres\n" +
               "Fountain → Emission: Emitter Rate gives 300 particles per second. Initial Burst (Emission Start → Then → Emit) keeps Count 0, so " +
               "nothing is emitted all at once. For a one-shot burst, open CpuRadial. The glow texture is generated; no image import is required.\n" +
@@ -332,35 +292,6 @@ public static partial class ParticleSamples
         var draw = particle.Add("CpuParticleSpriteDraw", "Glow");
         particle.Wire(material, draw, "material", "value");
         return particle.Graph;
-    }
-
-    private static GraphSnapshot FluidVelocity()
-    {
-        var root = new Builder();
-        var fluid = new GpuEditorState
-        {
-            Fluid2D = SmokeColumn(Fluid2DPresets.Create(Fluid2DModel.Smoke, 64, 64)) with { SourceVelocityY = 1, Buoyancy = .9f },
-            FluidRenderer = new(Fluid2DPresets.RendererMaterial(Fluid2DModel.Smoke), 1),
-            FluidAutomaticPlane = false
-        };
-        root.Add("Fluid2D", "Fluid 2D smoke", (GpuParticleEditorService.ParameterId, "gpuState",
-            JsonSerializer.SerializeToElement(fluid, GpuParticleEditorService.Json)));
-        var particles = new GpuEditorState
-        {
-            Program = GpuSamples.CreateFluidVelocityParticles("Fluid 2D smoke"),
-            RendererSettings = new() { ["renderStep"] = new(SizeScale: 1) }
-        };
-        var gpuParticles = root.Add("GpuParticle", "Particles following fluid", (GpuParticleEditorService.ParameterId, "gpuState",
-            JsonSerializer.SerializeToElement(particles, GpuParticleEditorService.Json)));
-        var gpuTex = root.Add("ProceduralTexture", "Glow texture");
-        var gpuMat = root.Add("ProceduralMaterial", "Glow material");
-        root.Wire(gpuTex, gpuMat, "texture0", "value");
-        root.WireGpu(gpuMat, gpuParticles);
-        root.Comment("GpuFluidVelocity · Fluid 2D fields → GPU particles\n" +
-            "The smoke runs first; it is not drawn. Particles sample its velocity and density fields: velocity moves them, density makes them glow.\n" +
-            "64 × 128 cells in a box of 1 × 2 m; 400 particles per second. Preview: 60 FPS, frames 0–600. Plays on Unreal, Unity and Godot.\n" +
-            "パーティクルが、描かれていない Fluid 2D の速度と密度の Field を読み、流れに乗って煙の濃い所で明るくなります。");
-        return root.Graph;
     }
 
     // Fluid 3D (docs/design/fluid-3d.md §10): the three models, GPU particles reading the volume

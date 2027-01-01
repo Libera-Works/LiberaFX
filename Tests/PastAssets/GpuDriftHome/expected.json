@@ -4,7 +4,7 @@
     "problems": [],
     "nodes": 79,
     "connections": 88,
-    "historyEntries": 1,
+    "historyEntries": 0,
     "gpuBirths": [
       {
         "name": "Drifting swarm (GPU)",
@@ -36,10 +36,6 @@
       "gpuEmitterTransforms": 1,
       "sortGroups": 1
     }
-  },
-  "info": {
-    "packageBytes": 9415,
-    "packageSha256": "38535029ccbd76de5a15768834082116b965fb18bc08fd9e74a6e78380899fcd"
   },
   "play": {
     "step": "1/60",

@@ -173,13 +173,12 @@ internal static class PostProcessTests
         Directory.CreateDirectory(directory);
         void Write(string name, GraphSnapshot graph) => File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
         Write("modules", AllModules());
-        // How the projects of Tools/FinishedGame were made: graphs of the tests that no sample has.
+        // How ScreenValues of Tools/FinishedGame was made: a graph of the tests that no sample has.
         Project("ScreenValues", AllModules());
-        Project("GpuModels", GpuModelRendererTests.ProceduralSample(out _));
         void Project(string name, GraphSnapshot graph)
         {
             var workspace = new LiberaFx.ViewModels.Graph.GraphWorkspaceViewModel(new LiberaFx.Models.Commands.UndoRedoManager()) { AutoDestroyWhenIdle = false };
-            workspace.PasteSnapshot(LiberaFx.Services.Project.EarlierForm.Steps(graph)?.Graph ?? graph, 0, 0);
+            workspace.PasteSnapshot(graph, 0, 0);
             using var project = new MemoryStream();
             new LiberaFx.Services.Project.ProjectFileService().SaveAsync(project, workspace).GetAwaiter().GetResult();
             File.WriteAllBytes(Path.Combine(directory, name + ".lfxproj"), project.ToArray());

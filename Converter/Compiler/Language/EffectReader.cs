@@ -164,8 +164,7 @@ public static partial class EffectReader
     /// <summary>The input of the graph with this word for its type. An enum that is called like one of the types has only its call.</summary>
     internal static GraphNodeDefinition? InputDefinition(string prefix, string type) => InputDefinitions[prefix].GetValueOrDefault(type);
     private static readonly Dictionary<string, Dictionary<string, GraphNodeDefinition>> InputDefinitions = new[] { "SpawnInput", "CpuParticleInput", "GroupInput" }.ToDictionary(prefix => prefix, prefix =>
-        GraphNodeDefinition.Core.Where(item => item.Call is null && item.TypeName.StartsWith(prefix, StringComparison.Ordinal)).Select(item => (Word: item.TypeName[prefix.Length..], item))
-            .Concat(GraphNodeDefinition.Core.Select(item => (Word: EffectCalls.TypeWord(item, prefix)!, item)).Where(pair => pair.Word is not null))
+        GraphNodeDefinition.Core.Select(item => (Word: EffectCalls.TypeWord(item, prefix)!, item)).Where(pair => pair.Word is not null)
             .DistinctBy(pair => pair.Word).ToDictionary(pair => pair.Word, pair => pair.item, StringComparer.Ordinal));
 
     /// <summary>What stands for a renderer as it is: an id, or nothing.</summary>
@@ -1012,7 +1011,7 @@ public static partial class EffectReader
         var overrides = new List<GroupInstanceValue>();
         NodePins? own = null;
         NodePins Pins() => own ??= NodePins.Of(definition, child, nameOf);
-        // The data of a line from before has the names of that time.
+        // The data of a line may have the ids of the pins too.
         JsonObject Named(JsonNode? saved)
         {
             if (saved is not JsonObject given || given.All(item => Pins().Today(item.Key) == item.Key)) return saved as JsonObject ?? [];

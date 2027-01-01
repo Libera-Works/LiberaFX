@@ -1,0 +1,135 @@
+{
+  "asset": "FieldVortexPuff",
+  "load": {
+    "problems": [],
+    "nodes": 43,
+    "connections": 38,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 1,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 1,
+      "proceduralResources": 1,
+      "sortGroups": 1
+    }
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Smoke",
+            "count": 700,
+            "min": [
+              -1.1641,
+              -0.575,
+              -0.579
+            ],
+            "max": [
+              0.264,
+              0.5786,
+              0.5739
+            ],
+            "mean": [
+              -0.5817,
+              0.0088,
+              0.0042
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Smoke",
+            "count": 700,
+            "min": [
+              1.1525,
+              -0.8254,
+              -0.823
+            ],
+            "max": [
+              2.1813,
+              0.8228,
+              0.8219
+            ],
+            "mean": [
+              1.3511,
+              0.0078,
+              0.0001
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Smoke",
+            "count": 700,
+            "min": [
+              2,
+              -1.4135,
+              -1.4077
+            ],
+            "max": [
+              3.1865,
+              1.4086,
+              1.405
+            ],
+            "mean": [
+              2.6945,
+              0.015,
+              0.0004
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Smoke",
+            "count": 700,
+            "min": [
+              1.8152,
+              -1.6192,
+              -1.6194
+            ],
+            "max": [
+              3.2717,
+              1.6131,
+              1.6194
+            ],
+            "mean": [
+              2.7078,
+              0.0219,
+              0.0004
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

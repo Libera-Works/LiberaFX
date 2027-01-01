@@ -1,0 +1,215 @@
+{
+  "asset": "SwordTrail",
+  "load": {
+    "problems": [],
+    "nodes": 302,
+    "connections": 305,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 2,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 2,
+      "proceduralResources": 3,
+      "sortGroups": 1
+    }
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Blade",
+            "count": 15,
+            "min": [
+              -0.0001,
+              -0.0001,
+              0.4499
+            ],
+            "max": [
+              0.0001,
+              0,
+              0.4501
+            ],
+            "mean": [
+              0,
+              0,
+              0.45
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Sparks from the blade",
+            "count": 16,
+            "min": [
+              -0.0611,
+              -0.0824,
+              -0.4108
+            ],
+            "max": [
+              0.0419,
+              0.0576,
+              0.1657
+            ],
+            "mean": [
+              -0.0042,
+              -0.0116,
+              -0.1724
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Blade",
+            "count": 15,
+            "min": [
+              -0.0001,
+              -0.0001,
+              0.4499
+            ],
+            "max": [
+              0.0001,
+              0.0001,
+              0.4501
+            ],
+            "mean": [
+              0,
+              0,
+              0.45
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Sparks from the blade",
+            "count": 22,
+            "min": [
+              -0.0559,
+              -0.1815,
+              -0.4119
+            ],
+            "max": [
+              0.1157,
+              0.0477,
+              0.4185
+            ],
+            "mean": [
+              -0.0017,
+              -0.0346,
+              0.0202
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Blade",
+            "count": 15,
+            "min": [
+              -0.0001,
+              0,
+              0.45
+            ],
+            "max": [
+              0.0001,
+              0.0001,
+              0.4501
+            ],
+            "mean": [
+              0,
+              0,
+              0.45
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Sparks from the blade",
+            "count": 20,
+            "min": [
+              -0.0715,
+              -0.2173,
+              -0.4024
+            ],
+            "max": [
+              0.1173,
+              0.0518,
+              0.4121
+            ],
+            "mean": [
+              -0.0007,
+              -0.0248,
+              0.064
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Blade",
+            "count": 15,
+            "min": [
+              -0.0001,
+              -0.0001,
+              0.4499
+            ],
+            "max": [
+              0.0001,
+              0.0001,
+              0.4501
+            ],
+            "mean": [
+              0,
+              0,
+              0.45
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Sparks from the blade",
+            "count": 18,
+            "min": [
+              -0.1313,
+              -0.1915,
+              -0.4643
+            ],
+            "max": [
+              0.0811,
+              0.0288,
+              0.4109
+            ],
+            "mean": [
+              -0.008,
+              -0.0299,
+              0.0374
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

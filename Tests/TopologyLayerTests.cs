@@ -190,16 +190,15 @@ public static partial class TopologyLayerTests
         Require(GpuTopologyDraws(gpu, out _).EnumerateArray().Single().GetProperty("rule").GetString() == "trail",
             "A GPU particle's Ribbon renderer builds its ◆ topology on the GPU.");
 
-        // Editor: the Flow views add a Ribbon renderer into the particle's own graph (the CPU or GPU Ribbon Renderer).
+        // Editor: a Ribbon renderer is added into the particle's own graph, the same card where the particle runs on the GPU.
         foreach (var sample in new[] { "CpuFountain", "GpuCurlTurbulence" })
         {
             var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
             workspace.InitializeFromSnapshot(LiberaFx.Services.Samples.ParticleSamples.Create(sample));
             var particle = workspace.Nodes.First(node => GraphLayers.IsParticle(node.Definition.Kind));
             var inner = workspace.WorkspaceAtPath([particle.Id]);
-            var gpuSample = sample.StartsWith("Gpu", StringComparison.Ordinal);
-            var added = gpuSample ? inner.CreateGpuRibbonRenderer(720, 80) : inner.CreateNode(RibbonRendererSchema.CpuKind, 720, 80);
-            var kind = gpuSample ? RibbonRendererSchema.GpuKind : RibbonRendererSchema.CpuKind;
+            var kind = RibbonRendererSchema.CpuKind;
+            var added = inner.CreateNode(kind, 720, 80);
             var saved = workspace.CreateSnapshot().Nodes.Single(node => node.Id == particle.Id);
             Require(saved.ChildGraph!.Nodes.Any(node => node.Id == added.Id && node.Kind == kind) &&
                     TopologyLayer.Text(saved.ChildGraph.Nodes.Single(node => node.Id == added.Id), TopologyLayer.DrawParameter) == "",
@@ -700,8 +699,8 @@ public static partial class TopologyLayerTests
             File.AppendAllText(Path.Combine(directory, "gpu-topology.txt"), $"{name} {system.Id:D}" + Environment.NewLine);
         }
         // Libera.Runtime.SceneColour: the gpu-trail that looks the same at every exposure (not in gpu-topology.txt: same strips).
-        // Its particles are small and dim, those of the frozen sample: they follow the exposure, and the checks measure the ribbon.
-        var dim = LiberaFx.Services.Assets.EffectNodeAssets.Load(Path.Combine(AppContext.BaseDirectory, "PastAssets", "GpuCurlTurbulence", "GpuCurlTurbulence.lfxproj")).Root;
+        // Its particles are small and dim, those of a past asset: they follow the exposure, and the checks measure the ribbon.
+        var dim = LiberaFx.Services.Assets.EffectNodeAssets.Load(Path.Combine(AppContext.BaseDirectory, "PastAssets", "GpuCurlTurbulenceDim", "GpuCurlTurbulenceDim.lfxproj")).Root;
         File.WriteAllBytes(Path.Combine(directory, "gpu-trail-compensated.lfxp"), SpawnableGroupPackageBinary.Serialize(
             SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(WithExposureCompensation(GpuParticles(trail, of: dim), 1)))));
         // #181: GPU Trails with a Material on the Ribbon card's pin (gpu-ribbon-material.txt: name and GPU node id).

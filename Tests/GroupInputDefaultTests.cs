@@ -143,7 +143,7 @@ internal static class GroupInputDefaultTests
         var open = nested with { ChildGraph = nested.ChildGraph! with { Connections = [new(group.Id, outerOutput.Id, null, Out(output))] } };
         Values("a group in a group", new([open], []), open, outerOutput, time => 2 * (time + 100));
 
-        var emission = ParticleEmission.Migrate(ParticleGoalTests.Container());
+        var emission = ParticleEmission.Complete(ParticleGoalTests.Container());
         var (rate, own, wired) = (Node("GroupInputFloat", ("value", "float", 3d)), Node("Time"), Number(9));
         GraphSnapshot Particle(bool wire)
         {
@@ -394,7 +394,7 @@ internal static class GroupInputDefaultTests
     {
         using var native = new NativeLibraryScope();
         T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(native.Handle, name));
-        var (seen, alive) = (Node("Multiply", ("b", "float", 1d)), ParticleEmission.Migrate(ParticleGoalTests.Container()));
+        var (seen, alive) = (Node("Multiply", ("b", "float", 1d)), ParticleEmission.Complete(ParticleGoalTests.Container()));
         var port = output is null ? GraphNodeDefinition.Find(node.Kind)!.OutputPorts?.FirstOrDefault()?.Id : Out(output);
         graph = new([.. graph.Nodes, seen, .. alive.Nodes], [.. graph.Connections, new(node.Id, seen.Id, "a", port), .. alive.Connections]);
         var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));

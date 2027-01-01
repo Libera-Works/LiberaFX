@@ -1,0 +1,215 @@
+{
+  "asset": "SoundSignals",
+  "load": {
+    "problems": [],
+    "nodes": 189,
+    "connections": 195,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 2,
+    "gpuContainers": 0,
+    "gameIoPorts": 5,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 3,
+      "proceduralResources": 5,
+      "sortGroups": 1
+    }
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Flame",
+            "count": 35,
+            "min": [
+              -0.9193,
+              0.05,
+              -0.1255
+            ],
+            "max": [
+              -0.6939,
+              0.6777,
+              0.1306
+            ],
+            "mean": [
+              -0.8159,
+              0.3563,
+              0.0095
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Sparks",
+            "count": 12,
+            "min": [
+              0.3836,
+              0.9549,
+              -0.2277
+            ],
+            "max": [
+              1.0432,
+              1.3815,
+              0.2
+            ],
+            "mean": [
+              0.6847,
+              1.2059,
+              -0.0174
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Flame",
+            "count": 44,
+            "min": [
+              -0.9093,
+              0.05,
+              -0.1709
+            ],
+            "max": [
+              -0.6757,
+              1.0507,
+              0.1501
+            ],
+            "mean": [
+              -0.8083,
+              0.4637,
+              0.0005
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Sparks",
+            "count": 24,
+            "min": [
+              0.2183,
+              0.045,
+              -0.6342
+            ],
+            "max": [
+              1.7395,
+              1.5066,
+              0.5092
+            ],
+            "mean": [
+              0.89,
+              0.7759,
+              0.0154
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Flame",
+            "count": 40,
+            "min": [
+              -0.9218,
+              0.05,
+              -0.1272
+            ],
+            "max": [
+              -0.6821,
+              1.1182,
+              0.1189
+            ],
+            "mean": [
+              -0.7982,
+              0.4391,
+              -0.0065
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Sparks",
+            "count": 36,
+            "min": [
+              0.2639,
+              0.01,
+              -0.5663
+            ],
+            "max": [
+              2.437,
+              1.4496,
+              1.0916
+            ],
+            "mean": [
+              1.0425,
+              0.5481,
+              0.1528
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Flame",
+            "count": 46,
+            "min": [
+              -0.9284,
+              0.05,
+              -0.1574
+            ],
+            "max": [
+              -0.6767,
+              0.9515,
+              0.1404
+            ],
+            "mean": [
+              -0.8193,
+              0.4719,
+              0.0069
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Sparks",
+            "count": 36,
+            "min": [
+              0.2931,
+              0.01,
+              -0.8583
+            ],
+            "max": [
+              2.0094,
+              1.3772,
+              1.1046
+            ],
+            "mean": [
+              0.9328,
+              0.5171,
+              -0.0037
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

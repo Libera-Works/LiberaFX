@@ -145,7 +145,7 @@ public sealed class GroupAssetLibrary
         GroupAsset asset;
         var bytes = new byte[stream.Length];
         stream.ReadExactly(bytes);
-        try { (asset, conversion) = EffectFile.Is(bytes) ? ReadText(bytes) : Project.EarlierForm.Module(bytes); }
+        try { (asset, conversion) = ReadText(bytes); }
         catch (JsonException ex) { throw new InvalidDataException("Group asset contains invalid JSON.", ex); }
         Validate(asset);
         return asset;
@@ -162,7 +162,8 @@ public sealed class GroupAssetLibrary
         catch (Exception error) when (error is InvalidOperationException or FormatException) { throw new InvalidDataException("Invalid group asset metadata.", error); }
         var read = EffectReader.ReadToOpen(file);
         var (graph, conversion) = (read.Graph, new LiberaFx.Conversion.ConversionResult(false, []));
-        if (Project.EarlierForm.Steps(graph) is { } steps) (graph, conversion) = steps;
+        if (Project.GraphSteps.Run(graph) is { } steps) (graph, conversion) = steps;
+        Project.GpuParticleCards.Refuse(graph);
         return (new(CurrentFormatVersion, id, name ?? "", revision, locked, graph with { AssetId = null }), new(bytes, CurrentFormatVersion, conversion));
     }
 
@@ -187,8 +188,6 @@ public sealed class GroupAssetLibrary
             var bytes = SerializeAsset(asset);
             File.WriteAllBytes(temporary, bytes);
             if (!File.ReadAllBytes(temporary).AsSpan().SequenceEqual(bytes)) throw new IOException("The module on the disk is not what was written. The old file was left as it is.");
-            // #564: the first time that a module of an earlier form is written.
-            if (overwrite && File.Exists(path) && !EffectFile.Is(File.ReadAllBytes(path))) Project.FileConversion.KeepOriginal(path, CurrentFormatVersion);
             File.Move(temporary, path, overwrite);
         }
         finally

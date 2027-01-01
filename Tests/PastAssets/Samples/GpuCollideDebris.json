@@ -1,0 +1,95 @@
+{
+  "asset": "GpuCollideDebris",
+  "load": {
+    "problems": [],
+    "nodes": 133,
+    "connections": 139,
+    "historyEntries": 1,
+    "gpuBirths": [
+      {
+        "name": "Embers",
+        "rates": [
+          110
+        ],
+        "bursts": [
+          0
+        ],
+        "capacity": 1024,
+        "seed": 1,
+        "seedFrom": 0,
+        "spreadBirths": 1,
+        "whenLifeEnds": 0,
+        "ageStopsAt": 1
+      }
+    ]
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 1,
+    "gpuContainers": 1,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 3,
+      "gpuBirthSpread": 1,
+      "gpuBurstTriggers": 1,
+      "gpuEmitterTransforms": 1,
+      "proceduralResources": 6,
+      "sortGroups": 1
+    }
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Flash",
+            "count": 0
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Flash",
+            "count": 0
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Flash",
+            "count": 0
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Flash",
+            "count": 0
+          }
+        ]
+      }
+    ]
+  }
+}

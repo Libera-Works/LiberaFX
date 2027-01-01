@@ -1,0 +1,215 @@
+{
+  "asset": "FieldParticleVortex",
+  "load": {
+    "problems": [],
+    "nodes": 88,
+    "connections": 84,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 2,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 2,
+      "proceduralResources": 2,
+      "sortGroups": 1
+    }
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Dust",
+            "count": 900,
+            "min": [
+              -2.2011,
+              -2.1949,
+              -2.2036
+            ],
+            "max": [
+              2.2008,
+              2.1995,
+              2.2062
+            ],
+            "mean": [
+              0.0706,
+              0.004,
+              -0.0091
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Swarm",
+            "count": 450,
+            "min": [
+              -2.0069,
+              -0.4988,
+              -2.0053
+            ],
+            "max": [
+              2.0081,
+              0.4962,
+              2.0078
+            ],
+            "mean": [
+              -0.0097,
+              -0.0023,
+              0.0295
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Dust",
+            "count": 900,
+            "min": [
+              -2.2475,
+              -2.1949,
+              -2.2327
+            ],
+            "max": [
+              2.2454,
+              2.1995,
+              2.2516
+            ],
+            "mean": [
+              0.0712,
+              0.004,
+              -0.0135
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Swarm",
+            "count": 450,
+            "min": [
+              -2.0948,
+              -0.4988,
+              -2.0873
+            ],
+            "max": [
+              2.0846,
+              0.4962,
+              2.0915
+            ],
+            "mean": [
+              -0.0088,
+              -0.0023,
+              0.0381
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Dust",
+            "count": 900,
+            "min": [
+              -2.56,
+              -2.1949,
+              -2.5956
+            ],
+            "max": [
+              2.589,
+              2.1995,
+              2.5948
+            ],
+            "mean": [
+              0.0704,
+              0.004,
+              -0.031
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Swarm",
+            "count": 450,
+            "min": [
+              -2.4492,
+              -0.4988,
+              -2.4334
+            ],
+            "max": [
+              2.4254,
+              0.4962,
+              2.4451
+            ],
+            "mean": [
+              0.0118,
+              -0.0023,
+              0.0579
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Dust",
+            "count": 900,
+            "min": [
+              -2.9749,
+              -2.1949,
+              -2.9851
+            ],
+            "max": [
+              2.9736,
+              2.1995,
+              3.0149
+            ],
+            "mean": [
+              0.0663,
+              0.004,
+              -0.0457
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Swarm",
+            "count": 450,
+            "min": [
+              -2.7778,
+              -0.4988,
+              -2.7769
+            ],
+            "max": [
+              2.7786,
+              0.4962,
+              2.7815
+            ],
+            "mean": [
+              0.0422,
+              -0.0023,
+              0.06
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

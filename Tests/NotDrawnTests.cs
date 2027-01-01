@@ -346,7 +346,7 @@ internal static class NotDrawnTests
         try
         {
             var file = new GraphWorkspaceViewModel(new UndoRedoManager());
-            GpuParticleEditorService.Create(file, 0, 0);
+            SavedGraph.GpuCard(file, 0, 0);
             var child = Write(folder, "child.lfxproj", file.CreateSnapshot());
             Check(Compatibility);
             var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
@@ -363,19 +363,7 @@ internal static class NotDrawnTests
     private static string Write(string folder, string name, GraphSnapshot graph)
     {
         var path = Path.Combine(folder, name);
-        var stateId = Guid.NewGuid();
-        var document = new EarlierProject
-        {
-            Nodes = graph.Nodes.Select(node => new EarlierNode(node.Id, node.Name, node.Kind.ToString(), node.X, node.Y,
-                node.Curve, node.ChildGraph, node.Parameters, node.GroupAsset, node.IsPolymorphic, node.GroupOverrides)).ToList(),
-            Connections = graph.Connections.Select(edge => new EarlierConnection(edge.SourceNodeId, edge.TargetNodeId,
-                edge.TargetPortId, edge.SourcePortId)).ToList(),
-            AutoDestroyWhenIdle = graph.AutoDestroyWhenIdle,
-            ResourceIdentities = graph.ResourceIdentities,
-            AssetId = graph.AssetId,
-            History = new(stateId, stateId, Guid.NewGuid(), 1, [new(stateId, null, null, name, "Main", false, graph)])
-        };
-        File.WriteAllText(path, JsonSerializer.Serialize(document, new JsonSerializerOptions { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } }));
+        File.WriteAllBytes(path, SavedGraph.Bytes(graph));
         return path;
     }
 

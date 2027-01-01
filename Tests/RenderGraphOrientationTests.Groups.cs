@@ -157,7 +157,7 @@ internal static partial class RenderGraphOrientationTests
             using var catalog = new GroupAssetCatalog(profiles);
             Guid[] bundled = [CpuParticleModuleLibrary.FlatOnGroundId, CpuParticleModuleLibrary.StretchBySpeedId, CpuParticleModuleLibrary.ModelLookAtId];
             var seen = new HashSet<string>();
-            foreach (var (sample, typeNames) in new[] { ("CpuFountain", new[] { "CpuParticleSpriteDraw" }), ("GpuCurl100k", ["GpuParticleSpriteRenderer"]), (ParticleSamples.RibbonFacingName, [RibbonRendererSchema.CpuKindName]) })
+            foreach (var (sample, typeNames) in new[] { ("CpuFountain", new[] { "CpuParticleSpriteDraw" }), ("GpuCurl100k", ["CpuParticleSpriteDraw"]), (ParticleSamples.RibbonFacingName, [RibbonRendererSchema.CpuKindName]) })
             {
                 var graph = new GraphWorkspaceViewModel(new UndoRedoManager(), catalog);
                 graph.InitializeFromSnapshot(ParticleSamples.Create(sample));

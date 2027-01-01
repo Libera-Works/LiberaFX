@@ -2,9 +2,9 @@
   "asset": "FeatureBounds",
   "load": {
     "problems": [],
-    "nodes": 66,
-    "connections": 58,
-    "historyEntries": 1,
+    "nodes": 91,
+    "connections": 88,
+    "historyEntries": 0,
     "gpuBirths": [
       {
         "name": "GPU Particle",
@@ -36,10 +36,6 @@
       "gpuBurstTriggers": 1,
       "sortGroups": 1
     }
-  },
-  "info": {
-    "packageBytes": 19392,
-    "packageSha256": "680142d1f6b444d1931eb614ffa7279656824757a32b7778b8e307e90c2c61ea"
   },
   "play": {
     "step": "1/60",

@@ -1,6 +1,8 @@
+using System.Text.Json;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Gpu;
 using static LiberaFx.Services.Samples.ParticleSamples;
 
 namespace LiberaFx.Tests;
@@ -54,7 +56,7 @@ internal static class TwinFixtures
             ("rotation", "enum:b17b0000-0000-4000-8000-000000000e10", CameraFollowLowering.FollowYaw),
             ("offset", "vector3", new double[] { 0, 0.5, 6 }));
         root.Wire(camera, anchor, "camera", "matrix");
-        var (dust, _) = WeatherGpuParticle(root, "Dust", capacity: 2048, rate: 120, initialBurst: 300,
+        var dust = WeatherGpuParticle(root, "Dust", capacity: 2048, rate: 120, initialBurst: 300,
             boxHalf: [6, 1.5, 6], velocity: [1.5, 0.15, 0], life: (3, 5), size: 0.04, color: [0.9, 0.8, 0.6, 0.7],
             update: """
                 @Position += @Velocity * dt;
@@ -64,7 +66,7 @@ internal static class TwinFixtures
                 @Position = lerp(@Position, moved, discontinuity * older);
                 let n = @Age / max(@Lifetime, 0.000001);
                 @Color.a = 0.7 * saturate(min(n, 1 - n) * 8);
-                """, burst: null);
+                """);
         root.Wire(anchor, dust, "emitterMatrix", "matrix");
         // The anchor's change across the jump: the same Camera Anchor of the new and of the previous matrix.
         var anchorBefore = root.Add(CameraFollowLowering.AnchorKind, "Anchor before the jump",
@@ -82,5 +84,34 @@ internal static class TwinFixtures
         root.Wire(inverse, delta, "local", "value");
         root.Wire(delta, dust, GpuDiscontinuityLowering.DeltaPort, "value");
         return Place(root.Graph with { AutoDestroyWhenIdle = false }, "GpuCameraDustAhead");
+    }
+
+    // A GPU Particle spawning uniformly in the emitter's box with a constant velocity and a random life, an Emission
+    // stage (rate + initial burst) and the default sprite renderer.
+    private static Guid WeatherGpuParticle(Builder root, string name, uint capacity, double rate,
+        double initialBurst, double[] boxHalf, double[] velocity, (double Min, double Max) life, double size, double[] color,
+        string update)
+    {
+        var program = GpuSamples.CreateEmitter(capacity);
+        var spawn = GpuDsl.Compile($$"""
+            @Position = float3(0, 0, 0);
+            @Velocity = float3({{velocity[0]}}, {{velocity[1]}}, {{velocity[2]}});
+            @Lifetime = {{life.Min}} + random(@Seed + 7u) * {{life.Max - life.Min}};
+            @Size = float2({{size}}, {{size}});
+            @Color = float4({{color[0]}}, {{color[1]}}, {{color[2]}}, 0);
+            """, "spawn", KernelStage.Spawn);
+        var updateKernel = GpuDsl.Compile(update, "update", KernelStage.Update);
+        program = program with
+        {
+            Id = "weather" + name, TransformEmitterShape = true, Kernels = [spawn, updateKernel],
+            Flow = program.Flow.Select(flow => flow.Kind == FlowKind.Spawn
+                ? flow with { SpawnShape = new() { Kind = GpuSpawnShapeKind.Box, HalfExtents = [.. boxHalf] } } : flow).ToList()
+        };
+        var state = new GpuEditorState { Program = program, RendererSettings = new() { ["renderStep"] = new(SizeScale: 1) } };
+        var emission = ParticleEmission.Create(Guid.NewGuid(), rate, initialBurst);
+        var child = new GraphSnapshot([emission], []);
+        state = GpuParticleEditorService.WithEmissionDefaults(state, child);
+        return root.AddChild("GpuParticle", name, child,
+            (GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)));
     }
 }

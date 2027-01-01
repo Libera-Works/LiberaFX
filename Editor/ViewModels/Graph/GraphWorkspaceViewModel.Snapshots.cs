@@ -390,7 +390,7 @@ public sealed partial class GraphWorkspaceViewModel
             throw new InvalidOperationException("A graph can only be initialized once while empty.");
         }
 
-        snapshot = Converter.Language.ExpressionNodes.DropInvalidMarks(ParticleEmission.Migrate(snapshot));
+        snapshot = Converter.Language.ExpressionNodes.DropInvalidMarks(ParticleEmission.Complete(snapshot));
         ValidateSnapshot(snapshot);
         _hierarchyCache.Clear();
         _rootSnapshot = snapshot;
@@ -435,7 +435,7 @@ public sealed partial class GraphWorkspaceViewModel
     // Undo, redo and a jump in the history come here, and so does every edit that makes a new snapshot of the whole graph.
     private void RestoreState(GraphSnapshot snapshot, bool fromHistory = false)
     {
-        snapshot = Converter.Language.ExpressionNodes.DropInvalidMarks(ExpandForHistory(ParticleEmission.Migrate(snapshot)));
+        snapshot = Converter.Language.ExpressionNodes.DropInvalidMarks(ExpandForHistory(ParticleEmission.Complete(snapshot)));
         ValidateSnapshot(snapshot);
         _hierarchyCache.Clear();
         _rootSnapshot = snapshot;

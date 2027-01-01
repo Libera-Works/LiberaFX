@@ -42,7 +42,7 @@
           "values": {
             "text": [
               "GPU Camera Snow Follow · the GPU twin of Camera Snow Follow",
-              "Camera Anchor (Follow: Position) keeps the 30 × 12 × 30 m emitter box around the camera. The far-jump gate (Owner Discontinuity: Happened × Distance over 5 m) goes into the GPU Particle's Discontinuity: Happened input; the GPU Update reads it as 'discontinuity' and zeroes Lifetime (older particles only), and the Emission's Burst prefills 1,200 flakes at the new place. Camera Fade in the material fades flakes nearer than 2.5 m.",
+              "Camera Anchor (Follow: Position) keeps the 30 × 12 × 30 m emitter box around the camera. The far-jump gate (Owner Discontinuity: Happened × Distance over 5 m) goes into the input Jump happened of the Update, which sets Life to 0 (older particles only), and the Emission's Burst prefills 1,200 flakes at the new place. Camera Fade in the material fades flakes nearer than 2.5 m.",
               "CPU 版と同じ雪を GPU パーティクルで。遠くへの跳びの判定を GPU Particle の不連続の入力に渡し、Update で寿命を 0 にします。マテリアルの Camera Fade が、カメラから 2.5 m より近い雪を薄くします。"
             ],
             "width": 680,

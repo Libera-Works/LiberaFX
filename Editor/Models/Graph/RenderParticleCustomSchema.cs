@@ -13,8 +13,8 @@ public static class RenderParticleCustomSchema
     /// <summary>A number of the attribute in a compiled CPU graph (ParticleAttributeLowering). Never in a document.</summary>
     public const string Slot = "slot";
     public const string Attribute = "attribute", Type = "type";
-    /// <summary>What an older preview saved: a slot number instead of a name.</summary>
-    public const string OldNumber = "A project saved by an older preview has a number here: choose the attribute by its name.";
+    /// <summary>What to do about a number in the place of a name.</summary>
+    public const string ByName = "Choose the attribute by its name.";
 
     public static bool Is(GraphNodeKind kind) => kind.Value == RenderGraphSchema.ParticleCustomKind;
 

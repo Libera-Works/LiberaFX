@@ -77,9 +77,6 @@ internal sealed partial class NodePins
         Add(definition?.InputPorts?.Select(port => (port.Id, port.Call)) ?? [], _inputs, _inputTexts);
         foreach (var port in definition?.InputPorts ?? [])
             if (port.Call is not null && !Id().IsMatch(port.Id) && _inputs.TryAdd(Words.Pin(port.Id), port.Id)) _former[Words.Pin(port.Id)] = _inputTexts[port.Id];
-        foreach (var port in definition?.InputPorts ?? [])
-            foreach (var word in port.FormerCalls)
-                if (_inputs.TryAdd(Words.Pin(word), port.Id)) _former[Words.Pin(word)] = _inputTexts[port.Id];
         Add(definition?.OutputPorts?.Select(port => (port.Id, (string?)null)) ?? [], _outputs, _outputTexts);
         foreach (var item in child?.ExposedItems ?? [])
         {
@@ -105,7 +102,7 @@ internal sealed partial class NodePins
     public NodeParameterDefinition? Value(string text) => Definition?.Parameters.FirstOrDefault(item => Words.Pin(item.Id) is var id && (id == text || ValueText(item.Id) == Today(text)));
     /// <summary>The name that the text has today for a pin or a value.</summary>
     public string Today(string text) => _former.GetValueOrDefault(text) ?? text;
-    /// <summary>The names of the inputs that files from before have, with those of today.</summary>
+    /// <summary>The ids of the inputs that have a name of their own in the text, with that name: both are read.</summary>
     public IReadOnlyDictionary<string, string> Former => _former;
 
     public string? Input(string text) => _inputs.GetValueOrDefault(text);

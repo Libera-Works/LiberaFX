@@ -90,15 +90,6 @@
       "hidden": true
     },
     {
-      "id": "burstCount",
-      "name": "Burst count",
-      "displayNameKey": "Cpu.Port.BurstCount",
-      "type": "float",
-      "whole": true,
-      "defaultValue": 0,
-      "hidden": true
-    },
-    {
       "id": "queueCapacity",
       "name": "Queue capacity",
       "displayNameKey": "Cpu.Parameter.Queue",

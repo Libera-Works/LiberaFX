@@ -33,7 +33,7 @@ internal static class CurveUniformHintTests
             var root = new ParticleSamples.Builder();
             root.System(false, burst, rate, 1, [1, 1, 1, 1], pointSet: ParticleSamples.CurvePointSet, pointSetDomain: pick, name: "Sparks");
             root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", ParticleSamples.CurveAttributes());
-            return ParticleEmission.Migrate(root.Graph);
+            return ParticleEmission.Complete(root.Graph);
         }
         GraphSnapshot Gpu(string pick, double rate, int burst = 0)
         {

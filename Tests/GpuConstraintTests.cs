@@ -60,7 +60,7 @@ public static class GpuConstraintTests
     }
 
     // A Constraint card in the Connect of a GPU particle declares InvMass, fills the program's Constraints when the effect is compiled and
-    // leaves the authored program without them; a project with the section of an older preview is refused.
+    // leaves the authored program without them.
     private static void VerifyCards()
     {
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
@@ -81,11 +81,6 @@ public static class GpuConstraintTests
         Require(SpawnableGroupPackage.Compile(graph.CreateSnapshot()).RootGpuPrograms.Length > 0, "The repaired Constraint compiles.");
         RefusesWiredMatrix(graph, node.Id, card);
         RefusesSameNames(graph.CreateSnapshot(), node.Id);
-        var old = JsonSerializer.SerializeToNode(State(), GpuParticleEditorService.Json)!;
-        old["program"]!["constraints"] = System.Text.Json.Nodes.JsonNode.Parse("{\"stretchTopology\":\"Links\"}");
-        var saved = JsonSerializer.SerializeToElement(old);
-        Require(!GpuParticleEditorService.IsStateValue(saved) && GpuParticleEditorService.OperatorProblem(saved)!.Contains("Constraint card", StringComparison.Ordinal),
-            "The Constraints section of an older preview is refused with the way out.");
     }
 
     // A Constraint Shape whose Matrix is wired works on CPU particles and Point Sets only (#461): the error names the shape. Without the wire

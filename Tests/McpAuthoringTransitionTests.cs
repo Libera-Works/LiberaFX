@@ -91,7 +91,11 @@ internal static class McpAuthoringTransitionTests
                 using (await Call("libera_graph_up", new { })) { }
                 if (i != 0) Require(revision == graph.History.CurrentNodeId, "Navigation must not add history entries.");
             }
-            var gpu = await Create("GpuParticle");
+            // GPU particles are a Particle that runs on the GPU; the card of the compiler is not made, as no file holds it.
+            try { await Create("GpuParticle"); throw new InvalidOperationException("MCP made a GpuParticle card."); }
+            catch (Exception error) when (error.Message.Contains("runsOn", StringComparison.Ordinal)) { }
+            var gpu = await Create("CpuParticle");
+            using (await Call("libera_graph_set_parameter", new { nodeId = gpu, parameterId = RunsOnSetting.ParameterId, value = RunsOnSetting.Gpu })) { }
             Require(graph.GetNode(gpu).HasCustomInputs && graph.GetNode(gpu).InputPorts.Any(p => p.Id == "drawMatrix"),
                 "GPU matrix inputs must be visible on the outer node.");
             var matrix = await Create("Transform");

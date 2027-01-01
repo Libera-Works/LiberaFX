@@ -182,7 +182,7 @@ internal static class TextCapacityHints
 
     private static GraphSnapshot? EmissionGraph(GraphNodeSnapshot particle) =>
         (ParticleEmission.Stage(particle.ChildGraph) ??
-         ParticleEmission.Stage(ParticleEmission.Migrate(new([particle], [])).Nodes[0].ChildGraph))?.ChildGraph;
+         ParticleEmission.Stage(ParticleEmission.Complete(new([particle], [])).Nodes[0].ChildGraph))?.ChildGraph;
 
     private static void CollectCpuVertexSamples(GraphSnapshot graph, IReadOnlyDictionary<string, int> textSets, HashSet<string> found)
     {

@@ -42,24 +42,6 @@ public sealed class EffectFile
     /// <summary>Members that this version does not know.</summary>
     public JsonObject Rest { get; set; } = [];
 
-    /// <summary>False for a file of the form before this one, which said <c>FormatVersion</c>. The conversion reads that one.</summary>
-    public static bool Is(ReadOnlySpan<byte> file)
-    {
-        var reader = new Utf8JsonReader(WithoutMark(file), new JsonReaderOptions { MaxDepth = 256 });
-        try
-        {
-            if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject) return true;
-            while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
-            {
-                if (reader.ValueTextEquals("format"u8)) return true;
-                if (reader.ValueTextEquals("FormatVersion"u8)) return false;
-                reader.Skip();
-            }
-        }
-        catch (JsonException) { } // damaged: Read says where
-        return true;
-    }
-
     private static ReadOnlySpan<byte> WithoutMark(ReadOnlySpan<byte> file) => file.StartsWith("\uFEFF"u8) ? file[3..] : file;
 
     /// <summary>The path of the graph inside a line, and of a line, from which its id follows.</summary>
@@ -207,7 +189,7 @@ public sealed class EffectFile
                 throw new InvalidDataException($"Two versions of this file were merged, and the conflict in line {line} is not solved. Keep one side there and delete the lines with <<<<<<<, ======= and >>>>>>>.", error);
             throw new InvalidDataException($"The effect is no whole JSON: line {error.LineNumber + 1}, column {error.BytePositionInLine + 1}. {error.Message}", error);
         }
-        if (Take(root, "format") is not JsonValue format || !format.TryGetValue(out int version)) throw new InvalidDataException("The effect does not say its format.");
+        if (Take(root, "format") is not JsonValue format || !format.TryGetValue(out int version)) throw new InvalidDataException("The file does not say its format. Projects and modules of earlier previews do not open any more.");
         if (version != 1) throw new InvalidDataException($"The effect has format {version}; this version of LIBERA FX reads format 1.");
         var file = new EffectFile();
         if (Take(root, "assetId") is { } asset) file.AssetId = Id(asset, "assetId");

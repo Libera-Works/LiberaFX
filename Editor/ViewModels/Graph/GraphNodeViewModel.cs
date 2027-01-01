@@ -820,7 +820,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
             // What an unknown node holds is kept as it is.
             : UnknownNodes.IsUnknown(definition) ? childGraph : null;
         if (ParticleEmission.IsContainer(definition.Kind))
-            ChildGraph = ParticleEmission.Migrate(new GraphSnapshot([new GraphNodeSnapshot(Id, definition.Kind, name, x, y, definition.PortType, definition.PortCategory, ChildGraph: ChildGraph, Parameters: parameters)], [])).Nodes[0].ChildGraph;
+            ChildGraph = ParticleEmission.Complete(new GraphSnapshot([new GraphNodeSnapshot(Id, definition.Kind, name, x, y, definition.PortType, definition.PortCategory, ChildGraph: ChildGraph, Parameters: parameters)], [])).Nodes[0].ChildGraph;
         if (GpuParticleEditorService.IsGpu(definition.Kind))
             ChildGraph = GpuRenderGraph.Synchronize(ChildGraph, GpuParticleEditorService.ReadState(parameters, Id), Id);
         _definition = EffectiveDefinition(definition, parameters, ChildGraph);

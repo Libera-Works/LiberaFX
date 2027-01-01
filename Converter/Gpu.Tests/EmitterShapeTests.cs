@@ -185,11 +185,6 @@ internal static partial class Program
             "Authored shape settings survive GPU IR export and parse roundtrip");
 
         VerifyGuideCircle(starter, center);
-        // The operators that the shapes and these modules replaced (#192): a kernel that still has one says so.
-        foreach (var name in new[] { "EmitterBox", "EmitterSphere", "EmitterCircle" })
-            Check(GpuOperatorNames.TryRead($"{GpuBuiltInPack.Id}/{name}", out var gone, out _) && GpuOperatorNames.IsRemoved(gone) &&
-                GpuOperatorNames.MissingProblem(gone) is var problem && problem.Contains("Emit from Shape") && problem.Contains("Torus Location"),
-                $"{name} is missing, and the message says what to use.");
     }
 
     // The upright circle of the guide (docs/site/gpu-particles.md). The Location modules themselves are Graph Groups (#360): --gpu-modules.

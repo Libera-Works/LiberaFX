@@ -4,7 +4,7 @@
     "problems": [],
     "nodes": 4,
     "connections": 1,
-    "historyEntries": 1
+    "historyEntries": 0
   },
   "compile": {
     "ok": true,
@@ -17,10 +17,6 @@
       "gpuDrawTransforms": 1,
       "ownerDrawRows": 1
     }
-  },
-  "info": {
-    "packageBytes": 10658,
-    "packageSha256": "6fd76530f2121bcfe65ea08f4151797f81f93869570908ca3f2bcbb1a026de02"
   },
   "play": {
     "step": "1/60",

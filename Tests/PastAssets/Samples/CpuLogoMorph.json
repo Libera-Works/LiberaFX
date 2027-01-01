@@ -1,0 +1,135 @@
+{
+  "asset": "CpuLogoMorph",
+  "load": {
+    "problems": [],
+    "nodes": 48,
+    "connections": 42,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 1,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 1,
+      "proceduralResources": 2,
+      "sortGroups": 1
+    }
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Logo morph",
+            "count": 3000,
+            "min": [
+              -1.1325,
+              -1.0993,
+              0
+            ],
+            "max": [
+              1.1178,
+              1.0914,
+              0
+            ],
+            "mean": [
+              0.0032,
+              0.0025,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Logo morph",
+            "count": 3000,
+            "min": [
+              -1.0441,
+              -1.0336,
+              0
+            ],
+            "max": [
+              1.0777,
+              1.0194,
+              0
+            ],
+            "mean": [
+              0.0015,
+              0.0056,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Logo morph",
+            "count": 3000,
+            "min": [
+              -1.063,
+              -1.0488,
+              0
+            ],
+            "max": [
+              1.0345,
+              1.0417,
+              0
+            ],
+            "mean": [
+              -0.0037,
+              0.0156,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Logo morph",
+            "count": 3000,
+            "min": [
+              -1.0725,
+              -1.0726,
+              0
+            ],
+            "max": [
+              1.0616,
+              1.0774,
+              0
+            ],
+            "mean": [
+              -0.004,
+              0.0161,
+              0
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

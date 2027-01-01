@@ -67,6 +67,7 @@ internal static class ParticleSamplesTests
     }
 
     // #503: without an Engine Material, which no bundled sample can bring, a decal is a flat square in every engine.
+    // The squares of GpuDecalLights are meant: a floor of lights.
     private static void RequireNoBareDecal(string name, GraphSnapshot graph)
     {
         foreach (var node in graph.Nodes)
@@ -94,7 +95,7 @@ internal static class ParticleSamplesTests
             Console.WriteLine("Validating particle sample: " + name);
             var graph = ParticleSamples.Create(name);
             GraphValidator.ValidateDocument(graph);
-            RequireNoBareDecal(name, graph);
+            if (name != ParticleSamples.GpuDecalLights) RequireNoBareDecal(name, graph);
             using var saved = new MemoryStream();
             ParticleSamples.SaveAsync(saved, name).GetAwaiter().GetResult();
             saved.Position = 0;
@@ -173,7 +174,7 @@ internal static class ParticleSamplesTests
                     throw new InvalidOperationException(name + " must keep fluids on Fluid 2D nodes and particles on GPU Particle nodes.");
             if (name == "GpuCurlTurbulence")
             {
-                var node = graph.Nodes.Single(item => item.Kind.Value == "GpuParticle");
+                var node = LiberaFx.Converter.Cpu.RunsOnLowering.Lower(graph).Nodes.Single(item => item.Kind.Value == "GpuParticle");
                 var update = GpuParticleEditorService.ReadState(node).Program.Kernels.Single(kernel => kernel.Stage == KernelStage.Update);
                 if (!update.Nodes.Any(item => item.Op == GpuOp.CurlNoise) ||
                     !update.Nodes.Any(item => item.Op == GpuOp.Turbulence) ||
@@ -186,7 +187,7 @@ internal static class ParticleSamplesTests
             if (name == "GpuFluidVelocity")
             {
                 var producer = LiberaFx.Tests.LocalFieldTestGraphs.LocalGraph(graph)!.Nodes.Single(node => node.Kind == GpuParticleEditorService.FluidKind);
-                var consumer = graph.Nodes.Single(node => node.Name == "Particles following fluid");
+                var consumer = LiberaFx.Converter.Cpu.RunsOnLowering.Lower(graph).Nodes.Single(node => node.Name == "Particles following fluid");
                 var state = GpuParticleEditorService.ReadState(consumer);
                 var update = state.Program.Kernels.Single(kernel => kernel.Stage == KernelStage.Update);
                 if (GpuParticleEditorService.ReadState(producer).Fluid2D is null ||

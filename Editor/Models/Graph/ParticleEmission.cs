@@ -113,64 +113,28 @@ public static class ParticleEmission
         };
     }
 
-    /// <summary>Deterministic identities preserve connections and every undo-history branch during migration.</summary>
-    public static GraphSnapshot Migrate(GraphSnapshot graph)
+    /// <summary>What a new particle still needs: its Emission stage, and the default graph of a procedural card. The rate and the first burst come from its parameters, or from the program of a GPU
+    /// particle. For cards that the editor, a paste, an MCP tool or a sample makes; the same graph when nothing is missing. The ids follow from the particle, so that Undo knows them again.</summary>
+    public static GraphSnapshot Complete(GraphSnapshot graph)
     {
         graph = ProceduralGraph.Complete(graph);
-        var ports = new Dictionary<(Guid, string), string>();
-        var nodes = graph.Nodes.Select(original =>
+        var nodes = graph.Nodes.Select(node =>
         {
-            var node = original;
             if (IsContainer(node.Kind) && Stage(node.ChildGraph) is null && !UnknownNodes.HasUnread(node.ChildGraph) &&
                 (!GpuParticleEditorService.IsGpu(node.Kind) || !GpuParticleEditorService.ReadState(node).IsFluid))
             {
                 double Value(string id, double fallback) => node.Parameters?.FirstOrDefault(p => p.Id == id)?.Value.GetDouble() ?? fallback;
                 var gpu = GpuParticleEditorService.IsGpu(node.Kind) ? GpuParticleEditorService.ReadState(node).Program : null;
-                var external = graph.Connections.Any(e => e.TargetNodeId == node.Id && e.TargetPortId is "burstTrigger" or "burstCount");
-                var stage = Create(node.Id, gpu is null ? Value("rate", 30) : gpu.SpawnRate ?? 100,
-                    gpu is null ? Value("burst", 0) : gpu.InitialBurst ?? 0, Value("burstCount", 0), external);
+                var stage = Create(node.Id, gpu is null ? Value("rate", 30) : gpu.SpawnRate ?? 100, gpu is null ? Value("burst", 0) : gpu.InitialBurst ?? 0);
                 // Above the cards that are there already, when its usual place is taken (#358).
                 if (node.ChildGraph?.Nodes is { Count: > 0 } others && others.Any(n => Math.Abs(n.X - stage.X) < 300 && Math.Abs(n.Y - stage.Y) < 124))
                     stage = stage with { X = others.Min(n => n.X), Y = others.Min(n => n.Y) - 148 };
-                node = node with { ChildGraph = (node.ChildGraph ?? new([], [])) with
-                    { Nodes = [stage, .. node.ChildGraph?.Nodes ?? []] } };
-                if (external)
-                {
-                    ports[(node.Id, "burstTrigger")] = PortId(Id(node.Id, "burstSignal"));
-                    ports[(node.Id, "burstCount")] = PortId(Id(node.Id, "burstCount"));
-                }
+                node = node with { ChildGraph = (node.ChildGraph ?? new([], [])) with { Nodes = [stage, .. node.ChildGraph?.Nodes ?? []] } };
             }
-            if (IsContainer(node.Kind) && node.ChildGraph is { } container && Stage(container) is { ChildGraph: { } contents } existing)
-            {
-                var layout = new (string Role, double X, double Y, double NewX, double NewY)[]
-                {
-                    ("start", 40, 180, 40, 320), ("initial", 300, 180, 520, 300),
-                    ("rate", 300, 40, 520, 40), ("sum", 580, 70, 1100, 100), ("output", 850, 70, 1600, 100),
-                    ("burstSignal", 40, 360, 40, 620), ("burstCount", 40, 480, 40, 820),
-                    ("burst", 300, 360, 520, 620), ("externalSum", 690, 270, 1100, 620)
-                };
-                var defaults = layout.Select(p => (Node: contents.Nodes.FirstOrDefault(n => n.Id == Id(node.Id, p.Role)), Position: p))
-                    .Where(p => p.Node is not null).ToArray();
-                if (defaults.Length >= 5 && defaults.All(p => p.Node!.X == p.Position.X && p.Node.Y == p.Position.Y))
-                {
-                    var positions = defaults.ToDictionary(p => p.Node!.Id, p => p.Position);
-                    var updated = existing with { ChildGraph = contents with { Nodes = contents.Nodes.Select(n =>
-                        positions.TryGetValue(n.Id, out var position) ? n with { X = position.NewX, Y = position.NewY } : n).ToArray() } };
-                    node = node with { ChildGraph = container with { Nodes = container.Nodes.Select(n => n.Id == existing.Id ? updated : n).ToArray() } };
-                }
-            }
-            if (node.ChildGraph is { } child)
-            {
-                var migrated = Migrate(child);
-                if (!ReferenceEquals(child, migrated)) node = node with { ChildGraph = migrated };
-            }
+            if (node.ChildGraph is { } child && Complete(child) is var complete && !ReferenceEquals(child, complete)) node = node with { ChildGraph = complete };
             return node;
         }).ToArray();
-        var connections = graph.Connections.Select(e =>
-            e.TargetPortId is { } port && ports.TryGetValue((e.TargetNodeId, port), out var mapped)
-                ? e with { TargetPortId = mapped } : e).ToArray();
-        return nodes.Zip(graph.Nodes).All(pair => ReferenceEquals(pair.First, pair.Second)) && connections.SequenceEqual(graph.Connections)
-            ? graph : graph with { Nodes = nodes, Connections = connections };
+        return nodes.Zip(graph.Nodes).All(pair => ReferenceEquals(pair.First, pair.Second)) ? graph : graph with { Nodes = nodes };
     }
 
     public static void Validate(GraphSnapshot graph, GraphNodeKind? parent = null)

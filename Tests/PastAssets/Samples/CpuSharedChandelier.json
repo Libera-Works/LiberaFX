@@ -1,0 +1,135 @@
+{
+  "asset": "CpuSharedChandelier",
+  "load": {
+    "problems": [],
+    "nodes": 37,
+    "connections": 34,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 1,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 1,
+      "proceduralResources": 2,
+      "sortGroups": 1
+    }
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Flames",
+            "count": 120,
+            "min": [
+              0,
+              0,
+              0
+            ],
+            "max": [
+              0,
+              0.1983,
+              0
+            ],
+            "mean": [
+              0,
+              0.0992,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Flames",
+            "count": 120,
+            "min": [
+              0,
+              0,
+              0
+            ],
+            "max": [
+              0,
+              0.1983,
+              0
+            ],
+            "mean": [
+              0,
+              0.0992,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Flames",
+            "count": 120,
+            "min": [
+              0,
+              0,
+              0
+            ],
+            "max": [
+              0,
+              0.1983,
+              0
+            ],
+            "mean": [
+              0,
+              0.0992,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Flames",
+            "count": 120,
+            "min": [
+              0,
+              0,
+              0
+            ],
+            "max": [
+              0,
+              0.1983,
+              0
+            ],
+            "mean": [
+              0,
+              0.0992,
+              0
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

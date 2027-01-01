@@ -1,0 +1,155 @@
+{
+  "asset": "ReferenceLandingDust",
+  "load": {
+    "problems": [],
+    "nodes": 284,
+    "connections": 288,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 2,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 2,
+      "proceduralResources": 4,
+      "sortGroups": 1
+    }
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Dust ring",
+            "count": 40,
+            "min": [
+              -0.9771,
+              0.2743,
+              -1.0013
+            ],
+            "max": [
+              0.9805,
+              0.3611,
+              1.0242
+            ],
+            "mean": [
+              -0.1223,
+              0.3217,
+              0.1122
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Pebbles",
+            "count": 14,
+            "min": [
+              -1.1642,
+              0.02,
+              -1.181
+            ],
+            "max": [
+              0.9474,
+              0.3917,
+              1.3511
+            ],
+            "mean": [
+              -0.3427,
+              0.0964,
+              0.1554
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Dust ring",
+            "count": 21,
+            "min": [
+              -1.0889,
+              0.3267,
+              -1.1193
+            ],
+            "max": [
+              1.0951,
+              0.4137,
+              1.1439
+            ],
+            "mean": [
+              -0.0384,
+              0.3726,
+              0.3723
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Pebbles",
+            "count": 2,
+            "min": [
+              -0.6745,
+              0.02,
+              1.0629
+            ],
+            "max": [
+              0.0448,
+              0.02,
+              1.2017
+            ],
+            "mean": [
+              -0.3149,
+              0.02,
+              1.1323
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": true,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Dust ring",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Pebbles",
+            "count": 0
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": true,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Dust ring",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Pebbles",
+            "count": 0
+          }
+        ]
+      }
+    ]
+  }
+}

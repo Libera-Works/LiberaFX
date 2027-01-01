@@ -19,6 +19,7 @@ internal static partial class EmitShapeTests
     public static void Run(string? pictures = null)
     {
         VerifyReasons();
+        VerifySpawnStepShape();
         using (var native = new Native())
         {
             VerifyFormulas(native);
@@ -29,7 +30,6 @@ internal static partial class EmitShapeTests
         }
         VerifyPlaced(PreviewNativeLibrary.ResolveLibraryPath());
         VerifyGpu();
-        VerifyRemoved();
         VerifyEditor();
         if (pictures is not null) Capture(pictures);
         Console.WriteLine("Emit from Shape: formulas equal the emitter shape nodes to the last bit without points in the package, " +
@@ -246,42 +246,10 @@ internal static partial class EmitShapeTests
             .Contains(EmitShapes.Text("Location", "Ball"), StringComparison.Ordinal) == true, "A place inside has no Location.");
     }
 
-    // ---- what the shapes replaced
-
-    // A project of an earlier version opens with its old nodes as unknown nodes; its export says what to use.
-    private static void VerifyRemoved()
+    // A Spawn step names a shape of the Attribute Graph; one of its own is for the compiled program only.
+    private static void VerifySpawnStepShape()
     {
-        foreach (var kind in new[] { "CpuParticleEmitterSphere", "CpuParticleEmitterBox", "CpuParticleEmitterCircle" })
-        {
-            var from = FromShape("Ball", "inside");
-            var scene = Scene([Shape("Sphere", "Ball", ShapeCards.Recipe("Sphere"))], from);
-            GraphSnapshot Old(GraphSnapshot graph) => graph with
-            {
-                Nodes = [.. graph.Nodes.Select(node => node.Id == from.Id ? node with { Kind = new(kind) } : node.ChildGraph is { } child ? node with { ChildGraph = Old(child) } : node)]
-            };
-            var old = Old(scene);
-            UnknownNodes.Register([], [], [old]);
-            Require(UnknownNodes.Find(old).Single().Id == from.Id, $"{kind} is an unknown node.");
-            Require(Failure(old) is { } message && message.Contains("Emit from Shape", StringComparison.Ordinal) && message.Contains("Random In Sphere", StringComparison.Ordinal),
-                $"{kind}: the export says what to use: {Failure(old)}");
-        }
         var gpu = PointSetGpuTests.Graph("@Lifetime = 100;");
-        Require(GpuOperatorNames.TryRead(GpuBuiltInPack.Id + "/EmitterSphere", out var gone, out _), "The name of a removed operator is read.");
-        var kernel = gpu with
-        {
-            Nodes = [.. gpu.Nodes.Select(node =>
-            {
-                if (node.KindDomain != "GpuParticle") return node;
-                var state = GpuParticleEditorService.ReadState(node);
-                return GpuParticleEditorService.WithState(node, state with { Program = state.Program with
-                {
-                    Kernels = [.. state.Program.Kernels.Select(item => item.Stage == KernelStage.Spawn
-                        ? item with { Nodes = [.. item.Nodes, new() { Id = "old", Op = gone, Type = GpuType.Float3 }] } : item)]
-                } });
-            })]
-        };
-        Require(Failure(kernel) is { } old3 && old3.Contains("Spawn step (Emit from Shape)", StringComparison.Ordinal) && old3.Contains("Sphere Location", StringComparison.Ordinal),
-            "A kernel with a removed operator is refused, and the message says what to use: " + Failure(kernel));
         gpu = gpu with
         {
             Nodes = [.. gpu.Nodes.Select(node =>
@@ -322,7 +290,7 @@ internal static partial class EmitShapeTests
         GpuCompiler.Compile(With(starter, Named("surface")));
 
         // In an effect: the name goes, and with a formula the points too.
-        var root = GraphLayers.Ensure(ParticleSamples.Create("GpuCameraSnowFollow"), GraphLayer.Attribute, out _);
+        var root = GraphLayers.Ensure(LiberaFx.Converter.Cpu.RunsOnLowering.Lower(ParticleSamples.Create("GpuCameraSnowFollow")), GraphLayer.Attribute, out _);
         GraphSnapshot Emit(string pick) => root with
         {
             Nodes = [.. root.Nodes.Select(node =>

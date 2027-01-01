@@ -165,31 +165,15 @@ A node from a node pack that is not installed, or that does not have that node, 
 
 <span id="missing-asset"></span>
 
-## A model, material, texture or renderer "was saved by an older preview" {#procedural-graphs}
+## "Projects and modules of earlier previews do not open any more" {#earlier-previews}
 
-LIBERA FX is a preview, and projects of older previews are not carried over. The message names the node. Make that part again:
+LIBERA FX is a preview, and its files can change until the first release. Projects and modules that were saved by 2026.12.613 or
+earlier do not open. Make the effect again in this version, or keep the version that saved it. The file itself is not changed.
 
-- **Its stages were a list.** Procedural Models, Textures and Materials are now graphs of nodes. Put a new node in place of the old one.
-- **It kept Alpha or Additive on the renderer.** Only the material decides how it blends. Put a new renderer in place of the old one,
-  and choose the blending in its Procedural Material.
-- **It is a noise of an older preview** (Value Noise, Gradient Noise, Cellular, Cell Edges, Fractal, Ridged or Curl). Use
-  [Noise or Curl Noise](procedural-resources.md#noise). Every noise now tiles, so a small Scale repeats: for a coarse
-  noise, use Scale 16 and a Transform UV of 0.1 to 0.2 in front of it.
+"'…' is a GPU Particle card of an earlier preview" says the same of a file that a build between two previews saved. In this version
+such a particle is a [Particle card](cpu-particles.md) with **Runs on** set to GPU.
 
 A package that is refused with "export the effect again" needs only a new export.
-
-## "A project saved by an older preview has a number here" {#custom-slots}
-
-A custom attribute is now chosen by its name, not by a number. This concerns **Render Particle Custom** and the links under
-**Particle values → Material**, and on CPU particles also the numbered pins of the stage cards and the cards that read and write
-one. The error points at the card.
-
-* **On the GPU:** choose the attribute in the list: 0, 1 and 2 were `Custom0`, `Custom1` and `Custom2`.
-  These are attributes like your own now: you can rename or remove them, and a new Particle card does not have them.
-* **CPU particles:** add the attributes to the particle first ([Give particles values of your own](cpu-particles.md#custom-attributes)),
-  then wire the new pins and place **Particle Custom Attribute** or **Set Particle Custom Attribute** instead of the old cards.
-
-A material link that took two or three numbers at once now needs one attribute with as many values.
 
 ## "The material parameter … has no link" {#particle-param-link}
 
@@ -199,19 +183,6 @@ attribute with its own name and the same number of values. Choose a value in the
 needs the link or that node. A Metaball card has
 no particle values for its material: take the Particle Param out of that material.
 
-## An old GPU operator "has no pack name" {#gpu-operator-names}
-
-Projects saved by an older preview version stored legacy GPU operators without the name of their node pack (`Add` instead of `libera.nodes.gpu/Add`), and the message names the card, the node and the operator. Convert the project before opening it with this script (Python 3). It is in the LIBERA FX repository, and the
-[release page](https://github.com/Libera-Works/LiberaFX/releases) has it as a
-download that runs by itself (leave out `Tools/` then):
-
-```
-python Tools/Convert-GpuOperatorNames.py --dry-run "C:\FX\Source"
-python Tools/Convert-GpuOperatorNames.py "C:\FX\Source"
-```
-
-It takes files or folders and changes only these names. `--dry-run` lists the changes
-and writes nothing. Keep a copy of your projects before you convert them.
 
 ## "The effect stopped at …" {#effect-stopped}
 

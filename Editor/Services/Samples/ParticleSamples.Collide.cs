@@ -7,11 +7,11 @@ namespace LiberaFx.Services.Samples;
 // Collision without a Field (docs/design/collide-shapes.md). Each sample draws the shapes that its particles hit.
 //   CpuCollideSparks  a shower of sparks: Collide Plane (ground), Collide Box (crate) and Collide Scene Depth (whatever the camera sees).
 //   CpuCollideRain    rain runs off a roof (Collide Box); a drop that hits the ground fires Emit Event, and Event Points make a splash of it.
-//   GpuCollideDebris  embers on the GPU: Collide Shape (plane, box); a hard hit fires Emit Event, and a CPU flash lights up there.
+//   GpuCollideDebris  embers on the GPU (its bundled file is the source): Collide Shape (plane, box); a hard hit fires Emit Event, and a CPU flash lights up there.
 public static partial class ParticleSamples
 {
     public static IReadOnlyList<string> CollideNames => ["CpuCollideSparks", "CpuCollideRain", "GpuCollideDebris"];
-    internal const string CollideHits = "Ground hits", EmberHits = "Hard hits";
+    internal const string CollideHits = "Ground hits";
 
     // The roof is thicker than a drop's way in one step (about 0.2 m at 11 m/s and 60 Hz), so no drop passes through it between two steps.
     private static readonly double[] RoofCenter = [0, 2, 0], RoofHalf = [1.2, .25, 1.2], CrateCenter = [.8, .3, 0], CrateHalf = [.3, .3, .3];
@@ -21,8 +21,7 @@ public static partial class ParticleSamples
     {
         var root = new Builder();
         if (name == "CpuCollideRain") Rain(root);
-        else if (name == "CpuCollideSparks") CollideSparks(root);
-        else Embers(root);
+        else CollideSparks(root);
         return root.Graph;
     }
 
@@ -91,79 +90,6 @@ public static partial class ParticleSamples
             FireMaterial(root, "Spark material", GlowingLineMaterial.Create([1, .5f, .13f], sprite: true, cooling: true)), stretch: .8);
         Solid(root, "Crate", CrateCenter, CrateHalf);
         GroundPlate(root, x: .9);
-    }
-
-    private static void Embers(Builder root)
-    {
-        root.Comment("GpuCollideDebris · GPU Update: collideShape(\"plane:…\"), collideShape(\"box:…\") → emitEvent(hard hit) → Event Points → CPU Flash\n" +
-            "Collide Shape is ordinary GPU math, so it runs on every engine without a Field or the scene's depth. An ember that hits fast fires Emit Event. The GPU's events reach the CPU 2 to 3 frames later, where Event Points \"Hard hits\" starts a flash at each place.\n" +
-            "Collide Shape は普通の GPU の計算なので、Field もシーンの深度も使わずにどのエンジンでも動きます。強く当たった粒は Emit Event を出します。GPU のイベントは 2〜3 フレーム後に CPU に届き、Event Points「Hard hits」がその場所ごとに閃光を出します。");
-        var thrown = GpuDsl.Compile("""
-            @Position = float3(-0.5, 1.5, 0);
-            let r = float3(random(@Seed + 1u), random(@Seed + 2u), random(@Seed + 3u)) * 2 - float3(1, 1, 1);
-            @Velocity = r * 1.3 + float3(2.1, 1.4, 0);
-            @Lifetime = 2.4;
-            @Size = float2(0.09, 0.09);
-            @Color = float4(1, 1, 1, 1);
-            """, "spawn", KernelStage.Spawn);
-        var flying = EmberUpdate();
-        var embers = GlowGpuParticle(root, "Embers", 1024, 110, 0, [.. ParticleAbi.Attributes], [thrown, flying.Kernel], flying.Groups);
-        root.WireGpu(FireMaterial(root, "Ember material", GlowingLineMaterial.Create([1, .5f, .13f], cooling: true, round: true)), embers);
-        GpuBounds(root, embers, RendererBounds.Fixed, [1.5, 1.5, 0], [6, 3, 4.5]); // the fast ones roll 6 m far
-        var spawn = new FireStage(update: false);
-        spawn.Set("position", AtGpuEvent(spawn.G, EmberHits), "Position");
-        Looks(spawn, life: .16, size: [.24, .24], color: [1, 1, 1, 1]);
-        var (update, motion) = Falling(0);
-        Moved(update, motion);
-        CoolsWithAge(update);
-        FireSystem(root, "Flash", 512, OnEachGpuEvent(EmberHits), spawn, update,
-            FireMaterial(root, "Flash material", GlowingLineMaterial.Create([1, .6f, .25f], cooling: true, round: true)));
-        Events(root, "Embers", EmberHits);
-        Solid(root, "Crate", CrateCenter, CrateHalf);
-        GroundPlate(root, x: .9);
-    }
-
-    // Fall → Collide Box (crate) → Collide Plane (ground). A Graph Group cannot hold a Collide, so these two stand between the groups.
-    private static KernelCards EmberUpdate()
-    {
-        var update = new KernelCards(new() { Id = "update", Stage = KernelStage.Update }, "Embers");
-        var fall = new KernelPart("Fall", exact: false);
-        var step = fall.In("Step");
-        var faster = fall.Add("Speed with the gravity", fall.In("Velocity", vector: true), fall.Times("Gravity in this step", fall.Vector("Gravity", 0, -9.81, 0), step));
-        fall.Out("Velocity after", faster, "Vector3");
-        fall.Out("Place", fall.Add("Place after this step", fall.In("Place before", vector: true), fall.Times("Way in this step", faster, step)), "Vector3");
-        var falling = update.Group("fall", fall.Group, ("Velocity", update.Attribute("Velocity", GpuType.Float3)), ("Place before", update.Attribute("Position", GpuType.Float3)), ("Step", update.Delta()));
-
-        string Three(string id, params double[] value) => update.Node(new() { Id = id, Op = GpuOp.Constant, Type = GpuType.Float3, Value = [.. value] });
-        var settings = Three("radiusBounceFriction", .02, .5, .15);
-        Func<string, string> Collide(string id, int shape, string place, string velocity, double[] center, double[] size)
-        {
-            var (at, extent) = (Three(id + "Center", center), Three(id + "Size", size));
-            string Output(string name, int selector) => update.Node(new()
-            {
-                Id = id + name, Op = GpuOp.CollideShape, Type = GpuCollideLowering.Type(selector), Inputs = [place, velocity, settings, at, extent], Value = [shape, 0], ComponentIndex = selector
-            });
-            var made = GpuSceneDepth.CollideOutputs.ToDictionary(output => output.Key, output => Output(output.Key, output.Value));
-            return name => made[name];
-        }
-        var crate = Collide("crate", GpuCollideLowering.Box, falling("Place"), falling("Velocity after"), CrateCenter, CrateHalf);
-        var ground = Collide("ground", GpuCollideLowering.Plane, crate("position"), crate("velocity"), [0, 0, 0], Ground);
-        update.Write("Position", ground("position"));
-        update.Write("Velocity", ground("velocity"));
-
-        // Only a hit faster than 2.5 m/s makes a flash.
-        var hit = new KernelPart("Hard hit", exact: false);
-        var any = hit.Make("Saturate", "Hit one of them", ("a", hit.Add("Crate or ground", hit.In("On the crate"), hit.In("On the ground"))));
-        var fast = hit.Make("Saturate", "Faster than 2.5 m/s", ("a", hit.Times("0 or 1, nearly at once", hit.Less("Speed over 2.5 m/s", hit.Make("LengthVector3", "Speed", ("a", hit.In("Velocity", vector: true))), 2.5), 100d)));
-        hit.Out("Hard hit", hit.Times("Hit, and fast", any, fast));
-        update.Node(new() { Id = "hardHitEvent", Op = GpuOp.EmitEvent, Type = GpuType.Float, Inputs = [update.Group("hardHit", hit.Group, ("On the crate", crate("hit")), ("On the ground", ground("hit")), ("Velocity", falling("Velocity after")))("Hard hit")] });
-
-        var cool = new KernelPart("Cool down", exact: false);
-        var age = cool.Particle("age");
-        var heat = cool.Make("Saturate", "Heat", ("a", cool.Less("Life that is left", 1d, cool.Make("Divide", "Age ÷ Life", ("a", age), ("b", new Pin(age.Node, "life"))))));
-        cool.Out("Color", cool.Make("ComposeVector4", "White, heat in the alpha", ("r", 1d), ("g", 1d), ("b", 1d), ("a", heat)), "Vector4");
-        update.Write("Color", update.Group("cool", cool.Group)("Color"));
-        return update;
     }
 
     private static void Looks(FireStage spawn, double life, double[] size, double[] color)

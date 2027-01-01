@@ -34,7 +34,8 @@ internal static class SampleRegeneration
         "Fluid3DWater", "Fluid3DWorldField", "GpuMetaball"
     ];
 
-    /// <summary>Every bundled sample is as its generator makes it today: the same cards, wires and settings. Where a card stands does not count.</summary>
+    /// <summary>Every bundled sample is as its generator makes it today: the same cards, wires and settings. Where a card stands does not count.
+    /// The samples of <see cref="ParticleSamples.FromFiles"/> have no generator: their files are their source.</summary>
     public static void Compare()
     {
         var folder = Path.Combine(AppContext.BaseDirectory, "Assets", "Samples");
@@ -44,7 +45,7 @@ internal static class SampleRegeneration
             .Concat(ParticleSamples.Names.Except(bundled).Except(NotBundled).Select(name => name + " has no file"))
             .Concat(NotBundled.Where(name => bundled.Contains(name) || !ParticleSamples.Names.Contains(name)).Select(name => name + " does not belong to the list NotBundled")).ToList();
         var different = new List<string>();
-        foreach (var name in bundled.Intersect(ParticleSamples.Names))
+        foreach (var name in bundled.Intersect(ParticleSamples.Names).Except(ParticleSamples.FromFiles))
         {
             var path = Path.Combine(folder, name + ".lfxproj");
             if (!GraphSnapshot.SameModule(Load(Bytes(KeepIds(ParticleSamples.Create(name), path))), Load(File.ReadAllBytes(path)))) different.Add(name);
@@ -52,7 +53,7 @@ internal static class SampleRegeneration
         if (different.Count > 0)
             wrong.Add($"not as their generators make them: {string.Join(" ", different)}. Write them again: --regenerate-samples Editor/Assets/Samples {string.Join(" ", different)}");
         if (wrong.Count > 0) throw new InvalidOperationException("Bundled samples: " + string.Join("; ", wrong));
-        Console.WriteLine($"Bundled samples: {bundled.Length} are as their generators make them.");
+        Console.WriteLine($"Bundled samples: {bundled.Length - ParticleSamples.FromFiles.Count} are as their generators make them; the file is the source of {string.Join(", ", ParticleSamples.FromFiles)}.");
     }
 
     // Random numbers and package bytes come from the ids: a node that the saved sample has too (the same name in the same graph) keeps its id.
@@ -64,7 +65,7 @@ internal static class SampleRegeneration
         var before = new ProjectFileService().LoadAsync(stream).GetAwaiter().GetResult().Graph;
         Match(made, before);
         var result = WithIds(made, ids);
-        // The cards of a stage are made when the sample is saved, with ids that count them: the name of an old card would stand on another one.
+        // The cards of a stage are made when the sample is saved, with ids that count them: a name could stand on another one.
         var kept = Ids(result).ToHashSet();
         return result with
         {
@@ -204,19 +205,10 @@ internal static class SampleRegeneration
         Console.WriteLine("Saved " + path);
     }
 
-    /// <summary>The graph as opening its file would give it: code that still makes an old card gets today's one (#564).</summary>
-    internal static GraphSnapshot Today(GraphSnapshot graph)
-    {
-        graph = ParticleEmission.Migrate(graph);
-        if (EarlierForm.Steps(graph) is not { } steps) return graph;
-        return steps.Result.Notes.FirstOrDefault(note => note.Kind == ConversionNoteKind.CouldNotConvert) is { } note
-            ? throw new InvalidOperationException($"{note.Path}: {note.Text}") : steps.Graph;
-    }
-
     /// <summary>The project file of a sample made in code.</summary>
     internal static byte[] Bytes(GraphSnapshot snapshot)
     {
-        snapshot = SnapshotLayout.ArrangeAll(Today(snapshot));
+        snapshot = SnapshotLayout.ArrangeAll(ParticleEmission.Complete(snapshot));
         GraphValidator.Validate(snapshot);
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
         graph.InitializeFromSnapshot(snapshot);

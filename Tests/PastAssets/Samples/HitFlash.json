@@ -1,0 +1,135 @@
+{
+  "asset": "HitFlash",
+  "load": {
+    "problems": [],
+    "nodes": 74,
+    "connections": 67,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 1,
+    "gpuContainers": 0,
+    "gameIoPorts": 12,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 1,
+      "proceduralResources": 2,
+      "sortGroups": 1
+    }
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Impact sparks",
+            "count": 80,
+            "min": [
+              -1.3937,
+              -1.4481,
+              -1.2202
+            ],
+            "max": [
+              1.2025,
+              0.9748,
+              1.191
+            ],
+            "mean": [
+              0.0086,
+              0.0006,
+              0.0309
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Impact sparks",
+            "count": 160,
+            "min": [
+              -2.8607,
+              -3.3746,
+              -2.576
+            ],
+            "max": [
+              2.5573,
+              1.7941,
+              2.5921
+            ],
+            "mean": [
+              -0.0172,
+              -0.1709,
+              0.0197
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Impact sparks",
+            "count": 191,
+            "min": [
+              -3.0428,
+              -4.3549,
+              -3.2
+            ],
+            "max": [
+              3.3054,
+              2.0066,
+              3.2465
+            ],
+            "mean": [
+              0.0379,
+              -0.5923,
+              -0.0835
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Impact sparks",
+            "count": 191,
+            "min": [
+              -3.2294,
+              -3.9018,
+              -2.9794
+            ],
+            "max": [
+              3.179,
+              2.1877,
+              3.0378
+            ],
+            "mean": [
+              0.1552,
+              -0.2531,
+              0.0263
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

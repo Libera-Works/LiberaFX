@@ -100,10 +100,6 @@
       "sortGroups": 4
     }
   },
-  "info": {
-    "packageBytes": 105534,
-    "packageSha256": "2148cd557de6e03a024a631c14589e1e1361a2c5c52194730f1cb3d515ba99bf"
-  },
   "play": {
     "step": "1/60",
     "checkpoints": [

@@ -1,0 +1,535 @@
+{
+  "asset": "ReferenceMagicFire",
+  "load": {
+    "problems": [],
+    "nodes": 835,
+    "connections": 848,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 6,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 6,
+      "proceduralResources": 10,
+      "sortGroups": 1
+    }
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Campfire embers",
+            "count": 6,
+            "min": [
+              -1.2913,
+              0.05,
+              -0.237
+            ],
+            "max": [
+              -1.1226,
+              0.702,
+              0.3214
+            ],
+            "mean": [
+              -1.2221,
+              0.4178,
+              0.0042
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Campfire flame body",
+            "count": 1,
+            "min": [
+              -1.0051,
+              1.0127,
+              -0.0016
+            ],
+            "max": [
+              -1.0051,
+              1.0127,
+              -0.0016
+            ],
+            "mean": [
+              -1.0051,
+              1.0127,
+              -0.0016
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Campfire flames",
+            "count": 5,
+            "min": [
+              -1.192,
+              0.6409,
+              -0.2011
+            ],
+            "max": [
+              -1.0693,
+              1.0036,
+              0.196
+            ],
+            "mean": [
+              -1.1478,
+              0.8073,
+              -0.0117
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Magic embers",
+            "count": 6,
+            "min": [
+              0.7087,
+              0.05,
+              -0.2181
+            ],
+            "max": [
+              0.8857,
+              0.7616,
+              0.334
+            ],
+            "mean": [
+              0.7883,
+              0.4429,
+              0.0298
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Magic flame body",
+            "count": 1,
+            "min": [
+              0.9949,
+              1.0127,
+              -0.0016
+            ],
+            "max": [
+              0.9949,
+              1.0127,
+              -0.0016
+            ],
+            "mean": [
+              0.9949,
+              1.0127,
+              -0.0016
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Magic flames",
+            "count": 5,
+            "min": [
+              0.7927,
+              0.6408,
+              -0.2056
+            ],
+            "max": [
+              0.9302,
+              1.0152,
+              0.1843
+            ],
+            "mean": [
+              0.8442,
+              0.8076,
+              -0.0272
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Campfire embers",
+            "count": 12,
+            "min": [
+              -1.4576,
+              0.05,
+              -0.3238
+            ],
+            "max": [
+              -0.7417,
+              1.3782,
+              0.4294
+            ],
+            "mean": [
+              -1.1116,
+              0.8316,
+              0.0979
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Campfire flame body",
+            "count": 1,
+            "min": [
+              -1.0051,
+              1.0127,
+              -0.0016
+            ],
+            "max": [
+              -1.0051,
+              1.0127,
+              -0.0016
+            ],
+            "mean": [
+              -1.0051,
+              1.0127,
+              -0.0016
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Campfire flames",
+            "count": 9,
+            "min": [
+              -1.2054,
+              0.62,
+              -0.22
+            ],
+            "max": [
+              -0.7822,
+              1.7653,
+              0.2299
+            ],
+            "mean": [
+              -1.0325,
+              1.0602,
+              0.0413
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Magic embers",
+            "count": 12,
+            "min": [
+              0.5,
+              0.05,
+              -0.3888
+            ],
+            "max": [
+              1.2396,
+              1.5195,
+              0.5604
+            ],
+            "mean": [
+              0.8635,
+              0.9033,
+              0.1327
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Magic flame body",
+            "count": 1,
+            "min": [
+              0.9949,
+              1.0127,
+              -0.0016
+            ],
+            "max": [
+              0.9949,
+              1.0127,
+              -0.0016
+            ],
+            "mean": [
+              0.9949,
+              1.0127,
+              -0.0016
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Magic flames",
+            "count": 9,
+            "min": [
+              0.7691,
+              0.62,
+              -0.22
+            ],
+            "max": [
+              1.2109,
+              1.7314,
+              0.2159
+            ],
+            "mean": [
+              0.9427,
+              1.0622,
+              0.0249
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Campfire embers",
+            "count": 17,
+            "min": [
+              -1.8511,
+              0.05,
+              -0.5425
+            ],
+            "max": [
+              -0.7468,
+              2.4656,
+              0.347
+            ],
+            "mean": [
+              -1.2431,
+              1.2207,
+              -0.0536
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Campfire flame body",
+            "count": 1,
+            "min": [
+              -1.0051,
+              1.0127,
+              -0.0016
+            ],
+            "max": [
+              -1.0051,
+              1.0127,
+              -0.0016
+            ],
+            "mean": [
+              -1.0051,
+              1.0127,
+              -0.0016
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Campfire flames",
+            "count": 9,
+            "min": [
+              -1.2104,
+              0.62,
+              -0.2198
+            ],
+            "max": [
+              -0.7804,
+              1.8311,
+              0.2091
+            ],
+            "mean": [
+              -1.0709,
+              1.0765,
+              -0.0737
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Magic embers",
+            "count": 17,
+            "min": [
+              0.3515,
+              0.05,
+              -0.4977
+            ],
+            "max": [
+              1.2346,
+              3.2135,
+              1.0318
+            ],
+            "mean": [
+              0.7636,
+              1.3904,
+              0.0064
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Magic flame body",
+            "count": 1,
+            "min": [
+              0.9949,
+              1.0127,
+              -0.0016
+            ],
+            "max": [
+              0.9949,
+              1.0127,
+              -0.0016
+            ],
+            "mean": [
+              0.9949,
+              1.0127,
+              -0.0016
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Magic flames",
+            "count": 9,
+            "min": [
+              0.7931,
+              0.62,
+              -0.2524
+            ],
+            "max": [
+              1.2181,
+              1.7482,
+              0.2091
+            ],
+            "mean": [
+              0.9236,
+              1.066,
+              -0.0952
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Campfire embers",
+            "count": 17,
+            "min": [
+              -2.2958,
+              0.05,
+              -0.5879
+            ],
+            "max": [
+              -0.439,
+              3.8994,
+              0.4541
+            ],
+            "mean": [
+              -1.0595,
+              1.3218,
+              0.022
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Campfire flame body",
+            "count": 1,
+            "min": [
+              -1.0051,
+              1.0127,
+              -0.0016
+            ],
+            "max": [
+              -1.0051,
+              1.0127,
+              -0.0016
+            ],
+            "mean": [
+              -1.0051,
+              1.0127,
+              -0.0016
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Campfire flames",
+            "count": 10,
+            "min": [
+              -1.1582,
+              0.62,
+              -0.1562
+            ],
+            "max": [
+              -0.7619,
+              2.1079,
+              0.2248
+            ],
+            "mean": [
+              -0.9643,
+              1.1602,
+              0.0796
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Magic embers",
+            "count": 17,
+            "min": [
+              -0.0538,
+              0.05,
+              -0.7903
+            ],
+            "max": [
+              1.456,
+              2.8071,
+              0.5811
+            ],
+            "mean": [
+              0.9504,
+              1.4608,
+              0.0695
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Magic flame body",
+            "count": 1,
+            "min": [
+              0.9949,
+              1.0127,
+              -0.0016
+            ],
+            "max": [
+              0.9949,
+              1.0127,
+              -0.0016
+            ],
+            "mean": [
+              0.9949,
+              1.0127,
+              -0.0016
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Magic flames",
+            "count": 10,
+            "min": [
+              0.8303,
+              0.62,
+              -0.1738
+            ],
+            "max": [
+              1.2172,
+              2.0652,
+              0.2287
+            ],
+            "mean": [
+              1.0142,
+              1.1679,
+              0.0825
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

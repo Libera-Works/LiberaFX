@@ -138,30 +138,6 @@ public static partial class ParticleSamples
         return read;
     }
 
-    // GPU events, read by CPU particles: only the events of one frame come back, 2 to 3 frames late, and nothing counts them all.
-    // So each update with events bursts as many particles as there are Points, and Spawn Index, wrapped, gives each its own.
-    private static GraphSnapshot OnEachGpuEvent(string set)
-    {
-        var graph = new Builder();
-        var count = graph.Add(PointSetCountBinding.Kind, "Events of this frame", ("pointSet", "string", set), ("domain", "string", "vertex"));
-        var any = graph.Add("Compare", "Any?", ("operation", "enum:e9778c40-209b-4ce8-918d-35c000000010", 5), ("mode", "enum:e9778c40-209b-4ce8-918d-35c000000011", 1));
-        graph.Wire(count, any, "a", "value");
-        var burst = graph.Add("EmissionBurst", "One for each");
-        graph.Wire(any, burst, "signal", "event");
-        graph.Wire(count, burst, "value", "value");
-        graph.Wire(burst, graph.Add("GroupOutputFloat", "Spawn requests"), null, "value");
-        return graph.Graph;
-    }
-
-    private static Guid AtGpuEvent(Builder spawn, string set)
-    {
-        var sample = spawn.Add("PointSetSample", "Its event", ("pointSet", "string", set), ("domain", "string", "vertex"), ("indexMode", "string", "wrap"));
-        spawn.Wire(spawn.Add("CpuParticleSpawnIndex", "Spawn Index"), sample, "index", "value");
-        var read = spawn.Add("PointSetRead", "Event values");
-        spawn.Wire(sample, read, "location", "location");
-        return read;
-    }
-
     // Emission: the rate, plus Point Set Count (Events so far) × perEvent of `set` when it reads events.
     private static GraphSnapshot Emission(double rate, string? set, int perEvent)
     {

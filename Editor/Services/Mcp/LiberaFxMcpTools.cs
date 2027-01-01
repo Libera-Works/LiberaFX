@@ -830,7 +830,8 @@ public sealed partial class LiberaFxMcpTools
     private static GraphNodeKind ParseKind(string kind, GraphWorkspaceViewModel graph)
     {
         return GraphNodeDefinition.TryFind(kind, out var definition, graph.AvailableNodeDefinitions)
-            ? definition!.Kind
+            ? definition!.Kind != GpuParticleEditorService.Kind ? definition.Kind
+                : throw new McpException("GPU particles are a CpuParticle node whose parameter runsOn is 1 (GPU).")
             : throw new McpException($"Unknown node kind '{kind}'. Use libera_graph_list_node_types for available kinds.");
     }
 

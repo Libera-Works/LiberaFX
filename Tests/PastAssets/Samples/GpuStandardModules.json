@@ -1,0 +1,140 @@
+{
+  "asset": "GpuStandardModules",
+  "load": {
+    "problems": [],
+    "nodes": 358,
+    "connections": 374,
+    "historyEntries": 1,
+    "gpuBirths": [
+      {
+        "name": "Modules (GPU)",
+        "rates": [
+          0
+        ],
+        "bursts": [
+          16
+        ],
+        "capacity": 16,
+        "seed": 1,
+        "seedFrom": 0,
+        "spreadBirths": 1,
+        "whenLifeEnds": 0,
+        "ageStopsAt": 1
+      }
+    ]
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 1,
+    "gpuContainers": 1,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 1,
+      "gpuBirthSpread": 1,
+      "gpuBurstTriggers": 1,
+      "gpuEmitterTransforms": 1,
+      "proceduralResources": 2,
+      "sortGroups": 1
+    }
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Modules (CPU)",
+            "count": 16,
+            "min": [
+              -3.6364,
+              1.1593,
+              -1
+            ],
+            "max": [
+              3.6842,
+              1.2212,
+              -1
+            ],
+            "mean": [
+              0.0272,
+              1.1853,
+              -1
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Modules (CPU)",
+            "count": 16,
+            "min": [
+              -2.7583,
+              2.0979,
+              -1
+            ],
+            "max": [
+              2.9458,
+              2.3936,
+              -1
+            ],
+            "mean": [
+              0.0983,
+              2.1897,
+              -1
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Modules (CPU)",
+            "count": 16,
+            "min": [
+              -0.8546,
+              2.0924,
+              -1
+            ],
+            "max": [
+              1.3224,
+              2.5864,
+              -1
+            ],
+            "mean": [
+              0.2492,
+              2.3013,
+              -1
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Modules (CPU)",
+            "count": 0
+          }
+        ]
+      }
+    ]
+  }
+}

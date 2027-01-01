@@ -346,13 +346,13 @@
     "EngineAssets": []
   },
   "history": {
-    "RootId": "ca5db083-67dd-477d-8e32-bcfe9a687e30",
-    "CurrentNodeId": "ca5db083-67dd-477d-8e32-bcfe9a687e30",
-    "TimelineRevisionId": "f224a330-3f03-4479-bd7c-101c92a1f015",
+    "RootId": "45cc986f-d978-4bc1-9b2d-6cc12dfb2880",
+    "CurrentNodeId": "45cc986f-d978-4bc1-9b2d-6cc12dfb2880",
+    "TimelineRevisionId": "a90d2bf2-7ea9-4cef-b096-117a690e038b",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "ca5db083-67dd-477d-8e32-bcfe9a687e30",
+        "Id": "45cc986f-d978-4bc1-9b2d-6cc12dfb2880",
         "Description": "Start",
         "BranchName": "Main"
       }

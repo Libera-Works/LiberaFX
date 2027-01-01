@@ -69,7 +69,7 @@ public static class FileUpgrade
     private static async Task<UpgradedFile> OneAsync(string path, bool write, Func<string, string?>? refuse)
     {
         var original = await File.ReadAllBytesAsync(path);
-        var (bytes, report) = Path.GetExtension(path).ToLowerInvariant() is Project or GroupAssetLibrary.FileExtension ? AsText(path, original) : Library(path, original);
+        var (bytes, report) = Path.GetExtension(path).ToLowerInvariant() is Project or GroupAssetLibrary.FileExtension ? Effect(path, original) : Library(path, original);
         if (bytes is null) return report;
         report = report with { State = UpgradeState.Converted };
         await RequireOpensAsync(path, bytes);
@@ -90,47 +90,22 @@ public static class FileUpgrade
         finally { File.Delete(temporary); }
     }
 
-    /// <summary>#395: a project or a module, whose graphs are text now. Null when nothing in it is old.</summary>
-    private static (byte[]? Bytes, UpgradedFile Report) AsText(string path, byte[] original)
+    /// <summary>A project or a module. Null when nothing in it is old.</summary>
+    private static (byte[]? Bytes, UpgradedFile Report) Effect(string path, byte[] original)
     {
-        var isProject = Path.GetExtension(path).Equals(Project, StringComparison.OrdinalIgnoreCase);
-        EffectFile text;
-        ConvertedFile conversion;
-        var lost = 0;
-        if (EffectFile.Is(original))
+        var text = EffectFile.Read(original);
+        var result = new ConversionResult(false, []);
+        var graph = EffectReader.Read(text).Graph;
+        GpuParticleCards.Refuse(graph);
+        if (GraphSteps.Run(graph) is { } steps)
         {
-            text = EffectFile.Read(original);
-            var read = EffectReader.Read(text);
-            conversion = new(original, FormatVersions.Project, new(false, []));
-            if (EarlierForm.Steps(read.Graph) is { } steps)
-            {
-                conversion = conversion with { Result = steps.Result };
-                if (steps.Result.Changed) text = Beside(EffectPrinter.Print(steps.Graph), text);
-            }
+            result = steps.Result;
+            if (result.Changed) text = Beside(EffectPrinter.Print(steps.Graph), text);
         }
-        else
-        {
-            var raw = JsonNode.Parse(original, null, new() { MaxDepth = 256 })!.AsObject();
-            GraphSnapshot graph;
-            if (isProject) (graph, _, conversion) = EarlierForm.Project(original);
-            else
-            {
-                (var module, conversion) = EarlierForm.Module(original);
-                graph = module.Graph with { AssetId = module.Id };
-            }
-            text = EffectPrinter.Print(graph);
-            if (!isProject) text.Module = new() { ["name"] = raw["Name"]?.DeepClone(), ["revision"] = raw["Revision"]?.DeepClone(), ["locked"] = raw["Locked"]?.DeepClone() ?? false };
-            text.Dependencies = raw["Dependencies"]?.DeepClone();
-            // Undo steps of the form before the compressed one are not read, so they go, as with a save; the original has them.
-            var steps = raw["History"]?["Entries"] as JsonArray ?? [];
-            if (steps.All(entry => entry is not JsonObject step || !step.ContainsKey("State"))) text.History = raw["History"]?.DeepClone();
-            else if (steps.Count > 1) lost = steps.Count;
-        }
-        var report = new UpgradedFile(path, UpgradeState.Current, conversion.FromVersion, conversion.Result.Notes);
+        var report = new UpgradedFile(path, UpgradeState.Current, FormatVersions.Project, result.Notes);
         // A file in today's form may still hold old blocks: opening and saving it does not convert them.
         var old = FileConversion.Chain.HasSteps && ConvertHistory(text.History as JsonObject, ref report);
-        if (lost > 0) report = report with { LostSteps = lost };
-        return (conversion.Result.Changed || old ? Encoding.UTF8.GetBytes(text.Write()) : null, report);
+        return (result.Changed || old ? Encoding.UTF8.GetBytes(text.Write()) : null, report);
     }
 
     private static EffectFile Beside(EffectFile file, EffectFile before)

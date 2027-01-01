@@ -14,43 +14,35 @@ internal static class EmissionGraphTests
     public static void Run(string directory)
     {
         Directory.CreateDirectory(directory);
-        var migratedGraphs = new List<GraphSnapshot>();
+        var graphs = new List<GraphSnapshot>();
         foreach (var sample in new[] { "CpuFountain", "GpuCurl100k" })
         {
-            var legacy = ParticleSamples.Create(sample);
-            var system = legacy.Nodes.Single(n => ParticleEmission.IsContainer(n.Kind));
-            if (CpuParticleSchema.IsContainer(system.Kind))
-            {
-                system = system with { Parameters = [.. system.Parameters?.Where(p => p.Id is not "rate" and not "burst") ?? [],
-                    new("rate", "float", JsonSerializer.SerializeToElement(4d)), new("burst", "int", JsonSerializer.SerializeToElement(2))] };
-                legacy = legacy with { Nodes = legacy.Nodes.Select(n => n.Id == system.Id ? system : n).ToArray() };
-            }
-            else
-            {
-                var state = GpuParticleEditorService.ReadState(system);
-                state = state with { Program = state.Program with { SpawnRate = 4, InitialBurst = 2 } };
-                system = system with { Parameters = [.. system.Parameters?.Where(p => p.Id != GpuParticleEditorService.ParameterId) ?? [],
-                    new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, new JsonSerializerOptions(JsonSerializerDefaults.Web) { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } }))] };
-                legacy = legacy with { Nodes = legacy.Nodes.Select(n => n.Id == system.Id ? system : n).ToArray() };
-            }
-            var graph = ParticleEmission.Migrate(legacy);
-            Require(GraphSnapshot.ContentEquals(graph, ParticleEmission.Migrate(graph)), "Migration must be idempotent.");
-            Require(GraphSnapshot.ContentEquals(graph, ParticleEmission.Migrate(legacy)), "Migration must preserve deterministic IDs.");
+            // The sample as code makes it: a particle without its Emission stage.
+            var bare = ParticleSamples.Create(sample);
+            var system = bare.Nodes.Single(n => ParticleEmission.IsContainer(n.Kind));
+            var onGpu = sample.StartsWith("Gpu", StringComparison.Ordinal);
+            system = system with { Parameters = [.. system.Parameters?.Where(p => p.Id is not "rate" and not "burst") ?? [],
+                    new("rate", "float", JsonSerializer.SerializeToElement(4d)), new("burst", "int", JsonSerializer.SerializeToElement(2))],
+                ChildGraph = system.ChildGraph! with { Nodes = system.ChildGraph.Nodes.Where(n => !ParticleEmission.IsStage(n.Kind)).ToArray() } };
+            bare = bare with { Nodes = bare.Nodes.Select(n => n.Id == system.Id ? system : n).ToArray() };
+            var graph = ParticleEmission.Complete(bare);
+            Require(ReferenceEquals(graph, ParticleEmission.Complete(graph)), "A graph with everything stays as it is.");
+            Require(GraphSnapshot.ContentEquals(graph, ParticleEmission.Complete(bare)), "The ids follow from the particle.");
             GraphValidator.ValidateDocument(graph);
-            var migrated = graph.Nodes.Single(n => n.Id == system.Id);
-            migratedGraphs.Add(graph);
-            var stage = ParticleEmission.Stage(migrated.ChildGraph)!;
+            var made = graph.Nodes.Single(n => n.Id == system.Id);
+            graphs.Add(graph);
+            var stage = ParticleEmission.Stage(made.ChildGraph)!;
             Require(stage.ChildGraph!.Nodes.Any(n => n.Kind.Value == "EmissionStart"), "Initial burst must be represented by a start event.");
             var package = SpawnableGroupPackage.Compile(graph);
             Require(package.OnStartNodeId is not null, "Emission Start must be registered in the package lifecycle.");
             var bytes = SpawnableGroupPackageBinary.Serialize(package);
             SpawnableGroupPackageBinary.Deserialize(bytes);
             File.WriteAllBytes(Path.Combine(directory, sample + ".lfxp"), bytes);
-            if (CpuParticleSchema.IsContainer(system.Kind))
+            if (!onGpu)
             {
                 var quietStage = stage with { ChildGraph = stage.ChildGraph with { Nodes = stage.ChildGraph.Nodes.Select(n =>
                     n.Kind.Value == "EmitterRate" ? n with { Parameters = [new("rate", "float", JsonSerializer.SerializeToElement(0d))] } : n).ToArray() } };
-                var quietSystem = migrated with { ChildGraph = migrated.ChildGraph! with { Nodes = migrated.ChildGraph.Nodes.Select(n => n.Id == stage.Id ? quietStage : n).ToArray() } };
+                var quietSystem = made with { ChildGraph = made.ChildGraph! with { Nodes = made.ChildGraph.Nodes.Select(n => n.Id == stage.Id ? quietStage : n).ToArray() } };
                 var quietGraph = graph with { Nodes = graph.Nodes.Select(n => n.Id == system.Id ? quietSystem : n).ToArray() };
                 var quietPackage = SpawnableGroupPackage.Compile(quietGraph);
                 Require(!quietPackage.DynamicEmissionKeepAlive, "Initial-only emission must be allowed to finish naturally.");
@@ -65,7 +57,7 @@ internal static class EmissionGraphTests
                 new ProjectFileService().SaveAsync(saved, savedWorkspace).GetAwaiter().GetResult();
                 File.WriteAllBytes(Path.Combine(directory, sample + ".lfxproj"), saved.ToArray());
             }
-            if (GpuParticleEditorService.IsGpu(system.Kind))
+            if (onGpu)
             {
                 using var render = JsonDocument.Parse(package.RootRenderConfiguration);
                 Require(render.RootElement.GetProperty("gpuBurstTriggers").GetArrayLength() == 1, "GPU must consume emission total differences.");
@@ -74,13 +66,12 @@ internal static class EmissionGraphTests
                 Require(metadata.GetProperty("spawnRate").GetDouble() == 0, "GPU internal rate must not duplicate graph emission.");
             }
             VerifyEditing(graph, system.Id);
-            VerifyLegacyBurst(legacy, system.Id);
         }
-        var mixed = new GraphSnapshot(migratedGraphs.SelectMany(g => g.Nodes).ToArray(), migratedGraphs.SelectMany(g => g.Connections).ToArray());
+        var mixed = new GraphSnapshot(graphs.SelectMany(g => g.Nodes).ToArray(), graphs.SelectMany(g => g.Connections).ToArray());
         var mixedPackage = SpawnableGroupPackage.Compile(mixed);
         Require(mixedPackage.OnStartNodeId is not null, "CPU and GPU must share a valid scope start entry.");
         File.WriteAllBytes(Path.Combine(directory, "mixed.lfxp"), SpawnableGroupPackageBinary.Serialize(mixedPackage));
-        Console.WriteLine("Emission graph: CPU/GPU compilation, migration, editing and persistence passed.");
+        Console.WriteLine("Emission graph: CPU/GPU compilation, completion, editing and persistence passed.");
     }
 
     private static void VerifyEditing(GraphSnapshot graph, Guid systemId)
@@ -89,11 +80,10 @@ internal static class EmissionGraphTests
         var workspace = new GraphWorkspaceViewModel(history);
         workspace.InitializeFromSnapshot(graph);
         // Loading normalizes the document (a GPU Particle gets one renderer node per sprite step), so Undo
-        // returns to the loaded graph, not to the raw migration result.
+        // returns to the loaded graph, not to the graph that code made.
         var loaded = workspace.CreateSnapshot();
         var owner = workspace.Nodes.Single(n => n.Id == systemId);
-        Require(owner.Definition.InputPorts!.All(p => p.Id is not "burstTrigger" and not "burstCount"), "Legacy Burst pins must be removed.");
-        Require(owner.InlineParameters.All(p => p.Id is not "rate" and not "burst" and not "burstCount"), "Legacy parameters must be hidden.");
+        Require(owner.InlineParameters.All(p => p.Id is not "rate" and not "burst"), "What only code sets is not shown.");
         Require(workspace.EnterGraph(owner), "Particle overview must be navigable.");
         Require(workspace.EnterGraph(workspace.Nodes.Single(n => ParticleEmission.IsStage(n.Definition.Kind))), "Emission must be editable.");
         var burst = workspace.Nodes.Single(n => n.Name == "Initial Burst");
@@ -118,18 +108,6 @@ internal static class EmissionGraphTests
         Require(SavedGraph.Same(workspace.CreateSnapshot(), reloaded.Graph), "Emission must survive project save/load.");
         workspace.PasteDocument(reloaded.Graph, 400, 0);
         GraphValidator.ValidateDocument(workspace.CreateSnapshot());
-    }
-
-    private static void VerifyLegacyBurst(GraphSnapshot legacy, Guid systemId)
-    {
-        var signal = ParticleEmission.Node("Signal", Guid.NewGuid(), 0, 0);
-        var count = ParticleEmission.Node("Float", Guid.NewGuid(), 0, 0, ("value", 3));
-        legacy = legacy with { Nodes = [.. legacy.Nodes, signal, count], Connections = [.. legacy.Connections,
-            new(signal.Id, systemId, "burstTrigger"), new(count.Id, systemId, "burstCount")] };
-        var migrated = ParticleEmission.Migrate(legacy);
-        GraphValidator.ValidateDocument(migrated);
-        Require(migrated.Connections.All(e => e.TargetPortId is not "burstTrigger" and not "burstCount"), "Old burst connections must be migrated.");
-        SpawnableGroupPackage.Compile(migrated);
     }
 
     private static void Require(bool value, string message)

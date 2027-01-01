@@ -7,7 +7,7 @@ public sealed record LoadedLiberaFxProject(
     GraphSnapshot Graph,
     UndoRedoHistorySnapshot? History)
 {
-    /// <summary>#117: the dependency list the project was saved with (null for a project saved before it existed).</summary>
+    /// <summary>#117: the dependency list the project was saved with (null when the file has none).</summary>
     public ProjectDependencies? Dependencies { get; init; }
 
     /// <summary>#564: what was converted when the file was opened, and from which version.</summary>
@@ -18,9 +18,6 @@ public sealed record LoadedLiberaFxProject(
 
     /// <summary>#417: entries of the undo history that were damaged and left out.</summary>
     public int LostHistoryEntries { get; init; }
-
-    /// <summary>They are whole, but in the form of an earlier version; the file holds them until it is saved.</summary>
-    public bool HistoryInOldForm { get; init; }
 }
 
 public sealed record SavedLiberaFxProject(

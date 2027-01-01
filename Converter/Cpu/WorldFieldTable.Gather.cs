@@ -93,7 +93,7 @@ public sealed partial record WorldFieldTable
                 var places = ParticleAttributeSchema.Layout(ParticleAttributeSchema.Read(systems[0].Parameters)).Places;
                 if (!places.TryGetValue(gather.Attribute, out var place))
                     throw new InvalidDataException($"Particle Field '{fields[row].Name}' gathers '{gather.Attribute}', which is no custom attribute of CPU particle '{gather.System}'" +
-                        (places.Count == 0 ? ". " : $" (it has: {string.Join(", ", places.Keys)}). ") + RenderParticleCustomSchema.OldNumber);
+                        (places.Count == 0 ? ". " : $" (it has: {string.Join(", ", places.Keys)}). ") + RenderParticleCustomSchema.ByName);
                 (slot, width) = (place.Slot, Math.Min(3, VariableSchema.Width(place.Type))); // a Vector 4 gives its first three, as on a GPU particle
             }
             fields[row] = fields[row] with

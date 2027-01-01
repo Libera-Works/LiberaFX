@@ -109,7 +109,7 @@ public static class DecalRendererTests
         Require(definition.Card(RendererCardContext.GpuParticle)?.Name == "GPU Decal Renderer" &&
             definition.Card(RendererCardContext.GpuParticle)!.Targets.SequenceEqual(["framebuffer"]),
             "The GPU Decal Renderer declares its gpuParticle card, framebuffer only.");
-        var graph = ParticleSamples.Create(ParticleSamples.GpuDecalLights);
+        var graph = LiberaFx.Converter.Cpu.RunsOnLowering.Lower(ParticleSamples.Create(ParticleSamples.GpuDecalLights));
         GraphValidator.ValidateDocument(graph);
         var original = graph.Nodes.Single(node => node.Kind.Value == "GpuParticle");
         var gpu = original with { ChildGraph = GpuRenderGraph.Synchronize(original.ChildGraph, GpuParticleEditorService.ReadState(original)!, original.Id) };

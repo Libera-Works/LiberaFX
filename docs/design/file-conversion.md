@@ -1,6 +1,8 @@
 # Opening files of earlier versions: the chain of steps (#564)
 
-Status: decided 2026-12-26. Built: the frame, opening in the editor, and `upgrade` (items 1 to 3 of the order of work); no step yet. The interface is agreed with the author of the first step (#562).
+Status: decided 2026-12-26. Built: the frame, opening in the editor, and `upgrade`. **The chain is empty until the first release (user, 2027-01-01):** format versions stay 1, and files of earlier previews
+are refused ([format-versions.md](format-versions.md)). The step of #562 and the reader of the form before the text did their work on our own files and are gone; commit `5f1b5b7669` is the last one that has them.
+The first step comes with the first version 2. Until then only the small step of the tests goes through the frame.
 What a file holds and which numbers it has: [format-versions.md](format-versions.md).
 
 ## In one paragraph
@@ -90,28 +92,15 @@ no step would look at it again. So the frame puts a sealed card in its place:
 **After the release** the version number decides. `FormatVersion` 1 in a tool of version 3 runs 1→2 and 2→3. A number above the
 tool's own is refused with "made with a newer version of LIBERA FX", and nothing is touched.
 
-**Until the RC the number stays 1**, so a number cannot say whether a file has the old form. Therefore:
+**Until the first release the number stays 1 and nothing is converted.** The frame has a second list, `ConversionSteps.Practice`, for steps that know an old form by the content of a node (`IsOldForm`) instead
+of a number. It is empty. With both lists empty a file is parsed once, by the reader, and the chain costs nothing.
 
-- A step of this time has a name and no number, and is in a list of *practice steps* in the frame.
-- It recognises the old form by the content of a node (`IsOldForm`). For #562 that is a GPU particle whose program has Spawn or
-  Update kernels; fluids, which use the same state type, are excluded. A second run must find nothing, and the frame's test checks
-  that for every practice step.
-- It runs in the same places as a numbered step, also when the editor opens a file. That practises the whole way before the release.
-  The price is a second parse of each file. Measured on the largest sample (ElementHits, 1.0 MB, 1612 nodes), parsing and looking at
-  every node take 32 ms the first time and about 12 ms after that; a GPU sample of 26 KB takes 0.3 ms. When nothing is old, the reader
-  gets the bytes of the file, and nothing is written again.
-- On the day of the RC our own files are converted for the last time with `upgrade`, their Undo histories too, the past assets are converted once and frozen again as version 1,
-  and the practice steps are deleted. A test then makes sure that no file of ours has a sealed card. From then on only the number decides.
+## Steps and the text (#395)
 
-## The change to text (#395, built 2026-12-30)
+Projects and modules are JSON around the code of the effect ([effect-ir.md](effect-ir.md) 1.1), and the steps work on raw JSON of nodes.
 
-Projects and modules became JSON around the code of the effect ([effect-ir.md](effect-ir.md) 1.1). This is not a step of the chain, as it changes no node: `EarlierForm` runs the chain on the old bytes, reads them,
-takes out values that nothing reads any more, and reports the file as converted. So it opens, asks to be saved and keeps its original like every other old file.
-
-- **The steps still work on raw JSON of nodes.** For a file that is text, `EarlierForm.Steps` gives them the graph in that form after it was read, and only when the chain has steps. A step for a text file therefore needs its
-  old nodes to be readable as unknown nodes. Whether steps should see the text itself is decided before the RC, with the frozen list of nodes (accepted 2026-12-30).
-- **What the text does not hold is reported.** Values of the list `Gone` are named with node and value as *changed*. A member of the JSON that this version does not know is named as *please check*. The original has both.
-- **The window with the report opens only when there is more to say** than that the file is text now.
+- **For a file that is text, `GraphSteps` gives the steps the graph in that form** after it was read, and only when the chain has steps. A step for a text file therefore needs its
+  old nodes to be readable as unknown nodes. Whether steps should see the text itself is decided before the first release, with the frozen list of nodes (accepted 2026-12-30).
 - **Undo states and the clipboard stay JSON graphs.** A state is packed as the difference to the one before and has to be opened quickly, a pasted node has no line yet, and the steps work on that form anyway.
 - **Point Set and Sprite Animation libraries stay JSON.** They hold no graph.
 
@@ -148,10 +137,6 @@ back to it.**
   nearly all of it is for states that nobody looks at. *Not chosen: converting equal nodes once.* A step may read and change the nodes
   around the one that it converts, so equal nodes with equal wires are not enough, and comparing the states costs as much as converting.
 - **The price of waiting:** the steps have to read old states for as long as such files exist, which is so for the files anyway.
-- **At the RC the practice steps go, and no history is dropped in silence.** Before that, everybody with projects of a preview version
-  runs `upgrade` once. It converts all old blocks for good and reports how many. This belongs on the list for the RC.
-- **A file that comes later with such a block** opens and keeps its current state. One line says that its Undo history is from a preview
-  version and cannot be used. The block stays in the original, `<name>.v<N>.lfxproj~`.
 - Tests for item 2: a jump over many entries, a branch and a pinned entry in the History panel, each into an old block.
 
 ## Command line and MCP
@@ -174,19 +159,12 @@ the report names each card, and the program ends with 1. MCP gets the same call.
 - The frame has a small step of its own that only the tests use. It shows each promise above, one by one.
 - Sealed cards: a step that fails, then save, open again (the card and its raw JSON are the same bytes), rename, move and copy the card,
   save, and open with the repaired step: the node, its wires and its inner graphs are converted, the copy has ids of its own.
-- `Tests/PastAssets` runs through the chain and is then compared as today, so a step that changes how an effect plays is found.
-  Pictures of GPU particles are not compared there ([past-assets.md](past-assets.md)); #562 brings its own comparison.
+- After the first release `Tests/PastAssets` runs through the chain and is then compared as today, so a step that changes how an effect plays is found.
+  Pictures of GPU particles are not compared there ([past-assets.md](past-assets.md)).
 
-## Order of work
+## Still to come
 
-1. The frame with its test step, the walk, the report, and the runner for pairs. #562 can build on this commit.
-2. Opening: the editor, groups, the kept original, the window with the report.
-3. `upgrade` in the command line, MCP.
-4. #562's step, and our samples converted with it.
-5. Old forms that the reader still handles by itself move into a practice step, so that the reader knows only one form:
-   `PastFluidForms` and `ParticleEmission.Migrate` are two that are known; a search for more is part of this item. Before the RC.
-
-The frozen list of nodes for each version, and steps that are made from it automatically, are parts 1 and 2 of #564 and come after this.
+The frozen list of nodes for each version, and steps that are made from it automatically, are parts 1 and 2 of #564 and come before the first version 2.
 Custom nodes of a project (extensions) get steps in the same form after the RC, with the version number of the extension.
 
 ## Known risks

@@ -28,7 +28,7 @@ internal static class GpuModuleTests
     {
         var graph = ParticleSamples.Create(ParticleSamples.GpuStandardModules);
         GraphValidator.ValidateDocument(graph);
-        Require(Services.Gpu.GpuRootLifetime.Of(graph) is { Unbounded.Count: 0, Seconds: > 2.9 and < 3.1 }, "The edited graph knows the longest life of the GPU row, which a group in its kernel sets.");
+        Require(Services.Gpu.GpuRootLifetime.InEditor(graph) is { Unbounded.Count: 0, Seconds: > 2.9 and < 3.1 }, "The edited graph knows the longest life of the GPU row, which a group in its kernel sets.");
         VerifyLifeInEditor(graph);
         var package = SpawnableGroupPackage.Compile(graph);
         Require(package.CpuPrograms.Length > 0 && package.RootGpuPrograms.Length > 0, "The sample compiles its CPU and GPU rows.");
@@ -135,9 +135,9 @@ internal static class GpuModuleTests
         Require(first is > 2.9 and < 3.1 && Seconds(graph) == first && Services.Gpu.GpuRootLifetime.WorkedOut == before, $"The editor knows the longest life ({first}) and remembers it.");
         GraphNodeSnapshot Longer(GraphNodeSnapshot node) => node.GroupOverrides is { } values && node.Name == "Initialize Particle"
             ? node with { GroupOverrides = [.. values.Select(item => item.Components is [{ } only] && only.Value is { ValueKind: System.Text.Json.JsonValueKind.Number } number && number.GetDouble() == 3
-                ? item with { Components = [only with { Value = System.Text.Json.JsonSerializer.SerializeToElement(5d) }] } : item)] } : node;
-        var longer = graph with { Nodes = graph.Nodes.Select(node => node.Kind == Services.Gpu.GpuParticleEditorService.Kind
-            ? node with { ChildGraph = node.ChildGraph! with { Nodes = node.ChildGraph.Nodes.Select(Longer).ToArray() } } : node).ToArray() };
+                ? item with { Components = [only with { Value = System.Text.Json.JsonSerializer.SerializeToElement(5d) }] } : item)] }
+            : node.ChildGraph is { } child ? node with { ChildGraph = child with { Nodes = child.Nodes.Select(Longer).ToArray() } } : node;
+        var longer = graph with { Nodes = graph.Nodes.Select(node => RunsOnSetting.IsOnGpu(node) ? Longer(node) : node).ToArray() };
         Require(Seconds(longer) is > 4.9 and < 5.1, $"A longer life in the group counts at once ({Seconds(longer)}).");
     }
 

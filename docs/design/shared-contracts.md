@@ -628,10 +628,7 @@ at header byte 52 ([particle-layout.md](particle-layout.md) §3.1).
 **Owner prefix.** A project's pack ids use the same owner as its material parameters (#300): the top-level `owner` in
 `project.lfxsettings` is the one setting. #293 must read it, not add a second one.
 
-**Existing files.** Format versions stay 1 and a bare name (`"Add"`) is not read: the error gives the node, the name and
-how to convert the file. `Tools/Convert-GpuOperatorNames.py` (file or folder, `--dry-run`) rewrites only the `op` values of GPU nodes and keeps every other byte; bundled samples are
-converted with it. The 18 frozen past assets with GPU Particles were converted once too, by the user's decision of 2026-12-19
-([past-assets.md](past-assets.md)).
+**A bare name** (`"Add"`) is not read: the error gives the node and the name.
 
 ### 8.7 #326: the trial of one project shader operator (2026-12-20)
 

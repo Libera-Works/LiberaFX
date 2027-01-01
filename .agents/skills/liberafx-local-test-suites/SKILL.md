@@ -86,13 +86,13 @@ Three false failures it avoids:
 
 ## Past assets (#117)
 
-`Tests/PastAssets/<Name>/` holds frozen projects (every bundled sample plus hand-built feature documents), each with `asset.json` and `expected.json`. Design: `docs/design/past-assets.md`.
-- **An engine test takes a frozen project, not a bundled sample**, when it needs something certain of the effect (it draws models, its sprites are small and dim, it ends by itself). Samples get new looks; the frozen
-  ones stay. A test that is about the sample itself uses the sample.
+`Tests/PastAssets/Samples/<Name>.json` holds what every bundled sample must give; the sample itself is the project. `Tests/PastAssets/<Name>/` holds the 38 projects that no sample is (older looks, feature documents), each with `asset.json` and `expected.json`. Design: `docs/design/past-assets.md`.
+- **An engine test takes a project of Tests/PastAssets, not a bundled sample**, when it needs something certain of the effect (it draws models, its sprites are small and dim, it ends by itself). Samples get new looks; those
+  projects stay. A test that is about the sample itself uses the sample.
 - **Run**: `<bin>/CommentImageSmokeTests.exe --past-assets [folder]` with `LIBERAFX_DATA_ROOT` and a fresh `LIBERAFX_PREVIEW_NATIVE_LIBRARY`. It loads, compiles and plays each from zero with 1/60 s steps, then compares counts, the births of GPU particles (which it does not play) and position summaries at 0.5/1/2/3 s. A few seconds; part of the normal .NET run.
 - **Mismatch**: it prints one `~ / - / +` line per difference and writes `$LIBERAFX_DATA_ROOT/past-assets/<Name>.actual.json`. A difference in an asset your change was not about is a regression.
-- **Update** (intended behaviour changes only, say why in the commit): `--past-assets-update [folder]` rewrites only `expected.json`. Load problems and compile failures are never recorded. `info` (package size, SHA-256) is printed but not compared.
-- **Add**: `--past-assets-freeze <repo>/Tests/PastAssets <repo>/Editor/Assets/Samples <commit> [Name]` freezes the sample of that name; without one it freezes all new samples and the hand-built documents of `Tests/PastAssetFreeze.cs`, never overwriting a folder; then run the update switch and commit all three files. Record its procedural programs too, as for every new sample: `--procedural-program-fixture <repo>/Tests/Fixtures/Procedural/PixelPrograms.json` and `--geometry-plan-fixture <repo>/Tests/Fixtures/Procedural/GeometryPlans.json` (`--procedural-program-bytes` fails without them; the diff must only add entries). Never edit or re-save a frozen `.lfxproj`.
+- **Update** (intended behaviour changes only, a new look of a sample too; say why in the commit): `--past-assets-update [folder]` rewrites only the recorded values. Load problems and compile failures are never recorded.
+- **Add**: a new sample needs only the update switch. A project that a test needs: a folder with the `.lfxproj` and `asset.json` (source, frozen, commit, covers), then the update switch. Record its procedural programs too, as for every new sample: `--procedural-program-fixture <repo>/Tests/Fixtures/Procedural/PixelPrograms.json` and `--geometry-plan-fixture <repo>/Tests/Fixtures/Procedural/GeometryPlans.json` (`--procedural-program-bytes` fails without them; the diff must only add entries).
 
 ## Test impact selection
 

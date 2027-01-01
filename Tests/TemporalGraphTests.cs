@@ -27,7 +27,7 @@ internal static class TemporalGraphTests
         }
         foreach (var sample in new[] { "CpuFountain", "GpuCurl100k" })
         {
-            var graph = ParticleEmission.Migrate(ParticleSamples.Create(sample));
+            var graph = ParticleEmission.Complete(ParticleSamples.Create(sample));
             var system = graph.Nodes.Single(n => ParticleEmission.IsContainer(n.Kind));
             var stage = ParticleEmission.Stage(system.ChildGraph)!;
             var context = Node("EmitterContext");

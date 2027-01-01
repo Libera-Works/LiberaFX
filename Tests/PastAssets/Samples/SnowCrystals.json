@@ -1,0 +1,135 @@
+{
+  "asset": "SnowCrystals",
+  "load": {
+    "problems": [],
+    "nodes": 102,
+    "connections": 94,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 1,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 8,
+    "render": {
+      "cpuParticles": 1,
+      "proceduralResources": 2,
+      "sortGroups": 1
+    }
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Floating crystals",
+            "count": 8,
+            "min": [
+              -2.4389,
+              0.6246,
+              -0.7978
+            ],
+            "max": [
+              0.9989,
+              2.2836,
+              0.5758
+            ],
+            "mean": [
+              -0.4017,
+              1.2518,
+              0.1386
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Floating crystals",
+            "count": 9,
+            "min": [
+              -2.4439,
+              0.5904,
+              -0.7978
+            ],
+            "max": [
+              0.9988,
+              2.2576,
+              0.5758
+            ],
+            "mean": [
+              -0.4996,
+              1.2949,
+              0.0733
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Floating crystals",
+            "count": 10,
+            "min": [
+              -2.4538,
+              0.5218,
+              -0.7978
+            ],
+            "max": [
+              0.9987,
+              2.7263,
+              0.731
+            ],
+            "mean": [
+              -0.5933,
+              1.3797,
+              0.1391
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Floating crystals",
+            "count": 11,
+            "min": [
+              -2.4638,
+              0.4532,
+              -0.7978
+            ],
+            "max": [
+              1.2584,
+              2.6582,
+              0.731
+            ],
+            "mean": [
+              -0.4253,
+              1.3575,
+              0.1469
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

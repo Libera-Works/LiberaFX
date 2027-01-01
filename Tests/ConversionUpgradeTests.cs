@@ -83,7 +83,7 @@ internal static class ConversionUpgradeTests
         var node = Project(old, "old number", 7, Edits);
         Project(today, "new number", 7);
         Project(sealedPath, "old thirteen", 13);
-        File.WriteAllText(newer, "{\"FormatVersion\":99,\"Nodes\":[],\"Connections\":[]}");
+        File.WriteAllText(newer, "{\"format\":99,\"graphs\":{\"main\":{\"code\":[]}}}");
         File.WriteAllText(Path.Combine(directory, "Kept.v1.lfxproj~"), "no project");
         var definition = GraphNodeDefinition.Find(GraphNodeKind.Float)!;
         File.WriteAllBytes(module, GroupAssetLibrary.SerializeAsset(new GroupAsset(1, Guid.NewGuid(), "Module", 1, false,
@@ -96,7 +96,7 @@ internal static class ConversionUpgradeTests
         {
             UpgradeState Of(string path) => files.Single(file => file.Path == path).State;
             Require(files.Count == 5 && Of(old) == changed && Of(module) == changed && Of(today) == UpgradeState.Current && Of(newer) == UpgradeState.Failed, "a file has the wrong result: " + string.Join(", ", files.Select(file => $"{Path.GetFileName(file.Path)} {file.State} {file.Error}")));
-            Require(files.Single(file => file.Path == sealedPath).HasSealedNodes && files.Single(file => file.Path == newer).Error!.Contains("newer version", StringComparison.Ordinal), "a sealed node or a newer file is not named.");
+            Require(files.Single(file => file.Path == sealedPath).HasSealedNodes && files.Single(file => file.Path == newer).Error!.Contains("has format 99", StringComparison.Ordinal), "a sealed node or a newer file is not named.");
         }
         var check = Wait(FileUpgrade.RunAsync(directory, write: false));
         States(check, UpgradeState.Converted);

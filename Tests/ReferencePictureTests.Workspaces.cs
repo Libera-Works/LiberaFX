@@ -28,7 +28,7 @@ internal static partial class ReferencePictureTests
         var seen = 0;
         foreach (var name in new[] { "GpuFireworks", "GpuPointSetBand", "GpuRibbonDust" })
         {
-            var sample = ParticleSamples.Create(name);
+            var sample = LiberaFx.Converter.Cpu.RunsOnLowering.Lower(ParticleSamples.Create(name));
             foreach (var particle in sample.Nodes.Where(node => node.Kind.Value == "GpuParticle"))
                 foreach (var kernel in GpuParticleEditorService.ReadProgram(particle).Kernels.Where(kernel => kernel.Nodes.Any(GpuGraphLayout.ShowsPointSet)))
                 {

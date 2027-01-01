@@ -683,7 +683,8 @@ When the way Carina → Pyxis → Vela stands, the issues around it are worked o
 | Lowerings that exist once for each target | P4 |
 | Pyxis as text | P1 |
 | `MayFail` keeps operations that nobody reads | P5 |
-| Carina still has a word for the target: `particle.*` and `gpuParticle.*` | **done (P9, 2027-01-01).** A GPU particle is `particles(runsOn: .Gpu)` with `particle.*`; `LiberaFxConverter upgrade` brings the files of 2026-12-30 there. Only that upgrade still reads `gpuParticle.*`. Inside the converter the seven `GpuParticle` kinds stay: they are its form of a GPU system after the lowering, and nobody sees them |
+| Carina still has a word for the target: `particle.*` and `gpuParticle.*` | **done (P9, 2027-01-01).** A GPU particle is `particles(runsOn: .Gpu)` with `particle.*`. A file with `gpuParticle.*` is refused. Inside the converter the seven `GpuParticle` kinds stay: they are its form of a GPU system after the lowering, and nobody sees them |
+| *Later work:* the Particle card compiled directly, without `GpuParticle` | `RunsOnLowering` would build the `GpuProgram` itself instead of a card with a `gpuState`; the readers of that state (`SpawnableGroupPackage`, `RenderProgramBindings`, `GpuKernelGroups`, constraints, Point Sets, Fields) would take the program and the renderers from the Particle card; the kernel view and the about 60 tests that write kernels as text need a text form of a `GpuProgram` that is no card |
 
 **The issues**, by what they need. Each is read again first: some may be done by then and are only closed.
 

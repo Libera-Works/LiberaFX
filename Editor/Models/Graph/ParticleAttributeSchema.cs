@@ -19,7 +19,7 @@ public static class ParticleAttributeSchema
     public const string Attribute = RenderParticleCustomSchema.Attribute, Type = RenderParticleCustomSchema.Type, Value = "value";
     /// <summary>Before the name in the id of a stage card's pin, and in a material link.</summary>
     public const string Prefix = "attribute:";
-    /// <summary>Numbered Float pins "custom0", "custom1", ...: only in compiled graphs, and in projects of older previews.</summary>
+    /// <summary>Numbered Float pins "custom0", "custom1", ...: only in compiled graphs.</summary>
     public const string NumberedCount = "customCount", NumberedPrefix = "custom";
     public const int MaxNameLength = 64;
 

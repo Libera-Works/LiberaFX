@@ -1,0 +1,115 @@
+{
+  "asset": "GpuFireworks",
+  "load": {
+    "problems": [],
+    "nodes": 312,
+    "connections": 327,
+    "historyEntries": 1,
+    "gpuBirths": [
+      {
+        "name": "Rockets",
+        "rates": [
+          0.4
+        ],
+        "bursts": [
+          1
+        ],
+        "capacity": 16,
+        "seed": 1,
+        "seedFrom": 0,
+        "spreadBirths": 1,
+        "whenLifeEnds": 0,
+        "ageStopsAt": 1
+      },
+      {
+        "name": "Flash",
+        "rates": [
+          0
+        ],
+        "bursts": [
+          0
+        ],
+        "capacity": 8,
+        "seed": 1,
+        "seedFrom": 0,
+        "spreadBirths": 1,
+        "whenLifeEnds": 0,
+        "ageStopsAt": 1
+      },
+      {
+        "name": "Stars",
+        "rates": [
+          0
+        ],
+        "bursts": [
+          0
+        ],
+        "capacity": 1024,
+        "seed": 1,
+        "seedFrom": 0,
+        "spreadBirths": 1,
+        "whenLifeEnds": 0,
+        "ageStopsAt": 1
+      },
+      {
+        "name": "Glitter",
+        "rates": [
+          0
+        ],
+        "bursts": [
+          0
+        ],
+        "capacity": 2048,
+        "seed": 1,
+        "seedFrom": 0,
+        "spreadBirths": 1,
+        "whenLifeEnds": 0,
+        "ageStopsAt": 1
+      }
+    ]
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 0,
+    "gpuContainers": 4,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "gpuBirthSpread": 4,
+      "gpuBurstTriggers": 4,
+      "gpuEmitterTransforms": 4,
+      "proceduralResources": 4,
+      "sortGroups": 1
+    }
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      }
+    ]
+  }
+}

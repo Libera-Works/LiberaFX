@@ -158,30 +158,15 @@ Unity は、以前の起動で使った Direct3D 12 のパイプラインを `%T
 
 <span id="missing-asset"></span>
 
-## モデル・マテリアル・テクスチャ・レンダラーに「was saved by an older preview」と出る {#procedural-graphs}
+## 「Projects and modules of earlier previews do not open any more」と出る {#earlier-previews}
 
-LIBERA FX はプレビュー版なので、以前のプレビュー版のプロジェクトは引き継がれません。メッセージに出たノードの部分を、もう一度作ってください。
+LIBERA FX はプレビュー版で、最初の正式リリースまではファイルの形が変わることがあります。2026.12.613 以前に保存したプロジェクトとモジュールは開けません。
+この版でエフェクトを作り直すか、保存した版をそのまま使ってください。ファイルは変更しません。
 
-- **ステージが一覧のまま保存されている場合。** Procedural Model・Texture・Material は、ノードのグラフになりました。新しいノードに置き換えます。
-- **レンダラーに Alpha や Additive が残っている場合。** 合成のしかたはマテリアルだけが決めます。新しいレンダラーに置き換え、
-  Procedural Material で合成方式を選びます。
-- **以前のプレビュー版のノイズの場合**（バリューノイズ、グラディエントノイズ、セル、セル境界、フラクタル、リッジ、カール）。
-  [ノイズかカールノイズ](procedural-resources.md#noise)を使います。どのノイズもつなぎ目なく並ぶので、Scale が小さいと同じ模様がくり返します。
-  粗いノイズには、Scale を 16 にして、手前に 0.1〜0.2 の Transform UV を置きます。
+「'…' is a GPU Particle card of an earlier preview」は、プレビュー版と次のプレビュー版の間のビルドで保存したファイルに出ます。意味は同じです。この版では、
+**動かす場所**（Runs on）を GPU にした [Particle カード](cpu-particles.md)を使います。
 
 「export the effect again」と出て読み込めないパッケージは、もう一度書き出すだけで直ります。
-
-## 「A project saved by an older preview has a number here」と出る {#custom-slots}
-
-カスタム属性は、番号ではなく名前で選ぶようになりました。**描画パーティクルのカスタム属性**（Render Particle Custom）と、**パーティクルの値 → マテリアル** の
-リンクが対象です。CPU パーティクルでは、ステージのカードの番号つきのピンと、属性を読み書きするカードも対象です。エラーはそのカードを示します。
-
-* **GPU で動かすとき：** 一覧から属性を選び直してください。以前の 0・1・2 は、属性 `Custom0`・`Custom1`・`Custom2` に当たります。
-  この 3 つは、自分で作った属性と同じ扱いになりました。名前の変更も削除もできます。新しい Particle カードには、はじめからは付いていません。
-* **CPU パーティクル：** 先にパーティクルへ属性を追加します（[パーティクルに自分で決めた値を持たせる](cpu-particles.md#custom-attributes)）。
-  次に、新しいピンへつなぎ直し、以前のカードの代わりに **パーティクルカスタム属性** か **パーティクルカスタム属性を設定** を置きます。
-
-番号を 2 つか 3 つまとめて渡していたマテリアルのリンクには、同じ数の値を持つ属性を 1 つ使ってください。
 
 ## 「The material parameter … has no link」と出る {#particle-param-link}
 
@@ -191,20 +176,6 @@ LIBERA FX はプレビュー版なので、以前のプレビュー版のプロ�
 **マテリアル値を設定** ノードでも値を書けます。CPU の Ribbon カードには、リンクかこのノードが必ず必要です。Metaball のカードでは、マテリアルに
 パーティクルの値を渡せません。そのマテリアルから **パーティクルマテリアルパラメーター** を外してください。
 
-## 古い GPU の演算に「has no pack name」と出る {#gpu-operator-names}
-
-以前のプレビュー版で保存したプロジェクトには、古い GPU 演算がノードパック名なし（`libera.nodes.gpu/Add` ではなく `Add`）で入っていることがあります。メッセージには、カード、
-ノード、演算の名前が出ます。開く前に次のスクリプトで変換してください（Python 3 が必要です）。LIBERA FX のリポジトリにあり、
-[リリースページ](https://github.com/Libera-Works/LiberaFX/releases)からは、単独で動くものを
-ダウンロードできます（その場合は `Tools/` を省きます）。
-
-```
-python Tools/Convert-GpuOperatorNames.py --dry-run "C:\FX\Source"
-python Tools/Convert-GpuOperatorNames.py "C:\FX\Source"
-```
-
-ファイルでもフォルダーでも指定でき、変わるのはこの名前だけです。`--dry-run` は変更の一覧を出すだけで、
-何も書き込みません。変換する前に、プロジェクトのコピーを取っておいてください。
 
 ## 「エフェクトが「…」で止まりました」と出る {#effect-stopped}
 

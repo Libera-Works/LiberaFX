@@ -55,7 +55,7 @@ internal static class EmitShapeLowering
         {
             if (node.KindDomain == "GpuParticle" && GpuParticleEditorService.ReadState(node).Program.Flow
                     .FirstOrDefault(step => step.SpawnShape is { PointSet: null or "", Kind: not GpuSpawnShapeKind.Point })?.SpawnShape is { } shape)
-                throw new InvalidDataException($"The Spawn step of '{node.Name}' has a {shape.Kind} of its own, from an earlier version. Choose a shape of the Attribute Graph there.");
+                throw new InvalidDataException($"The Spawn step of '{node.Name}' has a {shape.Kind} of its own. Choose a shape of the Attribute Graph there.");
             if (node.ChildGraph is { } child) RefuseOwnShapes(child);
         }
     }

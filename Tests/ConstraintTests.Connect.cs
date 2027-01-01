@@ -67,11 +67,11 @@ public static partial class ConstraintTests
         var second = EditConnect(rope, system => ParticleConnect.Add(ParticleConnect.Add(system, GraphLayers.ParticleTopologyKind, out _), GraphLayers.ParticleConstraintKind, out _));
         var last = ParticleConnect.Cards(SystemOf(second))[^1];
         Require(TopologyLayer.Text(ParticleConnect.Solver(last)!, "stretchTopology") == RopeTopology, "A new Constraint takes the nearest ◆ above it, past a Topology without a name.");
-        // A project from before the stage: the cards straight in the particle.
-        var old = EditConnect(rope, system => system with { ChildGraph = system.ChildGraph! with
+        // The cards straight in the particle, without the stage.
+        var loose = EditConnect(rope, system => system with { ChildGraph = system.ChildGraph! with
             { Nodes = [.. system.ChildGraph.Nodes.Where(node => node.Kind != GraphLayers.ParticleConnectKind), .. cards] } });
-        try { GraphValidator.ValidateDocument(old); Require(false, "A project from before Connect is not read."); }
-        catch (InvalidDataException error) { Require(error.Message.Contains("before particles had the stage Connect", StringComparison.Ordinal), error.Message); }
+        try { GraphValidator.ValidateDocument(loose); Require(false, "Cards outside the stage Connect are refused."); }
+        catch (InvalidDataException error) { Require(error.Message.Contains("belong directly inside its stage Connect", StringComparison.Ordinal), error.Message); }
     }
 
     // The editor's edits: one undo step each, by the view model that the Flow and MCP use.

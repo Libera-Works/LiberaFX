@@ -1,0 +1,215 @@
+{
+  "asset": "FieldPlasmaBall",
+  "load": {
+    "problems": [],
+    "nodes": 96,
+    "connections": 90,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 2,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 3,
+      "proceduralResources": 3,
+      "sortGroups": 1
+    }
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Hub and glass",
+            "count": 1,
+            "min": [
+              0,
+              0,
+              0
+            ],
+            "max": [
+              0,
+              0,
+              0
+            ],
+            "mean": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Sparks",
+            "count": 19,
+            "min": [
+              -0.9329,
+              -0.847,
+              -0.8425
+            ],
+            "max": [
+              0.9141,
+              0.9295,
+              0.4731
+            ],
+            "mean": [
+              -0.0314,
+              0.0527,
+              -0.0639
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Hub and glass",
+            "count": 1,
+            "min": [
+              0,
+              0,
+              0
+            ],
+            "max": [
+              0,
+              0,
+              0
+            ],
+            "mean": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Sparks",
+            "count": 13,
+            "min": [
+              -0.8764,
+              -0.9007,
+              -0.5721
+            ],
+            "max": [
+              0.8828,
+              0.5732,
+              0.8522
+            ],
+            "mean": [
+              0.0394,
+              -0.1726,
+              0.0386
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Hub and glass",
+            "count": 1,
+            "min": [
+              0,
+              0,
+              0
+            ],
+            "max": [
+              0,
+              0,
+              0
+            ],
+            "mean": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Sparks",
+            "count": 13,
+            "min": [
+              -0.8949,
+              -0.6942,
+              -0.7853
+            ],
+            "max": [
+              0.86,
+              0.6753,
+              0.9032
+            ],
+            "mean": [
+              -0.0337,
+              -0.056,
+              -0.1818
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Hub and glass",
+            "count": 1,
+            "min": [
+              0,
+              0,
+              0
+            ],
+            "max": [
+              0,
+              0,
+              0
+            ],
+            "mean": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Sparks",
+            "count": 13,
+            "min": [
+              -0.7208,
+              -0.9025,
+              -0.6566
+            ],
+            "max": [
+              0.9216,
+              0.7352,
+              0.8403
+            ],
+            "mean": [
+              -0.0842,
+              -0.1442,
+              0.0879
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

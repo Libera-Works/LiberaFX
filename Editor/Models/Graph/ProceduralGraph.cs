@@ -8,7 +8,6 @@ namespace LiberaFx.Models.Graph;
 /// </summary>
 public static class ProceduralGraph
 {
-    public const string StateParameter = "proceduralState";
     /// <summary>The values of a node that are pins of its producer: their parameter ids, with commas.</summary>
     public const string ExposedParameter = "exposed";
 
@@ -47,10 +46,8 @@ public static class ProceduralGraph
         {
             if (graph.Nodes[i] is not { } node) continue;
             var completed = node;
-            RejectRendererBlend(node);
             if (IsOwner(node.Kind))
             {
-                RejectRecipe(node.Name, node.Parameters);
                 if (node.ChildGraph is null) completed = node with { ChildGraph = CreateDefault(node.Kind, node.Id) };
             }
             else if (node.ChildGraph is { } child && Complete(child) is var inner && !ReferenceEquals(inner, child))
@@ -60,30 +57,6 @@ public static class ProceduralGraph
             nodes[i] = completed;
         }
         return nodes is null ? graph : graph with { Nodes = nodes };
-    }
-
-    /// <summary>#342: only a material decides how it blends. An older preview kept a choice on the renderer cards.</summary>
-    private static void RejectRendererBlend(GraphNodeSnapshot node)
-    {
-        var old = CpuParticleSchema.Name(node.Kind) switch
-        {
-            "GpuParticleRibbonRenderer" => node.Parameters?.Any(parameter => parameter?.Id == "additive") == true,
-            "GpuParticle" => node.Parameters?.Any(parameter => parameter?.Type == "gpuState" &&
-                parameter.Value.GetRawText().Contains("builtin:default-sprite-additive", StringComparison.Ordinal)) == true,
-            "CpuParticleSpriteDraw" => node.Parameters?.Any(parameter => parameter?.Id == "blendMode") == true,
-            _ => false
-        };
-        if (old)
-            throw new InvalidDataException($"'{node.Name}' was saved by an older preview, which kept Alpha or Additive on the renderer. " +
-                "It cannot be read any more: put a new renderer in its place, and choose the blending in its material.");
-    }
-
-    internal static void RejectRecipe(string name, IReadOnlyList<NodeParameterSnapshot>? parameters)
-    {
-        if (parameters?.Any(parameter => parameter is not null && (parameter.Id == StateParameter ||
-                parameter.Id?.StartsWith("stage_", StringComparison.Ordinal) == true)) == true)
-            throw new InvalidDataException($"'{name}' was saved by an older preview, which kept its stages as a list. " +
-                "It cannot be read any more: make it again as a new node.");
     }
 
     /// <summary>The producer with <paramref name="shown"/> as its result, and only the nodes that make it: its picture.</summary>

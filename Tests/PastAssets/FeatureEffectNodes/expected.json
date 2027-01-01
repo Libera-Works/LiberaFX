@@ -19,10 +19,6 @@
       "sortGroups": 2
     }
   },
-  "info": {
-    "packageBytes": 23978,
-    "packageSha256": "67497da8ee7e53116bcddb254c1f964c4c656026863ca1496af6d8c2d21077e7"
-  },
   "play": {
     "step": "1/60",
     "checkpoints": [

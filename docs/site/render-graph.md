@@ -383,8 +383,7 @@ Differences from the CPU Render Graph:
   in the **Attribute** list. The Value pin gets the attribute's type, for example Float3;
   a Bool gives 1 or 0. Int and UInt attributes are not in the list. The node follows
   when you rename the attribute. An attribute that nothing writes reads 0. A GPU
-  particle's Ribbon renderer cannot use this node yet. A project from an older preview
-  has a number here: [convert it once](troubleshooting.md#custom-slots).
+  particle's Ribbon renderer cannot use this node yet.
 
   [![A Sprite Renderer's Render Graph on the GPU: the attribute Heat goes through Vector3 to Vector4 and Vector4 to Color into the Color of Render Output](images/editor/gpu-render-attribute-en.png)](images/editor/gpu-render-attribute-en.png)
 

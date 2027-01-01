@@ -27,31 +27,22 @@ internal static class ResourceIdentityConverterTests
             var binding = new OpaqueBinding("unreal.object-path", "/Game/Mesh/Mesh.Mesh");
             var drawId = Guid.NewGuid();
             var drawChild = DirectDrawSchema.CreateModelChild(out var modelPin, out _);
-            var stateId = Guid.NewGuid();
-            List<EarlierNode> nodes =
-                [new(nodeId, "Model", DrawJson.EngineModelKind.Value, 0, 0, Parameters:
-                    [
-                        new("assetPath", "string", JsonSerializer.SerializeToElement("/Game/Old/Old.Old")),
-                        new(ResourceIdentityExport.EmbeddedParameterId, ResourceIdentityExport.EmbeddedParameterType,
-                            JsonSerializer.SerializeToElement(new EmbeddedResourceIdentities(1, [new("assetPath", resourceId)], [])))
-                    ]),
-                    new(Guid.NewGuid(), "Value", "Float", 100, 0),
-                    new(drawId, "Draw", DirectDrawSchema.KindName, 400, 0, ChildGraph: drawChild)];
-            // Every project file has a history whose current state is the saved graph.
-            var state = new GraphSnapshot(nodes.Select(node =>
+            static GraphNodeSnapshot Node(Guid id, string name, string kind, double x, GraphSnapshot? child = null, IReadOnlyList<NodeParameterSnapshot>? parameters = null)
             {
-                var definition = GraphNodeDefinition.All.Single(item => item.Kind.Value == node.Kind);
-                return new GraphNodeSnapshot(node.Id, definition.Kind, node.Name, node.X, node.Y, definition.PortType,
-                    definition.PortCategory, ChildGraph: node.ChildGraph, Parameters: node.Parameters);
-            }).ToArray(), [new(nodeId, drawId, modelPin, "value")]);
-            var project = new EarlierProject
-            {
-                FormatVersion = 1,
-                Nodes = nodes,
-                Connections = [new(nodeId, drawId, modelPin, "value")],
-                History = new(stateId, stateId, Guid.NewGuid(), 1, [new(stateId, null, null, "Start", "Main", false, state)])
-            };
-            File.WriteAllBytes(input, JsonSerializer.SerializeToUtf8Bytes(project));
+                var definition = GraphNodeDefinition.All.Single(item => item.Kind.Value == kind);
+                return new(id, definition.Kind, name, x, 0, definition.PortType, definition.PortCategory, ChildGraph: child, Parameters: parameters);
+            }
+            var state = new GraphSnapshot(
+            [
+                Node(nodeId, "Model", DrawJson.EngineModelKind.Value, 0, parameters:
+                [
+                    new("assetPath", "string", JsonSerializer.SerializeToElement("/Game/Old/Old.Old")),
+                    new(ResourceIdentityExport.EmbeddedParameterId, ResourceIdentityExport.EmbeddedParameterType,
+                        JsonSerializer.SerializeToElement(new EmbeddedResourceIdentities(1, [new("assetPath", resourceId)], [])))
+                ]),
+                Node(Guid.NewGuid(), "Value", "Float", 100), Node(drawId, "Draw", DirectDrawSchema.KindName, 400, drawChild)
+            ], [new(nodeId, drawId, modelPin, "value")]);
+            File.WriteAllBytes(input, SavedGraph.Bytes(state));
             var inputBefore = File.ReadAllBytes(input);
             var map = new ResourceIdentityDocument(1, [new(resourceId, "model", "Mesh")],
                 [new(target, resourceId, "model", binding)], [],

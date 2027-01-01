@@ -1,0 +1,135 @@
+{
+  "asset": "CpuButterflies",
+  "load": {
+    "problems": [],
+    "nodes": 310,
+    "connections": 339,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 1,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 1,
+      "proceduralResources": 2,
+      "sortGroups": 1
+    }
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Butterflies",
+            "count": 10,
+            "min": [
+              -0.8891,
+              0.6095,
+              -1.0551
+            ],
+            "max": [
+              2.0175,
+              1.5756,
+              0.2338
+            ],
+            "mean": [
+              0.3756,
+              1.1122,
+              -0.3862
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Butterflies",
+            "count": 10,
+            "min": [
+              -0.7958,
+              0.6926,
+              -0.9233
+            ],
+            "max": [
+              2.0518,
+              1.4844,
+              0.2217
+            ],
+            "mean": [
+              0.4776,
+              1.0903,
+              -0.3761
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Butterflies",
+            "count": 10,
+            "min": [
+              -1.1732,
+              0.7388,
+              -1.1941
+            ],
+            "max": [
+              1.7259,
+              1.5237,
+              0.62
+            ],
+            "mean": [
+              0.1405,
+              1.0712,
+              -0.2207
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Butterflies",
+            "count": 10,
+            "min": [
+              -1.5993,
+              0.6057,
+              -1.3959
+            ],
+            "max": [
+              1.3304,
+              1.5106,
+              0.4596
+            ],
+            "mean": [
+              -0.0519,
+              1.1334,
+              -0.3128
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

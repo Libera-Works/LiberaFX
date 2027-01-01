@@ -128,12 +128,12 @@ internal static partial class PointSetGpuTests
                     Check(gpuData(host, new byte[16], 0, -1, null, 0, out var size));
                     var words = new uint[size];
                     Check(gpuData(host, new byte[16], 0, -1, words, size, out _));
-                    const int count = ParticleSamples.PointSetBandColumns * ParticleSamples.PointSetBandRows;
+                    const int count = 160 * 9; // Segments 159 and 8 of its plane
                     Require(words[words[26] + 1] == count, $"The band is its grid of points: {words[words[26] + 1]} of {count}.");
                     return new Reference(words);
                 }
                 var spawn = At(.5, .5);
-                var locations = Enumerable.Range(0, ParticleSamples.PointSetBandCount).Select(seed => spawn.Sample(0, 1, -1, (uint)seed, 1)).ToArray();
+                var locations = Enumerable.Range(0, 3600).Select(seed => spawn.Sample(0, 1, -1, (uint)seed, 1)).ToArray();
                 Require(locations.Select(location => (location[1], location[2], location[3])).Distinct().Count() > locations.Length * .99, "Each particle has a place of its own.");
                 var start = locations.Select(location => spawn.Read(location, 0)).ToArray();
                 var advanced = At(1.5, 1);

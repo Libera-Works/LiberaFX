@@ -4,7 +4,7 @@
     "problems": [],
     "nodes": 64,
     "connections": 72,
-    "historyEntries": 1,
+    "historyEntries": 0,
     "gpuBirths": [
       {
         "name": "Dust",
@@ -36,10 +36,6 @@
       "gpuDiscontinuity": 1,
       "gpuEmitterTransforms": 1
     }
-  },
-  "info": {
-    "packageBytes": 25114,
-    "packageSha256": "2343451c6498e1487ce6fe5ac0733e41dea2db878d1d948a96a0eb0319f2612a"
   },
   "play": {
     "step": "1/60",

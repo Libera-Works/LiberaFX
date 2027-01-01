@@ -39,7 +39,7 @@ public static class ParticleMaterialBindings
     public static ParticleMaterialBinding ResolveCpuSource(string renderer, ParticleMaterialBinding link, IReadOnlyList<ParticleMaterialCustomSource> sources)
     {
         if (link.Attribute == "Custom")
-            throw new InvalidDataException($"'{renderer}': a material link names a custom number, not an attribute. " + RenderParticleCustomSchema.OldNumber);
+            throw new InvalidDataException($"'{renderer}': a material link names a custom number, not an attribute. " + RenderParticleCustomSchema.ByName);
         if (ParticleAttributeSchema.NameIn(link.Attribute) is not { } name) return link;
         var source = sources.FirstOrDefault(item => item.Attribute == link.Attribute) ??
             throw new InvalidDataException($"'{renderer}': a material link names the custom attribute '{name}', which its CPU particle does not have. Choose another value under Particle values → Material.");
@@ -144,7 +144,7 @@ public static class ParticleMaterialBindings
         if (indices.Any(c => c < 0 || c >= count)) throw new InvalidDataException("Particle material source component is out of range.");
         var result = indices.Select(c => start + c).ToArray();
         if (gpu && binding.Attribute == "Custom")
-            throw new InvalidDataException("A material link of a GPU renderer names an attribute of the GPU Particle: choose one. " + RenderParticleCustomSchema.OldNumber);
+            throw new InvalidDataException("A material link of a GPU renderer names an attribute of the GPU Particle: choose one. " + RenderParticleCustomSchema.ByName);
         return result;
     }
 }

@@ -352,7 +352,6 @@ internal static class UndoHistoryFileTests
             workspace.InitializeFromSnapshot(new([], []));
             for (var step = 0; step < 5; step++) workspace.CreateNode(GraphNodeKind.Float);
             var saved = Save(workspace);
-            OldFormOpensWithoutItsSteps(main, folder, saved);
             UnreadableHistoryIsSaid(main, folder, saved);
             InterruptedSaveKeepsTheOldFile(main, folder, saved);
         }
@@ -363,45 +362,6 @@ internal static class UndoHistoryFileTests
     {
         while (!task.IsCompleted) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(1); }
         return task.GetAwaiter().GetResult();
-    }
-
-    private static byte[] OldForm(byte[] saved, int entries)
-    {
-        var file = JsonNode.Parse(saved)!;
-        var list = file["history"]!["Entries"]!.AsArray();
-        while (list.Count > entries) list.RemoveAt(list[0]!["Id"]!.GetValue<string>() == file["history"]!["CurrentNodeId"]!.GetValue<string>() ? 1 : 0);
-        foreach (var entry in list) { entry!.AsObject().Remove("ArchiveId"); entry["State"] = new JsonObject { ["Nodes"] = new JsonArray(), ["Connections"] = new JsonArray() }; }
-        var earlier = JsonNode.Parse(SavedGraph.EarlierBytes(Load(saved).Graph))!;
-        earlier["History"] = file["history"]!.DeepClone();
-        return Encoding.UTF8.GetBytes(earlier.ToJsonString());
-    }
-
-    private static void OldFormOpensWithoutItsSteps(MainViewModel main, string folder, byte[] saved)
-    {
-        var path = Path.Combine(folder, "old.lfxproj");
-        var old = OldForm(saved, 6);
-        File.WriteAllBytes(path, old);
-        bool Untouched() => File.ReadAllBytes(path).AsSpan().SequenceEqual(old);
-        var note = LocalizationService.Shared.Get("Messages.ProjectHistoryOldForm", "old.lfxproj");
-        Require(!note.StartsWith("Messages."), "The message has a text.");
-
-        var answer = JsonNode.Parse(Wait(ProjectFileMcpTools.Open(main, path)))!;
-        var document = main.ActiveDocument!;
-        Require(document.FileName == "old.lfxproj" && document.Workspace.CreateSnapshot().Nodes.Count == 5 && !document.Workspace.History.CanUndo,
-            "The graph opens, without its steps.");
-        Require(answer["historyNote"]!.GetValue<string>() == note && answer["isDirty"]!.GetValue<bool>() &&
-                main.Log.Entries.Any(entry => entry.Message.Contains(note)), "The status line, the log and the MCP answer say so.");
-        for (var turn = 0; turn < 20; turn++) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(5); }
-        Require(Untouched(), "Opening changed the file.");
-        Wait(ProjectFileMcpTools.Save(main, Path.Combine(folder, "copy.lfxproj")));
-        Require(Untouched() && Load(File.ReadAllBytes(Path.Combine(folder, "copy.lfxproj"))) is { HistoryInOldForm: false, Graph.Nodes.Count: 5 }, "Another path is free.");
-
-        document = Wait(main.OpenLocalProjectAsync(path));
-        document.Workspace.CreateNode(GraphNodeKind.Float);
-        answer = JsonNode.Parse(Wait(ProjectFileMcpTools.Save(main, path, overwrite: true)))!;
-        Require(answer["historyNote"] is null && Load(File.ReadAllBytes(path)) is { HistoryInOldForm: false, LostHistoryEntries: 0, Graph.Nodes.Count: 6 }, "An edit is saved.");
-        Require(File.ReadAllBytes(Path.Combine(folder, "old.v1.lfxproj~")).AsSpan().SequenceEqual(old), "The file with the old steps is not beside the new one.");
-        Require(Load(OldForm(saved, 1)) is { HistoryInOldForm: false, LostHistoryEntries: 0, History.Entries.Count: 1, Graph.Nodes.Count: 5 }, "A file with one state has nothing to leave out.");
     }
 
     private static void UnreadableHistoryIsSaid(MainViewModel main, string folder, byte[] saved)

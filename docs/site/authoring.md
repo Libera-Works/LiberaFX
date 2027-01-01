@@ -132,20 +132,13 @@ it is the identity matrix.
 
 ## Open a project from an earlier version
 
-Projects and modules are saved in [a form that you can read](#the-project-file). A file of an earlier version is converted when you open it.
+Until the first release, files can change from one preview to the next. **Projects and modules of 2026.12.613 and earlier do not open**, and a
+message [says so](troubleshooting.md#earlier-previews). Keep the version that you work with until an effect is finished.
 
-- **The file on disk stays as it was until you save.** The title of the project shows that it has a change to save.
-- **The first save keeps the original beside the new file**, as `<name>.v1.lfxproj~` (a module: `.v1.lfxgroup~`). It is never written over.
-  To go back, rename it. If your projects are in version control, add `*.lfxproj~` and `*.lfxgroup~` to its ignore file.
-- **An earlier version of LIBERA FX cannot open the new file.** Move everyone who works on the same effects at the same time. To convert a whole folder at once, use
-  [`upgrade`](batch-conversion.md#upgrade).
 - **Nodes that no longer exist** open as [unknown nodes](troubleshooting.md#a-node-shows-unknown-node). They keep their settings, their
   wires and everything inside, also when you save. You cannot export the effect until you replace or delete them. The
   [release notes](release-notes.md) of each version say what to use instead.
-- **Values that nothing reads any more** are taken out, and a list of them opens with the project. The effect plays as before.
-- **Undo steps from 2026.12.583 and earlier are left out**, and a message says so. The original beside the new file still has them for the old version.
-
-A project from a newer version does not open. The message says so.
+- **A project from a newer version** does not open. The message says so.
 
 ## The project file and version control {#the-project-file}
 

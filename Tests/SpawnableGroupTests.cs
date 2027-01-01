@@ -51,7 +51,7 @@ internal static class SpawnableGroupTests
         var color = workspace.CreateNode(new GraphNodeKind("SpawnInputColor"), 2, 2);
         var capturedTime = workspace.CreateNode(new GraphNodeKind("SpawnInputFloat"), 3, 2);
         var time = workspace.CreateNode(GraphNodeKind.Time, 3, 4);
-        var gpu = workspace.CreateNode(new GraphNodeKind("GpuParticle"), 5, 6);
+        var gpu = SavedGraph.GpuCard(workspace, 5, 6);
         var snapshot = workspace.CreateSnapshot();
         var encoded = JsonSerializer.Serialize(snapshot);
         var loaded = JsonSerializer.Deserialize<GraphSnapshot>(encoded)!;

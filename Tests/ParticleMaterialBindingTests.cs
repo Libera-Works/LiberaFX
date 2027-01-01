@@ -284,7 +284,7 @@ internal static class ParticleMaterialBindingTests
             } };
             var scalar = ProceduralResourceSchema.CreatePixel(38, 0) with { ParameterName = "Brightness" };
             var gpuMaterial = ProceduralPixelGraph.WithRecipe(Node("ProceduralMaterial"), new() { Operations = [scalar], OutputRegister = 1 });
-            var gpuNode = WithGpuLinks(gpu with { ChildGraph = null, Parameters = [Param("burstCount", "float", 1d), new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(gpuState, GpuParticleEditorService.Json))] },
+            var gpuNode = WithGpuLinks(gpu with { ChildGraph = Bursting(gpu.Id, 1), Parameters = [new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(gpuState, GpuParticleEditorService.Json))] },
                 [new(scalar.Id, ParticleMaterialBindings.GpuAttribute(new("Custom2", LiberaFx.Converter.Gpu.GpuType.Float)), 0, "X")], flow.Id);
             var compiled = GpuParticleEditorService.Compile(gpuState);
             File.WriteAllText(Path.Combine(output, "GpuRendererLinked.node.txt"), gpuNode.Id.ToString("D"));
@@ -294,10 +294,14 @@ internal static class ParticleMaterialBindingTests
             File.WriteAllBytes(Path.Combine(output, "GpuRendererLinked.lfxp"), SpawnableGroupPackageBinary.Serialize(
                 SpawnableGroupPackage.Compile(new GraphSnapshot([GpuRenderGraph.RendererPin(gpuNode).Node, gpuMaterial, start, sequence, delay],
                     [new(gpuMaterial.Id, gpuNode.Id, GpuRenderGraph.RendererPin(gpuNode).Pin, "value"), new(start.Id, sequence.Id, "signal", "then"),
-                        new(sequence.Id, gpuNode.Id, "burstTrigger", "then_0"), new(sequence.Id, delay.Id, "signal", "then_1")])
+                        new(sequence.Id, gpuNode.Id, BurstPin(gpuNode.Id), "then_0"), new(sequence.Id, delay.Id, "signal", "then_1")])
                     { AutoDestroyWhenIdle = false })));
         }
     }
+
+    // An Emission stage that gives this many particles for each Signal at its Burst pin.
+    private static GraphSnapshot Bursting(Guid particle, int count) => new([ParticleEmission.Create(particle, 0, 0, count, externalBurst: true)], []);
+    private static string BurstPin(Guid particle) => ParticleEmission.PortId(ParticleEmission.DerivedId(particle, "burstSignal"));
 
     private static void VerifyDynamicGpu(bool typed = false)
     {
@@ -346,12 +350,13 @@ internal static class ParticleMaterialBindingTests
         }).ToArray();
         var flow = state.Program.Flow.Single(f => f.Kind == LiberaFx.Converter.Gpu.FlowKind.RenderSprite);
         var material = ProceduralPixelGraph.WithRecipe(Node("ProceduralMaterial"), recipe);
-        var gpu = WithGpuLinks(Node("GpuParticle", Param("burstCount", "float", 2d), new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))),
+        var particle = Node("GpuParticle", new NodeParameterSnapshot(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)));
+        var gpu = WithGpuLinks(particle with { ChildGraph = Bursting(particle.Id, 2) },
             links, flow.Id);
         var start = Node("OnStart"); var sequence = Node("Sequence"); var delay = Node("Delay", Param("seconds", "float", 5d));
         var graph = new GraphSnapshot([material, GpuRenderGraph.RendererPin(gpu).Node, start, sequence, delay],
             [new(material.Id, gpu.Id, GpuRenderGraph.RendererPin(gpu).Pin, "value"), new(start.Id, sequence.Id, "signal", "then"),
-                new(sequence.Id, gpu.Id, "burstTrigger", "then_0"), new(sequence.Id, delay.Id, "signal", "then_1")]) { AutoDestroyWhenIdle = false };
+                new(sequence.Id, gpu.Id, BurstPin(gpu.Id), "then_0"), new(sequence.Id, delay.Id, "signal", "then_1")]) { AutoDestroyWhenIdle = false };
         var package = SpawnableGroupPackage.Compile(graph);
         if (!typed) VerifyGpuUi(graph, gpu.Id, flow.Id, recipe.Operations[19].Id, links[19]);
         using var render = JsonDocument.Parse(package.RootRenderConfiguration);

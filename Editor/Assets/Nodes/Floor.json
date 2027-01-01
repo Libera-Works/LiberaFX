@@ -18,7 +18,6 @@
     {
       "id": "a",
       "call": "value",
-      "formerCalls": ["src"],
       "name": "Value",
       "portType": "Float",
       "category": "Parameter"

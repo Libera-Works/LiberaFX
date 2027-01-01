@@ -41,24 +41,11 @@ internal static class NodePackHandlerSampleTests
         try
         {
             Use(Path.Combine(sample, "nodes"), sample);
-            Require(GraphSnapshot.SameModule(NodePackSampleTests.Load(SampleRegeneration.Bytes(Create())), NodePackSampleTests.Load(File.ReadAllBytes(Path.Combine(source, Effect)))),
-                "The sample's effect is as its generator makes it");
             Values();
         }
         finally { ProjectNodePacks.Use([], null); }
         Pages(repository, source);
         Console.WriteLine("The sample of a node made by C# code: built, not run before it is allowed, converted on the command line and in the editor, and shown by the page.");
-    }
-
-    /// <summary>Saves the effect of the sample again from code.</summary>
-    public static void Write(string sample)
-    {
-        var root = Path.Combine(AppDataDirectory.Root, "node-pack-handler-sample", Guid.NewGuid().ToString("N")[..8]);
-        var folder = NodePackSampleTests.Copy(Build(GodotPackagePreviewTests.FindRepositoryRoot(), root), Path.Combine(root, "nodes", "code"));
-        Use(Path.GetDirectoryName(folder)!, Path.Combine(sample, "..", "NodePack.Studio"));
-        Directory.CreateDirectory(Path.Combine(sample, "effects")); // not beside the .csproj: dotnet build takes every file named *proj there for a project
-        File.WriteAllBytes(Path.Combine(sample, Effect), SampleRegeneration.Bytes(Create()));
-        ProjectNodePacks.Use([], null);
     }
 
     // Step 1, in the page's words, in a copy of the two projects it needs: nothing is written into the repository, where other builds may run.
@@ -196,11 +183,6 @@ internal static class NodePackHandlerSampleTests
         PackNodes.Load(written, out var unmade);
         Require(unmade.Count == 0, string.Join(Environment.NewLine, unmade));
     }
-
-    /// <summary>16 GPU particles in a row; each one's height is Ripple over its age and place.</summary>
-    // One period of the waves, close enough together to be seen as a line.
-    private static GraphSnapshot Create() => new([NodePackSampleTests.Row("Ripple (GPU)", 200, "particleId * 0.032 - 3.2, 0, 0", "0.08",
-        "@Position = float3(@Position.x, sin(@Age * 2 + @Position.x) * 0.3, 0);", (GpuOp.Sin, Id + "/Ripple"))], []) { AutoDestroyWhenIdle = false };
 
     private static void WaitFor(Func<bool> ready)
     {

@@ -4,7 +4,7 @@
     "problems": [],
     "nodes": 89,
     "connections": 89,
-    "historyEntries": 1,
+    "historyEntries": 0,
     "gpuBirths": [
       {
         "name": "Drops",
@@ -38,10 +38,6 @@
       "proceduralResources": 2,
       "sortGroups": 1
     }
-  },
-  "info": {
-    "packageBytes": 20187,
-    "packageSha256": "2df9fc6e09aa389a053c8f729a104bbc4878f86dc5cbe30efb498aa25c73c99d"
   },
   "play": {
     "step": "1/60",

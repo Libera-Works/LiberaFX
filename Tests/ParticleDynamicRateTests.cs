@@ -21,8 +21,8 @@ internal static class ParticleDynamicRateTests
     {
         VerifyCpuPackage();
         VerifyGpuPackage();
-        VerifyHistory("CpuParticle", "rate");
-        VerifyHistory("GpuParticle", "spawnRate");
+        VerifyHistory(RunsOnSetting.Cpu, "rate");
+        VerifyHistory(RunsOnSetting.Gpu, "spawnRate");
     }
 
     private static void VerifyCpuPackage()
@@ -50,7 +50,7 @@ internal static class ParticleDynamicRateTests
     private static void VerifyGpuPackage()
     {
         var source = Float();
-        var graph = ParticleSamples.Create("GpuCurl100k");
+        var graph = LiberaFx.Converter.Cpu.RunsOnLowering.Lower(ParticleSamples.Create("GpuCurl100k"));
         var gpu = graph.Nodes.Single(n => n.KindDomain == "GpuParticle");
         var connected = Connect(graph, source, gpu, "spawnRate");
         var render = RenderProgramBindings.CreateSceneForPackage(connected, 0);
@@ -73,12 +73,14 @@ internal static class ParticleDynamicRateTests
             SpawnablePackageBinaryTests.SameGpu(restored.RootGpuContainers, restored.RootGpuPrograms, draft.RootGpuContainers, programs), "GPU rate package did not round-trip.");
     }
 
-    private static void VerifyHistory(string nodeKind, string pin)
+    private static void VerifyHistory(int runsOn, string pin)
     {
         var history = new UndoRedoManager();
         var graph = new GraphWorkspaceViewModel(history);
         var source = graph.CreateNode(GraphNodeKind.Float);
-        var target = graph.CreateNode(new GraphNodeKind(nodeKind));
+        var target = graph.CreateNode(new GraphNodeKind("CpuParticle"));
+        graph.SetParameter(target, RunsOnSetting.ParameterId, JsonSerializer.SerializeToElement(runsOn));
+        target = graph.GetNode(target.Id);
         graph.EnterGraph(target);
         graph.EnterGraph(graph.Nodes.Single(n => ParticleEmission.IsStage(n.Definition.Kind)));
         var emissionInput = graph.CreateNode(new GraphNodeKind("GroupInputFloat")).Id;

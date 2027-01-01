@@ -162,7 +162,6 @@
         { "run": ["{python}", "Tools/Test-UnityGroups.py"] },
         { "run": ["{python}", "Tools/Test-EngineTests.py"] },
         { "run": ["{python}", "Tools/Test-CompareEngineCaptures.py"] },
-        { "run": ["{python}", "Tools/Test-ConvertGpuOperatorNames.py"] },
         { "run": ["{python}", "Tools/Test-GpuOperators.py"] },
         { "run": ["{python}", "Tools/Test-UnityLibraryTemplate.py"] },
         { "run": ["{python}", "Tools/Test-UnrealAssetVersions.py"] },
@@ -731,8 +730,8 @@
       "suites": ["unreal", "docs-links"]
     },
     {
-      "name": "GPU operator name conversion tool (#294)",
-      "globs": ["Tools/Convert-GpuOperatorNames.py", "Tools/liberatools/gpu_operators.py"],
+      "name": "GPU operator tables (#294)",
+      "globs": ["Tools/liberatools/gpu_operators.py"],
       "suites": ["docs-links"]
     },
     {

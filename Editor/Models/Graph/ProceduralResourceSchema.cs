@@ -468,7 +468,6 @@ public static class ProceduralResourceSchema
         GraphSnapshot? child)
     {
         var kind = Name(definition.Kind) ?? throw new InvalidDataException("Not a procedural producer.");
-        ProceduralGraph.RejectRecipe(definition.Name, parameters);
         var recipe = child is null ? Default(kind)
             : ProceduralGraph.IsModel(definition.Kind) ? ProceduralGeometryGraph.ToRecipe(child)
             : ProceduralPixelGraph.ToRecipe(definition.Kind, child, parameters);

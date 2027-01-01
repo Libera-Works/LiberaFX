@@ -1,0 +1,72 @@
+{
+  "asset": "GpuFluidVelocity",
+  "load": {
+    "problems": [],
+    "nodes": 55,
+    "connections": 55,
+    "historyEntries": 1,
+    "gpuBirths": [
+      {
+        "name": "Particles following fluid",
+        "rates": [
+          400
+        ],
+        "bursts": [
+          0
+        ],
+        "capacity": 2048,
+        "seed": 1,
+        "seedFrom": 0,
+        "spreadBirths": 1,
+        "whenLifeEnds": 0,
+        "ageStopsAt": 1
+      }
+    ]
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 0,
+    "gpuContainers": 2,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "gpuBirthSpread": 1,
+      "gpuBurstTriggers": 1,
+      "gpuDrawTransforms": 1,
+      "gpuEmitterTransforms": 1,
+      "ownerDrawRows": 1,
+      "proceduralResources": 2,
+      "sortGroups": 1
+    }
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      }
+    ]
+  }
+}

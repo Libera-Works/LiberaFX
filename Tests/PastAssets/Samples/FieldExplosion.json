@@ -1,0 +1,120 @@
+{
+  "asset": "FieldExplosion",
+  "load": {
+    "problems": [],
+    "nodes": 48,
+    "connections": 46,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 1,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 1,
+      "proceduralResources": 1,
+      "sortGroups": 1
+    }
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Embers",
+            "count": 900,
+            "min": [
+              -1.0093,
+              -1.0016,
+              -1.0535
+            ],
+            "max": [
+              1.0038,
+              1.0372,
+              1.0246
+            ],
+            "mean": [
+              -0.0085,
+              0.0194,
+              -0.0042
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Embers",
+            "count": 900,
+            "min": [
+              -5.3637,
+              -5.3132,
+              -5.0319
+            ],
+            "max": [
+              5.3386,
+              5.1356,
+              5.2326
+            ],
+            "mean": [
+              -0.0617,
+              0.0088,
+              -0.0548
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Embers",
+            "count": 900,
+            "min": [
+              -10.2247,
+              -10.6895,
+              -10.2137
+            ],
+            "max": [
+              10.3437,
+              10.3112,
+              9.864
+            ],
+            "mean": [
+              -0.0897,
+              0.0438,
+              -0.1487
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": true,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Embers",
+            "count": 0
+          }
+        ]
+      }
+    ]
+  }
+}

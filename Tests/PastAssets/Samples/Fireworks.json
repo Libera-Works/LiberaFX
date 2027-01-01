@@ -1,0 +1,250 @@
+{
+  "asset": "Fireworks",
+  "load": {
+    "problems": [],
+    "nodes": 378,
+    "connections": 387,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 2,
+    "cpuSystems": 3,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 3,
+      "proceduralResources": 3,
+      "sortGroups": 2
+    }
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [
+          {
+            "container": "Launch",
+            "count": 1
+          }
+        ],
+        "particles": [
+          {
+            "scope": "Launch#0",
+            "system": "Rocket",
+            "count": 1,
+            "min": [
+              0,
+              6.2124,
+              0
+            ],
+            "max": [
+              0,
+              6.2124,
+              0
+            ],
+            "mean": [
+              0,
+              6.2124,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [
+          {
+            "container": "Launch",
+            "count": 2
+          }
+        ],
+        "particles": [
+          {
+            "scope": "Launch#0",
+            "system": "Rocket",
+            "count": 1,
+            "min": [
+              0,
+              9.1262,
+              0
+            ],
+            "max": [
+              0,
+              9.1262,
+              0
+            ],
+            "mean": [
+              0,
+              9.1262,
+              0
+            ]
+          },
+          {
+            "scope": "Launch#1",
+            "system": "Rocket",
+            "count": 1,
+            "min": [
+              0,
+              4.1233,
+              0
+            ],
+            "max": [
+              0,
+              4.1233,
+              0
+            ],
+            "mean": [
+              0,
+              4.1233,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [
+          {
+            "container": "Burst",
+            "count": 2
+          }
+        ],
+        "particles": [
+          {
+            "scope": "Burst#0",
+            "system": "Flash",
+            "count": 0
+          },
+          {
+            "scope": "Burst#0",
+            "system": "Stars",
+            "count": 130,
+            "min": [
+              -5.1353,
+              3.8468,
+              -4.9831
+            ],
+            "max": [
+              5.0136,
+              14.3984,
+              5.3647
+            ],
+            "mean": [
+              0.0082,
+              9.2629,
+              0.0125
+            ]
+          },
+          {
+            "scope": "Burst#1",
+            "system": "Flash",
+            "count": 1,
+            "min": [
+              0,
+              9.5,
+              0
+            ],
+            "max": [
+              0,
+              9.5,
+              0
+            ],
+            "mean": [
+              0,
+              9.5,
+              0
+            ]
+          },
+          {
+            "scope": "Burst#1",
+            "system": "Stars",
+            "count": 130,
+            "min": [
+              -2.739,
+              6.955,
+              -2.594
+            ],
+            "max": [
+              2.5669,
+              12.0161,
+              2.4788
+            ],
+            "mean": [
+              -0.0074,
+              9.5128,
+              -0.0138
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [
+          {
+            "container": "Burst",
+            "count": 2
+          }
+        ],
+        "particles": [
+          {
+            "scope": "Burst#0",
+            "system": "Flash",
+            "count": 0
+          },
+          {
+            "scope": "Burst#0",
+            "system": "Stars",
+            "count": 23,
+            "min": [
+              -5.1513,
+              4.4876,
+              -4.1948
+            ],
+            "max": [
+              3.7638,
+              14.0323,
+              4.9232
+            ],
+            "mean": [
+              -0.8365,
+              9.4016,
+              0.7803
+            ]
+          },
+          {
+            "scope": "Burst#1",
+            "system": "Flash",
+            "count": 0
+          },
+          {
+            "scope": "Burst#1",
+            "system": "Stars",
+            "count": 130,
+            "min": [
+              -5.326,
+              4.2049,
+              -5.0441
+            ],
+            "max": [
+              4.9913,
+              14.0464,
+              4.82
+            ],
+            "mean": [
+              -0.0143,
+              9.1786,
+              -0.0269
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -273,7 +273,7 @@ internal static partial class CameraWeatherTests
 
     private static GraphSnapshot GpuJumpGraph()
     {
-        var sample = ParticleEmission.Migrate(ParticleSamples.Create("GpuCurlTurbulence"));
+        var sample = LiberaFx.Converter.Cpu.RunsOnLowering.Lower(ParticleSamples.Create("GpuCurlTurbulence"));
         var gpu = sample.Nodes.First(node => node.Kind.Value == "GpuParticle");
         var stage = ParticleEmission.Create(Guid.NewGuid(), 100, 0, 50, externalBurst: true);
         var signal = stage.ChildGraph!.Nodes.Single(node => node.Kind.Value == "GroupInputSignal");

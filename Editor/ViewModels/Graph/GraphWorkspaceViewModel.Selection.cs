@@ -221,7 +221,7 @@ public sealed partial class GraphWorkspaceViewModel
     {
         // Node creation migrates particle containers (Emission stage); migrate the source the same way so
         // the copies and the originals have the same children and ports.
-        snapshot = PrepareEffectPaste(ParticleEmission.Migrate(snapshot));
+        snapshot = PrepareEffectPaste(ParticleEmission.Complete(snapshot));
         if (IsAttributeLayer) snapshot = ShapeCards.WithFreeNames(snapshot, PointSetNames());
         var owner = CurrentOwnerKind();
         ValidateSnapshot(snapshot, new HashSet<Guid>(), _graphPath.Count,

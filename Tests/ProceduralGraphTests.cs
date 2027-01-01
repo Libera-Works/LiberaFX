@@ -196,12 +196,6 @@ internal static class ProceduralGraphTests
         var reroute = Node("Reroute");
         Rejected(() => ProceduralResourceSchema.ReadEffective(With(child with { Nodes = [.. child.Nodes, reroute],
             Connections = [child.Connections[0], new(reroute.Id, result.Id, "color", "value")] })), "cannot be used", "A node the compiler cannot read yet");
-        Rejected(() => ProceduralResourceSchema.ReadEffective(node with { Parameters =
-            [new(ProceduralGraph.StateParameter, "string", JsonSerializer.SerializeToElement("{}"))] }), "make it again as a new node", "A saved stage list");
-        // #357: the noises from before the Noise card, saved by name or by id.
-        foreach (var old in new[] { "ImageFractal", "89e9b18d-9ea2-48c0-bb26-a8910000000f" })
-            Rejected(() => ProceduralResourceSchema.ReadEffective(With(child with { Nodes = [first with { Kind = new(old) }, second, result] })),
-                "Put a Noise or Curl Noise in its place", "An old noise");
         // #343: opaque and masked. The cutoff is saved for a masked material, or when it is not the default.
         foreach (var (blend, cutoff, saved, number) in new[] { ("alpha", .5f, false, 0u), ("opaque", .5f, false, 2u), ("opaque", .25f, true, 2u), ("masked", .25f, true, 3u) })
         {
@@ -216,14 +210,6 @@ internal static class ProceduralGraphTests
         }
         Rejected(() => ProceduralResourceSchema.ReadEffective(ProceduralPixelGraph.WithRecipe(Node("ProceduralMaterial"), new ProceduralRecipe
             { Operations = [ProceduralResourceSchema.CreatePixel(1, 0)], OutputRegister = 1, Blend = "masked", Cutoff = 1.5f })), "supported limits", "A cutoff above 1");
-        // #342: the blending saved on a renderer card.
-        foreach (var (kind, id, value) in new (string, string, object)[] { ("CpuParticleSpriteDraw", "blendMode", "Alpha"),
-            ("GpuParticleRibbonRenderer", "additive", false) })
-        {
-            var card = Node(kind);
-            card = card with { Parameters = [.. card.Parameters ?? [], new(id, "string", JsonSerializer.SerializeToElement(value))] };
-            Rejected(() => ProceduralGraph.Complete(new([card], [])), "choose the blending in its material", "A card with a saved blending");
-        }
     }
 
     // Never edited, so saved without a graph: the document opens with the default one and compiles to the same program.

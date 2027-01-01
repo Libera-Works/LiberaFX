@@ -12,7 +12,7 @@ using LiberaFx.Services.Gpu;
 
 namespace LiberaFx.Services.Project;
 
-/// <summary>Reads a project: JSON with the code of the effect as text (#395, docs/design/effect-ir.md). A file of an earlier form is converted in memory.</summary>
+/// <summary>Reads a project: JSON with the code of the effect as text (#395, docs/design/effect-ir.md). The steps of an upgrade (#564) run in memory.</summary>
 public static class ProjectDocumentReader
 {
     public const int CurrentFormatVersion = FormatVersions.Project;
@@ -26,47 +26,31 @@ public static class ProjectDocumentReader
     {
         ArgumentNullException.ThrowIfNull(stream);
         var bytes = await FileConversion.ReadAllAsync(stream);
-        GraphSnapshot graph;
-        UndoRedoHistorySnapshot? saved;
+        var file = EffectFile.Read(bytes.Span);
+        if (file.Module is not null) throw new InvalidDataException("This is a module of a library, not a project.");
+        var read = EffectReader.ReadToOpen(file);
+        var graph = read.Graph;
+        var conversion = new ConvertedFile(bytes, CurrentFormatVersion, new(false, []));
+        if (GraphSteps.Run(graph) is { } steps) (graph, conversion) = (steps.Graph, conversion with { Result = steps.Result });
+        GpuParticleCards.Refuse(graph);
+        var history = withHistory ? History(file) : null;
         ProjectDependencies? dependencies;
-        ConvertedFile conversion;
-        IReadOnlyList<EffectProblem> problems = [];
-        var isText = EffectFile.Is(bytes.Span);
-        if (isText)
-        {
-            var file = EffectFile.Read(bytes.Span);
-            if (file.Module is not null) throw new InvalidDataException("This is a module of a library, not a project.");
-            var read = EffectReader.ReadToOpen(file);
-            (graph, problems) = (read.Graph, read.Problems);
-            conversion = new(bytes, CurrentFormatVersion, new(false, []));
-            if (EarlierForm.Steps(graph) is { } steps) (graph, conversion) = (steps.Graph, conversion with { Result = steps.Result });
-            saved = withHistory ? History(file) : null;
-            try { dependencies = file.Dependencies.Deserialize<ProjectDependencies>(Options); }
-            catch (JsonException error) { throw new InvalidDataException("The dependencies of the project cannot be read: " + error.Message, error); }
-        }
-        else
-        {
-            (graph, var document, conversion) = EarlierForm.Project(bytes);
-            saved = withHistory ? document.History : null;
-            dependencies = document.Dependencies;
-        }
+        try { dependencies = file.Dependencies.Deserialize<ProjectDependencies>(Options); }
+        catch (JsonException error) { throw new InvalidDataException("The dependencies of the project cannot be read: " + error.Message, error); }
         var normal = Normalize(graph);
         // A graph from text was checked when it was read; only what the conversion or the normal form changed is new.
-        ValidateGraph(normal, !isText || !ReferenceEquals(normal.Nodes, graph.Nodes) || !ReferenceEquals(normal.Connections, graph.Connections));
+        ValidateGraph(normal, !ReferenceEquals(normal.Nodes, graph.Nodes) || !ReferenceEquals(normal.Connections, graph.Connections));
         graph = normal;
 
-        // Undo steps in the form before the compressed one are not read. A single state is the graph itself, so nothing is left out then.
-        var oldSteps = saved is { Entries.Count: > 1 } && saved.Entries.Any(entry => entry.HadStateAsText);
-        var history = oldSteps ? null : saved;
         // Held here, so that each block is decoded once for all that follows.
         var states = history?.Archives.Select(block => block.States).ToArray() ?? [];
         // #117: nodes whose definition is missing are in the undo steps too.
         if (states.Length > 0) UnknownNodes.Register([], [], states.SelectMany(block => block));
-        var project = new LoadedLiberaFxProject(graph, null) { Conversion = conversion, Dependencies = dependencies, Problems = problems };
-        if (history is null) return project with { HistoryInOldForm = oldSteps, LostHistoryEntries = oldSteps ? saved!.Entries.Count : 0 };
-        int lost;
+        var project = new LoadedLiberaFxProject(graph, null) { Conversion = conversion, Dependencies = dependencies, Problems = read.Problems };
+        if (history is null) return project;
+        var (entries, lost) = (history.Entries.Count, 0);
         try { history = history.Open(graph, out lost); }
-        catch (InvalidDataException) { (history, lost) = (null, Math.Max(1, saved!.Entries.Count)); } // the graph opens in any case
+        catch (InvalidDataException) { (history, lost) = (null, Math.Max(1, entries)); } // the graph opens in any case
         GC.KeepAlive(states);
         return project with { History = history, LostHistoryEntries = lost };
     }
@@ -94,7 +78,7 @@ public static class ProjectDocumentReader
         FixedStepSettings.Validate(graph.FixedStepRate, graph.FixedStepMaxSteps);
         PreviewTimeRange.Validate(graph.PreviewRange);
         PreviewMotion.Validate(graph.PreviewMotion);
-        return ParticleEmission.Migrate(graph);
+        return ParticleEmission.Complete(graph);
     }
 
     private static void ValidateGraph(GraphSnapshot snapshot, bool nodes)

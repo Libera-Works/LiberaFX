@@ -30,7 +30,6 @@ internal static class NodePackTests
         Pack("sin(time)");
         var settings = Path.Combine(root, "packs.lfxsettings");
         ProjectSettingsFile.Save(settings, ProjectSettings.Empty with { Owner = "studio" });
-        using var kernels = new LiberaFx.Tests.EarlierFiles();
         var model = new MainViewModel();
         Window? window = null;
         try
@@ -42,13 +41,8 @@ internal static class NodePackTests
 
             // An effect with the operator in its GPU Particle, open in the GPU graph.
             GraphWorkspaceViewModel Workspace() => new(new UndoRedoManager(), model.GroupAssets, model.NodeDefinitions);
-            var source = Workspace();
             var workspace = Workspace();
-            using var saved = new MemoryStream();
-            source.InitializeFromSnapshot(UnknownNodeTests.WithMissingGpuOperator(out var particle));
-            new ProjectFileService().SaveAsync(saved, source).GetAwaiter().GetResult();
-            var plain = UnknownNodeTests.WithPlainPulse(System.Text.Encoding.UTF8.GetString(saved.ToArray()));
-            workspace.InitializeFromSnapshot(ProjectDocumentReader.LoadAsync(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(plain))).GetAwaiter().GetResult().Graph);
+            workspace.InitializeFromSnapshot(UnknownNodeTests.WithMissingGpuOperator(out var particle, plain: true));
             var view = new GpuWorkspaceView();
             window = new Window { Content = view, Width = 1200, Height = 800, ShowActivated = false };
             view.Open(workspace, particle);

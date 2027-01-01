@@ -63,7 +63,7 @@ internal static class RootDelayTests
             if (IdleEndHints.GoesOn(graph).Count != 0 || IdleEndHints.Of(graph).Any()) wrong.Add($"{name}: the editor says that it goes on");
             if (EffectLengthMeasurement.Measure(graph, library) is var length && (length.Kind != EffectLengthKind.Ends && wait is not null ||
                 length.Kind == EffectLengthKind.Ends && Math.Abs(length.Seconds * 60 - steps) > 3.5)) wrong.Add($"{name}: the preview measures {length}");
-            if (wait is { } && graph.Nodes.Any(node => CpuParticleSchema.IsContainer(node.Kind)) && Born(graph) is var born && born != Math.Max(1, (int)Math.Ceiling(wait.Value * 60 - 1e-6)))
+            if (wait is { } && graph.Nodes.Any(node => CpuParticleSchema.IsContainer(node.Kind) && !RunsOnSetting.IsOnGpu(node)) && Born(graph) is var born && born != Math.Max(1, (int)Math.Ceiling(wait.Value * 60 - 1e-6)))
                 wrong.Add($"{name}: born in step {born}, the burst comes at {wait * 60:0.#}"); // #562: in the step that ends with the Delay; the first has no time
         }
 
@@ -199,9 +199,10 @@ internal static class RootDelayTests
         if (GpuRootLifetime.WorkedOut != before) wrong.Add($"ten edits beside a GPU program worked it out {GpuRootLifetime.WorkedOut - before} times");
 
         // A wire that ends nowhere, as it is while the graph is edited: the strict form refuses it.
-        var broken = graph with
+        var lowered = LiberaFx.Converter.Cpu.RunsOnLowering.Lower(graph);
+        var broken = lowered with
         {
-            Nodes = [.. graph.Nodes.Select(node =>
+            Nodes = [.. lowered.Nodes.Select(node =>
             {
                 if (!GpuParticleEditorService.IsGpu(node.Kind)) return node;
                 var state = GpuParticleEditorService.ReadState(node);
@@ -225,12 +226,8 @@ internal static class RootDelayTests
 
     private static GraphSnapshot Fed(bool gpu, Func<GraphNodeSnapshot, GraphNodeSnapshot, GraphSnapshot> build)
     {
-        var system = gpu ? FinishFixtures.Gpu(GpuLife, rate: 0, finish: false) : WaitForSignalTests.System(0, true);
-        if (gpu)
-        {
-            var stage = ParticleEmission.Stage(system.ChildGraph)!;
-            system = system with { ChildGraph = system.ChildGraph! with { Nodes = [.. system.ChildGraph.Nodes.Where(node => node.Id != stage.Id), ParticleEmission.Create(system.Id, 0, 0, 3, true)] } };
-        }
+        var system = WaitForSignalTests.System(0, true, seconds: gpu ? GpuLife : CpuLife);
+        if (gpu) system = system with { Parameters = [.. system.Parameters ?? [], FinishFixtures.Parameter(RunsOnSetting.ParameterId, RunsOnSetting.ParameterType, RunsOnSetting.Gpu)] };
         return (build(FinishFixtures.Node("OnStart"), system) with { AutoDestroyWhenIdle = true }).Alike();
     }
 

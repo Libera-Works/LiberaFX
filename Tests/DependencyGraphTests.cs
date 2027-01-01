@@ -373,16 +373,7 @@ internal static class DependencyGraphTests
     private static string Write(string folder, string name, GraphSnapshot graph)
     {
         var path = Path.Combine(folder, name);
-        var stateId = Guid.NewGuid();
-        var document = new EarlierProject
-        {
-            Nodes = graph.Nodes.Select(node => new EarlierNode(node.Id, node.Name, node.Kind.ToString(), node.X, node.Y,
-                node.Curve, node.ChildGraph, node.Parameters, node.GroupAsset, node.IsPolymorphic, node.GroupOverrides)).ToList(),
-            Connections = [],
-            AssetId = graph.AssetId,
-            History = new(stateId, stateId, Guid.NewGuid(), 1, [new(stateId, null, null, name, "Main", false, graph)])
-        };
-        File.WriteAllText(path, JsonSerializer.Serialize(document, Options));
+        File.WriteAllBytes(path, SavedGraph.Bytes(graph with { Connections = [] }));
         return path;
     }
 

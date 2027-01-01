@@ -224,7 +224,6 @@
   "Messages.MathPrecisionSaved": "{0} の計算の精度を保存しました。",
   "Messages.ProjectHistorySaved": "{0} の履歴の保存設定を保存しました。",
   "Messages.ProjectHistoryUnreadable": "{0}：Undo履歴を読めませんでした。エフェクト本体は無事です。Undoはここから新しく始まります。",
-  "Messages.ProjectHistoryOldForm": "{0}：このファイルのUndo履歴は以前の版の形なので除きました。エフェクト本体は無事です。保存すると、元のファイルが新しいファイルの隣に残り、履歴はその中にあります。",
   "Messages.ProjectHistoryDamaged": "{0}：Undo履歴の {1} 件が壊れていたので除きました。エフェクト本体は無事です。Undoは最後の正しい状態に戻ります。",
   "Messages.ProjectHistoryNotSaved": "{0} を設定どおりUndo履歴なしで保存しました。閉じるまではUndoできます。",
   "Messages.ProjectUnreadLines": "{0}：ファイルの {1} 行が読めません。閉じたカードになり、ファイルにはそのまま残ります。最初の行：{2}",

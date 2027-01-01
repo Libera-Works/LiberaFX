@@ -1,0 +1,309 @@
+{
+  "format": 1,
+  "assetId": "8036c61d-a492-47d6-93aa-b476c5c577be",
+  "graphs": {
+    "main": {
+      "code": [
+        "GpuCurlTurbulence = particles(emitterMatrix: ownerMatrix, `Particle Input Material`: `Glow material`, runsOn: .Gpu, capacity: 4096)",
+        "`Glow texture` = texture()",
+        "`Glow material` = material(texture0: `Glow texture`)",
+        "ownerMatrix = ownerMatrix()",
+        "attributeGraph = attributeLayer()"
+      ],
+      "layout": {
+        "GpuCurlTurbulence": {"x":800,"y":0},
+        "Glow texture": {"x":0,"y":0},
+        "Glow material": {"x":400,"y":0},
+        "ownerMatrix": {"x":480,"y":-160,"title":"Owner Matrix"},
+        "attributeGraph": {"x":0,"y":0,"title":"Attribute Graph"}
+      },
+      "comments": [
+        {
+          "title": "Sample guide",
+          "x": 1260,
+          "y": 0,
+          "values": {
+            "text": [
+              "GpuCurlTurbulence · X right / Y up / Z forward · metres",
+              "Curl Noise moves the particles; Turbulence varies its strength.",
+              "Capacity 4,096; 240 particles per second. Preview: 60 FPS, frames 0–1200.",
+              "カールノイズで動かし、タービュランスで強さを変化。実 GPU の接続先で確認してください。"
+            ],
+            "width": 680,
+            "height": 220
+          }
+        }
+      ],
+      "ids": {
+        "GpuCurlTurbulence": "2efb67eb-6e00-4fe3-90ed-1616bf7110ca",
+        "Glow texture": "8fb9352a-74ac-4996-a7c8-ed7c065ff3b6",
+        "Glow material": "49cf30ec-d755-4806-b677-5c5aa903af2d",
+        "ownerMatrix": "7243b701-53b7-6344-d39d-6e9d69544c70",
+        "attributeGraph": "9338b1cd-48f6-9fe2-dd2e-d48c4f262beb"
+      }
+    },
+    "GpuCurlTurbulence": {
+      "code": [
+        "emission = emission()",
+        "gpuSpriteRenderer = particle.spriteRenderer(material: `Particle Input Material`)",
+        "`Particle Input Material` : input Material",
+        "spawn = particle.spawn()",
+        "update = particle.update()"
+      ],
+      "layout": {
+        "emission": {"x":0,"y":0,"title":"Emission"},
+        "gpuSpriteRenderer": {"x":330,"y":120,"title":"GPU Sprite Renderer"},
+        "Particle Input Material": {"x":0,"y":138},
+        "spawn": {"x":0,"y":276,"title":"Spawn"},
+        "update": {"x":0,"y":414,"title":"Update"}
+      },
+      "ids": {
+        "emission": "d9da8074-3d0f-7080-2d09-fc865cc3e28f",
+        "gpuSpriteRenderer": "5e831cc2-f9e6-0314-115a-ed617f0937ee",
+        "Particle Input Material": "a8ee8ac6-1b53-ffe6-bb65-9737d97ab88d",
+        "spawn": "2efed541-13f1-cd52-c77f-1e4b3bb803d2",
+        "update": "564b8998-e44b-3680-9cd9-da6a46fb20ca"
+      }
+    },
+    "GpuCurlTurbulence/emission": {
+      "code": [
+        "emissionStart = emissionStart()",
+        "on emissionStart {",
+        "  initialBurst = burst(value: 0)",
+        "}",
+        "emitterRate = emitterRate(rate: 240)",
+        "add = emitterRate + initialBurst",
+        "output `Spawn requests` = add"
+      ],
+      "layout": {
+        "emissionStart": {"x":40,"y":320,"title":"Emission Start"},
+        "initialBurst": {"x":520,"y":300,"title":"Initial Burst"},
+        "emitterRate": {"x":520,"y":40,"title":"Emitter Rate"},
+        "add": {"x":1100,"y":100,"title":"Add"},
+        "Spawn requests": {"x":1600,"y":100}
+      },
+      "ids": {
+        "emissionStart": "fe13a0a8-edcc-40df-cf94-ad77e5a49896",
+        "initialBurst": "2dd16504-389d-b09f-4e07-c4a237bfb32d",
+        "emitterRate": "de3ef0c7-8f70-a38d-0d83-486e33b50c1c",
+        "add": "cb54cc41-4d39-5133-8ab5-5d97c7c54399",
+        "Spawn requests": "a791160b-bb26-7c3d-2f54-9995d46dcd12"
+      }
+    },
+    "GpuCurlTurbulence/gpuSpriteRenderer": {
+      "code": [
+        "facing = render.facing()",
+        "rollAxes = render.rollAxes(right: facing, up: facing.up, angle: renderParticle.rotation)",
+        "renderParticle = render.particle()",
+        "render.output(position: renderParticle, right: rollAxes, up: rollAxes.up, size: renderParticle.size, color: renderParticle.color)"
+      ],
+      "layout": {
+        "facing": {"x":80,"y":60,"title":"Facing"},
+        "rollAxes": {"x":480,"y":60,"title":"Roll Axes"},
+        "renderParticle": {"x":80,"y":260,"title":"Render Particle"},
+        "output": {"x":860,"y":140,"title":"Render Output"}
+      },
+      "ids": {
+        "facing": "bdb1b51f-8f70-442c-9474-dd87dfa8da2e",
+        "rollAxes": "e0f34bca-7c02-4c46-8972-6b3240d2bcdf",
+        "renderParticle": "4921ce38-8a5a-4bc3-b7e2-fe1ab0dfa986",
+        "output": "2a37c8c4-88cd-49cb-b2d8-1428f1e15fc6"
+      }
+    },
+    "GpuCurlTurbulence/spawn": {
+      "code": [
+        "spawn = particle.stageEvent()",
+        "on spawn {",
+        "  particle.write(position: emitFromShape, velocity: vector3_, color: toColor, size: vector2_, life: scalar)",
+        "}",
+        "vector4_ = (0.12, 0.65, 1, 0.4)",
+        "toColor = vector4ToColor(vector4_)",
+        "scalar = 12",
+        "emitFromShape = emitFromShape(pointSet: 'GpuCurlTurbulence sphere', pick: 'inside', followEmitter: true)",
+        "vector2_ = (0.025, 0.025)",
+        "vector3_ = (0, 0, 0)"
+      ],
+      "layout": {
+        "spawn": {"x":527,"y":0,"title":"Spawn"},
+        "write": {"x":1009,"y":396,"title":"Spawn output"},
+        "vector4_": {"x":0,"y":608,"title":"Vector4"},
+        "toColor": {"x":527,"y":608,"title":"To Color"},
+        "scalar": {"x":527,"y":934,"title":"Scalar"},
+        "emitFromShape": {"x":527,"y":138,"title":"Emit from Shape"},
+        "vector2_": {"x":527,"y":746,"title":"Vector2"},
+        "vector3_": {"x":527,"y":420,"title":"Vector3"}
+      },
+      "ids": {
+        "spawn": "4ac5096d-c1db-e1d7-db4e-f3d1ec56930d",
+        "write": "70a76527-5160-c753-f12b-1007c95b3812",
+        "vector4_": "debe7a7f-33fe-3edc-5869-0cd9fffa5ab8",
+        "toColor": "04aa9429-9ca1-6a18-38e4-caf63a72b307",
+        "scalar": "f671e2bb-5342-7682-6d57-d7d3539d0c9a",
+        "emitFromShape": "08a4206b-4c8f-ae32-4766-49a8a9f26c69",
+        "vector2_": "f7e6074c-09ff-17ef-5d23-6f5ee01cb070",
+        "vector3_": "9f9bf933-e91f-5c28-44a3-d252551c057a"
+      }
+    },
+    "GpuCurlTurbulence/update": {
+      "code": [
+        "update = particle.stageEvent()",
+        "on update {",
+        "  particle.write(position: add4, velocity: add3, color: toColor)",
+        "}",
+        "particleAttributes = particle.read()",
+        "break = breakVector4(toVector4)",
+        "toVector4 = colorToVector4(particleAttributes.color)",
+        "clamp = clamp(particleAttributes.age, 0, 1)",
+        "multiply = 0.4 * clamp",
+        "subtract = particleAttributes.life - particleAttributes.age",
+        "clamp2 = clamp(subtract, 0, 1)",
+        "multiply2 = multiply * clamp2",
+        "composeVector4 = vector4(break, break.y, break.z, multiply2)",
+        "toColor = vector4ToColor(composeVector4)",
+        "multiply3 = multiplyVector3(particleAttributes, (0.65, 0.65, 0.65))",
+        "time = time()",
+        "multiply4 = time * 0.1",
+        "composeVector3 = vector3(0, multiply4, 0)",
+        "add = multiply3 + composeVector3",
+        "curlNoise = curlNoise(position: add, seed: 17, octaves: 3, gain: 0.5)",
+        "multiply5 = multiplyVector3(curlNoise, (1.2, 1.2, 1.2))",
+        "turbulence = turbulence(position: add, seed: 31, octaves: 3, gain: 0.5)",
+        "multiply6 = 0.65 * turbulence",
+        "add2 = 0.35 + multiply6",
+        "multiply7 = multiply5 * toVector3",
+        "toVector3 = scalarToVector3(add2)",
+        "add3 = addVector3(multiply7, (0, 0.3, 0))",
+        "multiply8 = add3 * toVector3_2",
+        "toVector3_2 = scalarToVector3(particleAttributes.stepDelta)",
+        "add4 = particleAttributes + multiply8"
+      ],
+      "layout": {
+        "update": {"x":4692,"y":134,"title":"Update"},
+        "write": {"x":5139,"y":230,"title":"Update output"},
+        "particleAttributes": {"x":330,"y":454,"title":"Particle attributes"},
+        "break": {"x":3778,"y":453,"title":"Break"},
+        "toVector4": {"x":3331,"y":447,"title":"To Vector4"},
+        "clamp": {"x":2864,"y":585,"title":"Clamp"},
+        "multiply": {"x":3331,"y":585,"title":"Multiply"},
+        "subtract": {"x":2864,"y":819,"title":"Subtract"},
+        "clamp2": {"x":3331,"y":771,"title":"Clamp"},
+        "multiply2": {"x":3778,"y":663,"title":"Multiply"},
+        "composeVector4": {"x":4245,"y":446,"title":"Compose Vector4"},
+        "toColor": {"x":4692,"y":434,"title":"To Color"},
+        "multiply3": {"x":700,"y":108,"title":"Multiply"},
+        "time": {"x":0,"y":268,"title":"Time"},
+        "multiply4": {"x":330,"y":268,"title":"Multiply"},
+        "composeVector3": {"x":700,"y":294,"title":"Compose Vector3"},
+        "add": {"x":1167,"y":189,"title":"Add"},
+        "curlNoise": {"x":2424,"y":0,"title":"CurlNoise"},
+        "multiply5": {"x":2864,"y":48,"title":"Multiply"},
+        "turbulence": {"x":1614,"y":378,"title":"Turbulence"},
+        "multiply6": {"x":2054,"y":330,"title":"Multiply"},
+        "add2": {"x":2424,"y":282,"title":"Add"},
+        "multiply7": {"x":3331,"y":129,"title":"Multiply"},
+        "toVector3": {"x":2864,"y":234,"title":"To Vector3"},
+        "add3": {"x":3778,"y":129,"title":"Add"},
+        "multiply8": {"x":4245,"y":284,"title":"Multiply"},
+        "toVector3_2": {"x":3778,"y":315,"title":"To Vector3"},
+        "add4": {"x":4692,"y":272,"title":"Add"}
+      },
+      "ids": {
+        "update": "1ca0619d-f9ae-bea6-b0ec-a6a44cf9d30b",
+        "write": "500fe7bd-176d-9fa8-02cf-51aeb774b289",
+        "particleAttributes": "797ba1e7-8519-8cd5-ca25-497316b498e7",
+        "break": "f59fc16e-7cf2-e982-5996-cd3711cda656",
+        "toVector4": "5044f4eb-8cd0-bd36-df8b-aa4cced5bf52",
+        "clamp": "ac4847f1-df1a-4367-bb93-fdaf6a2eb4f0",
+        "multiply": "19f4c34b-b896-de62-db69-a78272474757",
+        "subtract": "91e522af-a35c-c21e-05eb-46f9e0a28ae7",
+        "clamp2": "d2a8e9a4-37bb-a9e8-d799-94f4ac609b4c",
+        "multiply2": "c6b37ec2-5824-0640-ae35-3dd2a7ce1c6d",
+        "composeVector4": "47c41736-cbde-ecf2-5b74-c2dcf827e954",
+        "toColor": "b256b163-e70e-9129-e80f-bb244e9b7ad8",
+        "multiply3": "35a0725d-32e2-4df6-a10d-c6e0c9c29d80",
+        "time": "17a84078-2f80-f395-70e0-f12139bf4739",
+        "multiply4": "3afca19a-3f01-91b9-0685-a181a04ce7d8",
+        "composeVector3": "de461c8b-d4a3-b5b0-62f2-27777effe0c0",
+        "add": "e4465bec-b016-a6b6-f5c3-3b43e02b9d6e",
+        "curlNoise": "a2f3b1e3-b214-f9c9-b748-e12c76b773a2",
+        "multiply5": "aed6c0e8-dbd2-ae4c-3b6c-dd3ae1d06de6",
+        "turbulence": "89073e36-2c22-fe20-7dc8-0f9164335554",
+        "multiply6": "bdd1b18f-740d-0cf4-8c7a-54ce5382ebcb",
+        "add2": "884b2fd4-85bb-63b3-7209-058c4ce409e0",
+        "multiply7": "a12d73c9-8ae7-e993-dfc4-231f07f5eff5",
+        "toVector3": "8ce71a6a-7310-6b9a-843a-89d19d95bc2a",
+        "add3": "76c73101-ae8f-2676-cb2c-488748f65f71",
+        "multiply8": "7d77d5b1-8dc2-b278-9db9-07a0c5dffb71",
+        "toVector3_2": "522ee35e-a2c3-9110-8e9b-a0a647c23421",
+        "add4": "c0dfb80f-892c-8fb9-2e9e-d50deb15b85a"
+      }
+    },
+    "Glow texture": {
+      "code": [
+        "imageRadial = image.radial(centerU: 0.5, centerV: 0.5, scale: 2)",
+        "imageInvert = image.invert(imageRadial)",
+        "imageSaturate = image.saturate(imageInvert)",
+        "image.result(color: imageSaturate)"
+      ],
+      "layout": {
+        "imageRadial": {"x":80,"y":80,"title":"Image Radial"},
+        "imageInvert": {"x":380,"y":80,"title":"Image Invert"},
+        "imageSaturate": {"x":680,"y":80,"title":"Image Saturate"},
+        "result": {"x":980,"y":80,"title":"Image Result"}
+      },
+      "ids": {
+        "imageRadial": "7ddc2a5d-74e7-be10-0946-61647a7faed7",
+        "imageInvert": "965d0025-bed6-b197-ba96-e270013a8884",
+        "imageSaturate": "98e32ca8-0b9e-4739-47b9-f3fe74cc68d7",
+        "result": "9bef670a-6fe8-5cd6-4980-056c7f1b5fc1"
+      }
+    },
+    "Glow material": {
+      "code": [
+        "imageTextureSample = image.textureSample(textureSlot: 0)",
+        "image.result(color: imageTextureSample)"
+      ],
+      "layout": {
+        "imageTextureSample": {"x":80,"y":80,"title":"Image Texture Sample"},
+        "result": {"x":380,"y":80,"title":"Image Result"}
+      },
+      "ids": {
+        "imageTextureSample": "b96457d7-9614-1f38-6042-fe28825285c9",
+        "result": "2b48ac2d-4d9c-cd9d-bf77-f54d16cb2594"
+      }
+    },
+    "attributeGraph": {
+      "code": [
+        "`Procedural Model` = model(pointSetName: 'GpuCurlTurbulence sphere')"
+      ],
+      "layout": {
+        "Procedural Model": {"x":0,"y":0}
+      },
+      "ids": {
+        "Procedural Model": "8c1854ad-20e3-5937-1798-fe3f61c5b7b4"
+      }
+    },
+    "attributeGraph/Procedural Model": {
+      "code": [
+        "geometryShape = geometry.shape(shape: 'Sphere', segmentsU: 32, segmentsV: 16, size: (3, 3, 3), innerRadius: 0.6, sweepDegrees: 360, turns: 2, tubeRadius: 0.1, capped: true, pivotMode: 'Center', pivot: (0, 0, 0), pivotVertex: 0)",
+        "geometry.result(geometry: geometryShape)"
+      ],
+      "layout": {
+        "geometryShape": {"x":80,"y":80,"title":"Geometry Shape"},
+        "result": {"x":480,"y":80,"title":"Geometry Result"}
+      },
+      "ids": {
+        "geometryShape": "14a613cc-60de-805b-aca4-899f558f3fc7",
+        "result": "8fac2d11-29e9-2239-f308-f5222f13ae3e"
+      }
+    }
+  },
+  "dependencies": {
+    "ToolVersion": "0.0.0-dev",
+    "ProjectFormatVersion": 1,
+    "PackageFormatVersion": 1,
+    "CustomNodes": [],
+    "Groups": [],
+    "EngineAssets": []
+  }
+}

@@ -21,20 +21,20 @@ internal static class BurstSignalTests
         var wrong = new List<string>();
         foreach (var gpu in new[] { false, true })
         foreach (var from in Enum.GetValues<From>())
-        foreach (var pins in new[] { "3", "wired 5", "old pins 3", "old pins wired 5" })
+        foreach (var pins in new[] { "3", "wired 5" })
         {
             var count = pins.EndsWith('5') ? 5 : 3;
             foreach (var instances in new[] { 0, 1, 2 }) // 0: the system is at the root of the effect
             {
                 var expected = $"0 -> {count * Math.Max(1, instances)}";
-                var played = Play(Graph(gpu, from, count, pins.Contains("wired"), pins.StartsWith("old"), instances), gpu, from, library);
+                var played = Play(Graph(gpu, from, count, pins.Contains("wired"), instances), gpu, from, library);
                 var title = $"{(gpu ? "GPU" : "CPU")}, {(instances == 0 ? "at the root" : $"{instances} instance(s) of a group")}, Signal from {from}, count {pins}";
                 Console.WriteLine($"{title}: {played}");
                 if (played != expected) wrong.Add($"{title}: {played} and not {expected}");
             }
         }
         foreach (var gpu in new[] { false, true })
-            if (Both(gpu) is { } problem) wrong.Add(problem);
+            if (NoPin(gpu) is { } problem) wrong.Add(problem);
         if (Pause(library) is { } paused) wrong.Add(paused);
         if (OldNode(library) is { } accepted) wrong.Add(accepted);
         if (wrong.Count != 0) throw new InvalidOperationException(string.Join("\n", wrong));
@@ -101,20 +101,14 @@ internal static class BurstSignalTests
         return played == expected ? null : $"CPU, two bursts in a pause: {played} and not {expected}";
     }
 
-    private static GraphSnapshot Graph(bool gpu, From from, int count, bool wired, bool oldPins, int instances)
+    private static GraphSnapshot Graph(bool gpu, From from, int count, bool wired, int instances)
     {
         var system = gpu ? Gpu(2, 0) : Cpu(2, 0);
-        // Only the Signal emits. The old pins belong to a system without an Emission stage: the converter gives it one.
+        // Only the Signal emits.
         var stage = ParticleEmission.Create(system.Id, 0, 0, wired ? 0 : count, true);
         var others = system.ChildGraph!.Nodes.Where(node => !ParticleEmission.IsStage(node.Kind));
-        system = system with { ChildGraph = system.ChildGraph with { Nodes = oldPins ? [.. others] : [stage, .. others] } };
-        if (oldPins)
-        {
-            var parameters = system.Parameters!.Where(item => item.Id is not ("rate" or "burst"));
-            system = system with { Parameters = [.. parameters.Select(Quiet), Parameter("burstCount", "float", wired ? 0d : count),
-                .. gpu ? Array.Empty<NodeParameterSnapshot>() : [Parameter("rate", "float", 0d), Parameter("burst", "int", 0)]] };
-        }
-        string Pin(string role) => oldPins ? role == "burstSignal" ? "burstTrigger" : role : ParticleEmission.PortId(ParticleEmission.DerivedId(system.Id, role));
+        system = system with { ChildGraph = system.ChildGraph with { Nodes = [stage, .. others] } };
+        string Pin(string role) => ParticleEmission.PortId(ParticleEmission.DerivedId(system.Id, role));
 
         var nodes = new List<GraphNodeSnapshot> { system };
         var edges = new List<GraphConnectionSnapshot>();
@@ -180,27 +174,17 @@ internal static class BurstSignalTests
         }
     }
 
-    // An old pin beside an Emission stage is refused: it is not a Signal that is lost in silence.
-    private static string? Both(bool gpu)
+    // A wire to a pin that the particle has not is refused: it is not a Signal that is lost in silence.
+    private static string? NoPin(bool gpu)
     {
-        var graph = Graph(gpu, From.Start, 3, false, false, 1);
+        var graph = Graph(gpu, From.Start, 3, false, 1);
         var group = graph.Nodes.Single(node => node.ChildGraph is not null);
         var child = group.ChildGraph!;
-        child = child with { Connections = [.. child.Connections.Select(edge => edge with { TargetPortId = "burstTrigger" })] };
+        child = child with { Connections = [.. child.Connections.Select(edge => edge with { TargetPortId = "noSuchPin" })] };
         graph = graph with { Nodes = [.. graph.Nodes.Select(node => node.Id == group.Id ? group with { ChildGraph = child } : node)] };
         try { SpawnableGroupPackage.Compile(graph); }
-        catch (Exception error) { Console.WriteLine($"{(gpu ? "GPU" : "CPU")}, an old pin beside an Emission stage: {error.Message}"); return null; }
-        return $"{(gpu ? "GPU" : "CPU")}: an old Burst pin beside an Emission stage compiles";
-    }
-
-    // The program of a GPU system holds its rate and its first burst too.
-    private static NodeParameterSnapshot Quiet(NodeParameterSnapshot item)
-    {
-        if (item.Id != LiberaFx.Services.Gpu.GpuParticleEditorService.ParameterId) return item;
-        var state = System.Text.Json.Nodes.JsonNode.Parse(item.Value.GetRawText())!;
-        var program = state.AsObject().Single(entry => entry.Key.Equals("program", StringComparison.OrdinalIgnoreCase)).Value!.AsObject();
-        foreach (var name in program.Select(entry => entry.Key).Where(key => key.ToLowerInvariant() is "spawnrate" or "initialburst").ToArray()) program[name] = 0;
-        return item with { Value = JsonSerializer.SerializeToElement(state) };
+        catch (Exception error) { Console.WriteLine($"{(gpu ? "GPU" : "CPU")}, a pin that is not there: {error.Message}"); return null; }
+        return $"{(gpu ? "GPU" : "CPU")}: a wire to a pin that is not there compiles";
     }
 
     // The particles (CPU) or the total (GPU) just before the Signal is due and at the end, over all instances.

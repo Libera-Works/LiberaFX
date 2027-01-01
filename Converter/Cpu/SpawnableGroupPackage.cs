@@ -249,9 +249,9 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         }
         CollectEndWhenIdle(graph);
         // Emission is the one spawn source (cpu-particles.md#emission-host-graph). A particle without its Emission
-        // stage (older programmatic graphs, retired Burst pins) gets the one the editor builds when it loads the
-        // document, so an engine plays what the editor shows; GPU programs carry no initial burst of their own.
-        if (HasLegacyBurst(graph) || MissingEmission(graph)) graph = ParticleEmission.Migrate(graph);
+        // stage, as code makes it, gets the one the editor builds, so an engine plays what the editor shows; GPU
+        // programs carry no initial burst of their own.
+        if (MissingEmission(graph)) graph = ParticleEmission.Complete(graph);
         // #114: a Procedural Texture or Material made without a graph has the default one, as the editor gives it.
         graph = ProceduralGraph.Complete(graph);
         UnknownNodes.RequireNone(graph);
@@ -656,10 +656,6 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     // #290: GPU particles born from events and without a known longest lifetime keep the effect until it is stopped.
     private static bool KeepsAlive(ScopeBuild build, PackageGpuLifetime? gpu) =>
         build.EmissionKeepAlive || build.CountsOnGpu && gpu is { Known: false };
-
-    private static bool HasLegacyBurst(GraphSnapshot graph) => graph?.Connections?.Any(e =>
-        e is not null && e.TargetPortId is "burstTrigger" or "burstCount") == true ||
-        graph?.Nodes?.Any(n => n?.ChildGraph is { } child && HasLegacyBurst(child)) == true;
 
     /// <summary>A CPU or GPU particle (not a fluid) without its Emission stage, at any depth.</summary>
     internal static bool MissingEmission(GraphSnapshot graph) => graph.Nodes.Any(n =>

@@ -197,7 +197,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             var bytes = Convert.FromBase64String(text);
             if (Services.Bake.BakeFile.Read(bytes).Header.Kind == Services.Bake.BakeFile.BakeKind.PointSet) return bytes;
         }
-        catch (Exception error) when (error is InvalidDataException or FormatException) // damaged, or frozen by an older preview
+        catch (Exception error) when (error is InvalidDataException or FormatException) // damaged
         {
             throw new InvalidDataException($"Point Set '{Text(output).Trim()}': this editor cannot read the frozen points. Press Freeze again, or turn Use Frozen off. ({error.Message})", error);
         }

@@ -13,27 +13,7 @@ internal static class SolarSystemFixture
     public const string SphereAsset = "/Engine/BasicShapes/Sphere.Sphere";
     public const string CubeAsset = "/Engine/BasicShapes/Cube.Cube";
 
-    public static Task SaveAsync(Stream stream) =>
-        SaveSnapshotAsync(stream, Create(), "Solar system: Transform nodes with a Parent");
-
-    private static async Task SaveSnapshotAsync(Stream stream, GraphSnapshot snapshot, string description)
-    {
-        var historyId = Guid.NewGuid();
-        var document = new EarlierProject
-        {
-            Nodes = snapshot.Nodes.Select(node => new EarlierNode(node.Id, node.Name,
-                node.Kind.ToString(), node.X, node.Y, ChildGraph: node.ChildGraph, Parameters: node.Parameters)).ToList(),
-            Connections = snapshot.Connections.Select(connection => new EarlierConnection(
-                connection.SourceNodeId, connection.TargetNodeId, connection.TargetPortId, connection.SourcePortId)).ToList(),
-            History = new(historyId, historyId, Guid.NewGuid(), 1,
-                [new(historyId, null, null, description, "Main", false, snapshot)])
-        };
-        await JsonSerializer.SerializeAsync(stream, document, new JsonSerializerOptions
-        {
-            WriteIndented = true,
-            Converters = { new JsonStringEnumConverter() }
-        });
-    }
+    public static async Task SaveAsync(Stream stream) => await stream.WriteAsync(SavedGraph.Bytes(Create()));
 
     /// <summary>Degrees per second of an orbit or spin given in radians per second (the motion is kept exactly).</summary>
     public static double DegreesPerSecond(double radiansPerSecond) => radiansPerSecond * 180 / Math.PI;

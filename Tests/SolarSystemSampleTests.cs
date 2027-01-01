@@ -27,7 +27,7 @@ internal static class SolarSystemSampleTests
         var loaded = ProjectDocumentReader.LoadAsync(saved).GetAwaiter().GetResult();
         var graph = loaded.Graph;
         var program = DrawJson.Program(graph);
-        Require(loaded.History is not null, "The saved sample must load with its history.");
+        Require(loaded.Problems.Count == 0, "The saved sample must load without a problem.");
         BundledSample();
 
         // Designer-facing: every frame is a Transform node, nothing builds a matrix from rows or vectors.

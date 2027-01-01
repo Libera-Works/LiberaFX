@@ -28,7 +28,7 @@ internal static class RenderParticleCustomTests
         Refused(Read("Gone", GpuType.Float), "does not have (it has: Glow, Heat, Hot, Count, Spare)");
         Refused(Read("Count", GpuType.Int), "cannot read whole numbers");
         Refused(Read("Heat", GpuType.Float), "it is Float3");
-        Refused(Node() with { Parameters = [new("slot", "int", JsonSerializer.SerializeToElement(1))] }, "choose the attribute by its name");
+        Refused(Node() with { Parameters = [new("slot", "int", JsonSerializer.SerializeToElement(1))] }, "Choose the attribute by its name");
         Require(RenderParticleCustomSchema.Choices(State().Program).Select(item => item.Id).SequenceEqual(["Glow", "Heat", "Hot", "Spare"]),
             "the list has the named attributes without whole numbers");
 

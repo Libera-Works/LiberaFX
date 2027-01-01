@@ -1,5 +1,6 @@
 {
   "format": 1,
+  "assetId": "f964ce48-549d-494c-bbdd-aa3df806d502",
   "settings": {
     "AutoDestroyWhenIdle": false
   },
@@ -8,8 +9,8 @@
       "code": [
         "`Glint material` = material(resolution: 256, blend: 'additive', emission: 1, doubleSided: true)",
         "Letters = particles(emitterMatrix: ownerMatrix, Material: `Glint material`, capacity: 4096, attributes: @)",
-        "attributeGraph = attributeLayer()",
-        "ownerMatrix = ownerMatrix()"
+        "ownerMatrix = ownerMatrix()",
+        "attributeGraph = attributeLayer()"
       ],
       "data": {
         "Letters": {
@@ -24,8 +25,8 @@
       "layout": {
         "Glint material": {"x":0,"y":138},
         "Letters": {"x":371,"y":45},
-        "attributeGraph": {"x":0,"y":400,"title":"Attribute Graph"},
-        "ownerMatrix": {"x":0,"y":0,"title":"Owner Matrix"}
+        "ownerMatrix": {"x":0,"y":0,"title":"Owner Matrix"},
+        "attributeGraph": {"x":0,"y":400,"title":"Attribute Graph"}
       },
       "comments": [
         {
@@ -46,8 +47,8 @@
       "ids": {
         "Glint material": "8b5413d0-7da4-45ed-a14d-0cb33d7396b2",
         "Letters": "e3a5c60f-46f2-494e-a377-452465885489",
-        "attributeGraph": "e30a74f9-767e-4daa-846e-fd984cd0468a",
-        "ownerMatrix": "621a61ec-2423-5d2c-3aea-070c0f82e695"
+        "ownerMatrix": "621a61ec-2423-5d2c-3aea-070c0f82e695",
+        "attributeGraph": "e30a74f9-767e-4daa-846e-fd984cd0468a"
       }
     },
     "Glint material": {
@@ -199,21 +200,21 @@
       },
       "layout": {
         "spawn": {"x":1418,"y":160,"title":"Spawn"},
-        "write": {"x":1958,"y":614,"title":"Spawn output"},
+        "write": {"x":1958,"y":619,"title":"Spawn output"},
         "emitterInput": {"x":1088,"y":298,"title":"Emitter Input"},
         "placeAtTheEmitter": {"x":1418,"y":298,"title":"Place at the emitter"},
         "neverDies": {"x":1418,"y":810,"title":"Never dies"},
         "light": {"x":1418,"y":622,"title":"Light"},
         "notSeenYet": {"x":1418,"y":484,"title":"Not seen yet"},
-        "particleID": {"x":30,"y":1250,"title":"Particle ID"},
-        "ownPoint": {"x":360,"y":1232,"title":"Own point"},
-        "itsPlaceInTheWord": {"x":730,"y":1232,"title":"Its place in the word"},
-        "whenItLetsGo": {"x":1418,"y":1194,"title":"When it lets go"},
-        "letter": {"x":1088,"y":1169,"title":"Letter"},
-        "letterPlace": {"x":1088,"y":1307,"title":"LetterPlace"},
+        "particleID": {"x":30,"y":1270,"title":"Particle ID"},
+        "ownPoint": {"x":360,"y":1252,"title":"Own point"},
+        "itsPlaceInTheWord": {"x":730,"y":1252,"title":"Its place in the word"},
+        "whenItLetsGo": {"x":1418,"y":1214,"title":"When it lets go"},
+        "letter": {"x":1088,"y":1157,"title":"Letter"},
+        "letterPlace": {"x":1088,"y":1295,"title":"LetterPlace"},
         "itsWayWithTheFlow": {"x":1418,"y":998,"title":"Its way with the flow"},
-        "placeAcrossTheWord": {"x":1088,"y":1550,"title":"Place across the word"},
-        "cyanViolet": {"x":1418,"y":1454,"title":"Cyan → violet"}
+        "placeAcrossTheWord": {"x":1088,"y":1589,"title":"Place across the word"},
+        "cyanViolet": {"x":1418,"y":1493,"title":"Cyan → violet"}
       },
       "comments": [
         {
@@ -228,7 +229,7 @@
               "流れも時間で変わりません。Update は粒を道の上で動かすだけで、ノイズは読みません。"
             ],
             "width": 2228,
-            "height": 1712
+            "height": 1751
           }
         }
       ],
@@ -831,15 +832,28 @@
       }
     }
   },
+  "dependencies": {
+    "ToolVersion": "0.0.0-dev",
+    "ProjectFormatVersion": 1,
+    "PackageFormatVersion": 1,
+    "CustomNodes": [],
+    "Groups": [
+      {
+        "Id": "29000000-0000-4000-8000-00000000002b",
+        "Revision": 1
+      }
+    ],
+    "EngineAssets": []
+  },
   "history": {
-    "RootId": "2e7e77e4-28e3-49e9-8f25-0a09b674a6d6",
-    "CurrentNodeId": "2e7e77e4-28e3-49e9-8f25-0a09b674a6d6",
-    "TimelineRevisionId": "e994d096-07d6-4a5f-9ee1-45efaf7a381b",
+    "RootId": "4f252b6f-ec0f-4a67-bb4f-c015ccac101b",
+    "CurrentNodeId": "4f252b6f-ec0f-4a67-bb4f-c015ccac101b",
+    "TimelineRevisionId": "32fde3f7-aec5-464c-b653-7edcab7ea602",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "2e7e77e4-28e3-49e9-8f25-0a09b674a6d6",
-        "Description": "CpuTextReveal",
+        "Id": "4f252b6f-ec0f-4a67-bb4f-c015ccac101b",
+        "Description": "Start",
         "BranchName": "Main"
       }
     ],

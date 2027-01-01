@@ -1,0 +1,230 @@
+{
+  "asset": "LightningStrikeToon",
+  "load": {
+    "problems": [],
+    "nodes": 375,
+    "connections": 362,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 5,
+    "gpuContainers": 0,
+    "gameIoPorts": 2,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 5,
+      "proceduralResources": 9,
+      "sortGroups": 1
+    }
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Arms on the floor",
+            "count": 1,
+            "min": [
+              0,
+              0.05,
+              0
+            ],
+            "max": [
+              0,
+              0.05,
+              0
+            ],
+            "mean": [
+              0,
+              0.05,
+              0
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Bolt",
+            "count": 1,
+            "min": [
+              0,
+              4.81,
+              0
+            ],
+            "max": [
+              0,
+              4.81,
+              0
+            ],
+            "mean": [
+              0,
+              4.81,
+              0
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Flash",
+            "count": 1,
+            "min": [
+              0,
+              0.05,
+              0
+            ],
+            "max": [
+              0,
+              0.05,
+              0
+            ],
+            "mean": [
+              0,
+              0.05,
+              0
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Light on the ground",
+            "count": 1,
+            "min": [
+              0,
+              0.04,
+              0
+            ],
+            "max": [
+              0,
+              0.04,
+              0
+            ],
+            "mean": [
+              0,
+              0.04,
+              0
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Sparks",
+            "count": 8,
+            "min": [
+              -0.8307,
+              -0.2198,
+              -1.3706
+            ],
+            "max": [
+              1.1235,
+              1.5667,
+              1.3922
+            ],
+            "mean": [
+              0.0896,
+              0.5198,
+              0.0866
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": true,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Arms on the floor",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Bolt",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Flash",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Light on the ground",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Sparks",
+            "count": 0
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": true,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Arms on the floor",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Bolt",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Flash",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Light on the ground",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Sparks",
+            "count": 0
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": true,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Arms on the floor",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Bolt",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Flash",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Light on the ground",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Sparks",
+            "count": 0
+          }
+        ]
+      }
+    ]
+  }
+}

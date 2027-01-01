@@ -52,15 +52,6 @@ public static class UnknownNodes
         return (Word(LiberaFx.Converter.Language.EffectReader.ClosedText).Trim(), Word(LiberaFx.Converter.Language.EffectReader.ClosedReason));
     }
 
-    private const string EmitterShapes = "Emitter Sphere, Emitter Box and Emitter Circle are gone. Make the shape in the Attribute Graph and emit from it " +
-        "with Emit from Shape. For a random direction use Random In Sphere.";
-
-    /// <summary>What to use in place of a node that LIBERA FX once had.</summary>
-    private static readonly Dictionary<string, string> Removed = new(StringComparer.Ordinal)
-    {
-        ["CpuParticleEmitterSphere"] = EmitterShapes, ["CpuParticleEmitterBox"] = EmitterShapes, ["CpuParticleEmitterCircle"] = EmitterShapes // #192
-    };
-
     /// <summary>What is wrong with the node pack that a missing node is of (its type is &lt;owner&gt;.nodes.&lt;area&gt;.&lt;operator&gt;); null for any other node.</summary>
     public static string? PackProblem(GraphNodeKind kind)
     {
@@ -110,8 +101,7 @@ public static class UnknownNodes
         throw new InvalidDataException(
             $"The effect contains {unknown.Length} unknown node(s) whose definition is missing: {names}" +
             (unknown.Length > 8 ? ", ..." : "") +
-            ". Install the custom node definition, or replace these nodes, before exporting." +
-            string.Concat(unknown.Select(node => Removed.GetValueOrDefault(node.Kind.Value)).Where(advice => advice is not null).Distinct().Select(advice => "\n" + advice)));
+            ". Install the custom node definition, or replace these nodes, before exporting.");
     }
 
     /// <summary>

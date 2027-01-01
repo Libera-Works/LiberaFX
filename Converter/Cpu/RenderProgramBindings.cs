@@ -29,57 +29,13 @@ public static class RenderProgramBindings
             ? n with { ChildGraph = LowerGpuBursts(child) } : n).ToList();
         var gpuNodes = nodes.Where(node => GpuParticleEditorService.IsGpu(node.Kind)).ToDictionary(n => n.Id);
         if (gpuNodes.Count == 0) return nodes.SequenceEqual(graph.Nodes) ? graph : graph with { Nodes = nodes.ToArray() };
-        var edges = new List<GraphConnectionSnapshot>();
-        var byTarget = graph.Connections.ToLookup(e => e.TargetNodeId);
-        var counterDef = GraphNodeDefinition.All.Single(d => d.TypeName == "SignalToNumber");
-        var composeDef = GraphNodeDefinition.All.Single(d => d.TypeName == "ComposeVector4");
-        var captureDef = GraphNodeDefinition.All.Single(d => d.TypeName == "SignalCaptureVector4");
-        static Guid DerivedId(string tag, Guid id) =>
-            new(SHA256.HashData(Encoding.UTF8.GetBytes($"{tag}:{id:D}")).AsSpan(0, 16), true);
-
-        foreach (var edge in graph.Connections)
-        {
-            if (gpuNodes.ContainsKey(edge.TargetNodeId) && edge.TargetPortId is "burstTrigger" or "burstCount")
-                continue;
-            edges.Add(edge);
-        }
+        var edges = graph.Connections.ToList();
         foreach (var target in gpuNodes.Values)
         {
-            var emissionTotal = target.Parameters?.SingleOrDefault(p => p.Id == "liberafxEmissionTotal");
-            if (emissionTotal is not null)
-            {
-                var one = target.Parameters!.Single(p => p.Id == "liberafxEmissionOne");
-                edges.Add(new(Guid.Parse(emissionTotal.Value.GetString()!), target.Id, "burstCounterNode"));
-                edges.Add(new(Guid.Parse(one.Value.GetString()!), target.Id, "burstValueNode"));
-                continue;
-            }
-            var burstEdges = byTarget[target.Id].Where(e => e.TargetPortId == "burstTrigger").ToArray();
-            if (burstEdges.Length == 0) continue;
-            var counterId = DerivedId("LiberaFx.gpu-burst-count.v1", target.Id);
-            var vecId = DerivedId("LiberaFx.gpu-burst-vec.v1", target.Id);
-            var captureId = DerivedId("LiberaFx.gpu-burst-value.v1", target.Id);
-            var countDefault = target.Parameters?.FirstOrDefault(p => p.Id == "burstCount")?.Value is { } saved
-                ? saved.Clone() : JsonSerializer.SerializeToElement(0d);
-            nodes.Add(new(counterId, counterDef.Kind, $"{target.Name}: burst counter", target.X, target.Y,
-                counterDef.PortType, counterDef.PortCategory,
-                Parameters: [new(GraphLogicalSchema.ModeParameterId, $"enum:{GraphLogicalSchema.SignalToNumberModeTypeId:D}",
-                    JsonSerializer.SerializeToElement(2))]));
-            nodes.Add(new(vecId, composeDef.Kind, $"{target.Name}: burst count", target.X, target.Y,
-                composeDef.PortType, composeDef.PortCategory,
-                Parameters: [new("r", "float", countDefault)]));
-            nodes.Add(new(captureId, captureDef.Kind, $"{target.Name}: burst value", target.X, target.Y,
-                captureDef.PortType, captureDef.PortCategory));
-            foreach (var burstEdge in burstEdges)
-            {
-                edges.Add(burstEdge with { TargetNodeId = counterId, TargetPortId = GraphLogicalSchema.SignalInput });
-                edges.Add(burstEdge with { TargetNodeId = captureId, TargetPortId = GraphLogicalSchema.SignalInput });
-            }
-            var countEdge = byTarget[target.Id].SingleOrDefault(e => e.TargetPortId == "burstCount");
-            if (countEdge is not null)
-                edges.Add(countEdge with { TargetNodeId = vecId, TargetPortId = "r" });
-            edges.Add(new(vecId, captureId, "value", "value"));
-            edges.Add(new(counterId, target.Id, "burstCounterNode", GraphLogicalSchema.ValueOutput));
-            edges.Add(new(captureId, target.Id, "burstValueNode", "value"));
+            if (target.Parameters?.SingleOrDefault(p => p.Id == "liberafxEmissionTotal") is not { } emissionTotal) continue;
+            var one = target.Parameters.Single(p => p.Id == "liberafxEmissionOne");
+            edges.Add(new(Guid.Parse(emissionTotal.Value.GetString()!), target.Id, "burstCounterNode"));
+            edges.Add(new(Guid.Parse(one.Value.GetString()!), target.Id, "burstValueNode"));
         }
         return graph with { Nodes = nodes.ToArray(), Connections = edges.ToArray() };
     }

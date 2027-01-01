@@ -353,7 +353,6 @@ CPU の Render Graph との違い:
   Value ピンは、選んだ属性の型（たとえば Float3）になります。Bool は 1 か 0 です。Int と UInt の属性は一覧に出ません。
   属性の名前を変えると、ノードもついていきます。どこからも書き込まれない属性は 0 になります。
   GPU パーティクルの Ribbon レンダラーでは、このノードはまだ使えません。
-  以前のプレビュー版のプロジェクトには番号が入っています。[一度だけ変換してください](troubleshooting.md#custom-slots)。
 
   [![GPU で動かす Sprite Renderer の Render Graph。属性 Heat が Vector3 から Vector4、Vector4 から Color を通って、描画出力の色に入る](../images/editor/gpu-render-attribute-ja.png)](../images/editor/gpu-render-attribute-ja.png)
 

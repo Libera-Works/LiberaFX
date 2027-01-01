@@ -239,6 +239,8 @@ internal static class ConversionOpeningTests
         var (old, bad) = (GraphClipboard.Write(Nodes("old part", 1)), GraphClipboard.Write(Nodes("old part", 13)));
         Require(GraphClipboard.Read("something else", out _) is null && GraphClipboard.Read(old, out _)!.Nodes.Single().Name == "old part", "today's nodes are changed.");
         Refuses(old.Replace("GRAPH-1", "GRAPH-2", StringComparison.Ordinal), "newer version");
+        // No file holds this card, so none comes in by pasting either.
+        Refuses(GraphClipboard.Write(new([new(Guid.NewGuid(), LiberaFx.Services.Gpu.GpuParticleEditorService.Kind, "Sparks", 0, 0, "Float", GraphPortCategory.Parameter)], [])), "earlier preview");
         Steps(new NameStep());
         Require(GraphClipboard.Read(old, out var toCheck)!.Nodes.Single().Name == "new part" && toCheck.Count == 0, "pasted nodes were not converted.");
         Refuses(bad, "Thirteen is gone.");

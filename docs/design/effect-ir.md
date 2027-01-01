@@ -149,8 +149,7 @@ samples give the same package bytes. A second print is the same text. Damaged te
 
 A member that this version does not know is kept and written back.
 
-**One writer, one reader.** `ProjectDocumentWriter` writes projects and modules, `ProjectDocumentReader` and `GroupAssetLibrary` read them. The form before is read by `EarlierForm` alone, which belongs to the upgrade path
-([file-conversion.md](file-conversion.md)).
+**One writer, one reader.** `ProjectDocumentWriter` writes projects and modules, `ProjectDocumentReader` and `GroupAssetLibrary` read them. The form before is refused ([format-versions.md](format-versions.md)).
 
 **One form of a graph.** `EffectForm.Of` gives the form that is written: wires in the order of the node where they end, there the Signal first and then its pins in their order; every member of a polymorphic family as its base, typed by its wires; ids of
 curve keys and comments from line and place. Two graphs are the same when these forms are.

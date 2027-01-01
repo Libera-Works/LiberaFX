@@ -59,7 +59,7 @@ The force is the same term in the same pass, so the picture stays but for roundi
 | Eight force nodes already (the limit) | cannot be kept: the push is left out, and the report names the card |
 | The value was left at the preset and so is not in the file | the step has the presets of today as a frozen table |
 
-Until the RC this is a practice step (`file-conversion.md`), so our own samples go through it as well. **No sample has to be adjusted by eye for this.** Only the presets of new cards get new numbers, by eye:
+Before the first release our own samples are written anew (`format-versions.md`). **No sample has to be adjusted by eye for this.** Only the presets of new cards get new numbers, by eye:
 
 | Preset | Today | First try |
 | --- | --- | --- |

@@ -1,0 +1,200 @@
+{
+  "asset": "CpuToonSmoke",
+  "load": {
+    "problems": [],
+    "nodes": 479,
+    "connections": 553,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 2,
+    "gpuContainers": 0,
+    "gameIoPorts": 2,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 2,
+      "proceduralResources": 4,
+      "sortGroups": 1
+    }
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Fire",
+            "count": 5,
+            "min": [
+              -0.1475,
+              0.3203,
+              -0.1992
+            ],
+            "max": [
+              0.1217,
+              1.1868,
+              0.1587
+            ],
+            "mean": [
+              -0.0253,
+              0.7762,
+              0.0147
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Smoke",
+            "count": 74,
+            "min": [
+              -0.6622,
+              0.1092,
+              -0.5542
+            ],
+            "max": [
+              0.6171,
+              1.9548,
+              0.5743
+            ],
+            "mean": [
+              0.0035,
+              0.596,
+              0.0022
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Fire",
+            "count": 5,
+            "min": [
+              -0.1475,
+              0.3764,
+              -0.1992
+            ],
+            "max": [
+              0.1217,
+              1.3948,
+              0.1587
+            ],
+            "mean": [
+              -0.0253,
+              0.9122,
+              0.0147
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Smoke",
+            "count": 74,
+            "min": [
+              -0.92,
+              0.129,
+              -0.8328
+            ],
+            "max": [
+              0.9118,
+              2.302,
+              0.8714
+            ],
+            "mean": [
+              0.0013,
+              0.9877,
+              0.0012
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Fire",
+            "count": 5,
+            "min": [
+              -0.1475,
+              0.397,
+              -0.1992
+            ],
+            "max": [
+              0.1217,
+              1.4712,
+              0.1587
+            ],
+            "mean": [
+              -0.0253,
+              0.9621,
+              0.0147
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Smoke",
+            "count": 57,
+            "min": [
+              -1.0378,
+              0.1453,
+              -1.0798
+            ],
+            "max": [
+              1.0619,
+              2.3873,
+              0.9787
+            ],
+            "mean": [
+              -0.0058,
+              1.3131,
+              -0.0024
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Fire",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Smoke",
+            "count": 52,
+            "min": [
+              -1.3737,
+              0.2197,
+              -1.1655
+            ],
+            "max": [
+              1.3197,
+              2.4934,
+              1.2394
+            ],
+            "mean": [
+              -0.0014,
+              1.5616,
+              -0.0054
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

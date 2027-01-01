@@ -74,7 +74,7 @@ internal static class CurveUniformHints
     // A rate that is wired counts: it is there to be more than 0. A graph from before the Emission stage gets the stage first.
     private static bool HasRate(GraphNodeSnapshot particle)
     {
-        var stage = ParticleEmission.Stage(particle.ChildGraph) ?? ParticleEmission.Stage(ParticleEmission.Migrate(new([particle], [])).Nodes[0].ChildGraph);
+        var stage = ParticleEmission.Stage(particle.ChildGraph) ?? ParticleEmission.Stage(ParticleEmission.Complete(new([particle], [])).Nodes[0].ChildGraph);
         return stage?.ChildGraph is { } emission && Rate(emission);
     }
 
