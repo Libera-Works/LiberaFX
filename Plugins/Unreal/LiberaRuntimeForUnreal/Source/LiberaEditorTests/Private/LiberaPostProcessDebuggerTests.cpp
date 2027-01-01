@@ -74,7 +74,8 @@ bool FLiberaPostProcessDebuggerTest::RunTest(const FString&)
     {
         TArray<ModuleEntry> entries;
         TArray<float> numbers;
-        TestEqual(TEXT("It says whether there is one"), effect.CollectPostProcessModules(from, projection, entries), !entries.IsEmpty());
+        const auto any = effect.CollectPostProcessModules(from, projection, entries);
+        TestEqual(TEXT("It says whether there is one"), any, !entries.IsEmpty());
         for (const auto& entry : entries)
         {
             numbers.Append({static_cast<float>(entry.module), static_cast<float>(entry.priority), entry.weight});
