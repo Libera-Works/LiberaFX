@@ -1,5 +1,4 @@
 using Avalonia.Platform;
-using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Project;
 
@@ -35,8 +34,8 @@ public static class BundledSamples
 
     private static readonly Dictionary<string, SharedPointName[]> Shared = new()
     {
-        ["CpuSharedChandelier"] = [new(new("20100000-0000-0000-0000-0000000c0001"), "SM_Chandelier/Candles", [])],
-        ["DirectSharedChains"] = [new(new("19300000-0000-0000-0000-0000000c0001"), "SM_Chandelier/Chain", [new SharedPointAttribute(PointSetConstraintCompilation.InvMassColumn)])] // #193
+        ["CpuSharedChandelier"] = [.. SharedPointNames.Bundled.Where(item => item.Name == "SM_Chandelier/Candles")],
+        ["DirectSharedChains"] = [.. SharedPointNames.Bundled.Where(item => item.Name == "SM_Chandelier/Chain")] // #193
     };
 
     /// <summary>The shared names of Point Sets that a sample reads (#201): whoever adds the sample to a project registers them, so it compiles at once.</summary>

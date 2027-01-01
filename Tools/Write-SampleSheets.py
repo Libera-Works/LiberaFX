@@ -17,10 +17,6 @@ camera and the times.
 
     dotnet build Converter/Cli/LiberaFx.Converter.csproj -c Release -o <converter>
 
-CpuSharedChandelier and DirectSharedChains read a shared name of the project, which the command line does not know. Their
-packages come from the test program (--shared-chandelier-fixtures, --shared-chains-fixtures): copy them to <output>/packages
-under the names of the samples.
-
     python Tools/Write-SampleSheets.py --converter <converter> --godot-exe <exe> --build-dir <GDExtension build> --output <dir>
 """
 import argparse

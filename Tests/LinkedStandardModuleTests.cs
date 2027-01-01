@@ -223,11 +223,13 @@ internal static class LinkedStandardModuleTests
             const string slots = "DistortionShockwave";
             foreach (var name in ReadSharedNames.Append(slots))
             {
-                // Without the project: the two that read a shared name are refused, and the third has another package.
+                // Without the project: the names of the samples are known all the same, and the third has another package.
                 var plain = Path.Combine(root, "plain");
                 (code, errors) = RunConverter("convert", SamplePath(name), Path.Combine(plain, name + ".lfxp"));
-                Require(name == slots ? code == 0 : code == 1 && errors.Contains("is not registered in this project", StringComparison.Ordinal),
-                    $"{name} without a project: exit code {code}, {errors}");
+                Require(code == 0, $"{name} without a project: exit code {code}, {errors}");
+                foreach (var path in name == slots ? [] : Directory.GetFiles(plain, name + ".*"))
+                    Require(File.ReadAllBytes(path).AsSpan().SequenceEqual(File.ReadAllBytes(Path.Combine(output, Path.GetFileName(path)))),
+                        $"{Path.GetFileName(path)}: a shared name of a bundled sample is another one when the project does not register it.");
                 var with = Path.Combine(root, "other");
                 (code, errors) = RunConverter("convert", SamplePath(name), Path.Combine(with, name + ".lfxp"), "--project", file);
                 Require(code == 0, $"{name} with the project: {errors}");

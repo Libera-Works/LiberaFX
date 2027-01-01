@@ -67,7 +67,8 @@ writes out (the editor says so next to the write setting).
   the list, so a recreated list still resolves).
 - **Compile:** the card becomes Point Set kind 12. Each registered attribute and `Alive` (Float) gets a user column
   of the scope by name (shared with Point Attributes columns of the same name and width; another width is an
-  error). An unresolved name is a compile error: the schema is unknown.
+  error). An unresolved name is a compile error: the schema is unknown. The names that bundled samples read are known in every project
+  and on the command line (`SharedPointNames.Bundled`), so a sample opens and exports anywhere; an entry of the project counts first.
 - **Dependency graph (#203):** a soft `read` of channel `points:<name>`, carrying the registry id; the package's
   dependency table keeps the id (category 5) so engines can find publishers and library assets by id. Registered
   names never dangle (the game publishes them); an unregistered one is the `UnregisteredName` warning.

@@ -42,15 +42,10 @@ internal static class VelaPrograms
         Task.Run(() => Parallel.For(0, files.Length, new ParallelOptions { MaxDegreeOfParallelism = 6 }, index =>
         {
             var name = Path.GetFileNameWithoutExtension(files[index]);
-            try
-            {
-                var (programs, package) = PyxisText.VelaAndPackageAsync(files[index], "godot").GetAwaiter().GetResult();
-                var fields = withFields ? VelaFields.Of(package) : null;
-                if (fields is not null) blocks[index] = (name, fields);
-                found[index] = [.. programs.GroupBy(program => program.Kernel.Record).Select((particle, number) => Particle($"{name}-{number}", [.. particle]) with { Fields = fields })];
-            }
-            // A sample that needs a project's names converts only there (NodePackSampleTests).
-            catch (InvalidDataException error) when (error.Message.Contains("is not registered in this project", StringComparison.Ordinal)) { found[index] = []; }
+            var (programs, package) = PyxisText.VelaAndPackageAsync(files[index], "godot").GetAwaiter().GetResult();
+            var fields = withFields ? VelaFields.Of(package) : null;
+            if (fields is not null) blocks[index] = (name, fields);
+            found[index] = [.. programs.GroupBy(program => program.Kernel.Record).Select((particle, number) => Particle($"{name}-{number}", [.. particle]) with { Fields = fields })];
         })).GetAwaiter().GetResult();
         data = [.. blocks.OfType<(string, uint[])>()];
         return [.. files.Select((file, index) => (Path.GetFileNameWithoutExtension(file), found[index]))];

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using LiberaFx.Converter.Cpu;
 
 namespace LiberaFx.Models.Graph;
 
@@ -88,10 +89,20 @@ public static partial class SharedPointNames
         string.IsNullOrEmpty(name) ? null : Current.FirstOrDefault(item => item.Name == name);
 
     /// <summary>
-    /// The entry a reader means: by id first (renames keep working), then by the name it last saw (a project whose
-    /// list was recreated). Null when neither is registered.
+    /// The names that the bundled samples read. They need no registration: a sample is opened in any project, and the command line has none.
+    /// A project that registers one of them counts first.
     /// </summary>
-    public static SharedPointName? Resolve(Guid id, string? name) => Find(id) ?? FindName(name);
+    public static IReadOnlyList<SharedPointName> Bundled { get; } =
+    [
+        new(new("20100000-0000-0000-0000-0000000c0001"), "SM_Chandelier/Candles", []),
+        new(new("19300000-0000-0000-0000-0000000c0001"), "SM_Chandelier/Chain", [new(PointSetConstraintCompilation.InvMassColumn)])
+    ];
+
+    /// <summary>
+    /// The entry a reader means: by id first (renames keep working), then by the name it last saw (a project whose
+    /// list was recreated), then one of <see cref="Bundled"/>. Null when there is none.
+    /// </summary>
+    public static SharedPointName? Resolve(Guid id, string? name) => Find(id) ?? FindName(name) ?? Bundled.FirstOrDefault(item => item.Id == id);
 
     /// <summary>The names a read of <paramref name="entry"/> takes: itself, or a group's members in its order.</summary>
     public static IReadOnlyList<string> Expand(SharedPointName entry, IReadOnlyList<SharedPointName>? names = null)

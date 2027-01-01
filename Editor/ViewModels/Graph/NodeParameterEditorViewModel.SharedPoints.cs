@@ -31,7 +31,8 @@ public sealed partial class NodeParameterEditorViewModel
             .Select(entry => new NodeParameterChoice(entry.Id.ToString("D"), entry.IsGroup ? entry.Name + " " + text.Get("PointSet.SharedNames.Group") : entry.Name)));
         var current = SharedNameChoice;
         if (choices.All(choice => choice.Value != current)) // kept, so it can be seen and changed
-            choices.Add(new(current, text.Get("PointSet.SharedNames.Unregistered", SharedNameLastSeen is { Length: > 0 } name ? name : current)));
+            choices.Add(new(current, Guid.TryParse(current, out var id) && SharedPointNames.Bundled.FirstOrDefault(item => item.Id == id) is { } bundled ? bundled.Name
+                : text.Get("PointSet.SharedNames.Unregistered", SharedNameLastSeen is { Length: > 0 } name ? name : current)));
         return choices;
     }
 
