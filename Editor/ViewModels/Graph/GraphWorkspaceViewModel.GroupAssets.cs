@@ -38,12 +38,38 @@ public sealed partial class GraphWorkspaceViewModel
         return node;
     }
 
+    /// <summary>The group that the Inspector shows: the selected one, or the Code node whose text is open.</summary>
+    private GraphNodeViewModel? GroupInHand => SelectedNode ?? (IsCodeGraph ? ContainingSpawnable : null);
+
+    // What is done to an open Code node from outside is an edit of the graph around it, so a lock on its own asset does not stop it.
+    private void EnsureGroupInHandEditable() => EnsurePathEditable(SelectedNode is null && IsCodeGraph);
+
+    private void LinkGroup(GraphNodeViewModel node, GroupAssetReference? reference)
+    {
+        if (!ReferenceEquals(node, ContainingSpawnable))
+        {
+            ExecuteEdit(new SetGroupAssetCommand(node, node.GroupAsset, reference));
+            return;
+        }
+        var before = _document.CreateSnapshot();
+        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, WithOwner(before, owner => owner with { GroupAsset = reference }), HostTexts.Get("History.LinkGroup", "Link {0} to group asset", node.DisplayName)),
+            containingInstanceValue: true);
+    }
+
+    // The document with another card around the open graph.
+    private GraphSnapshot WithOwner(GraphSnapshot root, Func<GraphNodeSnapshot, GraphNodeSnapshot> change)
+    {
+        var parent = _graphPath.Take(_graphPath.Count - 1).ToArray();
+        var around = GraphAt(root, parent)!;
+        return ReplaceGraph(root, parent, 0, around with { Nodes = [.. around.Nodes.Select(item => item.Id == _graphPath[^1] ? change(item) : item)] });
+    }
+
     public void SaveSelectedGroupAsset()
     {
         Avalonia.Threading.Dispatcher.UIThread.VerifyAccess();
         _document.CreateSnapshot();
-        EnsurePathEditable();
-        if (SelectedNode is not { IsGraphGroup: true } node || node.ChildGraph is null)
+        EnsureGroupInHandEditable();
+        if (GroupInHand is not { IsGraphGroup: true } node || node.ChildGraph is null)
         {
             throw new InvalidOperationException("Select one Graph Group to save.");
         }
@@ -65,8 +91,7 @@ public sealed partial class GraphWorkspaceViewModel
             asset = catalog.Library().Create(node.Name, node.ChildGraph);
         }
 
-        var current = new GroupAssetReference(asset.Id, asset.Revision, asset.Locked);
-        ExecuteEdit(new SetGroupAssetCommand(node, node.GroupAsset, current));
+        LinkGroup(node, new GroupAssetReference(asset.Id, asset.Revision, asset.Locked));
         catalog.Refresh();
         SetConnectionStatus("Messages.GroupSaved", asset.Name, asset.Revision);
     }
@@ -75,8 +100,8 @@ public sealed partial class GraphWorkspaceViewModel
     {
         Avalonia.Threading.Dispatcher.UIThread.VerifyAccess();
         _document.CreateSnapshot();
-        EnsurePathEditable();
-        if (SelectedNode is not { IsGraphGroup: true, GroupAsset: { } reference } node)
+        EnsureGroupInHandEditable();
+        if (GroupInHand is not { IsGraphGroup: true, GroupAsset: { } reference } node)
         {
             throw new InvalidOperationException("Select a standard Graph Group to clone.");
         }
@@ -89,8 +114,7 @@ public sealed partial class GraphWorkspaceViewModel
         }
 
         var clone = catalog.CloneToProject(asset.Id, node.Name);
-        ExecuteEdit(new SetGroupAssetCommand(node, node.GroupAsset,
-            new GroupAssetReference(clone.Id, clone.Revision, clone.Locked)));
+        LinkGroup(node, new GroupAssetReference(clone.Id, clone.Revision, clone.Locked));
         catalog.Refresh();
         SetConnectionStatus("Messages.GroupSaved", clone.Name, clone.Revision);
         return clone;
@@ -100,8 +124,8 @@ public sealed partial class GraphWorkspaceViewModel
     {
         Avalonia.Threading.Dispatcher.UIThread.VerifyAccess();
         _document.CreateSnapshot();
-        EnsurePathEditable();
-        if (SelectedNode?.GroupAsset is not { } reference)
+        EnsureGroupInHandEditable();
+        if (GroupInHand?.GroupAsset is not { } reference)
         {
             throw new InvalidOperationException("Select a saved group asset.");
         }
@@ -123,13 +147,13 @@ public sealed partial class GraphWorkspaceViewModel
     {
         Avalonia.Threading.Dispatcher.UIThread.VerifyAccess();
         _document.CreateSnapshot();
-        EnsurePathEditable();
-        if (SelectedNode is not { IsGraphGroup: true, GroupAsset: { } reference } node)
+        EnsureGroupInHandEditable();
+        if (GroupInHand is not { IsGraphGroup: true, GroupAsset: not null } node)
         {
             throw new InvalidOperationException("Select a linked Graph Group to unlink.");
         }
 
-        ExecuteEdit(new SetGroupAssetCommand(node, reference, null));
+        LinkGroup(node, null);
         SetConnectionStatus("Messages.GroupUnlinked", node.Name);
     }
 
@@ -220,6 +244,9 @@ public sealed partial class GraphWorkspaceViewModel
 
                 var latestIndex = latest.Nodes.ToList().FindIndex(node => node.Id == baseline.Nodes[i].Id &&
                     node.Kind == old.Kind);
+                // #612: a line of a text is the same one when it has the same name.
+                if (latestIndex < 0 && latest.Code is not null)
+                    latestIndex = latest.Nodes.ToList().FindIndex(node => node.Name == old.Name && node.Kind == old.Kind);
                 string Port(Guid id) => groupOutput ? GroupBoundarySchema.OutputPortId(id) :
                     groupInput ? GroupBoundarySchema.InputPortId(id) :
                     isOutput ? SpawnableGroupSchema.OutputPortId(id) : SpawnableGroupSchema.PortId(id);

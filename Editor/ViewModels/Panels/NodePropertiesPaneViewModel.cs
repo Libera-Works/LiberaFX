@@ -165,7 +165,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
     }
     public string InspectorNodeType => _node is { IsCode: true } ? LocalizationService.Shared.Get("Code.Name") : _node is { } node
         ? LocalizationService.Shared.GetNodeLabel(node.Definition.DisplayNameKey, node.Definition.Name) : string.Empty;
-    public bool CanManageGroup => IsGroup && _node?.IsEffectNode != true && !IsInspectingContainingSpawnable && !IsInspectingOpenCode && !IsPinned;
+    public bool CanManageGroup => IsGroup && _node?.IsEffectNode != true && !IsInspectingContainingSpawnable && !IsPinned;
     public bool IsStandardGroup => CurrentAsset?.Origin == GroupAssetOrigin.Standard;
     public bool IsProjectLinkedGroup => IsLinkedGroup && !IsStandardGroup;
     public bool CanCloneGroup => CanManageGroup && IsStandardGroup && _graph.GroupAssets?.HasLibraryDirectory == true;

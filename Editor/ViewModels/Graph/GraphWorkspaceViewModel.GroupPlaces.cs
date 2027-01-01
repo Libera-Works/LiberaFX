@@ -39,10 +39,13 @@ public sealed partial class GraphWorkspaceViewModel
     /// <summary>The author's choice of places for a group: only places where it works count.</summary>
     public void SetGroupPlaces(GraphNodeViewModel group, IEnumerable<NodePlace> places)
     {
-        if (!Nodes.Contains(group) || !group.IsGraphGroup || group.ChildGraph is null) throw new InvalidOperationException("Select a group in this graph.");
+        // #612: also the Code node whose text is open.
+        var open = IsCodeGraph && ReferenceEquals(group, ContainingSpawnable);
+        if (!open && !Nodes.Contains(group) || !group.IsGraphGroup || group.ChildGraph is null) throw new InvalidOperationException("Select a group in this graph.");
         var before = CreateSnapshot();
         var current = before;
-        foreach (var id in _graphPath)
+        var around = open ? _graphPath.Take(_graphPath.Count - 1).ToArray() : [.. _graphPath];
+        foreach (var id in around)
         {
             var owner = current.Nodes.Single(candidate => candidate.Id == id);
             EnsureAssetUnlocked(owner.GroupAsset);
@@ -51,8 +54,8 @@ public sealed partial class GraphWorkspaceViewModel
         var original = current.Nodes.Single(candidate => candidate.Id == group.Id);
         EnsureAssetUnlocked(original.GroupAsset);
         var changed = original with { ChildGraph = original.ChildGraph! with { GroupPlaces = GroupPlaces.Store(original.ChildGraph!, places) } };
-        var after = ReplaceGraph(before, _graphPath, 0, current with { Nodes = current.Nodes.Select(node => node.Id == group.Id ? changed : node).ToArray() });
+        var after = ReplaceGraph(before, around, 0, current with { Nodes = current.Nodes.Select(node => node.Id == group.Id ? changed : node).ToArray() });
         if (GraphSnapshot.ContentEquals(before, after)) return;
-        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, LocalizationService.Shared.Get("NodeAvailability.History.GroupPlaces")) { Canvas = [.. _graphPath] });
+        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, LocalizationService.Shared.Get("NodeAvailability.History.GroupPlaces")) { Canvas = around }, containingInstanceValue: open);
     }
 }

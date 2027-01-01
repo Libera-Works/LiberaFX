@@ -159,8 +159,8 @@ public sealed partial class GraphWorkspaceViewModel
         if (Nodes.FirstOrDefault(item => item.Id == path[^1]) is { } card) KeepSelected(card);
     }
 
-    /// <summary>Whether somebody changed the cards behind a text, which only the text can do.</summary>
+    /// <summary>Whether somebody changed the cards behind a text, which only the text can do. The places of the group are no part of the text.</summary>
     private static bool IsBesideItsText(GraphSnapshot? before, GraphSnapshot? after) => before?.Code is { } text && after?.Code == text && !ReferenceEquals(before, after) &&
         (!before.Nodes.Select(node => node.Id).SequenceEqual(after.Nodes.Select(node => node.Id)) || !before.Connections.SequenceEqual(after.Connections) ||
-         !GraphSnapshot.ContentEquals(before with { Connections = [] }, after with { Connections = [] }));
+         !GraphSnapshot.ContentEquals(before with { Connections = [] }, after with { Connections = [], GroupPlaces = before.GroupPlaces }));
 }
