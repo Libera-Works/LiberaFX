@@ -11,7 +11,8 @@ namespace LiberaFx.Models.Graph;
 /// Seed value typed on the node is not used there; the node shows "Particle Seed" instead.</item>
 /// <item>Everywhere, a Sample Index left at 0 and not connected becomes a whole number derived from the node's id
 /// (<see cref="AutomaticSampleIndex"/>), so two Random nodes in one graph give unrelated values. The id is saved
-/// with the document, so the number, and the result, stay the same across saves, loads and machines.</item>
+/// with the document, so the number, and the result, stay the same across saves, loads and machines. The copy in an
+/// Effect node keeps the number that the effect has alone (EffectNodeAssets.ToTemplate, #506).</item>
 /// </list>
 /// A Random node whose Seed is connected is compiled exactly as authored: Seed and Sample Index are what it is given.
 /// To share one value between two nodes (for example Spawn and Update), connect the same Seed and type the same
@@ -49,6 +50,10 @@ public static class ParticleRandomLowering
         return kAutomaticSampleIndexFirst + hash % (kAutomaticSampleIndexEnd - kAutomaticSampleIndexFirst);
     }
 
+    /// <summary>Whether the Sample Index of <paramref name="node"/> comes from its id: nothing is typed or wired, and its Seed has no wire.</summary>
+    public static bool HasAutomaticSampleIndex(GraphSnapshot graph, GraphNodeSnapshot node) => IsRandom(node.Kind) && SampleIndex(node) == 0 &&
+        !graph.Connections.Any(edge => edge.TargetNodeId == node.Id && edge.TargetPortId is "seed" or "sampleIndex");
+
     /// <summary>
     /// Completes the Random nodes of <paramref name="graph"/> (this level only; flatten groups first) for a graph
     /// at <paramref name="place"/>.
@@ -67,8 +72,7 @@ public static class ParticleRandomLowering
             {
                 edges.Add(new GraphConnectionSnapshot(source.NodeId, random.Id, "seed", source.PortId));
             }
-            if (!edges.Any(edge => edge.TargetNodeId == random.Id && edge.TargetPortId == "sampleIndex") &&
-                SampleIndex(random) == 0)
+            if (HasAutomaticSampleIndex(graph, random))
             {
                 var index = nodes.FindIndex(node => node.Id == random.Id);
                 nodes[index] = WithSampleIndex(random, AutomaticSampleIndex(random.Id));
@@ -140,7 +144,7 @@ public static class ParticleRandomLowering
         return value is { ValueKind: JsonValueKind.Number } number ? number.GetDouble() : 0;
     }
 
-    private static GraphNodeSnapshot WithSampleIndex(GraphNodeSnapshot node, uint value)
+    internal static GraphNodeSnapshot WithSampleIndex(GraphNodeSnapshot node, uint value)
     {
         var parameters = (node.Parameters ?? []).Where(item => item.Id != "sampleIndex").ToList();
         parameters.Add(Number("sampleIndex", value));

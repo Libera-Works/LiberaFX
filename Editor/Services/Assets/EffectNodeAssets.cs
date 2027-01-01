@@ -191,7 +191,7 @@ public static partial class EffectNodeAssets
             WarmupFps = root.WarmupFps,
             RenderView = root.RenderView
         };
-        var copy = GroupCompilationResolver.Clone(template, nodeId, out var ids);
+        var copy = GroupCompilationResolver.Clone(GroupCompilationResolver.KeepChance(template), nodeId, out var ids);
         return copy with { ResourceIdentities = RemapResources(root.ResourceIdentities, ids) };
     }
 

@@ -22,7 +22,7 @@ internal static class EffectNodeLateTests
             var name = Path.GetFileNameWithoutExtension(path);
             if (Environment.GetEnvironmentVariable("LIBERAFX_EFFECT_NODE_ONLY") is { Length: > 0 } only && !name.Contains(only, StringComparison.Ordinal)) continue;
             var effect = EffectNodeAssets.Load(path);
-            effect = effect with { Root = EffectNodePlayTests.WithoutChance(effect.Root with { WarmupTime = 0 }).Alike() };
+            effect = effect with { Root = (effect.Root with { WarmupTime = 0 }).Alike() };
             var late = Delayed(effect, out var node);
             try { SpawnableGroupPackage.Compile(late); }
             catch (InvalidDataException) { continue; } // EffectNodeEndTests knows the reasons

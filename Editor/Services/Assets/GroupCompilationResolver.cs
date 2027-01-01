@@ -72,7 +72,8 @@ public sealed class GroupCompilationResolver(IReadOnlyList<GroupAssetLibrary> li
                     if (node.GroupOverrides is { Count: > 0 } && asset.Revision != reference.Revision)
                         throw new InvalidDataException($"Linked group '{node.Name}' has values of its own and its library has a newer version ({reference.Revision} -> {asset.Revision}). " +
                             "Open the project in the editor, take the update in the window \"Group updates available\" and save the project.");
-                    var child = ResolveGraph(Clone(asset.Graph, node.Id), ancestors, depth + 1);
+                    var content = AloneIdOf(node) is { } alone ? KeepChance(asset.Graph, alone) : asset.Graph;
+                    var child = ResolveGraph(Clone(content, node.Id), ancestors, depth + 1);
                     nodes.Add(node with
                     {
                         ChildGraph = child,
@@ -167,6 +168,31 @@ public sealed class GroupCompilationResolver(IReadOnlyList<GroupAssetLibrary> li
         }
         throw new InvalidDataException($"Group asset {id} revision {revision} was not found.");
     }
+
+    /// <summary>In an effect's copy: the id that the card of a linked group has when the effect plays alone.</summary>
+    private const string AloneIdParameter = "aloneId";
+
+    private static Guid? AloneIdOf(GraphNodeSnapshot node) =>
+        node.Parameters?.FirstOrDefault(item => item.Id == AloneIdParameter)?.Value is { ValueKind: System.Text.Json.JsonValueKind.String } value ? value.GetGuid() : null;
+
+    /// <summary>
+    /// #506: what a Random node draws comes from its id, and a copy has other ids. So before an effect is copied its Random nodes get the
+    /// number that they have when it plays alone, and its linked groups, whose content is read from the library later, keep their id of then.
+    /// </summary>
+    /// <param name="scope">The id alone of the linked group whose content this is; null for the content of an effect's file.</param>
+    internal static GraphSnapshot KeepChance(GraphSnapshot graph, Guid? scope = null) => graph with
+    {
+        Nodes = [.. graph.Nodes.Select(node =>
+        {
+            var id = scope is { } owner ? DeriveId(owner, node.Id) : node.Id;
+            if (ParticleRandomLowering.HasAutomaticSampleIndex(graph, node))
+                return ParticleRandomLowering.WithSampleIndex(node, ParticleRandomLowering.AutomaticSampleIndex(id));
+            if (node.ChildGraph is not { } child) return node;
+            var parameters = node.GroupAsset is null || AloneIdOf(node) is not null ? node.Parameters
+                : [.. node.Parameters ?? [], new(AloneIdParameter, "string", System.Text.Json.JsonSerializer.SerializeToElement(id))];
+            return node with { ChildGraph = KeepChance(child, scope is null ? null : id), Parameters = parameters };
+        })]
+    };
 
     private static GraphSnapshot Clone(GraphSnapshot graph, Guid scope) => Clone(graph, scope, out _);
 

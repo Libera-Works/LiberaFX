@@ -32,6 +32,7 @@ internal static class EffectNodeTests
             UndoWithFields();
             OwnerMatrixInGroups();
             Nested(folder);
+            RandomNodes(folder);
             Cycles(folder);
             Package(folder);
             Playback(folder);
@@ -271,6 +272,43 @@ internal static class EffectNodeTests
         graph.PasteSnapshot(copied, 0, 0);
         Require(graph.CreateSnapshot().Nodes.Single().ChildGraph!.Nodes.Count(item => item.Kind.Value == "OwnerMatrix") == 2,
             "An Owner Matrix can be pasted into a group.");
+    }
+
+    // #506: the automatic Sample Index comes from a node's id, and a copy has ids of its own. A placed effect still draws what it draws alone:
+    // in its own graph, in a group, in a linked group (whose content comes from the library each time), and placed in a placed effect.
+    private static void RandomNodes(string folder)
+    {
+        var library = new GroupAssetLibrary(Path.Combine(folder, "groups"));
+        var deep = library.Create("Deep", new([Random("Deep")], []));
+        var outer = library.Create("Outer", new([Random("Outer"), Linked(deep)], []));
+        var typed = Random("Typed") with { Parameters = [new("sampleIndex", "float", JsonSerializer.SerializeToElement(7d))] };
+        var wired = Random("Wired");
+        var seed = Node("Float", "Seed", Guid.NewGuid());
+        var group = Group([Random("In a group"), Linked(deep)]);
+        var root = new GraphSnapshot([Random("Own"), typed, wired, seed, group, Linked(outer), Linked(outer)], [new(seed.Id, wired.Id, "seed")]) { AssetId = Guid.NewGuid() };
+        var childPath = Write(folder, "chance.lfxproj", root);
+        var midPath = Path.Combine(folder, "chance-mid.lfxproj");
+        Write(folder, "chance-mid.lfxproj", EffectNodeAssets.StripCopies(new GraphSnapshot([EffectNodeAssets.CreateNode(EffectNodeAssets.Load(childPath), midPath, null, 0, 0)], []) { AssetId = Guid.NewGuid() }));
+        var alone = Indices(EffectNodeAssets.Load(childPath).Root, childPath);
+        Require(alone.Length == 9 && alone.Contains(7) && alone.Contains(0) && alone.Distinct().Count() == 9, $"Alone every Random node has an index of its own, also in two cards of one linked group: {string.Join(", ", alone)}");
+        foreach (var path in new[] { childPath, midPath })
+        {
+            var parentPath = Path.Combine(folder, "chance-top.lfxproj");
+            GraphNodeSnapshot Place() => EffectNodeAssets.CreateNode(EffectNodeAssets.Load(path), parentPath, null, 0, 0);
+            var placed = Indices(new([Place(), Place()], []), parentPath);
+            Require(placed.SequenceEqual([.. alone, .. alone]), $"{Path.GetFileName(path)}: placed twice {string.Join(", ", placed)}; alone {string.Join(", ", alone)}");
+        }
+
+        double[] Indices(GraphSnapshot graph, string path) => [.. All(ParticleRandomLowering.LowerSampleIndices(new GroupCompilationResolver([library]).Resolve(graph, path)))
+            .Where(node => ParticleRandomLowering.IsRandom(node.Kind)).Select(node => node.Parameters?.FirstOrDefault(item => item.Id == "sampleIndex")?.Value.GetDouble() ?? 0)];
+        static IEnumerable<GraphNodeSnapshot> All(GraphSnapshot graph) => graph.Nodes.SelectMany(node => node.ChildGraph is { } child ? All(child).Prepend(node) : [node]);
+        static GraphNodeSnapshot Random(string name) => Node("RandomFloat", name, Guid.NewGuid());
+        static GraphNodeSnapshot Group(GraphNodeSnapshot[] nodes) => Node("GraphGroup", "Group", Guid.NewGuid()) with { ChildGraph = new(nodes, []) };
+        static GraphNodeSnapshot Linked(GroupAsset asset)
+        {
+            var id = Guid.NewGuid();
+            return Node("GraphGroup", asset.Name, id) with { ChildGraph = GroupCompilationResolver.Clone(asset.Graph, id, out _), GroupAsset = new(asset.Id, asset.Revision, asset.Locked) };
+        }
     }
 
     // #184: a child that plays a grandchild: both expand from their files when the parent is built, and a change two

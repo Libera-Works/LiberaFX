@@ -43,6 +43,10 @@ Node ids in the copy are derived from the Effect node id and the source node id
 (`GroupCompilationResolver.Clone`). So the same file always gives the same copy for the same node, and pin ids stay
 stable across updates.
 
+A Random node with a Sample Index of 0 takes its number from its id. In the copy it has the number of the effect alone
+(`GroupCompilationResolver.KeepChance`, #506), in every graph and group of the effect, also in linked groups. So an effect
+with a fixed seed looks the same alone and placed, and two copies differ only by their seeds (`game-seed.md`).
+
 ### Fields (#377)
 
 For Fields a placed effect is an effect of its own, "as if played alone":
