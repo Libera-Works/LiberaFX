@@ -78,7 +78,7 @@ UVs. The last two rows are the bad case: it doubles with each level.
   random graph of 120 nodes (most 58) and 70 ms for 300 (most 180) in a debug build; the search for the node takes about as
   long again. The small pictures run only in the editor, so they get the 128 registers of a bake and need no search: 1 ms.
 
-### How heavy, in words (#356, designed 2027-01-01, not built)
+### How heavy, in words (#356, agreed by the user 2027-01-01, not built)
 
 ![The Inspector says Medium, Very heavy, Heavy or Only once with one sentence; cards have a mark from Heavy on](../images/picture-weight.png)
 
@@ -103,7 +103,7 @@ display change, no program.
 | Heavy | 40 to 100 | 9 |
 | Very heavy | 100 and more: the portal (181) and two snow crystals (161, 145) | 3 |
 
-- The borders are provisional. They and the count are set by a run on a quiet PC, in all three engines, before the sentences promise a number of layers.
+- The borders are provisional. They stand in one table in one place, and a script measures them on a quiet PC in a few minutes.
 - **A texture that stands still** says *Only once* and has no level. **A moving one** is counted as its pixels are: count x resolution² / (1920 x 1080),
   so the flame picture of `DarkFlame` (92) is Light at 512 and Heavy at 1024.
 - **In the Inspector**, above the preview: a bar of four, the word, one sentence that says what to do. From Heavy on also *What is heavy*: up to
@@ -111,6 +111,7 @@ display change, no program.
 - **Details**, closed at first: calculations a pixel, noises, reads of textures, different textures of 12, and what is calculated again. So the
   numbers of today stay for those who want them. *Make this a texture* stays where it is.
 - **On cards** in the graph that holds the material or texture: a mark from Heavy on, nothing below. A click opens the Inspector at the reason.
+- **The AI tool** gives the same word and the same heavy nodes.
 - **The command line** names the very heavy materials in the same line form as those that compute much again.
 - It cannot know how large the particles are on the screen or how many lie on each other. So the sentence speaks of it, and nothing is ever stopped.
 
