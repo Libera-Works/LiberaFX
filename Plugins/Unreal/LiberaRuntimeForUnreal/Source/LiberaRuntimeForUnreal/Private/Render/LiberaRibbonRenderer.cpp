@@ -43,7 +43,7 @@ FString RibbonId(const liberafx::draw::Id& id)
 }
 
 // #139: Core described the Ribbon renderer (liberafx::draw::describeRender, ribbon_adapter::validate); this keeps what
-// Unreal binds: the texture or host material, its textures and the material parameter inputs.
+// Unreal binds: the host material, its textures and the material parameter inputs.
 bool FLiberaRibbonRenderer::Prepare(const liberafx::draw::Draw& node, FLiberaRibbonDefinition& output, FString& error)
 {
     check(IsInGameThread());
@@ -51,9 +51,7 @@ bool FLiberaRibbonRenderer::Prepare(const liberafx::draw::Draw& node, FLiberaRib
     const auto fail = [&error]() { error = TEXT("Invalid Ribbon draw descriptor."); return false; };
     if (node.kind != liberafx::draw::Kind::Ribbon || !node.ribbon) return fail();
     definition.native = *node.ribbon;
-    definition.assetPath = RibbonText(node.material);
     definition.nodeId = RibbonGuid(node.nodeId);
-    if (definition.assetPath.TrimStartAndEnd().IsEmpty()) return fail();
     if (!node.materials.empty())
     {
         definition.hostMaterialPath = RibbonText(node.materials[0].path);
@@ -65,7 +63,6 @@ bool FLiberaRibbonRenderer::Prepare(const liberafx::draw::Draw& node, FLiberaRib
         if (texture.slot != 0 || name.TrimStartAndEnd().IsEmpty()) return fail();
         if (!texture.path.empty()) definition.hostTextures.Emplace(FName(*name), RibbonText(texture.path));
     }
-    if (node.proceduralTexture) definition.proceduralTexture = RibbonId(*node.proceduralTexture);
     if (node.proceduralMaterial) definition.proceduralMaterial = RibbonId(*node.proceduralMaterial);
     // Inputs without a material parameter drive the geometry (already in native.inputs); these set the material.
     for (const auto& input : node.inputs)
@@ -88,25 +85,14 @@ bool FLiberaRibbonRenderer::Prepare(const liberafx::draw::Draw& node, FLiberaRib
 }
 
 bool FLiberaRibbonRenderer::Create(FLiberaEffectPlay& owner,
-    const FLiberaRibbonDefinition& definition, UTexture* texture, UMaterialInterface* material,
+    const FLiberaRibbonDefinition& definition, UMaterialInterface* material,
     const FTransform& worldTransform,
-    FName textureParameter, TUniquePtr<FLiberaRibbonRenderer>& output, FString& error)
+    TUniquePtr<FLiberaRibbonRenderer>& output, FString& error)
 {
     check(IsInGameThread());
-    auto parameters = TArray<FMaterialParameterInfo>{};
-    auto ids = TArray<FGuid>{};
-    if (material)
+    if (!material || !liberafx::ribbon_adapter::validate(definition.native))
     {
-        material->GetAllTextureParameterInfo(parameters, ids);
-    }
-    const auto hasParameter = parameters.ContainsByPredicate([textureParameter](const FMaterialParameterInfo& item) {
-        return item.Name == textureParameter && item.Association == GlobalParameter && item.Index == INDEX_NONE;
-    });
-    const bool hasOwnMaterial = !definition.hostMaterialPath.IsEmpty() || !definition.proceduralMaterial.IsEmpty();
-    if (!material || !liberafx::ribbon_adapter::validate(definition.native) ||
-        (!hasOwnMaterial && (!texture || textureParameter.IsNone() || !hasParameter)))
-    {
-        error = TEXT("Ribbon requires a compatible material and texture binding.");
+        error = TEXT("Ribbon requires a valid description and a material.");
         return false;
     }
     auto renderer = TUniquePtr<FLiberaRibbonRenderer>(new FLiberaRibbonRenderer(definition));
@@ -115,10 +101,6 @@ bool FLiberaRibbonRenderer::Create(FLiberaEffectPlay& owner,
     {
         error = TEXT("Could not create Ribbon material.");
         return false;
-    }
-    if (texture && hasParameter)
-    {
-        dynamic->SetTextureParameterValue(textureParameter, texture);
     }
     if (!definition.proceduralMaterial.IsEmpty())
     {
@@ -358,15 +340,15 @@ bool FLiberaRibbonRenderer::Upload(FLiberaNativeRibbonPrimitive& primitive, FGeo
     const auto valued = !strip.material->rows.empty();
     auto box = liberafx::ribbon_adapter::StripBox{}; // the primitive measures its own
     const auto read = liberafx::ribbon_adapter::readStrip(strip, static_cast<uint32>(firstRow), box,
-        [&upload, valued, picture = definition_.bPicture](uint32, const liberafx::ribbon_adapter::StripVertex& vertex)
+        [&upload, valued](uint32, const liberafx::ribbon_adapter::StripVertex& vertex)
         {
             const auto vector = [](const float (&v)[3]) { return FVector3f(v[0], v[1], v[2]); };
             auto& out = upload.Vertices.Emplace_GetRef(vector(vertex.position), vector(vertex.tangent), vector(vertex.normal),
-                FVector2f(vertex.uv[0], picture ? 1 - vertex.uv[1] : vertex.uv[1]), // #626
+                FVector2f(vertex.uv[0], vertex.uv[1]),
                 FLinearColor(vertex.clamped[0], vertex.clamped[1], vertex.clamped[2], vertex.clamped[3]).ToFColor(false));
             if (valued) out.TextureCoordinate[1] = FVector2f(vertex.segment[0], vertex.segment[1]); // else the UV again
             // #223 colours may be HDR (brighter than white). The vertex colour is 8-bit, so the exact float colour travels
-            // in two float UV channels: UV2 = (r, g), UV3 = (b, a). M_LiberaRibbon reads them; the 8-bit vertex colour
+            // in two float UV channels: UV2 = (r, g), UV3 = (b, a). A Procedural Material reads them; the 8-bit vertex colour
             // keeps the colour clamped to [0,1] for materials that read Vertex Color (engine-integration.md).
             out.TextureCoordinate[kLbRibbonColorUV] = FVector2f(vertex.color[0], vertex.color[1]);
             out.TextureCoordinate[kLbRibbonColorUV + 1] = FVector2f(vertex.color[2], vertex.color[3]);

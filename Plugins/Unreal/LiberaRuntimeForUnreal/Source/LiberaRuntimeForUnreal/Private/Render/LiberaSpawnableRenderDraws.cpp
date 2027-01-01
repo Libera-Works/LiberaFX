@@ -111,46 +111,15 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const liberafx::host::EffectP
             if (!FLiberaRibbonRenderer::Prepare(item, plane.Definition, error)) return Fail(error);
             if (!ReadPlacement(item.target, item.bounds, definition, plane.Definition.placement)) return false;
             plane.ViewDependent = item.viewDependent; // #285
-            // #181: a ribbon's look is its Material pin; its plane texture is white unless a Fluid 2D output replaces it.
-            const bool isProceduralPlane = plane.Definition.assetPath == TEXT("builtin:procedural-texture") ||
-                plane.Definition.assetPath == TEXT("builtin:procedural-material") ||
-                plane.Definition.assetPath == TEXT("builtin:engine-material") ||
-                plane.Definition.assetPath == TEXT("builtin:default-ribbon");
-            if (isProceduralPlane)
-            {
-                plane.Texture.Reset(MakeWhiteTexture());
-            }
-            else
-            {
-                plane.Texture.Reset(Resolve<UTexture>(plane.Definition.assetPath, EKind::Texture));
-            }
-            // #341: a Procedural Material runs in the strip's pixels, with its blend and sides.
-            const auto procedural = !plane.Definition.proceduralMaterial.IsEmpty();
-            if (procedural)
+            // #341, #647: a Procedural Material, which a ribbon without a material has too, runs in the strip's pixels with its blend and sides.
+            if (plane.Definition.hostMaterialPath.IsEmpty())
             {
                 const auto surface = LiberaProcedural::Surface(definition.Procedural, plane.Definition.proceduralMaterial);
                 plane.Material.Reset(LiberaProceduralMaterial::Resolve(surface.Blend, surface.bDoubleSided, error, true));
                 if (!plane.Material.IsValid()) return Fail(error);
             }
-            const auto materialIdentity = plane.Definition.hostMaterialPath.IsEmpty()
-                ? FString(TEXT("builtin:ribbon"))
-                : plane.Definition.hostMaterialPath;
-            if (!procedural) plane.Material.Reset(Resolve<UMaterialInterface>(materialIdentity, EKind::Material));
-            // #211: an unbound builtin:ribbon draws with the plugin's shipped ribbon material.
-            if (!plane.Material.IsValid() && plane.Definition.hostMaterialPath.IsEmpty())
-            {
-                auto materialError = FString{};
-                plane.Material.Reset(LiberaSpriteMaterials::DefaultRibbon(materialError));
-                if (!plane.Material.IsValid()) return Fail(materialError);
-                plane.Definition.bPicture = item.showsPicture();
-            }
-            if ((!plane.Texture.IsValid() && plane.Definition.assetPath != TEXT("builtin:generated-texture")) ||
-                !plane.Material.IsValid() ||
-                (!procedural && plane.Definition.hostMaterialPath.IsEmpty() &&
-                 !HasParameter(plane.Material.Get(), FMaterialParameterInfo(TEXT("Texture")), TEXT("texture"))))
-            {
-                return Fail(TEXT("Ribbon requires its Texture binding and a compatible Material."));
-            }
+            else if (plane.Material.Reset(Resolve<UMaterialInterface>(plane.Definition.hostMaterialPath, EKind::Material)); !plane.Material.IsValid())
+                return Fail(TEXT("Missing Material binding: ") + plane.Definition.hostMaterialPath);
             for (const auto& hostTex : plane.Definition.hostTextures)
             {
                 auto* resolvedTex = Resolve<UTexture>(hostTex.Value, EKind::Texture);

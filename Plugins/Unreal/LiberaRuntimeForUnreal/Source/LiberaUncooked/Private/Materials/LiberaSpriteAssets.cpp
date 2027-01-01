@@ -4,9 +4,7 @@
 #include "Engine/Texture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "MaterialDomain.h"
-#include "Materials/MaterialExpressionAppendVector.h"
 #include "Materials/MaterialExpressionCameraPositionWS.h"
-#include "Materials/MaterialExpressionComponentMask.h"
 #include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialExpressionDistance.h"
 #include "Materials/MaterialExpressionFunctionInput.h"
@@ -254,50 +252,6 @@ static UMaterial* makeSprite(const FString& name, bool additive, FString& error)
     return Save(package, material, error) ? material : nullptr;
 }
 
-static UMaterial* makeRibbon(const FString& name, FString& error)
-{
-    auto* package = CreatePackage(*(MaterialFolder + name));
-    auto* material = NewObject<UMaterial>(package, *name, RF_Public | RF_Standalone);
-    material->MaterialDomain = MD_Surface;
-    material->BlendMode = BLEND_Translucent;
-    material->SetShadingModel(MSM_Unlit);
-    material->TwoSided = true;
-    material->TranslucencyPass = MTP_BeforeDOF;
-    auto graph = FGraph{material, material, nullptr};
-    // The global Texture parameter the ribbon renderer sets (white, or a Fluid 2D output), times the ribbon colour.
-    auto* texture = graph.Add<UMaterialExpressionTextureSampleParameter2D>();
-    texture->ParameterName = TEXT("Texture");
-    texture->Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
-    texture->AutoSetSampleType();
-    // #223 the exact (HDR) colour: UV2 = (r, g), UV3 = (b, a) (the 8-bit vertex colour is clamped to white).
-    auto* rg = graph.Add<UMaterialExpressionTextureCoordinate>();
-    rg->CoordinateIndex = 2;
-    auto* ba = graph.Add<UMaterialExpressionTextureCoordinate>();
-    ba->CoordinateIndex = 3;
-    auto* blue = graph.Add<UMaterialExpressionComponentMask>();
-    blue->R = true; blue->G = blue->B = blue->A = false;
-    blue->Input.Connect(0, ba);
-    auto* rgb = graph.Add<UMaterialExpressionAppendVector>();
-    rgb->A.Connect(0, rg);
-    rgb->B.Connect(0, blue);
-    auto* opacity = graph.Add<UMaterialExpressionComponentMask>();
-    opacity->G = true; opacity->R = opacity->B = opacity->A = false;
-    opacity->Input.Connect(0, ba);
-    // The texture sample's output 0 is RGB and output 4 is A.
-    auto* colour = graph.Add<UMaterialExpressionMultiply>();
-    colour->A.Connect(0, texture);
-    colour->B.Connect(0, rgb);
-    auto* alpha = graph.Add<UMaterialExpressionMultiply>();
-    alpha->A.Connect(4, texture);
-    alpha->B.Connect(0, opacity);
-    material->GetEditorOnlyData()->EmissiveColor.Connect(0, graph.Light(colour, alpha));
-    material->GetEditorOnlyData()->Opacity.Connect(0, graph.AtMostOne(alpha));
-    material->UpdateCachedExpressionData();
-    material->PostEditChange();
-    material->ForceRecompileForRendering(EMaterialShaderPrecompileMode::Synchronous);
-    return Save(package, material, error) ? material : nullptr;
-}
-
 static UMaterial* makeDecal(const FString& name, FString& error)
 {
     auto* package = CreatePackage(*(MaterialFolder + name));
@@ -342,7 +296,6 @@ UObject* MakeSpriteAsset(const FString& name, FString& error)
     if (name == TEXT("MF_LiberaExposure")) return makeExposureFunction(name, error);
     if (name == TEXT("M_LiberaSprite_Alpha")) return makeSprite(name, false, error);
     if (name == TEXT("M_LiberaSprite_Additive")) return makeSprite(name, true, error);
-    if (name == TEXT("M_LiberaRibbon")) return makeRibbon(name, error);
     if (name == TEXT("M_LiberaDecal")) return makeDecal(name, error);
     return nullptr;
 }

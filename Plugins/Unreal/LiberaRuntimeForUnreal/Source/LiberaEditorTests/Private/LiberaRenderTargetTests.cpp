@@ -346,8 +346,6 @@ bool FLiberaRenderTargetTest::RunTest(const FString&)
         effect->bAutoPlay = false;
         effect->Package = package;
         effect->AssetBindings.Add({SlotUnlitIdentity, unlit});
-        // Ribbons draw with the host's builtin:ribbon material (it needs a Texture parameter, which this one has).
-        effect->AssetBindings.Add({TEXT("builtin:ribbon"), unlit});
         // The default effect axes (effect Y up = host Z) and 100 host units per metre: particles rise from the origin;
         // the Direct Draw sits at (1, 2, 3) m in effect space.
         const auto direct = FString(file).Contains(TEXT("direct"));

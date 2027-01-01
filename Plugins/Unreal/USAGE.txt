@@ -38,12 +38,9 @@ Scope
 
 Ribbon
   RibbonDraw uses one effect-owned native scene primitive per
-  root/Spawnable instance; it does not create a UMeshComponent. Bind its
-  authored texture identity to a UTexture. With nothing bound to
-  "builtin:ribbon" it draws with the plugin's M_LiberaRibbon (unlit,
-  translucent, two-sided, global Texture parameter x vertex color, #211);
-  bind "builtin:ribbon" to your own Material exposing the global Texture
-  parameter and consuming vertex color to replace it.
+  root/Spawnable instance; it does not create a UMeshComponent. A ribbon
+  without a material has a plain Procedural Material in its package (#647):
+  nothing to bind.
 
 Attaching (#209)
   ULiberaEffectComponent ("Libera Effect") is a USceneComponent. Attach it to a
@@ -639,10 +636,8 @@ ColorOutput RGBA16F straight display, FieldOutput RGBA32F local velocity.xy,
 density/depth and temperature. VelocityOutput/DensityOutput are typed views
 of FieldOutput, without copies. Storage is 144 bytes/cell before overhead.
 
-The executable payload's generatedDrawBindings connect same-scope fluid outputs to ordinary
-Sprite/Ribbon main textures (ColorOutput only) or explicitly bound
-material texture parameters. The compiled builtin:generated-texture marker
-requires an executable producer reference. It is not an engine asset fallback.
+The executable payload's generatedDrawBindings connect same-scope fluid outputs to explicitly bound
+material texture parameters.
 Each instance resolves its own output; prepared definitions do not retain a
 native texture from another instance. Bound drawing consumers suppress the automatic
 source plane unless authored otherwise. Static asset references remain distinct.

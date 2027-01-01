@@ -14,9 +14,6 @@ UStaticMesh* Quad(FString& error);
 // builtin:default-sprite-alpha / builtin:default-sprite-additive: Texture through the flipbook, times
 // the colour. Without a texture binding the runtime sets the soft white dot.
 LIBERARUNTIMEFORUNREAL_API UMaterialInterface* Default(bool additive, FString& error);
-// builtin:ribbon when the project binds nothing (#211): M_LiberaRibbon, unlit, translucent, two-sided; its global
-// Texture parameter times the ribbon colour, read unclamped from UV2 (r, g) and UV3 (b, a) (#223).
-UMaterialInterface* DefaultRibbon(FString& error);
 // A Direct Decal without an Engine Material (#282): M_LiberaDecal, a deferred decal whose base colour and opacity are
 // the Decal Color times its Texture parameter (the shape; white = the whole box).
 LIBERARUNTIMEFORUNREAL_API UMaterialInterface* DefaultDecal(FString& error);

@@ -1,6 +1,6 @@
 # One plain material for every renderer without one (#647)
 
-**Status:** design, 2027-01-01. Built: step 1 of section 8, without Unreal. **Decided by the user (2027-01-01):** a renderer without a material gets one plain LIBERA FX material that the compiler adds, and every renderer then draws in one way, in all three engines, on CPU, GPU and Direct. It may be somewhat slower than today's plain look; that is not measured, and the old way is not kept as a choice.
+**Status:** design, 2027-01-01. Built: step 1 of section 8. **Decided by the user (2027-01-01):** a renderer without a material gets one plain LIBERA FX material that the compiler adds, and every renderer then draws in one way, in all three engines, on CPU, GPU and Direct. It may be somewhat slower than today's plain look; that is not measured, and the old way is not kept as a choice.
 **[read]**: read in the source, not run. Numbers of lines are counted in the files as they are today; what comes is an estimate.
 
 ## In short
@@ -88,7 +88,7 @@ Counted today; whole files and functions only. What comes is an estimate and sta
 
 One commit for each, and each can land alone: it changes one renderer in Core, Unity and Godot; Unreal follows after the one-component stack.
 
-1. **Ribbons of the CPU**; the fluid on a ribbon card goes. Built for Core, Unity and Godot.
+1. **Ribbons of the CPU**; the fluid on a ribbon card goes. Built. Left of it: the fields `mainTexture` and `proceduralTexture` of the package, which nothing writes.
 2. **An Engine Texture on a Procedural Material**, and the Sprite editor's picture with it.
 3. **Sprites**, CPU, Direct and GPU; the soft edges leave the card, and the built-in sprite shaders go.
 4. **Metaballs**, after the pictures.

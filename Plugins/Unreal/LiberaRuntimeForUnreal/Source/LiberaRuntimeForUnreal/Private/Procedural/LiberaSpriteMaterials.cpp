@@ -57,12 +57,6 @@ UMaterialInterface* Default(bool additive, FString& error)
     return LiberaShippedMaster(kept[additive ? 1 : 0], additive ? TEXT("M_LiberaSprite_Additive") : TEXT("M_LiberaSprite_Alpha"), error);
 }
 
-UMaterialInterface* DefaultRibbon(FString& error)
-{
-    static TStrongObjectPtr<UMaterialInterface> kept;
-    return LiberaShippedMaster(kept, TEXT("M_LiberaRibbon"), error);
-}
-
 UMaterialInterface* DefaultDecal(FString& error)
 {
     static TStrongObjectPtr<UMaterialInterface> kept;

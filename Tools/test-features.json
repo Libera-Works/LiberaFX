@@ -4638,7 +4638,6 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaRibbonMaterial.ush",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuRibbonValues.usf",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaMaterialValues.h",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Content/Materials/M_LiberaRibbon*",
         "Plugins/Godot/src/Renderer/Ribbon/LiberaFxGodotRibbon.*",
         "Plugins/Godot/src/Renderer/Ribbon/LiberaFxGodotRibbonMaterial.*",
         "Plugins/Unity/Runtime/Renderer/Ribbon/LiberaFxRibbonValues.cs",

@@ -58,7 +58,7 @@ and 0.365 = 0.365 at 0.8 m; the points moved, the pass/fail rules did not.
   red, green and blue (8, 4 and 2 exactly). A colour clamped to white would give 2, 2 and 2.
 - How each engine keeps it:
   - Unreal: the dynamic mesh's vertex colour is 8-bit (`FColor`). The exact colour travels in two float UV channels,
-    UV2 = (r, g) and UV3 = (b, a), and `M_LiberaRibbon` reads them. Two float UVs rather than an 8-bit colour plus a
+    UV2 = (r, g) and UV3 = (b, a), and the material of LIBERA FX reads them (then `M_LiberaRibbon`, since #647 the Procedural Material master). Two float UVs rather than an 8-bit colour plus a
     float intensity (RGBM): no quantisation of hue at any brightness and nothing to decode beyond an append, at 16
     bytes a vertex. UV1 stays the ribbon UV (Procedural Materials read UV1.x elsewhere). The 8-bit vertex colour keeps
     the colour clamped to 0–1 for materials that read Vertex Color.

@@ -423,7 +423,6 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const liberafx::host::EffectPla
         binding.ProducerNodeId = Guid(source.producer);
         binding.Output = source.output;
         binding.Slot = source.slot;
-        binding.bMainTexture = source.mainTexture;
         binding.Parameter = FMaterialParameterInfo(*Text(source.name), EMaterialParameterAssociation(source.association), source.index);
         // A Direct Draw / CPU Model card's Engine Material, or a CPU / Direct Metaball or Decal card's (slot 0).
         FDraw* draw = nullptr;
@@ -433,15 +432,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const liberafx::host::EffectPla
         auto* surface = draw ? nullptr : definition.CpuParticles.FindByPredicate([&](const auto& item) {
             return (item.bMetaball || item.bDecal) && item.Material.IsValid() && item.Id == binding.NodeId; });
         if (surface) draw = &surface->SpriteMaterial;
-        const auto* plane = definition.Ribbons.FindByPredicate([&](const auto& item) { return item.Definition.nodeId == binding.NodeId; });
-        if (binding.bMainTexture)
-        {
-            if (!(plane && plane->Definition.assetPath == TEXT("builtin:generated-texture")))
-                return Fail(TEXT("Generated main texture requires a Sprite or Ribbon marker."));
-            binding.Slot = 0;
-            binding.Parameter = FMaterialParameterInfo(TEXT("Texture"));
-        }
-        else if (!draw || source.name.empty() || !draw->Materials.IsValidIndex(binding.Slot) ||
+        if (!draw || source.name.empty() || !draw->Materials.IsValidIndex(binding.Slot) ||
             !HasParameter(draw->Materials[binding.Slot].Get(), binding.Parameter, TEXT("texture")))
         {
             return Fail(TEXT("Generated material texture parameter is unavailable."));
@@ -452,16 +443,6 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const liberafx::host::EffectPla
         // A material instance for the slot; the generated texture is set at spawn.
         if (cpuModel) cpuModel->ModelDraw.Textures.Add({binding.Slot, binding.Parameter, nullptr});
         definition.GeneratedDrawTextures.Add(MoveTemp(binding));
-    }
-    for (const auto& plane : definition.Ribbons)
-    {
-        if (plane.Definition.assetPath == TEXT("builtin:generated-texture") &&
-            !definition.GeneratedDrawTextures.ContainsByPredicate([&](const auto& binding) {
-                return binding.NodeId == plane.Definition.nodeId && binding.bMainTexture;
-            }))
-        {
-            return Fail(TEXT("Generated Ribbon marker has no executable source binding."));
-        }
     }
     return true;
 }

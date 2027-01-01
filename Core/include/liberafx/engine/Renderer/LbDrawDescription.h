@@ -366,10 +366,6 @@ struct Draw final {
     // DebugText / DebugModel: inputs are row0..row3 (width 4, the world Matrix rows) and visible (width 1).
     std::string text;            // DebugText
     double textSize = 0;         // DebugText / DebugModel
-
-    // #626, a ribbon with LIBERA FX's own material: whether its texture is a picture of the engine or of a fluid, not a Procedural Texture.
-    // V grows to the left of the way a ribbon runs, so an engine whose pictures have V = 0 on top samples such a picture at 1 - V.
-    auto showsPicture() const noexcept -> bool { return !proceduralTexture && !proceduralMaterial && materials.empty(); }
 };
 
 // A GPU draw transform binding: the node whose matrix rows (graph outputs) place a GPU system.

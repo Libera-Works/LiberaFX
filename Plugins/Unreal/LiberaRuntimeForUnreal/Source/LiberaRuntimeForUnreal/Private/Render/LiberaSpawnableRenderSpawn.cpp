@@ -162,25 +162,9 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
         auto error = FString{};
         // Effect world -> host world: the effect basis only.
         const auto transform = FTransform(Owner.EffectToWorldMatrix()); // #144 stage 5: relative to O
-        auto* texture = plane.Texture.Get();
-        if (instance->Procedural && !plane.Definition.proceduralTexture.IsEmpty())
-            if (auto* procedural = instance->Procedural->GetResourceTexture(plane.Definition.proceduralTexture)) texture = procedural;
-        for (const auto& binding : instance->Definition->GeneratedDrawTextures)
-        {
-            if (binding.NodeId == plane.Definition.nodeId && binding.bMainTexture)
-            {
-                texture = resolveGenerated(binding);
-            }
-        }
-        if (!texture && plane.Definition.hostMaterialPath.IsEmpty())
-        {
-            return Fail(TEXT("Generated Ribbon texture is unavailable."));
-        }
         auto ribbon = plane.Definition; // #262: drawn with this instance's LOD tokens and anchor
         ribbon.placement = InstancePlacement(plane.Definition.placement, *instance);
-        if (!FLiberaRibbonRenderer::Create(Owner, ribbon,
-            texture, plane.Material.Get(), transform,
-            FName(TEXT("Texture")), renderer, error))
+        if (!FLiberaRibbonRenderer::Create(Owner, ribbon, plane.Material.Get(), transform, renderer, error))
         {
             return Fail(error);
         }
@@ -283,7 +267,7 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnCpuBatch(FInstance& instance, cons
         // Fluid 2D generated textures bound to the Material pin's Engine Material.
         for (const auto& binding : instance.Definition->GeneratedDrawTextures)
         {
-            if (binding.NodeId != system.Id || binding.bMainTexture) continue;
+            if (binding.NodeId != system.Id) continue;
             auto* material = system.bDecal ? batch.Material.Get() : Cast<UMaterialInstanceDynamic>(batch.MetaballMaterial.Get());
             auto* texture = resolveGenerated(binding);
             if (!material || !texture || binding.Slot != 0) return Fail(TEXT("Generated metaball or decal material texture is unavailable."));
@@ -300,7 +284,7 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnCpuBatch(FInstance& instance, cons
         if (!SpawnCpuModel(system, batch)) return false;
         for (const auto& binding : instance.Definition->GeneratedDrawTextures)
         {
-            if (binding.NodeId != system.Id || binding.bMainTexture) continue;
+            if (binding.NodeId != system.Id) continue;
             auto* material = batch.ModelMaterials.IsValidIndex(binding.Slot)
                 ? Cast<UMaterialInstanceDynamic>(batch.ModelMaterials[binding.Slot].Get()) : nullptr;
             auto* texture = resolveGenerated(binding);

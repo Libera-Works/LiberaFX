@@ -427,29 +427,15 @@ auto RunRibbonAcceptance(FAutomationTestBase& test, const FString& fixture,
     // The Ribbon fixture is authored in host units with Z up (points 0..2 on X, viewed from above).
     component->EffectAxes = FIntVector(1, 2, 3);
     component->HostUnitsPerMetre = 1;
-    auto* texture = CreateTexture(*component);
-    if (!test.TestNotNull(TEXT("Synthetic Ribbon texture"), texture))
-    {
-        return false;
-    }
-    auto* material = CreateRibbonMaterial(*component, *texture);
-    if (!test.TestNotNull(TEXT("Synthetic Ribbon vertex-color material"), material))
-    {
-        texture->RemoveFromRoot();
-        return false;
-    }
     auto* cubeSource = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
     if (!test.TestNotNull(TEXT("Ribbon fixture cube binding"), cubeSource))
     {
-        texture->RemoveFromRoot();
         return false;
     }
-    component->AssetBindings.Add({TEXT("builtin:ribbon"), material});
     component->AssetBindings.Add({TEXT("/Engine/BasicShapes/Cube.Cube"), cubeSource});
     if (!test.TestEqual(TEXT("Fixed-point Ribbon effect starts"),
         component->Play(), ELiberaRuntimeResult::Ok))
     {
-        texture->RemoveFromRoot();
         return false;
     }
     for (auto tick = 0; tick < 4; ++tick)
@@ -459,14 +445,12 @@ auto RunRibbonAcceptance(FAutomationTestBase& test, const FString& fixture,
     if (!WaitForShaderCompilation(test, TEXT("Ribbon vertex colors")))
     {
         component->Stop();
-        texture->RemoveFromRoot();
         return false;
     }
     auto capture = CreateCapture(*world, FVector(1.0, 0.0, 0.0), 8.0);
     if (!test.TestNotNull(TEXT("Ribbon scene capture"), capture.Component))
     {
         component->Stop();
-        texture->RemoveFromRoot();
         return false;
     }
     capture.Actor->SetActorLocationAndRotation(FVector(1.0, 0.0, 8.0), FRotator(-90.0, 0.0, 0.0));
@@ -479,7 +463,6 @@ auto RunRibbonAcceptance(FAutomationTestBase& test, const FString& fixture,
         logical > 0 && primitives > 0 && submittedBytes > 0))
     {
         component->Stop();
-        texture->RemoveFromRoot();
         return false;
     }
     auto pixels = TArray<FColor>{};
@@ -487,7 +470,6 @@ auto RunRibbonAcceptance(FAutomationTestBase& test, const FString& fixture,
         CapturePixels(*world, capture, pixels)))
     {
         component->Stop();
-        texture->RemoveFromRoot();
         return false;
     }
     if (!test.TestTrue(TEXT("Ribbon render evidence is saved"),
@@ -496,7 +478,6 @@ auto RunRibbonAcceptance(FAutomationTestBase& test, const FString& fixture,
             HasRedPixels(pixels) && HasGreenPixels(pixels)))
     {
         component->Stop();
-        texture->RemoveFromRoot();
         return false;
     }
     // A second independent view must receive the same indexed geometry; this
@@ -505,7 +486,6 @@ auto RunRibbonAcceptance(FAutomationTestBase& test, const FString& fixture,
     if (!test.TestNotNull(TEXT("Second Ribbon scene capture"), secondCapture.Component))
     {
         component->Stop();
-        texture->RemoveFromRoot();
         return false;
     }
     secondCapture.Actor->SetActorLocationAndRotation(FVector(1.0, 0.0, 8.0), FRotator(-90.0, 0.0, 0.0));
@@ -516,7 +496,6 @@ auto RunRibbonAcceptance(FAutomationTestBase& test, const FString& fixture,
             HasRedPixels(secondPixels) && HasGreenPixels(secondPixels)))
     {
         component->Stop();
-        texture->RemoveFromRoot();
         return false;
     }
     component->Stop();
@@ -536,10 +515,8 @@ auto RunRibbonAcceptance(FAutomationTestBase& test, const FString& fixture,
         !test.TestTrue(TEXT("Ribbon stopped evidence is saved"),
             SavePixels(outputDirectory, TEXT("ribbon-stopped.png"), pixels)))
     {
-        texture->RemoveFromRoot();
         return false;
     }
-    texture->RemoveFromRoot();
     return true;
 }
 }
@@ -658,7 +635,6 @@ bool FLiberaGeneratedDrawConsumerRhiTest::RunTest(const FString& parameters)
         return false;
     }
     component->AssetBindings.Add({TEXT("builtin:sprite"), material});
-    component->AssetBindings.Add({TEXT("builtin:ribbon"), material});
     auto capture = CreateCapture(*world, FVector::ZeroVector, 200);
     capture.Actor->SetActorLocationAndRotation(FVector(0, 0, 200), FRotator(-90, 0, 0));
     capture.Component->ProjectionType = ECameraProjectionMode::Orthographic;
@@ -740,7 +716,6 @@ bool FLiberaGeneratedDrawConsumerRhiTest::RunTest(const FString& parameters)
         else
         {
             component->AssetBindings.Add({TEXT("builtin:sprite"), material});
-            component->AssetBindings.Add({TEXT("builtin:ribbon"), material});
         }
         component->Package = package;
         if (!TestEqual(TEXT("Generated draw plays through the public component"), component->Play(), ELiberaRuntimeResult::Ok))

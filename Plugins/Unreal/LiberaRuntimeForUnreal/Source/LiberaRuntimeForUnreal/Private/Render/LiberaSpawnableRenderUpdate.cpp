@@ -120,9 +120,6 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time)
             plane->SetBuild(build);
             if (instance->Procedural && !planeDef.proceduralMaterial.IsEmpty())
                 instance->Procedural->BindMaterial(planeDef.proceduralMaterial, plane->Material());
-            else if (instance->Procedural && !planeDef.proceduralTexture.IsEmpty())
-                if (auto* procedural = instance->Procedural->GetResourceTexture(planeDef.proceduralTexture))
-                    plane->SetTexture(procedural, FName(TEXT("Texture")));
             plane->Finish = finish;
             const auto host = Host(*instance);
             if (!host)

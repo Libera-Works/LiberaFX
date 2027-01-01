@@ -256,29 +256,6 @@ inline auto CreateCpuSpriteMaterial(UObject& outer, UTexture2D& texture) -> UMat
     return material;
 }
 
-inline auto CreateRibbonMaterial(UObject& outer, UTexture2D& texture) -> UMaterial*
-{
-    auto* material = NewObject<UMaterial>(&outer, NAME_None, RF_Transient);
-    material->BlendMode = BLEND_Opaque;
-    material->SetShadingModel(MSM_Unlit);
-    material->TwoSided = true;
-    auto* textureParameter = NewObject<UMaterialExpressionTextureSampleParameter2D>(material);
-    textureParameter->ParameterName = TEXT("Texture");
-    textureParameter->Texture = &texture;
-    textureParameter->SamplerType = SAMPLERTYPE_LinearColor;
-    material->GetExpressionCollection().AddExpression(textureParameter);
-    auto* vertexColor = NewObject<UMaterialExpressionVertexColor>(material);
-    material->GetExpressionCollection().AddExpression(vertexColor);
-    auto* colorTimesTexture = NewObject<UMaterialExpressionMultiply>(material);
-    colorTimesTexture->A.Connect(0, vertexColor);
-    colorTimesTexture->B.Connect(0, textureParameter);
-    material->GetExpressionCollection().AddExpression(colorTimesTexture);
-    material->GetEditorOnlyData()->EmissiveColor.Connect(0, colorTimesTexture);
-    material->PostEditChange();
-    material->ForceRecompileForRendering(EMaterialShaderPrecompileMode::Synchronous);
-    return material;
-}
-
 inline auto CreateEffectActor(UWorld& world, ULiberaEffectComponent*& component,
     USceneComponent*& root) -> AActor*
 {

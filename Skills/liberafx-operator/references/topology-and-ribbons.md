@@ -53,8 +53,7 @@
 - **Ribbon Render Graph**: Direct Draw Ribbon cards and CPU particle Ribbon renderers evaluate it per point (outputs
   Position, Width = `size`.x, Color, Normal; a nonzero Normal twists the ribbon). GPU particle ribbons evaluate a
   non-default graph on the GPU per strip point (GPU-usable nodes; Tangent ok; no ID, Seed or Render Particle Custom).
-- Ribbons with nothing on their Material pin draw with each engine's shipped default ribbon material (Unreal
-  `M_LiberaRibbon`); nothing to bind. Ribbon colors brighter than white (HDR Tint or point colors) reach the screen in
+- Ribbons with nothing on their Material pin draw in their own color, unlit and blended as alpha; nothing to bind. Ribbon colors brighter than white (HDR Tint or point colors) reach the screen in
   all three engines; an engine material reads the exact color from UV2/UV3 (Unreal) or `CUSTOM0` (Godot), since the
   8-bit vertex color is clamped to 0–1.
 - Presets (face the camera, along the ground) and **Ribbon Facing**:

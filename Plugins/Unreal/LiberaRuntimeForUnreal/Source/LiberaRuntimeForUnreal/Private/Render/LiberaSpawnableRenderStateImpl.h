@@ -392,7 +392,6 @@ struct FCpuParticleDraw
 struct FRibbonDraw
 {
     FLiberaRibbonDefinition Definition;
-    TStrongObjectPtr<UTexture> Texture;
     TStrongObjectPtr<UMaterialInterface> Material;
     TArray<TPair<FName, TStrongObjectPtr<UTexture>>> HostTextures;
     uint32 ViewDependent = 0; // #285: draw::ViewDependence bits
@@ -404,7 +403,6 @@ struct FGeneratedDrawTexture
     FMaterialParameterInfo Parameter;
     int32 Slot = 0;
     liberafx::gpu_payload::GeneratedOutput Output = liberafx::gpu_payload::GeneratedOutput::Color;
-    bool bMainTexture = false;
 };
 
 // A fluid of an ancestor scope that this scope's GPU programs read (Local Field).

@@ -43,11 +43,8 @@ struct FLiberaRibbonMaterialInput
 struct FLiberaRibbonDefinition
 {
     liberafx::ribbon_adapter::Definition native;
-    FString assetPath;
-    FString proceduralTexture;
     FString proceduralMaterial;
-    FString hostMaterialPath;
-    bool bPicture = false; // liberafx::draw::Draw::showsPicture, with M_LiberaRibbon
+    FString hostMaterialPath; // empty: proceduralMaterial draws it
     TArray<TPair<FName, FString>> hostTextures;
     TArray<FLiberaRibbonMaterialInput> materialInputs;
     FGuid nodeId;
@@ -55,16 +52,14 @@ struct FLiberaRibbonDefinition
     FLiberaDrawPlacement placement;
 };
 
-// All calls and destruction must be on the game thread. Resolve texture and
-// a compatible material explicitly before create; no fallback is substituted.
+// All calls and destruction must be on the game thread. Resolve the material before create; no fallback is substituted.
 class FLiberaRibbonRenderer final
 {
 public:
     // A Ribbon renderer from Core's draw description (kind Ribbon).
     static bool Prepare(const liberafx::draw::Draw& node, FLiberaRibbonDefinition& output, FString& error);
     static bool Create(FLiberaEffectPlay& owner, const FLiberaRibbonDefinition& definition,
-        UTexture* texture, UMaterialInterface* material, const FTransform& worldTransform,
-        FName textureParameter,
+        UMaterialInterface* material, const FTransform& worldTransform,
         TUniquePtr<FLiberaRibbonRenderer>& output, FString& error);
     ~FLiberaRibbonRenderer();
 
@@ -97,7 +92,7 @@ public:
     // same points for that view's camera; else the groups differ by the LOD Fade their material reads and share one strip.
     bool UpdateGroups(FLiberaEffectPlay& owner, const FTransform& worldTransform, int32 groups, bool perView,
         TFunctionRef<bool(int32, FLiberaRibbonGroup&)> groupOf, FString& error);
-    void SetTexture(UTexture* texture, FName textureParameter = FName(TEXT("Texture")));
+    void SetTexture(UTexture* texture, FName textureParameter);
     uint64 GetSubmittedBytes() const;
     // #130 / #133: the sort keys and bounds its primitive got (tests).
     bool GetSortInfo(FLiberaNativePrimitiveSortInfo& info) const;
