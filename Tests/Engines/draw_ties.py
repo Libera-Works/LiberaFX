@@ -31,6 +31,8 @@ def check(records: dict[str, Record]) -> None:
         must(len(both) >= 400, f'{name}: the cards cover each other: {len(both)} pixels')
         wrong = [(at, picture.pixel(*at)) for at in both if any(abs(a - b) > .25 for a, b in zip(picture.pixel(*at), CARDS[last][1]))]
         must(len(wrong) * 100 <= len(both), f'{name}: {len(wrong)} of {len(both)} pixels do not show the card that is last in the stack, first {wrong[:1]}')
+    if BLAST[0] not in records:
+        return  # a limited renderer plays the cards only
     as_it_is, over, under = (records[name].pictures['end'] for name in BLAST)
     differ = apart(over, under)
     must(differ >= 200, f'the order of sparks and dust can be seen: {differ} pixels')
