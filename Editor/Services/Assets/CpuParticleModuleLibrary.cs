@@ -23,15 +23,6 @@ public static partial class CpuParticleModuleLibrary
     public static readonly Guid WorldGpuParticleId = Guid.Parse("29000000-0000-4000-8000-000000000016");
     public static readonly Guid NoiseForceId = Guid.Parse("29000000-0000-4000-8000-000000000017");
 
-    /// <summary>The module as an earlier revision had it; false when there was no such revision.</summary>
-    public static bool TryCreateRevision(Guid id, long revision, out GroupAsset asset)
-    {
-        if (!TryCreate(id, out asset)) return false;
-        if (asset.Revision == revision) return true;
-        if (id != NoiseForceId || revision != 1) return false;
-        asset = asset with { Revision = 1, Graph = CreateNoiseForce(1) };
-        return true;
-    }
 
     public static bool TryCreate(Guid id, out GroupAsset asset)
     {
@@ -52,7 +43,7 @@ public static partial class CpuParticleModuleLibrary
         }
         if (id == NoiseForceId)
         {
-            asset = new GroupAsset(GroupAssetLibrary.CurrentFormatVersion, id, "Noise Force", 2, true, CreateNoiseForce()) { Origin = GroupAssetOrigin.Standard };
+            asset = new GroupAsset(GroupAssetLibrary.CurrentFormatVersion, id, "Noise Force", 1, true, CreateNoiseForce()) { Origin = GroupAssetOrigin.Standard };
             return true;
         }
         if (id == VortexForceId)
@@ -164,9 +155,8 @@ public static partial class CpuParticleModuleLibrary
 
     // #166: Velocity + CurlNoise(Position * Frequency + Age * Flow Speed, Seed, Octaves, 0.5) * Strength * Delta.
     // Curl noise has an RMS length near 0.5, so Strength is about twice the typical acceleration (m/s^2); the
-    // domain flows along the diagonal as the Procedural Field's Noise does. Revision 1 read the node Time, which gave a
-    // particle's age until #389.
-    private static GraphSnapshot CreateNoiseForce(long revision = 2)
+    // domain flows along the diagonal as the Procedural Field's Noise does.
+    private static GraphSnapshot CreateNoiseForce()
     {
         var b = new Builder("NoiseForce");
         var position = b.InputVec3("Position", new double[] { 0, 0, 0 });
@@ -179,8 +169,8 @@ public static partial class CpuParticleModuleLibrary
         var delta = b.InputFloat("Delta", 0d);
         var frequencyVec = b.Unary("ScalarToVector3", frequency, "Frequency Vector");
         var scaled = b.Binary("MultiplyVector3", position, frequencyVec, "Position * Frequency");
-        var age = revision == 1 ? b.Node("Time", "Time") : b.Node("CpuParticleAge", "Particle Age");
-        var drift = b.Binary("Multiply", age, flow, revision == 1 ? "Time * Flow Speed" : "Age * Flow Speed");
+        var age = b.Node("CpuParticleAge", "Particle Age");
+        var drift = b.Binary("Multiply", age, flow, "Age * Flow Speed");
         var driftVec = b.Unary("ScalarToVector3", drift, "Flow Vector");
         var domain = b.Binary("AddVector3", scaled, driftVec, "Noise Position");
         var curl = b.Node("CurlNoise", "Curl Noise", ("gain", "float", 0.5));

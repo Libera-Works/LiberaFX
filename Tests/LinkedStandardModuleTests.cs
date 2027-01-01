@@ -27,7 +27,7 @@ internal static class LinkedStandardModuleTests
         EveryStandardModule();
         SameIdInALibrary();
         AnOlderArrangementIsTheSameModule();
-        AnEarlierRevision();
+        OneRevision();
         RegisteredModule();
         LiveTransfer();
         try
@@ -114,22 +114,17 @@ internal static class LinkedStandardModuleTests
             "A library copy that is only arranged differently is no conflict.");
     }
 
-    // #389: Noise Force read the node Time, the particle's age then; revision 2 reads Particle Age. Revision 1 is still
-    // there to compare a saved copy with, and a use with its own values takes the update and keeps them.
-    private static void AnEarlierRevision()
+    // Before the first release every module of the editor has one revision, number 1. What a later one offers a use is checked with
+    // groups of a library (GroupUpdateValueTests).
+    private static void OneRevision()
     {
         var standard = new StandardGroupAssetLibrary();
-        var (first, now) = (standard.LoadRevision(CpuParticleModuleLibrary.NoiseForceId, 1), standard.Load(CpuParticleModuleLibrary.NoiseForceId));
-        static bool Reads(GroupAsset asset, string kind) => asset.Graph.Nodes.Any(node => node.Kind.Value == kind);
-        Require(first.Revision == 1 && Reads(first, "Time") && !Reads(first, "CpuParticleAge") &&
-            now.Revision == 2 && Reads(now, "CpuParticleAge") && !Reads(now, "Time"), "Noise Force has both revisions.");
-        Refused(() => { try { standard.LoadRevision(now.Id, 3); } catch (FileNotFoundException error) { throw new InvalidDataException(error.Message); } },
+        var all = standard.LoadAll(out var warnings);
+        Require(all.Count > 0 && warnings.Count == 0 && all.All(asset => asset.Revision == 1),
+            "Every module has revision 1: " + string.Join(", ", all.Where(asset => asset.Revision != 1).Select(asset => asset.Name)));
+        Require(all.Single(asset => asset.Id == CpuParticleModuleLibrary.NoiseForceId).Graph.Nodes.Any(node => node.Kind.Value == "CpuParticleAge"), "Noise Force reads the Particle Age.");
+        Refused(() => { try { standard.LoadRevision(CpuParticleModuleLibrary.NoiseForceId, 2); } catch (FileNotFoundException error) { throw new InvalidDataException(error.Message); } },
             "", "a revision that never was");
-        var strength = first.Graph.ExposedItems!.Single(item => item.Name == "Strength");
-        GroupInstanceValue[] values = [new(strength.Id, [new(JsonSerializer.SerializeToElement(14d))])];
-        Require(GroupExposedItems.ValuesWithoutPlace(values, first.Graph, now.Graph).Count == 0, "Every setting of Noise Force is in revision 2.");
-        Require(Resolve(Linked(first), []).GroupAsset?.Revision == 2, "A use without own values takes revision 2 by itself.");
-        Refused(() => Resolve(Linked(first) with { GroupOverrides = values }, []), "Group updates available", "revision 1 with own values");
     }
 
     private static void RegisteredModule()

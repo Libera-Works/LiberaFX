@@ -128,7 +128,7 @@ public sealed class StandardGroupAssetLibrary
         }
         if (!ReadMetadata().ContainsKey(id)) throw new FileNotFoundException($"Standard group asset {id} is not registered.");
         if (id == BillboardGraphLibrary.AssetId && revision == 1) return Load(id);
-        if (CpuParticleModuleLibrary.TryCreateRevision(id, revision, out var module)) return AsInFiles(module);
+        if (CpuParticleModuleLibrary.TryCreate(id, out var module) && module.Revision == revision) return AsInFiles(module);
         var asset = _assets.LoadRevision(id, revision);
         if (!asset.Locked)
             throw new InvalidDataException($"Standard group asset {id} revision {revision} must be shipped locked.");
