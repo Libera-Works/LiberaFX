@@ -125,15 +125,15 @@ public:
             if (slot == kLbReadbackSlots) return 0;
             slots_[slot] = {stamp, frame_, true, false};
         }
-        auto tag = std::uint32_t{};
-        try { tag = tags_->take(weak_from_this(), slot); }
-        catch (...)
+        // Without a tag the slot is free again, also when take throws. No try: the modules of a game in Unreal compile without exceptions.
+        struct Held final
         {
-            release(slot);
-            throw;
-        }
-        if (tag == 0) release(slot);
-        return tag;
+            Readback& self;
+            std::uint32_t slot, tag = 0;
+            ~Held() { if (tag == 0) self.release(slot); }
+        } held{*this, static_cast<std::uint32_t>(slot)};
+        held.tag = tags_->take(weak_from_this(), slot);
+        return held.tag;
     }
 
     // The list with this tag was not made or will not run.
