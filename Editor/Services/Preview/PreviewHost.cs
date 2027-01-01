@@ -325,7 +325,7 @@ public sealed class PreviewHost : IDisposable
         lock (_sync)
         {
             if (sameEffect) _signalRequests.AddRange(requests);
-            var publication = new PreviewPublication(++_sequence, document.Id, graph, GraphNodeDefinition.All,
+            var publication = new PreviewPublication(++_sequence, document.Id, graph,
                 reusePlayback ? _latest?.Playback : _model.Playback.Snapshot)
             {
                 SignalRequests = _signalRequests.ToArray(),

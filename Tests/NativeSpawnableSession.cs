@@ -1,13 +1,8 @@
 using LiberaFx.Converter.Cpu;
-
-namespace LiberaFx.Services.Preview;
-
-public sealed record SpawnableSessionEvent(Guid ContainerId, ulong InstanceId, uint Kind, double Time, ulong Seed,
-    Guid SignalNodeId = default);
-public sealed record SpawnableSessionValue(double[] Lanes, int Width);
+using LiberaFx.Services.Preview;
 
 /// <summary>Owner-thread bridge to the native LFXP package host.</summary>
-public sealed class NativeSpawnableSession : IDisposable
+internal sealed class NativeSpawnableSession : IDisposable
 {
     private readonly EditorNativeHostSession _host;
     private static int _activeOwners;

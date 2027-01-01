@@ -28,11 +28,11 @@ internal static partial class WorldFieldTests
         // there at 3 s, not yet at 1 s and no longer at 8 s, when the Trails have left. The ribbons fit a Derived Field's 4,096 points.
         var dust = BundledSamples.Open("GpuRibbonDust");
         GraphValidator.ValidateDocument(dust);
-        double Near(double seconds) => LiberaFx.Services.Bake.FieldSampler.Sample(dust, "Near", seconds, [-1.5, 5.6, 1], PreviewNativeLibrary.ResolveLibraryPath())[3];
+        double Near(double seconds) => FieldSampler.Sample(dust, "Near", seconds, [-1.5, 5.6, 1], PreviewNativeLibrary.ResolveLibraryPath())[3];
         var (early, passing, gone) = (Near(1), Near(3), Near(8));
         Require(early == 0 && passing > .8 && gone == 0, $"The ribbons light the dust they pass: influence {early} → {passing} → {gone}.");
         // #350: Carry (Ribbon speed × Near) carries the dust along the path where a ribbon is.
-        double[] Carried(double seconds, double[] place) => LiberaFx.Services.Bake.FieldSampler.Sample(dust, "Carry", seconds, place, PreviewNativeLibrary.ResolveLibraryPath());
+        double[] Carried(double seconds, double[] place) => FieldSampler.Sample(dust, "Carry", seconds, place, PreviewNativeLibrary.ResolveLibraryPath());
         var carried = Carried(3, [-1.5, 5.6, 1]);
         var pace = Math.Sqrt(carried[0] * carried[0] + carried[1] * carried[1] + carried[2] * carried[2]);
         Require(pace is > 2 and < 20 && carried[0] > 0, $"The dust near a ribbon is carried along: {carried[0]:0.##}, {carried[1]:0.##}, {carried[2]:0.##} m/s.");
@@ -44,7 +44,7 @@ internal static partial class WorldFieldTests
         // GpuRibbonSleeve: its Fields read only the last half second, so the light has left the place at 3 s, while the ribbons are still there.
         var sleeve = BundledSamples.Open("GpuRibbonSleeve");
         GraphValidator.ValidateDocument(sleeve);
-        double[] Sleeve(string field, double seconds) => LiberaFx.Services.Bake.FieldSampler.Sample(sleeve, field, seconds, [-1.5, 5.6, 1], PreviewNativeLibrary.ResolveLibraryPath());
+        double[] Sleeve(string field, double seconds) => FieldSampler.Sample(sleeve, field, seconds, [-1.5, 5.6, 1], PreviewNativeLibrary.ResolveLibraryPath());
         var (before, front, behind) = (Sleeve("Sleeve", 1)[3], Sleeve("Sleeve", 1.9)[3], Sleeve("Sleeve", 3)[3]);
         Require(before == 0 && front > .8 && behind == 0, $"The sleeve is only at the front of the ribbons: influence {before} → {front} → {behind}.");
         Require(Sleeve("Carry", 1.9)[0] > 2 && Sleeve("Carry", 3)[..3].All(value => value == 0), "The front of a ribbon takes the dust along, and only the front.");

@@ -440,7 +440,7 @@ internal static class NumberDragTests
         Require(deep.Nodes[0].ChildGraph!.Nodes[0].Parameters![0].Value.GetDouble() == 3, "a node inside a group.");
 
         var sender = new PackagePreviewSender();
-        PreviewPublication Shown(long sequence, GraphSnapshot graph, bool live) => new(sequence, "doc", graph, GraphNodeDefinition.All) { ParametersOnly = live };
+        PreviewPublication Shown(long sequence, GraphSnapshot graph, bool live) => new(sequence, "doc", graph) { ParametersOnly = live };
         var program = sender.Prepare(Shown(1, before, false), force: false);
         Require(program is { Kind: CompiledPreviewKind.Program }, "the effect starts as a program.");
         sender.Sent(program!);

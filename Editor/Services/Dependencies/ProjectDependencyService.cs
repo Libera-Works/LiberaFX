@@ -59,5 +59,4 @@ public sealed class ProjectDependencyService
     }
 
     /// <summary>The issues located on <paramref name="nodeId"/> (the reading node of a read edge).</summary>
-    public IEnumerable<DependencyIssue> IssuesOn(Guid nodeId) => Issues.Where(issue => issue.Edge.NodeId == nodeId);
 }

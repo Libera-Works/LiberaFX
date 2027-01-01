@@ -24,7 +24,7 @@ internal static class CompiledPreviewProtocolTests
         graph.CreateNode(GraphNodeKind.Float);
         var snapshot = graph.CreateSnapshot();
         PreviewPublication Publication(long sequence, GraphSnapshot value) =>
-            new(sequence, "package", value, GraphNodeDefinition.All, new(true, 30, 60, 0, 120, true));
+            new(sequence, "package", value, new(true, 30, 60, 0, 120, true));
         var sender = new PackagePreviewSender();
         var first = sender.Prepare(Publication(1, snapshot), false)!;
         Require(first.Kind == CompiledPreviewKind.Program && first.Bytes.AsSpan(48, 4).SequenceEqual("LFXP"u8),
@@ -52,7 +52,7 @@ internal static class CompiledPreviewProtocolTests
         var newer = graph.CreateSnapshot();
         Require(sender.Prepare(Publication(12, newer), false, supportsParameterDelta: false)!.Kind == CompiledPreviewKind.Program,
             "An engine without atomic parameter deltas must receive a full package.");
-        var differentPlayback = new PreviewPublication(12, "package", newer, GraphNodeDefinition.All,
+        var differentPlayback = new PreviewPublication(12, "package", newer,
             new(false, 40, 60, 0, 120, true));
         Require(sender.Prepare(differentPlayback, false)!.Kind == CompiledPreviewKind.Program,
             "A coalesced playback change must not be lost in a parameter delta.");
@@ -90,7 +90,7 @@ internal static class CompiledPreviewProtocolTests
         var snapshot = graph.CreateSnapshot();
         var signal = Guid.NewGuid();
         PreviewPublication Publication(long sequence, long sends) =>
-            new(sequence, "send", snapshot, GraphNodeDefinition.All, new(true, sequence, 60, 0, 120, true))
+            new(sequence, "send", snapshot, new(true, sequence, 60, 0, 120, true))
             {
                 SignalRequests = sends == 0 ? [] : [new(1, signal)],
                 SignalRequestSequence = sends
@@ -143,7 +143,7 @@ internal static class CompiledPreviewProtocolTests
             var sequence = 0L;
             void Step(GraphSnapshot snapshot, double frame, CompiledPreviewKind wanted, string message)
             {
-                var sentNow = prepare(new(++sequence, "loop", snapshot, GraphNodeDefinition.All, new(true, frame, 60, 0, 120, true)))!;
+                var sentNow = prepare(new(++sequence, "loop", snapshot, new(true, frame, 60, 0, 120, true)))!;
                 Require(sentNow.Kind == wanted, $"{name}: {message} ({sentNow.Kind}).");
                 sent(sentNow);
             }

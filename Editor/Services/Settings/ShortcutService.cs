@@ -89,7 +89,6 @@ public sealed class ShortcutService : ObservableObject
         new("curve.add", "Add key", "F-Curve", Key.Insert, KeyModifiers.None)
     ];
 
-    public IReadOnlyList<string> PanOptions { get; } = ["Middle", "Right"];
     public IReadOnlyList<string> GraphPanOptions { get; } = ["Right + Middle", "Right", "Middle"];
     public IReadOnlyList<string> ZoomOptions { get; } = ["None", "Control"];
     public string Status => LocalizationService.Shared.Get(_statusKey, _statusArgs);

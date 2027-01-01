@@ -225,7 +225,7 @@ events have drained. If that signal starts new children,
 the root waits for them too; it does not dispatch On Destroy again. Explicit
 Stop and reset do not dispatch it. This is a local graph entry and does not
 implicitly create a game-facing Output Signal.
-`NativeSpawnableSession` is a .NET owner-thread host adapter using the C ABI:
+`NativeSpawnableSession` (Tests) is a .NET owner-thread host adapter using the C ABI:
 it drives native start/evaluate, reads frozen outputs and finalizes the source,
 then starts the sibling immediately or at its scheduled time.
 Recreate the session for deterministic reset. Its CPU support is not UE preview

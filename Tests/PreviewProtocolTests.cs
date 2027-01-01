@@ -350,10 +350,10 @@ internal static partial class PreviewProtocolTests
             }
         }
         var curveSender = new PackagePreviewSender();
-        var curveInitial = new PreviewPublication(1, "curve", curveBefore, GraphNodeDefinition.All);
+        var curveInitial = new PreviewPublication(1, "curve", curveBefore);
         var curveFirst = curveSender.Prepare(curveInitial, false)!;
         curveSender.Sent(curveFirst);
-        var curvePublication = new PreviewPublication(2, "curve", curveAfter, GraphNodeDefinition.All);
+        var curvePublication = new PreviewPublication(2, "curve", curveAfter);
         if (curveSender.Prepare(curvePublication, false)!.Kind != CompiledPreviewKind.Program ||
             curveSender.Prepare(curvePublication, false, supportsCurveDelta: true)!.Kind != CompiledPreviewKind.Scene)
         {
