@@ -1,6 +1,6 @@
 # An effect as text for AI tools (#642)
 
-**Status:** design, 2027-01-01. Nothing is built. It waits until the old forms are gone from the reader (#564). The numbers come from a trial over all 107 bundled samples, which was not kept.
+**Status:** design, 2027-01-01. Nothing is built, and nothing is before foundation 2 is done ([foundation-2.md](foundation-2.md)) and the old forms are gone from the reader (#564). The numbers come from a trial over all 107 bundled samples, which was not kept.
 
 An assistant reads and writes a graph, or the whole effect, as the lines of Carina that the file has already ([effect-ir.md](effect-ir.md), section 1). It is a view for tools. People get no text of a whole effect; a [Code node](code-node.md) is the text for them.
 
@@ -111,9 +111,9 @@ What the first rule misses are twins, such as two lines `time()`, or a line that
 
 Tests: the trial of section 5 as a suite (there and back, one number, names); a damaged text changes nothing; a write on an old version is refused; a locked group is refused.
 
-## 7. Open questions
+## 7. Decisions (by recommendation, 2027-01-01)
 
-| | Question | Recommended |
+| | Question | Decided |
 | --- | --- | --- |
 | 1 | Which tools go? | `libera_graph_set_code` goes into the new one, as a Code node has a path too. `libera_graph_read` and `libera_graph_apply_plan` stay until piece 5 is measured. The list of tools has room for 107,500 bytes only |
 | 2 | How does an assistant name a card for the other tools, which want an id? | they take `path/line` too. The text has no ids, as 2,457 graphs need 1.5 million characters for them |

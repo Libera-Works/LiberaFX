@@ -78,6 +78,42 @@ UVs. The last two rows are the bad case: it doubles with each level.
   random graph of 120 nodes (most 58) and 70 ms for 300 (most 180) in a debug build; the search for the node takes about as
   long again. The small pictures run only in the editor, so they get the 128 registers of a bake and need no search: 1 ms.
 
+### How heavy, in words (#356, designed 2027-01-01, not built)
+
+![The Inspector says Medium, Very heavy, Heavy or Only once with one sentence; cards have a mark from Heavy on](../images/picture-weight.png)
+
+**What is wrong today.** The colours never appear: none of the 239 materials and 107 textures of the bundled samples (three samples that need the running editor were not counted) is heavy, not even the
+snow crystal with 161 steps or the portal with 178 (weight 8.35 and 11.75; yellow begins at 12). The reason is the weight of a plain
+step, 0.05 of a Perlin noise. It came from counting shader instructions. The times say that reading a step and choosing its operation costs as much as a layer of noise:
+
+| Measured before (RX 6700 XT) | ms for 1,024 x 1,024 pixels |
+| --- | --- |
+| A layer of Perlin noise (Unity, D3D11) | 0.040 |
+| A step Scroll UV, a ramp with two keys (the same) | 0.030, 0.040 |
+| A graph of 82 steps, of 333 steps (the same) | 3.9, 16.9: 0.05 for each step |
+| A step in Godot, the PC busy | 0.2 to 0.3 |
+
+**The new count.** Every step counts 1. A noise counts its weight of today on top (a Perlin layer 1, a Gabor 11). Only the numbers of the
+display change, no program.
+
+| Word | Count a pixel | Materials of the samples |
+| --- | --- | --- |
+| Light | below 15 | 181 |
+| Medium | 15 to 40 | 46 |
+| Heavy | 40 to 100 | 9 |
+| Very heavy | 100 and more: the portal (181) and two snow crystals (161, 145) | 3 |
+
+- The borders are provisional. They and the count are set by a run on a quiet PC, in all three engines, before the sentences promise a number of layers.
+- **A texture that stands still** says *Only once* and has no level. **A moving one** is counted as its pixels are: count x resolution² / (1920 x 1080),
+  so the flame picture of `DarkFlame` (92) is Light at 512 and Heavy at 1024.
+- **In the Inspector**, above the preview: a bar of four, the word, one sentence that says what to do. From Heavy on also *What is heavy*: up to
+  three nodes with a share of 5 % or more; a click selects one. Large graphs often have none. Then it says that the number of calculations is the reason.
+- **Details**, closed at first: calculations a pixel, noises, reads of textures, different textures of 12, and what is calculated again. So the
+  numbers of today stay for those who want them. *Make this a texture* stays where it is.
+- **On cards** in the graph that holds the material or texture: a mark from Heavy on, nothing below. A click opens the Inspector at the reason.
+- **The command line** names the very heavy materials in the same line form as those that compute much again.
+- It cannot know how large the particles are on the screen or how many lie on each other. So the sentence speaks of it, and nothing is ever stopped.
+
 ## 2. Curve and Color Ramp
 
 **Curve** has one input, one curve and one output. It works on each channel. The editor is the F-Curve editor, with the
