@@ -2329,97 +2329,6 @@
       ]
     },
     {
-      "module": "gpu-topology-draw",
-      "moduleVersion": 1,
-      "profile": "raster",
-      "path": "src/Gpu/Shaders/LiberaGpuTopologyDraw.h",
-      "sources": [
-        "src/Gpu/Shaders/LiberaGpuTopologyDraw.cpp"
-      ],
-      "bindings": [
-        {
-          "name": "Points",
-          "engineName": "_Points",
-          "slot": 0
-        },
-        {
-          "name": "Segments",
-          "engineName": "_Segments",
-          "slot": 1
-        },
-        {
-          "name": "Counters",
-          "engineName": "_Counters",
-          "slot": 2
-        },
-        {
-          "name": "Texture",
-          "engineName": "_Texture",
-          "slot": 3
-        },
-        {
-          "name": "Parameters",
-          "engineName": "Parameters",
-          "slot": 4
-        },
-        {
-          "name": "SimToHost",
-          "engineName": "pc.SimToHost",
-          "slot": -1
-        },
-        {
-          "name": "ViewProjection",
-          "engineName": "pc.ViewProjection",
-          "slot": -1
-        },
-        {
-          "name": "PreViewTranslation",
-          "engineName": "pc.PreViewTranslation",
-          "slot": -1
-        },
-        {
-          "name": "Camera",
-          "engineName": "pc.Camera",
-          "slot": -1
-        },
-        {
-          "name": "Up",
-          "engineName": "pc.Up",
-          "slot": -1
-        },
-        {
-          "name": "Facing",
-          "engineName": "pc.Facing",
-          "slot": -1
-        },
-        {
-          "name": "Planes",
-          "engineName": "pc.Planes",
-          "slot": -1
-        },
-        {
-          "name": "CurvePieces",
-          "engineName": "pc.CurvePieces",
-          "slot": -1
-        },
-        {
-          "name": "SegmentCapacity",
-          "engineName": "pc.SegmentCapacity",
-          "slot": -1
-        },
-        {
-          "name": "WidthToHost",
-          "engineName": "pc.WidthToHost",
-          "slot": -1
-        },
-        {
-          "name": "TargetLight",
-          "engineName": "pc.TargetLight",
-          "slot": -1
-        }
-      ]
-    },
-    {
       "module": "gpu-topology-interpolate",
       "moduleVersion": 1,
       "profile": "compute",
@@ -2656,7 +2565,7 @@
     },
     {
       "module": "gpu-topology-strip",
-      "moduleVersion": 1,
+      "moduleVersion": 2,
       "profile": "material",
       "path": "src/Gpu/Shaders/LiberaGpuTopologyStrip.h",
       "sources": [

@@ -3,7 +3,7 @@
 // (180 degrees), and widths from 0 to huge. Every case must give finite corners, the strip's width across each point
 // (never negative), a side perpendicular to the strip and, on the CPU strip, no bow-tie between neighbouring points.
 // The GPU strip geometry is checked from GpuTopologyStrip.lsl itself (compiled as C++, see tests/cmake/ribbon.cmake),
-// with the corner placement of GpuTopologyDraw.lsl; it must place the same corners as the CPU strip wherever the CPU
+// with the corner placement of GpuTopologyStripCorner.lsl; it must place the same corners as the CPU strip wherever the CPU
 // strip has a side of its own, and fall back by the same rule where it has none.
 #include "liberafx/LiberaFX.h"
 #include "../../TestCheck.h"
@@ -194,7 +194,7 @@ constexpr uint32_t curves[] = {LIBERA_RIBBON_CURVE_CATMULL_ROM, LIBERA_RIBBON_CU
 uint32_t curvePieces(uint32_t pieces, uint32_t curve) { return curve == LIBERA_RIBBON_CURVE_CATMULL_ROM ? pieces : 1; }
 gr::float3 f3(V3 v) { return gr::float3(float(v.x), float(v.y), float(v.z)); }
 
-// The corners GpuTopologyDraw.lsl places for an open strip (no Draw Matrix, no Render Graph Normal), with and without
+// The corners GpuTopologyStripCorner.lsl places for an open strip (no Draw Matrix, no Render Graph Normal), with and without
 // points of Interpolate between the built ones.
 void checkGpu(const Case& c, const std::vector<V3>& cpuSides)
 {

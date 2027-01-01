@@ -1,13 +1,50 @@
 {
-  // The strip geometry of GPU topology draws (#82 W8-4): GpuTopologyDraw imports the source; Godot's
-  // spatial topology material embeds the material output and reads the points from a texture.
+  // A corner of a ribbon strip (#82 W8-4, #647) for the shaders that draw one in an engine's own pass: Godot's
+  // spatial topology material, which reads the points from a texture. GpuTopologyDraw and
+  // GpuTopologySurface import the two sources.
   "schemaVersion": 1,
   "id": "gpu-topology-strip",
-  "version": 1,
+  "version": 2,
   "prefix": "LiberaGpuTopologyStrip",
-  "source": "GpuTopologyStrip.lsl",
+  "source": "GpuTopologyStripCorner.lsl",
+  "imports": [ "GpuTopologyStrip.lsl" ],
+  "resources": [
+    { "name": "Points", "kind": "buffer", "type": "float4" },
+    { "name": "Segments", "kind": "buffer", "type": "uint" },
+    { "name": "Counters", "kind": "buffer", "type": "uint" }
+  ],
+  "constants": [
+    // Topology space (effect world, #92) to host world (column vectors): the coordinate basis only.
+    { "name": "SimToHost", "type": "float4x4" },
+    // xyz camera with w = 1 (perspective), or the unit direction toward the viewer with w = 0 (orthographic, #124).
+    { "name": "Camera", "type": "float4" },
+    // xyz fixed up in effect world (Facing 0).
+    { "name": "Up", "type": "float4" },
+    { "name": "Facing", "type": "uint" },
+    { "name": "Planes", "type": "uint" },
+    // #409: the pieces of a link that Interpolate made with Catmull-Rom; 1: every other strip (GpuTopologyStrip.lsl).
+    { "name": "CurvePieces", "type": "uint" },
+    { "name": "SegmentCapacity", "type": "uint" },
+    // Point widths (simulation units) to host units.
+    { "name": "WidthToHost", "type": "float" }
+  ],
   "profiles": {
     "material": {
+      "backends": {
+        // Godot's functions see no built-in of the vertex stage: the matrix and the camera are arguments.
+        "godot": {
+          "declareResources": false,
+          "contextParams": ", mat4 sim_to_host, vec4 camera",
+          "contextArgs": ", sim_to_host, camera",
+          "before": "snippets/godot-reads.gdshader",
+          "loads": { "Points": "topology_texel(2 + int({0}))", "Segments": "topology_segment({0})", "Counters": "topology_counter({0})" },
+          "constants": {
+            "SimToHost": "sim_to_host", "Camera": "camera", "Up": "vec4(topology_up, 0.0)", "Facing": "(topology_facing ? 1u : 0u)",
+            "Planes": "uint(topology_planes)", "CurvePieces": "uint(max(topology_curve_pieces, 1))",
+            "SegmentCapacity": "uint(topology_segment_capacity)", "WidthToHost": "topology_width_to_host"
+          }
+        }
+      },
       "outputs": {
         "godot": { "path": "src/Gpu/Shaders/LiberaGpuTopologyStrip.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuTopologyStrip" }
       }

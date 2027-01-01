@@ -1,7 +1,7 @@
 // #412: where a ribbon turns more tightly than half its width, the lines across it at neighbouring points cross. The quads
 // between them turned over and lay on each other: a comb of bright pixels in a ribbon of light. A corner now stops where its
 // line meets a neighbour's, and v is cut with it. Checked on the CPU strip and on the GPU strip geometry (GpuTopologyStrip.lsl
-// itself with the corner placement of GpuTopologyDraw.lsl), with and without points of Interpolate:
+// itself with the corner placement of GpuTopologyStripCorner.lsl), with and without points of Interpolate:
 // - no quad of a tight bend turns over, except the one at an open end, there no more than with the full width (and with the full width they do, so the shapes are tight enough to tell);
 // - a straight or gently bent ribbon keeps its corners and v bit by bit;
 // - CPU and GPU hold the same corners;

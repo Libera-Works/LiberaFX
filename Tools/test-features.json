@@ -4551,7 +4551,6 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuTopologyRender.usf",
         "Plugins/Godot/src/Gpu/Shaders/LiberaGpuTopologyRender.*",
         "Plugins/Unity/Runtime/Resources/LiberaGpuTopologyRender.compute",
-        "Plugins/Godot/src/Gpu/Shaders/LiberaGpuTopologyDraw.*",
         "Plugins/Unity/Runtime/Resources/LiberaGpuTopologyDraw.shader",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaRibbonRenderer.*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaRibbonMaterial.ush",

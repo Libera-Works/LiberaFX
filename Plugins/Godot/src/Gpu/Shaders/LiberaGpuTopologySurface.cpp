@@ -56,13 +56,29 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPUTOPOLOGYSTRIPCORNER_TYPES
+#define LIBERA_IMPORT_GPUTOPOLOGYSTRIPCORNER_TYPES
+// One corner of a ribbon that GpuTopology built (#82 W6-2, #181, #341), for every engine's draw: the strip faces the camera
+// (or a fixed up), u runs along it, v across (0 left, 1 right), a cross ribbon adds a second plane, and a point's Render Graph
+// Normal (#128, packed in its third vector's .y by GpuTopologyRender) replaces the facing reference there. One quad (six
+// vertices) per segment and plane. The module that imports it has Points, Segments and Counters, and the constants SimToHost,
+// Camera, Up, Facing, Planes, CurvePieces, SegmentCapacity and WidthToHost (GpuTopologyStrip.shader.json says what they are).
+// Portable Libera shader source: see docs/design/shader-sdk.md. The strip math is GpuTopologyStrip's.
+struct LiberaTopologyCorner
+{
+    vec3 position; // host space
+    vec3 normal;   // across the side and along the tangent, toward the side that the strip's reference looks at
+    vec4 color;
+    vec2 uv;
+    uint segment;    // #341: the segment's first point and the place along it, for the particle values of a Procedural Material
+    float along;
+    uint valid;      // 0: not drawn (past the built segments, dropped by the Filter, of no length, not finite)
+};
+#endif
 // #181: the strips GpuTopology built (#82 W6-2), expanded once per frame into triangles for a GPU Ribbon Renderer that
 // has a material: one thread per quad (segment, plane), six vertices in the GPU metaball surface's layout,
-// so the engines draw them with that material like a metaball surface. The geometry matches GpuTopologyDraw's: the strip
-// faces the camera (or a fixed up), u runs along it, v across (0 left, 1 right), a cross ribbon adds a second plane,
-// and a point's Render Graph Normal (#128) replaces the facing reference. A quad that is
-// not drawn (past the built segments, dropped by the Filter, not finite) collapses to one point.
-// Portable Libera shader source: see docs/design/shader-sdk.md. The strip math is GpuTopologyStrip's.
+// so the engines draw them with that material like a metaball surface. A corner is GpuTopologyStripCorner's; a quad that is not
+// drawn collapses to one point. Portable Libera shader source: see docs/design/shader-sdk.md.
 struct LiberaTopologySurfaceVertex
 {
     vec4 position;
@@ -217,7 +233,8 @@ vec3 LiberaTopologyStripGuide(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t)
 vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, vec3 spare, uint plane)
 {
     vec3 side = cross(tangent, reference);
-    if (dot(spare, spare) > 0.0) // given only where the reference is parallel
+)LFX"
+R"LFX(    if (dot(spare, spare) > 0.0) // given only where the reference is parallel
         side = cross(spare, dot(reference, tangent) < 0.0 ? -tangent : tangent);
     if (length(side) <= 0.000000000001)
     {
@@ -235,8 +252,7 @@ vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, vec3 spare, uint plan
 // keeps its own side.
 vec3 LiberaTopologyStripHold(vec3 side, vec3 tangent, vec3 reference, vec3 guide, uint plane)
 {
-)LFX"
-R"LFX(    vec3 steady = LiberaTopologyStripSafeNormal(guide, vec3(0.0, 0.0, 0.0));
+    vec3 steady = LiberaTopologyStripSafeNormal(guide, vec3(0.0, 0.0, 0.0));
     if (dot(steady, tangent) <= 0.0 || LiberaTopologyStripParallel(steady, reference)) return side;
     vec3 across = cross(steady, reference);
     if (plane == 1u) across = cross(tangent, across);
@@ -387,57 +403,46 @@ vec3 LiberaTopologyStripSpare(uint bitsA, uint bitsB, float t)
 }
 #endif
 
+#ifndef LIBERA_IMPORT_GPUTOPOLOGYSTRIPCORNER
+#define LIBERA_IMPORT_GPUTOPOLOGYSTRIPCORNER
 
-vec3 LiberaTopologySurfacePosition(uint pointIndex)
+vec3 LiberaTopologyCornerPoint(uint pointIndex)
 {
     return _Points[pointIndex * 3u].xyz;
 }
 
-bool LiberaTopologySurfaceFinite(vec4 v)
+bool LiberaTopologyCornerFinite(vec4 v)
 {
     return isfinite(v.x) && isfinite(v.y) && isfinite(v.z) && isfinite(v.w);
 }
 
-// One corner of the quad; valid is cleared when the quad is not drawn.
-LiberaTopologySurfaceVertex LiberaTopologySurfaceCorner(uint quad, uint corner, inout bool valid)
+// translation: from host space to the space of the constant Camera and of the corner, added to the point.
+LiberaTopologyCorner LiberaTopologyCornerAt(uint vertexId, vec3 translation)
 {
-    LiberaTopologySurfaceVertex v;
-    v.position = vec4(0.0, 0.0, 0.0, 1.0);
-    v.normal = vec4(0.0, 0.0, 1.0, 0.0);
+    LiberaTopologyCorner v;
+    v.position = vec3(0.0, 0.0, 0.0);
+    v.normal = vec3(0.0, 0.0, 1.0);
     v.color = vec4(0.0, 0.0, 0.0, 0.0);
-    v.uv0 = vec4(0.0, 0.0, 0.0, 0.0);
+    v.uv = vec2(0.0, 0.0);
+    v.segment = 0u;
+    v.along = 0.0;
+    v.valid = 0u;
     uint segment;
     uint plane;
     uint end;
     uint right;
-    LiberaTopologyStripCorner(quad * 6u + corner, max(pc.Planes, 1u), segment, plane, end, right);
-    if (segment >= min(_Counters[1u], pc.SegmentCapacity))
-    {
-        valid = false;
-        return v;
-    }
+    LiberaTopologyStripCorner(vertexId, max(pc.Planes, 1u), segment, plane, end, right);
+    if (segment >= min(_Counters[1u], pc.SegmentCapacity)) return v;
     uint a = _Segments[segment];
-    if (a == 0xffffffffu)
-    {
-        valid = false; // a segment the Filter dropped
-        return v;
-    }
+    if (a == 0xffffffffu) return v; // a segment the Filter dropped
     uint i = a + end; // the corner's point
     vec4 strip = _Points[i * 3u + 2u];
     uint first = LiberaTopologyStripFirst(strip);
     uint last = asuint(strip.w);
     bool closed = LiberaTopologyStripClosed(strip);
-    if (a < first || a >= last)
-    {
-        valid = false;
-        return v;
-    }
-    vec3 chord = LiberaTopologySurfacePosition(a + 1u) - LiberaTopologySurfacePosition(a);
-    if (LiberaTopologyStripSegmentEmpty(chord))
-    {
-        valid = false; // #301: two points at the same place
-        return v;
-    }
+    if (a < first || a >= last) return v;
+    vec3 chord = LiberaTopologyCornerPoint(a + 1u) - LiberaTopologyCornerPoint(a);
+    if (LiberaTopologyStripSegmentEmpty(chord)) return v; // #301: two points at the same place
     vec4 at = _Points[i * 3u];
     vec4 color = _Points[i * 3u + 1u];
     // #128: a Render Graph Normal (GpuTopologyRender) twists the strip there: side = tangent x normal.
@@ -448,9 +453,9 @@ LiberaTopologySurfaceVertex LiberaTopologySurfaceCorner(uint quad, uint corner, 
     bool slanted = length(given) > 0.000001;
     uint curvePieces = twisted || slanted ? 1u : pc.CurvePieces; // GpuTopologyRender settled the side of a twisted point
     uint reach = LiberaTopologyStripReach(i, first, curvePieces);
-    vec3 direction = LiberaTopologyStripDirection(LiberaTopologySurfacePosition(LiberaTopologyStripBefore(i, first, last, closed, reach)),
-        at.xyz, LiberaTopologySurfacePosition(LiberaTopologyStripAfter(i, first, last, closed, reach)), chord);
-    vec3 host = (pc.SimToHost*vec4(at.xyz, 1.0)).xyz;
+    vec3 direction = LiberaTopologyStripDirection(LiberaTopologyCornerPoint(LiberaTopologyStripBefore(i, first, last, closed, reach)),
+        at.xyz, LiberaTopologyCornerPoint(LiberaTopologyStripAfter(i, first, last, closed, reach)), chord);
+    vec3 host = (pc.SimToHost*vec4(at.xyz, 1.0)).xyz + translation;
     vec3 tangent = LiberaTopologyStripSafeNormal((pc.SimToHost*vec4(direction, 0.0)).xyz, vec3(1.0, 0.0, 0.0));
     // Camera.w 1: a camera position (perspective); 0: the direction toward the viewer (orthographic, #124).
     vec3 reference = pc.Facing != 0u ? pc.Camera.xyz - host * pc.Camera.w
@@ -465,26 +470,26 @@ LiberaTopologySurfaceVertex LiberaTopologySurfaceCorner(uint quad, uint corner, 
     {
         float t;
         uvec4 link = LiberaTopologyStripLink(i, first, last, closed, curvePieces, t);
-        vec3 guide = LiberaTopologyStripGuide(LiberaTopologySurfacePosition(link.x), LiberaTopologySurfacePosition(link.y),
-            LiberaTopologySurfacePosition(link.z), LiberaTopologySurfacePosition(link.w), t);
+        vec3 guide = LiberaTopologyStripGuide(LiberaTopologyCornerPoint(link.x), LiberaTopologyCornerPoint(link.y),
+            LiberaTopologyCornerPoint(link.z), LiberaTopologyCornerPoint(link.w), t);
         side = LiberaTopologyStripHold(side, tangent, reference, (pc.SimToHost*vec4(guide, 0.0)).xyz, plane);
     }
     if (slanted) side = LiberaTopologyStripGiven((pc.SimToHost*vec4(given, 0.0)).xyz, tangent, plane);
     float halfWidth = 0.5 * at.w * pc.WidthToHost;
     // #412: in a tight bend the corner stops at the line across the strip at a neighbouring point.
     vec3 across = right != 0u ? side : -side;
-    vec3 along = LiberaTopologyStripFacing(side, tangent, reference, plane);
+)LFX"
+R"LFX(    vec3 along = LiberaTopologyStripFacing(side, tangent, reference, plane);
     uint back = LiberaTopologyStripBefore(i, first, last, closed, 1u);
     uint next = LiberaTopologyStripAfter(i, first, last, closed, 1u);
     uint backReach = LiberaTopologyStripReach(back, first, curvePieces);
     uint nextReach = LiberaTopologyStripReach(next, first, curvePieces);
-    vec3 backAt = LiberaTopologySurfacePosition(back);
-    vec3 nextAt = LiberaTopologySurfacePosition(next);
-    vec3 backAway = LiberaTopologyStripAway(LiberaTopologySurfacePosition(LiberaTopologyStripBefore(back, first, last, closed, backReach)), backAt,
-        LiberaTopologySurfacePosition(LiberaTopologyStripAfter(back, first, last, closed, backReach)), at.xyz - backAt, !closed && back == first);
-    vec3 nextAway = LiberaTopologyStripAway(LiberaTopologySurfacePosition(LiberaTopologyStripAfter(next, first, last, closed, nextReach)), nextAt,
-)LFX"
-R"LFX(        LiberaTopologySurfacePosition(LiberaTopologyStripBefore(next, first, last, closed, nextReach)), at.xyz - nextAt, !closed && next == last);
+    vec3 backAt = LiberaTopologyCornerPoint(back);
+    vec3 nextAt = LiberaTopologyCornerPoint(next);
+    vec3 backAway = LiberaTopologyStripAway(LiberaTopologyCornerPoint(LiberaTopologyStripBefore(back, first, last, closed, backReach)), backAt,
+        LiberaTopologyCornerPoint(LiberaTopologyStripAfter(back, first, last, closed, backReach)), at.xyz - backAt, !closed && back == first);
+    vec3 nextAway = LiberaTopologyStripAway(LiberaTopologyCornerPoint(LiberaTopologyStripAfter(next, first, last, closed, nextReach)), nextAt,
+        LiberaTopologyCornerPoint(LiberaTopologyStripBefore(next, first, last, closed, nextReach)), at.xyz - nextAt, !closed && next == last);
     float held = LiberaTopologyStripHeld(halfWidth, across, along, (pc.SimToHost*vec4(at.xyz - backAt, 0.0)).xyz, (pc.SimToHost*vec4(backAway, 0.0)).xyz);
     held = LiberaTopologyStripHeld(held, across, along, (pc.SimToHost*vec4(at.xyz - nextAt, 0.0)).xyz, (pc.SimToHost*vec4(nextAway, 0.0)).xyz);
     if (slanted) held = halfWidth; // the author's own edge
@@ -492,18 +497,31 @@ R"LFX(        LiberaTopologySurfacePosition(LiberaTopologyStripBefore(next, firs
     // The surface normal: across the side and along the tangent, toward the reference side.
     vec3 facing = LiberaTopologyStripSafeNormal(cross(side, tangent), vec3(0.0, 0.0, 1.0));
     if (dot(facing, reference) < 0.0) facing = -facing;
-    if (!LiberaTopologySurfaceFinite(corner3) || !LiberaTopologySurfaceFinite(color))
-    {
-        valid = false;
-        return v;
-    }
-    v.position = corner3;
-    v.normal = vec4(facing, 0.0);
+    if (!LiberaTopologyCornerFinite(corner3) || !LiberaTopologyCornerFinite(color)) return v;
+    v.position = corner3.xyz;
+    v.normal = facing;
     v.color = color;
     uint edge = LiberaTopologyStripEdge(right, plane, slanted, (pc.SimToHost*vec4(1.0, 0.0, 0.0, 0.0)).xyz,
         (pc.SimToHost*vec4(0.0, 1.0, 0.0, 0.0)).xyz, (pc.SimToHost*vec4(0.0, 0.0, 1.0, 0.0)).xyz);
-    // #341: z, w the segment's first point and the place along it, for the particle values of a Procedural Material.
-    v.uv0 = vec4(strip.x, LiberaTopologyStripAcross(held, halfWidth, edge), float(a), float(end));
+    v.uv = vec2(strip.x, LiberaTopologyStripAcross(held, halfWidth, edge));
+    v.segment = a;
+    v.along = float(end);
+    v.valid = 1u;
+    return v;
+}
+#endif
+
+
+// One corner of the quad; valid is cleared when the quad is not drawn.
+LiberaTopologySurfaceVertex LiberaTopologySurfaceCorner(uint quad, uint corner, inout bool valid)
+{
+    LiberaTopologyCorner at = LiberaTopologyCornerAt(quad * 6u + corner, vec3(0.0, 0.0, 0.0));
+    if (at.valid == 0u) valid = false;
+    LiberaTopologySurfaceVertex v;
+    v.position = vec4(at.position, 1.0);
+    v.normal = vec4(at.normal, 0.0);
+    v.color = at.color;
+    v.uv0 = vec4(at.uv, float(at.segment), at.along); // #341: z, w for the particle values of a Procedural Material
     return v;
 }
 

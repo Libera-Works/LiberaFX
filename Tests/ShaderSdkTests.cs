@@ -342,7 +342,7 @@ internal static partial class ShaderSdkTests
                         {
                             "fluid-2d-shading" => "\nvoid vertex()\n{\n    vec2 s=LiberaFluid2DSlope(0.0,1.0,0.0,1.0,vec2(0.01),vec2(1.0));\n    NORMAL=normalize(vec3(-s.x,1.0,-s.y));\n}\n" +
                                 "void fragment()\n{\n    vec4 c=LiberaFluid2DShade(vec4(1.0),vec4(0.0),uint(1),0.5,normalize(NORMAL),VIEW,vec3(0.0,1.0,0.0));\n    ALBEDO=c.rgb; ALPHA=c.a;\n}\n",
-                            // The GPU topology strip geometry (Godot's topology material places the corners in vertex()).
+                            // The GPU topology strip geometry (Godot's topology material places the corners in vertex(), from a texture).
                             // The Distortion Renderer's offset (ring and normal map) and the sprite flipbook, as their HLSL checks call them.
                             "distortion" => "\nvoid fragment()\n{\n    vec2 o=LiberaDistortionOffset(UV,vec2(1.0,0.0),vec2(0.0,1.0),vec2(0.5),false,0.03,1.0,0.65,0.25)+\n" +
                                 "        LiberaDistortionOffset(UV,vec2(1.0,0.0),vec2(0.0,1.0),vec2(0.5),true,0.03,0.5,0.65,0.25);\n    ALBEDO=vec3(o,0.0);\n}\n",
@@ -357,10 +357,8 @@ internal static partial class ShaderSdkTests
                             "post-modules" => "\nvoid fragment()\n{\n    COLOR=LiberaPostDistortion(SCREEN_UV,vec2(0.01))+LiberaPostRadialBlurAlong(SCREEN_UV,FRAGCOORD.xy,vec4(0.1,0.1,2.0,1.0),1.0,24.0,vec3(1.0,0.0,1.0))+LiberaPostChromaticAberration(SCREEN_UV,0.01)+\n" +
                                 "        LiberaPostNegative(SCREEN_UV,1.0,1.0)+LiberaPostVignette(SCREEN_UV,1.0)+LiberaPostFlash(SCREEN_UV,vec3(1.0),1.0);\n}\n",
                             "sdk-dialect-fixture" => "\nvoid fragment()\n{\n    ALBEDO=LiberaDialectShape(vec3(UV,0.0));\n}\n",
-                            "gpu-topology-strip" => "\nvoid vertex()\n{\n    uint segment; uint plane; uint end; uint right;\n" +
-                                "    LiberaTopologyStripCorner(uint(VERTEX_ID),uint(1),segment,plane,end,right);\n" +
-                                "    vec3 p=vec3(1.0); vec3 d=LiberaTopologyStripDirection(vec3(0.0),p,vec3(2.0),vec3(1.0)); float t;\n    uvec4 link=LiberaTopologyStripLink(uint(3),uint(0),uint(8),false,uint(4),t); p.x+=t+float(link.x);\n" +
-                                "    VERTEX=p+LiberaTopologyStripSide(LiberaTopologyStripSafeNormal(d,vec3(1.0,0.0,0.0)),vec3(0.0,1.0,0.0),vec3(0.0),plane)*float(right);\n}\n",
+                            "gpu-topology-strip" => "\nvoid vertex()\n{\n    LiberaTopologyCorner corner=LiberaTopologyCornerAt(uint(VERTEX_ID),vec3(0.0),MODEL_MATRIX,vec4(CAMERA_POSITION_WORLD,1.0));\n" +
+                                "    VERTEX=corner.position; NORMAL=corner.normal; COLOR=corner.color*float(corner.valid); UV=corner.uv+vec2(float(corner.segment),corner.along);\n}\n",
                             _ => "\nvoid fragment()\n{\n    ParticleMaterialValues p;\n    p.index=0.0; p.standard=vec4(0.0); p.color=vec4(1.0); p.custom0=vec4(0.0);\n" +
                                 "    p.custom1=vec4(0.0); p.custom2=vec4(0.0); p.custom3=vec4(0.0);\n" +
                                 "    p.spriteCurrent=vec4(0.0); p.spriteNext=vec4(0.0); p.spriteTime=vec4(0.0);\n" +

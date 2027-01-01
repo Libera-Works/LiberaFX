@@ -7,7 +7,7 @@
   "version": 1,
   "prefix": "LiberaGpuTopologySurface",
   "source": "GpuTopologySurface.lsl",
-  "imports": [ "../GpuTopologyStrip/GpuTopologyStrip.lsl" ],
+  "imports": [ "../GpuTopologyStrip/GpuTopologyStrip.lsl", "../GpuTopologyStrip/GpuTopologyStripCorner.lsl" ],
   "resources": [
     { "name": "Points", "kind": "buffer", "type": "float4" },
     { "name": "Segments", "kind": "buffer", "type": "uint" },
