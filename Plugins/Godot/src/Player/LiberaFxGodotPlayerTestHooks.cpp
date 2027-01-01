@@ -412,33 +412,4 @@ void LiberaFxEffect::_test_lose_fluid_readbacks(int count)
     gpu_detail::loseReadbacks = count;
 }
 
-int LiberaFxEffect::_test_disable_fluid_source_and_zero_forces()
-{
-    if (!Thread::is_main_thread() || !playback_ || !playback_->gpu) {
-        gpuError_ = "No active Fluid2D package on the main thread";
-        return code(Result::NotReady);
-    }
-    return code(playback_->gpu->testDisableFluidSourceAndZeroForces(gpuError_));
-}
-
-int LiberaFxEffect::_test_set_fluid_pressure_iterations(std::int64_t iterations)
-{
-    if (!Thread::is_main_thread() || !playback_ || !playback_->gpu ||
-        iterations < 1 || iterations > 128) {
-        gpuError_ = "Invalid test pressure iteration count or inactive Fluid2D package";
-        return code(Result::InvalidArgument);
-    }
-    return code(playback_->gpu->testSetFluidPressureIterations(
-        static_cast<std::uint32_t>(iterations), gpuError_));
-}
-
-int LiberaFxEffect::_test_set_fluid_draw_matrix(const PackedFloat64Array& values)
-{
-    if (!Thread::is_main_thread() || !playback_ || !playback_->gpu) {
-        gpuError_ = "No active Fluid2D package on the main thread";
-        return code(Result::NotReady);
-    }
-    return code(playback_->gpu->testSetFluidDrawMatrix(values, gpuError_));
-}
-
 } // namespace liberafx::godot_adapter

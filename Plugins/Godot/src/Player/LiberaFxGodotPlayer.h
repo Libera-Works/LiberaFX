@@ -422,12 +422,6 @@ public:
     Array _test_fluid_times();
     Array _test_particle_fields();
     void _test_lose_fluid_readbacks(int count); // the next read-backs of fluids come back empty
-
-    int _test_disable_fluid_source_and_zero_forces();
-
-    int _test_set_fluid_pressure_iterations(std::int64_t iterations);
-
-    int _test_set_fluid_draw_matrix(const PackedFloat64Array& values);
 #endif
 
     PackedFloat64Array read_value(const String& nodeId);
@@ -784,13 +778,6 @@ private:
     // (LiberaFxGodotPlayerPostProcess.cpp).
     Result publishPostProcess(SpawnableHost& host) const;
 
-
-    static auto hasCpuPrograms(const SpawnablePackage& package) -> bool
-    {
-        return !package.cpuPrograms.empty() ||
-            std::any_of(package.templates.begin(), package.templates.end(),
-                [](const auto& item) { return !item.cpuPrograms.empty(); });
-    }
 
     static bool isScriptAction(const String& name)
     {

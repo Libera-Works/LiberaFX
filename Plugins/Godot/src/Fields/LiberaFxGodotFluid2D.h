@@ -85,9 +85,6 @@ public:
     void testFluidFields(godot::Array& out) const;
     void testFluidTimes(godot::Array& out) const;
     auto testReadFields(godot::Dictionary& fields, godot::String& error) -> Result;
-    auto testDisableSourceAndZeroForces(godot::String& error) -> Result;
-    auto testSetPressureIterations(std::uint32_t iterations, godot::String& error) -> Result;
-    auto testSetDrawMatrix(const godot::PackedFloat64Array& values, godot::String& error) -> Result;
 #endif
 
 private:

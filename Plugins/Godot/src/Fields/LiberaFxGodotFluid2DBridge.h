@@ -105,9 +105,6 @@ public:
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
     auto testReadFields(const FluidResources& resources, std::uint64_t fieldBytes,
         std::array<PackedByteArray, kLbFieldCount>& output, String& detail) -> Result;
-
-    auto testZeroVelocity(const FluidResources& resources, std::uint64_t fieldBytes,
-        String& detail) -> Result;
 #endif
 
     // worldFields: this frame's packed World Field words (empty when the fluid has none);

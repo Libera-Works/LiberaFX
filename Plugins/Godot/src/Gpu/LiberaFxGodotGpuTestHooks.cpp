@@ -298,30 +298,4 @@ auto PackageGpuRenderer::testReadFluid3D(godot::Dictionary& fields, godot::Strin
     return impl_->volumes->testReadPublished(fields, error);
 }
 
-auto PackageGpuRenderer::testDisableFluidSourceAndZeroForces(godot::String& error) -> Result
-{
-    if (!impl_ || !impl_->fluids) {
-        return fail(error, "Test package has no Fluid2D renderer", Result::NotReady);
-    }
-    return impl_->fluids->testDisableSourceAndZeroForces(error);
-}
-
-auto PackageGpuRenderer::testSetFluidPressureIterations(std::uint32_t iterations,
-    godot::String& error) -> Result
-{
-    if (!impl_ || !impl_->fluids) {
-        return fail(error, "Test package has no Fluid2D renderer", Result::NotReady);
-    }
-    return impl_->fluids->testSetPressureIterations(iterations, error);
-}
-
-auto PackageGpuRenderer::testSetFluidDrawMatrix(const godot::PackedFloat64Array& values,
-    godot::String& error) -> Result
-{
-    if (!impl_ || !impl_->fluids) {
-        return fail(error, "Test package has no Fluid2D renderer", Result::NotReady);
-    }
-    return impl_->fluids->testSetDrawMatrix(values, error);
-}
-
 } // namespace liberafx::godot_adapter

@@ -805,64 +805,6 @@ auto PackageFluid2DRenderer::testReadFields(Dictionary& fields, String& detail) 
     }
     return Result::Ok;
 }
-
-auto PackageFluid2DRenderer::testDisableSourceAndZeroForces(String& detail) -> Result
-{
-    detail = String{};
-    if (!Thread::is_main_thread() || !impl_ || impl_->active.empty()) {
-        return error(detail, "Fluid2D test source setup requires an active root field set",
-            Result::InvalidArgument);
-    }
-    auto& state = *impl_->active.front();
-    const auto cells = static_cast<std::uint64_t>(state.program.settings.width) *
-        state.program.settings.height;
-    const auto result = impl_->bridge->testZeroVelocity(state.resources, cells * 16, detail);
-    if (result != Result::Ok) {
-        return result;
-    }
-    state.program.settings.sourceEnabled = false;
-    state.program.settings.sourceVelocityX = 0;
-    state.program.settings.sourceVelocityY = 0;
-    state.program.settings.buoyancy = 0;
-    return Result::Ok;
-}
-
-auto PackageFluid2DRenderer::testSetPressureIterations(std::uint32_t iterations,
-    String& detail) -> Result
-{
-    detail = String{};
-    if (!Thread::is_main_thread() || !impl_ || impl_->active.empty() ||
-        iterations < 1 || iterations > 128) {
-        return error(detail, "Fluid2D test pressure iteration count is invalid",
-            Result::InvalidArgument);
-    }
-    impl_->active.front()->program.settings.pressureIterations = iterations;
-    return Result::Ok;
-}
-
-auto PackageFluid2DRenderer::testSetDrawMatrix(const PackedFloat64Array& values,
-    String& detail) -> Result
-{
-    detail = String{};
-    if (!Thread::is_main_thread() || !impl_ || impl_->active.empty() || values.size() != 16) {
-        return error(detail, "Fluid2D test Draw Matrix requires 16 values and an active root field set",
-            Result::InvalidArgument);
-    }
-    auto matrix = std::array<std::array<double, 4>, 4>{};
-    for (auto index = 0; index < values.size(); ++index) {
-        matrix[static_cast<std::size_t>(index / 4)][static_cast<std::size_t>(index % 4)] =
-            values[index];
-    }
-    auto transform = Transform3D{};
-    const auto result = transformFromRows(matrix, transform, detail);
-    if (result != Result::Ok) {
-        return result;
-    }
-    impl_->active.front()->drawTransform = transform;
-    impl_->active.front()->drawRelative = transform;
-    synchronizePresentation();
-    return Result::Ok;
-}
 #endif
 
 }
