@@ -6,6 +6,7 @@
   "Gpu.DiscontinuityOffset": "Discontinuity: Offset",
   "Gpu.DiscontinuityDelta": "Discontinuity: Delta Matrix",
   "Gpu.EmitterPositionDefault": "Emitter Position",
+  "Gpu.EmitterPositionDefault.Hint": "default",
   "Gpu.Node": "GPU Particle",
   "Gpu.DrawMatrix": "Draw Matrix",
   "Gpu.Group": "GPU",

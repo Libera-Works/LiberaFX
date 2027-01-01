@@ -6,6 +6,7 @@
   "Gpu.DiscontinuityOffset": "不連続: 移動量",
   "Gpu.DiscontinuityDelta": "不連続: 差分行列",
   "Gpu.EmitterPositionDefault": "発生位置",
+  "Gpu.EmitterPositionDefault.Hint": "既定値",
   "Gpu.Node": "GPU Particle",
   "Gpu.DrawMatrix": "描画行列",
   "Gpu.Group": "GPU",
