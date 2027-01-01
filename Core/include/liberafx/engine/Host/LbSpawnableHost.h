@@ -429,7 +429,9 @@ public:
     std::uint8_t featureLevel() const noexcept;
     // One sentence for the log when the package has Feature Levels and the renderer was not reported or is not one of
     // them, with the reported id and the ids there are; empty otherwise.
-    std::string rendererWarning() const;
+    // Or, when that is no matter, what of the effect this renderer does not draw (gpu_payload::ribbonMeshNotice).
+    // proceduralRibbonsAreMeshes: the engine draws a GPU ribbon with a Procedural Material as that mesh (Unreal).
+    std::string rendererWarning(bool proceduralRibbonsAreMeshes = false) const;
     // #231 (docs/design/quality-lod.md §8.1): whether a GPU Particle system set to Stop is stopped at the host's tier
     // (container null: a system of the root scope). Engines skip its simulation and clear its particles while it is.
     bool gpuSystemStopped(const std::uint8_t *containerId, const std::uint8_t systemId[16]) const noexcept;

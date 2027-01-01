@@ -61,6 +61,7 @@ LIBERA FX は、エフェクトにどれだけコストがかかっているか�
 | `gpu-programs-per-scope` | 一時的な制限 | スコープあたり 16 GPU プログラム |
 | `gpu-ribbon-draws` | 一時的な制限 | GPU で動かす Particle 1 つにつき Ribbon Renderer 8 つ |
 | `gpu-interpolated-points` | 本当の制約 | [補間](particle-topology.md#interpolate) のあとの GPU リボン 1 本につき 1,048,576 点（容量 × つなぎ方の点の数 × 1 つなぎの分割数） |
+| `gpu-ribbon-mesh` | 本当の制約 | **Engine Material** を付けた GPU リボン（Unreal では Procedural Material を付けたものも）1 本につき四角形 65,536 枚（容量 × つなぎ方の点の数 × 1 つなぎの分割数。十字のリボンはその 2 倍）。超えた分は描かず、ログにエフェクトごとに一度知らせます |
 | `procedural-texture-size` | 本当の制約 | [Procedural Texture](procedural-resources.md) は一辺 8,192 ピクセルまで（グラフィックスメモリ 512 MiB）。デバイスの上限がこれより小さいこともあります |
 | `pixel-program-rows` | 本当の制約 | Procedural Texture・Material のプログラムは 65,536 行（約 32,000 ステップ）まで。ノードの数に制限はありません |
 | `repeated-picture` | 本当の制約 | Procedural Texture の[繰り返し](procedural.md#repeat-picture)は、一辺 256 マス、100,000 回、64 枚まで |

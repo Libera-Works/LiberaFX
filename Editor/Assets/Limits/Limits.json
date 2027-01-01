@@ -306,6 +306,15 @@
       "fix": "Lower the Pieces per link, the Trail points or the Capacity."
     },
     {
+      "id": "gpu-ribbon-mesh",
+      "class": "constraint",
+      "title": "Quads of a GPU ribbon drawn as a mesh",
+      "value": "65,536 quads (25 MB)",
+      "behavior": "truncate",
+      "description": "With an Engine Material, and in Unreal with a Procedural Material too, the joined lines are written into a mesh of at most 65,536 quads (a cross ribbon has two for each link). What is past it is not drawn, and the log says so once for each effect.",
+      "fix": "Lower the Capacity, the Trail points or the Pieces per link."
+    },
+    {
       "id": "procedural-texture-size",
       "class": "constraint",
       "title": "Procedural Texture size",

@@ -15,7 +15,6 @@ namespace LiberaFx.Unity
         // A server plays the same effect again and again: each package is told of once.
         private static readonly HashSet<string> told = new HashSet<string>(StringComparer.Ordinal);
 
-        private static readonly HashSet<string> toldRenderer = new HashSet<string>(StringComparer.Ordinal);
         private static RenderPipelineAsset lastPipeline;
         private static string lastRenderer;
         internal static string RendererForVerification; // null: the pipeline in use
@@ -40,14 +39,14 @@ namespace LiberaFx.Unity
 
         /// <summary>Says to the host which renderer draws, so that Core knows what is off at its Feature Level. Before every
         /// advance: the host passes on only a change. Warns once for each package when it does not know this renderer.</summary>
-        internal static NativeResult ReportRenderer(NativeSpawnableHost host, UnityEngine.Object package, UnityEngine.Object owner,
+        internal static NativeResult ReportRenderer(NativeSpawnableHost host, LiberaFxEffectAsset package, UnityEngine.Object owner,
             out bool changed)
         {
             changed = false;
             if (Missing) return NativeResult.Ok;
             var result = host.SetRenderer(RendererId(), out changed);
             if (result != NativeResult.Ok || !changed) return result;
-            if (host.GetRendererWarning(out var warning) == NativeResult.Ok && warning.Length != 0 && toldRenderer.Add(package.name))
+            if (host.GetRendererWarning(out var warning) == NativeResult.Ok && warning.Length != 0 && package.TellOnce(warning))
                 Debug.LogWarning("LiberaFx: " + package.name + ": " + warning, owner);
             return NativeResult.Ok;
         }

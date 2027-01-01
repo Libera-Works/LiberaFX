@@ -56,7 +56,7 @@ liberafx::Result LiberaReportRenderer(liberafx::SpawnableHost& host, const UWorl
     check(IsInGameThread());
     if (LiberaWithoutGraphics()) return liberafx::Result::Ok;
     if (const auto result = host.setRenderer(LiberaRendererId(world)); result != liberafx::Result::Ok) return result;
-    if (const auto warning = host.rendererWarning(); !warning.empty())
+    if (const auto warning = host.rendererWarning(true); !warning.empty())
     {
         static auto told = TSet<FString>{};
         auto known = false;

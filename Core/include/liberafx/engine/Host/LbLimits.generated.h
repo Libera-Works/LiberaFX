@@ -22,7 +22,7 @@ struct CounterEntry final {
     bool engine;        // reported by the engine glue (SpawnableHost::addEngineCount)
 };
 
-inline constexpr std::uint32_t kLbLimitCount = 45;
+inline constexpr std::uint32_t kLbLimitCount = 46;
 inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"cpu-particle-capacity", LimitClass::Constraint, "CPU particle capacity", "Capacity of each CPU Particle system (set on the node)"},
     {"cpu-particle-signal-queue", LimitClass::Constraint, "CPU particle signal queue", "The system's signal queue capacity"},
@@ -55,6 +55,7 @@ inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"gpu-programs-per-scope", LimitClass::Temporary, "GPU programs per scope", "16 GPU programs"},
     {"gpu-ribbon-draws", LimitClass::Temporary, "Ribbon renderers per GPU Particle", "8 Ribbon renderers"},
     {"gpu-interpolated-points", LimitClass::Constraint, "Interpolated points of a GPU ribbon", "1,048,576 points of one GPU ribbon after Interpolate"},
+    {"gpu-ribbon-mesh", LimitClass::Constraint, "Quads of a GPU ribbon drawn as a mesh", "65,536 quads (25 MB)"},
     {"procedural-texture-size", LimitClass::Constraint, "Procedural Texture size", "8,192 pixels a side (512 MiB of graphics memory)"},
     {"pixel-program-rows", LimitClass::Constraint, "Picture program size", "65,536 rows (1 MiB), about 32,000 steps"},
     {"repeated-picture", LimitClass::Constraint, "Repeat in a Procedural Texture", "256 cells a side, 100,000 steps, 64 pictures"},

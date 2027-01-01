@@ -57,6 +57,19 @@ auto operatorCallsHash(std::vector<std::string> calls) -> std::uint32_t
     return hash;
 }
 
+auto ribbonMeshNotice(const ScopePayload& scope, bool proceduralMesh) -> std::string
+{
+    auto most = std::uint64_t{};
+    for (const auto& program : scope.programs)
+        for (const auto& draw : program.topologyDraws)
+            if (draw.material == "builtin:engine-material" || (proceduralMesh && draw.surface()))
+                most = std::max(most, std::uint64_t{draw.pointCapacity(program.capacity)} * (draw.crossRibbon ? 2u : 1u));
+    constexpr auto kLbQuads = kLbRibbonSurfaceMaxVertices / 6u;
+    if (most <= kLbQuads) return {};
+    return std::string("A GPU ribbon with ") + (proceduralMesh ? "a material" : "an Engine Material") + " has room for " + std::to_string(most) + " quads, and only the first " + std::to_string(kLbQuads) +
+        " are drawn [limit gpu-ribbon-mesh: real constraint]. Lower the Capacity, the Trail points or the Pieces per link.";
+}
+
 auto nodePackNotice(const NodePackUse& pack, const std::string& effect) -> std::string
 {
     const auto start = "GPU node pack '" + pack.id + "': ";

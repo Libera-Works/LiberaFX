@@ -144,7 +144,7 @@ The mesh holds 65,536 quads (`kLbRibbonSurfaceMaxVertices`); a cross ribbon has 
 
 ### Steps
 
-1. The message, in Core, for the mesh. Asked first in the three engines, then a line in `limits-and-costs.md`.
+1. The message, in Core, for the mesh (`gpu_payload::ribbonMeshNotice`, in the warning that every engine asks a host for; limit `gpu-ribbon-mesh`). Built for an Engine Material. A Procedural Material on a GPU ribbon still has the mesh in Unity and Unreal until steps 3 and 4, and nothing is said of it: Core does not know the engine.
 2. One corner function in Core's shaders, with equal pictures.
 3. Unity: Procedural Materials on the strip. The compiler then adds the plain material, and `LiberaGpuTopologyDraw.shader` goes. Godot loses its branch without a program.
 4. Unreal, after the decision about the draw list.

@@ -792,6 +792,8 @@ one) is turned into a camera-facing surface each frame and drawn like a GPU
 Metaball surface (see above for Godot; see [Ribbon renderer](ribbon-renderer.md#ribbons-of-gpu-particles)).
 With nothing on the pin, the ribbon of a CPU effect gets a plain unlit material of LIBERA FX in every engine, and there is nothing to bind: white times the color of the ribbon, two-sided, and colors brighter than white stay bright.
 
+Make a material of your own for a ribbon **two-sided**. A one-sided one can show nothing: which side of the strip is its front depends on how the particles are joined.
+
 In Unreal, an Engine Material of your own reads the exact color of a ribbon, including brighter than white (HDR), from **UV2** (`TexCoord[2]`: red, green) and **UV3** (`TexCoord[3]`: blue, alpha); the 8-bit vertex color holds the same color clamped to 0–1.
 
 In Godot, a `ShaderMaterial` of your own reads the exact color of a ribbon from `CUSTOM0` in `vertex()`; `COLOR` holds the same color clamped to 0–1.

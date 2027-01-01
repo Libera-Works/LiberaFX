@@ -117,6 +117,7 @@ public static partial class TopologyLayerTests
     private static IEnumerable<(string Name, GraphSnapshot Graph)> GpuRibbonMaterialFixtures(GraphNodeSnapshot trail) =>
     [
         ("gpu-ribbon-engine", WithGpuRibbonMaterial(GpuParticles(trail), RibbonEngineMaterial())),
+        ("gpu-ribbon-engine-long", WithGpuRibbonMaterial(GpuParticles(trail, capacity: 8192), RibbonEngineMaterial())), // room for 139,264 quads
         ("gpu-ribbon-procedural", WithGpuRibbonProceduralMaterial(GpuParticles(trail), out _))
     ];
 }

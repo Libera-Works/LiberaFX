@@ -11,6 +11,8 @@
 #include "LbSpawnableHostInternal.h"
 #include "liberafx/engine/Package/LbPackageBlocks.generated.h"
 
+#include "liberafx/engine/Gpu/LbGpuPayload.h"
+#include "liberafx/engine/Host/LbEffectPlan.h"
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
 #include <algorithm>
 #include <array>
@@ -157,10 +159,18 @@ auto SpawnableHost::setRenderer(std::string_view id) -> Result
 
 auto SpawnableHost::featureLevel() const noexcept -> std::uint8_t { return impl_->featureLevel; }
 
-auto SpawnableHost::rendererWarning() const -> std::string
+auto SpawnableHost::rendererWarning(bool proceduralRibbonsAreMeshes) const -> std::string
 {
   const auto &host = *impl_;
-  if (host.rendererLevels.empty() || host.featureLevel != 0) return {};
+  if (host.rendererLevels.empty() || host.featureLevel != 0)
+  {
+    // The plan has these readings for the engine's drawing too.
+    auto payload = std::shared_ptr<const gpu_payload::ScopePayload>{};
+    for (auto scope = std::size_t{}; host.plan && scope < host.plan->scopes(); ++scope)
+      if (host.plan->gpu(scope, host.featureLevel, payload) == Result::Ok && payload)
+        if (auto text = gpu_payload::ribbonMeshNotice(*payload, proceduralRibbonsAreMeshes); !text.empty()) return text;
+    return {};
+  }
   auto known = std::string{};
   for (const auto &entry : host.rendererLevels) known += (known.empty() ? "" : ", ") + entry.id;
   return (host.renderer.empty() ? std::string("No renderer was reported")

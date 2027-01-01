@@ -472,6 +472,9 @@ LIBERA_RUNTIME_CORE_API auto usesProjectOperators(const std::uint8_t* packet, st
 LIBERA_RUNTIME_CORE_API auto operatorTableText(std::uint32_t table) -> std::string;
 // The table hash of a project's pack in a packet: FNV-1a over the lines of the operators the packet uses, in ordinal order.
 LIBERA_RUNTIME_CORE_API auto operatorCallsHash(std::vector<std::string> calls) -> std::uint32_t;
+// #647: what an author is told of a ribbon that is drawn as a mesh and has room for more quads than it (surfaceVertices), of the largest
+// one; empty when there is none. The mesh is that of an Engine Material, and of a Procedural Material too where proceduralMesh.
+LIBERA_RUNTIME_CORE_API auto ribbonMeshNotice(const ScopePayload& scope, bool proceduralMesh) -> std::string;
 // What an engine logs, once for each pack, when a package runs functions that changed since its export.
 LIBERA_RUNTIME_CORE_API auto nodePackNotice(const NodePackUse& pack, const std::string& effect) -> std::string;
 // LGPK header word 6 (kLbGpuBuiltInPacketHash for the built-in pack alone): FNV-1a over "id=table\n" of the packs (id, table hash) a packet uses, in ordinal order.

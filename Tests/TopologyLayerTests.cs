@@ -702,7 +702,7 @@ public static partial class TopologyLayerTests
         {
             File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph))));
             var system = graph.Nodes.First(node => TopologyLayer.IsGpuParticleProducer(node.Kind));
-            File.AppendAllText(Path.Combine(directory, "gpu-ribbon-material.txt"), $"{name} {system.Id:D}" + Environment.NewLine);
+            if (!name.EndsWith("-long", StringComparison.Ordinal)) File.AppendAllText(Path.Combine(directory, "gpu-ribbon-material.txt"), $"{name} {system.Id:D}" + Environment.NewLine);
         }
         // #378: how wide a ribbon is (gpu-ribbon-width.txt: name and particle node id).
         foreach (var (name, graph) in MaterialParameterFixtures.RibbonWidths())

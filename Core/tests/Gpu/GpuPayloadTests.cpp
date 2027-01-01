@@ -425,6 +425,22 @@ void projectOperators()
     // Other functions behind the same calls: it plays, and says so. A new version with the same functions is no change.
     require(!out.nodePacks[0].changed && out.nodePacks[0].exported == "1.2.0" && out.nodePacks[0].running == "1.3.0");
     require(set(list(ramp(1024) + "," + second, "1.3.0", "00000001")) == Result::Ok && load(program) == Result::Ok && out.nodePacks[0].changed);
+    // #647: an Engine Material draws the first 65,536 quads of a ribbon.
+    auto ribbons = ScopePayload{};
+    ribbons.programs.resize(1);
+    ribbons.programs[0].capacity = 32768;
+    ribbons.programs[0].topologyDraws.resize(1);
+    auto& ribbon = ribbons.programs[0].topologyDraws[0];
+    ribbon.crossRibbon = true; // two quads a point
+    ribbon.material = "builtin:engine-material";
+    require(ribbonMeshNotice(ribbons, false).empty());
+    ribbons.programs[0].capacity = 32769;
+    require(ribbonMeshNotice(ribbons, false).find("room for 65538 quads, and only the first 65536") != std::string::npos);
+    ribbon.material = "builtin:procedural-material"; // a mesh in Unreal only
+    require(ribbonMeshNotice(ribbons, false).empty());
+    require(ribbonMeshNotice(ribbons, true).find("with a material has room for 65538 quads") != std::string::npos);
+    ribbon.material = "builtin:default-ribbon";
+    require(ribbonMeshNotice(ribbons, true).empty());
     require(nodePackNotice(out.nodePacks[0], "Sparks") == "GPU node pack 'studio.nodes.fx': this game's shaders have 1.3.0, 'Sparks' was "
         "exported with 1.2.0. It plays with the functions of 1.3.0.");
     require(set(list(ramp(1024) + "," + second, "1.2.0", "00000001")) == Result::Ok && load(program) == Result::Ok && out.nodePacks[0].changed);

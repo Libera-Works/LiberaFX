@@ -61,6 +61,7 @@ The editor's **Preview** pane lists every limit under **Statistics and limits â†
 | `gpu-programs-per-scope` | temporary limit | 16 GPU programs per scope |
 | `gpu-ribbon-draws` | temporary limit | 8 Ribbon renderers per Particle card on the GPU |
 | `gpu-interpolated-points` | real constraint | 1,048,576 points of one GPU ribbon after [Interpolate](particle-topology.md#interpolate) (capacity x points of the rule x Pieces per link) |
+| `gpu-ribbon-mesh` | real constraint | 65,536 quads of one GPU ribbon with an **Engine Material**, in Unreal with a Procedural Material too (capacity x points of the rule x Pieces per link, twice that for a cross ribbon). What is past it is not drawn, and the log says so once for each effect |
 | `procedural-texture-size` | real constraint | 8,192 pixels a side for a [Procedural Texture](procedural-resources.md), 512 MiB of graphics memory; a device can have a lower limit |
 | `pixel-program-rows` | real constraint | 65,536 rows (about 32,000 steps) in the program of a Procedural Texture or Material; the number of nodes is not limited |
 | `repeated-picture` | real constraint | [Repeat](procedural.md#repeat-picture) in a Procedural Texture: 256 cells a side, 100,000 steps, 64 pictures |
