@@ -161,7 +161,8 @@ auto SpawnableHost::checkAdvanceBy(double seconds) const noexcept -> Result {
 
 auto SpawnableHost::advanceByImpl(double seconds, bool effectWorld) -> Result {
   if (const auto accepted = checkAdvanceBy(seconds); accepted != Result::Ok) return accepted;
-  const auto &host = *impl_;
+  auto &host = *impl_;
+  seconds += std::exchange(host.refusedSeconds, 0.0);
   const auto clock = host.packageData.fixedStepRate != 0 ? host.fixedInputTicks : host.realTicks;
   return advanceImpl(ticks::secondsFromTicks(clock + ticks::ticksFromSeconds(seconds)), seconds, effectWorld, true);
 }
@@ -181,9 +182,11 @@ auto SpawnableHost::holdForEffectWorld() noexcept -> Result {
 
 auto SpawnableHost::advanceImpl(double at, double delta, bool effectWorld, bool allSteps) -> Result {
   if (impl_->failure == Result::Ok && !impl_->operationActive && impl_->gameMustRead()) { // #376
+    if (allSteps) impl_->refusedSeconds = delta;
     return Result::QueueRejected;
   }
   auto &host = *impl_;
+  host.refusedSeconds = 0;
   if (host.warmedTicks != 0 && !allSteps && std::isfinite(at) && at >= 0)
     at = ticks::secondsFromTicks(ticks::ticksFromSeconds(at) + host.warmedTicks);
   if (!host.warmupLeft()) return advanceFrameImpl(at, delta, effectWorld, allSteps);

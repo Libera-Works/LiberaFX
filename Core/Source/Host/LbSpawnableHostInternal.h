@@ -1148,6 +1148,7 @@ struct SpawnableHost::Impl final {
   }
   bool askedToRead = false;
   bool readSinceAsked = false;
+  double refusedSeconds = 0; // #647: what advanceBy was asked for when the game had to read first; the next one plays it too
 
   // The end of an instance is told also when the queue is full: the event then waits behind it.
   void appendLastEvent(SpawnableHostEventKind kind, const std::uint8_t container[16], GeneratorInstanceId instance,

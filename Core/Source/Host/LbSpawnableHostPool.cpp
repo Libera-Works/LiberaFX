@@ -220,7 +220,7 @@ Result SpawnableHost::resetForPoolReuse() noexcept
     if (status==Result::Ok && host.gameIo) status=host.gameIo->resetBindings();
     if (status!=Result::Ok) { host.failure=status; return status; }
     host.lifecycle.emplace(*host.rootInstance,host.gameIo.get(),host.lifecycleStorage);
-    host.eventHead=host.eventCount=host.pendingForceEventHead=0; host.askedToRead=host.readSinceAsked=false;
+    host.eventHead=host.eventCount=host.pendingForceEventHead=0; host.askedToRead=host.readSinceAsked=false; host.refusedSeconds=0;
     host.childGameEvents.clear();
     for (auto &state : host.templates) std::fill(state->sentSignals.begin(), state->sentSignals.end(), 0);
     if (auto *properties = host.signalProperties()) { properties->clear(); host.clearOrigins(); }
