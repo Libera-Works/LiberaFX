@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Project;
 using LiberaFx.Services.Settings;
@@ -125,6 +126,8 @@ internal static class PastAssetTests
         load["nodes"] = nodes;
         load["connections"] = edges;
         load["historyEntries"] = project.History?.Entries.Count ?? 0;
+        // The suite plays no GPU particle, so what gives birth to them is compared here.
+        if (GpuBirths(project.Graph) is { Count: > 0 } births) load["gpuBirths"] = births;
 
         // An Effect node saves only the link to its effect's file (the folder "Effects" of the asset).
         var graph = EffectNodeAssets.Expand(project.Graph, projectPath, project.Graph.AssetId, new EffectNodeAssets.EffectFiles(), out var notes);
@@ -159,6 +162,43 @@ internal static class PastAssetTests
         };
         summary["play"] = native.Play(graph, package, bytes);
         return summary;
+    }
+
+    internal static JsonArray GpuBirths(GraphSnapshot graph)
+    {
+        var result = new JsonArray();
+        void Visit(GraphSnapshot scope)
+        {
+            foreach (var node in scope.Nodes)
+            {
+                // A card that the conversion refuses is a GpuParticle still.
+                var old = node.Kind == GpuParticleEditorService.Kind;
+                if (old || CpuParticleSchema.IsContainer(node.Kind) && RunsOnSetting.OnGpu(node))
+                {
+                    double Value(string id, double usual) => node.Parameters?.FirstOrDefault(item => item.Id == id)?.Value is { } value
+                        ? value.ValueKind is JsonValueKind.True or JsonValueKind.False ? value.GetBoolean() ? 1 : 0 : value.GetDouble() : usual;
+                    JsonArray Of(string kind, string id) => new([.. (ParticleEmission.Stage(node.ChildGraph)?.ChildGraph?.Nodes ?? [])
+                        .Where(item => CpuParticleSchema.Name(item.Kind) == kind)
+                        .Select(item => JsonValue.Create(item.Parameters?.FirstOrDefault(value => value.Id == id)?.Value.GetDouble() ?? 0))]);
+                    var program = old ? GpuParticleEditorService.ReadState(node).Program : null;
+                    result.Add(new JsonObject
+                    {
+                        ["name"] = node.Name,
+                        ["rates"] = Of("EmitterRate", "rate"),
+                        ["bursts"] = Of("EmissionBurst", "value"),
+                        ["capacity"] = program?.Capacity ?? Value("capacity", 1024),
+                        ["seed"] = program is null ? Value("seed", 1) : program.Seed ?? 1,
+                        ["seedFrom"] = Value("seedFrom", 0),
+                        ["spreadBirths"] = Value("spreadBirths", 1),
+                        ["whenLifeEnds"] = Value("whenLifeEnds", 0),
+                        ["ageStopsAt"] = Value("ageStopsAt", 1)
+                    });
+                }
+                if (node.ChildGraph is { } child) Visit(child);
+            }
+        }
+        Visit(graph);
+        return result;
     }
 
     private static (int Nodes, int Connections) Count(GraphSnapshot graph)

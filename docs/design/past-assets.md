@@ -168,6 +168,14 @@ GpuRibbonDust had Smoothing 2 on its Trail, and the setting is gone. It got an I
 Trail: the parameter went away, and one node and one more wire came. Everything else in the file stayed, and so did
 `asset.json`.
 
+### Expectations that were wrong
+
+**The rate of GpuCurl100k (2027-01-01, #637).** GpuCurl100k is the only frozen project with a GPU particle from before the Emission
+stage. From 4071c4d750 (2026-12-31) on, opening it lost its 12500 particles a second and gave 30. The suite compared only counts and
+structure of GPU particles, so it stayed green; the hash of the package in `expected.json` was recorded from the wrong package, and is new.
+`gpuBirths` came with the repair. For the 17 projects that the build before that commit (d326916bf4) has, its values are the same as today's. The
+three whose names end in `FormerWord` are younger; the conversion without the repair gives the same values for them.
+
 ## What one run does
 
 For each folder, `--past-assets`:
@@ -185,6 +193,9 @@ For each folder, `--past-assets`:
 The summary also records node and connection counts, history entries, template / CPU system / GPU container / Game I/O
 port counts, warmup time and the shape of the render configuration (length of every non-empty array: CPU renderer
 entries, Direct Draws, Sort Groups, procedural resources...).
+
+`load.gpuBirths` has one entry for each GPU particle, as the opened project has it: its rates and bursts, capacity, seed and the
+settings of births and of the end of life. The suite does not play GPU particles, so this is where a lost rate shows.
 
 ### Comparison
 
@@ -206,7 +217,7 @@ topology and CPU World Field effects on particles are compared.
 Not comparable, so not in the summary or deliberately absent from the play:
 - **GPU particles, GPU fields and fluid grids.** The native preview host carries their programs but does not run
   them; their random values also depend on the frame count. Only their structure (GPU container count, render shape)
-  is compared. Fluid samples therefore compare load, compile and structure only.
+  and their births (`load.gpuBirths`) are compared. Fluid samples therefore compare load, compile and structure only.
 - **Inputs from the engine or the user**: Signals sent by hand, Game I/O properties and values (left unset, so their
   defaults), the camera, scene depth, engine physics, engine meshes for Point Sets (`Engine Mesh` sets stay empty),
   engine resources (textures, meshes, materials), external field sources and the Owner Matrix (identity).

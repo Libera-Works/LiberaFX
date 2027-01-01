@@ -4,7 +4,24 @@
     "problems": [],
     "nodes": 37,
     "connections": 34,
-    "historyEntries": 1
+    "historyEntries": 1,
+    "gpuBirths": [
+      {
+        "name": "Scorch marks under GPU particles",
+        "rates": [
+          0
+        ],
+        "bursts": [
+          16
+        ],
+        "capacity": 16,
+        "seed": 1,
+        "seedFrom": 0,
+        "spreadBirths": 1,
+        "whenLifeEnds": 0,
+        "ageStopsAt": 1
+      }
+    ]
   },
   "compile": {
     "ok": true,

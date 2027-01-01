@@ -4,7 +4,24 @@
     "problems": [],
     "nodes": 47,
     "connections": 52,
-    "historyEntries": 1
+    "historyEntries": 1,
+    "gpuBirths": [
+      {
+        "name": "Debris",
+        "rates": [
+          0
+        ],
+        "bursts": [
+          160
+        ],
+        "capacity": 1024,
+        "seed": 1,
+        "seedFrom": 0,
+        "spreadBirths": 1,
+        "whenLifeEnds": 0,
+        "ageStopsAt": 1
+      }
+    ]
   },
   "compile": {
     "ok": true,

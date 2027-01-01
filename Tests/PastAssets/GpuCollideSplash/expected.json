@@ -4,7 +4,24 @@
     "problems": [],
     "nodes": 89,
     "connections": 89,
-    "historyEntries": 1
+    "historyEntries": 1,
+    "gpuBirths": [
+      {
+        "name": "Drops",
+        "rates": [
+          60
+        ],
+        "bursts": [
+          0
+        ],
+        "capacity": 256,
+        "seed": 1,
+        "seedFrom": 0,
+        "spreadBirths": 1,
+        "whenLifeEnds": 0,
+        "ageStopsAt": 1
+      }
+    ]
   },
   "compile": {
     "ok": true,

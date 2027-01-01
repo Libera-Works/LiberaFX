@@ -4,7 +4,48 @@
     "problems": [],
     "nodes": 1804,
     "connections": 2097,
-    "historyEntries": 1
+    "historyEntries": 1,
+    "gpuBirths": [
+      {
+        "name": "Rim",
+        "rates": [
+          0
+        ],
+        "bursts": [],
+        "capacity": 10240,
+        "seed": 1,
+        "seedFrom": 0,
+        "spreadBirths": 1,
+        "whenLifeEnds": 0,
+        "ageStopsAt": 1
+      },
+      {
+        "name": "Tufts",
+        "rates": [
+          0
+        ],
+        "bursts": [],
+        "capacity": 53248,
+        "seed": 1,
+        "seedFrom": 0,
+        "spreadBirths": 1,
+        "whenLifeEnds": 0,
+        "ageStopsAt": 1
+      },
+      {
+        "name": "Thrown",
+        "rates": [
+          0
+        ],
+        "bursts": [],
+        "capacity": 8192,
+        "seed": 1,
+        "seedFrom": 0,
+        "spreadBirths": 1,
+        "whenLifeEnds": 0,
+        "ageStopsAt": 1
+      }
+    ]
   },
   "compile": {
     "ok": true,

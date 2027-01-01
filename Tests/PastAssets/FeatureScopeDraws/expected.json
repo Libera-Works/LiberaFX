@@ -4,7 +4,84 @@
     "problems": [],
     "nodes": 339,
     "connections": 284,
-    "historyEntries": 1
+    "historyEntries": 1,
+    "gpuBirths": [
+      {
+        "name": "gpu sprite",
+        "rates": [
+          0
+        ],
+        "bursts": [
+          1
+        ],
+        "capacity": 8,
+        "seed": 1,
+        "seedFrom": 0,
+        "spreadBirths": 1,
+        "whenLifeEnds": 0,
+        "ageStopsAt": 1
+      },
+      {
+        "name": "gpu model",
+        "rates": [
+          0
+        ],
+        "bursts": [
+          1
+        ],
+        "capacity": 8,
+        "seed": 1,
+        "seedFrom": 0,
+        "spreadBirths": 1,
+        "whenLifeEnds": 0,
+        "ageStopsAt": 1
+      },
+      {
+        "name": "gpu ribbon",
+        "rates": [
+          0
+        ],
+        "bursts": [
+          4
+        ],
+        "capacity": 8,
+        "seed": 1,
+        "seedFrom": 0,
+        "spreadBirths": 1,
+        "whenLifeEnds": 0,
+        "ageStopsAt": 1
+      },
+      {
+        "name": "gpu decal",
+        "rates": [
+          0
+        ],
+        "bursts": [
+          1
+        ],
+        "capacity": 8,
+        "seed": 1,
+        "seedFrom": 0,
+        "spreadBirths": 1,
+        "whenLifeEnds": 0,
+        "ageStopsAt": 1
+      },
+      {
+        "name": "gpu metaball",
+        "rates": [
+          0
+        ],
+        "bursts": [
+          2
+        ],
+        "capacity": 8,
+        "seed": 1,
+        "seedFrom": 0,
+        "spreadBirths": 1,
+        "whenLifeEnds": 0,
+        "ageStopsAt": 1
+      }
+    ]
   },
   "compile": {
     "ok": true,

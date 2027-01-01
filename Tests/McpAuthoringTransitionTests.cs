@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using LiberaFx.Models.Commands;
@@ -102,6 +103,17 @@ internal static class McpAuthoringTransitionTests
                 using var render = JsonDocument.Parse(bytes);
                 Require(render.RootElement.GetProperty("gpuEmitterTransforms")[0].GetProperty("rowNodeIds").GetArrayLength() == 4,
                     "MCP Matrix connection must reach the executable render scope.");
+            }
+            // Their code gives the rate in the GPU program, as the projects of a time before the Emission stage do.
+            foreach (var (sample, rate) in new[] { ("GpuCurl100k", 12500d), ("GpuCurlTurbulence", 320), ("GpuFluidVelocity", 400) })
+            {
+                var before = graph.Nodes.Select(node => node.Id).ToHashSet();
+                using (await Call("libera_create_particle_sample", new { style = sample })) { }
+                var made = graph.CreateSnapshot();
+                var births = PastAssetTests.GpuBirths(made with { Nodes = [.. made.Nodes.Where(node => !before.Contains(node.Id))] });
+                Require(births is [{ } card] && card["rates"] is JsonArray { Count: 1 } rates && (double)rates[0]! == rate,
+                    $"{sample} must give {rate} particles a second: {births.ToJsonString()}");
+                using (await Call("libera_graph_undo", new { })) { }
             }
             foreach (var sample in new[] { "CpuMeshSurface", "CpuFountain" })
             {

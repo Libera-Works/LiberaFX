@@ -4,7 +4,24 @@
     "problems": [],
     "nodes": 44,
     "connections": 43,
-    "historyEntries": 1
+    "historyEntries": 1,
+    "gpuBirths": [
+      {
+        "name": "GpuCurl100k",
+        "rates": [
+          12500
+        ],
+        "bursts": [
+          0
+        ],
+        "capacity": 100000,
+        "seed": 1,
+        "seedFrom": 0,
+        "spreadBirths": 1,
+        "whenLifeEnds": 0,
+        "ageStopsAt": 1
+      }
+    ]
   },
   "compile": {
     "ok": true,
@@ -21,7 +38,7 @@
   },
   "info": {
     "packageBytes": 6043,
-    "packageSha256": "431cd59b2d4263d009b3a81cad46597fac5a4f97e39cd1df04e5c2b3319f0939"
+    "packageSha256": "f27578faca8485e77aaa5323687d3b822c359024505ea1dc096b7ba4ae9021ce"
   },
   "play": {
     "step": "1/60",

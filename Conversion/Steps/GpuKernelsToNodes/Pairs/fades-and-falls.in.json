@@ -25,6 +25,8 @@
        "version": 1,
        "id": "sampleEmitter",
        "capacity": 64,
+       "spawnRate": 250,
+       "initialBurst": 12,
        "attributes": [
         {
          "id": "Position",

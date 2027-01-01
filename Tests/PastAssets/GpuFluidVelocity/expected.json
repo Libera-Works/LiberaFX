@@ -4,7 +4,24 @@
     "problems": [],
     "nodes": 55,
     "connections": 55,
-    "historyEntries": 1
+    "historyEntries": 1,
+    "gpuBirths": [
+      {
+        "name": "Particles following fluid",
+        "rates": [
+          100
+        ],
+        "bursts": [
+          0
+        ],
+        "capacity": 2048,
+        "seed": 1,
+        "seedFrom": 0,
+        "spreadBirths": 1,
+        "whenLifeEnds": 0,
+        "ageStopsAt": 1
+      }
+    ]
   },
   "compile": {
     "ok": true,

@@ -4,7 +4,24 @@
     "problems": [],
     "nodes": 232,
     "connections": 266,
-    "historyEntries": 1
+    "historyEntries": 1,
+    "gpuBirths": [
+      {
+        "name": "Dust",
+        "rates": [
+          0
+        ],
+        "bursts": [
+          70000
+        ],
+        "capacity": 70000,
+        "seed": 1,
+        "seedFrom": 0,
+        "spreadBirths": 1,
+        "whenLifeEnds": 0,
+        "ageStopsAt": 1
+      }
+    ]
   },
   "compile": {
     "ok": true,

@@ -4,7 +4,24 @@
     "problems": [],
     "nodes": 66,
     "connections": 58,
-    "historyEntries": 1
+    "historyEntries": 1,
+    "gpuBirths": [
+      {
+        "name": "GPU Particle",
+        "rates": [
+          100
+        ],
+        "bursts": [
+          0
+        ],
+        "capacity": 4096,
+        "seed": 1,
+        "seedFrom": 0,
+        "spreadBirths": 1,
+        "whenLifeEnds": 0,
+        "ageStopsAt": 1
+      }
+    ]
   },
   "compile": {
     "ok": true,

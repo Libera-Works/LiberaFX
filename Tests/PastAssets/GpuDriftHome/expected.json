@@ -4,7 +4,24 @@
     "problems": [],
     "nodes": 79,
     "connections": 88,
-    "historyEntries": 1
+    "historyEntries": 1,
+    "gpuBirths": [
+      {
+        "name": "Drifting swarm (GPU)",
+        "rates": [
+          0
+        ],
+        "bursts": [
+          400
+        ],
+        "capacity": 512,
+        "seed": 1,
+        "seedFrom": 0,
+        "spreadBirths": 1,
+        "whenLifeEnds": 0,
+        "ageStopsAt": 1
+      }
+    ]
   },
   "compile": {
     "ok": true,

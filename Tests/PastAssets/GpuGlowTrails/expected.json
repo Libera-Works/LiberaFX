@@ -4,7 +4,39 @@
     "problems": [],
     "nodes": 134,
     "connections": 141,
-    "historyEntries": 1
+    "historyEntries": 1,
+    "gpuBirths": [
+      {
+        "name": "Glow heads",
+        "rates": [
+          0
+        ],
+        "bursts": [
+          6
+        ],
+        "capacity": 16,
+        "seed": 1,
+        "seedFrom": 0,
+        "spreadBirths": 1,
+        "whenLifeEnds": 0,
+        "ageStopsAt": 1
+      },
+      {
+        "name": "Sparks",
+        "rates": [
+          120
+        ],
+        "bursts": [
+          0
+        ],
+        "capacity": 1024,
+        "seed": 1,
+        "seedFrom": 0,
+        "spreadBirths": 1,
+        "whenLifeEnds": 0,
+        "ageStopsAt": 1
+      }
+    ]
   },
   "compile": {
     "ok": true,

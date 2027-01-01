@@ -537,6 +537,16 @@
      "Id": "capacity",
      "Type": "int",
      "Value": 64
+    },
+    {
+     "Id": "rate",
+     "Type": "float",
+     "Value": 100
+    },
+    {
+     "Id": "burst",
+     "Type": "int",
+     "Value": 0
     }
    ],
    "GroupAsset": null,

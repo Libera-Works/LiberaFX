@@ -4,7 +4,25 @@
     "problems": [],
     "nodes": 57,
     "connections": 60,
-    "historyEntries": 1
+    "historyEntries": 1,
+    "gpuBirths": [
+      {
+        "name": "Snow",
+        "rates": [
+          150
+        ],
+        "bursts": [
+          1200,
+          0
+        ],
+        "capacity": 4096,
+        "seed": 1,
+        "seedFrom": 0,
+        "spreadBirths": 1,
+        "whenLifeEnds": 0,
+        "ageStopsAt": 1
+      }
+    ]
   },
   "compile": {
     "ok": true,

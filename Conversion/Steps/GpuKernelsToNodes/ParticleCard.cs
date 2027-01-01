@@ -45,6 +45,11 @@ internal static class ParticleCard
         parameters.Add(KernelNodes.Parameter("capacity", program["capacity"]!.GetValue<long>(), "int"));
         if (program["seed"] is JsonValue seed) parameters.Add(KernelNodes.Parameter("seed", seed.GetValue<long>(), "float"));
         foreach (var list in attributes) parameters.Add(list);
+        // A card of a time before the Emission stage gets its stage when the file opens, from these two. Without a rate of its own it gave 100 a second.
+        if (card["ChildGraph"]!["Nodes"]!.AsArray().Any(node => (string?)node!["Kind"] == "ParticleEmission")) return;
+        foreach (var old in parameters.Where(item => (string?)item!["Id"] is "rate" or "burst").ToArray()) parameters.Remove(old);
+        parameters.Add(KernelNodes.Parameter("rate", (program["spawnRate"] as JsonValue)?.GetValue<double>() ?? 100, "float"));
+        parameters.Add(KernelNodes.Parameter("burst", (program["initialBurst"] as JsonValue)?.GetValue<long>() ?? 0, "int"));
     }
 
     private static void Renderer(JsonObject renderer, (string Kind, string Type) now, JsonObject state, JsonObject program)
