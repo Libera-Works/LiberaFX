@@ -149,6 +149,9 @@ internal static class FixedStepFixtures
     {
         WriteOwnerFollow(directory, "owner-follow", OwnerFollowGraph());
         WriteOwnerFollow(directory, "owner-follow-size", ThroughNamedReroute(OwnerFollowGraph(), "size"));
+        var ribbons = SpawnableGroupPackage.Compile(TopologyLayerTests.RibbonsAtTheOwner());
+        File.WriteAllBytes(Path.Combine(directory, "owner-follow-ribbon.lfxp"), SpawnableGroupPackageBinary.Serialize(ribbons));
+        File.WriteAllLines(Path.Combine(directory, "owner-follow-ribbon.txt"), RibbonRows(ribbons).Select(rows => "draw " + string.Join(" ", rows)));
     }
 
     private static void WriteOwnerFollow(string directory, string file, GraphSnapshot graph)
@@ -175,16 +178,26 @@ internal static class FixedStepFixtures
             Require(drawn.Count == draws && following.Count == draws && drawn.All(rows => following.Any(rows.SequenceEqual)),
                 $"{sample}: all {draws} draws follow the owner between two steps ({drawn.Count} drawn with a matrix, {following.Count} follow).");
         }
-        // The same for a card that draws a ribbon of GPU particles: its rows are in the GPU program.
-        var (graph, direct) = TopologyLayerTests.RibbonAtTheOwner();
-        var package = SpawnableGroupPackage.Compile(graph);
-        using var programs = JsonDocument.Parse(package.RootGpuPrograms);
-        var ribbon = programs.RootElement.GetProperty("programs").EnumerateArray().Select(program => program.GetProperty("delivery"))
-            .SelectMany(delivery => delivery.TryGetProperty("topologyDraws", out var list) ? list.EnumerateArray().ToArray() : [])
-            .Single(draw => draw.GetProperty("nodeId").GetGuid() == direct).GetProperty("drawMatrixRowNodeIds").EnumerateArray().Select(row => row.GetString()).ToArray();
+        // The same with a ribbon of GPU particles, whose rows are in the GPU program.
+        var package = SpawnableGroupPackage.Compile(TopologyLayerTests.RibbonsAtTheOwner());
         var listed = (System.Text.Json.Nodes.JsonNode.Parse(package.RootRenderConfiguration)!["ownerDrawRows"] as System.Text.Json.Nodes.JsonArray ?? [])
             .Select(group => group!.AsArray().Select(row => row!.GetValue<string>()).ToArray()).ToList();
-        Require(listed.Count == 1 && listed[0].SequenceEqual(ribbon), $"A ribbon of GPU particles in a Direct Draw at the owner follows it, and nothing else does ({listed.Count} follow).");
+        Require(listed.Count == 3 && RibbonRows(package).All(rows => listed.Any(rows.SequenceEqual)),
+            $"A sprite and a ribbon of one Direct Draw, and a ribbon of GPU particles in another, follow the owner, and nothing else does ({listed.Count} follow).");
+    }
+
+    // The Draw Matrix rows that the three draws of RibbonsAtTheOwner read: the sprite, the ribbon beside it, the ribbon of GPU particles.
+    private static string[][] RibbonRows(SpawnableGroupPackage package)
+    {
+        static string[] Rows(JsonElement draw) => [.. draw.GetProperty("drawMatrixRowNodeIds").EnumerateArray().Select(row => row.GetString()!)];
+        static bool Has(JsonElement draw) => draw.TryGetProperty("drawMatrixRowNodeIds", out var rows) && rows.ValueKind == JsonValueKind.Array;
+        static bool Ribbon(JsonElement draw) => draw.TryGetProperty("kind", out var kind) && kind.GetString() == "ribbon";
+        using var render = JsonDocument.Parse(package.RootRenderConfiguration);
+        using var programs = JsonDocument.Parse(package.RootGpuPrograms);
+        var cpu = render.RootElement.GetProperty("cpuParticles").EnumerateArray().Where(Has).ToArray();
+        var gpu = programs.RootElement.GetProperty("programs").EnumerateArray().Select(program => program.GetProperty("delivery"))
+            .SelectMany(delivery => delivery.TryGetProperty("topologyDraws", out var draws) ? draws.EnumerateArray().ToArray() : []).Single(Has);
+        return [Rows(cpu.Single(draw => !Ribbon(draw))), Rows(cpu.Single(Ribbon)), Rows(gpu)];
     }
 
     // The package's ownerDrawRows: exactly the cpu and the gpu Draw Matrices (cpu first), never the world one.

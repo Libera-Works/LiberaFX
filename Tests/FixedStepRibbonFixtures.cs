@@ -83,13 +83,22 @@ public static partial class TopologyLayerTests
         }, GpuParticleEditorService.Json);
     }
 
-    /// <summary>#648: the same effect with one more ribbon of the Chain, in a Direct Draw at the owner; and the id of its card.</summary>
-    internal static (GraphSnapshot Graph, Guid Card) RibbonAtTheOwner()
+    /// <summary>#648, owner-follow-ribbon.lfxp: the same effect at 30 steps a second with two Direct Draws that hang on the owner. "both" draws a
+    /// sprite and a ribbon 2 m above it (the joints and the lines of an effect), "gpu ribbon" the Chain of the GPU particles at it.</summary>
+    internal static GraphSnapshot RibbonsAtTheOwner()
     {
         var graph = FixedStepRibbons();
-        var card = Node(RibbonRendererCompiler.CpuTypeId, Text(TopologyLayer.DrawParameter, "Chain"), Text(RendererBounds.ModeParameterId, RendererBounds.Fixed));
-        var owner = Node(new GraphNodeKind("OwnerMatrix"));
-        return (RibbonTestGraphs.Direct(graph with { Nodes = [.. graph.Nodes, card, owner], Connections = [.. graph.Connections, new(owner.Id, card.Id, "drawMatrix", "value")] }), card.Id);
+        GraphNodeSnapshot Named(string kind, params NodeParameterSnapshot[] parameters) => Node(new GraphNodeKind(kind), parameters);
+        var (owner, offset, points) = (Named("OwnerMatrix"), Named("Transform", new NodeParameterSnapshot("position", "vector3", JsonSerializer.SerializeToElement(new[] { 0d, 2d, 0d }))), Named("RibbonPointList"));
+        var (line, chain) = (Node(RibbonRendererCompiler.CpuTypeId), Node(RibbonRendererCompiler.CpuTypeId, Text(TopologyLayer.DrawParameter, "Chain"), Text(RendererBounds.ModeParameterId, RendererBounds.Fixed)));
+        var sprite = CpuParticleSchema.CreateChild(DirectDrawSchema.Kind);
+        var both = Named(DirectDrawSchema.KindName) with { Name = "both", ChildGraph = sprite with { Nodes = [.. sprite.Nodes, line] } };
+        return RibbonTestGraphs.Direct(graph with
+        {
+            Nodes = [.. graph.Nodes, owner, offset, points, both, chain],
+            Connections = [.. graph.Connections, new(owner.Id, offset.Id, "parent", "value"), new(offset.Id, both.Id, "drawMatrix", "value"),
+                new(points.Id, both.Id, RibbonRendererSchema.PointsPin(line.Id)), new(owner.Id, chain.Id, "drawMatrix", "value")]
+        }) with { FixedStepRate = FixedStepFixtures.OwnerFollowRate };
     }
 
     /// <summary>
