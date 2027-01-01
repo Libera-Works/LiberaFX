@@ -153,15 +153,15 @@ internal static class ScopeDrawsFixture
         }
     }
 
-    /// <summary>A CPU system of <paramref name="count"/> still particles, <paramref name="gap"/> metres apart along x, in its column.</summary>
-    internal static GraphNodeSnapshot Cpu(string name, string renderer, double z, int count, double gap = 0, double size = 1)
+    /// <summary>A CPU system of <paramref name="count"/> still particles, <paramref name="gap"/> metres apart along x around <paramref name="middle"/>, its column.</summary>
+    internal static GraphNodeSnapshot Cpu(string name, string renderer, double z, int count, double gap = 0, double size = 1, double middle = -1)
     {
         var entry = FinishFixtures.Node("CpuParticleStageEvent");
         var born = FinishFixtures.Node("CpuParticleAttributesOutput");
         var id = FinishFixtures.Node("CpuParticleId");
         var along = FinishFixtures.Node("Multiply", FinishFixtures.Parameter("b", "float", gap));
         // The first id is 1.
-        var x = FinishFixtures.Node("Add", FinishFixtures.Parameter("b", "float", -1 - (count + 1) * gap / 2));
+        var x = FinishFixtures.Node("Add", FinishFixtures.Parameter("b", "float", middle - (count + 1) * gap / 2));
         var local = FinishFixtures.Node("ComposeVector3", FinishFixtures.Parameter("z", "float", z));
         var emitter = FinishFixtures.Node("CpuParticleEmitterInput");
         var placed = FinishFixtures.Node("TransformPoint");

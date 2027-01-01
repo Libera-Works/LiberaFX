@@ -946,13 +946,13 @@ Opens files of earlier versions: one step for each version on the raw JSON, run 
 
 - Depends on: `spawnable-package`, `graph-groups`
 - Used by: `dependency-graph`, `many-renderers`
-- Files: `Editor/Models/Graph/EffectNodeSchema.cs`, `Editor/Models/Graph/EffectPlaceLowering.cs`, `Editor/Models/Graph/EmissionEnds.cs`, `Editor/Models/Graph/IdleEndHints.cs`, `Editor/Services/Assets/EffectNodeAssets.cs`, `Editor/Services/Assets/EffectNodeAssets.Expand.cs`, `Editor/Services/Mcp/EffectNodeMcpTools.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.Effects.cs`, `Editor/ViewModels/Panels/NodePropertiesPaneViewModel.Effect.cs`, `Tests/EffectNodeTests.cs`, `Tests/EffectNodeEndTests.cs`, `Tests/EffectNodePlayTests.cs`, `Tests/EffectNodeLateTests.cs`, `Editor/Models/Graph/EffectAgeHints.cs`, `Tests/InnerOnDestroyTests.cs`, `Tests/InnerParticleSignalTests.cs`, `Tests/RootDelayTests.cs`, `Tests/PlacedPicturesFixture.cs`, `Tests/ScopeDrawsFixture.cs`, `Tests/ScopeLifeFixture.cs`, `Tests/ScopeFixtureTests.cs`, `docs/design/effect-node.md`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaScopeTestScene.h`, `Core/tests/cmake/effect-node.cmake`, `Core/tests/Package/ScopeDrawsTests.cpp`, `Core/tests/Package/ScopeLifeTests.cpp`
+- Files: `Editor/Models/Graph/EffectNodeSchema.cs`, `Editor/Models/Graph/EffectPlaceLowering.cs`, `Editor/Models/Graph/EmissionEnds.cs`, `Editor/Models/Graph/IdleEndHints.cs`, `Editor/Services/Assets/EffectNodeAssets.cs`, `Editor/Services/Assets/EffectNodeAssets.Expand.cs`, `Editor/Services/Mcp/EffectNodeMcpTools.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.Effects.cs`, `Editor/ViewModels/Panels/NodePropertiesPaneViewModel.Effect.cs`, `Tests/EffectNodeTests.cs`, `Tests/EffectNodeEndTests.cs`, `Tests/EffectNodePlayTests.cs`, `Tests/EffectNodeLateTests.cs`, `Editor/Models/Graph/EffectAgeHints.cs`, `Tests/InnerOnDestroyTests.cs`, `Tests/InnerParticleSignalTests.cs`, `Tests/RootDelayTests.cs`, `Tests/PlacedPicturesFixture.cs`, `Tests/ScopeDrawsFixture.cs`, `Tests/ScopeLifeFixture.cs`, `Tests/ScopeFixtureTests.cs`, `docs/design/effect-node.md`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaScopeTestScene.h`, `Core/tests/cmake/effect-node.cmake`, `Core/tests/Package/ScopeDrawsTests.cpp`, `Core/tests/Package/ScopeLifeTests.cpp`, `Core/tests/Package/OwnerDrawMatrixTests.cpp`
 - Translations: `Effect.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--effect-node` (smoke), `--effect-node-plays`, `--inner-on-destroy`, `--inner-particle-signal`, `--root-delay`, `--wait-for-signal`, `--effect-node-ends` |
-| Native | ctest | `liberafx_scope_draws_tests`, `liberafx_scope_life_tests` |
+| Native | ctest | `liberafx_scope_draws_tests`, `liberafx_scope_life_tests`, `liberafx_owner_draw_matrix_tests` |
 
 | Asked in the engines | Godot | Unity | Unreal | Written |
 | --- | --- | --- | --- | --- |
