@@ -31,7 +31,7 @@ FAKE = r'''
 import json, os, re, sys, time
 from pathlib import Path
 folder, words = Path(sys.argv[1]), sys.argv[2:]
-call = folder / f'call-{time.time_ns()}-{os.getpid()}.json'
+call = folder / f'call-{time.monotonic_ns():020d}-{os.getpid()}.json'   # in order also when Windows sets the clock back (1.2 s, 2027-01-02)
 with open(call.with_suffix('.part'), 'w', encoding='utf-8') as file:
     json.dump({'words': words, 'env': {k: v for k, v in os.environ.items() if k.upper().startswith(('LIBERAFX', 'MSBUILD'))}}, file)
 call.with_suffix('.part').rename(call)   # whole or not there: a time limit may stop this program at any moment

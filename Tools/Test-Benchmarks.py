@@ -25,7 +25,7 @@ import json, os, sys, time
 from pathlib import Path
 folder, words = Path(sys.argv[1]), sys.argv[2:]
 locks = sorted(file.name for file in Path(os.environ['LIBERAFX_LOCK_DIR']).glob('*.lock')) if Path(os.environ['LIBERAFX_LOCK_DIR']).is_dir() else []
-(folder / f'call-{time.time_ns()}.json').write_text(json.dumps({'words': words, 'locks': locks, 'env': {k: v for k, v in os.environ.items() if k.startswith('LIBERAFX_')}}))
+(folder / f'call-{time.monotonic_ns():020d}.json').write_text(json.dumps({'words': words, 'locks': locks, 'env': {k: v for k, v in os.environ.items() if k.startswith('LIBERAFX_')}}))
 name = Path(words[0]).stem
 text = ' '.join(words)
 if (folder / 'fail').exists() and (folder / 'fail').read_text() in text:
