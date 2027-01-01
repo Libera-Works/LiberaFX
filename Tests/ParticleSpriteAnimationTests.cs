@@ -311,13 +311,7 @@ internal static class ParticleSpriteAnimationTests
                 {
                     var name = $"{(gpu ? "gpu" : "cpu")}-{(layered ? "composition" : "sequence")}";
                     File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(package));
-                    if (gpu)
-                    {
-                        using var programs = JsonDocument.Parse(package.RootGpuPrograms);
-                        File.WriteAllBytes(Path.Combine(directory, name + ".lfxgpu"),
-                            LiberaFx.Tests.UnityGpuFixtureExport.Bundle(programs.RootElement.GetProperty("programs")[0].GetProperty("delivery")));
-                    }
-                    else File.WriteAllBytes(Path.Combine(directory, name + ".lfdr"), SpawnableGroupPackageBinary.DrawBlock(package.RootRenderConfiguration));
+                    if (!gpu) File.WriteAllBytes(Path.Combine(directory, name + ".lfdr"), SpawnableGroupPackageBinary.DrawBlock(package.RootRenderConfiguration));
                 }
                 if (gpu)
                 {

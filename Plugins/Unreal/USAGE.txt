@@ -333,8 +333,7 @@ Effect package playback
   reject with a source re-export diagnostic. Each scope owns an independent
   GPU runtime, particle buffers, spawn cursor and seed. GPU ticking
   uses effect-scaled local elapsed time and is driven only by the Spawnable
-  owner. GpuSpawnPerSecond controls
-  emission; GPU emitters are placed by their Emitter Matrix, not implicitly
+  owner. GPU emitters are placed by their Emitter Matrix, not implicitly
   at the actor.
   GPU Sprite and GPU Model Renderers run their Render Graph on the GPU and
   write instances of the built-in quad (sprite material) or the engine model

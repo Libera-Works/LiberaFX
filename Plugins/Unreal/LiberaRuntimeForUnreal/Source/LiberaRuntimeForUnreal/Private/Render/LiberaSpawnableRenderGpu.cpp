@@ -385,9 +385,9 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const liberafx::host::EffectPla
             if (strip.bDrawn && !ReadPlacement(draw.target, draw.bounds, definition, strip.Placement)) return false;
         }
         auto error = FString{};
-        auto asset = TStrongObjectPtr<ULiberaGpuEffectAsset>(ULiberaGpuEffectAsset::CreateInMemory(&Owner, owner,
-            [this](const FString& identity) { return Resolve<UTexture2D>(identity, ELiberaPackageResourceKind::Texture); }, error));
-        if (!asset.IsValid()) return Fail(TEXT("GPU program rejected: ") + error);
+        auto asset = FLiberaGpuEffect::Create(owner,
+            [this](const FString& identity) { return Resolve<UTexture2D>(identity, ELiberaPackageResourceKind::Texture); }, error);
+        if (!asset) return Fail(TEXT("GPU program rejected: ") + error);
         auto registers = uint64{};
         auto packetBytes = uint64{};
         for (const auto& kernel : program.kernels)
@@ -413,7 +413,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const liberafx::host::EffectPla
         for (const auto& publish : program.pointSetPublishes)
             topologyBytes += (uint64(publish.regionWords) * 4 + publish.scratchWords) * 4;
         const auto requiredBytes = uint64(program.capacity) * (liberafx::gpu::gpuParticleBytes(program.particleLayout) + registers * 4) + packetBytes + topologyBytes; // #225: register words
-        if (requiredBytes > ULiberaGpuEffectAsset::MaximumGpuBytes - definition.GpuBytes)
+        if (requiredBytes > FLiberaGpuEffect::MaximumGpuBytes - definition.GpuBytes)
             return Fail(TEXT("GPU scope exceeds the 256 MiB budget."));
         definition.GpuBytes += requiredBytes;
         definition.Gpu.Add(MoveTemp(asset));
@@ -442,7 +442,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const liberafx::host::EffectPla
             if (!program.Texture) return Fail(TEXT("Flow Map texture not found or wrong type: ") + path);
         }
         const auto fluidBytes = uint64(fluid.settings.width) * fluid.settings.height * 144;
-        if (fluidBytes > ULiberaGpuEffectAsset::MaximumGpuBytes - definition.GpuBytes)
+        if (fluidBytes > FLiberaGpuEffect::MaximumGpuBytes - definition.GpuBytes)
             return Fail(TEXT("GPU fluid scope exceeds the 256 MiB buffer and texture budget."));
         definition.GpuBytes += fluidBytes;
         if (fluid.drawMatrix) definition.GpuDrawTransforms.Add(program.NodeId, Rows(*fluid.drawMatrix));
@@ -461,7 +461,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const liberafx::host::EffectPla
         for (const auto& events : volume.surfaceEvents) // #399: the records of the points and each set's snapshot
             volumeBytes += uint64(events.publish.slots) * liberafx::gpu::kLbGpuFullParticleBytes +
                 (uint64(events.publish.regionWords) + events.publish.scratchWords) * 4;
-        if (volumeBytes > ULiberaGpuEffectAsset::MaximumGpuBytes - definition.GpuBytes)
+        if (volumeBytes > FLiberaGpuEffect::MaximumGpuBytes - definition.GpuBytes)
             return Fail(TEXT("GPU Fluid 3D scope exceeds the 256 MiB buffer budget."));
         definition.GpuBytes += volumeBytes;
         if (volume.drawMatrix) definition.GpuDrawTransforms.Add(program.NodeId, Rows(*volume.drawMatrix));

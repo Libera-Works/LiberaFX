@@ -310,18 +310,12 @@ double ULiberaGpuEffectRuntime::GetSimulationTime() const
     return Elapsed;
 }
 
-bool ULiberaGpuEffectRuntime::SetEffect(ULiberaGpuEffectAsset* newEffect)
+bool ULiberaGpuEffectRuntime::SetEffect(TSharedPtr<const FLiberaGpuEffect> newEffect)
 {
-    FString error;
-    if (newEffect && !newEffect->ValidateProgram(error))
-    {
-        LastError = MoveTemp(error);
-        return false;
-    }
     Stop();
     FluidConfiguration.Reset();
     Fluid3DConfiguration.Reset();
-    Effect = newEffect;
+    Effect = MoveTemp(newEffect);
     GeneratedTextureSources.Reset();
     LastError.Reset();
     return true;
@@ -469,7 +463,7 @@ bool ULiberaGpuEffectRuntime::BindGeneratedTexture(int32 slot,
     ULiberaGpuEffectRuntime* producer, liberafx::gpu_payload::GeneratedOutput output)
 {
     check(IsInGameThread());
-    const auto program = Effect ? Effect->GetProgram() : ULiberaGpuEffectAsset::FProgram{};
+    const auto program = Effect ? Effect->GetProgram() : FLiberaGpuEffect::FProgram{};
     if (!program || slot < 0 || slot >= int32(program->resources.size()) || !program->resources[slot].producer || !producer || !producer->State || !producer->State->bFluid2D ||
         output != program->resources[slot].output)
     {
@@ -481,18 +475,12 @@ bool ULiberaGpuEffectRuntime::BindGeneratedTexture(int32 slot,
     return true;
 }
 
-bool ULiberaGpuEffectRuntime::ConfigureEmitter(float emitterSpawnRate, int32 seed, bool canonicalSimulation)
+bool ULiberaGpuEffectRuntime::ConfigureEmitter(int32 seed)
 {
-    if (!FMath::IsFinite(emitterSpawnRate) || emitterSpawnRate < 0)
-    {
-        LastError = TEXT("GPU spawn rate must be finite and nonnegative.");
-        return false;
-    }
     InvalidateParticleScope();
-    SpawnPerSecond = Effect && Effect->GetProgram() && Effect->GetProgram()->spawnRate ? float(*Effect->GetProgram()->spawnRate) : emitterSpawnRate;
+    SpawnPerSecond = Effect ? float(Effect->GetProgram()->spawnRate.value_or(0)) : 0;
     DynamicSpawnRate = -1;
     EmitterSeed = seed;
-    bCanonicalSimulation = canonicalSimulation;
     LastError.Reset();
     return true;
 }
@@ -636,21 +624,6 @@ bool ULiberaGpuEffectRuntime::SetRenderBasis(const liberafx::CoordinateBasis& ba
     return true;
 }
 
-bool ULiberaGpuEffectRuntime::EmitterAnchor(FVector3f& anchor) const
-{
-    anchor = FVector3f::ZeroVector;
-    if (bCanonicalSimulation) return true;
-    const auto* owner = Owner.Get();
-    if (!owner) return false;
-    const auto location = owner->GetActorLocation();
-    if (location.ContainsNaN()) return false;
-    double lanes[3]{location.X, location.Y, location.Z};
-    if (bHasRenderBasis && liberafx::convertCoordinates(RenderBasis, liberafx::SpatialValueKind::Position, false,
-        lanes, 3, lanes) != liberafx::Result::Ok) return false;
-    anchor = FVector3f(float(lanes[0]), float(lanes[1]), float(lanes[2]));
-    return FMath::IsFinite(anchor.X) && FMath::IsFinite(anchor.Y) && FMath::IsFinite(anchor.Z);
-}
-
 bool ULiberaGpuEffectRuntime::SetDrawTransform(const FMatrix44f& drawTransform, bool connected)
 {
     check(IsInGameThread());
@@ -660,30 +633,8 @@ bool ULiberaGpuEffectRuntime::SetDrawTransform(const FMatrix44f& drawTransform, 
         LastError = TEXT("GPU draw Matrix must be finite and affine so its bounds remain conservative.");
         return false;
     }
-    auto nextDrawTransform = connected ? drawTransform : UnconnectedDrawTransform();
-    if (connected)
-    {
-        auto owner = Owner.Get();
-        if (!owner || owner->GetActorLocation().ContainsNaN())
-        {
-            LastError = TEXT("GPU draw Matrix requires a finite emitter anchor.");
-            return false;
-        }
-        auto anchor = FVector3f::ZeroVector;
-        if (!EmitterAnchor(anchor))
-        {
-            LastError = TEXT("GPU draw Matrix emitter anchor exceeds finite float range.");
-            return false;
-        }
-        nextDrawTransform = RelativeToEmitter(drawTransform, anchor);
-        if (!IsFiniteAffineDrawTransform(nextDrawTransform))
-        {
-            LastError = TEXT("GPU draw Matrix relative to its emitter anchor exceeds finite float range.");
-            return false;
-        }
-    }
     InvalidateParticleScope();
-    DrawTransform = nextDrawTransform;
+    DrawTransform = connected ? drawTransform : UnconnectedDrawTransform();
     bHasDrawTransform = connected;
     if (State)
     {
@@ -704,7 +655,7 @@ bool ULiberaGpuEffectRuntime::SetDrawTransform(const FMatrix44f& drawTransform, 
 bool ULiberaGpuEffectRuntime::SetTopologyDrawTransforms(const TArray<FMatrix44f>& transforms)
 {
     check(IsInGameThread());
-    if (!Effect || !Effect->GetProgram() || transforms.Num() != int32(Effect->GetProgram()->topologyDraws.size()))
+    if (!Effect || transforms.Num() != int32(Effect->GetProgram()->topologyDraws.size()))
     {
         LastError = TEXT("GPU topology Draw Matrices do not match the program's topology draws.");
         return false;
@@ -781,27 +732,6 @@ void ULiberaGpuEffectRuntime::SetTopologyDrawBoxes(const TArray<TOptional<FLiber
         for (auto index = 0; index < state->Topologies.Num() && index < places.Num(); ++index)
             state->Topologies[index].Box = places[index];
     });
-}
-
-void ULiberaGpuEffectRuntime::LoadSoftEffect()
-{
-    ++LoadGeneration;
-    if (LoadHandle) LoadHandle->CancelHandle();
-    LoadHandle.Reset();
-    if (SoftEffect.IsNull()) return;
-    auto generation = LoadGeneration;
-    auto weak = TWeakObjectPtr<ULiberaGpuEffectRuntime>(this);
-    auto path = SoftEffect.ToSoftObjectPath();
-    LoadHandle = UAssetManager::GetStreamableManager().RequestAsyncLoad(path,
-        FStreamableDelegate::CreateLambda([weak, generation, path]()
-        {
-            auto runtime = weak.Get();
-            if (!runtime || runtime->LoadGeneration != generation || runtime->SoftEffect.ToSoftObjectPath() != path) return;
-            auto loaded = runtime->SoftEffect.Get();
-            runtime->LoadHandle.Reset();
-            if (!loaded) runtime->LastError = TEXT("GPU effect failed to load.");
-            else if (runtime->SetEffect(loaded) && runtime->bAutoPlay) runtime->Play();
-        }));
 }
 
 bool ULiberaGpuEffectRuntime::ResetEffect()
@@ -889,10 +819,9 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
     }
     else
     {
-        FString error;
-        if (!Effect || !Effect->ValidateProgram(error))
+        if (!Effect)
         {
-            LastError = Effect ? MoveTemp(error) : TEXT("No GPU effect is assigned.");
+            LastError = TEXT("No GPU effect is assigned.");
             return false;
         }
         const auto& program = *Effect->GetProgram();
@@ -1006,9 +935,6 @@ void ULiberaGpuEffectRuntime::Stop()
         State->ScopeEpoch->close();
     }
     bIsPlaying = false;
-    ++LoadGeneration;
-    if (LoadHandle) LoadHandle->CancelHandle();
-    LoadHandle.Reset();
     ViewExtension.Reset();
     for (auto& texture : FluidOutputTextures)
     {
@@ -1158,11 +1084,6 @@ void ULiberaGpuEffectRuntime::Tick(float deltaTime, float emissionDelta)
         return;
     }
     if (!FMath::IsFinite(SpawnPerSecond) || SpawnPerSecond < 0) return;
-    auto position = FVector3f::ZeroVector;
-    if (!EmitterAnchor(position))
-    {
-        return;
-    }
     const auto emitting = FMath::Min(emissionDelta, deltaTime);
     auto births = liberafx::gpu_spawn::SpawnStep{};
     if (!Births.step(uint32(State->Capacity), DynamicSpawnRate >= 0 ? DynamicSpawnRate : double(SpawnPerSecond), emitting, births))
@@ -1182,7 +1103,6 @@ void ULiberaGpuEffectRuntime::Tick(float deltaTime, float emissionDelta)
     frame.Remembers = State->Remembers;
     frame.Delta = deltaTime;
     frame.Time = float(FMath::Min(Elapsed, double(MAX_flt)));
-    frame.Position = position;
     frame.EmitterTransform = EmitterTransform;
     frame.EffectValues = EffectValues;
     {
@@ -1297,9 +1217,6 @@ void ULiberaGpuEffectRuntime::SetGpuStaged(bool enabled)
 
 void ULiberaGpuEffectRuntime::BeginDestroy()
 {
-    ++LoadGeneration;
-    if (LoadHandle) LoadHandle->CancelHandle();
-    LoadHandle.Reset();
     Stop();
     Super::BeginDestroy();
 }

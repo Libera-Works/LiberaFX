@@ -76,12 +76,11 @@
     },
     "gpu-core": {
       "tier": "L0",
-      "title": "LiberaFx.Converter.Gpu and Unreal export contract tests",
+      "title": "LiberaFx.Converter.Gpu contract tests",
       "$comment": "Builds Core/build-native, whose flags are those of the shipped library, and runs it (#430): every change of Core selects this suite. That these flags also play whole particle worlds is covered by the three engine plugins, which are built without the guard.",
       "steps": [
         { "run": ["dotnet", "run", "--project", "Converter/Gpu.Tests/LiberaFx.Converter.Gpu.Tests.csproj", "-c", "Release"] },
-        { "run": ["{python}", "Plugins/Godot/Tests/RunGpuCanonical.py", "--artifact-directory", "{work}/godot-export", "--export-only"] },
-        { "run": ["dotnet", "run", "--project", "Converter/UnrealExport.Tests/LiberaGpu.UnrealExport.Tests.csproj", "-c", "Release"] }
+        { "run": ["{python}", "Plugins/Godot/Tests/RunGpuCanonical.py", "--artifact-directory", "{work}/godot-export", "--export-only"] }
       ]
     },
     "engine-parity": {
@@ -553,11 +552,6 @@
       "name": "What every .NET build reads",
       "globs": ["Directory.Build.props"],
       "suites": ["shader-sdk", "dotnet-smoke", "gpu-core", "engine-parity", "fixtures-regen", "sample-programs", "unity-interop"]
-    },
-    {
-      "name": "GPU Unreal export",
-      "globs": ["Converter/UnrealExport/**", "Converter/UnrealExport.Tests/**"],
-      "suites": ["gpu-core", "unreal"]
     },
     {
       "name": "Native tests, tools and benchmarks",

@@ -166,6 +166,30 @@ internal static partial class Program
                 LiberaFx.Converter.Gpu.GpuProgramBudget.Check(full).Single().Code == "WorkBudget",
                 "The work budget charges registers and packets in addition to particles");
         });
+        Run("a kernel that needs too many registers is named", () =>
+        {
+            // #225: 200 Float4 values live at once (each Color + its own constant, summed only afterwards) need 800 register words, past the
+            // 512-word limit. Ids order the kernel: constants (c), then the reads (r), the values (a), the sums (s).
+            const int liveValues = 200;
+            var nodes = new List<GpuNode>();
+            void Add(string id, GpuOp op, params string[] inputs) => nodes.Add(new() { Id = id, Op = op, Type = GpuType.Float4, Inputs = [.. inputs] });
+            nodes.Add(new() { Id = "r", Op = GpuOp.ReadAttribute, Type = GpuType.Float4, Attribute = "Color" });
+            for (var i = 0; i < liveValues; i++)
+            {
+                nodes.Add(new() { Id = $"c{i:000}", Op = GpuOp.Constant, Type = GpuType.Float4, Value = [i, i, i, i] });
+                Add($"a{i:000}", GpuOp.Add, "r", $"c{i:000}");
+            }
+            Add("s000", GpuOp.Add, "a000", "a001");
+            for (var i = 2; i < liveValues; i++) Add($"s{i - 1:000}", GpuOp.Add, $"s{i - 2:000}", $"a{i:000}");
+            var program = new GpuProgram
+            {
+                Id = "registerLimit", Capacity = 1,
+                Kernels = [new() { Id = "update", Stage = KernelStage.Update, Nodes = nodes, Writes = [new("w", "Color", $"s{liveValues - 2:000}")] }],
+                Flow = [new() { Id = "updateStep", Kind = FlowKind.Update, Kernel = "update" }]
+            };
+            Check(GpuProgramBudget.Check(GpuCompiler.Compile(program)) is [{ Code: "RegisterWords", KernelId: "update" }],
+                "The register limit names its kernel");
+        });
         Run("sampling an asset directly is no operation: a Flow Map is read as a Field", () =>
         {
             foreach (var name in new[] { "sampleFlowMap", "sampleField", "fieldInside" })

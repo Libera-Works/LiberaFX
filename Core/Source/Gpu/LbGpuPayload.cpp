@@ -421,35 +421,4 @@ auto readGpuPayload(const ScopeSource& source, ScopePayload& out, draw::Describe
     return Result::Ok;
 }
 
-auto readGpuProgram(const std::uint8_t* gpu, std::size_t byteCount, Program& out, draw::DescribeError* error) -> Result
-{
-    auto reader = Reader{};
-    // Without a scope there are no Sort Groups: a target keeps its group and draws at Global Order 0.
-    reader.sortGroups.assign(16, 0);
-    // Nor its drawLevels: a target may name any entry (the scope's payload checks them).
-    reader.levelEntries = levels::kLbMaxLevelEntries;
-    auto program = Program{};
-    auto ok = false;
-    try
-    {
-        auto block = blocks::Block{};
-        if (const auto* scope = open(reader, block, gpu, byteCount))
-        {
-            const auto programs = block.rows(scope->programs);
-            ok = programs.size() == 1 && scope->containers.count + scope->fluids2D.count + scope->fluids3D.count == 0
-                ? detail::program({reader, block}, programs[0], "program", program)
-                : reader.fail("GPU program", "expected one program and nothing else");
-        }
-    }
-    catch (...)
-    {
-        reader.error = {Result::InvalidArgument, "GPU payload: out of memory"};
-        ok = false;
-    }
-    if (error) *error = reader.error;
-    if (!ok) return reader.error.result == Result::Ok ? Result::InvalidBinary : reader.error.result;
-    out = std::move(program);
-    return Result::Ok;
-}
-
 } // namespace liberafx::gpu_payload

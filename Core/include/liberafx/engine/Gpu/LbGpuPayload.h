@@ -442,12 +442,6 @@ struct ScopeSource final {
 LIBERA_RUNTIME_CORE_API auto readGpuPayload(const ScopeSource& scope, ScopePayload& out,
     draw::DescribeError* error = nullptr) -> Result;
 
-// Reads one GPU program on its own (a standalone .lfxgpu bundle: an LFGE block with one program and nothing else) with the
-// program rules of readGpuPayload. There is no scope: no container match, Sort Groups or render configuration
-// bindings (those members stay empty). nodeId may be zero.
-LIBERA_RUNTIME_CORE_API auto readGpuProgram(const std::uint8_t* gpu, std::size_t byteCount, Program& out,
-    draw::DescribeError* error = nullptr) -> Result;
-
 // #294 (docs/design/shared-contracts.md 8.6): the GPU operators of an engine's shaders, by node pack. A pack's table
 // hash covers its operators' names and numbers and the packet layout. A project's pack has no such hash: a packet's entry for it
 // covers the calls of the operators that the packet uses (operatorCallsHash).
@@ -475,7 +469,7 @@ struct ProjectShaders final {
     std::vector<std::string> files; // the project's shader files, for the compiler's messages: "ERROR: 2:14" is line 14 of files[1]
 };
 LIBERA_RUNTIME_CORE_API auto readProjectShaders(const void* block, std::size_t length, ProjectShaders& out, draw::DescribeError* error = nullptr) -> Result;
-// The shipped operators and the project's: what readGpuPayload and readGpuProgram resolve names against.
+// The shipped operators and the project's: what readGpuPayload resolves names against.
 LIBERA_RUNTIME_CORE_API auto engineOperatorTable() -> OperatorTable;
 // Whether a packet has an instruction of a project's operator (after its names were resolved).
 LIBERA_RUNTIME_CORE_API auto usesProjectOperators(const std::uint8_t* packet, std::size_t byteCount) noexcept -> bool;
@@ -497,7 +491,7 @@ struct PacketNames final {
     std::vector<Pack> packs;
 };
 // Checks the names against table and the packet's header, then writes the table's numbers into the packet's instructions.
-// readGpuPayload, readGpuProgram and the draw description do this for every packet they read. A pack or an operator that is missing,
+// readGpuPayload and the draw description do this for every packet they read. A pack or an operator that is missing,
 // or that is called in another way: UnsupportedBinary, and the message names it.
 LIBERA_RUNTIME_CORE_API auto resolvePacketOperators(const PacketNames& names, std::vector<std::uint8_t>& packet,
     const OperatorTable& table, draw::DescribeError* error = nullptr) -> Result;

@@ -89,7 +89,7 @@ size = Draw scale only, GPU ribbon width × units, padding and sort offset × un
   fixed 0.01, Godot and Unity by 1. Each material now gets the effect's metres per unit (Unreal scalar parameter
   `MetresPerUnit`, Godot uniform `libera_metres_per_unit`, Unity `_LiberaMetresPerUnit`; Unity's procedural material
   cache key includes the units). The shipped `M_Procedural_*` materials are regenerated.
-* **Unreal `ULiberaEffectComponent` GpuEffect slot** (`.lfxgpu`, documented in Engine integration) played without a
+* **Unreal `ULiberaEffectComponent` GpuEffect slot** (gone since 2027-01-01) played without a
   basis. It now sets the component's basis: the emitter sits at the actor location converted to effect space, the
   unconnected draw transform is effect → host, and preview bounds go through it.
 * **Godot GPU cull box** without fixed bounds was 1e5 host units; now 1e5 m in host units (`gpuDrawBounds`).

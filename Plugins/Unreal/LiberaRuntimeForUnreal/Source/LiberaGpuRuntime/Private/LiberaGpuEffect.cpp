@@ -1,12 +1,9 @@
-// A GPU particle program as an asset (#139): Core reads and checks the program (liberafx/engine/Gpu/LbGpuPayload.h);
+// A GPU particle program for the engine: Core reads and checks the program (liberafx/engine/Gpu/LbGpuPayload.h);
 // this file finds its textures and makes the steps that the draws take.
-#include "LiberaGpuEffectAsset.h"
+#include "Gpu/LiberaGpuEffect.h"
 #include "LiberaGpuShaders.h"
 #include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 #include "Engine/Texture2D.h"
-#include "Misc/DataValidation.h"
-#include "UObject/Package.h"
-#include "UObject/SoftObjectPath.h"
 
 namespace
 {
@@ -97,7 +94,7 @@ bool RenderStep(const lbgpu::Renderer& renderer, FLiberaGpuFlowStep& step)
     return true;
 }
 
-// What the asset holds of a program beside the program itself: its steps and, at their slots, its engine textures.
+// The steps of a program.
 bool ReadFlow(const lbgpu::Program& program, TArray<FLiberaGpuFlowStep>& flow, FString& error)
 {
     for (const auto* kind : {TEXT("Spawn"), TEXT("Update")})
@@ -118,19 +115,6 @@ bool ReadFlow(const lbgpu::Program& program, TArray<FLiberaGpuFlowStep>& flow, F
     return true;
 }
 
-bool ReadBundle(TConstArrayView<uint8> bundle, std::shared_ptr<const lbgpu::Program>& out, FString& error)
-{
-    const auto program = std::make_shared<lbgpu::Program>();
-    auto describeError = liberafx::draw::DescribeError{};
-    if (lbgpu::readGpuProgram(bundle.GetData(), static_cast<std::size_t>(bundle.Num()), *program, &describeError) != liberafx::Result::Ok)
-    {
-        error = Utf8Text(describeError.message);
-        return false;
-    }
-    out = program;
-    return true;
-}
-
 // Whether the engine has to find a texture for this slot.
 bool NeedsTexture(const lbgpu::Resource& resource)
 {
@@ -145,127 +129,31 @@ FGuid LiberaGpuGuid(const liberafx::gpu_payload::Id& id)
     return FGuid(words[0], words[1], words[2], words[3]);
 }
 
-ULiberaGpuEffectAsset* ULiberaGpuEffectAsset::CreateInMemory(UObject* outer, TConstArrayView<uint8> bundle, FString& error)
-{
-    if (!IsInGameThread() || (outer && !IsValid(outer)))
-    {
-        error = TEXT("GPU asset creation requires a valid outer on the game thread.");
-        return nullptr;
-    }
-    auto asset = NewObject<ULiberaGpuEffectAsset>(outer ? outer : GetTransientPackage());
-    if (!asset->ImportBundle(bundle, error))
-    {
-        asset->MarkAsGarbage();
-        return nullptr;
-    }
-    return asset;
-}
+FLiberaGpuEffect::FLiberaGpuEffect() = default;
+FLiberaGpuEffect::~FLiberaGpuEffect() = default;
 
-ULiberaGpuEffectAsset* ULiberaGpuEffectAsset::CreateInMemory(UObject* outer, FProgram program, FTextureResolver resolve, FString& error)
+TSharedPtr<const FLiberaGpuEffect> FLiberaGpuEffect::Create(FProgram program, FTextureResolver resolve, FString& error)
 {
-    if (!IsInGameThread() || (outer && !IsValid(outer)))
+    check(IsInGameThread());
+    if (!program || program->capacity < 1 || program->capacity > uint32(MAX_int32))
     {
-        error = TEXT("GPU asset creation requires a valid outer on the game thread.");
+        error = TEXT("The capacity of a GPU program is out of range.");
         return nullptr;
     }
-    auto asset = NewObject<ULiberaGpuEffectAsset>(outer ? outer : GetTransientPackage());
-    if (!asset->SetProgram(MoveTemp(program), resolve, error))
-    {
-        asset->MarkAsGarbage();
-        return nullptr;
-    }
-    return asset;
-}
-
-bool ULiberaGpuEffectAsset::ImportBundle(TConstArrayView<uint8> bundle, FString& error)
-{
-    if (!IsInGameThread() || bundle.Num() > MaximumBundleBytes)
-    {
-        error = TEXT("GPU bundle is too large or import is not on the game thread.");
-        return false;
-    }
-    auto program = FProgram{};
-    // A standalone bundle names its textures by engine object path.
-    if (!ReadBundle(bundle, program, error) || !SetProgram(MoveTemp(program), [](const FString& path) -> UTexture2D*
-        {
-            return FSoftObjectPath(path).IsValid() ? LoadObject<UTexture2D>(nullptr, *path) : nullptr;
-        }, error))
-        return false;
-    Bundle = TArray<uint8>(bundle);
-    return true;
-}
-
-bool ULiberaGpuEffectAsset::SetProgram(FProgram program, FTextureResolver resolve, FString& error)
-{
-    if (!IsInGameThread() || !program || program->capacity < 1 || program->capacity > uint32(MAX_int32))
-    {
-        error = TEXT("GPU program import is not on the game thread or its capacity is out of range.");
-        return false;
-    }
-    auto newFlow = TArray<FLiberaGpuFlowStep>{};
-    if (!ReadFlow(*program, newFlow, error)) return false;
-    auto newTextures = TArray<TObjectPtr<UTexture2D>>{};
+    const TSharedPtr<FLiberaGpuEffect> effect = MakeShareable(new FLiberaGpuEffect);
+    if (!ReadFlow(*program, effect->Flow, error)) return nullptr;
     for (const auto& resource : program->resources)
     {
-        auto& texture = newTextures.AddDefaulted_GetRef();
+        auto& texture = effect->Textures.AddDefaulted_GetRef();
         if (!NeedsTexture(resource)) continue;
-        const auto path = Utf8Text(resource.path);
-        texture = resolve(path);
+        const auto identity = Utf8Text(resource.path);
+        texture.Reset(resolve(identity));
         if (!texture)
         {
-            error = FString::Printf(TEXT("GPU texture not found or wrong type: %s"), *path);
-            return false;
+            error = FString::Printf(TEXT("GPU texture not found or wrong type: %s"), *identity);
+            return nullptr;
         }
     }
-    Program = MoveTemp(program);
-    Flow = MoveTemp(newFlow);
-    Textures = MoveTemp(newTextures);
-    Bundle.Reset();
-    error.Reset();
-    return true;
+    effect->Program = MoveTemp(program);
+    return effect;
 }
-
-void ULiberaGpuEffectAsset::PostLoad()
-{
-    Super::PostLoad();
-    auto program = FProgram{};
-    auto flow = TArray<FLiberaGpuFlowStep>{};
-    if (Bundle.IsEmpty() || !ReadBundle(Bundle, program, LoadError) || !ReadFlow(*program, flow, LoadError)) return;
-    Program = MoveTemp(program);
-    Flow = MoveTemp(flow);
-}
-
-bool ULiberaGpuEffectAsset::ValidateProgram(FString& error) const
-{
-    if (!Program)
-    {
-        error = LoadError.IsEmpty()
-            ? FString(TEXT("This GPU effect has no program: it is empty, or an older version saved it. Import its .lfxgpu file again.")) : LoadError;
-        return false;
-    }
-    auto bytes = liberafx::gpu::gpuParticleStorageBytes(Program->capacity, Program->particleLayout);
-    bytes += uint64(Program->capacity) * FMath::Max(Program->kernels[0].registers, Program->kernels[1].registers) * 4;
-    for (const auto& kernel : Program->kernels) bytes += kernel.packet.size();
-    if (bytes > MaximumGpuBytes)
-    {
-        error = TEXT("Combined GPU particle, register, and instruction buffer budget exceeded.");
-        return false;
-    }
-    for (std::size_t slot = 0; slot < Program->resources.size(); ++slot)
-        if (NeedsTexture(Program->resources[slot]) && (!Textures.IsValidIndex(int32(slot)) || !Textures[int32(slot)]))
-        {
-            error = TEXT("Missing GPU texture dependency.");
-            return false;
-        }
-    return true;
-}
-
-#if WITH_EDITOR
-EDataValidationResult ULiberaGpuEffectAsset::IsDataValid(FDataValidationContext& context) const
-{
-    FString error;
-    if (ValidateProgram(error)) return EDataValidationResult::Valid;
-    context.AddError(FText::FromString(error));
-    return EDataValidationResult::Invalid;
-}
-#endif

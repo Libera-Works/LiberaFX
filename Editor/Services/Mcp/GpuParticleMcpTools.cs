@@ -271,27 +271,18 @@ public sealed class GpuParticleMcpTools
                 purpose = "SourceExport", runtimeExecuted = false });
         });
 
-    [McpServerTool(Name = "gpu_export_bundle"), Description("Request one particle program delivery, or an executable fluid scope for a Fluid2D container. Particle mode returns metadata/LGPK/resource paths/renderer bindings; lfxgpuPath also writes the .lfxgpu file that the Unreal GPU effect asset imports. Fluid mode includes validated settings and renderer. Does not execute GPU.")]
+    [McpServerTool(Name = "gpu_export_bundle"), Description("Request one particle program delivery, or an executable fluid scope for a Fluid2D container. Particle mode returns metadata/LGPK/resource paths/renderer bindings. Fluid mode includes validated settings and renderer. Does not execute GPU.")]
     public static async Task<string> ExportBundle(ActiveGraphProvider activeGraph,
         [Description("GUID of a GPU container node in the active graph.")] string nodeId,
-        [Description("Caller-provided sequence number for delivery metadata.")] long programSequence = 0,
-        [Description("Absolute local .lfxgpu file to write (replaced if there), for a particle. Empty: none.")] string lfxgpuPath = "") =>
+        [Description("Caller-provided sequence number for delivery metadata.")] long programSequence = 0) =>
         await OnUi(() =>
         {
-            if (lfxgpuPath.Length != 0 && (!Path.IsPathFullyQualified(lfxgpuPath) || new Uri(Path.GetFullPath(lfxgpuPath)).IsUnc ||
-                !lfxgpuPath.EndsWith(".lfxgpu", StringComparison.OrdinalIgnoreCase)))
-                throw new ArgumentException("lfxgpuPath must be an absolute local path that ends in .lfxgpu.");
             var node = Seen(activeGraph, nodeId);
             if (node.KindDomain != "GpuParticle") throw new ArgumentException("Node is not a GPU Particle.");
             if (GpuParticleEditorService.ReadState(node).IsFluid)
-            {
-                if (lfxgpuPath.Length != 0) throw new ArgumentException("A .lfxgpu file holds a GPU Particle, not a fluid.");
                 return System.Text.Encoding.UTF8.GetString(GpuProgramDeliveryService.CreateExecutablePayload(
                     new Models.Graph.GraphSnapshot([node], []), programSequence));
-            }
-            var delivery = Json(GpuProgramDeliveryService.Create(new Models.Graph.GraphSnapshot([node], []), programSequence).Single());
-            if (lfxgpuPath.Length != 0) File.WriteAllBytes(lfxgpuPath, PackageBlock.WriteProgram(System.Text.Encoding.UTF8.GetBytes(delivery)));
-            return delivery;
+            return Json(GpuProgramDeliveryService.Create(new Models.Graph.GraphSnapshot([node], []), programSequence).Single());
         });
 
     [McpServerTool(Name = "gpu_open_workspace"), Description("Open the workspace of a Fluid2D or Fluid3D node over the graph.")]

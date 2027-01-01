@@ -262,12 +262,8 @@ asset into the level to place a **Libera Effect** actor (`ALiberaEffectActor`)
 that plays it, or add the **Libera Effect** component (`ULiberaEffectComponent`)
 to an actor and assign the asset to **Package**. The component
 plays the package automatically by default; inspect `LastError` if playback
-fails and use `OnSignal` and `OnPropertyChanged` to observe authored outputs. GPU-only assets remain available as
-`ULiberaGpuEffectAsset` through the component's **GpuEffect** slot; use `.lfxp`
-for complete compiled effects. A GPU-only asset is imported from a `.lfxgpu`
-file with one GPU program, which the `gpu_export_bundle` MCP tool writes for a
-Particle card on the GPU when you give it `lfxgpuPath`; Core's `readGpuProgram` reads it. It plays in metres
-like a `.lfxp`: the component converts it to Unreal units and axes
+fails and use `OnSignal` and `OnPropertyChanged` to observe authored outputs.
+Lengths are in metres in the effect; the component converts them to Unreal units and axes
 ([Units](engine-differences.md#units)).
 
 **Playing and stopping.** `Play` starts the effect at 0, goes on when it is paused, and does nothing when it plays

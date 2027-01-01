@@ -47,14 +47,12 @@ auto ULiberaEffectComponent::SetPackage(ULiberaSpawnableAsset* newPackage) -> EL
         result = newPackage->ValidatePackage();
         if (result != ELiberaRuntimeResult::Ok) return LastResult = result;
     }
-    if (!newPackage || !Package || GpuEffect)
+    if (!newPackage || !Package)
     {
         Stop();
         if (Package && LastResult != ELiberaRuntimeResult::Ok) return LastResult;
-        ReleaseGpuPlayback();
     }
     Package = newPackage;
-    GpuEffect = nullptr;
     LastError.Reset();
     return LastResult = newPackage ? ELiberaRuntimeResult::Ok : ELiberaRuntimeResult::NotReady;
 }
@@ -82,7 +80,6 @@ auto ULiberaEffectComponent::StartPackage() -> ELiberaRuntimeResult
     playback->EffectAxes = EffectAxes;
     playback->HostUnitsPerMetre = HostUnitsPerMetre;
     playback->AssetBindings = AssetBindings;
-    playback->GpuSpawnPerSecond = GpuSpawnPerSecond;
     playback->MaxActivePerTemplate = MaxActivePerTemplate;
     playback->MemoryBudgetBytesPerTemplate = MemoryBudgetBytesPerTemplate;
     playback->EventCapacity = EventCapacity;
@@ -389,9 +386,5 @@ void ULiberaEffectComponent::GetNativePrimitiveSortInfo(TArray<FLiberaNativePrim
 
 int32 ULiberaEffectComponent::GetGpuInstanceCount() const
 {
-    if (Package)
-    {
-        return PackagePlayback ? PackagePlayback->GetGpuInstanceCount() : 0;
-    }
-    return GpuEffect && GpuPlayback && GpuPlayback->HasRuntimeState() ? 1 : 0;
+    return Package && PackagePlayback ? PackagePlayback->GetGpuInstanceCount() : 0;
 }

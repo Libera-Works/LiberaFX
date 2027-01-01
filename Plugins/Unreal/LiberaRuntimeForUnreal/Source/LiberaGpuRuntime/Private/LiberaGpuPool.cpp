@@ -1,6 +1,6 @@
 // #278: the buffers of the GPU particle pools across effects (LiberaGpuPool.h).
 #include "LiberaGpuPool.h"
-#include "Gpu/LiberaGpuEffectAsset.h"
+#include "Gpu/LiberaGpuEffect.h"
 #include "RenderGraphBuilder.h"
 #include "RenderGraphUtils.h"
 #include "RenderingThread.h"

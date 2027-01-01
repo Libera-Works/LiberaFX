@@ -25,7 +25,7 @@ WRAPPERS = 'Source/LiberaRuntimeCore/Private'
 PREVIEW_WRAPPERS = 'Source/LiberaLivePreview/Private'   # the live preview library: a module that a shipping game does not get
 NATIVE = f'{WRAPPERS}/Vm/LiberaRuntimeCoreNative.cpp'
 MATERIAL = 'Materials/MF_LiberaColor'
-MODULES = {'LiberaEditorTests', 'LiberaGpuEditor', 'LiberaGpuRuntime', 'LiberaLivePreview', 'LiberaRuntimeCore', 'LiberaRuntimeForUnreal', 'LiberaRuntimeForUnrealEditor',
+MODULES = {'LiberaEditorTests', 'LiberaGpuRuntime', 'LiberaLivePreview', 'LiberaRuntimeCore', 'LiberaRuntimeForUnreal', 'LiberaRuntimeForUnrealEditor',
            'LiberaTests', 'LiberaUncooked'}
 
 

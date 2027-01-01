@@ -117,13 +117,6 @@
     "old": "Tells the user of a project setting that an older version read."
   },
   "allowed": {
-    "LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuEffectAsset.cpp": {
-      "::IsDataValid(": "called"
-    },
-    "LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Gpu/LiberaGpuEffectAsset.h": {
-      "IsDataValid(": "called",
-      "AssetImportData": "saved"
-    },
     "LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Animation/LiberaEffectNotifies.cpp": {
       "Logging/MessageLog.h": "called",
       "::ValidateAssociatedAssets(": "called",

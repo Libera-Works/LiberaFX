@@ -25,12 +25,18 @@ static const std::string readAndStore =
 
 static auto readText(const std::string& text, std::string& message) -> Result
 {
-    auto program = gpu_payload::Program{};
+    auto payload = ScopePayload{};
     auto error = draw::DescribeError{};
     try
     {
-        const auto block = blocks::test::programBlock(text);
-        const auto result = readGpuProgram(block.data(), block.size(), program, &error);
+        const auto scope = programScope(text);
+        const auto block = blocks::test::gpuBlock(scope.containers, scope.programs), render = blocks::test::drawBlock(scope.render);
+        auto source = ScopeSource{};
+        source.gpu = block.data();
+        source.gpuBytes = block.size();
+        source.renderConfiguration = render.data();
+        source.renderConfigurationBytes = render.size();
+        const auto result = readGpuPayload(source, payload, &error);
         message = error.message;
         return result;
     }

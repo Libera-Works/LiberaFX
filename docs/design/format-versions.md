@@ -46,7 +46,7 @@ Status: rule in force, 2026-12-10. It applies to every file, package and binary 
 | GPU program metadata (`version`), and what `libera_gpu_layout` states | `FormatVersions.GpuMetadata` | `formatVersions::kLbGpuMetadata` |
 | GPU renderer bindings (`rendererBindingsVersion`), in the editor and the converter only | `FormatVersions.GpuRendererBindings` | — |
 | GPU executable payload (`{"version":1,"programs":[…]}`), in the editor and the converter only | `FormatVersions.GpuExecutablePayload` | — |
-| LFGE block: the GPU work of a scope in a package, and a `.lfxgpu` file ([effect-ir.md](effect-ir.md) 4.3) | `version` in `Editor/Assets/Package/Blocks.json`; `PackageBlocks.GpuBlock` is generated from it | `formatVersions::kLbGpuBlock`, and `blocks::kLbGpuBlock` from the same file |
+| LFGE block: the GPU work of a scope in a package ([effect-ir.md](effect-ir.md) 4.3) | `version` in `Editor/Assets/Package/Blocks.json`; `PackageBlocks.GpuBlock` is generated from it | `formatVersions::kLbGpuBlock`, and `blocks::kLbGpuBlock` from the same file |
 | LFDR block: the render configuration of a scope in a package ([effect-ir.md](effect-ir.md) 4.3) | `version` in `Editor/Assets/Package/Blocks.json`; `PackageBlocks.DrawBlock` is generated from it | `formatVersions::kLbDrawBlock`, and `blocks::kLbDrawBlock` from the same file |
 | LGPK register packet header | `FormatVersions.GpuPacket` | `formatVersions::kLbGpuPacket` |
 | LFBK baked data (`.lfxbake`) | `FormatVersions.BakedData` | `formatVersions::kLbBakedData` |

@@ -40,8 +40,6 @@ bool FLiberaSpawnableRenderState::Prepare(const liberafx::host::EffectPlan& plan
 {
     const auto& package = plan.package();
     const auto draws = !LiberaWithoutGraphics(); // #390: else the scopes come and go with the events, each without a draw
-    if (!FMath::IsFinite(Impl->Owner.GpuSpawnPerSecond) || Impl->Owner.GpuSpawnPerSecond < 0)
-        return Impl->Fail(TEXT("GPU spawn rate must be finite and nonnegative."));
     auto identities = TSet<FString>{};
     for (const auto& binding : Impl->Owner.AssetBindings)
     {

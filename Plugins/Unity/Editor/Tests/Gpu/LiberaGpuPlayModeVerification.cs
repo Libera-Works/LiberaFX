@@ -17,13 +17,8 @@ namespace LiberaFx.Unity.Editor
         static RenderTexture target;
         static Texture2D image;
         static LiberaGpuTextureBinding[] bindings;
-        static int phase, afterFrame;
+        static int phase, afterFrame, steppedFrame;
         static double deadline;
-        static string Fixture(string file)
-        {
-            string path = "Assets/LiberaFXGPUValidation/Fixtures/" + file;
-            return File.Exists(path) ? path : "Assets/Fixtures/" + file;
-        }
         static string Output(string file)
         {
             string directory = Environment.GetEnvironmentVariable("LIBERA_GPU_VERIFICATION_DIR");
@@ -48,8 +43,8 @@ namespace LiberaFx.Unity.Editor
             {
                 Require(SystemInfo.graphicsDeviceType == GraphicsDeviceType.Direct3D11, "The verification requires D3D11");
                 VerifyScopeLifetime();
-                orangeProgram = LiberaGpuProgram.Parse(File.ReadAllBytes(Fixture("Emitter.lfxgpu")));
-                blueProgram = LiberaGpuProgram.Parse(File.ReadAllBytes(Fixture("BlueEmitter.lfxgpu")));
+                orangeProgram = LiberaGpuVerification.Program(LiberaGpuVerification.Block("Emitter"));
+                blueProgram = LiberaGpuVerification.Program(LiberaGpuVerification.Block("BlueEmitter"));
                 var shader = Shader.Find("Libera/Sprite");
                 Require(shader != null && shader.isSupported, "Missing sprite shader");
                 material = new Material(shader) { enableInstancing = true };
@@ -114,30 +109,36 @@ namespace LiberaFx.Unity.Editor
             emitter = new GameObject("GPU PlayMode emitter");
             emitter.layer = 8;
             runtime = emitter.AddComponent<LiberaGpuParticleRuntime>();
-            typeof(LiberaGpuParticleRuntime).GetField("spawnRate", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
-                .SetValue(runtime, 1000f);
-            runtime.Configure(program, material, bindings);
+            Configure(program);
             Require(!runtime.RuntimeExecuted, "Source export is not runtime execution");
             runtime.StartSimulation();
         }
+
+        static void Configure(LiberaGpuProgram program) => runtime.ConfigureForSpawnable(program, material, bindings, 1, 1000);
 
         static void Tick()
         {
             try
             {
                 Require(EditorApplication.timeSinceStartup < deadline, "PlayMode verification timed out in phase " + phase);
+                // The effect steps its particles once in a frame.
+                if (runtime && runtime.IsRunning && Time.frameCount != steppedFrame)
+                {
+                    steppedFrame = Time.frameCount;
+                    runtime.StepSpawnable(Time.deltaTime, Vector3.zero);
+                }
                 if (Time.frameCount < afterFrame) return;
                 switch (phase)
                 {
                     case 0:
-                        Require(runtime.IsRunning && runtime.RuntimeExecuted && runtime.DispatchCount > 0 && runtime.DrawCount > 0, "Component Update did not execute");
+                        Require(runtime.IsRunning && runtime.RuntimeExecuted && runtime.DispatchCount > 0 && runtime.DrawCount > 0, "The steps did not execute");
                         var particles = new LiberaGpuParticle[runtime.Capacity];
                         runtime.ReadbackForDiagnostics(particles);
                         bool updated = false;
                         foreach (var particle in particles)
                             if (particle.Alive && particle.Age > 0 && particle.Position.y > 0 &&
                                 particle.Velocity.y < 3f) { updated = true; break; }
-                        Require(updated, "Automatic GPU spawn/update did not advance particles");
+                        Require(updated, "GPU spawn/update did not advance particles");
                         var previousOwner = typeof(LiberaGpuParticleRuntime).GetField("resources",
                             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(runtime);
                         var previousDraw = previousOwner.GetType().GetProperty("Draw",
@@ -152,7 +153,7 @@ namespace LiberaFx.Unity.Editor
                             "Presentation replacement must retain the old queued draw bundle");
                         Capture(true, "playmode-blue.png");
                         string oldHash = runtime.SourceContentHash;
-                        runtime.Configure(orangeProgram, material, bindings);
+                        Configure(orangeProgram);
                         var replacementOwner = typeof(LiberaGpuParticleRuntime).GetField("resources",
                             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(runtime);
                         Require(!ReferenceEquals(previousOwner, replacementOwner),
@@ -172,11 +173,14 @@ namespace LiberaFx.Unity.Editor
                     case 2:
                         Require(LiberaGpuParticleRuntime.PendingRetirements == 0, "Disabled component retirement did not complete");
                         runtime.enabled = true;
-                        Require(runtime.IsConfigured && runtime.IsRunning && !runtime.RuntimeExecuted, "OnEnable did not restart configured program");
+                        Require(!runtime.IsConfigured && !runtime.IsRunning, "Only the effect configures its particles again");
+                        Configure(orangeProgram);
+                        runtime.StartSimulation();
+                        Require(runtime.IsConfigured && runtime.IsRunning && !runtime.RuntimeExecuted, "A component that was disabled did not start again");
                         phase = 3; afterFrame = Time.frameCount + 6;
                         break;
                     case 3:
-                        Require(runtime.RuntimeExecuted, "Reenabled component did not update");
+                        Require(runtime.RuntimeExecuted, "Reenabled component did not step");
                         UnityEngine.Object.Destroy(emitter);
                         phase = 4; afterFrame = Time.frameCount + 5;
                         break;
@@ -186,7 +190,7 @@ namespace LiberaFx.Unity.Editor
                         phase = 5; afterFrame = Time.frameCount + 6;
                         break;
                     case 5:
-                        Require(runtime.RuntimeExecuted, "Replacement component did not update");
+                        Require(runtime.RuntimeExecuted, "Replacement component did not step");
                         runtime.Dispose();
                         Require(!runtime.IsConfigured && !runtime.IsRunning && LiberaGpuParticleRuntime.PendingRetirements > 0, "Dispose did not retire GPU buffers");
                         runtime.Dispose();
@@ -225,7 +229,7 @@ namespace LiberaFx.Unity.Editor
             File.WriteAllText(Output("playmode-verification.txt"), "PASS\nUnity: " + Application.unityVersion + "\nDevice: " + SystemInfo.graphicsDeviceName +
                 "\nAPI: " + SystemInfo.graphicsDeviceType + "\nPipeline: " +
                 (GraphicsSettings.currentRenderPipeline == null ? "Built-in" : GraphicsSettings.currentRenderPipeline.GetType().FullName) +
-                "\nAutomatic GPU spawn/update, camera framebuffer, reconfigure, disable, reenable, disposal and destroy: passed\nPending retirements: " +
+                "\nGPU spawn/update, camera framebuffer, reconfigure, disable, reenable, disposal and destroy: passed\nPending retirements: " +
                 LiberaGpuParticleRuntime.PendingRetirements + "\nAsync compute: " + SystemInfo.supportsAsyncCompute + "\n");
             Cleanup();
             EditorApplication.Exit(0);

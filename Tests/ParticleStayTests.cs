@@ -3,7 +3,6 @@ using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
-using LiberaGpu.UnrealExport;
 
 namespace LiberaFx.Tests;
 
@@ -11,11 +10,6 @@ namespace LiberaFx.Tests;
 internal static class ParticleStayTests
 {
     private const double Step = 1 / 60.0;
-
-    [System.Runtime.InteropServices.DllImport("liberafx_native")]
-    private static extern int libera_gpu_payload_read_program(byte[] gpu, ulong gpuBytes, out IntPtr payload, byte[] message, ulong messageCapacity);
-    [System.Runtime.InteropServices.DllImport("liberafx_native")]
-    private static extern void libera_gpu_payload_destroy(IntPtr payload);
 
     internal static void Run()
     {
@@ -58,11 +52,7 @@ internal static class ParticleStayTests
             var stays = GpuStayLowering.Lower(program, 1);
             Require(GpuCompiler.Compile(stays).RegisterKernels.All(kernel => BitConverter.ToUInt32(kernel.SerializeLittleEndian(), 48) == (kernel.Stage == KernelStage.Update ? 2u : 0u)),
                 $"{update}: the shader knows that the Age is held, so the last part of a step (#562) ends no particle.");
-            var delivery = UnrealGpuExporter.Serialize(UnrealGpuExporter.Compile(stays, new Dictionary<string, string>()));
-            var said = new byte[512];
-            Require(libera_gpu_payload_read_program(delivery, (ulong)delivery.Length, out var payload, said, (ulong)said.Length) == 0,
-                $"{update}: Core reads the program: {System.Text.Encoding.UTF8.GetString(said).TrimEnd('\0')}");
-            libera_gpu_payload_destroy(payload);
+            GpuProgramExportTests.Read($"{update}: the program", UnityGpuFixtureExport.Block("stays", stays), _ => { });
             Require(stays.Kernels.Single(kernel => kernel.Id == "update").Writes.Count(write => write.Attribute == "Age") == 1, $"{update}: one Age is written.");
             Require(double.IsPositiveInfinity(GpuLifetimeBound.Of(stays)), $"{update}: it has no longest lifetime while the effect plays.");
             Require(GpuLifetimeBound.Of(stays, finishing: true) is >= 2 and < 2.001, $"{update}: when the effect is finishing it has 2 s.");

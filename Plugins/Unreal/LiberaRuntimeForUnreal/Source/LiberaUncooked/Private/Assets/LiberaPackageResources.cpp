@@ -2,7 +2,7 @@
 
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
-#include "Gpu/LiberaGpuEffectAsset.h"
+#include "Gpu/LiberaGpuEffect.h"
 #include "LiberaInstancedUsage.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/PackageName.h"

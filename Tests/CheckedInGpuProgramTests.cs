@@ -1,13 +1,11 @@
 using System.Text.Json;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Services.Project;
-using LiberaGpu.UnrealExport;
 
 namespace LiberaFx.Tests;
 
 // #446: GPU programs that are checked in as compiled packets must be what the compiler writes today. The packets of math.kernels.json
-// were once out of date and nothing said so. Generated shaders have their own check (converter: shaders --verify), and so has
-// white-emitter.lfxgpu (--gpu-program-export). Not checked: the sample effects in the Unreal plugin's content, which only Unreal
+// were once out of date and nothing said so. Generated shaders have their own check (converter: shaders --verify). Not checked: the sample effects in the Unreal plugin's content, which only Unreal
 // writes (Tools/Write-UnrealClipSample.py).
 internal static class CheckedInGpuProgramTests
 {
@@ -43,7 +41,7 @@ internal static class CheckedInGpuProgramTests
             var wanted = compiled.RegisterKernels
                 .Select(kernel => ((string?)kernel.KernelId, (string?)kernel.Stage.ToString(), (string?)Convert.ToBase64String(kernel.SerializeLittleEndian())));
             if (document.RootElement.GetProperty("contentHash").GetString() != compiled.ContentHash || !written.SequenceEqual(wanted))
-                stale.Add($"{file}: write the probes with Converter/Gpu.Tests, then run Converter/UnrealExport.Tests --ue-fixtures <probes> <the folder of this file>.");
+                stale.Add($"{file}: write it with Converter/Gpu.Tests --export <folder> and copy it.");
         }
     }
 }

@@ -106,22 +106,6 @@ namespace LiberaFx.Unity
             return new NativeGpuPayload(handle);
         }
 
-        /// <summary>One program on its own: the bytes of a .lfxgpu file.</summary>
-        internal static NativeGpuPayload ReadProgram(byte[] gpu)
-        {
-            _ = LiberaFxProjectShaders.Current;
-            gpu ??= Array.Empty<byte>();
-            var message = stackalloc byte[1024];
-            message[0] = 0;
-            IntPtr handle;
-            NativeResult result;
-            fixed (byte* g = gpu)
-                result = LiberaNative.libera_gpu_payload_read_program(g, (ulong)gpu.Length, out handle, message, 1024);
-            if (result != NativeResult.Ok || handle == IntPtr.Zero)
-                throw new InvalidOperationException("GPU program rejected by Core (" + result + "): " + NativeDescriptions.Message(message));
-            return new NativeGpuPayload(handle);
-        }
-
         /// <summary>#327: the operators of the project's interpreter, for payloads read from now on; null: none. Returns Core's reason, or null.</summary>
         internal static string SetProjectOperators(byte[] list)
         {

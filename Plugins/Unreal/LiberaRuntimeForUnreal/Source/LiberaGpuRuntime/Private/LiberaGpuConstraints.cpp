@@ -1,6 +1,6 @@
 // GPU constraint solver (#108, #193, #469): Core makes its passes (LbGpuWork.h, #574), this file its buffers.
 #include "LiberaGpuConstraints.h"
-#include "LiberaGpuEffectAsset.h"
+#include "Gpu/LiberaGpuEffect.h"
 #include "LiberaGpuTopology.h"
 #include "LiberaGpuWork.h"
 

@@ -152,16 +152,15 @@ public static class DecalRendererTests
 
         // Core reads the binding as a decal renderer with its Max angle.
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
-        var read = Marshal.GetDelegateForFunctionPointer<PayloadRead>(NativeLibrary.GetExport(library, "libera_gpu_payload_read_program"));
+        var read = Marshal.GetDelegateForFunctionPointer<PayloadRead>(NativeLibrary.GetExport(library, "libera_gpu_payload_read"));
         var info = Marshal.GetDelegateForFunctionPointer<RendererInfo>(NativeLibrary.GetExport(library, "libera_gpu_payload_renderer"));
         var destroy = Marshal.GetDelegateForFunctionPointer<Destroy>(NativeLibrary.GetExport(library, "libera_gpu_payload_destroy"));
-        foreach (var (programs, angle) in new[] { (package.RootGpuPrograms, 180d),
-            (SpawnableGroupPackage.Compile(WithRendererParameter("maxAngle", "float", 45d)).RootGpuPrograms, 45d) })
+        foreach (var (compiled, angle) in new[] { (package, 180d), (SpawnableGroupPackage.Compile(WithRendererParameter("maxAngle", "float", 45d)), 45d) })
         {
             var message = new byte[512];
-            var delivery = LiberaFx.Converter.Gpu.PackageBlock.WriteProgram(System.Text.Encoding.UTF8.GetBytes(JsonDocument.Parse(programs).RootElement
-                .GetProperty("programs")[0].GetProperty("delivery").GetRawText()));
-            var result = read(delivery, (ulong)delivery.Length, out var payload, message, (ulong)message.Length);
+            var programs = UnityGpuFixtureExport.ScopeBlock(compiled.RootGpuPrograms);
+            var draws = SpawnableGroupPackageBinary.DrawBlock(compiled.RootRenderConfiguration);
+            var result = read(programs, (ulong)programs.Length, draws, (ulong)draws.Length, 0, out var payload, message, (ulong)message.Length);
             Require(result == 0, "Core reads the GPU decal program: " + System.Text.Encoding.UTF8.GetString(message).TrimEnd('\0'));
             var buffer = Marshal.AllocHGlobal(4096);
             try
@@ -186,7 +185,7 @@ public static class DecalRendererTests
     }
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int PayloadRead(byte[] gpu, ulong gpuBytes, out IntPtr payload, byte[] message, ulong messageCapacity);
+    private delegate int PayloadRead(byte[] gpu, ulong gpuBytes, byte[] render, ulong renderBytes, uint featureLevel, out IntPtr payload, byte[] message, ulong messageCapacity);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int RendererInfo(IntPtr payload, uint program, uint renderer, IntPtr info);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]

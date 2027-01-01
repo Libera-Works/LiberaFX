@@ -1574,8 +1574,6 @@
         "Converter/Gpu/LiberaFx.Converter.Gpu.csproj",
         "Converter/Gpu.Tests/**",
         "Converter/Gpu.Tests.Pack/**",
-        "Converter/UnrealExport/**",
-        "Converter/UnrealExport.Tests/**",
         "Editor/Services/Gpu/GpuParticleEditorService.cs",
         "Editor/Services/Gpu/GpuParticleEditing.cs",
         "Editor/Services/Gpu/GpuProgramDelivery.cs",
@@ -1617,11 +1615,10 @@
         "Plugins/Unity/Editor/Tests/Host/LiberaTestGpuPrograms.cs",
         "Core/tests/Host/PackOperator/**",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Gpu/LbUnrealGpuPayload*",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuEditor/**",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/LiberaGpuRuntime.Build.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/USAGE.txt",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/Docs/**",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuEffectAsset*",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuEffect.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuEffectRuntime.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Gpu/LiberaGpuVerification.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Public/LiberaGpuVerification.h",
@@ -1636,7 +1633,6 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaGpuFrameBoundary.h",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaGpuScopeRetirement.h",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaScopedGpuKey.h",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Transport/LiberaEffectGpuPlayback.cpp",
         "Plugins/Godot/src/Gpu/LiberaFxGodotGpu.cpp",
         "Plugins/Godot/src/Gpu/LiberaFxGodotGpuCreate.cpp",
         "Plugins/Godot/src/Gpu/LiberaFxGodotRaster.*",
@@ -1670,7 +1666,6 @@
         "Plugins/Unity/Runtime/Resources/LiberaParticlePayloadCopy.compute",
         "Plugins/Unity/Runtime/Resources/LiberaGeneratedTexture*",
         "Plugins/Unity/Runtime/Renderer/LiberaFxGpuProgramResolution.cs",
-        "Plugins/Unity/Editor/Importers/LiberaGpuParticleRuntimeEditor.cs",
         "Tests/GpuParticleEditorTests.cs",
         "Tests/GpuParticleDragTests.cs",
         "Tests/GpuProgramExportTests.cs",
@@ -1679,8 +1674,8 @@
         "Tests/UnityGpuFixtureExport.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Gpu/Fixtures/**",
         "docs/design/converter-gpu.md",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Gpu/LiberaGpuAssetTests.cpp",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Gpu/LiberaGpuLifecycleTests.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Gpu/LiberaGpuEffectTests.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaSavedPackageTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Gpu/LiberaGpuRuntimeTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaScopedGpuKeyTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaGpuFrameBoundaryTests.cpp",
@@ -1744,10 +1739,10 @@
           "unreal": ["Libera.GPU.Scope.Lifetime", "Libera.Runtime.Gpu.EffectScopedSystemKeys", "Libera.Runtime.Gpu.ScopedHostRetirementPlan"],
           "byHand": "what each engine allocates and frees"
         },
-        "gpu_asset": {
-          "unreal": ["Libera.GPU.Assets.TransactionalPacketValidation", "Libera.GPU.Assets.ExplicitBuiltinRendererBindings", "Libera.GPU.Assets.SaveExplicitBuiltinPackage", "Libera.GPU.Assets.NativePackageGameplayLifecycle", "Libera.GPU.Assets.SavedBytesAreReadAgain"],
+        "gpu_saved_package": {
+          "unreal": ["Libera.GPU.Program.StepsAndTextures", "Libera.Runtime.SavedPackage.Write", "Libera.Runtime.SavedPackage.PlaysInTheNextEditor"],
           "byHand": "each engine's own importer and assets",
-          "without": {"godot": "Unreal's asset of a GPU program", "unity": "Unreal's asset of a GPU program"}
+          "without": {"godot": "the package is a file, no asset of it is saved", "unity": "the importer makes the asset of the package file each time"}
         },
         "render_thread_boundary": {
           "unreal": ["Libera.Runtime.Gpu.FrameBoundary"],

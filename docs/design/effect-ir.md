@@ -415,7 +415,7 @@ code trusts the block. A refusal gives a reason and the place (*table 3, record 
 - **As built** (2026-12-30, `LFGE`): `Tools/Write-PackageBlocks.py` writes `LbPackageBlocks.generated.h` (records, offsets, what a check needs) and `PackageBlocks.generated.cs` (the
   same for the writer). One reader for all blocks, `LbPackageBlock.h/.cpp`, checks a block against that table; the byte swap (`blocks::swapped`) uses it too. The directory lists only tables with
   records, and a block has one valid form: a name twice, a gap or an unused byte is refused. A scope without GPU work has no block. The C# writer refuses a key that the definition does not know.
-  The numbers of a sprite animation that several scopes share are entries of the package's library (kind 4). A `.lfxgpu` file is the same block with one program.
+  The numbers of a sprite animation that several scopes share are entries of the package's library (kind 4).
   Counted over the 309 packages of the bundled samples: 27.47 MB became 25.19 MB (8.31 to 8.06 with deflate); the 51 with GPU work 4.41 MB to 2.14 MB (0.97 to 0.73).
 - **As built** (2026-12-30, `LFDR`): the same definition file, generator, reader and writer, with 43 tables. The compiler keeps its JSON; the writer makes the block when a package is saved, and
   the tools get JSON again when they read one. In the block, an entry of `drawLevels` is a mask of tiers, the bands of each tier and `offAt`; a Vertex Animation is the key of its library entry, and

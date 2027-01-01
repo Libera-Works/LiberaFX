@@ -431,10 +431,4 @@ inline auto gpuBlock(const std::string& containers, const std::string& programs)
     return encodePrograms("{\"containers\":[" + ids + "]," + programs.substr(programs.find('{') + 1));
 }
 
-// One program on its own, as a .lfxgpu bundle has it.
-inline auto programBlock(const std::string& delivery) -> Bytes
-{
-    return encodePrograms(R"({"containers":[],"programs":[{"delivery":)" + delivery + "}]}");
-}
-
 } // namespace liberafx::blocks::test

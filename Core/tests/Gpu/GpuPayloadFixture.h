@@ -169,4 +169,11 @@ inline auto scope() -> Scope
     return out;
 }
 
+// A scope with this program alone.
+inline auto programScope(const std::string& delivery) -> Scope
+{
+    return {R"([{"id":")" + program1 + R"("}])", R"({"version":1,"programs":[{"nodeId":")" + program1 + R"(","delivery":)" + delivery + "}]}",
+        R"({"type":"render_config","sortGroups":[{"globalOrder":0},{"globalOrder":-5}]})"};
+}
+
 } // namespace liberafx_gpu_payload_fixture

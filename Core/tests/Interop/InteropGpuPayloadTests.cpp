@@ -363,12 +363,9 @@ void program()
 {
     auto handle = LiberaGpuPayloadHandle{};
     char message[256];
-    const auto read = [&](const std::string& json) {
-        const auto block = liberafx::blocks::test::programBlock(json);
-        return libera_gpu_payload_read_program(block.data(), block.size(), &handle, message, sizeof(message));
-    };
-    const auto text = delivery("11111111-1111-1111-1111-111111111111");
-    if (read(text) != LIBERA_OK) std::fprintf(stderr, "%s\n", message);
+    const auto id = std::string("11111111-1111-1111-1111-111111111111");
+    const auto text = R"({"version":1,"programs":[{"nodeId":")" + id + R"(","delivery":)" + delivery(id) + "}]}";
+    if (read(R"([{"id":")" + id + R"("}])", text, "", handle, message, sizeof(message)) != LIBERA_OK) std::fprintf(stderr, "%s\n", message);
     require(handle && walk(handle) == 1);
     auto info = LiberaGpuProgramInfo{};
     info.structSize = sizeof(info);
@@ -381,14 +378,13 @@ void program()
     require(std::strcmp(libera_gpu_batch_fallback_name(LIBERA_GPU_BATCH_FALLBACK_WORLD_FIELDS), "worldFields") == 0);
     require(std::strcmp(libera_gpu_batch_fallback_name(99), "unknown") == 0);
     libera_gpu_payload_destroy(handle);
-    // An older bundle, and bytes that are no block, leave no handle.
+    // An older block, and bytes that are no block, leave no handle.
     const auto bytes = [&](const std::string& data) {
         handle = reinterpret_cast<LiberaGpuPayloadHandle>(1);
-        return libera_gpu_payload_read_program(reinterpret_cast<const uint8_t*>(data.data()), data.size(), &handle, message, sizeof(message));
+        return libera_gpu_payload_read(reinterpret_cast<const uint8_t*>(data.data()), data.size(), nullptr, 0, 0, &handle, message, sizeof(message));
     };
     require(bytes(text) == LIBERA_UNSUPPORTED_BINARY && !handle && std::strstr(message, "export the effect again"));
     require(bytes("LFGE") == LIBERA_INVALID_BINARY && !handle && std::strstr(message, "damaged"));
-    require(libera_gpu_payload_read_program(nullptr, 0, &handle, nullptr, 0) == LIBERA_INVALID_ARGUMENT);
 }
 
 // #327: gives Core the list of a project's interpreter, as an engine does; an empty path takes it away.

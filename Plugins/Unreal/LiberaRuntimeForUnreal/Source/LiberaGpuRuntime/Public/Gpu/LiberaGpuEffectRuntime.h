@@ -53,13 +53,12 @@ struct FLiberaGpuDispatchCounts
 };
 LIBERAGPURUNTIME_API FLiberaGpuDispatchCounts LiberaGpuReadDispatchCounts();
 class ULiberaFluidOutputTexture;
-class ULiberaGpuEffectAsset;
+class FLiberaGpuEffect;
 struct FLiberaGpuState;
 struct FLiberaGpuDrawBoxPlace;
 class FLiberaGpuPointSetPublish;
 struct FLiberaGpuFluid2DConfiguration;
 struct FLiberaGpuFluid3DConfiguration;
-struct FStreamableHandle;
 class FLiberaGpuViewExtension;
 struct FLiberaProceduralMaterialBinding;
 class FSceneInterface;
@@ -134,15 +133,9 @@ public:
     /// #278: chunks of the pools created so far, a running count. Any thread.
     static uint64 ReadGpuPoolAllocations();
 
-    UPROPERTY(Transient)
-    TObjectPtr<ULiberaGpuEffectAsset> Effect;
+    TSharedPtr<const FLiberaGpuEffect> Effect; // the program of a particle system; null for a fluid
 
-    UPROPERTY(Transient)
-    TSoftObjectPtr<ULiberaGpuEffectAsset> SoftEffect;
-
-    bool bAutoPlay = true;
-
-    float SpawnPerSecond = 100;
+    float SpawnPerSecond = 0;
 
     int32 EmitterSeed = 1;
 
@@ -153,9 +146,9 @@ public:
     bool HasRuntimeState() const { return State.IsValid(); }
     double GetSimulationTime() const;
 
-    bool SetEffect(ULiberaGpuEffectAsset* newEffect);
+    bool SetEffect(TSharedPtr<const FLiberaGpuEffect> newEffect);
 
-    bool ConfigureEmitter(float emitterSpawnRate, int32 seed, bool canonicalSimulation = false);
+    bool ConfigureEmitter(int32 seed);
     bool SetDynamicSpawnRate(double rate);
     // #109: the live quality tier (0 Low .. 4 Cinematic, -1 = not provided, read as High) that
     // Scalability and Quality Tier read in GPU programs from the next tick on.
@@ -314,8 +307,6 @@ public:
     bool WriteTopologySurface(const TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe>& surface, int32 topology,
         const FMatrix& cameraInverseView, const FVector& cameraOrigin, const FVector4d& cameraProjection);
 
-    void LoadSoftEffect();
-
     bool Play();
 
     void Pause();
@@ -345,9 +336,7 @@ private:
     TSharedPtr<FLiberaGpuFluid2DConfiguration, ESPMode::ThreadSafe> FluidConfiguration;
     TSharedPtr<FLiberaGpuFluid3DConfiguration, ESPMode::ThreadSafe> Fluid3DConfiguration;
     TSharedPtr<FLiberaGpuViewExtension, ESPMode::ThreadSafe> ViewExtension;
-    TSharedPtr<FStreamableHandle> LoadHandle;
     TWeakObjectPtr<AActor> Owner;
-    uint64 LoadGeneration = 0;
     liberafx::gpu_spawn::SpawnClock Births; // #574: how many are born in each step, and in which slots
     double Elapsed = 0;
     double DynamicSpawnRate = -1;
@@ -377,16 +366,12 @@ private:
     TArray<std::shared_ptr<liberafx::gpu::GpuSource>> HostSources;
     bool bHasDrawTransform = false;
     bool bDrawsWater = false; // #470: counted in RemoveWater
-    bool bCanonicalSimulation = false;
     bool bHasRenderBasis = false;
     liberafx::CoordinateBasis RenderBasis{};
     FMatrix44f RenderEffectToHost = FMatrix44f::Identity;
     // #162: the host draw transform of an unconnected Draw Matrix (identity in effect space): the basis, or identity
     // without one.
     FMatrix44f UnconnectedDrawTransform() const { return bHasRenderBasis ? RenderEffectToHost : FMatrix44f::Identity; }
-    // #162: the owner actor's location in the simulation's space: effect space (metres) under a render basis, the
-    // host location without one; zero for a canonical simulation.
-    bool EmitterAnchor(FVector3f& anchor) const;
     FVector HostOrigin = FVector::ZeroVector;
     FVector EffectOrigin = FVector::ZeroVector;
     TMap<int32, TWeakPtr<FLiberaGpuState, ESPMode::ThreadSafe>> GeneratedTextureSources;

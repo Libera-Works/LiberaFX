@@ -68,9 +68,9 @@
           "fields": [
             {"name": "id", "type": "id"}
           ]},
-        {"name": "GpuProgram", "about": "A GPU particle system. A program that is delivered alone may have no nodeId.", "constant": {"rendererBindingsVersion": 1}, "unread": ["programSequence"], "inside": "delivery",
+        {"name": "GpuProgram", "about": "A GPU particle system.", "constant": {"rendererBindingsVersion": 1}, "unread": ["programSequence"], "inside": "delivery",
           "fields": [
-            {"name": "nodeId", "type": "id", "optional": true},
+            {"name": "nodeId", "type": "id"},
             {"name": "metadata", "type": "row:GpuMetadata"},
             {"name": "registerKernels", "type": "rows:GpuKernel", "max": 2},
             {"name": "resourceAssetPaths", "type": "rows:GpuResourcePath", "max": 4},

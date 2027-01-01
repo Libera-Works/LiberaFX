@@ -9,8 +9,7 @@ namespace LiberaFx.Tests;
 /// <summary>
 /// --unity-gpu-fixtures DIR: GPU Particle programs for the low-level Unity GPU checks
 /// (LiberaGpuVerification, LiberaGpuScopedVerification, LiberaGpuPlayModeVerification).
-/// Each file is a .lfxgpu bundle: one program with its metadata, the Spawn/Update LGPK packets and the sprite's compiled Render Graph,
-/// as the GPU block of a package has it.
+/// Each file is the GPU block of a package's scope (.lfge) that has one GPU Particle.
 /// </summary>
 internal static class UnityGpuFixtureExport
 {
@@ -18,8 +17,8 @@ internal static class UnityGpuFixtureExport
     {
         Directory.CreateDirectory(directory);
         var sample = GpuSamples.CreateEmitter(128);
-        Write(directory, "Emitter", sample);
-        Write(directory, "BlueEmitter", sample with
+        Write("Emitter", sample);
+        Write("BlueEmitter", sample with
         {
             Id = "blueEmitter",
             Kernels = sample.Kernels.Select(k => k.Stage == KernelStage.Spawn
@@ -27,10 +26,9 @@ internal static class UnityGpuFixtureExport
                 : k).ToList()
         });
         Console.WriteLine($"Unity GPU programs written to {directory}.");
-    }
 
-    /// <summary>The .lfxgpu file of one program of a scope.</summary>
-    internal static byte[] Bundle(JsonElement delivery) => PackageBlock.WriteProgram(JsonSerializer.SerializeToUtf8Bytes(delivery));
+        void Write(string name, GpuProgram program) => File.WriteAllBytes(Path.Combine(directory, name + ".lfge"), Block(name, program));
+    }
 
     /// <summary>The GPU block of a scope whose containers are the programs and fluids of the manifest.</summary>
     internal static byte[] ScopeBlock(byte[] programs)
@@ -42,15 +40,16 @@ internal static class UnityGpuFixtureExport
         return SpawnableGroupPackageBinary.GpuBlock(containers, programs);
     }
 
-    private static void Write(string directory, string name, GpuProgram program)
+    /// <summary>The GPU block of a scope that has one GPU Particle with this program.</summary>
+    internal static byte[] Block(string name, GpuProgram program) => ScopeBlock(Payload(name, program));
+
+    internal static byte[] Payload(string name, GpuProgram program)
     {
         var state = new GpuEditorState { Program = program };
         state = state with { ResourceAssetPaths = program.Resources.ToDictionary(r => r.Id, _ => "builtin:white") };
         var definition = GraphNodeDefinition.Find(new("GpuParticle"))!;
         var node = RenderGraphSchema.WithDefault(new(Guid.NewGuid(), definition.Kind, name, 0, 0, definition.PortType, definition.PortCategory,
             Parameters: [new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))]));
-        using var payload = JsonDocument.Parse(GpuProgramDeliveryService.CreateExecutablePayload(new GraphSnapshot([node], [])));
-        var delivery = payload.RootElement.GetProperty("programs")[0].GetProperty("delivery");
-        File.WriteAllBytes(Path.Combine(directory, name + ".lfxgpu"), Bundle(delivery));
+        return GpuProgramDeliveryService.CreateExecutablePayload(new GraphSnapshot([node], []));
     }
 }

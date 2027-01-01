@@ -248,12 +248,7 @@ Content Browser でコンパイル済み `.lfxp` パッケージを `ULiberaSpaw
 **Package** に割り当てることもできます。
 既定ではコンポーネントが自動再生します。失敗時は `LastError` を確認し、出力は
 `OnSignal` と `OnPropertyChanged` で受け取ります。
-GPU 専用アセットは `ULiberaGpuEffectAsset` として引き続き利用でき、コンポーネントの
-**GpuEffect** スロットに割り当てます。エフェクト全体を使う場合は `.lfxp` を使います。
-GPU 専用アセットは `.lfxgpu` ファイルからインポートします。中身は GPU プログラムひとつです。
-MCP ツール `gpu_export_bundle` に `lfxgpuPath` を渡すと GPU で動かす Particle から書き出し、Core の
-`readGpuProgram` が読み取ります。`.lfxp` と同じくメートルで再生され、コンポーネントが
-Unreal の単位と軸に変換します（[単位](engine-differences.md#units)）。
+エフェクトの長さはメートルです。コンポーネントが Unreal の単位と軸に変換します（[単位](engine-differences.md#units)）。
 
 **再生と停止。** `Play` は 0 秒から始めます。一時停止中なら続きから進め、再生中なら何もしません。
 `Restart` はいつでも最初からやり直します。`SetPaused` は時間だけを止め、絵は残します

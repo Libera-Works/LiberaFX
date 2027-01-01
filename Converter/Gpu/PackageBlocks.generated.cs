@@ -63,7 +63,7 @@ public static class PackageBlocks
         ]) { Value = "id" },
         new("GpuProgram", 96,
         [
-            new("nodeId", PackageFieldType.Id, 0) { Optional = true },
+            new("nodeId", PackageFieldType.Id, 0),
             new("metadata", PackageFieldType.Row, 16) { Limit = 3 },
             new("registerKernels", PackageFieldType.Rows, 24) { Limit = 4, Max = 2 },
             new("resourceAssetPaths", PackageFieldType.Rows, 32) { Limit = 8, Max = 4 },

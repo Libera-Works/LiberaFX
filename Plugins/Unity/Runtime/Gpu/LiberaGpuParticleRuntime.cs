@@ -25,18 +25,9 @@ namespace LiberaFx.Unity
     [DisallowMultipleComponent]
     public sealed partial class LiberaGpuParticleRuntime : MonoBehaviour, IDisposable, ILiberaGpuStagedDraw
     {
-        [SerializeField] TextAsset delivery;
-        // A sprite's Engine Material (its shader includes LiberaSprite.hlsl); null draws the built-in
-        // default sprite material.
-        [SerializeField] Material spriteMaterialOverride;
-        [SerializeField] LiberaGpuTextureBinding[] textures = Array.Empty<LiberaGpuTextureBinding>();
-        [SerializeField] bool playOnEnable = true;
-        [NonSerialized] LiberaGpuProgram enabledProgram;
-        [SerializeField] bool automaticUpdate = true;
-        [SerializeField] float spawnRate = 64;
-        [SerializeField] float billboardSizeScale = 1;
-        [SerializeField] uint emitterSeed = 1;
-        [SerializeField] Vector3 boundsSize = new Vector3(1000, 1000, 1000);
+        float spawnRate, billboardSizeScale = 1;
+        uint emitterSeed = 1;
+        Vector3 boundsSize = new Vector3(1000, 1000, 1000);
         LiberaGpuParticleResources resources;
         // #562: a program has any number of renderers. The runtime of the first one simulates; each further renderer has a runtime that
         // borrows its particles and only draws them.
@@ -219,7 +210,6 @@ namespace LiberaFx.Unity
             }
             Release();
             lender = lent;
-            delivery = null; spriteMaterialOverride = material; textures = bindings; enabledProgram = next;
             gpuProgram = next; program = metadata;
             resources = nextResources;
             simulate = nextSimulate;
@@ -233,7 +223,6 @@ namespace LiberaFx.Unity
             if (sceneDepthSlots.Length == 0) sceneDepthSlots = null;
             for (var slot = 0; slot < stepTextures.Length; ++slot)
                 stepTextures[slot] = slot < metadata.resources.Length && metadata.resources[slot].kind == "Texture2D" ? slotTextures[slot] : null;
-            if (metadata.AuthoredSpawnRate) spawnRate = metadata.spawnRate;
             ReleaseBlend(); // #250: a new program has its own capacity; the next frame allocates again
             properties = CreateProperties(resources);
             if (!next.IsModel) ConfigureSprite(new LiberaFxPreparedSpriteMaterial { engineMaterial = material }, null);
@@ -264,8 +253,7 @@ namespace LiberaFx.Unity
             ResolveTextures(next, bindings, deferredResources);
         }
 
-        // Spawnable scopes own a separate buffer set and are stepped only by their
-        // LiberaFxEffect. They never use Unity's global frame delta.
+        // Each scope owns a separate buffer set and is stepped only by its LiberaFxEffect, never by Unity's global frame delta.
         // material: a sprite's Engine Material (null: the built-in default sprite material). A Spawnable scope then sets the sprite's own material with ConfigureSprite.
         public void ConfigureForSpawnable(LiberaGpuProgram next, Material material, LiberaGpuTextureBinding[] bindings,
             uint seed, float rate, float sizeScale = 1, LiberaGpuParticleRuntime particlesOf = null)
@@ -277,8 +265,6 @@ namespace LiberaFx.Unity
             if (particlesOf && (!particlesOf.IsConfigured || particlesOf.lender || particlesOf.Capacity != next.Metadata.capacity))
                 throw new ArgumentException("These particles cannot be borrowed.", nameof(particlesOf));
             Configure(next, material, bindings, particlesOf);
-            automaticUpdate = false;
-            playOnEnable = false;
             spawnableStepMode = true;
             spawnRate = rate;
             emitterSeed = seed;
@@ -769,24 +755,6 @@ namespace LiberaFx.Unity
             var values = new float[program.capacity * gpuProgram.renderStride];
             work.Rows.GetData(values, 0, 0, values.Length);
             return values;
-        }
-        void OnEnable()
-        {
-            // A program configured from code survives OnDisable (which releases the buffers) like an
-            // assigned delivery asset does.
-            var next = enabledProgram ?? (delivery != null ? LiberaGpuProgram.Parse(delivery.bytes) : null);
-            if (playOnEnable && next != null)
-            {
-                Configure(next, spriteMaterialOverride, textures);
-                StartSimulation();
-            }
-        }
-        void Update()
-        {
-            if (!running || !automaticUpdate) return;
-            float delta = Time.deltaTime;
-            ValidateSimulationFrame(delta, transform.position);
-            StepBirths(delta, Mathf.Max(0, spawnRate), delta, transform.position, null);
         }
         void OnDisable() => Release();
         void OnDestroy() => Release();

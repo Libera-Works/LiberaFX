@@ -9,7 +9,7 @@
 #include "Materials/Material.h"
 
 #include "LiberaNativeState.h"
-#include "Gpu/LiberaGpuEffectAsset.h"
+#include "Gpu/LiberaGpuEffect.h"
 #if WITH_EDITOR
 #include "EditorFramework/AssetImportData.h"
 #include "UObject/AssetRegistryTagsContext.h"

@@ -431,11 +431,6 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_read(
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_gpu_payload(
     LiberaSpawnableHostHandle host, uint32_t scope, uint32_t featureLevel, LiberaGpuPayloadHandle* outPayload,
     char* message, uint64_t messageCapacity);
-/* Reads one GPU program on its own (a standalone .lfxgpu bundle: an LFGE block with one program and nothing else;
-   gpu_payload::readGpuProgram): the payload holds that program only, without containers, fluids or bindings. */
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_read_program(
-    const uint8_t* gpu, uint64_t gpuBytes, LiberaGpuPayloadHandle* outPayload, char* message,
-    uint64_t messageCapacity);
 LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_gpu_payload_destroy(LiberaGpuPayloadHandle payload);
 
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_info(

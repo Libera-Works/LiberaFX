@@ -237,8 +237,8 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
             systemSeed = host->systemSeed(systemId, systemSeed); // #416: unless the system has a setting of its own, the same
         }
         gpu->SetEventSpawnDrops(EventSpawnDrops); // #399
-        if (!gpu->SetEffect(asset.Get()) ||
-            !gpu->ConfigureEmitter(Owner.GpuSpawnPerSecond, static_cast<int32>(systemSeed), true))
+        if (!gpu->SetEffect(asset) ||
+            !gpu->ConfigureEmitter(static_cast<int32>(systemSeed)))
             return Fail(TEXT("GPU instance creation failed: ") + gpu->LastError);
         const auto& resources = asset->GetProgram()->resources;
         for (auto slot = 0; slot < int32(resources.size()); ++slot)

@@ -6,7 +6,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Gpu/LiberaGpuEffectAsset.h"
+#include "Gpu/LiberaGpuEffect.h"
 #include "Gpu/LiberaGpuModelShare.h"
 #include "Render/LiberaRenderTargetPass.h"
 #include "liberafx/engine/Renderer/LbCpuSpriteGpu.h"

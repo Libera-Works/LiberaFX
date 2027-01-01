@@ -8,12 +8,6 @@ namespace LiberaFx.Unity.Editor
 {
     public static class LiberaGpuScopedVerification
     {
-        private static string Fixture(string file)
-        {
-            var path = "Assets/LiberaFXGPUValidation/Fixtures/" + file;
-            return File.Exists(path) ? path : "Assets/Fixtures/" + file;
-        }
-
         private static string OutputPath()
         {
             var directory = Environment.GetEnvironmentVariable("LIBERA_GPU_VERIFICATION_DIR");
@@ -34,7 +28,7 @@ namespace LiberaFx.Unity.Editor
             {
                 Require(SystemInfo.graphicsDeviceType == GraphicsDeviceType.Direct3D11,
                     "D3D11 graphics are required for scoped GPU verification.");
-                var program = LiberaGpuProgram.Parse(File.ReadAllBytes(Fixture("Emitter.lfxgpu")));
+                var program = LiberaGpuVerification.Program(LiberaGpuVerification.Block("Emitter"));
                 var shader = Shader.Find("Libera/Sprite");
                 Require(shader != null && shader.isSupported, "Missing supported sprite shader.");
                 material = new Material(shader) { enableInstancing = true };

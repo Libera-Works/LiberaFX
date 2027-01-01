@@ -365,9 +365,6 @@ public:
     void BakePointSetMeshes();
 #endif
 
-    UPROPERTY(EditAnywhere, Category = "Libera Runtime|Rendering", meta = (ClampMin = "0.0"))
-    float GpuSpawnPerSecond = 100;
-
     UPROPERTY()
     FString LastError;
 

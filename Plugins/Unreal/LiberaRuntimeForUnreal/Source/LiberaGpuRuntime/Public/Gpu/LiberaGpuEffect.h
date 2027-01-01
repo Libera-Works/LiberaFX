@@ -1,21 +1,13 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Engine/DataAsset.h"
+#include "Engine/Texture2D.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include "liberafx/engine/Gpu/LbGpuPayload.h"
 
+#include "UObject/StrongObjectPtr.h"
+
 #include <memory>
-#include "LiberaGpuEffectAsset.generated.h"
-
-class UAssetImportData;
-class UTexture2D;
-
-UENUM(BlueprintType)
-enum class ELiberaGpuExecutionMode : uint8
-{
-    GpuRegisterInterpreter
-};
 
 // One step of a program as the draws take it, made from Core's renderer when the program is read. CPU sprites make their own.
 struct FLiberaGpuFlowStep
@@ -92,56 +84,31 @@ struct FLiberaGpuFlowStep
 // A Core node id (compiler big-endian GUID bytes) as an FGuid.
 LIBERAGPURUNTIME_API FGuid LiberaGpuGuid(const liberafx::gpu_payload::Id& id);
 
-// A GPU particle program. Core reads and checks it (liberafx/engine/Gpu/LbGpuPayload.h), and everything that runs it reads Core's
-// Program in place. Saved are only the bytes of an imported .lfxgpu file, which are read again when the asset loads, and the textures.
-UCLASS(BlueprintType)
-class LIBERAGPURUNTIME_API ULiberaGpuEffectAsset : public UDataAsset
+// A GPU particle program of a package with what its draws take from it. Core reads and checks the program
+// (liberafx/engine/Gpu/LbGpuPayload.h), and everything that runs it reads Core's Program in place. Keeps the textures alive.
+class LIBERAGPURUNTIME_API FLiberaGpuEffect
 {
-    GENERATED_BODY()
-
 public:
     using FProgram = std::shared_ptr<const liberafx::gpu_payload::Program>;
-    static constexpr int32 MaximumBundleBytes = 16 * 1024 * 1024;
     static constexpr uint64 MaximumGpuBytes = 256ull * 1024 * 1024;
 
-    // A texture identity (an engine object path, or a package identity the caller resolves) to its UTexture2D; null
-    // when it is missing or not a Texture2D. builtin:white and builtin:sceneDepth never reach it.
+    // A texture's package identity to its UTexture2D; null when it is missing or not a Texture2D. builtin:white and
+    // builtin:sceneDepth never reach it.
     using FTextureResolver = TFunctionRef<UTexture2D*(const FString& identity)>;
-    // Transactional: nothing changes unless the whole program reads. A .lfxgpu file is an LFGE block with one program; its textures
-    // are loaded by object path.
-    bool ImportBundle(TConstArrayView<uint8> bundle, FString& error);
-    bool SetProgram(FProgram program, FTextureResolver resolve, FString& error);
-    // Whether the asset has a program and all its textures.
-    bool ValidateProgram(FString& error) const;
-    static ULiberaGpuEffectAsset* CreateInMemory(UObject* outer, TConstArrayView<uint8> bundle, FString& error);
-    static ULiberaGpuEffectAsset* CreateInMemory(UObject* outer, FProgram program, FTextureResolver resolve, FString& error);
-    virtual void PostLoad() override;
-#if WITH_EDITOR
-    virtual EDataValidationResult IsDataValid(FDataValidationContext& context) const override;
-#endif
+    // Null with the reason in error unless the program and all its textures are there.
+    static TSharedPtr<const FLiberaGpuEffect> Create(FProgram program, FTextureResolver resolve, FString& error);
+    ~FLiberaGpuEffect();
 
-    UFUNCTION(BlueprintPure, Category = "Libera GPU")
-    int32 GetCapacity() const { return Program ? int32(Program->capacity) : 0; }
-
-    UFUNCTION(BlueprintPure, Category = "Libera GPU")
-    ELiberaGpuExecutionMode GetExecutionMode() const { return ELiberaGpuExecutionMode::GpuRegisterInterpreter; }
-
-    const FProgram& GetProgram() const { return Program; } // null: nothing was imported
+    int32 GetCapacity() const { return int32(Program->capacity); }
+    const FProgram& GetProgram() const { return Program; } // never null
     const TArray<FLiberaGpuFlowStep>& GetFlow() const { return Flow; }
     // By the index of Program::resources; null for a builtin or a generated one.
-    const TArray<TObjectPtr<UTexture2D>>& GetTextures() const { return Textures; }
-
-#if WITH_EDITORONLY_DATA
-    UPROPERTY(VisibleAnywhere, Instanced, Category = "Import Settings")
-    TObjectPtr<UAssetImportData> AssetImportData;
-#endif
+    const TArray<TStrongObjectPtr<UTexture2D>>& GetTextures() const { return Textures; }
 
 private:
-    UPROPERTY()
-    TArray<uint8> Bundle;
-    UPROPERTY()
-    TArray<TObjectPtr<UTexture2D>> Textures;
+    FLiberaGpuEffect();
+
     FProgram Program;
     TArray<FLiberaGpuFlowStep> Flow;
-    FString LoadError;
+    TArray<TStrongObjectPtr<UTexture2D>> Textures;
 };

@@ -22,8 +22,6 @@ namespace LiberaFx.Unity
         public uint particleLayout; // which rows a particle has (LiberaGpuLayout)
         internal uint remembers; // NativeGpuWorkStepValues.remembers
         public string programId, contentHash;
-        public bool hasSpawnRate, dynamicSpawnRate;
-        public float spawnRate;
         public LiberaGpuResourceMetadata[] resources = Array.Empty<LiberaGpuResourceMetadata>();
         // #108, #193, #469: the Constraints after Update, in the order they run (LiberaGpuConstraints.cs): of each its Constraint Shapes, two
         // rows a shape (center and kind, then the size).
@@ -33,7 +31,6 @@ namespace LiberaFx.Unity
         internal uint batchFallback = 2;
 
         public const int MaxParticles = 1000000;
-        public bool AuthoredSpawnRate => hasSpawnRate;
     }
 
     /// <summary>
@@ -115,9 +112,6 @@ namespace LiberaFx.Unity
                 particleLayout = info.particleLayout,
                 programId = payload.String(LiberaNative.LIBERA_GPU_STRING_PROGRAM_ID, index),
                 contentHash = payload.String(LiberaNative.LIBERA_GPU_STRING_CONTENT_HASH, index),
-                hasSpawnRate = (info.flags & LiberaNative.LIBERA_GPU_PROGRAM_HAS_SPAWN_RATE) != 0,
-                dynamicSpawnRate = (info.flags & LiberaNative.LIBERA_GPU_PROGRAM_DYNAMIC_SPAWN_RATE) != 0,
-                spawnRate = (float)info.spawnRate,
                 batchFallback = info.batchFallback,
                 resources = new LiberaGpuResourceMetadata[info.resourceCount]
             };
@@ -197,27 +191,6 @@ namespace LiberaFx.Unity
         /// <summary>Program index of a payload Core read, drawn by its renderer rendererIndex.</summary>
         internal static LiberaGpuProgram FromCore(NativeGpuPayload payload, uint index, uint rendererIndex, string effect = "") =>
             new LiberaGpuProgram(payload, index, rendererIndex, effect);
-
-        /// <summary>
-        /// One program on its own: the bytes of a .lfxgpu file (an LFGE block with one program),
-        /// read and checked by Core (libera_gpu_payload_read_program) with the program rules of a package scope.
-        /// </summary>
-        public static LiberaGpuProgram Parse(byte[] bundle)
-        {
-            if (bundle == null || bundle.Length == 0) throw new ArgumentException("GPU bundle is empty.");
-            try
-            {
-                var payload = NativeGpuPayload.ReadProgram(bundle); // the program keeps it
-                if (payload.Info.programCount != 1) throw new ArgumentException("A GPU bundle holds one program.");
-                var program = FromCore(payload, 0, 0);
-                if (!program.HasRenderGraph) throw new ArgumentException("A GPU bundle needs one renderer binding.");
-                return program;
-            }
-            catch (InvalidOperationException error)
-            {
-                throw new ArgumentException(error.Message, error);
-            }
-        }
 
         internal static uint[] Words(byte[] bytes)
         {

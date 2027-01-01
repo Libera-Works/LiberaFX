@@ -76,7 +76,7 @@ frame is given back when the graph has copied its uploads, not when it was recor
 - **Water that throws points** (`surfaceEvents`) is registered as a system, because the particles that are born of them ask Core how many snapshots there were. Its steps in the frame are not read before F7. All other fluids are not registered and do not count in the 512 MiB yet.
 - **Stays:** `RenderView` and `RenderProjection`. `libera_gpu_frame_view` takes the basis and the origin; the six places that draw, those of the CPU particles among them, have the finished matrix. It is no value of a step; F5 or F6 would take it.
 - **A runtime that plays alone** (`Step`, `StepCircular`, `StepSpawnable`) keeps its clock of births and has no Emitter Delta: its emitter stands still for the shader.
-- **The spawn rate of a binding** (`LiberaFxUnityGpuProgramBinding.spawnRate`) is gone, as in Godot: no effect package has a program without a rate, and the export of a single program (`.lfxgpu`) never meets a binding. An asset that was saved with it loads; Unity passes over the number.
+- **The spawn rate of a binding** (`LiberaFxUnityGpuProgramBinding.spawnRate`) is gone, as in Godot: no effect package has a program without a rate. An asset that was saved with it loads; Unity passes over the number.
 
 ## Godot
 
@@ -97,8 +97,7 @@ Godot knows its cameras before the frame and gives them in the input. It records
 What F2 in Godot settled, for the other two as well:
 
 - **A program without a rate** does not come out of the export of an effect, so the players' own setting (`gpu_spawn_per_second`, `GpuSpawnPerSecond`) did nothing there. It is gone in Godot, which plays only effects.
-  The export of a single GPU program (`.lfxgpu`, the MCP tool `gpu_export_bundle`), which Unreal imports, can still make one: only the editor adds the Emission stage, when it loads a graph. So before the setting goes in Unreal,
-  that export adds the stage, too, in the converter and with a test; if that cannot be done, it refuses such a graph and names it.
+  The export of a single GPU program, which could still make one, is gone (foundation-2.md, section 2.10).
 - **The systems of the effect itself:** Godot makes its host before the renderer now, so Core admits a system before it has a buffer.
 - **The sources of the read-backs** are made known to the host before the frame, because the frame places those of the particle systems. They are published after it, as before.
 - **The scene depth:** the engine gives the view and the projection of its picture, and `libera_gpu_frame_depth` makes the four rows, also those of a view without perspective (#627).
@@ -116,7 +115,6 @@ What F2 in Godot settled, for the other two as well:
   so it stands in the log once. The size of an element is no value of a step any more: the particle and event buffers have elements of 16 bytes in every engine, and Core knows it. A plugin that gave the bytes of a
   whole particle got an empty list without a word, and 21 pictures in Godot were empty (rows in `GpuFrameTests.cpp`).
 - **A payload of the wrong scope** is refused (`INVALID_ARGUMENT`). Unity reads its payloads from bytes today (`libera_gpu_payload_read`); those name no scope and are refused, too.
-- **Saved Unreal GPU assets:** one that was saved before the change has no bundle. It is imported again from its `.lfxgpu` file, and says so instead of playing nothing. If H3 comes first, there is no such asset any more, which is the easier order.
 
 ## For later steps
 

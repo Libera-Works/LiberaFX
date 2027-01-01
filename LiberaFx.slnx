@@ -11,7 +11,6 @@
     <Project Path="Converter/Compiler/LiberaFx.Compiler.csproj" />
     <Project Path="Converter/Gpu/LiberaFx.Converter.Gpu.csproj" />
     <Project Path="Converter/Ir/LiberaFx.Compiler.Ir.csproj" />
-    <Project Path="Converter/UnrealExport/LiberaGpu.UnrealExport.csproj" />
   </Folder>
   <Folder Name="/Conversion/">
     <Project Path="Conversion/LiberaFx.Conversion/LiberaFx.Conversion.csproj" />

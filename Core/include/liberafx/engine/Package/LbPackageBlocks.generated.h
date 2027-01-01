@@ -146,11 +146,11 @@ inline constexpr FieldInfo kLbGpuContainerFields[] = {
     {"id", FieldType::Id, false, 1u, 0u, 0u, 0u},
 };
 
-// A GPU particle system. A program that is delivered alone may have no nodeId.
+// A GPU particle system.
 struct GpuProgramRecord final
 {
     static constexpr std::uint32_t kLbTable = 2;
-    Id nodeId; // or none
+    Id nodeId;
     Rows<GpuMetadataRecord> metadata;
     Rows<GpuKernelRecord> registerKernels;
     Rows<GpuResourcePathRecord> resourceAssetPaths;
@@ -175,7 +175,7 @@ static_assert(offsetof(GpuProgramRecord, particleFields) == 72);
 static_assert(offsetof(GpuProgramRecord, pointSetPublishes) == 80);
 static_assert(offsetof(GpuProgramRecord, eventSpawn) == 88);
 inline constexpr FieldInfo kLbGpuProgramFields[] = {
-    {"nodeId", FieldType::Id, true, 1u, 0u, 0u, 0u},
+    {"nodeId", FieldType::Id, false, 1u, 0u, 0u, 0u},
     {"metadata", FieldType::Row, false, 1u, 16u, 3u, 1u},
     {"registerKernels", FieldType::Rows, false, 1u, 24u, 4u, 2u},
     {"resourceAssetPaths", FieldType::Rows, false, 1u, 32u, 8u, 4u},

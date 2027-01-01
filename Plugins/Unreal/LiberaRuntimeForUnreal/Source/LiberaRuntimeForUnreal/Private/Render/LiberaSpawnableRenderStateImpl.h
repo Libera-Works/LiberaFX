@@ -36,7 +36,7 @@
 #include "LiberaSpawnableComponent.h"
 #include "Components/LiberaHostAccess.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaGpuEffectAsset.h"
+#include "Gpu/LiberaGpuEffect.h"
 #include "LiberaGpuEffectRuntime.h"
 #include "Gpu/LiberaGpuCpuSprites.h"
 #include "LiberaGpuMetaballSurface.h"
@@ -427,7 +427,7 @@ struct FDefinition
     TArray<FCpuParticleDraw> CpuParticles;
     TArray<FRibbonDraw> Ribbons;
     bool bGpuParts = false; // GPU particles or a fluid, also where they do not run (#390)
-    TArray<TStrongObjectPtr<ULiberaGpuEffectAsset>> Gpu;
+    TArray<TSharedPtr<const FLiberaGpuEffect>> Gpu;
     TArray<FGuid> GpuNodeIds;
     // #413: the Ribbon renderers of each GPU program (index into Gpu; Program::topologyDraws order), for the boxes that an
     // editor's preview measures.

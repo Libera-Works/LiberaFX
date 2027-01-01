@@ -186,8 +186,6 @@ def two_step_runs(options: argparse.Namespace, first: Run) -> list[Run]:
         if not tests:
             continue
         more = [f'-LiberaTwoStepWorkRoot={work}', f'-LiberaTwoStep={step}', f"-UserDir={work / 'user'}"]
-        if step == 'read':
-            more += ['-LiberaGpuExpectedSizeScale=100']
         runs.append(run_editor(options, '+'.join(tests), options.output / f'ue-two-step-{step}.log', more))
     return runs
 

@@ -13,7 +13,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/Actor.h"
 #include "LiberaFinishTestListener.h"
-#include "Gpu/LiberaGpuEffectAsset.h"
+#include "Gpu/LiberaGpuEffect.h"
 #include "LiberaGpuEffectRuntime.h"
 #include "LiberaGpuVerification.h"
 #include "LiberaSpawnableAsset.h"

@@ -9,8 +9,6 @@
 #include "LiberaEffectComponent.generated.h"
 
 namespace liberafx::host { struct ParameterDeltaUpdate; }
-class ULiberaGpuEffectAsset;
-class ULiberaGpuEffectRuntime;
 class UCameraComponent;
 class USkinnedMeshComponent;
 
@@ -30,13 +28,8 @@ public:
     ULiberaEffectComponent();
     virtual ~ULiberaEffectComponent() override;
 
-    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime", meta = (EditCondition = "GpuEffect == nullptr"))
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime")
     TObjectPtr<ULiberaSpawnableAsset> Package;
-
-
-
-    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime", meta = (EditCondition = "Package == nullptr"))
-    TObjectPtr<ULiberaGpuEffectAsset> GpuEffect;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Coordinates")
     FIntVector EffectAxes = FIntVector(2, 3, 1);
@@ -46,12 +39,6 @@ public:
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime|Rendering")
     TArray<FLiberaSpawnableAssetBinding> AssetBindings;
-
-    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime|Rendering", meta = (ClampMin = "0.0"))
-    float GpuSpawnPerSecond = 100;
-
-    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime|Rendering")
-    int32 GpuEmitterSeed = 1;
 
     /** A lower limit for the live instances of one Spawnable Group (#376). 0 uses the runtime's own limit, the highest. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime|Limits", meta = (ClampMin = "0"))
@@ -305,7 +292,7 @@ public:
     double GetPreviewTime() const;
 
     /** #352 the id of what plays now, as in its Signals and in On State Signal of Libera Globals; each Play has a new one.
-        0: nothing plays, or a standalone GPU effect. */
+        0: nothing plays. */
     UFUNCTION(BlueprintPure, Category = "Libera Runtime")
     int64 GetEffectId() const;
 
@@ -315,9 +302,6 @@ public:
     /** Another effect. What plays goes on; the next Restart, or Play when nothing plays, takes the new one. None stops it. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
     ELiberaRuntimeResult SetPackage(ULiberaSpawnableAsset* newPackage);
-
-    UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
-    ELiberaRuntimeResult SetGpuEffect(ULiberaGpuEffectAsset* newEffect);
 
     // The soft end: emission stops, Owner Destroy reaches the live instances, and once everything has ended On Destroy
     // fires and the effect is finished. Seconds (effect time) is the latest end from now, 0 = now; negative = no limit.
@@ -606,7 +590,6 @@ public:
     virtual void TickComponent(float deltaTime, ELevelTick tickType,
         FActorComponentTickFunction* tickFunction) override;
     virtual void BeginDestroy() override;
-    void OnUnregister() override;
     void Deactivate() override;
 #if WITH_EDITOR
     void PostEditChangeProperty(FPropertyChangedEvent& event) override;
@@ -621,16 +604,13 @@ private:
     bool bSuppressPreviewDebugDraw = false;
     ELiberaRuntimeResult Start();
     ELiberaRuntimeResult StartPackage();
-    ELiberaRuntimeResult StartGpuEffect();
     ULiberaSpawnableComponent* EnsurePackagePlayback();
-    ELiberaRuntimeResult EnsureGpuPlayback();
     // The settings that may change while it plays.
     void SyncSettings();
     void SyncPackageState();
     friend class ULiberaSpawnableComponent; // Follow and Hear
     bool Mirrors(const ULiberaSpawnableComponent& playback) const;
     void ReleasePackagePlayback();
-    void ReleaseGpuPlayback();
     bool HearsSignals() const { return OnSignal.IsBound() || !SignalBindings.IsEmpty(); }
     void HearSignal(const FLiberaGameIoEvent& event);
     void HearFinished(ELiberaFinishReason reason, uint32 play, bool playsAgain);
@@ -645,8 +625,6 @@ private:
     TArray<FSignalBinding> SignalBindings;
     UPROPERTY(Transient)
     TObjectPtr<ULiberaSpawnableComponent> PackagePlayback;
-    UPROPERTY(Transient)
-    TObjectPtr<ULiberaGpuEffectRuntime> GpuPlayback;
     // LiberaEffectGameValues.cpp
     bool TakesProperties() const;
     ELiberaRuntimeResult CheckGameValue(FLiberaNameRef Name, TConstArrayView<double> Values, const TOptional<ELiberaSpatialValueKind>& Kind,
@@ -663,6 +641,4 @@ private:
     bool bHiddenByEnd = false;
     bool bStopping = false;
     bool bStartFailed = false; // Play failed before the package playback took over
-    bool bGpuStarted = false; // the standalone GPU effect plays, paused or not
-    bool bGpuPaused = false;
 };

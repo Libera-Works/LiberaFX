@@ -49,16 +49,12 @@ auto read(const Scope& scope, ScopePayload& out, draw::DescribeError* error = nu
 
 auto readProgram(const std::string& delivery, gpu_payload::Program& out, draw::DescribeError& error) -> Result
 {
-    try
-    {
-        const auto block = blocks::test::programBlock(delivery);
-        return readGpuProgram(block.data(), block.size(), out, &error);
-    }
-    catch (const std::runtime_error& refused)
-    {
-        error.message = refused.what();
-        return Result::InvalidBinary;
-    }
+    auto payload = ScopePayload{};
+    payload.renderView = "kept";
+    const auto result = read(programScope(delivery), payload, &error);
+    if (result == Result::Ok) out = std::move(payload.programs[0]);
+    else require(payload.renderView == "kept" && payload.programs.empty());
+    return result;
 }
 
 void rejects(const Scope& scope, const char* expected = nullptr)
@@ -610,8 +606,8 @@ void rules()
     rejects(withPrograms(R"("resources":[]})", R"("resources":[{"id":"t","kind":"Texture2D","register":0}]})"), "resource bindings");
 }
 
-// One delivery on its own (readGpuProgram): the program rules without a scope.
-void standalone()
+// A scope with one program and nothing that drives it.
+void oneProgram()
 {
     const auto text = delivery();
     auto program = gpu_payload::Program{};
@@ -625,7 +621,7 @@ void standalone()
         std::abort();
     }
     require(program.nodeId[0] == 0x11 && program.capacity == 100 && program.renderers.size() == 1);
-    require(program.renderers[0].target.group == 1 && program.renderers[0].target.globalOrder == 0);
+    require(program.renderers[0].target.group == 1 && program.renderers[0].target.globalOrder == -5);
     require(!program.burstTrigger && !program.drawMatrix);
     require(program.topologyDraws.size() == 1 && program.fieldSource);
     // #409 Interpolate: the drawn points are the built ones (a trail's 8 and its head, 100 times) times the pieces.
@@ -644,15 +640,11 @@ void standalone()
             error.message.find("1,048,576") != std::string::npos);
         require(read(text) == Result::Ok);
     }
-    // Without a nodeId the program reads with a zero id; a nodeId that is not a node id fails.
-    require(read(replace(text, R"("nodeId":")" + program1 + R"(",)", "")) == Result::Ok && program.nodeId == Id{});
+    // A nodeId that is not a node id fails.
     require(read(replace(text, program1, "GPUStarter")) == Result::InvalidBinary && error.message.find("nodeId") != std::string::npos);
-    // The program rules apply, and a failure leaves out unchanged.
-    program.capacity = 7;
-    require(read(replace(text, R"("capacity":100)", R"("capacity":0)")) == Result::InvalidBinary && program.capacity == 7);
-    require(error.message.find("capacity") != std::string::npos);
+    require(read(replace(text, R"("capacity":100)", R"("capacity":0)")) == Result::InvalidBinary &&
+        error.message.find("capacity") != std::string::npos);
     require(read("[]") == Result::InvalidBinary && read("{") == Result::InvalidBinary);
-    require(readGpuProgram(nullptr, 0, program, &error) == Result::InvalidBinary);
 }
 
 void rendererRules()
@@ -665,6 +657,7 @@ void rendererRules()
     rejects(withPrograms(R"("material":"builtin:default-sprite-alpha")", R"("material":"builtin:engine-material")"), "engine material");
     rejects(withPrograms(R"("sizeScale":2)", R"("sizeScale":0)"), "sizeScale");
     rejects(withPrograms(R"("sizeScale":2)", R"("sizeScale":10001)"), "sizeScale");
+    rejects(withPrograms(R"("sizeScale":2)", R"("sizeScale":1e-100)"), "sizeScale"); // 0 as a float
     rejects(withPrograms(R"("frameBlend":true)", R"("frameBlend":1)"), "frameBlend");
     rejects(withPrograms(R"({"id":"size","offset":9,"width":2})", R"({"id":"size","offset":9,"width":3})"), "contract");
     rejects(withPrograms(R"({"id":"size","offset":9,"width":2},)", ""), "size");
@@ -1112,7 +1105,7 @@ int main(int argc, char** argv)
     projectOperators();
     rules();
     rendererRules();
-    standalone();
+    oneProgram();
     fluidRules();
     return argc >= 2 ? corpus(argv[1]) : 0;
 }

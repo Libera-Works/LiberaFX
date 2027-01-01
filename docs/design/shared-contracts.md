@@ -328,7 +328,7 @@ land, then the full batch run. It stays in commits separate from any functional 
 
 **Done (2026-12-18):** `Gpu/LiberaGpu.Core/` is `Converter/Gpu/` (`LiberaFx.Converter.Gpu`), its tests
 `Converter/Gpu.Tests/`; `Services/Compilation/` is `Converter/Cpu/` (`LiberaFx.Converter.Cpu`, still compiled into the editor
-assembly). The Unreal export stays in `Converter/UnrealExport/`; the CLI stays `Converter/Cli/`. The tables above
+assembly). The CLI stays `Converter/Cli/`. `Converter/UnrealExport/` is gone since 2027-01-01 (foundation-2.md, section 2.10). The tables above
 keep the names they were written with.
 
 ## 7. GPU side and `EffectWorld`: who owns what

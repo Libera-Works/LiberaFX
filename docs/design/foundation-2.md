@@ -183,7 +183,7 @@ Counted on 2026-12-31 (518a7166de):
 
 | Engine | Apart already | Still mixed |
 | --- | --- | --- |
-| Unreal | `LiberaRuntimeForUnrealEditor`, `LiberaGpuEditor`; `LiberaLivePreview` is not in Shipping | `LiberaRuntimeForUnreal` uses `UnrealEd` in editor builds: about 2,300 lines under `WITH_EDITOR` in 46 files (making materials, import, the preview of clips). Tests: 13,275 lines in it, 1,187 in `LiberaGpuRuntime` |
+| Unreal | `LiberaRuntimeForUnrealEditor`, `LiberaGpuEditor` (gone since 2027-01-01); `LiberaLivePreview` is not in Shipping | `LiberaRuntimeForUnreal` uses `UnrealEd` in editor builds: about 2,300 lines under `WITH_EDITOR` in 46 files (making materials, import, the preview of clips). Tests: 13,275 lines in it, 1,187 in `LiberaGpuRuntime` |
 | Unity | `LiberaFx.Unity.Editor` and the tools are assemblies of their own | 29 files of the runtime name `UNITY_EDITOR` |
 | Godot | the editor part is scripts; the library for release exports has no live preview | 9 files of the library ask whether the editor runs |
 
@@ -387,7 +387,14 @@ While the step debugger's worker has it, every reader is refused (`Busy`). The p
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Lines away | 1,100 | 700 | 400 | 150 | 1,300 | 1,100 | 150 | 700 | 600 | 6,200 |
 
+**One way to play a GPU particle (2027-01-01).** A GPU program without its effect could still be exported as a file `.lfxgpu`, imported as an asset (Unreal) or set on a component (Unity), and played alone. It was a second way through both
+plugins, with its own file reader in Core and its own exporter, while every effect has its programs in the package. It is gone, in the engines, Core, the converter and the MCP tool, without a bridge, as this is a prerelease:
+export the effect as a package. Unreal's runtime lost 438 lines and its editor 162 (the module `LiberaGpuEditor`), Unity's 75 and 28. `FLiberaGpuEffect`, which holds a program and its textures in Unreal, is no UObject and cannot be saved.
+Still there in Unity: `Step`, `StepCircular` and `StepSpawnable` of `LiberaGpuParticleRuntime`, which only the low-level tests call.
+
 At 70 % of this sum the runtime ends near 36,000. The goal needs F5, F6 and H3 all together; F1 to F4 alone end near 38,000. The trials in Unity (section 2.9) reached less than their estimates in F1 and F6, so these two are the least sure here too.
+
+**Next in Unreal: one component for an effect** instead of two, accepted 2027-01-01 and not built yet: [unreal-one-component.md](unreal-one-component.md).
 
 ## 3. Pyxis, one language
 
@@ -663,9 +670,10 @@ F8 grows with each step. #609 (asset adapters) fits beside them at any time.
    - The trial F5 writes the smallest draw executor anew and adds only what is missing. It does not cut down the present code.
 9. Taken by recommendation on 2026-12-31, the user can still change them before H3: saved levels and Blueprints get a one-time upgrade when the two components of Unreal become one; the public components for the editor connection
    and the live game stay in the runtime as small classes with their saved properties, and their work is in the development module (changed 2027-01-01: no redirect is needed, and a Shipping game loads a
-   Blueprint that holds one; there it does nothing); a GPU effect without a package stays until H3 and then uses the same way as every other effect.
+   Blueprint that holds one; there it does nothing); a GPU effect without a package is gone (2027-01-01, section 2.10), before H3.
 10. **The last goal (user, 2027-01-01): a new value, a new rule of how particles are born or how time runs, or a new node touches no line of a plugin.** It depends on the node: one that needs something
     only an engine can do (a new kind of resource, a pass of the engine, its scene) still touches the plugins, and only for that part. The numbers of point 7 stay as a guard, they do not decide.
+    The GPU program without an effect went for this reason, too: each new value of a program had to be read, saved and given in two ways (section 2.10).
 11. **F5, F6 and G4 are one piece of work** (user, 2027-01-01), after F2 and F3 are in all three engines. The order of the steps is F2, F3, then this. It begins with a trial in Unreal that looks only at the
     picture and the time; if sprites get slower than the measurement can tell apart, we stop. Lines are judged after F6: each engine must have fewer than today. *Why:* F5 alone adds lines, because the old
     sprite code is still needed until F6 (`draw-list.md`, section 9).
@@ -684,6 +692,7 @@ None of them was a Blueprint function, and neither docs, examples nor samples na
 | H1 | `ULiberaGpuEffectRuntime::GetPreviewBounds`, `LocalPreviewBounds` | nothing; the runtime measures the bounds itself |
 | H1 | `ULiberaGpuEffectRuntime::GetSceneViewExtension`, `IsGpuBatching`, `GetDecalReadbacksQueued` | nothing |
 | H1 | `FLiberaGpuCpuSprites::IsConfigured`, `FLiberaGpuMetaballSurface::GetMaxVertices` | nothing |
+| – | `ULiberaGpuEffectAsset`, `ULiberaEffectComponent::GpuEffect` and `SetGpuEffect`, the import of `.lfxgpu` | an exported package (`.lfxp`) in **Package** |
 | G5 | `FLiberaLiveGameSession` | the same class, in the module `LiberaLivePreview` (not in Shipping games); `ULiberaLiveGameEndpointComponent` stays where it is, and in a Shipping game it does nothing |
 | G5 | `SetLiberaEditorConnectionMaker`, `FMakeLiberaEditorConnection` | `LiberaLivePreviewParts()`; for LIBERA FX itself |
 | G5 | `FLiberaDebugDrawScope` | nothing; it belongs to the preview |

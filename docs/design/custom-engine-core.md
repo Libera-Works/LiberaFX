@@ -129,10 +129,8 @@ name is malformed JSON.
 - Render configuration bindings (draw and emitter matrices, discontinuity rows, burst triggers, spawn rates) must
   name scope containers, be unique, and each must be consumed by a program or fluid. `gpuEmitterPositions` must be
   empty: a GPU emitter takes its place from an Emitter Matrix (UnsupportedBinary otherwise).
-- One program delivery on its own (an engine asset made from a single program, outside a package scope) is read by
-  `readGpuProgram` / `libera_gpu_payload_read_program` with the same program rules; there are no scope bindings.
-  A `.lfxgpu` file is an `LFGE` block ([effect-ir.md](effect-ir.md) 4.3) with that one program: `LiberaGpu.UnrealExport` writes it, and so does
-  `gpu_export_bundle` with `lfxgpuPath` (`--gpu-program-export` reads both through the native library); there is no other bundle format.
+- There is no reader for one program alone: an engine reads the scopes of a package. (`readGpuProgram`, `libera_gpu_payload_read_program` and the file
+  `.lfxgpu` are gone since 2027-01-01.)
 - Fluid Field grids must equal the grid the fluid's settings give. Ancestor producers come with `parentScopes`
   (1..128, only the last may be null).
 - Textures, materials and meshes stay identity strings; the engine resolves them.
@@ -146,8 +144,7 @@ name is malformed JSON.
 ## Open
 
 1. Draw descriptions: done for all three adapters. Unity reads both through the C ABI since 2026-12-11:
-   `libera_gpu_payload_read` (scope programs, fluids, topology draws, generated draw bindings) and
-   `libera_gpu_payload_read_program` (a single delivery) replace its C# GPU program reader, manifest checks and
+   `libera_gpu_payload_read` (scope programs, fluids, topology draws, generated draw bindings) replaces its C# GPU program reader, manifest checks and
    hashing, and `libera_render_describe` replaces its render configuration reader; Unity only resolves identity
    strings into assets and rejects what it cannot draw. Godot moved onto `describeRender` 2026-12-11: `readDraws`
    takes its descriptions (CPU Sprite / Model / Metaball renderers, Ribbon renderers, targets, Sort Groups, Render View,
@@ -155,7 +152,7 @@ name is malformed JSON.
    draw; its GPU sprite materials and models reach the same resolvers as Core's types (`sprites::MaterialSource`,
    `draw::Model`), so Godot reads no render configuration itself. Unreal reads
    both through Core since 2026-12-11: `ReadDraws` takes `describeRender`'s descriptions, and the Spawnable, package
-   import, resource keys, fluid prewarm and the GPU effect asset (`readGpuProgram`) take `readGpuPayload`'s programs;
+   import, resource keys and fluid prewarm take `readGpuPayload`'s programs;
    Unreal only resolves assets, checks material parameters and picks engine materials. Procedural resources moved into
    `describeRender` 2026-12-11 (`Core/Source/Renderer/LbDrawDescriptionProcedural.cpp`, `RenderDescription::procedural`): Core
    decodes each definition (a model as an LFGP packet, see [geometry-plan.md](geometry-plan.md); a texture or material as

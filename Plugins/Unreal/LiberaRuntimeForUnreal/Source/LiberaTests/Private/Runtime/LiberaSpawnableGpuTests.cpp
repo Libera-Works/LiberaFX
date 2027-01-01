@@ -194,7 +194,6 @@ bool FLiberaSpawnableRootGpuFixtureTest::RunTest(const FString&)
     AdvanceFrame(world, component, 0.25f);
     auto emitters = FindGpuRuntimes(actor);
     TestEqual(TEXT("One actual root GPU runtime"), emitters.Num(), 1);
-    auto standaloneAsset = emitters.Num() == 1 ? emitters[0]->Effect.Get() : nullptr;
     if (emitters.Num() == 1)
     {
         auto report = FString{};
@@ -216,35 +215,6 @@ bool FLiberaSpawnableRootGpuFixtureTest::RunTest(const FString&)
     TestTrue(TEXT("Root force disables playback"), component->GetState() == ELiberaEffectState::Idle);
     TestEqual(TEXT("Duplicate root GPU force succeeds"), component->Stop(), ELiberaRuntimeResult::Ok);
     component->Stop();
-    if (TestNotNull(TEXT("The compiled root supplied a reusable GPU asset"), standaloneAsset))
-    {
-        TestEqual(TEXT("Assign the same emitter as a standalone effect"),
-            component->SetGpuEffect(standaloneAsset), ELiberaRuntimeResult::Ok);
-        TestEqual(TEXT("Standalone GPU starts"), component->Play(), ELiberaRuntimeResult::Ok);
-        TestEqual(TEXT("Standalone GPU owns one active state"), component->GetGpuInstanceCount(), 1);
-        // #162: the standalone GPU path runs in effect space (metres) and reaches the world through the component's
-        // basis, like spawnables: a particle at (1, 2, 3) m is drawn that many metres in host units from the actor.
-        const auto standalone = FindGpuRuntimes(actor);
-        if (TestEqual(TEXT("One standalone GPU runtime"), standalone.Num(), 1))
-        {
-            double corner[3]{1, 2, 3};
-            const auto basis = liberafx::CoordinateBasis{{component->EffectAxes.X, component->EffectAxes.Y,
-                component->EffectAxes.Z}, component->HostUnitsPerMetre};
-            TestTrue(TEXT("The component's basis converts"), liberafx::convertCoordinates(basis,
-                liberafx::SpatialValueKind::Position, true, corner, 3, corner) == liberafx::Result::Ok);
-            const auto expected = FVector(corner[0], corner[1], corner[2]);
-            const auto& draw = FLiberaGpuVerification::DrawTransform(*standalone[0]);
-            auto drawn = FVector{};
-            for (auto row = 0; row < 3; ++row) drawn[row] = draw.M[row][0] * 1.0 + draw.M[row][1] * 2.0 + draw.M[row][2] * 3.0 + draw.M[row][3];
-            TestTrue(FString::Printf(TEXT("Standalone GPU particles are drawn in host units (%s, expected %s)"),
-                *drawn.ToString(), *expected.ToString()), drawn.Equals(expected, 1e-3));
-        }
-        component->SetPaused(true);
-        TestEqual(TEXT("Standalone pause retains its active state"), component->GetGpuInstanceCount(), 1);
-        component->Stop();
-        TestEqual(TEXT("Standalone Stop no longer counts a cached but retired runtime"),
-            component->GetGpuInstanceCount(), 0);
-    }
     LiberaTestWorld::Destroy(world);
     return true;
 }

@@ -5,7 +5,6 @@
 #include "LiberaEffectComponent.h"
 #include "LiberaSpawnableComponent.h"
 #include "LiberaEffectActorFactory.h"
-#include "LiberaGpuEffectAsset.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaGpuEffectRuntime.h"
 #include "AssetRegistry/AssetData.h"
@@ -23,12 +22,11 @@ bool FLiberaEffectPlacementTest::RunTest(const FString&)
 {
     if (!TestNotNull(TEXT("Editor placement service"), GEditor)) return false;
     auto package = NewObject<ULiberaSpawnableAsset>(GetTransientPackage(), NAME_None, RF_Transient);
-    auto gpuEffect = NewObject<ULiberaGpuEffectAsset>(GetTransientPackage(), NAME_None, RF_Transient);
     auto unsupported = NewObject<UTexture2D>();
     auto error = FText{};
     auto factory = Cast<ULiberaEffectActorFactory>(FActorFactoryAssetProxy::GetFactoryForAssetObject(package));
     if (!TestNotNull(TEXT("Viewport discovers the effect package factory automatically"), factory)) return false;
-    TestTrue(TEXT("Factory accepts standalone GPU effects"), factory->CanCreateActorFrom(FAssetData(gpuEffect), error));
+    TestTrue(TEXT("Factory accepts an effect package"), factory->CanCreateActorFrom(FAssetData(package), error));
     TestFalse(TEXT("Factory rejects unrelated assets"), factory->CanCreateActorFrom(FAssetData(unsupported), error));
     TestTrue(TEXT("Invalid asset rejection is explained"), !error.IsEmpty());
     TestTrue(TEXT("Only the public effect component is addable"),
@@ -43,20 +41,17 @@ bool FLiberaEffectPlacementTest::RunTest(const FString&)
     if (!TestNotNull(TEXT("Isolated placement world"), world)) return false;
     GEngine->CreateNewWorldContext(EWorldType::Editor).SetCurrentWorld(world);
     auto transform = FTransform(FRotator(0, 35, 0), FVector(120, -40, 75));
-    for (auto asset : {static_cast<UObject*>(package), static_cast<UObject*>(gpuEffect)})
+    if (auto actor = Cast<ALiberaEffectActor>(factory->CreateActor(package, world->PersistentLevel, transform));
+        TestNotNull(TEXT("Dropping an effect creates its actor"), actor))
     {
-        auto actor = Cast<ALiberaEffectActor>(factory->CreateActor(asset, world->PersistentLevel, transform));
-        if (!TestNotNull(TEXT("Dropping an effect creates its actor"), actor)) continue;
         TestTrue(TEXT("Drop location is retained"), actor->GetActorLocation().Equals(transform.GetLocation()));
         TestTrue(TEXT("Drop rotation is retained"), actor->GetActorQuat().Equals(transform.GetRotation()));
         auto components = TArray<ULiberaEffectComponent*>{};
         actor->GetComponents(components);
         TestEqual(TEXT("Exactly one public effect component"), components.Num(), 1);
-        TestEqual(TEXT("Dropped asset can be recovered from the actor"), factory->GetAssetFromActorInstance(actor), asset);
+        TestEqual(TEXT("Dropped asset can be recovered from the actor"), factory->GetAssetFromActorInstance(actor), static_cast<UObject*>(package));
         TestTrue(TEXT("Matching asset slot is assigned without playback"),
-            actor->EffectComponent->Package == Cast<ULiberaSpawnableAsset>(asset) &&
-            actor->EffectComponent->GpuEffect == Cast<ULiberaGpuEffectAsset>(asset) &&
-            !actor->EffectComponent->IsPlaying());
+            actor->EffectComponent->Package == package && !actor->EffectComponent->IsPlaying());
         actor->Destroy();
     }
     LiberaTestWorld::Destroy(world);

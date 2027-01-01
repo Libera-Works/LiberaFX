@@ -23,7 +23,7 @@ Read in the code at `411a9e0b0`, not run.
 | 2 | Core, CPU: `describeRender` (`LbDrawDescription.cpp`) | error, the scope does not load |
 | 3 | Core, GPU: `LbGpuPayloadProgram.cpp` | error, the program does not load |
 | 4 | Unreal, CPU: `ReadDraws`, last branch | **read as a Sprite** |
-| 4 | Unreal, GPU: `LiberaGpuEffectAsset.cpp` `default:`, `LiberaSpawnableRenderGpu.cpp` `default:` | **slots of a Sprite, then drawn as a Model** |
+| 4 | Unreal, GPU: `LiberaSpawnableRenderGpu.cpp` `default:` | **slots of a Sprite, then drawn as a Model** |
 | 4 | Godot, CPU: `readDraws` | left out without a word |
 | 4 | Godot, GPU: `LiberaFxGodotGpuPayload.cpp`, three flags | **drawn as a Sprite** |
 | 4 | Unity, CPU: `ReadRender` `default:` | **becomes a debug model** |

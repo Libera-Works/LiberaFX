@@ -35,8 +35,7 @@ for effect in plan["effects"]:
         raise SystemExit(f"LEVEL FAILED: {effect['name']} was not imported")
     # By class: a commandlet has no actor factories, which place an asset in the editor.
     actor = actors.spawn_actor_from_class(unreal.LiberaEffectActor, place)
-    kind = "gpu_effect" if isinstance(asset, unreal.LiberaGpuEffectAsset) else "package"
-    actor.get_editor_property("effect_component").set_editor_property(kind, asset)
+    actor.get_editor_property("effect_component").set_editor_property("package", asset)
     for bar in range(7 if effect["bars"] else 0):  # something to see through a distortion
         behind = actors.spawn_actor_from_class(unreal.StaticMeshActor, place + unreal.Vector(200, 55 * (bar - 3), 100))
         behind.set_actor_scale3d(unreal.Vector(0.1, 0.25, 3))

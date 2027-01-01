@@ -12,7 +12,6 @@
 #include "Engine/SceneCapture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "ImageUtils.h"
-#include "LiberaGpuBundleRows.h"
 #include "LiberaTestCapture.h"
 #include "LiberaTestWorld.h"
 #include "Misc/FileHelper.h"
@@ -220,7 +219,7 @@ bool FLiberaGpuScopeLifetimeTest::RunTest(const FString& parameters)
     };
     expectScopeRevoked(TEXT("Emitter configuration revokes pending scope work"), [&]()
     {
-        TestTrue(TEXT("Emitter configuration accepted"), runtime->ConfigureEmitter(10, 7));
+        TestTrue(TEXT("Emitter configuration accepted"), runtime->ConfigureEmitter(7));
     });
     expectScopeRevoked(TEXT("Dynamic rate revokes pending scope work"), [&]()
     {

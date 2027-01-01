@@ -603,6 +603,8 @@ Each returns the engine's result type; doing what is already done returns Ok.
 | Interpolation | `SetRenderInterpolation` (C++) → `bRenderInterpolation` **A3** | `RenderInterpolation` = | `set_render_interpolation` → property `render_interpolation` |
 | Rate of GPU particles whose package gives none (every export gives one, so it did nothing; foundation 2, F2) | `GpuSpawnPerSecond` → gone | `LiberaFxUnityGpuProgramBinding.spawnRate` → gone; an asset saved with it loads | `gpu_spawn_per_second` → gone |
 | Size of GPU sprites in a binding (the package has it; since #509, 2026-12-26, nothing read it) | – | `LiberaFxUnityGpuProgramBinding.sizeScale` → gone; an asset saved with it loads | – |
+| A GPU particle program without its effect, as a file `.lfxgpu` (2027-01-01): gone, use the exported package (`.lfxp`) | `GpuEffect`, `SetGpuEffect`, `GpuEmitterSeed`, `ULiberaGpuEffectAsset` → gone | the fields of `LiberaGpuParticleRuntime`, its own play and `LiberaGpuProgram.Parse` → gone | it never had one |
+| The same in Core and the tools | `readGpuProgram`, C: `libera_gpu_payload_read_program` → gone; read the scopes of a package with `libera_gpu_payload_read` | as in Unreal | MCP: `lfxgpuPath` of `gpu_export_bundle` → gone |
 | Hide, freeze, budget priority of one effect; when finished | **A3**, names of §2.3 | **A3** | **A3** |
 
 Everything else a component has (cameras, coordinates, origin, discontinuity, splines and points, bindings, performance)

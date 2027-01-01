@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Buffers.Binary;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using LiberaFx.Converter.Gpu;
 
@@ -346,9 +347,13 @@ internal static partial class Program
                     var c = GpuCompiler.Compile(p);
                     File.WriteAllText(Path.Combine(args[1], name + ".json"), c.CanonicalJson);
                     File.WriteAllText(Path.Combine(args[1], name + ".metadata.json"), c.ExportMetadataJson());
-                    if (name is "math" or "noise" or "noiseguards")
-                        foreach (var kernel in c.RegisterKernels)
-                            File.WriteAllBytes(Path.Combine(args[1], $"{name}.{kernel.KernelId}.lgpk"), kernel.SerializeLittleEndian());
+                    if (name is not ("math" or "noise" or "noiseguards")) continue;
+                    foreach (var kernel in c.RegisterKernels)
+                        File.WriteAllBytes(Path.Combine(args[1], $"{name}.{kernel.KernelId}.lgpk"), kernel.SerializeLittleEndian());
+                    // Unreal's tests read committed copies of the packets in one file.
+                    File.WriteAllText(Path.Combine(args[1], name + ".kernels.json"), JsonSerializer.Serialize(new { contentHash = c.ContentHash, kernels =
+                        c.RegisterKernels.Select(kernel => new { id = kernel.KernelId, stage = kernel.Stage.ToString(), base64 = Convert.ToBase64String(kernel.SerializeLittleEndian()) }) },
+                        new JsonSerializerOptions { WriteIndented = true }));
                 }
                 ExportReferenceCases(args[1]);
             }

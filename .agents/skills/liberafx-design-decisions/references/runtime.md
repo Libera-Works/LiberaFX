@@ -196,6 +196,11 @@
 - **Accepted and refused alike**: a package that is refused with graphics for its lifetime is refused without them too.
 - **A new value that comes back from the GPU** goes into `SpawnableHost::noGraphicsWarning` (`Core/Source/Host/LbSpawnableHostGraphics.cpp`).
 
+## GPU particles play from a package only (2027-01-01)
+
+- **There is no file and no asset for one GPU program without its effect.** `.lfxgpu`, its reader in Core (`readGpuProgram`, `libera_gpu_payload_read_program`), the exporter `Converter/UnrealExport`, Unreal's GPU effect asset and the play of its
+  own of Unity's `LiberaGpuParticleRuntime` are gone. A low-level test takes the GPU block of a scope: `UnityGpuFixtureExport.Block` in .NET, `programScope` in the native tests. Do not bring a second way back.
+
 ## Dropped until a real scene needs it (2026-12-24)
 
 - **Drawing only the living particles in Unreal and Unity** (#330, stage 3 of #309): at most 1.9 ms with 60 effects of 16,384 slots that are nearly empty, 0.1 ms or less with one. Godot does it (#295).

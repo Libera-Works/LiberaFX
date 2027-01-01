@@ -52,15 +52,6 @@ inline bool IsFiniteAffineDrawTransform(const FMatrix44f& matrix)
         FMath::Abs(matrix.M[3][2]) <= 1e-5f && FMath::Abs(matrix.M[3][3] - 1) <= 1e-5f;
 }
 
-inline FMatrix44f RelativeToEmitter(const FMatrix44f& authored, const FVector3f& emitterPosition)
-{
-    auto result = authored;
-    for (auto row = 0; row < 3; ++row)
-        result.M[row][3] -= result.M[row][0] * emitterPosition.X +
-            result.M[row][1] * emitterPosition.Y + result.M[row][2] * emitterPosition.Z;
-    return result;
-}
-
 struct FLiberaGpuRenderTexture
 {
     bool bBuiltinWhite = false;
@@ -219,7 +210,7 @@ struct LIBERAGPURUNTIME_API FLiberaGpuState : FLiberaGpuPixelMaterial
         std::make_shared<liberafx::gpu::GenerationEpoch>();
     TSharedRef<FLiberaGpuParticleResources, ESPMode::ThreadSafe> ParticleResources =
         MakeShared<FLiberaGpuParticleResources, ESPMode::ThreadSafe>(ScopeEpoch);
-    ULiberaGpuEffectAsset::FProgram Program; // Core's, read in place; null for a fluid
+    FLiberaGpuEffect::FProgram Program; // Core's, read in place; null for a fluid
     TArray<FLiberaGpuFlowStep> Flow;
     TArray<FLiberaGpuRenderTexture> Textures;
     // W6-2: Ribbon renderers of this program's particles, built on the GPU after each step.
@@ -245,7 +236,6 @@ struct LIBERAGPURUNTIME_API FLiberaGpuState : FLiberaGpuPixelMaterial
         TArray<FLiberaGpuParticleConsumerLease>& leases);
     // Fluid 3D (docs/design/fluid-3d.md); null for particles and Fluid 2D.
     TUniquePtr<FLiberaGpuFluid3D> Volume;
-    bool bCanonicalSimulation = false;
     FMatrix44f DrawTransform = FMatrix44f::Identity;
     // W7c: a program reading Scene Depth captures its view's depth after the base pass.
     bool bUsesSceneDepth = false;

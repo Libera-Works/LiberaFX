@@ -300,22 +300,6 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_gpu_payload(LiberaSpawnab
         [&](auto& shared, auto& error) { return plan->gpu(scope, featureLevel, shared, &error); });
 }
 
-LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_read_program(const uint8_t* gpu, uint64_t gpuBytes,
-    LiberaGpuPayloadHandle* outPayload, char* message, uint64_t messageCapacity)
-{
-    if (!outPayload) return LIBERA_INVALID_ARGUMENT;
-    *outPayload = nullptr;
-    if (message && messageCapacity) message[0] = '\0';
-    if (!gpu || gpuBytes == 0 || gpuBytes > SIZE_MAX) return LIBERA_INVALID_ARGUMENT;
-    return handOut(outPayload, message, messageCapacity, [&](auto& shared, auto& error) {
-        auto payload = std::make_shared<ScopePayload>();
-        payload->programs.emplace_back();
-        const auto result = readGpuProgram(gpu, static_cast<std::size_t>(gpuBytes), payload->programs.back(), &error);
-        shared = std::move(payload);
-        return result;
-    });
-}
-
 void LIBERA_INTEROP_CALL libera_gpu_payload_destroy(LiberaGpuPayloadHandle payload)
 {
     delete payload;

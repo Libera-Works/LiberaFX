@@ -65,13 +65,6 @@ public static class PackageBlock
         using (document) return new Writer(info, store).Write(document.RootElement);
     }
 
-    /// <summary>One GPU program on its own: a .lfxgpu bundle. delivery: the object that a package's program has below "delivery".</summary>
-    public static byte[] WriteProgram(ReadOnlySpan<byte> delivery)
-    {
-        var json = $$"""{"version":1,"containers":[],"programs":[{"delivery":{{StrictUtf8.GetString(delivery)}}}]}""";
-        return Write(PackageBlocks.GpuBlock, Encoding.UTF8.GetBytes(json));
-    }
-
     /// <summary>The JSON that the block was made of, without the keys that no runtime reads.</summary>
     public static byte[] Read(PackageBlockInfo info, byte[] block, Load? load = null, bool indented = false)
     {

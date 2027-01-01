@@ -19,7 +19,6 @@
     { "Name": "LiberaUncooked", "Type": "UncookedOnly", "LoadingPhase": "Default" },
     { "Name": "LiberaRuntimeForUnrealEditor", "Type": "Editor", "LoadingPhase": "Default" },
     { "Name": "LiberaGpuRuntime", "Type": "Runtime", "LoadingPhase": "PostConfigInit" },
-    { "Name": "LiberaGpuEditor", "Type": "Editor", "LoadingPhase": "Default" },
     { "Name": "LiberaTests", "Type": "UncookedOnly", "LoadingPhase": "Default" },
     { "Name": "LiberaEditorTests", "Type": "Editor", "LoadingPhase": "Default" }
   ]

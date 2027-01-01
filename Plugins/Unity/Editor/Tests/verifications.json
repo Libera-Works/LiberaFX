@@ -706,12 +706,12 @@
       "forceD3d11": true,
       "projectFiles": [
         {
-          "from": "unity-gpu/Emitter.lfxgpu",
-          "to": "Assets/LiberaFXGPUValidation/Fixtures/Emitter.lfxgpu"
+          "from": "unity-gpu/Emitter.lfge",
+          "to": "Assets/LiberaFXGPUValidation/Fixtures/Emitter.lfge"
         },
         {
-          "from": "unity-gpu/BlueEmitter.lfxgpu",
-          "to": "Assets/LiberaFXGPUValidation/Fixtures/BlueEmitter.lfxgpu"
+          "from": "unity-gpu/BlueEmitter.lfge",
+          "to": "Assets/LiberaFXGPUValidation/Fixtures/BlueEmitter.lfge"
         }
       ]
     },
@@ -752,8 +752,8 @@
       "forceD3d11": true,
       "projectFiles": [
         {
-          "from": "unity-gpu/Emitter.lfxgpu",
-          "to": "Assets/LiberaFXGPUValidation/Fixtures/Emitter.lfxgpu"
+          "from": "unity-gpu/Emitter.lfge",
+          "to": "Assets/LiberaFXGPUValidation/Fixtures/Emitter.lfge"
         }
       ]
     },
@@ -784,12 +784,12 @@
       "forceD3d11": true,
       "projectFiles": [
         {
-          "from": "unity-gpu/Emitter.lfxgpu",
-          "to": "Assets/LiberaFXGPUValidation/Fixtures/Emitter.lfxgpu"
+          "from": "unity-gpu/Emitter.lfge",
+          "to": "Assets/LiberaFXGPUValidation/Fixtures/Emitter.lfge"
         },
         {
-          "from": "unity-gpu/BlueEmitter.lfxgpu",
-          "to": "Assets/LiberaFXGPUValidation/Fixtures/BlueEmitter.lfxgpu"
+          "from": "unity-gpu/BlueEmitter.lfge",
+          "to": "Assets/LiberaFXGPUValidation/Fixtures/BlueEmitter.lfge"
         }
       ]
     },

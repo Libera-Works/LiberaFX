@@ -13,7 +13,7 @@ each engine**. Files of different features piled up in one folder are a defect, 
 | Folder | What is in it |
 |---|---|
 | `Editor/` | the editor (.NET, Avalonia). `Editor/Extensions/` holds the extensions that ship with it |
-| `Converter/` | graph → package: `Compiler` (the library, with the list of the files of `Editor/` in it), `Cpu`, `Gpu`, `Gpu.Nodes`, `Cli` (command line), `UnrealExport` |
+| `Converter/` | graph → package: `Compiler` (the library, with the list of the files of `Editor/` in it), `Cpu`, `Gpu`, `Gpu.Nodes`, `Cli` (command line) |
 | `Core/` | the runtime (C++). The product; the plugins only feed and draw it |
 | `Plugins/{Unreal,Unity,Godot}/` | reference implementations for engines |
 | `SDK/` | what editor extensions are built against |

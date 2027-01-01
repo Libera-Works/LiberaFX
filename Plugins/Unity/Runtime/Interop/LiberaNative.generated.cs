@@ -3500,8 +3500,6 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_gpu_payload(ulong host, uint scope, uint featureLevel, out IntPtr outPayload, byte* message, ulong messageCapacity);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_gpu_payload_read_program(byte* gpu, ulong gpuBytes, out IntPtr outPayload, byte* message, ulong messageCapacity);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern void libera_gpu_payload_destroy(IntPtr payload);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_gpu_payload_info(IntPtr payload, ref NativeGpuPayloadInfo outInfo);
