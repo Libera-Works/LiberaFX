@@ -47,6 +47,7 @@
 #include "RHIGlobals.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
+#include "TextureCompiler.h"
 #include "TextureResource.h"
 #include "UObject/Package.h"
 #include "UObject/StrongObjectPtr.h"
@@ -642,7 +643,11 @@ struct FPlayer
             const auto imported = !LiberaTestRenderer::GpuParts();
             kept.Reset(NewObject<ULiberaSpawnableAsset>(imported ? CreatePackage(*(TEXT("/Temp/LiberaEngineTests/") + FGuid::NewGuid().ToString())) : GetTransientPackage()));
             if (kept->SetPackageBytes(bytes) != ELiberaRuntimeResult::Ok) return TEXT("the package is not accepted");
-            if (imported) LiberaTextureAssets::MakeAgain(*kept);
+            if (imported)
+            {
+                LiberaTextureAssets::MakeAgain(*kept);
+                FTextureCompilingManager::Get().FinishAllCompilation(); // all frames of a scene are in one tick of the editor, which would finish them later
+            }
         }
         auto *package = kept.Get();
         auto transform = Place(wanted);
