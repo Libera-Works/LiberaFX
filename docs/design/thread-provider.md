@@ -260,6 +260,11 @@ engine component of the effect shares it.
   elsewhere, such as a live preview, a package bound to a library and a custom engine's file, take `EffectPlans::get` and
   `libera_effect_plan_hold`, which check everything; whoever does not choose gets those. Unity and Godot keep with the asset that its import
   has checked it (`importChecked`, `import_checked`; other bytes drop it); in Unreal `SetPackageBytes` checks every package.
+- **Next step, not built: effects with soft libraries** (#652). Their start still reads the package twice. The first reading gives the slots.
+  Binding then works on bytes: for each slot it makes the key of the library (a SHA-256 of its data, as the file has none) and writes the package
+  again with that key. The result is not the bytes that the import checked, so its plan is read with the hash of every library in it. The proposal:
+  bind a library to the plan that the asset holds, and keep the key with the library asset, made once at its import. The store then keeps the bound
+  plan under the package and the keys of its libraries, and a start writes no bytes and makes no hash.
 - A text that cannot be read is not kept: the next start says the same error again. When the project's own GPU operators change, the
   programs are read again.
 
