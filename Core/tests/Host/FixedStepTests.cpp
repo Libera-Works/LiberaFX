@@ -6,6 +6,7 @@
 // and fixed-step.txt). Without the fixture folder the test skips (77).
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
+#include "liberafx/Live.h"
 #include "../TestCheck.h"
 #include <algorithm>
 #include <array>
@@ -423,6 +424,62 @@ void ownerFollow(const std::filesystem::path& directory)
 }
 } // namespace
 
+// #647 F5: 200 times of the live preview, 1/144 s apart. At once: more than its clock holds (PreviewClock), so the oldest merge.
+struct Followed final {
+    std::vector<double> counters; // after every fixed step
+    std::size_t frames = 0;
+    Particles particles;
+};
+
+Followed follow(const std::vector<std::uint8_t>& bytes, const std::array<std::uint8_t, 16>& counter, const std::array<std::uint8_t, 16>& cpu, bool atOnce)
+{
+    const auto host = createHost(bytes, false);
+    auto clock = LiberaPreviewClockHandle{};
+    LIBERAFX_CHECK(libera_preview_clock_create(&clock) == LIBERA_OK);
+    auto out = Followed{};
+    auto time = 0.0, delta = 0.0;
+    const auto play = [&] {
+        for (auto order = uint32_t{};;) {
+            LIBERAFX_CHECK(libera_preview_clock_next(clock, time, 0, 0.0, &order, &delta) == LIBERA_OK && order != LIBERA_PREVIEW_CLOCK_RESTART);
+            if (order == LIBERA_PREVIEW_CLOCK_DONE) break;
+            time += delta;
+            ++out.frames;
+            LIBERAFX_CHECK(libera_spawnable_host_advance(host, time, delta) == LIBERA_OK);
+            auto info = LiberaFixedStepInfo{};
+            LIBERAFX_CHECK(libera_spawnable_host_fixed_step_info(host, &info) == LIBERA_OK);
+            auto value = LiberaValue{};
+            for (auto step = 0u; step < info.stepsLastAdvance; ++step) {
+                LIBERAFX_CHECK(libera_spawnable_host_fixed_step_value(host, nullptr, 0, counter.data(), step, &value) == LIBERA_OK);
+                out.counters.push_back(value.x);
+            }
+        }
+    };
+    for (auto state = 1; state <= 200; ++state) {
+        LIBERAFX_CHECK(libera_preview_clock_set_time(clock, state / 144.0) == LIBERA_OK);
+        if (!atOnce) play();
+    }
+    play();
+    LIBERAFX_CHECK(std::abs(time - 200 / 144.0) < 1e-6);
+    out.particles = readParticles(host, cpu);
+    LIBERAFX_CHECK(libera_preview_clock_release(clock) == LIBERA_OK);
+    LIBERAFX_CHECK(libera_spawnable_host_release(host) == LIBERA_OK);
+    return out;
+}
+
+// With a fixed step the effect is the same bit for bit. Without one the merged times are longer frames: what is born in a frame is
+// born at other places on the way, and so the particles are elsewhere.
+void fullPreviewClock(const std::vector<std::uint8_t>& fixed, const std::vector<std::uint8_t>& free, const std::array<std::uint8_t, 16>& counter,
+    const std::array<std::uint8_t, 16>& cpu)
+{
+    const auto one = follow(fixed, counter, cpu, false), merged = follow(fixed, counter, cpu, true);
+    LIBERAFX_CHECK(one.frames == 200 && merged.frames < 200);
+    LIBERAFX_CHECK(one.counters.size() == 83 && one.counters == merged.counters && !one.particles.empty() && same(one.particles, merged.particles));
+    const auto freeOne = follow(free, counter, cpu, false), freeMerged = follow(free, counter, cpu, true);
+    std::cout << "a full preview clock, no fixed step: " << freeOne.particles.size() << " and " << freeMerged.particles.size() << " particles, "
+              << freeOne.frames << " and " << freeMerged.frames << " frames\n";
+    LIBERAFX_CHECK(!freeOne.particles.empty() && !same(freeOne.particles, freeMerged.particles));
+}
+
 int main(int argc, char** argv)
 {
     if (argc < 2 || !std::filesystem::exists(std::filesystem::path(argv[1]) / "fixed-step.lfxp")) {
@@ -444,6 +501,8 @@ int main(int argc, char** argv)
     interpolatesBetweenSteps(bytes, cpu);
     capturesBeforeTheLastStep(bytes, cpu);
     std::cout << "PASS: render interpolation draws the CPU particles between their last two steps (#250)\n";
+    auto freeFile = std::ifstream(directory / "free-step.lfxp", std::ios::binary);
+    fullPreviewClock(bytes, std::vector<std::uint8_t>(std::istreambuf_iterator<char>(freeFile), {}), counter, cpu);
     ownerFollow(directory);
     return 0;
 }

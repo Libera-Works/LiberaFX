@@ -82,6 +82,7 @@ namespace LiberaFx.Unity.Editor
                 "After the preview closed, a normal component still ran at the preview's tier.");
             PreviewCopiesShareWorldFields();
             WarmupKeepsTheEditorTime();
+            EachStateIsAFrame(package);
             Debug.Log("PASS WssPreview: tier before program, resync once, a broken package leaves the connection, tier per preview, " +
                 "preview motion instances sharing World Fields, Effect Warmup.");
         }
@@ -103,6 +104,22 @@ namespace LiberaFx.Unity.Editor
                     Require(Math.Abs(preview.Instance(0).EffectTime - 3.5 - time) < 1e-6,
                         $"With a Warmup of 3.5 s the preview shows {preview.Instance(0).EffectTime} at {time}.");
                 }
+            }
+        }
+
+        // #647 two states of the editor that come in one frame of Unity are two steps, also at the end of a long way; a pause stays.
+        private static void EachStateIsAFrame(byte[] package)
+        {
+            using (var link = new LiberaFxTestPreviewLink())
+            {
+                var preview = link.Preview;
+                Require(link.Feed(Program(1, package)) && link.Feed(Playback(2, 1, 2.01), Playback(3, 2, 2.015)), "The states: " + link.Live.StatusText);
+                CatchUp(preview);
+                var effect = preview.Instance(0);
+                Require(effect.PlayingHost.GetTimeSnapshot(out var clock) == NativeResult.Ok && Math.Abs(effect.EffectTime - 2.015) < 1e-6 &&
+                    Math.Abs(clock.realDelta - 0.005) < 1e-6, $"States at 2.01 and 2.015 s: at {effect.EffectTime} s after a step of {clock.realDelta} s.");
+                Require(link.Feed(Frame(2, 4, 3, 2.015, 1, 0, Array.Empty<byte>())) && link.Feed() && link.Feed() &&
+                    Math.Abs(effect.EffectTime - 2.015) < 1e-6, $"Paused at 2.015 s the preview shows {effect.EffectTime}.");
             }
         }
 

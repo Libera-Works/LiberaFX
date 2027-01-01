@@ -177,12 +177,6 @@ double ULiberaEffectComponent::GetSteppedSeconds() const
     return Package && PackagePlayback ? PackagePlayback->RealTimeSeconds : 0;
 }
 
-double ULiberaEffectComponent::GetPreviewTime() const
-{
-    const auto* host = Package && PackagePlayback ? PackagePlayback->RenderHost() : nullptr;
-    return FMath::Max(0.0, GetEffectTime() - (host ? host->package().warmupTime : 0.0));
-}
-
 auto ULiberaEffectComponent::Play() -> ELiberaRuntimeResult
 {
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
@@ -247,7 +241,7 @@ void ULiberaEffectComponent::TickComponent(float deltaTime, ELevelTick tickType,
     {
         const auto self = TWeakObjectPtr<ULiberaEffectComponent>(this);
         PackagePlayback->UpdateOwnerPresentation();
-        if (self.IsValid()) PackagePlayback->Tick(deltaTime);
+        if (self.IsValid() && !(bFollowsEditor && tickFunction)) PackagePlayback->Tick(deltaTime);
     }
 }
 

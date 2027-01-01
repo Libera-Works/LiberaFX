@@ -137,7 +137,7 @@ Ordered strictly by summed `SAME` lines across all three engines from [`left-pla
   - **Unreal:** `LiberaEffectTrackTemplate.cpp`.
   - **Unity:** `LiberaFxEffectPlayable.cs`, `LiberaFxClipEnd.cs`.
   - **Godot:** `LiberaFxGodotPlayerClip.cpp`.
-- **What Core has vs. what Core would say instead:** `Core/include/liberafx/Playback.h` has `libera_preview_time_step` (used only by Unity `NativePreview`), while **nothing in Core tracks clip ranges or end reasons**. Adding a small C++ / C-ABI `ClipTracker` (taking current time, clip `[start, end]`, playing flag, looping flag and returning `{start, finish, stop, reason, progress, previewStep}`) replaces all three state machines and enum copies.
+- **What Core has vs. what Core would say instead:** `Core/include/liberafx/Playback.h` has `libera_preview_clock_next` (the live preview of every engine), while **nothing in Core tracks clip ranges or end reasons**. Adding a small C++ / C-ABI `ClipTracker` (taking current time, clip `[start, end]`, playing flag, looping flag and returning `{start, finish, stop, reason, progress, previewStep}`) replaces all three state machines and enum copies.
 - **Lines away (Unreal / Unity / Godot):** **~65 / ~50 / ~125** (total **~240** net lines away; Core gains **~100–130** C++ lines).
 - **Danger:** Low. Sequencer (`MovieScene`), Timeline (`PlayableBehaviour`), and `AnimationPlayer` track hooks stay in `ENGINE`.
 - **Runs each frame:** **Yes**, every frame the sequence or preview evaluates.

@@ -96,9 +96,9 @@ float FLiberaEffectPlay::TimeSourceDelta(float deltaTime) const
 {
     // Off: the tick's delta (Global Time Dilation x the owner's Custom Time Dilation; the component ticks while paused
     // only with Tick Even When Paused). On: the world's real delta. A world that is no game has no other time than the one it
-    // is stepped with: the preview of a sequence shows the time it stands at.
+    // is stepped with: the preview of a sequence shows the time it stands at, and the live preview the editor's.
     const auto* world = GetWorld();
-    return Effect().bUseRealTime && world && world->IsGameWorld() ? static_cast<float>(world->DeltaRealTimeSeconds) : deltaTime;
+    return Effect().bUseRealTime && world && world->IsGameWorld() && !Effect().bFollowsEditor ? static_cast<float>(world->DeltaRealTimeSeconds) : deltaTime;
 }
 
 int32 ULiberaGameTagsLibrary::Apply(const UObject* WorldContextObject, const TArray<FString>& Tags, bool bMatchAll,

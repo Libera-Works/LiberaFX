@@ -2656,21 +2656,6 @@ namespace LiberaFx
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal unsafe partial struct NativePreviewClock
-    {
-        internal double lastEditorTime;
-        internal uint hasEditorTime, reserved;
-    }
-
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal unsafe partial struct NativePreviewStep
-    {
-        internal uint structSize, needsRestart;
-        internal double stepDelta;
-        internal uint stepCount, reserved;
-    }
-
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativePreviewInvitation
     {
         internal uint structSize;
@@ -3358,6 +3343,9 @@ namespace LiberaFx
         internal const int LIBERA_PREVIEW_ACCEPT = 0;
         internal const int LIBERA_PREVIEW_STALE = 1;
         internal const int LIBERA_PREVIEW_RESYNC = 2;
+        internal const int LIBERA_PREVIEW_CLOCK_DONE = 0;
+        internal const int LIBERA_PREVIEW_CLOCK_RESTART = 1;
+        internal const int LIBERA_PREVIEW_CLOCK_STEP = 2;
 
         // liberafx/Base.h
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
@@ -5001,7 +4989,15 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_preview_dispatch(NativePreviewFrame* frame, NativePreviewAdapter* adapter);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_preview_time_step(ref NativePreviewClock inOutClock, double targetTimeSeconds, double currentHostTimeSeconds, uint playing, ref NativePreviewStep outStep);
+        internal static extern NativeResult libera_preview_clock_create(out ulong outClock);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_preview_clock_release(ulong clock);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_preview_clock_set_time(ulong clock, double seconds);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_preview_clock_next(ulong clock, double effectTimeSeconds, uint steps, double milliseconds, out uint outOrder, out double outDelta);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_preview_clock_is_behind(ulong clock, double effectTimeSeconds, out uint outBehind);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_preview_parse_invitation(byte* json, ulong length, ref NativePreviewInvitation outInvitation, byte* message, ulong messageCapacity);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

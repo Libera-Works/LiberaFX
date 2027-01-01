@@ -143,14 +143,19 @@ int main(int argc, char** argv)
     require(libera_preview_dispatch(&controlFrame, &adapter) == LIBERA_UNSUPPORTED_BINARY);
 
     // The clock.
-    auto clock = LiberaPreviewClock{};
-    auto step = LiberaPreviewStep{};
-    step.structSize = sizeof(step);
-    require(libera_preview_time_step(&clock, 1.0, 0.0, 0, &step) == LIBERA_OK);
-    require(!step.needsRestart && step.stepCount == 60 && step.stepDelta > 0.0166 && step.stepDelta < 0.0167);
-    require(libera_preview_time_step(&clock, 0.5, 1.0, 0, &step) == LIBERA_OK && step.needsRestart &&
-        step.stepCount == 30);
-    require(libera_preview_time_step(&clock, 0.52, 0.5, 1, &step) == LIBERA_OK && step.stepCount == 0);
+    auto clock = LiberaPreviewClockHandle{};
+    auto order = uint32_t{}, behind = uint32_t{};
+    auto delta = 0.0;
+    require(libera_preview_clock_create(&clock) == LIBERA_OK && clock);
+    require(libera_preview_clock_set_time(clock, 0.01) == LIBERA_OK && libera_preview_clock_set_time(clock, 1.0) == LIBERA_OK);
+    require(libera_preview_clock_next(clock, 0.0, 0, 0.0, &order, &delta) == LIBERA_OK && order == LIBERA_PREVIEW_CLOCK_STEP && delta == 0.01);
+    require(libera_preview_clock_is_behind(clock, 0.01, &behind) == LIBERA_OK && behind == 1);
+    require(libera_preview_clock_set_time(clock, 0.0) == LIBERA_OK);
+    require(libera_preview_clock_next(clock, 0.01, 1, 0.0, &order, &delta) == LIBERA_OK && order == LIBERA_PREVIEW_CLOCK_RESTART);
+    require(libera_preview_clock_next(clock, 0.0, 1, 0.0, &order, &delta) == LIBERA_OK && order == LIBERA_PREVIEW_CLOCK_DONE);
+    require(libera_preview_clock_next(clock, 0.0, 0, 0.0, nullptr, &delta) == LIBERA_INVALID_ARGUMENT);
+    require(libera_preview_clock_release(clock) == LIBERA_OK && libera_preview_clock_release(clock) == LIBERA_INVALID_HANDLE);
+    require(libera_preview_clock_set_time(clock, 1.0) == LIBERA_INVALID_HANDLE);
 
     // Invitations.
     const auto hex = std::string(64, 'a');

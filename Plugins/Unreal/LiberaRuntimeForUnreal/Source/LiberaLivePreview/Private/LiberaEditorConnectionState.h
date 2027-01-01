@@ -22,10 +22,10 @@ struct FLiberaEditorConnectionState final : ILiberaEditorConnection
     bool testsWithoutSocket = false;
     uint64 testSocket = 0;
 
-    liberafx::host::PreviewClockState previewClock;
+    liberafx::host::PreviewClock previewClock; // the editor's times, and when the effect steps to them
     TWeakObjectPtr<ULiberaEffectComponent> target;
-    double pendingTime = 0;
-    bool pendingEvaluation = false;
+    bool stopped = false; // with an error, which the editor knows: its next time starts the effect again
+    double originalTimeScale = 1;
     FString diagnostic;
     FLiberaPreviewStatistics statistics;
     // #179 preview motion: one owner transform per instance (host space, in the owner's own frame). Instance 0 moves
@@ -46,6 +46,9 @@ struct FLiberaEditorConnectionState final : ILiberaEditorConnection
     bool HasPackage() const { return component.PreviewPackage != nullptr; }
     LIBERALIVEPREVIEW_API void Update();
     LIBERALIVEPREVIEW_API bool ShowStatus();
+    TArray<ULiberaEffectComponent*, TInlineAllocator<8>> Instances() const; // the target and its copies
+    ELiberaRuntimeResult Follow(); // steps them toward the editor's time
+    ELiberaRuntimeResult RestartAll();
 
     bool Connect(const FString& invitation) override;
     bool Find(const FString& testPipe) override;
@@ -62,8 +65,8 @@ struct FLiberaEditorConnectionState final : ILiberaEditorConnection
     // The callbacks of the library.
     LiberaResult Open(uint64 socket, const char* host, uint32 port, const char* path);
     void Close(uint64 socket);
-    LiberaResult AcceptPackage(TConstArrayView<uint8> bytes, bool playing, double rate, double time);
-    LiberaResult SetPlayback(bool playing, double rate, double time);
+    LiberaResult AcceptPackage(TConstArrayView<uint8> bytes, bool playing, double time);
+    LiberaResult SetPlayback(bool playing, double time);
     LiberaResult ApplyParameters(const char* json, uint64 length);
     LiberaResult SetInstances(const double* matrices, uint32 count);
     void Reset();

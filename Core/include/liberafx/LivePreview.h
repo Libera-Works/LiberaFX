@@ -137,7 +137,7 @@ typedef struct LiberaLivePreviewEngine {
        (NUL-terminated) to error; the connection stays, and the next package comes when the author changes something. */
     LiberaResult(LIBERA_INTEROP_CALL* acceptPackage)(void* user, const uint8_t* bytes, uint64_t byteCount, uint32_t playing,
         double playbackRate, double timeSeconds, char* error, uint64_t errorCapacity);
-    /* The editor's play state and time, for libera_preview_time_step. */
+    /* The editor's play state and time, for libera_preview_clock_set_time. */
     LiberaResult(LIBERA_INTEROP_CALL* setPlayback)(void* user, uint32_t playing, double playbackRate, double timeSeconds);
     /* For libera_spawnable_host_apply_parameter_delta of every instance. */
     LiberaResult(LIBERA_INTEROP_CALL* applyParameters)(void* user, const char* json, uint64_t length);

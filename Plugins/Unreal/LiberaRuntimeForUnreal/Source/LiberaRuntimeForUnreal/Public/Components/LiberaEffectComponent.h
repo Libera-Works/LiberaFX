@@ -292,8 +292,6 @@ public:
     double GetEffectTime() const;
     /** The seconds this play has been stepped by: without Time Scale, and not cut into the steps of a Fixed Step effect. */
     double GetSteppedSeconds() const;
-    /** #419: the editor's time that the effect shows: its own time without the Effect Warmup that ran before it. */
-    double GetPreviewTime() const;
 
     /** #352 the id of what plays now, as in its Signals and in On State Signal of Libera Globals; each Play has a new one.
         0: nothing plays. */
@@ -527,6 +525,7 @@ public:
     void ReadGroupLimits(TArray<FLiberaGroupLimit>& Groups) const; // #376
     FString GetPreviewReport() const; // #445, #352
     bool bKeepsPreviewReport = false; // set by the editor connection
+    bool bFollowsEditor = false; // set by the editor connection, which steps the effect to the editor's times: the engine's frames do not
     int32 PreviewQualityTier = -1; // #109, set by the editor connection: 0 Low to 4 Cinematic instead of the game's tier; -1: the game's
     TSharedPtr<FLiberaGpuDrawBoxLog, ESPMode::ThreadSafe> DrawBoxes; // #413, set by the editor connection
     /** #285: this effect's limits and costs (see FLiberaEffectPlay::GetStatistics), NotDrawn included. */

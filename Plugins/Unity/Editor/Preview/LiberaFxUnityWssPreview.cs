@@ -2,6 +2,7 @@
 using System;
 using System.Buffers.Binary;
 using System.Diagnostics;
+using System.Linq;
 using System.Text;
 using UnityEditor;
 using LiberaFx.Unity.Editor;
@@ -12,8 +13,6 @@ namespace LiberaFx.Unity
     /// <summary>The effect that a live preview shows, in the Scene view. LiberaFxLivePreview says what to do.</summary>
     internal sealed class LiberaFxUnityWssPreview : IDisposable, ILiberaFxPreviewEffect
     {
-        private const int MaxCatchupStepsPerFrame = 60;
-        private const double MaxCatchupMilliseconds = 8.0;
         // #239 the preview plays in the Scene view: its GameObjects live in the edited scene under one root, hidden and
         // never saved (HideAndDontSave), and every Scene view camera draws them like any other object of the scene.
         private GameObject root;
@@ -27,12 +26,11 @@ namespace LiberaFx.Unity
         private readonly System.Collections.Generic.List<LiberaFxEffect> copies =
             new System.Collections.Generic.List<LiberaFxEffect>();
         private Matrix4x4[] instanceMatrices = { Matrix4x4.identity };
-        private NativePreviewClock clock; // the editor's time went back: start again
+        private NativePreviewClock clock; // of the package on show
         // #179 the instances step together in one effect world, so they write and read World Fields together.
         private readonly LiberaFxPreviewWorld world = new LiberaFxPreviewWorld();
         private readonly System.Collections.Generic.List<LiberaFxEffect> stepping =
             new System.Collections.Generic.List<LiberaFxEffect>();
-        private double targetTime;
         // #109/#145: the editor's tier preview, -1 = the project's mapping. Only this preview's effect uses it, and the
         // editor sends it before a program, so the first spawns already run at it.
         private int qualityTier = -1;
@@ -47,7 +45,7 @@ namespace LiberaFx.Unity
         public string Error { get; private set; }
         private LiberaGpuDrawBoxes drawBoxes; // #413: of this program, over all its replays
         private string failedStart; // #445: the report of an effect that stopped in its first step
-        internal bool IsSeeking => effect && effect.State != LiberaFxEffectState.Finished && effect.SteppedSeconds + 1e-6 < targetTime;
+        internal bool IsSeeking => effect && effect.State != LiberaFxEffectState.Finished && clock.IsBehind(effect.SteppedSeconds);
         internal int QualityTier => qualityTier;
 
         internal Transform Root => root ? root.transform : null;
@@ -146,25 +144,18 @@ namespace LiberaFx.Unity
                 package.SetPackageBytes(payload.AsSpan(8 + size).ToArray());
                 drawBoxes = new LiberaGpuDrawBoxes();
                 Restart();
-                clock = default;
-                NativePreview.TimeStep(ref clock, timeSeconds, effect.SteppedSeconds, playing);
-                targetTime = timeSeconds;
+                clock = new NativePreviewClock();
+                clock.SetTime(timeSeconds);
                 StepTowardTarget();
             }, "Unity preview could not apply the package: ");
             stoppedNow = false; // the library sends the report of a refused package by itself
             return plays;
         }
 
-        /// <summary>The editor's time. When it went back, the effect starts again and follows from the beginning.</summary>
+        /// <summary>The editor's time; Tick, which follows the messages of a frame, steps to it.</summary>
         public void SetPlayback(bool playing, double timeSeconds)
         {
-            if (!effect) return;
-            Try(() =>
-            {
-                if (NativePreview.TimeStep(ref clock, timeSeconds, effect.SteppedSeconds, playing).needsRestart != 0) Restart();
-                targetTime = timeSeconds;
-                StepTowardTarget();
-            });
+            if (effect) Try(() => clock.SetTime(timeSeconds));
         }
 
         public NativeResult ApplyParameters(byte[] json)
@@ -186,11 +177,7 @@ namespace LiberaFx.Unity
             var recreate = matrices.Length != instanceMatrices.Length;
             instanceMatrices = matrices;
             if (!recreate || !effect) PlaceInstances();
-            else Try(() =>
-            {
-                Restart();
-                StepTowardTarget();
-            });
+            else Try(Restart);
         }
 
         // #146/#185 the editor's LOD preview.
@@ -222,24 +209,34 @@ namespace LiberaFx.Unity
             LiberaFxLodViews.DistanceOverride = -1;
         }
 
-        // Every instance takes the same steps toward the preview time, each step one frame of the preview's world.
+        // Every instance takes the same steps, each step one frame of the preview's world.
         internal void StepTowardTarget()
         {
             if (!effect) return;
-            stepping.Clear();
-            stepping.AddRange(Instances());
             var stopwatch = Stopwatch.StartNew();
-            for (var steps = 0; steps < MaxCatchupStepsPerFrame; ++steps)
+            for (var steps = 0;;)
             {
-                if (steps > 0 && stopwatch.Elapsed.TotalMilliseconds >= MaxCatchupMilliseconds) break;
-                if (!world.Step(stepping, targetTime, 1.0 / 60, out var result)) break;
+                var order = clock.Next(SteppedSeconds, steps, stopwatch.Elapsed.TotalMilliseconds, out var delta);
+                if (order == LiberaNative.LIBERA_PREVIEW_CLOCK_RESTART)
+                {
+                    Restart();
+                    continue;
+                }
+                if (order == LiberaNative.LIBERA_PREVIEW_CLOCK_DONE) break;
+                stepping.Clear();
+                stepping.AddRange(Instances());
+                if (!world.Step(stepping, SteppedSeconds + delta, delta, out var result)) break; // all have finished
                 if (result != NativeResult.Ok)
                 {
                     var failed = stepping.Find(instance => instance && !string.IsNullOrEmpty(instance.LastError));
                     throw new InvalidOperationException("Could not advance Unity preview: " + (failed ? failed.LastError : result.ToString()));
                 }
+                ++steps;
             }
         }
+
+        // The instances start together; one that has finished stands still.
+        private double SteppedSeconds => Instances().Max(instance => instance.SteppedSeconds);
 
         private void Restart()
         {
@@ -331,7 +328,8 @@ namespace LiberaFx.Unity
             }
             package = null;
             bindings = null;
-            targetTime = 0;
+            clock?.Dispose();
+            clock = null;
         }
 
         public void Dispose()

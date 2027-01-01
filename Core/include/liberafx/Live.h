@@ -241,20 +241,24 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaPreviewAdapter {
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_preview_dispatch(const LiberaPreviewFrame* frame,
     const LiberaPreviewAdapter* adapter);
 
-/* The preview clock: how to step a host toward the editor's time. Zero-initialize once per preview. */
-typedef struct LIBERA_INTEROP_ALIGN(8) LiberaPreviewClock {
-    double lastEditorTime;
-    uint32_t hasEditorTime, reserved;
-} LiberaPreviewClock;
-typedef struct LIBERA_INTEROP_ALIGN(8) LiberaPreviewStep {
-    uint32_t structSize;
-    uint32_t needsRestart; /* the editor went back in time: restart the host, then step */
-    double stepDelta;
-    uint32_t stepCount;    /* steps of stepDelta to take now (at most 120) */
-    uint32_t reserved;
-} LiberaPreviewStep;
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_preview_time_step(LiberaPreviewClock* inOutClock,
-    double targetTimeSeconds, double currentHostTimeSeconds, uint32_t playing, LiberaPreviewStep* outStep);
+/* The preview clock: a previewed effect follows the editor's times and nothing else. Each time that the editor sends ends a step of
+   its own. Times are seconds since the start of the effect; the effect's is what it has stepped, also while a Fixed Step fills up. */
+typedef uint64_t LiberaPreviewClockHandle;
+enum {
+    LIBERA_PREVIEW_CLOCK_DONE = 0,    /* nothing more in this engine frame */
+    LIBERA_PREVIEW_CLOCK_RESTART = 1, /* the editor went back: start the effect again, then ask again with time 0 */
+    LIBERA_PREVIEW_CLOCK_STEP = 2     /* advance by *outDelta, then ask again */
+};
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_preview_clock_create(LiberaPreviewClockHandle* outClock);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_preview_clock_release(LiberaPreviewClockHandle clock);
+/* The editor's time now. An earlier one than the last wins at once over what has not been played. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_preview_clock_set_time(LiberaPreviewClockHandle clock, double seconds);
+/* steps, milliseconds: what this engine frame has done and spent so far. A long way is spread over several engine frames. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_preview_clock_next(LiberaPreviewClockHandle clock,
+    double effectTimeSeconds, uint32_t steps, double milliseconds, uint32_t* outOrder, double* outDelta);
+/* *outBehind: 1 while the effect has not reached the editor's time. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_preview_clock_is_behind(LiberaPreviewClockHandle clock,
+    double effectTimeSeconds, uint32_t* outBehind);
 
 /* A connection invitation copied from the tool's Connections panel. */
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaPreviewInvitation {

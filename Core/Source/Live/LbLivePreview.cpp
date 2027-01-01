@@ -1,6 +1,7 @@
 #include "liberafx/engine/Live/LbLivePreview.h"
 #include "liberafx/engine/Live/LbPackagePreviewContract.h"
 
+#include <algorithm>
 #include <charconv>
 #include <cmath>
 #include <cstring>
@@ -696,24 +697,37 @@ auto dispatchPackagePreviewFrame(const livepreview::FrameView& frame, IPackagePr
     }
 }
 
-void computePreviewTimeStep(PreviewClockState& clock,
-    double targetTimeSeconds, double currentHostTimeSeconds, bool playing,
-    bool& outNeedsRestart, double& outStepDelta, int& outStepCount) noexcept
+void PreviewClock::setTime(double seconds) noexcept
 {
-    outNeedsRestart = false;
-    outStepDelta = 1.0 / 60.0;
-    outStepCount = 0;
-    const double clampedTarget = targetTimeSeconds > 0.0 && std::isfinite(targetTimeSeconds) ? targetTimeSeconds : 0.0;
-    if (clock.hasEditorTime && clampedTarget + 1e-4 < clock.lastEditorTime) {
-        outNeedsRestart = true;
+    const auto time = std::isfinite(seconds) && seconds > 0.0 ? seconds : 0.0;
+    if (time + kLbSameTime < newest_) {
+        back_ = wentBack_ ? std::min(back_, time) : time;
+        wentBack_ = true;
+        count_ = 0;
+    } else if (time <= newest_ + kLbSameTime) {
+        return;
     }
-    clock.lastEditorTime = clampedTarget;
-    clock.hasEditorTime = true;
-    const double effectiveCurrent = outNeedsRestart ? 0.0 : currentHostTimeSeconds;
-    const double remaining = clampedTarget - effectiveCurrent;
-    if (remaining > 1e-5 && (!playing || remaining > 0.1)) {
-        const int steps = static_cast<int>(std::ceil(remaining / outStepDelta));
-        outStepCount = steps > 120 ? 120 : steps;
+    if (count_ == times_.size()) {
+        first_ = (first_ + 1) % times_.size();
+        --count_;
     }
+    times_[(first_ + count_++) % times_.size()] = time;
+    newest_ = time;
+}
+
+auto PreviewClock::next(double effectTime, std::uint32_t steps, double milliseconds, double& delta) noexcept -> Order
+{
+    delta = 0.0;
+    const auto restart = effectTime > (wentBack_ ? std::min(back_, newest_) : newest_) + kLbSameTime;
+    wentBack_ = false;
+    if (restart) return Order::Restart;
+    while (count_ != 0 && times_[first_] <= effectTime + kLbSameTime) {
+        first_ = (first_ + 1) % times_.size();
+        --count_;
+    }
+    if (!isBehind(effectTime) || steps >= kLbStepsPerFrame || (steps != 0 && milliseconds >= kLbMillisecondsPerFrame)) return Order::Done;
+    const auto goal = count_ != 0 ? times_[first_] : newest_;
+    delta = std::min(kLbLongestStep, goal - effectTime);
+    return Order::Step;
 }
 }

@@ -16,12 +16,20 @@ namespace interop_preview_detail {
 using liberafx::livepreview::FrameView;
 using liberafx::livepreview::Kind;
 using liberafx::livepreview::SequenceCursor;
+using liberafx::host::PreviewClock;
 using liberafx::livepreview::SequenceResult;
 
 // Cursors are small and owner-agnostic: their own lock, not the registry's.
 std::mutex cursorMutex;
 std::map<LiberaPreviewCursorHandle, SequenceCursor> cursors;
 LiberaPreviewCursorHandle nextCursor = 1;
+// Clocks are small in the same way.
+std::mutex clockMutex;
+std::map<LiberaPreviewClockHandle, PreviewClock> clocks;
+LiberaPreviewClockHandle nextClock = 1;
+static_assert(static_cast<int>(PreviewClock::Order::Done) == LIBERA_PREVIEW_CLOCK_DONE &&
+    static_cast<int>(PreviewClock::Order::Restart) == LIBERA_PREVIEW_CLOCK_RESTART &&
+    static_cast<int>(PreviewClock::Order::Step) == LIBERA_PREVIEW_CLOCK_STEP);
 
 auto toView(const LiberaPreviewFrame* frame, FrameView& out) -> bool
 {
@@ -46,6 +54,16 @@ auto withCursor(LiberaPreviewCursorHandle handle, Function function) -> LiberaRe
     const auto found = cursors.find(handle);
     if (found == cursors.end()) return LIBERA_INVALID_HANDLE;
     return function(found->second);
+}
+
+template<typename Function>
+auto withClock(LiberaPreviewClockHandle handle, Function function) -> LiberaResult
+{
+    auto lock = std::lock_guard<std::mutex>(clockMutex);
+    const auto found = clocks.find(handle);
+    if (found == clocks.end()) return LIBERA_INVALID_HANDLE;
+    function(found->second);
+    return LIBERA_OK;
 }
 
 class CallbackAdapter final : public liberafx::host::IPackagePreviewAdapter {
@@ -200,26 +218,45 @@ LiberaResult LIBERA_INTEROP_CALL libera_preview_dispatch(const LiberaPreviewFram
     }
 }
 
-LiberaResult LIBERA_INTEROP_CALL libera_preview_time_step(LiberaPreviewClock* clock, double targetTimeSeconds,
-    double currentHostTimeSeconds, uint32_t playing, LiberaPreviewStep* outStep)
+LiberaResult LIBERA_INTEROP_CALL libera_preview_clock_create(LiberaPreviewClockHandle* outClock)
 {
-    if (!clock || !outStep || outStep->structSize < sizeof(LiberaPreviewStep) || clock->reserved)
-        return LIBERA_INVALID_ARGUMENT;
-    auto state = liberafx::host::PreviewClockState{clock->lastEditorTime, clock->hasEditorTime != 0};
-    auto restart = false;
-    auto delta = 0.0;
-    auto count = 0;
-    liberafx::host::computePreviewTimeStep(state, targetTimeSeconds, currentHostTimeSeconds, playing != 0, restart,
-        delta, count);
-    clock->lastEditorTime = state.lastEditorTime;
-    clock->hasEditorTime = state.hasEditorTime ? 1u : 0u;
-    auto full = LiberaPreviewStep{};
-    full.structSize = sizeof(full);
-    full.needsRestart = restart ? 1u : 0u;
-    full.stepDelta = delta;
-    full.stepCount = static_cast<uint32_t>(count);
-    *outStep = full;
-    return LIBERA_OK;
+    if (!outClock) return LIBERA_INVALID_ARGUMENT;
+    *outClock = 0;
+    try {
+        auto lock = std::lock_guard<std::mutex>(clockMutex);
+        clocks.emplace(nextClock, PreviewClock{});
+        *outClock = nextClock++;
+        return LIBERA_OK;
+    } catch (const std::bad_alloc&) {
+        return LIBERA_OUT_OF_MEMORY;
+    }
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_preview_clock_release(LiberaPreviewClockHandle clock)
+{
+    auto lock = std::lock_guard<std::mutex>(clockMutex);
+    return clocks.erase(clock) ? LIBERA_OK : LIBERA_INVALID_HANDLE;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_preview_clock_set_time(LiberaPreviewClockHandle clock, double seconds)
+{
+    return withClock(clock, [&](PreviewClock& value) { value.setTime(seconds); });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_preview_clock_next(LiberaPreviewClockHandle clock, double effectTimeSeconds,
+    uint32_t steps, double milliseconds, uint32_t* outOrder, double* outDelta)
+{
+    if (!outOrder || !outDelta) return LIBERA_INVALID_ARGUMENT;
+    return withClock(clock, [&](PreviewClock& value) {
+        *outOrder = static_cast<uint32_t>(value.next(effectTimeSeconds, steps, milliseconds, *outDelta));
+    });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_preview_clock_is_behind(LiberaPreviewClockHandle clock, double effectTimeSeconds,
+    uint32_t* outBehind)
+{
+    if (!outBehind) return LIBERA_INVALID_ARGUMENT;
+    return withClock(clock, [&](PreviewClock& value) { *outBehind = value.isBehind(effectTimeSeconds) ? 1u : 0u; });
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_preview_parse_invitation(const char* json, uint64_t length,

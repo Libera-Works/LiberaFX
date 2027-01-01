@@ -6059,7 +6059,7 @@
           "without": {"godot": "the preview window of each engine"}
         },
         "preview_restarts": {
-          "unreal": ["Libera.Runtime.EditorConnection.PreviewWarmup", "Libera.Runtime.EditorConnection.PreviewAfterFailure", "Libera.Editor.Preview.ProfileRestart"],
+          "unreal": ["Libera.Runtime.EditorConnection.PreviewClock", "Libera.Runtime.EditorConnection.PreviewWarmup", "Libera.Runtime.EditorConnection.PreviewAfterFailure", "Libera.Editor.Preview.ProfileRestart"],
           "byHand": "a process of its own, or a debugger, a window or a game at the other end",
           "open": {"godot": "the preview after a Warmup and after a failure", "unity": "the preview after a Warmup and after a failure"}
         }
@@ -6068,7 +6068,7 @@
       "smokeQuestions": ["preview_copies", "preview_connection"],
       "smoke": {
         "dotnet": ["--preview-protocol"],
-        "ctest": ["liberafx_live_preview_tests"]
+        "ctest": ["liberafx_live_preview_tests", "liberafx_preview_clock_tests"]
       }
     },
     {

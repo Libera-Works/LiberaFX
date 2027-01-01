@@ -190,6 +190,75 @@ bool FLiberaPreviewMotionInstancesTest::RunTest(const FString&)
     connection->DisconnectFromEditor();
     return true;
 }
+
+// #647 the preview shows the editor's moment: the frames of the engine do not move it on, two states that come in one frame of the engine
+// are two steps, and a pause stays where the editor paused.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaPreviewClockTest, "Libera.Runtime.EditorConnection.PreviewClock",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaPreviewClockTest::RunTest(const FString&)
+{
+    using namespace LiberaPreviewMotionTest;
+    auto directory = FString{};
+    auto package = TArray<uint8>{};
+    if (!TestTrue(TEXT("AuthoredQuality.lfxp in -LiberaQualityFixture="), FParse::Value(FCommandLine::Get(), TEXT("LiberaQualityFixture="), directory) &&
+            FFileHelper::LoadFileToArray(package, *FPaths::Combine(directory, TEXT("AuthoredQuality.lfxp")))))
+        return false;
+    auto* world = UWorld::CreateWorld(EWorldType::EditorPreview, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num);
+    if (!TestNotNull(TEXT("Isolated preview world"), world)) return false;
+    GEngine->CreateNewWorldContext(EWorldType::EditorPreview).SetCurrentWorld(world);
+    ON_SCOPE_EXIT
+    {
+        LiberaTestWorld::Destroy(world);
+        GEngine->DestroyWorldContext(world);
+    };
+    auto* actor = world->SpawnActor<AActor>();
+    auto* effect = NewObject<ULiberaEffectComponent>(actor);
+    actor->SetRootComponent(effect);
+    effect->bAutoPlay = false;
+    effect->RegisterComponent();
+    auto* connection = NewObject<ULiberaEditorConnectionComponent>(actor);
+    connection->Target = effect;
+    actor->AddInstanceComponent(connection);
+    connection->RegisterComponent();
+    if (!TestTrue(TEXT("Socket-less preview starts"), FLiberaPreviewWithoutSocket::Begin(*connection))) return false;
+    const auto engineFrames = [&](int32 count)
+    {
+        for (auto frame = 0; frame < count; ++frame)
+        {
+            effect->TickComponent(1.f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
+            FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.f / 60);
+            connection->TickComponent(1.f / 60, LEVELTICK_All, nullptr);
+        }
+    };
+    const auto stands = [&](double time, const TCHAR* what)
+    {
+        TestTrue(FString::Printf(TEXT("%s: the preview shows %.5f s, the editor %.5f s"), what, effect->GetEffectTime(), time),
+            FMath::IsNearlyEqual(effect->GetEffectTime(), time, 1e-6));
+    };
+    const auto feed = [&](uint16 kind, uint64 sequence, double time, uint32 flags, TConstArrayView<uint8> payload)
+    {
+        return FLiberaPreviewWithoutSocket::Receive(*connection, Frame(kind, sequence, kind == 1 ? 0 : sequence - 1, time, flags, payload));
+    };
+    if (!TestTrue(TEXT("The package plays"), feed(1, 1, 0, 1, package) && feed(2, 2, 1.0, 1, {}))) return false;
+    engineFrames(100);
+    stands(1.0, TEXT("100 frames of the engine after one state"));
+    TestTrue(TEXT("Two states in one frame"), feed(2, 3, 1.01, 1, {}) && feed(2, 4, 1.015, 1, {}));
+    engineFrames(1);
+    stands(1.015, TEXT("Two states"));
+    if (const auto* host = effect->GetPlay()->GetNativeHostForFields(); TestNotNull(TEXT("The effect's host"), host))
+        TestTrue(FString::Printf(TEXT("The last step is from state to state, 0.005 s: %.6f"), host->timeSnapshot().realDelta),
+            FMath::IsNearlyEqual(host->timeSnapshot().realDelta, 0.005, 1e-6));
+    TestTrue(TEXT("The pause"), feed(2, 5, 1.015, 0, {}));
+    engineFrames(5);
+    stands(1.015, TEXT("Paused"));
+    TestTrue(TEXT("Back"), feed(2, 6, 0.5, 0, {}));
+    engineFrames(100);
+    stands(0.5, TEXT("Dragged back while paused"));
+    connection->DisconnectFromEditor();
+    return true;
+}
+
 // #179 the copies are real instances: they write and read World Fields together, like game instances. The editor's
 // preview scene is not a game world, so the test plays in an editor preview world as the preview session does.
 // preview-wind.lfxp (--world-field-fixtures) publishes an always-on box of wind (+y at 3, half size 10 m) tagged

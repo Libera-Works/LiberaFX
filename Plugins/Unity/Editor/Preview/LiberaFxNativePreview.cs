@@ -1,16 +1,38 @@
 using System;
-using System.Runtime.InteropServices;
 
 namespace LiberaFx.Unity.Editor
 {
-    internal static unsafe class NativePreview
+    /// <summary>When the previewed effect steps: Core's clock, which follows the editor's times and nothing else.</summary>
+    internal sealed class NativePreviewClock : IDisposable
     {
-        internal static NativePreviewStep TimeStep(ref NativePreviewClock clock, double target, double current, bool playing)
+        private ulong handle;
+
+        internal NativePreviewClock() => Check(LiberaNative.libera_preview_clock_create(out handle));
+
+        internal void SetTime(double seconds) => Check(LiberaNative.libera_preview_clock_set_time(handle, seconds));
+
+        /// <summary>LIBERA_PREVIEW_CLOCK_STEP by delta, _RESTART (then ask again with time 0) or _DONE for this frame of the editor.</summary>
+        internal uint Next(double effectTime, int steps, double milliseconds, out double delta)
         {
-            var step = new NativePreviewStep { structSize = (uint)sizeof(NativePreviewStep) };
-            var result = LiberaNative.libera_preview_time_step(ref clock, target, current, playing ? 1u : 0u, ref step);
+            Check(LiberaNative.libera_preview_clock_next(handle, effectTime, (uint)steps, milliseconds, out var order, out delta));
+            return order;
+        }
+
+        internal bool IsBehind(double effectTime)
+        {
+            Check(LiberaNative.libera_preview_clock_is_behind(handle, effectTime, out var behind));
+            return behind != 0;
+        }
+
+        public void Dispose()
+        {
+            if (handle != 0) LiberaNative.libera_preview_clock_release(handle);
+            handle = 0;
+        }
+
+        private static void Check(NativeResult result)
+        {
             if (result != NativeResult.Ok) throw new InvalidOperationException("The preview clock failed: " + result);
-            return step;
         }
     }
 }

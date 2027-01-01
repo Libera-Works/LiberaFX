@@ -8,6 +8,7 @@
 #include <godot_cpp/variant/string.hpp>
 
 #include "liberafx/LivePreview.h"
+#include "liberafx/engine/Live/LbPackagePreviewContract.h"
 
 #include <deque>
 #include <string>
@@ -61,6 +62,23 @@ private:
     LiberaLivePreviewHandle preview_ = nullptr;
     uint64_t host_ = 0; // an object id: the host owns this object
     Statistics statistics_;
+};
+
+/// When the previewed effect steps (Core's PreviewClock), for liberafx_package_preview.gd.
+class LiberaPreviewClock final : public godot::RefCounted {
+    GDCLASS(LiberaPreviewClock, godot::RefCounted)
+
+public:
+    void set_time(double seconds) { clock_.setTime(seconds); }
+    // The seconds to step by; 0: done for this frame of the engine; below 0: start the effect again, then ask again with time 0.
+    double next(double effect_time, int64_t steps, double milliseconds);
+    bool is_behind(double effect_time) const { return clock_.isBehind(effect_time); }
+
+protected:
+    static void _bind_methods();
+
+private:
+    host::PreviewClock clock_;
 };
 
 } // namespace liberafx::godot_adapter

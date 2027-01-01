@@ -3,23 +3,15 @@ extends RefCounted
 ## liberafx_live_preview.gd, checked and in order by Core's live preview library.
 
 const ResourceAdapter := preload("liberafx_resource_adapter.gd")
-const STEP := 1.0 / 60.0
-const STEPS_PER_FRAME := 60
-const MAX_CATCHUP_MS := 8.0
 const IDENTITY := [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]
 
 var _player: Node
 var _generation: int = -1
 var _has_program := false
 var _package := PackedByteArray()
-var _time := 0.0
-var _target := 0.0
-# #250: the times of the preview states not yet reached, oldest first. Each state ends its own advance, so two states
-# that arrive in one engine frame (Game FPS above the editor's rate) play as two frames, not one merged advance.
-var _frame_targets: Array[float] = []
-const MAX_FRAME_TARGETS := 64
+var _time := 0.0 # what the effect has stepped since its start
+var _clock := _new_clock()
 var _finished := false
-var _seeking := false
 # #109 editor tier preview: the editor's tier (-1: none) and the player's own quality_tier_override before the preview set it.
 var _quality_tier := -1
 var _saved_quality: Variant = null
@@ -35,7 +27,11 @@ var error := ""
 
 
 func is_seeking() -> bool:
-	return _seeking
+	return _has_program and not _finished and _clock.call("is_behind", _time)
+
+
+func _new_clock() -> RefCounted:
+	return ClassDB.instantiate(&"LiberaPreviewClock")
 
 
 func initialize(player: Node) -> void:
@@ -63,10 +59,8 @@ func close() -> void:
 	_generation = -1
 	_has_program = false
 	_time = 0.0
-	_target = 0.0
-	_frame_targets.clear()
+	_clock = _new_clock()
 	_finished = false
-	_seeking = false
 
 
 ## The package on show (empty before the first one).
@@ -205,7 +199,7 @@ func _apply_quality() -> void:
 func accept_package(package: PackedByteArray, time: float) -> String:
 	error = _play(package)
 	if error.is_empty():
-		_set_target(time)
+		_clock.call("set_time", time)
 	return error
 
 
@@ -232,7 +226,7 @@ func _play(package: PackedByteArray) -> String:
 	_player.set_process_internal(false)
 	_package = package
 	_time = 0.0
-	_frame_targets.clear()
+	_clock = _new_clock()
 	_finished = false
 	result = _build_copies(resources)
 	if result != 0:
@@ -243,7 +237,7 @@ func _play(package: PackedByteArray) -> String:
 
 func set_time(time: float) -> void:
 	error = ""
-	_set_target(time)
+	_clock.call("set_time", time)
 
 
 ## False when the whole package has to come instead.
@@ -306,7 +300,7 @@ func send_signals(nodes: PackedStringArray, time: float) -> String:
 	if advanced != 0:
 		return "Godot failed to evaluate an Editor Send signal (result %d)." % advanced
 	if time >= 0.0:
-		_set_target(time)
+		_clock.call("set_time", time)
 	error = ""
 	return ""
 
@@ -321,63 +315,53 @@ func reset() -> void:
 	_generation = -1
 	_has_program = false
 	_time = 0.0
-	_target = 0.0
-	_frame_targets.clear()
+	_clock = _new_clock()
 	_finished = false
-	_seeking = false
 
 
+# Core's clock says when (LiberaPreviewClock): each time that the editor sent ends a step of its own, and a long way is spread over several
+# frames of the engine.
 func tick() -> int:
 	if not _has_program:
 		return 0
 	if not _owns_player():
 		error = "Preview player was replaced externally."
 		return ERR_BUSY
-	if _target + 0.000000001 < _time:
-		var result: int = _player.call("_play_package", _package)
-		if result != 0:
-			_follow_end()
-			error = "Could not restart preview package (result %d)." % result
-			return result
-		_generation = int(_player.call("get_playback_generation"))
-		_player.set_process_internal(false)
-		_time = 0.0
-		_finished = false
-		result = _build_copies(ResourceAdapter.resolve_package_resources(_package))
-		if result != 0:
-			error = "Could not restart the preview instances (result %d)." % result
-			return result
 	var start_usec := Time.get_ticks_usec()
-	for step_index in range(STEPS_PER_FRAME):
-		# #250: the next preview state not yet reached ends this advance (steps of at most STEP up to it).
-		while not _frame_targets.is_empty() and _frame_targets[0] <= _time + 0.000000001:
-			_frame_targets.pop_front()
-		var goal := _target if _frame_targets.is_empty() else minf(_frame_targets[0], _target)
-		if _finished or _time + 0.000000001 >= goal:
+	var steps := 0
+	while true:
+		var delta: float = _clock.call("next", _time, steps, (Time.get_ticks_usec() - start_usec) / 1000.0)
+		if delta < 0.0:
+			var restarted := _start_again()
+			if restarted != 0:
+				return restarted
+			continue
+		if delta == 0.0 or _finished:
 			break
-		if step_index > 0 and (Time.get_ticks_usec() - start_usec) >= MAX_CATCHUP_MS * 1000.0:
-			break
-		var delta: float = minf(STEP, goal - _time)
 		var step_result := _advance(delta)
 		if step_result != 0:
-			_seeking = false
 			error = "Package evaluation failed (result %d): %s" % [step_result, str(_player.call("get_gpu_error"))]
 			return step_result
 		_time += delta
-	_seeking = not _finished and (_time + 0.000000001 < _target)
+		steps += 1
 	return 0
 
 
-# The time the preview plays to. A later time is queued as its own frame (#250); an earlier one (a seek back) drops
-# the queue, and tick() restarts the package.
-func _set_target(time: float) -> void:
-	if time + 0.000000001 < _target:
-		_frame_targets.clear()
-	elif time > _target + 0.000000001:
-		if _frame_targets.size() >= MAX_FRAME_TARGETS:
-			_frame_targets.pop_front()
-		_frame_targets.append(time)
-	_target = time
+# The editor went back in time.
+func _start_again() -> int:
+	var result: int = _player.call("_play_package", _package)
+	if result != 0:
+		_follow_end()
+		error = "Could not restart preview package (result %d)." % result
+		return result
+	_generation = int(_player.call("get_playback_generation"))
+	_player.set_process_internal(false)
+	_time = 0.0
+	_finished = false
+	result = _build_copies(ResourceAdapter.resolve_package_resources(_package))
+	if result != 0:
+		error = "Could not restart the preview instances (result %d)." % result
+	return result
 
 
 # One preview step: the reserved player and every playing copy advance together in one frame of the tree's shared

@@ -325,6 +325,26 @@ void LiberaPreviewConnection::_bind_methods()
     ClassDB::bind_method(D_METHOD("socket_closed", "socket"), &Self::socket_closed);
 }
 
-void registerPreviewConnection() { godot::ClassDB::register_class<LiberaPreviewConnection>(); }
+double LiberaPreviewClock::next(double effect_time, int64_t steps, double milliseconds)
+{
+    auto delta = 0.0;
+    const auto order = clock_.next(effect_time, static_cast<uint32_t>(std::clamp<int64_t>(steps, 0, UINT32_MAX)), milliseconds, delta);
+    return order == host::PreviewClock::Order::Restart ? -1.0 : delta;
+}
+
+void LiberaPreviewClock::_bind_methods()
+{
+    using godot::ClassDB;
+    using godot::D_METHOD;
+    ClassDB::bind_method(D_METHOD("set_time", "seconds"), &LiberaPreviewClock::set_time);
+    ClassDB::bind_method(D_METHOD("next", "effect_time", "steps", "milliseconds"), &LiberaPreviewClock::next);
+    ClassDB::bind_method(D_METHOD("is_behind", "effect_time"), &LiberaPreviewClock::is_behind);
+}
+
+void registerPreviewConnection()
+{
+    godot::ClassDB::register_class<LiberaPreviewConnection>();
+    godot::ClassDB::register_class<LiberaPreviewClock>();
+}
 
 } // namespace liberafx::godot_adapter

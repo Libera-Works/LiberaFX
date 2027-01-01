@@ -105,6 +105,12 @@ func run() -> void:
 	if not check(is_equal_approx(player.get_effect_time(), 0.3 + 2.0 / 120.0) and advances == 2,
 			"Each preview state is its own advance: %d to %f s" % [advances, player.get_effect_time()]):
 		return
+	# #647: without another state the preview stands at the editor's moment, whatever the engine's frames do.
+	for index in 5:
+		await process_frame
+		link.feed([])
+	if not check(is_equal_approx(player.get_effect_time(), 0.3 + 2.0 / 120.0), "The preview ran on: %f s" % player.get_effect_time()):
+		return
 	if not check(link.feed([Link.control({"type": "preview_motion", "matrices": moved})]) and preview.get_copies().is_empty(),
 			"One matrix removes the copies"):
 		return
