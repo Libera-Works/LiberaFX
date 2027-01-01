@@ -66,6 +66,7 @@ struct FLiberaCameraViewSample
     FTransform Transform = FTransform::Identity;
     bool bValid = false, bOrthographic = false, bCut = false;
     double Fov = 0, OrthoHeight = 0, Aspect = 0, Near = 0;
+    uint64 Camera = 0; // which one it is: Core makes a cut of another one (#647); 0: not known
 };
 
 inline FLiberaCameraViewSample SampleLiberaCameraComponent(const UCameraComponent* Camera)
@@ -74,6 +75,7 @@ inline FLiberaCameraViewSample SampleLiberaCameraComponent(const UCameraComponen
     if (!IsValid(Camera)) return Sample;
     Sample.Transform = FTransform(Camera->GetComponentQuat(), Camera->GetComponentLocation());
     Sample.bValid = true;
+    Sample.Camera = Camera->GetUniqueID();
     Sample.bOrthographic = Camera->ProjectionMode == ECameraProjectionMode::Orthographic;
     // Unreal's field of view is horizontal; the Projection is vertical (#124).
     Sample.Fov = LiberaHostProjection(false, Camera->FieldOfView, 0, Camera->AspectRatio, 0).Y;
@@ -116,6 +118,9 @@ inline FLiberaCameraViewSample SampleLiberaGameView(const FLiberaEffectPlay& eff
     Sample.OrthoHeight = pov.AspectRatio > 0 ? pov.OrthoWidth / pov.AspectRatio : pov.OrthoWidth;
     Sample.Near = Sample.bOrthographic ? pov.OrthoNearClipPlane : GNearClippingPlane;
     Sample.bCut = manager->bGameCameraCutThisFrame;
+    // The engine reports no cut for a view target that is set at once. One that is blended to is none.
+    const auto* target = manager->PendingViewTarget.Target ? nullptr : manager->ViewTarget.Target.Get();
+    Sample.Camera = target ? target->GetUniqueID() : 0;
     return Sample;
 }
 
@@ -136,6 +141,7 @@ inline auto ToCoreCameraSample(const FLiberaCameraViewSample& sample) -> liberaf
     if (!sample.bValid) return out;
     out.valid = true;
     out.engineCut = sample.bCut;
+    out.camera = sample.Camera;
     out.transform = LiberaMatrixLanes(sample.Transform.ToMatrixNoScale());
     out.projection = {sample.bOrthographic ? 1.0 : 0.0, sample.bOrthographic ? sample.OrthoHeight : sample.Fov,
         sample.Aspect, sample.Near};

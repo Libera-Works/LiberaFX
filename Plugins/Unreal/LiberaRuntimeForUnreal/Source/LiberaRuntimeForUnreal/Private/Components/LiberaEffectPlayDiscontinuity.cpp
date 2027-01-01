@@ -35,21 +35,23 @@ FTransform FLiberaEffectPlay::CurrentOwnerTransform() const
 uint64 FLiberaEffectPlay::CurrentOwnerParentIdentity() const
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    // The attach parent and socket: either changing is a re-attachment. With a placed Libera Effect (#209) both its
-    // own attachment and the actor root's count.
+    // All that it hangs on, with the sockets: a parent that gets another parent takes the effect along (#647). With a placed Libera Effect
+    // (#209) both its own attachment and the actor root's count.
     const auto* actor = GetOwner();
     const auto* root = actor ? actor->GetRootComponent() : nullptr;
-    const auto identity = [](const USceneComponent* component) -> uint64
+    auto result = uint64{};
+    const auto follow = [&](const USceneComponent* component)
     {
-        const auto* parent = component ? component->GetAttachParent() : nullptr;
-        if (!parent) return 0;
-        const auto socket = component->GetAttachSocketName();
-        return static_cast<uint64>(reinterpret_cast<UPTRINT>(parent)) ^
-            (static_cast<uint64>(GetTypeHash(socket)) << 32) ^ static_cast<uint64>(socket.GetNumber());
+        for (; component && component->GetAttachParent(); component = component->GetAttachParent())
+        {
+            const auto socket = component->GetAttachSocketName();
+            result = (result ^ static_cast<uint64>(reinterpret_cast<UPTRINT>(component->GetAttachParent())) ^
+                (static_cast<uint64>(GetTypeHash(socket)) << 32) ^ static_cast<uint64>(socket.GetNumber())) * 1099511628211ull;
+        }
     };
     const auto* placement = OwnerPlacement();
-    auto result = identity(root);
-    if (placement && placement != root) result ^= identity(placement) * 0x9E3779B97F4A7C15ull;
+    follow(placement);
+    if (placement != root) follow(root);
     return result;
 }
 
