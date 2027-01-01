@@ -32,6 +32,12 @@ std::vector<NameId> tagNames(const PackedStringArray& tags)
     return names;
 }
 Vector3 vector(const double value[3]) { return Vector3(float(value[0]), float(value[1]), float(value[2])); }
+// Where a force of ours reaches a body: its centre of mass in the world.
+Vector3 middleOf(const godot::RigidBody3D& body)
+{
+    const auto* state = godot::PhysicsServer3D::get_singleton()->body_get_direct_state(body.get_rid());
+    return body.get_global_position() + (state ? state->get_center_of_mass() : Vector3());
+}
 }
 
 bool LiberaSharedEffectWorld::set_external_shape(uint64_t id, SharedNames tags, const ExternalFieldShape& shape)
@@ -81,8 +87,7 @@ void LiberaSharedEffectWorld::applyPhysicsEvents(const StageItem* items, std::si
             const Dictionary hit = hits[i];
             auto* body = godot::Object::cast_to<godot::RigidBody3D>(static_cast<godot::Object*>(hit.get("collider", Variant())));
             if (!body || body->is_freeze_enabled() || !pushed.insert(body->get_instance_id()).second) continue;
-            auto middle = body->get_global_position();
-            if (const auto* state = godot::PhysicsServer3D::get_singleton()->body_get_direct_state(body->get_rid())) middle += state->get_center_of_mass();
+            const auto middle = middleOf(*body);
             const double at[3] = {middle.x, middle.y, middle.z};
             double velocity[3];
             fieldPush(event, at, velocity);
@@ -350,8 +355,8 @@ public:
 
     void physicsProcess()
     {
-        last_ = query_at(get_global_position());
         auto* body = godot::Object::cast_to<godot::RigidBody3D>(get_parent());
+        last_ = query_at(body ? middleOf(*body) : get_global_position());
         const Vector3 force = last_["force"];
         if (forceScale_ != 0 && body && !body->is_freeze_enabled() && force != Vector3())
             body->apply_central_force(force * static_cast<float>(forceScale_) * body->get_mass());
