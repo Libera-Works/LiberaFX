@@ -500,8 +500,7 @@ Where this record speaks of a composite or a consumer, §5 replaces it.
   depth test and signed values need Forward+; materials with the depth test off ignore it. CPU, Direct and GPU
   metaball surfaces take the same layer (their instance / MultiMesh node on the slot's layer).
   Test: `render_target_smoke.gd` with `slot-direct-model`, `slot-direct-ribbon`, `slot-gpu-model`,
-  `slot-engine-material`, `direct-metaball-distortion`, `gpu-metaball-distortion` (`--render-target-fixtures`; the
-  metaball runs add a directional light, as the built-in surface is lit and the layer view has no ambient light).
+  `slot-engine-material`, `direct-metaball-distortion`, `gpu-metaball-distortion` (`--render-target-fixtures`).
   Unity done (#132): `LiberaFxRenderTargetDraw` is the per-slot registry (sprites and the new
   `LiberaFxRenderTargetMeshDraw`). Renderer submissions (CPU / Direct models, ribbons, metaballs, Engine Material
   sprites), GPU models, GPU metaballs, GPU Engine Material sprites and GPU topology ribbons under a Render Texture
@@ -510,9 +509,8 @@ Where this record speaks of a composite or a consumer, §5 replaces it.
   pixel result's x is written as SV_Depth / gl_FragDepth, colour masked), or cleared when the slot does not
   depth-test. The slot or override blend is set on a cached material copy through whichever of `_BlendOp`,
   `_SrcBlend`, `_DstBlend` (and `_Libera*` / alpha variants) exist; a fixed-blend shader keeps its own blend, and
-  the shader's own ZTest is used. `LiberaProcedural`, `LiberaMetaball`, `LiberaSprite` and `GpuTopologyDraw`
-  (blend `dynamic`) expose these properties. Test: `LiberaRenderTargetVerification.Run` (mesh slot checks with a
-  hand-made `Libera/Metaball` submission, plus the model, GPU model, ribbon, Engine Material sprite and Direct / GPU
+  the shader's own ZTest is used. `LiberaProcedural`, `LiberaSprite` and `GpuTopologyDraw`
+  (blend `dynamic`) expose these properties. Test: `LiberaRenderTargetVerification.Run` (mesh slot checks, plus the model, GPU model, ribbon, Engine Material sprite and Direct / GPU
   metaball fixtures from `--render-target-fixtures`).
   Unreal done (#132): a native primitive whose placement names a slot (`FLiberaDrawPlacement::Slot`) stays in the
   scene (GPU Scene instances, mesh gathering) but out of every scene pass (main, depth, shadows, captures, ray

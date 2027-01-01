@@ -8,10 +8,10 @@ namespace LiberaFx.Unity.Editor
     // #132 (post-process.md §5 R4): renderers that draw into a slot with their own material's shader
     // (LiberaFxRenderTargetMeshDraw). Hand-made submissions on the slot mechanics view (-8..8, looking down +z):
     // Libera/Procedural quads (the CPU model / ribbon / metaball procedural material) with the slot blend and per-renderer
-    // overrides in target.order, mixed with a sprite in the same slot, the depth test against the opaque cube, and a
-    // Libera/Metaball surface (the metaball default material); none of them may reach the scene colour. The packages
+    // overrides in target.order, mixed with a sprite in the same slot, and the depth test against the opaque cube;
+    // none of them may reach the scene colour. The packages
     // (Names: direct-model-, gpu-model-, direct-ribbon- and cpu-engine-distortion) bind their engine assets here; the
-    // metaball packages (direct- and gpu-metaball-distortion) draw the built-in Libera/Metaball surface and need none.
+    // metaball packages (direct- and gpu-metaball-distortion) need none.
     public static partial class LiberaRenderTargetVerification
     {
         const string CubeIdentity = "/Engine/BasicShapes/Cube.Cube";
@@ -34,26 +34,19 @@ namespace LiberaFx.Unity.Editor
             try
             {
                 var procedural = Shader.Find("Libera/Procedural");
-                var metaball = Shader.Find("Libera/Metaball");
-                Require(procedural && metaball, "The Libera/Procedural and Libera/Metaball shaders.");
+                Require(procedural, "The Libera/Procedural shader.");
                 // Created out of order: target.order decides the order within the slot.
                 Mesh(submissions, materials, owner, procedural, quad, 1, "Multiply", new Vector3(-4, 4), new Color(.5f, .5f, .5f, .5f));
                 Mesh(submissions, materials, owner, procedural, quad, 0, null, new Vector3(-4, 4), new Color(.5f, .5f, .5f, 1));
                 Mesh(submissions, materials, owner, procedural, quad, 1, "Max", new Vector3(4, 4), new Color(.6f, .1f, .6f, .6f));
                 Sprite(sprites, owner, "Test", 0, null, new Vector3(4, 4), new Color(.2f, .2f, .2f, .2f));
                 Mesh(submissions, materials, owner, procedural, quad, 0, null, new Vector3(4, -4), Color.white);
-                Mesh(submissions, materials, owner, metaball, quad, 0, null, new Vector3(-4, -4), Color.white);
                 Render(pipeline + "-meshes-1");
                 var scene = Render(pipeline + "-meshes-2");
                 var test = Read(LiberaFxRenderTargetSlots.GetSlotTexture(camera, "Test"), pipeline + "-slot-meshes");
                 Expect(pipeline, "Own-shader draws: Add then Multiply (dst x src) in target.order", At(test, -4, 4), new Color(.25f, .25f, .25f, .5f));
                 Expect(pipeline, "A sprite then an own-shader Max in the same slot", At(test, 4, 4), new Color(.6f, .2f, .6f, .6f));
                 Expect(pipeline, "An own-shader draw behind the opaque cube is depth-tested away", At(test, 4, -4), Color.clear);
-                var surface = At(test, -4, -4);
-                var line = pipeline + ": the metaball material writes its lit colour: " + surface;
-                report += line + "\n";
-                // At least the ambient term (0.25 of white), alpha 1.
-                Check(surface.r > .2f && Mathf.Abs(surface.r - surface.g) < .02f && surface.a > .99f, line);
                 var lit = 0;
                 foreach (var pixel in scene)
                     if (pixel.r + pixel.g + pixel.b > 6) lit++;

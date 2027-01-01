@@ -460,7 +460,7 @@ struct FDefinition
         FString FlowId;
         FDraw Draw;
         bool bSprite = false;
-        // A GPU Metaball Renderer: Sprite holds its Material pin (Engine Material, Procedural Material or none).
+        // A GPU Metaball Renderer: Sprite holds its Material pin (Engine Material or Procedural Material).
         bool bMetaball = false;
         // #175 a GPU Decal Renderer: Sprite holds its Engine Material (none: the engine's default decal material).
         bool bDecal = false;

@@ -10,7 +10,7 @@ namespace LiberaFx.Unity
     // Unity world). The glue kernels (Resources/LiberaGpuMetaballMesh.compute) copy the triangles into a Mesh's
     // raw vertex buffer (float3 position, float3 normal, float4 color, float2 uv0; index buffer 0, 1, 2, ...)
     // and write the indexed indirect arguments, so Graphics.RenderMeshIndirect draws the surface with any
-    // material (the card's Engine Material, its Procedural Material or Libera/Metaball). No readback.
+    // material (the card's Engine Material or its Procedural Material). No readback.
     internal sealed class LiberaGpuMetaballSurface : IDisposable
     {
         static readonly int DrawArgsId = Shader.PropertyToID("_DrawArgs"), VerticesId = Shader.PropertyToID("_Vertices"),

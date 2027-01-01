@@ -822,13 +822,13 @@ void radialBlurRules()
     std::puts("radial blur rules: ok");
 }
 
-// What a sprite is drawn with is checked before its Render Graph; the name that an older package has says what to do.
+// What a sprite or a metaball is drawn with is checked before its Render Graph; the name that an older package has says what to do.
 void spriteMaterialRules()
 {
-    const auto failsWith = [](const std::string& material, const char* text) {
+    const auto failsWith = [](const std::string& material, const char* text, const char* kind = "") {
         auto description = RenderDescription{};
         auto error = DescribeError{};
-        require(describe(std::string("{\"type\":\"render_config\",\"cpuParticles\":[{\"nodeId\":\"") + id1 + "\",\"material\":\"" + material +
+        require(describe(std::string("{\"type\":\"render_config\",\"cpuParticles\":[{") + kind + "\"nodeId\":\"" + id1 + "\",\"material\":\"" + material +
             "\",\"renderGraph\":\"\"}]}", description, &error) != Result::Ok);
         if (error.message.find(text) == std::string::npos)
         {
@@ -840,6 +840,9 @@ void spriteMaterialRules()
         failsWith(old, "export the effect again");
     failsWith("builtin:engine-material", "Render Graph");
     failsWith(std::string("builtin:procedural-material\",\"proceduralMaterial\":\"") + id1, "Render Graph");
+    const auto metaball = R"("kind":"metaball","isoLevel":0.5,"voxelSize":0.1,"maxGridResolution":48,)";
+    failsWith("", "export the effect again", metaball);
+    failsWith(std::string("\",\"proceduralMaterial\":\"") + id1, "Render Graph", metaball);
     std::puts("sprite material rules: ok");
 }
 

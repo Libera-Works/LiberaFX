@@ -743,14 +743,15 @@ Bind each texture the material uses in the engine like any other resource.
 See [Sprite animation](sprite-animation.md) for flipbooks made in the Sprite editor.
 
 **Metaballs** draw their surface with the material on the Metaball card's
-Material pin, or with the built-in lit vertex-colour surface. A Metaball
+Material pin. Without one, every engine draws the same plain surface: the Color of the Render Graph, lighter where the
+surface faces the camera and darker towards its edge. No light of the scene changes it; connect an Engine Material for that. A Metaball
 Renderer on GPU particles builds the surface on the GPU, and so does a GPU particle ribbon with an
 Engine Material (below). In Godot an Engine Material for either must
 be a `ShaderMaterial` whose spatial shader includes
 `res://addons/liberafx/shaders/libera_metaball.gdshaderinc` and calls
 `LIBERA_METABALL_VERTEX` first in `vertex()`; that call fetches the surface's
-position, normal, colour and UV. Any other Godot material draws the built-in
-surface instead, and Godot warns once. A Metaball Renderer on CPU particles and Direct Metaball Renderers
+position, normal, colour and UV. With any other Godot material
+only the colour of the surface is drawn, and Godot warns once. A Metaball Renderer on CPU particles and Direct Metaball Renderers
 take any material. Godot keeps the colours of a mesh from 0 to 1, so a shader for them that
 needs a colour above 1 calls `LIBERA_METABALL_VERTEX` too; the same shader then draws CPU and GPU metaballs.
 In Unreal the **Vertex Color** node gives the colour as linear light, above 1 too.

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.Sprite;
 
 namespace LiberaFx.Tests;
@@ -105,7 +106,7 @@ internal static class ParticleMaterialTests
         Console.WriteLine("Particle material packing, type checks and FlipbookUV compilation passed.");
         ParticleMaterialBindingTests.Run();
     }
-    /// <summary>#647: sprites without a material share one plain Procedural Material, and a wired one keeps its own.</summary>
+    /// <summary>#647: sprites without a material share one plain Procedural Material, and a wired one keeps its own; metaballs get one with a light from the camera.</summary>
     private static void WithoutAMaterial()
     {
         GraphNodeSnapshot System() => Node("CpuParticle") with { ChildGraph = CpuParticleSchema.CreateChild(new("CpuParticle")) };
@@ -120,6 +121,12 @@ internal static class ParticleMaterialTests
         Require(JsonSerializer.Serialize(PlainMaterials.Lower(lowered)) == JsonSerializer.Serialize(lowered) &&
             JsonSerializer.Serialize(PlainMaterials.Lower(graph)) == JsonSerializer.Serialize(lowered), "The plain material is the same each time, and is not added twice.");
         Require(graph.Nodes.Count(IsMaterial) == 1, "The author's graph stays as it is.");
+        foreach (var sample in new[] { "CpuMetaball", "GpuMetaball", "DirectMetaball" })
+        {
+            var metaballs = PlainMaterials.Lower(DirectDrawSchema.Lower(RunsOnLowering.Lower(BundledSamples.Open(sample))));
+            var look = ProceduralResourceSchema.ReadEffective(metaballs.Nodes.Single(IsMaterial));
+            Require(look.Blend == "opaque" && look.Operations.Length == 2 && look.Operations[1].Values[2] == .3f, sample + ": the plain metaball is opaque and has a light from the camera.");
+        }
     }
     /// <summary>#361: one card with a Type; another type takes the value and the wire of the old one away, and one undo brings both back.</summary>
     private static void TypeOfTheCard()

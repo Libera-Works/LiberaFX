@@ -213,7 +213,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpuRenderer(const liberafx::gpu_pay
             entry.Sprite.Material.Reset(entry.Sprite.SpriteMaterial.Materials[0].Get());
             entry.Sprite.bCustomMaterial = true;
         }
-        else if (material != TEXT("builtin:default-metaball"))
+        else
             return Fail(TEXT("Unsupported GPU metaball material: ") + material);
         break;
     case lbgpu::RendererKind::Sprite:

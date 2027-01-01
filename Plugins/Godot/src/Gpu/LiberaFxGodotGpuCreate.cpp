@@ -53,13 +53,7 @@ auto PackageGpuRenderer::create(const host::EffectPlan& plan, SpawnableHost& hos
             }
             if (config.metaball)
             {
-                // A metaball surface: the built-in default (lit vertex colour), a Procedural Material, or an
-                // Engine Material, which the Godot GPU surface cannot run (it draws the default; see attachEmitter).
-                if (config.spriteSource.material == "builtin:default-metaball")
-                {
-                    config.spriteMaterial = sprites::MaterialChoice{};
-                    continue;
-                }
+                // A metaball surface: a Procedural Material or an Engine Material (attachEmitter).
                 const auto read = resolveSpriteMaterial ? resolveSpriteMaterial(config.spriteSource, config.spriteMaterial)
                     : sprites::readMaterial(config.spriteSource, {}, {}, config.spriteMaterial);
                 if (read != Result::Ok)

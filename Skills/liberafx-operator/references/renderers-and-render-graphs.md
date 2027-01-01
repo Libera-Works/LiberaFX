@@ -63,7 +63,7 @@
   Procedural Model with a Procedural Material (or none: white); mixed pairs fail the build. A GPU ribbon (GPU Ribbon
   Renderer, or a Direct Ribbon Renderer on a GPU particle topology) with a Procedural Material or an Engine Material
   (exactly one) draws the strips as a camera-facing surface like a GPU Metaball (Godot: the material must include
-  `libera_metaball.gdshaderinc` and call `LIBERA_METABALL_VERTEX`, else the built-in strip draws with a warning).
+  `libera_metaball.gdshaderinc` and call `LIBERA_METABALL_VERTEX`, else only the ribbon's color draws, with a warning).
 - Only the material decides blending: a Procedural Material's `blend` is `alpha`, `additive`, `opaque` or `masked`
   (`cutoff`, default 0.5).
 - **Particle values → Material** links live on the renderer card (parameter `particleMaterialBindings`) and need a
@@ -86,8 +86,8 @@
   Material sprites there with their material (unlit or translucent only: emissive to RGB, opacity to A; a GPU particle
   ribbon without a material draws the color of its points). Unity draws them into slots with their own material (slot
   blend set through the material's blend properties). Godot also draws Model/Metaball/Ribbon renderers and Engine
-  Material sprites into slots through a per-camera layer view (their own materials; use unshaded ones, the built-in
-  metaball surface is lit and gets no ambient light there; depth test and signed values need Forward+; Compatibility
+  Material sprites into slots through a per-camera layer view (their own materials; use unshaded ones, a lit one
+  gets no ambient light there; depth test and signed values need Forward+; Compatibility
   draws no slots; slots use visibility layers 21-28). The engines bind the slots by themselves
   (`AutoCreateDefaultSlots`, on by default).
 - A renderer may override its slot's blend with the parameter `targetBlend` (`''` = the slot's, or

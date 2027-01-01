@@ -9,7 +9,7 @@ extends SceneTree
 # (whole triangles, within the vertex budget), published vertices are finite and wound outward.
 # GPU Engine Material: a ShaderMaterial whose shader includes libera_metaball.gdshaderinc and calls
 # LIBERA_METABALL_VERTEX draws the surface with its own fragment (red here); one without the include
-# cannot fetch the vertices, so the built-in surface draws instead (no red) and Godot warns.
+# cannot fetch the vertices, so only its colour is drawn (no red) and Godot warns.
 # Fixtures: dotnet run --project Tests -- --metaball-fixture <dir>; copy cpu-metaball.lfxp,
 # gpu-metaball.lfxp, gpu-metaball-engine.lfxp and direct-metaball.lfxp next to this script, and
 # shaders/libera_metaball.gdshaderinc to METABALL_INCLUDE. Requires LIBERAFX_GODOT_TEST_HOOKS.
@@ -73,7 +73,7 @@ func run() -> void:
 	if not check(surface["outward_triangles"] == surface["triangles"],
 			"Every CPU metaball triangle is a Godot front face seen from outside"):
 		return
-	if not check(surface["material"] == "ShaderMaterial", "The default CPU surface is the lit vertex-colour material"):
+	if not check(surface["material"] == "ShaderMaterial", "The CPU surface draws with a shader of LIBERA FX"):
 		return
 	var particles: PackedFloat64Array = cpu.call("_test_read_cpu_particles", surface["system_node_id"])
 	if not check(particles.size() >= 10, "The CPU system has particles"):
@@ -188,7 +188,7 @@ func capture_surface(label: String, _fixture: String, player: Variant) -> bool:
 
 
 # The GPU surface under an Engine Material. With the include its red fragment draws the surface;
-# without it the built-in surface (vertex colour) draws instead.
+# without it only the vertex colour is drawn.
 func capture_engine_material(with_include: bool) -> bool:
 	var label := "gpu-engine" if with_include else "gpu-engine-fallback"
 	var shader := Shader.new()
@@ -223,7 +223,7 @@ func capture_engine_material(with_include: bool) -> bool:
 	if with_include:
 		if not check(red > 50 and red * 2 > count, label + ": the Engine Material's fragment draws the surface"):
 			return false
-	elif not check(red == 0, label + ": a material without the include falls back to the built-in surface"):
+	elif not check(red == 0, label + ": a material without the include falls back to the vertex colour"):
 		return false
 	if not check(player.get_gpu_error() == "", label + ": no GPU error: " + player.get_gpu_error()):
 		return false

@@ -6,13 +6,12 @@ using UnityEngine;
 namespace LiberaFx.Unity
 {
     // The material of a Metaball Renderer (docs/design/metaball-renderer.md), CPU and GPU: the card's Engine
-    // Material (with its textures, parameters and generated textures), its Procedural Material (drawn by the
-    // Libera/Procedural shader), or, unconnected, the built-in default opaque lit vertex-colour material
-    // (Resources/LiberaMetaball.shader). The surface is an ordinary triangle mesh with position, normal,
+    // Material (with its textures, parameters and generated textures), or its Procedural Material (drawn by the
+    // Libera/Procedural shader). The surface is an ordinary triangle mesh with position, normal,
     // color (the Render Graph Color blended across the surface) and uv0, already in Unity world space.
     internal sealed class LiberaFxPreparedMetaballMaterial
     {
-        // null: the procedural material when proceduralMaterial is set, else the built-in default.
+        // null: the procedural material.
         internal Material engineMaterial;
         internal string proceduralMaterial;
         internal int[] texturePropertyIds = Array.Empty<int>();
@@ -48,21 +47,13 @@ namespace LiberaFx.Unity
                 material = prepared.engineMaterial;
                 return;
             }
-            if (!string.IsNullOrEmpty(prepared.proceduralMaterial))
-            {
-                if (proceduralResources == null || !proceduralResources.TryGetValue(prepared.proceduralMaterial, out procedural) ||
-                    procedural.definition?.kind != "ProceduralMaterial")
-                    throw new InvalidOperationException((ribbon ? "GPU ribbon" : "Metaball") + " procedural material is outside this resource scope.");
-                var shader = Resources.Load<Shader>("LiberaProcedural");
-                if (!shader || !shader.isSupported) throw new InvalidOperationException("Procedural draw shader is unavailable.");
-                material = ribbon ? LiberaFxRibbonValues.StripMaterial(shader, procedural) : LiberaFxSharedMaterials.Procedural(shader, procedural);
-                ParticleRows = ribbon ? procedural.ParticleRows : 0;
-                return;
-            }
-            var lit = Resources.Load<Shader>("LiberaMetaball");
-            if (!lit || !lit.isSupported)
-                throw new NotSupportedException("Metaballs require the Libera FX metaball shader (Resources/LiberaMetaball.shader).");
-            material = LiberaFxSharedMaterials.Of(lit, "Libera FX Metaball Default Material", null);
+            if (prepared.proceduralMaterial == null || proceduralResources == null ||
+                !proceduralResources.TryGetValue(prepared.proceduralMaterial, out procedural) || procedural.definition?.kind != "ProceduralMaterial")
+                throw new InvalidOperationException((ribbon ? "GPU ribbon" : "Metaball") + " procedural material is outside this resource scope.");
+            var shader = Resources.Load<Shader>("LiberaProcedural");
+            if (!shader || !shader.isSupported) throw new InvalidOperationException("Procedural draw shader is unavailable.");
+            material = ribbon ? LiberaFxRibbonValues.StripMaterial(shader, procedural) : LiberaFxSharedMaterials.Procedural(shader, procedural);
+            ParticleRows = ribbon ? procedural.ParticleRows : 0;
         }
 
         /// <summary>#341: the value rows a GPU ribbon's points need for its Procedural Material (0: it reads none).</summary>
@@ -201,7 +192,7 @@ namespace LiberaFx.Unity
     internal sealed partial class LiberaFxUnityBindingLookup
     {
         // A Metaball Renderer's material: Engine Material (materials slot 0, its textures, inputs and generated
-        // textures), Procedural Material, or the built-in default when neither is connected.
+        // textures) or Procedural Material.
         private LiberaFxPreparedMetaballMaterial ResolveMetaballMaterial(string nodeId, string proceduralMaterial,
             LiberaFxRenderMaterialPayload[] slots, LiberaFxRenderTexturePayload[] textures, LiberaFxRenderInputPayload[] inputs,
             LiberaFxGeneratedRenderTexturePayload[] generated, string context)

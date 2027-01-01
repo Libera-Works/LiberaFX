@@ -78,7 +78,7 @@ namespace LiberaFx.Unity.Editor
                 var light = new GameObject("GPU ribbon light").AddComponent<Light>();
                 light.type = LightType.Directional;
                 light.transform.rotation = Quaternion.Euler(30, 20, 0);
-                // Unlit and untouched by the strips' vertex colour (Libera/Metaball multiplies by it): the picture is red where the surface is.
+                // Unlit and untouched by the strips' vertex colour: the picture is red where the surface is.
                 var shader = Shader.Find("Unlit/Color");
                 Require(shader != null && shader.isSupported, "The Unlit/Color shader is unavailable.");
                 red = new Material(shader) { color = Color.red };

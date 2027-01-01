@@ -71,7 +71,7 @@ namespace LiberaFx.Unity
                 radiusSlot = renderGraph.Require("radius", 1);
                 weightSlot = renderGraph.Require("weight", 1);
                 colorSlot = renderGraph.Require("color", 4);
-                material = new LiberaFxMetaballMaterialInstance(definition.metaballMaterial ?? new LiberaFxPreparedMetaballMaterial(),
+                material = new LiberaFxMetaballMaterialInstance(definition.metaballMaterial,
                     proceduralResources, resolveGenerated);
                 mesh = new Mesh { name = "Libera FX metaball surface " + definition.nodeId, hideFlags = HideFlags.DontSave };
                 mesh.MarkDynamic();

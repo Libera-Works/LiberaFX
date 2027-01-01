@@ -72,7 +72,7 @@ auto PackageRenderRenderer::readCpuMetaball(const draw::Draw& described, const T
 
 // The surface's instance (its mesh starts empty) and material: a Procedural Material's shader (its
 // blend and sidedness resolved on the first update in its scope), a copy of the Engine Material with
-// its textures, parameters and generated textures, or the built-in default (lit vertex colour).
+// its textures, parameters and generated textures.
 auto PackageRenderRenderer::makeCpuMetaballRenderable(godot::Node3D& parent, const CpuParticleDraw& draw,
     CpuParticleRenderInstance& out, const std::array<std::uint8_t, 16>& container, std::uint64_t instance,
     const CpuParticleRenderInstance* first) -> Result
@@ -109,13 +109,10 @@ auto PackageRenderRenderer::makeCpuMetaballRenderable(godot::Node3D& parent, con
             shaderMaterial->set_shader_parameter(godot::StringName(binding.name), texture);
         }
     }
-    else
-    {
-        out.drawMaterial = metaball_shaders::defaultCpuMaterial();
-    }
+    else return Result::InvalidArgument;
     // Global Order: on this renderer's own material, or (#300) a copy shared per priority of one it does not own (a view's
     // copy has the first one's already).
-    if (draw.material.kind != sprites::MaterialKind::Default && godot::Object::cast_to<godot::ShaderMaterial>(out.drawMaterial.ptr()))
+    if (godot::Object::cast_to<godot::ShaderMaterial>(out.drawMaterial.ptr()))
         draw_order::prioritize(out.drawMaterial, draw.sort);
     else if (!first) out.drawMaterial = draw_order::prioritized(out.drawMaterial, draw.sort);
     out.metaballMesh.instantiate();

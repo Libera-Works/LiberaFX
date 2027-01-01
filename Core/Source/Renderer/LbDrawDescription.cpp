@@ -380,7 +380,10 @@ auto project(const BlockReader& in, const Record& item, const std::string& path,
 auto metaball(const BlockReader& in, const Record& item, const std::string& path, Draw& draw) -> bool
 {
     draw.kind = Kind::Metaball;
-    if (!common(in, item, path, draw) || !in.reader.renderGraph(path, Kind::Metaball, draw) || !drawResources(in, item, path, draw)) return false;
+    if (!common(in, item, path, draw)) return false;
+    if (!draw.proceduralMaterial && in.row(item.materials) == nullptr)
+        return in.fail(path, "a metaball needs a Procedural Material or an Engine Material; export the effect again");
+    if (!in.reader.renderGraph(path, Kind::Metaball, draw) || !drawResources(in, item, path, draw)) return false;
     auto& out = draw.metaball;
     out = {};
     out.isoLevel = item.isoLevel;

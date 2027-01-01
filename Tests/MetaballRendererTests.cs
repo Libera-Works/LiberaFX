@@ -138,6 +138,9 @@ public static class MetaballRendererTests
                 .SequenceEqual(["color", "position", "radius", "weight"]),
             "GPU Metaball Renderer packages its metaball settings and Render Graph outputs: " + binding.ToJsonString());
 
+        Require((string)binding["material"]! == SpriteMaterial.Procedural && binding["proceduralMaterial"] is not null &&
+            cpuDraw.TryGetProperty("proceduralMaterial", out _), "A metaball without a material gets the plain Procedural Material.");
+
         // The style that the MCP tool puts into a graph draws its droplets too.
         using var styled = JsonDocument.Parse(SpawnableGroupPackage.Compile(BundledSamples.Open("GpuMetaball")).RootGpuPrograms);
         Require(styled.RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings")[0].GetProperty("renderer").GetString() == "builtin:metaball",

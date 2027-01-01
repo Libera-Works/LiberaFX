@@ -1002,9 +1002,7 @@ public static class GpuProgramDeliveryService
                     throw new InvalidDataException(CpuParticleCompilation.MetaballMaterialLinksUnsupported);
                 if (pin?.Recipe is { } surface && ProceduralPixelCompilation.Compile(surface).Operations.FirstOrDefault(op => op.Kind == 38) is { } unread)
                     throw new InvalidDataException($"'{renderer.Name}': the material parameter '{unread.ParameterName}' has no value on a Metaball Renderer: its surface fuses many particles. Drive the surface through the Render Graph's Color output.");
-                var metaballMat = proceduralMaterial is not null ? SpriteMaterial.Procedural
-                    : drawMaterials is not null ? SpriteMaterial.Engine : "builtin:default-metaball";
-                return new GpuRendererBinding(f.Id, "builtin:metaball", metaballMat, settings.SizeScale,
+                return new GpuRendererBinding(f.Id, "builtin:metaball", SpriteMaterial.Resolve(proceduralMaterial is null && drawMaterials is not null), settings.SizeScale,
                     null, proceduralMaterial,
                     hasMaterials ? drawMaterials!.Materials : null,
                     drawMaterials?.Textures.Length > 0 ? drawMaterials.Textures : null,

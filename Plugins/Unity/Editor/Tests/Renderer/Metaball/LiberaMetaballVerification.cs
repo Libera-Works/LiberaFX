@@ -7,8 +7,8 @@ using UnityEngine;
 namespace LiberaFx.Unity.Editor
 {
     /// <summary>
-    /// CPU and GPU Metaball Renderer in Unity (docs/design/metaball-renderer.md), both with the built-in default
-    /// lit vertex-colour material (Libera/Metaball).
+    /// CPU and GPU Metaball Renderer in Unity (docs/design/metaball-renderer.md), both with the
+    /// plain material of the compiler.
     /// CPU: the package's CPU Metaball Renderer is created without throwing, Core's Marching Cubes mesher
     /// (libera_metaball_build) gives its surface mesh vertices (the render statistics count the uploaded
     /// vertices), and a camera render shows it.
@@ -59,8 +59,6 @@ namespace LiberaFx.Unity.Editor
                 var light = new GameObject("Metaball light").AddComponent<Light>();
                 light.type = LightType.Directional;
                 light.transform.rotation = Quaternion.Euler(30, 20, 0);
-                var shader = Shader.Find("Libera/Metaball");
-                Require(shader != null && shader.isSupported, "The Libera/Metaball default shader is unavailable.");
                 phase = 0;
                 report = "";
                 Start(Path.Combine(directory, "cpu-metaball.lfxp"));
@@ -133,8 +131,8 @@ namespace LiberaFx.Unity.Editor
                 }
                 var gpu = effect.GpuParticles();
                 Require(gpu.Length == 1, "One GPU runtime.");
-                Require(gpu[0].MetaballMaterial != null && gpu[0].MetaballMaterial.shader == Shader.Find("Libera/Metaball"),
-                    "The GPU metaball draws with the default Libera/Metaball material.");
+                Require(gpu[0].MetaballMaterial != null && gpu[0].MetaballMaterial.shader == Shader.Find("Libera/Procedural"),
+                    "The GPU metaball draws with the plain material that the compiler adds.");
                 var args = gpu[0].ReadMetaballDrawArgsForDiagnostics(camera);
                 Require(args[0] > 0 && args[0] % 3 == 0 && args[0] <= gpu[0].MetaballMaxVertices && args[1] == 1,
                     "DrawArgs has a whole-triangle vertex count within the budget (" + args[0] + " of " + gpu[0].MetaballMaxVertices + ").");

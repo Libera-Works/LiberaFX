@@ -218,8 +218,7 @@ auto renderer(const BlockReader& in, const blocks::GpuRendererRecord& item, cons
     out.material = in.string(item.material);
     out.proceduralMaterial = optionalId(item.proceduralMaterial);
     if (!resources(in, item.materials, item.textures, item.inputs, where, out.materials, out.textures, out.inputs)) return false;
-    // A sprite quad draws with a procedural or an engine material, a metaball surface with its built-in default too; a model
-    // draws with its own engine materials.
+    // A sprite quad or a metaball surface draws with a procedural or an engine material; a model draws with its own engine materials.
     if (out.kind == RendererKind::Decal)
     {
         // #175: a decal takes the engine's default decal or an Engine Material (a decal material), never a procedural one.
@@ -235,8 +234,7 @@ auto renderer(const BlockReader& in, const blocks::GpuRendererRecord& item, cons
     else if (out.kind != RendererKind::Model)
     {
         const auto& material = out.material;
-        const auto known = (material == "builtin:default-metaball" && out.kind == RendererKind::Metaball) ||
-            (material == "builtin:procedural-material" && out.proceduralMaterial) ||
+        const auto known = (material == "builtin:procedural-material" && out.proceduralMaterial) ||
             (material == "builtin:engine-material" && !out.materials.empty());
         if (!known)
             return reader.fail(where + ".material", "unsupported material '" + material +

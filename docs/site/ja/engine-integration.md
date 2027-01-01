@@ -657,12 +657,13 @@ Unreal では、スプライトのマテリアルに *Used with Instanced Static
 マテリアルが使うテクスチャは、ほかのリソースと同じようにエンジン側で割り当てます。
 スプライトエディターで作るフリップブックは[Sprite Animation](sprite-animation.md)を参照してください。
 
-**メタボール**は、Metaball カードの Material ピンのマテリアルか、組み込みの面（ライティングありの頂点カラー）で描きます。
+**メタボール**は、Metaball カードの Material ピンのマテリアルで描きます。何もつながないときの見た目は、どのエンジンでも同じです。
+Render Graph の色で描き、カメラを向いた所は明るく、縁に近いほど暗くなります。シーンのライトの影響は受けません。ライトを当てたいときは Engine Material をつないでください。
 GPU パーティクルの Metaball Renderer は面を GPU で作ります。Engine Material をつないだ GPU パーティクルのリボンも同じです（下記）。
 Godot でこれらに Engine Material を付けるときは、
 spatial シェーダーで `res://addons/liberafx/shaders/libera_metaball.gdshaderinc` を include し、
 `vertex()` の最初で `LIBERA_METABALL_VERTEX` を呼ぶ `ShaderMaterial` にしてください。
-この呼び出しが面の位置・法線・色・UV を読み出します。それ以外の Godot のマテリアルでは組み込みの面で描き、
+この呼び出しが面の位置・法線・色・UV を読み出します。それ以外の Godot のマテリアルでは面の色だけを描き、
 Godot が 1 回警告を出します。CPU パーティクルと Direct Draw の Metaball Renderer は、どのマテリアルでも描けます。
 Godot はメッシュの色を 0〜1 に収めるので、1 より大きい色が必要なシェーダーでは、ここでも `LIBERA_METABALL_VERTEX` を呼んでください。
 同じシェーダーで CPU と GPU のメタボールを描けます。Unreal の **Vertex Color** ノードは、1 より大きい色もリニアの光のまま渡します。

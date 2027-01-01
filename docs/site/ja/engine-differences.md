@@ -12,7 +12,6 @@ title: エンジンごとの違い
 <!-- engine-table:begin -->
 | 機能 | Unreal | Unity | Godot |
 | --- | :---: | :---: | :---: |
-| Metaball Renderer の組み込みの面：ライティングと影 | △ | △ | △ |
 | Engine Material で読む[モデルの中の位置](material-parameters.md#model-space)：CPU パーティクルと Direct Draw | ✓\* | △ | ✓\* |
 | [GPU パーティクルの Constraint](gpu-particles.md#gpu-constraints) | ✓ | △ | △ |
 | プロジェクトの[シェーダー関数を使うノード](node-packs.md#own-shader-nodes) | ✗\* | ✓ | ✓ |
@@ -80,7 +79,7 @@ title: エンジンごとの違い
 | [ディストーション](render-targets.md) | ✓ | ✓ | ✗ | ✓ (20) | ✓ | ✓ | ✓ | ✗ |
 
 1. Shader Model 5 が必要です。
-2. libera_metaball.gdshaderinc を読み込むシェーダーのマテリアルが必要です。ほかのマテリアルでは組み込みの見た目になります。
+2. libera_metaball.gdshaderinc を読み込むシェーダーのマテリアルが必要です。ほかのマテリアルでは色だけで描きます。
 3. 2D の面は物の後ろに隠れず、ほかの半透明の物との並べ替えもしません。
 4. インポートのときに作る画像ファイルを使って再生します。
 5. 時間を使わず、入力もつながないテクスチャにしてください。エフェクト全体が再生を始めません。
@@ -156,7 +155,6 @@ title: エンジンごとの違い
   その名前をリストに書きます。モディファイアが働いている間、このノードは 1 フレーム遅れます（Godot がフレームの終わりに動かすためです）。
   モディファイアがなければ、同じフレームのポーズです。`BoneAttachment3D` の下に置いたエフェクトも同じです。
 * **LOD を持つメッシュの Model Renderer（GPU・Godot）：** 見た目は同じですが、生きているパーティクルだけでなくパーティクル容量の全部が頂点シェーダーを通ります。Godot では、メッシュの LOD と GPU が決める描画数を組み合わせられないためです。Godot はモデルのインポート時に LOD を作ります。小さなパーティクル用のメッシュでは、インポートドックの **Generate LODs** をオフにするか、容量を生きている数に近づけてください。1 回の描画で頂点が 100 万以上になるときは、LIBERA FX がメッシュごとに 1 回警告します。`get_statistics()` の `lod_models_drawing_capacity` は、そうした描画の数です。
-* **Metaball の組み込みの面**（マテリアルをつないでいないとき）：Unreal はライティングなしの頂点カラーで描きます。Unity の `Libera/Metaball` はライティングあり（URP とビルトインのパイプラインではメインのディレクショナルライトと環境光、HDRP ではカメラからのライト）ですが、影を落とすパスと深度だけのパスがありません。Godot はライティングありの頂点カラーです。独自のライティングには Engine Material をつないでください。
 * **Engine Material で読むモデルの中の位置（Unity）：** CPU パーティクルと Direct Draw のモデルは、ワールドに
   置かれた 1 つのメッシュにまとめて描きます。そのため、Object 空間の位置や法線を読む Engine Material には、ワールドの
   値が見えます。パーティクルの回転・大きさ・位置は、LIBERA FX のサブグラフかシェーダーの関数で読みます
@@ -164,10 +162,10 @@ title: エンジンごとの違い
   マテリアルで UV チャンネル 6 をもともと使っているメッシュは、パーティクルを 1 つずつ描くので、Object 空間は
   いつもどおりです。関数はそこでも使えます。Unity の GPU パーティクルと、Unreal と Godot のモデルには、この違いはありません。
 * **Metaball の面の座標空間：** Unreal と Unity は面をワールド空間で書き、オブジェクトの変換は単位行列です。そのため、オブジェクト空間の位置や法線を読む Engine Material にはワールド空間の値が渡ります。Godot はエフェクト空間のまま、描画の変換の下に置き、原点をエフェクトの持ち主の位置（描画順の基準点）へ移します。
-* **Engine Material を付けた GPU Metaball と GPU パーティクルのリボン（Godot）：** Godot ではメッシュの頂点を GPU から書けないため、面は頂点シェーダーで読み出します。Engine Material は、`libera_metaball.gdshaderinc` を include して `LIBERA_METABALL_VERTEX` を呼ぶシェーダーの `ShaderMaterial` にしてください（[エンジンのマテリアル](engine-integration.md#engine-materials)を参照）。`StandardMaterial3D` などそれ以外のマテリアルでは組み込みの面（リボンは組み込みの帯）で描き、Godot が 1 回警告を出します。Procedural Material と、CPU の Metaball Renderer・Ribbon Renderer では、マテリアルをふつうに使えます。
+* **Engine Material を付けた GPU Metaball と GPU パーティクルのリボン（Godot）：** Godot ではメッシュの頂点を GPU から書けないため、面は頂点シェーダーで読み出します。Engine Material は、`libera_metaball.gdshaderinc` を include して `LIBERA_METABALL_VERTEX` を呼ぶシェーダーの `ShaderMaterial` にしてください（[エンジンのマテリアル](engine-integration.md#engine-materials)を参照）。`StandardMaterial3D` などそれ以外のマテリアルは使わず、面の色だけをライティングなしで描き、Godot が 1 回警告を出します。Procedural Material と、CPU の Metaball Renderer・Ribbon Renderer では、マテリアルをふつうに使えます。
 * **見えない描画を省く処理：** Unreal はレンダラー自身の結果を使うので、遮蔽とすべてのビューを含みます。Unity と Godot は描画のカリング用ボックスをカメラの視錐台とだけ比べるため、遮蔽された描画は作り続けます。Godot は、エフェクトのワールドを映しているすべてのビューポートのカメラを調べます。更新が Disabled のビューポート、隠れているウィンドウ、隠れている SubViewportContainer の中は数えません。更新が *When Visible* か *Once* のものは、描いているかどうかを Godot が教えないので、いつも数えます。Unity の GPU カードは、省いている間も、それが見えるカメラでは評価します。
 * **ポストプロセス：** どのエンジンでも、シーンに [Post Process Controller](engine-integration.md#post-process-controller) が必要です。Unity はビルトインのレンダーパイプラインと、**Add Post Process** でフィーチャーを足した URP で描きます。HDRP には対応していません。Godot は Forward+ と Mobile で描きます。Compatibility では描きません。Mobile では、画像が 2 までの光しか持てないため、2 を超える光は切り捨てられます（**HDR 2D** がオンのときを除きます）。2 以下の光では、どちらのレンダラーでも同じ絵になります。Godot の Mobile レンダラーを確認したのは Windows 環境で、スマートフォンにはまだ対応していません。
-* **レンダーターゲット：** Unreal、Unity（ビルトインパイプラインと、`LiberaFxPostProcessFeature` を追加した URP）、Godot は、Procedural Material か既定のマテリアルを使う CPU・GPU・Direct のスプライトをスロットへ描き、モジュール Distortion がそれを読みます。Unreal は、Render Texture ターゲットの下の Model・Ribbon・Metaball レンダラーと Engine Material を使うスプライトを、それぞれのマテリアルでスロットへ描きます。マテリアルはアンリットか半透明に限ります（エミッシブを RGB に、不透明度を A に書きます。エンジンのメッシュの既定のマテリアルのような、ライティングする不透明のマテリアルは何も描かず、1 回ログに出します）。マテリアルのない GPU パーティクルの Ribbon は、点の色で描きます。Unity は、それぞれのマテリアルでスロットへ描きます（スロットのブレンドは、マテリアルのコピーにブレンドのプロパティを通して設定します）。Godot は、Model・Metaball・Ribbon レンダラーと Engine Material を使うスプライトを、レイヤービューを通してスロットへ描きます（それぞれの Godot マテリアルで描きます。符号付きの値と深度テストには Forward+ が必要です。Metaball の組み込みの面のようにライティングするマテリアルは、カメラに映るディレクショナル・オムニ・スポットのライトを受けますが、環境光は受けません）。Godot のディストーション合成はデスクトップの Forward+ と Mobile で動きます。スマートフォンにはまだ対応していません。3 つのエンジンとも、**InUse** のスロットを描くものがある間は残します。Framebuffer のレンダラーは、どのエンジンでもこれまでどおり描きます。
+* **レンダーターゲット：** Unreal、Unity（ビルトインパイプラインと、`LiberaFxPostProcessFeature` を追加した URP）、Godot は、Procedural Material か既定のマテリアルを使う CPU・GPU・Direct のスプライトをスロットへ描き、モジュール Distortion がそれを読みます。Unreal は、Render Texture ターゲットの下の Model・Ribbon・Metaball レンダラーと Engine Material を使うスプライトを、それぞれのマテリアルでスロットへ描きます。マテリアルはアンリットか半透明に限ります（エミッシブを RGB に、不透明度を A に書きます。エンジンのメッシュの既定のマテリアルのような、ライティングする不透明のマテリアルは何も描かず、1 回ログに出します）。マテリアルのない GPU パーティクルの Ribbon は、点の色で描きます。Unity は、それぞれのマテリアルでスロットへ描きます（スロットのブレンドは、マテリアルのコピーにブレンドのプロパティを通して設定します）。Godot は、Model・Metaball・Ribbon レンダラーと Engine Material を使うスプライトを、レイヤービューを通してスロットへ描きます（それぞれの Godot マテリアルで描きます。符号付きの値と深度テストには Forward+ が必要です。ライティングするマテリアルは、カメラに映るディレクショナル・オムニ・スポットのライトを受けますが、環境光は受けません）。Godot のディストーション合成はデスクトップの Forward+ と Mobile で動きます。スマートフォンにはまだ対応していません。3 つのエンジンとも、**InUse** のスロットを描くものがある間は残します。Framebuffer のレンダラーは、どのエンジンでもこれまでどおり描きます。
 * **描画順：** Global Order は、Unreal では半透明の並べ替えの優先度に、Godot ではマテリアルの `render_priority` に、Unity ではレンダーキュー（3000 + Global Order）になります。Godot と Unity では、Global Order が 0 以外のときはマテリアルのコピーで描くので、共有の Engine Material は変わりません。Unreal と Unity は描画のバウンズの中心で並べるため、並べ替える描画のバウンズは持ち主の位置を中心にした箱になり、レンダラーのバウンズを含みます（Unity はスタックの 1 つにつき 1 mm ずつカメラ側へずらします）。カリングは正しいままですが、パーティクルが持ち主から遠く離れると甘くなります。Unreal では、マテリアルのない GPU パーティクルのリボンレンダラーはシーンの半透明描画の後に描かれ、順番の外にあります。
 * **自分のマテリアルでの UV：** LIBERA FX の V は、スプライトではどのエンジンでも下へ増えます。Unity では、LIBERA FX の流れをスプライトや読み込んだモデルに使うマテリアルで V を逆にします。Unreal と Godot では、エンジンの画像をリボンに貼るマテリアルで V を逆にします。[UV](material-parameters.md#uv) を見てください。
 * **反転したモデル：** スケールが負のモデルも、外側が見えます。Unreal では、1 つのレンダラーの中で反転したモデルだけを別の描画に分けます。GPU パーティクルでは、反転したモデルがあることを GPU から数フレーム後に受け取るため、最初のものは数フレームだけ裏返しに見えます。Unity と Godot では、GPU パーティクルの反転したモデルは裏返しのままです。両面のマテリアルを使ってください。
@@ -193,7 +191,7 @@ Procedural Material の **深度フェード** と **カメラフェード** は
 
 [ブレンド](procedural-resources.md#blending)が **不透明** か **マスク** の Procedural Material は、どのエンジンでも同じ形に描かれ、マスクの輪郭も同じ位置に出ます。違いは次のとおりです。
 
-* **影：** Model Renderer か Metaball Renderer のカードで **影を落とす**（Cast Shadows）をオンにするまで、何も影を落としません。オンにすると、不透明とマスクのマテリアルが 3 つのエンジンすべてで影を落とします。Engine Material は、影を落とせるものなら落とします（Unity では影のパス `ShadowCaster` が必要です）。Unity の HDRP では Procedural Material は影を落としません。Unity のメタボールの組み込みの面は、どのパイプラインでも影を落としません。
+* **影：** Model Renderer か Metaball Renderer のカードで **影を落とす**（Cast Shadows）をオンにするまで、何も影を落としません。オンにすると、不透明とマスクのマテリアルが 3 つのエンジンすべてで影を落とします。Engine Material は、影を落とせるものなら落とします（Unity では影のパス `ShadowCaster` が必要です）。Unity の HDRP では Procedural Material は影を落としません。
 * **Unity のビルトインパイプライン：** カメラの深度テクスチャに入らないので、その手前のソフトパーティクルはぼけません。
 
 ## 霧（フォグ） {#fog}

@@ -152,7 +152,7 @@ A GPU particle ribbon is as wide as its particles' Size says: Size 1 is 1 m acro
 
 Width multiplier and Tint take wires here too, on a Direct Ribbon Renderer that draws the topology of GPU particles; the value of the frame counts for the whole ribbon. An Engine Material with more than one material slot, or anything other than an Engine or Procedural Material on the pin, stops the build with a message.
 
-In Godot, an Engine Material for a GPU particle ribbon must be a `ShaderMaterial` whose shader includes `libera_metaball.gdshaderinc` and calls `LIBERA_METABALL_VERTEX`, as for a GPU Metaball ([Engine materials](engine-integration.md#engine-materials)); with any other material Godot draws the built-in strip instead and warns once. Unreal and Unity take any surface material.
+In Godot, an Engine Material for a GPU particle ribbon must be a `ShaderMaterial` whose shader includes `libera_metaball.gdshaderinc` and calls `LIBERA_METABALL_VERTEX`, as for a GPU Metaball ([Engine materials](engine-integration.md#engine-materials)); with any other material Godot draws only the color of the ribbon and warns once. Unreal and Unity take any surface material.
 
 ## UV modes
 

@@ -93,8 +93,8 @@ Compatibility renderer shows the colours too dark.
 A GPU Metaball Renderer's surface is built on the GPU and fetched in the
 vertex shader, so its Engine Material is a ShaderMaterial whose shader uses
 the shipped metaball include and calls LIBERA_METABALL_VERTEX first in
-vertex() (it sets VERTEX, NORMAL, COLOR and UV); any other material draws the
-built-in surface and Godot warns once. CPU and Direct Metaball Renderers take
+vertex() (it sets VERTEX, NORMAL, COLOR and UV); with any other material only
+the colour of the surface is drawn and Godot warns once. CPU and Direct Metaball Renderers take
 any material:
 
   shader_type spatial;

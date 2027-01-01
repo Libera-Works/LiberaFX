@@ -62,7 +62,7 @@
 //    sprite material), the same checks. direct-model / gpu-model-distortion.lfxp draw the engine cube with its lit
 //    default material: nothing reaches the scene colour, and a lit opaque material writes nothing into the slot.
 //  - #132 direct / gpu-metaball-distortion.lfxp: a Direct and a GPU Metaball card under the slot draw their surfaces with
-//    the built-in surface (unlit vertex colour) into the slot, never into the scene; the same checks as the sprites.
+//    the plain material into the slot, never into the scene; the same checks as the sprites.
 //  - #341 gpu-ribbon-distortion.lfxp: a GPU ribbon with a Procedural Material draws into the slot as a surface; the same checks.
 //  - #132 gpu-ribbon-plain-distortion.lfxp: a GPU ribbon without a material does too, in the colour of its points.
 //  - #132 In Use: with the Distortion slot switched to clearMode InUse, the Engine Material sprites' Add draws
@@ -617,7 +617,7 @@ bool FLiberaRenderTargetTest::RunTest(const FString&)
     run(TEXT("direct-ribbon-distortion.lfxp"), true);
     run(TEXT("direct-model-distortion.lfxp"), true, false, true);
     run(TEXT("gpu-model-distortion.lfxp"), true, false, true);
-    // Metaball surfaces with the built-in surface (the procedural master's unlit vertex colour).
+    // Metaball surfaces with the plain material that the compiler adds.
     run(TEXT("direct-metaball-distortion.lfxp"), true);
     run(TEXT("gpu-metaball-distortion.lfxp"), true);
     run(TEXT("direct-material-metaball-distortion.lfxp"), true);

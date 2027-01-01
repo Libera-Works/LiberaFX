@@ -4673,7 +4673,6 @@
         "Plugins/Unity/Runtime/Renderer/Metaball/LiberaFxCpuMetaballRenderer.cs",
         "Plugins/Unity/Runtime/Renderer/Metaball/LiberaFxMetaballMaterial.cs",
         "Plugins/Unity/Runtime/Resources/LiberaGpuMetaball*.compute",
-        "Plugins/Unity/Runtime/Resources/LiberaMetaball.shader",
         "Tests/MetaballRendererTests.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaMetaballTests.cpp",
         "Plugins/Godot/Tests/metaball_smoke.gd",

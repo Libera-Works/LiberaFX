@@ -13,8 +13,7 @@ extends SceneTree
 # materials into the slot's layer view; the slot texels (game texture) must hold their values, signed ones included,
 # nothing may draw into the scene, and on Forward+ an opaque quad in front of the effect must hide it from the slot.
 # direct-metaball-distortion and gpu-metaball-distortion.lfxp (RenderTargetMeshFixtures) put a Direct and a GPU Metaball
-# card under the slot with the built-in surface, which is lit: their scene gets a directional light (the layer view has
-# no ambient light), and the same layer checks apply.
+# card under the slot without a material, and the same layer checks apply.
 # Needs a real window (GPU sprites); set LIBERAFX_PIXEL_ARTIFACTS to keep the captures.
 const SIZE := Vector2i(256, 256)
 const SLOT := "Distortion"
@@ -248,10 +247,6 @@ func layer(name: String, occluded: bool) -> bool:
 		cover.material_override = grey
 		cover.position = Vector3(0, 0, 10)
 		scene.viewport.add_child(cover)
-	if name.contains("metaball"):
-		# The built-in metaball surface is lit; the light looks along -z, at the faces the camera sees.
-		var light := DirectionalLight3D.new()
-		scene.viewport.add_child(light)
 	var rd := RenderingServer.get_rendering_device()
 	var format := RDTextureFormat.new()
 	format.format = RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT

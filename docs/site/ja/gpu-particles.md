@@ -119,7 +119,7 @@ GPU で動かす **Particle** カードでも、**形状から放出**（**新�
 | --- | --- | --- | --- |
 | **Sprite Renderer** | パーティクル色の無地の四角（アルファ合成） | 各四角形を描画（フリップブックと Render Graph の色を読める。[エンジンのマテリアル](engine-integration.md#engine-materials)） | 各四角形を描画 |
 | **Model Renderer** | モデル自身のマテリアル（Engine Model）または白（Procedural Model） | Engine Model のマテリアルを置換、または Procedural Model を描画（スロット 0） | Procedural Model、または Engine Model の全スロットを描画 |
-| **Metaball Renderer** | 組み込みのライティング付き頂点カラーの面 | そのマテリアルで面を描画（Godot では `libera_metaball.gdshaderinc` 経由） | そのマテリアルで面を描画 |
+| **Metaball Renderer** | 頂点カラーの面（カメラを向いた所ほど明るい） | そのマテリアルで面を描画（Godot では `libera_metaball.gdshaderinc` 経由） | そのマテリアルで面を描画 |
 | **Decal Renderer** | パーティクル色のデカール箱 | エンジン用デカールマテリアルを投影（[デカールのレンダラー](decal-renderer.md)） | 使えません |
 | **Ribbon Renderer** | 組み込みの白い帯 × 点の色 × Tint | カメラ向きの帯として 1 つのマテリアルで描画（[リボンレンダラー](ribbon-renderer.md#ribbons-of-gpu-particles)） | 帯にテクスチャを貼り合成方式を決定 |
 | **Light Renderer** | マテリアル不要 | — | — |

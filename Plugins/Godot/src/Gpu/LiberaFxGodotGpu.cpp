@@ -104,11 +104,10 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
         if (emitter.metaball)
         {
             // A GPU Metaball Renderer: the surface the metaball kernels write, drawn by index from the
-            // published image with the built-in default (lit vertex colour), a Procedural Material (its
-            // program bound by bindProceduralMaterials) or an Engine Material whose shader fetches the
+            // published image with a Procedural Material (its program bound by bindProceduralMaterials) or an Engine Material whose shader fetches the
             // vertices with shaders/libera_metaball.gdshaderinc (a copy, with its bound parameters). An
-            // Engine Material without that include cannot draw the surface: the built-in default draws
-            // it and Godot warns once (docs: engine-differences.md).
+            // Engine Material without that include cannot draw the surface: its colour alone is drawn and
+            // Godot warns once (docs: engine-differences.md).
             auto material = godot::Ref<godot::ShaderMaterial>{};
             if (emitter.spriteMaterial.kind == sprites::MaterialKind::Procedural)
             {
@@ -128,14 +127,14 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
                     if (!warned)
                         godot::UtilityFunctions::push_warning("LiberaFX: a GPU Metaball Renderer's Engine Material must be a "
                             "ShaderMaterial whose spatial shader includes res://addons/liberafx/shaders/libera_metaball.gdshaderinc "
-                            "and calls LIBERA_METABALL_VERTEX; the surface draws with the built-in default metaball material.");
+                            "and calls LIBERA_METABALL_VERTEX; only the colour of the surface is drawn.");
                     warned = true;
                 }
             }
             if (material.is_null())
             {
                 material.instantiate();
-                material->set_shader(metaball_shaders::defaultGpuShader());
+                material->set_shader(metaball_shaders::proceduralGpuShader(procedural_adapter::Blend::Opaque, false));
             }
             resourceOwner.material = material;
             resourceOwner.visualId = attachMetaball(root, material, resourceOwner.metaballSurface, emitter.castShadows);

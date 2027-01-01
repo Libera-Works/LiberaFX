@@ -36,7 +36,7 @@
   "EngineWhy.needsShaderModel5": "Shader Model 5 が必要です。",
   "EngineWhy.needsUrpDepthTexture": "URP アセットの Depth Texture をオンにする必要があります。",
   "EngineWhy.needsUrpFeature": "URP のレンダラーに LIBERA FX のポストプロセスの機能が必要です。",
-  "EngineWhy.gpuSurfaceShader": "libera_metaball.gdshaderinc を読み込むシェーダーのマテリアルが必要です。ほかのマテリアルでは組み込みの見た目になります。",
+  "EngineWhy.gpuSurfaceShader": "libera_metaball.gdshaderinc を読み込むシェーダーのマテリアルが必要です。ほかのマテリアルでは色だけで描きます。",
   "EngineWhy.lightAboveTwo": "2 を超える光は切り捨てられます。",
   "EngineWhy.stillTextureFile": "インポートのときに作る画像ファイルを使って再生します。",
   "EngineWhy.opacityUnreal": "1 を超えると色は強くなりますが、後ろの色は引きません。0 より小さいと何も描きません。",

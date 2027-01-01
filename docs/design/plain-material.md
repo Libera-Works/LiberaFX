@@ -1,6 +1,6 @@
 # One plain material for every renderer without one (#647)
 
-**Status:** design, 2027-01-01. Built: steps 1 to 3 of section 8. **Decided by the user (2027-01-01):** a renderer without a material gets one plain LIBERA FX material that the compiler adds, and every renderer then draws in one way, in all three engines, on CPU, GPU and Direct. It may be somewhat slower than today's plain look; that is not measured, and the old way is not kept as a choice.
+**Status:** design, 2027-01-01. Built: steps 1 to 4 of section 8. **Decided by the user (2027-01-01):** a renderer without a material gets one plain LIBERA FX material that the compiler adds, and every renderer then draws in one way, in all three engines, on CPU, GPU and Direct. It may be somewhat slower than today's plain look; that is not measured, and the old way is not kept as a choice.
 **[read]**: read in the source, not run. Numbers of lines are counted in the files as they are today; what comes is an estimate.
 
 ## In short
@@ -63,7 +63,7 @@ The two that nobody reaches are gone since #647: from Core's reader and the thre
 
 | Question | Answer |
 | --- | --- |
-| **The light of metaballs.** Unity and Godot light the plain surface, Unreal does not; a Procedural Material has no light | the user, in principle: the colour × (0.3 + 0.7 × how much the surface faces the camera), the same in every engine. It no longer follows the sun. **The user sees pictures of the three looks before it lands** |
+| **The light of metaballs.** Unity and Godot light the plain surface, Unreal does not; a Procedural Material has no light | the user, in principle: the colour × (0.3 + 0.7 × how much the surface faces the camera), the same in every engine. It no longer follows the sun. Built; the user has the pictures and may still take it back |
 | **Decals.** No engine runs a Procedural Material on a decal, and a Godot decal takes textures only, no shader | the user: they stay out. The plain decal is the engine's own, with a colour only |
 | **Soft edges on the card** | the user: they leave the card (section 4) |
 | **An Engine Texture on a Procedural Material** (section 5) | the coordinator: yes, and the old built-in names go at once, without reading them |
@@ -91,7 +91,7 @@ One commit for each, and each can land alone: it changes one renderer in Core, U
 1. **Ribbons of the CPU**; the fluid on a ribbon card goes. Built; the fields `mainTexture` and `proceduralTexture` of the package are gone.
 2. **An Engine Texture on a Procedural Material**, and the Sprite editor's picture with it. Built.
 3. **Sprites**, CPU, Direct and GPU; the soft edges leave the card, and the built-in sprite shaders go. Built: `Converter/Cpu/PlainMaterials.cs` adds the material to the graph before anything is compiled. Core refuses a sprite with neither a Procedural nor an Engine Material.
-4. **Metaballs**, after the pictures.
+4. **Metaballs**, CPU, Direct and GPU. Built: `PlainMaterials.cs` has the formula, the only place of it. In Godot an Engine Material that cannot fetch the surface leaves its colour alone.
 5. **Ribbons of the GPU** (section 7), after a page of their own here. In Unreal they then also take part in the draw order; today they are drawn after all other translucency.
 6. Fog then stands in the Procedural Material alone ("Receive Fog", decided 2027-01-01): see [Opaque and masked](opaque-masked.md#fog).
 

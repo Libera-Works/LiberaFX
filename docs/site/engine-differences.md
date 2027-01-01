@@ -14,7 +14,6 @@ project uses. What depends on the renderer is in
 <!-- engine-table:begin -->
 | Feature | Unreal | Unity | Godot |
 | --- | :---: | :---: | :---: |
-| Metaball Renderer built-in surface: lighting and shadows | △ | △ | △ |
 | [The model's own space](material-parameters.md#model-space) in an Engine Material: CPU particles and Direct Draw | ✓\* | △ | ✓\* |
 | [GPU particle Constraints](gpu-particles.md#gpu-constraints) | ✓ | △ | △ |
 | [A node with a shader function](node-packs.md#own-shader-nodes) of the project | ✗\* | ✓ | ✓ |
@@ -107,7 +106,7 @@ handled, so it is not grey for that renderer either.
 | [Distortion](render-targets.md) | ✓ | ✓ | ✗ | ✓ (20) | ✓ | ✓ | ✓ | ✗ |
 
 1. Needs Shader Model 5.
-2. The material must be a shader that includes libera_metaball.gdshaderinc. Any other material gets the built-in look.
+2. The material must be a shader that includes libera_metaball.gdshaderinc. With any other material only the color is drawn.
 3. The 2D surface is not hidden behind objects and not sorted with other transparent objects.
 4. Plays from the picture file that the import makes.
 5. Use a texture without time and without connected inputs. The whole effect does not start.
@@ -283,12 +282,6 @@ table, look there.
   close to the number of live particles. LIBERA FX warns once per mesh when
   this comes to a million vertices or more in a draw, and
   `lod_models_drawing_capacity` in `get_statistics()` counts these draws.
-* **Metaball built-in surface** (no material connected): Unreal draws unlit
-  vertex colour. Unity's
-  `Libera/Metaball` is lit (the main directional light and an ambient term in
-  URP and the built-in pipeline, a headlight in HDRP) but has no shadow caster
-  or depth-only pass. Godot's is lit vertex colour. Connect an Engine Material
-  for your own lighting.
 * **Metaball surface space:** Unreal and Unity write the surface in world
   space with an identity object transform, so an Engine Material that reads
   object-space position or normal sees world space. Godot keeps it in effect
@@ -307,8 +300,8 @@ table, look there.
   Engine Material must be a `ShaderMaterial` whose shader includes
   `libera_metaball.gdshaderinc` and calls `LIBERA_METABALL_VERTEX` (see
   [Engine materials](engine-integration.md#engine-materials)); any other
-  material, such as a `StandardMaterial3D`, draws the built-in surface (for a
-  ribbon, the built-in strip) and Godot warns once. Procedural Materials and
+  material, such as a `StandardMaterial3D`, is not used: the colour of the surface is drawn
+  without light, and Godot warns once. Procedural Materials and
   the CPU Metaball and Ribbon Renderers take materials as usual.
 * **Skipping unseen draws:** Unreal uses the renderer's own result, occlusion
   and every view included. Unity and Godot test the draw's culling box against
@@ -336,7 +329,7 @@ table, look there.
   set on a material copy through its blend properties). Godot draws Model,
   Metaball and Ribbon renderers and Engine Material sprites into their slot
   through a layer view (their own Godot materials; signed values and the depth
-  test need Forward+; a lit material, such as the built-in metaball surface,
+  test need Forward+; a lit material
   gets the directional, omni and spot lights the camera sees, but no ambient light). Godot runs the module Distortion in Forward+ and
   Mobile on desktop; phones are not supported yet. All three keep **InUse** slots
   while something draws into them. Framebuffer renderers draw as usual
@@ -457,7 +450,7 @@ with its masked edge at the same place. Differences:
 
 * **Shadows:** nothing casts them until **Cast Shadows** is on at the card of a Model Renderer or a Metaball Renderer. Then an Opaque or a
   Masked material casts them in all three engines. An Engine Material does if it can: in Unity it needs a shadow pass (`ShadowCaster`). In
-  Unity's HDRP a Procedural Material casts none, and Unity's built-in metaball surface casts none in any pipeline.
+  Unity's HDRP a Procedural Material casts none.
 * **Unity, built-in pipeline:** they do not appear in the camera's depth texture, so a soft particle in front of them does not fade on them.
 
 ## Fog {#fog}

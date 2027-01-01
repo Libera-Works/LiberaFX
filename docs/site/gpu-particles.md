@@ -119,7 +119,7 @@ Wire an **Engine Material** or **Procedural Material** to each card's `*card nam
 | --- | --- | --- | --- |
 | **Sprite Renderer** | Plain alpha-blended quad in particle color | Draws each quad with it; can read flipbook and Render Graph color ([Engine materials](engine-integration.md#engine-materials)) | Draws each quad with it |
 | **Model Renderer** | Model's own materials (Engine Model) or white (Procedural Model) | Replaces Engine Model materials, or draws Procedural Model (slot 0) | Draws Procedural Model or every slot of Engine Model |
-| **Metaball Renderer** | Built-in lit vertex-color surface | Draws the surface with it (Godot via `libera_metaball.gdshaderinc`) | Draws the surface with it |
+| **Metaball Renderer** | The vertex color, lighter where the surface faces the camera | Draws the surface with it (Godot via `libera_metaball.gdshaderinc`) | Draws the surface with it |
 | **Decal Renderer** | Decal box in particle color | Projects with an engine decal material ([Decal renderer](decal-renderer.md)) | Not allowed |
 | **Ribbon Renderer** | Built-in white strip × point color × Tint | Turns strips into a camera-facing surface using one material ([Ribbon renderer](ribbon-renderer.md#ribbons-of-gpu-particles)) | Textures the strip and controls blending |
 | **Light Renderer** | Takes no material | — | — |

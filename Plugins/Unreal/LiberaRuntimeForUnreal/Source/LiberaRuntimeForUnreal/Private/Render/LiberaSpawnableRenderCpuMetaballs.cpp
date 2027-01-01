@@ -43,25 +43,19 @@ bool FLiberaSpawnableRenderState::FImpl::ReadCpuMetaball(const liberafx::draw::D
 }
 
 // The surface material of one CPU or GPU metaball: a dynamic instance of the Engine Material (its textures
-// and input defaults set), of the procedural master (bound each frame), or of the built-in surface (the
-// procedural master's unlit vertex colour, docs/site/engine-differences.md).
+// and input defaults set) or of the procedural master (bound each frame).
 UMaterialInstanceDynamic* FLiberaSpawnableRenderState::FImpl::MakeMetaballMaterial(const FCpuParticleDraw& system)
 {
     auto* base = system.Material.Get();
     if (!base)
     {
-        auto error = FString{};
-        base = LiberaProceduralMaterial::Resolve(liberafx::procedural_adapter::Blend::Alpha, false, error);
-        if (!base)
-        {
-            Fail(error);
-            return nullptr;
-        }
+        Fail(TEXT("A metaball has no material."));
+        return nullptr;
     }
     auto values = LiberaSharedMaterials::FValues{base};
     if (!system.bCustomMaterial)
     {
-        // Built-in surface and procedural master: white with full emission until a procedural texture is bound.
+        // The procedural master: white with full emission until a procedural texture is bound.
         values.Texture(TEXT("Texture"), LiberaProceduralMaterial::WhiteTexture());
         values.Scalar(TEXT("Emission"), 1.0f);
     }

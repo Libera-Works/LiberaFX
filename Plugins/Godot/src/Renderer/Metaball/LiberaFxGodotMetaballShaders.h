@@ -16,13 +16,9 @@ constexpr std::uint32_t kLbTexelsPerVertex = 4;
 // One index-only mesh chunk (whole triangles); the MultiMesh instance picks the chunk.
 constexpr std::uint32_t kLbChunkVertices = 6144;
 
-// The built-in default metaball surface on the CPU: lit, opaque, albedo = the exact vertex colour (CUSTOM0).
-auto defaultCpuMaterial() -> godot::Ref<godot::Material>;
 // A Procedural Material on the CPU surface: its pixel program times the vertex colour.
 auto proceduralCpuShader(procedural_adapter::Blend blend, bool doubleSided, bool lodFade = false) -> godot::Ref<godot::Shader>;
-// The GPU surface's built-in default: lit, opaque, albedo = the published vertex colour.
-auto defaultGpuShader() -> godot::Ref<godot::Shader>;
-// A Procedural Material on the GPU surface.
+// A Procedural Material on the GPU surface. Without a program bound: the published vertex colour alone.
 auto proceduralGpuShader(procedural_adapter::Blend blend, bool doubleSided, bool lodFade = false) -> godot::Ref<godot::Shader>;
 // True for an Engine Material that can draw the GPU surface: a ShaderMaterial whose shader includes
 // shaders/libera_metaball.gdshaderinc (it declares libera_metaball_gpu) and so fetches the vertices.

@@ -19,7 +19,7 @@ namespace LiberaFx.Unity.Editor
     /// </summary>
     public static partial class LiberaMaterialParameterVerification
     {
-        private enum Surface { None, Opaque, OpaqueOneSided, Masked, Alpha, Additive, AlphaTwoSided, ProceduralAlpha, ProceduralAdditive, ProceduralOver, ProceduralUnder, ProceduralOveradd, ProceduralUnderadd, ProceduralBright, ProceduralPlain, ProceduralPlainunder, ProceduralTint, ProceduralTintover, ProceduralTintunder, ProceduralOpaque, ProceduralMasked, ProceduralCut, ProceduralCorner, LitFront, LitBehind, MetaballDefault }
+        private enum Surface { None, Opaque, OpaqueOneSided, Masked, Alpha, Additive, AlphaTwoSided, ProceduralAlpha, ProceduralAdditive, ProceduralOver, ProceduralUnder, ProceduralOveradd, ProceduralUnderadd, ProceduralBright, ProceduralPlain, ProceduralPlainunder, ProceduralTint, ProceduralTintover, ProceduralTintunder, ProceduralOpaque, ProceduralMasked, ProceduralCut, ProceduralCorner, LitFront, LitBehind }
         private const int SurfaceFrame = 90;
         private static readonly Color backdrop = new Color(0, 0, .5f, 1), late = new Color(.25f, 0, 0, 1);
 
@@ -33,7 +33,7 @@ namespace LiberaFx.Unity.Editor
                         if (surface >= Surface.ProceduralOveradd && surface <= Surface.ProceduralBright && !(renderer is "cpu-sprite" or "cpu-model" or "gpu-model") ||
                             surface >= Surface.ProceduralPlain && surface <= Surface.ProceduralPlainunder && !(renderer is "direct-sprite" or "direct-ribbon") ||
                             surface >= Surface.ProceduralTint && surface <= Surface.ProceduralTintunder && !(renderer is "cpu-metaball" or "gpu-metaball")) continue; // no fixture
-                        if (surface == Surface.None || surface == Surface.MetaballDefault || surface >= Surface.ProceduralCut && !renderer.EndsWith("sprite", StringComparison.Ordinal) ||
+                        if (surface == Surface.None || surface >= Surface.ProceduralCut && !renderer.EndsWith("sprite", StringComparison.Ordinal) ||
                             surface == Surface.AlphaTwoSided && !renderer.EndsWith("model", StringComparison.Ordinal) ||
                             surface == Surface.OpaqueOneSided && (renderer.EndsWith("model", StringComparison.Ordinal) || renderer.EndsWith("metaball", StringComparison.Ordinal))) continue;
                         yield return new Case
@@ -46,12 +46,11 @@ namespace LiberaFx.Unity.Editor
             // URP Deferred draws an opaque material in a forward pass only if the pass is UniversalForwardOnly: with UniversalForward
             // LIBERA FX's own opaque materials would be missing.
             foreach (var package in new[] { "cpu-sprite-opaque", "cpu-sprite-masked", "gpu-sprite-opaque", "cpu-model-opaque", "gpu-model-opaque",
-                "gpu-metaball-opaque", "cpu-metaball", "gpu-metaball" })
+                "gpu-metaball-opaque" })
                 yield return new Case
                 {
                     name = "URP Deferred, " + package, urp = true, deferred = true, package = "surface-" + package, shader = "Mesh",
-                    surface = package.EndsWith("metaball", StringComparison.Ordinal) ? Surface.MetaballDefault
-                        : package.EndsWith("masked", StringComparison.Ordinal) ? Surface.ProceduralMasked : Surface.ProceduralOpaque
+                    surface = package.EndsWith("masked", StringComparison.Ordinal) ? Surface.ProceduralMasked : Surface.ProceduralOpaque
                 };
         }
 
@@ -129,12 +128,6 @@ ENDCG } } }
                 : item.surface == Surface.Masked ? SurfaceMaterial(item.shader, green, BlendMode.One, BlendMode.Zero, true, (int)RenderQueue.AlphaTest, sides)
                 : item.surface == Surface.Additive ? SurfaceMaterial(item.shader, green, BlendMode.One, BlendMode.One, false, (int)RenderQueue.Transparent, sides)
                 : SurfaceMaterial(item.shader, green, BlendMode.SrcAlpha, BlendMode.OneMinusSrcAlpha, false, (int)RenderQueue.Transparent, sides);
-            if (item.surface == Surface.MetaballDefault) // unlit: its ambient light is all of it
-            {
-                owned.Add(material = new Material(Shader.Find("Libera/Metaball")));
-                material.SetColor("_Color", new Color(0, Mathf.LinearToGammaSpace(.5f), 0, 1)); // a Color property is sRGB
-                material.SetFloat("_Ambient", 1);
-            }
             material.SetFloat("_Closed", sides == CullMode.Back && closed ? 1 : 0);
             if (item.surface == Surface.LitFront || item.surface == Surface.LitBehind)
             {
@@ -204,7 +197,6 @@ ENDCG } } }
                 case Surface.Opaque:
                 case Surface.OpaqueOneSided:
                 case Surface.LitFront:
-                case Surface.MetaballDefault:
                 case Surface.ProceduralOpaque:
                 case Surface.ProceduralMasked:
                 case Surface.ProceduralCut:

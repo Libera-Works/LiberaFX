@@ -1,7 +1,6 @@
 // Metaball Renderer materials in Godot. See LiberaFxGodotMetaballShaders.h.
 #include "LiberaFxGodotLodFadeMaterial.h"
 #include "LiberaFxGodotMetaballShaders.h"
-#include "LiberaFxGodotSharedMaterials.h"
 #include "LiberaFxGodotSurface.h"
 #include "LiberaMetaballInclude.h"
 #include "LiberaProceduralMaterialShader.h"
@@ -16,7 +15,6 @@ namespace {
 // Built once per process; released when the extension unloads, while the RenderingServer still exists.
 std::array<godot::Ref<godot::Shader>, 4 * surface::kLbBlends> proceduralCpuShaders; // per blend; the second two read LOD Fade (#285)
 std::array<godot::Ref<godot::Shader>, 4 * surface::kLbBlends> proceduralGpuShaders;
-godot::Ref<godot::Shader> defaultCpu, defaultGpu;
 
 auto make(const godot::String& code) -> godot::Ref<godot::Shader>
 {
@@ -56,39 +54,12 @@ void fragment() {
     LIBERA_SURFACE(value.rgb, value.a)
 }
 )";
-
-// The built-in surface: lit, in the Render Graph's Color, which the vertices carry as linear light.
-auto defaultSource(const char* lighting, const godot::String& vertex) -> godot::String
-{
-    return godot::String("shader_type spatial;\nrender_mode cull_back") + lighting + ";\n" + godot::String::utf8(color_include::include) + vertex + R"(
-void fragment() {
-    ALBEDO = LiberaOutput(COLOR.rgb);
-    ROUGHNESS = 1.0;
-}
-)";
-}
 } // namespace
 
 void releaseShaders()
 {
     for (auto& shader : proceduralCpuShaders) shader.unref();
     for (auto& shader : proceduralGpuShaders) shader.unref();
-    defaultCpu.unref();
-    defaultGpu.unref();
-}
-
-auto defaultCpuMaterial() -> godot::Ref<godot::Material>
-{
-    auto key = godot::Array{}; // #300: one for every effect
-    key.append("metaball default");
-    if (const auto shared = godot::Ref<godot::Material>(shared_materials::find(key)); shared.is_valid()) return shared;
-    // The lighting of the engine's own material. That one takes vertex colours as they are, which is wrong in Compatibility.
-    if (defaultCpu.is_null()) defaultCpu = make(defaultSource(", diffuse_burley, specular_schlick_ggx", cpuVertexSource));
-    auto material = godot::Ref<godot::ShaderMaterial>{};
-    material.instantiate();
-    material->set_shader(defaultCpu);
-    shared_materials::store(key, material);
-    return material;
 }
 
 auto proceduralCpuShader(surface::Blend blend, bool doubleSided, bool lodFade) -> godot::Ref<godot::Shader>
@@ -100,15 +71,6 @@ auto proceduralCpuShader(surface::Blend blend, bool doubleSided, bool lodFade) -
             proceduralFragmentSource);
     }
     return shader;
-}
-
-auto defaultGpuShader() -> godot::Ref<godot::Shader>
-{
-    if (defaultGpu.is_null())
-    {
-        defaultGpu = make(defaultSource("", gpuVertexSource()));
-    }
-    return defaultGpu;
 }
 
 auto proceduralGpuShader(surface::Blend blend, bool doubleSided, bool lodFade) -> godot::Ref<godot::Shader>

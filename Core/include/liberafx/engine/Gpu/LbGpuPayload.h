@@ -122,7 +122,7 @@ enum class RendererKind : std::uint32_t { Sprite = 0, Model = 1, Metaball = 2, D
 struct Renderer final {
     std::string flowId;
     RendererKind kind = RendererKind::Sprite;
-    // "builtin:procedural-material", "builtin:engine-material" (with materials), "builtin:default-metaball", "builtin:default-decal"; a model's own text is kept as is.
+    // "builtin:procedural-material", "builtin:engine-material" (with materials), "builtin:default-decal"; a model's own text is kept as is.
     std::string material;
     std::optional<Id> proceduralMaterial;
     std::vector<draw::MaterialSlot> materials; // Engine Material slots

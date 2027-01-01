@@ -153,7 +153,7 @@ GPU パーティクルのリボンの幅は、パーティクルの Size のと�
 
 GPU パーティクルのトポロジーを描く Direct Ribbon Renderer でも、幅の倍率と乗算色に配線できます。そのフレームの値がリボン全体に掛かります。マテリアルスロットが 2 つ以上のエンジンマテリアルや、エンジンマテリアル・Procedural Material 以外をピンにつなぐと、ビルドはメッセージを出して止まります。
 
-Godot では、GPU パーティクルのリボンに使うエンジンマテリアルは、GPU メタボールと同じく `libera_metaball.gdshaderinc` を読み込んで `LIBERA_METABALL_VERTEX` を呼ぶシェーダーの `ShaderMaterial` にします（[エンジンのマテリアル](engine-integration.md#engine-materials)）。それ以外のマテリアルでは組み込みの帯で描き、Godot が一度だけ警告します。Unreal と Unity は普通のサーフェスのマテリアルをそのまま使えます。
+Godot では、GPU パーティクルのリボンに使うエンジンマテリアルは、GPU メタボールと同じく `libera_metaball.gdshaderinc` を読み込んで `LIBERA_METABALL_VERTEX` を呼ぶシェーダーの `ShaderMaterial` にします（[エンジンのマテリアル](engine-integration.md#engine-materials)）。それ以外のマテリアルではリボンの色だけを描き、Godot が一度だけ警告します。Unreal と Unity は普通のサーフェスのマテリアルをそのまま使えます。
 
 <a id="uv-modes"></a>
 ## UV モード

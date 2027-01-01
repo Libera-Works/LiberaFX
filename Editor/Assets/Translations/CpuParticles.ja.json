@@ -147,7 +147,7 @@
   "Particle.MaterialLinks.Hint": "値の組み合わせは Material のフローで編集します。UV スクロールには [[Vectors.Node.ComposeVector2]] で Age と Time を組み合わせられます。",
   "Editor.Node.CpuParticleModelDraw": "CPU Model Renderer",
   "Editor.Node.CpuParticleMetaballRenderer": "CPU Metaball Renderer",
-  "Cpu.Help.MetaballRenderer": "生存している CPU パーティクル（Direct Draw では 1 点）を Marching Cubes で滑らかな 3D メタボールメッシュとして描画します。Material ピンに [[Editor.Node.EngineMaterial]] または Procedural Material を接続できます（未接続時は既定マテリアル）。パーティクルの色は頂点カラーとして表面で滑らかにブレンドされます。「影を落とす」をオンにすると、不透明（Opaque）かマスク（Masked）のマテリアルが影を落とします（最初はオフ）。",
+  "Cpu.Help.MetaballRenderer": "生存している CPU パーティクル（Direct Draw では 1 点）を Marching Cubes で滑らかな 3D メタボールメッシュとして描画します。Material ピンに [[Editor.Node.EngineMaterial]] または Procedural Material を接続できます（未接続なら、カメラを向いた所ほど明るい面）。パーティクルの色は頂点カラーとして表面で滑らかにブレンドされます。「影を落とす」をオンにすると、不透明（Opaque）かマスク（Masked）のマテリアルが影を落とします（最初はオフ）。",
   "Editor.Node.CpuParticleDecalRenderer": "CPU Decal Renderer",
   "Cpu.Help.DecalRenderer": "生きている CPU パーティクル（Direct Draw では 1 点）ごとに、デカールの箱をシーンに投影して貼ります。焦げ跡、地面の魔法陣、着弾の跡などに使います。Render Graph が箱を置きます。[[RenderGraph.Output.Position]] が中心、[[RenderGraph.Output.YAxis]] が投影する面の法線（既定では地面へ下向きに投影）、[[RenderGraph.Output.XAxis]] / [[RenderGraph.Output.ZAxis]] が貼る面の向き、[[RenderGraph.Output.Size]]（メートル）が幅（X）・投影の深さ（Y）・長さ（Z）、[[RenderGraph.Output.Color]] が色（アルファで薄くなる）です。Material には、各エンジンのデカール用のマテリアルを [[Editor.Node.EngineMaterial]] でつなぎます（Unreal：Deferred Decal ドメイン、Unity：URP のデカールのシェーダー、Godot：Decal がアルベド・法線・エミッションのテクスチャを使う StandardMaterial3D）。つながないと、デカールはただの四角になります。Procedural Material ではデカールを描けません。[[Decal.Parameter.MaxAngle]] で貼る面の傾きを制限します（180 ならすべての面）。エンジン自身のデカールで描くので、ライティングや制限はエンジンに従います（エンジンの違いを参照）。",
   "Decal.Parameter.MaxAngle": "最大の角度",

@@ -668,7 +668,7 @@ void rendererRules()
     // Renderer bindings: materials, sizeScale, Render Graph contract, target, bounds.
     const auto material = std::string(R"("material":"builtin:engine-material","materials":[{"slot":0,"path":"res://sprite.tres"}])");
     rejects(withPrograms(material, R"("material":"res://unknown.tres")"), "material");
-    for (const auto* old : {"default-sprite-alpha", "default-sprite-additive", "default-metaball"}) // an older export, or the material of another renderer
+    for (const auto* old : {"default-sprite-alpha", "default-sprite-additive", "default-metaball"}) // an older export
         rejects(withPrograms(material, std::string(R"("material":"builtin:)") + old + '"'), "export the effect again");
     rejects(withPrograms(material, R"("material":"builtin:procedural-material")"), "procedural");
     rejects(withPrograms(material, R"("material":"builtin:engine-material")"), "engine material");

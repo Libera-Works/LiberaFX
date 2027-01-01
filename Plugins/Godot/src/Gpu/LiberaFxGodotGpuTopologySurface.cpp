@@ -86,10 +86,10 @@ auto attachTopologySurface(Node3D& root, const GpuTopologyDraw& draw, GpuTopolog
         if (!warned)
             UtilityFunctions::push_warning("LiberaFX: a GPU Ribbon Renderer's Engine Material must be a ShaderMaterial whose "
                 "spatial shader includes res://addons/liberafx/shaders/libera_metaball.gdshaderinc and calls "
-                "LIBERA_METABALL_VERTEX; the ribbon draws with the built-in surface material.");
+                "LIBERA_METABALL_VERTEX; only the colour of the ribbon is drawn.");
         warned = true;
         material.instantiate();
-        material->set_shader(metaball_shaders::defaultGpuShader());
+        material->set_shader(metaball_shaders::proceduralGpuShader(procedural_adapter::Blend::Opaque, false));
     }
     topology.material = material;
     topology.widthScale = draw.sizeScale;

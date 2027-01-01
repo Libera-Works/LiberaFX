@@ -2,13 +2,6 @@
   "$comment": "What differs between the engines whatever the renderer (what a renderer can draw is in Editor/Assets/Engines). Tools/Write-RendererTable.py writes the first table of engine-differences.md from this file. is: yes, limited, no, unknown. Anything but unknown names the engine test that shows it (check), or says from: code.",
   "rows": [
     {
-      "en": "Metaball Renderer built-in surface: lighting and shadows",
-      "ja": "Metaball Renderer の組み込みの面：ライティングと影",
-      "Unreal": {"is": "limited", "check": "shared:metaball"},
-      "Unity": {"is": "limited", "check": "unity:LiberaFx.Unity.Editor.LiberaMetaballVerification.Run"},
-      "Godot": {"is": "limited", "check": "godot:metaball_smoke"}
-    },
-    {
       "en": "[The model's own space](material-parameters.md#model-space) in an Engine Material: CPU particles and Direct Draw",
       "ja": "Engine Material で読む[モデルの中の位置](material-parameters.md#model-space)：CPU パーティクルと Direct Draw",
       "Unreal": {"is": "yes", "from": "code"},

@@ -55,8 +55,8 @@ namespace LiberaFx.Unity
             }
             else if (isMetaball)
             {
-                // Its own material (docs/design/metaball-renderer.md): Engine Material, Procedural Material or the
-                // built-in default lit vertex-colour material; never a sprite material.
+                // Its own material (docs/design/metaball-renderer.md): Engine Material or Procedural Material;
+                // never a sprite material.
                 sizeScale = (float)renderer.sizeScale;
                 metaballMaterial = ResolveMetaballMaterial(nodeId, proceduralMaterial, materials, textures, inputs, null,
                     "GPU Metaball Renderer " + nodeId);
