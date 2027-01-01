@@ -3,6 +3,7 @@
 #include "LiberaEditorConnectionComponent.h"
 #include "LiberaTestWorld.h"
 #include "LiberaEffectComponent.h"
+#include "LiberaEffectPlay.h"
 #include "LiberaSpawnableAsset.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"

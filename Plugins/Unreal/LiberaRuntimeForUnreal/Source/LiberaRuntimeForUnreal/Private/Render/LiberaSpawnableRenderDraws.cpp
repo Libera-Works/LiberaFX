@@ -81,7 +81,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const liberafx::host::EffectP
     definition.SortGroups = TArray<int32>(description.sortGroups.data(), static_cast<int32>(description.sortGroups.size()));
     definition.RenderView = LiberaDrawPlacement::RenderView(Text(description.renderView));
     definition.RenderViewToken = LiberaRenderViews::Token(definition.RenderView);
-    definition.Lod = LiberaLodViews::Register(&Owner, Owner.EffectCoordinateBasis().unitsPerMetre, description.levels);
+    definition.Lod = LiberaLodViews::Register(&Owner.Effect(), Owner.EffectCoordinateBasis().unitsPerMetre, description.levels);
     auto gpu = std::shared_ptr<const liberafx::gpu_payload::ScopePayload>{}; // what is wrong with it, ReadGpu says
     const auto gpuParticles = plan.gpu(scope, FeatureLevel, gpu, nullptr) == liberafx::Result::Ok && gpu && !gpu->programs.empty();
     using EKind = ELiberaPackageResourceKind;

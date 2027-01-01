@@ -150,7 +150,7 @@ void BeginBuild()
     Registry::bBuilt = true;
 }
 
-TArray<FView> Of(const ULiberaSpawnableComponent& owner, FPrimitiveComponentId renderView,
+TArray<FView> Of(const FLiberaEffectPlay& owner, FPrimitiveComponentId renderView,
     const TSharedPtr<LiberaLodViews::FScope>& lod, int32 lodEntry)
 {
     check(IsInGameThread());
@@ -176,7 +176,7 @@ TArray<FView> Of(const ULiberaSpawnableComponent& owner, FPrimitiveComponentId r
     return result;
 }
 
-void WarnDecal(const ULiberaSpawnableComponent& owner, FPrimitiveComponentId renderView,
+void WarnDecal(const FLiberaEffectPlay& owner, FPrimitiveComponentId renderView,
     const TSharedPtr<LiberaLodViews::FScope>& lod, int32 lodEntry)
 {
     if (Registry::DecalWarnings > 0) return;

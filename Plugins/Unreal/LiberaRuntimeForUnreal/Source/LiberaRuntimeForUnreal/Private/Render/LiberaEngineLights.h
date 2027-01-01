@@ -18,12 +18,13 @@
 class FLiberaEngineLightsProxy;
 struct FLiberaEngineLightList;
 class FSceneInterface;
-class ULiberaSpawnableComponent;
+class FLiberaEffectPlay;
+class ULiberaEffectComponent;
 
 class FLiberaEngineLights final
 {
 public:
-    explicit FLiberaEngineLights(ULiberaSpawnableComponent& owner);
+    explicit FLiberaEngineLights(FLiberaEffectPlay& owner);
     ~FLiberaEngineLights();
     FLiberaEngineLights(const FLiberaEngineLights&) = delete;
     FLiberaEngineLights& operator=(const FLiberaEngineLights&) = delete;
@@ -37,7 +38,7 @@ public:
 private:
     bool Create(const FBox& bounds);
 
-    TWeakObjectPtr<ULiberaSpawnableComponent> Owner;
+    TWeakObjectPtr<ULiberaEffectComponent> Owner;
     FPrimitiveSceneDesc SceneDesc;
     FPrimitiveSceneInfoData SceneData;
     FCustomPrimitiveData CustomPrimitiveData;

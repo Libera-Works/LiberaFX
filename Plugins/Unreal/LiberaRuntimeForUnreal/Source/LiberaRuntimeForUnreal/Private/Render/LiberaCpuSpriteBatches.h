@@ -17,7 +17,8 @@
 
 class FLiberaGpuCpuSprites;
 class FLiberaNativeInstancedMeshPrimitive;
-class ULiberaSpawnableComponent;
+class FLiberaEffectPlay;
+class ULiberaEffectComponent;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class UStaticMesh;
@@ -30,7 +31,7 @@ struct FLiberaCpuSpriteBatchMember
 {
     ~FLiberaCpuSpriteBatchMember();
     TWeakObjectPtr<UWorld> World;
-    TWeakObjectPtr<ULiberaSpawnableComponent> Owner;
+    TWeakObjectPtr<ULiberaEffectComponent> Owner;
     TSharedPtr<const FLiberaGpuCpuSpriteFrame, ESPMode::ThreadSafe> Frame;
     TSharedPtr<FLiberaGpuCpuSprites, ESPMode::ThreadSafe> Sprites;
     int32 ExtraFloats = 0; // custom data floats after the colour (#300: more with material parameters)
@@ -126,5 +127,5 @@ LIBERARUNTIMEFORUNREAL_API int64 PrimitivesMade();
 // The batch primitives owner holds for its world (each batch primitive is held by one member's component): their
 // count, allocated instance capacity and submitted bytes, added to the outputs, so submission statistics count every
 // primitive once. Game thread.
-void AddOwnedStats(const ULiberaSpawnableComponent* owner, int32& primitives, int32& capacity, uint64& bytes);
+void AddOwnedStats(const ULiberaEffectComponent* owner, int32& primitives, int32& capacity, uint64& bytes);
 }

@@ -161,7 +161,7 @@ struct FLiberaNativeInstancedMeshPrimitive::FImpl
     FCustomPrimitiveData CustomPrimitiveData;
     FSceneInterface* Scene = nullptr;
     FRenderCommandFence RemovalFence;
-    TWeakObjectPtr<ULiberaSpawnableComponent> OwnerObject; // the component ends the primitive, so a strong one would keep both
+    TWeakObjectPtr<ULiberaEffectComponent> OwnerObject; // the component ends the primitive, so a strong one would keep both
     TStrongObjectPtr<UStaticMesh> Mesh;
     TArray<TStrongObjectPtr<UMaterialInterface>> Materials;
     TSharedPtr<FLiberaMutableInstanceDataSceneProxy, ESPMode::ThreadSafe> InstanceDataProxy;
@@ -175,7 +175,7 @@ struct FLiberaNativeInstancedMeshPrimitive::FImpl
     bool bRemovalPending = false;
 };
 
-bool FLiberaNativeInstancedMeshPrimitive::Create(ULiberaSpawnableComponent& owner, UStaticMesh* mesh,
+bool FLiberaNativeInstancedMeshPrimitive::Create(FLiberaEffectPlay& owner, UStaticMesh* mesh,
     TArrayView<TObjectPtr<UMaterialInterface>> materials, const FTransform& primitiveTransform)
 {
     auto transforms = TArray<FTransform>{};
@@ -223,7 +223,7 @@ struct FShare
 }
 
 bool FLiberaNativeInstancedMeshPrimitive::MakeMirrored(
-    TFunctionRef<bool(FLiberaNativeInstancedMeshPrimitive&, ULiberaSpawnableComponent&, TArrayView<TObjectPtr<UMaterialInterface>>)> create)
+    TFunctionRef<bool(FLiberaNativeInstancedMeshPrimitive&, FLiberaEffectPlay&, TArrayView<TObjectPtr<UMaterialInterface>>)> create)
 {
     auto* owner = Impl->OwnerObject.Get();
     if (!owner) return false;
@@ -234,7 +234,7 @@ bool FLiberaNativeInstancedMeshPrimitive::MakeMirrored(
     made->bVertexOffset = bVertexOffset;
     made->VertexReach = VertexReach;
     made->bMirroredFrame = true;
-    if (!create(*made, *owner, MakeArrayView(materials))) return false;
+    if (!create(*made, *owner->FindPlay(), MakeArrayView(materials))) return false;
     made->SetVisible(bVisible);
     if (LodFade) made->SetLodFade(*LodFade);
     Mirrored = MoveTemp(made);
@@ -248,7 +248,7 @@ void FLiberaNativeInstancedMeshPrimitive::AddMirrored(bool upright)
     SubmittedBytes += Mirrored->SubmittedBytes;
 }
 
-bool FLiberaNativeInstancedMeshPrimitive::CreateWithInstances(ULiberaSpawnableComponent& owner,
+bool FLiberaNativeInstancedMeshPrimitive::CreateWithInstances(FLiberaEffectPlay& owner,
     UStaticMesh* mesh, TArrayView<TObjectPtr<UMaterialInterface>> materials,
     TConstArrayView<FTransform> worldTransforms, TConstArrayView<FLinearColor> customData,
     const FTransform& primitiveTransform, TConstArrayView<LiberaParticleMaterialValues> particleValues,
@@ -271,7 +271,7 @@ bool FLiberaNativeInstancedMeshPrimitive::CreateWithInstances(ULiberaSpawnableCo
     return true;
 }
 
-bool FLiberaNativeInstancedMeshPrimitive::CreateWithMatrices(ULiberaSpawnableComponent& owner,
+bool FLiberaNativeInstancedMeshPrimitive::CreateWithMatrices(FLiberaEffectPlay& owner,
     UStaticMesh* mesh, TArrayView<TObjectPtr<UMaterialInterface>> materials,
     TConstArrayView<FMatrix> worldTransforms, TConstArrayView<FLinearColor> customData,
     const FTransform& primitiveTransform, TConstArrayView<LiberaParticleMaterialValues> particleValues,
@@ -281,7 +281,7 @@ bool FLiberaNativeInstancedMeshPrimitive::CreateWithMatrices(ULiberaSpawnableCom
         extraCustom, extraStride, 0);
 }
 
-bool FLiberaNativeInstancedMeshPrimitive::CreateInstanced(ULiberaSpawnableComponent& owner,
+bool FLiberaNativeInstancedMeshPrimitive::CreateInstanced(FLiberaEffectPlay& owner,
     UStaticMesh* mesh, TArrayView<TObjectPtr<UMaterialInterface>> materials,
     TConstArrayView<FMatrix> worldTransforms, TConstArrayView<FLinearColor> customData,
     const FTransform& primitiveTransform, TConstArrayView<LiberaParticleMaterialValues> particleValues,
@@ -307,7 +307,7 @@ bool FLiberaNativeInstancedMeshPrimitive::CreateInstanced(ULiberaSpawnableCompon
     impl.GpuCapacity = gpuCapacity;
     impl.CustomStride = 4 + extraStride + (particleValues.IsEmpty() ? 0 : 1);
     impl.Scene = world->Scene;
-    impl.OwnerObject = &owner;
+    impl.OwnerObject = &owner.Effect();
     impl.Mesh.Reset(mesh);
     impl.MeshBounds = mesh->GetBounds();
     for (const auto& material : materials)
@@ -366,12 +366,12 @@ bool FLiberaNativeInstancedMeshPrimitive::CreateInstanced(ULiberaSpawnableCompon
 
     impl.CreatedTime = static_cast<float>(world->GetTimeSeconds());
     impl.SceneDesc.PrimitiveSceneData = &impl.SceneData;
-    impl.SceneDesc.PrimitiveUObject = &owner;
+    impl.SceneDesc.PrimitiveUObject = &owner.Effect();
     impl.SceneDesc.Mobility = EComponentMobility::Movable;
     impl.SceneDesc.RenderMatrix = primitiveTransform.ToMatrixWithScale();
     impl.SceneDesc.AttachmentRootPosition = primitiveTransform.GetLocation();
     WorldBounds = localBoxBounds.TransformBy(primitiveTransform);
-    LiberaNativeRenderPrimitives::ApplyPlacement(impl.SceneDesc, Placement, &owner, WorldBounds, localBoxBounds,
+    LiberaNativeRenderPrimitives::ApplyPlacement(impl.SceneDesc, Placement, &owner.Effect(), WorldBounds, localBoxBounds,
         impl.SceneDesc.RenderMatrix);
 
     auto materialOverrides = TArray<TObjectPtr<UMaterialInterface>>{};
@@ -387,7 +387,7 @@ bool FLiberaNativeInstancedMeshPrimitive::CreateInstanced(ULiberaSpawnableCompon
     proxyDesc.Scene = world->Scene;
     proxyDesc.World = world;
     proxyDesc.Owner = actor;
-    proxyDesc.Component = &owner;
+    proxyDesc.Component = &owner.Effect();
     proxyDesc.CustomPrimitiveData = &impl.CustomPrimitiveData;
     proxyDesc.FeatureLevel = world->Scene->GetFeatureLevel();
     proxyDesc.Mobility = EComponentMobility::Movable;
@@ -518,7 +518,7 @@ bool FLiberaNativeInstancedMeshPrimitive::UpdateMatrices(TConstArrayView<FMatrix
     return true;
 }
 
-bool FLiberaNativeInstancedMeshPrimitive::CreateForCompute(ULiberaSpawnableComponent& owner, UStaticMesh* mesh,
+bool FLiberaNativeInstancedMeshPrimitive::CreateForCompute(FLiberaEffectPlay& owner, UStaticMesh* mesh,
     TArrayView<TObjectPtr<UMaterialInterface>> materials, int32 capacity, int32 extraStride)
 {
     check(IsInGameThread());

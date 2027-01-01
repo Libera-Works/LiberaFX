@@ -1,6 +1,6 @@
 #include "LiberaShippedMaterials.h"
 
-#include "Components/LiberaEffectPlay.h"
+#include "LiberaShippedMasterList.h"
 #include "HAL/FileManager.h"
 #include "LiberaMaterialGraph.h"
 #include "LiberaProceduralMaterial.h"
@@ -62,7 +62,7 @@ UMaterialFunction* LoadFunction(const TCHAR* name, FString& error)
 bool FLiberaShippedMasters::LoadAll(FString& error)
 {
     using liberafx::procedural_adapter::Blend;
-    const auto keep = [](UMaterialInterface* master) { GetMutableDefault<ULiberaSpawnableComponent>()->ProceduralMaterialMasters.AddUnique(master); };
+    const auto keep = [](UMaterialInterface* master) { GetMutableDefault<ULiberaShippedMasterList>()->Masters.AddUnique(master); };
     for (const auto ribbon : {false, true})
     {
         for (const auto blend : {Blend::Alpha, Blend::Additive, Blend::Opaque, Blend::Masked})

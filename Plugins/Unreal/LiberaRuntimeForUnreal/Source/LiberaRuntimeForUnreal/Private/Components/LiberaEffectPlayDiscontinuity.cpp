@@ -8,12 +8,7 @@
 #include "Components/SceneComponent.h"
 #include "GameFramework/Actor.h"
 
-void FLiberaFrameInputsDeleter::operator()(liberafx::host::FrameInputs* value) const
-{
-    delete value;
-}
-
-const USceneComponent* ULiberaSpawnableComponent::OwnerPlacement() const
+const USceneComponent* FLiberaEffectPlay::OwnerPlacement() const
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     // #209: a Libera Effect placed in the actor's hierarchy (the root, or attached to a component, socket or bone) is the
@@ -27,7 +22,7 @@ const USceneComponent* ULiberaSpawnableComponent::OwnerPlacement() const
     return root;
 }
 
-FTransform ULiberaSpawnableComponent::CurrentOwnerTransform() const
+FTransform FLiberaEffectPlay::CurrentOwnerTransform() const
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     // The same transform the Owner Matrix publishes.
@@ -37,7 +32,7 @@ FTransform ULiberaSpawnableComponent::CurrentOwnerTransform() const
     return placement ? placement->GetComponentTransform() : owner->GetActorTransform();
 }
 
-uint64 ULiberaSpawnableComponent::CurrentOwnerParentIdentity() const
+uint64 FLiberaEffectPlay::CurrentOwnerParentIdentity() const
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     // The attach parent and socket: either changing is a re-attachment. With a placed Libera Effect (#209) both its
@@ -58,7 +53,7 @@ uint64 ULiberaSpawnableComponent::CurrentOwnerParentIdentity() const
     return result;
 }
 
-void ULiberaSpawnableComponent::ReportOwnerDiscontinuity(const FTransform& Previous, const FTransform& New, int32 Kind)
+void FLiberaEffectPlay::ReportOwnerDiscontinuity(const FTransform& Previous, const FTransform& New, int32 Kind)
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
@@ -68,7 +63,7 @@ void ULiberaSpawnableComponent::ReportOwnerDiscontinuity(const FTransform& Previ
         LiberaMatrixLanes(New.ToMatrixWithScale()), FMath::Max(Kind, 0));
 }
 
-void ULiberaSpawnableComponent::ReportOwnerJump(int32 Kind)
+void FLiberaEffectPlay::ReportOwnerJump(int32 Kind)
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
@@ -77,7 +72,7 @@ void ULiberaSpawnableComponent::ReportOwnerJump(int32 Kind)
     FrameInputs->reportDiscontinuity(FMath::Max(Kind, 0));
 }
 
-liberafx::Result ULiberaSpawnableComponent::PublishFrameInputs(liberafx::SpawnableHost& host)
+liberafx::Result FLiberaEffectPlay::PublishFrameInputs(liberafx::SpawnableHost& host)
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     if (!FrameInputs) FrameInputs.Reset(new liberafx::host::FrameInputs{});

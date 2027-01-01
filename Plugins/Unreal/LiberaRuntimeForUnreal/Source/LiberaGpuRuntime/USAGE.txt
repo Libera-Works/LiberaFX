@@ -2,7 +2,7 @@ Libera GPU Unreal integration (experimental, requires SM5).
 
 GPU particles play from an `.lfxp` package, like everything else of an effect:
 assign it to **Package** on `ULiberaEffectComponent` (or its `ALiberaEffectActor`).
-The component manages the internal `ULiberaSpawnableComponent`; authors do not
+The component manages the internal `FLiberaEffectPlay`; authors do not
 add that helper separately. There is no asset and no file for one GPU program
 alone: export the effect as a package.
 
@@ -16,7 +16,7 @@ The texture of a Flow Map Field uses the same UTexture2D binding: RG is decoded 
 [0,1] to [-1,1] into the grid of the Field, once. Linear vector data is recommended.
 
 ULiberaGpuEffectRuntime is an internal UObject, not an actor component.
-The internal `ULiberaSpawnableComponent` gives it Core's frames during package playback. Each
+The internal `FLiberaEffectPlay` gives it Core's frames during package playback. Each
 runtime holds separate GPU buffers. Packet limits of the converter
 are 256 registers per kernel, 64 kernels, and 256 MiB total particle and
 per-particle register storage. StorageTexture2D/Buffer resources and
@@ -39,7 +39,7 @@ GPU Fluid2D smoke/ink
   Plane dimensions are domainWidth/domainHeight * renderer.sizeScale, with
   sizeScale defaulting to 100 Unreal centimeters.
   The draw Matrix is in world space; unconnected it is the world origin.
-  ULiberaSpawnableComponent feeds OwnerMatrix every frame from the owner
+  FLiberaEffectPlay feeds OwnerMatrix every frame from the owner
   actor's transform; wire Owner Matrix into Draw Matrix to follow the actor. Simulation uses bounded
   substeps; a zero-delta frame does not inject or advance, and excess long-frame
   time is discarded. Stop retires all seven buffers and the output texture.

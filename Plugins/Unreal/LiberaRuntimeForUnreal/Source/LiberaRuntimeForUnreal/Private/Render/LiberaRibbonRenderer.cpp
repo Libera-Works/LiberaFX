@@ -86,7 +86,7 @@ bool FLiberaRibbonRenderer::Prepare(const liberafx::draw::Draw& node, FLiberaRib
     return true;
 }
 
-bool FLiberaRibbonRenderer::Create(ULiberaSpawnableComponent& owner,
+bool FLiberaRibbonRenderer::Create(FLiberaEffectPlay& owner,
     const FLiberaRibbonDefinition& definition, UTexture* texture, UMaterialInterface* material,
     const FTransform& worldTransform,
     FName textureParameter, TUniquePtr<FLiberaRibbonRenderer>& output, FString& error)
@@ -184,7 +184,7 @@ float FLiberaRibbonRenderer::LastDrawnTime() const
     return last;
 }
 
-bool FLiberaRibbonRenderer::UpdateGroups(ULiberaSpawnableComponent& owner, const FTransform& worldTransform, int32 groups,
+bool FLiberaRibbonRenderer::UpdateGroups(FLiberaEffectPlay& owner, const FTransform& worldTransform, int32 groups,
     bool perView, TFunctionRef<bool(int32, FLiberaRibbonGroup&)> groupOf, FString& error)
 {
     check(IsInGameThread());
@@ -276,7 +276,7 @@ bool FLiberaRibbonRenderer::GetSortInfo(FLiberaNativePrimitiveSortInfo& info) co
     return primitive_.IsValid() && primitive_->GetSortInfo(info);
 }
 
-bool FLiberaRibbonRenderer::NativeCamera(const ULiberaSpawnableComponent& owner, const FTransform& worldTransform,
+bool FLiberaRibbonRenderer::NativeCamera(const FLiberaEffectPlay& owner, const FTransform& worldTransform,
     const FLiberaRibbonCamera& view, liberafx::ribbon_adapter::Camera& out, FString& error) const
 {
     auto space = liberafx::ribbon_adapter::HostSpace{};
@@ -292,7 +292,7 @@ bool FLiberaRibbonRenderer::NativeCamera(const ULiberaSpawnableComponent& owner,
     return result == liberafx::ribbon_adapter::CameraError::None;
 }
 
-bool FLiberaRibbonRenderer::Update(const ULiberaSpawnableComponent& owner, const liberafx::SpawnableHost& host,
+bool FLiberaRibbonRenderer::Update(const FLiberaEffectPlay& owner, const liberafx::SpawnableHost& host,
     const liberafx::SpawnableScope& scope, double time, const FTransform& worldTransform, const FLiberaRibbonCamera& view,
     FLiberaRibbonHistoryScope& history, FString& error)
 {

@@ -3,7 +3,6 @@
 #include "LiberaEffectActor.h"
 #include "LiberaTestWorld.h"
 #include "LiberaEffectComponent.h"
-#include "LiberaEffectPlay.h"
 #include "LiberaEffectActorFactory.h"
 #include "Components/LiberaFieldComponents.h"
 #include "LiberaSpawnableAsset.h"
@@ -32,7 +31,6 @@ bool FLiberaEffectPlacementTest::RunTest(const FString&)
     TestTrue(TEXT("Invalid asset rejection is explained"), !error.IsEmpty());
     TestTrue(TEXT("Only the public effect component is addable"),
         ULiberaEffectComponent::StaticClass()->HasMetaData(TEXT("BlueprintSpawnableComponent")) &&
-        !ULiberaSpawnableComponent::StaticClass()->HasMetaData(TEXT("BlueprintSpawnableComponent")) &&
         !ULiberaGpuEffectRuntime::StaticClass()->IsChildOf(UActorComponent::StaticClass()));
     auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false)
         .CreatePhysicsScene(false).CreateNavigation(false).CreateAISystem(false)

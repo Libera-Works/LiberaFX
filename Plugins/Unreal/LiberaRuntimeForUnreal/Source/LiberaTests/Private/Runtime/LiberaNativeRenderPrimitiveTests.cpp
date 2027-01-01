@@ -3,6 +3,7 @@
 #include "LiberaNativeRenderPrimitives.h"
 #include "LiberaTestWorld.h"
 #include "LiberaEffectComponent.h"
+#include "LiberaEffectPlay.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"

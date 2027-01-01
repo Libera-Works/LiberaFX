@@ -1,4 +1,4 @@
-// ULiberaSpawnableComponent limits and costs (#128, docs/design/limits-and-costs.md). After each frame the component
+// FLiberaEffectPlay limits and costs (#128, docs/design/limits-and-costs.md). After each frame the component
 // reports what only Unreal knows to the host (GPU particle slots, CPU instances and render bytes) and the render data
 // builds skipped as not visible, warns once per counter with the limit behind it, and feeds the LiberaFX stat group
 // ("stat LiberaFX"). GPU time is engine-wide ("stat gpu": LiberaFX GPU Simulate, Render Graph, Fluid 3D); per effect
@@ -47,7 +47,7 @@ static FString LiberaGroupName(const liberafx::SpawnableHost& host, const libera
     return UTF8_TO_TCHAR(name.c_str());
 }
 
-void ULiberaSpawnableComponent::ApplyGroupLimits(liberafx::SpawnableHostOptions& options) const
+void FLiberaEffectPlay::ApplyGroupLimits(liberafx::SpawnableHostOptions& options) const
 {
     if (Effect().MaxActivePerTemplate > 0) options.maxActivePerTemplate = FMath::Min(static_cast<std::size_t>(Effect().MaxActivePerTemplate), liberafx::kLbMaxInstancesPerGroup);
     if (Effect().MemoryBudgetBytesPerTemplate > 0)
@@ -55,7 +55,7 @@ void ULiberaSpawnableComponent::ApplyGroupLimits(liberafx::SpawnableHostOptions&
 }
 
 // #376: names the Spawnable Group that left instances out, its limit and the setting; false for another counter.
-bool ULiberaSpawnableComponent::WarnGroupLimit(const liberafx::SpawnableHost& host, liberafx::StatisticsCounter counter) const
+bool FLiberaEffectPlay::WarnGroupLimit(const liberafx::SpawnableHost& host, liberafx::StatisticsCounter counter) const
 {
     const auto memory = counter == liberafx::StatisticsCounter::GroupMemoryRejects;
     auto report = liberafx::InstanceLimitReport{};
@@ -74,7 +74,7 @@ bool ULiberaSpawnableComponent::WarnGroupLimit(const liberafx::SpawnableHost& ho
     return true;
 }
 
-void ULiberaSpawnableComponent::ReportStatistics(liberafx::SpawnableHost& host)
+void FLiberaEffectPlay::ReportStatistics(liberafx::SpawnableHost& host)
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     auto engine = liberafx::EngineStatistics{};
@@ -110,7 +110,7 @@ void ULiberaSpawnableComponent::ReportStatistics(liberafx::SpawnableHost& host)
         CompilingChecked = now;
         auto materials = TArray<UMaterialInterface*>{};
         RenderState->GetCompilingMaterials(materials);
-        [[maybe_unused]] const auto compiling = editor->ReportCompiling(materials, *this);
+        [[maybe_unused]] const auto compiling = editor->ReportCompiling(materials, Effect());
         SET_DWORD_STAT(STAT_LiberaFxCompiling, uint32(compiling));
     }
 
@@ -160,7 +160,7 @@ void ULiberaSpawnableComponent::ReportStatistics(liberafx::SpawnableHost& host)
 #endif
 }
 
-bool ULiberaSpawnableComponent::GetPreparedPoolStatistics(FLiberaPreparedPoolStatistics& Out) const
+bool FLiberaEffectPlay::GetPreparedPoolStatistics(FLiberaPreparedPoolStatistics& Out) const
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     Out = FLiberaPreparedPoolStatistics{};
@@ -181,7 +181,7 @@ bool ULiberaSpawnableComponent::GetPreparedPoolStatistics(FLiberaPreparedPoolSta
     return true;
 }
 
-bool ULiberaSpawnableComponent::ReadStatisticsCounters(TMap<FString, uint64>& Counters, uint32& SignalValuesPerFrame) const
+bool FLiberaEffectPlay::ReadStatisticsCounters(TMap<FString, uint64>& Counters, uint32& SignalValuesPerFrame) const
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     if (!NativeHost()) return false;
@@ -193,7 +193,7 @@ bool ULiberaSpawnableComponent::ReadStatisticsCounters(TMap<FString, uint64>& Co
     return true;
 }
 
-void ULiberaSpawnableComponent::ReadGroupLimits(TArray<FLiberaGroupLimit>& Groups) const
+void FLiberaEffectPlay::ReadGroupLimits(TArray<FLiberaGroupLimit>& Groups) const
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     if (!NativeHost()) return;
@@ -216,7 +216,7 @@ void ULiberaSpawnableComponent::ReadGroupLimits(TArray<FLiberaGroupLimit>& Group
     }
 }
 
-FString ULiberaSpawnableComponent::GetPreviewReport() const
+FString FLiberaEffectPlay::GetPreviewReport() const
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     auto text = std::string{};
@@ -224,7 +224,7 @@ FString ULiberaSpawnableComponent::GetPreviewReport() const
     return UTF8_TO_TCHAR(text.c_str());
 }
 
-bool ULiberaSpawnableComponent::GetStatistics(FLiberaEffectStatistics& Out) const
+bool FLiberaEffectPlay::GetStatistics(FLiberaEffectStatistics& Out) const
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     Out = FLiberaEffectStatistics{};

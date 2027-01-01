@@ -6,6 +6,7 @@
 #include "GameFramework/Actor.h"
 #include "GameFramework/WorldSettings.h"
 #include "LiberaEffectComponent.h"
+#include "LiberaEffectPlay.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestWorld.h"

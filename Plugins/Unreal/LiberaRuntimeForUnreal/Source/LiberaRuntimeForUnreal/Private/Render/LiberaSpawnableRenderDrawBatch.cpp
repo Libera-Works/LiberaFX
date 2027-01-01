@@ -19,7 +19,7 @@ void FLiberaSpawnableRenderState::FImpl::SubmitToDrawBatch(const FCpuParticleDra
     const FLiberaDrawPlacement& placement, bool visible, double reachEstimate) const
 {
     auto& member = *shared;
-    member.Owner = &Owner;
+    member.Owner = &Owner.Effect();
     member.Sprites = system.GpuSprites;
     member.bVertexOffset = LiberaInstanceParameters::MovesVertices(system.Parameters);
     member.Placement = placement;
@@ -32,16 +32,16 @@ void FLiberaSpawnableRenderState::FImpl::SubmitToDrawBatch(const FCpuParticleDra
         const auto low = FVector(frame->Positions.min[0], frame->Positions.min[1], frame->Positions.min[2]) - FVector(margin);
         const auto high = FVector(frame->Positions.max[0], frame->Positions.max[1], frame->Positions.max[2]) + FVector(margin);
         member.Measured = FBox(low, high).ShiftBy(frame->HostOrigin);
-        member.Box = placement.TrueBox(&Owner, member.Measured);
+        member.Box = placement.TrueBox(&Owner.Effect(), member.Measured);
     }
     else if (placement.BoundsMode == ELiberaBoundsMode::Fixed)
     {
-        member.Box = placement.TrueBox(&Owner, FBox(ForceInit));
+        member.Box = placement.TrueBox(&Owner.Effect(), FBox(ForceInit));
     }
     // #262: the instance's anchor (effect-to-world x its instance translation), the sort point a separate
     // primitive would use; the segment origin stays the effect origin the particles are relative to (HostOrigin).
     auto effectToWorld = FMatrix::Identity;
-    if (!LiberaDrawPlacement::AnchorFrame(&Owner, placement.Anchor.Get(), member.Anchor, effectToWorld)) member.Anchor = frame->HostOrigin;
+    if (!LiberaDrawPlacement::AnchorFrame(&Owner.Effect(), placement.Anchor.Get(), member.Anchor, effectToWorld)) member.Anchor = frame->HostOrigin;
     member.Frame = frame;
     {
         TRACE_CPUPROFILER_EVENT_SCOPE(Libera_CpuSprite_BatchKey);

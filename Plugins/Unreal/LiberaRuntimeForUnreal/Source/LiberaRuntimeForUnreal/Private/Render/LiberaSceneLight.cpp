@@ -49,7 +49,7 @@ struct FWorldLight
 };
 }
 
-TOptional<Fluid3DSceneLight> LiberaFluidSceneLight(const ULiberaSpawnableComponent& owner, const liberafx::gpu::Fluid3DSettings& settings)
+TOptional<Fluid3DSceneLight> LiberaFluidSceneLight(const FLiberaEffectPlay& owner, const liberafx::gpu::Fluid3DSettings& settings)
 {
     check(IsInGameThread());
     const auto* world = owner.GetWorld();
@@ -74,7 +74,7 @@ TOptional<Fluid3DSceneLight> LiberaFluidSceneLight(const ULiberaSpawnableCompone
     return known->Value;
 }
 
-TOptional<Fluid3DSceneLight> LiberaFluidSceneLight(const ULiberaSpawnableComponent& owner, const ULiberaGpuEffectRuntime& fluid)
+TOptional<Fluid3DSceneLight> LiberaFluidSceneLight(const FLiberaEffectPlay& owner, const ULiberaGpuEffectRuntime& fluid)
 {
     const auto* settings = fluid.GetFluid3DSettings();
     return settings ? LiberaFluidSceneLight(owner, *settings) : TOptional<Fluid3DSceneLight>{};

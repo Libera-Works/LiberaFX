@@ -5,7 +5,7 @@
 #include "LiberaEffectPlayPrivate.h"
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
 
-auto ULiberaSpawnableComponent::DispatchSignal(FGuid nodeId) -> ELiberaRuntimeResult
+auto FLiberaEffectPlay::DispatchSignal(FGuid nodeId) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
@@ -24,7 +24,7 @@ auto ULiberaSpawnableComponent::DispatchSignal(FGuid nodeId) -> ELiberaRuntimeRe
     return Settle(static_cast<uint8>(result));
 }
 
-auto ULiberaSpawnableComponent::SendSignal(FLiberaAnyName name) -> ELiberaRuntimeResult
+auto FLiberaEffectPlay::SendSignal(FLiberaAnyName name) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
@@ -43,7 +43,7 @@ auto ULiberaSpawnableComponent::SendSignal(FLiberaAnyName name) -> ELiberaRuntim
     return Settle(static_cast<uint8>(result));
 }
 
-auto ULiberaSpawnableComponent::SetPropertyValues(FLiberaAnyName name, TConstArrayView<double> values) -> ELiberaRuntimeResult
+auto FLiberaEffectPlay::SetPropertyValues(FLiberaAnyName name, TConstArrayView<double> values) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
@@ -53,7 +53,7 @@ auto ULiberaSpawnableComponent::SetPropertyValues(FLiberaAnyName name, TConstArr
     return Report(ToLiberaResult(NativeHost()->setGameProperty(liberafx::NameId::of(name.Id), values.GetData(), values.Num())));
 }
 
-auto ULiberaSpawnableComponent::SetPropertySpatial(FLiberaAnyName name, ELiberaSpatialValueKind kind,
+auto FLiberaEffectPlay::SetPropertySpatial(FLiberaAnyName name, ELiberaSpatialValueKind kind,
     TConstArrayView<double> values) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
@@ -66,20 +66,20 @@ auto ULiberaSpawnableComponent::SetPropertySpatial(FLiberaAnyName name, ELiberaS
         static_cast<liberafx::SpatialValueKind>(kind), values.GetData(), static_cast<std::size_t>(width))));
 }
 
-auto ULiberaSpawnableComponent::SetPropertyLocation(FLiberaAnyName name, FVector location) -> ELiberaRuntimeResult
+auto FLiberaEffectPlay::SetPropertyLocation(FLiberaAnyName name, FVector location) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     return SetPropertySpatial(name, ELiberaSpatialValueKind::Position, {location.X, location.Y, location.Z});
 }
 
-auto ULiberaSpawnableComponent::SetPropertyTransform(FLiberaAnyName name, const FTransform& transform)
+auto FLiberaEffectPlay::SetPropertyTransform(FLiberaAnyName name, const FTransform& transform)
     -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     return SetPropertySpatial(name, ELiberaSpatialValueKind::Transform, TransformValues(transform));
 }
 
-auto ULiberaSpawnableComponent::TransformValues(const FTransform& transform) -> TArray<double>
+auto FLiberaEffectPlay::TransformValues(const FTransform& transform) -> TArray<double>
 {
     // FMatrix composes row vectors; Core stores row-major for column vectors (translation in the last column).
     const auto matrix = transform.ToMatrixWithScale();
@@ -90,7 +90,7 @@ auto ULiberaSpawnableComponent::TransformValues(const FTransform& transform) -> 
     return values;
 }
 
-auto ULiberaSpawnableComponent::ConvertEffectToWorld(ELiberaSpatialValueKind kind, const TArray<double>& effectValues,
+auto FLiberaEffectPlay::ConvertEffectToWorld(ELiberaSpatialValueKind kind, const TArray<double>& effectValues,
     TArray<double>& worldValues) const -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
@@ -108,20 +108,20 @@ auto ULiberaSpawnableComponent::ConvertEffectToWorld(ELiberaSpatialValueKind kin
     return ELiberaRuntimeResult::Ok;
 }
 
-FVector ULiberaSpawnableComponent::EffectLocationToWorld(FVector effectLocation) const
+FVector FLiberaEffectPlay::EffectLocationToWorld(FVector effectLocation) const
 {
     auto world = TArray<double>{};
     return ConvertEffectToWorld(ELiberaSpatialValueKind::Position, {effectLocation.X, effectLocation.Y, effectLocation.Z},
         world) == ELiberaRuntimeResult::Ok ? FVector(world[0], world[1], world[2]) : FVector(NAN, NAN, NAN);
 }
 
-liberafx::CoordinateBasis ULiberaSpawnableComponent::EffectCoordinateBasis() const
+liberafx::CoordinateBasis FLiberaEffectPlay::EffectCoordinateBasis() const
 {
     return NativeHost() ? NativeHost()->coordinateBasis() :
         liberafx::CoordinateBasis{{Effect().EffectAxes.X, Effect().EffectAxes.Y, Effect().EffectAxes.Z}, Effect().HostUnitsPerMetre};
 }
 
-FMatrix ULiberaSpawnableComponent::EffectToHostMatrix() const
+FMatrix FLiberaEffectPlay::EffectToHostMatrix() const
 {
     const auto coordinates = NativeHost() ? NativeHost()->coordinateBasis() :
         liberafx::CoordinateBasis{{Effect().EffectAxes.X, Effect().EffectAxes.Y, Effect().EffectAxes.Z}, Effect().HostUnitsPerMetre};
@@ -134,34 +134,34 @@ FMatrix ULiberaSpawnableComponent::EffectToHostMatrix() const
     return matrix;
 }
 
-FMatrix ULiberaSpawnableComponent::EffectToWorldMatrix() const
+FMatrix FLiberaEffectPlay::EffectToWorldMatrix() const
 {
     auto matrix = EffectToHostMatrix();
     matrix.SetOrigin(EffectOriginHost());
     return matrix;
 }
 
-FVector ULiberaSpawnableComponent::EffectOriginHost() const
+FVector FLiberaEffectPlay::EffectOriginHost() const
 {
     double host[3]{};
     if (!NativeHost() || NativeHost()->hostOrigin(host) != liberafx::Result::Ok) return FVector::ZeroVector;
     return FVector(host[0], host[1], host[2]);
 }
 
-FVector ULiberaSpawnableComponent::EffectOrigin() const
+FVector FLiberaEffectPlay::EffectOrigin() const
 {
     double effect[3]{};
     if (!NativeHost() || NativeHost()->origin(effect) != liberafx::Result::Ok) return FVector::ZeroVector;
     return FVector(effect[0], effect[1], effect[2]);
 }
 
-auto ULiberaSpawnableComponent::SetPropertyBool(FLiberaAnyName name, bool value) -> ELiberaRuntimeResult
+auto FLiberaEffectPlay::SetPropertyBool(FLiberaAnyName name, bool value) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     return SetPropertyValues(name, TArray<double>{value ? 1.0 : 0.0});
 }
 
-auto ULiberaSpawnableComponent::SetOwnerMatrix(const TArray<double>& values) -> ELiberaRuntimeResult
+auto FLiberaEffectPlay::SetOwnerMatrix(const TArray<double>& values) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
@@ -172,7 +172,7 @@ auto ULiberaSpawnableComponent::SetOwnerMatrix(const TArray<double>& values) -> 
     return Report(ToLiberaResult(NativeHost()->setOwnerMatrix(values.GetData(), values.Num())));
 }
 
-void ULiberaSpawnableComponent::SetEffectOrigin(FVector WorldPosition)
+void FLiberaEffectPlay::SetEffectOrigin(FVector WorldPosition)
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
@@ -180,14 +180,14 @@ void ULiberaSpawnableComponent::SetEffectOrigin(FVector WorldPosition)
     EffectOriginOverride = WorldPosition;
 }
 
-void ULiberaSpawnableComponent::ClearEffectOrigin()
+void FLiberaEffectPlay::ClearEffectOrigin()
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     bHasEffectOriginOverride = false;
 }
 
-auto ULiberaSpawnableComponent::SetTimeScale(double ratio) -> ELiberaRuntimeResult
+auto FLiberaEffectPlay::SetTimeScale(double ratio) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
@@ -199,7 +199,7 @@ auto ULiberaSpawnableComponent::SetTimeScale(double ratio) -> ELiberaRuntimeResu
     return Report(ELiberaRuntimeResult::Ok);
 }
 
-auto ULiberaSpawnableComponent::SetSeed(int64 NewSeed) -> ELiberaRuntimeResult
+auto FLiberaEffectPlay::SetSeed(int64 NewSeed) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
@@ -216,13 +216,13 @@ auto ULiberaSpawnableComponent::SetSeed(int64 NewSeed) -> ELiberaRuntimeResult
     return Report(ELiberaRuntimeResult::Ok);
 }
 
-auto ULiberaSpawnableComponent::GetInstanceSeed() const -> int64
+auto FLiberaEffectPlay::GetInstanceSeed() const -> int64
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     return NativeHost() ? static_cast<int64>(NativeHost()->instanceSeed()) : static_cast<int64>(PlaySeed.Get(0));
 }
 
-auto ULiberaSpawnableComponent::SetNodeParameters(
+auto FLiberaEffectPlay::SetNodeParameters(
     const liberafx::host::ParameterDeltaUpdate* updates, std::size_t updateCount) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
@@ -249,7 +249,7 @@ auto ULiberaSpawnableComponent::SetNodeParameters(
     return Report(ELiberaRuntimeResult::Ok);
 }
 
-auto ULiberaSpawnableComponent::GetInstanceTarget(FGuid containerId, int64 instanceId, int64& generation) -> ELiberaRuntimeResult
+auto FLiberaEffectPlay::GetInstanceTarget(FGuid containerId, int64 instanceId, int64& generation) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
@@ -266,7 +266,7 @@ auto ULiberaSpawnableComponent::GetInstanceTarget(FGuid containerId, int64 insta
     return ToLiberaResult(result);
 }
 
-auto ULiberaSpawnableComponent::SetInstanceProperty(int64 generation, FGuid containerId, int64 instanceId,
+auto FLiberaEffectPlay::SetInstanceProperty(int64 generation, FGuid containerId, int64 instanceId,
     FLiberaAnyName name, TConstArrayView<double> values) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
@@ -282,7 +282,7 @@ auto ULiberaSpawnableComponent::SetInstanceProperty(int64 generation, FGuid cont
     return ToLiberaResult(NativeHost()->setInstanceProperty(target, liberafx::NameId::of(name.Id), values.GetData(), values.Num()));
 }
 
-auto ULiberaSpawnableComponent::GetInstanceProperty(int64 generation, FGuid containerId, int64 instanceId,
+auto FLiberaEffectPlay::GetInstanceProperty(int64 generation, FGuid containerId, int64 instanceId,
     FLiberaAnyName name, TArray<double>& values) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
@@ -303,7 +303,7 @@ auto ULiberaSpawnableComponent::GetInstanceProperty(int64 generation, FGuid cont
     return ToLiberaResult(result);
 }
 
-auto ULiberaSpawnableComponent::FireInstanceSignal(int64 generation, FGuid containerId, int64 instanceId,
+auto FLiberaEffectPlay::FireInstanceSignal(int64 generation, FGuid containerId, int64 instanceId,
     FLiberaAnyName name) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
@@ -321,7 +321,7 @@ auto ULiberaSpawnableComponent::FireInstanceSignal(int64 generation, FGuid conta
 }
 
 // #196 (docs/design/signal-values.md): signals that carry a value per firing.
-auto ULiberaSpawnableComponent::SendValuedSignal(FLiberaAnyName name, TConstArrayView<double> values, int32 kind)
+auto FLiberaEffectPlay::SendValuedSignal(FLiberaAnyName name, TConstArrayView<double> values, int32 kind)
     -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
@@ -336,47 +336,47 @@ auto ULiberaSpawnableComponent::SendValuedSignal(FLiberaAnyName name, TConstArra
     return Settle(static_cast<uint8>(result));
 }
 
-auto ULiberaSpawnableComponent::SendSignalValues(FLiberaAnyName name, TConstArrayView<double> values)
+auto FLiberaEffectPlay::SendSignalValues(FLiberaAnyName name, TConstArrayView<double> values)
     -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     return SendValuedSignal(name, values, -1);
 }
 
-auto ULiberaSpawnableComponent::SendSignalFloat(FLiberaAnyName name, double value) -> ELiberaRuntimeResult
+auto FLiberaEffectPlay::SendSignalFloat(FLiberaAnyName name, double value) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     return SendValuedSignal(name, {value}, -1);
 }
 
-auto ULiberaSpawnableComponent::SendSignalColor(FLiberaAnyName name, FLinearColor color) -> ELiberaRuntimeResult
+auto FLiberaEffectPlay::SendSignalColor(FLiberaAnyName name, FLinearColor color) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     return SendValuedSignal(name, {color.R, color.G, color.B, color.A}, -1);
 }
 
-auto ULiberaSpawnableComponent::SendSignalLocation(FLiberaAnyName name, FVector location) -> ELiberaRuntimeResult
+auto FLiberaEffectPlay::SendSignalLocation(FLiberaAnyName name, FVector location) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     return SendValuedSignal(name, {location.X, location.Y, location.Z},
         static_cast<int32>(ELiberaSpatialValueKind::Position));
 }
 
-auto ULiberaSpawnableComponent::SendSignalTransform(FLiberaAnyName name, const FTransform& transform)
+auto FLiberaEffectPlay::SendSignalTransform(FLiberaAnyName name, const FTransform& transform)
     -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     return SendValuedSignal(name, TransformValues(transform), static_cast<int32>(ELiberaSpatialValueKind::Transform));
 }
 
-auto ULiberaSpawnableComponent::SendSignalSpatial(FLiberaAnyName name, ELiberaSpatialValueKind kind,
+auto FLiberaEffectPlay::SendSignalSpatial(FLiberaAnyName name, ELiberaSpatialValueKind kind,
     TConstArrayView<double> values) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     return SendValuedSignal(name, values, static_cast<int32>(kind));
 }
 
-auto ULiberaSpawnableComponent::FireInstanceSignalValue(int64 generation, FGuid containerId, int64 instanceId,
+auto FLiberaEffectPlay::FireInstanceSignalValue(int64 generation, FGuid containerId, int64 instanceId,
     FLiberaAnyName name, TConstArrayView<double> values, int32 kind) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
@@ -395,14 +395,14 @@ auto ULiberaSpawnableComponent::FireInstanceSignalValue(int64 generation, FGuid 
     return Settle(static_cast<uint8>(result));
 }
 
-auto ULiberaSpawnableComponent::FireInstanceSignalWithValues(int64 generation, FGuid containerId, int64 instanceId,
+auto FLiberaEffectPlay::FireInstanceSignalWithValues(int64 generation, FGuid containerId, int64 instanceId,
     FLiberaAnyName name, TConstArrayView<double> values) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     return FireInstanceSignalValue(generation, containerId, instanceId, name, values, -1);
 }
 
-auto ULiberaSpawnableComponent::FireInstanceSpatialSignal(int64 generation, FGuid containerId, int64 instanceId,
+auto FLiberaEffectPlay::FireInstanceSpatialSignal(int64 generation, FGuid containerId, int64 instanceId,
     FLiberaAnyName name, ELiberaSpatialValueKind kind, TConstArrayView<double> values) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done

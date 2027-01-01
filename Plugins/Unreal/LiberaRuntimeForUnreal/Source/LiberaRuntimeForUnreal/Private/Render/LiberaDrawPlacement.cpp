@@ -67,8 +67,14 @@ void LiberaDrawPlacement::FromDescription(const liberafx::draw::Target& target, 
 
 namespace
 {
+const FLiberaEffectPlay* PlayOf(const UObject* owner)
+{
+    const auto* component = Cast<ULiberaEffectComponent>(owner);
+    return component ? component->FindPlay() : nullptr;
+}
+
 // The owner's own transform in the world, without the effect's axes.
-bool OwnerWorld(const ULiberaSpawnableComponent* component, FMatrix& world)
+bool OwnerWorld(const FLiberaEffectPlay* component, FMatrix& world)
 {
     const auto* actor = component ? component->GetOwner() : nullptr;
     if (!actor) return false;
@@ -89,7 +95,7 @@ liberafx::host::HostTransform CoreMatrix(const FMatrix& matrix)
 
 bool LiberaDrawPlacement::OwnerFrame(const UObject* owner, FVector& anchor, FMatrix& effectToWorld)
 {
-    const auto* component = Cast<ULiberaSpawnableComponent>(owner);
+    const auto* component = PlayOf(owner);
     auto world = FMatrix::Identity;
     if (!OwnerWorld(component, world)) return false;
     anchor = world.GetOrigin();
@@ -115,7 +121,7 @@ FBoxSphereBounds LiberaDrawPlacement::Anchored(const FVector& anchor, const FBox
 FBox FLiberaDrawPlacement::TrueBox(const UObject* owner, const FBox& measured) const
 {
     if (BoundsMode == ELiberaBoundsMode::Legacy) return measured;
-    const auto* component = Cast<ULiberaSpawnableComponent>(owner);
+    const auto* component = PlayOf(owner);
     auto world = FMatrix::Identity;
     TArray<std::array<double, 3>, TInlineAllocator<4>> cameras;
     if (BoundsMode == ELiberaBoundsMode::Camera)
@@ -151,7 +157,7 @@ FBox FLiberaDrawPlacement::TrueBox(const UObject* owner, const FBox& measured) c
 
 bool FLiberaDrawPlacement::WorldToBox(const UObject* owner, FMatrix& matrix, FVector& eye) const
 {
-    const auto* component = Cast<ULiberaSpawnableComponent>(owner);
+    const auto* component = PlayOf(owner);
     if (!component) return false;
     auto rotation = FQuat::Identity;
     auto projection = FVector4d{};

@@ -11,6 +11,7 @@
 #include "LiberaNativeRenderPrimitives.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaEffectComponent.h"
+#include "LiberaEffectPlay.h"
 #include "LiberaTestFrame.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestWorld.h"

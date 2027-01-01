@@ -117,7 +117,7 @@ struct FPlayer
         FTransform transform;
         bool sees = false; // the depth that the scene asks for
         // What the component of the user plays with; it has the values that only tests read.
-        ULiberaSpawnableComponent *Inner() const { return component->GetPlay(); }
+        FLiberaEffectPlay *Inner() const { return component->GetPlay(); }
         bool Playing() const { return component->GetState() == ELiberaEffectState::Playing || component->GetState() == ELiberaEffectState::Ending; }
     };
     TArray<FEffect> effects;

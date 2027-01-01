@@ -19,39 +19,19 @@
 #include <string>
 #include <utility>
 
-ULiberaSpawnableComponent::ULiberaSpawnableComponent()
+FLiberaEffectPlay::FLiberaEffectPlay(ULiberaEffectComponent& component) : Component(component) {}
+
+FLiberaEffectPlay::~FLiberaEffectPlay() = default;
+
+void FLiberaEffectPlay::AddReferencedObjects(FReferenceCollector& collector)
 {
-    if (!HasAnyFlags(RF_ClassDefaultObject)) return; // the class has them once, for the cooker
-    for (const auto* domain : {TEXT("Mesh"), TEXT("Ribbon")})
-    {
-        for (const auto* blend : {TEXT("Alpha"), TEXT("Additive"), TEXT("Opaque"), TEXT("Masked")})
-        {
-            for (const auto* side : {TEXT("Double"), TEXT("Single")})
-            {
-                const auto name = FString::Printf(TEXT("M_Procedural_%s_%s_%s"), domain, blend, side);
-                const auto path = FString::Printf(TEXT("/LiberaRuntimeForUnreal/Materials/%s.%s"), *name, *name);
-                if (auto* material = LoadObject<UMaterialInterface>(nullptr, *path, nullptr, LOAD_NoWarn))
-                {
-                    ProceduralMaterialMasters.Add(material);
-                }
-            }
-        }
-    }
+    collector.AddReferencedObject(Package);
+    for (auto& binding : AssetBindings) collector.AddReferencedObject(binding.Asset);
+    for (auto& library : LoadedLibraries) collector.AddReferencedObject(library);
+    for (auto& [name, camera] : CameraViews) collector.AddReferencedObject(camera);
 }
 
-void FLiberaPlayerDeleter::operator()(liberafx::Player* value) const
-{
-    delete value;
-}
-
-void FLiberaSpawnableRenderStateDeleter::operator()(FLiberaSpawnableRenderState* value) const
-{
-    delete value;
-}
-
-ULiberaSpawnableComponent::~ULiberaSpawnableComponent() = default;
-
-int64 ULiberaSpawnableComponent::GetDebuggerGeneration() const
+int64 FLiberaEffectPlay::GetDebuggerGeneration() const
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
@@ -71,7 +51,7 @@ liberafx::TopologyBackend HostTopologyBackend(ELiberaTopologyBackendChoice choic
 }
 }
 
-auto ULiberaSpawnableComponent::AttachExecutionDebugger(int64 generation, FGuid containerId,
+auto FLiberaEffectPlay::AttachExecutionDebugger(int64 generation, FGuid containerId,
     int64 instanceId, const FString& invitation) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
@@ -101,12 +81,12 @@ auto ULiberaSpawnableComponent::AttachExecutionDebugger(int64 generation, FGuid 
     return ELiberaRuntimeResult::Ok;
 }
 
-bool ULiberaSpawnableComponent::DebugJobPending() const
+bool FLiberaEffectPlay::DebugJobPending() const
 {
     return DebugState && DebugState->IsPending();
 }
 
-auto ULiberaSpawnableComponent::SubmitToDebugger(const FLiberaDebugRequest& request) -> ELiberaRuntimeResult
+auto FLiberaEffectPlay::SubmitToDebugger(const FLiberaDebugRequest& request) -> ELiberaRuntimeResult
 {
     if (Stage->IsTelling()) return ELiberaRuntimeResult::Busy;
     const auto result = DebugState->Submit(request.Job);
@@ -114,7 +94,7 @@ auto ULiberaSpawnableComponent::SubmitToDebugger(const FLiberaDebugRequest& requ
     return ToLiberaResult(result);
 }
 
-void ULiberaSpawnableComponent::ReleaseDebugger()
+void FLiberaEffectPlay::ReleaseDebugger()
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     if (!DebugState) return;
@@ -126,7 +106,7 @@ void ULiberaSpawnableComponent::ReleaseDebugger()
     (void)Player->hold(false); // it goes on from the time that the worker has reached
 }
 
-void ULiberaSpawnableComponent::DetachExecutionDebugger()
+void FLiberaEffectPlay::DetachExecutionDebugger()
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
@@ -135,7 +115,7 @@ void ULiberaSpawnableComponent::DetachExecutionDebugger()
     Settle(static_cast<uint8>(liberafx::Result::Ok));
 }
 
-void ULiberaSpawnableComponent::BeforeNewScene(UWorld* world)
+void FLiberaEffectPlay::BeforeNewScene(UWorld* world)
 {
     if (world != GetWorld()) return;
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
@@ -146,7 +126,7 @@ void ULiberaSpawnableComponent::BeforeNewScene(UWorld* world)
     Follow();
 }
 
-auto ULiberaSpawnableComponent::CreateHost() -> ELiberaRuntimeResult
+auto FLiberaEffectPlay::CreateHost() -> ELiberaRuntimeResult
 {
     KeptReport.Reset();
     const auto coordinates = liberafx::CoordinateBasis{{Effect().EffectAxes.X, Effect().EffectAxes.Y, Effect().EffectAxes.Z}, Effect().HostUnitsPerMetre};
@@ -183,7 +163,7 @@ auto ULiberaSpawnableComponent::CreateHost() -> ELiberaRuntimeResult
     }
     Package->HoldPlans(ownPlan, plan == ownPlan ? nullptr : plan);
     Effect().LastError.Reset();
-    auto rendering = FLiberaSpawnableRenderStatePtr(new FLiberaSpawnableRenderState(*this));
+    auto rendering = MakeUnique<FLiberaSpawnableRenderState>(*this);
     {
         TRACE_CPUPROFILER_EVENT_SCOPE(Libera_Start_PrepareDraws);
         if (!rendering->Prepare(*plan)) return Refuse(ELiberaRuntimeResult::UnsupportedBinary);
@@ -273,7 +253,7 @@ auto ULiberaSpawnableComponent::CreateHost() -> ELiberaRuntimeResult
     return Effect().LastResult = ELiberaRuntimeResult::Ok;
 }
 
-auto ULiberaSpawnableComponent::Finish(float seconds) -> ELiberaRuntimeResult
+auto FLiberaEffectPlay::Finish(float seconds) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
@@ -289,7 +269,7 @@ auto ULiberaSpawnableComponent::Finish(float seconds) -> ELiberaRuntimeResult
     return Settle(static_cast<uint8>(Player->finish(seconds)));
 }
 
-auto ULiberaSpawnableComponent::ForceTerminateChild(FGuid containerId, int64 instanceId) -> ELiberaRuntimeResult
+auto FLiberaEffectPlay::ForceTerminateChild(FGuid containerId, int64 instanceId) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
@@ -312,13 +292,13 @@ auto ULiberaSpawnableComponent::ForceTerminateChild(FGuid containerId, int64 ins
     return Settle(static_cast<uint8>(result));
 }
 
-auto ULiberaSpawnableComponent::NotifyEndRequest(FGuid userSignalNodeId) -> ELiberaRuntimeResult
+auto FLiberaEffectPlay::NotifyEndRequest(FGuid userSignalNodeId) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     return NotifyEndRequestScope(FGuid{}, 0, userSignalNodeId, true);
 }
 
-auto ULiberaSpawnableComponent::NotifyChildEndRequest(FGuid containerId, int64 instanceId,
+auto FLiberaEffectPlay::NotifyChildEndRequest(FGuid containerId, int64 instanceId,
     FGuid userSignalNodeId) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
@@ -327,7 +307,7 @@ auto ULiberaSpawnableComponent::NotifyChildEndRequest(FGuid containerId, int64 i
     return NotifyEndRequestScope(containerId, instanceId, userSignalNodeId, false);
 }
 
-auto ULiberaSpawnableComponent::NotifyEndRequestScope(FGuid containerId, int64 instanceId,
+auto FLiberaEffectPlay::NotifyEndRequestScope(FGuid containerId, int64 instanceId,
     FGuid userSignalNodeId, bool wholeEffect) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
@@ -354,7 +334,7 @@ auto ULiberaSpawnableComponent::NotifyEndRequestScope(FGuid containerId, int64 i
     return Settle(static_cast<uint8>(NativeHost()->notifyEndRequest(scope, nodeBytes)));
 }
 
-void ULiberaSpawnableComponent::TickDebugger(float deltaTime)
+void FLiberaEffectPlay::TickDebugger(float deltaTime)
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     if (!DebugState || !NativeHost()) return;
@@ -401,7 +381,7 @@ void ULiberaSpawnableComponent::TickDebugger(float deltaTime)
 // Instances are for C++ only, and they come and go by the thousand: they are not told while nobody listens.
 static constexpr auto kLbHeardAlways = ~liberafx::stageEventBit(liberafx::StageEventKind::Instance);
 
-void ULiberaSpawnableComponent::TickPlay(float deltaTime)
+void FLiberaEffectPlay::Tick(float deltaTime)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(Libera_SpawnableAdvance);
     deltaTime = TimeSourceDelta(deltaTime); // #289
@@ -430,7 +410,7 @@ void ULiberaSpawnableComponent::TickPlay(float deltaTime)
 
 // ---- The frame of the effects (#574, docs/design/playback-object.md) ----
 
-bool ULiberaSpawnableComponent::WriteInputs(liberafx::SpawnableHost& host)
+bool FLiberaEffectPlay::WriteInputs(liberafx::SpawnableHost& host)
 {
     if (!Player || Player->host() != &host) return false;
     const auto result = PublishLiberaFrameInputs(host, *this);
@@ -438,13 +418,13 @@ bool ULiberaSpawnableComponent::WriteInputs(liberafx::SpawnableHost& host)
     return result == liberafx::Result::Ok;
 }
 
-void ULiberaSpawnableComponent::CollectSharedRender(const liberafx::StageItem& item, FLiberaPrepareDraws& draws)
+void FLiberaEffectPlay::CollectSharedRender(const liberafx::StageItem& item, FLiberaPrepareDraws& draws)
 {
     if (!Player || !RenderState || item.result != liberafx::Result::Ok || Player->valueHost() != item.host) return;
     RenderState->CollectPrepared(*item.host, draws);
 }
 
-void ULiberaSpawnableComponent::ScopeChanged(const liberafx::StageScopeChange& change)
+void FLiberaEffectPlay::ScopeChanged(const liberafx::StageScopeChange& change)
 {
     if (!Player || !RenderState || change.play != Player->playNumber()) return;
     const auto container = LiberaGuid(change.event.containerId);
@@ -459,7 +439,7 @@ void ULiberaSpawnableComponent::ScopeChanged(const liberafx::StageScopeChange& c
     else if (RenderState && NativeHost()) RenderState->CountMissingRenderers(container, *NativeHost()); // #302
 }
 
-void ULiberaSpawnableComponent::DrawFrame(const liberafx::StageItem& item, int32 batchSize)
+void FLiberaEffectPlay::DrawFrame(const liberafx::StageItem& item, int32 batchSize)
 {
     if (!Player || Player->playNumber() != item.play) return;
     TRACE_CPUPROFILER_EVENT_SCOPE(Libera_CompleteEffect); // #394: the parts below have their own rows
@@ -478,7 +458,7 @@ void ULiberaSpawnableComponent::DrawFrame(const liberafx::StageItem& item, int32
     if (RefreshRendering()) Effect().LastResult = ELiberaRuntimeResult::Ok;
 }
 
-bool ULiberaSpawnableComponent::EnsurePlayer()
+bool FLiberaEffectPlay::EnsurePlayer()
 {
     auto stage = LiberaSharedEffects::StageOf(GetWorld());
     if (Player && Stage == stage) return true;
@@ -490,7 +470,7 @@ bool ULiberaSpawnableComponent::EnsurePlayer()
     return true;
 }
 
-void ULiberaSpawnableComponent::LeaveStage()
+void FLiberaEffectPlay::LeaveStage()
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     bLoading = false;
@@ -508,14 +488,14 @@ void ULiberaSpawnableComponent::LeaveStage()
     Effect().SetComponentTickEnabled(false);
 }
 
-liberafx::SpawnableHost* ULiberaSpawnableComponent::NativeHost() const
+liberafx::SpawnableHost* FLiberaEffectPlay::NativeHost() const
 {
     return StartingHost ? StartingHost : Player ? Player->valueHost() : nullptr;
 }
 
-uint32 ULiberaSpawnableComponent::GetPlayNumber() const { return Player ? Player->playNumber() : 0; }
+uint32 FLiberaEffectPlay::GetPlayNumber() const { return Player ? Player->playNumber() : 0; }
 
-void ULiberaSpawnableComponent::Follow()
+void FLiberaEffectPlay::Follow()
 {
     if (!Player || DebugJobPending()) return;
     TRACE_CPUPROFILER_EVENT_SCOPE(Libera_Effect_Broadcast);
@@ -531,7 +511,7 @@ void ULiberaSpawnableComponent::Follow()
 }
 
 // #394: after almost every frame of a playing effect this changes nothing.
-void ULiberaSpawnableComponent::FollowTick()
+void FLiberaEffectPlay::FollowTick()
 {
     const auto ticks = bIsPlaying || WaitsForItsEnd() || bLoading || BeginAgain != EBeginAgain::No || DebugJobPending() ||
         GetRenderObjectCount() > 0 || GetGpuInstanceCount() > 0;
@@ -539,9 +519,9 @@ void ULiberaSpawnableComponent::FollowTick()
 }
 
 // Finish(0) ends an effect inside the call: its last Signals and its end come with the next frame, also of a paused one.
-bool ULiberaSpawnableComponent::WaitsForItsEnd() const { return bRootFinished && Player && Player->host(); }
+bool FLiberaEffectPlay::WaitsForItsEnd() const { return bRootFinished && Player && Player->host(); }
 
-ELiberaRuntimeResult ULiberaSpawnableComponent::Settle(uint8 status)
+ELiberaRuntimeResult FLiberaEffectPlay::Settle(uint8 status)
 {
     const auto generation = HostGeneration;
     Stage->ApplyScopes(Player.Get());
@@ -550,7 +530,7 @@ ELiberaRuntimeResult ULiberaSpawnableComponent::Settle(uint8 status)
 }
 
 // The events of this component, one by one; every handler may destroy it.
-void ULiberaSpawnableComponent::Hear(const liberafx::StageEvent& event, int64 delivery)
+void FLiberaEffectPlay::Hear(const liberafx::StageEvent& event, int64 delivery)
 {
     Follow();
     const auto effect = TWeakObjectPtr<ULiberaEffectComponent>(&Effect());
@@ -627,22 +607,22 @@ void ULiberaSpawnableComponent::Hear(const liberafx::StageEvent& event, int64 de
     if (effect.IsValid()) Follow();
 }
 
-liberafx::SpawnableHost* ULiberaSpawnableComponent::RenderHost() const
+liberafx::SpawnableHost* FLiberaEffectPlay::RenderHost() const
 {
     return DebugJobPending() ? nullptr : NativeHost();
 }
-ELiberaTopologyBackend ULiberaSpawnableComponent::GetTopologyBackendInUse() const
+ELiberaTopologyBackend FLiberaEffectPlay::GetTopologyBackendInUse() const
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     return NativeHost() && NativeHost()->topologyBackend() == liberafx::TopologyBackend::ComputeOnly
         ? ELiberaTopologyBackend::ComputeOnly : ELiberaTopologyBackend::Parent;
 }
-bool ULiberaSpawnableComponent::UsesPreparedStorage() const
+bool FLiberaEffectPlay::UsesPreparedStorage() const
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     return NativeHost() && bPreparedStorage;
 }
-ELiberaRuntimeResult ULiberaSpawnableComponent::Prewarm(ULiberaSpawnableAsset& package)
+ELiberaRuntimeResult FLiberaEffectPlay::Prewarm(ULiberaSpawnableAsset& package)
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     if (!IsInGameThread()) { return ELiberaRuntimeResult::NotReady; }
@@ -686,14 +666,14 @@ ELiberaRuntimeResult ULiberaSpawnableComponent::Prewarm(ULiberaSpawnableAsset& p
     return ToLiberaResult(LiberaSharedEffects::Prepare(GetWorld(),bytes.GetData(),bytes.Num(),options));
 }
 
-FString ULiberaSpawnableComponent::ErrorText(ELiberaRuntimeResult result) const
+FString FLiberaEffectPlay::ErrorText(ELiberaRuntimeResult result) const
 {
     return FString::Printf(TEXT("%s: %s."), Package ? *Package->GetName() : TEXT("Libera Effect"),
         *StaticEnum<ELiberaRuntimeResult>()->GetNameStringByValue(static_cast<int64>(result)));
 }
 
 // The answer of a call: On Error does not come for it. An error of the play itself comes with the frame (Refuse, Fail).
-auto ULiberaSpawnableComponent::Report(ELiberaRuntimeResult result) -> ELiberaRuntimeResult
+auto FLiberaEffectPlay::Report(ELiberaRuntimeResult result) -> ELiberaRuntimeResult
 {
     Effect().LastResult = result;
     if (result == ELiberaRuntimeResult::Ok) return result;
@@ -708,7 +688,7 @@ static liberafx::Result ToCoreResult(ELiberaRuntimeResult result)
     return result == ELiberaRuntimeResult::ArithmeticOverflow ? liberafx::Result::ArithmeticOverflow : static_cast<liberafx::Result>(result);
 }
 
-ELiberaRuntimeResult ULiberaSpawnableComponent::Refuse(ELiberaRuntimeResult result)
+ELiberaRuntimeResult FLiberaEffectPlay::Refuse(ELiberaRuntimeResult result)
 {
     if (Effect().LastError.IsEmpty() || Effect().LastError == ReportedError) Effect().LastError = ErrorText(result);
     ReportedError = Effect().LastError;
@@ -719,21 +699,21 @@ ELiberaRuntimeResult ULiberaSpawnableComponent::Refuse(ELiberaRuntimeResult resu
     return result;
 }
 
-auto ULiberaSpawnableComponent::Fail(ELiberaRuntimeResult result) -> ELiberaRuntimeResult
+auto FLiberaEffectPlay::Fail(ELiberaRuntimeResult result) -> ELiberaRuntimeResult
 {
     KeepReport(NativeHost(), result);
     ReleaseDebugger();
     return Refuse(result);
 }
 
-void ULiberaSpawnableComponent::KeepReport(const liberafx::SpawnableHost* host, ELiberaRuntimeResult error)
+void FLiberaEffectPlay::KeepReport(const liberafx::SpawnableHost* host, ELiberaRuntimeResult error)
 {
     if (!host || !Effect().bKeepsPreviewReport) return; // #445
     auto text = std::string{};
     if (host->previewReport(ToCoreResult(error), text) == liberafx::Result::Ok) KeptReport = UTF8_TO_TCHAR(text.c_str());
 }
 
-bool ULiberaSpawnableComponent::RefreshRendering()
+bool FLiberaEffectPlay::RefreshRendering()
 {
     if (!NativeHost() || DebugJobPending()) return false;
     Follow();
@@ -746,7 +726,7 @@ bool ULiberaSpawnableComponent::RefreshRendering()
     return true;
 }
 
-void ULiberaSpawnableComponent::DropPicture()
+void FLiberaEffectPlay::DropPicture()
 {
     ++HostGeneration;
     ReleaseDebugger();
@@ -755,7 +735,7 @@ void ULiberaSpawnableComponent::DropPicture()
     LastSimulationBatchSize = 0;
 }
 
-void ULiberaSpawnableComponent::SetCameraView(const FString& View, UCameraComponent* Camera)
+void FLiberaEffectPlay::SetCameraView(const FString& View, UCameraComponent* Camera)
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     // #94 named views: "Game" follows the player's camera; every other name is set here.

@@ -73,7 +73,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
     }
     if (const auto& lod = instance->Definition->Lod)
     {
-        instance->Lod = LiberaLodViews::Register(&Owner, lod->UnitsPerMetre, *lod->Levels);
+        instance->Lod = LiberaLodViews::Register(&Owner.Effect(), lod->UnitsPerMetre, *lod->Levels);
         if (instance->Lod) instance->Lod->Anchor = instance->Anchor;
     }
     auto* root = actor->GetRootComponent();

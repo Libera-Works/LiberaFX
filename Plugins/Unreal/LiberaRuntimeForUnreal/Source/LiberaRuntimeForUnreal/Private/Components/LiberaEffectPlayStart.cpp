@@ -27,7 +27,7 @@ static ELiberaEffectState ToState(liberafx::PlayState state)
     return ELiberaEffectState::Idle;
 }
 
-auto ULiberaSpawnableComponent::GetState() const -> ELiberaEffectState
+auto FLiberaEffectPlay::GetState() const -> ELiberaEffectState
 {
     if (!Player) return ELiberaEffectState::Idle;
     if (DebugJobPending()) return ELiberaEffectState::Playing; // the debugger's job owns the host while it runs
@@ -35,7 +35,7 @@ auto ULiberaSpawnableComponent::GetState() const -> ELiberaEffectState
     return ToState(Player->state());
 }
 
-bool ULiberaSpawnableComponent::IsOver() const
+bool FLiberaEffectPlay::IsOver() const
 {
     if (!Player) return true;
     if (DebugJobPending() || LiberaSharedEffects::IsAdvancing(GetWorld())) return false; // what advances plays
@@ -43,7 +43,7 @@ bool ULiberaSpawnableComponent::IsOver() const
     return state == liberafx::PlayState::Idle || state == liberafx::PlayState::Finished || state == liberafx::PlayState::Failed;
 }
 
-auto ULiberaSpawnableComponent::Play() -> ELiberaRuntimeResult
+auto FLiberaEffectPlay::Play() -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
@@ -55,7 +55,7 @@ auto ULiberaSpawnableComponent::Play() -> ELiberaRuntimeResult
     return StartHost();
 }
 
-auto ULiberaSpawnableComponent::Restart() -> ELiberaRuntimeResult
+auto FLiberaEffectPlay::Restart() -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
@@ -64,7 +64,7 @@ auto ULiberaSpawnableComponent::Restart() -> ELiberaRuntimeResult
     return stopped == ELiberaRuntimeResult::Ok ? Play() : stopped;
 }
 
-auto ULiberaSpawnableComponent::PlayWithoutPackage() -> ELiberaRuntimeResult
+auto FLiberaEffectPlay::PlayWithoutPackage() -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     if (!Effect().IsRegistered() || !EnsurePlayer()) return Effect().LastResult = ELiberaRuntimeResult::NotReady;
@@ -76,7 +76,7 @@ auto ULiberaSpawnableComponent::PlayWithoutPackage() -> ELiberaRuntimeResult
 }
 
 // #416 (docs/design/game-seed.md §4): the order of the Play calls decides who gets which seed, not how long each one loads.
-void ULiberaSpawnableComponent::ChooseSeed()
+void FLiberaEffectPlay::ChooseSeed()
 {
     PlaySeed.Reset();
     PlayTrulyRandom.Reset();
@@ -91,14 +91,14 @@ void ULiberaSpawnableComponent::ChooseSeed()
     if (!liberafx::readPackageSeedSource(played.Bytes.GetData(), played.Bytes.Num(), setting)) return; // CreateHost says why
     if (setting.takesShared)
     {
-        const auto shared = ULiberaRandom::NextShared(this);
+        const auto shared = ULiberaRandom::NextShared(&Effect());
         if (setting.source == liberafx::SeedSource::Shared) PlaySeed = shared;
     }
-    if (setting.takesTrulyRandom) PlayTrulyRandom = ULiberaRandom::NextTrulyRandom(this);
+    if (setting.takesTrulyRandom) PlayTrulyRandom = ULiberaRandom::NextTrulyRandom(&Effect());
     if (setting.source == liberafx::SeedSource::TrulyRandom) PlaySeed = PlayTrulyRandom;
 }
 
-auto ULiberaSpawnableComponent::SetPaused(bool bPause) -> ELiberaRuntimeResult
+auto FLiberaEffectPlay::SetPaused(bool bPause) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
@@ -116,7 +116,7 @@ auto ULiberaSpawnableComponent::SetPaused(bool bPause) -> ELiberaRuntimeResult
     return Effect().LastResult = ToLiberaResult(result);
 }
 
-auto ULiberaSpawnableComponent::StartHost() -> ELiberaRuntimeResult
+auto FLiberaEffectPlay::StartHost() -> ELiberaRuntimeResult
 {
     bLoading = false;
     Effect().LastError.Reset();
@@ -126,7 +126,7 @@ auto ULiberaSpawnableComponent::StartHost() -> ELiberaRuntimeResult
     return result;
 }
 
-ELiberaRuntimeResult ULiberaSpawnableComponent::BindSoftLibraries(TConstArrayView<uint8> bytes, const liberafx::SpawnablePackage& package,
+ELiberaRuntimeResult FLiberaEffectPlay::BindSoftLibraries(TConstArrayView<uint8> bytes, const liberafx::SpawnablePackage& package,
     TArray<uint8>& bound)
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
@@ -159,7 +159,7 @@ ELiberaRuntimeResult ULiberaSpawnableComponent::BindSoftLibraries(TConstArrayVie
     AwaitedLibraries = Package->SoftLibraries;
     AwaitedPackage = Package.Get();
     Effect().LastError = TEXT("Loading the effect's soft Point Set libraries; it plays once they are loaded.");
-    SoftLibraryLoad = UAssetManager::GetStreamableManager().RequestAsyncLoad(paths, FStreamableDelegate::CreateWeakLambda(this, [this]()
+    SoftLibraryLoad = UAssetManager::GetStreamableManager().RequestAsyncLoad(paths, FStreamableDelegate::CreateWeakLambda(&Effect(), [this]()
     {
         if (!Package || !bLoading) return;
         bWithoutMissingLibraries = Package->SoftLibraries == AwaitedLibraries; // else the game bound another one meanwhile
@@ -180,7 +180,7 @@ ELiberaRuntimeResult ULiberaSpawnableComponent::BindSoftLibraries(TConstArrayVie
     return ELiberaRuntimeResult::NotReady;
 }
 
-void ULiberaSpawnableComponent::FinishLoading()
+void FLiberaEffectPlay::FinishLoading()
 {
     SoftLibraryLoad.Reset();
     if (Package != AwaitedPackage.Get()) ChooseSeed(); // the seed it waited with is the other effect's
@@ -188,7 +188,7 @@ void ULiberaSpawnableComponent::FinishLoading()
     bWithoutMissingLibraries = false;
 }
 
-auto ULiberaSpawnableComponent::Stop(FLiberaAnyName SignalName) -> ELiberaRuntimeResult
+auto FLiberaEffectPlay::Stop(FLiberaAnyName SignalName) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
@@ -214,7 +214,7 @@ auto ULiberaSpawnableComponent::Stop(FLiberaAnyName SignalName) -> ELiberaRuntim
     return Effect().LastResult = ToLiberaResult(result);
 }
 
-auto ULiberaSpawnableComponent::GetPropertyValues(FLiberaAnyName name, TArray<double>& values) const -> ELiberaRuntimeResult
+auto FLiberaEffectPlay::GetPropertyValues(FLiberaAnyName name, TArray<double>& values) const -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
@@ -228,7 +228,7 @@ auto ULiberaSpawnableComponent::GetPropertyValues(FLiberaAnyName name, TArray<do
     return ToLiberaResult(result);
 }
 
-auto ULiberaSpawnableComponent::ClearProperty(FLiberaAnyName name) -> ELiberaRuntimeResult
+auto FLiberaEffectPlay::ClearProperty(FLiberaAnyName name) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());

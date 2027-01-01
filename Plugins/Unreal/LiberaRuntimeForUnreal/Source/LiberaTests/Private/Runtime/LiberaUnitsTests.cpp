@@ -12,6 +12,7 @@
 #include "GameFramework/Actor.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaEffectComponent.h"
+#include "LiberaEffectPlay.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"

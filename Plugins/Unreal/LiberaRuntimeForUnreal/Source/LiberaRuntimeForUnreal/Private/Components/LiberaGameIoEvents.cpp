@@ -8,14 +8,14 @@
 #include "LiberaEffectPlayPrivate.h"
 #include "Transport/LiberaStage.h"
 
-auto ULiberaSpawnableComponent::GetEventProperty(const FLiberaGameIoEvent& event, const FString& name,
+auto FLiberaEffectPlay::GetEventProperty(const FLiberaGameIoEvent& event, const FString& name,
     TArray<double>& values) const -> ELiberaRuntimeResult
 {
     values.Reset();
     return Stage ? Stage->GetEventProperty(event, name, values) : ELiberaRuntimeResult::NotReady;
 }
 
-auto ULiberaSpawnableComponent::GetEventPropertyInWorld(const FLiberaGameIoEvent& event, const FString& name,
+auto FLiberaEffectPlay::GetEventPropertyInWorld(const FLiberaGameIoEvent& event, const FString& name,
     ELiberaSpatialValueKind kind, TArray<double>& world) const -> ELiberaRuntimeResult
 {
     world.Reset();
@@ -41,7 +41,7 @@ const liberafx::SpawnableHost* ULiberaEffectComponent::GetNativeHostForFields() 
     return PackagePlayback ? PackagePlayback->GetNativeHostForFields() : nullptr;
 }
 
-bool ULiberaSpawnableComponent::HasOutputSignal(const FString& name, FString& names) const
+bool FLiberaEffectPlay::HasOutputSignal(const FString& name, FString& names) const
 {
     names = NativeHost() ? FString(UTF8_TO_TCHAR(NativeHost()->outputSignalNames().c_str())) : FString{};
     auto all = TArray<FString>{};

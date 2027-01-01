@@ -18,6 +18,7 @@
 #include "HAL/PlatformTime.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaEffectComponent.h"
+#include "LiberaEffectPlay.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionTextureSampleParameter2D.h"
 #include "Misc/AutomationTest.h"

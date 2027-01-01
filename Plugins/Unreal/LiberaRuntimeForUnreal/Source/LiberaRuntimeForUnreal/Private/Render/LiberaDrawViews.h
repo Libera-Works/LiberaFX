@@ -12,7 +12,7 @@
 
 class FSceneView;
 class UWorld;
-class ULiberaSpawnableComponent;
+class FLiberaEffectPlay;
 
 namespace LiberaLodViews { struct FScope; }
 
@@ -40,12 +40,12 @@ void Note(const UWorld* world, const FSceneView& view);
 LIBERARUNTIMEFORUNREAL_API void BeginBuild();
 /// The views that draw a scope (its Render View token) and, with LOD, the entry at their band; with their cameras as of
 /// now. Empty when one view or none does: the draw then builds once, for the scope's camera. In a stable order.
-TArray<FView> Of(const ULiberaSpawnableComponent& owner, FPrimitiveComponentId renderView,
+TArray<FView> Of(const FLiberaEffectPlay& owner, FPrimitiveComponentId renderView,
     const TSharedPtr<LiberaLodViews::FScope>& lod, int32 lodEntry);
 
 /// A decal is one component for every view (docs/site/decal-renderer.md): one whose Render Graph reads the camera follows
 /// one of them. Warns once per run, naming the effect's actor, when more than one view drew such a decal in the last round.
-void WarnDecal(const ULiberaSpawnableComponent& owner, FPrimitiveComponentId renderView,
+void WarnDecal(const FLiberaEffectPlay& owner, FPrimitiveComponentId renderView,
     const TSharedPtr<LiberaLodViews::FScope>& lod, int32 lodEntry);
 
 /// How often WarnDecal has warned in this process: 0 or 1 (tests).

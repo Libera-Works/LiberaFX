@@ -1,6 +1,7 @@
 #include "Transport/LiberaStage.h"
 
 #include "Components/LiberaEffectComponent.h"
+#include "LiberaEffectPlay.h"
 #include "LiberaGlobalGameIo.h"
 #include "LiberaNativeState.h"
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
@@ -22,7 +23,7 @@ ULiberaEffectComponent* FLiberaStage::Component(uint64 user)
     return weak.Get();
 }
 
-ULiberaSpawnableComponent* FLiberaStage::Play(uint64 user)
+FLiberaEffectPlay* FLiberaStage::Play(uint64 user)
 {
     const auto* component = Component(user);
     return component ? component->FindPlay() : nullptr;

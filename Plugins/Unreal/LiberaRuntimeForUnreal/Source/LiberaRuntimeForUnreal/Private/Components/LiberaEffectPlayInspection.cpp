@@ -3,7 +3,7 @@
 #include "LiberaEffectPlay.h"
 #include "LiberaEffectPlayPrivate.h"
 
-FLiberaHostAccess ULiberaSpawnableComponent::AccessHost(FGuid containerId, int64 instanceId) const
+FLiberaHostAccess FLiberaEffectPlay::AccessHost(FGuid containerId, int64 instanceId) const
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
@@ -42,25 +42,25 @@ ELiberaRuntimeResult FLiberaHostAccess::ReadValue(const FGuid& node, FVector4& v
     return ELiberaRuntimeResult::Ok;
 }
 
-liberafx::EffectFinishState ULiberaSpawnableComponent::HostFinishState() const
+liberafx::EffectFinishState FLiberaEffectPlay::HostFinishState() const
 {
     const auto host = AccessHost();
     return host ? host->finishState() : liberafx::EffectFinishState{};
 }
 
-liberafx::ScopeClock ULiberaSpawnableComponent::HostScopeClock(const FGuid& containerId, int64 instanceId) const
+liberafx::ScopeClock FLiberaEffectPlay::HostScopeClock(const FGuid& containerId, int64 instanceId) const
 {
     auto clock = liberafx::ScopeClock{};
     if (const auto host = AccessHost(containerId, instanceId)) static_cast<void>(host->scopeClock(host.Scope, clock)); // zeros for a scope that is gone
     return clock;
 }
 
-auto ULiberaSpawnableComponent::ReadRootValue(FGuid nodeId, FVector4& value, int32& componentCount) const -> ELiberaRuntimeResult
+auto FLiberaEffectPlay::ReadRootValue(FGuid nodeId, FVector4& value, int32& componentCount) const -> ELiberaRuntimeResult
 {
     return AccessHost().ReadValue(nodeId, value, componentCount);
 }
 
-auto ULiberaSpawnableComponent::ReadChildValue(FGuid containerId, int64 instanceId, FGuid nodeId, FVector4& value, int32& componentCount) const
+auto FLiberaEffectPlay::ReadChildValue(FGuid containerId, int64 instanceId, FGuid nodeId, FVector4& value, int32& componentCount) const
     -> ELiberaRuntimeResult
 {
     auto host = AccessHost(containerId, instanceId);
@@ -68,12 +68,12 @@ auto ULiberaSpawnableComponent::ReadChildValue(FGuid containerId, int64 instance
     return host.ReadValue(nodeId, value, componentCount);
 }
 
-auto ULiberaSpawnableComponent::ReadCpuParticleCount(FGuid systemId, uint32& count) const -> ELiberaRuntimeResult
+auto FLiberaEffectPlay::ReadCpuParticleCount(FGuid systemId, uint32& count) const -> ELiberaRuntimeResult
 {
     return ReadCpuParticleCount(FGuid{}, 0, systemId, count);
 }
 
-auto ULiberaSpawnableComponent::ReadCpuParticleCount(FGuid containerId, int64 instanceId, FGuid systemId, uint32& count) const
+auto FLiberaEffectPlay::ReadCpuParticleCount(FGuid containerId, int64 instanceId, FGuid systemId, uint32& count) const
     -> ELiberaRuntimeResult
 {
     count = 0;
@@ -86,7 +86,7 @@ auto ULiberaSpawnableComponent::ReadCpuParticleCount(FGuid containerId, int64 in
     return ToLiberaResult(result);
 }
 
-auto ULiberaSpawnableComponent::ReadCpuParticleBatch(FGuid containerId, int64 instanceId, FGuid systemId, SIZE_T first,
+auto FLiberaEffectPlay::ReadCpuParticleBatch(FGuid containerId, int64 instanceId, FGuid systemId, SIZE_T first,
     liberafx::CpuParticleSnapshot* snapshots, liberafx::CpuParticleTiming* timings, SIZE_T capacity, SIZE_T& written) const
     -> ELiberaRuntimeResult
 {
@@ -97,7 +97,7 @@ auto ULiberaSpawnableComponent::ReadCpuParticleBatch(FGuid containerId, int64 in
     return ToLiberaResult(host->cpuParticleRead(host.Scope, FLiberaNodeBytes(systemId), first, snapshots, timings, capacity, written));
 }
 
-auto ULiberaSpawnableComponent::ReadCpuParticleAt(FGuid systemId, SIZE_T index,
+auto FLiberaEffectPlay::ReadCpuParticleAt(FGuid systemId, SIZE_T index,
     uint64& particleId, double& positionX, double& positionY, double& positionZ,
     double& colorR, double& colorG, double& colorB, double& colorA,
     double& sizeX, double& sizeY) const -> ELiberaRuntimeResult
@@ -106,7 +106,7 @@ auto ULiberaSpawnableComponent::ReadCpuParticleAt(FGuid systemId, SIZE_T index,
         positionX, positionY, positionZ, colorR, colorG, colorB, colorA, sizeX, sizeY);
 }
 
-auto ULiberaSpawnableComponent::ReadCpuParticleAt(FGuid containerId, int64 instanceId,
+auto FLiberaEffectPlay::ReadCpuParticleAt(FGuid containerId, int64 instanceId,
     FGuid systemId, SIZE_T index, uint64& particleId,
     double& positionX, double& positionY, double& positionZ,
     double& colorR, double& colorG, double& colorB, double& colorA,
@@ -132,26 +132,26 @@ auto ULiberaSpawnableComponent::ReadCpuParticleAt(FGuid containerId, int64 insta
     return ELiberaRuntimeResult::Ok;
 }
 
-float ULiberaSpawnableComponent::ReadRenderBlend() const
+float FLiberaEffectPlay::ReadRenderBlend() const
 {
     const auto host = AccessHost();
     const auto blend = host ? host->renderBlend() : 1.0;
     return blend < 1 ? static_cast<float>(blend) : -1.0f;
 }
 
-auto ULiberaSpawnableComponent::SetRenderInterpolation(bool bOn) -> ELiberaRuntimeResult
+auto FLiberaEffectPlay::SetRenderInterpolation(bool bOn) -> ELiberaRuntimeResult
 {
     const auto host = AccessHost();
     return host ? ToLiberaResult(host->setRenderInterpolation(bOn)) : host.Result;
 }
 
-int32 ULiberaSpawnableComponent::GetRenderObjectCount() const
+int32 FLiberaEffectPlay::GetRenderObjectCount() const
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     return RenderState ? RenderState->DrawCount() : 0;
 }
-uint64 ULiberaSpawnableComponent::GetRetainedRenderBytes() const { return RenderState ? RenderState->RetainedBytes() : 0; }
-void ULiberaSpawnableComponent::GetNativeRenderSubmissionStats(int32& logicalRenderObjects,
+uint64 FLiberaEffectPlay::GetRetainedRenderBytes() const { return RenderState ? RenderState->RetainedBytes() : 0; }
+void FLiberaEffectPlay::GetNativeRenderSubmissionStats(int32& logicalRenderObjects,
     int32& nativePrimitives, int32& opaqueBatches, int32& cpuParticleBatches,
     int32& liveCpuParticles, int32& allocatedInstanceCapacity, uint64& submittedBytes) const
 {
@@ -171,7 +171,7 @@ void ULiberaSpawnableComponent::GetNativeRenderSubmissionStats(int32& logicalRen
     }
 }
 
-void ULiberaSpawnableComponent::GetTopologyRibbons(TArray<float>& vertices, int64& computeUpdates, int64& cpuUpdates,
+void FLiberaEffectPlay::GetTopologyRibbons(TArray<float>& vertices, int64& computeUpdates, int64& cpuUpdates,
     int32& lastFallback) const
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
@@ -181,7 +181,7 @@ void ULiberaSpawnableComponent::GetTopologyRibbons(TArray<float>& vertices, int6
     if (RenderState) RenderState->GetTopologyRibbons(vertices, computeUpdates, cpuUpdates, lastFallback);
 }
 
-void ULiberaSpawnableComponent::UpdateOwnerPresentation()
+void FLiberaEffectPlay::UpdateOwnerPresentation()
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
@@ -191,7 +191,7 @@ void ULiberaSpawnableComponent::UpdateOwnerPresentation()
     }
 }
 
-void ULiberaSpawnableComponent::GetNativeDraws(TArray<FLiberaNativeDrawInfo>& draws) const
+void FLiberaEffectPlay::GetNativeDraws(TArray<FLiberaNativeDrawInfo>& draws) const
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     draws.Reset();
@@ -201,14 +201,14 @@ void ULiberaSpawnableComponent::GetNativeDraws(TArray<FLiberaNativeDrawInfo>& dr
     }
 }
 
-void ULiberaSpawnableComponent::GetNativePrimitiveSortInfo(TArray<FLiberaNativePrimitiveSortInfo>& primitives) const
+void FLiberaEffectPlay::GetNativePrimitiveSortInfo(TArray<FLiberaNativePrimitiveSortInfo>& primitives) const
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     primitives.Reset();
     if (RenderState) RenderState->GetPrimitiveSortInfo(primitives);
 }
 
-void ULiberaSpawnableComponent::GetDrawVisibility(int64& builtFrames, int64& skippedFrames, int32& skippingDraws) const
+void FLiberaEffectPlay::GetDrawVisibility(int64& builtFrames, int64& skippedFrames, int32& skippingDraws) const
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     builtFrames = skippedFrames = 0;
@@ -216,7 +216,7 @@ void ULiberaSpawnableComponent::GetDrawVisibility(int64& builtFrames, int64& ski
     if (RenderState) RenderState->GetDrawVisibility(builtFrames, skippedFrames, skippingDraws);
 }
 
-int32 ULiberaSpawnableComponent::GetGpuInstanceCount() const
+int32 FLiberaEffectPlay::GetGpuInstanceCount() const
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     if (RenderState)

@@ -13,7 +13,7 @@ namespace
 // A name or mesh that is missing may come later (a weapon in the hand): it is looked for again after so many steps.
 constexpr int32 BoneSlotLookAgain = 30;
 
-FTransform BoneSlotOwner(const ULiberaSpawnableComponent& component)
+FTransform BoneSlotOwner(const FLiberaEffectPlay& component)
 {
     const auto* owner = component.GetOwner();
     const auto* placement = component.OwnerPlacement();
@@ -33,7 +33,7 @@ struct FPhysicsPoseTick : USkeletalMeshComponent
 };
 
 // The mesh of a slot that names none. Null with `why` when there is none, or no way to tell which one.
-USkinnedMeshComponent* FindBoneSlotMesh(const ULiberaSpawnableComponent& component, FString& why)
+USkinnedMeshComponent* FindBoneSlotMesh(const FLiberaEffectPlay& component, FString& why)
 {
     for (const auto* at = component.OwnerPlacement(); at; at = at->GetAttachParent())
         if (const auto* mesh = Cast<USkinnedMeshComponent>(at)) return const_cast<USkinnedMeshComponent*>(mesh);
@@ -86,7 +86,7 @@ void PutBoneSlotMatrix(const FMatrix& matrix, float* out)
 }
 }
 
-void ULiberaSpawnableComponent::FollowBonePose(USkinnedMeshComponent& mesh) const
+void FLiberaEffectPlay::FollowBonePose(USkinnedMeshComponent& mesh) const
 {
     // A placed Libera Effect ticks its playback, whose own tick is off: that component has to wait.
     auto* ticking = BoneTickOwner.Get();
@@ -104,7 +104,7 @@ void ULiberaSpawnableComponent::FollowBonePose(USkinnedMeshComponent& mesh) cons
     }
 }
 
-void ULiberaSpawnableComponent::ReleaseBoneSlots() const
+void FLiberaEffectPlay::ReleaseBoneSlots() const
 {
     if (auto* ticking = BoneTickOwner.Get())
         for (const auto& pose : BonePrerequisites)
@@ -120,7 +120,7 @@ void ULiberaSpawnableComponent::ReleaseBoneSlots() const
     bPackageBoneSlotsRead = false;
 }
 
-liberafx::Result ULiberaSpawnableComponent::PublishBoneSlots(liberafx::SpawnableHost& host) const
+liberafx::Result FLiberaEffectPlay::PublishBoneSlots(liberafx::SpawnableHost& host) const
 {
     if (!bPackageBoneSlotsRead)
     {

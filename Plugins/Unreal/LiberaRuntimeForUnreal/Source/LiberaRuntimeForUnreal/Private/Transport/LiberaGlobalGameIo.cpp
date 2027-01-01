@@ -410,8 +410,8 @@ ELiberaRuntimeResult ULiberaGlobals::GetEventPropertyInWorld(const FLiberaGameIo
 
 // ---- The effect's side ----
 
-void ULiberaSpawnableComponent::JoinGlobals(liberafx::SpawnableHost& host)
+void FLiberaEffectPlay::JoinGlobals(liberafx::SpawnableHost& host)
 {
     if (!host.usesGlobalGameIo()) return;
-    if (auto* globals = ULiberaGlobals::Get(this)) globals->Join(Effect(), host);
+    if (auto* globals = ULiberaGlobals::Get(&Effect())) globals->Join(Effect(), host);
 }

@@ -1,4 +1,4 @@
-// ULiberaSpawnableComponent (private): shared includes, frame-input helpers and the execution
+// FLiberaEffectPlay (private): shared includes, frame-input helpers and the execution
 // debugger state. Methods: LiberaEffectPlay.cpp (lifecycle, playback, frames, events),
 // LiberaEffectPlayControl.cpp, LiberaEffectPlayInspection.cpp.
 #pragma once
@@ -83,7 +83,7 @@ inline FLiberaCameraViewSample SampleLiberaCameraComponent(const UCameraComponen
     return Sample;
 }
 
-inline FLiberaCameraViewSample SampleLiberaGameView(const ULiberaSpawnableComponent& effect)
+inline FLiberaCameraViewSample SampleLiberaGameView(const FLiberaEffectPlay& effect)
 {
     if (auto* overrideCamera = effect.Effect().EffectCameraOverride.Get(); IsValid(overrideCamera))
         return SampleLiberaCameraComponent(overrideCamera);
@@ -144,7 +144,7 @@ inline auto ToCoreCameraSample(const FLiberaCameraViewSample& sample) -> liberaf
 
 // Before every advance: the frame inputs (#139: Core decides camera cuts, the Owner Matrix and owner
 // discontinuities), the Skeletal Mesh poses and the host quality.
-inline auto PublishLiberaFrameInputs(liberafx::SpawnableHost& host, ULiberaSpawnableComponent& effect)
+inline auto PublishLiberaFrameInputs(liberafx::SpawnableHost& host, FLiberaEffectPlay& effect)
     -> liberafx::Result
 {
     if (const auto result = effect.PublishFrameInputs(host); result != liberafx::Result::Ok) return result;

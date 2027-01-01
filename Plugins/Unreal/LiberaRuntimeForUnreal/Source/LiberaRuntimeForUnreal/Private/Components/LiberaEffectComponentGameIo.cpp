@@ -1,6 +1,7 @@
 // #290 (docs/design/game-api.md §2.3): the game's properties and Signals by name, and the settings and queries that the
 // package playback has for this component.
 #include "LiberaEffectComponent.h"
+#include "LiberaEffectPlay.h"
 #include "Components/LiberaGameThread.h"
 
 #include "Assets/LiberaAssetOverride.h"
@@ -72,7 +73,7 @@ auto ULiberaEffectComponent::GetPropertyColor(FLiberaNameRef name, FLinearColor&
 
 // #290: a property's place in Unreal's world. The axes and units only, as when it is set: a World Position is already
 // absolute here, and what the game sets in another property goes in without the effect's origin, so it comes out without it.
-static auto LiberaPropertyToWorld(const ULiberaSpawnableComponent& playback, liberafx::SpatialValueKind kind, TArray<double>& values)
+static auto LiberaPropertyToWorld(const FLiberaEffectPlay& playback, liberafx::SpatialValueKind kind, TArray<double>& values)
     -> ELiberaRuntimeResult
 {
     const auto numbers = values;

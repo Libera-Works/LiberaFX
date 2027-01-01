@@ -94,7 +94,7 @@ struct FLiberaDrawPlacement
     int32 SortPriority() const { return FMath::Clamp(Priority, int32(MIN_int16), int32(MAX_int16)); }
     // Whether the scene bounds differ from the measured ones.
     bool ChangesBounds() const { return bSorted || BoundsMode != ELiberaBoundsMode::Legacy; }
-    // The scene bounds of a draw of owner (a ULiberaSpawnableComponent) whose geometry measured `measured` (host world).
+    // The scene bounds of a draw of owner (a ULiberaEffectComponent) whose geometry measured `measured` (host world).
     FBoxSphereBounds Resolve(const UObject* owner, const FBoxSphereBounds& measured) const;
     // The true box before anchoring: measured (Legacy), measured + padding (Auto), the authored box + padding (Fixed)
     // or the authored box + padding at the drawing camera (Camera).

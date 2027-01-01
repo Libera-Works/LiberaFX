@@ -17,7 +17,7 @@ class AActor;
 class UTexture;
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
-class ULiberaSpawnableComponent;
+class FLiberaEffectPlay;
 class FLiberaNativeRibbonPrimitive;
 struct FLiberaNativePrimitiveSortInfo;
 
@@ -62,7 +62,7 @@ class FLiberaRibbonRenderer final
 public:
     // A Ribbon renderer from Core's draw description (kind Ribbon).
     static bool Prepare(const liberafx::draw::Draw& node, FLiberaRibbonDefinition& output, FString& error);
-    static bool Create(ULiberaSpawnableComponent& owner, const FLiberaRibbonDefinition& definition,
+    static bool Create(FLiberaEffectPlay& owner, const FLiberaRibbonDefinition& definition,
         UTexture* texture, UMaterialInterface* material, const FTransform& worldTransform,
         FName textureParameter,
         TUniquePtr<FLiberaRibbonRenderer>& output, FString& error);
@@ -70,7 +70,7 @@ public:
 
     // One update from the host that plays the draw's scope (ribbon_adapter::updateFromHost). history is shared only within that
     // scope and reset on reuse or seek. camera: the drawing camera in host world.
-    bool Update(const ULiberaSpawnableComponent& owner, const liberafx::SpawnableHost& host, const liberafx::SpawnableScope& scope,
+    bool Update(const FLiberaEffectPlay& owner, const liberafx::SpawnableHost& host, const liberafx::SpawnableScope& scope,
         double time, const FTransform& worldTransform, const FLiberaRibbonCamera& camera, FLiberaRibbonHistoryScope& history,
         FString& error);
     // Its own material instance; a Procedural Material's program is bound to it every update (FLiberaProceduralScope).
@@ -95,7 +95,7 @@ public:
     // #285 (camera-views.md "Per-view evaluation"), after Update: the ribbon's own primitive and one more per further
     // group of views, as groupOf(index) describes them. perView: each group is one view, whose strip is built from the
     // same points for that view's camera; else the groups differ by the LOD Fade their material reads and share one strip.
-    bool UpdateGroups(ULiberaSpawnableComponent& owner, const FTransform& worldTransform, int32 groups, bool perView,
+    bool UpdateGroups(FLiberaEffectPlay& owner, const FTransform& worldTransform, int32 groups, bool perView,
         TFunctionRef<bool(int32, FLiberaRibbonGroup&)> groupOf, FString& error);
     void SetTexture(UTexture* texture, FName textureParameter = FName(TEXT("Texture")));
     uint64 GetSubmittedBytes() const;
@@ -111,7 +111,7 @@ private:
     };
 
     explicit FLiberaRibbonRenderer(const FLiberaRibbonDefinition& definition);
-    bool NativeCamera(const ULiberaSpawnableComponent& owner, const FTransform& worldTransform, const FLiberaRibbonCamera& view,
+    bool NativeCamera(const FLiberaEffectPlay& owner, const FTransform& worldTransform, const FLiberaRibbonCamera& view,
         liberafx::ribbon_adapter::Camera& out, FString& error) const;
     bool Upload(FLiberaNativeRibbonPrimitive& primitive, FGeometryUploadBuffer (&buffers)[2], int32& next,
         const liberafx::ribbon_adapter::Strip& strip, const FTransform& worldTransform, FString& error, int32 firstRow);

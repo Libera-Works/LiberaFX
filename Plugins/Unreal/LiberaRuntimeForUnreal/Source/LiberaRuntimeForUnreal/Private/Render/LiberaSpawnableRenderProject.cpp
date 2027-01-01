@@ -22,6 +22,6 @@ void FLiberaSpawnableRenderState::CountMissingRenderers(const FGuid& container, 
         Warned.Add(name, &known);
         if (!known)
             UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: Effect '%s': no renderer '%s' is registered, so its draw is left out."),
-                *Impl->Owner.GetPathName(), *name);
+                *Impl->Owner.Effect().GetPathName(), *name);
     }
 }

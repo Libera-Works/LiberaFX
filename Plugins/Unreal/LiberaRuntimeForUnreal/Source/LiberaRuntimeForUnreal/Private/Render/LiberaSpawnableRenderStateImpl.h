@@ -81,7 +81,7 @@
 // setContext/setView; a tier that is not Known (or a failed read) reaches the graph as High.
 // Container and instance: the drawn scope (an invalid container is the effect).
 inline liberafx::Result SetLiberaRenderGraphQuality(liberafx::RenderGraphEvaluator& evaluator,
-    const ULiberaSpawnableComponent& owner, const FGuid& container, int64 instance)
+    const FLiberaEffectPlay& owner, const FGuid& container, int64 instance)
 {
     if (evaluator.program().readsTime()) // #368, #562: the scope's clocks; nothing is asked for any other graph
     {
@@ -617,7 +617,7 @@ using namespace LiberaSpawnableRender;
 
 struct FLiberaSpawnableRenderState::FImpl
 {
-    ULiberaSpawnableComponent& Owner;
+    FLiberaEffectPlay& Owner;
     TMap<FGuid, TUniquePtr<FDefinition>> Definitions;
     // #394: the procedural resources of Instances (which release theirs), one that several instances share once. GpuBytes
     // is what every instance has for itself.
@@ -634,7 +634,7 @@ struct FLiberaSpawnableRenderState::FImpl
     uint64 GpuBytes = 0;
     ELiberaRuntimeResult Failure = ELiberaRuntimeResult::InvalidValueType;
     uint64 RetainedBytes() const { return GpuBytes + Retained.total(); }
-    explicit FImpl(ULiberaSpawnableComponent& owner) : Owner(owner) {}
+    explicit FImpl(FLiberaEffectPlay& owner) : Owner(owner) {}
     bool FailMemory(uint64 wanted); // #574: over the memory of one effect
     FString EffectName() const; // for such a text
     // #300: only a project that is not cooked can say that a package's parameters do not fit.

@@ -8,6 +8,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "LiberaEffectComponent.h"
+#include "LiberaEffectPlay.h"
 #include "LiberaSpawnableAsset.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"

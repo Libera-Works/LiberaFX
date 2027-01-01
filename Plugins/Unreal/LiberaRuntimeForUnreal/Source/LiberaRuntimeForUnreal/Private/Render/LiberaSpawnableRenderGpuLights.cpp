@@ -47,7 +47,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateGpuLights(FInstance& instance, in
         const auto placement = InstancePlacement(model.Placement, instance);
         const auto fixed = placement.BoundsMode == ELiberaBoundsMode::Fixed || placement.BoundsMode == ELiberaBoundsMode::Camera;
         fake->ShowRows(runtime.LightSource(model.FlowId), {inverseView, origin, projection},
-            fixed ? placement.TrueBox(&Owner, FBox(ForceInit)) : FBox(ForceInit), placement.ViewToken, placement.LodToken);
+            fixed ? placement.TrueBox(&Owner.Effect(), FBox(ForceInit)) : FBox(ForceInit), placement.ViewToken, placement.LodToken);
     }
     else if (const auto wanted = lights.Card->ticket()) runtime.RequestDecalRows(model.FlowId, inverseView, origin, projection, wanted);
     return true;

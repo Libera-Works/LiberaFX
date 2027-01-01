@@ -43,7 +43,7 @@ liberafx::Result PublishPointSetSections(liberafx::SpawnableHost& host, const st
         names.empty() ? nullptr : names.data(), static_cast<uint32>(names.size()));
 }
 
-UStaticMesh* FindPointSetMesh(const ULiberaSpawnableComponent& owner, const FString& identity)
+UStaticMesh* FindPointSetMesh(const FLiberaEffectPlay& owner, const FString& identity)
 {
     for (const auto& binding : owner.AssetBindings)
         if (binding.Identity == identity) return Cast<UStaticMesh>(binding.Asset);
@@ -51,7 +51,7 @@ UStaticMesh* FindPointSetMesh(const ULiberaSpawnableComponent& owner, const FStr
 }
 
 // #102 Point Texture: the texture an identity names (Asset Bindings, then the identity as an asset path).
-UTexture* FindPointSetTexture(const ULiberaSpawnableComponent& owner, const FString& identity)
+UTexture* FindPointSetTexture(const FLiberaEffectPlay& owner, const FString& identity)
 {
     for (const auto& binding : owner.AssetBindings)
         if (binding.Identity == identity) return Cast<UTexture>(binding.Asset);
@@ -90,7 +90,7 @@ bool ReadRenderData(UStaticMesh& mesh, FLiberaPointSetMeshBake& out)
     if (out.SectionFirst.Num() > 0 && out.SectionFirst[0] != 0) { out.SectionFirst.Reset(); out.SectionNames.Reset(); }
     return out.Indices.Num() > 0;
 }
-USkinnedMeshComponent* FindSkinnedComponent(const ULiberaSpawnableComponent& owner, const FString& identity)
+USkinnedMeshComponent* FindSkinnedComponent(const FLiberaEffectPlay& owner, const FString& identity)
 {
     auto* actor = owner.GetOwner();
     if (!actor) return nullptr;
@@ -109,7 +109,7 @@ USkinnedMeshComponent* FindSkinnedComponent(const ULiberaSpawnableComponent& own
 }
 }
 
-bool ULiberaSpawnableComponent::SupplySkeletalPointSet(const FString& identity, const std::string& name)
+bool FLiberaEffectPlay::SupplySkeletalPointSet(const FString& identity, const std::string& name)
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     auto* component = FindSkinnedComponent(*this, identity);
@@ -159,7 +159,7 @@ bool ULiberaSpawnableComponent::SupplySkeletalPointSet(const FString& identity, 
     return PublishPointSetPoses(*NativeHost()) == liberafx::Result::Ok;
 }
 
-liberafx::Result ULiberaSpawnableComponent::PublishPointSetPoses(liberafx::SpawnableHost& host) const
+liberafx::Result FLiberaEffectPlay::PublishPointSetPoses(liberafx::SpawnableHost& host) const
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     for (const auto& skin : PointSetSkins)
@@ -199,7 +199,7 @@ liberafx::Result ULiberaSpawnableComponent::PublishPointSetPoses(liberafx::Spawn
     return PublishBoneSlots(host);
 }
 
-bool ULiberaSpawnableComponent::SupplyPointSetMeshes()
+bool FLiberaEffectPlay::SupplyPointSetMeshes()
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     if (!NativeHost()) return false;
@@ -253,7 +253,7 @@ bool ULiberaSpawnableComponent::SupplyPointSetMeshes()
     return SupplyPointSetTextures();
 }
 
-bool ULiberaSpawnableComponent::SupplyPointSetTextures()
+bool FLiberaEffectPlay::SupplyPointSetTextures()
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     for (const auto& name : NativeHost()->pointSetTextureIdentities())

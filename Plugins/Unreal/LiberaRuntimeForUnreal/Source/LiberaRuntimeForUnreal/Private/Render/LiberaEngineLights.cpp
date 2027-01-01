@@ -67,8 +67,8 @@ public:
     FLiberaEngineLightList Lights; // render thread
 };
 
-FLiberaEngineLights::FLiberaEngineLights(ULiberaSpawnableComponent& owner)
-    : Owner(&owner), Lists(MakeShared<TLiberaReturnedLists<FLiberaEngineLightList>, ESPMode::ThreadSafe>())
+FLiberaEngineLights::FLiberaEngineLights(FLiberaEffectPlay& owner)
+    : Owner(&owner.Effect()), Lists(MakeShared<TLiberaReturnedLists<FLiberaEngineLightList>, ESPMode::ThreadSafe>())
 {
 }
 

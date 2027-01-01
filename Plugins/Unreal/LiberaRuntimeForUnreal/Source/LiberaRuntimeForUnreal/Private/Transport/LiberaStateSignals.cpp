@@ -18,7 +18,7 @@ ULiberaEffectComponent* ULiberaGlobals::FindEffect(int64 EffectId) const
 }
 
 // Is the actor or its root hidden?
-void ULiberaSpawnableComponent::PublishOwnerState() const
+void FLiberaEffectPlay::PublishOwnerState() const
 {
     if (!Player || !Player->host() || DebugJobPending()) return;
     const auto* actor = GetOwner();
@@ -26,4 +26,4 @@ void ULiberaSpawnableComponent::PublishOwnerState() const
     Player->host()->setOwnerHidden(actor && (actor->IsHidden() || (root && !root->IsVisible())));
 }
 
-int64 ULiberaSpawnableComponent::GetEffectId() const { return Player && Player->valueHost() ? static_cast<int64>(Player->effectId()) : 0; }
+int64 FLiberaEffectPlay::GetEffectId() const { return Player && Player->valueHost() ? static_cast<int64>(Player->effectId()) : 0; }

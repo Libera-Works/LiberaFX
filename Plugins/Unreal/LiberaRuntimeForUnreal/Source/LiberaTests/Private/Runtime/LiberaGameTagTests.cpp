@@ -6,6 +6,7 @@
 #include "GameFramework/PlayerState.h"
 #include "GameFramework/WorldSettings.h"
 #include "LiberaEffectComponent.h"
+#include "LiberaEffectPlay.h"
 #include "LiberaGameTagsLibrary.h"
 #include "LiberaSpawnableAsset.h"
 #include "Misc/AutomationTest.h"

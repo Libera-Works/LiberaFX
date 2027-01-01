@@ -1,6 +1,7 @@
 #include "Render/LiberaPostProcess.h"
 
 #include "Components/LiberaEffectComponent.h"
+#include "LiberaEffectPlay.h"
 #include "LiberaPostProcessViewExtension.h"
 #include "Render/LiberaPostProcessController.h"
 #include "Render/LiberaRenderTargets.h"

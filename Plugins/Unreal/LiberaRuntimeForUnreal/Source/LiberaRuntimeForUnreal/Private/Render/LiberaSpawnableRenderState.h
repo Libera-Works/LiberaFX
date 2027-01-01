@@ -6,7 +6,7 @@
 #include "liberafx/engine/Host/LbEffectPlan.h"
 #include "liberafx/engine/Renderer/LbCpuSpritePrepare.h"
 
-class ULiberaSpawnableComponent;
+class FLiberaEffectPlay;
 class UMaterialInterface;
 enum class ELiberaRuntimeResult : uint8;
 namespace liberafx { struct SpawnablePackage; struct CpuParticleSnapshot; }
@@ -27,7 +27,7 @@ struct FLiberaPrepareDraws
 class LIBERARUNTIMEFORUNREAL_API FLiberaSpawnableRenderState final
 {
 public:
-    explicit FLiberaSpawnableRenderState(ULiberaSpawnableComponent& owner);
+    explicit FLiberaSpawnableRenderState(FLiberaEffectPlay& owner);
     ~FLiberaSpawnableRenderState();
     bool Prepare(const liberafx::host::EffectPlan& plan);
     bool Spawn(FGuid container, int64 instance, double time, uint64 seed, int64 parentInstance = 0);

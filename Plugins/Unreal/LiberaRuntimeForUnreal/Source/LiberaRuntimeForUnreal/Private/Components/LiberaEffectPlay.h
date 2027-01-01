@@ -1,8 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Components/ActorComponent.h"
-#include "Components/SceneComponent.h"
+#include "LiberaEffectComponent.h"
 #include "LiberaName.h"
 #include "LiberaRuntimeTypes.h"
 #include "LiberaTopologySettings.h"
@@ -14,7 +13,6 @@
 #include <vector>
 
 #include "liberafx/engine/Math/LbNameId.h"
-#include "LiberaEffectPlay.generated.h"
 
 namespace liberafx { namespace post_process { struct Entry; struct ModuleEntry; struct RadialBlurPoint; } }
 namespace liberafx { struct ScopeClock; enum class Result : std::uint8_t; enum class FieldSourceKind : std::uint8_t; class SpawnableHost; struct SpawnableHostOptions; enum class StatisticsCounter : std::uint32_t; struct SpawnableScope; class Player; struct StageItem; struct StageEvent; struct StageScopeChange; struct CpuParticleSnapshot; struct CpuParticleTiming; struct CoordinateBasis; struct EffectFinishState; struct GpuStep; struct SpawnablePackage; struct PackageGameIoPort; struct RenderParticle; namespace point_set { class PointSet; struct SurfaceEdges; } namespace host { struct ParameterDeltaUpdate; class FrameInputs; } namespace ribbon_adapter { struct Definition; } }
@@ -45,27 +43,6 @@ struct ILiberaStepDebugger;
 struct FLiberaHostAccess;
 struct FLiberaPostProcessKept;
 struct LiberaParticleMaterialValues;
-
-// Keep deletion of these private runtime types out of the UHT-generated
-// vtable-helper translation unit, where only forward declarations are visible.
-struct FLiberaPlayerDeleter
-{
-    void operator()(liberafx::Player* value) const;
-};
-
-struct FLiberaSpawnableRenderStateDeleter
-{
-    void operator()(FLiberaSpawnableRenderState* value) const;
-};
-
-struct FLiberaFrameInputsDeleter
-{
-    void operator()(liberafx::host::FrameInputs* value) const;
-};
-
-using FLiberaPlayerPtr = TUniquePtr<liberafx::Player, FLiberaPlayerDeleter>;
-using FLiberaSpawnableRenderStatePtr = TUniquePtr<FLiberaSpawnableRenderState, FLiberaSpawnableRenderStateDeleter>;
-using FLiberaFrameInputsPtr = TUniquePtr<liberafx::host::FrameInputs, FLiberaFrameInputsDeleter>;
 
 // A Skeletal Mesh Point Set bound to the skinned mesh component whose pose it follows.
 struct FLiberaPointSetSkinBinding
@@ -110,18 +87,22 @@ struct FLiberaPointSetPointsSlot
     bool bDirty = true;
 };
 
-// Internal: what plays a package inside a ULiberaEffectComponent, which has the whole game API (#290). Not in Blueprint.
-UCLASS(HideDropdown, NotBlueprintable, NotBlueprintType, ClassGroup = (Effects), meta = (DisplayName = "Libera Spawnable (Internal)"))
-class LIBERARUNTIMEFORUNREAL_API ULiberaSpawnableComponent : public UActorComponent
+// What plays a package for a ULiberaEffectComponent, which has the whole game API (#290), the settings and the events. The component makes one
+// before its first play and has it until it goes, so a reference to either is good for as long as the other is.
+class LIBERARUNTIMEFORUNREAL_API FLiberaEffectPlay
 {
-    GENERATED_BODY()
-
 public:
     void ClearPreviewDebugDraw();
     bool IsPreviewDebugDrawSuppressed() const;
-    ULiberaSpawnableComponent();
+    explicit FLiberaEffectPlay(ULiberaEffectComponent& component);
+    ~FLiberaEffectPlay();
+    FLiberaEffectPlay(const FLiberaEffectPlay&) = delete;
+    FLiberaEffectPlay& operator=(const FLiberaEffectPlay&) = delete;
+    void AddReferencedObjects(FReferenceCollector& collector); // for its component
     // The Libera Effect that this plays for. It has the settings and the events; what Play has fixed is here.
-    ULiberaEffectComponent& Effect() const { return *Component; }
+    ULiberaEffectComponent& Effect() const { return Component; }
+    UWorld* GetWorld() const { return Component.GetWorld(); }
+    AActor* GetOwner() const { return Component.GetOwner(); }
     // #209: the scene component whose world transform is the owner (Owner Matrix, re-attachment, bounds anchor, Engine
     // Spline space): the Libera Effect when it is the actor's root or attached (to a component, socket or bone), else the
     // actor's root.
@@ -143,12 +124,9 @@ public:
     // O in effect coordinates (metres, effect axes), for Core conversions that take an effect origin.
     FVector EffectOrigin() const;
     liberafx::CoordinateBasis EffectCoordinateBasis() const;
-    virtual ~ULiberaSpawnableComponent() override;
 
     // Fixed by Play: another package, other bindings or another time source of the component count from the next one.
-    UPROPERTY()
     TObjectPtr<ULiberaSpawnableAsset> Package;
-    UPROPERTY()
     TArray<FLiberaSpawnableAssetBinding> AssetBindings;
     bool bUseRealTime = false;
 
@@ -166,7 +144,6 @@ public:
     /** #94: supplies the camera for a named view (None removes it). "Game" is the player's camera. */
     void SetCameraView(const FString& View, UCameraComponent* Camera);
 
-    UPROPERTY(Transient)
     TMap<FName, TObjectPtr<UCameraComponent>> CameraViews;
     TArray<FName> PackageViews; // #593: the views whose cameras the package reads, once a host (PublishFrameInputs)
 
@@ -185,7 +162,6 @@ public:
 
     // The backend the playing host was created with (Parent when nothing plays).
     ELiberaTopologyBackend GetTopologyBackendInUse() const;
-    UPROPERTY()
     int32 LastSimulationBatchSize = 0;
     bool UsesPreparedStorage() const;
     ELiberaRuntimeResult Prewarm(ULiberaSpawnableAsset& package);
@@ -216,9 +192,7 @@ public:
     // Whether the effect or one of its Spawnable Groups sends this Signal; names: those there are, for a message.
     bool HasOutputSignal(const FString& name, FString& names) const;
 
-    UPROPERTY()
     double TimeSeconds = 0;
-    UPROPERTY()
     double RealTimeSeconds = 0;
     ELiberaRuntimeResult SetTimeScale(double ratio);
     // The seed of what plays or loads; particles already born keep their Seeds.
@@ -229,10 +203,8 @@ public:
     ELiberaRuntimeResult SetNodeParameters(const liberafx::host::ParameterDeltaUpdate* updates,
         std::size_t updateCount);
 
-    UPROPERTY()
     bool bIsPlaying = false; // it advances: false while paused
 
-    UPROPERTY()
     bool bRootFinished = false;
 
     ELiberaEffectState GetState() const;
@@ -433,13 +405,13 @@ public:
     ELiberaRuntimeResult GetPropertyValues(FLiberaAnyName name, TArray<double>& values) const;
     ELiberaRuntimeResult ClearProperty(FLiberaAnyName name);
 
-    void TickPlay(float deltaTime);
+    void Tick(float deltaTime);
     // #103 phase 5: each Skeletal Mesh Point Set's current pose, before every step; #105 changed Engine Splines and
     // External Points too.
     liberafx::Result PublishPointSetPoses(liberafx::SpawnableHost& host) const;
 private:
     friend class ULiberaEffectComponent;
-    ULiberaEffectComponent* Component = nullptr; // it made this one and ends it
+    ULiberaEffectComponent& Component;
     TArray<FString> GivenProperties; // the Initial Properties that the host has
     // #196: kind -1 passes the values as they are; otherwise a liberafx::SpatialValueKind.
     ELiberaRuntimeResult SendValuedSignal(FLiberaAnyName name, TConstArrayView<double> values, int32 kind);
@@ -448,12 +420,6 @@ private:
     // #144 stage 5: SetEffectOrigin, applied when a host is created (before the owner can fix O).
     bool bHasEffectOriginOverride = false;
     FVector EffectOriginOverride = FVector::ZeroVector;
-    // Hard references on the component CDO keep the shipped masters in cooked builds.
-    UPROPERTY()
-    TArray<TObjectPtr<UMaterialInterface>> ProceduralMaterialMasters;
-    friend struct FLiberaShippedMasters; // LiberaUncooked: adds the others
-    // Keep SceneProxy's material and approved assets alive until primitive
-    // removal has completed, even if public properties change during play.
     // #290 (LiberaEffectPlayStart.cpp): CreateHost with the state around it.
     ELiberaRuntimeResult StartHost();
     ELiberaRuntimeResult CreateHost();
@@ -482,7 +448,6 @@ private:
     ELiberaRuntimeResult BindSoftLibraries(TConstArrayView<uint8> bytes, const liberafx::SpawnablePackage& package, TArray<uint8>& bound);
     TSharedPtr<FStreamableHandle> SoftLibraryLoad;
     bool bWithoutMissingLibraries = false; // #581: that load is over; what it did not find cannot be loaded
-    UPROPERTY(Transient)
     TArray<TObjectPtr<ULiberaLibraryAsset>> LoadedLibraries;
     // #574 (docs/design/playback-object.md): Core has the play, its host and its events; this component draws it.
     bool EnsurePlayer(); // false: the game is over
@@ -498,7 +463,7 @@ private:
     // The host of the play that runs or has finished; the one that is about to begin; or null.
     liberafx::SpawnableHost* NativeHost() const;
     TSharedPtr<FLiberaStage> Stage;
-    FLiberaPlayerPtr Player;
+    TUniquePtr<liberafx::Player> Player;
     liberafx::SpawnableHost* StartingHost = nullptr;
     TSharedPtr<LiberaSharedEffects::FState> AloneWorld; // where this component steps by itself
     bool bPaused = false; // mirrors the player's
@@ -535,7 +500,7 @@ private:
     ELiberaRuntimeResult SubmitToDebugger(const FLiberaDebugRequest& request);
     void TickDebugger(float deltaTime);
     void ReleaseDebugger();
-    FLiberaSpawnableRenderStatePtr RenderState;
+    TUniquePtr<FLiberaSpawnableRenderState> RenderState;
     TSharedPtr<ILiberaStepDebugger, ESPMode::NotThreadSafe> DebugState;
     mutable TSharedPtr<FLiberaPostProcessKept, ESPMode::NotThreadSafe> PostProcessKept; // null until the effect has a post process
     uint64 DebugPackageIdentity = 0;
@@ -553,6 +518,6 @@ private:
     // #128 / #139 Owner Discontinuity and camera views: Core's per-frame rules, reset for every new host.
     FTransform CurrentOwnerTransform() const;
     uint64 CurrentOwnerParentIdentity() const;
-    FLiberaFrameInputsPtr FrameInputs;
+    TUniquePtr<liberafx::host::FrameInputs> FrameInputs;
     uint64 FrameInputsHostGeneration = 0;
 };

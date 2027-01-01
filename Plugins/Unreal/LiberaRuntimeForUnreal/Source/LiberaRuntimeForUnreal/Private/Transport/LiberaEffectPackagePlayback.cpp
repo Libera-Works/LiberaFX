@@ -1,4 +1,5 @@
 #include "LiberaEffectComponent.h"
+#include "LiberaEffectPlay.h"
 #include "Components/LiberaGameThread.h"
 
 #include "LiberaSpawnableAsset.h"
@@ -28,20 +29,19 @@ auto ULiberaEffectComponent::SetPackage(ULiberaSpawnableAsset* newPackage) -> EL
     return LastResult = newPackage ? ELiberaRuntimeResult::Ok : ELiberaRuntimeResult::NotReady;
 }
 
-ULiberaSpawnableComponent* ULiberaEffectComponent::EnsurePackagePlayback()
+FLiberaEffectPlay* ULiberaEffectComponent::EnsurePackagePlayback()
 {
-    if (PackagePlayback || !GetOwner()) return PackagePlayback;
-    PackagePlayback = NewObject<ULiberaSpawnableComponent>(this, NAME_None, RF_Transient);
-    PackagePlayback->Component = this;
+    if (PackagePlayback || !GetOwner()) return PackagePlayback.Get();
+    PackagePlayback = MakePimpl<FLiberaEffectPlay>(*this);
 #if WITH_EDITOR // the engine has the event, and the preview of another renderer, only there
     FWorldDelegates::OnPreRecreateScene.AddUObject(this, &ULiberaEffectComponent::BeforeNewScene);
 #endif
-    return PackagePlayback;
+    return PackagePlayback.Get();
 }
 
-ULiberaSpawnableComponent* ULiberaEffectComponent::GetPlay() const
+FLiberaEffectPlay* ULiberaEffectComponent::GetPlay() const
 {
-    if (!IsValid(this) || IsBeingDestroyed()) return PackagePlayback;
+    if (!IsValid(this) || IsBeingDestroyed()) return PackagePlayback.Get();
     return const_cast<ULiberaEffectComponent*>(this)->EnsurePackagePlayback();
 }
 
@@ -96,6 +96,8 @@ auto ULiberaEffectComponent::SetNodeParameters(
     }
     return LastResult = PackagePlayback->SetNodeParameters(updates, updateCount);
 }
+
+bool ULiberaEffectComponent::IsPlayingAssetOverride() const { return PackagePlayback && PackagePlayback->IsPlayingAssetOverride(); }
 
 void ULiberaEffectComponent::EndPlayback()
 {

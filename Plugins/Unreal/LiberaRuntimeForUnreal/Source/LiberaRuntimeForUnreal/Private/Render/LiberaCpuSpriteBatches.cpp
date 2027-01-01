@@ -137,7 +137,7 @@ struct FDrawBatch
 {
     TUniquePtr<FLiberaNativeInstancedMeshPrimitive> Primitive;
     int32 Capacity = 0;
-    TWeakObjectPtr<ULiberaSpawnableComponent> PrimitiveOwner;
+    TWeakObjectPtr<ULiberaEffectComponent> PrimitiveOwner;
     TStrongObjectPtr<UMaterialInstanceDynamic> Material;
     TSharedPtr<FLiberaGpuCpuSprites, ESPMode::ThreadSafe> Sprites;
     int32 Members = 0; // 0: not drawn now, kept for a while
@@ -607,7 +607,7 @@ void Flush(UWorld* world)
                 created->Placement.BatchAnchor = anchor;
             }
             Release(batch);
-            if (!owner || !created->CreateForCompute(*owner, first.Mesh.Get(), overrides, capacity, first.ExtraFloats))
+            if (!owner || !created->CreateForCompute(*owner->FindPlay(), first.Mesh.Get(), overrides, capacity, first.ExtraFloats))
                 continue;
             batch.Primitive = MoveTemp(created);
             ++PrimitivesCreated;
@@ -637,7 +637,7 @@ void Flush(UWorld* world)
     }
 }
 
-void AddOwnedStats(const ULiberaSpawnableComponent* owner, int32& primitives, int32& capacity, uint64& bytes)
+void AddOwnedStats(const ULiberaEffectComponent* owner, int32& primitives, int32& capacity, uint64& bytes)
 {
     if (!owner) return;
     for (const auto& [key, value] : Registry().Worlds)

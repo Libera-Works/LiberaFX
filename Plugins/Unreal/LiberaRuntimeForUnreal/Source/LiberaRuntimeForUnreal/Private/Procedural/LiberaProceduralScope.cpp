@@ -53,7 +53,7 @@ struct FLiberaProceduralScope::FImpl
     FFluidPicture FluidPicture;
     std::map<FString, std::shared_ptr<FResource>> Resources;
     std::map<FString, std::shared_ptr<FLiberaVertexAnimationModel>> Animations; // #351
-    TWeakObjectPtr<ULiberaSpawnableComponent> Owner;
+    TWeakObjectPtr<ULiberaEffectComponent> Owner;
     float LocalTime = 0;
     // Makes resource's program: the shared one of its constant rows (#300), else its own.
     static bool MakeProgram(FResource& resource)
@@ -141,7 +141,7 @@ struct FLiberaProceduralScope::FImpl
 };
 FLiberaProceduralScope::FLiberaProceduralScope() : Impl(MakeUnique<FImpl>()) {}
 FLiberaProceduralScope::~FLiberaProceduralScope() = default;
-bool FLiberaProceduralScope::Create(ULiberaSpawnableComponent& owner,
+bool FLiberaProceduralScope::Create(FLiberaEffectPlay& owner,
     const TSharedPtr<FLiberaProceduralDefinition>& definition, FString& error)
 {
     Impl->Definition = definition;
@@ -232,7 +232,7 @@ bool FLiberaProceduralScope::Create(ULiberaSpawnableComponent& owner,
             Impl->Resources.emplace(id, std::move(resource));
         }
     }
-    Impl->Owner = &owner;
+    Impl->Owner = &owner.Effect();
     return true;
 }
 void FLiberaProceduralScope::Acquire(liberafx::procedural_adapter::RetainedBytes& retained) const
@@ -359,7 +359,7 @@ bool FLiberaProceduralScope::BindMaterial(const FString& resourceId, UMaterialIn
     // #162: Depth / Camera Fade read host-unit depths; the master turns them into metres with the effect's basis.
     if (const auto* owner = Impl->Owner.Get())
     {
-        const auto units = owner->EffectCoordinateBasis().unitsPerMetre;
+        const auto units = owner->FindPlay()->EffectCoordinateBasis().unitsPerMetre;
         binding.MetresPerUnit = units > 0 ? static_cast<float>(1.0 / units) : 0.01f;
     }
     // The material keeps the textures it shows alive, so an equal address is the same texture.

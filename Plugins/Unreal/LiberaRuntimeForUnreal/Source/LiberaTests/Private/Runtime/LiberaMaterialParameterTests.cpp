@@ -25,6 +25,7 @@
 #include "LiberaProjectShaders.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaEffectComponent.h"
+#include "LiberaEffectPlay.h"
 #include "LiberaMaterialParameterScene.h"
 #include "LiberaTestCapture.h"
 #include "LiberaTestSkip.h"

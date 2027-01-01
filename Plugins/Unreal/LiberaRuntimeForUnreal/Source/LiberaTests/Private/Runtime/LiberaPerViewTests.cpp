@@ -11,6 +11,7 @@
 #include "HAL/IConsoleManager.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaEffectComponent.h"
+#include "LiberaEffectPlay.h"
 #include "LiberaOwnMaterials.h"
 #include "LiberaTestCapture.h"
 #include "LiberaTestFrame.h"

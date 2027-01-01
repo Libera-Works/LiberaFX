@@ -1,4 +1,5 @@
 #include "LiberaEffectComponent.h"
+#include "LiberaEffectPlay.h"
 #include "Components/LiberaGameThread.h"
 
 #include "GameFramework/Actor.h"
@@ -74,6 +75,12 @@ void ULiberaEffectComponent::EndPlay(const EEndPlayReason::Type endPlayReason)
     EndPlayback(); // first: no Stop of the game (#352)
     Stop();
     Super::EndPlay(endPlayReason);
+}
+
+void ULiberaEffectComponent::AddReferencedObjects(UObject* self, FReferenceCollector& collector)
+{
+    Super::AddReferencedObjects(self, collector);
+    if (auto& play = CastChecked<ULiberaEffectComponent>(self)->PackagePlayback) play->AddReferencedObjects(collector);
 }
 
 void ULiberaEffectComponent::BeginDestroy()
@@ -223,7 +230,7 @@ void ULiberaEffectComponent::TickComponent(float deltaTime, ELevelTick tickType,
     {
         const auto self = TWeakObjectPtr<ULiberaEffectComponent>(this);
         PackagePlayback->UpdateOwnerPresentation();
-        if (self.IsValid()) PackagePlayback->TickPlay(deltaTime);
+        if (self.IsValid()) PackagePlayback->Tick(deltaTime);
     }
 }
 

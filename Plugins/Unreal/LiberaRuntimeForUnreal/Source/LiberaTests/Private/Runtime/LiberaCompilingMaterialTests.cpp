@@ -4,6 +4,7 @@
 // surfaces) is registered with a new material, drawn while that compiles, and drawn again after.
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "LiberaNativeRenderRhiTestSupport.h"
+#include "LiberaEffectPlay.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaTestCapture.h"
 #include "LiberaTestSkip.h"

@@ -10,6 +10,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "LiberaEffectComponent.h"
+#include "LiberaEffectPlay.h"
 #include "Render/LiberaRenderViewTokens.h"
 #include "SceneView.h"
 #include "TextureResource.h"

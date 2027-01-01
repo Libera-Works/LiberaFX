@@ -120,7 +120,7 @@ bool FLiberaSpawnableRenderState::FImpl::CheckInstancedUsage(FDraw& draw, const 
         if (!NotDrawn.Contains(draw.NotDrawn))
         {
             NotDrawn.Add(draw.NotDrawn);
-            UE_LOG(LogLiberaInstancedUsage, Warning, TEXT("LIBERA FX: %s: %s"), *Owner.GetPathName(), *draw.NotDrawn);
+            UE_LOG(LogLiberaInstancedUsage, Warning, TEXT("LIBERA FX: %s: %s"), *Owner.Effect().GetPathName(), *draw.NotDrawn);
         }
         return false;
     }

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "LiberaEffectPlay.h"
+#include "LiberaEffectComponent.h"
 #include "liberafx/engine/Live/LbLiveGame.h"
 
 class ULiberaEffectComponent;

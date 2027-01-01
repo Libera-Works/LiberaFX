@@ -202,7 +202,7 @@ float FLiberaNativeRibbonPrimitive::GetLastDrawnTime() const
     return LiberaNativeRenderPrimitives::LastDrawnTime(SceneData, CreatedTime);
 }
 
-bool FLiberaNativeRibbonPrimitive::Create(ULiberaSpawnableComponent& owner,
+bool FLiberaNativeRibbonPrimitive::Create(FLiberaEffectPlay& owner,
     UMaterialInterface* material, const FTransform& worldTransform,
     std::shared_ptr<std::atomic<bool>> exactMaterialFailure,
     TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe> gpuSurface,
@@ -219,7 +219,7 @@ bool FLiberaNativeRibbonPrimitive::Create(ULiberaSpawnableComponent& owner,
     proxyDesc.Scene = world->Scene;
     proxyDesc.World = world;
     proxyDesc.Owner = actor;
-    proxyDesc.Component = &owner;
+    proxyDesc.Component = &owner.Effect();
     proxyDesc.Material = material;
     LiberaNativeRenderPrimitives::SetSortKeys(proxyDesc, Placement);
     proxyDesc.CustomPrimitiveData = &CustomPrimitiveData;
@@ -233,10 +233,10 @@ bool FLiberaNativeRibbonPrimitive::Create(ULiberaSpawnableComponent& owner,
     LiberaNativeRenderTargets::HideFromScenePasses(proxyDesc, Placement);
     Scene = world->Scene;
     CreatedTime = static_cast<float>(world->GetTimeSeconds());
-    OwnerObject = &owner;
+    OwnerObject = &owner.Effect();
     MaterialObject.Reset(material);
     LiberaNativeRenderPrimitives::SetInitialSceneState(SceneDesc, SceneData,
-        CustomPrimitiveData, owner, *Scene, worldTransform, LocalBounds, WorldBounds, Placement);
+        CustomPrimitiveData, owner.Effect(), *Scene, worldTransform, LocalBounds, WorldBounds, Placement);
     auto* proxy = new FLiberaRibbonSceneProxy(proxyDesc, *material,
         std::move(exactMaterialFailure), MoveTemp(gpuSurface), MoveTemp(cpuSurface));
     proxy->bTurned = owner.EffectToHostMatrix().RotDeterminant() > 0;

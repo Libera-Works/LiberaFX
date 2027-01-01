@@ -8,7 +8,7 @@ bool FLiberaSpawnableRenderState::FImpl::DrawBoxPlace(const FInstance& instance,
     const FString& renderer, FLiberaGpuDrawBoxPlace& out) const
 {
     if (!Owner.Effect().DrawBoxes || !instance.Definition->GpuNodeIds.IsValidIndex(gpuIndex) ||
-        !InstancePlacement(placement, instance).WorldToBox(&Owner, out.WorldToBox, out.Eye))
+        !InstancePlacement(placement, instance).WorldToBox(&Owner.Effect(), out.WorldToBox, out.Eye))
         return false;
     out.Log = Owner.Effect().DrawBoxes;
     out.Key = {instance.Definition->GpuNodeIds[gpuIndex].ToString(EGuidFormats::DigitsWithHyphensLower), renderer,

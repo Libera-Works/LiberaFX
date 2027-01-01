@@ -3,12 +3,16 @@
 #include "CoreMinimal.h"
 #include "Components/SceneComponent.h"
 #include "LiberaRuntimeTypes.h"
-#include "LiberaEffectPlay.h"
+#include "LiberaEffectTypes.h"
+#include "LiberaTopologySettings.h"
+#include "Templates/PimplPtr.h"
 #include <cstddef>
 
 #include "LiberaEffectComponent.generated.h"
 
+namespace liberafx { class SpawnableHost; }
 namespace liberafx::host { struct ParameterDeltaUpdate; }
+class FLiberaEffectPlay;
 struct FLiberaGpuDrawBoxLog;
 class UCameraComponent;
 class USkinnedMeshComponent;
@@ -512,20 +516,20 @@ public:
     ELiberaRuntimeResult GetEventPropertyInWorld(const FLiberaGameIoEvent& event, const FString& name, ELiberaSpatialValueKind kind,
         TArray<double>& world) const;
     // C++ only, for the tests and tools of LIBERA FX: what plays the package. It is there before the first Play too.
-    ULiberaSpawnableComponent* GetPlay() const;
-    ULiberaSpawnableComponent* FindPlay() const { return PackagePlayback; } // null before the first Play
+    FLiberaEffectPlay* GetPlay() const;
+    FLiberaEffectPlay* FindPlay() const { return PackagePlayback.Get(); } // null before the first Play
     // C++ only: what plays now; null while nothing does.
     const liberafx::SpawnableHost* GetNativeHostForFields() const;
 
     // C++ only: a node's value by its id.
     ELiberaRuntimeResult ReadRootValue(FGuid nodeId, FVector4& value, int32& componentCount) const;
-    /** #263: adds this effect's counters to Counters (see ULiberaSpawnableComponent::ReadStatisticsCounters). */
+    /** #263: adds this effect's counters to Counters (see FLiberaEffectPlay::ReadStatisticsCounters). */
     bool ReadStatisticsCounters(TMap<FString, uint64>& Counters, uint32& SignalValuesPerFrame) const;
     void ReadGroupLimits(TArray<FLiberaGroupLimit>& Groups) const; // #376
     FString GetPreviewReport() const; // #445, #352
     bool bKeepsPreviewReport = false; // set by the editor connection
     TSharedPtr<FLiberaGpuDrawBoxLog, ESPMode::ThreadSafe> DrawBoxes; // #413, set by the editor connection
-    /** #285: this effect's limits and costs (see ULiberaSpawnableComponent::GetStatistics), NotDrawn included. */
+    /** #285: this effect's limits and costs (see FLiberaEffectPlay::GetStatistics), NotDrawn included. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Performance")
     bool GetStatistics(FLiberaEffectStatistics& Statistics) const;
 
@@ -536,7 +540,7 @@ public:
     int32 GetRenderObjectCount() const;
 
     // #141: true while this effect plays a package the editor transferred for its asset (development builds).
-    bool IsPlayingAssetOverride() const { return PackagePlayback && PackagePlayback->IsPlayingAssetOverride(); }
+    bool IsPlayingAssetOverride() const;
 
     void GetNativeRenderSubmissionStats(int32& logicalRenderObjects, int32& nativePrimitives,
         int32& opaqueBatches, int32& cpuParticleBatches, int32& liveCpuParticles,
@@ -601,6 +605,7 @@ public:
     virtual void TickComponent(float deltaTime, ELevelTick tickType,
         FActorComponentTickFunction* tickFunction) override;
     virtual void BeginDestroy() override;
+    static void AddReferencedObjects(UObject* self, FReferenceCollector& collector);
 #if WITH_EDITOR
     void PostEditChangeProperty(FPropertyChangedEvent& event) override;
 #endif
@@ -615,8 +620,8 @@ private:
     bool bSuppressPreviewDebugDraw = false;
     ELiberaRuntimeResult Start();
     ELiberaRuntimeResult StartPackage();
-    ULiberaSpawnableComponent* EnsurePackagePlayback();
-    friend class ULiberaSpawnableComponent;
+    FLiberaEffectPlay* EnsurePackagePlayback();
+    friend class FLiberaEffectPlay;
     void EndPlayback(); // at once, and nobody is told
     void BeforeNewScene(UWorld* world);
     bool HearsSignals() const { return OnSignal.IsBound() || !SignalBindings.IsEmpty(); }
@@ -631,8 +636,7 @@ private:
         bool Is(uint64 id, const FLiberaSignalHandler& handler) const { return Handler == handler && Name.GetId() == id; }
     };
     TArray<FSignalBinding> SignalBindings;
-    UPROPERTY(Transient)
-    TObjectPtr<ULiberaSpawnableComponent> PackagePlayback;
+    TPimplPtr<FLiberaEffectPlay> PackagePlayback;
     // LiberaEffectGameValues.cpp
     bool TakesProperties() const;
     ELiberaRuntimeResult CheckGameValue(FLiberaNameRef Name, TConstArrayView<double> Values, const TOptional<ELiberaSpatialValueKind>& Kind,

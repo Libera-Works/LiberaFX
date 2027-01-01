@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS && PLATFORM_WINDOWS
 #include "LiberaScopeTestScene.h"
+#include "LiberaEffectPlay.h"
 
 #include "Camera/CameraComponent.h"
 #include "Components/LiberaHostAccess.h"

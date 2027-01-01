@@ -14,7 +14,7 @@ namespace
 constexpr int32 SplineFloatsPerKnot = 16;
 constexpr int32 PointFloatsPerVertex = 18;
 
-FTransform SplineOwnerTransform(const ULiberaSpawnableComponent& component)
+FTransform SplineOwnerTransform(const FLiberaEffectPlay& component)
 {
     const auto* owner = component.GetOwner();
     const auto* placement = component.OwnerPlacement();
@@ -49,7 +49,7 @@ TArray<float> ReadSplineKnots(const USplineComponent& spline, const FTransform& 
 }
 }
 
-void ULiberaSpawnableComponent::SetPointSetPoints(const FString& Slot, const TArray<FVector>& Positions, const TArray<FLinearColor>& Colors)
+void FLiberaEffectPlay::SetPointSetPoints(const FString& Slot, const TArray<FVector>& Positions, const TArray<FLinearColor>& Colors)
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     auto* entry = PointSetPoints.FindByPredicate([&](const FLiberaPointSetPointsSlot& item) { return item.Slot == Slot; });
@@ -72,7 +72,7 @@ void ULiberaSpawnableComponent::SetPointSetPoints(const FString& Slot, const TAr
     entry->bDirty = true;
 }
 
-liberafx::Result ULiberaSpawnableComponent::PublishPointSetCurves(liberafx::SpawnableHost& host) const
+liberafx::Result FLiberaEffectPlay::PublishPointSetCurves(liberafx::SpawnableHost& host) const
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     const auto& slots = host.pointSetCurveSlots();

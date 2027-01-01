@@ -39,7 +39,7 @@ bool ReadSceneCapture(const USceneCaptureComponent2D& capture, FVector& location
 }
 }
 
-bool LiberaReadRenderCamera(const ULiberaSpawnableComponent& owner, FVector& location, FQuat& rotation,
+bool LiberaReadRenderCamera(const FLiberaEffectPlay& owner, FVector& location, FQuat& rotation,
     FVector4d& projection, FName view)
 {
     projection = LiberaDefaultHostProjection();

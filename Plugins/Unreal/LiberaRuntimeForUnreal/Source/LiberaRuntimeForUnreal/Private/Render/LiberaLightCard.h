@@ -7,7 +7,7 @@
 
 #include <memory>
 
-class ULiberaSpawnableComponent;
+class FLiberaEffectPlay;
 
 // #574 one Light Renderer card of CPU or GPU particles in a world: Core's card, which decides between fake lights, engine lights instead of
 // them and none, and what shows them here. Game thread.
@@ -18,8 +18,8 @@ struct FLiberaLightCard
     TUniquePtr<FLiberaEngineLights> Engine;
 
     // What Core has to know of this world. False: the world is not drawn.
-    static bool Input(const ULiberaSpawnableComponent& owner, liberafx::draw::LightCardInput& out);
+    static bool Input(const FLiberaEffectPlay& owner, liberafx::draw::LightCardInput& out);
     // After Core's update: the engine lights, and the set for the fake ones, which the caller fills (null: none now).
-    LiberaFakeLights::FSet* Show(ULiberaSpawnableComponent& owner);
+    LiberaFakeLights::FSet* Show(FLiberaEffectPlay& owner);
     void Hide();
 };

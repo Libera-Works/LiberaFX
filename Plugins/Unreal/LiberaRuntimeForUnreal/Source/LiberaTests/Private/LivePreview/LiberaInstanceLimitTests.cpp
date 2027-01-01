@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "LiberaEffectComponent.h"
+#include "LiberaEffectPlay.h"
 #include "LiberaEditorConnectionStatistics.h"
 #include "LiberaSpawnableAsset.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"

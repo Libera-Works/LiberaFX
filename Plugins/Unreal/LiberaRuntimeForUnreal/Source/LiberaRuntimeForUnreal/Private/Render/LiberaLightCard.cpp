@@ -5,7 +5,7 @@
 
 using liberafx::draw::LightMode;
 
-bool FLiberaLightCard::Input(const ULiberaSpawnableComponent& owner, liberafx::draw::LightCardInput& out)
+bool FLiberaLightCard::Input(const FLiberaEffectPlay& owner, liberafx::draw::LightCardInput& out)
 {
     const auto* world = owner.GetWorld();
     if (!world || !world->Scene) return false;
@@ -14,7 +14,7 @@ bool FLiberaLightCard::Input(const ULiberaSpawnableComponent& owner, liberafx::d
     return true;
 }
 
-LiberaFakeLights::FSet* FLiberaLightCard::Show(ULiberaSpawnableComponent& owner)
+LiberaFakeLights::FSet* FLiberaLightCard::Show(FLiberaEffectPlay& owner)
 {
     if (const auto* notice = Card->notice()) UE_LOG(LogTemp, Warning, TEXT("%s"), UTF8_TO_TCHAR(notice));
     const auto units = owner.EffectCoordinateBasis().unitsPerMetre;

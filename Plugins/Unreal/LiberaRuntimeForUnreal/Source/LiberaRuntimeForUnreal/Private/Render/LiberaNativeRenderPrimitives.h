@@ -19,7 +19,8 @@
 #include <atomic>
 #include <memory>
 
-class ULiberaSpawnableComponent;
+class FLiberaEffectPlay;
+class ULiberaEffectComponent;
 class UStaticMesh;
 class FLiberaGpuMetaballSurface;
 class FSceneInterface;
@@ -36,15 +37,15 @@ class LIBERARUNTIMEFORUNREAL_API FLiberaNativeInstancedMeshPrimitive final
 {
 public:
     FLiberaNativeInstancedMeshPrimitive();
-    bool Create(ULiberaSpawnableComponent& owner, UStaticMesh* mesh,
+    bool Create(FLiberaEffectPlay& owner, UStaticMesh* mesh,
         TArrayView<TObjectPtr<UMaterialInterface>> materials, const FTransform& primitiveTransform);
-    bool CreateWithInstances(ULiberaSpawnableComponent& owner, UStaticMesh* mesh,
+    bool CreateWithInstances(FLiberaEffectPlay& owner, UStaticMesh* mesh,
         TArrayView<TObjectPtr<UMaterialInterface>> materials,
         TConstArrayView<FTransform> worldTransforms, TConstArrayView<FLinearColor> customData,
         const FTransform& primitiveTransform, TConstArrayView<LiberaParticleMaterialValues> particleValues = {},
         TConstArrayView<float> extraCustom = {}, int32 extraStride = 0);
     // Instance matrices (Unreal row-vector convention) instead of transforms: sprite parts may shear.
-    bool CreateWithMatrices(ULiberaSpawnableComponent& owner, UStaticMesh* mesh,
+    bool CreateWithMatrices(FLiberaEffectPlay& owner, UStaticMesh* mesh,
         TArrayView<TObjectPtr<UMaterialInterface>> materials,
         TConstArrayView<FMatrix> worldTransforms, TConstArrayView<FLinearColor> customData,
         const FTransform& primitiveTransform, TConstArrayView<LiberaParticleMaterialValues> particleValues = {},
@@ -67,7 +68,7 @@ public:
     // primitive bounds cover the world: the instances are culled one by one on the GPU.
     // #335: the instances exist on the GPU only (docs/design/gpu-children.md §10). The engine hides them
     // until the first write; Update and UpdateMatrices refuse such a primitive.
-    bool CreateForCompute(ULiberaSpawnableComponent& owner, UStaticMesh* mesh,
+    bool CreateForCompute(FLiberaEffectPlay& owner, UStaticMesh* mesh,
         TArrayView<TObjectPtr<UMaterialInterface>> materials, int32 capacity, int32 extraStride = 0);
     int32 GetCustomDataFloats() const;
     FSceneInterface* GetScene() const;
@@ -115,7 +116,7 @@ public:
 
 private:
     // Makes the second primitive: create(primitive, owner, materials) puts it into the scene.
-    bool MakeMirrored(TFunctionRef<bool(FLiberaNativeInstancedMeshPrimitive&, ULiberaSpawnableComponent&, TArrayView<TObjectPtr<UMaterialInterface>>)> create);
+    bool MakeMirrored(TFunctionRef<bool(FLiberaNativeInstancedMeshPrimitive&, FLiberaEffectPlay&, TArrayView<TObjectPtr<UMaterialInterface>>)> create);
     // Counts and measures the second one's instances as this one's.
     void AddMirrored(bool upright);
     TUniquePtr<FLiberaNativeInstancedMeshPrimitive> Mirrored;
@@ -124,7 +125,7 @@ private:
     TOptional<FVector3f> LodFade; // the last SetLodFade
     TSharedPtr<FLiberaGpuMirrorWatch, ESPMode::ThreadSafe> MirrorWatch; // CreateForCompute with bSplitMirrored
     // gpuCapacity > 0: that many instances without data on the CPU, instead of worldTransforms.
-    bool CreateInstanced(ULiberaSpawnableComponent& owner, UStaticMesh* mesh,
+    bool CreateInstanced(FLiberaEffectPlay& owner, UStaticMesh* mesh,
         TArrayView<TObjectPtr<UMaterialInterface>> materials,
         TConstArrayView<FMatrix> worldTransforms, TConstArrayView<FLinearColor> customData,
         const FTransform& primitiveTransform, TConstArrayView<LiberaParticleMaterialValues> particleValues,
@@ -144,7 +145,7 @@ constexpr uint32 kLbRibbonTexCoords = kLbRibbonColorUV + 2;
 class LIBERARUNTIMEFORUNREAL_API FLiberaNativeRibbonPrimitive final
 {
 public:
-    bool Create(ULiberaSpawnableComponent& owner, UMaterialInterface* material,
+    bool Create(FLiberaEffectPlay& owner, UMaterialInterface* material,
         const FTransform& worldTransform,
         std::shared_ptr<std::atomic<bool>> exactMaterialFailure = {},
         // A GPU Metaball surface: drawn from the buffers its compute writes instead of CPU geometry.
@@ -187,7 +188,7 @@ private:
     FBoxSphereBounds LocalBounds;
     FSceneInterface* Scene = nullptr;
     FRenderCommandFence RemovalFence;
-    TWeakObjectPtr<ULiberaSpawnableComponent> OwnerObject;
+    TWeakObjectPtr<ULiberaEffectComponent> OwnerObject;
     TStrongObjectPtr<UMaterialInterface> MaterialObject;
     TUniquePtr<FLiberaRenderTargetHandle> SlotHandle;
     bool bAdded = false;

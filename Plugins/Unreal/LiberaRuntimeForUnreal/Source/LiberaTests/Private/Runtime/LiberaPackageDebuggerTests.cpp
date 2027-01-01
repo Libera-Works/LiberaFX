@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS && PLATFORM_WINDOWS
 #include "LiberaEffectComponent.h"
+#include "LiberaEffectPlay.h"
 #include "Components/LiberaHostAccess.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaTestDebugger.h"

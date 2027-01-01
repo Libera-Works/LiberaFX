@@ -12,7 +12,7 @@ struct FLiberaNodeBytes
     operator const uint8*() const { return Bytes; }
 };
 
-/// What ULiberaSpawnableComponent::AccessHost gives: the effect's host with the scope of the effect or of one of its instances, or why
+/// What FLiberaEffectPlay::AccessHost gives: the effect's host with the scope of the effect or of one of its instances, or why
 /// nobody may touch the host now. Keep it for no longer than the calls at hand: whatever ends the effect ends the host.
 struct FLiberaHostAccess
 {

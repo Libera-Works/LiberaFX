@@ -21,7 +21,7 @@ namespace LiberaLodViews
 {
 struct FScope
 {
-    // The scope owner (a ULiberaSpawnableComponent): its anchor is every instance's origin (LiberaDrawPlacement::OwnerFrame).
+    // The scope owner (a ULiberaEffectComponent): its anchor is every instance's origin (LiberaDrawPlacement::OwnerFrame).
     TWeakObjectPtr<const UObject> Owner;
     // #262: a Spawnable instance's scope measures from its Instance Matrix position (null: the owner's anchor).
     TSharedPtr<const FLiberaInstanceAnchor> Anchor;

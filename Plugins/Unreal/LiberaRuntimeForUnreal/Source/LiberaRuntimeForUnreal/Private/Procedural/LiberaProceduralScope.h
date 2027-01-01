@@ -8,7 +8,7 @@ class ULiberaSpawnableAsset;
 namespace liberafx::procedural_adapter { class RetainedBytes; }
 namespace liberafx { struct SpawnablePackage; }
 class UStaticMesh;
-class ULiberaSpawnableComponent;
+class FLiberaEffectPlay;
 struct FLiberaProceduralDefinition;
 struct FLiberaProceduralMaterialBinding;
 class UMaterialInstanceDynamic;
@@ -43,7 +43,7 @@ public:
     // fluid has none or is off: then they read black, which is no flow and no colour.
     using FFluidPicture = TFunction<UTexture*(const FGuid& producer, liberafx::draw::TextureOutput output)>;
     void SetFluidPictures(FFluidPicture pictures);
-    bool Create(ULiberaSpawnableComponent& owner, const TSharedPtr<FLiberaProceduralDefinition>& definition, FString& error);
+    bool Create(FLiberaEffectPlay& owner, const TSharedPtr<FLiberaProceduralDefinition>& definition, FString& error);
     // #394: counts the resources of the scope in the memory of its effect; one that another scope holds too counts once.
     void Acquire(liberafx::procedural_adapter::RetainedBytes& retained) const;
     void Release(liberafx::procedural_adapter::RetainedBytes& retained) const;

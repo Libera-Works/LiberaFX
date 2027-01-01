@@ -139,7 +139,7 @@ auto ULiberaEffectComponent::SetPropertyLocation(FLiberaNameRef name, FVector lo
 auto ULiberaEffectComponent::SetPropertyTransform(FLiberaNameRef name, const FTransform& transform) -> ELiberaRuntimeResult
 {
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
-    return KeepGameValue(name, ULiberaSpawnableComponent::TransformValues(transform), ELiberaSpatialValueKind::Transform);
+    return KeepGameValue(name, FLiberaEffectPlay::TransformValues(transform), ELiberaSpatialValueKind::Transform);
 }
 
 auto ULiberaEffectComponent::ClearProperty(FLiberaNameRef name) -> ELiberaRuntimeResult
@@ -164,7 +164,7 @@ auto ULiberaEffectComponent::ClearProperties() -> ELiberaRuntimeResult
 }
 
 // Before the first step, so what is born at time 0 has them.
-void ULiberaSpawnableComponent::ApplyGameValues(liberafx::SpawnableHost& host)
+void FLiberaEffectPlay::ApplyGameValues(liberafx::SpawnableHost& host)
 {
     if (Effect().GameValues.IsEmpty()) return;
     const auto ports = LiberaGameValuesDetail::Ports(Package);

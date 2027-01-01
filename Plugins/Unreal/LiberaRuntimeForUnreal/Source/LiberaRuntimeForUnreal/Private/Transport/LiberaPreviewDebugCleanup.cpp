@@ -2,9 +2,9 @@
 #include "LiberaEffectPlay.h"
 #include "LiberaSpawnableRenderState.h"
 
-bool ULiberaSpawnableComponent::IsPreviewDebugDrawSuppressed() const { return Effect().bSuppressPreviewDebugDraw; }
+bool FLiberaEffectPlay::IsPreviewDebugDrawSuppressed() const { return Effect().bSuppressPreviewDebugDraw; }
 
-void ULiberaSpawnableComponent::ClearPreviewDebugDraw()
+void FLiberaEffectPlay::ClearPreviewDebugDraw()
 {
     check(IsInGameThread());
     if (RenderState) RenderState->ClearPreviewDebugDraw();

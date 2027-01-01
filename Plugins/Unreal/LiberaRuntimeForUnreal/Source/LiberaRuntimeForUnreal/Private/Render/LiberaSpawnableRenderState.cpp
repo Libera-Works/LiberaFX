@@ -13,7 +13,7 @@ bool FLiberaSpawnableRenderState::FImpl::FailMemory(uint64 wanted)
 FString FLiberaSpawnableRenderState::FImpl::EffectName() const
 {
     const auto* actor = Owner.GetOwner();
-    return actor ? actor->GetActorNameOrLabel() : Owner.GetName();
+    return actor ? actor->GetActorNameOrLabel() : Owner.Effect().GetName();
 }
 
 bool FLiberaSpawnableRenderState::FImpl::Fail(const FString& message, ELiberaRuntimeResult result)
@@ -36,7 +36,7 @@ bool FLiberaSpawnableRenderState::FImpl::Fail(const FString& message, ELiberaRun
     return false;
 }
 
-FLiberaSpawnableRenderState::FLiberaSpawnableRenderState(ULiberaSpawnableComponent& owner) : Impl(MakeUnique<FImpl>(owner)) {}
+FLiberaSpawnableRenderState::FLiberaSpawnableRenderState(FLiberaEffectPlay& owner) : Impl(MakeUnique<FImpl>(owner)) {}
 FLiberaSpawnableRenderState::~FLiberaSpawnableRenderState() = default;
 
 bool FLiberaSpawnableRenderState::Prepare(const liberafx::host::EffectPlan& plan)
@@ -301,7 +301,7 @@ void FLiberaSpawnableRenderState::GetNativeRenderSubmissionStats(int32& logicalR
     // #265: the world batch primitives this component holds (each is counted by the one component that holds it; the
     // members' particles are counted above).
     auto batchPrimitives = 0;
-    LiberaCpuSpriteBatches::AddOwnedStats(&Impl->Owner, batchPrimitives, allocatedInstanceCapacity, submittedBytes);
+    LiberaCpuSpriteBatches::AddOwnedStats(&Impl->Owner.Effect(), batchPrimitives, allocatedInstanceCapacity, submittedBytes);
     nativePrimitives += batchPrimitives;
     cpuParticleBatches += batchPrimitives;
 }

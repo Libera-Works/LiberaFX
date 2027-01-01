@@ -12,7 +12,7 @@
 #include <array>
 #include <utility>
 
-bool ULiberaSpawnableComponent::DrawsRootRenderView(const FSceneView& View) const
+bool FLiberaEffectPlay::DrawsRootRenderView(const FSceneView& View) const
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     return !RenderState || LiberaRenderViews::Draws(View, RenderState->GetRenderViewToken(FGuid()));
@@ -26,7 +26,7 @@ struct FLiberaPostProcessKept
     std::vector<liberafx::post_process::RadialBlurPoint> Blur;
 };
 
-bool ULiberaSpawnableComponent::CollectPostProcessModules(const double CameraToWorld[16], const double Projection[4],
+bool FLiberaEffectPlay::CollectPostProcessModules(const double CameraToWorld[16], const double Projection[4],
     TArray<liberafx::post_process::ModuleEntry>& Out) const
 {
     const auto host = AccessHost();
@@ -43,7 +43,7 @@ bool ULiberaSpawnableComponent::CollectPostProcessModules(const double CameraToW
     return !PostProcessKept->Modules.IsEmpty();
 }
 
-void ULiberaSpawnableComponent::CollectRadialBlur(const double CameraToWorld[16], const double Projection[4],
+void FLiberaEffectPlay::CollectRadialBlur(const double CameraToWorld[16], const double Projection[4],
     std::vector<liberafx::post_process::RadialBlurPoint>& Out) const
 {
     const auto host = AccessHost();

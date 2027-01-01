@@ -43,9 +43,9 @@ struct FQuery
         Native.excludeCount = Exclude.Pointers.size();
     }
 };
-TArray<ULiberaSpawnableComponent*> Matching(UWorld* world, const liberafx::GameTagQuery& query)
+TArray<FLiberaEffectPlay*> Matching(UWorld* world, const liberafx::GameTagQuery& query)
 {
-    auto found = TArray<ULiberaSpawnableComponent*>{};
+    auto found = TArray<FLiberaEffectPlay*>{};
     if (!world) return found;
     LiberaSharedEffects::JoinAdvance(world); // no advance in flight: the instances are between advances
     for (TObjectIterator<ULiberaEffectComponent> it; it; ++it)
@@ -58,13 +58,13 @@ TArray<ULiberaSpawnableComponent*> Matching(UWorld* world, const liberafx::GameT
 }
 } // namespace LiberaGameTagsDetail
 
-liberafx::SpawnableHost* ULiberaSpawnableComponent::GetGameTagHost() const
+liberafx::SpawnableHost* FLiberaEffectPlay::GetGameTagHost() const
 {
     // #290: a paused effect (Pause: an instance that neither ends nor plays) is a match like any other.
     return Player && Player->host() && !Player->host()->rootFinished() ? Player->host() : nullptr;
 }
 
-liberafx::Result ULiberaSpawnableComponent::ApplyInstanceOptions(liberafx::SpawnableHost& host)
+liberafx::Result FLiberaEffectPlay::ApplyInstanceOptions(liberafx::SpawnableHost& host)
 {
     GivenProperties.Reset();
     GiveInitialProperties(host);
@@ -74,7 +74,7 @@ liberafx::Result ULiberaSpawnableComponent::ApplyInstanceOptions(liberafx::Spawn
 }
 
 // #424. A value for a property that this package does not have, or has with another type, waits for a package that does.
-void ULiberaSpawnableComponent::GiveInitialProperties(liberafx::SpawnableHost& host)
+void FLiberaEffectPlay::GiveInitialProperties(liberafx::SpawnableHost& host)
 {
     for (const auto& name : GivenProperties) static_cast<void>(host.setStartGameProperty(FTCHARToUTF8(*name).Get(), nullptr, 0));
     GivenProperties.Reset();
@@ -85,14 +85,14 @@ void ULiberaSpawnableComponent::GiveInitialProperties(liberafx::SpawnableHost& h
     }
 }
 
-void ULiberaSpawnableComponent::FollowInitialProperties()
+void FLiberaEffectPlay::FollowInitialProperties()
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     if (NativeHost()) GiveInitialProperties(*NativeHost());
 }
 
-float ULiberaSpawnableComponent::TimeSourceDelta(float deltaTime) const
+float FLiberaEffectPlay::TimeSourceDelta(float deltaTime) const
 {
     // Off: the tick's delta (Global Time Dilation x the owner's Custom Time Dilation; the component ticks while paused
     // only with Tick Even When Paused). On: the world's real delta. A world that is no game has no other time than the one it

@@ -6,7 +6,7 @@
 
 class ULiberaGlobals;
 class ULiberaEffectComponent;
-class ULiberaSpawnableComponent;
+class FLiberaEffectPlay;
 
 /** #574 (docs/design/playback-object.md): the playback of a running game. Core's Stage knows who plays and says what the game is told
     and in which order; this calls the handlers. One for each game (ULiberaGlobals::Stage); a world without a game has its own
@@ -18,7 +18,7 @@ public:
     // A player's user is its component: a weak pointer in 64 bits, so a component that is gone is not found any more.
     static uint64 User(const ULiberaEffectComponent& component);
     static ULiberaEffectComponent* Component(uint64 user);
-    static ULiberaSpawnableComponent* Play(uint64 user); // what it plays
+    static FLiberaEffectPlay* Play(uint64 user); // what it plays
 
     const std::shared_ptr<liberafx::Stage>& Native() const { return Stage; }
     void Listen(); // before a frame and before a play begins or ends: does the game hear State Signals?

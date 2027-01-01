@@ -13,6 +13,7 @@
 #include "LevelSequenceActor.h"
 #include "LevelSequencePlayer.h"
 #include "LiberaEffectComponent.h"
+#include "LiberaEffectPlay.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestWorld.h"
