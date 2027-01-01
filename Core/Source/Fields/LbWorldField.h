@@ -24,6 +24,7 @@ namespace liberafx::world_field
 {
 enum class Kind : std::uint8_t
 {
+    None = 0, // only in a binding: a Field that gives nothing now
     CollectParticles = 1,
     PublishAttractor = 2,
     CollectFields = 3,
@@ -217,6 +218,32 @@ struct EffectId final
 using Matrix = std::array<double, 16>;
 inline constexpr Matrix kLbIdentity{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
 
+// A number of a Field that a node gives (docs/design/field-inputs.md). The package names them by these values.
+enum class Number : std::uint8_t
+{
+    Radius = 1, Strength, Offset, Extent, Shell, Growth, Delay, Direction, Duration, Linger, Forget, Flow, Swirl, Hover,
+    Frequency, Octaves, Speed, Seed, End, Falloff, Decay, Diffusion, FullDensity,
+    Seconds, Blend, // of the step `index`: a Carry's, a Blend's
+    ShapeSmooth, ShapeCenter, ShapeRotation, ShapeSize, // of the SDF shape `index`; the rotation in degrees
+};
+struct LiveNumber final
+{
+    Number number = Number::Radius;
+    std::uint8_t index = 0;
+    std::array<std::uint8_t, 16> node{}, card{}; // the node that gives it, and the card that it belongs to
+};
+// What a Field remembers of its own past. The scope that owns it keeps it; a reader in a scope below takes it over.
+struct Play final
+{
+    double age = -1; // of its owner at the last capture; below 0: none yet
+    bool begun = false, over = false; // a Primitive Field: its Delay has passed; its Duration has
+    bool pushed = false;              // §4.6: a Burst with physics sent its impulse
+    bool changed = false;             // the pattern did not always move as it does now: moved and movedFrom count
+    double begin = 0;
+    double grown = 0, grownFrom = 0; // metres of an earlier Growth, and the age from which the present one counts
+    double moved = 0, movedFrom = 0; // the same for a pattern: metres of Speed, or turns of a Carry, in effect time
+};
+
 struct Definition final
 {
     Kind kind = Kind::CollectParticles;
@@ -299,6 +326,11 @@ struct Definition final
     bool local = false;
     std::uint8_t localDepth = 0;
     std::array<std::uint8_t, 16> localId{};
+    // The numbers above that nodes give. They are written over at each capture; waiting: no node has had a value yet, and the
+    // Field gives nothing.
+    std::vector<LiveNumber> live;
+    bool waiting = false;
+    Play play;
 };
 inline constexpr std::uint8_t kLbLocalHidden = 0xff;
 
@@ -306,9 +338,23 @@ inline constexpr std::uint8_t kLbLocalHidden = 0xff;
 // source of a Simulation is read on the CPU. cpuRows: the rows that CPU programs name (kLbNoField: any of them).
 void markReaders(std::vector<Definition> &definitions, const std::vector<std::uint32_t> &cpuRows) noexcept;
 
+// How many numbers it has: 1, or 3.
+std::uint8_t numberWidth(Number number) noexcept;
+// Whether this Field has the number, and it may change during play.
+bool numberFits(const Definition &definition, Number number, std::uint8_t index) noexcept;
+// Puts the value into its range. False: it was outside, or no number.
+bool allowNumber(Number number, double *value) noexcept;
+// Writes an allowed number, before passTime. age: of its owner, as there; clock: the effect time of bind.
+void setNumber(Definition &definition, Number number, std::uint8_t index, const double *value, double age, double clock) noexcept;
+// The numbers and the past of the same Field in the scope that owns it.
+void takeNumbers(Definition &reader, const Definition &owner);
+// Once at each capture, with the age of the owner: begins a Primitive Field and ends it. Time that goes back starts again.
+void passTime(Definition &definition, double age) noexcept;
+bool startAgain(Definition &definition, double age) noexcept; // only that; true when it did
+
 // Strength factor of a published Field at effect time `time` (0 when it is gone, or before its delay).
 double timeScale(const Definition &definition, double time) noexcept;
-// Its reach at effect time `time`: radius + growth * (time - delay), never below 0.
+// Its reach at effect time `time`: radius and the metres grown since it began, never below 0.
 double reachAt(const Definition &definition, double time) noexcept;
 
 bool queryMatches(QueryMode mode, const TagList &query, const TagList &tags) noexcept;

@@ -24,5 +24,6 @@
   "PlayNote.Whole": "A whole number is too large. The effect plays on with the largest or smallest one that there is.",
   "PlayNote.Rotation": "A rotation has only zeros, or its axis has no length. The effect plays on without that rotation.",
   "PlayNote.Seed": "A Seed is no whole number from 0 on, or too large. The effect plays on with the nearest one.",
-  "PlayNote.Endless": "Signals start each other without end here, or too many nodes in one step. The effect plays on, but what was left of them in that step is lost."
+  "PlayNote.Endless": "Signals start each other without end here, or too many nodes in one step. The effect plays on, but what was left of them in that step is lost.",
+  "PlayNote.FieldNumber": "A number of a Field was not in the range that it can have. The effect plays on with the nearest one."
 }

@@ -242,24 +242,6 @@ void Memory::clear() noexcept
     velocityTime = 0;
 }
 
-double timeScale(const Definition &definition, double time) noexcept
-{
-    time -= definition.delay;
-    if (time < 0) return 0.0;
-    switch (definition.timeShape)
-    {
-    case TimeShape::Burst: return time >= 0 && time < definition.duration ? 1.0 : 0.0;
-    case TimeShape::Fade:
-        return time >= 0 && time < definition.duration && definition.duration > 0 ? 1.0 - time / definition.duration : 0.0;
-    default: return 1.0;
-    }
-}
-
-double reachAt(const Definition &definition, double time) noexcept
-{
-    return std::max(0.0, definition.radius + definition.growth * std::max(0.0, time - definition.delay));
-}
-
 void Frame::addAttractor(EffectId instance, const Definition &definition, const Matrix &world, double time, bool firstBurst,
                          std::uint32_t row, std::vector<std::uint32_t> *tooLargeToLinger)
 {
@@ -527,6 +509,15 @@ const View *Frame::bind(const void *consumer, EffectId instance, const std::vect
         binding.pulls = definition.kind == Kind::CollectParticles && definition.selfOnly && !definition.lineVelocity;
         binding.flow = definition.flow;
         binding.swirl = definition.swirl;
+        // Without its numbers, or without a reach, it gives nothing: a binding of no kind answers like an empty one.
+        const auto reaches = definition.kind == Kind::CollectParticles || definition.kind == Kind::CollectExternal || definition.kind == Kind::Sdf ||
+            (definition.kind == Kind::Procedural && definition.pattern == Pattern::Radial);
+        if (definition.waiting || (reaches && !(definition.radius > 0)))
+        {
+            binding.kind = Kind::None;
+            binding.pulls = false;
+            continue;
+        }
         const auto remembers = definition.kind == Kind::CollectParticles && definition.memory && memory && index < memory->size();
         if (remembers)
         {
@@ -599,12 +590,23 @@ const View *Frame::bind(const void *consumer, EffectId instance, const std::vect
             for (auto &step : binding.steps)
                 if (step.op == CompositeOp::Carry)
                 {
-                    const auto turns = std::floor(time / step.blend);
-                    step.phase = time / step.blend - turns;
+                    const auto &play = definition.play;
+                    const auto turned = play.changed ? play.moved + (time - play.movedFrom) / step.blend : time / step.blend;
+                    const auto turns = std::floor(turned);
+                    step.phase = turned - turns;
                     step.turn = static_cast<std::uint32_t>(static_cast<std::int64_t>(turns)) & 0xffffffu; // as much as is packed
                 }
         }
-        else if (definition.kind == Kind::Procedural) detail::bindProcedural(definition, at, binding);
+        else if (definition.kind == Kind::Procedural)
+        {
+            detail::bindProcedural(definition, at, binding);
+            if (definition.play.changed)
+            {
+                // A reader multiplies speed and time: now the metres moved, at 1 m/s.
+                binding.time = definition.play.moved + definition.speed * (time - definition.play.movedFrom);
+                binding.speed = 1;
+            }
+        }
         else if (definition.kind == Kind::Sdf) detail::bindSdf(definition, at, binding);
         else if (definition.kind == Kind::CollectFluids) detail::bindFluids(definition, fluids_, instance, scopes, binding);
         else if (definition.kind == Kind::Gather) binding.fluids.assign(1, gather(definition, static_cast<std::uint32_t>(index), instance, at, binding.truncated));
@@ -623,7 +625,7 @@ const View *Frame::bind(const void *consumer, EffectId instance, const std::vect
     auto inWorld = View{};
     inWorld.bindings = &state.bindings;
     for (std::size_t index = 0; index < definitions.size(); ++index)
-        if (definitions[index].kind == Kind::Simulation)
+        if (definitions[index].kind == Kind::Simulation && !definitions[index].waiting)
         {
             phase_timers::Scope simulationPhase{phase_timers::Phase::FieldSimulation};
             const auto costPart = cost_timing::PartScope{cost_timing::Part::SimulationFields};

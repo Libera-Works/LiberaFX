@@ -22,8 +22,51 @@ bool CpuParticleWorld::publishesFields(double time) const noexcept
 {
     return std::any_of(impl_->worldFields.begin(), impl_->worldFields.end(), [&](const auto& field) {
         // A Local Field (#120) is read only inside the effect, so it never keeps an idle effect alive.
-        return field.kind == world_field::Kind::PublishAttractor && !field.local && world_field::timeScale(field, time) > 0;
+        return field.kind == world_field::Kind::PublishAttractor && !field.local && !field.waiting && world_field::timeScale(field, time) > 0;
     });
+}
+
+bool CpuParticleWorld::hasFieldNumbers() const noexcept { return impl_->fieldNumbers; }
+
+void CpuParticleWorld::readFieldNumbers(const FieldValues& values, bool world, double age, double clock) noexcept
+{
+    for (auto& field : impl_->worldFields)
+    {
+        if (field.live.empty() || (field.local ? field.localDepth != 0 : !world)) continue;
+        (void)world_field::startAgain(field, age);
+        const auto read = [&](const world_field::LiveNumber& live, double out[4]) {
+            auto width = std::uint8_t{};
+            return values.read(values.scope, live.node.data(), out, width) == Result::Ok && width == world_field::numberWidth(live.number);
+        };
+        double value[4]{};
+        // Before the first step of its scope no node has a value.
+        if (field.waiting && !std::all_of(field.live.begin(), field.live.end(), [&](const auto& live) { return read(live, value); })) continue;
+        for (const auto& live : field.live)
+        {
+            if (!read(live, value)) continue; // the scope is over: the last number stays
+            if (!world_field::allowNumber(live.number, value) && values.notes)
+            {
+                std::uint8_t nodes[2][16];
+                std::copy_n(live.node.data(), 16, nodes[0]);
+                std::copy_n(live.card.data(), 16, nodes[1]);
+                tellValue(*values.notes, nodes, 2, value_notes::kLbFieldNumber);
+            }
+            world_field::setNumber(field, live.number, live.index, value, age, clock);
+        }
+        field.waiting = false;
+        world_field::passTime(field, age);
+    }
+}
+
+void CpuParticleWorld::takeFieldNumbers(const CpuParticleWorld& owner, bool world, std::size_t depth)
+{
+    const auto count = std::min(impl_->worldFields.size(), owner.impl_->worldFields.size());
+    for (auto row = std::size_t{}; row < count; ++row)
+    {
+        auto& field = impl_->worldFields[row];
+        if (!field.live.empty() && (field.local ? !world && field.localDepth == depth : world))
+            world_field::takeNumbers(field, owner.impl_->worldFields[row]);
+    }
 }
 
 namespace cpu_particle_detail {
@@ -149,15 +192,11 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, world_field
                 }
             }
     }
-    // Going back in time (restart, seek) lets a Burst send its impulse again.
-    if (time < impl_->lastCaptureTime || impl_->burstSent.size() != impl_->worldFields.size())
-        impl_->burstSent.assign(impl_->worldFields.size(), 0);
-    impl_->lastCaptureTime = time;
     impl_->tooLargeToLinger.clear();
     for (std::size_t index = 0; index < impl_->worldFields.size(); ++index)
     {
-        const auto& field = impl_->worldFields[index];
-        if (field.kind != world_field::Kind::PublishAttractor) continue;
+        auto& field = impl_->worldFields[index];
+        if (field.kind != world_field::Kind::PublishAttractor || field.waiting) continue;
         // A World Primitive Field is the effect's: its root (#377: a placed effect's too) publishes it once, on the effect's
         // time. The root always has the
         // table when there is one (WorldFieldTable.NeedsWorld).
@@ -169,9 +208,10 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, world_field
             if (field.localDepth == world_field::kLbLocalHidden || !scopeTimes || field.localDepth >= scopeTimes->size()) continue;
             at = (*scopeTimes)[field.localDepth];
         }
-        const auto first = !frame.alone() && field.physics && field.timeShape == world_field::TimeShape::Burst && !impl_->burstSent[index] &&
+        if (field.live.empty()) world_field::passTime(field, at); // else readFieldNumbers has done it
+        const auto first = !frame.alone() && field.physics && field.timeShape == world_field::TimeShape::Burst && !field.play.pushed &&
             world_field::timeScale(field, at) > 0;
-        if (first) impl_->burstSent[index] = 1;
+        if (first) field.play.pushed = true;
         frame.addAttractor(instance, field, place, at, first, static_cast<std::uint32_t>(index), &impl_->tooLargeToLinger);
     }
 }
@@ -586,7 +626,11 @@ auto CpuParticleWorld::create(const std::uint8_t* payload, std::size_t bytes,
             if (source->constrained && source->constrained->field >= 0)
                 cpuRows.push_back(static_cast<std::uint32_t>(source->constrained->field));
         world_field::markReaders(impl->worldFields, cpuRows);
-        for (const auto& field : impl->worldFields) impl->gpuFields |= field.gpu;
+        for (const auto& field : impl->worldFields)
+        {
+            impl->gpuFields |= field.gpu;
+            impl->fieldNumbers |= !field.live.empty();
+        }
         impl->rebuildGpuData();
         out.reset(new CpuParticleWorld(std::move(impl)));
         out->setInstanceSeed(0); // #213: instance seed 0 until the host sets this instance's
@@ -1191,6 +1235,11 @@ Result CpuParticleWorld::resetForPoolReuse() noexcept
     if (!supportsPoolReuse()) return Result::UnsupportedBinary;
     clear();
     impl_->budgetStopped = false; // #233
+    for (auto& field : impl_->worldFields)
+    {
+        field.play = {};
+        field.waiting = !field.live.empty();
+    }
     // The Point Sets start over too: the events counted so far (#152: the emission totals restart), the points particles
     // and topologies filled, and what a Constraint held (#193).
     if (impl_->hasPointSets)

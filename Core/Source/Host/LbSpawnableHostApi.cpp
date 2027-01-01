@@ -46,10 +46,59 @@ auto SpawnableHost::Impl::findFieldOwner(std::uint64_t tag) const noexcept -> co
   return found != captureOwners.end() && found->first == tag ? found->second : nullptr;
 }
 
+void SpawnableHost::Impl::readFieldNumbers() const {
+  const auto has = [](const auto &world) { return world && world->hasFieldNumbers(); };
+  if (has(cpuParticles) && !rootScope.finished) {
+    cpuParticles->readFieldNumbers({&*rootInstance, [](const void *scope, const std::uint8_t node[16], double out[4], std::uint8_t &width) noexcept {
+      return static_cast<const Instance *>(scope)->valueComponents(node, out, width);
+    }, &rootNotePlace}, true, rootScope.age, rootScope.age);
+  }
+  struct Child final {
+    GeneratorPool *pool;
+    GeneratorInstanceId id;
+  };
+  for (const auto &state : templates)
+    for (const auto &child : state->instances) {
+      if (!has(child.cpuParticles)) continue;
+      auto scope = Child{state->pool.get(), child.id};
+      const auto placed = child.fieldEffect != 0;
+      child.cpuParticles->readFieldNumbers({&scope, [](const void *of, const std::uint8_t node[16], double out[4], std::uint8_t &width) noexcept {
+        const auto &from = *static_cast<const Child *>(of);
+        return from.pool->value(from.id, node, out, width);
+      }, &state->notePlace}, placed && child.fieldEffect == child.scopeTag, ticks::elapsedSeconds(rootScope.age, child.start),
+          placed ? ticks::elapsedSeconds(rootScope.age, child.fieldStart) : rootScope.age);
+    }
+  for (const auto &state : templates)
+    for (const auto &child : state->instances) {
+      if (!has(child.cpuParticles)) continue;
+      // The owners nearest first, up to the root of the effect, whose World Fields they are. A scope above that has another table.
+      auto tag = child.scopeTag;
+      const auto *at = &child;
+      for (auto depth = std::size_t{1}; depth <= kLbMaxScopeDepth && (child.fieldEffect == 0 || tag != child.fieldEffect); ++depth) {
+        const auto *owner = findFieldOwner(at->ownerTag);
+        tag = owner ? owner->scopeTag : 0;
+        const auto *world = owner ? owner->cpuParticles.get() : cpuParticles.get();
+        if (has(world)) {
+          child.cpuParticles->takeFieldNumbers(*world, false, depth);
+          if (tag == child.fieldEffect) child.cpuParticles->takeFieldNumbers(*world, true, 0);
+        }
+        if (!owner) break;
+        at = owner;
+      }
+    }
+}
+
 void SpawnableHost::captureWorldFields(world_field::Frame &frame, bool keepCollected, bool alone) const {
   phase_timers::Scope capturePhase{phase_timers::Phase::FieldCapture};
   const auto &host = *impl_;
   frame.setAlone(alone || host.warmupLeft());
+  const auto usesFields = std::any_of(host.templates.begin(), host.templates.end(), [](const auto &state) {
+    return std::any_of(state->instances.begin(), state->instances.end(), [](const auto &child) {
+      return child.cpuParticles && child.cpuParticles->usesWorldFields();
+    });
+  });
+  if (usesFields) host.gatherFieldOwners();
+  host.readFieldNumbers();
   const auto instance = reinterpret_cast<std::uintptr_t>(this);
   // #144 stage 5: everything this effect adds crosses into the frame's Field space with O - F (double).
   const auto offset = host.fieldOffset(frame);
@@ -59,13 +108,7 @@ void SpawnableHost::captureWorldFields(world_field::Frame &frame, bool keepColle
   // Local Fields (#120): a child's scope ages, nearest first up to the root, by the parent instance chain
   // (a child's ownerTag is its parent instance's scopeTag).
   // The scratch vectors are reserved at pool preparation, so this does not allocate per frame.
-  const auto usesFields = std::any_of(host.templates.begin(), host.templates.end(), [](const auto &state) {
-    return std::any_of(state->instances.begin(), state->instances.end(), [](const auto &child) {
-      return child.cpuParticles && child.cpuParticles->usesWorldFields();
-    });
-  });
   if (usesFields) {
-    host.gatherFieldOwners();
     auto &scopeTimes = host.captureScopeTimes;
     for (const auto &state : host.templates)
       for (const auto &child : state->instances)

@@ -328,6 +328,7 @@ public sealed partial record WorldFieldTable(IReadOnlyList<string> EffectTags, I
             writer.Write(field.Growth);
             writer.Write(field.Delay);
             WriteKind(writer, field);
+            writer.Write((byte)0); // the numbers that nodes give (docs/design/field-inputs.md): none yet
         }
     }
 

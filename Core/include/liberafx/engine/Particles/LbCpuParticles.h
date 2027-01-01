@@ -98,6 +98,19 @@ public:
     // O - F: the effect origin less the Field origin, in double). Null = the same space.
     // fieldPlace: the same for the Fields themselves, when they stand elsewhere (#377: a placed effect's stay where it
     // started). Null = fieldWorld.
+    // The numbers of Fields that nodes give (docs/design/field-inputs.md), before captureWorldFields. The scope that owns a Field
+    // reads them: its Local Fields, and the World Fields at the root of an effect (world). age: of the scope; clock: the time of
+    // bindWorldFields. The scopes below take them over (depth: how far up the owner is; world: from the root of the effect).
+    struct FieldValues final
+    {
+        const void* scope = nullptr;
+        // What a node of the scope gave in its last step.
+        Result (*read)(const void* scope, const std::uint8_t node[16], double out[4], std::uint8_t& width) noexcept = nullptr;
+        const ValueNotePlace* notes = nullptr;
+    };
+    bool hasFieldNumbers() const noexcept;
+    void readFieldNumbers(const FieldValues& values, bool world, double age, double clock) noexcept;
+    void takeFieldNumbers(const CpuParticleWorld& owner, bool world, std::size_t depth);
     void captureWorldFields(world_field::Frame& frame, world_field::EffectId instance, double time = 0,
         const std::vector<double>* scopeTimes = nullptr, const double* fieldWorld = nullptr, const double* fieldPlace = nullptr);
     void bindWorldFields(world_field::Frame* frame, world_field::EffectId instance, double time = 0,

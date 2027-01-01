@@ -382,6 +382,26 @@ auto SpawnableHost::advanceFixedImpl(double at, double delta, bool effectWorld, 
   return Result::Ok;
 }
 
+auto SpawnableHost::captureAlone(double delta) noexcept -> Result {
+  auto &host = *impl_;
+  const auto costScope = cost_timing::Scope{cost_timing::Section::FieldTopology}; // #271
+  const auto costPart = cost_timing::PartScope{cost_timing::Part::WorldFields}; // #298
+  try {
+    if (!host.selfFieldFrame) host.selfFieldFrame = std::make_unique<world_field::Frame>();
+    if (!host.selfLinger) host.selfLinger = std::make_unique<world_field::LingerGrid>(1.0);
+    if (!host.started) host.selfLinger->clear(); // a fresh start forgets the air
+    host.selfFieldFrame->clear();
+    // A host alone is its own World Field: F = O, so nothing moves.
+    host.selfFieldFrame->setOrigin(host.origin);
+    captureWorldFields(*host.selfFieldFrame, false, true);
+    host.selfFieldFrame->settle(host.selfLinger.get(), std::isfinite(delta) && delta > 0 ? delta : 0.0);
+    bindWorldFields(host.selfFieldFrame.get());
+  } catch (const std::bad_alloc &) {
+    return Result::InsufficientWork;
+  }
+  return Result::Ok;
+}
+
 auto SpawnableHost::advanceStepImpl(double at, double delta, bool effectWorld) -> Result {
   auto &host = *impl_;
   const auto reservation = host.executionReservation.load(std::memory_order_acquire);
@@ -411,25 +431,19 @@ auto SpawnableHost::advanceStepImpl(double at, double delta, bool effectWorld) -
   // e.g. in the editor preview. EffectWorld binds the shared frame instead.
   struct SelfFields final {
     SpawnableHost *owner = nullptr;
-    ~SelfFields() { if (owner) owner->bindWorldFields(nullptr); }
+    ~SelfFields() {
+      if (!owner) return;
+      owner->impl_->startsAlone = nullptr;
+      owner->bindWorldFields(nullptr);
+    }
   } selfFields;
   // A warm-up runs before the world's time does, so there too the effect is alone with its own Fields (#419).
   if ((!effectWorld || host.warmingUp) && usesWorldFields()) {
-    const auto costScope = cost_timing::Scope{cost_timing::Section::FieldTopology}; // #271
-    const auto costPart = cost_timing::PartScope{cost_timing::Part::WorldFields}; // #298
-    try {
-      if (!host.selfFieldFrame) host.selfFieldFrame = std::make_unique<world_field::Frame>();
-      if (!host.selfLinger) host.selfLinger = std::make_unique<world_field::LingerGrid>(1.0);
-      if (host.time < 0) host.selfLinger->clear(); // a fresh start forgets the air
-      host.selfFieldFrame->clear();
-      // A host alone is its own World Field: F = O, so nothing moves.
-      host.selfFieldFrame->setOrigin(host.origin);
-      captureWorldFields(*host.selfFieldFrame, false, true);
-      host.selfFieldFrame->settle(host.selfLinger.get(), std::isfinite(delta) && delta > 0 ? delta : 0.0);
-      selfFields.owner = this;
-      bindWorldFields(host.selfFieldFrame.get());
-    } catch (const std::bad_alloc &) {
-      return Result::InsufficientWork;
+    selfFields.owner = this;
+    if (!host.started) {
+      host.startsAlone = this;
+    } else if (const auto result = captureAlone(delta); result != Result::Ok) {
+      return result;
     }
   }
   const auto previousRealElapsed = host.realElapsed;

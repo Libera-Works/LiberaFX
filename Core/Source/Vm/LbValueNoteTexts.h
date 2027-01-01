@@ -47,6 +47,8 @@ inline constexpr ValueNoteText kLbNotAllowed{"NotAllowed",
     "A node got a number that it has no result for, such as the square root of a number below 0. The effect plays on with 0."};
 inline constexpr ValueNoteText kLbWhole{"Whole",
     "A whole number was too large (they go from -2,147,483,648 to 2,147,483,647). The effect plays on with the nearest one."};
+inline constexpr ValueNoteText kLbFieldNumber{"FieldNumber",
+    "A number of a Field was not in the range that it can have. The effect plays on with the nearest one."};
 inline constexpr ValueNoteText kLbRotation{"Rotation",
     "A rotation had only zeros, which is no direction. The effect plays on without that rotation."};
 inline constexpr ValueNoteText kLbSeed{"Seed",

@@ -576,6 +576,7 @@ struct SpawnableHost::Impl final {
   std::uint64_t valuedSignalRejects = 0;
   mutable std::vector<std::pair<std::uint64_t, const InstanceInfo *>> captureOwners;
   void gatherFieldOwners() const; // fills captureOwners
+  void readFieldNumbers() const; // after gatherFieldOwners: those that nodes give, from the scopes that own them to the others
   auto findFieldOwner(std::uint64_t tag) const noexcept -> const InstanceInfo *; // null: none, or the root
   mutable std::vector<double> captureScopeTimes;
   mutable std::vector<std::uint64_t> bindScopes;
@@ -606,6 +607,7 @@ struct SpawnableHost::Impl final {
   std::optional<Instance> rootInstance;
   std::unique_ptr<CpuParticleWorld> cpuParticles;
   CpuParticleWorld *activeCpuParticles = nullptr;
+  SpawnableHost *startsAlone = nullptr; // in its first step alone: startRoot captures its Fields, once its graph has values
   // #103 Engine Mesh Point Sets: every CPU world of this host reads this slot (usePointSetMeshes).
   std::shared_ptr<const PointSetMeshes> pointSetMeshes = std::make_shared<PointSetMeshes>();
   std::vector<bone_points::Slot> boneSlots; // #165: External Points slots that bones fill (setPointSetBones)

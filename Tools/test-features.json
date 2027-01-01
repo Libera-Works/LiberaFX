@@ -3077,6 +3077,7 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Fields/LbUnrealWorldFieldPoints.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Fields/LbUnrealWorldFieldExternal.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Fields/LbUnrealWorldFieldSdf.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Fields/LbUnrealWorldFieldLive.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Fields/LbUnrealField.cpp",
         "Core/Shared/Shaders/WorldField/**",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaWorldField.ush",
@@ -3548,6 +3549,7 @@
       "group": "fields",
       "summary": "Publishes 2D/3D fluid velocity into the world field so particles and other effects feel the fluid (lingering wind).",
       "paths": [
+        "Core/Source/Fields/LbWorldFieldLive.cpp",
         "Core/Source/Fields/LbWorldFieldFluids.*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Fields/LbUnrealWorldFieldFluids.cpp",
         "Core/include/liberafx/engine/Fields/LbFluidField.h",

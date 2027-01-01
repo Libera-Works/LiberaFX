@@ -17,13 +17,13 @@ Nothing of this is built. What is marked *to check* was not settled by reading.
 | Line Velocity | Radius, Strength | |
 | SDF | Radius, Strength, Offset, Hover, Direction | the bake settings |
 | SDF Shape | Smooth, Center, Rotation, Size | all of them when the SDF is baked: the shapes are in the baked grid |
-| Simulation | Offset, Strength, Decay, Diffusion | Half size and Cell (they set the memory of the grid); the bake settings; everything when it is baked |
+| Simulation | Offset, Strength, Decay, Diffusion | Half size and Cell (they set the memory of the grid); the bake settings. When it is baked, Decay and Diffusion do nothing, as their boxes |
 | Particle Field | Strength, Full density | Half size and Cell (memory); Offset (with a source on the GPU the place of the grid is a constant of its program; one rule for both sources) |
 | Collect Libera Particles | Radius, Offset, Forget after | Max sources (memory) |
 | Collect External Shapes | Radius, Strength | Max sources |
 | Collect Fields | | Max sources |
 | Collect Fluids, and Field of a Fluid card | Strength | Max fluids |
-| Composite | has no number: Blend takes its weight from a Field | |
+| Composite | Blend (used while no Weight is wired) | |
 | Scene Depth | | Thickness: see question 2 |
 
 Choices, switches, names and tags stay fixed: they decide which code and which words exist.
@@ -40,7 +40,7 @@ Choices, switches, names and tags stay fixed: they decide which code and which w
 - **Out of range:** the nearest allowed number counts, told once to the author (the value notes of #581). Radius 0 or less: the Field gives nothing in that step.
 - **Time goes back or the effect starts again:** beginning, metres grown and patterns start again, as the one push of a Burst does today.
 
-Growth, Speed and Seconds keep the formulas of today while the number does not change; only a change sets a new starting point. So a number in the box gives the same bits as today.
+Growth, Speed and Seconds keep the formulas of today while the number does not change; only a change sets a new starting point. So a number in the box gives the same bits as today. The state is one for all: `world_field::Play` holds begun, over, pushed, metres grown and metres moved, and the one push of a Burst is in it.
 
 ## 2. How the value travels
 
@@ -61,7 +61,7 @@ The six rows of #561 are not used here: they carry values to one GPU program, wh
 ## 3. Time, readers and sharing
 
 - **Which step.** The capture comes before the steps of the frame, so a Field has the numbers of the last finished step. That is the moment of its age and of the points it collects too. A Game Input that changes acts on Fields one step later than on a node in the Effect Graph. Fixed steps within a frame share one capture, as today.
-- **The first step.** No node has a value before the first evaluation. `Player::begin` already does a step of length 0 before the effect enters its world, so its first shared capture finds values. Within that step of length 0 the capture must move behind the first evaluation and before the particles move (*to check* in commit 2). An effect that enters a world with no step done (the raw interface) gets its wired Fields from its second frame, and a Burst keeps its push until then. The number in the box is never used silently in place of a wire.
+- **The first step.** No node has a value before the first evaluation. `Player::begin` already does a step of length 0 before the effect enters its world, so its first shared capture finds values. Within that step of length 0 the capture stands behind the first evaluation and before the particles move (`SpawnableHost::captureAlone`). An effect that enters a world with no step done (the raw interface) gets its wired Fields from its second frame, and a Burst keeps its push until then. The number in the box is never used silently in place of a wire.
 - **Groups.** The world of each Spawnable Group instance has its own copy of the table, and a Local Field can be read deeper inside. The live numbers and the state (begun, metres grown, pattern) therefore belong to the instance that owns the Field; readers below take them through the chain that gives them the owner's age today. A reader born later sees the same Field. An owner with live numbers needs a CPU world even without CPU particles (`NeedsWorld`).
 - **Many effects.** Each effect has its own numbers. Others read the snapshot of the capture, so the order of the effects does not matter. The result depends on the steps and the inputs alone.
 - **CPU and GPU particles.** The CPU reads the bound Field, the GPU the packed words; both are made from the same numbers. One case needs care: the shader multiplies Speed by time itself. With a wired Speed, Core sends the distance moved in the place of the time, and 1 for Speed.
@@ -85,7 +85,7 @@ The six rows of #561 are not used here: they carry values to one GPU program, wh
 
 **The flow of cards.** Today a wire dropped on a card takes the first pin that fits. With several number pins that would be a guess. So: a card shows a small pin for each *wired* number, at its left edge, with its name; the input at the top stays for Fields. A wire dropped on a card takes the only pin that fits, or asks with a list of names. The Inspector has the box, its formula and its pin as for every other card. Value nodes appear as small cards, as Owner Matrix and Transform do in this view now.
 
-**What goes.** The rule that a Field graph holds only Fields. `timeScale` and `reachAt` no longer work out the beginning from a fixed Delay on their own; they take the beginning and the metres grown from the state, also for a number in a box. So there is one way.
+**What goes.** The rule that a Field graph holds only Fields. `burstSent` and `lastCaptureTime` beside the Fields: the push is in the one state of a Field.
 
 ## 5. Commits
 
@@ -97,11 +97,16 @@ Each lands alone, with the suites it touches.
 4. **Editor:** pins on the cards, choice of pin, hints and bakes, MCP, Carina round trip, pages in English and Japanese, decisions skill.
 5. **Samples and fixtures** made again, and one sample whose Field is driven by a Game Input.
 
-2 and 3 change the package together: 2 alone writes an empty list from the converter, so the tree works after each commit.
+2 and 3 change the package together: 2 alone writes an empty list (one byte) from the converter, so the tree works after each commit.
 
-**For the engines:** one shared question in the three of them: a wired Radius and Strength, changed during play, read by CPU particles and by GPU particles, and the push of a Burst with a wired Delay.
+**For the engines:** two shared questions in the three of them.
+
+1. A wired Radius and Strength, changed during play, read by CPU particles and by GPU particles, and the push of a Burst with a wired Delay.
+2. A Game Input that drives Strength each frame acts exactly one step later than on a node, the same in all three.
 
 ## 6. Questions
+
+All five are decided as recommended (2027-01-01), with two additions: the Thickness of Scene Depth becomes live through #561 in the same batch (`foundation-2.md`, P10), and a wire dropped on a card shows the name on its new pin at once, also when only one number fits.
 
 1. **First step** of an effect that enters a world with no step done: wired Fields begin one frame later. *Recommended:* yes. The players of the three engines are not meant to be in this case; commit 2 checks it.
 2. **Scene Depth, Thickness:** this Field has no row; its number is a constant in the shader of each reader. *Recommended:* fixed with a message now, and later with the values of GPU stages (#561). To make it live at once would be a second way for one number.

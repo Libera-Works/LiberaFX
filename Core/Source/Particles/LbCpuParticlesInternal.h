@@ -965,7 +965,6 @@ struct CpuParticleWorld::Impl final {
     Result buildPointSetTopology(const CpuParticleWorld& world, cpu_particle_detail::PointSetSource& source, double time);
     Result capturePointSetSource(cpu_particle_detail::PointSetSource& source);
     Result measureLineVelocities(cpu_particle_detail::PointSetSource& source, double time);
-    std::vector<std::uint8_t> burstSent;          // §4.6: a Burst with physics sent its impulse
     // The rows of the Fields that were too large to linger this frame, and of those that were told of.
     std::vector<std::uint32_t> tooLargeToLinger, toldTooLarge;
     const bool* emitterJumped = nullptr;          // #437: the host's (useEmitterJump)
@@ -973,10 +972,10 @@ struct CpuParticleWorld::Impl final {
     const std::uint64_t* hostStep = nullptr;      // #624: the same
     PointSetMessages* messages = nullptr;         // the host's, for what the Fields tell their author
     void tellTooLargeToLinger();
-    double lastCaptureTime = 0;
     bool budgetStopped = false; // #233: every system stopped by the effect world's budget
     bool hasPointSets = false;
     bool gpuFields = false;
+    bool fieldNumbers = false; // nodes give numbers of a Field
     bool usesWorldFields = false;
     bool usesSceneDepth = false;
     // #128: binds that left sources out (LbStatistics.h FieldTruncations / ParticleFieldTruncations).

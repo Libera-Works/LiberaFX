@@ -168,6 +168,24 @@ static auto readGather(Reader& reader, world_field::Definition& field) -> bool
     return field.queryTags.empty() && field.publishTags.empty();
 }
 
+// The numbers of a Field that nodes give (docs/design/field-inputs.md): u8 count, then u8 number (world_field::Number), u8 index (the
+// step of a Composite, the shape of an SDF), the id of the node and the id of the card that the number is on.
+static auto readLiveNumbers(Reader& reader, world_field::Definition& field) -> bool
+{
+    auto count = std::uint8_t{};
+    if (!reader.u8(count)) return false;
+    field.live.resize(count);
+    for (auto& live : field.live)
+    {
+        auto number = std::uint8_t{};
+        if (!reader.u8(number) || !reader.u8(live.index) || !reader.id(live.node) || !nonzero(live.node) || !reader.id(live.card)) return false;
+        live.number = static_cast<world_field::Number>(number);
+        if (!world_field::numberFits(field, live.number, live.index)) return false;
+    }
+    field.waiting = count != 0;
+    return true;
+}
+
 static auto readFieldKind(Reader& reader, world_field::Definition& field, std::uint32_t kLbFieldCount) -> bool
 {
     auto selfOnly = std::uint8_t{};
@@ -539,7 +557,7 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
                     !reader.number(field.growth) || !std::isfinite(field.growth) || std::abs(field.growth) > 1e6 ||
                     !reader.number(field.delay) || !std::isfinite(field.delay) || field.delay < 0 || field.delay > 1e6)
                     return Result::InvalidBinary;
-                if (!readFieldKind(reader, field, kLbFieldCount)) return Result::InvalidBinary;
+                if (!readFieldKind(reader, field, kLbFieldCount) || !readLiveNumbers(reader, field)) return Result::InvalidBinary;
             }
         }
         if (!fieldReferencesValid(fields)) return Result::InvalidBinary;

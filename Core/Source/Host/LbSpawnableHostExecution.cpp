@@ -94,6 +94,12 @@ auto SpawnableHost::Impl::startRoot(double initialFrameDelta) -> Result {
   if (result != Result::Ok) {
     return result;
   }
+  if (startsAlone) {
+    result = startsAlone->captureAlone(initialFrameDelta);
+    if (result != Result::Ok) {
+      return result;
+    }
+  }
   started = true;
   rootScope.age = 0;
   time = 0;

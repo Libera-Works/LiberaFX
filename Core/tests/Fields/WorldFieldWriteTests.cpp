@@ -435,10 +435,116 @@ void centres()
         }
 }
 
+// docs/design/field-inputs.md: numbers that change during play.
+void liveNumbers()
+{
+    const auto set = [](wf::Definition &field, wf::Number number, double value, double age) {
+        wf::setNumber(field, number, 0, &value, age, age);
+    };
+    // A wired Field that never changes is the one with its numbers in the boxes, to the last bit.
+    auto boxed = publish();
+    boxed.timeShape = wf::TimeShape::Fade;
+    boxed.duration = 0.7;
+    boxed.delay = 0.1;
+    boxed.growth = 0.3;
+    auto wired = boxed;
+    for (auto step = 0; step < 60; ++step)
+    {
+        const auto age = step * 0.0166;
+        for (const auto &[number, value] : {std::pair{wf::Number::Delay, 0.1}, {wf::Number::Growth, 0.3}, {wf::Number::Duration, 0.7}})
+            set(wired, number, value, age);
+        wf::passTime(wired, age);
+        LIBERAFX_CHECK(wf::timeScale(wired, age) == wf::timeScale(boxed, age) && wf::reachAt(wired, age) == wf::reachAt(boxed, age));
+    }
+    // Delay counts until the Field begins. One that gets shorter than the age begins at the step before, not in the past.
+    auto field = publish();
+    field.timeShape = wf::TimeShape::Burst;
+    field.duration = 0.5;
+    field.delay = 5;
+    wf::passTime(field, 0);
+    wf::passTime(field, 1);
+    set(field, wf::Number::Delay, 0.5, 1.1);
+    wf::passTime(field, 1.1);
+    LIBERAFX_CHECK(field.play.begun && field.play.begin == 1 && wf::timeScale(field, 1.1) == 1);
+    set(field, wf::Number::Delay, 9, 1.2);
+    wf::passTime(field, 1.2);
+    LIBERAFX_CHECK(wf::timeScale(field, 1.2) == 1);
+    // Over stays over.
+    wf::passTime(field, 1.6);
+    set(field, wf::Number::Duration, 100, 1.7);
+    wf::passTime(field, 1.7);
+    LIBERAFX_CHECK(wf::timeScale(field, 1.7) == 0);
+    // Time that goes back starts again.
+    wf::passTime(field, 0);
+    LIBERAFX_CHECK(!field.play.begun && !field.play.over);
+    // Growth adds up, from the beginning on. The radius can change beside it.
+    auto grows = publish();
+    grows.radius = 2;
+    grows.growth = 1;
+    grows.delay = 1;
+    wf::passTime(grows, 0);
+    set(grows, wf::Number::Growth, 2, 0.5); // not begun: no metres yet
+    wf::passTime(grows, 0.5);
+    wf::passTime(grows, 2);
+    LIBERAFX_CHECK(near(wf::reachAt(grows, 2), 4));
+    set(grows, wf::Number::Growth, -1, 3);
+    LIBERAFX_CHECK(near(wf::reachAt(grows, 3), 6));
+    wf::passTime(grows, 3);
+    LIBERAFX_CHECK(near(wf::reachAt(grows, 4), 5));
+    set(grows, wf::Number::Radius, 3, 4);
+    LIBERAFX_CHECK(near(wf::reachAt(grows, 4), 6));
+
+    // A Noise flows on when its speed changes, for the CPU and in the words of the GPU; before that they are the numbers themselves.
+    auto noise = std::vector<wf::Definition>(1);
+    noise[0].kind = wf::Kind::Procedural;
+    noise[0].speed = 0.5;
+    auto frame = wf::Frame{};
+    const auto moved = [&](double time) {
+        auto words = std::vector<std::uint32_t>{};
+        wf::pack(*frame.bind(&noise, 1, noise, wf::kLbIdentity, time), words);
+        const auto *words0 = &words[wf::kLbPackHeaderWords];
+        return std::pair{asFloat(words0[14]), asFloat(words0[17])};
+    };
+    LIBERAFX_CHECK((moved(2) == std::pair{0.5f, 2.0f}));
+    set(noise[0], wf::Number::Speed, 0.5, 2);
+    LIBERAFX_CHECK((moved(2) == std::pair{0.5f, 2.0f}));
+    set(noise[0], wf::Number::Speed, 4, 2);
+    LIBERAFX_CHECK((moved(2) == std::pair{1.0f, 1.0f}) && (moved(3) == std::pair{1.0f, 5.0f}));
+
+    // Without its numbers, or without a reach, a Field gives nothing.
+    auto radial = noise;
+    radial[0].pattern = wf::Pattern::Radial;
+    radial[0].radius = 2;
+    const double at[3] = {0.5, 0, 0};
+    LIBERAFX_CHECK(wf::sample(*frame.bind(&radial, 1, radial, wf::kLbIdentity, 0), 0, at).influence > 0);
+    radial[0].waiting = true;
+    LIBERAFX_CHECK(wf::sample(*frame.bind(&radial, 1, radial, wf::kLbIdentity, 0), 0, at).influence == 0);
+    radial[0].waiting = false;
+    radial[0].radius = 0;
+    LIBERAFX_CHECK(wf::sample(*frame.bind(&radial, 1, radial, wf::kLbIdentity, 0), 0, at).influence == 0);
+
+    // Wrong numbers become the nearest allowed ones.
+    double value[3] = {std::nan(""), -4, 2e9};
+    LIBERAFX_CHECK(!wf::allowNumber(wf::Number::ShapeSize, value) && value[0] == 0 && value[1] == 0 && value[2] == 1e6);
+    value[0] = 2.6;
+    LIBERAFX_CHECK(wf::allowNumber(wf::Number::Octaves, value) && value[0] == 3);
+    // Three turns in degrees, as the converter writes them.
+    auto sdf = wf::Definition{};
+    sdf.kind = wf::Kind::Sdf;
+    sdf.sdfShapes.resize(1);
+    const double turns[3] = {90, 0, 90};
+    wf::setNumber(sdf, wf::Number::ShapeRotation, 0, turns, 0, 0);
+    LIBERAFX_CHECK(near(sdf.sdfShapes[0].rotation[0], 0.5) && near(sdf.sdfShapes[0].rotation[1], 0.5) &&
+                   near(sdf.sdfShapes[0].rotation[2], 0.5) && near(sdf.sdfShapes[0].rotation[3], 0.5));
+    LIBERAFX_CHECK(!wf::numberFits(publish(), wf::Number::Hover, 0) && wf::numberFits(publish(), wf::Number::Delay, 0) &&
+                   !wf::numberFits(publish(), wf::Number::Delay, 1));
+}
+
 } // namespace
 
 int main()
 {
+    liveNumbers();
     centres();
     primitives();
     timeShapes();
