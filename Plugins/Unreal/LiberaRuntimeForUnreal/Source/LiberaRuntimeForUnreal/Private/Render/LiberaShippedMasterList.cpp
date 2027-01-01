@@ -9,11 +9,11 @@ ULiberaShippedMasterList::ULiberaShippedMasterList()
         {
             for (const auto* side : {TEXT("Double"), TEXT("Single")})
             {
-                const auto name = FString::Printf(TEXT("M_Procedural_%s_%s_%s"), domain, blend, side);
-                const auto path = FString::Printf(TEXT("/LiberaRuntimeForUnreal/Materials/%s.%s"), *name, *name);
-                if (auto* material = LoadObject<UMaterialInterface>(nullptr, *path, nullptr, LOAD_NoWarn))
+                for (const auto* fog : {TEXT(""), TEXT("_NoFog")}) // opaque and masked ones have no second
                 {
-                    Masters.Add(material);
+                    const auto name = FString::Printf(TEXT("M_Procedural_%s_%s_%s%s"), domain, blend, side, fog);
+                    const auto path = FString::Printf(TEXT("/LiberaRuntimeForUnreal/Materials/%s.%s"), *name, *name);
+                    if (auto* material = LoadObject<UMaterialInterface>(nullptr, *path, nullptr, LOAD_NoWarn)) Masters.Add(material);
                 }
             }
         }

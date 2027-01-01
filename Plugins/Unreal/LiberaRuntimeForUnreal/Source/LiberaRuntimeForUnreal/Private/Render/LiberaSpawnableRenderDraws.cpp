@@ -118,7 +118,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const liberafx::host::EffectP
             if (plane.Definition.hostMaterialPath.IsEmpty())
             {
                 const auto surface = LiberaProcedural::Surface(definition.Procedural, plane.Definition.proceduralMaterial);
-                plane.Material.Reset(LiberaProceduralMaterial::Resolve(surface.Blend, surface.bDoubleSided, error, true));
+                plane.Material.Reset(LiberaProceduralMaterial::Resolve(surface.Blend, surface.bDoubleSided, error, true, surface.bFog));
                 if (!plane.Material.IsValid()) return Fail(error);
             }
             else

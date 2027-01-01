@@ -82,6 +82,14 @@
       "type": "bool",
       "hidden": true,
       "defaultValue": true
+    },
+    {
+      "id": "receivesFog",
+      "name": "Receive Fog",
+      "displayNameKey": "Procedural.ReceivesFog",
+      "type": "bool",
+      "hidden": true,
+      "defaultValue": true
     }
   ]
 }

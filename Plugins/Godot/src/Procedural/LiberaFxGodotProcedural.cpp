@@ -2,6 +2,8 @@
 // render configuration (draw::RenderDescription::procedural); this file evaluates and uploads them.
 #include "LiberaFxGodotProcedural.h"
 #include "../Renderer/Sprite/LiberaFxGodotSprites.h"
+#include "../Renderer/LiberaFxGodotSceneEnvironment.h"
+#include "../Renderer/LiberaFxGodotSurface.h"
 #include "LiberaFxGodotProceduralMesh.h"
 #include "LiberaFxGodotProceduralGpu.h"
 #include "LiberaFxGodotTextureAssets.h"
@@ -246,6 +248,7 @@ struct ProceduralPackageRenderer::Impl
     godot::Ref<godot::ImageTexture> white;
     godot::Ref<godot::ImageTexture> black; // #488: a fluid without a picture; made when a material needs it
     FluidPicture fluidPicture;
+    scene_environment::Fog fog; // in this frame
     SpawnableHost* host = nullptr;
     std::shared_ptr<KeptResources> kept;
     std::string effectName;
@@ -466,6 +469,7 @@ auto ProceduralPackageRenderer::handleEvent(const SpawnableHostEvent& event, god
 }
 auto ProceduralPackageRenderer::update(SpawnableHost& host, double time) -> Result
 {
+    if (impl_->owner && !impl_->scopes.empty()) impl_->fog = scene_environment::fog(*impl_->owner);
     for (auto& scope : impl_->scopes)
     {
         scope->visible = scope->instance != 0 || !host.rootFinished();
@@ -563,6 +567,8 @@ struct PixelNames final
     godot::StringName pixelSurface{"pixel_surface"};
     godot::StringName liberaMetresPerUnit{"libera_metres_per_unit"};
     godot::StringName pictureSlots{"libera_picture_slots"};
+    godot::StringName fog{"libera_fog"};
+    godot::StringName fogHeight{"libera_fog_height"};
     std::deque<godot::StringName> textures; // a new one leaves the others where they are
 
     auto texture(std::size_t slot) -> const godot::StringName&
@@ -608,6 +614,12 @@ auto ProceduralPackageRenderer::bindMaterial(const std::uint8_t* container, std:
         material->set_shader_parameter(names.pixelTime, particleTime && timePerParticle && resource.native->usesTime() ? -1.0 : time);
         material->set_shader_parameter(names.pixelEmission, definition.emission);
         material->set_shader_parameter(names.pixelSurface, procedural_adapter::surfaceValue(definition));
+        if (definition.blend == procedural_adapter::Blend::Additive) // #647: the others have Godot's own fog
+        {
+            const auto fog = definition.receivesFog ? impl_->fog : scene_environment::Fog{};
+            material->set_shader_parameter(names.fog, fog.distance);
+            material->set_shader_parameter(names.fogHeight, fog.height);
+        }
         // #162: Depth / Camera Fade read host-unit depths; the shader turns them into metres with the effect's basis.
         material->set_shader_parameter(names.liberaMetresPerUnit,
             impl_->basis.unitsPerMetre > 0.0 ? 1.0 / impl_->basis.unitsPerMetre : 1.0);
@@ -704,7 +716,8 @@ auto ProceduralPackageRenderer::resolveMaterialFormat(const std::uint8_t* contai
         if (found == scope->resources.end() || !found->second || !found->second->native) return false;
         if (readsLodFade) *readsLodFade |= procedural_adapter::readsLodFade(found->second->native->definition()); // #285
         if (readsNormal) *readsNormal |= procedural_adapter::readsNormal(found->second->native->definition()); // #501
-        blend = found->second->native->definition().blend;
+        const auto& definition = found->second->native->definition();
+        blend = definition.receivesFog ? definition.blend : surface::withoutFog(definition.blend);
         doubleSided = found->second->native->definition().doubleSided;
         return true;
     }

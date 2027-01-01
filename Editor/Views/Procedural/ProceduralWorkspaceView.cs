@@ -804,6 +804,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                     if (r.Blend == "masked") Number(_inspector, T("Cutoff"), r.Cutoff, v => Save(Recipe with { Cutoff = v }));
                     Number(_inspector, T("Emission"), r.Emission, v => Save(Recipe with { Emission = v }));
                     Toggle(_inspector, "DoubleSided", r.DoubleSided, b => Save(Recipe with { DoubleSided = b }));
+                    Toggle(_inspector, "ReceivesFog", r.ReceivesFog, b => Save(Recipe with { ReceivesFog = b }));
                 }
             }
             }

@@ -15,6 +15,7 @@ Shader "Libera/Procedural"
         [Enum(UnityEngine.Rendering.BlendMode)] _DstBlend ("Destination blend", Float) = 10
         [HideInInspector] _ZWrite ("Depth write", Float) = 0
         [HideInInspector] _LiberaSurface ("Opaque or masked", Float) = -2
+        [HideInInspector] _LiberaFog ("Receives fog", Float) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 0
         [HideInInspector] _LiberaStripOneSided ("GPU ribbon without a back", Float) = 0
     }
@@ -30,6 +31,7 @@ Shader "Libera/Procedural"
             #pragma target 4.5
             #pragma vertex vert
             #pragma fragment frag
+            #pragma multi_compile_fog
             #pragma multi_compile_local _ LIBERA_RIBBON_VALUES LIBERA_RIBBON_STRIP
             #include "LiberaProceduralUrp.hlsl"
             ENDHLSL
@@ -121,6 +123,7 @@ Shader "Libera/Procedural"
             #pragma target 4.5
             #pragma vertex vert
             #pragma fragment frag
+            #pragma multi_compile_fog
             #pragma multi_compile_local _ LIBERA_RIBBON_VALUES LIBERA_RIBBON_STRIP
             #include "UnityCG.cginc"
             sampler2D _MainTex;
@@ -153,7 +156,7 @@ Shader "Libera/Procedural"
                     LiberaSceneView(input.position, input.view), input.normal, LiberaViewToward(input.view));
                 LIBERA_SURFACE_AXES(particle, input.view)
                 float4 value=(_UsePixelProgram!=0?LiberaDrawProgram(input.uv,particle):tex2D(_MainTex,input.uv))*input.color;
-                return float4(value.rgb*_Emission,LiberaSurfaceAlpha(value.a) * LiberaWater(input.position, input.view));
+                return float4(LiberaFog(value.rgb * _Emission, input.view), LiberaSurfaceAlpha(value.a) * LiberaWater(input.position, input.view));
             }
             ENDCG
         }

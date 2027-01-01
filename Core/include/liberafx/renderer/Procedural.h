@@ -173,7 +173,7 @@ typedef struct LiberaProceduralPixelProgram {
     uint32_t kind;           /* LIBERA_PROCEDURAL_KIND_TEXTURE or _MATERIAL */
     uint32_t resolution;     /* a power of two, 16 to 8192 */
     uint32_t blend;          /* LIBERA_PROCEDURAL_BLEND_* */
-    uint32_t doubleSided;
+    uint32_t flags;          /* LIBERA_PROCEDURAL_DOUBLE_SIDED, _IGNORES_FOG */
     float emission;
     float cutoff;            /* masked materials only, otherwise 0 */
     uint32_t stepCount;
@@ -275,13 +275,15 @@ enum { LIBERA_PROCEDURAL_KIND_MODEL = 0, LIBERA_PROCEDURAL_KIND_TEXTURE = 1, LIB
 /* Opaque and masked materials write depth and belong to the opaque scene; opaque ignores opacity. */
 enum { LIBERA_PROCEDURAL_BLEND_ALPHA = 0, LIBERA_PROCEDURAL_BLEND_ADDITIVE = 1, LIBERA_PROCEDURAL_BLEND_OPAQUE = 2,
     LIBERA_PROCEDURAL_BLEND_MASKED = 3 };
+/* Without _IGNORES_FOG a material receives the fog of the scene: alpha, opaque and masked go towards its colour, additive light only gets weaker. */
+enum { LIBERA_PROCEDURAL_DOUBLE_SIDED = 1, LIBERA_PROCEDURAL_IGNORES_FOG = 2 };
 
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaProceduralResource {
     uint32_t structSize;
     uint32_t kind;                 /* LIBERA_PROCEDURAL_KIND_* */
     uint8_t nodeId[16];
     uint32_t resolution, blend;    /* texture and material resolution; material blend: LIBERA_PROCEDURAL_BLEND_* */
-    uint32_t doubleSided;
+    uint32_t flags;                /* of a material: LIBERA_PROCEDURAL_DOUBLE_SIDED, _IGNORES_FOG */
     float emission;
     uint32_t textureCount;         /* material texture slots, at most LIBERA_PIXEL_MAX_TEXTURES */
     uint32_t inputCount;

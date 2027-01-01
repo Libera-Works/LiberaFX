@@ -196,6 +196,14 @@ Procedural Material の **深度フェード** と **カメラフェード** は
 * **影：** Procedural Material はどのエンジンでも影を落としません。Unity では、影のパスを持つ Engine Material をつないだ Model Renderer（CPU と GPU パーティクル）、Direct Draw のモデル、Metaball Renderer が影を落とします。Unreal Engine と Godot では、どのマテリアルでもエフェクトは影を落としません。
 * **Unity のビルトインパイプライン：** カメラの深度テクスチャに入らないので、その手前のソフトパーティクルはぼけません。
 
+## 霧（フォグ） {#fog}
+
+エフェクトは、どのエンジンでもシーンの霧を受けます。受けないのは、Procedural Material の[霧を受ける](procedural-resources.md#blending)をオフにしたときだけです。自分で作ったマテリアルは、そのマテリアルの設定に従います。違いは次のとおりです。
+
+* **Unreal：** 不透明とマスクの霧は、エンジンがシーンと一緒にかけます。そのため、「霧を受ける」が効くのはアルファと加算だけです。
+* **Unity：** **Lighting** ウィンドウの霧を、ビルトインパイプラインと URP で受けます。HDRP の霧は別の仕組みなので、LIBERA FX のマテリアルは受けません。
+* **Godot：** Environment の霧を受けます。**Volumetric Fog** では加算は弱くなりません。カメラが複数あるとき、加算はメインのカメラの Environment の霧に従います。
+
 ## 単位 {#units}
 
 エフェクトはメートルで、X が右、Y が上、Z が前の向きで作ります。各エンジンは

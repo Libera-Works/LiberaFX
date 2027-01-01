@@ -13,15 +13,35 @@ uniform float pixel_emission=1.0;
 uniform float pixel_surface=-2.0;
 // LIBERA_WATER (#470, LiberaWaterFade.h) is what the water of a Fluid 3D in front of the pixel leaves of it.
 // LIBERA_SURFACE(light, opacity) writes the pixel. The opacity stays as it is, also below 0 and above 1 (#548); LiberaOutput is in libera_color.gdshaderinc.
+#if defined(LIBERA_ADDITIVE)
+// #647: additive light gets weaker in the fog of the scene. Godot would add the fog's colour too, and a shader cannot ask how much fog there is,
+// so this is its formula with the values of the Environment: density, and with a depth the begin, end and curve; then the height and its density.
+// For an effect of another view than Game: a camera that sees one layer alone is that of a View Place, which has no fog.
+uniform vec4 libera_fog=vec4(0.0);
+uniform vec2 libera_fog_height=vec2(0.0);
+float LiberaFogThrough(vec3 view_vertex, mat4 inv_view, uint layers)
+{
+#ifdef LIBERA_LIGHT_SHADER
+    if ((layers&(layers-1u))==0u) return 1.0;
+#endif
+    float metres=length(view_vertex);
+    float amount=libera_fog.z>0.0 ? pow(smoothstep(libera_fog.y,libera_fog.z,metres),libera_fog.w)*libera_fog.x : 1.0-exp(min(0.0,-metres*libera_fog.x));
+    if (abs(libera_fog_height.y)>=0.0001) amount=max(amount,1.0-exp(min(0.0,((inv_view*vec4(view_vertex,1.0)).y-libera_fog_height.x)*libera_fog_height.y)));
+    return 1.0-clamp(amount,0.0,1.0);
+}
+#define LIBERA_FOGGED(light) ((light)*LiberaFogThrough(VERTEX,INV_VIEW_MATRIX,CAMERA_VISIBLE_LAYERS))
+#else
+#define LIBERA_FOGGED(light) (light)
+#endif
 #if defined(LIBERA_MASKED)
 #define LIBERA_SURFACE(light, opacity) if (LiberaSurfaceCut(clamp(opacity,0.0,1.0),pixel_surface)) discard; ALBEDO=LiberaOutput(light);
 #elif defined(LIBERA_OPAQUE)
 #define LIBERA_SURFACE(light, opacity) ALBEDO=LiberaOutput(light);
 #elif defined(LIBERA_LIGHT_SHADER)
 // #125: light without coverage (LiberaFxGodotSurface.h).
-#define LIBERA_SURFACE(light, opacity) LIBERA_LIGHT(light, (opacity)*LIBERA_WATER)
+#define LIBERA_SURFACE(light, opacity) LIBERA_LIGHT(LIBERA_FOGGED(light), (opacity)*LIBERA_WATER)
 #else
-#define LIBERA_SURFACE(light, opacity) ALBEDO=LiberaOutput(light); ALPHA=(opacity)*LIBERA_WATER;
+#define LIBERA_SURFACE(light, opacity) ALBEDO=LiberaOutput(LIBERA_FOGGED(light)); ALPHA=(opacity)*LIBERA_WATER;
 #endif
 LIBERA_EACH(Texture_#){uniform sampler2D _Texture_# : source_color, filter_linear_mipmap, repeat_enable;
 }// A Procedural Texture has linear light in every renderer: source_color does nothing to its format. A picture of the project has sRGB

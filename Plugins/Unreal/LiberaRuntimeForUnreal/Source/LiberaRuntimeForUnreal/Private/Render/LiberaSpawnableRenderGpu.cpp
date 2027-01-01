@@ -304,7 +304,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpuTopologyMaterial(const liberafx:
         entry.Sprite.ProceduralMaterial = IdText(*draw.proceduralMaterial);
         auto error = FString{};
         const auto surface = LiberaProcedural::Surface(definition.Procedural, entry.Sprite.ProceduralMaterial);
-        entry.Sprite.Material.Reset(LiberaProceduralMaterial::Resolve(surface.Blend, surface.bDoubleSided, error, true));
+        entry.Sprite.Material.Reset(LiberaProceduralMaterial::Resolve(surface.Blend, surface.bDoubleSided, error, true, surface.bFog));
         if (!entry.Sprite.Material.IsValid()) return Fail(error);
         definition.GpuModels.Add(MoveTemp(entry));
         return true;

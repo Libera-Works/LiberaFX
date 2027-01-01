@@ -1631,7 +1631,7 @@ static_assert(offsetof(LiberaProceduralPixelProgram, version) == 4, "LiberaProce
 static_assert(offsetof(LiberaProceduralPixelProgram, kind) == 8, "LiberaProceduralPixelProgram.kind");
 static_assert(offsetof(LiberaProceduralPixelProgram, resolution) == 12, "LiberaProceduralPixelProgram.resolution");
 static_assert(offsetof(LiberaProceduralPixelProgram, blend) == 16, "LiberaProceduralPixelProgram.blend");
-static_assert(offsetof(LiberaProceduralPixelProgram, doubleSided) == 20, "LiberaProceduralPixelProgram.doubleSided");
+static_assert(offsetof(LiberaProceduralPixelProgram, flags) == 20, "LiberaProceduralPixelProgram.flags");
 static_assert(offsetof(LiberaProceduralPixelProgram, emission) == 24, "LiberaProceduralPixelProgram.emission");
 static_assert(offsetof(LiberaProceduralPixelProgram, cutoff) == 28, "LiberaProceduralPixelProgram.cutoff");
 static_assert(offsetof(LiberaProceduralPixelProgram, stepCount) == 32, "LiberaProceduralPixelProgram.stepCount");
@@ -1661,7 +1661,7 @@ static_assert(offsetof(LiberaProceduralResource, kind) == 4, "LiberaProceduralRe
 static_assert(offsetof(LiberaProceduralResource, nodeId) == 8, "LiberaProceduralResource.nodeId");
 static_assert(offsetof(LiberaProceduralResource, resolution) == 24, "LiberaProceduralResource.resolution");
 static_assert(offsetof(LiberaProceduralResource, blend) == 28, "LiberaProceduralResource.blend");
-static_assert(offsetof(LiberaProceduralResource, doubleSided) == 32, "LiberaProceduralResource.doubleSided");
+static_assert(offsetof(LiberaProceduralResource, flags) == 32, "LiberaProceduralResource.flags");
 static_assert(offsetof(LiberaProceduralResource, emission) == 36, "LiberaProceduralResource.emission");
 static_assert(offsetof(LiberaProceduralResource, textureCount) == 40, "LiberaProceduralResource.textureCount");
 static_assert(offsetof(LiberaProceduralResource, inputCount) == 44, "LiberaProceduralResource.inputCount");

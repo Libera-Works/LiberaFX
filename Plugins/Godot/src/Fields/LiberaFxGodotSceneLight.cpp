@@ -1,5 +1,6 @@
 #include "../Host/LiberaFxGodotEditor.h"
 #include "LiberaFxGodotSceneLight.h"
+#include "../Renderer/LiberaFxGodotSceneEnvironment.h"
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/environment.hpp>
@@ -149,11 +150,7 @@ auto find(Viewport& viewport, const Ref<World3D>& world) -> Fluid3DSceneLight
         strongest = brightness(candidate.sun);
         result = candidate;
     }
-    auto* camera = viewport.get_camera_3d();
-    auto environment = camera ? camera->get_environment() : Ref<Environment>{};
-    if (environment.is_null()) environment = world->get_environment();
-    if (environment.is_null()) environment = world->get_fallback_environment();
-    if (ambient(environment, result.ambient)) result.known |= liberafx::gpu::kLbFluid3DAmbientKnown;
+    if (ambient(scene_environment::of(viewport, world), result.ambient)) result.known |= liberafx::gpu::kLbFluid3DAmbientKnown;
     else if (!value.reportedSky)
     {
         value.reportedSky = true;

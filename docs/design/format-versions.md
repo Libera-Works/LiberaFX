@@ -80,7 +80,7 @@ All of these follow the same rule.
   (GPU) or `attribute:<name>` (CPU) in material links, `attributes` on a CPU particle and its stage cards. A number is
   refused when compiling: choose the attribute again ([particle-attributes.md](particle-attributes.md)).
 - **Procedural Textures and Materials (#114)** are stored as a child graph of image nodes plus `resolution` (a material
-  also `blend`, `emission`, `doubleSided`). Never edited ones have no graph and get the default one when the project
+  also `blend`, `emission`, `doubleSided`, and `receivesFog` when it is off). Never edited ones have no graph and get the default one when the project
   opens. An image node's `exposed` parameter names the values that are pins of the Texture or Material; a wire to another
   value is an error.
 - **Procedural Models (#192)** are stored in the same way: a child graph of geometry nodes (Shape, one node for each
@@ -89,7 +89,7 @@ All of these follow the same rule.
   GPU state's sprite steps `builtin:default-sprite-additive`; render configuration and GPU payload lost the same fields,
   `LiberaDrawInfo` its `blend`. A project or package with them is refused: make the card again, and
   export the package again. A material stores `blend` as a name (`alpha`, `additive`, `opaque`, `masked`), and the
-  material block (PFX1) as a number in header word 4 (0 to 3); larger numbers are refused. Word 7 is the cutoff of a masked
+  material block (PFX1) as a number in header word 4 (0 to 3); larger numbers are refused. Word 5 has two bits: 1 double sided, 2 no fog of the scene (#647); others are refused. Word 7 is the cutoff of a masked
   material, 0 to 1, and 0 for every other blend (#343); the project saves it when it is masked or not the default 0.5.
 - **CPU draws (#420)** in the render configuration name two ids: `nodeId` is the renderer's card, `systemNodeId` the CPU Particle or
   Direct Draw. Before, `nodeId` was the system, and a system with two renderers could not be played. A package without

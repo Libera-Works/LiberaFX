@@ -342,8 +342,7 @@ colour with alpha 0, and smoke has colour with alpha. This works only if the eff
   **Additive light without opacity.** Only on the layer of a tag, an additive material of LIBERA FX draws with premultiplied
   blending and alpha 0 (`surface::inView`). Effects of the view `Game` keep their shader. In the 3D scene a tagged view looks
   the same: at most 1 step of 255 in Forward+ and Compatibility and 3 in Mobile, which is the rounding of 8 bits.
-  Differences remain in fog only: Compatibility gives such light no fog, and Mobile cuts light brighter than 2 off before
-  the fog instead of after it. A place has no fog. An additive **Engine Material** still writes its opacity and
+  In fog too: both compute it themselves ([opaque-masked.md](opaque-masked.md#fog)). A place has no fog. An additive **Engine Material** still writes its opacity and
   darkens what is behind the place.
 
 **Bloom.** The game's bloom does not normally see the UI. Bloom inside the texture must also write alpha, or the glow is

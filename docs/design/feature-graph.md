@@ -24,7 +24,7 @@ To add a feature, add it to `Tools/test-features.json` with its files, dependenc
 run `python Tools/Write-FeatureGraph.py`.
 
 What the engines are asked is a table in each feature: a question is written once and every engine plays it, or it says why not
-([engine-tests.md](engine-tests.md)). 260 questions to the engines about 86 features: 136 written once for all, 124 by hand with a reason, 0 still to be shared; 44 time(s) an engine is not asked yet.
+([engine-tests.md](engine-tests.md)). 261 questions to the engines about 86 features: 137 written once for all, 124 by hand with a reason, 0 still to be shared; 44 time(s) an engine is not asked yet.
 
 ```mermaid
 flowchart LR
@@ -2345,6 +2345,7 @@ Also asks: `compiling_materials`
 | `opaque_hides` | the same test | the same test | the same test | [Tests/Engines/opaque_hides.py](../../Tests/Engines/opaque_hides.py) |
 | `procedural_material` | the same test | the same test | the same test | [Tests/Engines/procedural_material.py](../../Tests/Engines/procedural_material.py) |
 | `model_vertex_color` | the same test | the same test | the same test | [Tests/Engines/model_vertex_color.py](../../Tests/Engines/model_vertex_color.py) |
+| `fog` | the same test | the same test | the same test | [Tests/Engines/fog.py](../../Tests/Engines/fog.py) |
 | `material_on_model` | `engine_model_smoke` | `LiberaMaterialParameterVerification.Run` | `Libera.Render.MaterialParameters.EngineModels`, `Libera.Render.MaterialParameters.LiveShapes`, `Libera.Render.MaterialParameters.OneSidedModels`, `Libera.Render.MaterialParameters.ModelShapes` | by hand: the materials of the project are written in the language of each engine |
 | `vertex_texture` | `vertex_texture_smoke` | `LiberaMaterialParameterVerification.Run` | `Libera.Render.MaterialParameters.VertexTexture` | by hand: the materials of the project are written in the language of each engine |
 

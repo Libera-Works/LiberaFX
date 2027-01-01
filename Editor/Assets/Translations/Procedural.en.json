@@ -157,6 +157,7 @@
   "Procedural.Cutoff": "Cutoff",
   "Procedural.Emission": "Emission",
   "Procedural.DoubleSided": "Double sided",
+  "Procedural.ReceivesFog": "Receive Fog",
   "Procedural.Up": "Move up",
   "Procedural.Down": "Move down",
   "Procedural.Remove": "Remove",

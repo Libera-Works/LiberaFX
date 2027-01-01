@@ -76,7 +76,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadMetaballProcedural(const FDefinitio
 {
     auto error = FString{};
     const auto surface = LiberaProcedural::Surface(definition.Procedural, draw.ProceduralMaterial);
-    draw.Material.Reset(LiberaProceduralMaterial::Resolve(surface.Blend, surface.bDoubleSided, error));
+    draw.Material.Reset(LiberaProceduralMaterial::Resolve(surface.Blend, surface.bDoubleSided, error, false, surface.bFog));
     return draw.Material.IsValid() || Fail(error);
 }
 

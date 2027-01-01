@@ -157,6 +157,7 @@
   "Procedural.Cutoff": "切り抜きのしきい値",
   "Procedural.Emission": "発光",
   "Procedural.DoubleSided": "両面",
+  "Procedural.ReceivesFog": "霧を受ける",
   "Procedural.Up": "上へ移動",
   "Procedural.Down": "下へ移動",
   "Procedural.Remove": "削除",

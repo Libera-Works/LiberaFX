@@ -112,6 +112,8 @@ public sealed record ProceduralRecipe
     public float Cutoff { get; init; } = DefaultCutoff;
     public const float DefaultCutoff = .5f;
     public bool DoubleSided { get; init; } = true;
+    /// <summary>A material receives the fog of the scene (#647).</summary>
+    public bool ReceivesFog { get; init; } = true;
     public float Emission { get; init; } = 1;
     /// <summary>
     /// Procedural Material RGBA output mapping (post-process.md §1.4): R, G, B, A each from an operation's channel or

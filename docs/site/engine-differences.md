@@ -460,6 +460,17 @@ with its masked edge at the same place. Differences:
   from an effect, whatever the material.
 * **Unity, built-in pipeline:** they do not appear in the camera's depth texture, so a soft particle in front of them does not fade on them.
 
+## Fog {#fog}
+
+An effect receives the fog of the scene in every engine, unless its Procedural Material has
+[Receive Fog](procedural-resources.md#blending) off. Your own materials follow their own settings. Differences:
+
+* **Unreal:** the engine lays the fog over Opaque and Masked materials together with the scene, so Receive Fog has an effect on Alpha and
+  Additive only.
+* **Unity:** the fog of the **Lighting** window, in the built-in pipeline and URP. HDRP has another fog, which LIBERA FX's materials do not receive.
+* **Godot:** the fog of the Environment. **Volumetric Fog** does not make Additive weaker, and in a picture with several cameras Additive
+  takes the fog of the main camera's Environment.
+
 ## Units {#units}
 
 Effects are authored in metres with X right, Y up and Z forward. Each engine

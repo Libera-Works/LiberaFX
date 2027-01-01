@@ -84,7 +84,7 @@ FSurface Surface(const TSharedPtr<FLiberaProceduralDefinition>& definition, cons
     if (!definition) return {};
     const auto found = definition->Resources.find(materialId);
     if (found == definition->Resources.end()) return {};
-    return {found->second.Native.blend, found->second.Native.doubleSided};
+    return {found->second.Native.blend, found->second.Native.doubleSided, found->second.Native.receivesFog};
 }
 int32 AttributeWords(const TSharedPtr<FLiberaProceduralDefinition>& definition, const FString& materialId)
 {

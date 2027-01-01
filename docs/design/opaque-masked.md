@@ -24,6 +24,28 @@ A Procedural Material's `blend` is `alpha`, `additive`, `opaque` or `masked`. Wh
 - **Render Texture slots:** alpha 1 goes in, cut pixels leave the slot as it is; the slot's blend applies.
 - **Shadows:** none until the RC (default accepted by the coordinator; a follow-up if wanted).
 
+## Fog {#fog}
+
+Decided 2027-01-01 (#647): the scene owns the fog, and an effect only says whether it receives it. That stands on the material ("Receive
+Fog", `receivesFog`), beside the blend, and is on by default in all three engines. In the package it is a bit of the word that holds the sides:
+`LIBERA_PROCEDURAL_IGNORES_FOG`, so a package without it receives fog.
+
+| Blend | In fog that lets the part T of the light through |
+| --- | --- |
+| Alpha, Opaque, Masked | colour x T + colour of the fog x (1 - T); the opacity stays |
+| Additive | colour x T. What is behind has the fog's colour already |
+| A render target slot, a View Place | nothing: they are no scene |
+
+- **Unity:** `LiberaFog` (`LiberaSurface.hlsl`) in every pass that draws colour for the built-in pipeline and URP. `_LiberaFog` on the shared
+  material (`LiberaFxSharedMaterials.cs`) is 0, 1 or 2. HDRP's fog is another system, which its unlit shaders would have to sample.
+- **Godot:** its own fog; `fog_disabled` without. Its own adds the fog's colour to additive light too, so additive shaders are
+  `fog_disabled` and compute the same formula from the values of the Environment (`godot-material-before.gdshader`). A shader has
+  no built-in for them.
+- **Unreal:** the engine fogs translucent materials by their blend mode. Without: a master of its own, `M_Procedural_*_NoFog`, 16 in all (four
+  kinds, two blends, two sides). Opaque and masked ones get the fog of the scene's own pass, which no material can refuse.
+
+The question to the engines is `Tests/Engines/fog.py`, which compares each material with an unlit object of the engine.
+
 ## Each engine
 
 | Engine | How |

@@ -272,9 +272,7 @@ func additive_keeps_its_pixels() -> void:
 			capture.save(shots[0], "%s_game_%s" % [entry[0], fog])
 			capture.save(shots[1], "%s_tag_%s" % [entry[0], fog])
 			print("OBS: additive in the 3D scene, view Game against a view with a tag | ", entry[0], " | fog ", fog, " | ", text(off))
-			# With fog: Compatibility gives such light no fog; Mobile cuts light brighter than 2 off before the fog, not after it.
-			if not fog or not (compatibility or RenderingServer.get_current_rendering_method() == "mobile"):
-				check(off.y <= 3.01 / 255.0 and off.x < 0.001, "%s (fog %s): a view with a tag looks different: %s" % [entry[0], fog, text(off)])
+			check(off.y <= 3.01 / 255.0 and off.x < 0.001, "%s (fog %s): a view with a tag looks different: %s" % [entry[0], fog, text(off)])
 	eye.free()
 
 

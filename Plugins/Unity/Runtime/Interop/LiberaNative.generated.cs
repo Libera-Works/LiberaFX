@@ -1252,7 +1252,7 @@ namespace LiberaFx
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeProceduralPixelProgram
     {
-        internal uint magic, version, kind, resolution, blend, doubleSided;
+        internal uint magic, version, kind, resolution, blend, flags;
         internal float emission, cutoff;
         internal uint stepCount, constantRows;
         internal int output;
@@ -1275,7 +1275,7 @@ namespace LiberaFx
     {
         internal uint structSize, kind;
         internal fixed byte nodeId[16];
-        internal uint resolution, blend, doubleSided;
+        internal uint resolution, blend, flags;
         internal float emission;
         internal uint textureCount, inputCount;
         internal byte* textureProducers;
@@ -3033,6 +3033,8 @@ namespace LiberaFx
         internal const int LIBERA_PROCEDURAL_BLEND_ADDITIVE = 1;
         internal const int LIBERA_PROCEDURAL_BLEND_OPAQUE = 2;
         internal const int LIBERA_PROCEDURAL_BLEND_MASKED = 3;
+        internal const int LIBERA_PROCEDURAL_DOUBLE_SIDED = 1;
+        internal const int LIBERA_PROCEDURAL_IGNORES_FOG = 2;
 
         // liberafx/renderer/Sprite.h
         internal const int LIBERA_CPU_SPRITE_GPU_LAYOUT_ROWS = 63;

@@ -50,6 +50,7 @@ struct Definition
     Blend blend = Blend::Alpha;
     float cutoff = 0; // Masked
     bool doubleSided = true;
+    bool receivesFog = true; // #647: of the scene
     float emission = 1;
     std::uint32_t textureMask = 0;
     // A model: its steps, and only the inputs that are connected, each with its target.
@@ -221,7 +222,8 @@ inline auto decode(const std::uint8_t* bytes, std::size_t count, Definition& out
         return result;
     }
     candidate.kind = pixel.kind; candidate.resolution = pixel.resolution; candidate.blend = static_cast<Blend>(pixel.blend);
-    candidate.cutoff = pixel.cutoff; candidate.doubleSided = pixel.doubleSided != 0; candidate.emission = pixel.emission;
+    candidate.cutoff = pixel.cutoff; candidate.doubleSided = (pixel.flags & LIBERA_PROCEDURAL_DOUBLE_SIDED) != 0;
+    candidate.receivesFog = (pixel.flags & LIBERA_PROCEDURAL_IGNORES_FOG) == 0; candidate.emission = pixel.emission;
     output = std::move(candidate);
     return LIBERA_OK;
 }

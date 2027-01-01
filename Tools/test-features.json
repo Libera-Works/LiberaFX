@@ -5349,6 +5349,7 @@
         "opaque_hides": {},
         "procedural_material": {},
         "model_vertex_color": {},
+        "fog": {},
         "material_on_model": {
           "godot": ["engine_model_smoke"],
           "unity": ["LiberaFx.Unity.Editor.LiberaMaterialParameterVerification.Run"],

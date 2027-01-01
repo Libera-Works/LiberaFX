@@ -615,6 +615,10 @@ func studio(view: Dictionary) -> SubViewport:
 	plain.ambient_light_energy = 0.0
 	plain.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	plain.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	plain.fog_enabled = view["fog"] > 0
+	plain.fog_density = view["fog"]
+	plain.fog_light_color = Color(0.5, 0, 0).linear_to_srgb()
+	plain.fog_sky_affect = 0.0
 	made.world_3d.environment = plain
 	return made
 

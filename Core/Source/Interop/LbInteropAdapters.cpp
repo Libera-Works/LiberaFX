@@ -451,7 +451,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_procedural(LiberaRend
     std::memcpy(full.nodeId, resource->nodeId.data(), 16);
     full.resolution = definition.resolution;
     full.blend = static_cast<std::uint32_t>(definition.blend);
-    full.doubleSided = definition.doubleSided ? 1u : 0u;
+    full.flags = (definition.doubleSided ? LIBERA_PROCEDURAL_DOUBLE_SIDED : 0u) | (definition.receivesFog ? 0u : LIBERA_PROCEDURAL_IGNORES_FOG);
     full.emission = definition.emission;
     full.cutoff = definition.cutoff;
     full.textureCount = static_cast<uint32_t>(resource->textures.size());

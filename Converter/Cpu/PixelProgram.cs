@@ -90,7 +90,7 @@ internal sealed record PixelProgram(PixelStep[] Steps, PixelRow[] Constants, int
         writer.Write(kind == "ProceduralTexture" ? 1u : 2u);
         writer.Write((uint)recipe.Resolution);
         writer.Write(blend >= 0 ? (uint)blend : throw new InvalidDataException($"Unknown blend '{recipe.Blend}'."));
-        writer.Write(recipe.DoubleSided ? 1u : 0u);
+        writer.Write((recipe.DoubleSided ? 1u : 0u) | (recipe.ReceivesFog ? 0u : 2u));
         writer.Write(recipe.Emission);
         writer.Write(recipe.Blend == "masked" ? recipe.Cutoff : 0f);
         writer.Write((uint)Steps.Length); writer.Write((uint)Constants.Length);

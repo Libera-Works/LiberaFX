@@ -115,7 +115,7 @@ auto headerIsRight(const LiberaProceduralPixelProgram& header) -> bool
     return header.magic == procedural::kPixelProgramMagic && header.version == procedural::kPixelProgramVersion &&
         (texture || header.kind == LIBERA_PROCEDURAL_KIND_MATERIAL) && header.resolution >= 16 &&
         header.resolution <= procedural::kPixelMaximumResolution && (header.resolution & (header.resolution - 1)) == 0 &&
-        header.blend <= LIBERA_PROCEDURAL_BLEND_MASKED && header.doubleSided <= 1 && within(header.emission, 0, 64) &&
+        header.blend <= LIBERA_PROCEDURAL_BLEND_MASKED && (header.flags & ~(LIBERA_PROCEDURAL_DOUBLE_SIDED | LIBERA_PROCEDURAL_IGNORES_FOG)) == 0 && within(header.emission, 0, 64) &&
         within(header.cutoff, 0, 1) && (masked || header.cutoff == 0) && header.registerCount >= 1 &&
         header.registerCount <= (texture ? procedural::kPixelBakeRegisters : procedural::kPixelRegisters);
 }

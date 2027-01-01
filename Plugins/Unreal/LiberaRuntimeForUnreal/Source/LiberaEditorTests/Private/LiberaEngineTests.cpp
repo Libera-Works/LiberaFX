@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "AssetCompilingManager.h"
 #include "Camera/CameraComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
 #include "Components/LightComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/SphereComponent.h"
@@ -9,6 +10,7 @@
 #include "Dom/JsonObject.h"
 #include "Engine/Canvas.h"
 #include "Engine/DirectionalLight.h"
+#include "Engine/ExponentialHeightFog.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshSocket.h"
 #include "Engine/Texture2D.h"
@@ -759,6 +761,14 @@ struct FPlayer
         if (shine.IsEmpty())
             for (TActorIterator<ADirectionalLight> sun(world); sun; ++sun) sun->GetLightComponent()->SetVisibility(false);
         else TurnSun(Direction(shine));
+        if (const auto fog = view.GetNumberField(TEXT("fog")); fog > 0)
+        {
+            auto *air = world->SpawnActor<AExponentialHeightFog>()->GetComponent();
+            air->SetFogHeightFalloff(0);
+            air->SetFogDensity(fog * 14.427); // powers of 2, for 1000 cm
+            air->SetFogInscatteringColor(FLinearColor(.5f, 0, 0));
+            studio.View->ShowFlags.SetFog(true);
+        }
         if (view.GetBoolField(TEXT("ground")) || view.GetBoolField(TEXT("white")))
             LiberaScopeTest::FScopeView::Ground(*world, LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane")), FVector::ZeroVector, 100, view.GetBoolField(TEXT("white")));
     }

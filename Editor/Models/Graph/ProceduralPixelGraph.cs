@@ -60,15 +60,16 @@ public static class ProceduralPixelGraph
     };
 
     public static bool IsOwnerParameter(GraphNodeKind kind, string id) => id == "resolution" ||
-        ProceduralResourceSchema.Name(kind) == "ProceduralMaterial" && id is "blend" or "cutoff" or "emission" or "doubleSided";
+        ProceduralResourceSchema.Name(kind) == "ProceduralMaterial" && id is "blend" or "cutoff" or "emission" or "doubleSided" or "receivesFog";
 
-    /// <summary>What the owner node itself keeps: a texture's size, a material's blend (a masked one's cutoff too), emission and sides.</summary>
+    /// <summary>What the owner node itself keeps: a texture's size, a material's blend (a masked one's cutoff too), emission, sides, and that it receives no fog.</summary>
     public static IReadOnlyList<NodeParameterSnapshot> OwnerParameters(GraphNodeKind kind, ProceduralRecipe recipe) =>
         ProceduralResourceSchema.Name(kind) == "ProceduralMaterial"
             ? [Value("resolution", "int", recipe.Resolution), Value("blend", "string", recipe.Blend),
                .. recipe.Blend == "masked" || recipe.Cutoff != ProceduralRecipe.DefaultCutoff
                    ? new[] { Value("cutoff", "float", recipe.Cutoff) } : [],
-               Value("emission", "float", recipe.Emission), Value("doubleSided", "bool", recipe.DoubleSided)]
+               Value("emission", "float", recipe.Emission), Value("doubleSided", "bool", recipe.DoubleSided),
+               .. recipe.ReceivesFog ? [] : new[] { Value("receivesFog", "bool", false) }]
             : [Value("resolution", "int", recipe.Resolution)];
 
     /// <summary>
@@ -236,7 +237,8 @@ public static class ProceduralPixelGraph
             Blend = material ? Read(parameters, owner, "blend").GetString() ?? "" : initial.Blend,
             Cutoff = material ? Number(parameters, owner, "cutoff") : initial.Cutoff,
             Emission = material ? Number(parameters, owner, "emission") : initial.Emission,
-            DoubleSided = material ? Read(parameters, owner, "doubleSided").GetBoolean() : initial.DoubleSided
+            DoubleSided = material ? Read(parameters, owner, "doubleSided").GetBoolean() : initial.DoubleSided,
+            ReceivesFog = !material || Read(parameters, owner, "receivesFog").GetBoolean()
         };
     }
 

@@ -31,6 +31,7 @@ struct FSurface
 {
     liberafx::procedural_adapter::Blend Blend{}; // Alpha
     bool bDoubleSided = true;
+    bool bFog = true;
 };
 FSurface Surface(const TSharedPtr<FLiberaProceduralDefinition>& definition, const FString& materialId);
 // #340: how many attribute words of its GPU particle a Procedural Material reads, up to the last one: the

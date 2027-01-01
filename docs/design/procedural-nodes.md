@@ -94,7 +94,7 @@ The Procedural node owns a graph. The recipe string, row numbers and double valu
 | Row | Node |
 | Row number as input | Wire |
 | Output row + RGBA mapping | One **Result** node with Color, or R, G, B, A |
-| Resolution, blend, emission, double-sided | Ordinary parameters of the owner node |
+| Resolution, blend, emission, double-sided, receive fog | Ordinary parameters of the owner node |
 | `stage_..._p<i>` pins | Only the inputs the user exposes (P1) |
 | Positions | Node positions. Display only: they never change the output |
 

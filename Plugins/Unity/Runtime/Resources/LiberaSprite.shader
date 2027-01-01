@@ -14,6 +14,7 @@ Shader "Libera/Sprite"
         [HideInInspector] _DstBlend ("Destination Blend", Float) = 10
         [HideInInspector] _ZWrite ("Depth write", Float) = 0
         [HideInInspector] _LiberaSurface ("Opaque or masked", Float) = -2
+        [HideInInspector] _LiberaFog ("Receives fog", Float) = 0
     }
     SubShader
     {
@@ -29,6 +30,7 @@ Shader "Libera/Sprite"
             #pragma target 4.5
             #pragma vertex LiberaSpriteVertex
             #pragma fragment LiberaSpriteFragment
+            #pragma multi_compile_fog
             #pragma multi_compile_instancing
             #pragma instancing_options procedural:LiberaSpriteSetup
             #pragma multi_compile_local _ LIBERA_GPU_SPRITE
@@ -83,6 +85,7 @@ Shader "Libera/Sprite"
             #pragma target 4.5
             #pragma vertex LiberaSpriteVertex
             #pragma fragment LiberaSpriteFragment
+            #pragma multi_compile_fog
             #pragma multi_compile_instancing
             #pragma instancing_options procedural:LiberaSpriteSetup
             #pragma multi_compile_local _ LIBERA_GPU_SPRITE

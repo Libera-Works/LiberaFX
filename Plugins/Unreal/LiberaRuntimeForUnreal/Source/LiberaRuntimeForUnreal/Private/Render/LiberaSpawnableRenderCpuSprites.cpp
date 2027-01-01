@@ -126,8 +126,8 @@ bool FLiberaSpawnableRenderState::FImpl::ReadSpriteMaterialChoice(const FString&
         if (procedural.IsEmpty()) return Fail(TEXT("A procedural CPU Sprite needs its Procedural Material."));
         draw.ProceduralMaterial = procedural;
         // #342: the material decides the blend; a sprite is double-sided in every engine.
-        auto* master = LiberaProceduralMaterial::ResolveSprite(
-            LiberaProcedural::Surface(definition.Procedural, procedural).Blend, error);
+        const auto surface = LiberaProcedural::Surface(definition.Procedural, procedural);
+        auto* master = LiberaProceduralMaterial::ResolveSprite(surface.Blend, error, true, false, surface.bFog);
         if (!master) return Fail(error);
         draw.Material.Reset(master);
     }

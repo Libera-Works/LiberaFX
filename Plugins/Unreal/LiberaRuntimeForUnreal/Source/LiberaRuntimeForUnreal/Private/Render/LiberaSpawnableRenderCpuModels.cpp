@@ -80,7 +80,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadProceduralModelMaster(const FDefini
     auto error = FString{};
     const auto surface = LiberaProcedural::Surface(definition.Procedural, draw.ProceduralMaterial);
     draw.Material.Reset(LiberaProceduralMaterial::ResolveSprite(surface.Blend, error, surface.bDoubleSided,
-        LiberaProcedural::IsVertexAnimation(definition.Procedural, draw.ProceduralModel)));
+        LiberaProcedural::IsVertexAnimation(definition.Procedural, draw.ProceduralModel), surface.bFog));
     return draw.Material.IsValid() || Fail(error);
 }
 

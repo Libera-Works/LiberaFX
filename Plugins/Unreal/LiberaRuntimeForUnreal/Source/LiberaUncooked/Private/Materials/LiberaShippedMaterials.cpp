@@ -67,9 +67,9 @@ bool FLiberaShippedMasters::LoadAll(FString& error)
     {
         for (const auto blend : {Blend::Alpha, Blend::Additive, Blend::Opaque, Blend::Masked})
         {
-            for (auto side = 0; side < 2; ++side)
+            for (auto look = 0; look < (liberafx::procedural_adapter::writesDepth(blend) ? 2 : 4); ++look) // #647: the last two without fog
             {
-                auto* material = LiberaProceduralMaterial::Resolve(blend, side == 0, error, ribbon);
+                auto* material = LiberaProceduralMaterial::Resolve(blend, look % 2 == 0, error, ribbon, look < 2);
                 if (!material)
                 {
                     return false;
@@ -85,9 +85,12 @@ bool FLiberaShippedMasters::LoadAll(FString& error)
         {
             for (const auto moving : {false, true}) // #351: the models of a Vertex Animation
             {
-                auto* procedural = LiberaProceduralMaterial::ResolveSprite(blend, error, doubleSided, moving);
-                if (!procedural) return false;
-                keep(procedural);
+                for (const auto fog : {true, false}) // for opaque and masked ones the same
+                {
+                    auto* procedural = LiberaProceduralMaterial::ResolveSprite(blend, error, doubleSided, moving, fog);
+                    if (!procedural) return false;
+                    keep(procedural);
+                }
             }
         }
     }

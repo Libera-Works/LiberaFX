@@ -93,7 +93,7 @@ One commit for each, and each can land alone: it changes one renderer in Core, U
 3. **Sprites**, CPU, Direct and GPU; the soft edges leave the card, and the built-in sprite shaders go. Built: `Converter/Cpu/PlainMaterials.cs` adds the material to the graph before anything is compiled. Core refuses a sprite with neither a Procedural nor an Engine Material.
 4. **Metaballs**, after the pictures.
 5. **Ribbons of the GPU** (section 7), after a page of their own here. In Unreal they then also take part in the draw order; today they are drawn after all other translucency.
-6. Fog then stands in the Procedural Material alone ("Receive Fog", decided 2027-01-01).
+6. Fog then stands in the Procedural Material alone ("Receive Fog", decided 2027-01-01): see [Opaque and masked](opaque-masked.md#fog).
 
 - **Pictures before and after**, in the running engines, with the scenes of `Tests/Engines` that have a renderer without a material: the same within one step of a screen (1/255), or named with the reason.
 - **Number of materials and draws** of 100 effects without a material, from the statistics: not more than today.

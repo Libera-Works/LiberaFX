@@ -139,7 +139,7 @@ internal static class ProceduralGraphTests
         return new()
         {
             Operations = [noise, tint, compose, ProceduralResourceSchema.CreatePixel(29, 3) with { InputB = 1 }, ProceduralResourceSchema.CreatePixel(2, 0)],
-            OutputRegister = 4, Resolution = 512, Blend = "additive", Emission = 1.5f, DoubleSided = false,
+            OutputRegister = 4, Resolution = 512, Blend = "additive", Emission = 1.5f, DoubleSided = false, ReceivesFog = false,
             OutputChannels = [new() { Register = 3, Channel = 2 }, new() { Constant = -.5f }, new() { Register = 1, Channel = 1 }, new() { Constant = 1 }]
         };
     }

@@ -70,6 +70,8 @@ namespace LiberaFx.Unity
         /// <summary>The forward pass of source's shader (what the camera's own render would draw).</summary>
         internal int Pass(Material source) => Entry(source).pass;
 
+        static readonly int FogId = Shader.PropertyToID("_LiberaFog");
+
         (Material copy, int pass) Entry(Material source)
         {
             if (!copies.TryGetValue(source, out var entry) || !entry.copy || entry.copy.shader != source.shader)
@@ -81,6 +83,7 @@ namespace LiberaFx.Unity
             }
             else entry.copy.CopyPropertiesFromMaterial(source);
             LiberaFxRenderTargetBlending.SetBlend(entry.copy, mode);
+            entry.copy.SetFloat(FogId, 0); // a slot is no scene
             return entry;
         }
 

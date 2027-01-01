@@ -28,7 +28,7 @@ namespace LiberaFx.Unity.Editor
     {
         [Serializable] class Scenes { public Scene[] scenes; }
         [Serializable] class Scene { public string name, wrong, only; public View view, beside; public string[] shared; public Effect[] effects; public Step[] steps; }
-        [Serializable] class View { public float metres, fov; public float[] eye, at, up; public bool ground, white; public int size; public float[] sun; public string shows; }
+        [Serializable] class View { public float metres, fov, fog; public float[] eye, at, up; public bool ground, white; public int size; public float[] sun; public string shows; }
         [Serializable] class Effect { public string effect, interpolate, compute, profile, whenFinished; public bool manualRoot, plays, fluids, depth, orthographic; public string[] published, topologies, colored, glowing, halved; public Picture[] textures; public Shape[] meshes; public Knot[] spline; public Group[] instances; public float[] position, about, scale; public float turn; public string[] values; public ParticleSystem[] cpu, gpu, nodes; }
         [Serializable] class Picture { public string identity, rows; public bool mips, painted; public int width; public float[] texels; }
         [Serializable] class Shape { public string identity, shape; }
@@ -170,6 +170,8 @@ namespace LiberaFx.Unity.Editor
             if (view.white) things[0].GetComponent<MeshRenderer>().sharedMaterial.SetColor(urp ? "_BaseColor" : "_Color", Color.white);
             things[1].SetActive(view.sun.Length > 0);
             if (view.sun.Length > 0) things[1].transform.rotation = Quaternion.LookRotation(Vector(view.sun), Mathf.Abs(view.sun[1]) < 0.9f ? Vector3.up : Vector3.forward);
+            (RenderSettings.fog, RenderSettings.fogMode, RenderSettings.fogDensity, RenderSettings.fogColor) =
+                (view.fog > 0, FogMode.Exponential, view.fog, new Color(.5f, 0, 0).gamma);
             Aim(camera, view);
             return things;
         }

@@ -64,10 +64,10 @@ namespace LiberaFx.Unity
                 LiberaFxLodFade.ReadsConstant(pixels.ReadsLodFade))), pixels.definition);
 
         /// <summary>A Procedural Material's blend as constants of LIBERA's shaders, after the given ones (#343: an opaque or
-        /// masked one writes depth).</summary>
+        /// masked one writes depth), and its fog.</summary>
         internal static Constant[] Blend(LiberaFxProceduralDefinition look, params Constant[] constants)
         {
-            var result = new Constant[constants.Length + 4];
+            var result = new Constant[constants.Length + 5];
             constants.CopyTo(result, 0);
             var solid = look.Solid;
             result[constants.Length] = new Constant("_SrcBlend", (float)(solid ? BlendMode.One : BlendMode.SrcAlpha));
@@ -75,6 +75,7 @@ namespace LiberaFx.Unity
                 : look.blend == LiberaFxProceduralBlend.Additive ? BlendMode.One : BlendMode.OneMinusSrcAlpha));
             result[constants.Length + 2] = new Constant("_ZWrite", solid ? 1 : 0);
             result[constants.Length + 3] = new Constant("_LiberaSurface", look.Surface);
+            result[constants.Length + 4] = new Constant("_LiberaFog", !look.receivesFog ? 0 : look.blend == LiberaFxProceduralBlend.Additive ? 2 : 1); // #647
             return result;
         }
 

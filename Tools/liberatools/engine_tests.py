@@ -124,7 +124,7 @@ def _cell(fixtures: Path, place: str) -> str:
 class View:
     """The camera of the pictures of a scene: a square of so many metres around at, seen without perspective unless there is a fov, black where nothing is, under a white sun
     that shines straight down, or along sun; (): there is none. ground: a black floor at y = 0, which decals fall on; white: a floor that light falls on, a
-    matte white that a light of 1 shows as white."""
+    matte white that a light of 1 shows as white. fog: the scene has a fog of the light (.5, 0, 0) that lets exp(-fog x metres) through."""
     metres: float
     eye: tuple = (0, 10, 0)
     at: tuple = (0, 0, 0)
@@ -135,6 +135,7 @@ class View:
     white: bool = False
     shows: str = ''   # the Render View that the camera is tagged with; '': Game
     fov: float = 0   # degrees from the lowest to the highest pixel; 0: without perspective. What is more than 4 times metres in front of at may not be seen
+    fog: float = 0
 
     def as_json(self) -> dict:
         return {name: list(value) if isinstance(value, tuple) else value for name, value in dataclasses.asdict(self).items()}

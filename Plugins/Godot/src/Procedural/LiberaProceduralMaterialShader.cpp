@@ -97,15 +97,35 @@ uniform float pixel_emission=1.0;
 uniform float pixel_surface=-2.0;
 // LIBERA_WATER (#470, LiberaWaterFade.h) is what the water of a Fluid 3D in front of the pixel leaves of it.
 // LIBERA_SURFACE(light, opacity) writes the pixel. The opacity stays as it is, also below 0 and above 1 (#548); LiberaOutput is in libera_color.gdshaderinc.
+#if defined(LIBERA_ADDITIVE)
+// #647: additive light gets weaker in the fog of the scene. Godot would add the fog's colour too, and a shader cannot ask how much fog there is,
+// so this is its formula with the values of the Environment: density, and with a depth the begin, end and curve; then the height and its density.
+// For an effect of another view than Game: a camera that sees one layer alone is that of a View Place, which has no fog.
+uniform vec4 libera_fog=vec4(0.0);
+uniform vec2 libera_fog_height=vec2(0.0);
+float LiberaFogThrough(vec3 view_vertex, mat4 inv_view, uint layers)
+{
+#ifdef LIBERA_LIGHT_SHADER
+    if ((layers&(layers-1u))==0u) return 1.0;
+#endif
+    float metres=length(view_vertex);
+    float amount=libera_fog.z>0.0 ? pow(smoothstep(libera_fog.y,libera_fog.z,metres),libera_fog.w)*libera_fog.x : 1.0-exp(min(0.0,-metres*libera_fog.x));
+    if (abs(libera_fog_height.y)>=0.0001) amount=max(amount,1.0-exp(min(0.0,((inv_view*vec4(view_vertex,1.0)).y-libera_fog_height.x)*libera_fog_height.y)));
+    return 1.0-clamp(amount,0.0,1.0);
+}
+#define LIBERA_FOGGED(light) ((light)*LiberaFogThrough(VERTEX,INV_VIEW_MATRIX,CAMERA_VISIBLE_LAYERS))
+#else
+#define LIBERA_FOGGED(light) (light)
+#endif
 #if defined(LIBERA_MASKED)
 #define LIBERA_SURFACE(light, opacity) if (LiberaSurfaceCut(clamp(opacity,0.0,1.0),pixel_surface)) discard; ALBEDO=LiberaOutput(light);
 #elif defined(LIBERA_OPAQUE)
 #define LIBERA_SURFACE(light, opacity) ALBEDO=LiberaOutput(light);
 #elif defined(LIBERA_LIGHT_SHADER)
 // #125: light without coverage (LiberaFxGodotSurface.h).
-#define LIBERA_SURFACE(light, opacity) LIBERA_LIGHT(light, (opacity)*LIBERA_WATER)
+#define LIBERA_SURFACE(light, opacity) LIBERA_LIGHT(LIBERA_FOGGED(light), (opacity)*LIBERA_WATER)
 #else
-#define LIBERA_SURFACE(light, opacity) ALBEDO=LiberaOutput(light); ALPHA=(opacity)*LIBERA_WATER;
+#define LIBERA_SURFACE(light, opacity) ALBEDO=LiberaOutput(LIBERA_FOGGED(light)); ALPHA=(opacity)*LIBERA_WATER;
 #endif
 uniform sampler2D _Texture_0 : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D _Texture_1 : source_color, filter_linear_mipmap, repeat_enable;
@@ -164,7 +184,8 @@ vec4 LiberaSceneView(vec2 screen_uv, vec3 view_vertex, mat4 inv_projection)
 // LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
 // double): higher-degree polynomials and a three-part reduction, within the tolerance the design doc states.
 // GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
+)LFX"
+R"LFX(// Portable Libera shader source: see docs/design/shader-sdk.md.
 
 bool LiberaMathFinite(float x) { return (asuint(x) & 0x7f800000u) != 0x7f800000u; }
 bool LiberaMathNegative(float x) { return (asuint(x) & 0x80000000u) != 0u; }
@@ -192,8 +213,7 @@ float LiberaMathScale(float value, int n)
 float LiberaMathWrapTwoPi(float x)
 {
     float y = x;
-)LFX"
-R"LFX(    for (int round = 0; abs(y) > 65536.0 && round < 24; round++)
+    for (int round = 0; abs(y) > 65536.0 && round < 24; round++)
     {
         float m = asfloat(asuint(floor(y * 0.159154943)) & 0xffff0000u);
         y = (y - m * 6.283203125) - m * -1.7817598e-05;
@@ -472,7 +492,8 @@ vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), Liber
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
 // The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
-// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+)LFX"
+R"LFX(// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
 // Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
@@ -498,8 +519,7 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 // first few are refused and the next stream is asked. At worst every other word is refused, so 64 are enough.
 int LiberaRandomInteger(uint seed, uint sampleIndex, uint stream, int one, int other)
 {
-)LFX"
-R"LFX(    uint low = uint(one < other ? one : other);
+    uint low = uint(one < other ? one : other);
     uint count = uint(one < other ? other : one) - low + 1u;
     uint word = LiberaRandomWord(seed, sampleIndex, stream);
     if (count == 0u) return int(word);
@@ -781,7 +801,8 @@ float LiberaFormulaEase(float t, float type)
         float turn = (2.0 * pi) / 3.0;
         float halfTurn = (2.0 * pi) / 4.5;
         value = value * LiberaMathSin(side == 0 ? (x * 10.0 - 10.75) * turn : (side == 1 ? (x * 10.0 - 0.75) * turn : (20.0 * x - 11.125) * halfTurn));
-        return side == 0 ? -value : (side == 1 ? value + 1.0 : (first ? -value * 0.5 : value * 0.5 + 1.0));
+)LFX"
+R"LFX(        return side == 0 ? -value : (side == 1 ? value + 1.0 : (first ? -value * 0.5 : value * 0.5 + 1.0));
     }
     if (k < 22)
     {
@@ -804,8 +825,7 @@ float LiberaFormulaEase(float t, float type)
     float rise = 0.0;
     if (place >= 2.5 / 2.75) { place = place - 2.625 / 2.75; rise = 0.984375; }
     else if (place >= 2.0 / 2.75) { place = place - 2.25 / 2.75; rise = 0.9375; }
-)LFX"
-R"LFX(    else if (place >= 1.0 / 2.75) { place = place - 1.5 / 2.75; rise = 0.75; }
+    else if (place >= 1.0 / 2.75) { place = place - 1.5 / 2.75; rise = 0.75; }
     float value = 7.5625 * place * place + rise;
     return k == 28 ? 1.0 - value : (k == 29 ? value : (first ? (1.0 - value) * 0.5 : (1.0 + value) * 0.5));
 }
@@ -1018,7 +1038,8 @@ vec4 LiberaNoiseCells(vec2 p, vec2 period, uint seed, uint metric, uint result)
                             nearest = offset;
                             nearestCell = place;
                         }
-                        else second = min(second, d);
+)LFX"
+R"LFX(                        else second = min(second, d);
                     }
                 }
             }
@@ -1049,8 +1070,7 @@ vec4 LiberaNoiseCells(vec2 p, vec2 period, uint seed, uint metric, uint result)
             }
         }
     }
-)LFX"
-R"LFX(    return vec4(away, LiberaNoiseUnit(LiberaNoiseHash(cell + nearestCell, period, seed ^ 0x68bc21ebu)), cell.x + (f.x + nearest.x), cell.y + (f.y + nearest.y));
+    return vec4(away, LiberaNoiseUnit(LiberaNoiseHash(cell + nearestCell, period, seed ^ 0x68bc21ebu)), cell.x + (f.x + nearest.x), cell.y + (f.y + nearest.y));
 }
 
 // Four waves in each cell, each within one cell's width of its point. shape = (angle in radians, waves in a cell,
@@ -1274,7 +1294,8 @@ vec4 LiberaShape(vec2 uv, bool star, vec2 middle, float size, float turn, float 
 // a pixel gets weaker instead of flickering, and tiles smaller than a pixel become their mean.
 float LiberaEdge(uint what, vec4 row, vec2 repeat, float width, float softness, vec2 pixelSize)
 {
-    bool tiled = what < 4u || what == 6u;
+)LFX"
+R"LFX(    bool tiled = what < 4u || what == 6u;
     float unit = what < 4u ? LiberaTileRadius(what, repeat) : max(row.y, 0.000001);
     if (what == 6u)
     {
@@ -1300,8 +1321,7 @@ float LiberaEdge(uint what, vec4 row, vec2 repeat, float width, float softness, 
     return saturate(result);
 }
 
-)LFX"
-R"LFX(// (angle around the middle as a part of a whole turn, 0 up and clockwise; distance from the middle times scale).
+// (angle around the middle as a part of a whole turn, 0 up and clockwise; distance from the middle times scale).
 vec2 LiberaPolar(vec2 uv, vec2 middle, float turn, float scale)
 {
     vec2 p = uv - middle;
@@ -1523,7 +1543,8 @@ struct ParticleMaterialValues
     vec4 spriteTime;
     // The scene around the pixel (soft-particles.md), in metres: x how far the scene's depth lies behind the pixel
     // along the view axis, y the pixel's distance from the camera. 65504 (far) where unknown: nothing fades.
-    // z is 1 where the material sees U from 0 to 1 in every repeat: a ribbon with Tile or Tile (World).
+)LFX"
+R"LFX(    // z is 1 where the material sees U from 0 to 1 in every repeat: a ribbon with Tile or Tile (World).
     vec4 view;
     // The draw's LOD transition in this view (quality-lod.md 8.2.9), as engines store it: 1 - fade, 1 - progress,
     // direction. Zero (nothing set) reads fully shown.
@@ -1542,8 +1563,7 @@ struct ParticleMaterialValues
     vec3 acrossX; // how the position changes to the next pixel in the two directions of the screen (ddx, ddy), in the space of `normal`
     vec3 acrossY;
 #ifdef LIBERA_INSTANCE_WORDS
-)LFX"
-R"LFX(    // Unreal's GPU sprites (#340): the instance's custom data holds the named rows of its particle. In groups of four floats, where
+    // Unreal's GPU sprites (#340): the instance's custom data holds the named rows of its particle. In groups of four floats, where
     // word 0 of the particle would be, and the words up to the last one held. No words: the attributes come from custom0 to custom3
     // and the extra texture.
     uint wordOffset;
@@ -1739,7 +1759,8 @@ vec4 PixelMaths(uint op, vec4 a, vec4 b, vec4 c, vec4 d)
     if (op == LIBERA_STEP_FLOOR) return floor(a);
     if (op == LIBERA_STEP_CEIL) return ceil(a);
     if (op == LIBERA_STEP_FRAC) return a - floor(a);
-    if (op == LIBERA_STEP_LERP) return vec4(LiberaFormulaLerp(a.x, b.x, c.x), LiberaFormulaLerp(a.y, b.y, c.y), LiberaFormulaLerp(a.z, b.z, c.z), LiberaFormulaLerp(a.w, b.w, c.w));
+)LFX"
+R"LFX(    if (op == LIBERA_STEP_LERP) return vec4(LiberaFormulaLerp(a.x, b.x, c.x), LiberaFormulaLerp(a.y, b.y, c.y), LiberaFormulaLerp(a.z, b.z, c.z), LiberaFormulaLerp(a.w, b.w, c.w));
     if (op == LIBERA_STEP_SATURATE) return saturate(a);
     // Several steps in one (#357): the compiler makes them, no card has them. The inner limits are those of the separate steps,
     // so the result has the same bits.
@@ -1760,8 +1781,7 @@ vec4 PixelMaths(uint op, vec4 a, vec4 b, vec4 c, vec4 d)
 }
 
 // ---- Rows and tables
-)LFX"
-R"LFX(vec4 PixelRow(uint row) { return ReadPixelRow(row); }
+vec4 PixelRow(uint row) { return ReadPixelRow(row); }
 // The constant row that an input names; an input that is not there is 0.
 vec4 PixelConstant(int source, uint firstConstant)
 {
@@ -2008,7 +2028,8 @@ vec4 PixelLines(vec2 uv, uint table, bool isRound)
                 inner = 65504.0;
                 outer = 65504.0;
                 within = false;
-            }
+)LFX"
+R"LFX(            }
         }
         if (ready)
         {
@@ -2043,8 +2064,7 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
     }
     case LIBERA_STEP_MOVE_UV:
     {
-)LFX"
-R"LFX(        vec2 move = (b.xy - c.z) * (c.x * d.x);
+        vec2 move = (b.xy - c.z) * (c.x * d.x);
         if (variant == 0u) move = PixelDirection(c.y) * move.x;
         v = vec4(a.xy + move, a.z, a.w);
         break;
@@ -2226,7 +2246,8 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
 #define LIBERA_IMPORT_SURFACE
 // What a Procedural Material's Blend does with a pixel's opacity (docs/design/opaque-masked.md), one rule for every engine.
 // surface: procedural_adapter::surfaceValue (LbProceduralAdapter.h): -2 Alpha or Additive, -1 Opaque, else a masked
-// material's cutoff. Portable Libera shader source: see docs/design/shader-sdk.md.
+)LFX"
+R"LFX(// material's cutoff. Portable Libera shader source: see docs/design/shader-sdk.md.
 // Whether a masked material leaves the pixel out: it draws where the opacity is the cutoff or more.
 bool LiberaSurfaceCut(float opacity, float surface) { return surface >= 0.0 && !(opacity >= surface); }
 // What is blended: an opaque material, and what a masked one keeps, covers all of the pixel.
@@ -2241,8 +2262,7 @@ float LiberaSurfaceOpacity(float opacity, float surface) { return surface > -1.5
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
 // Random is the older particle's (the segment's first point) over the whole segment, as it is no quantity to mix.
-)LFX"
-R"LFX(vec4 LiberaRibbonStandard(vec4 a, vec4 b, float t) { return vec4(mix(a.xyz, b.xyz, t), a.w); }
+vec4 LiberaRibbonStandard(vec4 a, vec4 b, float t) { return vec4(mix(a.xyz, b.xyz, t), a.w); }
 vec4 LiberaRibbonCustom(vec4 a, vec4 b, float t) { return mix(a, b, t); }
 #endif
 )LFX"

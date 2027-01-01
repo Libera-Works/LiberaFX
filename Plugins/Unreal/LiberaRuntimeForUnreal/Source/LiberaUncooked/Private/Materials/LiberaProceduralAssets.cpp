@@ -27,11 +27,11 @@
 #include "Materials/MaterialExpressionPreSkinnedPosition.h"
 #include "Materials/MaterialExpressionTransform.h"
 
-// The masters of the procedural materials (LiberaProceduralMaterial.h): Content/Materials/M_Procedural_<kind>_<blend>_<sides>.
+// The masters of the procedural materials (LiberaProceduralMaterial.h): Content/Materials/M_Procedural_<kind>_<blend>_<sides>[_NoFog].
 namespace LiberaShippedMaterials
 {
 static UMaterial* makeMaster(const FString& name, liberafx::procedural_adapter::Blend blend, bool doubleSided, bool ribbon, bool sprite, bool moving,
-    FString& error)
+    bool fog, FString& error)
 {
     // #343 (opaque-masked.md): opaque and masked ones are drawn in the base pass and write depth.
     const auto solid = liberafx::procedural_adapter::writesDepth(blend);
@@ -41,6 +41,7 @@ static UMaterial* makeMaster(const FString& name, liberafx::procedural_adapter::
     auto* material = NewObject<UMaterial>(package, *name, RF_Public | RF_Standalone);
     material->MaterialDomain = MD_Surface; material->BlendMode = blendModes[static_cast<int32>(blend)];
     material->SetShadingModel(MSM_Unlit); material->TwoSided = doubleSided;
+    material->bUseTranslucencyVertexFog = fog;
     // Portable effect output must also render in previews with post processing disabled.
     material->TranslucencyPass = MTP_BeforeDOF;
     auto& expressions = material->GetExpressionCollection();
@@ -358,11 +359,12 @@ static UMaterial* makeMaster(const FString& name, liberafx::procedural_adapter::
 UObject* MakeProceduralAsset(const FString& name, FString& error)
 {
     auto parts = TArray<FString>{};
-    if (!name.StartsWith(TEXT("M_Procedural_")) || name.ParseIntoArray(parts, TEXT("_")) != 5) return nullptr;
+    const auto fog = !name.EndsWith(TEXT("_NoFog"));
+    if (!name.StartsWith(TEXT("M_Procedural_")) || name.ParseIntoArray(parts, TEXT("_")) != (fog ? 5 : 6)) return nullptr;
     const auto blend = TArray<FString>{TEXT("Alpha"), TEXT("Additive"), TEXT("Opaque"), TEXT("Masked")}.Find(parts[3]);
     if (blend == INDEX_NONE) return nullptr;
     const auto moving = parts[2] == TEXT("Moving");
     return makeMaster(name, static_cast<liberafx::procedural_adapter::Blend>(blend), parts[4] == TEXT("Double"), parts[2] == TEXT("Ribbon"),
-        moving || parts[2] == TEXT("Sprite"), moving, error);
+        moving || parts[2] == TEXT("Sprite"), moving, fog, error);
 }
 }

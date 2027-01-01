@@ -32,7 +32,7 @@ half4 frag(Pixel input) : SV_Target
         LiberaSceneView(input.position, input.view), input.normal, LiberaViewToward(input.view));
     LIBERA_SURFACE_AXES(particle, input.view)
     float4 value=(_UsePixelProgram!=0?LiberaDrawProgram(input.uv,particle):SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv))*input.color;
-    return half4(value.rgb * _Emission, LiberaSurfaceAlpha(value.a) * LiberaWater(input.position, input.view));
+    return half4(LiberaFog(value.rgb * _Emission, input.view), LiberaSurfaceAlpha(value.a) * LiberaWater(input.position, input.view));
 }
 // #343: the opaque scene's depth and normals, before it is shaded; only an opaque or masked material is there.
 half4 depth(Pixel input) : SV_Target { LiberaStripCut(input); if (_LiberaSurface >= 0.0) frag(input); return input.position.z; }

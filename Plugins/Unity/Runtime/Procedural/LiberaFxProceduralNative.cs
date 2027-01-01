@@ -41,7 +41,7 @@ namespace LiberaFx.Unity
         internal int resolution;
         internal LiberaFxProceduralBlend blend;
         internal float cutoff;
-        internal bool doubleSided;
+        internal bool doubleSided, receivesFog;
         /// <summary>Drawn with the opaque scene, writing depth (#343).</summary>
         internal bool Solid => blend >= LiberaFxProceduralBlend.Opaque;
         /// <summary>Surface.lsl's surface (procedural_adapter::surfaceValue).</summary>
@@ -161,7 +161,8 @@ namespace LiberaFx.Unity
                             : info.kind == LiberaProceduralNative.KindVertexAnimation ? "VertexAnimation"
                             : info.kind == LiberaProceduralNative.KindEngineTexture ? "EngineTexture" : "ProceduralMaterial",
                         path = info.kind == LiberaProceduralNative.KindEngineTexture ? Marshal.PtrToStringUTF8((IntPtr)info.path) : null,
-                        resolution = (int)info.resolution, blend = (LiberaFxProceduralBlend)info.blend, cutoff = info.cutoff, doubleSided = info.doubleSided != 0,
+                        resolution = (int)info.resolution, blend = (LiberaFxProceduralBlend)info.blend, cutoff = info.cutoff,
+                        doubleSided = (info.flags & LiberaNative.LIBERA_PROCEDURAL_DOUBLE_SIDED) != 0, receivesFog = (info.flags & LiberaNative.LIBERA_PROCEDURAL_IGNORES_FOG) == 0,
                         emission = info.emission, retainedBytes = info.retainedBytes
                     };
                     if (info.textureCount > 0)

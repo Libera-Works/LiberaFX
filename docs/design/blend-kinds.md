@@ -32,7 +32,7 @@ A fifth entry under **Blend**: **Multiply**, "the picture times the colour".
 | Multiply, state [read] | `BLEND_Modulate`: `D · C`, alpha of the target kept, desktop and mobile | `DstColor, Zero`; URP's own Multiply does this and keeps alpha | `blend_mul`: `D · C`; alpha is multiplied too, so we write alpha 1 |
 | Opacity | the state ignores it: `lerp(1, C, o)` in the master | the same lerp in our shader; URP has it as `AlphaModulate` | the same lerp in our shader |
 | Pre-exposure | not applied to Modulate [read] | our shader must leave its exposure out (HDRP) | Mobile halves what is written [read]: write 2 · factor, so the factor ends at 1 |
-| Fog | fades it towards white, by the square of the fog's transmittance [read] | our shaders have no fog today | adds the fog's colour to the output [read]: wrong for a filter, so `fog_disabled` |
+| Fog | fades it towards white, by the square of the fog's transmittance [read] | our shaders have the scene's fog ([opaque-masked.md](opaque-masked.md#fog)): none for a filter | adds the fog's colour to the output [read]: wrong for a filter, so `fog_disabled` |
 | 8 bit, without HDR | right up to 1 | right up to 1 | Compatibility multiplies sRGB values: nearly the same picture, as (a·b)^g = a^g · b^g; tone mapping is applied to the factor as well **[test]** |
 | Subtract, state | **no such blend mode.** Detour: Additive with negative light, by the material's *Allow Negative Emissive Color* [read] | `RevSub, SrcAlpha, One` | `blend_sub`: `D − C · o` [read] |
 

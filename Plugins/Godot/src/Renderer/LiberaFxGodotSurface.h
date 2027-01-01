@@ -11,7 +11,7 @@
 namespace liberafx::godot_adapter::surface {
 using procedural_adapter::Blend;
 
-inline constexpr std::size_t kLbBlends = 6; // shaders are cached per blend
+inline constexpr std::size_t kLbBlends = 9; // shaders are cached per blend
 
 // #125: how an additive material is drawn on the layer of a view besides Game, which a View Place may show in a transparent
 // picture: the same light, with alpha 0 (blend_premul_alpha). blend_add would add its alpha to the picture, and the picture
@@ -21,26 +21,36 @@ inline constexpr auto kLbLight = static_cast<Blend>(4);
 // #489: on the layer of a render target slot that adds, every material without depth adds its red, green, blue and alpha as they are,
 // as the pass for sprites does, and as Unity and Unreal do for all renderers.
 inline constexpr auto kLbSlot = static_cast<Blend>(5);
+
+// #647: a material that does not receive the scene's fog. Additive light has its fog from LIBERA_SURFACE in any case: Godot's own
+// would add the fog's colour to it.
+inline constexpr auto kLbAlphaWithoutFog = static_cast<Blend>(6), kLbOpaqueWithoutFog = static_cast<Blend>(7), kLbMaskedWithoutFog = static_cast<Blend>(8);
+inline auto withoutFog(Blend blend) -> Blend
+{
+    return blend == Blend::Alpha ? kLbAlphaWithoutFog : blend == Blend::Opaque ? kLbOpaqueWithoutFog : blend == Blend::Masked ? kLbMaskedWithoutFog : blend;
+}
+inline auto opaque(Blend blend) -> bool { return blend == Blend::Opaque || blend == kLbOpaqueWithoutFog; }
+inline auto masked(Blend blend) -> bool { return blend == Blend::Masked || blend == kLbMaskedWithoutFog; }
 inline auto inView(Blend blend, std::uint32_t viewLayer, bool slotAdds) -> Blend
 {
-    if (slotAdds && !writesDepth(blend)) return kLbSlot;
+    if (slotAdds && !opaque(blend) && !masked(blend)) return kLbSlot;
     return blend == Blend::Additive && viewLayer != 0 ? kLbLight : blend;
 }
 
 // The render modes of the blend, each with the comma that joins it to the modes before.
 inline auto renderModes(Blend blend) -> godot::String
 {
-    return blend == kLbLight ? ", depth_draw_never, blend_premul_alpha" // first: writesDepth does not know these two
-        : blend == kLbSlot ? ", depth_draw_never, blend_add"
-        : writesDepth(blend) ? ", depth_draw_opaque, blend_mix"
-        : blend == Blend::Additive ? ", depth_draw_never, blend_add" : ", depth_draw_never, blend_mix";
+    return blend == kLbLight ? ", depth_draw_never, blend_premul_alpha\n#if CURRENT_RENDERER != RENDERER_COMPATIBILITY\n, fog_disabled\n#endif\n" // there FOG is its output
+        : blend == kLbSlot || blend == Blend::Additive ? ", depth_draw_never, blend_add, fog_disabled"
+        : godot::String(opaque(blend) || masked(blend) ? ", depth_draw_opaque, blend_mix" : ", depth_draw_never, blend_mix") +
+            (blend >= kLbAlphaWithoutFog ? ", fog_disabled" : "");
 }
 
-// LIBERA_LIGHT(light, opacity): linear light without coverage. As blend_add does it: the opacity comes last (after fog), and what
+// LIBERA_LIGHT(light, opacity): linear light without coverage, in the scene's fog already. As blend_add does it: the opacity comes last, and what
 // the renderer cannot store is cut off before it. Mobile stores up to 2 (its 10 bit target holds half the light). In
-// Compatibility the blending adds sRGB values, and FOG is the only output that takes linear light, so it replaces the scene's fog; in Godot 4.8, does not compile PREMUL_ALPHA_FACTOR; its light gets no fog, which would be added
-// in full (a place has no fog).
+// Compatibility the blending adds sRGB values, and FOG is the only output that takes linear light, so it takes the place of Godot's fog; Godot 4.8 does not compile PREMUL_ALPHA_FACTOR there.
 inline constexpr auto kLbLightDefines = R"(#define LIBERA_LIGHT_SHADER
+#define LIBERA_ADDITIVE
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 vec4 LiberaLight(vec3 light, float opacity) {
     vec3 stored = max(opacity * min(LiberaOutput(light), vec3(1.0)), vec3(0.0));
@@ -67,9 +77,9 @@ inline constexpr auto kLbSlotDefines = R"(#define LIBERA_LIGHT_SHADER
 // Before a shader's text: the colour functions, and what LIBERA_SURFACE and LiberaSceneView do (godot-material-before.gdshader).
 inline auto defines(Blend blend) -> godot::String
 {
-    return godot::String::utf8(color_include::include) + (blend == Blend::Masked ? "#define LIBERA_MASKED\n" : blend == Blend::Opaque ? "#define LIBERA_OPAQUE\n"
-        : blend == kLbLight ? kLbLightDefines : blend == kLbSlot ? kLbSlotDefines : "") +
-        // #470: LIBERA_WATER, what the water in front of the pixel leaves of it. writesDepth does not know kLbLight and kLbSlot.
-        (blend == Blend::Opaque || blend == Blend::Masked ? "" : water_fade::kLbInclude);
+    return godot::String::utf8(color_include::include) + (masked(blend) ? "#define LIBERA_MASKED\n" : opaque(blend) ? "#define LIBERA_OPAQUE\n"
+        : blend == Blend::Additive ? "#define LIBERA_ADDITIVE\n" : blend == kLbLight ? kLbLightDefines : blend == kLbSlot ? kLbSlotDefines : "") +
+        // #470: LIBERA_WATER, what the water in front of the pixel leaves of it.
+        (opaque(blend) || masked(blend) ? "" : water_fade::kLbInclude);
 }
 } // namespace liberafx::godot_adapter::surface

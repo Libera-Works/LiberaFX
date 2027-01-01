@@ -48,23 +48,24 @@ UTexture2D* ClearTexture()
     return OnePixel(clear, FColor(0, 0, 0, 0));
 }
 // The kinds in the order of their masters' names.
-static UMaterialInterface* master(liberafx::procedural_adapter::Blend blend, bool doubleSided, FString& error, int32 kind)
+static UMaterialInterface* master(liberafx::procedural_adapter::Blend blend, bool doubleSided, FString& error, int32 kind, bool fog)
 {
     static const TCHAR* const kinds[] = {TEXT("Mesh"), TEXT("Ribbon"), TEXT("Sprite"), TEXT("Moving")};
     static const TCHAR* const blends[] = {TEXT("Alpha"), TEXT("Additive"), TEXT("Opaque"), TEXT("Masked")};
-    static TStrongObjectPtr<UMaterialInterface> kept[UE_ARRAY_COUNT(kinds)][UE_ARRAY_COUNT(blends)][2];
-    auto& slot = kept[kind][static_cast<int32>(blend)][doubleSided ? 0 : 1];
-    return slot.IsValid() ? slot.Get() : LiberaShippedMaster(slot, FString::Printf(TEXT("M_Procedural_%s_%s_%s"), kinds[kind],
-        blends[static_cast<int32>(blend)], doubleSided ? TEXT("Double") : TEXT("Single")), error);
+    static TStrongObjectPtr<UMaterialInterface> kept[UE_ARRAY_COUNT(kinds)][UE_ARRAY_COUNT(blends)][2][2];
+    fog |= liberafx::procedural_adapter::writesDepth(blend);
+    auto& slot = kept[kind][static_cast<int32>(blend)][doubleSided ? 0 : 1][fog ? 0 : 1];
+    return slot.IsValid() ? slot.Get() : LiberaShippedMaster(slot, FString::Printf(TEXT("M_Procedural_%s_%s_%s%s"), kinds[kind],
+        blends[static_cast<int32>(blend)], doubleSided ? TEXT("Double") : TEXT("Single"), fog ? TEXT("") : TEXT("_NoFog")), error);
 }
 
-UMaterialInterface* Resolve(liberafx::procedural_adapter::Blend blend, bool doubleSided, FString& error, bool ribbon)
+UMaterialInterface* Resolve(liberafx::procedural_adapter::Blend blend, bool doubleSided, FString& error, bool ribbon, bool fog)
 {
-    return master(blend, doubleSided, error, ribbon ? 1 : 0);
+    return master(blend, doubleSided, error, ribbon ? 1 : 0, fog);
 }
 
-UMaterialInterface* ResolveSprite(liberafx::procedural_adapter::Blend blend, FString& error, bool doubleSided, bool moving)
+UMaterialInterface* ResolveSprite(liberafx::procedural_adapter::Blend blend, FString& error, bool doubleSided, bool moving, bool fog)
 {
-    return master(blend, doubleSided, error, moving ? 3 : 2);
+    return master(blend, doubleSided, error, moving ? 3 : 2, fog);
 }
 }

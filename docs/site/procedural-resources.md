@@ -421,6 +421,10 @@ What a fade does with them:
 Under a [render target](render-targets.md) slot, an Opaque material writes alpha 1 and a Masked one leaves the pixels below the
 Cutoff as they are; the slot's own blend applies to the rest.
 
+**Receive Fog** is on by default: the fog of the scene lies over the effect as over everything else. Alpha, Opaque and Masked go
+towards the colour of the fog; light that is added only gets weaker, because the fog behind it is there already. Turn it off for
+something that has to stay clear at any distance, such as a marker or a beam. The fog itself belongs to the scene: an effect cannot make or change it.
+
 None of them casts shadows. What differs between the engines is in [Engine differences](engine-differences.md#opaque-masked).
 
 ### Opacity above 1 and below 0 {#opacity-range}

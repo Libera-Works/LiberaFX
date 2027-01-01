@@ -24,6 +24,7 @@ namespace LiberaFx.Tests;
 //   surface-{few}-bright.lfxp           Alpha with green 1.6 at opacity 0.5
 //   surface-{plain}-plain.lfxp          no material; the Render Graph's Color is green 0.5 with alpha 1.5, or -0.5 (-plainunder)
 //   surface-{plain}-plainbright.lfxp    the same with the Color (4, 2, 1) and alpha 0.1, #223: light above 1 is not cut
+//   surface-{renderer}-{alpha,additive,opaque}-nofog.lfxp   #647: with Receive Fog off
 //   surface-{cpu,gpu}-metaball-tint.lfxp the Alpha material is green 1, the Render Graph's Color green 0.5 with alpha 0.5: as -alpha
 //   surface-{cpu,gpu}-metaball-tintover.lfxp   #567: green 0.25 times a Color of 2 with alpha 1.5: as -over; -tintunder: alpha -0.5, as -under
 //   sides-{renderer}-{one,two}.lfxp    -alpha with Double sided off and on: a closed shape is one layer or two
@@ -79,6 +80,10 @@ internal static partial class MaterialParameterFixtures
 
     private static void WriteSides(string directory)
     {
+        foreach (var renderer in new[] { "cpu-sprite", "cpu-model", "cpu-metaball", "gpu-sprite", "gpu-model", "gpu-metaball", "direct-ribbon" })
+            foreach (var blend in new[] { "alpha", "additive", "opaque" })
+                File.WriteAllBytes(Path.Combine(directory, $"surface-{renderer}-{blend}-nofog.lfxp"),
+                    SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(Surface(renderer, blend, receivesFog: false))));
         foreach (var renderer in Surfaces)
             foreach (var two in new[] { false, true })
                 File.WriteAllBytes(Path.Combine(directory, $"sides-{renderer}-{(two ? "two" : "one")}.lfxp"),
@@ -87,7 +92,7 @@ internal static partial class MaterialParameterFixtures
 
     /// <summary>One effect whose card has an Engine Material, or with a blend a Procedural Material that blends so.</summary>
     /// <param name="light">What the Procedural Material shows, with its opacity; null: green 0.5 at opacity 0.5.</param>
-    internal static GraphSnapshot Surface(string renderer, string blend, float[]? light = null, bool? doubleSided = null)
+    internal static GraphSnapshot Surface(string renderer, string blend, float[]? light = null, bool? doubleSided = null, bool receivesFog = true)
     {
         var model = renderer.EndsWith("model", StringComparison.Ordinal);
         var metaball = renderer.EndsWith("metaball", StringComparison.Ordinal);
@@ -102,7 +107,7 @@ internal static partial class MaterialParameterFixtures
                 _ => new[] { 0, 0.5f, 0, 0.5f }
             }).CopyTo(color.Values, 0);
             var named = blend switch { "over" or "under" or "bright" => "alpha", "overadd" or "underadd" => "additive", _ => blend };
-            var recipe = new ProceduralRecipe { Operations = [color], OutputRegister = 1, Blend = named, DoubleSided = doubleSided ?? (!model && !metaball) };
+            var recipe = new ProceduralRecipe { Operations = [color], OutputRegister = 1, Blend = named, DoubleSided = doubleSided ?? (!model && !metaball), ReceivesFog = receivesFog };
             if (blend == "cut")
             {
                 color.Values[3] = 1;

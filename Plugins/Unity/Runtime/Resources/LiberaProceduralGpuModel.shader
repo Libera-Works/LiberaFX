@@ -17,6 +17,7 @@ Shader "Libera/Procedural GPU Model"
         [Enum(UnityEngine.Rendering.BlendMode)] _DstBlend ("Destination blend", Float) = 10
         [HideInInspector] _ZWrite ("Depth write", Float) = 0
         [HideInInspector] _LiberaSurface ("Opaque or masked", Float) = -2
+        [HideInInspector] _LiberaFog ("Receives fog", Float) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 0
     }
     SubShader
@@ -73,7 +74,7 @@ Shader "Libera/Procedural GPU Model"
                 particle.normal=input.normal; particle.toward=LiberaViewToward(input.view);
                 LIBERA_SURFACE_AXES(particle, input.view)
                 float4 value=(_UsePixelProgram!=0?EvaluatePixel(input.uv,particle):SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv))*input.color;
-                return half4(value.rgb * _Emission, LiberaSurfaceAlpha(value.a) * LiberaWater(input.position, input.view));
+                return half4(LiberaFog(value.rgb * _Emission, input.view), LiberaSurfaceAlpha(value.a) * LiberaWater(input.position, input.view));
             }
             // #343: the opaque scene's depth and normals, before it is shaded; only an opaque or masked material is there.
             half4 depth(Pixel input) : SV_Target { if (_LiberaSurface >= 0.0) frag(input); return input.position.z; }
@@ -86,6 +87,7 @@ Shader "Libera/Procedural GPU Model"
             #pragma target 4.5
             #pragma vertex vert
             #pragma fragment frag
+            #pragma multi_compile_fog
             #pragma multi_compile_instancing
             #pragma instancing_options procedural:LiberaGpuModelSetup
             #pragma multi_compile_local_vertex _ LIBERA_MOVING
@@ -129,6 +131,7 @@ Shader "Libera/Procedural GPU Model"
             #pragma target 4.5
             #pragma vertex vert
             #pragma fragment frag
+            #pragma multi_compile_fog
             #pragma multi_compile_instancing
             #pragma instancing_options procedural:LiberaGpuModelSetup
             #pragma multi_compile_local_vertex _ LIBERA_MOVING
@@ -178,7 +181,7 @@ Shader "Libera/Procedural GPU Model"
                 particle.normal=input.normal; particle.toward=LiberaViewToward(input.view);
                 LIBERA_SURFACE_AXES(particle, input.view)
                 float4 value=(_UsePixelProgram!=0?EvaluatePixel(input.uv,particle):tex2D(_MainTex,input.uv))*input.color;
-                return float4(value.rgb*_Emission,LiberaSurfaceAlpha(value.a) * LiberaWater(input.position, input.view));
+                return float4(LiberaFog(value.rgb * _Emission, input.view), LiberaSurfaceAlpha(value.a) * LiberaWater(input.position, input.view));
             }
             ENDCG
         }

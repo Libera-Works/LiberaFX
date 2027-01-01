@@ -118,6 +118,7 @@ float4 LiberaSpriteFragment(LiberaSpriteVaryings i) : SV_Target
     // Unreal and Godot; it sees the quad uv with V = 0 at the top, as there (Unity's quad has V = 0 at the bottom).
     float4 pixel = LiberaSpritePixel(i, float2(i.uv.x, 1.0 - i.uv.y)) * i.color;
     pixel.a = LiberaSurfaceAlpha(pixel.a) * LiberaWater(i.position, i.viewPosition);
+    pixel.rgb = LiberaFog(pixel.rgb, i.viewPosition);
     return pixel;
 }
 #if defined(UNIVERSAL_PIPELINE_CORE_INCLUDED)
