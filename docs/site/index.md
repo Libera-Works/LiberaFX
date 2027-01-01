@@ -324,15 +324,6 @@ Many different flames from one baked picture, and one sprite that becomes a bolt
 {: .doc-card-desc}
 
 </div>
-<div class="doc-card" markdown="1">
-
-[Your own nodes](node-packs.md)
-{: .doc-card-title}
-
-For technical artists: add nodes that LIBERA FX does not have, and share them with the project.
-{: .doc-card-desc}
-
-</div>
 </div>
 
 ## Reference & Look Up
@@ -453,10 +444,10 @@ For engine programmers: put Core into an in-house engine — build, frame loop, 
 </div>
 <div class="doc-card" markdown="1">
 
-[LIBERA FX Vela (.lsl)](shader-language.md)
+[Your own nodes](node-packs.md)
 {: .doc-card-title}
 
-The language of the runtime shaders: syntax of .lsl files, .shader.json schema, LIBERA_* macros, validation rules, and backends.
+For technical artists and programmers: add nodes that LIBERA FX does not have, with a formula or code, and share them with the project.
 {: .doc-card-desc}
 
 </div>

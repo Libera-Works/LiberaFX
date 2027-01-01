@@ -324,15 +324,6 @@ Signal・タイムラインのキー・フェーズで、処理の開始・順�
 {: .doc-card-desc}
 
 </div>
-<div class="doc-card" markdown="1">
-
-[自分のノードを作る](node-packs.md)
-{: .doc-card-title}
-
-テクニカルアーティスト向け。LIBERA FX にないノードを足して、プロジェクトのみんなで使います。
-{: .doc-card-desc}
-
-</div>
 </div>
 
 ## 操作・ノードを調べる
@@ -453,10 +444,10 @@ SDK 導入・Live Preview 接続・パッケージ書き出しまでの全体フ
 </div>
 <div class="doc-card" markdown="1">
 
-[LIBERA FX Vela (.lsl)](shader-language.md)
+[自分のノードを作る](node-packs.md)
 {: .doc-card-title}
 
-ランタイムのシェーダーを書く言語。.lsl の書き方、.shader.json スキーマ、LIBERA_* マクロ、検証規則、バックエンド。
+テクニカルアーティストとプログラマー向け。数式やコードで、LIBERA FX にないノードを足して、プロジェクトのみんなで使います。
 {: .doc-card-desc}
 
 </div>
