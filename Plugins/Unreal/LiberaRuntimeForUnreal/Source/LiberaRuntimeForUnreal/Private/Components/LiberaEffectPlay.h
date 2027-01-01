@@ -211,6 +211,7 @@ public:
     // Idle, Finished or Failed. It does not wait for the advance in flight (#370).
     bool IsOver() const;
     int64 GetEffectId() const; // #352; 0: nothing plays
+    bool IsHidden() const; // the effect itself, its actor or the actor's root (#647)
     void PublishOwnerState() const; // for the State Signal, before each comparison
     bool IsPaused() const { return bPaused; }
     uint32 GetPlayNumber() const;

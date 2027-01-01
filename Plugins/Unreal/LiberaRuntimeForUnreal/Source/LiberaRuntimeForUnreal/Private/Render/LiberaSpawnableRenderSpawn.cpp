@@ -75,10 +75,9 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
         instance->Lod = LiberaLodViews::Register(&Owner.Effect(), lod->UnitsPerMetre, *lod->Levels);
         if (instance->Lod) instance->Lod->Anchor = instance->Anchor;
     }
-    auto* root = actor->GetRootComponent();
     // The presentation root is the host world origin: an unconnected Draw Matrix is identity, and the
     // owner actor's transform is never applied implicitly (wire Owner Matrix to follow the actor).
-    const auto visible = !actor->IsHidden() && !BudgetHidden() && (!root || root->IsVisible());
+    const auto visible = Shown();
     const auto ownerMatrix = FMatrix44f(Owner.EffectToHostMatrix().GetTransposed());
     instance->Procedural = MakeUnique<FLiberaProceduralScope>();
     auto proceduralError = FString{};

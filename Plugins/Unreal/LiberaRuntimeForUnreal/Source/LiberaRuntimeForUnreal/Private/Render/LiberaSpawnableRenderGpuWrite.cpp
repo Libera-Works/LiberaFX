@@ -135,9 +135,7 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
             inverseView = FMatrix(axes.GetUnitAxis(EAxis::Y), axes.GetUnitAxis(EAxis::Z), axes.GetUnitAxis(EAxis::X), origin);
         }
     };
-    const auto* actor = Owner.GetOwner();
-    const auto* root = actor ? actor->GetRootComponent() : nullptr;
-    const auto visible = actor && !actor->IsHidden() && !BudgetHidden() && (!root || root->IsVisible());
+    const auto visible = Owner.GetOwner() && Shown();
     for (const auto& instance : Instances)
     {
         PlaceStripBoxes(*instance); // #413
@@ -202,6 +200,16 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
             const auto surface = model.bMetaball || model.bRibbonSurface;
             if (surface && instance->GpuMetaballs.IsValidIndex(index) && instance->GpuMetaballs[index])
                 instance->GpuMetaballs[index]->RefreshBounds();
+            // #647: hidden as the CPU draws are, each copy too.
+            if (primitive) primitive->SetVisible(visible);
+            if (surface && instance->GpuMetaballs.IsValidIndex(index) && instance->GpuMetaballs[index])
+                instance->GpuMetaballs[index]->SetVisible(visible);
+            if (const auto* copies = instance->GpuFadeVariants.Find(index))
+                for (const auto& copy : *copies)
+                {
+                    if (copy.Model) copy.Model->SetVisible(visible);
+                    if (copy.SurfacePrimitive) copy.SurfacePrimitive->SetVisible(visible);
+                }
             // #135: skip the Render Graph and instance writes of a card the engine has not drawn for 2 frames (the
             // simulation ran in Tick). Without Fixed bounds the primitive covers the world and is never culled.
             {

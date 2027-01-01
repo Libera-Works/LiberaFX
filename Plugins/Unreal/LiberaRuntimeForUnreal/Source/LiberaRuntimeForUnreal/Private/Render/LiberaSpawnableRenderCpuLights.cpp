@@ -24,9 +24,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuLight(FInstance& instance, con
     if (!host || !batch.Light.Card) return Fail(TEXT("A CPU light batch lost its effect."));
     auto input = liberafx::draw::LightCardInput{};
     if (!FLiberaLightCard::Input(Owner, input)) return true;
-    const auto* actor = Owner.GetOwner();
-    const auto* root = actor ? actor->GetRootComponent() : nullptr;
-    if (!actor || (root && !root->IsVisible()) || actor->IsHidden() || BudgetHidden())
+    if (!Owner.GetOwner() || !Shown())
     {
         batch.Light.Hide();
         return true;

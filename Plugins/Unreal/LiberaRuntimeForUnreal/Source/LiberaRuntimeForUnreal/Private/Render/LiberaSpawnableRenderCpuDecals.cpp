@@ -107,7 +107,6 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuDecal(FInstance& instance, con
     LiberaCpuParticleRendering::FBatch& batch, int32 count)
 {
     auto* actor = Owner.GetOwner();
-    auto* root = actor ? actor->GetRootComponent() : nullptr;
     if (!actor || !batch.ModelEvaluator || !batch.Decals) return Fail(TEXT("A CPU decal batch lost its actor or evaluator."));
     // Simulation space -> host world: the authored Draw Matrix (identity when unconnected), as for models.
     auto drawWorld = Owner.EffectToWorldMatrix();
@@ -148,8 +147,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuDecal(FInstance& instance, con
             customStride ? custom.GetData() : nullptr, static_cast<std::size_t>(customStride), outputs.GetData()) != liberafx::Result::Ok)
         return Fail(TEXT("CPU decal Render Graph evaluation failed."));
     // #146/#185: engine decals cannot be hidden per view; they draw while some view draws their LOD entry.
-    const auto visible = (!root || root->IsVisible()) && !actor->IsHidden() && !BudgetHidden() &&
-        LiberaLodViews::DrawnAnywhere(instance.Lod, system.Placement.LodEntry);
+    const auto visible = Shown() && LiberaLodViews::DrawnAnywhere(instance.Lod, system.Placement.LodEntry);
     const auto* slots = system.DecalSlots;
     auto* material = batch.Material.Get();
     auto shown = 0;

@@ -229,7 +229,6 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
     LiberaCpuParticleRendering::FBatch& batch, int32 count)
 {
     auto* actor = Owner.GetOwner();
-    auto* root = actor ? actor->GetRootComponent() : nullptr;
     if (!actor || !batch.ModelEvaluator) return Fail(TEXT("A CPU model batch lost its actor or evaluator."));
     if (!system.ModelDraw.NotDrawn.IsEmpty())
     {
@@ -287,7 +286,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
         evaluator.setView(view.data(), projection.data()) != liberafx::Result::Ok)
         return Fail(TEXT("Invalid CPU model Render View."));
     if (SetLiberaRenderGraphQuality(evaluator, Owner, instance.Container, instance.Id) != liberafx::Result::Ok) return Fail(TEXT("Could not set the CPU model quality tier."));
-    const auto visible = (!root || root->IsVisible()) && !actor->IsHidden() && !BudgetHidden();
+    const auto visible = Shown();
     const auto* slots = system.ModelSlots;
     if (CpuModelOnGpu(system))
     {

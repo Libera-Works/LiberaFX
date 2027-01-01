@@ -204,7 +204,6 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
     LiberaCpuParticleRendering::FBatch& batch, int32 count)
 {
     auto* actor = Owner.GetOwner();
-    auto* root = actor ? actor->GetRootComponent() : nullptr;
     if (!actor || !batch.Material.IsValid() || !batch.ModelEvaluator)
         return Fail(TEXT("An owned CPU Sprite batch lost its actor, material or evaluator."));
     if (instance.Procedural && !system.ProceduralMaterial.IsEmpty())
@@ -245,7 +244,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
             return Fail(TEXT("Invalid CPU Sprite Render View."));
     }
     if (SetLiberaRenderGraphQuality(evaluator, Owner, instance.Container, instance.Id) != liberafx::Result::Ok) return Fail(TEXT("Could not set the CPU Sprite quality tier."));
-    const auto visible = (!root || root->IsVisible()) && !actor->IsHidden() && !BudgetHidden();
+    const auto visible = Shown();
     // #151 fix 2b, #285 stage 1: on the GPU sprite chain wherever there is compute, under a Render Texture target too.
     // A sorted Procedural Material sprite under a target stays on the CPU path: the slot pass reads its particle values
     // by instance (particle order), which sorted GPU instances are not in.

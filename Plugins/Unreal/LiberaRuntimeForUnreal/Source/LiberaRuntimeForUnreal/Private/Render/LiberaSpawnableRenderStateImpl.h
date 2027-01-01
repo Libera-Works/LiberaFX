@@ -861,6 +861,7 @@ struct FLiberaSpawnableRenderState::FImpl
     // #233 (quality-lod.md §8.3): the shared world's budget hides this effect: it simulates and draws nothing, like a
     // hidden actor.
     bool BudgetHidden() const;
+    bool Shown() const { return !BudgetHidden() && !Owner.IsHidden(); }
     void FillVisibility(const FInstance& instance, const FGuid& renderer, uint32 kind, FLiberaNativePrimitiveSortInfo& info) const;
     bool StageUpdate(double time);
     bool MakeGpuFrame(liberafx::SpawnableHost& host); // after every source has its place

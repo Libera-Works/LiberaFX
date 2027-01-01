@@ -17,13 +17,16 @@ ULiberaEffectComponent* ULiberaGlobals::FindEffect(int64 EffectId) const
     return player ? FLiberaStage::Component(player->user()) : nullptr;
 }
 
-// Is the actor or its root hidden?
-void FLiberaEffectPlay::PublishOwnerState() const
+bool FLiberaEffectPlay::IsHidden() const
 {
-    if (!Player || !Player->host() || DebugJobPending()) return;
     const auto* actor = GetOwner();
     const auto* root = actor ? actor->GetRootComponent() : nullptr;
-    Player->host()->setOwnerHidden(actor && (actor->IsHidden() || (root && !root->IsVisible())));
+    return !Effect().IsVisible() || (actor && actor->IsHidden()) || (root && !root->IsVisible());
+}
+
+void FLiberaEffectPlay::PublishOwnerState() const
+{
+    if (Player && Player->host() && !DebugJobPending()) Player->host()->setOwnerHidden(IsHidden());
 }
 
 int64 FLiberaEffectPlay::GetEffectId() const { return Player && Player->valueHost() ? static_cast<int64>(Player->effectId()) : 0; }

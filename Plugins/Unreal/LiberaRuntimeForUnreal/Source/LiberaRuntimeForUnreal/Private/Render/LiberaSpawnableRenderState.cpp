@@ -146,10 +146,9 @@ void FLiberaSpawnableRenderState::UpdateOwnerPresentation()
         Impl->Fail(TEXT("GPU presentation lost its actor owner."));
         return;
     }
-    auto* root = actor->GetRootComponent();
     // Presentation never follows the owner actor implicitly (unconnected Draw Matrix = identity): the
     // root is the host world origin, so only visibility is refreshed here once the scope exists.
-    const auto visible = !actor->IsHidden() && !Impl->BudgetHidden() && (!root || root->IsVisible());
+    const auto visible = Impl->Shown();
     for (auto& instance : Impl->Instances)
     {
         if (!Impl->ValidateGpuScope(*instance))

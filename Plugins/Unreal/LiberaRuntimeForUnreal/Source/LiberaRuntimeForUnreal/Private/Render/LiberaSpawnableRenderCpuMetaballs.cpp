@@ -192,8 +192,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuMetaball(FInstance& instance, 
             instance.Procedural->BindMaterial(system.ProceduralMaterial, material);
     }
 
-    const auto* root = actor->GetRootComponent();
-    const auto shown = !actor->IsHidden() && !BudgetHidden() && (!root || root->IsVisible());
+    const auto shown = Shown();
     // #144 stage 5: vertices are relative to the instance origin O; the primitive sits at O (double).
     const auto origin = FTransform(Owner.EffectOriginHost());
     const FMatrix effectToHost = Owner.EffectToHostMatrix();
