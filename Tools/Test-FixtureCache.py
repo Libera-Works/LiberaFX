@@ -41,6 +41,13 @@ MAKE = ("import pathlib, sys; out = pathlib.Path(sys.argv[1]); out.mkdir(exist_o
         f"(out / 'all.txt').write_text('|'.join(pathlib.Path(name).read_text() for name in {READ!r})); (out / 'second.txt').write_text('2')")
 
 
+def reads() -> list[str]:
+    """What the checks read, as globs of Tools/test-impact.json: a new line of any of this C# can name a folder that no fixture is made from
+    (fixture_cache._check_reviewed). On 2027-01-01 one in Tests/ShaderSdkTests.cs was red in the landing run only."""
+    return ['Tools/liberatools/fixture_cache.py', 'Tools/liberatools/suite_run.py', fixture_cache.PRODUCER,
+            *(f'{folder}/**/*.cs' for folder in ('Converter', 'Editor', 'SDK', 'Tests'))]
+
+
 def check(condition: object, what: str) -> None:
     if not condition:
         raise AssertionError(f'expected: {what}')

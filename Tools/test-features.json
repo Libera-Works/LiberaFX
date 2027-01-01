@@ -133,7 +133,9 @@
     { "test": "--project-text", "paths": ["Tests/PastAssets/**"],
       "why": "It opens every past project and wants it in the form of its time. On 2027-01-01 some had been written again in today's form, and only the effect language named the test." },
     { "test": "--particle-parity", "paths": ["Editor/Assets/Nodes/**", "Editor/Assets/Modules/**", "Tests/Fixtures/ParticleParity/**"],
-      "why": "It compares the definitions of the nodes, cards and modules of CPU and GPU particles with the lists in docs/design/cpu-gpu-parity.md. On 2027-01-01 a changed particle card left the lists old." }
+      "why": "It compares the definitions of the nodes, cards and modules of CPU and GPU particles with the lists in docs/design/cpu-gpu-parity.md. On 2027-01-01 a changed particle card left the lists old." },
+    { "test": "--past-assets", "paths": ["Converter/**"],
+      "why": "It compares what the converter makes of every past project and every sample with what is recorded, so any file of the converter can change it. On 2027-01-01 a repair in Converter/Cpu/OwnerDrawRows.cs changed three samples, and only the landing run saw it." }
   ],
   "atLanding": {
     "why": "They make the pictures of the manual and prove only that this still works, for minutes in every lane (#649). The landing run and the run before main play everything (--all), so a broken capture is seen before it lands. A change of a capture's own code still runs that capture.",

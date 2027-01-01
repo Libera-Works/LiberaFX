@@ -717,6 +717,9 @@
       "Tests/PastAssets/FluidInk": ["FluidInk.lfxproj"],
       "Tests/PastAssets/FluidWater": ["FluidWater.lfxproj"],
       "Tests/PastAssets/FluidWind": ["FluidWind.lfxproj"],
-      "Tools": ["Test-UntranslatedTexts.py"] } }
+      "Tools": ["Test-UntranslatedTexts.py"] } },
+    { "run": "2027-01-01 landing", "red": ["--past-assets"], "note": "found by the landing run only", "files": {
+      "Converter/Cpu": ["OwnerDrawRows.cs"],
+      "Tests": ["FixedStepFixtures.cs"] } }
   ]
 }

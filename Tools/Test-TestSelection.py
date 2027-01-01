@@ -641,7 +641,7 @@ def files_without_a_rule() -> None:
     named = [line for line in lines if line.endswith(test_selection.NO_RULE_NOTE)]
     check(not passed and named == [f'  {path} {test_selection.NO_RULE_NOTE}' for path in new], f'--check does not name the files without a rule: {named}')
     completion = selection('Editor/Services/Language/Completion.cs')
-    check(completion.selected == ['dotnet-smoke'], f'The completion of the editor selects {completion.selected}.')
+    check(completion.selected == ['dotnet-smoke', 'fixture-review'], f'The completion of the editor selects {completion.selected}.')
 
 
 # --- Runs of made-up suites ------------------------------------------------------------------------------------------

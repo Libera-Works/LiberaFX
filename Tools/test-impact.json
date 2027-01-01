@@ -129,6 +129,11 @@
         { "run": ["{python}", "Tools/Write-ShellPointFile.py", "--check"] }
       ]
     },
+    "fixture-review": {
+      "tier": "Docs",
+      "title": "Kept fixtures are never stale, and a C# file that names a folder no fixture is made from was looked at (REVIEWED in Tools/liberatools/fixture_cache.py)",
+      "steps": [{ "run": ["{python}", "Tools/Test-FixtureCache.py"] }]
+    },
     "docs-links": {
       "tier": "Docs",
       "title": "Local documentation links and images (README.md, docs/**/*.md); the feature graph page is up to date; every bundled sample has its text and picture on the page Samples (#368); native test registration stays per feature and a failed run cancels children waiting for engine locks; kept fixtures are never stale; the engine lock, also beside the old PowerShell module of older checkouts, the other shared Python tools and the suite runners (#315); the warmed Unity template logic (#238); committed Unreal assets are saved by the oldest supported Unreal (#248); the Unreal runner fails crashed or incomplete runs; the engine test capture folders and the engine image comparison (#279); LiberaFx.slnx lists every project that its projects refer to; no new place in a game reads JSON (#589); the GPU operator name conversion tool (#294) and the GPU operator tables: operators.json against Operations.json, generated files up to date (#318)",
@@ -141,7 +146,6 @@
         { "run": ["{python}", "Tools/Write-RendererTable.py", "--check"] },
         { "run": ["{python}", "Tools/Write-SampleGallery.py", "--check"] },
         { "run": ["{python}", "Tools/Test-TestSelection.py"] },
-        { "run": ["{python}", "Tools/Test-FixtureCache.py"] },
         { "run": ["{python}", "Tools/Test-EngineLock.py"] },
         { "run": ["{python}", "Tools/Test-EngineLockCancel.py"] },
         { "run": ["{python}", "Tools/Test-EngineLockSlots.py"] },

@@ -279,7 +279,7 @@ A stale fixture must be impossible, so the key works the other way round: everyt
 - Most packages hold ids that are new each time they are made, so kept ones are not byte for byte what a new run would write, but just as valid.
 - Nothing is kept when a writer failed or when an input changed during the run. A kept file whose hash is wrong makes the entry worthless.
 
-`Tools/Test-FixtureCache.py` (suite `docs-links`) changes a converter file, a Core file, a fixture source and others, one at a time, and checks that the
+`Tools/Test-FixtureCache.py` (suite `fixture-review`, selected also by every C# file it looks through) changes a converter file, a Core file, a fixture source and others, one at a time, and checks that the
 result is new each time. `--prove <folder>` makes the real fixtures with and without all the files that are left out and compares them; run it
 after changing one of the lists. `LIBERAFX_FIXTURE_CACHE=off` always makes the fixtures; the final run before `main` uses it.
 
