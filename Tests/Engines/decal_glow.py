@@ -1,7 +1,7 @@
 """A decal whose Engine Material has a light of its own glows twice as bright with a Color of 2 as with 1 (#647, docs/site/decal-renderer.md)."""
 from liberatools.engine_tests import Record, Scene, View, must
 
-WITHOUT = {'unity': 'no decal shader of Unity takes the colour of an effect by itself: a project gives its own one the property _LiberaDecalColor (docs/site/engine-differences.md)'}
+WITHOUT = {'unity.builtin': 'Unity draws decals in the Universal Render Pipeline only'}
 SCENES = {name: Scene(f'visual-check/decal-glow-{name}.lfxp', glowing=('/Game/LiberaTests/DecalGlow.DecalGlow',), view=View(4, ground=True)).step(30, rendered=True).picture('end')
           for name in ('cpu-1', 'cpu-2', 'gpu-1', 'gpu-2')}
 

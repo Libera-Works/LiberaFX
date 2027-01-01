@@ -3,7 +3,8 @@
 The engines fade a decal towards its Max angle each in its own way, so between the two angles nothing is asked."""
 from liberatools.engine_tests import Record, Scene, View, must
 
-WITHOUT = {'unity': 'the decal shader of URP has its Angle Fade off; a shader of the project with Angle Fade follows Max angle (docs/site/engine-differences.md)', 'unreal': 'a decal of Unreal has no Max angle (docs/site/engine-differences.md)'}
+WITHOUT = {'unity.builtin': 'Unity draws decals in the Universal Render Pipeline only',
+           'unreal': 'a decal of Unreal has no Max angle (docs/site/engine-differences.md)'}
 # A Direct Draw leans with its owner; the GPU particle has the lean in its own axes.
 SCENES = {f'{kind} {lean}': Scene('visual-check/decal-angle-cpu.lfxp' if kind == 'cpu' else f'visual-check/decal-angle-gpu-{lean}.lfxp',
                                   turn=lean if kind == 'cpu' else 0, about=(1, 0, 0), view=View(8, ground=True)).step(30, rendered=True).picture('end')

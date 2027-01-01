@@ -156,9 +156,6 @@ public static partial class FinishedGameBuild
         EditorUtility.SetDirty(renderer);
         AssetDatabase.SaveAssets();
         var pipeline = Pipeline(renderer, true);
-        // Decals without a material need this shader in the game (docs/site/decal-renderer.md).
-        if (!AssetDatabase.IsValidFolder("Assets/Resources")) AssetDatabase.CreateFolder("Assets", "Resources");
-        AssetDatabase.CreateAsset(new Material(Shader.Find("Shader Graphs/Decal")), "Assets/Resources/Decal.mat");
         return pipeline;
 #else
         throw new InvalidOperationException("The project has no URP.");

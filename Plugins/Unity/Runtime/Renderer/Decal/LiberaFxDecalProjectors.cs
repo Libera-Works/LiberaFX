@@ -11,8 +11,8 @@ namespace LiberaFx.Unity
     // over size (width, height, depth) around its pivot, so its forward is the box's -Y, its up the box's Z, size is
     // (X, Z, Y) and the pivot is 0. Color alpha is the projector's fade factor; Color RGB tints the decal through a
     // copy of its material that all decals of that colour share (#300, LiberaFxDecalColors; a white decal draws with the
-    // material itself): URP's default decal gets a 1 x 1 Base_Map of that colour, an Engine Material gets it in its
-    // _LiberaDecalColor property when it has one (engine-differences.md).
+    // material itself), in its _LiberaDecalColor property: the plain decal of LIBERA FX (Resources/LiberaDecal.shadergraph) has one,
+    // an Engine Material may (engine-differences.md).
     // Max angle is its angle fade. URP is reached by reflection: the package does not reference
     // it, and without URP (the built-in pipeline) decals draw nothing and log once.
     internal sealed class LiberaFxDecalProjectors : IDisposable
@@ -30,7 +30,7 @@ namespace LiberaFx.Unity
         private Material valued;
         private int valuedState;
         internal static int MaterialUpdates { get; private set; } // tests: how often a copy was written again
-        // Without an Engine Material: the shared material with URP's Shader Graphs/Decal shader.
+        // Without an Engine Material: the shared material with the plain decal's graph, whose Angle Fade is on.
         private Material defaultMaterial;
         private LiberaFxDecalColors colors; // null: the material takes no colour
         private readonly List<Component> projectors = new List<Component>();
@@ -46,7 +46,7 @@ namespace LiberaFx.Unity
         private int shown;
         private bool disposed;
 
-        // material: the card's Engine Material (owned and disposed by these projectors), or null for URP's default decal.
+        // material: the card's Engine Material (owned and disposed by these projectors), or null for the plain decal.
         internal LiberaFxDecalProjectors(Transform parent, string nodeId, LiberaFxMetaballMaterialInstance material, double maxAngle)
         {
             this.parent = parent;
@@ -55,12 +55,9 @@ namespace LiberaFx.Unity
             this.maxAngle = (float)maxAngle;
             if (material == null && ProjectorType != null)
             {
-                var shader = Shader.Find("Shader Graphs/Decal");
-                if (shader && shader.isSupported)
-                    defaultMaterial = LiberaFxSharedMaterials.Of(shader, "Libera FX Default Decal", null);
-                else
-                    Debug.LogWarning("LIBERA FX: " + nodeId + " has no decal material and URP's Shader Graphs/Decal " +
-                        "shader is not in the build, so it draws nothing; connect an Engine Material with a URP decal shader, or put a material with that shader in a Resources folder.");
+                var shader = Resources.Load<Shader>("LiberaDecal");
+                if (shader && shader.isSupported) defaultMaterial = LiberaFxSharedMaterials.Of(shader, "Libera FX Default Decal", null);
+                else Debug.LogWarning("LIBERA FX: " + nodeId + " has no decal material, and the plain decal needs URP as the pipeline of the project: it draws nothing.");
             }
             if (ProjectorType != null && material != null && material.HasValues)
             {
@@ -77,7 +74,7 @@ namespace LiberaFx.Unity
                 fadeProperty = ProjectorType.GetProperty("fadeFactor");
                 startAngleProperty = ProjectorType.GetProperty("startAngleFade");
                 endAngleProperty = ProjectorType.GetProperty("endAngleFade");
-                colors = LiberaFxDecalColors.Open(SourceMaterial, material == null);
+                colors = LiberaFxDecalColors.Open(SourceMaterial);
             }
             else if (!warned)
             {

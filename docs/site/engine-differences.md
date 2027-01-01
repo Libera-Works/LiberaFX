@@ -116,7 +116,7 @@ handled, so it is not grey for that renderer either.
 8. The picture takes 0 to 1 there.
 9. Needs Depth Texture in the URP asset.
 10. There is no Max angle: a decal shows on every surface in its box.
-11. The URP renderer needs the Decal feature. Max angle works only with a decal shader whose graph has Angle Fade on; the plain decal shows on every surface in its box. An Engine Material takes the decal's color only through a property named _LiberaDecalColor.
+11. The URP renderer needs the Decal feature. An Engine Material follows Max angle only when its graph has Angle Fade on, and takes the decal's color only through a property named _LiberaDecalColor.
 12. Unity's decals need URP.
 13. With a Max angle of 90 or more a decal shows on every surface in its box. An Engine Material gives its textures and its color, not its shader.
 14. Godot draws at most 8 decals on one mesh here: more need a floor of several meshes. With a Max angle of 90 or more a decal shows on every surface in its box. An Engine Material gives its textures and its color, not its shader.
@@ -374,15 +374,13 @@ table, look there.
   In Unity decals of one Color share one copy of the material, over all effects;
   each further colour is a material, and so a draw, of its own. At most 256
   colours of one material show at a time: a decal past them takes the nearest
-  colour in use, and the effect's statistics say so (`Unmerged`). The default decal takes
-  the colour as its Base_Map. An Engine Material receives it only through a
+  colour in use, and the effect's statistics say so (`Unmerged`). An Engine Material
+  receives the colour only through a
   Color property named `_LiberaDecalColor`; without that property it is not
   tinted. In Unreal Engine the default decal and an Engine Material get the
   colour through the material's Decal Color node. In Unity
-  Max angle works only with a decal shader whose graph has **Angle Fade** on: it
-  fades the decal out between 90 % of Max angle and Max angle. URP's own decal
-  shader, which a decal without a material takes, has it off and shows on every
-  surface in the box. Godot cannot
+  Max angle fades the decal out between 90 % of Max angle and Max angle. An
+  Engine Material follows it only when its graph has **Angle Fade** on. Godot cannot
   tell surfaces facing away from the box, so a Max angle of 90 or more
   projects on every surface in the box; Godot takes a StandardMaterial3D's
   albedo, normal and emission textures and its albedo color, not its shader.

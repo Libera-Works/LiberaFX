@@ -60,7 +60,7 @@ The decal covers every surface inside the box. Make the box only as deep as need
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| Max angle | 180 | Surfaces whose normal is further than this many degrees from the box's Y Axis get no decal. 180 projects on everything in the box; around 60 keeps a ground decal off walls. Must be more than 0 and at most 180. It works in Godot below 90, and in Unity with a decal shader whose graph has **Angle Fade** on; Unreal Engine has none ([Engine differences](engine-differences.md#notes)). |
+| Max angle | 180 | Surfaces whose normal is further than this many degrees from the box's Y Axis get no decal. 180 projects on everything in the box; around 60 keeps a ground decal off walls. Must be more than 0 and at most 180. It works in Godot below 90, and in Unity, where the graph of an Engine Material needs **Angle Fade** on; Unreal Engine has none ([Engine differences](engine-differences.md#notes)). |
 
 ## Material
 
@@ -68,7 +68,7 @@ The Material pin takes an **Engine Material** made for the engine's decals: a De
 
 A texture of the material can come from a [Fluid 2D](fluid.md), for example for a burning puddle on the ground. Not every engine can show it; see [Engine differences](engine-differences.md#renderers).
 
-Without a material, Unreal Engine and Godot fill the whole decal box with the Color (its alpha fades it), and Unity uses a material with URP's **Shader Graphs/Decal** shader (when the build includes it; otherwise it draws nothing and logs a warning; a material with that shader in a **Resources** folder brings it into the build).
+Without a material, the whole decal box is filled with the Color; its alpha fades it. In Unity this needs no setup for an exported game: the shader comes with the LIBERA FX package.
 
 A decal is equally strong at every height inside its box, with a material too: Godot's own fade towards the top and bottom of a Decal is off.
 

@@ -22,7 +22,7 @@
   "EngineFeature.distortion": "ディストーション",
   "EngineWhy.fluidNotSorted": "2D の面は物の後ろに隠れず、ほかの半透明の物との並べ替えもしません。",
   "EngineWhy.decalNoMaxAngle": "[[Decal.Parameter.MaxAngle]] がありません。デカールは箱の中のすべての面に映ります。",
-  "EngineWhy.decalUrp": "URP のレンダラーに Decal の機能が必要です。最大の角度が効くのは、グラフの Angle Fade がオンのデカールシェーダーだけです。マテリアルのないデカールは、箱の中のすべての面に貼ります。[[Editor.Node.EngineMaterial]] は、_LiberaDecalColor という名前のプロパティーがあるときだけデカールの色を受け取ります。",
+  "EngineWhy.decalUrp": "URP のレンダラーに Decal の機能が必要です。[[Editor.Node.EngineMaterial]] では、最大の角度が効くのはグラフの Angle Fade がオンのときだけです。また、_LiberaDecalColor という名前のプロパティーがあるときだけデカールの色を受け取ります。",
   "EngineWhy.decalNeedsUrp": "Unity のデカールには URP が必要です。",
   "EngineWhy.decalGodot": "[[Decal.Parameter.MaxAngle]] が 90 以上だと、箱の中のすべての面に映ります。[[Editor.Node.EngineMaterial]] から使うのはテクスチャと色だけで、シェーダーは使いません。",
   "EngineWhy.decalGodotEight": "Godot がここで 1 つのメッシュに描くデカールは、8 枚までです。もっと出すには、床をいくつかのメッシュに分けます。[[Decal.Parameter.MaxAngle]] が 90 以上だと、箱の中のすべての面に映ります。[[Editor.Node.EngineMaterial]] から使うのはテクスチャと色だけで、シェーダーは使いません。",

@@ -29,7 +29,7 @@ namespace LiberaFx.Unity.Editor
         [Serializable] class Scenes { public Scene[] scenes; }
         [Serializable] class Scene { public string name, wrong, only; public View view, beside; public string[] shared; public Effect[] effects; public Step[] steps; }
         [Serializable] class View { public float metres, fov; public float[] eye, at, up; public bool ground, white; public int size; public float[] sun; public string shows; }
-        [Serializable] class Effect { public string effect, interpolate, compute, profile, whenFinished; public bool manualRoot, plays, fluids, depth, orthographic; public string[] published, topologies, colored; public Picture[] textures; public Shape[] meshes; public Knot[] spline; public Group[] instances; public float[] position, about, scale; public float turn; public string[] values; public ParticleSystem[] cpu, gpu, nodes; }
+        [Serializable] class Effect { public string effect, interpolate, compute, profile, whenFinished; public bool manualRoot, plays, fluids, depth, orthographic; public string[] published, topologies, colored, glowing; public Picture[] textures; public Shape[] meshes; public Knot[] spline; public Group[] instances; public float[] position, about, scale; public float turn; public string[] values; public ParticleSystem[] cpu, gpu, nodes; }
         [Serializable] class Picture { public string identity, rows; public bool mips, painted; public int width; public float[] texels; }
         [Serializable] class Shape { public string identity, shape; }
         [Serializable] class Knot { public float[] point, before, after; }
@@ -220,7 +220,7 @@ namespace LiberaFx.Unity.Editor
             var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
             const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
             typeof(LiberaFxUnityBindingAsset).GetField("renderAssets", hidden).SetValue(bindings, wanted.textures.Select(Texture).Concat(wanted.meshes.Select(Bound)).ToArray());
-            typeof(LiberaFxUnityBindingAsset).GetField("materials", hidden).SetValue(bindings, wanted.colored.Select(Colored).ToArray());
+            typeof(LiberaFxUnityBindingAsset).GetField("materials", hidden).SetValue(bindings, wanted.colored.Select(Colored).Concat(wanted.glowing.Select(Glowing)).ToArray());
             var owner = new GameObject(wanted.effect);
             owner.transform.SetPositionAndRotation(Vector(wanted.position), Turned(wanted.turn, wanted.about));
             owner.transform.localScale = Vector(wanted.scale);
@@ -265,6 +265,10 @@ namespace LiberaFx.Unity.Editor
             assetIdentity = identity, material = new Material(Shader.Find("Libera/GPU Model Unlit")), tintPropertyName = "_Color",
             parameterMappings = new[] { new LiberaFxUnityMaterialPropertyBinding { authoredName = "Color", unityPropertyName = "_Color" } }
         };
+
+        // For a decal: black, with a grey light of its own in the decal's colour.
+        static LiberaFxUnityMaterialBinding Glowing(string identity) =>
+            new LiberaFxUnityMaterialBinding { assetIdentity = identity, material = new Material(Shader.Find("Hidden/LiberaFxTests/LiberaGlowingDecal")) };
 
         // 1 m of the ground, seen from above.
         static Mesh Plane()

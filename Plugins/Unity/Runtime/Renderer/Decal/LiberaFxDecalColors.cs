@@ -24,7 +24,6 @@ namespace LiberaFx.Unity
         internal sealed class Entry
         {
             internal Material material;
-            internal Texture2D texture; // the default decal's 1 x 1 Base_Map
             internal Color32 key; // sRGB steps; the alpha doubles them that many times (#647: brighter than white)
             internal int users;
             internal bool idle; // in the idle list
@@ -34,18 +33,15 @@ namespace LiberaFx.Unity
         internal static readonly List<LiberaFxDecalProjectors> Renderers = new List<LiberaFxDecalProjectors>();
         private static readonly Dictionary<Material, LiberaFxDecalColors> sources = new Dictionary<Material, LiberaFxDecalColors>();
         private static readonly int DecalColorId = Shader.PropertyToID("_LiberaDecalColor");
-        private static readonly int BaseMapId = Shader.PropertyToID("Base_Map");
 
         private readonly Material source;
-        private readonly bool baseMap;
         private readonly Dictionary<int, Entry> entries = new Dictionary<int, Entry>();
         private readonly List<Entry> idle = new List<Entry>();
         private int renderers, state, followedFrame = -1;
 
-        private LiberaFxDecalColors(Material source, bool baseMap)
+        private LiberaFxDecalColors(Material source)
         {
             this.source = source;
-            this.baseMap = baseMap;
             state = source.ComputeCRC();
         }
 
@@ -61,11 +57,11 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>The colours of source for one more Decal Renderer, or null when it cannot take one: an Engine Material
-        /// without a _LiberaDecalColor property. baseMap: URP's default decal, coloured by its Base_Map.</summary>
-        internal static LiberaFxDecalColors Open(Material source, bool baseMap)
+        /// without a _LiberaDecalColor property.</summary>
+        internal static LiberaFxDecalColors Open(Material source)
         {
-            if (!source || !source.HasProperty(baseMap ? BaseMapId : DecalColorId)) return null;
-            if (!sources.TryGetValue(source, out var colors)) sources.Add(source, colors = new LiberaFxDecalColors(source, baseMap));
+            if (!source || !source.HasProperty(DecalColorId)) return null;
+            if (!sources.TryGetValue(source, out var colors)) sources.Add(source, colors = new LiberaFxDecalColors(source));
             ++colors.renderers;
             return colors;
         }
@@ -76,10 +72,7 @@ namespace LiberaFx.Unity
             if (--renderers > 0) return;
             sources.Remove(source);
             foreach (var entry in entries.Values)
-            {
                 Destroy(entry.material);
-                Destroy(entry.texture);
-            }
             entries.Clear();
             idle.Clear();
         }
@@ -87,7 +80,7 @@ namespace LiberaFx.Unity
         /// <summary>Once a frame: the copies take the values of a source the game has changed, and keep their colour.</summary>
         internal void Follow()
         {
-            if (baseMap || !source || Application.isPlaying && followedFrame == Time.frameCount) return;
+            if (!source || Application.isPlaying && followedFrame == Time.frameCount) return;
             followedFrame = Time.frameCount;
             var now = source.ComputeCRC();
             if (now == state) return;
@@ -139,7 +132,6 @@ namespace LiberaFx.Unity
                 if (oldest.users > 0) continue; // taken again since, by its own colour
                 entries.Remove(Pack(oldest.key));
                 Destroy(oldest.material);
-                Destroy(oldest.texture);
             }
         }
 
@@ -174,20 +166,11 @@ namespace LiberaFx.Unity
         private void Paint(Entry entry)
         {
             // #282: a LIBERA FX colour is linear already: SetVector (SetColor would convert it once more in a Linear
-            // project) and a linear texture, of halves because 8 linear bits are coarse in the dark.
+            // project).
             var linear = new Color(Mathf.GammaToLinearSpace(entry.key.r / 255f), Mathf.GammaToLinearSpace(entry.key.g / 255f),
                 Mathf.GammaToLinearSpace(entry.key.b / 255f), 1) * (1 << entry.key.a);
             linear.a = 1;
-            if (!baseMap)
-            {
-                if (entry.material.HasProperty(DecalColorId)) entry.material.SetVector(DecalColorId, linear);
-                return;
-            }
-            if (!entry.texture)
-                entry.texture = new Texture2D(1, 1, TextureFormat.RGBAHalf, false, true) { name = "Libera FX decal colour", hideFlags = HideFlags.DontSave };
-            entry.texture.SetPixel(0, 0, linear);
-            entry.texture.Apply(false);
-            entry.material.SetTexture(BaseMapId, entry.texture);
+            if (entry.material.HasProperty(DecalColorId)) entry.material.SetVector(DecalColorId, linear);
         }
 
         internal static Color32 Key(Color linear)
