@@ -11,9 +11,6 @@
 #include <limits>
 #include <thread>
 #include <vector>
-#ifdef _MSC_VER
-#include <crtdbg.h>
-#endif
 
 namespace {
 
@@ -1145,10 +1142,6 @@ void verifyValueSource(const std::vector<std::uint8_t>& bytes)
 
 auto main() -> int
 {
-#ifdef _MSC_VER
-    _CrtSetReportMode(_CRT_ASSERT, _CRTDBG_MODE_FILE);
-    _CrtSetReportFile(_CRT_ASSERT, _CRTDBG_FILE_STDERR);
-#endif
     auto bytes = fixture();
     verify(bytes);
     verifyCurveBytecode();

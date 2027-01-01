@@ -10,6 +10,7 @@ namespace liberafx::test_no_error_dialogs
 {
 inline int install() noexcept
 {
+    _set_error_mode(_OUT_TO_STDERR); // assert() of a Release CRT
     for (const auto kind : {_CRT_WARN, _CRT_ERROR, _CRT_ASSERT})
     {
         _CrtSetReportMode(kind, _CRTDBG_MODE_FILE);

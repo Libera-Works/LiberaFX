@@ -14,11 +14,6 @@
 #endif
 
 namespace runtime_test_fixture {
-#ifdef _MSC_VER
-// Failed asserts print their message to stderr instead of a hidden dialog.
-inline const int kLbAssertToStderr = (_set_error_mode(_OUT_TO_STDERR), 0);
-#endif
-
 inline void put32(std::vector<std::uint8_t>& bytes, std::size_t offset, std::uint32_t value)
 {
     for (auto index = 0u; index < 4; ++index)

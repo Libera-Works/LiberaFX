@@ -509,11 +509,6 @@ void blockGrowthTests(const liberafx::Program& program)
 
 int main()
 {
-#if defined(_MSC_VER) && defined(_DEBUG)
-    // A failing isolated test must report to CTest, not wait on a CRT dialog.
-    _CrtSetReportMode(_CRT_ASSERT, _CRTDBG_MODE_FILE);
-    _CrtSetReportFile(_CRT_ASSERT, _CRTDBG_FILE_STDERR);
-#endif
     lifecycleTests();
     // Template: scalar + local Time. The same template node GUIDs are used in each instance.
     auto childBytes = std::vector<std::uint8_t>(12 + 44 * 3);

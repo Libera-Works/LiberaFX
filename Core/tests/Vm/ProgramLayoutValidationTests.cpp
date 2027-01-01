@@ -262,8 +262,6 @@ void anErrorThatIsNoValueStops()
 int main()
 {
 #if defined(_MSC_VER) && defined(_DEBUG)
-    _CrtSetReportMode(_CRT_ASSERT, _CRTDBG_MODE_FILE);
-    _CrtSetReportFile(_CRT_ASSERT, _CRTDBG_FILE_STDERR);
     _CrtSetDbgFlag(_CrtSetDbgFlag(_CRTDBG_REPORT_FLAG) | _CRTDBG_CHECK_EVERY_128_DF);
 #endif
     using namespace liberafx;

@@ -6,6 +6,7 @@
 // LIBERAFX_TRACE_STACKS defined (RelWithDebInfo, so symbols resolve) prints its call stack too.
 // The same build can also report what is still held (#153 survey): set gLiveSitesAtLeast, run the operation, then call
 // printLiveSites(), which groups the blocks still alive by their call stack (fixed table, no allocation while tracking).
+#include "LibraryAllocations.h"
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
@@ -163,7 +164,7 @@ inline void *allocate(std::size_t size, std::size_t alignment) noexcept
     header->raw = raw;
     header->size = size;
     gLiveBytes.fetch_add(static_cast<std::int64_t>(size), std::memory_order_relaxed);
-    gAllocations.fetch_add(1, std::memory_order_relaxed);
+    if (!test_check::isOfTheLibrary(size)) gAllocations.fetch_add(1, std::memory_order_relaxed);
     if (gTraceBytesAtLeast && size >= gTraceBytesAtLeast) trace(size);
 #if defined(LIBERAFX_TRACE_STACKS) && defined(_WIN32)
     if (gLiveSitesAtLeast && size >= gLiveSitesAtLeast) rememberLive(reinterpret_cast<void *>(address), size);

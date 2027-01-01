@@ -9,9 +9,6 @@
 #include <fstream>
 #include <iterator>
 #include <vector>
-#if defined(_MSC_VER) && defined(_DEBUG)
-#include <crtdbg.h>
-#endif
 
 namespace {
 struct Delivery { unsigned first = 0, second = 0; std::int32_t received = 0; };
@@ -164,11 +161,6 @@ void authoredQuality()
 
 int main()
 {
-#if defined(_MSC_VER) && defined(_DEBUG)
-    _CrtSetReportMode(_CRT_ASSERT, _CRTDBG_MODE_FILE);
-    _CrtSetReportFile(_CRT_ASSERT, _CRTDBG_FILE_STDERR);
-    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
-#endif
     authoredQuality();
     using namespace liberafx;
     auto payload = SignalPayload{};

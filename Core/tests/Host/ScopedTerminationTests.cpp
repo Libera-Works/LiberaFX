@@ -20,9 +20,6 @@
 #include <fstream>
 #include <iterator>
 #include <thread>
-#if defined(_MSC_VER) && defined(_DEBUG)
-#include <crtdbg.h>
-#endif
 
 namespace {
 using liberafx::Result;
@@ -911,11 +908,6 @@ void authoredForce()
 
 int main()
 {
-#if defined(_MSC_VER) && defined(_DEBUG)
-    _CrtSetReportMode(_CRT_ASSERT, _CRTDBG_MODE_FILE);
-    _CrtSetReportFile(_CRT_ASSERT, _CRTDBG_FILE_STDERR);
-    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
-#endif
     std::setvbuf(stderr, nullptr, _IONBF, 0);
     stopAndForceDuringCallbackAreBusy();
     callbackReadsEarlierEvents();

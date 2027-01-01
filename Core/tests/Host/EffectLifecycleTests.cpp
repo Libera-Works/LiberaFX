@@ -13,9 +13,6 @@
 #include <limits>
 #include <string>
 #include <vector>
-#if defined(_MSC_VER) && defined(_DEBUG)
-#include <crtdbg.h>
-#endif
 
 namespace {
 struct StartContext {
@@ -104,11 +101,6 @@ void compiledFixture(const char* directory)
 
 int main(int argc, char** argv)
 {
-#if defined(_MSC_VER) && defined(_DEBUG)
-    _CrtSetReportMode(_CRT_ASSERT, _CRTDBG_MODE_FILE);
-    _CrtSetReportFile(_CRT_ASSERT, _CRTDBG_FILE_STDERR);
-    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
-#endif
     using liberafx::Result;
     auto bytes = std::array<std::uint8_t, 16 + 2 * 256>{};
     std::memcpy(bytes.data(), "LFXB", 4);

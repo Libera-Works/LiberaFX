@@ -386,8 +386,8 @@ if(LIBERAFX_BUILD_TESTS)
     foreach(liberafx_test_registration IN LISTS LIBERAFX_TEST_REGISTRATIONS)
         include("${liberafx_test_registration}")
     endforeach()
-    # Failed checks end the test with a message instead of a modal Debug CRT dialog that stalls ctest.
-    if(MSVC)
+    # Failed checks end the test with a message instead of a modal Debug CRT dialog that stalls ctest, with every compiler (#636).
+    if(WIN32)
         get_property(liberafx_test_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
         foreach(liberafx_test_target IN LISTS liberafx_test_targets)
             get_target_property(liberafx_test_type ${liberafx_test_target} TYPE)

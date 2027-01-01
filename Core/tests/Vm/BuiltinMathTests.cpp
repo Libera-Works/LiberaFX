@@ -12,9 +12,6 @@
 #include <cstdlib>
 #include <limits>
 #include <vector>
-#if defined(_MSC_VER) && defined(_DEBUG)
-#include <crtdbg.h>
-#endif
 
 namespace {
 using namespace liberafx;
@@ -168,14 +165,6 @@ void verifyStatedReads(const CustomNodeDescriptor* registry, std::size_t count)
 
 int main()
 {
-#if defined(_WIN32)
-    _set_error_mode(_OUT_TO_STDERR);
-#endif
-#if defined(_MSC_VER) && defined(_DEBUG)
-    _CrtSetReportMode(_CRT_ASSERT, _CRTDBG_MODE_FILE);
-    _CrtSetReportFile(_CRT_ASSERT, _CRTDBG_FILE_STDERR);
-    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
-#endif
     auto count = std::size_t{};
     auto registry = builtinNodes(count);
     LIBERAFX_CHECK(registry != nullptr && count == 121); // Includes the nine Point Set nodes (#534), the three real-time clock primitives, the two quality nodes (#109), the three Finish State nodes (#290), Point Set Count (#101), the four noise nodes (#166), the three Collide nodes (#167) the seven Fast math nodes (#144) and Ease with speeds (#448).

@@ -553,9 +553,6 @@ static void modelBuffers()
 }
 int main()
 {
-#if defined(_WIN32)
-    _set_error_mode(_OUT_TO_STDERR);
-#endif
     procedural_tests::shapesAndModifiers(); procedural_tests::retainedBytes(); procedural_tests::modelResources(); procedural_tests::sweepAlongAPointSet();
     procedural_tests::shapesAndModifiers(); procedural_tests::retainedBytes(); procedural_tests::modelResources(); procedural_tests::modelsOfPointSets(); procedural_tests::animationAndIsolation();
     procedural_tests::pivotsAndLimits(); procedural_tests::particleTextures();

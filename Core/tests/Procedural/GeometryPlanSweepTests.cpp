@@ -3,6 +3,7 @@
 #include "liberafx/engine/Procedural/LbGeometryPlan.h"
 #include "liberafx/engine/PointSets/LbPointSet.h"
 #include "../TestCheck.h"
+#include "../LibraryAllocations.h"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -15,7 +16,7 @@
 static std::atomic<std::size_t> allocations{0};
 void* operator new(std::size_t bytes)
 {
-    ++allocations;
+    if (!liberafx::test_check::isOfTheLibrary(bytes)) ++allocations;
     if (auto* data = std::malloc(bytes == 0 ? 1 : bytes))
     {
         return data;

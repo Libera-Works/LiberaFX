@@ -16,9 +16,6 @@
 #include <iterator>
 #include <string>
 #include <vector>
-#if defined(_MSC_VER) && defined(_DEBUG)
-#include <crtdbg.h>
-#endif
 
 // Package-host coverage retained from the retired standalone interop suite.
 namespace {
@@ -154,10 +151,6 @@ void verifyCpuParticleReadFixture(const std::filesystem::path& directory)
 }
 int main(int argc, char** argv)
 {
-#if defined(_MSC_VER) && defined(_DEBUG)
-    _CrtSetReportMode(_CRT_ASSERT, _CRTDBG_MODE_FILE);
-    _CrtSetReportFile(_CRT_ASSERT, _CRTDBG_FILE_STDERR);
-#endif
     if (argc != 3) {
         std::cout << "Supply --cpu or --debug and a compiler-produced fixture directory.\n";
         return 77;

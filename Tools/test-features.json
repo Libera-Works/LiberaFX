@@ -1072,6 +1072,7 @@
         "Plugins/Unity/Runtime/Components/LiberaFxEffect.PreviewWorld.cs",
         "Plugins/Unity/Runtime/Assets/LiberaFxUnityBindingAsset.cs",
         "Core/tests/CountingAllocator.h",
+        "Core/tests/LibraryAllocations.h",
         "Core/tests/Host/SpawnableHostTests.cpp",
         "Core/Source/Host/LbEffectPlan.cpp",
         "Core/include/liberafx/engine/Host/LbEffectPlan.h",
