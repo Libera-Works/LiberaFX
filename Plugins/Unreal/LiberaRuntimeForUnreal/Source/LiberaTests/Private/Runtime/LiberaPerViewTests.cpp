@@ -219,6 +219,7 @@ bool FLiberaPerViewTest::RunTest(const FString&)
             effect->bAutoPlay = false;
             effect->Package = package;
             if (item.bWired) effect->AssetBindings.Add({TEXT("builtin:unlit-color"), unlitColor()});
+            const auto others = item.bWired ? LiberaOwnMaterials::Living() : TSet<FObjectKey>{};
             actor->AddInstanceComponent(effect);
             effect->RegisterComponent();
             if (!TestEqual(*FString::Printf(TEXT("Play %s: %s"), *name, *effect->LastError), effect->Play(), ELiberaRuntimeResult::Ok))
@@ -226,7 +227,7 @@ bool FLiberaPerViewTest::RunTest(const FString&)
             FSeen first[2], swapped[2], paused[2];
             look(item.Frames, name, first);
             if (item.bWired)
-                TestEqual(*(name + TEXT(": two views, one material")), LiberaOwnMaterials::Count(*effect->GetPlay()), 1);
+                TestEqual(*(name + TEXT(": two views, one material")), LiberaOwnMaterials::Count(others), 1);
             // The cameras change places: each view follows its own camera.
             place(views[0], -1);
             place(views[1], 1);

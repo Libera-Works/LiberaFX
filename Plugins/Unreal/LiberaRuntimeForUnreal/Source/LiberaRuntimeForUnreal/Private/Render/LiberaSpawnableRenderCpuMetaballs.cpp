@@ -59,7 +59,7 @@ UMaterialInstanceDynamic* FLiberaSpawnableRenderState::FImpl::MakeMetaballMateri
         }
     }
     const auto constant = HasConstantMaterial(system);
-    auto* material = UMaterialInstanceDynamic::Create(base, constant ? static_cast<UObject*>(GetTransientPackage()) : &Owner);
+    auto* material = UMaterialInstanceDynamic::Create(base, GetTransientPackage());
     if (!material)
     {
         Fail(TEXT("Could not create a metaball material."));

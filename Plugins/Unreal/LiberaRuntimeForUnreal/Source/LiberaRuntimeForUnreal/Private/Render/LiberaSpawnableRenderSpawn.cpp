@@ -296,7 +296,7 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnCpuBatch(FInstance& instance, cons
             auto* material = system.bDecal ? batch.Material.Get() : Cast<UMaterialInstanceDynamic>(batch.MetaballMaterial.Get());
             auto* texture = resolveGenerated(binding);
             if (!material || !texture || binding.Slot != 0) return Fail(TEXT("Generated metaball or decal material texture is unavailable."));
-            material = LiberaSharedMaterials::Own(material, Owner); // #300: this effect's own texture
+            material = LiberaSharedMaterials::Own(material); // #300: this effect's own texture
             if (!material) return Fail(TEXT("Could not create a CPU metaball or decal material."));
             if (system.bDecal) batch.Material.Reset(material);
             else batch.MetaballMaterial.Reset(material);
@@ -314,7 +314,7 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnCpuBatch(FInstance& instance, cons
                 ? Cast<UMaterialInstanceDynamic>(batch.ModelMaterials[binding.Slot].Get()) : nullptr;
             auto* texture = resolveGenerated(binding);
             if (!material || !texture) return Fail(TEXT("Generated model material texture is unavailable."));
-            material = LiberaSharedMaterials::Own(material, Owner); // #300: this effect's own texture
+            material = LiberaSharedMaterials::Own(material); // #300: this effect's own texture
             if (!material) return Fail(TEXT("Could not create a CPU model material."));
             batch.ModelMaterials[binding.Slot].Reset(material);
             material->SetTextureParameterValueByInfo(binding.Parameter, texture);

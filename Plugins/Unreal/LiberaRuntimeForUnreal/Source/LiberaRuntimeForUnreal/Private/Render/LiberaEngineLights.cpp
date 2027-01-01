@@ -107,7 +107,6 @@ bool FLiberaEngineLights::Create(const FBox& bounds)
     description.bCastStaticShadow = false;
     description.bIsVisible = true;
     description.bRenderInMainPass = true;
-    OwnerObject.Reset(owner);
     auto worldBounds = FBoxSphereBounds{};
     LiberaNativeRenderPrimitives::SetInitialSceneState(SceneDesc, SceneData, CustomPrimitiveData, *owner, *world->Scene, FTransform::Identity,
         FBoxSphereBounds(bounds), worldBounds, FLiberaDrawPlacement{});

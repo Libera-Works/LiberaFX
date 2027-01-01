@@ -109,7 +109,7 @@ bool FLiberaRibbonRenderer::Create(ULiberaSpawnableComponent& owner,
         return false;
     }
     auto renderer = TUniquePtr<FLiberaRibbonRenderer>(new FLiberaRibbonRenderer(definition));
-    auto* dynamic = UMaterialInstanceDynamic::Create(material, &owner);
+    auto* dynamic = UMaterialInstanceDynamic::Create(material, GetTransientPackage());
     if (!dynamic)
     {
         error = TEXT("Could not create Ribbon material.");

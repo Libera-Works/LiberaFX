@@ -233,10 +233,10 @@ bool FLiberaNativeRibbonPrimitive::Create(ULiberaSpawnableComponent& owner,
     LiberaNativeRenderTargets::HideFromScenePasses(proxyDesc, Placement);
     Scene = world->Scene;
     CreatedTime = static_cast<float>(world->GetTimeSeconds());
-    OwnerObject.Reset(&owner);
+    OwnerObject = &owner;
     MaterialObject.Reset(material);
     LiberaNativeRenderPrimitives::SetInitialSceneState(SceneDesc, SceneData,
-        CustomPrimitiveData, *OwnerObject.Get(), *Scene, worldTransform, LocalBounds, WorldBounds, Placement);
+        CustomPrimitiveData, owner, *Scene, worldTransform, LocalBounds, WorldBounds, Placement);
     auto* proxy = new FLiberaRibbonSceneProxy(proxyDesc, *material,
         std::move(exactMaterialFailure), MoveTemp(gpuSurface), MoveTemp(cpuSurface));
     proxy->bTurned = owner.EffectToHostMatrix().RotDeterminant() > 0;

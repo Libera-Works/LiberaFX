@@ -120,7 +120,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateProceduralModelMaterial(const FIn
 {
     if (batch.ModelMaterials.IsEmpty())
     {
-        auto* created = UMaterialInstanceDynamic::Create(system.Material.Get(), &Owner);
+        auto* created = UMaterialInstanceDynamic::Create(system.Material.Get(), GetTransientPackage());
         if (!created) return Fail(TEXT("Could not create a Procedural Model material."));
         created->SetTextureParameterValue(TEXT("Texture"), LiberaProceduralMaterial::WhiteTexture());
         created->SetScalarParameterValue(TEXT("ParticleValuesEnabled"), LiberaInstanceParameters::ModelValues(system.Parameters));
@@ -158,7 +158,7 @@ bool FLiberaSpawnableRenderState::FImpl::MakeModelMaterials(const FDraw& draw,
             // #300: one instance for every effect, unless an input is wired (UpdateModelMaterialInputs sets it each frame).
             const auto constant = !draw.Inputs.ContainsByPredicate(
                 [&](const auto& input) { return input.bMaterial && input.Slot == slot && input.Source.IsValid(); });
-            auto* instance = UMaterialInstanceDynamic::Create(material, constant ? static_cast<UObject*>(GetTransientPackage()) : &Owner);
+            auto* instance = UMaterialInstanceDynamic::Create(material, GetTransientPackage());
             if (!instance) return Fail(TEXT("Could not create a CPU model material."));
             for (const auto& input : draw.Inputs)
             {

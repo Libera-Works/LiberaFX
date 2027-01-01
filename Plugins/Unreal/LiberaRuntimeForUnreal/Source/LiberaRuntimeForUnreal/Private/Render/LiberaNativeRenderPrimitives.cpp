@@ -161,7 +161,7 @@ struct FLiberaNativeInstancedMeshPrimitive::FImpl
     FCustomPrimitiveData CustomPrimitiveData;
     FSceneInterface* Scene = nullptr;
     FRenderCommandFence RemovalFence;
-    TStrongObjectPtr<UObject> OwnerObject;
+    TWeakObjectPtr<ULiberaSpawnableComponent> OwnerObject; // the component ends the primitive, so a strong one would keep both
     TStrongObjectPtr<UStaticMesh> Mesh;
     TArray<TStrongObjectPtr<UMaterialInterface>> Materials;
     TSharedPtr<FLiberaMutableInstanceDataSceneProxy, ESPMode::ThreadSafe> InstanceDataProxy;
@@ -225,6 +225,8 @@ struct FShare
 bool FLiberaNativeInstancedMeshPrimitive::MakeMirrored(
     TFunctionRef<bool(FLiberaNativeInstancedMeshPrimitive&, ULiberaSpawnableComponent&, TArrayView<TObjectPtr<UMaterialInterface>>)> create)
 {
+    auto* owner = Impl->OwnerObject.Get();
+    if (!owner) return false;
     auto materials = TArray<TObjectPtr<UMaterialInterface>>{};
     for (const auto& material : Impl->Materials) materials.Add(material.Get());
     auto made = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
@@ -232,7 +234,7 @@ bool FLiberaNativeInstancedMeshPrimitive::MakeMirrored(
     made->bVertexOffset = bVertexOffset;
     made->VertexReach = VertexReach;
     made->bMirroredFrame = true;
-    if (!create(*made, *CastChecked<ULiberaSpawnableComponent>(Impl->OwnerObject.Get()), MakeArrayView(materials))) return false;
+    if (!create(*made, *owner, MakeArrayView(materials))) return false;
     made->SetVisible(bVisible);
     if (LodFade) made->SetLodFade(*LodFade);
     Mirrored = MoveTemp(made);
@@ -305,7 +307,7 @@ bool FLiberaNativeInstancedMeshPrimitive::CreateInstanced(ULiberaSpawnableCompon
     impl.GpuCapacity = gpuCapacity;
     impl.CustomStride = 4 + extraStride + (particleValues.IsEmpty() ? 0 : 1);
     impl.Scene = world->Scene;
-    impl.OwnerObject.Reset(&owner);
+    impl.OwnerObject = &owner;
     impl.Mesh.Reset(mesh);
     impl.MeshBounds = mesh->GetBounds();
     for (const auto& material : materials)

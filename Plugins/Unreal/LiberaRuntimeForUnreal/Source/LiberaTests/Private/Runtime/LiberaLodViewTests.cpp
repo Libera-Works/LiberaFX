@@ -294,6 +294,7 @@ bool FLiberaLodViewTest::RunTest(const FString&)
             return false;
         effect->Stop();
         effect->Package = fadePackage;
+        const auto others = LiberaOwnMaterials::Living();
 #if WITH_EDITOR
         if (FString(fixture).Contains(TEXT("-shape"))) // #380 a material of Unreal on LIBERA FX's own box: (1, -direction, 0)
         {
@@ -354,7 +355,7 @@ bool FLiberaLodViewTest::RunTest(const FString&)
         TestTrue(*(FString(fixture) + TEXT(": ") + TEXT("5 m view at the same time: fully shown (red)")), shown.FindRef(TEXT("red")) > 20 &&
             shown.FindRef(TEXT("yellow")) == 0);
         if (FString(fixture) == TEXT("quality-lod-fade-model.lfxp"))
-            TestEqual(TEXT("A Procedural Material model with two LOD Fade values: one material"), LiberaOwnMaterials::Count(*effect->GetPlay()), 1);
+            TestEqual(TEXT("A Procedural Material model with two LOD Fade values: one material"), LiberaOwnMaterials::Count(others), 1);
     }
 
     // #254/#258 a red Trail ribbon near-only with no transition: with both views at 30 m the CPU ribbon is listed "off

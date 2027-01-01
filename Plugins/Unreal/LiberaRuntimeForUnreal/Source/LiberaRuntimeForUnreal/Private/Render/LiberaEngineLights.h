@@ -38,7 +38,6 @@ private:
     bool Create(const FBox& bounds);
 
     TWeakObjectPtr<ULiberaSpawnableComponent> Owner;
-    TStrongObjectPtr<UObject> OwnerObject;
     FPrimitiveSceneDesc SceneDesc;
     FPrimitiveSceneInfoData SceneData;
     FCustomPrimitiveData CustomPrimitiveData;

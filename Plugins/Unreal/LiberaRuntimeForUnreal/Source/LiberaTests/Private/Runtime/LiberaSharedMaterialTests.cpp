@@ -25,15 +25,15 @@ bool FLiberaSharedMaterialTest::RunTest(const FString&)
         return LiberaSharedMaterials::Share(made);
     };
     CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
-    const auto before = LiberaSharedMaterials::Count();
+    const auto before = LiberaSharedMaterials::Live().Num();
     auto first = TStrongObjectPtr<UMaterialInstanceDynamic>(make(0.25f));
     auto second = TStrongObjectPtr<UMaterialInstanceDynamic>(make(0.25f));
     auto other = TStrongObjectPtr<UMaterialInstanceDynamic>(make(0.5f));
     TestTrue(TEXT("Equal values share one instance"), first.Get() == second.Get());
     TestTrue(TEXT("A different value is another instance"), first.Get() != other.Get());
-    TestEqual(TEXT("Two shared instances"), LiberaSharedMaterials::Count(), before + 2);
+    TestEqual(TEXT("Two shared instances"), LiberaSharedMaterials::Live().Num(), before + 2);
 
-    auto own = TStrongObjectPtr<UMaterialInstanceDynamic>(LiberaSharedMaterials::Own(first.Get(), *GetTransientPackage()));
+    auto own = TStrongObjectPtr<UMaterialInstanceDynamic>(LiberaSharedMaterials::Own(first.Get()));
     TestTrue(TEXT("An own copy is another object"), own.IsValid() && own.Get() != first.Get());
     TestEqual(TEXT("An own copy has the values"), own->K2_GetScalarParameterValue(TEXT("LiberaSharedTest")), 0.25f);
     own->SetScalarParameterValue(TEXT("LiberaSharedTest"), 1.0f);
@@ -44,7 +44,7 @@ bool FLiberaSharedMaterialTest::RunTest(const FString&)
     second.Reset();
     other.Reset();
     CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
-    TestEqual(TEXT("Unused instances are collected"), LiberaSharedMaterials::Count(), before);
+    TestEqual(TEXT("Unused instances are collected"), LiberaSharedMaterials::Live().Num(), before);
     return true;
 }
 #endif

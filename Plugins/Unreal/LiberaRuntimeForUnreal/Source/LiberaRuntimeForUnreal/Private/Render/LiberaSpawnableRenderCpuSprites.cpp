@@ -161,7 +161,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadSpriteMaterialChoice(const FString&
 UMaterialInstanceDynamic* FLiberaSpawnableRenderState::FImpl::MakeSpriteMaterial(const FCpuParticleDraw& system)
 {
     const auto constant = HasConstantMaterial(system);
-    auto* material = UMaterialInstanceDynamic::Create(system.Material.Get(), constant ? static_cast<UObject*>(GetTransientPackage()) : &Owner);
+    auto* material = UMaterialInstanceDynamic::Create(system.Material.Get(), GetTransientPackage());
     if (!material) return nullptr;
     // #282: the built-in sprite is an untextured quad in the particle colour, as in every engine; a round look comes only
     // from what the effect wires (a Procedural Texture, a material).

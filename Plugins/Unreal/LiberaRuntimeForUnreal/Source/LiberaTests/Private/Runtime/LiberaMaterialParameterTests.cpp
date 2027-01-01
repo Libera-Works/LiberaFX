@@ -283,7 +283,7 @@ bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* ma
     camera->SetWorldLocationAndRotation(eye, FRotator::ZeroRotator);
     if (stage) stage(world);
     CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
-    const auto materialsBefore = LiberaSharedMaterials::Count();
+    const auto materialsBefore = LiberaSharedMaterials::Live().Num();
     const auto texturesBefore = ProceduralTextures();
     const auto dispatchesBefore = LiberaGpuInstanceParameterDispatches();
     auto effects = TArray<ULiberaEffectComponent*>{};
@@ -314,7 +314,7 @@ bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* ma
         const auto played = effect->Play();
         if (!test.TestEqual(*FString::Printf(TEXT("%s plays: %s"), name, *effect->LastError), played, ELiberaRuntimeResult::Ok)) return false;
     }
-    shown.Materials = LiberaSharedMaterials::Count() - materialsBefore;
+    shown.Materials = LiberaSharedMaterials::Live().Num() - materialsBefore;
     auto* capture = world->SpawnActor<ASceneCapture2D>(eye, FRotator::ZeroRotator);
     auto* view = capture->GetCaptureComponent2D();
     auto* target = NewObject<UTextureRenderTarget2D>(capture);

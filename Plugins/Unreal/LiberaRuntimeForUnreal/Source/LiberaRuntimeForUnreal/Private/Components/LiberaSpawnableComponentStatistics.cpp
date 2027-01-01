@@ -255,7 +255,7 @@ bool ULiberaSpawnableComponent::GetStatistics(FLiberaEffectStatistics& Out) cons
         for (const auto* material : materials) Out.CompilingMaterials.Add(material->GetPathName());
     }
     if (RenderState) RenderState->GetMissingRenderers(Out.MissingRenderers); // #302
-    Out.SharedMaterials = LiberaSharedMaterials::Count();
+    Out.SharedMaterials = LiberaSharedMaterials::Live().Num();
     ReadGroupLimits(Out.GroupLimits); // #376
     for (auto index = size_t{}; index < statistics.counters.size(); ++index)
     {

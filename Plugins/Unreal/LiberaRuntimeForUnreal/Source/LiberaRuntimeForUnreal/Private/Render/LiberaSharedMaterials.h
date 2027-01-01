@@ -9,13 +9,13 @@ class UMaterialInstanceDynamic;
 // own with Own. Game thread. The draws keep the instance alive; the garbage collector takes it after the last one.
 namespace LiberaSharedMaterials
 {
-// The live instance with made's parent and parameter values, or made itself when it is the first (its outer must outlive
-// every effect: the transient package).
+// The live instance with made's parent and parameter values, or made itself when it is the first (its outer is the
+// transient package, as that of every material an effect makes: an object keeps its outer, and the effect keeps the material).
 LIBERARUNTIMEFORUNREAL_API UMaterialInstanceDynamic* Share(UMaterialInstanceDynamic* made);
 
 // A copy of material for one draw alone.
-LIBERARUNTIMEFORUNREAL_API UMaterialInstanceDynamic* Own(const UMaterialInstanceDynamic* material, UObject& outer);
+LIBERARUNTIMEFORUNREAL_API UMaterialInstanceDynamic* Own(const UMaterialInstanceDynamic* material);
 
 // The shared instances alive.
-LIBERARUNTIMEFORUNREAL_API int32 Count();
+LIBERARUNTIMEFORUNREAL_API const TArray<TWeakObjectPtr<UMaterialInstanceDynamic>>& Live();
 }

@@ -187,7 +187,7 @@ private:
     FBoxSphereBounds LocalBounds;
     FSceneInterface* Scene = nullptr;
     FRenderCommandFence RemovalFence;
-    TStrongObjectPtr<UObject> OwnerObject;
+    TWeakObjectPtr<ULiberaSpawnableComponent> OwnerObject;
     TStrongObjectPtr<UMaterialInterface> MaterialObject;
     TUniquePtr<FLiberaRenderTargetHandle> SlotHandle;
     bool bAdded = false;

@@ -21,9 +21,9 @@ namespace LiberaCollectedEffectTest
 {
 using namespace LiberaGameApiTest;
 
-enum class EEnd : uint8 { StoppedThenDestroyed, ActorDestroyed, ComponentDestroyed, LevelClosed, WorldGoesWithoutEndPlay, Held };
+enum class EEnd : uint8 { StoppedThenDestroyed, ActorDestroyed, ComponentDestroyed, LetGo, LevelClosed, WorldGoesWithoutEndPlay, Held };
 static const TCHAR* const kLbEnds[] = {TEXT("stopped, then destroyed"), TEXT("the actor is destroyed while it plays"),
-    TEXT("the component is destroyed while it plays"), TEXT("the level is closed"), TEXT("the world goes and nobody hears EndPlay"), TEXT("held")};
+    TEXT("the component is destroyed while it plays"), TEXT("nobody holds the component any more"), TEXT("the level is closed"), TEXT("the world goes and nobody hears EndPlay"), TEXT("held")};
 
 static TSet<FObjectKey> Objects()
 {
@@ -70,6 +70,15 @@ static TArray<FString> Left(FAutomationTestBase& test, const FString& file, EEnd
                 scene.Step(2);
             }
             if (end == EEnd::ComponentDestroyed) scene.Effect->DestroyComponent();
+            else if (end == EEnd::LetGo)
+            {
+                // Nothing tells the play that it is over but the garbage collector: what the play holds may not hold the component.
+                scene.Effect->UnregisterComponent();
+                if (scene.Actor->GetRootComponent() == scene.Effect) scene.Actor->SetRootComponent(nullptr);
+                scene.Actor->RemoveInstanceComponent(scene.Effect);
+                scene.Actor->RemoveOwnedComponent(scene.Effect);
+                CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
+            }
             else if (end != EEnd::LevelClosed && end != EEnd::WorldGoesWithoutEndPlay) scene.Actor->Destroy();
             FWorldDelegates::OnWorldPostActorTick.Broadcast(scene.World, LEVELTICK_All, static_cast<float>(kLbStep));
             FlushRenderingCommands();
@@ -106,7 +115,7 @@ bool FLiberaCollectedEffectTest::RunTest(const FString&)
     // Sprites and a model on the CPU and on the GPU; a sprite, a ribbon and a light.
     for (const auto& file : {FPaths::Combine(nodes, TEXT("many-renderers.lfxp")), FPaths::Combine(nodes, TEXT("many-renderers-gpu.lfxp")),
              FPaths::Combine(samples, TEXT("CpuTrailLights.lfxp"))})
-        for (const auto end : {EEnd::StoppedThenDestroyed, EEnd::ActorDestroyed, EEnd::ComponentDestroyed, EEnd::LevelClosed, EEnd::WorldGoesWithoutEndPlay})
+        for (const auto end : {EEnd::StoppedThenDestroyed, EEnd::ActorDestroyed, EEnd::ComponentDestroyed, EEnd::LetGo, EEnd::LevelClosed, EEnd::WorldGoesWithoutEndPlay})
         {
             Left(*this, file, end);
             const auto left = Left(*this, file, end);

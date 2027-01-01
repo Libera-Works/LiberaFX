@@ -45,17 +45,17 @@ UMaterialInstanceDynamic* Share(UMaterialInstanceDynamic* made)
     return made;
 }
 
-UMaterialInstanceDynamic* Own(const UMaterialInstanceDynamic* material, UObject& outer)
+UMaterialInstanceDynamic* Own(const UMaterialInstanceDynamic* material)
 {
-    auto* own = material ? UMaterialInstanceDynamic::Create(material->Parent, &outer) : nullptr;
+    auto* own = material ? UMaterialInstanceDynamic::Create(material->Parent, GetTransientPackage()) : nullptr;
     if (own) own->CopyParameterOverrides(const_cast<UMaterialInstanceDynamic*>(material));
     return own;
 }
 
-int32 Count()
+const TArray<TWeakObjectPtr<UMaterialInstanceDynamic>>& Live()
 {
     auto& shared = Shared();
     shared.RemoveAllSwap([](const auto& item) { return !item.IsValid(); });
-    return shared.Num();
+    return shared;
 }
 }
