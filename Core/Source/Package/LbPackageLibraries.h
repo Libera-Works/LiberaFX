@@ -23,14 +23,15 @@ struct Entry final {
 auto key(std::uint8_t kind, const std::uint8_t* payload, std::size_t size) -> std::array<std::uint8_t, 16>;
 
 // True when every entry's key is the first 16 bytes of SHA-256(kind ‖ payload) (soft entries: a valid slot), and no
-// key repeats.
-auto validEntries(const std::vector<Entry>& entries) -> bool;
+// key repeats. Without checkKeys a key is taken as it is (loadImportedPackage).
+auto validEntries(const std::vector<Entry>& entries, bool checkKeys = true) -> bool;
 
 // Gives every sprite animation of the package's blocks that names an entry its values. False when a key names no entry (or an entry of
 // another kind), or when an entry for a block is never used.
 // #351: the key of a Vertex Animation stays; the package gets its frames, read, by key.
 // #215: Point Set entries go to the package (held in the registry below); soft ones by key only.
-auto expand(const std::vector<Entry>& entries, SpawnablePackage& package) -> bool;
+// False too when an effect that is in use has other data under the same key; reading.problem names both.
+auto expand(const std::vector<Entry>& entries, SpawnablePackage& package, const PackageReading& reading = {}) -> bool;
 
 // The same for one block, a render configuration (LFDR) or a GPU block (LFGE); used marks the entries it named.
 auto expandDraws(const std::vector<Entry>& entries, std::vector<std::uint8_t>& draws, std::vector<bool>& used) -> bool;
@@ -44,8 +45,8 @@ using Payload = std::shared_ptr<const std::vector<std::uint8_t>>;
 constexpr std::uint8_t kLbEmptyPointSetSource = 18;
 auto emptyKey(std::uint32_t slot) -> std::array<std::uint8_t, 16>;
 auto find(const std::array<std::uint8_t, 16>& key) -> Payload;
-// Interns a hard entry's payload: the one already held for the key, or this one.
-auto hold(const std::array<std::uint8_t, 16>& key, std::vector<std::uint8_t> payload) -> Payload;
+// Interns a hard entry's payload: the one already held for the key, or this one. Null: the one held has other bytes.
+auto hold(const std::array<std::uint8_t, 16>& key, std::vector<std::uint8_t> payload, const PackageReading& reading = {}) -> Payload;
 
 // #244: a soft entry's slot (kLbLibraryPointKind..., library id, library name, output name, the attribute columns the
 // effect reads); key not set.

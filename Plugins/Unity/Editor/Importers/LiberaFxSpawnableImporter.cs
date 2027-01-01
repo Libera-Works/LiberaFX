@@ -9,7 +9,7 @@ using UnityEngine;
 namespace LiberaFx.Unity.Editor
 {
     // The supported package extension and LFXP envelope must agree.
-    [ScriptedImporter(6, new[] { "lfxp" })]
+    [ScriptedImporter(7, new[] { "lfxp" })]
     public sealed partial class LiberaFxSpawnableImporter : ScriptedImporter
     {
         [SerializeField] private LiberaFxUnityRenderAssetBinding[] resourceOverrides = Array.Empty<LiberaFxUnityRenderAssetBinding>();
@@ -25,7 +25,7 @@ namespace LiberaFx.Unity.Editor
                 ValidateBytes(bytes);
                 var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 asset.name = Path.GetFileNameWithoutExtension(context.assetPath);
-                asset.SetPackageBytes(bytes);
+                asset.SetImportedPackageBytes(bytes);
                 ResolvePackageBindings(bytes, context, out var resolvedAssets, out var resolvedMaterials);
                 asset.SetResolvedBindings(resolvedAssets, resourceOverrides, resolvedMaterials, materialOverrides);
                 ReportDependencies(asset, bytes, context);

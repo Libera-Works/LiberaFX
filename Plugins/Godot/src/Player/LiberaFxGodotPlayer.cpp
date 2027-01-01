@@ -155,6 +155,23 @@ String LiberaFxEffect::renderer_id()
     return String::utf8(rendererId().c_str());
 }
 
+Result LiberaFxEffect::readPlan(const PackedByteArray& own, const PlayedPackage& played, std::shared_ptr<const liberafx::host::EffectPlan>& plan,
+    std::string& problem) const
+{
+    auto imported = false;
+    auto name = std::string{};
+    if (package_.is_valid()) {
+        // The array is shared, not copied: the same address is the resource's own.
+        const auto kept = static_cast<PackedByteArray>(package_->get("package_bytes"));
+        imported = !played.assetOverride && kept.ptr() == own.ptr() && kept.size() == own.size() && static_cast<bool>(package_->get("import_checked"));
+        const auto source = static_cast<String>(package_->get("source_file"));
+        name = (source.is_empty() ? package_->get_path() : source).get_file().get_basename().utf8().get_data();
+    }
+    auto& plans = liberafx::host::processEffectPlans();
+    const auto reading = PackageReading{name, &problem};
+    return imported ? plans.getImported(played.bytes, played.count, plan, reading) : plans.get(played.bytes, played.count, plan, reading);
+}
+
 int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
 {
     failureReport_.clear(); // #445: of the play before
@@ -173,7 +190,9 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
     // playbacks keep theirs; this one holds the override while it plays.
     const auto played = playedPackage(packageBytes);
     auto plan = std::shared_ptr<const liberafx::host::EffectPlan>{}; // #394
-    auto result = liberafx::host::processEffectPlans().get(played.bytes, played.count, plan);
+    auto problem = std::string{};
+    auto result = readPlan(packageBytes, played, plan, problem);
+    if (!problem.empty()) gpuError_ = String::utf8(problem.c_str());
     if (result != Result::Ok) return refused(result, "The package cannot be read");
     holdPlan(plan);
     const auto& package = plan->package();

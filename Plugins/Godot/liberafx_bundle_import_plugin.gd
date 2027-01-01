@@ -72,6 +72,7 @@ func _import(source_file: String, save_path: String, options: Dictionary,
 	var pkg: Resource = PackageScript.new()
 	pkg.set("texture_assets", textures)
 	pkg.set("package_bytes", bytes)
+	pkg.set("import_checked", true)
 	pkg.set("source_file", source_file)
 	pkg.set("auto_resolved_resources", ResourceAdapter.resolve_package_resources(bytes))
 	pkg.set("soft_libraries", Libraries.bind(source_file, bytes, options, extracted["libraries"]))

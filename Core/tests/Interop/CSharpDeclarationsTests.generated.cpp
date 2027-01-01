@@ -910,6 +910,7 @@ FUNCTION(libera_spawnable_host_template_id, LiberaResult, LiberaSpawnableHostHan
 FUNCTION(libera_spawnable_host_copy_template_payload, LiberaResult, LiberaSpawnableHostHandle, const uint8_t*, uint32_t, uint8_t*, uint64_t, uint64_t*);
 FUNCTION(libera_spawnable_host_copy_root_payload, LiberaResult, LiberaSpawnableHostHandle, uint32_t, uint8_t*, uint64_t, uint64_t*);
 FUNCTION(libera_effect_plan_hold, LiberaResult, const uint8_t*, uint64_t, LiberaEffectPlanHandle*);
+FUNCTION(libera_effect_plan_hold_imported, LiberaResult, const uint8_t*, uint64_t, const char*, LiberaEffectPlanHandle*, char*, uint32_t, uint32_t*);
 FUNCTION(libera_effect_plan_release, void, LiberaEffectPlanHandle);
 FUNCTION(libera_effect_plan_read_ahead, LiberaResult, LiberaEffectPlanHandle, uint32_t, uint32_t);
 FUNCTION(libera_spawnable_host_vertex_animation, LiberaResult, LiberaSpawnableHostHandle, const uint8_t*, struct LiberaVertexAnimation**);

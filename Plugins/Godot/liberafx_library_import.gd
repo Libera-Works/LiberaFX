@@ -81,6 +81,10 @@ static func extract_bundle(source_file: String, bundle_bytes: PackedByteArray, l
 	if files.is_empty():
 		push_error("LIBERA FX: %s is not a valid .lfxbundle." % source_file)
 		return {}
+	var problem: String = ClassDB.class_call_static("LiberaFxEffect", "_package_problem", files[0]["bytes"])
+	if problem:
+		push_error("LIBERA FX: %s: %s" % [source_file, problem])
+		return {}
 	if not Record.readable(source_file):
 		Record.stopped[source_file] = true
 		push_error("LIBERA FX: %s cannot be read, so %s is not imported: its libraries could be written a second time. Repair the file or delete it."

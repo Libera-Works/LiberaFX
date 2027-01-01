@@ -3758,6 +3758,8 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_effect_plan_hold(byte* bytes, ulong byteCount, out IntPtr outPlan);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_effect_plan_hold_imported(byte* bytes, ulong byteCount, byte* name, out IntPtr outPlan, byte* text, uint capacity, out uint outBytes);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern void libera_effect_plan_release(IntPtr plan);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_effect_plan_read_ahead(IntPtr plan, uint featureLevel, uint includePreview);

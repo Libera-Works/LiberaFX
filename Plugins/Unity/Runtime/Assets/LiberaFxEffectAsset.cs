@@ -8,6 +8,8 @@ namespace LiberaFx.Unity
     public sealed partial class LiberaFxEffectAsset : ScriptableObject
     {
         [SerializeField] private byte[] packageBytes;
+        // #652: the importer has checked these bytes (ValidateBytes), so a play leaves out the check of every byte of its libraries.
+        [SerializeField, HideInInspector] private bool importChecked;
         [SerializeField] private LiberaFxUnityRenderAssetBinding[] autoResolvedAssets = Array.Empty<LiberaFxUnityRenderAssetBinding>();
         [SerializeField] private LiberaFxUnityRenderAssetBinding[] resourceOverrides = Array.Empty<LiberaFxUnityRenderAssetBinding>();
         [SerializeField] private LiberaFxUnityMaterialBinding[] autoResolvedMaterials = Array.Empty<LiberaFxUnityMaterialBinding>();
@@ -104,16 +106,38 @@ namespace LiberaFx.Unity
         [NonSerialized] private readonly byte[][] planBytes = new byte[2][];
         [NonSerialized] private readonly bool[] planRead = new bool[2]; // ReadPlanAhead
 
+        /// <summary>Why the last HoldPlan refused the package, where there is more to say than its result; or null.</summary>
+        internal string PlanProblem => planProblem;
+        [NonSerialized] private string planProblem;
+
         internal unsafe void HoldPlan(byte[] bytes, bool bound)
         {
             var place = bound ? 1 : 0;
+            planProblem = null;
             if (ReferenceEquals(planBytes[place], bytes)) return;
             var plan = IntPtr.Zero;
             fixed (byte* data = bytes)
-                if (LiberaNative.libera_effect_plan_hold(data, (ulong)(bytes?.LongLength ?? 0), out plan) != NativeResult.Ok) plan = IntPtr.Zero;
+            {
+                var count = (ulong)(bytes?.LongLength ?? 0);
+                // Bytes of a live preview and bytes bound to a library were never with the importer.
+                if (!importChecked || !ReferenceEquals(bytes, packageBytes))
+                {
+                    if (LiberaNative.libera_effect_plan_hold(data, count, out plan) != NativeResult.Ok) plan = IntPtr.Zero;
+                }
+                else
+                {
+                    var text = stackalloc byte[1024];
+                    fixed (byte* own = System.Text.Encoding.UTF8.GetBytes(name + "\0"))
+                        if (LiberaNative.libera_effect_plan_hold_imported(data, count, own, out plan, text, 1024, out var length) != NativeResult.Ok)
+                        {
+                            plan = IntPtr.Zero;
+                            if (length != 0) planProblem = System.Text.Encoding.UTF8.GetString(text, (int)Math.Min(length, 1023u));
+                        }
+                }
+            }
             ReleasePlan(place); // after the new one: the same bytes keep their plan
             plans[place] = plan;
-            planBytes[place] = bytes;
+            planBytes[place] = planProblem == null ? bytes : null; // refused for another effect, which may be gone the next time
         }
 
         /// <summary>The package that the next Play plays, without its soft libraries; what Core reads of it stays with this asset.</summary>
@@ -153,7 +177,15 @@ namespace LiberaFx.Unity
             ReleasePlan(0);
             ReleasePlan(1);
             packageBytes = bytes;
+            importChecked = false;
             told.Clear();
+        }
+
+        /// <summary>For the importer, after its check of these bytes.</summary>
+        internal void SetImportedPackageBytes(byte[] bytes)
+        {
+            SetPackageBytes(bytes);
+            importChecked = true;
         }
 
         public void SetResolvedBindings(

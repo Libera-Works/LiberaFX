@@ -385,6 +385,9 @@ int LiberaFxEffect::prewarmBytes(const PackedByteArray& bytes, int capacity, int
     options.host.topologyBackend = hostTopologyBackend();
     applyLimits(options.host);
     const auto played = playedPackage(bytes); // #141: warm what the next play will create
+    auto plan = std::shared_ptr<const liberafx::host::EffectPlan>{}; // #394: read once, for the pool too
+    auto problem = std::string{}; // the play says it
+    if (const auto read = readPlan(bytes, played, plan, problem); read != Result::Ok) return code(read);
     auto& prepared = shared_world()->prepared;
     // #153: the profile caps how far pools grow (preparedHostPool) and what they hold (preparedPoolMemoryMiB).
     if (const auto* profile = LiberaFxGlobals::get_singleton()->profile.get()) prepared.applyProfile(*profile, limitTier());
@@ -394,14 +397,10 @@ int LiberaFxEffect::prewarmBytes(const PackedByteArray& bytes, int capacity, int
     {
         // #304: the first play also makes the compute programs of the effect's GPU particles, and of its CPU sprites and
         // models (drawn through the GPU chain) and Procedural Textures; make them here, while the game loads.
-        auto plan = std::shared_ptr<const liberafx::host::EffectPlan>{}; // #394
-        if (liberafx::host::processEffectPlans().get(played.bytes, played.count, plan) == Result::Ok)
-        {
-            holdPlan(plan);
-            plan->readAhead(featureLevel(plan->package()), false);
-            PackageGpuRenderer::prewarmPrograms(*plan, textureBindings_);
-            gpu_detail::prewarmCpuDrawPrograms(*plan, cpu_sprite_batches::enabled());
-        }
+        holdPlan(plan);
+        plan->readAhead(featureLevel(plan->package()), false);
+        PackageGpuRenderer::prewarmPrograms(*plan, textureBindings_);
+        gpu_detail::prewarmCpuDrawPrograms(*plan, cpu_sprite_batches::enabled());
     }
     return code(result);
 }

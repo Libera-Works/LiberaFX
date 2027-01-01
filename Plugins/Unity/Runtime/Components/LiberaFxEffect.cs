@@ -463,6 +463,7 @@ namespace LiberaFx.Unity
             // library slots bound (#244).
             var played = LiberaFxDevelopment.PlayedPackage(package.PackageBytes);
             package.HoldPlan(played, false); // #394: Play finds it
+            if (package.PlanProblem != null) return NativeResult.InvalidBinary; // Play says why
             var bound = false;
             try
             {
@@ -680,6 +681,7 @@ namespace LiberaFx.Unity
             // #141: a new host plays the asset's transferred package if the editor sent one (development builds).
             var packageBytes = LiberaFxDevelopment.PlayedPackage(package.PackageBytes, out var overridden);
             package.HoldPlan(packageBytes, false); // #394
+            if (package.PlanProblem is { } refused) return FailPlayback(NativeResult.InvalidBinary, refused);
             // #215/#244: soft Point Set library slots: the package is played bound to the asset's Soft Libraries (lazy entries
             // are loaded here; a loaded library asset registers itself). An unbound slot is named and the effect waits
             // (Loading); one that cannot be loaded is an empty Point Set (#581); one that does not fit is a failure.

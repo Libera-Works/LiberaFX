@@ -6,7 +6,10 @@ extends Resource
 @export var package_bytes: PackedByteArray = PackedByteArray():
 	set(value):
 		package_bytes = value
+		import_checked = false
 		plan = null
+## #652: the import has checked package_bytes, so a play leaves out the check of every byte of its libraries. Set by the import, after the bytes.
+@export_storage var import_checked := false
 @export var source_file: String = ""
 @export var auto_resolved_resources: Dictionary = {}
 @export var resource_overrides: Dictionary = {}

@@ -69,7 +69,10 @@ public:
     EffectPlans &operator=(const EffectPlans &) = delete;
     // The plan of these bytes; loads the package when nobody uses one. The result of loadSpawnablePackage. Packages load side by
     // side; when two threads load the same one, both get the plan of the first.
-    Result get(const std::uint8_t *bytes, std::size_t count, std::shared_ptr<const EffectPlan> &out) noexcept;
+    Result get(const std::uint8_t *bytes, std::size_t count, std::shared_ptr<const EffectPlan> &out, const PackageReading &reading = {}) noexcept;
+    // The same with loadImportedPackage: only for an engine's asset whose import has checked these bytes. get finds its plan, too: the same bytes are
+    // as good from there.
+    Result getImported(const std::uint8_t *bytes, std::size_t count, std::shared_ptr<const EffectPlan> &out, const PackageReading &reading = {}) noexcept;
     std::size_t size() const noexcept; // plans in use
     // ExecutionDebugProtocol::programIdentity of the bytes of a plan in use, made when a debugger asks; 0 for a plan of others.
     std::uint64_t programIdentity(const EffectPlan &plan) const noexcept;

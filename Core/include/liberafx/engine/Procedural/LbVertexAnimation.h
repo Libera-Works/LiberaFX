@@ -71,6 +71,9 @@ struct Pose final
 LIBERA_RUNTIME_CORE_API auto setVertices(Animation& animation, const std::vector<float>& positions, const std::vector<float>& normals) -> Result;
 LIBERA_RUNTIME_CORE_API auto setPieces(Animation& animation, const std::vector<Pose>& poses) -> Result;
 
+// All of it, number for number.
+LIBERA_RUNTIME_CORE_API auto same(const Animation& a, const Animation& b) noexcept -> bool;
+
 // A damaged file, or one beyond the limits, is InvalidBinary and leaves out unchanged.
 LIBERA_RUNTIME_CORE_API auto read(const std::uint8_t* bytes, std::size_t count, Animation& out) -> Result;
 LIBERA_RUNTIME_CORE_API auto write(const Animation& animation, std::vector<std::uint8_t>& out) -> Result;

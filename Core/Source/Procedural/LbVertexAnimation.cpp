@@ -269,6 +269,16 @@ auto setPieces(Animation& animation, const std::vector<Pose>& poses) -> Result
     return Result::Ok;
 }
 
+auto same(const Animation& a, const Animation& b) noexcept -> bool
+{
+    const auto equal = [](const auto& x, const auto& y) { // by their bits: every list holds plain numbers without gaps
+        return x.size() == y.size() && (x.empty() || std::memcmp(x.data(), y.data(), x.size() * sizeof(x[0])) == 0);
+    };
+    return a.movement == b.movement && a.frames == b.frames && a.frameRate == b.frameRate && a.loop == b.loop && a.boxMin == b.boxMin && a.boxSize == b.boxSize &&
+        a.sourceHash == b.sourceHash && equal(a.vertices, b.vertices) && equal(a.indices, b.indices) && equal(a.pieceOf, b.pieceOf) && equal(a.pivots, b.pivots) &&
+        equal(a.texels, b.texels);
+}
+
 auto read(const std::uint8_t* bytes, std::size_t count, Animation& out) -> Result
 {
     auto h = bake::Header{};

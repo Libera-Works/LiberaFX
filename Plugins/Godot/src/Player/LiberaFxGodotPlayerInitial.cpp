@@ -48,7 +48,8 @@ const std::vector<PackageGameIoPort>& LiberaFxEffect::packagePorts() const
     packagePortsOf_ = bytes;
     packagePorts_.clear();
     auto plan = std::shared_ptr<const host::EffectPlan>{};
-    if (!bytes.is_empty() && host::processEffectPlans().get(bytes.ptr(), static_cast<std::size_t>(bytes.size()), plan) == Result::Ok) {
+    auto problem = std::string{};
+    if (!bytes.is_empty() && readPlan(bytes, {bytes.ptr(), static_cast<std::size_t>(bytes.size()), nullptr}, plan, problem) == Result::Ok) {
         packagePorts_ = plan->gameIoPorts();
         if (!playing()) holdPlan(plan); // the play that comes finds it
     }

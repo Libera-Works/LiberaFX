@@ -254,6 +254,12 @@ engine component of the effect shares it.
   and the asset holds it. Until 2026-12-27 `Prewarm` made the hosts only, so the first start after it read every text on the game thread.
 - **A render configuration is parsed once** for its three readings (host, draws, GPU programs); the parsed tree goes when all three
   have had it. Before, a first start parsed it three to four times.
+- **Two readings of a package** (#652). A large package is mostly the data of its libraries, and most of its reading was the SHA-256 that
+  compares each of them with its key. An engine's import makes that check once (`packageMayBeImported`), so the asset's own bytes are read
+  without it: `EffectPlans::getImported`, `libera_effect_plan_hold_imported`. Everything else is checked as before. Bytes from
+  elsewhere, such as a live preview, a package bound to a library and a custom engine's file, take `EffectPlans::get` and
+  `libera_effect_plan_hold`, which check everything; whoever does not choose gets those. Unity and Godot keep with the asset that its import
+  has checked it (`importChecked`, `import_checked`; other bytes drop it); in Unreal `SetPackageBytes` checks every package.
 - A text that cannot be read is not kept: the next start says the same error again. When the project's own GPU operators change, the
   programs are read again.
 
@@ -312,7 +318,7 @@ The first start in Godot, three runs each, and in the editor program of Unreal (
 **Still open:** a game should parse no text at all (#589): the exporter writes what the readings give. That saves the parsing and
 most of the reading.
 
-Tests: `liberafx_effect_plan_tests`, and `plans()` in `liberafx_spawnable_package_tests` (same bytes, changed bytes, eight threads at
+Tests: `liberafx_effect_plan_tests`, `liberafx_damaged_library_tests` (every part of the library data damaged, read without the keys), and `plans()` in `liberafx_spawnable_package_tests` (same bytes, changed bytes, eight threads at
 once, the end of the last user), which needs compiled packages. `liberafx_interop_gpu_payload_tests` compares what a host gives with
 what the text itself gives, for each scope of the compiled packages.
 

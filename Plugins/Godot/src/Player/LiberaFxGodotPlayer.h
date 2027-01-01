@@ -91,6 +91,7 @@ using liberafx::SpawnablePackage;
 // #88: the project setting LiberaFxEffect.topology_backend = -1 follows (0 Parent, 1 ComputeOnly).
 inline constexpr auto kLbTopologyBackendSetting = "libera_fx/runtime/topology_backend";
 
+struct PlayedPackage; // LiberaFxGodotAssetOverride.h
 class LiberaFxEffect;
 class LiberaFxGameIoEvent; // LiberaFxGodotGameIoEvent.h
 // LiberaFieldSource / LiberaFieldReceiver (LiberaFxGodotFieldNodes.cpp).
@@ -825,6 +826,9 @@ private:
     void chooseSeed(const PackedByteArray& packageBytes, bool inGame);
     int startBytes(const PackedByteArray& packageBytes);
     void holdPlan(const std::shared_ptr<const liberafx::host::EffectPlan>& plan) const;
+    // The plan of a package that is to play; own: the bytes it was asked for. #652: the bytes of an imported resource are read without the check of
+    // every byte of their libraries, which the import has made; bytes from elsewhere have it. problem: what a refusal has to say, or empty.
+    Result readPlan(const PackedByteArray& own, const PlayedPackage& played, std::shared_ptr<const liberafx::host::EffectPlan>& plan, std::string& problem) const;
     std::optional<std::uint32_t> playSeed_;
     std::optional<std::uint32_t> playTrulyRandom_; // the number of the truly random source, when the effect or a system asks for it
     std::string failureReport_; // #445: of the error that ended this play

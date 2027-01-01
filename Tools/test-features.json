@@ -4538,7 +4538,7 @@
       "smokeQuestions": ["sprite_sheets"],
       "smoke": {
         "dotnet": ["--shared-libraries"],
-        "ctest": ["liberafx_package_library_tests"]
+        "ctest": ["liberafx_damaged_library_tests", "liberafx_package_library_tests"]
       }
     },
     {

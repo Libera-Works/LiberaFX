@@ -317,9 +317,9 @@ bool readPackageSeedSource(const std::uint8_t* bytes, std::size_t byteCount, Pac
 static std::atomic<std::uint64_t> readings{0};
 auto packageReadings() noexcept -> std::uint64_t { return readings.load(std::memory_order_relaxed); }
 
-auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
-    SpawnablePackage& out) noexcept -> Result
+static auto readPackage(const std::uint8_t* bytes, std::size_t byteCount, SpawnablePackage& out, bool checkKeys, const PackageReading& reading) noexcept -> Result
 {
+    if (reading.problem) reading.problem->clear();
     readings.fetch_add(1, std::memory_order_relaxed);
     if (!bytes) return Result::InvalidArgument;
     if (byteCount < headerSize || byteCount > maximumPackageBytes)
@@ -499,7 +499,7 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
                     return Result::InvalidBinary;
                 entry.soft = reserved[0] == kLbPackageLibrarySoft;
             }
-            if (!package_libraries::validEntries(entries) || !package_libraries::expand(entries, package))
+            if (!package_libraries::validEntries(entries, checkKeys) || !package_libraries::expand(entries, package, reading))
                 return Result::InvalidBinary;
         }
         // #416: the seeds typed in the effect, present only with their header flag.
@@ -719,6 +719,21 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
     } catch (const std::bad_alloc&) {
         return Result::InsufficientWork;
     }
+}
+
+auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount, SpawnablePackage& out) noexcept -> Result
+{
+    return readPackage(bytes, byteCount, out, true, {});
+}
+
+auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount, SpawnablePackage& out, const PackageReading& reading) noexcept -> Result
+{
+    return readPackage(bytes, byteCount, out, true, reading);
+}
+
+auto loadImportedPackage(const std::uint8_t* bytes, std::size_t byteCount, SpawnablePackage& out, const PackageReading& reading) noexcept -> Result
+{
+    return readPackage(bytes, byteCount, out, false, reading);
 }
 
 }

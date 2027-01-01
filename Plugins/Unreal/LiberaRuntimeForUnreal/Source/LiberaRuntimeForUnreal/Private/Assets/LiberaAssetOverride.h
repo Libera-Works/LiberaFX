@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "liberafx/engine/Host/LbAssetOverrides.h"
+#include "liberafx/engine/Host/LbEffectPlan.h"
 #include <memory>
 
 class ULiberaSpawnableAsset;
@@ -17,3 +18,8 @@ struct FLiberaPlayedPackage
 };
 
 FLiberaPlayedPackage LiberaPlayedPackage(const ULiberaSpawnableAsset& asset);
+
+// Its plan. #652: SetPackageBytes has checked the asset's own bytes, so they are read without the check of every byte of their libraries; a
+// transferred package has it. problem: what a refusal has to say beside its result, or empty.
+liberafx::Result LiberaReadPlayedPackage(const ULiberaSpawnableAsset& asset, const FLiberaPlayedPackage& played,
+    std::shared_ptr<const liberafx::host::EffectPlan>& plan, FString& problem);

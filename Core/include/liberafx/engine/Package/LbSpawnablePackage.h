@@ -419,6 +419,21 @@ LIBERA_RUNTIME_CORE_API auto spawnableGroupName(const SpawnablePackage& package,
 LIBERA_RUNTIME_CORE_API auto loadSpawnablePackage(
     const std::uint8_t* bytes, std::size_t byteCount, SpawnablePackage& out) noexcept -> Result;
 
+// The reading for bytes that an engine's import has checked (packageMayBeImported) and that the engine has kept since, as its asset. It leaves out the
+// one check that is made of every byte: that each embedded library has the content its key says. All else is checked as above, so damaged bytes are
+// refused or play as they are. Whoever has the bytes from elsewhere (a live preview, a game's own file) uses loadSpawnablePackage.
+// Both: effects with the same library share it by its key. One that has other data under a key that is in use is refused; problem then names both
+// effects, this one by name.
+struct PackageReading final
+{
+    std::string_view name{};        // of the effect, for the message
+    std::string* problem = nullptr; // what a refusal has to say beside its result, or left empty
+};
+LIBERA_RUNTIME_CORE_API auto loadImportedPackage(
+    const std::uint8_t* bytes, std::size_t byteCount, SpawnablePackage& out, const PackageReading& reading = {}) noexcept -> Result;
+LIBERA_RUNTIME_CORE_API auto loadSpawnablePackage(
+    const std::uint8_t* bytes, std::size_t byteCount, SpawnablePackage& out, const PackageReading& reading) noexcept -> Result;
+
 // How many packages this process has read so far, for a test: an effect is read once, however often it starts or is asked.
 LIBERA_RUNTIME_CORE_API auto packageReadings() noexcept -> std::uint64_t;
 

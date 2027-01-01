@@ -95,6 +95,8 @@ namespace LiberaFx.Unity.Editor
         {
             Place(gameIo);
             Is(LiberaFxEffectState.Idle, "Before Play");
+            var readings = LiberaNative.libera_package_readings(); // #652
+            Require(effect.GetGameIoPorts().Count != 0, "The Signals and properties are known before Play.");
             Require(!effect.IsPlaying && effect.EffectTime == 0, "Nothing plays before Play.");
             Require(Ok(effect.Stop()) && Ok(effect.Finish()), "Stop and Finish of an idle effect do nothing.");
             Is(LiberaFxEffectState.Idle, "After them");
@@ -120,6 +122,8 @@ namespace LiberaFx.Unity.Editor
             Require(Math.Abs(effect.EffectTime - time - 2 * Step) < 1e-5, "Twice as fast: " + (effect.EffectTime - time));
             Require(Ok(effect.Restart()) && effect.EffectTime == 0, "Restart plays from 0.");
             Is(LiberaFxEffectState.Playing, "Restart");
+            readings = LiberaNative.libera_package_readings() - readings;
+            Require(readings <= 1, "The ports, a start and a restart read the package once, not " + readings + " times.");
         }
 
         static IEnumerator<object> Names()

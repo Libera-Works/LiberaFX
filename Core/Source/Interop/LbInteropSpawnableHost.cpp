@@ -923,6 +923,29 @@ LiberaResult LIBERA_INTEROP_CALL libera_effect_plan_hold(const uint8_t *bytes, u
   }
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_effect_plan_hold_imported(const uint8_t *bytes, uint64_t byteCount, const char *name,
+    LiberaEffectPlanHandle *outPlan, char *text, uint32_t capacity, uint32_t *outBytes) {
+  if (outBytes) *outBytes = 0;
+  if (text && capacity) text[0] = '\0';
+  if (!outPlan) return LIBERA_INVALID_ARGUMENT;
+  *outPlan = nullptr;
+  if (!bytes || byteCount == 0 || byteCount > SIZE_MAX || (!text && capacity != 0)) return LIBERA_INVALID_ARGUMENT;
+  try {
+    auto problem = std::string{};
+    auto plan = std::shared_ptr<const liberafx::host::EffectPlan>{};
+    const auto result = liberafx::host::processEffectPlans().getImported(bytes, static_cast<std::size_t>(byteCount), plan, {name ? name : "", &problem});
+    if (result != liberafx::Result::Ok) {
+      if (outBytes) *outBytes = static_cast<uint32_t>(problem.size());
+      if (capacity) text[problem.copy(text, capacity - 1)] = '\0';
+      return toLiberaResult(result);
+    }
+    *outPlan = new LiberaEffectPlan{std::move(plan)};
+    return LIBERA_OK;
+  } catch (...) {
+    return LIBERA_OUT_OF_MEMORY;
+  }
+}
+
 void LIBERA_INTEROP_CALL libera_effect_plan_release(LiberaEffectPlanHandle plan) { delete plan; }
 
 LiberaResult LIBERA_INTEROP_CALL libera_effect_plan_read_ahead(LiberaEffectPlanHandle plan, uint32_t featureLevel, uint32_t includePreview) {

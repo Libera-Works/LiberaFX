@@ -47,8 +47,8 @@ std::shared_ptr<const liberafx::host::EffectPlan> ULiberaSpawnableAsset::PlayedP
     check(IsInGameThread());
     const auto played = LiberaPlayedPackage(*this);
     auto plan = std::shared_ptr<const liberafx::host::EffectPlan>{};
-    if (played.Bytes.IsEmpty() || liberafx::host::processEffectPlans().get(played.Bytes.GetData(), played.Bytes.Num(), plan) != liberafx::Result::Ok)
-        return nullptr;
+    auto problem = FString{};
+    if (played.Bytes.IsEmpty() || LiberaReadPlayedPackage(*this, played, plan, problem) != liberafx::Result::Ok) return nullptr;
     OwnPlan = plan;
     return plan;
 }

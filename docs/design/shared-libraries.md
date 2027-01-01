@@ -95,6 +95,8 @@ count × {
 - **Content-addressed.** The key is derived from the content, so the same content is stored once in the package no
   matter how many renderers, templates (Effect nodes) or sets use it, and whether it came from a library or is a
   local animation that happens to be equal. Core checks every key against its content and rejects duplicates.
+  Only the bytes that an engine's import has checked are read again without that check (#652, `thread-provider.md`): effects share the
+  data by its key, so one that brings other data under a key in use is refused, with a message that names both effects.
 - **References inside the package.** A renderer's sprite timeline in a render configuration (`LFDR`) or in the GPU work (`LFGE`)
   has its part count and either its numbers or the key of a library entry of kind 4 (64-bit floats, little endian). Core's package
   loader replaces the key by the numbers before anything else reads the block, so describeRender, the GPU payload reader, asset

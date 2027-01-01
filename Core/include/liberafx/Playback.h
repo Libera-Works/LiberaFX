@@ -351,6 +351,13 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_r
 typedef struct LiberaEffectPlan* LiberaEffectPlanHandle;
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_plan_hold(
     const uint8_t* bytes, uint64_t byteCount, LiberaEffectPlanHandle* outPlan);
+/* The same for the bytes of an asset that your importer has checked (libera_package_may_be_imported) and that you have kept since. It leaves out the
+   check of each embedded library against its key, which takes most of the time of a large package. Any other bytes (a live preview, a file of the
+   game, a package you bound a library to) belong into libera_effect_plan_hold. A play of the same bytes finds the plan.
+   name (UTF-8, NULL: none): of the effect, for the message. text (NULL: none) takes the reason when the package is refused because another effect has
+   other data for the same library; outBytes the length of the whole text. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_plan_hold_imported(
+    const uint8_t* bytes, uint64_t byteCount, const char* name, LiberaEffectPlanHandle* outPlan, char* text, uint32_t capacity, uint32_t* outBytes);
 LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_effect_plan_release(LiberaEffectPlanHandle plan);
 /* Reads the draws (with or without those of the editor's preview) and the GPU programs now, while the game loads, so that the first
    start finds them. What cannot be read is left to the start, which says why. Any thread. */

@@ -266,6 +266,9 @@ struct EffectPlans::Impl final
         return nullptr;
     }
 
+    static auto get(const std::shared_ptr<Impl> &impl, const std::uint8_t *bytes, std::size_t count, bool imported,
+        std::shared_ptr<const EffectPlan> &out, const PackageReading &reading) noexcept -> Result;
+
     void leave(const EffectPlan *key) noexcept
     {
         const auto lock = std::lock_guard<std::mutex>(mutex);
@@ -276,31 +279,43 @@ struct EffectPlans::Impl final
 EffectPlans::EffectPlans() : impl_(std::make_shared<Impl>()) {}
 EffectPlans::~EffectPlans() = default;
 
-Result EffectPlans::get(const std::uint8_t *bytes, std::size_t count, std::shared_ptr<const EffectPlan> &out) noexcept
+Result EffectPlans::get(const std::uint8_t *bytes, std::size_t count, std::shared_ptr<const EffectPlan> &out, const PackageReading &reading) noexcept
+{
+    return Impl::get(impl_, bytes, count, false, out, reading);
+}
+
+Result EffectPlans::getImported(const std::uint8_t *bytes, std::size_t count, std::shared_ptr<const EffectPlan> &out, const PackageReading &reading) noexcept
+{
+    return Impl::get(impl_, bytes, count, true, out, reading);
+}
+
+Result EffectPlans::Impl::get(const std::shared_ptr<Impl> &impl, const std::uint8_t *bytes, std::size_t count, bool imported,
+    std::shared_ptr<const EffectPlan> &out, const PackageReading &reading) noexcept
 {
     out.reset();
     if (!bytes || count == 0) return Result::InvalidArgument;
     try
     {
         {
-            const auto lock = std::lock_guard<std::mutex>(impl_->mutex);
-            out = impl_->find(bytes, count);
+            const auto lock = std::lock_guard<std::mutex>(impl->mutex);
+            out = impl->find(bytes, count);
         }
         if (out) return Result::Ok;
         auto package = SpawnablePackage{};
-        if (const auto result = loadSpawnablePackage(bytes, count, package); result != Result::Ok) return result;
-        auto entry = Impl::Entry{std::vector<std::uint8_t>(bytes, bytes + count), {}, nullptr};
+        if (const auto result = imported ? loadImportedPackage(bytes, count, package, reading)
+                : loadSpawnablePackage(bytes, count, package, reading); result != Result::Ok) return result;
+        auto entry = Entry{std::vector<std::uint8_t>(bytes, bytes + count), {}, nullptr};
         auto plan = std::shared_ptr<const EffectPlan>(new EffectPlan(std::move(package)),
-            [home = std::weak_ptr<Impl>(impl_)](const EffectPlan *value) {
+            [home = std::weak_ptr<Impl>(impl)](const EffectPlan *value) {
                 if (const auto plans = home.lock()) plans->leave(value);
                 delete value;
             });
-        const auto lock = std::lock_guard<std::mutex>(impl_->mutex);
-        out = impl_->find(bytes, count); // another thread was first
+        const auto lock = std::lock_guard<std::mutex>(impl->mutex);
+        out = impl->find(bytes, count); // another thread was first
         if (out) return Result::Ok;      // the lock goes before plan, which then takes it
         entry.plan = plan;
         entry.key = plan.get();
-        impl_->entries.push_back(std::move(entry));
+        impl->entries.push_back(std::move(entry));
         out = std::move(plan);
         return Result::Ok;
     }

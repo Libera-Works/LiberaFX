@@ -139,11 +139,16 @@ auto FLiberaEffectPlay::CreateHost() -> ELiberaRuntimeResult
     const auto played = LiberaPlayedPackage(*Package);
     auto packageBytes = played.Bytes;
     auto result = liberafx::Result::Ok;
+    auto problem = FString{};
     {
         TRACE_CPUPROFILER_EVENT_SCOPE(Libera_Start_Load);
-        result = liberafx::host::processEffectPlans().get(packageBytes.GetData(), packageBytes.Num(), plan);
+        result = LiberaReadPlayedPackage(*Package, played, plan, problem);
     }
-    if (result != liberafx::Result::Ok) return Refuse(ToLiberaResult(result));
+    if (result != liberafx::Result::Ok)
+    {
+        if (!problem.IsEmpty()) Effect().LastError = problem;
+        return Refuse(ToLiberaResult(result));
+    }
     const auto ownPlan = plan;
     // #215/#244: an effect with soft Point Set libraries plays the package with each slot bound to the asset's library,
     // once they are loaded (no half-drawn frames).
@@ -648,7 +653,8 @@ ELiberaRuntimeResult FLiberaEffectPlay::Prewarm(ULiberaSpawnableAsset& package)
     const auto played=LiberaPlayedPackage(package); // #141: warm what the next Play will create
     auto bytes = played.Bytes;
     auto plan = std::shared_ptr<const liberafx::host::EffectPlan>{}; // #394: Play finds it
-    if (const auto read = liberafx::host::processEffectPlans().get(bytes.GetData(), bytes.Num(), plan); read != liberafx::Result::Ok)
+    auto problem = FString{}; // Play says it
+    if (const auto read = LiberaReadPlayedPackage(package, played, plan, problem); read != liberafx::Result::Ok)
         return ToLiberaResult(read);
     const auto ownPlan = plan;
     auto bound = TArray<uint8>{};

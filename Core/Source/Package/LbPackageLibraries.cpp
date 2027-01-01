@@ -21,10 +21,25 @@ auto hexValue(char digit) -> std::uint8_t
     return static_cast<std::uint8_t>(digit <= '9' ? digit - '0' : digit - 'a' + 10);
 }
 
+// What the effects in use share by a key, and the name of the first that had it, for a message.
+template <typename T> struct Held final {
+    std::weak_ptr<const T> value;
+    std::string name;
+};
+
+// Two effects with one key and other data: one of their files is damaged, or its key was made up.
+void tellOther(const PackageReading& reading, const std::string& other)
+{
+    if (!reading.problem) return;
+    const auto quoted = [](std::string_view name) { return name.empty() ? std::string("an effect without a name") : "'" + std::string(name) + "'"; };
+    *reading.problem = "This effect (" + quoted(reading.name) + ") and " + quoted(other) + " have different data for the same embedded library, so one of the two "
+        "packages is damaged. Export both again and import them.";
+}
+
 // The registry: hard payloads weakly (their packages hold them), soft libraries with a registration count.
 struct Registry final {
     std::mutex mutex;
-    std::map<std::array<std::uint8_t, 16>, std::weak_ptr<const std::vector<std::uint8_t>>> hard;
+    std::map<std::array<std::uint8_t, 16>, Held<std::vector<std::uint8_t>>> hard;
     std::map<std::array<std::uint8_t, 16>, std::pair<Payload, std::uint32_t>> soft;
 };
 
@@ -35,18 +50,22 @@ auto registry() -> Registry&
 }
 
 // #351: the frames that a package holds now, or those of the entry. Null: the entry is damaged.
-auto holdAnimation(const Entry& entry) -> std::shared_ptr<const vertex_animation::Animation>
+auto holdAnimation(const Entry& entry, const PackageReading& reading) -> std::shared_ptr<const vertex_animation::Animation>
 {
     static std::mutex mutex;
-    static std::map<std::array<std::uint8_t, 16>, std::weak_ptr<const vertex_animation::Animation>> held;
-    const auto lock = std::lock_guard<std::mutex>{mutex};
-    if (const auto found = held.find(entry.key); found != held.end())
-        if (auto known = found->second.lock()) return known;
+    static std::map<std::array<std::uint8_t, 16>, Held<vertex_animation::Animation>> held;
     auto animation = std::make_shared<vertex_animation::Animation>();
     if (vertex_animation::read(entry.payload.data(), entry.payload.size(), *animation) != Result::Ok) return nullptr;
+    const auto lock = std::lock_guard<std::mutex>{mutex};
+    if (const auto found = held.find(entry.key); found != held.end())
+        if (auto known = found->second.value.lock()) {
+            if (vertex_animation::same(*known, *animation)) return known;
+            tellOther(reading, found->second.name);
+            return nullptr;
+        }
     // The keys of packages that are gone leave before one is added.
-    for (auto item = held.begin(); item != held.end();) item = item->second.expired() ? held.erase(item) : std::next(item);
-    held[entry.key] = animation;
+    for (auto item = held.begin(); item != held.end();) item = item->second.value.expired() ? held.erase(item) : std::next(item);
+    held[entry.key] = {animation, std::string(reading.name)};
     return animation;
 }
 
@@ -108,7 +127,7 @@ auto key(std::uint8_t kind, const std::uint8_t* payload, std::size_t size) -> st
     return result;
 }
 
-auto validEntries(const std::vector<Entry>& entries) -> bool
+auto validEntries(const std::vector<Entry>& entries, bool checkKeys) -> bool
 {
     for (auto index = std::size_t{}; index < entries.size(); ++index)
     {
@@ -116,7 +135,7 @@ auto validEntries(const std::vector<Entry>& entries) -> bool
         if (entry.payload.empty() || (entry.soft && entry.kind != kLbPackageLibraryPointSet)) return false;
         auto slot = SpawnablePackageLibrarySlot{};
         if (entry.soft ? !readSlot(entry.payload.data(), entry.payload.size(), slot)
-                       : key(entry.kind, entry.payload.data(), entry.payload.size()) != entry.key)
+                       : checkKeys && key(entry.kind, entry.payload.data(), entry.payload.size()) != entry.key)
             return false;
         for (auto other = std::size_t{}; other < index; ++other)
             if (entries[other].key == entry.key) return false;
@@ -178,7 +197,7 @@ auto expandDraws(const std::vector<Entry>& entries, std::vector<std::uint8_t>& d
     return expandValues<blocks::DrawSpriteAnimationRecord>(blocks::kLbDrawBlock, entries, block, draws, used);
 }
 
-auto expand(const std::vector<Entry>& entries, SpawnablePackage& package) -> bool
+auto expand(const std::vector<Entry>& entries, SpawnablePackage& package, const PackageReading& reading) -> bool
 {
     auto used = std::vector<bool>(entries.size(), false);
     if (!expandDraws(entries, package.rootRenderConfiguration, used) || !expandGpu(entries, package.rootGpuBlock, used)) return false;
@@ -194,7 +213,7 @@ auto expand(const std::vector<Entry>& entries, SpawnablePackage& package) -> boo
         else if (entry.kind == kLbPackageLibraryVertexAnimation)
         {
             if (!used[index]) return false;
-            auto animation = detail::holdAnimation(entry);
+            auto animation = detail::holdAnimation(entry, reading);
             if (!animation) return false;
             package.vertexAnimations.push_back({entry.key, std::move(animation)});
         }
@@ -205,7 +224,12 @@ auto expand(const std::vector<Entry>& entries, SpawnablePackage& package) -> boo
             slot.key = entry.key;
             package.softLibraries.push_back(std::move(slot));
         }
-        else package.pointSetLibraries.push_back(hold(entry.key, entry.payload));
+        else
+        {
+            auto points = hold(entry.key, entry.payload, reading);
+            if (!points) return false;
+            package.pointSetLibraries.push_back(std::move(points));
+        }
     }
     return true;
 }
@@ -229,21 +253,25 @@ auto find(const std::array<std::uint8_t, 16>& key) -> Payload
     auto& registry = detail::registry();
     const auto lock = std::lock_guard<std::mutex>{registry.mutex};
     if (const auto found = registry.soft.find(key); found != registry.soft.end()) return found->second.first;
-    if (const auto found = registry.hard.find(key); found != registry.hard.end()) return found->second.lock();
+    if (const auto found = registry.hard.find(key); found != registry.hard.end()) return found->second.value.lock();
     return nullptr;
 }
 
-auto hold(const std::array<std::uint8_t, 16>& key, std::vector<std::uint8_t> payload) -> Payload
+auto hold(const std::array<std::uint8_t, 16>& key, std::vector<std::uint8_t> payload, const PackageReading& reading) -> Payload
 {
     auto& registry = detail::registry();
     const auto lock = std::lock_guard<std::mutex>{registry.mutex};
     auto& slot = registry.hard[key];
-    if (auto known = slot.lock()) return known;
+    if (auto known = slot.value.lock()) {
+        if (*known == payload) return known;
+        detail::tellOther(reading, slot.name);
+        return nullptr;
+    }
     // Drop the keys of packages that are gone before adding one.
     for (auto item = registry.hard.begin(); item != registry.hard.end();)
-        item = item->second.expired() && item->first != key ? registry.hard.erase(item) : std::next(item);
+        item = item->second.value.expired() && item->first != key ? registry.hard.erase(item) : std::next(item);
     auto held = std::make_shared<const std::vector<std::uint8_t>>(std::move(payload));
-    registry.hard[key] = held;
+    registry.hard[key] = {held, std::string(reading.name)};
     return held;
 }
 

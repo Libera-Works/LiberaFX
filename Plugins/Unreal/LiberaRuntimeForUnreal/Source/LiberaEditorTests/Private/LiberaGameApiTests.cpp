@@ -16,6 +16,7 @@
 #include "Misc/ScopeExit.h"
 #include "RHIGlobals.h"
 #include "RenderingThread.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
 
 // #290 (docs/design/game-api.md §3 and the scenario of §4, the rows of stage A2): the Libera Effect component's states,
 // play / play again / pause / resume / restart / finish / stop, Signals and properties by name, a package that cannot
@@ -35,6 +36,8 @@ static void PlayAndPause(FGameScene& scene, ULiberaSpawnableAsset* asset)
     scene.Check(effect->GetState() == ELiberaEffectState::Idle && !effect->IsPlaying() && effect->GetEffectTime() == 0, TEXT("Idle before Play"));
     scene.Check(effect->Stop() == kLbOk && effect->Finish() == kLbOk && effect->GetState() == ELiberaEffectState::Idle,
         TEXT("Stop and Finish of an idle effect do nothing"));
+    const auto readings = liberafx::packageReadings(); // #652
+    scene.Check(!effect->GetGameIoPorts().IsEmpty(), TEXT("The Signals and properties are known before Play"));
     effect->SetPaused(true);
     scene.Check(!effect->IsPaused(), TEXT("An idle effect cannot be paused"));
     scene.Check(effect->SendSignal(TEXT("trigger")) == ELiberaRuntimeResult::NotReady, TEXT("An idle effect takes no Signal"));
@@ -55,6 +58,7 @@ static void PlayAndPause(FGameScene& scene, ULiberaSpawnableAsset* asset)
     scene.Check(FMath::IsNearlyEqual(effect->GetEffectTime() - time, 2 * kLbStep, 1e-5), TEXT("Twice as fast"));
     scene.Check(effect->Restart() == kLbOk && effect->GetState() == ELiberaEffectState::Playing && effect->GetEffectTime() == 0,
         TEXT("Restart plays from 0"));
+    scene.Check(liberafx::packageReadings() <= readings + 1, TEXT("The ports, a start and a restart read the package once"));
 }
 
 // The start step publishes the Output Property "tint": it comes with the first frame, never inside Play or Restart.
