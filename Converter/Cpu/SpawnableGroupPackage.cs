@@ -553,7 +553,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                     new(onStart.SingleOrDefault()?.Id, life.SingleOrDefault()?.Id, ownerDestroy.SingleOrDefault()?.Id),
                     outputs, liveInputs.AsReadOnly(), capturedInputs.AsReadOnly(), signalInputs, signalOutputs)
                 {
-                    GpuPrograms = CreateGpuPrograms(gpuChild, childBuild.RenderConfiguration, childResources, visibleToChildren),
+                    GpuPrograms = CreateGpuPrograms(gpuChild, childBuild.RenderConfiguration, childResources, visibleToChildren, options),
                     LargestInterpolate = GpuProgramDeliveryService.LargestInterpolate(gpuChild),
                     ParentContainerId = ownerContainerId,
                     Name = SpawnableGroupPackageBinary.StoredName(node.Name),
@@ -631,7 +631,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             DynamicEmissionKeepAlive = rootBuild.Graph.Nodes.Any(node => node.Kind == GpuParticleEditorService.Kind && ParticleStaySetting.Stays(node)) ||
                 KeepsAlive(rootBuild, rootGpuLifetime) || HasDynamicEmission(rootBuild.CpuPrograms, rootBuild.RenderConfiguration, rootBuild.Graph),
             RootGpuContainers = PackageGpuContainers.Collect(rootBuild.Graph).ToArray(),
-            RootGpuPrograms = CreateGpuPrograms(rootBuild.Graph, rootBuild.RenderConfiguration, resourceContext, GpuAncestorContext.Root),
+            RootGpuPrograms = CreateGpuPrograms(rootBuild.Graph, rootBuild.RenderConfiguration, resourceContext, GpuAncestorContext.Root, options),
             RootLargestInterpolate = GpuProgramDeliveryService.LargestInterpolate(rootBuild.Graph),
             PointSetLibraries = options?.PointSets?.LibraryPayloads.Entries ?? [],
             CostWeight = PackageCostWeight.Of(graph),
@@ -726,9 +726,9 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     }
 
     private static byte[] CreateGpuPrograms(GraphSnapshot graph, byte[] renderConfiguration,
-        IRenderResourceBindingContext? resources, GpuAncestorContext ancestors)
+        IRenderResourceBindingContext? resources, GpuAncestorContext ancestors, VfxCompileOptions? options)
     {
-        var bytes = GpuProgramDeliveryService.CreateExecutablePayload(graph, resources: resources, ancestors: ancestors);
+        var bytes = GpuProgramDeliveryService.CreateExecutablePayload(graph, resources: resources, ancestors: ancestors, hidden: options?.HiddenPreviewNodeIds);
         PackageReferences.Require(renderConfiguration, bytes, graph);
         if (renderConfiguration.Length == 0) return bytes;
         var render = JsonNode.Parse(renderConfiguration)!;

@@ -53,15 +53,14 @@ public static class FluidPictures
 
     /// <summary>
     /// The effect with everything still running and only the fluid drawn, without its Draw Matrix: its box stands where
-    /// <see cref="Box"/> looks. Particles on the GPU run without their renderers; those of CPU particles are left to <see cref="HiddenDraws"/>. A Spawnable Group around the
+    /// <see cref="Box"/> looks. What else is drawn is left to <see cref="HiddenDraws"/>. A Spawnable Group around the
     /// fluid plays once, from the start of the effect and at its origin, whatever spawns it in the effect.
     /// </summary>
     public static GraphSnapshot Isolate(GraphSnapshot root, Guid fluid)
     {
-        GraphSnapshot Alone(GraphSnapshot graph, bool onGpu = false)
+        GraphSnapshot Alone(GraphSnapshot graph)
         {
-            var gone = graph.Nodes.Where(node => RibbonRendererSchema.Is(node.Kind) || onGpu && CpuParticleSchema.IsRenderer(node.Kind)).Select(node => node.Id).ToHashSet();
-            gone.UnionWith(MatrixNodes(graph, fluid, "drawMatrix"));
+            var gone = MatrixNodes(graph, fluid, "drawMatrix");
             if (graph.Nodes.FirstOrDefault(node => node.Kind == GraphNodeKind.SpawnableGroup && Holds(node.ChildGraph, fluid)) is { } group)
             {
                 gone.UnionWith(MatrixNodes(graph, group.Id, "instanceMatrix"));
@@ -69,8 +68,8 @@ public static class FluidPictures
             }
             return graph with
             {
-                Nodes = graph.Nodes.Where(node => !gone.Contains(node.Id)).Select(node => Shown(node.ChildGraph is { } child
-                    ? node with { ChildGraph = Alone(child, RunsOnSetting.OnGpu(node)) } : node, node.Id == fluid)).ToArray(),
+                Nodes = graph.Nodes.Where(node => !gone.Contains(node.Id)).Select(node => node.Id == fluid ? WithPlane(node)
+                    : node.ChildGraph is { } child ? node with { ChildGraph = Alone(child) } : node).ToArray(),
                 Connections = graph.Connections.Where(edge => !gone.Contains(edge.SourceNodeId) && !gone.Contains(edge.TargetNodeId) &&
                     !(edge.TargetNodeId == fluid && edge.TargetPortId == "drawMatrix")).ToArray()
             };
@@ -109,21 +108,14 @@ public static class FluidPictures
         return gone;
     }
 
-    private static GraphNodeSnapshot Shown(GraphNodeSnapshot node, bool shown)
-    {
-        if (!GpuParticleEditorService.IsGpu(node.Kind)) return node;
-        var state = GpuParticleEditorService.ReadState(node);
-        if (state.Fluid2D is not null) return GpuParticleEditorService.WithState(node, state with { FluidAutomaticPlane = shown });
-        if (shown) return node;
-        if (state.Fluid3D is { } volume)
-            return GpuParticleEditorService.WithState(node, state with { Fluid3D = volume with { Absorption = 0, Emission = 0, ColorA = 0, Foam = 0 } });
-        return node;
-    }
+    /// <summary>A Fluid 2D whose picture a material shows has no plane of its own; here it is drawn.</summary>
+    private static GraphNodeSnapshot WithPlane(GraphNodeSnapshot node) =>
+        GpuParticleEditorService.ReadState(node) is { Fluid2D: not null } state ? GpuParticleEditorService.WithState(node, state with { FluidAutomaticPlane = true }) : node;
 
-    /// <summary>The draws that the compiler leaves out: everything but GPU nodes, which <see cref="Isolate"/> has seen to.</summary>
-    internal static HashSet<Guid> HiddenDraws(GraphSnapshot graph) => graph.Nodes.SelectMany(node =>
-        (node.ChildGraph is { } child ? HiddenDraws(child) : []).Concat(
-            PreviewVisibilityFilter.IsToggleable(node.Kind) && !GpuParticleEditorService.IsGpu(node.Kind) ? [node.Id] : Array.Empty<Guid>())).ToHashSet();
+    /// <summary>What the compiler does not draw: everything but the fluid.</summary>
+    internal static HashSet<Guid> HiddenDraws(GraphSnapshot graph, Guid fluid) => graph.Nodes.SelectMany(node =>
+        (node.ChildGraph is { } child ? HiddenDraws(child, fluid) : []).Concat(
+            node.Id != fluid && PreviewVisibilityFilter.IsToggleable(node.Kind) ? [node.Id] : Array.Empty<Guid>())).ToHashSet();
 
     /// <summary>What the pictures show: the side of the fluid's box, widened to the shape of the picture.</summary>
     public static PreviewPictureBox Box(GraphNodeSnapshot fluid, FluidPictureView view, int width, int height)
@@ -196,7 +188,7 @@ public static class FluidPictures
         try
         {
             var package = SpawnableGroupPackage.Compile(alone, resourceContext: resources,
-                options: new VfxCompileOptions { HiddenPreviewNodeIds = HiddenDraws(alone) }) with { AutoDestroyWhenIdle = false };
+                options: new VfxCompileOptions { HiddenPreviewNodeIds = HiddenDraws(alone, fluid) }) with { AutoDestroyWhenIdle = false };
             return SpawnableGroupPackageBinary.Serialize(package);
         }
         catch (GpuValidationException ex) { throw new InvalidDataException("The effect does not compile: " + ex.Message, ex); }

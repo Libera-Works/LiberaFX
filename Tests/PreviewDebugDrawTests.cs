@@ -15,6 +15,7 @@ internal static class PreviewDebugDrawTests
 {
     public static void Run(string? fixtureDirectory = null)
     {
+        PreviewVisibilityTests.Run();
         LiveGameDebugDisconnectTests.Run();
         var transform = Node("Transform", ("position", "vector3", new[] { 17d, 23d, 31d }));
         var value = Node("Float");

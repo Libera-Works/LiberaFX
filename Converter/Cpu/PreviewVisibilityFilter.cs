@@ -25,7 +25,7 @@ public static class PreviewVisibilityFilter
                 if (IsToggleable(node.Kind))
                 {
                     toggleables.Add(node.Id);
-                    if (currentCpu is { } cpuId && CpuParticleSchema.IsRenderer(node.Kind))
+                    if (currentCpu is { } cpuId && (CpuParticleSchema.IsRenderer(node.Kind) || RibbonRendererSchema.Is(node.Kind)))
                     {
                         if (!cpuChildren.TryGetValue(cpuId, out var list))
                         {

@@ -532,12 +532,23 @@ public static class GpuProgramDeliveryService
         }).ToArray();
     }
 
+    /// <param name="hidden">What the preview does not show (<see cref="Converter.Cpu.VfxCompileOptions.HiddenPreviewNodeIds"/>): systems, renderers and fluids. They run as before.</param>
     public static byte[] CreateExecutablePayload(GraphSnapshot graph, long programSequence = 0,
-        IRenderResourceBindingContext? resources = null, GpuAncestorContext? ancestors = null) =>
-        CreateExecutablePayloadCore(graph, programSequence, resources, ancestors);
+        IRenderResourceBindingContext? resources = null, GpuAncestorContext? ancestors = null, IReadOnlySet<Guid>? hidden = null) =>
+        CreateExecutablePayloadCore(graph, programSequence, resources, ancestors, hidden ?? new HashSet<Guid>());
+
+    /// <summary>The state of a system or fluid that the preview does not show. Core wants a renderer for each render step, so the step goes, not its renderer.</summary>
+    private static GpuEditorState WithoutHidden(GraphNodeSnapshot node, GpuEditorState state, IReadOnlySet<Guid> hidden)
+    {
+        if (hidden.Count == 0) return state;
+        if (state.IsFluid) return !hidden.Contains(node.Id) ? state
+            : state.Fluid3D is { } volume ? state with { Fluid3D = volume with { Absorption = 0, Emission = 0, ColorA = 0, Foam = 0 } } : state with { FluidAutomaticPlane = false };
+        return state with { Program = state.Program with { Flow = state.Program.Flow.Where(flow => flow.Kind != FlowKind.RenderSprite || !hidden.Contains(node.Id) &&
+            (GpuRenderGraph.Renderer(node.ChildGraph, flow.Id) is not { } renderer || !hidden.Contains(renderer.Id))).ToList() } };
+    }
 
     private static byte[] CreateExecutablePayloadCore(GraphSnapshot graph, long programSequence,
-        IRenderResourceBindingContext? resources, GpuAncestorContext? context)
+        IRenderResourceBindingContext? resources, GpuAncestorContext? context, IReadOnlySet<Guid> hidden)
     {
         var ancestors = context?.Fluids;
         var containers = Containers(graph).ToArray();
@@ -555,7 +566,7 @@ public static class GpuProgramDeliveryService
         var emptyScopes = new Dictionary<Guid, IReadOnlyList<Guid>>();
 
         var states = containers
-            .Select(node => (Node: node, State: StateForDelivery(graph, node))).ToArray();
+            .Select(node => (Node: node, State: WithoutHidden(node, StateForDelivery(graph, node), hidden))).ToArray();
         // W6-2: Ribbon renderers of GPU particles, by system. Lower put each next to its system.
         var topologyDraws = ScopeNodes(graph).Where(RibbonRendererCompiler.IsGpuTopology)
             .GroupBy(draw => TopologyLayer.ParticleRoute.Decode(draw)!.System).ToDictionary(group => group.Key, group => group.ToArray());
@@ -568,10 +579,13 @@ public static class GpuProgramDeliveryService
             (draw.Id, Values: ParticleMaterialRenderCompilation.RibbonValues(draw, RibbonMaterialSource(draw, flatNodes, flatIncoming), item.State.Program))))
             .ToDictionary(item => item.Id, item => item.Values);
         var ribbonGraphs = topologyDraws.Values.SelectMany(draws => draws).ToDictionary(draw => draw.Id, draw => RibbonRendererCompiler.CompileGpuRenderGraph(draw, ribbonValues[draw.Id]));
+        // Checked with the hidden ones, so that an eye never changes what is refused. From here on they are gone.
+        foreach (var system in topologyDraws.Keys.ToArray())
+            topologyDraws[system] = hidden.Contains(system) ? [] : topologyDraws[system].Where(draw => !hidden.Contains(draw.Id)).ToArray();
         var generatedErrors = ValidateGeneratedResources(graph, ancestors);
         if (generatedErrors.Count != 0)
             throw new GpuValidationException(generatedErrors.Select(error => error.Diagnostic));
-        var drawBindings = GeneratedDrawBindings(graph, out IReadOnlySet<Guid> shown);
+        var drawBindings = GeneratedDrawBindings(graph, out IReadOnlySet<Guid> shown).Where(binding => !hidden.Contains(binding.NodeId)).ToArray();
         var generatedBindings = states.Any(item => !item.State.IsFluid && item.State.GeneratedResources is { Count: > 0 });
         var consumers = states.Where(item => !item.State.IsFluid)
             .SelectMany(item => (item.State.GeneratedResources ?? []).Where(pair => (pair.Value.OutputId is "DyeOutput" or "ColorOutput") &&
@@ -623,10 +637,10 @@ public static class GpuProgramDeliveryService
             var delivery = CreateDelivery(node.Id, node.ChildGraph, state, compiled, programSequence,
                 (child, renderer) => RendererPins(node, child, renderer, flatNodes, flatIncoming, emptyScopes, resources),
                 resources);
-            if (topologyDraws.TryGetValue(node.Id, out var draws))
+            if (topologyDraws.TryGetValue(node.Id, out var draws) && draws.Length > 0)
             {
                 if (draws.Length > 8) throw new InvalidDataException($"GPU node '{node.Id:D}' supports at most 8 Ribbon renderers of its particles." + LimitRegistry.Cite("gpu-ribbon-draws"));
-                var sizeScale = state.Program.Flow.Where(flow => flow.Kind == FlowKind.RenderSprite)
+                var sizeScale = GpuParticleEditorService.ReadState(node).Program.Flow.Where(flow => flow.Kind == FlowKind.RenderSprite) // of a hidden sprite too
                     .Select(flow => state.RendererSettings.GetValueOrDefault(flow.Id)?.SizeScale).FirstOrDefault(scale => scale is not null)
                     ?? new GpuRendererSettings().SizeScale;
                 delivery = delivery with
@@ -677,7 +691,7 @@ public static class GpuProgramDeliveryService
         {
             FluidPrograms = fluids.Length == 0 ? null : fluids,
             Fluid3DPrograms = volumes.Length == 0 ? null : volumes,
-            GeneratedDrawBindings = drawBindings.Count == 0 ? null : drawBindings,
+            GeneratedDrawBindings = drawBindings.Length == 0 ? null : drawBindings,
             AncestorProducers = AncestorProducers(states.Select(item => item.State), ancestors),
             ParentScopes = AncestorProducers(states.Select(item => item.State), ancestors) is null ? null : context!.ParentScopes
         }, PayloadJson);

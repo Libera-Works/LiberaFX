@@ -91,9 +91,8 @@ public static class RenderProgramBindings
         var gpuSpawnRates = new List<object>();
         var gpuDiscontinuity = new List<object>();
         var gpuBirthSpread = new List<object>();
-        foreach (var node in nodes.Values.Where(node => GpuParticleEditorService.IsGpu(node.Kind)))
+        foreach (var node in nodes.Values.Where(node => GpuParticleEditorService.IsGpu(node.Kind))) // also a hidden one: it runs on, and GpuProgramDelivery draws nothing of it
         {
-            if (options?.HiddenPreviewNodeIds?.Contains(node.Id) == true) continue;
             if (connections[node.Id].Any(edge => edge.TargetPortId == "emitterPosition"))
                 throw new InvalidDataException("GPU Emitter Position is not supported. Connect an Emitter Matrix instead.");
             var spawnRate = connections[node.Id].SingleOrDefault(edge => edge.TargetPortId == "spawnRate");

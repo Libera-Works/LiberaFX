@@ -6129,6 +6129,8 @@
         "Plugins/Unity/Runtime/Renderer/LiberaFxDebugDrawInstance.cs",
         "Plugins/Unity/Runtime/Components/LiberaFxEffect.PreviewDebug.cs",
         "Tests/PreviewDebugDrawTests.cs",
+        "Tests/PreviewVisibilityTests.cs",
+        "Editor/Services/Gpu/GpuProgramDelivery.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaDebugDrawTests.cpp",
         "Plugins/Unity/Editor/Tests/Renderer/LiberaFxDebugDrawVerification.cs",
         "Editor/Assets/Nodes/DebugModel.json",

@@ -57,20 +57,28 @@ internal static class FluidPicturesTests
         var fluid = Fluid(graph);
         var alone = FluidPictures.Isolate(graph, fluid.Id);
         var particles = All(alone).Single(node => node.Kind.Value == "CpuParticle");
-        Require(Drawers(graph) == 1 && Drawers(alone) == 0, "The particles run without a renderer.");
+        Require(Drawers(graph, []) == 1 && Drawers(alone, FluidPictures.HiddenDraws(alone, fluid.Id)) == 0, "The particles run without a renderer.");
         Require(JsonSerializer.Serialize(GpuParticleEditorService.ReadState(Fluid(alone)).Fluid3D) ==
             JsonSerializer.Serialize(GpuParticleEditorService.ReadState(fluid).Fluid3D), "The fluid is as it was.");
         SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(alone));
         // The other way round: another fluid of the effect is not seen.
-        var second = fluid with { Id = Guid.NewGuid() };
-        alone = FluidPictures.Isolate(graph with { Nodes = [.. graph.Nodes, second] }, second.Id);
-        var hidden = GpuParticleEditorService.ReadState(All(alone).Single(node => node.Id == fluid.Id)).Fluid3D!;
-        Require(hidden is { Absorption: 0, Emission: 0, ColorA: 0, Foam: 0 }, "The other fluid takes no light and gives none.");
+        var second = fluid with { Id = Guid.NewGuid(), Name = "Another smoke" };
+        alone = FluidPictures.Isolate(Beside(graph), second.Id);
+        using (var gpu = JsonDocument.Parse(Programs(alone, FluidPictures.HiddenDraws(alone, second.Id))))
+            foreach (var item in gpu.RootElement.GetProperty("fluid3DPrograms").EnumerateArray())
+                Require(new[] { "absorption", "emission", "colorA", "foam" }.All(name => item.GetProperty("settings").GetProperty(name).GetDouble() == 0) ==
+                    (item.GetProperty("nodeId").GetGuid() == fluid.Id), "The other fluid takes no light and gives none, and this one is seen.");
 
         VerifyGroups();
-        static int Drawers(GraphSnapshot graph)
+        GraphSnapshot Beside(GraphSnapshot scope) => scope with
         {
-            using var gpu = JsonDocument.Parse(SpawnableGroupPackage.Compile(graph).RootGpuPrograms);
+            Nodes = [.. scope.Nodes.Select(node => node.ChildGraph is { } child ? node with { ChildGraph = Beside(child) } : node), .. scope.Nodes.Any(node => node.Id == fluid.Id) ? [second] : Array.Empty<GraphNodeSnapshot>()]
+        };
+        static byte[] Programs(GraphSnapshot graph, HashSet<Guid> hidden) =>
+            SpawnableGroupPackage.Compile(graph, options: new VfxCompileOptions { HiddenPreviewNodeIds = hidden }).RootGpuPrograms;
+        static int Drawers(GraphSnapshot graph, HashSet<Guid> hidden)
+        {
+            using var gpu = JsonDocument.Parse(Programs(graph, hidden));
             return gpu.RootElement.GetProperty("programs").EnumerateArray().Single().GetProperty("delivery").GetProperty("rendererBindings").GetArrayLength();
         }
         Refused(() => FluidPictures.Find(graph, particles.Id), "Fluid 2D or a Fluid 3D");
