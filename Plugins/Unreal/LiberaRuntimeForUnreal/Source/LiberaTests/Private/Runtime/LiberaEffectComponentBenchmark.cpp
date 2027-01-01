@@ -17,6 +17,7 @@
 #include "Misc/ScopeExit.h"
 #include "RenderingThread.h"
 #include "Stats/ThreadIdleStats.h"
+#include "UObject/StrongObjectPtr.h"
 
 // docs/design/unreal-one-component.md: the ms of the game thread and of the render thread in the life of many effects: the very first one after
 // loading, many placed and started in one frame, settled, started again in one frame, and the frame in which they go, with the memory before and after. It uses the public component only, so the same file runs on a build from before. Reports only; needs a
@@ -33,7 +34,7 @@ bool FLiberaEffectComponentBenchmark::RunTest(const FString&)
         return true;
     }
     TArray<uint8> bytes;
-    auto* package = NewObject<ULiberaSpawnableAsset>();
+    const TStrongObjectPtr<ULiberaSpawnableAsset> package(NewObject<ULiberaSpawnableAsset>()); // the collection after each round must not take it
     if (!TestTrue(TEXT("Read CpuFountain-100.lfxp"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(folder, TEXT("CpuFountain-100.lfxp")))) ||
         !TestEqual(TEXT("Accept the package"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok))
         return false;
@@ -107,7 +108,7 @@ bool FLiberaEffectComponentBenchmark::RunTest(const FString&)
         {
             auto* effect = NewObject<ULiberaEffectComponent>(actor);
             effect->bAutoPlay = false;
-            effect->Package = package;
+            effect->Package = package.Get();
             effect->RegisterComponent();
             effect->Play();
         }));
@@ -136,7 +137,7 @@ bool FLiberaEffectComponentBenchmark::RunTest(const FString&)
             {
                 auto* effect = NewObject<ULiberaEffectComponent>(actor);
                 effect->bAutoPlay = false;
-                effect->Package = package;
+                effect->Package = package.Get();
                 actor->AddInstanceComponent(effect);
                 effect->RegisterComponent();
                 started += effect->Play() == ELiberaRuntimeResult::Ok;
