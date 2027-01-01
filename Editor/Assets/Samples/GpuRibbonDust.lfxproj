@@ -1233,9 +1233,9 @@
         "worldField.composite(ribbonSpeed, near, fieldName: 'Carry', operation: .Multiply)"
       ],
       "layout": {
-        "near": {"x":0,"y":138,"title":"Near"},
+        "near": {"x":0,"y":210,"title":"Near"},
         "ribbonSpeed": {"x":0,"y":0,"title":"Ribbon speed"},
-        "composite": {"x":330,"y":57,"title":"Carry"}
+        "composite": {"x":370,"y":93,"title":"Carry"}
       },
       "ids": {
         "near": "8bd1bc6d-217e-4b7d-9457-b1d5cb7cf2e6",

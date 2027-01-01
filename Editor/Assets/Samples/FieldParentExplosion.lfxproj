@@ -150,15 +150,15 @@
         "}"
       ],
       "layout": {
-        "update": {"x":2033,"y":0,"title":"Update"},
-        "particleAttributes": {"x":0,"y":112,"title":"Particle attributes"},
-        "shock": {"x":342,"y":15,"title":"Shock"},
-        "step": {"x":342,"y":267,"title":"Step"},
+        "update": {"x":1879,"y":0,"title":"Update"},
+        "particleAttributes": {"x":0,"y":120,"title":"Particle attributes"},
+        "shock": {"x":342,"y":0,"title":"Shock"},
+        "step": {"x":342,"y":282,"title":"Step"},
         "forceStep": {"x":672,"y":186,"title":"Force × step"},
-        "velocityForce": {"x":1119,"y":162,"title":"Velocity + force"},
-        "drag": {"x":1566,"y":162,"title":"Drag"},
-        "move": {"x":2033,"y":138,"title":"Move"},
-        "write": {"x":2515,"y":39,"title":"Update output"}
+        "velocityForce": {"x":1042,"y":162,"title":"Velocity + force"},
+        "drag": {"x":1412,"y":162,"title":"Drag"},
+        "move": {"x":1879,"y":138,"title":"Move"},
+        "write": {"x":2361,"y":39,"title":"Update output"}
       },
       "ids": {
         "update": "a01e4770-10d8-49c3-b510-72d18ee4ba53",
@@ -482,15 +482,15 @@
         "}"
       ],
       "layout": {
-        "update": {"x":2033,"y":0,"title":"Update"},
-        "particleAttributes": {"x":0,"y":112,"title":"Particle attributes"},
-        "wake": {"x":342,"y":15,"title":"Wake"},
-        "step": {"x":342,"y":267,"title":"Step"},
+        "update": {"x":1879,"y":0,"title":"Update"},
+        "particleAttributes": {"x":0,"y":120,"title":"Particle attributes"},
+        "wake": {"x":342,"y":0,"title":"Wake"},
+        "step": {"x":342,"y":282,"title":"Step"},
         "forceStep": {"x":672,"y":186,"title":"Force × step"},
-        "velocityForce": {"x":1119,"y":162,"title":"Velocity + force"},
-        "drag": {"x":1566,"y":162,"title":"Drag"},
-        "move": {"x":2033,"y":138,"title":"Move"},
-        "write": {"x":2515,"y":39,"title":"Update output"}
+        "velocityForce": {"x":1042,"y":162,"title":"Velocity + force"},
+        "drag": {"x":1412,"y":162,"title":"Drag"},
+        "move": {"x":1879,"y":138,"title":"Move"},
+        "write": {"x":2361,"y":39,"title":"Update output"}
       },
       "ids": {
         "update": "9e0f9f00-c9dc-4637-8397-11c037168dd8",
@@ -590,7 +590,7 @@
       ],
       "layout": {
         "publishAttractor": {"x":0,"y":0,"title":"Shock"},
-        "gather": {"x":0,"y":138,"title":"Wake"}
+        "gather": {"x":0,"y":594,"title":"Wake"}
       },
       "ids": {
         "publishAttractor": "42904b6b-1448-4fcf-a036-eef3e88bdcc9",

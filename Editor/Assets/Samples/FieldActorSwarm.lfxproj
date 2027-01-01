@@ -159,20 +159,20 @@
         "particleColor = vector4ToColor(tint)"
       ],
       "layout": {
-        "update": {"x":2071,"y":86,"title":"Update"},
+        "update": {"x":1994,"y":86,"title":"Update"},
         "particleAttributes": {"x":1077,"y":0,"title":"Particle attributes"},
         "scatter": {"x":0,"y":459,"title":"Scatter"},
         "springHome": {"x":700,"y":306,"title":"Spring home"},
         "fieldSpring": {"x":1077,"y":348,"title":"Field + Spring"},
-        "move": {"x":1524,"y":206,"title":"Move"},
-        "drag": {"x":2071,"y":224,"title":"Drag"},
-        "write": {"x":2538,"y":182,"title":"Update output"},
+        "move": {"x":1447,"y":206,"title":"Move"},
+        "drag": {"x":1994,"y":224,"title":"Drag"},
+        "write": {"x":2461,"y":182,"title":"Update output"},
         "channels": {"x":330,"y":663,"title":"Channels"},
         "glowNearTheSource": {"x":330,"y":477,"title":"Glow near the source"},
         "charge": {"x":700,"y":558,"title":"Charge"},
         "brightness": {"x":1077,"y":510,"title":"Brightness"},
-        "tint": {"x":1524,"y":416,"title":"Tint"},
-        "particleColor": {"x":2071,"y":410,"title":"Particle color"}
+        "tint": {"x":1447,"y":416,"title":"Tint"},
+        "particleColor": {"x":1994,"y":410,"title":"Particle color"}
       },
       "ids": {
         "update": "7c0abe5f-7e5b-4f8b-8b15-ec4fcc4087fb",
@@ -307,20 +307,20 @@
         "particleColor = vector4ToColor(tint)"
       ],
       "layout": {
-        "update": {"x":2071,"y":86,"title":"Update"},
+        "update": {"x":1994,"y":86,"title":"Update"},
         "particleAttributes": {"x":1077,"y":0,"title":"Particle attributes"},
         "gather": {"x":0,"y":459,"title":"Gather"},
         "springHome": {"x":700,"y":306,"title":"Spring home"},
         "fieldSpring": {"x":1077,"y":348,"title":"Field + Spring"},
-        "move": {"x":1524,"y":206,"title":"Move"},
-        "drag": {"x":2071,"y":224,"title":"Drag"},
-        "write": {"x":2538,"y":182,"title":"Update output"},
+        "move": {"x":1447,"y":206,"title":"Move"},
+        "drag": {"x":1994,"y":224,"title":"Drag"},
+        "write": {"x":2461,"y":182,"title":"Update output"},
         "channels": {"x":330,"y":663,"title":"Channels"},
         "glowNearTheSource": {"x":330,"y":477,"title":"Glow near the source"},
         "charge": {"x":700,"y":558,"title":"Charge"},
         "brightness": {"x":1077,"y":510,"title":"Brightness"},
-        "tint": {"x":1524,"y":416,"title":"Tint"},
-        "particleColor": {"x":2071,"y":410,"title":"Particle color"}
+        "tint": {"x":1447,"y":416,"title":"Tint"},
+        "particleColor": {"x":1994,"y":410,"title":"Particle color"}
       },
       "ids": {
         "update": "06bf1793-a398-481e-9a0e-a10778e3daa1",
@@ -455,20 +455,20 @@
         "particleColor = vector4ToColor(tint)"
       ],
       "layout": {
-        "update": {"x":2071,"y":86,"title":"Update"},
+        "update": {"x":1994,"y":86,"title":"Update"},
         "particleAttributes": {"x":1077,"y":0,"title":"Particle attributes"},
         "circle": {"x":0,"y":459,"title":"Circle"},
         "springHome": {"x":700,"y":306,"title":"Spring home"},
         "fieldSpring": {"x":1077,"y":348,"title":"Field + Spring"},
-        "move": {"x":1524,"y":206,"title":"Move"},
-        "drag": {"x":2071,"y":224,"title":"Drag"},
-        "write": {"x":2538,"y":182,"title":"Update output"},
+        "move": {"x":1447,"y":206,"title":"Move"},
+        "drag": {"x":1994,"y":224,"title":"Drag"},
+        "write": {"x":2461,"y":182,"title":"Update output"},
         "channels": {"x":330,"y":663,"title":"Channels"},
         "glowNearTheSource": {"x":330,"y":477,"title":"Glow near the source"},
         "charge": {"x":700,"y":558,"title":"Charge"},
         "brightness": {"x":1077,"y":510,"title":"Brightness"},
-        "tint": {"x":1524,"y":416,"title":"Tint"},
-        "particleColor": {"x":2071,"y":410,"title":"Particle color"}
+        "tint": {"x":1447,"y":416,"title":"Tint"},
+        "particleColor": {"x":1994,"y":410,"title":"Particle color"}
       },
       "ids": {
         "update": "4b4e7d02-ab93-4d4d-a9be-c73bf01aed3b",
@@ -622,8 +622,8 @@
       },
       "layout": {
         "collectExternal": {"x":0,"y":0,"title":"Scatter"},
-        "collectExternal2": {"x":0,"y":172,"title":"Gather"},
-        "collectExternal3": {"x":0,"y":344,"title":"Circle"}
+        "collectExternal2": {"x":0,"y":244,"title":"Gather"},
+        "collectExternal3": {"x":0,"y":488,"title":"Circle"}
       },
       "ids": {
         "collectExternal": "1216aceb-725f-4584-a1d6-86dcb49f3310",

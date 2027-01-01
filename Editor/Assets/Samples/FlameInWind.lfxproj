@@ -987,7 +987,7 @@
       },
       "layout": {
         "publishAttractor": {"x":0,"y":0,"title":"Breeze"},
-        "collectFields": {"x":0,"y":138,"title":"Air"}
+        "collectFields": {"x":0,"y":594,"title":"Air"}
       },
       "ids": {
         "publishAttractor": "51309894-6bf6-4993-a978-2066bef15146",

@@ -142,15 +142,15 @@
         "}"
       ],
       "layout": {
-        "update": {"x":2033,"y":0,"title":"Update"},
-        "particleAttributes": {"x":0,"y":112,"title":"Particle attributes"},
-        "air": {"x":342,"y":15,"title":"Air"},
-        "step": {"x":342,"y":267,"title":"Step"},
+        "update": {"x":1879,"y":0,"title":"Update"},
+        "particleAttributes": {"x":0,"y":120,"title":"Particle attributes"},
+        "air": {"x":342,"y":0,"title":"Air"},
+        "step": {"x":342,"y":282,"title":"Step"},
         "forceStep": {"x":672,"y":186,"title":"Force × step"},
-        "velocityForce": {"x":1119,"y":162,"title":"Velocity + force"},
-        "drag": {"x":1566,"y":162,"title":"Drag"},
-        "move": {"x":2033,"y":138,"title":"Move"},
-        "write": {"x":2515,"y":39,"title":"Update output"}
+        "velocityForce": {"x":1042,"y":162,"title":"Velocity + force"},
+        "drag": {"x":1412,"y":162,"title":"Drag"},
+        "move": {"x":1879,"y":138,"title":"Move"},
+        "write": {"x":2361,"y":39,"title":"Update output"}
       },
       "ids": {
         "update": "43b75ffa-4920-4f64-9f75-d7c9e52a2e75",
@@ -252,9 +252,9 @@
       ],
       "layout": {
         "jet": {"x":0,"y":0,"title":"Jet"},
-        "nozzle": {"x":0,"y":138,"title":"Nozzle"},
-        "puff": {"x":440,"y":57,"title":"Puff"},
-        "simulation": {"x":770,"y":57,"title":"Air"}
+        "nozzle": {"x":0,"y":546,"title":"Nozzle"},
+        "puff": {"x":527,"y":261,"title":"Puff"},
+        "simulation": {"x":897,"y":261,"title":"Air"}
       },
       "ids": {
         "jet": "ce23a4af-bdfb-4525-b29a-95881ad62042",

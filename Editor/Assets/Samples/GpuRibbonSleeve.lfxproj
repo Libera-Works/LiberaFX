@@ -1246,9 +1246,9 @@
         "worldField.composite(ribbonSpeed, sleeve, fieldName: 'Carry', operation: .Multiply)"
       ],
       "layout": {
-        "sleeve": {"x":0,"y":138,"title":"Sleeve"},
+        "sleeve": {"x":0,"y":210,"title":"Sleeve"},
         "ribbonSpeed": {"x":0,"y":0,"title":"Ribbon speed"},
-        "composite": {"x":330,"y":57,"title":"Carry"}
+        "composite": {"x":370,"y":93,"title":"Carry"}
       },
       "ids": {
         "sleeve": "6a5ddb36-a1c8-4278-93d8-e30c4985059a",

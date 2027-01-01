@@ -148,15 +148,15 @@
         "}"
       ],
       "layout": {
-        "update": {"x":2033,"y":0,"title":"Update"},
-        "particleAttributes": {"x":0,"y":112,"title":"Particle attributes"},
-        "spin": {"x":342,"y":15,"title":"Spin"},
-        "step": {"x":342,"y":267,"title":"Step"},
+        "update": {"x":1879,"y":0,"title":"Update"},
+        "particleAttributes": {"x":0,"y":120,"title":"Particle attributes"},
+        "spin": {"x":342,"y":0,"title":"Spin"},
+        "step": {"x":342,"y":282,"title":"Step"},
         "forceStep": {"x":672,"y":186,"title":"Force × step"},
-        "velocityForce": {"x":1119,"y":162,"title":"Velocity + force"},
-        "drag": {"x":1566,"y":162,"title":"Drag"},
-        "move": {"x":2033,"y":138,"title":"Move"},
-        "write": {"x":2515,"y":39,"title":"Update output"}
+        "velocityForce": {"x":1042,"y":162,"title":"Velocity + force"},
+        "drag": {"x":1412,"y":162,"title":"Drag"},
+        "move": {"x":1879,"y":138,"title":"Move"},
+        "write": {"x":2361,"y":39,"title":"Update output"}
       },
       "ids": {
         "update": "1e941f2a-bc4b-4a12-90b6-8e15378074ec",
@@ -460,15 +460,15 @@
         "}"
       ],
       "layout": {
-        "update": {"x":2033,"y":0,"title":"Update"},
-        "particleAttributes": {"x":0,"y":112,"title":"Particle attributes"},
-        "stream": {"x":342,"y":15,"title":"Stream"},
-        "step": {"x":342,"y":267,"title":"Step"},
+        "update": {"x":1879,"y":0,"title":"Update"},
+        "particleAttributes": {"x":0,"y":120,"title":"Particle attributes"},
+        "stream": {"x":342,"y":0,"title":"Stream"},
+        "step": {"x":342,"y":282,"title":"Step"},
         "forceStep": {"x":672,"y":186,"title":"Force × step"},
-        "velocityForce": {"x":1119,"y":162,"title":"Velocity + force"},
-        "drag": {"x":1566,"y":162,"title":"Drag"},
-        "move": {"x":2033,"y":138,"title":"Move"},
-        "write": {"x":2515,"y":39,"title":"Update output"}
+        "velocityForce": {"x":1042,"y":162,"title":"Velocity + force"},
+        "drag": {"x":1412,"y":162,"title":"Drag"},
+        "move": {"x":1879,"y":138,"title":"Move"},
+        "write": {"x":2361,"y":39,"title":"Update output"}
       },
       "ids": {
         "update": "36641202-10a8-4f33-baa0-2ba9be31501f",
@@ -679,7 +679,7 @@
       ],
       "layout": {
         "publishAttractor": {"x":0,"y":0,"title":"Spin"},
-        "gather": {"x":0,"y":138,"title":"Stream"}
+        "gather": {"x":0,"y":594,"title":"Stream"}
       },
       "ids": {
         "publishAttractor": "2cb80a02-4ca7-4ad9-b516-77e89d83ad44",

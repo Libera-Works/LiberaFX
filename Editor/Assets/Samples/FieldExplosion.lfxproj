@@ -329,19 +329,19 @@
         "color_ = vector4ToColor(whiteHeatInTheAlpha)"
       ],
       "layout": {
-        "update": {"x":2033,"y":0,"title":"Update"},
-        "write": {"x":2515,"y":120,"title":"Update output"},
+        "update": {"x":1879,"y":0,"title":"Update"},
+        "write": {"x":2361,"y":120,"title":"Update output"},
         "particleAttributes": {"x":0,"y":120,"title":"Particle attributes"},
-        "air": {"x":342,"y":15,"title":"Air"},
-        "step": {"x":342,"y":267,"title":"Step"},
+        "air": {"x":342,"y":0,"title":"Air"},
+        "step": {"x":342,"y":282,"title":"Step"},
         "forceStep": {"x":672,"y":186,"title":"Force × step"},
-        "velocityForce": {"x":1119,"y":162,"title":"Velocity + force"},
-        "drag": {"x":1566,"y":162,"title":"Drag"},
-        "integrateMotion": {"x":2033,"y":138,"title":"Integrate Motion"},
+        "velocityForce": {"x":1042,"y":162,"title":"Velocity + force"},
+        "drag": {"x":1412,"y":162,"title":"Drag"},
+        "integrateMotion": {"x":1879,"y":138,"title":"Integrate Motion"},
         "ageLife": {"x":672,"y":564,"title":"Age ÷ Life"},
-        "heat": {"x":1119,"y":516,"title":"Heat"},
-        "whiteHeatInTheAlpha": {"x":1566,"y":372,"title":"White, heat in the alpha"},
-        "color_": {"x":2033,"y":372,"title":"Color"}
+        "heat": {"x":1042,"y":516,"title":"Heat"},
+        "whiteHeatInTheAlpha": {"x":1412,"y":372,"title":"White, heat in the alpha"},
+        "color_": {"x":1879,"y":372,"title":"Color"}
       },
       "ids": {
         "update": "6f4e1669-12f2-452d-9324-3d9e0050957c",
@@ -410,8 +410,8 @@
       },
       "layout": {
         "publishAttractor": {"x":0,"y":0,"title":"Gather"},
-        "publishAttractor2": {"x":0,"y":138,"title":"Blast"},
-        "collectFields": {"x":0,"y":276,"title":"Air"}
+        "publishAttractor2": {"x":0,"y":594,"title":"Blast"},
+        "collectFields": {"x":0,"y":1188,"title":"Air"}
       },
       "ids": {
         "publishAttractor": "f5cfcf68-3b68-4e43-a055-f77be9cdd2f1",
