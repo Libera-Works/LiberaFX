@@ -3,7 +3,6 @@ using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
 
 namespace LiberaFx.Tests;
 
@@ -136,7 +135,7 @@ internal static partial class WorldFieldTests
 
     private static GraphSnapshot PulledBand(GraphSnapshot more, bool local = false)
     {
-        var sample = ParticleSamples.Create(ParticleSamples.RubberBandName);
+        var sample = BundledSamples.Open("DirectRubberBand");
         var graph = WithNodes((sample with
         {
             Nodes = [.. sample.Nodes.Select(node => node.Kind != GraphLayers.AttributeKind ? node : node with
@@ -158,13 +157,13 @@ internal static partial class WorldFieldTests
     // Particles that stay on the band's points.
     private static GraphNodeSnapshot BandReader() => System("On the band", (_, output, nodes, edges) =>
     {
-        var sample = Node("PointSetSample", Parameter("pointSet", "string", ParticleSamples.RubberBandSet), Parameter("domain", "string", "vertex"));
+        var sample = Node("PointSetSample", Parameter("pointSet", "string", "Band"), Parameter("domain", "string", "vertex"));
         nodes.Add(sample);
         edges.Add(new(sample.Id, output.Id, "location", "location"));
     }, (stage, output, nodes, edges) =>
     {
         var input = nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesInput");
-        var read = Node("PointSetRead", Parameter("pointSet", "string", ParticleSamples.RubberBandSet));
+        var read = Node("PointSetRead", Parameter("pointSet", "string", "Band"));
         nodes.Add(read);
         edges.RemoveAll(edge => edge.TargetNodeId == output.Id && edge.TargetPortId == "position");
         edges.AddRange([new(input.Id, read.Id, "location", "location"), new(read.Id, output.Id, "position", "Position")]);

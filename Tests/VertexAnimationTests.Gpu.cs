@@ -5,7 +5,7 @@ using LiberaFx.Services.Bake;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Files;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 namespace LiberaFx.Tests;
 
@@ -19,7 +19,7 @@ internal static partial class VertexAnimationTests
     /// </summary>
     internal static GraphSnapshot MovingOnGpu()
     {
-        var root = new ParticleSamples.Builder();
+        var root = new GraphBuilder();
         var model = GltfAnimatedModel.Read(GltfFile.Read(Crate()));
         Guid Card(string name, string loop)
         {
@@ -30,7 +30,7 @@ internal static partial class VertexAnimationTests
         Guid loops = Card("Again and again", "on"), once = Card("Once", "off");
         void Particle(string name, double x, Guid card, uint capacity, double rate, double burst, double? place = null)
         {
-            var id = ParticleSamples.GlowGpuParticle(root, name, capacity, rate, burst,
+            var id = TestGraphs.GlowGpuParticle(root, name, capacity, rate, burst,
                 FormattableString.Invariant($"@Position = float3({x:0.0}, 0, 0); @Velocity = float3(0, 0, 0); @Lifetime = 1000.0; @Size = float2(1, 1); @Color = float4(1, 1, 1, 1);"),
                 "@Position = @Position;");
             var gpu = root.Node(id);
@@ -54,7 +54,7 @@ internal static partial class VertexAnimationTests
     internal static GraphSnapshot Ball(GraphNodeSnapshot gpu, bool moving)
     {
         const int Segments = 32;
-        var root = new ParticleSamples.Builder();
+        var root = new GraphBuilder();
         Guid card;
         if (moving)
         {
@@ -111,7 +111,7 @@ internal static partial class VertexAnimationTests
         Require(SpawnableGroupPackageBinary.Serialize(package).Length < 2 * SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(Moving())).Length, "the frames are in the package once");
 
         // Without a Vertex Animation the pin and its wire are not compiled.
-        var box = new ParticleSamples.Builder();
+        var box = new GraphBuilder();
         var still = box.Add("ProceduralModel", "Box");
         var wired = root.Nodes.Single(node => node.Name == "Wired");
         using var other = JsonDocument.Parse(SpawnableGroupPackage.Compile(root with

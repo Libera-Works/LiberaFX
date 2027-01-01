@@ -2,7 +2,7 @@ using System.Text.Json;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Models.Resources;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 namespace LiberaFx.Tests;
 
@@ -158,7 +158,7 @@ internal static class NodePlacesExportTests
             {
                 Parameters = [new NodeParameterSnapshot("name", "string", JsonSerializer.SerializeToElement(name))]
             };
-            var line = ParticleSamples.CurveAttributes().Nodes.Single(node => node.Kind.Value == PointSetTable.ProceduralSplineKind);
+            var line = TestGraphs.CurveAttributes().Nodes.Single(node => node.Kind.Value == PointSetTable.ProceduralSplineKind);
             var (model, plain, named, text, word) = (Node(Find("ProceduralModel")), Output(Points), Output(Line), Node(Find(TextPointSource.TextKind)), Output(Word));
             return attributes with
             {

@@ -1,7 +1,7 @@
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using static LiberaFx.Tests.FinishFixtures;
 
 namespace LiberaFx.Tests;
@@ -92,11 +92,11 @@ internal static class HostPointSetFixtures
                 return Out(letter, "value");
             }
             case "wave": return Position(Sample(Wave, "vertex", 5));
-            case "sweep": return Position(Sample(ParticleSamples.CurvePointSet, "sweep", 0, Parameter("duration", "float", 2d)));
+            case "sweep": return Position(Sample(TestGraphs.CurvePointSet, "sweep", 0, Parameter("duration", "float", 2d)));
             case "curve":
             {
                 // The Point Set comes by a wire.
-                var card = Add(Node("PointSet", Parameter("pointSet", "string", ParticleSamples.CurvePointSet)));
+                var card = Add(Node("PointSet", Parameter("pointSet", "string", TestGraphs.CurvePointSet)));
                 var curve = Add(Node("PointSetCurveSample", Parameter("u", "float", .3)));
                 edges.Add(new(card.Id, curve.Id, "pointSet", "value"));
                 return Out(curve, "position");
@@ -178,7 +178,7 @@ internal static class HostPointSetFixtures
 
     private static GraphNodeSnapshot Attributes(string text)
     {
-        var curve = ParticleSamples.CurveAttributes();
+        var curve = TestGraphs.CurveAttributes();
         var nodes = curve.Nodes.ToList();
         var edges = curve.Connections.ToList();
         void Set(string name, GraphNodeSnapshot source)

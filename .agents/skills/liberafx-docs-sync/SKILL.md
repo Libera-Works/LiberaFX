@@ -72,7 +72,7 @@ behavior, find where the code decides it:
   Quote the visible UI label in the user's language.
 - Compilation and limits: `Converter/Cpu/`, `Core/Source/`.
 - Engines: `Plugins/<Engine>/` and their `USAGE.txt`.
-- Samples: `Editor/Services/Samples/` (generators) and `Editor/Assets/Samples/`.
+- Samples: `Editor/Assets/Samples/`, one `.lfxproj` each, which is the only source. `Unlisted/`: samples that only the chat tools offer. `Templates/`: what `libera_create_effect` and **New from template** fill in.
 - MCP tools: `Editor/Services/Mcp/` (names, descriptions, what they actually write).
 
 If a page and the code disagree, fix the page. If the code looks wrong, report

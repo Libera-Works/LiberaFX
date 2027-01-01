@@ -5,7 +5,7 @@ using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.Tests;
@@ -214,7 +214,7 @@ public static partial class ConstraintTests
         var room = native.Run(WithShapes(Rope(), Shape("box", ("center", "vector3", new[] { 0d, 0, 0 }), ("halfSize", "vector3", new[] { 2d, .3, 2 }), ("inside", "bool", true))), 120);
         Require(room.All(frame => frame.Values.All(position => position[1] >= -.3 - 1e-4)) && room[^1].Values.Any(position => position[1] < -.29), "The rope stays in the room and rests on its floor.");
         // The cloth of the sample falls on its ball and its floor, stays out of both and comes to rest over the ball.
-        var draped = native.Run(ParticleSamples.Create(ParticleSamples.ClothOnBallName), 240);
+        var draped = native.Run(BundledSamples.Open("CpuConstraintClothOnBall"), 240);
         double[] under = [0, .5, 0];
         Require(draped.Skip(1).All(frame => frame.Values.All(position => position[1] > .02 - 1e-4)), "The loose cloth stays above the floor.");
         Require(draped[^1].Count == 784 && draped[^1].Values.All(position => Distance(position, under) > .4375 + .02 - 5e-3), "The loose cloth stays out of the ball.");
@@ -223,7 +223,7 @@ public static partial class ConstraintTests
         // The samples run: finite positions, and their pins hold.
         foreach (var (name, count, pinned) in new[] { ("CpuConstraintRope", 24, 1), ("CpuConstraintCloth", 140, 14) })
         {
-            var sample = ParticleSamples.Create(name);
+            var sample = BundledSamples.Open(name);
             var sampleFrames = native.Run(sample, 90);
             var first = sampleFrames[0];
             var end = sampleFrames[^1];
@@ -359,7 +359,7 @@ public static partial class ConstraintTests
 
         // The ribbon over the same links ends where they broke (choice 3); Topology Points of them too. A rope that cannot
         // break is written as before.
-        var sample = ParticleSamples.Create("CpuConstraintRope");
+        var sample = BundledSamples.Open("CpuConstraintRope");
         static bool Tears(GraphSnapshot effect) => System.Text.Encoding.UTF8.GetString(SpawnableGroupPackage.Compile(effect).RootRenderConfiguration).Contains("\"tear\":1");
         Require(!Tears(sample) && Tears(EditSolver(sample, ("breakStretch", "float", 1.5))), "The rope's ribbon reads its broken links once they can break.");
         GraphSnapshot Lines(GraphSnapshot rope)

@@ -77,7 +77,7 @@ internal static partial class WorldFieldTests
         var fluids = FluidFieldFixture();
         var leaf = fluids.Nodes.Single(node => node.Name == "Leaf").Id;
         // Without an Owner Matrix a fluid stays at the world origin, placed or not.
-        fluids = LiberaFx.Services.Samples.SampleOwnerWiring.Wire(fluids with { Nodes = [.. fluids.Nodes.Where(node => node.Id != leaf)], Connections = [.. fluids.Connections.Where(edge => edge.TargetNodeId != leaf)] }, "placed-fluids").Alike();
+        fluids = OwnerWiring.Wire(fluids with { Nodes = [.. fluids.Nodes.Where(node => node.Id != leaf)], Connections = [.. fluids.Connections.Where(edge => edge.TargetNodeId != leaf)] }, "placed-fluids").Alike();
         var zone = Kind("WorldFieldPublishAttractor", "Zone", ("radius", 1.5), ("strength", 1d));
         var walker = GpuKi(update: """
             @Position = float3(worldField("Zone:inside", float3(0, 0, 0)), 0, 0);

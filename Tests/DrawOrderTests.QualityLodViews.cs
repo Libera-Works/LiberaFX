@@ -1,6 +1,6 @@
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 namespace LiberaFx.Tests;
 
@@ -65,8 +65,8 @@ public static partial class DrawOrderTests
                 $"{file} has a LOD entry.");
             File.WriteAllBytes(Path.Combine(directory, file), SpawnableGroupPackageBinary.Serialize(package));
         }
-        var visual = ParticleSamples.DecalSoftVisualCheck();
-        Save(QualityLodViewsFixture, LimitNear(visual, node => node.Name is "Decal" or ParticleSamples.VisualCheckHdrRibbonName));
+        var visual = TestGraphs.DecalSoftVisualCheck();
+        Save(QualityLodViewsFixture, LimitNear(visual, node => node.Name is "Decal" or TestGraphs.VisualCheckHdrRibbonName));
         var slots = RenderTargetLayerFixtures.Graphs();
         foreach (var file in QualityLodSlotFixtures)
             Save(file, LimitNear(slots.Single(item => item.File == file["quality-lod-".Length..]).Graph, _ => true));

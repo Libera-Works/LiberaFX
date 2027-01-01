@@ -1,3 +1,4 @@
+using LiberaFx.Services.Assets;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
@@ -167,10 +168,10 @@ internal static class GodotEditorPreviewTests
         var captures = Environment.GetEnvironmentVariable("LIBERAFX_TEST_CAPTURE_DIR");
         var smoke = 0d;
         // #349: a dense smoke without light and in the light of the pictures' sun, where it throws a shadow on itself.
-        foreach (var name in new[] { "Fluid3DSmoke", "DenseSmoke", "DenseSmokeLit", "Fluid3DFire", "Fluid3DWater", LiberaFx.Services.Samples.ParticleSamples.LitExplosionName })
+        foreach (var name in new[] { "Fluid3DSmoke", "DenseSmoke", "DenseSmokeLit", "Fluid3DFire", "Fluid3DWater", "Fluid3DExplosion" })
         {
             var (dense, lit) = (name.StartsWith("Dense", StringComparison.Ordinal), name == "DenseSmokeLit");
-            var graph = LiberaFx.Services.Samples.ParticleSamples.Create(dense ? "Fluid3DSmoke" : name);
+            var graph = BundledSamples.Open(dense ? "Fluid3DSmoke" : name);
             if (dense) graph = FluidPicturesTests.WithVolume(graph, volume => volume with
                 { Absorption = 180, Light = lit ? new() { Source = LiberaFx.Converter.Gpu.Fluid3DLightSource.Scene } : null });
             var fluid = FluidPicturesTests.Fluid(graph).Id;

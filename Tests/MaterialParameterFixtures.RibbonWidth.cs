@@ -3,7 +3,7 @@ using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Project;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 namespace LiberaFx.Tests;
 
@@ -139,7 +139,7 @@ internal static partial class MaterialParameterFixtures
     internal static void VerifyGpuRibbonSamples()
     {
         string[] expected = ["GpuFireworks"];
-        var generated = ParticleSamples.Names.Where(name => HasGpuRibbon(ParticleSamples.Create(name))).Order(StringComparer.Ordinal).ToArray();
+        var generated = BundledSamples.Names.Where(name => HasGpuRibbon(BundledSamples.Open(name))).Order(StringComparer.Ordinal).ToArray();
         if (!generated.SequenceEqual(expected)) throw new InvalidOperationException("Generated samples with a GPU ribbon: " + string.Join(", ", generated));
         var files = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples"), "*" + ProjectFileService.FileExtension);
         var shipped = files.Where(file =>

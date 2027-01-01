@@ -3,7 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 namespace LiberaFx.Tests;
 
@@ -347,7 +347,7 @@ public static class GameIoCompilationTests
     // Matrices are unconnected: the system stays at the world origin. Its Draw Matrix reads the reserved World property.
     private static void VerifyWorldAnchored(string? fixtureDirectory)
     {
-        var fountain = LiberaFx.Services.Samples.ParticleSamples.Create("CpuFountain");
+        var fountain = BundledSamples.Open("CpuFountain");
         var system = fountain.Nodes.Single(node => node.Kind.Value == "CpuParticle");
         var owner = fountain.Nodes.Single(node => OwnerMatrixLowering.IsNode(node.Kind));
         var output = Node(GraphNodeKind.OutputProperty, ("name", "owner"), ("valueType", 5));
@@ -367,7 +367,7 @@ public static class GameIoCompilationTests
         Require(package.GameIoPorts.Any(port => port.Name == WorldOriginLowering.PortName && port.IsWorld && port.Width == 16),
             "The world identity is a reserved World matrix property.");
         // Without Owner Matrix nothing is rewritten (O stays at the world origin).
-        var plain = LiberaFx.Services.Samples.ParticleSamples.Create("CpuFountain");
+        var plain = BundledSamples.Open("CpuFountain");
         var plainSystem = plain.Nodes.Single(node => node.Kind.Value == "CpuParticle");
         plain = plain with { Connections = plain.Connections.Where(edge => edge.TargetNodeId != plainSystem.Id ||
                 edge.TargetPortId is not ("emitterMatrix" or "drawMatrix")).ToArray(),

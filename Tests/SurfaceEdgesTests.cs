@@ -1,9 +1,10 @@
+using LiberaFx.Services.Assets;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Preview;
-using static LiberaFx.Services.Samples.ParticleSamples;
+using static TestGraphs;
 
 namespace LiberaFx.Tests;
 
@@ -61,7 +62,7 @@ internal static class SurfaceEdgesTests
         var merged = Merged(plain, item => item.Parameters!.Any(value => value.Id == MergeId));
         Require(Bytes(merged).Length == Bytes(plain).Length + 4, "Merge Distance is one more number in the package.");
         Expect(() => PointSetTable.Extract(Graph(box: true, merge: -1)), "0 or more");
-        Expect(() => PointSetTable.Extract(Merged(Create("CpuCurveSweep"))), "a spline has only its knots. Set it to 0");
+        Expect(() => PointSetTable.Extract(Merged(BundledSamples.Open("CpuCurveSweep"))), "a spline has only its knots. Set it to 0");
         Expect(() => Compile(Merged(GpuPointSetSources())), "Merge Distance runs on the CPU and is not available here. Set it to 0");
     }
 
@@ -78,10 +79,10 @@ internal static class SurfaceEdgesTests
 
     internal static GraphSnapshot Graph(string surface = Ball, bool box = false, double merge = .01)
     {
-        var root = new Builder();
+        var root = new GraphBuilder();
         var system = root.System(false, box ? 8 : Points, 0, 100, [1, 1, 1, 1], name: Dust).Node;
         root.SetParameter(system, TopologyLayer.ProducerParameter, "string", Dust);
-        var attributes = new Builder();
+        var attributes = new GraphBuilder();
         var model = attributes.AddProcedural("ProceduralModel", "Even ball", new ProceduralRecipe
         {
             Shape = Array.IndexOf(ProceduralResourceSchema.ShapeNames, "EvenSphere"), Size = [2, 2, 2], SegmentsU = 4, SegmentsV = 1
@@ -93,7 +94,7 @@ internal static class SurfaceEdgesTests
         var loose = attributes.Add(PointSetTable.ParticlesKind, "Dust as points", ("system", "string", Dust));
         attributes.Wire(loose, attributes.Add(PointSetTable.OutputKind, "Point Set (loose)", ("name", "string", "Loose")), "model", "points");
         root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", attributes.Graph);
-        var topology = new Builder();
+        var topology = new GraphBuilder();
         foreach (var (name, source, rule, on) in new[] { (Net, Ball, TopologyLayer.SurfaceEdgesKind, ""), (DustNet, Dust, TopologyLayer.SurfaceEdgesKind, surface),
                      (Along, NetPoints, TopologyLayer.ChainKind, "") })
         {

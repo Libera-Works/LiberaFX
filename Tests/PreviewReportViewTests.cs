@@ -5,7 +5,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Main;
 using LiberaFx.Views.Graph;
@@ -25,7 +25,7 @@ internal static class PreviewReportViewTests
         try
         {
             var file = Path.Combine(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")!, "PreviewReport.lfxproj");
-            using (var saved = File.Create(file)) ParticleSamples.SaveAsync(saved, ParticleSamples.SoundSignalsName).GetAwaiter().GetResult();
+            File.WriteAllBytes(file, TestGraphs.Bytes(BundledSamples.Open("SoundSignals")));
             GodotPackagePreviewTests.RunWithDispatcher(main.OpenLocalProjectAsync(file));
             var graph = main.RequireGraph();
             graph.EnterLayer(GraphLayer.Effect);

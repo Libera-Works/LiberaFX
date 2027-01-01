@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 namespace LiberaFx.Tests;
 
@@ -76,7 +76,7 @@ internal static class EmitterInputTests
     // The fountain with Size = Effect Time, written by one stage only.
     private static GraphSnapshot Effect(string stageName, bool interpreted)
     {
-        var graph = ParticleSamples.Create("CpuFountain");
+        var graph = BundledSamples.Open("CpuFountain");
         GraphNodeSnapshot Edit(GraphNodeSnapshot stage)
         {
             if (CpuParticleSchema.Name(stage.Kind) is not ("CpuParticleSpawn" or "CpuParticleUpdate")) return stage;

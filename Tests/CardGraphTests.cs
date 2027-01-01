@@ -1,3 +1,4 @@
+using LiberaFx.Services.Assets;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -256,7 +257,7 @@ internal static class CardGraphTests
     private static void Branches()
     {
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
-        graph.InitializeFromSnapshot(LiberaFx.Services.Samples.ParticleSamples.Create("DirectPetals"));
+        graph.InitializeFromSnapshot(BundledSamples.Open("DirectPetals"));
         GraphNodeViewModel Model() => graph.Nodes.Single(node => ProceduralGraph.IsModel(node.BaseDefinition.Kind));
         var view = new GraphEditorView { DataContext = graph };
         var window = new Window { Content = view, Width = 1500, Height = 1100 };
@@ -335,7 +336,7 @@ internal static class CardGraphTests
     private static void Sweep()
     {
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
-        graph.InitializeFromSnapshot(LiberaFx.Services.Samples.ParticleSamples.Create(LiberaFx.Services.Samples.ParticleSamples.TornadoName));
+        graph.InitializeFromSnapshot(BundledSamples.Open("DirectTornado"));
         GraphNodeViewModel Model() => graph.Nodes.Single(node => ProceduralGraph.IsModel(node.BaseDefinition.Kind) && node.Name == "Funnel");
         GeometrySweep? Read() => ProceduralGeometryGraph.Read(Model().ChildGraph!)[0].Sweep;
         var view = new GraphEditorView { DataContext = graph };
@@ -408,7 +409,7 @@ internal static class CardGraphTests
     private static void Revolve()
     {
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
-        graph.InitializeFromSnapshot(LiberaFx.Services.Samples.ParticleSamples.Create(LiberaFx.Services.Samples.ParticleSamples.DomeBurstName));
+        graph.InitializeFromSnapshot(BundledSamples.Open("DirectDomeBurst"));
         GraphNodeViewModel Model(string name) => graph.Nodes.Single(node => ProceduralGraph.IsModel(node.BaseDefinition.Kind) && node.Name == name);
         GeometrySweep Read() => ProceduralGeometryGraph.Read(Model("Wave").ChildGraph!)[0].Sweep!;
         var view = new GraphEditorView { DataContext = graph };

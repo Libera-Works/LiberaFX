@@ -4,7 +4,6 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Gpu;
-using LiberaFx.Services.Samples;
 
 namespace LiberaFx.Tests;
 
@@ -24,7 +23,7 @@ internal static partial class CameraWeatherTests
     {
         // Snow: a 3 m jump leaves the far-jump gate at 0; a 100 m jump sets it, so Update kills. The gate is an input of the Update, and
         // the inputs of a Particle card on the GPU travel in the rows of the discontinuity: one number is the first of the row Offset.
-        var snow = ParticleSamples.Create(ParticleSamples.GpuCameraSnowFollow);
+        var snow = BundledSamples.Open("GpuCameraSnowFollow");
         RequireReads(snow, "discontinuityOffset");
         var (nearRows, nearAfter) = PlayGpu(native, rootValue, snow, Moved(3));
         Require(nearRows[1][0] == 0, "A near jump: the far-jump gate stays 0 (the flakes are kept).");

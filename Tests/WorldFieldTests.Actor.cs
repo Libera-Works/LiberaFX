@@ -5,7 +5,7 @@ using LiberaFx.Converter.Gpu;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 namespace LiberaFx.Tests;
 
@@ -184,11 +184,11 @@ internal static partial class WorldFieldTests
 
             // FieldActorSwarm: a player shape at the Scatter swarm drives it away, one at the Gather swarm draws it
             // in; when the shapes go, the Spring brings every particle back near its Home.
-            var sample = ParticleSamples.Create("FieldActorSwarm");
+            var sample = BundledSamples.Open("FieldActorSwarm");
             GraphValidator.ValidateDocument(sample);
             var swarms = WorldFieldTable.Extract(sample);
             Require(swarms.Fields.Count == 3 && swarms.Fields.All(field => field.Kind == WorldFieldKind.CollectExternal) &&
-                swarms.Fields[swarms.Find(ParticleSamples.ActorSwarmCircle)].ForceMode == WorldFieldForceMode.Vortex,
+                swarms.Fields[swarms.Find("Circle")].ForceMode == WorldFieldForceMode.Vortex,
                 "FieldActorSwarm collects the player three ways (Out, Out, Around).");
             var swarmHost = Host(sample);
             Check(createWorld(2, 0, out var swarmWorld));
@@ -208,25 +208,25 @@ internal static partial class WorldFieldTests
                 double Spread(string system, double x) =>
                     Positions(swarmHost, sample, system + " swarm").Average(p => Math.Sqrt((p.X - x) * (p.X - x) + (p.Y - 1) * (p.Y - 1) + p.Z * p.Z));
                 Run(2);
-                var scatterRest = Spread(ParticleSamples.ActorSwarmScatter, -ParticleSamples.ActorSwarmSpacing);
-                var gatherRest = Spread(ParticleSamples.ActorSwarmGather, 0);
+                var scatterRest = Spread("Scatter", -3d);
+                var gatherRest = Spread("Gather", 0);
                 // The player stands at each swarm center (Unity basis: metres, Y up).
                 LiberaExternalFieldShape Player(double x) => new()
                 {
                     Center = [x, 1, 0], Axes = [1, 0, 0, 0, 0, 1, 0, 1, 0], Extent = [.3, 0, 0], Velocity = [0, 0, 0],
                     Strength = 1, Channels = [0, 0, 0, 0]
                 };
-                var scatterPlayer = Player(-ParticleSamples.ActorSwarmSpacing);
+                var scatterPlayer = Player(-3d);
                 var gatherPlayer = Player(0);
-                Check(setShape(swarmWorld, 1, [ParticleSamples.ActorSwarmTag], 1, ref scatterPlayer, ref unity, null, 0));
-                Check(setShape(swarmWorld, 2, [ParticleSamples.ActorSwarmTag], 1, ref gatherPlayer, ref unity, null, 0));
+                Check(setShape(swarmWorld, 1, ["Libera.Player"], 1, ref scatterPlayer, ref unity, null, 0));
+                Check(setShape(swarmWorld, 2, ["Libera.Player"], 1, ref gatherPlayer, ref unity, null, 0));
                 Run(30);
-                var scattered = Spread(ParticleSamples.ActorSwarmScatter, -ParticleSamples.ActorSwarmSpacing);
-                var gathered = Spread(ParticleSamples.ActorSwarmGather, 0);
+                var scattered = Spread("Scatter", -3d);
+                var gathered = Spread("Gather", 0);
                 Check(removeShape(swarmWorld, 1));
                 Check(removeShape(swarmWorld, 2));
                 Run(600);
-                var settled = Spread(ParticleSamples.ActorSwarmScatter, -ParticleSamples.ActorSwarmSpacing);
+                var settled = Spread("Scatter", -3d);
                 Require(scattered > scatterRest + .3 && gathered < gatherRest - .1 && Math.Abs(settled - scatterRest) < .15,
                     $"FieldActorSwarm: Scatter {scatterRest:F3} -> {scattered:F3} -> {settled:F3}, Gather {gatherRest:F3} -> {gathered:F3}.");
             }

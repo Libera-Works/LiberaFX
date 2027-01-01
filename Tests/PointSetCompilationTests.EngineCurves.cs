@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 // #105 Engine Spline, External Points and the Curve Field: the table, the host slots and what the particles see.
 internal static partial class PointSetCompilationTests
@@ -19,7 +19,7 @@ internal static partial class PointSetCompilationTests
         var setCurve = Export<SetCurve>("libera_spawnable_host_set_point_set_curve");
         var pointSlots = Export<MeshIdentities>("libera_spawnable_host_point_set_point_slots");
         var setPoints = Export<SetPoints>("libera_spawnable_host_set_point_set_points");
-        var name = ParticleSamples.MeshSurfacePointSet;
+        var name = "Sphere";
 
         // Engine Spline, slot Rail, two splines: the sets are Sphere and Sphere#1.
         var engine = Source(curveGraph, splineId, PointSetTable.EngineSplineKind, ("slot", "string", "Rail"), ("count", "int", 2));

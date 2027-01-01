@@ -3,7 +3,7 @@ using LiberaFx.Converter.Cpu;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 namespace LiberaFx.Tests;
 
@@ -26,7 +26,7 @@ public static partial class TopologyLayerTests
             ("Path", Node(TopologyLayer.ShortestPathKind, Number("radius", 1), Number("maxDistance", 100))),
             ("Custom", Custom())
         ];
-        var root = new ParticleSamples.Builder();
+        var root = new GraphBuilder();
         var cards = rules.Select(rule =>
         {
             var card = Node(RibbonRendererCompiler.GpuTypeId, Text(TopologyLayer.DrawParameter, rule.Name), Number("width", 0.05),
@@ -53,7 +53,7 @@ public static partial class TopologyLayerTests
                 let at = pointSetSample("{{points}}:vertex", particleId);
                 @Position = @Position * 0.5 + pointSetRead("Position", at) * 0.5;
                 """)));
-        var attributes = new ParticleSamples.Builder();
+        var attributes = new GraphBuilder();
         var lines = attributes.Add(PointSetTable.TopologyKind, "Chain as points", ("topology", "string", "Chain"));
         var set = attributes.Add(PointSetTable.OutputKind, "Point Set", ("name", "string", points));
         attributes.Wire(lines, set, "model", "points");

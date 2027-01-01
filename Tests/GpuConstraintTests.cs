@@ -8,7 +8,7 @@ using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Gpu;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.Views.Gpu;
 using LiberaFx.Converter.Gpu;
@@ -212,7 +212,7 @@ public static class GpuConstraintTests
         var definition = GraphNodeDefinition.Find(GpuParticleEditorService.Kind)!;
         var burst = program.InitialBurst ?? 0;
         var width = (int)Math.Round(Math.Sqrt(program.Capacity));
-        return ParticleSamples.WithGpuConstraints(RenderGraphSchema.WithDefault(new GraphNodeSnapshot(id, definition.Kind, "GpuConstraints", 0, 0,
+        return TestGraphs.WithGpuConstraints(RenderGraphSchema.WithDefault(new GraphNodeSnapshot(id, definition.Kind, "GpuConstraints", 0, 0,
             definition.PortType, definition.PortCategory,
             Parameters: [new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))],
             ChildGraph: new GraphSnapshot([ParticleEmission.Create(id, 0, burst)], []))), state.Program, topologies, GpuConstraintSamples.ChainBreak, width);

@@ -6,7 +6,7 @@ using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 namespace LiberaFx.Tests;
 
@@ -16,9 +16,9 @@ internal static class FluidSprayTests
 {
     public static void Run()
     {
-        var graph = ParticleSamples.FluidSpray();
+        var graph = TestGraphs.FluidSpray();
         var table = PointSetTable.Extract(graph);
-        var index = table.IndexOf(ParticleSamples.FluidSprayPoints);
+        var index = table.IndexOf(TestGraphs.FluidSprayPoints);
         Require(index >= 0 && table.Sets[index] is { Events: PointSetTable.SprayEvents, CpuRead: false, Spray: { Amount: 5000, FromSpeed: 1.25 } },
             "The card gives spray of the water, and nothing on the CPU reads it.");
 
@@ -32,14 +32,14 @@ internal static class FluidSprayTests
         // Every engine makes it, so Core has nothing to say.
         Require(Load(SpawnableGroupPackageBinary.Serialize(package)).Length == 0, "Spray needs no message.");
 
-        Require(GpuPointSetSources.ScopeWaters(graph).Single().Name == ParticleSamples.FluidSprayWater, "The card finds the water in the Local Field graph.");
+        Require(GpuPointSetSources.ScopeWaters(graph).Single().Name == TestGraphs.FluidSprayWater, "The card finds the water in the Local Field graph.");
         // A water that nothing reads costs nothing and gives the package of before.
         var alone = graph with { Nodes = [GraphLayers.LocalField(graph)!] };
         Require(Load(SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(alone))).Length == 0, "Without a reader there is nothing to say.");
         Require(JsonNode.Parse(SpawnableGroupPackage.Compile(alone).RootGpuPrograms)!["fluid3DPrograms"]![0]!["surfaceEvents"] is null, "No reader, no surface events.");
 
         // The effect for looking at it: drops that fall and end in the water, which they read as a field.
-        Require(Load(SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ParticleSamples.FluidSprayLook()))).Length == 0, "The look effect compiles, and Core loads it.");
+        Require(Load(SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(TestGraphs.FluidSprayLook()))).Length == 0, "The look effect compiles, and Core loads it.");
 
         // Core refuses numbers that do not belong to this water.
         Refuse(package, node => node["points"] = 511, "one point for each block");
@@ -62,7 +62,7 @@ internal static class FluidSprayTests
         var tagged = graph with { Nodes = graph.Nodes.Select(node => node.Kind.Value != GraphLayers.AttributeLayerKind ? node : node with
         {
             ChildGraph = node.ChildGraph! with { Nodes = node.ChildGraph.Nodes.Select(item => item.Kind.Value != PointSetTable.OutputKind ? item
-                : item with { Parameters = ParticleSamples.WritingToWorldField(item.Parameters, ["Libera.Spray"]) }).ToArray() }
+                : item with { Parameters = TestGraphs.WritingToWorldField(item.Parameters, ["Libera.Spray"]) }).ToArray() }
         }).ToArray() };
         Expect(() => Compile(tagged), "only GPU particles can read it");
         Console.WriteLine("Fluid spray: card, package, Core load, Local Field and the refused graphs passed.");
@@ -72,14 +72,14 @@ internal static class FluidSprayTests
     {
         foreach (var (name, graph) in new[]
         {
-            ("fluid-spray", ParticleSamples.FluidSpray()), ("fluid-spray-still", ParticleSamples.FluidSpray(pour: false)),
-            ("fluid-spray-full", ParticleSamples.FluidSpray(capacity: 1)), // no room for the second drop of a point: the statistics say so
-            ("fluid-spray-stop", OffOnLow(ParticleSamples.FluidSpray()))
+            ("fluid-spray", TestGraphs.FluidSpray()), ("fluid-spray-still", TestGraphs.FluidSpray(pour: false)),
+            ("fluid-spray-full", TestGraphs.FluidSpray(capacity: 1)), // no room for the second drop of a point: the statistics say so
+            ("fluid-spray-stop", OffOnLow(TestGraphs.FluidSpray()))
         })
         {
             File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
             File.WriteAllLines(Path.Combine(directory, name + ".nodes.txt"),
-                graph.Nodes.Where(node => node.Name == ParticleSamples.FluidSprayDrops).Select(node => $"{node.Name} {node.Id:D}"));
+                graph.Nodes.Where(node => node.Name == TestGraphs.FluidSprayDrops).Select(node => $"{node.Name} {node.Id:D}"));
         }
     }
 

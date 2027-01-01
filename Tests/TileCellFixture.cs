@@ -1,6 +1,6 @@
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Procedural;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 /// <summary>
 /// #348: an effect for each kind of tile that checks the Cell value of tiles where it is drawn. The numbers that Core gives in the editor stand in Color Ramps.
@@ -46,7 +46,7 @@ internal static class TileCellFixture
     /// <summary>The same effect for other checks: operations whose last one is 0 where the numbers are right, 1 where not.</summary>
     internal static GraphSnapshot Create(Func<List<ProceduralPixelOperation>> checks)
     {
-        var sample = ProceduralSamples.Create("Slash");
+        var sample = TestGraphs.Open("SimpleSlash");
         // The material's own check, and the texture's over it.
         var material = checks();
         var last = (uint)material.Count;

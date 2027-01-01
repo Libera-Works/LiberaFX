@@ -5,7 +5,7 @@ using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Bake;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 namespace LiberaFx.Tests;
 
@@ -51,7 +51,7 @@ internal static class ModelInPlanTests
     /// <summary>An effect that draws <paramref name="model"/>, with one Point Set for each source, in this order.</summary>
     internal static GraphSnapshot Effect(GraphNodeSnapshot model, params (string Name, GraphNodeSnapshot Source)[] sets)
     {
-        var petals = ParticleSamples.Create(ParticleSamples.PetalsName);
+        var petals = BundledSamples.Open("DirectPetals");
         var layer = GraphLayers.Find(LiberaFx.Tests.MeshSurfaceFixture.Create(), GraphLayer.Attribute)!;
         var outputs = sets.Select(set => Node(PointSetTable.OutputKind, set.Name, Text("name", set.Name))).ToArray();
         layer = layer with

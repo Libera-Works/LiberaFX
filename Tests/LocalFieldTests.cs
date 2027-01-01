@@ -1,3 +1,4 @@
+using LiberaFx.Services.Assets;
 using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.LogicalTree;
@@ -181,7 +182,7 @@ internal static partial class LocalFieldTests
     {
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
         for (var copy = 0; copy < 2; copy++)
-            graph.PasteDocument(LiberaFx.Services.Samples.ParticleSamples.Create("GpuFluidVelocity"), 40 + copy * 600, 40);
+            graph.PasteDocument(BundledSamples.Open("GpuFluidVelocity"), 40 + copy * 600, 40);
         var document = graph.CreateSnapshot();
         var fluids = LocalFieldTestGraphs.LocalGraph(document)!.Nodes.Where(node => node.Kind == GpuParticleEditorService.FluidKind).ToArray();
         var readers = LiberaFx.Converter.Cpu.RunsOnLowering.Lower(document).Nodes.Where(node => node.Kind == GpuParticleEditorService.Kind).ToArray();

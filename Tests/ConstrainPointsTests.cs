@@ -5,7 +5,7 @@ using LiberaFx.Converter.Cpu;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.Models.Commands;
 using LiberaFx.ViewModels.Graph;
 
@@ -19,13 +19,13 @@ internal static class ConstrainPointsTests
 {
     public static void Run()
     {
-        var graph = ParticleSamples.Create(ParticleSamples.RubberBandName);
+        var graph = BundledSamples.Open("DirectRubberBand");
         GraphValidator.ValidateDocument(graph);
         Require(!graph.Nodes.Any(node => node.Kind.Value is "CpuParticle" or "GpuParticle"), "DirectRubberBand has no particle system.");
         var table = PointSetTable.Extract(graph);
-        var band = table.Find(ParticleSamples.RubberBandSet) ?? throw new InvalidOperationException("No Band Point Set.");
-        var index = table.IndexOf(ParticleSamples.RubberBandSet);
-        var links = table.Sets.Select((set, at) => (set, at)).Where(item => item.set.Name == CpuParticleCompilation.ConstraintPointSetName(ParticleSamples.RubberBandTopology, 0)).ToArray();
+        var band = table.Find("Band") ?? throw new InvalidOperationException("No Band Point Set.");
+        var index = table.IndexOf("Band");
+        var links = table.Sets.Select((set, at) => (set, at)).Where(item => item.set.Name == CpuParticleCompilation.ConstraintPointSetName("Band", 0)).ToArray();
         Require(band.Constraint is { StretchCount: 1, BendCount: 0, InvMassColumn: 0, RestScaleColumn: -1, TensionColumn: -1 } constraint &&
                 links.Length == 1 && constraint.StretchFirst == links[0].at && links[0].set.TopologyRoute?.PointSet == index,
             "Band is constrained by ◆ Band (one hidden link set over Band) and reads InvMass: " + band.Constraint);
@@ -33,7 +33,7 @@ internal static class ConstrainPointsTests
         // The card refuses what it cannot do.
         Expect(() => PointSetTable.Extract(WithConstrain(graph, ("stretchTopology", "string", ""))), "needs its links");
         Expect(() => PointSetTable.Extract(WithConstrain(graph, ("stretchTopology", "string", "Nothing here"))), "there is no topology");
-        Expect(() => PointSetTable.Extract(WithConstrain(graph, ("bendTopology", "string", ParticleSamples.RubberBandTopology))), "both Stretch and Bend");
+        Expect(() => PointSetTable.Extract(WithConstrain(graph, ("bendTopology", "string", "Band"))), "both Stretch and Bend");
         Expect(() => PointSetTable.Extract(WithConstrain(graph, ("damping", "float", 2d))), "Damping must be from 0 to 1");
         Expect(() => PointSetTable.Extract(WithConstrain(graph, ("breakStretch", "float", .5d))), "Break Stretch is 0");
         Expect(() => PointSetTable.Extract(WithConstrain(graph, ("collideFriction", "float", 2d))), "Collide friction must be from 0 to 1");
@@ -143,16 +143,16 @@ internal static class ConstrainPointsTests
             return new(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory,
                 Parameters: values.Select(value => new NodeParameterSnapshot(value.Id, "string", JsonSerializer.SerializeToElement(value.Value))).ToArray());
         }
-        Require(PointSetTable.ConstrainedNames(graph).SequenceEqual([ParticleSamples.RubberBandSet]), "Band is the Point Set with broken links to read.");
+        Require(PointSetTable.ConstrainedNames(graph).SequenceEqual(["Band"]), "Band is the Point Set with broken links to read.");
         var breaking = WithConstrain(graph, ("breakStretch", "float", 1.5d));
-        var listening = Listen(breaking, ParticleSamples.RubberBandSet);
+        var listening = Listen(breaking, "Band");
         var table = PointSetTable.Extract(listening);
         Require(table.Find("Snaps") is { Events: PointSetTable.BrokenEvents, ParticleSystem: null } snaps &&
-                snaps.BrokenOf == table.IndexOf(ParticleSamples.RubberBandSet) && table.FindColumn("PointA") is { Width: 1 } && table.FindColumn("PointB") is { Width: 1 },
+                snaps.BrokenOf == table.IndexOf("Band") && table.FindColumn("PointA") is { Width: 1 } && table.FindColumn("PointB") is { Width: 1 },
             "The Event Points read Band's broken links and give PointA and PointB.");
         _ = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(listening));
-        Expect(() => PointSetTable.Extract(Listen(graph, ParticleSamples.RubberBandSet)), "its Constrain Points never breaks a link");
-        Expect(() => SpawnableGroupPackage.Compile(Listen(breaking, ParticleSamples.RubberBandSet, "death")), "not a particle system of this effect");
+        Expect(() => PointSetTable.Extract(Listen(graph, "Band")), "its Constrain Points never breaks a link");
+        Expect(() => SpawnableGroupPackage.Compile(Listen(breaking, "Band", "death")), "not a particle system of this effect");
 
         // The card's list: particle systems (none here), and Band once Broken links is chosen.
         var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
@@ -165,9 +165,9 @@ internal static class ConstrainPointsTests
         var told = false;
         system.PropertyChanged += (_, change) => told |= change.PropertyName == nameof(system.StringChoices);
         events.StringChoice = PointSetTable.BrokenEventsValue;
-        Require(told && system.StringChoices.Select(choice => choice.Value).SequenceEqual(["", ParticleSamples.RubberBandSet]), "Broken links offers the constrained Point Set.");
-        system.StringChoice = ParticleSamples.RubberBandSet;
-        Require(system.StringChoice == ParticleSamples.RubberBandSet && workspace.PointAttributeColumnList().Count(column => column.Name is "PointA" or "PointB") == 2,
+        Require(told && system.StringChoices.Select(choice => choice.Value).SequenceEqual(["", "Band"]), "Broken links offers the constrained Point Set.");
+        system.StringChoice = "Band";
+        Require(system.StringChoice == "Band" && workspace.PointAttributeColumnList().Count(column => column.Name is "PointA" or "PointB") == 2,
             "The choice is kept, and readers are offered PointA and PointB.");
     }
 

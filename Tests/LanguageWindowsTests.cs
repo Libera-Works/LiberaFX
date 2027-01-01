@@ -7,7 +7,7 @@ using LiberaFx.Conversion;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Crash;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Main;
@@ -175,9 +175,9 @@ internal static class LanguageWindowsTests
 
     private static void Dialogs(MainViewModel main, CrashDraftStore drafts, Action<string, Window> show)
     {
-        var graph = GraphLayers.Find(ParticleSamples.Create("CpuMeshSurface"), GraphLayer.Attribute)!.ChildGraph!;
+        var graph = GraphLayers.Find(BundledSamples.Open("CpuMeshSurface"), GraphLayer.Attribute)!.ChildGraph!;
         var mesh = PointSetViewerWindow.SourceModel(graph, graph.Nodes.First(node => node.Kind.Value == PointSetTable.OutputKind).Id)!;
-        var curves = GraphLayers.Find(PointSetGpuTests.Spline(ParticleSamples.Create("CpuMeshSurface"),
+        var curves = GraphLayers.Find(PointSetGpuTests.Spline(BundledSamples.Open("CpuMeshSurface"),
             PointSetDocumentationCapture.CurveDocumentationKnots, closed: false), GraphLayer.Attribute)!.ChildGraph!;
         var curve = PointSetViewerWindow.SourceModel(curves, curves.Nodes.Single(node => node.Kind.Value == PointSetTable.OutputKind).Id)!;
         var opened = new HashSet<string>(["MainWindow", .. Modal], StringComparer.Ordinal);

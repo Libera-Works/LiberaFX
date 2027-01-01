@@ -96,7 +96,7 @@ internal static class AuthoredLifecycleTests
         var materialNode = new GraphNodeSnapshot(Guid.NewGuid(), materialDefinition.Kind, "Phase color", 0, 300,
             materialDefinition.PortType, materialDefinition.PortCategory,
             Parameters: [new("materialSchema", "string", JsonSerializer.SerializeToElement(schema))]);
-        var material = LiberaFx.Services.Samples.RenderNodeAuthoring.AddToGraph(graph, [materialNode], [])[materialNode.Id];
+        var material = RenderNodeAuthoring.AddToGraph(graph, [materialNode], [])[materialNode.Id];
         var colorInput = RenderNodeSchema.Describe(schema).Single().Id;
         var materialPin = CpuParticleSchema.PortId(placed.Draw.ChildGraph!.Nodes
             .Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleInputMaterial").Id);

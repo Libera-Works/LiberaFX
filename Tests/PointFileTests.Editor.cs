@@ -10,7 +10,7 @@ using LiberaFx.Services.Mcp;
 using LiberaFx.Services.PointSets;
 using LiberaFx.Services.PointSets.Files;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Panels;
 using LiberaFx.Views.PointSets;
@@ -145,7 +145,7 @@ internal static partial class PointFileTests
 
             // What an emitter can do with it.
             graph.NavigateToGraph(0);
-            var source = EmitShapes.Find(graph.CreateSnapshot(), ParticleSamples.MeshSurfacePointSet)!;
+            var source = EmitShapes.Find(graph.CreateSnapshot(), "Sphere")!;
             Require(EmitShapes.Refusal(source, EmitPick.Surface) is null && EmitShapes.Refusal(source, EmitPick.Points) is null && EmitShapes.Refusal(source, EmitPick.Inside) == "Imported" &&
                 EmitShapes.Refusal(source, EmitPick.Edge) == "Edge", "A model from a file is an imported model.");
         }
@@ -225,7 +225,7 @@ internal static partial class PointFileTests
         try
         {
             // The sample: one particle a point, and after its flight each stands on its point with the colour of the file.
-            var sample = ParticleSamples.Create(ParticleSamples.PointFileName);
+            var sample = BundledSamples.Open("CpuPointFile");
             var card = GraphLayers.Find(sample, GraphLayer.Attribute)!.ChildGraph!.Nodes.Single(node => PointFileCard.Is(node.Kind));
             var points = Points(card).Values.Chunk(12).ToArray();
             var landed = Particles(library, sample, 170);

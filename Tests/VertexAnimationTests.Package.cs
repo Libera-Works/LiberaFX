@@ -10,7 +10,6 @@ using LiberaFx.Services.Bake;
 using LiberaFx.Services.Files;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
 using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.Tests;
@@ -25,7 +24,7 @@ internal static partial class VertexAnimationTests
     /// </summary>
     internal static GraphSnapshot Moving()
     {
-        var root = new ParticleSamples.Builder();
+        var root = new GraphBuilder();
         var model = GltfAnimatedModel.Read(GltfFile.Read(Crate()));
         Guid Card(string name, string loop)
         {
@@ -45,16 +44,16 @@ internal static partial class VertexAnimationTests
         Direct("Wired", 1.5, loops, Wired(DirectDrawSchema.CreateModelChild(out var wired, out _), .75), wired);
         Direct("Without a loop", 4.5, once, DirectDrawSchema.CreateModelChild(out var end, out _), end);
 
-        var spawn = new ParticleSamples.Builder();
+        var spawn = new GraphBuilder();
         var born = spawn.Add("CpuParticleStageEvent", "Spawn");
         var made = spawn.Add("CpuParticleAttributesOutput", "Born");
         spawn.Wire(born, made, "signal", "then");
         spawn.Wire(spawn.Add("FloatX3", "Place", ("value", "vector3", new[] { -1.5, 0, 0 })), made, "position");
         spawn.Wire(spawn.Add("Float", "Never dies", ("value", "float", 1e9)), made, "life");
-        var update = new ParticleSamples.Builder();
+        var update = new GraphBuilder();
         update.Wire(update.Add("CpuParticleStageEvent", "Update"), update.Add("CpuParticleAttributesOutput", "Stays"), "signal", "then");
         var child = DirectDrawSchema.CreateModelChild(out var pin, out _);
-        var particle = new ParticleSamples.Builder();
+        var particle = new GraphBuilder();
         particle.AddChild("ParticleEmission", "Emission", ParticleEmission.Create(Guid.NewGuid(), 4, 0).ChildGraph!);
         particle.AddChild("CpuParticleSpawn", "Spawn", spawn.Graph);
         particle.AddChild("CpuParticleUpdate", "Update", update.Graph);
@@ -71,7 +70,7 @@ internal static partial class VertexAnimationTests
         var renderer = child.Nodes.Single(node => VertexAnimationPins.Supports(node.Kind));
         var graph = renderer.ChildGraph!;
         var output = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
-        var number = new ParticleSamples.Builder();
+        var number = new GraphBuilder();
         var place = number.Add("Float", "Place", ("value", "float", value));
         var changed = renderer with { ChildGraph = graph with
         {
@@ -123,7 +122,7 @@ internal static partial class VertexAnimationTests
         // An Engine Material has no code that moves the vertices.
         var direct = root.Nodes.Single(node => node.Name == "Own time");
         var material = direct.ChildGraph!.Nodes.Single(node => GraphNodeDefinition.Find(node.Kind)!.TypeName == "CpuParticleInputMaterial");
-        var engineMaterial = new ParticleSamples.Builder();
+        var engineMaterial = new GraphBuilder();
         var chosen = engineMaterial.Add("EngineMaterial", "Metal", ("materialSchema", "string", RenderNodeSchema.EncodeMaterials([new EngineMaterial(0, "/Game/Metal.Metal", "Metal", [])])));
         Says("cannot move a Vertex Animation yet", () => SpawnableGroupPackage.Compile(root with
         {
@@ -132,7 +131,7 @@ internal static partial class VertexAnimationTests
         }));
 
         // Without a Vertex Animation the pin and its wire are not compiled.
-        var box = new ParticleSamples.Builder();
+        var box = new GraphBuilder();
         var still = box.Add("EngineModel", "Cube", ("assetPath", "string", DirectDrawTests.Cube));
         var wired = root.Nodes.Single(node => node.Name == "Wired");
         var other = SpawnableGroupPackage.Compile(root with
@@ -212,10 +211,17 @@ internal static partial class VertexAnimationTests
     // The sample CpuButterflies (Tools/write-butterfly-glb.gd): the curves of its Update go by the rounds of the file.
     private static void Butterfly()
     {
-        var model = GltfAnimatedModel.Read(GltfFile.Read(ParticleSamples.ButterflyFile()));
+        // The three rounds of the file, in beats of 1 / 10.5 s (ROUNDS of the script): it rises, turns and flies on, glides, and ends.
+        var rounds = new List<(double Up, double Glide, double End)>();
+        foreach (var (up, on, glide) in new[] { (5, 3.1, 5.85), (3.95, 4.1, 3.9), (6, 2.25, 8.45) })
+        {
+            var start = rounds.Count == 0 ? 0 : rounds[^1].End;
+            rounds.Add((start, start + (up + on) / 10.5, start + (up + on + glide) / 10.5));
+        }
+        var model = GltfAnimatedModel.Read(GltfFile.Read(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", "Butterfly.glb"))));
         Require(model.Clips.Count == 1 && model.Clips[0].Name == "Fly" && model.Meshes.Count == 6, "the file has its flight and six parts");
         var info = Compare("butterfly", model, pieces: true, rate: 120, slack: 1e-3f);
-        Require(info is { Loop: true, PieceCount: 6 } && Math.Abs(info.Seconds - ParticleSamples.ButterflySeconds) < 1e-3, "three rounds of flight: " + info);
+        Require(info is { Loop: true, PieceCount: 6 } && Math.Abs(info.Seconds - rounds[^1].End) < 1e-3, "three rounds of flight: " + info);
         using var file = VertexAnimationFile.Read(VertexAnimationFile.Make(VertexAnimationSampler.Sample(model, model.Clips[0], 120, null), new byte[32], _library), _library);
         // The tips of both wings, and the body between them, at a second of the file.
         (float Right, float Left, float Body) At(double second)
@@ -224,7 +230,7 @@ internal static partial class VertexAnimationTests
             var places = Enumerable.Range(0, info.Vertices).Select(vertex => (X: vertices[vertex * 18], Y: vertices[vertex * 18 + 1])).ToArray();
             return (places.MaxBy(place => place.X).Y, places.MinBy(place => place.X).Y, places.Where(place => Math.Abs(place.X) < .012f).Average(place => place.Y));
         }
-        foreach (var round in ParticleSamples.ButterflyRounds)
+        foreach (var round in rounds)
         {
             var (high, low, glide) = (At(round.Up), At(round.Up + .5 / 10.5), At((round.Glide + round.End) / 2));
             Require(Math.Abs(high.Right - high.Left) < .02f && Math.Abs(low.Right - low.Left) < .02f, $"both wings beat together: {high}, {low}");
@@ -232,6 +238,6 @@ internal static partial class VertexAnimationTests
             Require(back > down + .02f, $"the stroke down throws the body up, so it is highest while the wings come up: {down}, {back}");
             Require(glide.Right > glide.Body + .03f && Math.Abs(At(round.End - .15).Body - glide.Body) < 5e-3f, $"a glide holds the wings in a V: {glide}, {At(round.End - .15)}");
         }
-        SpawnableGroupPackage.Compile(ParticleSamples.Create(ParticleSamples.ButterfliesName));
+        SpawnableGroupPackage.Compile(BundledSamples.Open("CpuButterflies"));
     }
 }

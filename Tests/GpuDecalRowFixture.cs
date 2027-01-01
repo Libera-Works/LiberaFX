@@ -1,8 +1,8 @@
 using System.Text.Json;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Services.Gpu;
-using LiberaFx.Services.Samples;
-using static LiberaFx.Services.Samples.ParticleSamples;
+using LiberaFx.Services.Assets;
+using static TestGraphs;
 
 internal static class GpuDecalRowFixture
 {
@@ -14,7 +14,7 @@ internal static class GpuDecalRowFixture
 
     public static LiberaFx.Models.Graph.GraphSnapshot Create()
     {
-        var root = new Builder();
+        var root = new GraphBuilder();
         var spawn = GpuDsl.Compile("""
             @Position = float3(particleId * 0.5 - 3.75, 0, 0);
             @Velocity = float3(0, 0, 0.1);

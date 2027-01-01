@@ -4,7 +4,7 @@ using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Native;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.Models.Commands;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.Tests;
@@ -26,7 +26,7 @@ internal static class PreviewVisibilityTests
 
     private static void Particles()
     {
-        var graph = ParticleSamples.Create("GpuFireworks");
+        var graph = BundledSamples.Open("GpuFireworks");
         var all = Nodes(graph).ToArray();
         var ribbon = all.First(node => RibbonRendererSchema.Is(node.Kind));
         var card = all.Single(node => node.ChildGraph?.Nodes.Any(child => child.Id == ribbon.Id) == true);
@@ -50,13 +50,13 @@ internal static class PreviewVisibilityTests
 
     private static void Fluids()
     {
-        var smoke = ParticleSamples.Create("FluidSmoke");
+        var smoke = BundledSamples.Open("FluidSmoke");
         var flat = Nodes(smoke).Single(node => GpuParticleEditorService.IsFluid(node.Kind));
         JsonNode Flat(SpawnableGroupPackage package) => Programs(package)["fluidPrograms"]!.AsArray().Single()!;
         Require(Flat(Compile(smoke, None, None))["automaticPlane"]?.GetValue<bool>() != false, "The fluid is drawn.");
         Require(Flat(Compile(smoke, [flat.Id], None))["automaticPlane"]?.GetValue<bool>() == false, "A muted Fluid 2D has no plane.");
 
-        var thick = ParticleSamples.Create("Fluid3DSmoke");
+        var thick = BundledSamples.Open("Fluid3DSmoke");
         var volume = Nodes(thick).Single(node => GpuParticleEditorService.IsFluid3D(node.Kind));
         JsonNode Settings(SpawnableGroupPackage package) => Programs(package)["fluid3DPrograms"]!.AsArray().Single()!["settings"]!;
         bool Unseen(JsonNode settings) => new[] { "absorption", "emission", "colorA", "foam" }.All(name => settings[name]!.GetValue<double>() == 0);

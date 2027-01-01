@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 // #147 fixed-step simulation (docs/design/time-determinism.md, "Fixed step"): an effect that chose a fixed step gives
 // the same simulation, bit for bit, at 30, 60 and 144 fps for the same total time; the setting is validated, saved
@@ -22,7 +22,7 @@ internal static class FixedStepTests
         foreach (var rate in new[] { 0, 30, 60, 120 }) FixedStepSettings.Validate(rate, FixedStepSettings.DefaultMaxSteps);
         foreach (var (rate, steps) in new[] { (45, 4), (-30, 4), (240, 4), (60, 0), (60, 17) })
             Require(Throws(() => FixedStepSettings.Validate(rate, steps)), $"Fixed step {rate} Hz / {steps} steps is refused.");
-        var graph = ParticleSamples.Create("CpuFountain");
+        var graph = BundledSamples.Open("CpuFountain");
         Require(graph.FixedStepRate == 0 && graph.FixedStepMaxSteps == FixedStepSettings.DefaultMaxSteps, "Fixed step is off by default.");
         Require(!GraphSnapshot.ContentEquals(graph, graph with { FixedStepRate = 60 }), "The fixed step is part of the document content.");
         Require(!GraphSnapshot.EquivalentIgnoringIds(graph, graph with { FixedStepMaxSteps = 8 }), "Max steps is part of the document content.");
@@ -30,7 +30,7 @@ internal static class FixedStepTests
 
     private static void Binary()
     {
-        var graph = ParticleSamples.Create("CpuFountain");
+        var graph = BundledSamples.Open("CpuFountain");
         var off = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
         // Off writes no block, whatever max steps says, so packages without a fixed step are unchanged.
         var offOtherMax = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph with { FixedStepMaxSteps = 9 }));
@@ -50,7 +50,7 @@ internal static class FixedStepTests
     private static void Simulation()
     {
         using var native = new Native();
-        var fountain = ParticleSamples.Create("CpuFountain");
+        var fountain = BundledSamples.Open("CpuFountain");
         var fixed60 = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(fountain with { FixedStepRate = 60 }));
         var free = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(fountain));
         var id = fountain.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind)).Id.ToByteArray(true);

@@ -2,7 +2,7 @@ using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Gpu;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Converter.Gpu;
 
@@ -12,26 +12,26 @@ internal static class ParticleSamplesTests
     public static void WriteFixtures(string output)
     {
         Directory.CreateDirectory(output);
-        foreach (var name in ParticleSamples.Names)
+        foreach (var name in BundledSamples.Names)
         {
             Console.WriteLine("Writing particle sample: " + name);
             File.WriteAllBytes(Path.Combine(output, name + ".lfxp"),
-                SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ParticleSamples.Create(name))));
+                SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(BundledSamples.Open(name))));
         }
         // The engine checks of the amount of water: tanks that rock, without a source.
         foreach (var volume in new[] { false, true })
-            File.WriteAllBytes(Path.Combine(output, (volume ? ParticleSamples.RockingTankName : ParticleSamples.RockingWaterName) + ".lfxp"),
-                SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ParticleSamples.RockingWater(volume))));
+            File.WriteAllBytes(Path.Combine(output, (volume ? "RockingTank" : "RockingWater") + ".lfxp"),
+                SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(TestGraphs.RockingWater(volume))));
         // The batch tests of the three engines: a burst that draws into the picture, so it may be one draw with another (draw::mayShareBatch).
         File.WriteAllBytes(Path.Combine(output, "ShockwaveInPicture.lfxp"),
-            SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(IntoPicture(ParticleSamples.Create("DistortionShockwave")))));
+            SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(IntoPicture(BundledSamples.Open("DistortionShockwave")))));
         // The figure of the animation samples, with the table of what happens when.
         File.Copy(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", "Humanoid.glb"), Path.Combine(output, "Humanoid.glb"), true);
         // Libera.Runtime.SceneColour: the smoke that looks the same at every exposure.
         File.WriteAllBytes(Path.Combine(output, "Fluid3DSmokeCompensated.lfxp"), SpawnableGroupPackageBinary.Serialize(
-            SpawnableGroupPackage.Compile(WithExposureCompensation(ParticleSamples.Create("Fluid3DSmoke"), 1))));
+            SpawnableGroupPackage.Compile(WithExposureCompensation(BundledSamples.Open("Fluid3DSmoke"), 1))));
         // The engine checks of the pushing Fields compare the smoke of the frozen FluidWind with the same smoke without a wind: no force moves it to a side.
-        var windy = ParticleSamples.Place(LiberaFx.Services.Assets.EffectNodeAssets.Load(Path.Combine(AppContext.BaseDirectory, "PastAssets", "FluidWind", "FluidWind.lfxproj")).Root, "FluidWind");
+        var windy = TestGraphs.Place(LiberaFx.Services.Assets.EffectNodeAssets.Load(Path.Combine(AppContext.BaseDirectory, "PastAssets", "FluidWind", "FluidWind.lfxproj")).Root, "FluidWind");
         File.WriteAllBytes(Path.Combine(output, "FluidWind.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(windy)));
         File.WriteAllBytes(Path.Combine(output, "StillSmoke.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(Unpushed(windy))));
     }
@@ -81,16 +81,14 @@ internal static class ParticleSamplesTests
 
     public static void Run()
     {
-        foreach (var name in new[] { "ReferenceMagicCircle", ParticleSamples.SparkPortalName, "ReferenceAura" }) RequireAtOwner(name, ParticleSamples.Create(name));
-        foreach (var name in ParticleSamples.Names)
+        foreach (var name in new[] { "ReferenceMagicCircle", "SparkPortal", "ReferenceAura" }) RequireAtOwner(name, BundledSamples.Open(name));
+        foreach (var name in BundledSamples.Names)
         {
             Console.WriteLine("Validating particle sample: " + name);
-            var graph = ParticleSamples.Create(name);
+            var graph = BundledSamples.Open(name);
             GraphValidator.ValidateDocument(graph);
-            if (name != ParticleSamples.GpuDecalLights) RequireNoBareDecal(name, graph);
-            using var saved = new MemoryStream();
-            ParticleSamples.SaveAsync(saved, name).GetAwaiter().GetResult();
-            saved.Position = 0;
+            if (name != "GpuDecalLights") RequireNoBareDecal(name, graph);
+            using var saved = new MemoryStream(TestGraphs.Bytes(graph));
             if (LiberaFx.Services.Project.ProjectDocumentReader.LoadAsync(saved).GetAwaiter().GetResult().Graph.Seed != graph.Seed)
                 throw new InvalidOperationException(name + " loses its seed when it is written.");
             // MCP libera_create_particle_sample pastes the sample into the open graph.
@@ -114,20 +112,20 @@ internal static class ParticleSamplesTests
                 if (!config.Contains(length, StringComparison.Ordinal) || !config.Contains("\"uvMode\":\"tileWorld\"", StringComparison.Ordinal))
                     throw new InvalidOperationException(name + " must draw a Max Length trail with Tile (World) UVs.");
             }
-            if (name == ParticleSamples.RibbonFacingName)
+            if (name == "CpuRibbonFaceCamera")
             {
                 // A sample with ribbons only (#105): the particles are drawn by a CPU Ribbon Renderer, not a glow sprite.
                 if (!System.Text.Encoding.UTF8.GetString(package.RootRenderConfiguration).Contains("\"rule\":\"chain\"", StringComparison.Ordinal))
                     throw new InvalidOperationException(name + " must draw its particles as a Chain ribbon.");
             }
-            else if (name == ParticleSamples.SplineBeamName)
+            else if (name == "CpuSplineBeam")
             {
                 using var render = JsonDocument.Parse(package.RootRenderConfiguration);
                 if (!render.RootElement.GetProperty("cpuParticles").EnumerateArray().Any(draw => draw.TryGetProperty("kind", out var kind) && kind.GetString() == "ribbon" &&
                         draw.GetProperty("assetPath").GetString() == "builtin:procedural-material"))
                     throw new InvalidOperationException(name + " must draw its line as a ribbon with a Procedural Material.");
             }
-            else if (name.StartsWith("Cpu", StringComparison.Ordinal) && name is not ("CpuMetaball" or ParticleSamples.WaterMagicName))
+            else if (name.StartsWith("Cpu", StringComparison.Ordinal) && name is not ("CpuMetaball" or "CpuWaterMagic"))
             {
                 using var render = JsonDocument.Parse(package.RootRenderConfiguration);
                 // #155: a sample's Direct Ribbon Renderer shares cpuParticles[]; the glow sprite is the first other entry.
@@ -145,13 +143,13 @@ internal static class ParticleSamplesTests
             if (name is "DistortionShockwave" or "DistortionTrailFade") RenderTargetSample(name, package);
             // #128 weather samples: the wrap volume draws with Camera bounds; the two camera-following ones read the
             // camera and the Owner Discontinuity properties (the native runs are in --camera-weather).
-            if (name is ParticleSamples.CameraRainVolume or ParticleSamples.CameraSnowFollow or ParticleSamples.CameraDustAhead)
+            if (name is "CameraRainVolume" or "CameraSnowFollow" or "CameraDustAhead")
             {
                 using var render = JsonDocument.Parse(package.RootRenderConfiguration);
                 var mode = render.RootElement.GetProperty("cpuParticles").EnumerateArray().Single().GetProperty("bounds").GetProperty("mode").GetString();
                 var reads = package.GameIoPorts.Select(port => port.Name).ToArray();
-                if (mode != (name == ParticleSamples.CameraRainVolume ? "camera" : "auto") ||
-                    name != ParticleSamples.CameraRainVolume && !(reads.Contains(GameIoSchema.CurrentCameraProperty) && reads.Contains(GameIoSchema.DiscontinuityProperty)))
+                if (mode != (name == "CameraRainVolume" ? "camera" : "auto") ||
+                    name != "CameraRainVolume" && !(reads.Contains(GameIoSchema.CurrentCameraProperty) && reads.Contains(GameIoSchema.DiscontinuityProperty)))
                     throw new InvalidOperationException(name + " must keep its bounds mode and camera / discontinuity inputs.");
             }
             if (name == "Fireworks" && (package.Templates.Count != 2 || package.DestroyRoutes.Count != 1 ||
@@ -198,10 +196,10 @@ internal static class ParticleSamplesTests
                 var fluids = gpu.RootElement.GetProperty("fluidPrograms");
                 var table = WorldFieldTable.Extract(graph);
                 if (fluids.GetArrayLength() != 1 || !fluids[0].TryGetProperty("pushedBy", out var index) ||
-                    index.GetInt32() != table.Find(ParticleSamples.SmokeAir))
+                    index.GetInt32() != table.Find("Air"))
                     throw new InvalidOperationException("FluidSmoke must be pushed by the Air Field.");
             }
-            if (name is ParticleSamples.LitSmokeName or ParticleSamples.LitExplosionName)
+            if (name is "Fluid3DThickSmoke" or "Fluid3DExplosion")
             {
                 // #349: lit by the scene, and it ends by itself: the source stops well before the group's Life Time does.
                 var group = graph.Nodes.Single(node => node.Kind == GraphNodeKind.SpawnableGroup).ChildGraph!;
@@ -242,10 +240,10 @@ internal static class ParticleSamplesTests
             }
         }
         PointSetCompilationTests.Run();
-        foreach (var name in GameEffectTemplates.Names)
+        foreach (var name in GameEffects.Names)
         {
             Console.WriteLine("Validating game effect template: " + name);
-            var graph = GameEffectTemplates.Create(name, duration: GameEffectTemplates.DefaultDuration(name));
+            var graph = GameEffects.Create(name, duration: GameEffects.DefaultDuration(name));
             GraphValidator.ValidateDocument(graph);
             _ = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
             if (name is "Rain" or "Snow") WeatherSpawnFollowsEmitter(name, graph);
@@ -275,7 +273,7 @@ internal static class ParticleSamplesTests
     private static void SwordTrailAtThirtyFrames()
     {
         var library = LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath();
-        var report = LiberaFx.Services.Preview.EffectStatisticsMeasurement.Measure(ParticleSamples.Create(ParticleSamples.SwordTrailName), library, 1, 30);
+        var report = LiberaFx.Services.Preview.EffectStatisticsMeasurement.Measure(BundledSamples.Open("SwordTrail"), library, 1, 30);
         var blade = report.Systems.Single(system => system.Name.Contains("Blade", StringComparison.Ordinal));
         if (blade.PeakParticles is < 6 or > 9) // 0.24 s of life
             throw new InvalidOperationException($"SwordTrail: one particle in each frame, but {blade.PeakParticles} live at 30 frames a second.");
@@ -312,9 +310,9 @@ internal static class ParticleSamplesTests
     private static void ReferenceEffects()
     {
         var library = LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath();
-        foreach (var name in ParticleSamples.ReferenceNames)
+        foreach (var name in BundledSamples.Names.Where(name => name.StartsWith("Reference", StringComparison.Ordinal)))
         {
-            var graph = ParticleSamples.Create(name);
+            var graph = BundledSamples.Open(name);
             if (Layers(graph))
                 throw new InvalidOperationException(name + " must use the Effect Graph and shapes only (no Field or Topology graph, no other attribute).");
             var report = LiberaFx.Services.Preview.EffectStatisticsMeasurement.Measure(graph, library, 1);
@@ -371,10 +369,10 @@ internal static class ParticleSamplesTests
             .OrderBy(draw => draw.GetProperty("target").GetProperty("order").GetInt32()).ToArray();
         if (draws.Length != (name == "DistortionTrailFade" ? 2 : 1) ||
             draws.Any(draw => draw.GetProperty("target").GetProperty("kind").GetString() != "renderTexture" ||
-                draw.GetProperty("target").GetProperty("slot").GetString() != ParticleSamples.DistortionSlot ||
+                draw.GetProperty("target").GetProperty("slot").GetString() != "Distortion" ||
                 draw.GetProperty("proceduralMaterial").GetGuid() == Guid.Empty) ||
             !render.RootElement.GetProperty(RenderTargetCompilation.SlotsProperty).EnumerateArray()
-                .Select(slot => slot.GetString()).SequenceEqual([ParticleSamples.DistortionSlot]))
+                .Select(slot => slot.GetString()).SequenceEqual(["Distortion"]))
             throw new InvalidOperationException(name + " must draw only into the Distortion slot with Procedural Materials.");
         if (name != "DistortionTrailFade") return;
         if (!draws[0].GetProperty("target").TryGetProperty("blend", out var blend) || blend.GetString() != "Multiply" ||

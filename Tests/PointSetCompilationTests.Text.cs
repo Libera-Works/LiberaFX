@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Bake;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 // #116 The text sample in the native runtime: a particle for each point, which stands on it while the word stands and has left it after the burst.
 internal static partial class PointSetCompilationTests
@@ -10,7 +10,7 @@ internal static partial class PointSetCompilationTests
     private static void TextSample(nint library)
     {
         T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
-        var graph = ParticleSamples.Create(ParticleSamples.TextBurstName);
+        var graph = BundledSamples.Open("CpuTextBurst");
         var set = PointSetTable.Extract(graph).Sets.Single();
         var file = BakeFile.Read(set.Baked!.Bytes);
         var count = file.Values.Length / BakeFile.PointChannels;

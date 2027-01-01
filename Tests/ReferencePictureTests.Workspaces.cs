@@ -11,7 +11,7 @@ using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.CardPictures;
 using LiberaFx.Services.Gpu;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.Views.Controls;
@@ -33,7 +33,7 @@ internal static partial class ReferencePictureTests
                 new("pointSet", "string", JsonSerializer.SerializeToElement(set))
             ]);
         }
-        var sample = ParticleSamples.Create("GpuRibbonDust");
+        var sample = BundledSamples.Open("GpuRibbonDust");
         var curve = GraphLayers.Find(sample, GraphLayer.Attribute)!.ChildGraph!.Nodes.Where(node => node.Kind.Value == PointSetTable.OutputKind).Select(PointSetTable.OutputName).First();
         sample = GraphLayers.Ensure(sample, GraphLayer.Field, out var layer);
         sample = sample with { Nodes = [.. sample.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = new([Derived("Along the path", curve, 0), Derived("Lost", "Nobody", 200)], []) } : node)] };

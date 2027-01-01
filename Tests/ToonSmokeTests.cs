@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 /// <summary>#468 CpuToonSmoke: the smoke is one body, nothing draws in to the middle when it goes, and Burning makes it heavy.</summary>
 internal static class ToonSmokeTests
@@ -12,9 +12,9 @@ internal static class ToonSmokeTests
 
     public static void Run()
     {
-        var graph = ParticleSamples.Create(ParticleSamples.ToonSmokeName);
+        var graph = BundledSamples.Open("CpuToonSmoke");
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
-        float[][] At(double time, double burning = .7, uint seed = 7) => WaterMagicTests.Play(library, graph, "Smoke", time, seed, null, (ParticleSamples.ToonSmokeBurning, burning)).Balls;
+        float[][] At(double time, double burning = .7, uint seed = 7) => WaterMagicTests.Play(library, graph, "Smoke", time, seed, null, ("Burning", burning)).Balls;
         static double Out(float[] lump) => Math.Sqrt(lump[X] * lump[X] + lump[Z] * lump[Z]);
         try
         {

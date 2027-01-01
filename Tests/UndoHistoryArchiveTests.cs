@@ -1,3 +1,4 @@
+using LiberaFx.Services.Assets;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text.Json;
@@ -27,7 +28,7 @@ internal static class UndoHistoryArchiveTests
     {
         var restored = LocalizationService.Shared.Get("Messages.HistoryRestored");
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
-        graph.InitializeFromSnapshot(LiberaFx.Services.Samples.ParticleSamples.Create("CpuFountain"));
+        graph.InitializeFromSnapshot(BundledSamples.Open("CpuFountain"));
         var renderer = GraphNodeDefinition.All.First(item => CpuParticleSchema.IsRenderer(item.Kind));
         void AddRenderer(GraphWorkspaceViewModel level, string where)
         {

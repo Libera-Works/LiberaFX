@@ -1,3 +1,4 @@
+using LiberaFx.Services.Assets;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -425,7 +426,7 @@ internal static class RenderGraphTests
     /// </summary>
     internal static GraphSnapshot RenderAttributeEffect()
     {
-        var graph = LiberaFx.Services.Samples.ParticleSamples.Create("CpuFountain");
+        var graph = BundledSamples.Open("CpuFountain");
         var system = graph.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticle");
         var child = system.ChildGraph!;
         var update = child.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleUpdate");

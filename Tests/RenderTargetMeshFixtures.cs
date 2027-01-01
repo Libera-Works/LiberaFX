@@ -1,3 +1,4 @@
+using LiberaFx.Services.Assets;
 using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
@@ -69,7 +70,7 @@ public static class RenderTargetMeshFixtures
     // The DirectMetaball sample with its Direct Draw at (1, 2, 3) (as the other Direct fixtures) and its card under the slot.
     private static GraphSnapshot DirectMetaball()
     {
-        var sample = LiberaFx.Services.Samples.ParticleSamples.Create("DirectMetaball");
+        var sample = BundledSamples.Open("DirectMetaball");
         var draw = sample.Nodes.Single(node => node.Kind == DirectDrawSchema.Kind);
         var definition = GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == "MatrixCompose");
         // Translation (1, 2, 3) in each row's w: the Draw Matrix maps column vectors.

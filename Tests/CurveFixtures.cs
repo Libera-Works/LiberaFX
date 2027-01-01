@@ -1,7 +1,7 @@
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
-using static LiberaFx.Services.Samples.ParticleSamples;
+using static TestGraphs;
 
 namespace LiberaFx.Tests;
 
@@ -13,21 +13,21 @@ internal static class CurveFixtures
     /// <summary>One thin ribbon that faces the camera (Ribbon Facing). The sample CpuRibbonFaceCamera draws three.</summary>
     internal static GraphSnapshot FaceCamera()
     {
-        var root = new Builder();
+        var root = new GraphBuilder();
         var particle = CurveRibbonSystem(root, .06);
         root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", CurveAttributes());
         var card = LoopRibbon("CPU Ribbon Renderer", Topology, ("width", "float", .3));
-        card = card with { ChildGraph = ParticleSamples.WithRibbonFacing(card.ChildGraph!, ("mode", RenderGraphOrientationLowering.RibbonCamera)) };
+        card = card with { ChildGraph = TestGraphs.WithRibbonFacing(card.ChildGraph!, ("mode", RenderGraphOrientationLowering.RibbonCamera)) };
         return Place(WithChainRibbon(root.Graph, particle, Topology, card), "CpuRibbonFaceCamera");
     }
 
     /// <summary>The particles ride the loop and circle it (Follow Curve), so that the ribbon is a turning spiral.</summary>
     internal static GraphSnapshot Orbit()
     {
-        var root = new Builder();
+        var root = new GraphBuilder();
         var particle = CurveRibbonSystem(root, .06);
         root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", CurveAttributes());
-        var update = new Builder();
+        var update = new GraphBuilder();
         var tick = update.Add("CpuParticleStageEvent", "Update");
         var output = update.Add("CpuParticleAttributesOutput", "Update output");
         var attributes = update.Add("CpuParticleAttributesInput", "Particle attributes");

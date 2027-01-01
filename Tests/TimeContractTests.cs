@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 // The time and determinism contract (docs/site/time-and-determinism.md): same package, same inputs and the same
 // (time, delta) steps give the same result bit for bit; a replay from zero with the same steps reproduces a frame;
@@ -12,7 +12,7 @@ internal static class TimeContractTests
     public static void Run()
     {
         using var native = new Native();
-        var fountain = ParticleSamples.Create("CpuFountain");
+        var fountain = BundledSamples.Open("CpuFountain");
         var steps = Enumerable.Range(1, 120).Select(frame => (frame / 60.0, 1 / 60.0)).ToArray();
         var first = native.Run(fountain, steps, out _);
         Require(first[^1].Count > 10, "The fountain spawns particles.");

@@ -9,7 +9,7 @@ using Avalonia.Threading;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Project;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.Views.Procedural;
@@ -177,7 +177,7 @@ internal static class ProceduralResourceTests
         var invalid = recipe with { Operations = [.. sources, ProceduralResourceSchema.WithPixelInput(compose, 3, 6)] };
         try { ProceduralResourceSchema.Validate(invalid, "ProceduralTexture"); throw new Exception("Forward W reference accepted."); }
         catch (InvalidDataException) { }
-        var sample = ProceduralSamples.Create("Slash");
+        var sample = TestGraphs.Open("SimpleSlash");
         var material = sample.Nodes.Single(n => ProceduralResourceSchema.Name(n.Kind) == "ProceduralMaterial");
         material = ProceduralPixelGraph.WithRecipe(material, recipe);
         var package = SpawnableGroupPackage.Compile(sample with
@@ -232,7 +232,7 @@ internal static class ProceduralResourceTests
         ModelsOfPointSets();
         foreach (var name in new[] { "Slash", "Shockwave", "Beam" })
         {
-            var sample = ProceduralSamples.Create(name);
+            var sample = TestGraphs.Simple(name);
             GraphValidator.ValidateDocument(sample);
             var package = SpawnableGroupPackage.Compile(sample);
             using var render = JsonDocument.Parse(package.RootRenderConfiguration);
@@ -416,7 +416,7 @@ internal static class ProceduralResourceTests
     // #192: the Petals sample with a flower on each point of a Point Set: the same Sphere, or a spline that the game gives.
     private static GraphSnapshot PointSetPetals(string sourceKind, params NodeParameterSnapshot[] values)
     {
-        var petals = ParticleSamples.Create(ParticleSamples.PetalsName);
+        var petals = BundledSamples.Open("DirectPetals");
         var model = petals.Nodes.Single(n => ProceduralGraph.IsModel(n.Kind));
         var copies = model.ChildGraph!.Nodes.Single(n => n.Kind.Value == ProceduralGeometryGraph.CopyKind);
         var ball = ProceduralGeometryGraph.Read(model.ChildGraph!).Single(row => row.Name == "Places").Shape!;
@@ -467,11 +467,11 @@ internal static class ProceduralResourceTests
                 ("radius", "float", .1), ("start", "float", .1), ("end", "float", .85), ("textureV", "string", "tile"), ("tileLength", "float", .5)),
             Sweep(("length", "float", 1d), ("segments", "int", 7), ("section", "string", "strip"), ("sides", "int", 3), ("radius", "float", .5), ("radiusCurve", "curve", Curve(0, 1)),
                 ("twist", "float", -120d), ("twistCurve", "curve", Curve(0, 1, .25))),
-            Sweep(("path", "string", "pointSet"), ("pointSet", "string", ParticleSamples.CurvePointSet), ("segments", "int", 24), ("sides", "int", 4), ("capped", "bool", true), ("radius", "float", .12), ("twist", "float", 90d)),
+            Sweep(("path", "string", "pointSet"), ("pointSet", "string", TestGraphs.CurvePointSet), ("segments", "int", 24), ("sides", "int", 4), ("capped", "bool", true), ("radius", "float", .12), ("twist", "float", 90d)),
             Node(ProceduralGeometryGraph.RevolveKind, ("path", "string", "flat"), ("innerRadius", "float", 0d), ("outerRadius", "float", 1.5), ("radiusOrHeight", "float", -.4), ("radiusCurve", "curve", Curve(0, 1, -.5)),
                 ("segments", "int", 6), ("sides", "int", 10), ("twist", "float", 60d)),
             Node(ProceduralGeometryGraph.RevolveKind, ("height", "float", 1.2), ("radiusCurve", "curve", Curve(.3, 1, .5, 0)), ("segments", "int", 8), ("sides", "int", 7), ("sweepDegrees", "float", 250d), ("flipped", "bool", true)),
-            Node(ProceduralGeometryGraph.RevolveKind, ("path", "string", "pointSet"), ("pointSet", "string", ParticleSamples.CurvePointSet), ("radiusOrHeight", "float", .8), ("segments", "int", 20), ("sides", "int", 9), ("capped", "bool", true))
+            Node(ProceduralGeometryGraph.RevolveKind, ("path", "string", "pointSet"), ("pointSet", "string", TestGraphs.CurvePointSet), ("radiusOrHeight", "float", .8), ("segments", "int", 20), ("sides", "int", 9), ("capped", "bool", true))
         };
         var merge = Node(ProceduralGeometryGraph.MergeKind);
         var result = Node(ProceduralGeometryGraph.ResultKind);
@@ -479,7 +479,7 @@ internal static class ProceduralResourceTests
         var gpu = GpuModelRendererTests.ProceduralSample(out _);
         model = gpu.Nodes.Single(n => ProceduralGraph.IsModel(n.Kind)) with { Name = "Sweeps", ChildGraph = geometry };
         var made = model;
-        return gpu with { Nodes = [.. gpu.Nodes.Select(n => n.Id == made.Id ? made : n), GraphLayers.Find(ParticleSamples.Create("CpuCurveSweep"), GraphLayer.Attribute)!] };
+        return gpu with { Nodes = [.. gpu.Nodes.Select(n => n.Id == made.Id ? made : n), GraphLayers.Find(BundledSamples.Open("CpuCurveSweep"), GraphLayer.Attribute)!] };
     }
 
     // #192: the spline that the engine tests give SplineBeamFixture, and move: position, arrive and leave of each knot in metres.
@@ -496,7 +496,7 @@ internal static class ProceduralResourceTests
     // SplineBeamFixture with a Twist that travels: a model that a spline and the time move.
     private static GraphSnapshot TwistingBeam()
     {
-        var beam = ParticleSamples.Place(LiberaFx.Tests.SplineBeamFixture.Create(), "SplineBeam");
+        var beam = TestGraphs.Place(LiberaFx.Tests.SplineBeamFixture.Create(), "SplineBeam");
         return beam with { Nodes = [.. beam.Nodes.Select(n => !ProceduralGraph.IsModel(n.Kind) ? n : n with { ChildGraph = Twisted(n.ChildGraph!, 40, 90) })] };
     }
 
@@ -510,7 +510,7 @@ internal static class ProceduralResourceTests
     private static void WriteMoved(string directory, string name, byte[] package, byte[] render)
     {
         static float[] Knots(Func<float[], float[]> place) => [.. BeamKnots.SelectMany(knot => (float[])[.. place(knot), .. knot[3..], 0, 0, 0, 0, 1, 1, 1])];
-        var vertices = ProceduralModelPlayback.Vertices(package, render, 0, ParticleSamples.SplineBeamSlot,
+        var vertices = ProceduralModelPlayback.Vertices(package, render, 0, "Path",
             [Knots(knot => [knot[0], knot[1] + .5f, 0]), Knots(knot => knot[..3])], end: .2); // ten frames of 0.02 s
         Write(Path.Combine(directory, name + ".vertices.txt"), vertices);
         Write(Path.Combine(directory, name + ".knots.txt"), BeamKnots);
@@ -530,7 +530,7 @@ internal static class ProceduralResourceTests
         Require(resource.GetProperty("name").GetString() == "Flowers" && resource.GetProperty("pointSets").EnumerateArray().Single() is var set &&
             set.GetProperty("index").GetInt32() == 0 && set.GetProperty("name").GetString() == "Places", "A model names its Point Sets: " + resource.GetProperty("pointSets"));
         SpawnableGroupPackage.Compile(SplinePetals());
-        SpawnableGroupPackage.Compile(ParticleSamples.Create(ParticleSamples.VineName));
+        SpawnableGroupPackage.Compile(BundledSamples.Open("DirectVine"));
         static string Error(GraphSnapshot graph)
         {
             try { SpawnableGroupPackage.Compile(graph); }
@@ -558,7 +558,7 @@ internal static class ProceduralResourceTests
         static GraphSnapshot Fine(GraphSnapshot effect) => effect with { Nodes = [.. effect.Nodes.Select(n => !ProceduralGraph.IsModel(n.Kind) ? n : n with { ChildGraph = n.ChildGraph! with {
             Nodes = [.. n.ChildGraph!.Nodes.Select(c => c.Kind.Value != ProceduralGeometryGraph.SweepKind ? c : c with { Parameters = [.. c.Parameters!.Where(value => value.Id is not ("segments" or "sides")),
                 new("segments", "int", JsonSerializer.SerializeToElement(256)), new("sides", "int", JsonSerializer.SerializeToElement(64))] })] } })] };
-        Require(Error(Fine(ParticleSamples.Place(LiberaFx.Tests.SplineBeamFixture.Create(), "SplineBeam"))).Contains("a model that changes while playing can have 16,384", StringComparison.Ordinal), "The limit of a moving spline.");
+        Require(Error(Fine(TestGraphs.Place(LiberaFx.Tests.SplineBeamFixture.Create(), "SplineBeam"))).Contains("a model that changes while playing can have 16,384", StringComparison.Ordinal), "The limit of a moving spline.");
         // The points of a model that changes cannot be read by a model.
         GraphSnapshot Source(Func<GraphSnapshot, GraphSnapshot> edit) => good with { Nodes = [.. good.Nodes.Select(n => n.Kind != GraphLayers.AttributeKind ? n :
             n with { ChildGraph = n.ChildGraph! with { Nodes = [.. n.ChildGraph!.Nodes.Select(m => ProceduralGraph.IsModel(m.Kind) ? m with { ChildGraph = edit(m.ChildGraph!) } : m)] } })] };
@@ -567,7 +567,7 @@ internal static class ProceduralResourceTests
         Require(Error(waving).EndsWith("'Places': its Procedural Model changes while playing.", StringComparison.Ordinal), Error(waving));
         Require(Error(Source(g => Twisted(g, 0, 90))) == Error(waving), "A Twist with a Speed changes while playing.");
         // Only Copy to Points refuses such a Point Set: particles on the CPU and on the GPU read its moving points.
-        foreach (var (name, original) in new[] { ("CpuMeshSurface", LiberaFx.Tests.MeshSurfaceFixture.Create()), ("GpuPointSetMorph", ParticleSamples.Place(LiberaFx.Tests.MorphFixtures.GpuPointSetMorph(), "GpuPointSetMorph")) })
+        foreach (var (name, original) in new[] { ("CpuMeshSurface", LiberaFx.Tests.MeshSurfaceFixture.Create()), ("GpuPointSetMorph", TestGraphs.Place(LiberaFx.Tests.MorphFixtures.GpuPointSetMorph(), "GpuPointSetMorph")) })
         {
             var sample = original;
             var twisted = 0;
@@ -580,7 +580,7 @@ internal static class ProceduralResourceTests
             Require(twisted > 0 && SpawnableGroupPackage.Compile(sample).RootRenderConfiguration.Length > 0, name + " on a model that twists while playing.");
         }
         SpawnableGroupPackage.Compile(Source(g => Twisted(g, 45, 0)));
-        var twisting = Twisted(ParticleSamples.Create(ParticleSamples.VineName).Nodes.First(n => ProceduralGraph.IsModel(n.Kind)).ChildGraph!, 45, 0);
+        var twisting = Twisted(BundledSamples.Open("DirectVine").Nodes.First(n => ProceduralGraph.IsModel(n.Kind)).ChildGraph!, 45, 0);
         var twist = twisting.Nodes.Single(n => n.Kind.Value == "GeometryTwist");
         twisting = twisting with { Nodes = [.. twisting.Nodes.Select(n => n.Id == twist.Id ? n with { Parameters = [.. n.Parameters!, new(ProceduralGraph.ExposedParameter, "string", ProceduralGraph.WithExposed(n.Kind, n.Parameters, "speed", true))] } : n)] };
         var ports = LiberaFx.ViewModels.Graph.GraphNodeViewModel.EffectiveDefinition(GraphNodeDefinition.Find(new("ProceduralModel"))!, null, twisting).InputPorts!;
@@ -597,8 +597,8 @@ internal static class ProceduralResourceTests
         foreach (var name in (string[])["Slash", "Shockwave", "Beam", "ModelOnly", "FixedModel", "ConnectedModel", "PointModels", "Petals", "PointSetPetals", "SplinePetals", "GpuSplinePetals", "Tornado", "Vine", "EnergyBall", "SweepShapes", "SplineBeam", LineDistanceFixture.Name, FresnelFixture.Name, FresnelFixture.NormalName, FresnelFixture.CameraNormalName, FresnelFixture.BentName, FresnelFixture.BentWorldName, .. FresnelFixture.TextureNames, PictureMathsTests.Name, PictureMathsTests.NumbersName, .. TileCellFixture.Names])
         {
             var shapes = default(GraphNodeSnapshot);
-            var snapshot = Array.IndexOf(TileCellFixture.Names, name) is >= 0 and var tiles ? TileCellFixture.Create(tiles) : name == LineDistanceFixture.Name ? LineDistanceFixture.Create() : name == FresnelFixture.Name ? FresnelFixture.Create() : FresnelFixture.TextureNames.Contains(name) ? FresnelFixture.CreateTextures(name) : name == FresnelFixture.NormalName ? FresnelFixture.Create(FresnelFixture.NormalMaterial()) : name == FresnelFixture.CameraNormalName ? FresnelFixture.Create(FresnelFixture.NormalMaterial(camera: true)) : name is FresnelFixture.BentName or FresnelFixture.BentWorldName ? FresnelFixture.Create(FresnelFixture.BentMaterial(name == FresnelFixture.BentWorldName)) : name == PictureMathsTests.NumbersName ? PictureMathsTests.CreateNumbers() : name == PictureMathsTests.Name ? PictureMathsTests.Create() : name == "SweepShapes" ? SweepShapes(out shapes) : name == "Tornado" ? ParticleSamples.Create(ParticleSamples.TornadoName) : name == "SplineBeam" ? TwistingBeam() : name == "Vine" ? ParticleSamples.Create(ParticleSamples.VineName) : name == "EnergyBall" ? ParticleSamples.Create(ParticleSamples.EnergyBallName) : name == "PointModels" ? PointModels() : name == "PointSetPetals" ? PointSetPetals("ProceduralModel") : name == "SplinePetals" ? SplinePetals() : name == "GpuSplinePetals" ? GpuSplinePetals() : name == "Petals" ? ParticleSamples.Create(ParticleSamples.PetalsName) :
-                ProceduralSamples.Create(name is "ModelOnly" or "FixedModel" or "ConnectedModel" ? "Slash" : name);
+            var snapshot = Array.IndexOf(TileCellFixture.Names, name) is >= 0 and var tiles ? TileCellFixture.Create(tiles) : name == LineDistanceFixture.Name ? LineDistanceFixture.Create() : name == FresnelFixture.Name ? FresnelFixture.Create() : FresnelFixture.TextureNames.Contains(name) ? FresnelFixture.CreateTextures(name) : name == FresnelFixture.NormalName ? FresnelFixture.Create(FresnelFixture.NormalMaterial()) : name == FresnelFixture.CameraNormalName ? FresnelFixture.Create(FresnelFixture.NormalMaterial(camera: true)) : name is FresnelFixture.BentName or FresnelFixture.BentWorldName ? FresnelFixture.Create(FresnelFixture.BentMaterial(name == FresnelFixture.BentWorldName)) : name == PictureMathsTests.NumbersName ? PictureMathsTests.CreateNumbers() : name == PictureMathsTests.Name ? PictureMathsTests.Create() : name == "SweepShapes" ? SweepShapes(out shapes) : name == "Tornado" ? BundledSamples.Open("DirectTornado") : name == "SplineBeam" ? TwistingBeam() : name == "Vine" ? BundledSamples.Open("DirectVine") : name == "EnergyBall" ? BundledSamples.Open("ProceduralEnergyBall") : name == "PointModels" ? PointModels() : name == "PointSetPetals" ? PointSetPetals("ProceduralModel") : name == "SplinePetals" ? SplinePetals() : name == "GpuSplinePetals" ? GpuSplinePetals() : name == "Petals" ? BundledSamples.Open("DirectPetals") :
+                TestGraphs.Simple(name is "ModelOnly" or "FixedModel" or "ConnectedModel" ? "Slash" : name);
             if (name is "FixedModel" or "ConnectedModel") snapshot = Reshaped(snapshot, connected: name == "ConnectedModel");
             if (name == "ModelOnly")
             {
@@ -641,7 +641,7 @@ internal static class ProceduralResourceTests
     // the node was renamed.
     private static void WriteTextureImportFixtures(string directory)
     {
-        var sample = ProceduralSamples.Create("Slash");
+        var sample = TestGraphs.Open("SimpleSlash");
         var moving = sample.Nodes.Single(n => ProceduralResourceSchema.Name(n.Kind) == "ProceduralTexture");
         // The sample's noise turns with the time, and such a texture stays inside the effect: this one stands still.
         var still = ProceduralResourceSchema.ReadEffective(moving);

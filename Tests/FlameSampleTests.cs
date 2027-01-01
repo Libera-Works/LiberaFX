@@ -1,6 +1,6 @@
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Procedural;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 namespace LiberaFx.Tests;
 
@@ -11,17 +11,18 @@ namespace LiberaFx.Tests;
 internal static class FlameSampleTests
 {
     private const int Size = 128;
-    private const double Step = .05;
+    // The steps scroll by whole turns in this time, so the picture repeats.
+    private const double Step = .05, Seconds = 3;
 
     public static void Run()
     {
         Detector();
-        Look(FlamePicture.Toon(), "toon", rimLimit: 0);
+        Look(TestGraphs.Picture("ToonFlame", "Flame picture"), "toon", rimLimit: 0);
         // A frayed edge has single bright pixels between dark ones. Before the refinement a rim of up to 116 pixels ran inside.
-        Look(FlamePicture.Soft(), "soft", rimLimit: 12);
+        Look(TestGraphs.Picture("DarkFlame", "Flame picture"), "soft", rimLimit: 12);
         // Four small flames in one picture, two by two.
-        Look(FlamePicture.SmallSoft(), "small soft", rimLimit: 30, across: 2);
-        Look(FlamePicture.SmallToon(), "small toon", rimLimit: 12, across: 2);
+        Look(TestGraphs.Picture("DarkFlame", "Small flame picture"), "small soft", rimLimit: 30, across: 2);
+        Look(TestGraphs.Picture("ToonFlame", "Small flame picture"), "small toon", rimLimit: 12, across: 2);
         Effects();
         Embers();
         Console.WriteLine("flame samples: ok");
@@ -32,7 +33,7 @@ internal static class FlameSampleTests
         // The soft ones fade out at their base, so their colours are read before that. The toon ones are read as they are shown.
         var colours = Array.FindIndex([.. recipe.Operations], op => op.Kind == ProceduralResourceSchema.ColorRampKind) + 1;
         var node = Texture(name.EndsWith("soft") ? recipe with { OutputRegister = (uint)colours } : recipe);
-        var problems = new string?[(int)Math.Round(FlamePicture.Seconds / Step)];
+        var problems = new string?[(int)Math.Round(Seconds / Step)];
         Parallel.For(0, problems.Length, at =>
         {
             var frame = ProceduralTexturePreview.Render(node, at * Step, default, Size * across);
@@ -48,29 +49,29 @@ internal static class FlameSampleTests
         // The top edge of the sprite cuts nothing off.
         Require(Enumerable.Range(0, problems.Length).All(at => ProceduralTexturePreview.Render(Texture(recipe), at * Step, default, 64).Pixels.Take(64 * 4).All(value => value < 26)), $"The {name} flame ends below the top edge.");
         var start = ProceduralTexturePreview.Render(Texture(recipe), 0, default, Size).Pixels;
-        var end = ProceduralTexturePreview.Render(Texture(recipe), FlamePicture.Seconds, default, Size).Pixels;
-        Require(start.Zip(end).Count(pair => Math.Abs(pair.First - pair.Second) > 2) < start.Length / 1000, $"The {name} flame repeats after {FlamePicture.Seconds} s.");
+        var end = ProceduralTexturePreview.Render(Texture(recipe), Seconds, default, Size).Pixels;
+        Require(start.Zip(end).Count(pair => Math.Abs(pair.First - pair.Second) > 2) < start.Length / 1000, $"The {name} flame repeats after {Seconds} s.");
     }
 
     // The small flames have a picture of their own that costs much less.
     private static void Effects()
     {
-        foreach (var name in new[] { ParticleSamples.DarkFlameName, ParticleSamples.ToonFlameName })
+        foreach (var name in new[] { "DarkFlame", "ToonFlame" })
         {
-            var graph = ParticleSamples.Create(name);
+            var graph = BundledSamples.Open(name);
             foreach (var (picture, layer) in new[] { ("Flame picture", "Flame"), ("Small flame picture", "Small flames") })
             {
                 var material = graph.Connections.Single(edge => edge.SourceNodeId == graph.Nodes.Single(node => node.Name == picture).Id).TargetNodeId;
                 Require(graph.Connections.Where(edge => edge.SourceNodeId == material).All(edge => graph.Nodes.Single(node => node.Id == edge.TargetNodeId).Name.StartsWith(layer, StringComparison.Ordinal)), name + ": " + layer + " shows " + picture + ".");
             }
-            Require(!graph.AutoDestroyWhenIdle && graph.Nodes.Count(node => node.Kind.Value == "CpuParticle") == (name == ParticleSamples.ToonFlameName ? 4 : 5), name + " loops and has its layers.");
+            Require(!graph.AutoDestroyWhenIdle && graph.Nodes.Count(node => node.Kind.Value == "CpuParticle") == (name == "ToonFlame" ? 4 : 5), name + " loops and has its layers.");
         }
     }
 
     // The toon embers are discs: they were squares with a hole once, because the steps before and after the edge were exchanged.
     private static void Embers()
     {
-        var picture = ProceduralTexturePreview.Render(Texture(ParticleSamples.ToonEmberMaterial), 0, default, 64).Pixels;
+        var picture = ProceduralTexturePreview.Render(Texture(TestGraphs.Picture("ToonFlame", "Embers material")), 0, default, 64).Pixels;
         for (var y = 0; y < 64; ++y)
             for (var x = 0; x < 64; ++x)
             {

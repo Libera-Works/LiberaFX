@@ -60,4 +60,4 @@ value per particle); its Set Variable has a condition where the others have a Si
   `CpuCompare-variables` compares the batch with the interpreter bit for bit.
 - The engine checks of the GPU standard modules (`Tests/Engines/gpu_modules.py`)
   read a variable of the Effect Graph, of a CPU particle and of a GPU particle before and after its Set, with an initial value other
-  than 0 (`Editor/Services/Samples/ParticleSamples.GpuModulesVariables.cs`).
+  than 0 (`Tests/TestGraphs.GpuModulesVariables.cs`).

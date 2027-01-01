@@ -22,7 +22,7 @@ internal static class DrawJson
     /// <summary>Adds a Direct Draw (Model card) drawing the given Engine Model or Procedural Model node.</summary>
     public static GraphSnapshot WithDirectDraw(GraphSnapshot graph, Guid modelId)
     {
-        var direct = LiberaFx.Services.Samples.DirectDrawAuthoring.Node(DirectDrawSchema.KindName, "Draw", 400, 0,
+        var direct = DirectDrawAuthoring.Node(DirectDrawSchema.KindName, "Draw", 400, 0,
             child: DirectDrawSchema.CreateModelChild(out var modelPin, out _));
         return graph with { Nodes = [.. graph.Nodes, direct], Connections = [.. graph.Connections, new(modelId, direct.Id, modelPin, "value")] };
     }
@@ -52,7 +52,7 @@ internal static class DrawJson
     public static (GraphNodeViewModel Model, GraphNodeViewModel Draw, GraphNodeViewModel Placement) PlacedModel(
         GraphWorkspaceViewModel graph, string assetPath, string platform = "Unreal")
     {
-        var model = LiberaFx.Services.Samples.RenderNodeAuthoring.CreateModel(graph,
+        var model = RenderNodeAuthoring.CreateModel(graph,
             new LiberaFx.Services.Assets.EngineAsset(assetPath, "Fixture model", "model", platform));
         var draw = DirectDrawOf(graph, model);
         var placement = graph.CreateNode(new GraphNodeKind("Transform"));

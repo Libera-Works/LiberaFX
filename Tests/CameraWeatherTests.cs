@@ -4,7 +4,6 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
 
 namespace LiberaFx.Tests;
 
@@ -154,9 +153,9 @@ internal static partial class CameraWeatherTests
 
     private static void VerifyAnchor()
     {
-        foreach (var name in new[] { ParticleSamples.CameraSnowFollow, ParticleSamples.CameraDustAhead })
+        foreach (var name in new[] { "CameraSnowFollow", "CameraDustAhead" })
         {
-            var lowered = CameraFollowLowering.Lower(ParticleSamples.Create(name));
+            var lowered = CameraFollowLowering.Lower(BundledSamples.Open(name));
             Require(Flatten(lowered).All(node => node.Kind.Value is not (CameraFollowLowering.AnchorKind or OwnerDiscontinuityLowering.Kind)),
                 "Camera Anchor and Owner Discontinuity lower away.");
             Require(lowered.Nodes.Count(node => node.Kind.Value == "InputProperty" &&
@@ -233,7 +232,7 @@ internal static partial class CameraWeatherTests
 
     private static void VerifyJumps(Host native)
     {
-        var snow = ParticleSamples.Create(ParticleSamples.CameraSnowFollow);
+        var snow = BundledSamples.Open("CameraSnowFollow");
         bool Near(double[] p) => Math.Abs(p[0]) < 20;
         bool Far(double[] p) => Math.Abs(p[0] - 100) < 20;
 
@@ -246,10 +245,10 @@ internal static partial class CameraWeatherTests
         // Snow, a 100 m jump: the old flakes die and the burst fills the new place.
         var (_, far) = Play(native, snow, Moved(100));
         Require(far.Count(Near) == 0, "A far jump kills every flake born before it.");
-        Require(far.Count(Far) >= ParticleSamples.SnowPrefill, "A far jump bursts the prefill at the new place.");
+        Require(far.Count(Far) >= 1200d, "A far jump bursts the prefill at the new place.");
 
         // Dust, the camera turns 90 degrees about Y (Forward = +X): the motes move with the emitter (Delta Matrix).
-        var dust = ParticleSamples.Create(ParticleSamples.CameraDustAhead);
+        var dust = BundledSamples.Open("CameraDustAhead");
         double[] turned = [0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 0, 1];
         var (dustBefore, dustAfter) = Play(native, dust, turned);
         Require(dustBefore.Average(p => p[2]) > 3, "Before the turn the dust is ahead along +Z.");
@@ -273,7 +272,7 @@ internal static partial class CameraWeatherTests
 
     private static GraphSnapshot GpuJumpGraph()
     {
-        var sample = LiberaFx.Converter.Cpu.RunsOnLowering.Lower(ParticleSamples.Create("GpuCurlTurbulence"));
+        var sample = LiberaFx.Converter.Cpu.RunsOnLowering.Lower(BundledSamples.Open("GpuCurlTurbulence"));
         var gpu = sample.Nodes.First(node => node.Kind.Value == "GpuParticle");
         var stage = ParticleEmission.Create(Guid.NewGuid(), 100, 0, 50, externalBurst: true);
         var signal = stage.ChildGraph!.Nodes.Single(node => node.Kind.Value == "GroupInputSignal");
@@ -293,13 +292,13 @@ internal static partial class CameraWeatherTests
 
     private static void VerifySamples()
     {
-        foreach (var name in new[] { ParticleSamples.CameraRainVolume, ParticleSamples.CameraSnowFollow, ParticleSamples.CameraDustAhead })
+        foreach (var name in new[] { "CameraRainVolume", "CameraSnowFollow", "CameraDustAhead" })
         {
-            var package = SpawnableGroupPackage.Compile(ParticleSamples.Create(name));
+            var package = SpawnableGroupPackage.Compile(BundledSamples.Open(name));
             using var render = JsonDocument.Parse(package.RootRenderConfiguration);
             var draw = render.RootElement.GetProperty("cpuParticles").EnumerateArray().Single();
             var mode = draw.GetProperty("bounds").GetProperty("mode").GetString();
-            Require(mode == (name == ParticleSamples.CameraRainVolume ? "camera" : "auto"), $"{name} bounds must be {mode}.");
+            Require(mode == (name == "CameraRainVolume" ? "camera" : "auto"), $"{name} bounds must be {mode}.");
         }
     }
 

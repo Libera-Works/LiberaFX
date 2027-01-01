@@ -9,7 +9,6 @@ using LiberaFx.Services.Assets;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Mcp;
 using LiberaFx.Services.Project;
-using LiberaFx.Services.Samples;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.Views.Graph;
@@ -492,7 +491,7 @@ internal static class MatrixNodeTests
             "Parented Transform must retain all GPU draw and emitter matrix rows.");
         _ = SpawnableGroupPackage.Compile(gpuGraph);
 
-        var procedural = ProceduralSamples.Create("Slash");
+        var procedural = TestGraphs.Open("SimpleSlash");
         var draw = procedural.Nodes.Single(item => DirectDrawSchema.IsNode(item.Kind));
         // The sample already feeds its Draw Matrix from Owner Matrix (#92): the parented Transform replaces that wire.
         procedural = procedural with { Nodes = [.. procedural.Nodes, parent, child],

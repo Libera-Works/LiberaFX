@@ -5,7 +5,7 @@ using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Procedural;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Procedural;
@@ -242,7 +242,7 @@ internal static class PictureMathsTests
 
     public static GraphSnapshot Create()
     {
-        var sample = ProceduralSamples.Create("Slash");
+        var sample = TestGraphs.Open("SimpleSlash");
         return sample with { Nodes = [.. sample.Nodes.Select(node => ProceduralResourceSchema.Name(node.Kind) == "ProceduralTexture"
             ? ProceduralGraph.WithRecipe(node with { ChildGraph = null }, Picture()) : node)] };
     }

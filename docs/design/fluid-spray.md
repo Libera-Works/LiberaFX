@@ -125,7 +125,7 @@ Both are texts for the GPU kernels, as the standard modules are (`gpu-standard-m
 
 **Drops in the hollow of a jet.** The volume of the water writes no depth, so particles behind its surface were drawn over it. In the steady
 state most points are born in the hollow that the jet keeps open, below the pool's surface. If those drops are not made at all, a
-steady jet throws nothing. The first trial (`ParticleSamples.FluidSprayLook`) therefore drew drops only above the height of the pool. That
+steady jet throws nothing. The first trial (`TestGraphs.FluidSprayLook`) therefore drew drops only above the height of the pool. That
 number is not in an effect of the user, and it is no longer needed: a transparent particle fades by the depth of the water in front of it,
 and *End in water* ends the drops that fall into the walls of the hollow. The same jet without the height looks the same from the side and
 from above.

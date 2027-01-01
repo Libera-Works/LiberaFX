@@ -9,7 +9,7 @@ using LiberaFx.Converter.Language;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Project;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.ViewModels.Graph;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;

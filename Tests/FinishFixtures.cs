@@ -3,7 +3,7 @@ using LiberaFx.Converter.Cpu;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 namespace LiberaFx.Tests;
 
@@ -67,7 +67,7 @@ internal static class FinishFixtures
     {
         Nodes = graph.Nodes.Select(node =>
         {
-            if (node.Name != ParticleSamples.GpuFireworksSparks) return node;
+            if (node.Name != TestGraphs.GpuFireworksSparks) return node;
             var state = GpuParticleEditorService.ReadState(node);
             state = state with { Program = state.Program with { Kernels = [SparkSpawn(seconds), state.Program.Kernels[1]] } };
             return CardEmission.WithState(node, state);
@@ -75,7 +75,7 @@ internal static class FinishFixtures
     };
 
     private static KernelGraph SparkSpawn(string seconds) => GpuDsl.Compile($$"""
-        let at = pointSetSample("{{ParticleSamples.GpuFireworksDeaths}}:vertex", floor(spawnIndex / {{ParticleSamples.GpuFireworksPerEvent}}));
+        let at = pointSetSample("{{TestGraphs.GpuFireworksDeaths}}:vertex", floor(spawnIndex / {{TestGraphs.GpuFireworksPerEvent}}));
         @Position = pointSetRead("Position", at);
         @Velocity = float3(0, 0, 0);
         @Lifetime = {{seconds}};
@@ -86,7 +86,7 @@ internal static class FinishFixtures
     // 8 rockets fired at the start and 24 (GPU) or 40 (CPU) sparks of 0.5 s per rocket that dies: the event
     // checks' graphs as one shot. GPU rockets die at 0.3 to 0.65 s and count on the GPU, CPU ones all at 0.5 s.
     internal static GraphSnapshot GpuRockets(bool automatic = false) =>
-        WithSparkLife(ParticleSamples.GpuEventRockets(), "0.5") with { AutoDestroyWhenIdle = automatic };
+        WithSparkLife(TestGraphs.GpuEventRockets(), "0.5") with { AutoDestroyWhenIdle = automatic };
 
     /// <summary>The same with the sparks counting their own deaths: every spark makes sparks, so there is no last one.</summary>
     internal static GraphSnapshot GpuEndlessSparks()
@@ -94,7 +94,7 @@ internal static class FinishFixtures
         var graph = GpuRockets();
         static GraphNodeSnapshot Own(GraphNodeSnapshot node) => node.Kind.Value != PointSetTable.EventsKind ? node : node with
         {
-            Parameters = [.. node.Parameters!.Where(item => item.Id != "system"), Parameter("system", "string", ParticleSamples.GpuFireworksSparks)]
+            Parameters = [.. node.Parameters!.Where(item => item.Id != "system"), Parameter("system", "string", TestGraphs.GpuFireworksSparks)]
         };
         return graph with { Nodes = graph.Nodes.Select(node => node.Kind.Value != GraphLayers.AttributeLayerKind ? node
             : node with { ChildGraph = node.ChildGraph! with { Nodes = node.ChildGraph.Nodes.Select(Own).ToArray() } }).ToArray() };
@@ -103,7 +103,7 @@ internal static class FinishFixtures
     /// <summary>automatic: the rockets and sparks alone, with End automatically when idle on.</summary>
     internal static GraphSnapshot CpuRockets(bool automatic = false)
     {
-        var graph = ParticleSamples.CpuEventRockets();
+        var graph = TestGraphs.Open("CpuEventRockets");
         static GraphNodeSnapshot Short(GraphNodeSnapshot node) => node.Name == "Life" && node.Kind.Value == "Float"
             ? node with { Parameters = [Parameter("value", "float", 0.5)] }
             : node.ChildGraph is { } child ? node with { ChildGraph = child with { Nodes = child.Nodes.Select(Short).ToArray() } } : node;

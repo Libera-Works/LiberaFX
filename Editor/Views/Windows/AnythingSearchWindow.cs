@@ -8,7 +8,6 @@ using Avalonia.Media;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Extensions;
-using LiberaFx.Services.Samples;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Main;

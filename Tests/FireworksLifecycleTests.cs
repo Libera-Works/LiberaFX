@@ -7,7 +7,6 @@ using LiberaFx.Services.Assets;
 using LiberaFx.Services.Mcp;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Project;
-using LiberaFx.Services.Samples;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.Converter.Cpu;
 
@@ -17,7 +16,7 @@ internal static class FireworksLifecycleTests
     {
         if (!Path.IsPathFullyQualified(output)) throw new ArgumentException("Use an absolute isolated fixture directory.");
         Directory.CreateDirectory(output);
-        var graph = FireworksSample.Create();
+        var graph = TestGraphs.Open("LaunchAndBurst");
         var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
         workspace.InitializeFromSnapshot(graph);
         var launch = graph.Nodes.Single(node => node.Name == "Launch");
@@ -61,7 +60,7 @@ internal static class FireworksLifecycleTests
             Require(render.RootElement.GetProperty("cpuParticles").GetArrayLength() == 1 &&
                 render.RootElement.GetProperty("nodes").GetArrayLength() == 0, "Launch render binding missing.");
         using (var render = JsonDocument.Parse(package.Templates.Single(template => template.ContainerId == burst.Id).RenderConfiguration))
-            Require(render.RootElement.GetProperty("cpuParticles").GetArrayLength() == FireworksSample.BurstParticleCount &&
+            Require(render.RootElement.GetProperty("cpuParticles").GetArrayLength() == 12 &&
                 render.RootElement.GetProperty("nodes").GetArrayLength() == 0, "Burst render binding count incorrect.");
         File.WriteAllText(Path.Combine(output, "Fireworks.package.json"), JsonSerializer.Serialize(package, new JsonSerializerOptions { WriteIndented = true }));
         var launchTemplate = package.Templates.Single(template => template.ContainerId == launch.Id);
@@ -1200,7 +1199,7 @@ internal static class FireworksLifecycleTests
         Require(session.ActiveCount == 0 && session.Events.Count(item => item.Kind == 3) == 1 &&
                 session.Events.Single(item => item.Kind == 3).Time == 2,
             "Life Time and OnStart Delay must capture initial Live duration once, not move the deadline on updates.");
-        var legacy = FireworksSample.Create();
+        var legacy = TestGraphs.Open("LaunchAndBurst");
         var burst = legacy.Nodes.Single(node => node.Name == "Burst");
         var input = burst.ChildGraph!.Nodes.Single(node => SpawnableGroupSchema.IsInput(node.Kind));
         var invalidLiveRoute = legacy with { Nodes = legacy.Nodes.Select(node => node.Id == burst.Id ? node with

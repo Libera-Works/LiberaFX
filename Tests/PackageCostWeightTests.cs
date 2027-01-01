@@ -1,7 +1,7 @@
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 namespace LiberaFx.Tests;
 
@@ -14,7 +14,7 @@ internal static class PackageCostWeightTests
 {
     public static void Run()
     {
-        var fountain = ParticleSamples.Create("CpuFountain");
+        var fountain = BundledSamples.Open("CpuFountain");
         var package = SpawnableGroupPackage.Compile(fountain);
         Require(package.CostWeight > 0, "Every compiled package carries a cost weight.");
         var system = fountain.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind));
@@ -27,7 +27,7 @@ internal static class PackageCostWeightTests
         }).ToArray() };
         Require(PackageCostWeight.Of(doubled) > package.CostWeight, "More capacity weighs more.");
         // How a graph is arranged is no work: the comment frames and named reroutes of a graph in blocks (#358).
-        var blocks = ParticleSamples.Create(ParticleSamples.DroneShowBreakName);
+        var blocks = BundledSamples.Open("CpuDroneShowBreak");
         Require(SpawnableGroupPackage.Compile(blocks).CostWeight == SpawnableGroupPackage.Compile(GraphSnapshot.WithoutArrangement(blocks)).CostWeight,
             "A graph in blocks must weigh what it weighs without them.");
         var bytes = SpawnableGroupPackageBinary.Serialize(package);

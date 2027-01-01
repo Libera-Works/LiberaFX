@@ -1,6 +1,6 @@
 using System.Text.Json;
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Tests;
 
@@ -23,12 +23,7 @@ internal static class ParticleBenchmarkFixtures
                 return ProceduralGraph.WithRecipe(node with { ChildGraph = null }, recipe, ownStages: false);
             }
             if (CpuParticleSchema.IsContainer(node.Kind))
-            {
-                var parameters = node.Parameters?.Where(p => p.Id is not "rate" and not "burst").ToList() ?? [];
-                parameters.Add(new("rate", "float", JsonSerializer.SerializeToElement(80d)));
-                parameters.Add(new("burst", "int", JsonSerializer.SerializeToElement(16)));
-                return node with { Parameters = parameters.ToArray() };
-            }
+                return TestGraphs.Emitting(node, rate: 80, burst: 16);
             return node;
         }).ToArray() };
         File.WriteAllBytes(Path.Combine(directory, "CpuMesh-animated.lfxp"),
@@ -45,11 +40,10 @@ internal static class ParticleBenchmarkFixtures
                     parameters.RemoveAll(parameter => parameter.Id == id);
                     parameters.Add(new(id, type, JsonSerializer.SerializeToElement(value)));
                 }
-                if (CpuParticleSchema.IsContainer(node.Kind))
-                { Set("capacity", "int", count); Set("burst", "int", count); Set("rate", "float", 0d); }
                 if (CpuParticleSchema.Name(node.Kind) == "Float" && node.Name == "Particle lifetime") Set("value", "float", 10000d);
-                return node with { Parameters = parameters.ToArray(), ChildGraph = node.ChildGraph is not { } child ? null :
+                node = node with { Parameters = parameters.ToArray(), ChildGraph = node.ChildGraph is not { } child ? null :
                     child with { Nodes = child.Nodes.Select(Transform).ToArray() } };
+                return CpuParticleSchema.IsContainer(node.Kind) ? TestGraphs.Emitting(node, rate: 0, burst: count, capacity: count) : node;
             }
             graph = graph with { Nodes = graph.Nodes.Select(Transform).ToArray() };
             var fountainPackage = SpawnableGroupPackage.Compile(graph, options: referenceOptions);
@@ -102,10 +96,10 @@ internal static class ParticleBenchmarkFixtures
                         parameters.RemoveAll(parameter => parameter.Id == id);
                         parameters.Add(new(id, type, JsonSerializer.SerializeToElement(value)));
                     }
-                    if (CpuParticleSchema.IsContainer(node.Kind)) { Set("burst", "int", 61); Set("rate", "float", 97d); }
                     if (CpuParticleSchema.Name(node.Kind) == "Float" && node.Name == "Particle lifetime") Set("value", "float", .75);
-                    return node with { Parameters = parameters.ToArray(), ChildGraph = node.ChildGraph is not { } child ? null :
+                    node = node with { Parameters = parameters.ToArray(), ChildGraph = node.ChildGraph is not { } child ? null :
                         child with { Nodes = child.Nodes.Select(ShortLived).ToArray() } };
+                    return CpuParticleSchema.IsContainer(node.Kind) ? TestGraphs.Emitting(node, rate: 97, burst: 61) : node;
                 }
                 var shortLived = graph with { Nodes = graph.Nodes.Select(ShortLived).ToArray() };
                 File.WriteAllBytes(Path.Combine(directory, "CpuFountain-retirement.lfxp"),
@@ -153,12 +147,12 @@ internal static class ParticleBenchmarkFixtures
                 File.WriteAllBytes(Path.Combine(directory, "CpuBranch-signals.lfxp"),
                     SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(BranchVariant(shortLived), options: referenceOptions)));
                 // ... and with Emit Event, read by a second system's Event Points; the Constraint Solver's settings.
-                foreach (var (name, events) in new[] { ("CpuCollideRain", CollideFixtures.Rain()), ("CpuEventRainSplash", ParticleSamples.CpuEventRain()),
-                    ("CpuConstraintCloth", ParticleSamples.Create("CpuConstraintCloth")) })
+                foreach (var (name, events) in new[] { ("CpuCollideRain", CollideFixtures.Rain()), ("CpuEventRainSplash", TestGraphs.Open("CpuEventRain")),
+                    ("CpuConstraintCloth", BundledSamples.Open("CpuConstraintCloth")) })
                     File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"),
                         SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(events)));
                 // 12,000 drops from one height hit the ground in the same step: more events than a system keeps.
-                var dense = ParticleSamples.CpuEventRain();
+                var dense = TestGraphs.Open("CpuEventRain");
                 GraphNodeSnapshot Dense(GraphNodeSnapshot node, bool source)
                 {
                     var parameters = node.Parameters?.ToList() ?? [];
@@ -205,7 +199,7 @@ internal static class ParticleBenchmarkFixtures
         var fire = hits.Nodes.Single(node => node.Kind == GraphNodeKind.SpawnableGroup && node.Name == "Fire hit");
         var sparks = fire.ChildGraph!.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind));
         File.WriteAllBytes(Path.Combine(directory, "ElementHits.ids"), [.. Id(fire.Id), .. Id(sparks.Id)]);
-        var bullets = ParticleSamples.Create(ParticleSamples.BulletHellName);
+        var bullets = BundledSamples.Open("BulletHell");
         File.WriteAllBytes(Path.Combine(directory, "BulletHell.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(bullets)));
         // #165: the same, whose slot is filled with bones by a list of its own.

@@ -6,7 +6,6 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Mcp;
-using LiberaFx.Services.Samples;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Converter.Gpu;
@@ -17,7 +16,7 @@ internal static class SpawnablePackageBinaryTests
 
     public static void Run(string outputPath)
     {
-        var package = SpawnableGroupPackage.Compile(FireworksSample.Create());
+        var package = SpawnableGroupPackage.Compile(TestGraphs.Open("LaunchAndBurst"));
         var binary = Verify(package);
         Require(binary.AsSpan(0, 4).SequenceEqual("LFXP"u8), "Portable package signature missing.");
         Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);

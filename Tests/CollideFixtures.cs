@@ -3,7 +3,7 @@ using LiberaFx.Converter.Cpu;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
-using static LiberaFx.Services.Samples.ParticleSamples;
+using static TestGraphs;
 
 namespace LiberaFx.Tests;
 
@@ -23,7 +23,7 @@ internal static class CollideFixtures
 
     internal static GraphSnapshot Sparks()
     {
-        var root = new Builder();
+        var root = new GraphBuilder();
         CollideSystem(root, "Sparks", rate: 0, burst: 160, origin: [0, 1.2, 0], speed: 3.5, up: 3, life: 3, size: .04,
             color: [1, .7, .25, 1], bounce: .55, friction: .25, crate: true, roof: false, groundEvent: false);
         return Place(root.Graph, "CpuCollideSparks");
@@ -31,7 +31,7 @@ internal static class CollideFixtures
 
     internal static GraphSnapshot Rain()
     {
-        var root = new Builder();
+        var root = new GraphBuilder();
         CollideSystem(root, "Rain", rate: 80, burst: 0, origin: [0, 5, 0], speed: 0, up: -6, life: 3, size: .025,
             color: [.6, .75, 1, .8], bounce: 0, friction: .6, crate: false, roof: true, groundEvent: true);
         EventReader(root, "Splash", RainEventSet, RainSplashDropletsPerEvent, speed: 1.4, up: 2, life: .4, gravity: -9.81, size: .04,
@@ -42,7 +42,7 @@ internal static class CollideFixtures
 
     internal static GraphSnapshot SceneDepth()
     {
-        var root = new Builder();
+        var root = new GraphBuilder();
         CollideSystem(root, "Sparks", rate: 0, burst: 160, origin: [0, 1.2, 0], speed: 3.5, up: 3, life: 3, size: .04,
             color: [1, .7, .25, 1], bounce: .55, friction: .25, crate: false, roof: false, groundEvent: false, scene: true);
         return Place(root.Graph, "CpuCollideSceneDepth");
@@ -50,32 +50,32 @@ internal static class CollideFixtures
 
     internal static GraphSnapshot Debris()
     {
-        var root = new Builder();
+        var root = new GraphBuilder();
         GpuDebris(root);
         return Place(root.Graph, "GpuCollideDebris");
     }
 
     internal static GraphSnapshot GpuSplash()
     {
-        var root = new Builder();
+        var root = new GraphBuilder();
         GpuSplash(root);
         return Place(root.Graph, "GpuCollideSplash");
     }
 
-    private static void Events(Builder root, string name, string system, string set)
+    private static void Events(GraphBuilder root, string name, string system, string set)
     {
-        var attributes = new Builder();
+        var attributes = new GraphBuilder();
         var points = attributes.Add(PointSetTable.EventsKind, name, ("system", "string", system), ("events", "string", "emitted"));
         var output = attributes.Add(PointSetTable.OutputKind, "Point Set", ("name", "string", set));
         attributes.Wire(points, output, "model", "points");
         root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", attributes.Graph);
     }
 
-    private static void CollideSystem(Builder root, string name, double rate, double burst, double[] origin, double speed, double up,
+    private static void CollideSystem(GraphBuilder root, string name, double rate, double burst, double[] origin, double speed, double up,
         double life, double size, double[] color, double bounce, double friction, bool crate, bool roof, bool groundEvent,
         bool scene = false)
     {
-        var spawn = new Builder();
+        var spawn = new GraphBuilder();
         var entry = spawn.Add("CpuParticleStageEvent", "Spawn");
         var output = spawn.Add("CpuParticleAttributesOutput", "Spawn output");
         spawn.Wire(entry, output, "signal", "then");
@@ -95,7 +95,7 @@ internal static class CollideFixtures
         spawn.Wire(spawn.Add("FloatX2", "Size", ("value", "vector2", new[] { size, size })), output, "size");
         spawn.Wire(spawn.Add("Color", "Colour", ("value", "color", color)), output, "color");
 
-        var update = new Builder();
+        var update = new GraphBuilder();
         var tick = update.Add("CpuParticleStageEvent", "Update");
         var input = update.Add("CpuParticleAttributesInput", "Particle attributes");
         var motion = update.Add("CpuParticleIntegrateMotion", "Velocity + gravity", ("acceleration", "vector3", new double[] { 0, -9.81, 0 }));
@@ -133,7 +133,7 @@ internal static class CollideFixtures
             update.Wire(hit, end, "signal", "then");
         }
         var emission = ParticleEmission.Create(Guid.NewGuid(), rate, burst).ChildGraph!;
-        var particle = new Builder();
+        var particle = new GraphBuilder();
         particle.AddChild("ParticleEmission", "Emission", emission);
         particle.AddChild("CpuParticleSpawn", "Spawn", spawn.Graph);
         particle.AddChild("CpuParticleUpdate", "Update", update.Graph);
@@ -147,7 +147,7 @@ internal static class CollideFixtures
         root.Wire(procedural, system, CpuParticleSchema.PortId(material), "value");
     }
 
-    private static void GpuSplash(Builder root)
+    private static void GpuSplash(GraphBuilder root)
     {
         var program = GpuSamples.CreateEmitter(256);
         var spawn = GpuDsl.Compile("""
@@ -178,7 +178,7 @@ internal static class CollideFixtures
         Events(root, "Drop hits", "Drops", GpuSplashEventSet);
     }
 
-    private static void GpuDebris(Builder root)
+    private static void GpuDebris(GraphBuilder root)
     {
         static string V(double[] v) => FormattableString.Invariant($"float3({v[0]}, {v[1]}, {v[2]})");
         var program = GpuSamples.CreateEmitter(1024);

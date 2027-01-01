@@ -8,15 +8,15 @@ extends SceneTree
 # and a glide with the wings held in a V. Within a beat the wings go as long down as up. The body pitches with them: nearly level
 # while they sweep down, steep with the head up while they come up again. The stroke down throws the body up, so it is highest just
 # before the middle of the way up. The way through the air is not in the file: the sample's Update makes it from the same rounds
-# (ParticleSamples.Butterflies.cs).
+# (the sample CpuButterflies).
 # Usage, in any project: godot --headless --path <project> --script <this file> -- <folder of the .glb>
 
-# The speed, in one place. ParticleSamples.Butterflies.cs has the same numbers.
+# The speed, in one place. The curves in the Update of the sample CpuButterflies have the same numbers.
 const BEATS := 10.5 # a second: measured butterflies of this size beat 9 to 12 times in forward flight
 const GLIDING := 1.3 # times the length of the glides below
 
 # Each round, in beats: for every beat that lifts how long it is, how high and how deep the wings go (degrees); the same for every
-# beat after the turn; and how long it glides. ParticleSamples.Butterflies.cs has the same lengths.
+# beat after the turn; and how long it glides. The sample and VertexAnimationTests.Package.cs have the same lengths.
 const ROUNDS := [
 	[[[1.05, 80, -46], [0.95, 74, -39], [1.1, 84, -49], [0.9, 72, -37], [1.0, 80, -44]], [[1.0, 84, -51], [1.15, 80, -42], [0.95, 74, -36]], 4.5],
 	[[[0.95, 80, -42], [1.1, 84, -49], [1.0, 78, -45], [0.9, 72, -39]], [[0.9, 80, -46], [1.05, 84, -51], [1.2, 78, -41], [0.95, 72, -34]], 3.0],

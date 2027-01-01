@@ -8,7 +8,7 @@ using Avalonia.VisualTree;
 using Dock.Model.Core;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Main;
@@ -52,7 +52,7 @@ internal static class ProceduralDocumentationCapture
 
     private static void CaptureLanguage(string directory, string language)
     {
-        var sample = ProceduralSamples.Create("Slash");
+        var sample = TestGraphs.Open("SimpleSlash");
         GraphValidator.ValidateDocument(sample);
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
         graph.InitializeFromSnapshot(sample);
@@ -121,7 +121,7 @@ internal static class ProceduralDocumentationCapture
             graph.NavigateToGraph(0);
             graph.EnterLayer(GraphLayer.Effect);
             var flowers = graph.CreateNode(new("ProceduralModel"), 100, 400);
-            graph.ApplyProceduralGraph(flowers, ParticleSamples.Create(ParticleSamples.PetalsName).Nodes.Single(node => ProceduralGraph.IsModel(node.Kind)).ChildGraph!);
+            graph.ApplyProceduralGraph(flowers, BundledSamples.Open("DirectPetals").Nodes.Single(node => ProceduralGraph.IsModel(node.Kind)).ChildGraph!);
             graph.OpenCardDisplay(graph.GetNode(flowers.Id), nodes: true);
             Pictures(graph);
             Settle(window, 700);
@@ -129,14 +129,14 @@ internal static class ProceduralDocumentationCapture
             graph.NavigateToGraph(0);
             graph.EnterLayer(GraphLayer.Effect);
             var tornado = graph.CreateNode(new("ProceduralModel"), 100, 700);
-            graph.ApplyProceduralGraph(tornado, ParticleSamples.Create(ParticleSamples.TornadoName).Nodes.First(node => ProceduralGraph.IsModel(node.Kind)).ChildGraph!);
+            graph.ApplyProceduralGraph(tornado, BundledSamples.Open("DirectTornado").Nodes.First(node => ProceduralGraph.IsModel(node.Kind)).ChildGraph!);
             graph.OpenCardDisplay(graph.GetNode(tornado.Id), nodes: false);
             Settle(window, 1500);
             Save("model-sweep");
             graph.NavigateToGraph(0);
             graph.EnterLayer(GraphLayer.Effect);
             var wave = graph.CreateNode(new("ProceduralModel"), 100, 1000);
-            graph.ApplyProceduralGraph(wave, ParticleSamples.Create(ParticleSamples.DomeBurstName).Nodes.Single(node => ProceduralGraph.IsModel(node.Kind) && node.Name == "Wave").ChildGraph!);
+            graph.ApplyProceduralGraph(wave, BundledSamples.Open("DirectDomeBurst").Nodes.Single(node => ProceduralGraph.IsModel(node.Kind) && node.Name == "Wave").ChildGraph!);
             graph.OpenCardDisplay(graph.GetNode(wave.Id), nodes: false);
             Settle(window, 1500);
             Save("model-revolve");

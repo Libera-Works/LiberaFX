@@ -10,7 +10,7 @@ using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Procedural;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Main;
@@ -49,7 +49,7 @@ internal static class LanguageSwitchTests
             Dispatcher.UIThread.RunJobs();
 
             var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
-            graph.InitializeFromSnapshot(ParticleSamples.CreateAuthored("CpuFountain"));
+            graph.InitializeFromSnapshot(BundledSamples.Open("CpuFountain"));
             var fluidNode = GpuParticleEditorService.CreateFluid(graph);
             var doc = new GraphDocumentViewModel(graph) { Id = Guid.NewGuid().ToString("N") };
             main.Documents.Add(doc);
@@ -57,7 +57,7 @@ internal static class LanguageSwitchTests
             main.ActivateDocument(doc);
 
             var procGraph = new GraphWorkspaceViewModel(new UndoRedoManager());
-            procGraph.InitializeFromSnapshot(ProceduralSamples.Create("Slash"));
+            procGraph.InitializeFromSnapshot(TestGraphs.Open("SimpleSlash"));
             var procNode = procGraph.Nodes.First(n => ProceduralResourceSchema.Name(n.Definition.Kind) == "ProceduralMaterial");
 
             factory.ShowTool("Properties");

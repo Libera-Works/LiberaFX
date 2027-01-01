@@ -4,7 +4,6 @@ using LiberaFx.Models.Project;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using LiberaFx.Services.Assets;
-using LiberaFx.Services.Samples;
 
 
 /// <summary>#230: the solar system the sample had before #368, in centimetres and with engine models. The matrix tests check its motion against the analytic one.</summary>

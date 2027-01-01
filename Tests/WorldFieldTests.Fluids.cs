@@ -3,7 +3,7 @@ using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Gpu;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.Converter.Gpu;
 
 namespace LiberaFx.Tests;
@@ -32,7 +32,7 @@ internal static partial class WorldFieldTests
             "The coarse factor keeps the grid within 64 cells an axis and 32768 cells.");
         VerifyFluidGridLimits();
         FluidRows();
-        var carry = SpawnableGroupPackage.Compile(ParticleSamples.Create("FieldFluidCarry"));
+        var carry = SpawnableGroupPackage.Compile(BundledSamples.Open("FieldFluidCarry"));
         using (var gpu = JsonDocument.Parse(carry.RootGpuPrograms))
         {
             var grid = gpu.RootElement.GetProperty("fluid3DPrograms")[0].GetProperty("fieldGrid");
@@ -40,7 +40,7 @@ internal static partial class WorldFieldTests
                 grid.GetProperty("dims").EnumerateArray().Select(item => item.GetInt32()).SequenceEqual([24, 48, 24]),
                 "A tagged Fluid 3D delivers its coarse grid, half as fine as its 48 × 96 × 48 cells.");
         }
-        Require(WorldFieldTable.Extract(ParticleSamples.Create("FieldFluidCarry")).Fields.Single().Kind == WorldFieldKind.CollectFluids,
+        Require(WorldFieldTable.Extract(BundledSamples.Open("FieldFluidCarry")).Fields.Single().Kind == WorldFieldKind.CollectFluids,
             "FieldFluidCarry reads its smoke through Collect Libera Fluids.");
         using (var gpu = JsonDocument.Parse(SpawnableGroupPackage.Compile(TaggedFluid2D()).RootGpuPrograms))
         {
@@ -107,7 +107,7 @@ internal static partial class WorldFieldTests
                     GpuParticleEditorService.Json)),
                 Parameter(WorldFieldTable.WriteParameter, "bool", true)], ["Libera.Smoke"])
         };
-        return OwnerPlaced(LiberaFx.Services.Samples.SampleOwnerWiring.MoveProviders(
+        return OwnerPlaced(OwnerWiring.MoveProviders(
             graph with { Nodes = [.. graph.Nodes, ink with { Name = "Ink" }, smoke], AutoDestroyWhenIdle = false }));
     }
 
@@ -179,7 +179,7 @@ internal static partial class WorldFieldTests
         File.WriteAllBytes(Path.Combine(directory, "fluid-placed.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(placed)));
         File.WriteAllText(Path.Combine(directory, "fluid-placed.txt"),
             string.Join(' ', new[] { "Flat", "Volume", "Origin" }.Select(name => placed.Nodes.Single(node => node.Name == name).Id.ToString("D"))));
-        foreach (var (name, source) in new[] { ("grid", RibbonTestGraphs.Direct(FluidFieldFixture())), ("points", ParticleSamples.Create("Fluid3DWorldField")) })
+        foreach (var (name, source) in new[] { ("grid", RibbonTestGraphs.Direct(FluidFieldFixture())), ("points", BundledSamples.Open("Fluid3DWorldField")) })
         {
             var graph = source;
             foreach (var row in DrawLevelsTree.Walk(DrawLevelsTree.Build(graph)).Where(place => place.Row.Kind == DrawLevelsRowKind.Fluid).Select(place => place.Row.Node.Id).ToArray())
@@ -203,15 +203,15 @@ internal static partial class WorldFieldTests
         // particles-stop-sets.lfxp: the same for Point Sets. The 16 particles of the GPU's Swarm are the points of one set, their chain the lines of
         // another and the event that each fires in every step a third. The CPU's ReadSets and the GPU's WatchSets (its only particle) have the three
         // numbers of points as red, green and blue.
-        var sets = ParticleSamples.GpuPointSetSources();
+        var sets = TestGraphs.GpuPointSetSources();
         var echo = sets.Nodes.Single(node => node.Name == "Echo").Id;
         const string fired = "Swarm events";
-        var events = Node(PointSetTable.EventsKind, Parameter("system", "string", ParticleSamples.GpuPointSetSwarm), Parameter("events", "string", "emitted"));
+        var events = Node(PointSetTable.EventsKind, Parameter("system", "string", TestGraphs.GpuPointSetSwarm), Parameter("events", "string", "emitted"));
         var eventsOut = Node(PointSetTable.OutputKind, Parameter("name", "string", fired));
         var readSets = System("ReadSets", (_, _, _, _) => { }, (_, output, nodes, edges) =>
         {
-            var points = Node("PointSetInfo", Parameter("pointSet", "string", ParticleSamples.GpuPointSetPoints));
-            var lines = Node("PointSetInfo", Parameter("pointSet", "string", ParticleSamples.GpuPointSetLines));
+            var points = Node("PointSetInfo", Parameter("pointSet", "string", TestGraphs.GpuPointSetPoints));
+            var lines = Node("PointSetInfo", Parameter("pointSet", "string", TestGraphs.GpuPointSetLines));
             var emitted = Node("PointSetInfo", Parameter("pointSet", "string", fired));
             var rgba = Node("ComposeVector4");
             var color = Node("Vector4ToColor");
@@ -223,12 +223,12 @@ internal static partial class WorldFieldTests
         {
             Nodes = [.. sets.Nodes.Where(node => node.Name != "Echo").Select(node => node.Name switch
             {
-                ParticleSamples.GpuPointSetCopy => WithUpdate(node, 1, $$"""
-                    @Color = float4(pointSetCount("{{ParticleSamples.GpuPointSetPoints}}:points"), pointSetCount("{{ParticleSamples.GpuPointSetLines}}:points"),
+                TestGraphs.GpuPointSetCopy => WithUpdate(node, 1, $$"""
+                    @Color = float4(pointSetCount("{{TestGraphs.GpuPointSetPoints}}:points"), pointSetCount("{{TestGraphs.GpuPointSetLines}}:points"),
                         pointSetCount("{{fired}}:points"), 1);
                     @Velocity = float3(0, 0, 0);
                     """) with { Name = "WatchSets" },
-                ParticleSamples.GpuPointSetSwarm => WithUpdate(node, 16, "let fired = emitEvent(1); @Velocity = float3(0, 0, 0);"),
+                TestGraphs.GpuPointSetSwarm => WithUpdate(node, 16, "let fired = emitEvent(1); @Velocity = float3(0, 0, 0);"),
                 "Attribute Graph" => node with
                 {
                     ChildGraph = node.ChildGraph! with
@@ -241,7 +241,7 @@ internal static partial class WorldFieldTests
             }), readSets],
             Connections = [.. sets.Connections.Where(edge => edge.SourceNodeId != echo && edge.TargetNodeId != echo)], AutoDestroyWhenIdle = false
         });
-        WriteStoppingParticles(directory, "sets", sets, readSets.Id, ParticleSamples.GpuPointSetSwarm);
+        WriteStoppingParticles(directory, "sets", sets, readSets.Id, TestGraphs.GpuPointSetSwarm);
     }
 
     // A GPU Particle with another Update and as many particles.

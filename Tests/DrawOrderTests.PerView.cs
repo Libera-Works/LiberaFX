@@ -4,7 +4,6 @@ using LiberaFx.Services.Assets;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Views.Gpu;
-using LiberaFx.Services.Samples;
 
 namespace LiberaFx.Tests;
 
@@ -366,7 +365,7 @@ public static partial class DrawOrderTests
         var lights = LightsFixture.GpuGraph(LightRenderer.Engine, out var lamps);
         WritePerViewFixture(directory, "per-view-gpu-light.lfxp", lights with { Nodes = [.. lights.Nodes.Select(node => node.Id != lamps ? node : node with { ChildGraph = node.ChildGraph! with
             { Nodes = [.. node.ChildGraph.Nodes.Select(item => LightRenderer.Is(item.Kind) ? CameraScaleRenderer(item, "radius") : item)] } })] }, "gpu");
-        var surface = LiberaFx.Services.Samples.ParticleSamples.Create("DirectMetaball");
+        var surface = BundledSamples.Open("DirectMetaball");
         surface = surface with
         {
             Nodes = surface.Nodes.Select(node => node.Kind != DirectDrawSchema.Kind ? node : node with

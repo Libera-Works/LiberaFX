@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 // #105 curve picks and curve nodes on CPU particles, on the closed Catmull-Rom circle of ProceduralSpline()
 // (radius 2 in the XZ plane, running from +X toward +Z). There the frame at u is about: tangent
@@ -139,7 +139,7 @@ internal static partial class PointSetCompilationTests
         var sample = stage.Nodes.Single(node => node.Kind.Value == "PointSetSample");
         var target = reader == "PointSetSample" ? With(sample, ("domain", "string", pick)) : New(reader, ("u", "float", .25));
         var id = New("CpuParticleId"); var modulo = New("Modulo", ("b", "float", 2d)); var reroute = New("Reroute");
-        var ring = New("PointSet", ("pointSet", "string", ParticleSamples.MeshSurfacePointSet)); var small = New("PointSet", ("pointSet", "string", other));
+        var ring = New("PointSet", ("pointSet", "string", "Sphere")); var small = New("PointSet", ("pointSet", "string", other));
         var select = New("Select", ("inputCount", "int", inputs));
         return stage with
         {
@@ -171,7 +171,7 @@ internal static partial class PointSetCompilationTests
             var (id, half, whole, sample, read, set) = (New("CpuParticleId"), New("Multiply", ("b", "float", .125)), New("Fraction"),
                 New("PointSetSample", ("domain", "string", "vertex")), New("PointSetRead"), New("CpuParticleSetPosition"));
             var twice = New("Multiply", ("b", "float", 2d));
-            var ring = New("PointSet", ("pointSet", "string", ParticleSamples.MeshSurfacePointSet)); var small = New("PointSet", ("pointSet", "string", "Small"));
+            var ring = New("PointSet", ("pointSet", "string", "Sphere")); var small = New("PointSet", ("pointSet", "string", "Small"));
             var select = New("Select");
             GraphConnectionSnapshot Wire(GraphNodeSnapshot from, GraphNodeSnapshot to, string port) =>
                 new(from.Id, to.Id, port, GraphNodeDefinition.Find(from.Kind)!.OutputPorts?.FirstOrDefault()?.Id);
@@ -197,11 +197,7 @@ internal static partial class PointSetCompilationTests
 
     private static GraphSnapshot WithRate(GraphSnapshot graph, double rate) => graph with
     {
-        Nodes = graph.Nodes.Select(node => node.Kind.Value != "CpuParticle" ? node : node with
-        {
-            Parameters = [.. (node.Parameters ?? []).Where(parameter => parameter.Id != "rate"),
-                new NodeParameterSnapshot("rate", "float", JsonSerializer.SerializeToElement(rate))]
-        }).ToArray()
+        Nodes = graph.Nodes.Select(node => node.Kind.Value != "CpuParticle" ? node : TestGraphs.Emitting(node, rate: rate)).ToArray()
     };
 
     private static GraphNodeSnapshot With(GraphNodeSnapshot node, params (string Id, string Type, object Value)[] values) => node with
@@ -257,7 +253,7 @@ internal static partial class PointSetCompilationTests
     {
         var output = stage.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput");
         var signal = stage.Connections.Single(edge => edge.TargetNodeId == output.Id && edge.TargetPortId == "signal");
-        var follow = New("PointSetCurveFollow", ("pointSet", "string", ParticleSamples.MeshSurfacePointSet), ("end", "string", end), ("speed", "float", speed),
+        var follow = New("PointSetCurveFollow", ("pointSet", "string", "Sphere"), ("end", "string", end), ("speed", "float", speed),
             ("radius", "float", .5), ("angularSpeed", "float", 90d), ("curve", "float", curve));
         return stage with
         {

@@ -4,7 +4,7 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Project;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.Tests;
@@ -18,7 +18,7 @@ internal static class EmissionGraphTests
         foreach (var sample in new[] { "CpuFountain", "GpuCurl100k" })
         {
             // The sample as code makes it: a particle without its Emission stage.
-            var bare = ParticleSamples.Create(sample);
+            var bare = BundledSamples.Open(sample);
             var system = bare.Nodes.Single(n => ParticleEmission.IsContainer(n.Kind));
             var onGpu = sample.StartsWith("Gpu", StringComparison.Ordinal);
             system = system with { Parameters = [.. system.Parameters?.Where(p => p.Id is not "rate" and not "burst") ?? [],

@@ -27,7 +27,7 @@ Spawn values carry at most four lanes, so the matrix travels as four rows, mirro
 
 ## Samples
 
-- Fireworks (ParticleSamples and FireworksSample): the Launch outputs its end point as a Group Output (Matrix) into the
+- Fireworks (the sample and the test graph LaunchAndBurst): the Launch outputs its end point as a Group Output (Matrix) into the
   Burst's Instance Matrix; the Burst reads its centre from the Instance Matrix node, so the drawing and the anchor
   are one value. The Particle sample's launch end point follows the owner (Owner Matrix × the 9.5 m rise) instead of
   a fixed world point.

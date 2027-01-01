@@ -4,7 +4,7 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.Converter.Gpu;
 
 namespace LiberaFx.Tests;
@@ -50,7 +50,7 @@ internal static partial class PointSetGpuTests
         Require(BitConverter.ToUInt32(package.CpuPrograms.AsSpan(0, 4)) == LiberaFx.Models.FormatVersions.CpuParticlePackage, "A GPU-only scope reading Point Sets carries a CPU package.");
         var bound = GpuPointSetBinding.Bind(graph, PointSetTable.Extract(graph));
         var program = GpuParticleEditorService.ReadState(bound.Nodes.Single(node => node.KindDomain == "GpuParticle")).Program;
-        Require(program.PointSets?.SequenceEqual([ParticleSamples.MeshSurfacePointSet]) == true, "The GPU program gets the scope's Point Set table.");
+        Require(program.PointSets?.SequenceEqual(["Sphere"]) == true, "The GPU program gets the scope's Point Set table.");
         var compiled = GpuCompiler.Compile(program);
         var instructions = compiled.RegisterKernels.SelectMany(k => k.Instructions).ToArray();
         var sampleOp = instructions.Single(i => i.Opcode == GpuInstructionOpcode.PointSetSample);
@@ -102,7 +102,7 @@ internal static partial class PointSetGpuTests
             finally { Check(Export<Release>("libera_spawnable_host_release")(host)); }
 
             // GpuPointSetBand: a random surface Location per particle, kept from Spawn, reads another place 1 s later (Wave and Noise move).
-            var band = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ParticleSamples.Create(ParticleSamples.PointSetBandName)));
+            var band = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(BundledSamples.Open("GpuPointSetBand")));
             Check(Export<Create>("libera_spawnable_host_create")(band, (ulong)band.Length, 32, 64 * 1024 * 1024, 4096, 10000, out host));
             try
             {
@@ -369,7 +369,7 @@ internal static partial class PointSetGpuTests
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(EngineMesh(graph, identity, true))));
         // #165 CPU particles on the skin of a character that walks (Libera.Runtime.BoneSlotFrames): whose pose do they get?
         File.WriteAllBytes(Path.Combine(directory, "walk-mesh.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(EngineMesh(
-            ParticleSamples.Create("CpuMeshSurface"), "/Engine/Tutorial/SubEditors/TutorialAssets/Character/TutorialTPP.TutorialTPP", true))));
+            BundledSamples.Open("CpuMeshSurface"), "/Engine/Tutorial/SubEditors/TutorialAssets/Character/TutorialTPP.TutorialTPP", true))));
         // Bone groups: the Unity and Godot (#210) skeletal effects weighted by the bone "Hand_L" (a mask at 0.5).
         foreach (var engine in new[] { "unity", "godot" })
             File.WriteAllBytes(Path.Combine(directory, $"gpu-skeletal-bones-{engine}.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(

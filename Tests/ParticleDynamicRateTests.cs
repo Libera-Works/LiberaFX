@@ -7,7 +7,7 @@ using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Mcp;
 using LiberaFx.Services.Project;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.ViewModels.Graph;
 using ModelContextProtocol;
 
@@ -28,11 +28,14 @@ internal static class ParticleDynamicRateTests
     private static void VerifyCpuPackage()
     {
         var source = Float();
-        var graph = ParticleSamples.Create("CpuFountain");
+        var graph = BundledSamples.Open("CpuFountain");
         var emitter = graph.Nodes.Single(n => CpuParticleSchema.IsContainer(n.Kind));
         var unchanged = SpawnableGroupPackage.Compile(graph);
         Require(BinaryPrimitives.ReadUInt32LittleEndian(unchanged.CpuPrograms) == LiberaFx.Models.FormatVersions.CpuParticlePackage, "Unconnected CPU payload uses the one CPU package version.");
-        var connected = Connect(graph, source, emitter, "rate");
+        // The wire gives the rate in place of the Emission graph that the file has.
+        var bare = graph with { Nodes = [.. graph.Nodes.Select(node => node.Id != emitter.Id ? node : node with { ChildGraph = emitter.ChildGraph! with
+            { Nodes = [.. emitter.ChildGraph.Nodes.Where(inner => !ParticleEmission.IsStage(inner.Kind))] } })] };
+        var connected = Connect(bare, source, emitter, "rate");
         var unoptimized = CpuParticleCompilation.Lower(connected, null,
             new VfxCompileOptions { OptimizeCpuParticleKernels = false }).Payload;
         Require(BinaryPrimitives.ReadUInt32LittleEndian(unoptimized) == LiberaFx.Models.FormatVersions.CpuParticlePackage, "Connected CPU payload uses the one CPU package version.");
@@ -50,7 +53,7 @@ internal static class ParticleDynamicRateTests
     private static void VerifyGpuPackage()
     {
         var source = Float();
-        var graph = LiberaFx.Converter.Cpu.RunsOnLowering.Lower(ParticleSamples.Create("GpuCurl100k"));
+        var graph = LiberaFx.Converter.Cpu.RunsOnLowering.Lower(BundledSamples.Open("GpuCurl100k"));
         var gpu = graph.Nodes.Single(n => n.KindDomain == "GpuParticle");
         var connected = Connect(graph, source, gpu, "spawnRate");
         var render = RenderProgramBindings.CreateSceneForPackage(connected, 0);

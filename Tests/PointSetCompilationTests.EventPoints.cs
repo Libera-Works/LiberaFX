@@ -3,7 +3,7 @@ using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Gpu;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 // #152 Event Points (docs/design/event-points.md) on the native CPU runtime: the samples spawn K particles per event at
 // the event, one frame late; two runs are identical; at most 4096 events a system a frame.
@@ -67,10 +67,10 @@ internal static partial class PointSetCompilationTests
 
         // Fireworks: rockets die after 0.9 s at about 5.7 m; every death adds 40 sparks there. Before the first spark
         // dies (1.4 s after it is born) the sparks are a multiple of 40, and they start high above the launch point.
-        var fireworks = ParticleSamples.CpuEventRockets();
+        var fireworks = TestGraphs.Open("CpuEventRockets");
         var (sparks, last) = Run(fireworks, "Sparks", 2.0);
         Require(sparks.Take(27).All(value => value == 0), $"No spark before the first rocket dies (0.9 s): {string.Join(",", sparks.Take(30))}.");
-        Require(sparks.Take(60).All(value => value % ParticleSamples.FireworksSparksPerEvent == 0) && sparks[^1] >= 2 * ParticleSamples.FireworksSparksPerEvent,
+        Require(sparks.Take(60).All(value => value % 40 == 0) && sparks[^1] >= 2 * 40,
             $"Each rocket death spawns 40 sparks: {string.Join(",", sparks)}.");
         var high = last.Count(snapshot => CpuParticleSnapshotLayout.Lane(snapshot, 0, 1) > 2.5);
         Require(high > last.Count * .8, $"Sparks start where their rocket died ({high} of {last.Count} above 2.5 m).");
@@ -80,27 +80,27 @@ internal static partial class PointSetCompilationTests
             "Two runs of the Event Points fireworks are identical.");
 
         // The sample: the rocket dies at 0.9 s about 10 m up.
-        var (born, stars) = Run(ParticleSamples.Create(ParticleSamples.PointSetFireworksName), "Outline", 1.2);
+        var (born, stars) = Run(BundledSamples.Open("CpuPointSetFireworks"), "Outline", 1.2);
         Require(born.All(value => value % 140 == 0) && born[^1] == 140, $"140 sparks for the rocket that died: {string.Join(",", born)}.");
         Require(stars.Average(snapshot => CpuParticleSnapshotLayout.Lane(snapshot, 0, 1)) is > 8 and < 13, "The sparks start where the rocket died.");
 
         // Rain splash: Compare → Emit Event in Update records each hit; the splash droplets start at the ground.
-        var (splash, droplets) = Run(ParticleSamples.CpuEventRain(), "Splash", 2.0, source: "Rain");
+        var (splash, droplets) = Run(TestGraphs.Open("CpuEventRain"), "Splash", 2.0, source: "Rain");
         Require(splash[^1] > 0 && droplets.All(snapshot => Math.Abs(CpuParticleSnapshotLayout.Lane(snapshot, 0, 1)) < 1.5),
             $"Rain hits splash at the ground ({splash[^1]} droplets).");
 
         // #347 the event keeps the particle's Velocity: the same readers, put where the velocity points instead of where the event was.
         var (_, carried) = Run(ReadVelocity(fireworks), "Sparks", sparks.FindIndex(value => value != 0) / 30.0); // the frame they are born in
-        Require(carried.Count == ParticleSamples.FireworksSparksPerEvent, $"The Sparks of one rocket: {carried.Count}.");
+        Require(carried.Count == 40, $"The Sparks of one rocket: {carried.Count}.");
         var rise = carried.Average(snapshot => CpuParticleSnapshotLayout.Lane(snapshot, 0, 1));
         Require(rise is > 3.1 and < 4.1, $"A rocket launched at 9 m/s with a gravity of 6 dies at 0.9 s with 3.6 m/s: {rise}.");
-        var (_, falling) = Run(ReadVelocity(ParticleSamples.CpuEventRain()), "Splash", 2.0, source: "Rain");
+        var (_, falling) = Run(ReadVelocity(TestGraphs.Open("CpuEventRain")), "Splash", 2.0, source: "Rain");
         Require(falling.Count > 0 && falling.Average(snapshot => CpuParticleSnapshotLayout.Lane(snapshot, 0, 1)) < -7, "An Emit Event keeps the velocity of the drop.");
         Require(PointSetTable.Extract(fireworks).Sets.All(set => set.VelocityColumn is null) && PointSetTable.Extract(ReadVelocity(fireworks)).Sets.Single() is { VelocityColumn: 0 },
             "Velocity is stored only when something reads it.");
 
         // #347 event names: a set reads one name or any; two Emit Events of a particle in one step are one point.
-        var rain = ParticleSamples.CpuEventRain();
+        var rain = TestGraphs.Open("CpuEventRain");
         GraphSnapshot Reads(GraphSnapshot graph, string name) => Map(graph, node => node.Kind.Value == PointSetTable.EventsKind ? With(node, EventNames.Parameter, name) : node);
         var twice = EmitTwice(rain, "Hit", "Again");
         var (any, _) = Run(twice, "Splash", 2.0, source: "Rain");

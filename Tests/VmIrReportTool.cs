@@ -1,5 +1,5 @@
 using LiberaFx.Converter.Cpu;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 // #270: counts what the converter IR passes do (docs/design/vm-speed.md, "Converter IR"). Compiles every particle
 // sample, every game effect template and the benchmark and comparison fixtures, and prints per group the programs, the
@@ -46,7 +46,7 @@ internal static class VmIrReportTool
     {
         foreach (var name in names)
         {
-            var graph = ParticleSamples.Create(name);
+            var graph = BundledSamples.Open(name);
             foreach (var passes in new[] { "0", "1", "all" })
             {
                 Environment.SetEnvironmentVariable("LIBERAFX_IR_PASSES", passes == "all" ? null : passes);
@@ -74,11 +74,11 @@ internal static class VmIrReportTool
             using (VfxProgram.CollectIrReports(report => { totals.Add(report); all.Add(report); })) compile();
             Console.WriteLine(totals.Row(name));
         }
-        foreach (var name in ParticleSamples.Names)
-            Group("sample:" + name, () => SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ParticleSamples.Create(name))));
-        foreach (var name in GameEffectTemplates.Names)
+        foreach (var name in BundledSamples.Names)
+            Group("sample:" + name, () => SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(BundledSamples.Open(name))));
+        foreach (var name in GameEffects.Names)
             Group("template:" + name, () => SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
-                GameEffectTemplates.Create(name, duration: GameEffectTemplates.DefaultDuration(name)))));
+                GameEffects.Create(name, duration: GameEffects.DefaultDuration(name)))));
         Group("fixtures:benchmark", () => ParticleBenchmarkFixtures.Write(Path.Combine(directory, "bench")));
         Group("fixtures:comparison", () => EngineComparisonFixtures.Write(Path.Combine(directory, "comparison")));
         Console.WriteLine(all.Row("all"));

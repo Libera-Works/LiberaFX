@@ -1,6 +1,6 @@
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 namespace LiberaFx.Tests;
 
@@ -18,7 +18,7 @@ public static partial class DrawOrderTests
 
     private static void WriteQualityLodSkipFixtures(string directory)
     {
-        foreach (var (trails, file) in new[] { (ParticleSamples.Create("CpuGlowTrails"), QualityLodSkipCpuTrailFixture),
+        foreach (var (trails, file) in new[] { (BundledSamples.Open("CpuGlowTrails"), QualityLodSkipCpuTrailFixture),
                      (LiberaFx.Tests.TwinFixtures.GpuGlowTrails(), QualityLodSkipGpuTrailFixture) })
         {
             var replaced = 0;

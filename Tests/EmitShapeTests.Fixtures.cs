@@ -90,11 +90,7 @@ internal static partial class EmitShapeTests
         scene = Without(scene);
         return scene with
         {
-            Nodes = [.. scene.Nodes.Select(node => node.Kind.Value != "CpuParticle" ? node : node with
-            {
-                Parameters = [.. node.Parameters!.Where(value => value.Id is not "rate" and not "capacity"),
-                    new("rate", "float", JsonSerializer.SerializeToElement(6000.0)), new("capacity", "int", JsonSerializer.SerializeToElement(512))]
-            })]
+            Nodes = [.. scene.Nodes.Select(node => node.Kind.Value != "CpuParticle" ? node : TestGraphs.Emitting(node, rate: 6000, capacity: 512))]
         };
     }
 

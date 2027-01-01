@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 // #106 Point Attributes: the CpuPointAttributes sample's per-point graph (one Point Noise picks orange or blue, another goes into alpha)
 // compiles to an LFPA rule on its Point Set; the editor's preview runs it as Core does; the native CPU particles are born
@@ -14,9 +14,9 @@ internal static partial class PointSetCompilationTests
 
     public static void PointAttributes()
     {
-        var graph = ParticleSamples.Create("CpuPointAttributes");
+        var graph = BundledSamples.Open("CpuPointAttributes");
         var table = PointSetTable.Extract(graph);
-        var set = table.Find(ParticleSamples.PointAttributesPointSet) ?? throw new InvalidOperationException("The sample names its Point Set.");
+        var set = table.Find("Patches") ?? throw new InvalidOperationException("The sample names its Point Set.");
         Require(set.AttributeRule is { Length: > 16 } && set.Weighting is { Attribute: 5, Lane: 3, Low: .55f, High: .55f },
             "The Point Set carries its Point Attributes rule and its Point Set Weight.");
 
@@ -125,7 +125,7 @@ internal static partial class PointSetCompilationTests
         Require(table.Columns is [{ Name: "Glow", Width: 1 }] && table.ColumnAttribute("Glow", "test") == PointAttributeColumns.FirstColumn,
             "The scope has the Glow column as runtime attribute 8.");
         Expect(() => table.ColumnAttribute("Missing", "test"), "Missing");
-        var rule = table.Find(ParticleSamples.PointAttributesPointSet)!.AttributeRule!;
+        var rule = table.Find("Patches")!.AttributeRule!;
         Require(rule[^8] == 1 && rule[^7] == 0 && rule[^6] == 1 && rule[^1] == 0,
             "The LFPA rule ends with one column (scope index 0, one lane), then an empty texture table (#102).");
 

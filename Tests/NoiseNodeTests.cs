@@ -4,7 +4,6 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
 
 
 // #166 CPU noise nodes and the Noise Force module, on the native runtime: a CPU particle whose Update sets
@@ -119,7 +118,7 @@ internal static class NoiseNodeTests
     // The CpuFountain sample with its Update graph edited.
     private static GraphSnapshot EditUpdate(Action<GraphNodeSnapshot, GraphNodeSnapshot, List<GraphNodeSnapshot>, List<GraphConnectionSnapshot>> edit)
     {
-        var graph = ParticleSamples.Create("CpuFountain");
+        var graph = BundledSamples.Open("CpuFountain");
         var system = graph.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind));
         var child = system.ChildGraph!;
         var update = child.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleUpdate");

@@ -5,7 +5,6 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Native;
 using LiberaFx.Services.Project;
-using LiberaFx.Services.Samples;
 using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.Tests;

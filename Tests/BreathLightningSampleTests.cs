@@ -1,6 +1,6 @@
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Procedural;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 namespace LiberaFx.Tests;
 
@@ -12,10 +12,10 @@ internal static class BreathLightningSampleTests
 {
     public static void Run()
     {
-        foreach (var name in new[] { ParticleSamples.LightningStrikeName, ParticleSamples.LightningStrikeToonName, ParticleSamples.LightningStrikeInkName })
+        foreach (var name in new[] { "LightningStrike", "LightningStrikeToon", "LightningStrikeInk" })
         {
-            var graph = ParticleSamples.Create(name);
-            if (name == ParticleSamples.LightningStrikeName)
+            var graph = BundledSamples.Open(name);
+            if (name == "LightningStrike")
             {
                 Bolt(graph, name);
                 Foot(graph, name);
@@ -26,7 +26,7 @@ internal static class BreathLightningSampleTests
             Require(graph.AutoDestroyWhenIdle && IdleEndHints.GoesOn(graph).Count == 0, name + " is over by itself.");
             Require(graph.Nodes.Count(node => node.Kind.Value == "CpuParticle") == (name == "LightningStrike" ? 7 : 5), name + " has its layers.");
         }
-        var breath = ParticleSamples.Create(ParticleSamples.FireBreathName);
+        var breath = BundledSamples.Open("FireBreath");
         Require(!breath.AutoDestroyWhenIdle && IdleEndHints.GoesOn(breath).Count > 0 && breath.Nodes.Count(node => node.Kind.Value == "CpuParticle") == 5, "The breath burns until Finish and has five layers.");
         // One noise for flames and smoke: it is drawn once.
         Require(breath.Nodes.Count(node => node.Name == "Flame noise") == 1 && breath.Connections.Count(edge => edge.SourceNodeId == breath.Nodes.Single(node => node.Name == "Flame noise").Id) == 2,

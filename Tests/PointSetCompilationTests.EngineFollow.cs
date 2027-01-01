@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 // #164 engine content: particles that ride an Engine Spline (Follow Curve), not only start on it. CurveFixtures.Orbit with
 // its Procedural Spline replaced by the Engine Spline slot "Rail": 8 particles born evenly along the spline (curve
@@ -25,7 +25,7 @@ internal static partial class PointSetCompilationTests
         graph = graph with
         {
             Nodes = graph.Nodes.Select(node => node.Kind.Value != "CpuParticle" ? node
-                : With(node, ("burst", "int", FollowParticles), ("capacity", "int", 64)) with { ChildGraph = WithoutRibbons(node.ChildGraph!) }).ToArray()
+                : TestGraphs.Emitting(node, burst: FollowParticles, capacity: 64) with { ChildGraph = WithoutRibbons(node.ChildGraph!) }).ToArray()
         };
         return Update(graph, stage => stage with
         {

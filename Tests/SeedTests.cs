@@ -9,7 +9,6 @@ using LiberaFx.Services.Assets;
 using LiberaFx.Services.Mcp;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Project;
-using LiberaFx.Services.Samples;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Panels;
 using LiberaFx.Views.Panels;
@@ -34,7 +33,7 @@ internal static class SeedTests
     {
         Require(SeedSetting.Saved(null) is null && SeedSetting.Saved(new(SeedSource.Fixed)) is null, "Use Seed with 0 is the first state: nothing is saved.");
         Require(SeedSetting.Saved(new(SeedSource.Shared, 7)) == new SeedSetting(SeedSource.Shared), "A source without a number keeps none.");
-        var graph = ParticleSamples.Create("CpuFountain");
+        var graph = BundledSamples.Open("CpuFountain");
         Require(graph.Seed is null, "A sample has the first state.");
         foreach (var seed in new SeedSetting[] { new(SeedSource.Fixed, 9), new(SeedSource.Shared), new(SeedSource.TrulyRandom) })
         {
@@ -158,7 +157,7 @@ internal static class SeedTests
     /// <summary>The fountain in an Effect node; the node has no number of its own.</summary>
     private static GraphSnapshot Parent(SeedSetting? seed)
     {
-        var graph = EffectNodePlayTests.Parent(new EffectNodeAssets.LoadedEffect(Path.GetFullPath("fountain.lfxproj"), ParticleSamples.Create("CpuFountain") with { WarmupTime = 0 }, "1", []));
+        var graph = EffectNodePlayTests.Parent(new EffectNodeAssets.LoadedEffect(Path.GetFullPath("fountain.lfxproj"), BundledSamples.Open("CpuFountain") with { WarmupTime = 0 }, "1", []));
         return Child(graph, null) with { Seed = seed };
     }
 

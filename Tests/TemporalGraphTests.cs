@@ -3,7 +3,7 @@ using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Project;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.Tests;
@@ -27,7 +27,7 @@ internal static class TemporalGraphTests
         }
         foreach (var sample in new[] { "CpuFountain", "GpuCurl100k" })
         {
-            var graph = ParticleEmission.Complete(ParticleSamples.Create(sample));
+            var graph = ParticleEmission.Complete(BundledSamples.Open(sample));
             var system = graph.Nodes.Single(n => ParticleEmission.IsContainer(n.Kind));
             var stage = ParticleEmission.Stage(system.ChildGraph)!;
             var context = Node("EmitterContext");

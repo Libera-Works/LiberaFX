@@ -3,7 +3,7 @@ using System.Text;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 /// <summary>#476 CpuScanDome: when it ends, with and without its two Input Properties, and that lines and joints move alike.</summary>
 internal static class ScanDomeTests
@@ -17,20 +17,20 @@ internal static class ScanDomeTests
 
     public static void Run()
     {
-        var graph = ParticleSamples.Create(ParticleSamples.ScanDomeName);
+        var graph = BundledSamples.Open("CpuScanDome");
         SameMovement(graph);
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
         try
         {
             var play = new Play(library, graph);
             Require(Near(play.JointsGone(20), 7), "The dome is gone after 7 seconds.");
-            Require(Near(play.JointsGone(20, at: 1, ParticleSamples.ScanDomeSeconds, 10), 10), "Seconds, set while it plays, is the whole time.");
-            Require(Near(play.JointsGone(20, at: 1, ParticleSamples.ScanDomeSeconds, 1), 3), "A time that is over already begins the end at once.");
+            Require(Near(play.JointsGone(20, at: 1, "Seconds", 10), 10), "Seconds, set while it plays, is the whole time.");
+            Require(Near(play.JointsGone(20, at: 1, "Seconds", 1), 3), "A time that is over already begins the end at once.");
             Require(Near(play.JointsGone(20, at: 3, finish: true), 5), "Finish lets it go dark in 2 seconds.");
-            Require(double.IsInfinity(play.JointsGone(60, at: 0, ParticleSamples.ScanDomeStay, 1)), "Stay Until Finished: it goes on.");
+            Require(double.IsInfinity(play.JointsGone(60, at: 0, "Stay Until Finished", 1)), "Stay Until Finished: it goes on.");
             // An hour: every joint is still there, though none lives longer than 2 seconds. Then the two ways to end it.
             Require(Near(play.JointsGone(3700, at: 3600, finish: true, stay: true, step: .25), 3602, .3), "After an hour Finish ends it in 2 seconds.");
-            Require(Near(play.JointsGone(200, at: 100, ParticleSamples.ScanDomeStay, 0, stay: true), 102), "Stay Until Finished, turned off: it goes dark in 2 seconds.");
+            Require(Near(play.JointsGone(200, at: 100, "Stay Until Finished", 0, stay: true), 102), "Stay Until Finished, turned off: it goes dark in 2 seconds.");
         }
         finally { NativeLibrary.Free(library); }
         Console.WriteLine("Scan dome: 7 seconds, Seconds, Stay Until Finished for an hour, Finish, and one movement for lines and joints.");
@@ -72,7 +72,7 @@ internal static class ScanDomeTests
                 var advance = Export<HostAdvance>("libera_spawnable_host_advance");
                 var count = Export<HostCount>("libera_spawnable_host_scoped_cpu_particle_count");
                 Check(advance(host, 0, 0)); // as the engines: Play runs the start step before the game can set anything
-                if (stay) Set(ParticleSamples.ScanDomeStay, 1);
+                if (stay) Set("Stay Until Finished", 1);
                 var acted = at < 0;
                 for (var frame = 1; frame * step <= until + 1e-9; ++frame)
                 {

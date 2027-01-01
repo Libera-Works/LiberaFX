@@ -5,7 +5,7 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
 using LiberaFx.Converter.Cpu;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.Models.Commands;
 
@@ -93,7 +93,7 @@ public static class DecalRendererTests
         inside.InitializeFromSnapshot(cpu);
         Require(inside.EnterGraph(inside.Nodes.Single(item => item.Id == direct.Id)) &&
             inside.Nodes.Single(item => DrawOrder.IsRenderer(item.Definition.Kind)).HasCardNote, "The Direct Decal card shows the note.");
-        foreach (var (name, effect) in new[] { (DecalFixtures.ScorchName, DecalFixtures.Scorch()), (ParticleSamples.GpuDecalLights, ParticleSamples.Create(ParticleSamples.GpuDecalLights)) })
+        foreach (var (name, effect) in new[] { (DecalFixtures.ScorchName, DecalFixtures.Scorch()), ("GpuDecalLights", BundledSamples.Open("GpuDecalLights")) })
         {
             var plain = new GraphWorkspaceViewModel(new UndoRedoManager());
             plain.InitializeFromSnapshot(effect);
@@ -109,7 +109,7 @@ public static class DecalRendererTests
         Require(definition.Card(RendererCardContext.GpuParticle)?.Name == "GPU Decal Renderer" &&
             definition.Card(RendererCardContext.GpuParticle)!.Targets.SequenceEqual(["framebuffer"]),
             "The GPU Decal Renderer declares its gpuParticle card, framebuffer only.");
-        var graph = LiberaFx.Converter.Cpu.RunsOnLowering.Lower(ParticleSamples.Create(ParticleSamples.GpuDecalLights));
+        var graph = LiberaFx.Converter.Cpu.RunsOnLowering.Lower(BundledSamples.Open("GpuDecalLights"));
         GraphValidator.ValidateDocument(graph);
         var original = graph.Nodes.Single(node => node.Kind.Value == "GpuParticle");
         var gpu = original with { ChildGraph = GpuRenderGraph.Synchronize(original.ChildGraph, GpuParticleEditorService.ReadState(original)!, original.Id) };

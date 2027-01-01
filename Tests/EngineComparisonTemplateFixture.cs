@@ -32,16 +32,8 @@ internal static class EngineComparisonTemplateFixture
             "CpuParticleUpdate" => node with { ChildGraph = Update(node.ChildGraph!) },
             _ => node,
         }).ToArray() };
-        return sample with { Nodes = sample.Nodes.Select(node => node.Id != container.Id ? node : node with
-        {
-            ChildGraph = particle,
-            Parameters =
-            [
-                .. node.Parameters!.Where(item => item.Id is not "rate" and not "capacity"),
-                new("rate", "float", JsonSerializer.SerializeToElement(Rate)),
-                new("capacity", "int", JsonSerializer.SerializeToElement(Capacity)),
-            ],
-        }).ToArray() };
+        return sample with { Nodes = sample.Nodes.Select(node => node.Id != container.Id ? node
+            : TestGraphs.Emitting(node with { ChildGraph = particle }, rate: Rate, capacity: Capacity)).ToArray() };
     }
 
     // Initialize Particle (random lifetime, sprite size and rotation), Shape Location (sphere volume) and Add

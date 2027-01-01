@@ -5,7 +5,6 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Procedural;
 using LiberaFx.Services.Project;
-using LiberaFx.Services.Samples;
 using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.Tests;
@@ -27,9 +26,9 @@ internal static partial class SnowCrystalTests
         Crystals();
         NothingIsCut();
         Looks();
-        foreach (var name in new[] { ParticleSamples.WeatherSnowName, ParticleSamples.SnowCrystalsName })
+        foreach (var name in new[] { "WeatherSnow", "SnowCrystals" })
         {
-            var effect = ProceduralLowering.Lower(ParticleSamples.Create(name));
+            var effect = ProceduralLowering.Lower(BundledSamples.Open(name));
             var wires = effect.Connections.ToLookup(edge => edge.TargetNodeId);
             foreach (var node in effect.Nodes.Where(node => node.Kind.Value == "ProceduralMaterial"))
             {
@@ -169,7 +168,7 @@ internal static partial class SnowCrystalTests
         Require(graph.IsCardGraph && !graph.IsCardStackOpen && PictureGroups.Has(graph.CreateSnapshot().Nodes.Single(node => node.Id == texture.Id).ChildGraph), "and stays so: the stack would lose the group.");
 
         // A colour, a choice and a number go into the same pins: no red frames in the samples, and the export takes them too.
-        var sample = ParticleSamples.Create(ParticleSamples.SnowCrystalsName);
+        var sample = BundledSamples.Open("SnowCrystals");
         Require(GraphTypeDiagnostics.Analyze(sample) is { Count: 0 }, "every wire of the sample fits.");
         // Nobody goes into a locked group of the library, so here the groups are copies of one's own.
         static GraphSnapshot Own(GraphSnapshot level) => level with { Nodes = [.. level.Nodes.Select(node => node.Kind == GraphNodeKind.GraphGroup ? node with { GroupAsset = null }

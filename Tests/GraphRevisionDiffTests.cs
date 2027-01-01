@@ -63,7 +63,7 @@ internal static class GraphRevisionDiffTests
         Expect("the time of a signal key", Saved(), signal.Id);
 
         workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
-        workspace.InitializeFromSnapshot(LiberaFx.Services.Samples.ParticleSamples.Create("CpuFountain"));
+        workspace.InitializeFromSnapshot(BundledSamples.Open("CpuFountain"));
         workspace.EnterLayer(GraphLayer.Effect);
         before = Saved();
         var particle = workspace.Nodes.First(node => GraphLayers.IsParticle(node.Definition.Kind));

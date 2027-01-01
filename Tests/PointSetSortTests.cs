@@ -7,7 +7,7 @@ using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.Views.Graph;
 
@@ -21,13 +21,13 @@ internal static class PointSetSortTests
 {
     public static void Run()
     {
-        var graph = ParticleSamples.Create(ParticleSamples.PointSetRingsName);
+        var graph = BundledSamples.Open("DirectPointSetRings");
         GraphValidator.ValidateDocument(graph);
         Require(!graph.Nodes.Any(node => node.Kind.Value is "CpuParticle" or "GpuParticle"), "DirectPointSetRings has no particle system.");
 
         // Sort Points: the angle around Y, a strip a ring by UV0.y.
         var table = PointSetTable.Extract(graph);
-        var disk = table.Find(ParticleSamples.PointSetRingsSet) ?? throw new InvalidOperationException("No Disk Point Set.");
+        var disk = table.Find("Disk") ?? throw new InvalidOperationException("No Disk Point Set.");
         Require(disk.Sort is { Key: 2, Axis: 1, Strips: 2, StripAttribute: 3, StripLane: 1, StripStep: .5f, Descending: false },
             "Disk is sorted by the angle around Y, a strip a UV0.y step: " + disk.Sort);
 
@@ -38,7 +38,7 @@ internal static class PointSetSortTests
             var ribbons = render.RootElement.GetProperty("cpuParticles").EnumerateArray()
                 .Where(draw => draw.TryGetProperty("ribbon", out _)).Select(draw => draw.GetProperty("ribbon")).ToArray();
             Require(ribbons.Length == 4 && ribbons.All(ribbon => ribbon.GetProperty("sourceKind").GetString() == "pointSet" &&
-                    ribbon.GetProperty("pointSet").GetInt32() == table.IndexOf(ParticleSamples.PointSetRingsSet) &&
+                    ribbon.GetProperty("pointSet").GetInt32() == table.IndexOf("Disk") &&
                     ribbon.GetProperty("topology").GetProperty("rule").GetString() == "pointOrder" &&
                     ribbon.GetProperty("topology").GetProperty("closed").GetInt32() == 1),
                 "Four Direct Ribbons draw the closed Point Order of Disk.");
@@ -49,12 +49,12 @@ internal static class PointSetSortTests
         Expect(() => SpawnableGroupPackage.Compile(WithTopologyRule(LiberaFx.Tests.RouteFixtures.TopologyRibbons(), "Chain rule", TopologyLayer.PointOrderKind.Value)),
             "Point Order joins the points of a Point Set");
         Expect(() => PointSetTable.Extract(WithSecondSort(graph)), "one Sort Points card");
-        Expect(() => PointSetTable.Extract(WithSortBefore(ParticleSamples.Create("CpuCurveSweep"))), "already in order along it");
+        Expect(() => PointSetTable.Extract(WithSortBefore(BundledSamples.Open("CpuCurveSweep"))), "already in order along it");
         Expect(() => PointSetTable.Extract(WithSort(graph, ("strips", "string", "parts"), ("parts", "int", 0))), "Parts is a whole number");
         Expect(() => PointSetTable.Extract(WithSort(graph, ("strips", "string", "attribute"), ("stripStep", "float", 0d))), "Strip step above 0");
         Expect(() => PointSetTable.Extract(WithSort(graph, ("sortBy", "string", "attribute"), ("attribute", "string", "UV0"), ("lane", "string", "z"))),
             "choose an attribute and one of its channels");
-        var gpu = WithSortBefore(ParticleSamples.GpuPointSetSources(), ParticleSamples.GpuPointSetPoints);
+        var gpu = WithSortBefore(TestGraphs.GpuPointSetSources(), TestGraphs.GpuPointSetPoints);
         Expect(() => SpawnableGroupPackage.Compile(gpu), "Sort Points runs on the CPU");
 
         // A Sort Points card shows its order and strips.
@@ -71,12 +71,12 @@ internal static class PointSetSortTests
         ShowOverview(rings, (Named, overview) =>
         {
             Require(Named("AttributeToWorldArrow").Classes.Contains("used") && overview.Flow!.AttributeToWorld &&
-                overview.Flow.PointSets.Any(set => set.Name == ParticleSamples.PointSetRingsSet),
+                overview.Flow.PointSets.Any(set => set.Name == "Disk"),
                 "The overview shows the Attribute → World arrow and the Disk Point Set.");
             Require(!overview.GetVisualDescendants().OfType<TextBlock>().Any(item => item.Name == "TopologyOwnerList"),
                 "The root no longer lists particles with a Topology Graph.");
         });
-        var curve = ParticleSamples.Create(ParticleSamples.RibbonFacingName);
+        var curve = BundledSamples.Open("CpuRibbonFaceCamera");
         ShowOverview(curve, (Named, overview) =>
             Require(Named("AttributeToWorldArrow") is { IsVisible: true } arrow && !arrow.Classes.Contains("used") && arrow.Opacity < 1,
                 "The Attribute → World arrow stays faint when nothing in World reads a Point Set (#245)."));

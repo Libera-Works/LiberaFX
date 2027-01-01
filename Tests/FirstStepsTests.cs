@@ -4,7 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Main;
@@ -107,6 +107,10 @@ internal static class FirstStepsTests
     {
         foreach (var name in EffectTemplates.Names)
         {
+            // Random numbers come from the ids: two effects of one template have none in common. Both can be built.
+            var (one, other) = (EffectTemplates.Create(name), EffectTemplates.Create(name));
+            Require(!All(one).Select(node => node.Id).Intersect(All(other).Select(node => node.Id)).Any(), name + " gives two documents the same ids.");
+            LiberaFx.Converter.Cpu.SpawnableGroupPackage.Compile(other);
             main.NewFromTemplateCommand.Execute(name);
             Settle(window);
             var document = main.ActiveDocument!;
@@ -126,8 +130,9 @@ internal static class FirstStepsTests
         double[] Read(GraphNodeSnapshot node, params string[] ids) => [.. ids.Select(id => node.Parameters!.Single(value => value.Id == id).Value.GetDouble())];
         var first = nodes.Single(node => node.Name == "Initial tint").Parameters!.Single(value => value.Id == "value").Value.EnumerateArray().Take(3).Select(item => item.GetDouble());
         Require(first.SequenceEqual(Read(later, "r", "g", "b")), name + " is born in another colour than it has later.");
-        static IEnumerable<GraphNodeSnapshot> All(GraphSnapshot graph) => graph.Nodes.SelectMany(node => node.ChildGraph is { } child ? All(child).Prepend(node) : [node]);
     }
+
+    private static IEnumerable<GraphNodeSnapshot> All(GraphSnapshot graph) => graph.Nodes.SelectMany(node => node.ChildGraph is { } child ? All(child).Prepend(node) : [node]);
 
     private static GraphEditorView View(Window window) => window.GetVisualDescendants().OfType<GraphEditorView>().Single(view => view.IsEffectivelyVisible);
 

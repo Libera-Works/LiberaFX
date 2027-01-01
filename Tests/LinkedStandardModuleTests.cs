@@ -7,7 +7,6 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Project;
-using LiberaFx.Services.Samples;
 using LiberaFx.Services.Settings;
 
 // #331: linked standard modules resolve without any library folder, wherever the editor is not there to resolve them:
@@ -16,8 +15,8 @@ using LiberaFx.Services.Settings;
 internal static class LinkedStandardModuleTests
 {
     // What a project of these samples registers: two of them read a shared name.
-    private static readonly ProjectSettings Project = new(SharedPointNames: ParticleSamples.AllSharedNames);
-    private static readonly string[] ReadSharedNames = [ParticleSamples.SharedChandelierName, ParticleSamples.SharedChainsName];
+    private static readonly ProjectSettings Project = new(SharedPointNames: BundledSamples.AllSharedNames);
+    private static readonly string[] ReadSharedNames = ["CpuSharedChandelier", "DirectSharedChains"];
 
     private static readonly string Samples = Path.Combine(AppContext.BaseDirectory, "Assets", "Samples");
     private static readonly JsonSerializerOptions Json = new() { Converters = { new JsonStringEnumConverter() } };
@@ -207,7 +206,7 @@ internal static class LinkedStandardModuleTests
             // Tools/Compare-ConverterPackages.py converts them in this project.
             var kept = ProjectSettingsFile.Load(Path.Combine(GodotPackagePreviewTests.FindRepositoryRoot(), "Tests", "Fixtures", "Samples", "project.lfxsettings"));
             Require(SharedPointNames.Serialize(kept.EffectiveSharedPointNames) == SharedPointNames.Serialize(Project.EffectiveSharedPointNames),
-                "Tests/Fixtures/Samples/project.lfxsettings does not have the shared names that the bundled samples read (ParticleSamples.AllSharedNames).");
+                "Tests/Fixtures/Samples/project.lfxsettings does not have the shared names that the bundled samples read (BundledSamples.AllSharedNames).");
             var (file, output) = (Path.Combine(root, "project.lfxsettings"), Path.Combine(root, "all"));
             ProjectSettingsFile.Save(file, Project);
             var (code, errors) = RunConverter("batch", Samples, output, "--project", file);

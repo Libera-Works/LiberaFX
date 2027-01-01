@@ -3,7 +3,7 @@ using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.Models.Commands;
 using LiberaFx.Converter.Cpu;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.Sprite;
 using LiberaFx.ViewModels.Graph;
 
@@ -13,7 +13,7 @@ public static partial class CpuParticleCompilationTests
 {
     internal static GraphSnapshot CreateLifetimeFadeGraph()
     {
-        var graph = ParticleSamples.Create("CpuFountain");
+        var graph = BundledSamples.Open("CpuFountain");
         var system = graph.Nodes.Single(Cpu);
         var child = system.ChildGraph!;
         var update = child.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleUpdate");
@@ -443,7 +443,7 @@ public static partial class CpuParticleCompilationTests
 
     private static void VerifyIntegrateMotion()
     {
-        var graph = ParticleSamples.Create("CpuFountain");
+        var graph = BundledSamples.Open("CpuFountain");
         GraphValidator.ValidateDocument(graph);
         var package = SpawnableGroupPackage.Compile(graph);
         Require(package.CpuPrograms.Length > 0, "CpuFountain using CpuParticleIntegrateMotion must compile cleanly.");
@@ -918,7 +918,7 @@ public static partial class CpuParticleCompilationTests
         var trProgram = VfxProgram.Compile(trGraph);
         Require(trProgram.TypedInstructions.Count > 0, "ExtractTRMatrix must compile cleanly.");
 
-        var graph = ParticleSamples.Create("CpuFountain");
+        var graph = BundledSamples.Open("CpuFountain");
         var system = graph.Nodes.Single(Cpu);
         var child = system.ChildGraph!;
         var update = child.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleUpdate");

@@ -38,7 +38,7 @@ auto effect(const std::string& name) -> Effect
     auto& s = result.settings;
     s.vorticity = 1.5f; // Fluid3DPresets.Create(Smoke): the bundled sample Fluid3DSmoke
     if (name == "smoke") return result;
-    // The two lit samples (Editor/Services/Samples/ParticleSamples.LitFluid.cs): the same values.
+    // The two lit samples (Editor/Assets/Samples/Unlisted/Fluid3DThickSmoke.lfxproj and Fluid3DExplosion.lfxproj): the same values.
     s.height = 96;
     s.domainHeight = 1.5f;
     s.forceCount = 1; // curl noise breaks the round column up

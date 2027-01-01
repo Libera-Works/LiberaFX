@@ -1,3 +1,4 @@
+using LiberaFx.Services.Assets;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using LiberaFx.Models.Graph;
@@ -153,7 +154,7 @@ internal static class StatisticsTests
         Require(children.GpuInstructions is [{ Name: "Child sparks", Spawn: > 0, Update: > 0, RenderGraphs: [> 0] } counted] &&
             children.Lines().Contains($"GPU Child sparks: Spawn {counted.Spawn}, Update {counted.Update}, Render Graph {counted.RenderGraphs[0]} instructions per particle") &&
             childrenJson.Contains("\"gpuInstructions\":[{"), "the GPU instructions of the children: " + string.Join(" | ", children.Lines()));
-        var splash = EffectStatisticsMeasurement.Measure(LiberaFx.Services.Samples.ParticleSamples.Create("ReferenceSplash"), library, 0.1);
+        var splash = EffectStatisticsMeasurement.Measure(BundledSamples.Open("ReferenceSplash"), library, 0.1);
         Require(splash.GpuInstructions is { Count: > 0 } drawn && drawn.All(row => row is { Spawn: null, Update: null, RenderGraphs: [> 0] }) &&
             splash.Lines().Count(line => line.Contains(": Render Graph ") && line.EndsWith(" instructions per particle", StringComparison.Ordinal)) == drawn.Count,
             "CPU particles have the instructions of their Render Graph: " + string.Join(" | ", splash.Lines()));

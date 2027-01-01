@@ -8,7 +8,7 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Mcp;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.Views.Graph;
 
@@ -49,7 +49,7 @@ internal static class LocalTopologyTests
         var world = RouteFixtures.PointSetTopology();
         var local = ToLocal(world);
         Require(GraphLayers.Find(local, GraphLayer.Topology) is null && TopologyLayer.HasLocalTopology(local), "The topology now lives in Local Topology.");
-        Require(TopologyLayer.Names(local).Contains(ParticleSamples.PointSetTopologyName), "Its ◆ name is offered.");
+        Require(TopologyLayer.Names(local).Contains("Web"), "Its ◆ name is offered.");
         var table = PointSetTable.Extract(TopologyLayer.HoistLocalTopologies(local));
         Require(table.Sets.Count == 2 && table.Sets[1].TopologyRoute is { Rule: "spatial", PointSet: 0 },
             "Topology Points resolve a root Local Topology sourced from a Point Set.");
@@ -57,7 +57,7 @@ internal static class LocalTopologyTests
         var b = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(local));
         Require(a.Length == b.Length, $"A root Local Topology compiles like World Topology ({a.Length} / {b.Length} bytes).");
         // The rings without particles, which the docs describe for both.
-        var rings = ParticleSamples.Create("DirectPointSetRings");
+        var rings = BundledSamples.Open("DirectPointSetRings");
         var worldRings = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(rings));
         var localRings = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ToLocal(rings)));
         Require(worldRings.Length == localRings.Length, $"Direct Ribbons on a Point Set compile alike from Local and World Topology ({worldRings.Length} / {localRings.Length} bytes).");
@@ -95,7 +95,7 @@ internal static class LocalTopologyTests
         var child = plain with { Nodes = [.. plain.Nodes, Container(topology), Spawnable("A", Group("A", ribbon with { Id = Guid.NewGuid() }))] };
         TopologyLayer.ValidateLocalReads(child);
         Require(LocalFieldScopes.Build(child, "Root").Children.Single() is var scope &&
-                TopologyLayer.VisibleNames(child, scope).Contains(ParticleSamples.PointSetTopologyName),
+                TopologyLayer.VisibleNames(child, scope).Contains("Web"),
             "A Spawnable Group sees the root's Local Topology.");
         var pointsFromGroup = ToLocal(sample) is var rooted ? rooted with
         {
@@ -210,16 +210,16 @@ internal static class LocalTopologyTests
         var topology = RootFlow.Build(RouteFixtures.PointSetTopology());
         Require(topology.AttributeToWorld && !topology.AttributeToLocal && topology.World.Topologies == 1 && topology.Local.Topologies == 0 &&
                 topology.EffectReadsWorld && topology.PointSets.Select(set => (set.Name, set.Origin)).SequenceEqual(
-                    [(ParticleSamples.PointSetTopologyShell, PointSetOrigin.Effect), (RouteFixtures.WebLines, PointSetOrigin.Particles)]),
+                    [("Shell", PointSetOrigin.Effect), (RouteFixtures.WebLines, PointSetOrigin.Particles)]),
             "World route: Attribute → World, a World topology drawn by the effect, badges Effect and Particles.");
         var local = RootFlow.Build(ToLocal(RouteFixtures.PointSetFieldTopology()));
         Require(local.AttributeToLocal && !local.AttributeToWorld && local.Local is { Fields: 1, Topologies: 1, FieldToTopology: true, TopologyToField: false } &&
                 local.World is { Fields: 0, Topologies: 0 } && local.EffectReadsLocal && !local.EffectReadsWorld,
             "Local route: Attribute → Local, Field → Topology in the Local triangle, read by the effect.");
         // #193: the points decide a Constraint's side; its arrows need the ◆ topology on the same side.
-        var band = ParticleSamples.Create(ParticleSamples.RubberBandName);
+        var band = BundledSamples.Open("DirectRubberBand");
         var across = RootFlow.Build(band);
-        Require(across.Constraints is [{ PointSet: ParticleSamples.RubberBandSet, World: false }] && across.World.Constraints == 0 &&
+        Require(across.Constraints is [{ PointSet: "Band", World: false }] && across.World.Constraints == 0 &&
                 across.Local is { Constraints: 1, TopologyToConstraint: false, ConstraintToTopology: false },
             "A Constraint on this effect's points is Local; its World topology gives the Local triangle no arrow.");
         Require(RootFlow.Build(ToLocal(band)).Local is { Constraints: 1, TopologyToConstraint: true, ConstraintToTopology: true, FieldToConstraint: false },
@@ -359,7 +359,7 @@ internal static class LocalTopologyTests
             button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();
         }
-        var one = ToLocal(ParticleSamples.Create(ParticleSamples.RubberBandName));
+        var one = ToLocal(BundledSamples.Open("DirectRubberBand"));
         var edit = Open(one, out var single, out var window);
         try
         {

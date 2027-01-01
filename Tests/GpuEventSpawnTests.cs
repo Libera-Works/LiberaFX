@@ -4,7 +4,7 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.Converter.Gpu;
 
 namespace LiberaFx.Tests;
@@ -16,9 +16,9 @@ internal static class GpuEventSpawnTests
 {
     public static void Run()
     {
-        var graph = ParticleSamples.GpuEventRockets();
+        var graph = TestGraphs.GpuEventRockets();
         var table = PointSetTable.Extract(graph);
-        var deaths = table.IndexOf(ParticleSamples.GpuFireworksDeaths);
+        var deaths = table.IndexOf(TestGraphs.GpuFireworksDeaths);
         Require(deaths >= 0 && table.Sets[deaths].Events == 1, "Rocket deaths are GPU Event Points (deaths).");
 
         var package = SpawnableGroupPackage.Compile(graph);
@@ -26,7 +26,7 @@ internal static class GpuEventSpawnTests
         var programs = Programs(json).ToArray();
         var sparks = programs.Single(program => program.TryGetProperty("eventSpawn", out _));
         var spawn = sparks.GetProperty("eventSpawn");
-        Require(spawn.GetProperty("set").GetInt32() == deaths && spawn.GetProperty("perEvent").GetInt32() == ParticleSamples.GpuFireworksPerEvent,
+        Require(spawn.GetProperty("set").GetInt32() == deaths && spawn.GetProperty("perEvent").GetInt32() == TestGraphs.GpuFireworksPerEvent,
             "Sparks spawn 24 children per rocket death on the GPU: " + spawn);
         Require(programs.Count(program => program.TryGetProperty("pointSetPublishes", out _)) == 1, "Rockets publish their deaths.");
 
@@ -55,7 +55,7 @@ internal static class GpuEventSpawnTests
             BitConverter.GetBytes(info.Length).CopyTo(info, 0);
             Check(Export<ProgramInfo>("libera_gpu_payload_program")(payload, (uint)index, info));
             Require(BitConverter.ToUInt32(info, 0) == 368 && (BitConverter.ToUInt32(info, 4) & (1u << 8)) != 0 &&
-                BitConverter.ToUInt32(info, 360) == deaths && BitConverter.ToUInt32(info, 364) == ParticleSamples.GpuFireworksPerEvent,
+                BitConverter.ToUInt32(info, 360) == deaths && BitConverter.ToUInt32(info, 364) == TestGraphs.GpuFireworksPerEvent,
                 "LiberaGpuProgramInfo carries LIBERA_GPU_PROGRAM_HAS_EVENT_SPAWN, the set and K.");
         }
         finally { Export<Destroy>("libera_gpu_payload_destroy")(payload); }
@@ -68,7 +68,7 @@ internal static class GpuEventSpawnTests
         Expect(() => SpawnableGroupPackage.Compile(WithPerEvent(graph, 2.5)), "K a whole number from 1 to 1024");
         Expect(() => SpawnableGroupPackage.Compile(WithPerEvent(graph, 2000)), "K a whole number from 1 to 1024");
         Require(GpuEventSpawnLowering.Read(GpuEventSpawnLowering.Bind(WithPerEvent(graph, 3), table).Nodes
-            .Single(node => node.Name == ParticleSamples.GpuFireworksSparks))?.PerEvent == 3, "K comes from the Multiply.");
+            .Single(node => node.Name == TestGraphs.GpuFireworksSparks))?.PerEvent == 3, "K comes from the Multiply.");
 
         RunTwin();
         Console.WriteLine("GPU event spawn: lowering, rejected shapes, Core load and PrepareSpawn twin passed.");
@@ -100,7 +100,7 @@ internal static class GpuEventSpawnTests
     // The Sparks' Emission with K replaced by value.
     private static GraphSnapshot WithPerEvent(GraphSnapshot graph, double value) => graph with
     {
-        Nodes = graph.Nodes.Select(node => node.Name != ParticleSamples.GpuFireworksSparks ? node : node with
+        Nodes = graph.Nodes.Select(node => node.Name != TestGraphs.GpuFireworksSparks ? node : node with
         {
             ChildGraph = node.ChildGraph! with
             {

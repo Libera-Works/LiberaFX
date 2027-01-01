@@ -2,7 +2,7 @@ using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Gpu;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.Views.Gpu;
 
 namespace LiberaFx.Tests;
@@ -196,7 +196,7 @@ public static partial class DrawOrderTests
     {
         foreach (var (file, sample) in QualityStopFluidFixtures)
         {
-            var graph = ParticleSamples.Create(sample);
+            var graph = BundledSamples.Open(sample);
             var fluid = DrawLevelsTree.Walk(DrawLevelsTree.Build(graph)).Single(place => place.Row.Kind == DrawLevelsRowKind.Fluid).Row.Node;
             var package = SpawnableGroupPackage.Compile(DrawLevelsEdits.SetTierOn(graph, fluid.Id, 0, false));
             using var render = JsonDocument.Parse(package.RootRenderConfiguration);

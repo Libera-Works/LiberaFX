@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 namespace LiberaFx.Tests;
 
@@ -27,10 +27,10 @@ internal static class SharedChainsFixtures
         File.WriteAllLines(Path.Combine(directory, "shared-chains.txt"), new[]
         {
             "system " + SharedChandelierFixtures.System(graph).ToString("D"),
-            "name " + ParticleSamples.SharedChainsPoints,
+            "name " + "SM_Chandelier/Chain",
             "points " + Points,
             "spacing " + F(Spacing),
-            "size " + F(ParticleSamples.SharedChandelierSize),
+            "size " + F(.06),
             "tolerance " + F(.002),
             "move A 0 0.5 0",
             "remove B"
@@ -43,11 +43,11 @@ internal static class SharedChainsFixtures
     internal static GraphSnapshot Graph()
     {
         var saved = SharedPointNames.Current;
-        SharedPointNames.Current = ParticleSamples.AllSharedNames;
+        SharedPointNames.Current = BundledSamples.AllSharedNames;
         try
         {
-            var chains = ParticleSamples.Create(ParticleSamples.SharedChainsName);
-            var flames = ParticleSamples.Create(ParticleSamples.SharedChandelierName);
+            var chains = BundledSamples.Open("DirectSharedChains");
+            var flames = BundledSamples.Open("CpuSharedChandelier");
             var nodes = flames.Nodes.Where(node => node.Kind != GraphNodeKind.Comment && node.Kind.Value != GraphLayers.AttributeLayerKind)
                 .Select(Probe).ToArray();
             var ids = nodes.Select(node => node.Id).ToHashSet();
@@ -66,7 +66,7 @@ internal static class SharedChainsFixtures
     {
         Parameters = node.Parameters?.Select(item => (node.Name, item.Id) switch
         {
-            (_, "pointSet") => item with { Value = JsonSerializer.SerializeToElement(ParticleSamples.SharedChainsSet) },
+            (_, "pointSet") => item with { Value = JsonSerializer.SerializeToElement("Links") },
             ("Rise", "value") => item with { Value = JsonSerializer.SerializeToElement(new double[] { 0, 0, 0 }) },
             ("Life", "value") => item with { Value = JsonSerializer.SerializeToElement(.2) },
             _ => item

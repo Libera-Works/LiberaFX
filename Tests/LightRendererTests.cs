@@ -3,7 +3,7 @@ using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.Tests;
@@ -44,7 +44,7 @@ public static class LightRendererTests
             Rejected(() => Lights(LightsFixture.Graph(LightRenderer.Engine, out _, bad)), "from 1 to 4096");
 
         // The sample lights its surroundings with the heads of its trails.
-        Require(Lights(ParticleSamples.Create(ParticleSamples.CpuTrailLights)).Count == 1, "CpuTrailLights has one Light Renderer.");
+        Require(Lights(BundledSamples.Open("CpuTrailLights")).Count == 1, "CpuTrailLights has one Light Renderer.");
         ReadsCamera();
         Gpu();
         Console.WriteLine("PASS Light Renderer: cards, package, limits, camera, sample, GPU card");

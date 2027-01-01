@@ -1,3 +1,4 @@
+using LiberaFx.Services.Assets;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Converter.Gpu;
@@ -78,9 +79,9 @@ internal static class CpuSpriteGpuCurveTests
         IEnumerable<GraphNodeSnapshot> Sprites(GraphSnapshot graph) => graph.Nodes.SelectMany(node =>
             (Definition("CpuParticleSpriteDraw").Kind == node.Kind ? [node] : Array.Empty<GraphNodeSnapshot>())
                 .Concat(node.ChildGraph is { } child ? Sprites(child) : []));
-        foreach (var name in LiberaFx.Services.Samples.ParticleSamples.Names)
+        foreach (var name in BundledSamples.Names)
         {
-            foreach (var sprite in Sprites(LiberaFx.Services.Samples.ParticleSamples.Create(name)))
+            foreach (var sprite in Sprites(BundledSamples.Open(name)))
             {
                 var (program, reason) = GpuRenderGraph.CompileCpuRenderer(sprite);
                 if (program is not null)

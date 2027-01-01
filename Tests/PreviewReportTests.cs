@@ -3,7 +3,7 @@ using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Mcp;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.Tests;
 using LiberaFx.ViewModels.Main;
 
@@ -93,7 +93,7 @@ internal static class PreviewReportTests
     // CPU particles whose size in Update divides by 0 from an age of half a second on.
     private static (GraphSnapshot Graph, Guid Wrong, Guid System, Guid Update) Particles()
     {
-        var graph = ParticleSamples.Create("CpuFountain");
+        var graph = BundledSamples.Open("CpuFountain");
         var system = graph.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticle");
         var update = system.ChildGraph!.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleUpdate");
         var scope = update.ChildGraph!;

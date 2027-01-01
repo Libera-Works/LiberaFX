@@ -8,7 +8,7 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Services.Bake;
 using LiberaFx.Services.Mcp;
 using LiberaFx.Services.Procedural;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.Settings;
 using LiberaFx.Services.Sprite;
 using LiberaFx.ViewModels.Graph;
@@ -49,7 +49,7 @@ internal static class WritePicturesTests
         var root = Directory.CreateTempSubdirectory("liberafx-write-pictures-").FullName;
         try
         {
-            var flame = Everything(LiberaFx.Services.Samples.ParticleSamples.Create("DarkFlame")).First(node => ProceduralResourceSchema.Name(node.Kind) == "ProceduralTexture");
+            var flame = Everything(BundledSamples.Open("DarkFlame")).First(node => ProceduralResourceSchema.Name(node.Kind) == "ProceduralTexture");
             foreach (var (name, texture) in new[] { ("a simple texture that moves", Texture(Moving())), ("the flame texture of a sample", flame) })
             {
                 foreach (var (width, height, frames) in new[] { (256, 256, 64), (256, 128, 64), (512, 512, 64), (512, 256, 64), (2048, 2048, 1), (2048, 1024, 1) })
@@ -304,7 +304,7 @@ internal static class WritePicturesTests
         {
             text.SelectedLanguage = text.Languages.Single(item => item.Id == language);
             var main = new MainViewModel();
-            var written = ProceduralPictures.Write(Texture(FlamePicture.Toon()), new() { Name = "Flame", Width = 128, Height = 128, Frames = 15, Seconds = 1, EmptyTile = true },
+            var written = ProceduralPictures.Write(Texture(TestGraphs.Picture("ToonFlame", "Flame picture")), new() { Name = "Flame", Width = 128, Height = 128, Frames = 15, Seconds = 1, EmptyTile = true },
                 directory, true);
             var model = new SpriteEditorViewModel(main, loadSelected: false);
             model.OpenPictures(written.Pictures.DescriptionFile);
@@ -318,7 +318,7 @@ internal static class WritePicturesTests
 
             var graph = main.ActiveGraphProvider.Graph;
             var node = graph.CreateNode(new("ProceduralTexture"));
-            graph.ApplyProceduralRecipe(node, FlamePicture.Toon());
+            graph.ApplyProceduralRecipe(node, TestGraphs.Picture("ToonFlame", "Flame picture"));
             Save(new WritePicturesWindow(graph, node.Id, main), Path.Combine(directory, $"write-pictures-window-{language}.png"), 480, 640);
             main.DisposeStorageFiles();
         }

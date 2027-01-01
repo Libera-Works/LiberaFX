@@ -1,5 +1,5 @@
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 /// <summary>
 /// #410: a ball of 2 m around the effect that is red where Fresnel with exponent 1 is above 0.4 and green elsewhere. How much of the ball is red follows from
@@ -125,7 +125,7 @@ internal static class FresnelFixture
     public static GraphSnapshot Create() => Create(Material());
     public static GraphSnapshot Create(ProceduralRecipe material)
     {
-        var sample = ProceduralSamples.Create("Slash");
+        var sample = TestGraphs.Open("SimpleSlash");
         // The ball's material reads no texture, so it has no input for the sample's.
         var texture = sample.Nodes.Single(node => ProceduralResourceSchema.Name(node.Kind) == "ProceduralTexture").Id;
         return sample with

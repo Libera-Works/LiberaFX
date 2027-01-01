@@ -4,7 +4,7 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Services.Gpu;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 // #376: a fast weapon for the three engines' tests. Every "fire" spawns one instance of the Spawnable Group "Shot",
 // which lives for a quarter of a second; a living instance answers "report" with "here". The engines set a small limit,
@@ -58,7 +58,7 @@ internal static class InstanceLimitFixtures
     /// model, so more of them play than would fit in the engines' memory limit if each had its own.</summary>
     private static void WriteSharedModel(string folder)
     {
-        var sample = ProceduralSamples.Create("Slash");
+        var sample = TestGraphs.Open("SimpleSlash");
         var draw = sample.Nodes.Single(node => DirectDrawSchema.IsNode(node.Kind));
         var model = sample.Nodes.Single(node => ProceduralResourceSchema.Name(node.Kind) == "ProceduralModel");
         var wire = sample.Connections.Single(edge => edge.SourceNodeId == model.Id && edge.TargetNodeId == draw.Id);

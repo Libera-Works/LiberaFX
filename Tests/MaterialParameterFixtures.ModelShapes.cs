@@ -1,7 +1,7 @@
 using System.Text.Json;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 namespace LiberaFx.Tests;
 

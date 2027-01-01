@@ -486,7 +486,7 @@
     },
     {
       "name": "Authoring samples (sample fixtures feed the engines)",
-      "globs": ["Editor/Assets/Samples/**", "Editor/Services/Samples/**"],
+      "globs": ["Editor/Assets/Samples/**"],
       "suites": ["docs-links", "dotnet-smoke", "fixtures-regen", "@engines"]
     },
     {

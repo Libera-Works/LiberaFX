@@ -3,7 +3,6 @@ using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
 using static LiberaFx.Tests.FinishFixtures;
 
 namespace LiberaFx.Tests;
@@ -204,7 +203,7 @@ internal static class HostPointSetTests
             var graph = HostPointSetFixtures.Create();
             return graph with { Nodes = [.. graph.Nodes, Node("PointSetSample", values)] };
         }
-        Refused(With(Parameter("pointSet", "string", ParticleSamples.CurvePointSet), Parameter("domain", "string", "uniform")), "this graph has no particles");
+        Refused(With(Parameter("pointSet", "string", TestGraphs.CurvePointSet), Parameter("domain", "string", "uniform")), "this graph has no particles");
         Refused(With(Parameter("pointSet", "string", "No such set")), "'No such set' is not in the Attribute Graph");
         Refused(With(), "needs a Point Set");
 

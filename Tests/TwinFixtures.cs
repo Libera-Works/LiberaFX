@@ -3,7 +3,7 @@ using LiberaFx.Converter.Cpu;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
-using static LiberaFx.Services.Samples.ParticleSamples;
+using static TestGraphs;
 
 namespace LiberaFx.Tests;
 
@@ -13,7 +13,7 @@ internal static class TwinFixtures
     /// <summary>The GPU twin of CpuGlowTrails (#149): six heads with a Trail of 2.5 m each, drawn by a GPU Ribbon Renderer.</summary>
     internal static GraphSnapshot GpuGlowTrails()
     {
-        var root = new Builder();
+        var root = new GraphBuilder();
         var gpuHeads = GlowGpuParticle(root, "Glow heads", capacity: 16, rate: 0, burst: 6, """
             @Position = float3(0, 0, 0);
             @Velocity = float3(0, 0, 0);
@@ -49,7 +49,7 @@ internal static class TwinFixtures
     /// <summary>The GPU twin of CameraDustAhead (#128): Update moves the motes by the anchor's change (Delta Matrix) on a camera cut.</summary>
     internal static GraphSnapshot GpuCameraDustAhead()
     {
-        var root = new Builder();
+        var root = new GraphBuilder();
         var camera = root.Add("CurrentCamera", "Current Camera");
         var jump = root.Add(OwnerDiscontinuityLowering.Kind, "Owner Discontinuity");
         var anchor = root.Add(CameraFollowLowering.AnchorKind, "Follow the camera (position and yaw, 6 m ahead)",
@@ -88,7 +88,7 @@ internal static class TwinFixtures
 
     // A GPU Particle spawning uniformly in the emitter's box with a constant velocity and a random life, an Emission
     // stage (rate + initial burst) and the default sprite renderer.
-    private static Guid WeatherGpuParticle(Builder root, string name, uint capacity, double rate,
+    private static Guid WeatherGpuParticle(GraphBuilder root, string name, uint capacity, double rate,
         double initialBurst, double[] boxHalf, double[] velocity, (double Min, double Max) life, double size, double[] color,
         string update)
     {

@@ -544,7 +544,7 @@ Where this record speaks of a composite or a consumer, §5 replaces it.
   them (Unreal: the dynamic proxy's batches; Unity: `LiberaFxRenderTargetMeshDraw`; Godot: the layer view). Fixtures
   `direct-metaball-distortion.lfxp` (the DirectMetaball sample at (1, 2, 3)) and `gpu-metaball-distortion.lfxp`
   (`RenderTargetMeshFixtures`), checked by `--render-targets` and each engine's slot test.
-  Samples done (#132, `Editor/Services/Samples/ParticleSamples.RenderTargets.cs`): `DistortionShockwave` (a CPU particle,
+  Samples done (#132, `Editor/Assets/Samples`): `DistortionShockwave` (a CPU particle,
   one quad every 2 s, Render Graph grows the quad and fades alpha, `builtin:distortion-ring`) and
   `DistortionTrailFade` (a Direct Draw ring that its Draw Matrix moves on a circle, Strength `0.16 × (1 − f)`, plus a Direct Draw fade
   quad first in the slot with blend override Multiply: Render View places it at twice the near distance and sizes it

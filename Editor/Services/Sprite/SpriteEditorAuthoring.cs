@@ -38,7 +38,7 @@ public static class SpriteEditorAuthoring
         spriteData?.Validate();
         if (!string.Equals(asset.AssetClass, "texture", StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("Select an engine texture.", nameof(asset));
-        var data = spriteData ?? Samples.DirectDrawAuthoring.Grid(asset.Width, asset.Height, settings.Columns, settings.Rows,
+        var data = spriteData ?? Assets.DirectDrawAuthoring.Grid(asset.Width, asset.Height, settings.Columns, settings.Rows,
             settings.Playing ? settings.Fps : 0, settings.Frame);
         if (target is null) return AddDirectDraw(graph, asset, data, null);
         if (!ParticleSpriteAuthoring.Supports(target))
@@ -52,9 +52,9 @@ public static class SpriteEditorAuthoring
     {
         EngineAssetPath.Validate(asset.Path);
         var index = graph.Nodes.Count;
-        var parts = Samples.DirectDrawAuthoring.Sprite(asset.Name, asset.Path, SpriteMaterial.DefaultAlpha, animation,
+        var parts = Assets.DirectDrawAuthoring.Sprite(asset.Name, asset.Path, SpriteMaterial.DefaultAlpha, animation,
             80 + index % 4 * 280, 80 + index / 4 * 160, composition);
-        var node = Samples.RenderNodeAuthoring.AddToGraph(graph, parts.Nodes, parts.Connections)[parts.Draw.Id];
+        var node = Assets.RenderNodeAuthoring.AddToGraph(graph, parts.Nodes, parts.Connections)[parts.Draw.Id];
         graph.SelectNode(node);
         return node;
     }

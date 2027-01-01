@@ -24,7 +24,7 @@ internal static class IrOwnerTests
         var watch = new Watch();
         var cpu = new CpuIrWatch();
         var pictures = new PictureWatch();
-        SharedPointNames.Current = LiberaFx.Services.Samples.ParticleSamples.AllSharedNames; // the project of the samples
+        SharedPointNames.Current = BundledSamples.AllSharedNames; // the project of the samples
         // Not on this thread, which is the user interface's: reading a project comes back to it.
         Task.Run(() => Parallel.ForEach(samples.Order(StringComparer.Ordinal), new ParallelOptions { MaxDegreeOfParallelism = 6 }, path =>
         {

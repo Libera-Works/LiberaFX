@@ -1,3 +1,4 @@
+using LiberaFx.Services.Assets;
 using System.Text.Json;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
@@ -136,7 +137,7 @@ public static partial class TopologyLayerTests
     // W3-2: a CPU particle system as the Source, Trail / Chain in the Topology Graph.
     private static GraphSnapshot Particles(GraphNodeSnapshot rule, string sourceName = "Sparks", bool withRule = true)
     {
-        var sample = LiberaFx.Services.Samples.ParticleSamples.Create("CpuFountain");
+        var sample = BundledSamples.Open("CpuFountain");
         var system = sample.Nodes.First(node => TopologyLayer.IsParticleProducer(node.Kind));
         var nodes = sample.Nodes.Select(node => node.Id == system.Id
             ? node with { Parameters = [.. (node.Parameters ?? []).Where(p => p.Id != TopologyLayer.ProducerParameter), Text(TopologyLayer.ProducerParameter, sourceName)] }
@@ -194,7 +195,7 @@ public static partial class TopologyLayerTests
         foreach (var sample in new[] { "CpuFountain", "GpuCurlTurbulence" })
         {
             var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
-            workspace.InitializeFromSnapshot(LiberaFx.Services.Samples.ParticleSamples.Create(sample));
+            workspace.InitializeFromSnapshot(BundledSamples.Open(sample));
             var particle = workspace.Nodes.First(node => GraphLayers.IsParticle(node.Definition.Kind));
             var inner = workspace.WorkspaceAtPath([particle.Id]);
             var kind = RibbonRendererSchema.CpuKind;
@@ -443,7 +444,7 @@ public static partial class TopologyLayerTests
     internal static GraphSnapshot OnBall(GraphSnapshot graph, uint count, bool box = false)
     {
         var system = CardEmission.With(graph.Nodes.First(node => TopologyLayer.IsGpuParticleProducer(node.Kind)), 0, count);
-        var ball = new LiberaFx.Services.Samples.ParticleSamples.Builder();
+        var ball = new GraphBuilder();
         var model = ball.AddProcedural("ProceduralModel", "Even ball", new ProceduralRecipe
         {
             Shape = Array.IndexOf(ProceduralResourceSchema.ShapeNames, "EvenSphere"), Size = [2, 2, 2], SegmentsU = 2, SegmentsV = 1
@@ -484,7 +485,7 @@ public static partial class TopologyLayerTests
     // W6-2: a GPU particle system as the Source; its program builds and draws the strips.
     internal static GraphSnapshot GpuParticles(GraphNodeSnapshot rule, uint capacity = 2048, GraphSnapshot? of = null)
     {
-        var sample = LiberaFx.Converter.Cpu.RunsOnLowering.Lower(of ?? LiberaFx.Services.Samples.ParticleSamples.Create("GpuCurlTurbulence"));
+        var sample = LiberaFx.Converter.Cpu.RunsOnLowering.Lower(of ?? BundledSamples.Open("GpuCurlTurbulence"));
         var system = sample.Nodes.First(node => TopologyLayer.IsGpuParticleProducer(node.Kind));
         var state = LiberaFx.Services.Gpu.GpuParticleEditorService.ReadState(system);
         state = state with { Program = state.Program with { Capacity = capacity } };
@@ -657,7 +658,7 @@ public static partial class TopologyLayerTests
         var chain = Node(TopologyLayer.ChainKind);
         // topology-ops-restore T1: the restored rules on the same fountain; radius 1000 links every close particle.
         NodeParameterSnapshot Wide() => new("radius", "float", JsonSerializer.SerializeToElement(1000.0));
-        foreach (var (name, graph) in new[] { ("plain", LiberaFx.Services.Samples.ParticleSamples.Create("CpuFountain")),
+        foreach (var (name, graph) in new[] { ("plain", BundledSamples.Open("CpuFountain")),
                      ("trail", Particles(trail)), ("chain", Particles(chain)),
                      ("spatial", Particles(Node(TopologyLayer.SpatialKind, Wide()))),
                      ("shortest-path", Particles(Node(TopologyLayer.ShortestPathKind, Wide()))),
@@ -713,7 +714,7 @@ public static partial class TopologyLayerTests
         // Each particle rule of its own system in one effect (the native test of the topology backends).
         File.WriteAllBytes(Path.Combine(directory, "rules.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(LiberaFx.Tests.RouteFixtures.TopologyRibbons())));
         // W4 (Tests/Engines/field_tethers.py): the FieldTethers sample, and the same effect without its Ribbon renderer.
-        var sample = LiberaFx.Services.Samples.ParticleSamples.Create("FieldTethers");
+        var sample = BundledSamples.Open("FieldTethers");
         var tethers = sample.Nodes.Single(RibbonDrawer);
         // The plain copy is drawn at its owner (far away in the test); the FieldTethers effect stays at the origin,
         // where its Field (effect world, #92) sits.
@@ -721,7 +722,7 @@ public static partial class TopologyLayerTests
         File.WriteAllBytes(Path.Combine(directory, "field-tethers.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(sample))));
         File.WriteAllBytes(Path.Combine(directory, "field-tethers-plain.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(plain))));
         File.WriteAllText(Path.Combine(directory, "field-tethers.txt"),
-            WorldFieldTable.Extract(sample).Find(LiberaFx.Services.Samples.ParticleSamples.TethersCapturedField).ToString());
+            WorldFieldTable.Extract(sample).Find("Swallowed").ToString());
         // #103: a Point Set topology (sourceKind "pointSet") — the CpuPointSetTopology sample, and the same without its Ribbon renderer.
         var web = RouteFixtures.PointSetTopology();
         var webDraw = web.Nodes.Single(RibbonDrawer);
@@ -730,7 +731,7 @@ public static partial class TopologyLayerTests
             SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(Without(web, webDraw.Id)))));
         // #183: Point Set → Point Order (closed) → four Direct Ribbons, no particle system (DirectPointSetRings).
         File.WriteAllBytes(Path.Combine(directory, "point-set-rings.lfxp"), SpawnableGroupPackageBinary.Serialize(
-            SpawnableGroupPackage.Compile(LiberaFx.Services.Samples.ParticleSamples.Create(LiberaFx.Services.Samples.ParticleSamples.PointSetRingsName))));
+            SpawnableGroupPackage.Compile(BundledSamples.Open("DirectPointSetRings"))));
         // #479: a Point Set and CPU particles, both joined along the edges of a ball, and the particles' lines once more as points.
         File.WriteAllBytes(Path.Combine(directory, "surface.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(SurfaceEdgesTests.Graph())));
     }

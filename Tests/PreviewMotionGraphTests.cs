@@ -153,9 +153,9 @@ internal static class PreviewMotionGraphTests
 
     private static void NeverExported()
     {
-        foreach (var name in new[] { "DirectRubberBand", "CpuPointAttributes", "GpuGalaxy" }.Where(LiberaFx.Services.Samples.ParticleSamples.Names.Contains))
+        foreach (var name in new[] { "DirectRubberBand", "CpuPointAttributes", "GpuGalaxy" }.Where(BundledSamples.Names.Contains))
         {
-            var plain = LiberaFx.Services.Samples.ParticleSamples.Create(name);
+            var plain = BundledSamples.Open(name);
             var moved = PreviewMotionGraph.With(plain, PreviewMotionGraph.CreateDefault()) with { PreviewMotion = Graph };
             Require(ReferenceEquals(PreviewMotionGraph.Strip(plain), plain) && PreviewMotionGraph.Strip(moved).Nodes.SequenceEqual(plain.Nodes), "Strip takes the container out.");
             Require(Package(plain).SequenceEqual(Package(moved)), name + ": the package is the same with and without a Motion graph.");

@@ -31,7 +31,7 @@ A worker knows only its prompt. Every brief states:
 2. `git worktree remove --force <path>`, then `git branch -D <branch>`. "Permission denied" on deleting the directory is harmless.
 3. **Recurring conflicts are append-only lists. Keep both sides, in a stable order:**
    - the node-id map in `Editor/Models/Graph/GraphNodeDefinition.cs`
-   - the sample `Names` in `ParticleSamples.cs` (and similar sample registries)
+   - the texts of the samples in `Editor/Assets/Samples/Samples.json` (a sample itself is a file of its own; a conflict inside a `.lfxproj` is settled by hand, then `--save-samples` writes the file as the editor does)
    - the sample list in the `AssetMcpTools.cs` description string (it is often inserted twice: check both)
    - `docs/site/engine-differences.md` and `docs/site/ja/engine-differences.md`
    - the test targets in `Core/tests/cmake/<feature>.cmake` (one file per feature since #238, so conflicts are rarer)

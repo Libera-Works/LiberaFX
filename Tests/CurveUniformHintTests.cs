@@ -1,6 +1,6 @@
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 
@@ -30,16 +30,16 @@ internal static class CurveUniformHintTests
 
         GraphSnapshot Cpu(string pick, double rate, int burst = 0)
         {
-            var root = new ParticleSamples.Builder();
-            root.System(false, burst, rate, 1, [1, 1, 1, 1], pointSet: ParticleSamples.CurvePointSet, pointSetDomain: pick, name: "Sparks");
-            root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", ParticleSamples.CurveAttributes());
+            var root = new GraphBuilder();
+            root.System(false, burst, rate, 1, [1, 1, 1, 1], pointSet: TestGraphs.CurvePointSet, pointSetDomain: pick, name: "Sparks");
+            root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", TestGraphs.CurveAttributes());
             return ParticleEmission.Complete(root.Graph);
         }
         GraphSnapshot Gpu(string pick, double rate, int burst = 0)
         {
-            var root = new ParticleSamples.Builder();
-            ParticleSamples.GlowGpuParticle(root, "Sparks", 64, rate, burst, Pick.Replace("PICK", pick), Still);
-            root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", ParticleSamples.CurveAttributes());
+            var root = new GraphBuilder();
+            TestGraphs.GlowGpuParticle(root, "Sparks", 64, rate, burst, Pick.Replace("PICK", pick), Still);
+            root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", TestGraphs.CurveAttributes());
             return root.Graph;
         }
         foreach (var (kind, make) in new (string, Func<string, double, int, GraphSnapshot>)[] { ("CPU", (pick, rate, burst) => Cpu(pick, rate, burst)), ("GPU", (pick, rate, burst) => Gpu(pick, rate, burst)) })
@@ -100,11 +100,11 @@ internal static class CurveUniformHintTests
         }
         finally { text.SelectedLanguage = language; }
 
-        foreach (var name in ParticleSamples.Names)
-            foreach (var found in CurveUniformHints.Of(ParticleSamples.Create(name)))
+        foreach (var name in BundledSamples.Names)
+            foreach (var found in CurveUniformHints.Of(BundledSamples.Open(name)))
                 wrong.Add($"{name}: {found.Particle} has a rate and picks its places with Curve uniform");
         if (wrong.Count != 0) throw new InvalidOperationException(string.Join(Environment.NewLine, wrong));
-        Console.WriteLine($"Curve uniform hints: passed; {ParticleSamples.Names.Count} samples.");
+        Console.WriteLine($"Curve uniform hints: passed; {BundledSamples.Names.Count} samples.");
     }
 
     private static GraphProblemViewModel[] Shown(GraphWorkspaceViewModel graph) =>

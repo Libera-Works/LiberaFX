@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 namespace LiberaFx.Tests;
 
@@ -47,11 +47,11 @@ internal static class SharedChandelierFixtures
     {
         static string F(double value) => value.ToString("R", CultureInfo.InvariantCulture);
         yield return "system " + System(graph).ToString("D");
-        yield return "name " + ParticleSamples.SharedChandelierPoints;
-        yield return "id " + ParticleSamples.SharedChandelierId.ToString("D");
-        yield return "rise " + F(ParticleSamples.SharedChandelierRise);
-        yield return "life " + F(ParticleSamples.SharedChandelierLife);
-        yield return "size " + F(ParticleSamples.SharedChandelierSize);
+        yield return "name SM_Chandelier/Candles";
+        yield return "id " + "20100000-0000-0000-0000-0000000c0001";
+        yield return "rise " + F(.4);
+        yield return "life " + F(.5);
+        yield return "size " + F(.06);
         yield return "tolerance " + F(Tolerance);
         yield return "remove " + Removed;
         foreach (var chandelier in Chandeliers)
@@ -64,10 +64,10 @@ internal static class SharedChandelierFixtures
     internal static GraphSnapshot Graph()
     {
         var saved = SharedPointNames.Current;
-        SharedPointNames.Current = ParticleSamples.SharedNames(ParticleSamples.SharedChandelierName);
+        SharedPointNames.Current = BundledSamples.SharedNames("CpuSharedChandelier");
         try
         {
-            var graph = ParticleSamples.Create(ParticleSamples.SharedChandelierName);
+            var graph = BundledSamples.Open("CpuSharedChandelier");
             GraphValidator.ValidateDocument(graph);
             return graph;
         }
@@ -75,14 +75,14 @@ internal static class SharedChandelierFixtures
     }
 
     internal static Guid System(GraphSnapshot graph) =>
-        graph.Nodes.Single(node => node.Name == ParticleSamples.SharedChandelierSystem).Id;
+        graph.Nodes.Single(node => node.Name == "Flames").Id;
 
     private readonly record struct Flame(double X, double Y, double Z, double Size);
 
     internal static void Run()
     {
         var saved = SharedPointNames.Current;
-        SharedPointNames.Current = ParticleSamples.SharedNames(ParticleSamples.SharedChandelierName);
+        SharedPointNames.Current = BundledSamples.SharedNames("CpuSharedChandelier");
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
         try
         {
@@ -117,7 +117,7 @@ internal static class SharedChandelierFixtures
         // #203 stage C: before any chandelier publishes, the effect's read dangles (the engines warn about it).
         forward.Advance();
         backward.Advance();
-        Require(forward.Dangling().SequenceEqual([ParticleSamples.SharedChandelierPoints]), "An unpublished shared name the effect reads dangles.");
+        Require(forward.Dangling().SequenceEqual(["SM_Chandelier/Candles"]), "An unpublished shared name the effect reads dangles.");
         foreach (var scene in new[] { forward, backward }) scene.PublishAll();
         for (var frame = 0; frame < 60; ++frame) { forward.Advance(); backward.Advance(); }
         Require(forward.Dangling().Length == 0, "A published name no longer dangles.");
@@ -126,7 +126,7 @@ internal static class SharedChandelierFixtures
         foreach (var flame in flames)
             Require(OnCandle(flame, candles, out _), $"Flame at ({flame.X}, {flame.Y}, {flame.Z}) sits on no candle.");
         Require(candles.All(candle => flames.Any(flame => Near(flame, candle))), "Every candle of every chandelier has a flame.");
-        Require(flames.All(flame => Math.Abs(flame.Size - ParticleSamples.SharedChandelierSize) < 1e-6), "Published candles burn at full size (Alive 1).");
+        Require(flames.All(flame => Math.Abs(flame.Size - .06) < 1e-6), "Published candles burn at full size (Alive 1).");
         Same(forward, backward, "after one second");
 
         // A publish between frames: C moves up 0.5 m. The new flames of BOTH instances start there (each effect read the
@@ -150,7 +150,7 @@ internal static class SharedChandelierFixtures
         flames = forward.Flames(0);
         var onRemoved = flames.Where(flame => removed.Any(candle => Near(flame, candle))).ToArray();
         Require(onRemoved.Length > 0 && onRemoved.All(flame => flame.Size < 1e-6), "A removed chandelier's candles read Alive 0 (size 0) during the grace.");
-        Require(flames.Except(onRemoved).All(flame => Math.Abs(flame.Size - ParticleSamples.SharedChandelierSize) < 1e-6),
+        Require(flames.Except(onRemoved).All(flame => Math.Abs(flame.Size - .06) < 1e-6),
             "The other candles keep burning.");
         Same(forward, backward, "after the removal");
         // Past the grace (120 frames) the slots are gone: no flame starts there any more.
@@ -170,7 +170,7 @@ internal static class SharedChandelierFixtures
 
     private static bool Near(Flame flame, double[] candle) =>
         Math.Abs(flame.X - candle[0]) < Tolerance && Math.Abs(flame.Z - candle[2]) < Tolerance &&
-        flame.Y > candle[1] - Tolerance && flame.Y < candle[1] + ParticleSamples.SharedChandelierRise * ParticleSamples.SharedChandelierLife + .05;
+        flame.Y > candle[1] - Tolerance && flame.Y < candle[1] + .4 * .5 + .05;
 
     // A flame above the moved chandelier's candle (old or new place).
     private static bool InColumn(Flame flame, Chandelier moved) =>
@@ -225,7 +225,7 @@ internal static class SharedChandelierFixtures
                 { (candle[2] + offset[2]) * 100, (candle[0] + offset[0]) * 100, (candle[1] + offset[1]) * 100 }).ToArray();
             var ids = Enumerable.Range(0, chandelier.Candles.Length).Select(index => (ulong)index).ToArray();
             var basis = Unreal;
-            Check(_api.SetSharedPoints(_world, Publisher(chandelier), ParticleSamples.SharedChandelierPoints, positions, ids,
+            Check(_api.SetSharedPoints(_world, Publisher(chandelier), "SM_Chandelier/Candles", positions, ids,
                 (uint)ids.Length, [], 0, [], ref basis));
         }
 

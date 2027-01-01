@@ -3,7 +3,6 @@ using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
 
 using LiberaFx.Tests;
 
@@ -125,7 +124,7 @@ internal static class EffectNodePlayTests
 
         static GraphSnapshot WithoutOwner(bool tagged)
         {
-            var sample = ParticleSamples.Create("CpuMeshSurface");
+            var sample = BundledSamples.Open("CpuMeshSurface");
             var owners = sample.Nodes.Where(node => OwnerMatrixLowering.IsNode(node.Kind)).Select(node => node.Id).ToHashSet();
             return (sample with
             {
@@ -183,7 +182,7 @@ internal static class EffectNodePlayTests
     // Points of the game are places in its world: BulletHell draws a bullet where the bullet is, wherever its node stands.
     private static void PointsOfTheGame(string library, List<string> different)
     {
-        const string name = ParticleSamples.BulletHellName;
+        const string name = "BulletHell";
         double[][] bullets = [[1, 2, 3], [4, 5, 6], [-7, 8, 9]];
         var vertices = new float[bullets.Length * 18]; // LiberaProceduralModelVertex
         for (var bullet = 0; bullet < bullets.Length; bullet++)
@@ -207,7 +206,7 @@ internal static class EffectNodePlayTests
             {
                 var drawn = Points(graph, Translation([0, 0, 0]), library, host =>
                 {
-                    if (send(host, ParticleSamples.BulletHellSlot, vertices, (uint)bullets.Length) != 0) throw new InvalidOperationException($"{name}: the host takes no bullets {where}.");
+                    if (send(host, "Bullets", vertices, (uint)bullets.Length) != 0) throw new InvalidOperationException($"{name}: the host takes no bullets {where}.");
                 }, [30])[0];
                 bool At(double[] point, double[] bullet) => point.Zip(bullet).All(pair => Math.Abs(pair.First - pair.Second) < 1e-3);
                 if (!bullets.All(bullet => drawn.Any(point => At(point, bullet))) || drawn.Any(point => !bullets.Any(bullet => At(point, bullet))))

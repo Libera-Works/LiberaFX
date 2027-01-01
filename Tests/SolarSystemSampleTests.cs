@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Project;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.Converter.Cpu;
 
 /// <summary>
@@ -175,7 +175,7 @@ internal static class SolarSystemSampleTests
     // night side of a planet does not spin.
     private static void BundledSample()
     {
-        using var bundled = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", ParticleSamples.SolarSystemName + ".lfxproj"));
+        using var bundled = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", "SolarSystem" + ".lfxproj"));
         var saved = Task.Run(() => ProjectDocumentReader.LoadAsync(bundled)).GetAwaiter().GetResult().Graph;
         var graph = GraphSnapshot.WithoutArrangement(saved);
         Guid Named(string name) => graph.Nodes.Single(node => node.Name == name).Id;

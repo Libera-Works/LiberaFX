@@ -3,7 +3,7 @@ using LiberaFx.Converter.Cpu;
 using LiberaFx.Converter.Language;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.Tests;
@@ -188,10 +188,10 @@ internal static class CodePictureTests
             pictures++;
             nodes += taken.Count;
         }
-        foreach (var name in ParticleSamples.Names)
+        foreach (var name in BundledSamples.Names)
         {
             GraphSnapshot effect;
-            try { effect = ParticleSamples.Create(name); }
+            try { effect = BundledSamples.Open(name); }
             catch (Exception error) when (error is InvalidOperationException or FileNotFoundException or TypeInitializationException or NullReferenceException) { Console.WriteLine($"{name}: {error.Message}"); continue; }
             Look(effect, name);
         }

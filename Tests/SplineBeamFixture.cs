@@ -1,6 +1,6 @@
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
-using static LiberaFx.Services.Samples.ParticleSamples;
+using static TestGraphs;
 
 namespace LiberaFx.Tests;
 
@@ -11,8 +11,8 @@ internal static class SplineBeamFixture
 {
     internal static GraphSnapshot Create()
     {
-        var root = new Builder();
-        var tube = new Builder();
+        var root = new GraphBuilder();
+        var tube = new GraphBuilder();
         var sweep = tube.Add(ProceduralGeometryGraph.SweepKind, "Along the spline", (ProceduralGeometryGraph.Path, "string", ProceduralGeometryGraph.FromPointSet),
             (ProceduralGeometryGraph.PointSet, "string", SplineBeamSlot), ("segments", "int", 48), ("sides", "int", 12), ("radius", "float", .12),
             ("radiusCurve", "curve", new object[] { new { time = 0, value = .3, @out = 3 }, new { time = .2, value = 1 }, new { time = .8, value = 1 }, new { time = 1, value = .3, @in = -3 } }),
@@ -28,7 +28,7 @@ internal static class SplineBeamFixture
         var draw = root.AddChild(DirectDrawSchema.KindName, "Beam draw", DirectDrawSchema.CreateModelChild(out var modelPin, out var materialPin));
         root.Wire(model, draw, modelPin, "value");
         root.Wire(material, draw, materialPin, "value");
-        var attributes = new Builder();
+        var attributes = new GraphBuilder();
         var spline = attributes.Add(PointSetTable.EngineSplineKind, "Spline of the game", ("slot", "string", SplineBeamSlot));
         attributes.Wire(spline, attributes.Add(PointSetTable.OutputKind, "Point Set", ("name", "string", SplineBeamSlot)), "model", "points");
         root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", attributes.Graph);

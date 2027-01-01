@@ -1,7 +1,7 @@
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.PointSets;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.Tests;
 using System.Text.Json;
 
@@ -35,7 +35,7 @@ internal static partial class PointSetLibraryTests
         var file = Array.Empty<byte>();
         foreach (var name in new[] { "CpuTextBurst", "CpuTextReveal" })
         {
-            var effect = ParticleSamples.Create(name);
+            var effect = BundledSamples.Open(name);
             var from = Library(effect, null, soft: false, out var saved, "Letters");
             Require(Native(effect, from, saved, swap: false, everything: true).Length > 0, name + " plays from the library.");
             var slot = SpawnableGroupPackage.Compile(from).PointSetLibraries.Single();

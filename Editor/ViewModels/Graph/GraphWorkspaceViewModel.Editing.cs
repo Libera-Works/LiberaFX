@@ -5,7 +5,6 @@ using LiberaFx.Models.Resources;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Project;
-using LiberaFx.Services.Samples;
 using LiberaFx.Services.Settings;
 
 namespace LiberaFx.ViewModels.Graph;

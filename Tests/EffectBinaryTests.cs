@@ -2,7 +2,6 @@ using System.Text.Json;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
-using LiberaFx.Services.Samples;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.Converter.Cpu;
 
@@ -16,7 +15,7 @@ internal static class EffectBinaryTests
         Require(simple.Templates.Count == 0 && simple.ParentBytecode.AsSpan(0, 4).SequenceEqual("LFXB"u8),
             "Simple effects must use the same outer package as lifecycle effects.");
 
-        var source = FireworksSample.Create();
+        var source = TestGraphs.Open("LaunchAndBurst");
         var expected = SpawnableGroupPackage.Compile(source);
         var fireworks = SpawnableGroupPackageBinary.Deserialize(EffectBinary.Compile(source));
         Require(fireworks.Templates.Count == 2 && fireworks.OnStartNodeId is not null &&

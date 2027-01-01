@@ -4,7 +4,6 @@ using LiberaFx.Converter.Ir;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Project;
-using LiberaFx.Services.Samples;
 
 namespace LiberaFx.Tests;
 
@@ -42,7 +41,7 @@ internal static class PyxisCount
     {
         var samples = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples"), "*.lfxproj", SearchOption.AllDirectories);
         var all = new ConcurrentBag<Counted>();
-        SharedPointNames.Current = ParticleSamples.AllSharedNames; // the project of the samples
+        SharedPointNames.Current = BundledSamples.AllSharedNames; // the project of the samples
         Task.Run(() => Parallel.ForEach(samples, new ParallelOptions { MaxDegreeOfParallelism = 6 }, path =>
         {
             var written = new HashSet<string>(StringComparer.Ordinal);

@@ -3,7 +3,7 @@ using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.Views.Gpu;
 
@@ -39,7 +39,7 @@ public static partial class DrawOrderTests
             }
             foreach (var (name, sample) in new[] { ("2d", "FluidFire"), ("3d", "Fluid3DFire") })
             {
-                var fluid = ParticleSamples.Create(sample);
+                var fluid = BundledSamples.Open(sample);
                 var sprites = ThreeSprites(1.5, "", "");
                 WriteGpuOff(name, fluid with { Nodes = [.. fluid.Nodes, .. sprites.Nodes], Connections = [.. fluid.Connections, .. sprites.Connections] });
             }

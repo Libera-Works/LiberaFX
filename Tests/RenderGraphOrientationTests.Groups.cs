@@ -6,7 +6,6 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 
@@ -74,7 +73,7 @@ internal static partial class RenderGraphOrientationTests
             foreach (var rotation in new[] { 0, .7 })
             {
                 // The same picture as the plain nodes that the samples have, which are those of the preset there was.
-                var wanted = Calculate(Renderer(cpu, ParticleSamples.AlongVelocity(Definition(cpu).Kind, .4)), velocity, rotation);
+                var wanted = Calculate(Renderer(cpu, TestGraphs.AlongVelocity(Definition(cpu).Kind, .4)), velocity, rotation);
                 var middle = Calculate(Renderer(cpu, With(cpu, CpuParticleModuleLibrary.StretchBySpeedId, ("Length per m/s", .4))), velocity, rotation);
                 foreach (var pin in new[] { "right", "up", "size", "position", "color" }) Same(middle[pin], wanted[pin], $"Stretch by Speed, {pin}");
                 var front = Calculate(Renderer(cpu, With(cpu, CpuParticleModuleLibrary.StretchBySpeedId, ("Length per m/s", .4), ("Front End", 1d))), velocity, rotation);
@@ -157,10 +156,10 @@ internal static partial class RenderGraphOrientationTests
             using var catalog = new GroupAssetCatalog(profiles);
             Guid[] bundled = [CpuParticleModuleLibrary.FlatOnGroundId, CpuParticleModuleLibrary.StretchBySpeedId, CpuParticleModuleLibrary.ModelLookAtId];
             var seen = new HashSet<string>();
-            foreach (var (sample, typeNames) in new[] { ("CpuFountain", new[] { "CpuParticleSpriteDraw" }), ("GpuCurl100k", ["CpuParticleSpriteDraw"]), (ParticleSamples.RibbonFacingName, [RibbonRendererSchema.CpuKindName]) })
+            foreach (var (sample, typeNames) in new[] { ("CpuFountain", new[] { "CpuParticleSpriteDraw" }), ("GpuCurl100k", ["CpuParticleSpriteDraw"]), ("CpuRibbonFaceCamera", [RibbonRendererSchema.CpuKindName]) })
             {
                 var graph = new GraphWorkspaceViewModel(new UndoRedoManager(), catalog);
-                graph.InitializeFromSnapshot(ParticleSamples.Create(sample));
+                graph.InitializeFromSnapshot(BundledSamples.Open(sample));
                 var system = graph.Nodes.First(node => node.ChildGraph?.Nodes.Any(child => typeNames.Contains(GraphNodeDefinition.Find(child.Kind)?.TypeName)) == true);
                 Require(graph.EnterGraph(system) && graph.EnterGraph(graph.Nodes.First(node => typeNames.Contains(node.Definition.TypeName))), sample + ": the Render Graph opens.");
                 var ribbon = typeNames.Contains(RibbonRendererSchema.CpuKindName);

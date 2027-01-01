@@ -1,7 +1,7 @@
 using System.Text.Json;
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Samples;
-using static LiberaFx.Services.Samples.ParticleSamples;
+using LiberaFx.Services.Assets;
+using static TestGraphs;
 
 namespace LiberaFx.Tests;
 
@@ -24,7 +24,7 @@ internal static class DecalFixtures
 
     private static GraphSnapshot Decal(string name, double[] size, double[] color, double fadeSeconds, bool material = false, double maxAngle = DecalRenderer.DefaultMaxAngle)
     {
-        var root = new Builder();
+        var root = new GraphBuilder();
         AddDecal(root, name, size, color, fadeSeconds, maxAngle);
         if (material) root.AddProcedural("ProceduralMaterial", "Look", ProceduralResourceSchema.Default("ProceduralMaterial"));
         return Place(root.Graph with { AutoDestroyWhenIdle = false }, name);
@@ -32,7 +32,7 @@ internal static class DecalFixtures
 
     // #171 a decal projected down onto the ground at the effect origin: a Direct Decal Renderer whose box is size metres
     // (width, depth, length) and whose color fades out over fadeSeconds. No material: the engine's default decal look.
-    private static void AddDecal(Builder root, string name, double[] size, double[] color, double fadeSeconds, double maxAngle)
+    private static void AddDecal(GraphBuilder root, string name, double[] size, double[] color, double fadeSeconds, double maxAngle)
     {
         var child = DirectDrawSchema.CreateDecalChild(out var card, out _);
         var render = child.Nodes.Single(node => node.Id == card).ChildGraph!;

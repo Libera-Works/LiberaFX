@@ -4,7 +4,7 @@
 built-in sprites, water), `bright_color.py` (HDR colours), `sprite_order.py` (sort methods). The hand-written tests named below are gone; the numbers
 of 2026-12 stay as a record of how the rules were found.
 
-Fixture: `ParticleSamples.DecalSoftVisualCheck` (test-only, not a bundled sample), written by
+Fixture: `TestGraphs.DecalSoftVisualCheck` (test-only, not a bundled sample), written by
 `--visual-check-fixtures DIR` (`visual-check.lfxp`). The fixture's own CPU sprites are checked alive in Core when it
 is written.
 

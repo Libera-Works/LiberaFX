@@ -4,7 +4,7 @@ using Avalonia.Threading;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.PointSets;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.Views.PointSets;
 
 namespace LiberaFx.Tests;
@@ -18,7 +18,7 @@ internal static class PointSetViewerTests
         var graph = GraphLayers.Find(root, GraphLayer.Attribute)!.ChildGraph!;
         var output = graph.Nodes.Single(node => node.Kind.Value == "PointSetOutput");
         var model = PointSetViewerWindow.SourceModel(graph, output.Id) ?? throw new InvalidOperationException("The sample's Point Set needs its model.");
-        var window = new PointSetViewerWindow(ParticleSamples.MeshSurfacePointSet, model) { Width = 1200, Height = 700 };
+        var window = new PointSetViewerWindow("Sphere", model) { Width = 1200, Height = 700 };
         window.Show();
         try
         {

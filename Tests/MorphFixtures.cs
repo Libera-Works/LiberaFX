@@ -4,7 +4,7 @@ using LiberaFx.Converter.Cpu;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
-using static LiberaFx.Services.Samples.ParticleSamples;
+using static TestGraphs;
 
 namespace LiberaFx.Tests;
 
@@ -20,12 +20,12 @@ internal static class MorphFixtures
 
     internal static GraphSnapshot PointSetMorph()
     {
-        var root = new Builder();
+        var root = new GraphBuilder();
         root.Comment("PointSetMorph · Attribute Graph (two Point Sets) → Emission (Point Set Count) → Spawn (Target) → Update (Arrive)\n" +
             "Emission: Point Set Count of MorphFrom feeds the burst, so one particle is born per sphere point. Spawn: Point Set Sample picks point i of MorphFrom (Index = Particle ID) for the position, and point i of MorphTo with Index mode Fit to MorphFrom for the Target. Update: Arrive moves each particle onto its Target in 2.5 s and its Progress blends the colour. Change either shape in the Attribute Graph to morph between other forms.\n" +
             "Emission: MorphFrom の Point Set Count を Burst につなぎ、球の点の数だけ粒が生まれます。Spawn: Point Set Sample が MorphFrom の i 番目の点（Index = Particle ID）を位置に、MorphTo の i 番目の点（番号の扱い = MorphFrom に合わせる）を Target にします。Update: Arrive が 2.5 秒で Target に運び、Progress で色を移します。Attribute Graph の形を変えると、別の形どうしのモーフになります。");
 
-        var spawn = new Builder();
+        var spawn = new GraphBuilder();
         var entry = spawn.Add("CpuParticleStageEvent", "Spawn");
         var spawnOut = spawn.Add("CpuParticleAttributesOutput", "Spawn output");
         spawn.Wire(entry, spawnOut, "signal", "then");
@@ -53,7 +53,7 @@ internal static class MorphFixtures
         var size = spawn.Add("FloatX2", "Glow diameter", ("value", "vector2", new[] { .07, .07 }));
         spawn.Wire(size, spawnOut, "size");
 
-        var update = new Builder();
+        var update = new GraphBuilder();
         var tick = update.Add("CpuParticleStageEvent", "Update");
         var updateOut = update.Add("CpuParticleAttributesOutput", "Update output");
         update.Wire(tick, updateOut, "signal", "then");
@@ -66,7 +66,7 @@ internal static class MorphFixtures
         update.Wire(blend, colour, "a", "value");
         update.Wire(colour, updateOut, "color");
 
-        var particle = new Builder();
+        var particle = new GraphBuilder();
         var emission = ParticleEmission.Create(Guid.NewGuid(), 0, 0);
         var initial = emission.ChildGraph!.Nodes.Single(node => node.Name == "Initial Burst");
         var countDefinition = GraphNodeDefinition.Find(new GraphNodeKind(PointSetCountBinding.Kind))!;
@@ -99,7 +99,7 @@ internal static class MorphFixtures
     // (pointSetCount) get no life. Fit is written out: index × torus points ÷ sphere points.
     internal static GraphSnapshot GpuPointSetMorph()
     {
-        var root = new Builder();
+        var root = new GraphBuilder();
         root.Comment("GpuPointSetMorph · Attribute Graph (two Point Sets) → GPU Spawn (Target) → GPU Update (arrive)\n" +
             "One burst of 4,096; a particle whose particleId is past pointSetCount(\"MorphFrom:points\") gets no life, so one particle lives per sphere point. Spawn reads point i of MorphFrom for the position and point floor(i × torus points ÷ sphere points) of MorphTo for @Target. Update: arrive moves it there in 2.5 s and arriveProgress blends the colour.\n" +
             "4,096 個を一度に出し、particleId が pointSetCount(\"MorphFrom:points\") 以上の粒は寿命 0 にするので、球の点の数だけ粒が残ります。Spawn で MorphFrom の i 番目の点を位置に、MorphTo の floor(i × トーラスの点の数 ÷ 球の点の数) 番目の点を @Target にします。Update では arrive が 2.5 秒で運び、arriveProgress で色を移します。");
@@ -140,7 +140,7 @@ internal static class MorphFixtures
     // The Attribute Graph: a sphere (325 points) as MorphFrom and a torus (833 points) as MorphTo.
     private static GraphSnapshot MorphShapes()
     {
-        var attributes = new Builder();
+        var attributes = new GraphBuilder();
         var sphere = attributes.AddProcedural("ProceduralModel", "Sphere", new ProceduralRecipe { Shape = 11, Size = [2, 2, 2], SegmentsU = 24, SegmentsV = 12 });
         var torus = attributes.AddProcedural("ProceduralModel", "Torus", new ProceduralRecipe { Shape = 7, Size = [3, 3, 3], SegmentsU = 48, SegmentsV = 16, TubeRadius = .35f });
         var fromOutput = attributes.Add(PointSetTable.OutputKind, "From", ("name", "string", MorphFromPointSet));
@@ -153,9 +153,9 @@ internal static class MorphFixtures
     // GpuLogoMorph: the same morph in GPU kernels. Spawn reads a weighted place on each logo; Update moves with arrive
     // and blends with arriveColor (Source Color is recorded from the Spawn colour, as Home is from the position).
     /// <summary>May read logo A from an Engine Texture identity and take another burst or lifetime.</summary>
-    internal static GraphSnapshot GpuLogoMorph(string? engineTextureA = null, int burst = LogoParticles, uint capacity = 4096, int lifetime = 6)
+    internal static GraphSnapshot GpuLogoMorph(string? engineTextureA = null, int burst = 3000, uint capacity = 4096, int lifetime = 6)
     {
-        var root = new Builder();
+        var root = new GraphBuilder();
         root.Comment("GpuLogoMorph · Attribute Graph (two logo Point Sets) → GPU Spawn (@Color, @Target, @TargetColor) → GPU Update (arrive, arriveColor)\n" +
             "Spawn picks a place on LogoA (its position and colour) and one on LogoB (@Target and @TargetColor); the Point Set Weight of each logo keeps the picks inside it. Update: arrive moves the particle in 2.5 s and arriveColor blends @SourceColor (recorded from the Spawn colour) into @TargetColor.\n" +
             "Spawn で LogoA の場所（位置と色）と LogoB の場所（@Target と @TargetColor）を選びます。各ロゴの Point Set Weight で、ロゴの内側だけが選ばれます。Update では arrive が 2.5 秒で運び、arriveColor が @SourceColor（Spawn の色を記録したもの）から @TargetColor へ色を移します。");

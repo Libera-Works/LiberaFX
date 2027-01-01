@@ -6,7 +6,7 @@ using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.PointSets;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 
@@ -31,15 +31,15 @@ internal static class TextCapacityHintTests
         CheckNotOnePerPointExclusions(wrong);
 
         if (wrong.Count != 0) throw new InvalidOperationException(string.Join(Environment.NewLine, wrong));
-        Console.WriteLine($"Text capacity hints: passed; {ParticleSamples.Names.Count} bundled samples clean.");
+        Console.WriteLine($"Text capacity hints: passed; {BundledSamples.Names.Count} bundled samples clean.");
     }
 
     private static string? CheckBundledSamples()
     {
         var unexpected = new List<string>();
-        foreach (var name in ParticleSamples.Names)
+        foreach (var name in BundledSamples.Names)
         {
-            var found = TextCapacityHints.Of(ParticleSamples.Create(name)).ToArray();
+            var found = TextCapacityHints.Of(BundledSamples.Open(name)).ToArray();
             if (found.Length != 0)
                 unexpected.Add($"{name}: {string.Join(", ", found.Select(f => $"{f.Particle} ({f.PointCount} > {f.Capacity})"))}");
         }
@@ -48,7 +48,7 @@ internal static class TextCapacityHintTests
 
     private static void CheckCpuEditsAndCaching(List<string> wrong)
     {
-        var baseGraph = WithCpuCapacity(ParticleSamples.Create(ParticleSamples.TextBurstName), 500);
+        var baseGraph = WithCpuCapacity(BundledSamples.Open("CpuTextBurst"), 500);
         var attrLayer = GraphLayers.Find(baseGraph, GraphLayer.Attribute)!;
         var textSnapshot = attrLayer.ChildGraph!.Nodes.Single(TextPointSource.IsText);
         var initialCount = TextPointSource.PointCount(textSnapshot);
@@ -163,7 +163,7 @@ internal static class TextCapacityHintTests
 
     private static void CheckGpuParticle(List<string> wrong)
     {
-        var baseBurst = ParticleSamples.Create(ParticleSamples.TextBurstName);
+        var baseBurst = BundledSamples.Open("CpuTextBurst");
         var attrLayer = GraphLayers.Find(baseBurst, GraphLayer.Attribute)!;
         var textNode = attrLayer.ChildGraph!.Nodes.Single(TextPointSource.IsText);
         var pointCount = TextPointSource.PointCount(textNode)!.Value;
@@ -213,7 +213,7 @@ internal static class TextCapacityHintTests
 
     private static void CheckGroupsAndEffectNodes(List<string> wrong)
     {
-        var baseGraph = WithCpuCapacity(ParticleSamples.Create(ParticleSamples.TextBurstName), 500);
+        var baseGraph = WithCpuCapacity(BundledSamples.Open("CpuTextBurst"), 500);
         var cpu = baseGraph.Nodes.Single(n => CpuParticleSchema.IsContainer(n.Kind));
         var attrLayer = GraphLayers.Find(baseGraph, GraphLayer.Attribute)!;
 
@@ -245,7 +245,7 @@ internal static class TextCapacityHintTests
 
     private static void CheckUnknownCountExclusions(List<string> wrong)
     {
-        var baseGraph = WithCpuCapacity(ParticleSamples.Create(ParticleSamples.TextBurstName), 100);
+        var baseGraph = WithCpuCapacity(BundledSamples.Open("CpuTextBurst"), 100);
         var cpu = baseGraph.Nodes.Single(n => CpuParticleSchema.IsContainer(n.Kind));
         var attrLayer = GraphLayers.Find(baseGraph, GraphLayer.Attribute)!;
         var textNode = attrLayer.ChildGraph!.Nodes.Single(TextPointSource.IsText);
@@ -297,7 +297,7 @@ internal static class TextCapacityHintTests
 
     private static void CheckNotOnePerPointExclusions(List<string> wrong)
     {
-        var baseGraph = WithCpuCapacity(ParticleSamples.Create(ParticleSamples.TextBurstName), 100);
+        var baseGraph = WithCpuCapacity(BundledSamples.Open("CpuTextBurst"), 100);
         var cpu = baseGraph.Nodes.Single(n => CpuParticleSchema.IsContainer(n.Kind));
         var attrLayer = GraphLayers.Find(baseGraph, GraphLayer.Attribute)!;
 

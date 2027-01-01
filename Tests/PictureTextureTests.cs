@@ -1,3 +1,4 @@
+using LiberaFx.Services.Assets;
 using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -144,7 +145,7 @@ internal static class PictureTextureTests
         foreach (var (sample, times, calculated) in new[] { ("SnowCrystals", 50, "forEachPixel"), ("DarkFlame", 20, "everyFrame"), ("WeatherClouds", 0, "once") })
         {
             var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
-            graph.InitializeFromSnapshot(LiberaFx.Services.Samples.ParticleSamples.Create(sample));
+            graph.InitializeFromSnapshot(BundledSamples.Open(sample));
             // The largest picture of this kind, wherever it is.
             var (path, picture, cost) = All(graph.CreateSnapshot(), []).Where(item => item.Cost is { } cost && System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName(cost.Calculated.ToString()) == calculated).MaxBy(item => item.Cost!.Calculations);
             Require(picture is not null && cost!.TimesSimple >= times, $"{sample}: {cost?.TimesSimple} times.");

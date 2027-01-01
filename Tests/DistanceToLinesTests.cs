@@ -286,10 +286,13 @@ internal static partial class DistanceToLinesTests
         Directory.CreateDirectory(directory);
         foreach (var round in new[] { false, true })
         {
-            var steps = new LiberaFx.Services.Samples.PictureSteps(1);
-            var lines = steps.DistanceToLines("Lines", 0, .12f, LineDistanceFixture.Strips[..2], round ? "round" : "sharp");
-            var output = steps.Ramp("Core, rim and light", lines, [(-.12f, 0, 0, 0, 1), (-.03f, .15f, .2f, .6f, 1), (0, .5f, .6f, 1, 1), (.004f, 1, 1, 1, 1)], "linear");
-            var picture = NoiseKindPictures.Render(steps.Result(output, 512), 512);
+            var lines = ProceduralResourceSchema.CreatePixel(ProceduralResourceSchema.LinesKind, 0) with { Strips = [.. LineDistanceFixture.Strips[..2]] };
+            lines.Values[0] = .12f;
+            lines = lines with { Mode = Array.IndexOf(ProceduralResourceSchema.PixelMode(lines.Kind)!.Value.Names, round ? "round" : "sharp") };
+            var ramp = ProceduralResourceSchema.CreatePixel(ProceduralResourceSchema.ColorRampKind, 1);
+            ramp = PictureColorRamp.Write(ramp, [new(-.12f, 0, 0, 0, 1), new(-.03f, .15f, .2f, .6f, 1), new(0, .5f, .6f, 1, 1), new(.004f, 1, 1, 1, 1)],
+                Array.IndexOf(ProceduralResourceSchema.PixelMode(ramp.Kind)!.Value.Names, "linear"));
+            var picture = NoiseKindPictures.Render(ProceduralResourceSchema.Default("ProceduralTexture") with { Operations = [lines, ramp], OutputRegister = 2, Resolution = 512 }, 512);
             ((Avalonia.Media.Imaging.Bitmap)ProceduralPictureFile.ToBitmap(picture)).Save(Path.Combine(directory, round ? "lines-round.png" : "lines-sharp.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
         }
     }

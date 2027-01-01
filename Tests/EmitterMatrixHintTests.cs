@@ -1,7 +1,7 @@
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.Tests;
@@ -62,25 +62,25 @@ internal static class EmitterMatrixHintTests
         if (workspace.TypeProblems is not [{ Node.Id: var at, Message: var message }] || at != still.Id || !message.StartsWith(still.Name, StringComparison.Ordinal))
             wrong.Add($"the Problems list: {string.Join("; ", workspace.TypeProblems.Select(problem => problem.Message))}");
 
-        foreach (var name in ParticleSamples.Names)
+        foreach (var name in BundledSamples.Names)
         {
-            var sample = ParticleSamples.Create(name);
+            var sample = BundledSamples.Open(name);
             var systems = EmitterMatrixHints.Of(sample, () => sample).Select(hint => hint.System.Name).ToArray();
             if (systems.Length != 0 != Known.Contains(name))
                 wrong.Add(systems.Length == 0 ? $"{name} is repaired: take it out of the list" : $"{name}: {string.Join(", ", systems)} stay at the effect's origin");
         }
         // The repaired ones: where a particle starts goes with the owner, also when it is turned and scaled.
         double[] origin = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], away = [0, 0, 2, 30, 0, 2, 0, -4, -2, 0, 0, 12];
-        foreach (var name in new[] { ParticleSamples.GpuStandardModules, "GpuRibbonDust", ParticleSamples.RibbonSleeveName, "CpuDroneShowBreak" })
+        foreach (var name in new[] { TestGraphs.GpuStandardModules, "GpuRibbonDust", "GpuRibbonSleeve", "CpuDroneShowBreak" })
         {
-            List<double[]> Start(double[] rows) => EffectNodePlayTests.Points(ParticleSamples.Create(name), rows, library, steps: [0])[0];
+            List<double[]> Start(double[] rows) => EffectNodePlayTests.Points(BundledSamples.Open(name), rows, library, steps: [0])[0];
             var (here, there) = (Start(origin), Start(away));
             var off = here.Count != there.Count || here.Count == 0 ? double.MaxValue : here.Zip(there, (at, to) => Enumerable.Range(0, 3).Max(axis =>
                 Math.Abs(away[axis * 4] * at[0] + away[axis * 4 + 1] * at[1] + away[axis * 4 + 2] * at[2] + away[axis * 4 + 3] - to[axis]))).Max();
             if (off > 1e-3) wrong.Add($"{name}: {here.Count} and {there.Count} particles, up to {off:0.###} m from where the owner places them");
         }
         if (wrong.Count != 0) throw new InvalidOperationException(string.Join(Environment.NewLine, wrong));
-        Console.WriteLine($"Emitter Matrix hints: passed; {ParticleSamples.Names.Count} samples, {Known.Length} still to repair.");
+        Console.WriteLine($"Emitter Matrix hints: passed; {BundledSamples.Names.Count} samples, {Known.Length} still to repair.");
     }
 
     // The system with one more node in its Spawn stage; a port of it is used by the stage.

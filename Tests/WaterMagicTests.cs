@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 /// <summary>#489 CpuWaterMagic: every seed turns the water another way, the owner gives place and size, and the game hears the burst.</summary>
 internal static class WaterMagicTests
@@ -22,7 +22,7 @@ internal static class WaterMagicTests
 
     public static void Run()
     {
-        var graph = ParticleSamples.Create(ParticleSamples.WaterMagicName);
+        var graph = BundledSamples.Open("CpuWaterMagic");
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
         try
         {

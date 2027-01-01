@@ -3,7 +3,7 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Project;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 namespace LiberaFx.Tests;
 
@@ -18,10 +18,10 @@ internal static class SampleSpawnSourceTests
     public static void Run()
     {
         var checkedSystems = 0;
-        foreach (var name in ParticleSamples.Names) checkedSystems += Verify(name, ParticleSamples.Create(name));
-        foreach (var name in GameEffectTemplates.Names)
-            checkedSystems += Verify("GameEffect" + name, GameEffectTemplates.Create(name, GameEffectTemplates.DefaultDuration(name)));
-        checkedSystems += Verify("Fireworks (writer)", FireworksSample.Create());
+        foreach (var name in BundledSamples.Names) checkedSystems += Verify(name, BundledSamples.Open(name));
+        foreach (var name in GameEffects.Names)
+            checkedSystems += Verify("GameEffect" + name, GameEffects.Create(name, GameEffects.DefaultDuration(name)));
+        checkedSystems += Verify("Fireworks (writer)", TestGraphs.Open("LaunchAndBurst"));
         foreach (var file in Directory.EnumerateFiles(Path.Combine("Editor", "Assets", "Samples"), "*.lfxproj"))
         {
             using var stream = File.OpenRead(file);
@@ -37,7 +37,7 @@ internal static class SampleSpawnSourceTests
     // MorphFixtures.GpuPointSetMorph as older programmatic graphs built it: no Emission stage, the burst only in the GPU state.
     private static void MissingEmissionKeepsBurst()
     {
-        var graph = ParticleSamples.Place(MorphFixtures.GpuPointSetMorph(), "GpuPointSetMorph");
+        var graph = TestGraphs.Place(MorphFixtures.GpuPointSetMorph(), "GpuPointSetMorph");
         var gpu = graph.Nodes.Single(n => GpuParticleEditorService.IsGpu(n.Kind));
         Require(ParticleEmission.Stage(gpu.ChildGraph) is not null, "GpuPointSetMorph must carry its Emission stage.");
         var bare = gpu with { ChildGraph = gpu.ChildGraph! with { Nodes = gpu.ChildGraph.Nodes.Where(n => !ParticleEmission.IsStage(n.Kind)).ToArray() } };

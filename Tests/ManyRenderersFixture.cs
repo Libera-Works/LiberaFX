@@ -31,7 +31,7 @@ internal static class ManyRenderersFixture
         foreach (var (file, graph) in new[] { (File, Picture()), (KindsFile, AllKinds()),
                      (OwnerFile, ByOwner()), (OwnerGpuFile, OnGpu(ByOwner())),
                      (GpuFile, OnGpu(picture with { Nodes = [.. picture.Nodes, Particles("No renderer", ModelZ)] })),
-                     (GpuSampleFile, OnGpu(Services.Samples.ParticleSamples.Create(Services.Samples.ParticleSamples.CpuTrailLights))) })
+                     (GpuSampleFile, OnGpu(BundledSamples.Open("CpuTrailLights"))) })
         {
             GraphValidator.ValidateDocument(graph);
             System.IO.File.WriteAllBytes(Path.Combine(directory, file), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));

@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.Models.Commands;
 using LiberaFx.ViewModels.Graph;
 
@@ -26,7 +26,7 @@ internal static partial class PointSetCompilationTests
 
     private static void BoneListOfTheCard(nint library)
     {
-        var graph = WithBones(ParticleSamples.Create(ParticleSamples.BulletHellName), " " + BoneList + " ");
+        var graph = WithBones(BundledSamples.Open("BulletHell"), " " + BoneList + " ");
         var table = PointSetTable.Extract(graph);
         var set = table.Sets.Single();
         Require(set is { PointSlot: "Bullets", Bones: { List: BoneList, AliveColumn: 0, GroupColumn: 1 } } &&
@@ -82,7 +82,7 @@ internal static partial class PointSetCompilationTests
         // Add Node: found by what people call it, in the Attribute Graph only, and one undo step.
         var undo = new UndoRedoManager();
         var workspace = new GraphWorkspaceViewModel(undo);
-        workspace.InitializeFromSnapshot(ParticleSamples.Create(ParticleSamples.BulletHellName));
+        workspace.InitializeFromSnapshot(BundledSamples.Open("BulletHell"));
         Require(workspace.NamedNodePresets().All(preset => preset.Kind != NamedNodePreset.Bones), "Bones are points: no entry in the Effect Graph.");
         workspace.EnterLayer(GraphLayer.Attribute);
         var entries = NodeCatalogViewModel.BuildEntries(workspace, null, null);
@@ -102,7 +102,7 @@ internal static partial class PointSetCompilationTests
 
     public static void WriteBoneSlotFixture(string directory)
     {
-        var graph = ParticleSamples.Create(ParticleSamples.BulletHellName);
+        var graph = BundledSamples.Open("BulletHell");
         File.WriteAllBytes(Path.Combine(directory, "bone-slot.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
         // The same graph, so that both packages have the system of bone-slot.system.txt: a new sample gets new ids.
         File.WriteAllBytes(Path.Combine(directory, "bone-list.lfxp"),
@@ -123,7 +123,7 @@ internal static partial class PointSetCompilationTests
         var particle = Export<Particle>("libera_spawnable_host_cpu_particle_at");
         var setBones = Export<SetBones>("libera_spawnable_host_set_point_set_bones");
         var setPose = Export<SetBonePose>("libera_spawnable_host_set_point_set_bone_pose");
-        var graph = ParticleSamples.Create(ParticleSamples.BulletHellName);
+        var graph = BundledSamples.Open("BulletHell");
         var system = graph.Nodes.Single(node => node.Kind.Value == "CpuParticle").Id.ToByteArray(true);
         var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
         Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));

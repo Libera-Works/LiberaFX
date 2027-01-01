@@ -10,7 +10,7 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Crash;
 using LiberaFx.Services.Project;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Main;
@@ -65,7 +65,7 @@ internal static class Program
         // follow it (see InProcessInput.HoldFocusAcrossActivation).
         InProcessInput.HoldFocusAcrossActivation();
         // #201: the samples that read shared Point Set names compile against a registry that has them.
-        LiberaFx.Models.Graph.SharedPointNames.Current = LiberaFx.Services.Samples.ParticleSamples.AllSharedNames;
+        LiberaFx.Models.Graph.SharedPointNames.Current = BundledSamples.AllSharedNames;
         try { MainCore(args); }
         catch (Exception ex) { Console.Error.WriteLine(ex); Environment.ExitCode = 1; }
         finally { TellNativeLibrary(); CompleteTestApplication(); }
@@ -121,12 +121,6 @@ internal static class Program
             EngineComparisonFixtures.Write(comparisonDirectory);
             return;
         }
-        if (args is ["--regenerate-samples", var regeneratedSamples])
-        {
-            InitializeIsolatedUi();
-            SampleRegeneration.Run(regeneratedSamples);
-            return;
-        }
         if (args is ["--show-graph", var shownProject, var shownPath, var shownImage])
         {
             InitializeIsolatedUi();
@@ -152,32 +146,20 @@ internal static class Program
             GraphFlowLayoutTests.VerifyCardSizes(int.Parse(cardSizePart));
             return;
         }
+        if (args is ["--save-samples", var savedFolder])
+        {
+            InitializeIsolatedUi();
+            SampleFiles.Check(savedFolder);
+            return;
+        }
         if (args is ["--relayout-samples", var relayoutFolder])
         {
-            SampleRegeneration.Relayout(relayoutFolder);
+            SampleFiles.Relayout(relayoutFolder);
             return;
         }
         if (args is ["--regenerate-modules", var moduleFolder])
         {
-            SampleRegeneration.RunModules(moduleFolder);
-            return;
-        }
-        if (args is ["--regenerate-samples", var particleSampleFolder, _, ..])
-        {
-            InitializeIsolatedUi();
-            SampleRegeneration.RunParticleSamples(particleSampleFolder, args[2..]);
-            return;
-        }
-        if (args is ["--write-authoring-samples", var authoringSampleOutput])
-        {
-            InitializeIsolatedUi();
-            Directory.CreateDirectory(authoringSampleOutput);
-            foreach (var name in LiberaFx.Services.Samples.ParticleSamples.Names)
-            {
-                using var buffer = new MemoryStream();
-                LiberaFx.Services.Samples.ParticleSamples.SaveAsync(buffer, name).GetAwaiter().GetResult();
-                File.WriteAllBytes(Path.Combine(authoringSampleOutput, name + ".lfxproj"), buffer.ToArray());
-            }
+            SampleFiles.RunModules(moduleFolder);
             return;
         }
         if (args is ["--burst-signals"])
@@ -269,7 +251,7 @@ internal static class Program
         if (args is ["--bundled-samples"])
         {
             InitializeIsolatedUi();
-            SampleRegeneration.Compare();
+            SampleFiles.Check();
             return;
         }
         if (args is ["--particle-samples"])
@@ -2307,56 +2289,6 @@ internal static class Program
             Console.WriteLine("Compiled preview protocol regression passed (no windows).");
             return;
         }
-        if (args is ["--fireworks-save-sample", var fireworksSamplePath])
-        {
-            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")) ||
-                !Path.IsPathFullyQualified(fireworksSamplePath))
-                throw new ArgumentException("Use isolated LIBERAFX_DATA_ROOT and an absolute sample output path.");
-            AppBuilder.Configure<App>().UsePlatformDetect().SetupWithoutStarting();
-            using var memory = new MemoryStream();
-            byte[]? previousPackage = null;
-            if (File.Exists(fireworksSamplePath))
-            {
-                using var existing = new MemoryStream(File.ReadAllBytes(fireworksSamplePath));
-                var project = new LiberaFx.Services.Project.ProjectFileService().LoadAsync(existing).GetAwaiter().GetResult();
-                if (!project.Graph.Nodes.Any(node => node.Kind == GraphNodeKind.SpawnableGroup && node.Name == "Launch") ||
-                    !project.Graph.Nodes.Any(node => node.Kind == GraphNodeKind.SpawnableGroup && node.Name == "Burst"))
-                    throw new InvalidOperationException("Refusing to overwrite an unrelated project with Fireworks instructions.");
-                previousPackage = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(
-                    LiberaFx.Converter.Cpu.SpawnableGroupPackage.Compile(project.Graph));
-                var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
-                workspace.InitializeFromSnapshot(project.Graph);
-                if (project.History is not null) workspace.History.LoadSnapshot(project.History);
-                var comment = workspace.Nodes.FirstOrDefault(node => node.Definition.Kind == GraphNodeKind.Comment &&
-                    node.Name == LiberaFx.Services.Samples.FireworksSample.PreviewSetupTitle)
-                    ?? workspace.CreateNode(GraphNodeKind.Comment, 0, 220);
-                workspace.RenameNode(comment, LiberaFx.Services.Samples.FireworksSample.PreviewSetupTitle);
-                workspace.SetParameter(comment, "text", System.Text.Json.JsonSerializer.SerializeToElement(LiberaFx.Services.Samples.FireworksSample.PreviewSetupText));
-                workspace.SetParameter(comment, "width", System.Text.Json.JsonSerializer.SerializeToElement(LiberaFx.Services.Samples.FireworksSample.PreviewSetupWidth));
-                workspace.SetParameter(comment, "height", System.Text.Json.JsonSerializer.SerializeToElement(LiberaFx.Services.Samples.FireworksSample.PreviewSetupHeight));
-                workspace.MoveNodes(workspace.Nodes.Where(node => LiberaFx.Services.Samples.FireworksSample.RootPosition(node.Name) is not null)
-                    .Select(node =>
-                    {
-                        var position = LiberaFx.Services.Samples.FireworksSample.RootPosition(node.Name)!.Value;
-                        return (node, position.X, position.Y);
-                    }));
-                new LiberaFx.Services.Project.ProjectFileService().SaveAsync(memory, workspace).GetAwaiter().GetResult();
-            }
-            else LiberaFx.Services.Samples.FireworksSample.SaveAsync(memory).GetAwaiter().GetResult();
-            File.WriteAllBytes(fireworksSamplePath, memory.ToArray());
-            memory.Position = 0;
-            var saved = new LiberaFx.Services.Project.ProjectFileService().LoadAsync(memory).GetAwaiter().GetResult();
-            if (saved.History is null) throw new InvalidOperationException("Fireworks sample lacks project history.");
-            if (previousPackage is not null && !previousPackage.AsSpan().SequenceEqual(
-                System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(LiberaFx.Converter.Cpu.SpawnableGroupPackage.Compile(saved.Graph))))
-                throw new InvalidOperationException("Layout update changed compiled Fireworks IDs, values or lifecycle metadata.");
-            foreach (var node in saved.Graph.Nodes)
-                if (LiberaFx.Services.Samples.FireworksSample.RootPosition(node.Name) is { } placement &&
-                    (node.X != placement.X || node.Y != placement.Y))
-                    throw new InvalidOperationException("Saved Fireworks root layout does not match the compact factory layout.");
-            Console.WriteLine("History-bearing Fireworks sample saved with End=240 instructions (existing node UUIDs preserved): " + fireworksSamplePath);
-            return;
-        }
         if (args is ["--spawnable-adapter-fixtures", var adapterFixturePath])
         {
             if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")) ||
@@ -2689,7 +2621,7 @@ internal static class Program
             AssetSceneProtocolTests.Run();
             AssetAuthoringTests.Run();
             SpriteEditorTests.Run();
-            EffectSampleAuthoringTests.Run();
+            AssetEffectAuthoringTests.Run();
             Console.WriteLine("Portable math, asset protocol and render sample authoring checks passed.");
             return;
         }

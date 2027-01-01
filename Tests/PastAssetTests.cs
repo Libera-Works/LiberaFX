@@ -7,7 +7,6 @@ using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Project;
-using LiberaFx.Services.Samples;
 using LiberaFx.Services.Settings;
 
 /// <summary>
@@ -44,7 +43,7 @@ internal static class PastAssetTests
         {
             var folderOfSamples = Path.Combine(root, "..", "..", "Editor", "Assets", "Samples") is var ours && Directory.Exists(ours) ? ours : Path.Combine(AppContext.BaseDirectory, "Assets", "Samples");
             var samples = Directory.GetFiles(folderOfSamples, "*" + ProjectFileService.FileExtension)
-                .Select(path => new Asset(Path.GetFileNameWithoutExtension(path), path, Path.Combine(recorded, Path.GetFileNameWithoutExtension(path) + ".json"), ParticleSamples.AllSharedNames)).ToArray();
+                .Select(path => new Asset(Path.GetFileNameWithoutExtension(path), path, Path.Combine(recorded, Path.GetFileNameWithoutExtension(path) + ".json"), BundledSamples.AllSharedNames)).ToArray();
             foreach (var file in Directory.GetFiles(recorded).Except(samples.Select(sample => sample.Expected), StringComparer.OrdinalIgnoreCase))
                 failures.Add($"{Path.GetFileName(file)}: there is no bundled sample of that name");
             assets.AddRange(samples);

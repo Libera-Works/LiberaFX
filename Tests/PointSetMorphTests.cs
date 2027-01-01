@@ -3,7 +3,7 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Procedural;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 // #101 Point Sets as emitter and goal: MorphFixtures.PointSetMorph through the native runtime. Point Set Count feeds
 // the burst (one particle per sphere point), particle i starts on sphere point i and Arrive lands it on torus point
@@ -13,7 +13,7 @@ internal static class PointSetMorphTests
 {
     public static void Run()
     {
-        var graph = ParticleSamples.Place(LiberaFx.Tests.MorphFixtures.PointSetMorph(), "PointSetMorph");
+        var graph = TestGraphs.Place(LiberaFx.Tests.MorphFixtures.PointSetMorph(), "PointSetMorph");
         var sphere = Points(graph, "Sphere");
         var torus = Points(graph, "Torus");
         Require(sphere.Length > 100 && torus.Length > sphere.Length, $"The effect morphs {sphere.Length} sphere points onto {torus.Length} torus points.");

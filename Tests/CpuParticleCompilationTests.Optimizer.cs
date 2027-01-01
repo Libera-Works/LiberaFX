@@ -10,7 +10,7 @@ public static partial class CpuParticleCompilationTests
     private static void VerifyMultiSystemOptimization()
     {
         var graph = CreateLifetimeFadeGraph();
-        var second = CreateLifetimeFadeGraph().Nodes.Single(Cpu);
+        var second = LiberaFx.Services.Assets.GroupCompilationResolver.Clone(CreateLifetimeFadeGraph(), Guid.NewGuid(), out _).Nodes.Single(Cpu);
         Require(graph.Nodes.All(node => node.Id != second.Id), "The second CPU system must be a separate node.");
         var twoSystems = graph with { Nodes = [.. graph.Nodes, second with { Name = second.Name + " 2", X = second.X + 400 }] };
         var source = SpawnableGroupPackage.Compile(twoSystems, options: new VfxCompileOptions { OptimizeCpuParticleKernels = false });

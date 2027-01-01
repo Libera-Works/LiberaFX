@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Procedural;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 namespace LiberaFx.Tests;
 
@@ -26,7 +26,7 @@ internal static class SmallFlameTests
 
     private static void Simple()
     {
-        var frames = Light(SmallFlamePicture.Simple(), 120, .27);
+        var frames = Light(TestGraphs.Picture("SimpleFlame", "Flame material"), 120, .27);
         var (narrow, holes, low) = (Size, 0, Size);
         foreach (var frame in frames)
         {
@@ -46,7 +46,7 @@ internal static class SmallFlameTests
 
     private static void Candle()
     {
-        var frames = Light(SmallFlamePicture.Candle(), 120, .27);
+        var frames = Light(TestGraphs.Picture("CandleFlame", "Flame material"), 120, .27);
         var heights = new List<int>();
         foreach (var frame in frames)
         {
@@ -66,7 +66,7 @@ internal static class SmallFlameTests
     // #488: still air leaves the flame in the middle, wind moves its top and not its foot, and a gust does not push it out of its sprite.
     private static void Windy()
     {
-        var recipe = SmallFlamePicture.WindySteps().Recipe;
+        var recipe = TestGraphs.Picture("FlameInWind", "Flame material");
         var still = Light(recipe, 60, .27);
         var (top, foot) = (Middles(still, .5f, .7f), Middles(still, .86f, .94f));
         foreach (var (wind, least) in new[] { (1f, .03), (-1f, .03), (2.2f, .07) })
@@ -94,17 +94,17 @@ internal static class SmallFlameTests
 
     private static void Effects()
     {
-        foreach (var name in new[] { ParticleSamples.SimpleFlameName, ParticleSamples.CandleFlameName })
+        foreach (var name in new[] { "SimpleFlame", "CandleFlame" })
         {
-            var graph = ParticleSamples.Create(name);
+            var graph = BundledSamples.Open(name);
             Require(!graph.AutoDestroyWhenIdle && graph.Nodes.Count(node => node.Kind.Value == "CpuParticle") == 1, name + " loops and is one particle system.");
             Require(!graph.Nodes.Any(node => ProceduralResourceSchema.Name(node.Kind) == "ProceduralTexture"), name + " needs no texture.");
             Require(graph.Connections.Any(edge => edge.TargetPortId == "emitterMatrix"), name + " stands at its owner.");
             var spawn = graph.Nodes.Single(node => node.Kind.Value == "CpuParticle").ChildGraph!.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSpawn").ChildGraph!;
             var told = spawn.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSetMaterial");
-            Require(told.Parameters!.Single(value => value.Id == "parameterName").Value.GetString() == SmallFlamePicture.Place, name + " gives each copy its own part of the noise.");
+            Require(told.Parameters!.Single(value => value.Id == "parameterName").Value.GetString() == "Own place", name + " gives each copy its own part of the noise.");
         }
-        var windy = ParticleSamples.Create(ParticleSamples.FlameInWindName);
+        var windy = BundledSamples.Open("FlameInWind");
         var fluid = GraphLayers.LocalField(windy)!.ChildGraph!.Nodes.Single(node => node.Kind == Services.Gpu.GpuParticleEditorService.FluidKind);
         var state = JsonSerializer.Deserialize<Services.Gpu.GpuEditorState>(fluid.Parameters!.Single(value => value.Id == Services.Gpu.GpuParticleEditorService.ParameterId).Value, Services.Gpu.GpuParticleEditorService.Json)!;
         Require(!windy.AutoDestroyWhenIdle && state.GeneratedConsumers is { Count: 2 } drawn && drawn.All(item => windy.Nodes.Any(node => node.Id == item.TargetNodeId && ProceduralResourceSchema.Name(node.Kind) == "ProceduralMaterial")),
@@ -115,7 +115,7 @@ internal static class SmallFlameTests
     private static void Steps(string folder)
     {
         const int size = 256, gap = 16;
-        var steps = Enumerable.Range(1, 4).Select(step => ProceduralTexturePreview.Render(Material(SmallFlamePicture.Simple(step)), 5.2, default, size)).ToArray();
+        var steps = new[] { "Glow", "Torn", "Cooled", null }.Select(step => ProceduralTexturePreview.Render(Material(TestGraphs.Picture("SimpleFlame", "Flame material", step)), 5.2, default, size)).ToArray();
         var width = steps.Length * size + (steps.Length - 1) * gap;
         var pixels = new byte[width * size * 4];
         for (var index = 3; index < pixels.Length; index += 4) pixels[index] = 255;
@@ -187,7 +187,7 @@ internal static class SmallFlameTests
 
     private static GraphNodeSnapshot Material(ProceduralRecipe recipe)
     {
-        var graph = new ParticleSamples.Builder();
+        var graph = new GraphBuilder();
         return graph.Node(graph.AddProcedural("ProceduralMaterial", "Flame", recipe));
     }
 

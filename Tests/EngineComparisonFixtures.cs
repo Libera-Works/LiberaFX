@@ -1,7 +1,6 @@
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
-using LiberaFx.Services.Samples;
 using LiberaFx.Tests;
 using System.Text.Json.Nodes;
 using System.Text.Json;
@@ -37,9 +36,9 @@ internal static class EngineComparisonFixtures
 {
     private static GraphSnapshot Fountain()
     {
-        var root = new ParticleSamples.Builder();
+        var root = new GraphBuilder();
         root.System(true, 0, 300, 3, [.2, .65, 1, 1]);
-        return ParticleSamples.Place(root.Graph with { AutoDestroyWhenIdle = false }, "CpuFountain");
+        return TestGraphs.Place(root.Graph with { AutoDestroyWhenIdle = false }, "CpuFountain");
     }
 
     public static void Write(string directory)
@@ -77,12 +76,8 @@ internal static class EngineComparisonFixtures
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
         foreach (var (label, live) in new[] { ("1", 1), ("8", 8), ("10", 10), ("32", 32), ("64", 64), ("128", 128), ("1k", 1000), ("10k", 10000) })
         {
-            var variant = graph with { Nodes = graph.Nodes.Select(node => node.Id != container.Id ? node : node with { Parameters =
-            [
-                .. node.Parameters!.Where(item => item.Id is not "rate" and not "capacity"),
-                new("rate", "float", JsonSerializer.SerializeToElement(live / lifetime)),
-                new("capacity", "int", JsonSerializer.SerializeToElement(Math.Max(64, live * 2))),
-            ] }).ToArray() };
+            var variant = graph with { Nodes = graph.Nodes.Select(node => node.Id != container.Id ? node
+                : TestGraphs.Emitting(node, rate: live / lifetime, capacity: Math.Max(64, live * 2))).ToArray() };
             File.WriteAllBytes(Path.Combine(directory, $"engine-fountain-sim-{label}.lfxp"),
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(variant)));
             if (label is "1" or "1k") WriteSignalled(Path.Combine(directory, $"engine-fountain-signals-{label}.lfxp"), variant, container.Id);
@@ -138,16 +133,14 @@ internal static class EngineComparisonFixtures
         } };
         var input = Node("CpuParticleInputModel", "Model");
         var model = Node("EngineModel", "Cube", ("assetPath", "string", "/Engine/BasicShapes/Cube.Cube"));
-        var changed = system with
+        var changed = TestGraphs.Emitting(system with
         {
-            Parameters = [.. system.Parameters!.Where(item => item.Id is not "rate" and not "capacity"),
-                new("rate", "float", JsonSerializer.SerializeToElement(60.0)), new("capacity", "int", JsonSerializer.SerializeToElement(256))],
             ChildGraph = child with
             {
                 Nodes = [.. child.Nodes.Where(node => node.Id != sprite.Id), draw, input],
                 Connections = [.. child.Connections, new(input.Id, draw.Id, "model", "value")],
             },
-        };
+        }, rate: 60, capacity: 256);
         var procedural = graph.Nodes.Single(node => node.Kind.Value == "ProceduralMaterial");
         var material = blend.Length != 0
             ? procedural with { Parameters = [.. procedural.Parameters!.Where(item => item.Id != "blend"), new("blend", "string", JsonSerializer.SerializeToElement(blend))] }
@@ -172,16 +165,8 @@ internal static class EngineComparisonFixtures
     {
         GraphSnapshot Rewire(GraphSnapshot current)
         {
-            var nodes = current.Nodes.Select(node => node with
-            {
-                ChildGraph = node.ChildGraph is { } child ? Rewire(child) : null,
-                Parameters = node.Id != container ? node.Parameters :
-                [
-                    .. node.Parameters!.Where(item => item.Id is not "rate" and not "capacity"),
-                    new("rate", "float", JsonSerializer.SerializeToElement(rate)),
-                    new("capacity", "int", JsonSerializer.SerializeToElement(capacity)),
-                ],
-            }).ToList();
+            var nodes = current.Nodes.Select(node => node with { ChildGraph = node.ChildGraph is { } child ? Rewire(child) : null })
+                .Select(node => node.Id != container ? node : TestGraphs.Emitting(node, rate: rate, capacity: capacity)).ToList();
             var edges = current.Connections.ToList();
             var emitter = nodes.SingleOrDefault(node => node.Name == "Emitter position");
             if (emitter is null) return current with { Nodes = nodes.ToArray(), Connections = edges.ToArray() };

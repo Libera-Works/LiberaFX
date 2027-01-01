@@ -3,7 +3,7 @@ using LiberaFx.Converter.Cpu;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 /// <summary>
 /// #347 Burst per Event and Event of Particle: the same births as the nodes by hand, on the CPU and as the GPU's event spawn; the numbers of the
@@ -25,7 +25,7 @@ internal static partial class PointSetCompilationTests
         finally { NativeLibrary.Free(library); }
         NumbersOnTheGpu();
         Refused();
-        var ends = Cards(ParticleSamples.CpuEventRockets(), 40);
+        var ends = Cards(TestGraphs.Open("CpuEventRockets"), 40);
         Require(EmissionEnds.Of(ends).All(item => item.ParticleId != ends.Nodes.Single(node => node.Name == "Sparks").Id), "Events alone do not keep an effect alive.");
         Console.WriteLine("PASS Burst per Event and Event of Particle: as by hand, numbers on the CPU and the GPU, no room, refusals");
     }
@@ -46,7 +46,7 @@ internal static partial class PointSetCompilationTests
     };
 
     /// <summary>The Sparks with the two cards instead of Point Set Count × K and Floor(Spawn Index ÷ K).</summary>
-    private static GraphSnapshot Cards(GraphSnapshot graph, double perEvent, string set = ParticleSamples.FireworksEventSet, string spawnSet = ParticleSamples.FireworksEventSet)
+    private static GraphSnapshot Cards(GraphSnapshot graph, double perEvent, string set = "Burst", string spawnSet = "Burst")
     {
         graph = Stage(graph, "Sparks", "ParticleEmission", emission =>
         {
@@ -122,7 +122,7 @@ internal static partial class PointSetCompilationTests
 
     private static void SameAsByHand(nint library)
     {
-        var hand = ParticleSamples.CpuEventRockets();
+        var hand = TestGraphs.Open("CpuEventRockets");
         var (before, after) = (Play(library, hand, 60), Play(library, Cards(hand, 40), 60));
         Require(before[^1].Length >= 80 && before.Zip(after).All(pair => pair.First.SequenceEqual(pair.Second)), "The two cards give the births and places of the nodes by hand.");
         // On the GPU the same card is the program's event spawn.
@@ -138,7 +138,7 @@ internal static partial class PointSetCompilationTests
     {
         foreach (var (perEvent, rockets) in new[] { (1, 50), (3, 4096), (7, 4096), (140, 2000), (1000, 300) })
         {
-            var graph = Map(Rockets(Numbered(Cards(ParticleSamples.CpuEventRockets(), perEvent)), rockets), node => node.Name == "Sparks" ? With(node, "capacity", perEvent * rockets) : node);
+            var graph = Map(Rockets(Numbered(Cards(TestGraphs.Open("CpuEventRockets"), perEvent)), rockets), node => node.Name == "Sparks" ? With(node, "capacity", perEvent * rockets) : node);
             var born = Play(library, graph, 8)[^1];
             Require(born.Length == perEvent * rockets, $"{rockets} events × {perEvent}: {born.Length} births.");
             var wrong = Enumerable.Range(0, born.Length).Select(index => Expected(index, perEvent)).Except(born).ToArray();
@@ -149,7 +149,7 @@ internal static partial class PointSetCompilationTests
     // #347: births without room are dropped and not made up for, so the next burst begins at its own first event.
     private static void NoRoom(nint library)
     {
-        var graph = Map(Rockets(Numbered(Cards(ParticleSamples.CpuEventRockets(), 7)), 10, again: .5), node => node.Name == "Sparks" ? With(node, "capacity", 30)
+        var graph = Map(Rockets(Numbered(Cards(TestGraphs.Open("CpuEventRockets"), 7)), 10, again: .5), node => node.Name == "Sparks" ? With(node, "capacity", 30)
             : node.Name == "Life" ? With(node, "value", .05) : node);
         foreach (var capacity in new[] { 30, 69, 70 })
         {
@@ -166,7 +166,7 @@ internal static partial class PointSetCompilationTests
     {
         foreach (var (before, wanted) in new[] { (16_777_000.0, 21), (33_554_432.0, 20) })
         {
-            var graph = Map(Rockets(Cards(ParticleSamples.CpuEventRockets(), 7), 3), node => node.Name == "Sparks" ? With(node, "capacity", 100) : node.Name == "Life" ? With(node, "value", .05) : node);
+            var graph = Map(Rockets(Cards(TestGraphs.Open("CpuEventRockets"), 7), 3), node => node.Name == "Sparks" ? With(node, "capacity", 100) : node.Name == "Life" ? With(node, "value", .05) : node);
             graph = Map(graph, node => node.Name == "Initial Burst" && Parent(graph, node) == "Sparks" ? With(node, "value", before) : node);
             var frames = Play(library, graph, 12).Select(now => now.Length).ToArray();
             Require(frames[0] == 100 && frames.Skip(1).Max(now => now == 100 ? 0 : now) == wanted, $"After {before} births 3 events × 7 give {wanted}: {string.Join(",", frames)}.");
@@ -178,7 +178,7 @@ internal static partial class PointSetCompilationTests
     {
         foreach (var perEvent in new[] { 1, 3, 7, 140, 1000 })
         {
-            var graph = GpuKernelGroups.PrepareStages(EventBurstLowering.Lower(Map(Numbered(Cards(ParticleSamples.CpuEventRockets(), perEvent)), node => node.Name == "Sparks" ? With(node, RunsOnSetting.ParameterId, 1) : node)));
+            var graph = GpuKernelGroups.PrepareStages(EventBurstLowering.Lower(Map(Numbered(Cards(TestGraphs.Open("CpuEventRockets"), perEvent)), node => node.Name == "Sparks" ? With(node, RunsOnSetting.ParameterId, 1) : node)));
             var spawn = GpuKernelGroups.LowerStages(graph.Nodes.Single(node => node.Name == "Sparks"), 1, 1000).Kernels.Single(kernel => kernel.Id == "spawn");
             var last = 1_000_000 / perEvent;
             foreach (var burst in Enumerable.Range(1, 40).Concat(Enumerable.Range(0, 200).Select(step => 1 + (int)((last - 1L) * step / 199))).Append(last).Distinct().Where(burst => burst <= last))
@@ -197,12 +197,12 @@ internal static partial class PointSetCompilationTests
 
     private static void Refused()
     {
-        var hand = ParticleSamples.CpuEventRockets();
+        var hand = TestGraphs.Open("CpuEventRockets");
         foreach (var number in new[] { 0, 2.5, 1025, -1 }) Reject(Cards(hand, number), "must be a whole number from 1 to 1024");
         Reject(Cards(hand, 40, set: "Other"), "has no Burst per Event for them");
         Reject(Cards(hand, 40, spawnSet: ""), "has no Point Set");
         Reject(Cards(hand, 40, set: ""), "has no Point Set");
-        Reject(Stage(Cards(hand, 40), "Sparks", "ParticleEmission", emission => emission with { Nodes = [.. emission.Nodes, Card("BurstPerEvent", "Another", ("pointSet", ParticleSamples.FireworksEventSet))] }),
+        Reject(Stage(Cards(hand, 40), "Sparks", "ParticleEmission", emission => emission with { Nodes = [.. emission.Nodes, Card("BurstPerEvent", "Another", ("pointSet", "Burst"))] }),
             "has 2 Burst per Event cards");
         // CPU particles cannot count the events of GPU particles.
         Reject(Map(Cards(hand, 40), node => node.Name == "Rockets" ? With(node, RunsOnSetting.ParameterId, 1) : node), "on the CPU");

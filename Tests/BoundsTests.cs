@@ -1,3 +1,4 @@
+using LiberaFx.Services.Assets;
 using System.Text.Json;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
@@ -243,7 +244,7 @@ public static class BoundsTests
                 if (property.Name == "bounds") boxes.Add(property.Value);
                 else Find(property.Value);
         }
-        using var payload = JsonDocument.Parse(SpawnableGroupPackage.Compile(LiberaFx.Services.Samples.ParticleSamples.Create(sample)).RootGpuPrograms);
+        using var payload = JsonDocument.Parse(SpawnableGroupPackage.Compile(BundledSamples.Open(sample)).RootGpuPrograms);
         Find(payload.RootElement);
         Require(boxes.Count > 0, $"{sample} has no box.");
         foreach (var box in boxes)

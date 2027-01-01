@@ -5,7 +5,6 @@ using LiberaFx.Models.Resources;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Mcp;
 using LiberaFx.Services.Project;
-using LiberaFx.Services.Samples;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Main;
 

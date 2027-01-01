@@ -4,7 +4,6 @@ using Avalonia.Threading;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
 using LiberaFx.ViewModels.Graph;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
@@ -206,7 +205,7 @@ public sealed class AssetMcpTools
         return await Dispatcher.UIThread.InvokeAsync(() =>
         {
             var before = graph.Graph.Nodes.Select(node => node.Id).ToHashSet();
-            _ = EffectSampleAuthoring.Create(graph.Graph, asset, settings, style, duration);
+            _ = AssetEffectAuthoring.Create(graph.Graph, asset, settings, style, duration);
             if (autoplay)
             {
                 playback.Pause();
@@ -237,10 +236,10 @@ public sealed class AssetMcpTools
         [Description("auto, fire, dark, light, heal, ice or earth.")] string theme = "auto") =>
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
-            if (GameEffectTemplates.HasItsOwnLook(archetype) && (duration is not null || theme != "auto"))
+            if (GameEffects.HasItsOwnLook(archetype) && (duration is not null || theme != "auto"))
                 throw new McpException(archetype + " has a length (1 s) and colours of its own. Leave out duration and theme, and change the colours in its Bolt material, block Colours.");
-            var seconds = duration ?? GameEffectTemplates.DefaultDuration(archetype);
-            var sample = GameEffectTemplates.Create(archetype, seconds, theme);
+            var seconds = duration ?? GameEffects.DefaultDuration(archetype);
+            var sample = GameEffects.Create(archetype, seconds, theme);
             var before = graph.Graph.Nodes.Select(node => node.Id).ToHashSet();
             graph.Graph.PasteDocument(sample, 40, 40);
             return Json(new { archetype, duration = seconds, theme, runtimeExecuted = false,
@@ -256,12 +255,12 @@ public sealed class AssetMcpTools
         ViewModels.Main.MainViewModel? documents = null) =>
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
-            if (!ParticleSamples.Names.Contains(style, StringComparer.Ordinal))
+            if (!BundledSamples.Names.Contains(style, StringComparer.Ordinal))
             {
-                throw new McpException("Unknown sample style. Styles: " + string.Join(", ", ParticleSamples.Names));
+                throw new McpException("Unknown sample style. Styles: " + string.Join(", ", BundledSamples.Names));
             }
             var registered = RegisterSharedNames(documents, style);
-            var sample = ParticleSamples.ForDocument(style);
+            var sample = BundledSamples.Open(style);
             var before = graph.Graph.Nodes.Select(node => node.Id).ToHashSet();
             graph.Graph.PasteDocument(sample, 40, 40);
             if (autoplay)
@@ -278,7 +277,7 @@ public sealed class AssetMcpTools
     // #201: a sample that reads shared Point Set names registers the missing ones in the active project, so it compiles.
     private static string[] RegisterSharedNames(ViewModels.Main.MainViewModel? documents, string style)
     {
-        var wanted = ParticleSamples.SharedNames(style);
+        var wanted = BundledSamples.SharedNames(style);
         if (wanted.Count == 0 || documents is null) return [];
         var profiles = documents.TeamProfiles;
         var current = profiles.Active.EffectiveSharedPointNames;

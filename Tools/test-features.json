@@ -864,9 +864,9 @@
         "Editor/Models/Graph/OwnerMatrixLowering.cs",
         "Editor/Models/Graph/SpawnInputMatrixLowering.cs",
         "Converter/Cpu/CpuEmitterMatrixLowering.cs",
-        "Editor/Services/Samples/ParticleSamples.SolarSystem.cs",
-        "Editor/Services/Samples/MatrixGraphAuthoring.cs",
-        "Editor/Services/Samples/SampleOwnerWiring.cs",
+        "Editor/Assets/Samples/SolarSystem.lfxproj",
+        "Tests/MatrixGraphAuthoring.cs",
+        "Tests/OwnerWiring.cs",
         "Editor/Services/Assets/BillboardGraphLibrary.cs",
         "Core/Source/Math/LbMatrixMath.cpp",
         "Core/Source/Math/LbCoordinateBasis.cpp",
@@ -904,7 +904,6 @@
         "Converter/Cpu/HostReadOutputLowering.cs",
         "Tests/HostReadOutputTests*.cs",
         "Tests/TwoPointTransformTests.cs",
-        "Editor/Services/Samples/ParticleSamples.ReferenceBeam.cs",
         "Editor/Assets/Samples/ReferenceBeam.lfxproj",
         "docs/design/two-point-transform.md"
       ],
@@ -1203,7 +1202,7 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Vm/LbUnrealPhasePrimitives.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Vm/LiberaDelayNodeNative.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Vm/LiberaLogicalNodesNative.cpp",
-        "Editor/Services/Samples/FireworksSample.cs",
+        "Tests/Fixtures/Graphs/LaunchAndBurst.lfxproj",
         "Tests/LogicalSignalTests.cs", "Tests/ValueLogicTests.cs", "Tests/SelectNodeTests.cs", "Tests/BranchTests.cs",
         "Converter/Cpu/ValueLogicLowering.cs", "Converter/Gpu/GpuLogicLowering.cs", "docs/design/value-logic.md",
         "Editor/Assets/Nodes/And.json", "Editor/Assets/Nodes/Or.json", "Editor/Assets/Nodes/Xor.json", "Editor/Assets/Nodes/Not.json", "Editor/Assets/Nodes/LogicRuntimeBool.json",
@@ -1918,10 +1917,7 @@
         "Tests/ParticleGoalTests.cs",
         "Editor/Assets/Nodes/CpuParticleArrive.json",
         "Tests/MovingHomeFixtures.cs",
-        "Editor/Services/Samples/ParticleSamples.DriftHome.cs",
         "Editor/Assets/Samples/CpuDriftHome.lfxproj",
-        "Editor/Services/Samples/ParticleSamples.DroneShow.cs",
-        "Editor/Services/Samples/ParticleSamples.OneByOne.cs",
         "Editor/Assets/Samples/CpuOneByOne.lfxproj",
         "Editor/Assets/Samples/CpuDroneShowBreak.lfxproj"
       ],
@@ -2033,7 +2029,6 @@
         "Plugins/Godot/Tests/animation_sample_*",
         "Plugins/Unity/Samples~/EffectsInAnimations/*",
         "Plugins/Unity/Editor/Tests/Host/LiberaAnimationSample*",
-        "Editor/Services/Samples/ParticleSamples.Clips.cs",
         "Editor/Assets/Samples/SwordTrail.lfxproj",
         "Editor/Assets/Samples/FootstepDust.lfxproj",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Sequencer/*",
@@ -2071,9 +2066,7 @@
       },
       "smokeQuestions": ["clips"],
       "smoke": {
-
       "dotnet": ["--shipped-samples"]
-
       }
     },
     {
@@ -2135,8 +2128,6 @@
       "group": "core",
       "summary": "#257: place an effect once and emit through valued Input Signals (each firing spawns a Spawnable Group instance at the signal's value) or through External Points (one particle per game object). Idle launchers cost near nothing; the per-frame valued-signal limit comes from the platform profile (signalValuesPerFrame) and rejected firings are counted (signalValueRejects).",
       "paths": [
-        "Editor/Services/Samples/ParticleSamples.ElementHits.cs",
-        "Editor/Services/Samples/ParticleSamples.EmitPatterns.cs",
         "docs/site/emit-without-new-effects.md",
         "docs/site/ja/emit-without-new-effects.md",
         "Editor/Assets/Samples/ElementHits.lfxproj",
@@ -2227,7 +2218,6 @@
       ],
       "dependsOn": ["runtime-host", "finish", "gpu-event-spawn", "spawn-timing", "spread-births", "particle-stay", "gpu-emitter-delta", "particle-goal", "constraints", "gpu-particles"],
       "tests": {
-
       },
       "alsoAsks": ["reference_effects"]
     },
@@ -2327,9 +2317,7 @@
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Text.cs",
         "Editor/Views/PointSets/Text*.cs",
         "Editor/Assets/Nodes/PointSetText.json",
-        "Editor/Services/Samples/ParticleSamples.Text.cs",
         "Editor/Assets/Samples/CpuTextBurst.lfxproj",
-        "Editor/Services/Samples/ParticleSamples.TextReveal.cs",
         "Editor/Assets/Samples/CpuTextReveal.lfxproj",
         "Tests/TextPointTests.cs",
         "Tests/PointSetCompilationTests.Text.cs",
@@ -2371,7 +2359,6 @@
         "Plugins/Unity/Editor/Tests/PointSets/LiberaSharedChandelierVerification.cs",
         "Plugins/Godot/src/PointSets/LiberaFxGodotPointSource.cpp",
         "Plugins/Godot/Tests/shared_chandelier_smoke.gd",
-        "Editor/Services/Samples/ParticleSamples.SharedChandelier.cs",
         "Editor/Assets/Samples/CpuSharedChandelier.lfxproj",
         "Tests/SharedChandelierFixtures.cs",
         "Tests/SharedDirectionFixtures.cs",
@@ -2419,7 +2406,6 @@
         "Editor/Assets/Nodes/TopologyPointOrder.json",
         "Core/Source/PointSets/LbPointSetSort.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/PointSets/LbUnrealPointSetSort.cpp",
-        "Editor/Services/Samples/ParticleSamples.PointSetRings.cs",
         "Editor/Assets/Samples/DirectPointSetRings.lfxproj",
         "Editor/Views/Graph/EffectOverviewView.axaml",
         "Editor/Views/Graph/EffectOverviewView.axaml.cs",
@@ -2495,7 +2481,6 @@
         "Editor/Assets/Nodes/PointSetTexture.json",
         "Core/Source/PointSets/LbPointSetTexture.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/PointSets/LbUnrealPointSetTexture.cpp",
-        "Editor/Services/Samples/ParticleSamples.LogoMorph.cs",
         "Editor/Assets/Samples/CpuLogoMorph.lfxproj",
         "Tests/MorphFixtures.cs",
         "Tests/MorphColorTests.cs",
@@ -2531,8 +2516,7 @@
         "Converter/Cpu/PointSetConstraintCompilation.cs",
         "Core/Source/Constraints/LbCpuParticleConstrainedPoints.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Constraints/LbUnrealCpuParticleConstrainedPoints.cpp",
-        "Editor/Services/Samples/ParticleSamples.RubberBand.cs",
-        "Editor/Services/Samples/ParticleSamples.SharedChains.cs",
+        "Editor/Assets/Samples/DirectRubberBand.lfxproj",
         "Editor/Assets/Samples/DirectSharedChains.lfxproj",
         "Tests/ConstrainPointsTests.cs",
         "Tests/SharedChainsTests.cs",
@@ -2545,8 +2529,8 @@
         "Converter/Gpu/GpuConstraintSamples.cs",
         "Editor/Services/Gpu/GpuConstraintLinks.cs",
         "Core/Shared/Shaders/GpuConstraint/**",
-        "Editor/Services/Samples/ParticleSamples.Constraints.cs",
-        "Editor/Services/Samples/ParticleSamples.ClothOnBall.cs",
+        "Tests/TestGraphs.Constraints.cs",
+        "Editor/Assets/Samples/CpuConstraintClothOnBall.lfxproj",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuConstraints.*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuConstraint.usf",
         "Plugins/Godot/src/Gpu/LiberaFxGodotGpuConstraints.*",
@@ -2695,7 +2679,7 @@
         "Core/Source/Host/LbSpawnableHostInputs.cpp",
         "Core/Source/Interop/LbInteropCoordinates.cpp",
         "Tests/InstanceMatrixTests*.cs",
-        "Editor/Services/Samples/SampleOwnerWiring.cs",
+        "Tests/OwnerWiring.cs",
         "Tests/DrawOrderTests.InstanceMatrix.cs",
         "Plugins/Godot/src/Renderer/LiberaFxGodotCoordinates.h",
         "Plugins/Godot/src/Gpu/LiberaFxGodotGpuDrawOrder.cpp",
@@ -2965,7 +2949,6 @@
       },
       "smokeQuestions": ["no_graphics"],
       "smoke": {
-
       }
     },
     {
@@ -2982,7 +2965,6 @@
       ],
       "dependsOn": ["game-api"],
       "tests": {
-
       },
       "questions": {
         "signals_in_order": {
@@ -2994,7 +2976,6 @@
       },
       "smokeQuestions": ["signals_in_order"],
       "smoke": {
-
       }
     },
     {
@@ -3050,11 +3031,7 @@
         "Converter/Gpu/Fields/**",
         "Editor/Assets/Samples/GpuRibbonDust.lfxproj",
         "Editor/Assets/Samples/GpuRibbonSleeve.lfxproj",
-        "Editor/Services/Samples/ParticleSamples.Fields.cs",
-        "Editor/Services/Samples/ParticleSamples.FieldKinds.cs",
-        "Editor/Services/Samples/ParticleSamples.Explosion.cs",
-        "Editor/Services/Samples/ParticleSamples.FieldSmokeSwirl.cs",
-        "Editor/Services/Samples/ParticleSamples.ActorField.cs",
+        "Editor/Assets/Samples/FluidSmoke.lfxproj",
         "Core/Source/Fields/LbWorldField.cpp",
         "Core/Source/Fields/LbWorldField.h",
         "Core/Source/Fields/LbTagList.h",
@@ -3160,13 +3137,11 @@
       ],
       "dependsOn": ["world-field", "gpu-particles"],
       "tests": {
-
       },
       "questions": {
         "gpu_field_readback": {}
       },
       "smoke": {
-
       }
     },
     {
@@ -3267,7 +3242,6 @@
         "Core/Shared/Shaders/GpuFieldGather/GpuFieldGather.lsl",
         "Converter/Cpu/WorldFieldTable.Gather.cs",
         "Editor/Services/Gpu/GpuParticleFieldBinding.cs",
-        "Editor/Services/Samples/ParticleSamples.ParticleFields.cs",
         "Tests/WorldFieldTests.Gather.cs",
         "Tests/WorldFieldTests.GatherFixture.cs"
       ],
@@ -3322,7 +3296,7 @@
         "Core/Source/Gpu/LbKernelDispatch.h",
         "Tests/Fixtures/Fluid/**",
         "docs/design/fluid-water.md",
-        "Editor/Services/Samples/ParticleSamples.RockingWater.cs",
+        "Tests/Fixtures/Graphs/RockingWater.lfxproj", "Tests/Fixtures/Graphs/RockingTank.lfxproj",
         "Plugins/Godot/Tests/fluid_2d_*.gd",
         "Plugins/Unity/Editor/Tests/Fields/LiberaFluid2D*",
         "Editor/Assets/Nodes/Fluid2D.json"
@@ -3385,7 +3359,7 @@
         "Core/Source/Gpu/LbFluid3DReference.h",
         "Core/Source/Gpu/LbKernelDispatch.h",
         "docs/design/fluid-water.md",
-        "Editor/Services/Samples/ParticleSamples.LitFluid.cs",
+        "Editor/Assets/Samples/Unlisted/Fluid3DThickSmoke.lfxproj", "Editor/Assets/Samples/Unlisted/Fluid3DExplosion.lfxproj",
         "Tests/LitFluidFixtures.cs",
         "Editor/Views/Gpu/FluidWorkspaceView.Fluid3D.cs",
         "Editor/Views/Gpu/FluidWorkspaceView.Fluid3DLight.cs",
@@ -3483,12 +3457,12 @@
         "Core/Shared/Shaders/Fluid3DSurfaceEvents/**",
         "Core/Source/Fields/LbFluid3DEvents.cpp",
         "Core/include/liberafx/engine/Fields/LbFluid3DEvents.h",
-        "Editor/Services/Samples/ParticleSamples.WaterSpray.cs",
+        "Editor/Services/Gpu/WaterSpray.cs", "Editor/Assets/Samples/Unlisted/Fluid3DSpray.lfxproj",
         "Editor/Services/Mcp/SprayMcpTools.cs",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Spray.cs",
         "Editor/Views/Graph/SprayMenu.cs",
         "Tests/WaterSprayTests.cs",
-        "Editor/Services/Samples/ParticleSamples.FluidSpray.cs",
+        "Tests/TestGraphs.FluidSpray.cs",
         "Plugins/Godot/src/Fields/LiberaFluid3DSurfaceEventsShader.*",
         "Plugins/Godot/src/Fields/LiberaFxGodotFluid3DEvents.*",
         "Plugins/Unity/Runtime/Fields/LiberaFluid3DSurfaceEvents.cs",
@@ -3682,15 +3656,13 @@
         "Editor/Services/PointSets/ShapeMeasure.cs",
         "Editor/Assets/Nodes/EmitFromShape.json",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.EmitShapes.cs",
-        "Editor/Services/Samples/SampleShapes.cs",
+        "Tests/ShapePlacing.cs",
         "Editor/Views/Graph/EmitShapeEditor.cs",
         "Editor/Models/Graph/ShapeCards.cs",
         "Editor/Services/PointSets/PointSetPreviewTable.cs",
         "Editor/Services/PointSets/EngineMeshPreviews.cs",
         "Editor/Services/Gpu/GpuPointSetBinding.cs",
         "Converter/Gpu/GpuPointSets.cs",
-        "Editor/Services/Samples/ParticleSamples.PointAttributes.cs",
-        "Editor/Services/Samples/ParticleSamples.PointSetTopology.cs",
         "Core/Source/PointSets/LbPointSet.cpp",
         "Core/Source/PointSets/LbPointSetFreeze.cpp",
         "Core/Source/PointSets/LbPointRule.*",
@@ -3735,7 +3707,7 @@
         "Plugins/Godot/Tests/engine_mesh_preview_smoke.gd",
         "Plugins/Unity/Editor/Tests/PointSets/LiberaPointSetGpuVerification.cs",
         "Editor/Services/Gpu/GpuPointSetSources.cs",
-        "Editor/Services/Samples/ParticleSamples.GpuPointSets.cs",
+        "Tests/TestGraphs.GpuPointSets.cs",
         "Tests/GpuPointSetSourceTests.cs",
         "Core/Source/PointSets/LbGpuPointSetSource.cpp",
         "Core/Source/Interop/LbInteropGpuPointSets.cpp",
@@ -3760,7 +3732,6 @@
         "Editor/Assets/Nodes/PointSetAttributes.json",
         "Editor/Assets/Nodes/PointSetCount.json",
         "Converter/Cpu/PointSetCountBinding.cs",
-        "Editor/Services/Samples/ParticleSamples.Morph.cs",
         "Editor/Assets/Samples/GpuPointSetBand.lfxproj",
         "Tests/PointSetMorphTests.cs",
         "Editor/Assets/Nodes/PointSetEngineMesh.json",
@@ -3771,7 +3742,6 @@
         "Editor/Services/Files/Fbx/**",
         "Editor/Services/Files/Gltf/**",
         "Editor/Services/PointSets/Files/**",
-        "Editor/Services/Samples/ParticleSamples.PointFile.cs",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.PointFile*.cs",
         "Editor/ViewModels/Graph/PointFileImportViewModel.cs",
         "Editor/Services/Native/CoreRandom.cs",
@@ -3877,9 +3847,8 @@
         "Editor/Assets/Nodes/PointSetEvents.json",
         "Editor/Assets/Nodes/CpuParticleEmitEvent.json",
         "Editor/Assets/Nodes/CpuParticleSpawnIndex.json",
-        "Editor/Services/Samples/ParticleSamples.EventPoints.cs",
+        "Tests/TestGraphs.EventPoints.cs",
         "Editor/Assets/Samples/CpuPointSetFireworks.lfxproj",
-        "Editor/Services/Samples/ParticleSamples.Fireworks.cs",
         "Editor/Assets/Samples/CpuCollideRain.lfxproj",
         "Tests/PointSetCompilationTests.EventPoints.cs",
         "Converter/Cpu/EventNames.cs",
@@ -3915,7 +3884,7 @@
         "Core/include/liberafx/engine/Gpu/LbGpuEventSpawn.h",
         "Converter/Gpu/GpuEventSpawn.cs",
         "Editor/Services/Gpu/GpuEventSpawnLowering.cs",
-        "Editor/Services/Samples/ParticleSamples.GpuEventSpawn.cs",
+        "Tests/TestGraphs.GpuEventSpawn.cs",
         "Tests/GpuEventSpawnTests.cs",
         "Tests/GpuEventSpawnGroupTests.cs",
         "Core/Shared/Shaders/GpuParticle/**",
@@ -3955,7 +3924,6 @@
         "Editor/Assets/Nodes/CollideBox.json",
         "Editor/Assets/Translations/Collide.en.json",
         "Editor/Assets/Translations/Collide.ja.json",
-        "Editor/Services/Samples/ParticleSamples.Collide.cs",
         "Editor/Assets/Samples/CpuCollideSparks.lfxproj",
         "Editor/Assets/Samples/CpuCollideRain.lfxproj",
         "Editor/Assets/Samples/GpuCollideDebris.lfxproj",
@@ -4019,7 +3987,7 @@
         "Converter/Cpu/ProceduralSplineKnots.cs",
         "Editor/Services/PointSets/CurvePreviewTable.cs",
         "Editor/Views/PointSets/CurvePreviewView.cs",
-        "Editor/Services/Samples/ParticleSamples.Curves.cs",
+        "Tests/TestGraphs.Curves.cs",
         "Core/Source/PointSets/LbPointSetCurve.cpp",
         "Core/Source/Interop/LbInteropPointSetCurve.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/PointSets/LbUnrealPointSetCurve.cpp",
@@ -4144,9 +4112,9 @@
         "Converter/Cpu/RenderGraphOrientationLowering.cs",
         "Converter/Cpu/RenderGraphOrientationSummary.cs",
         "Editor/Services/Mcp/RenderGraphOrientationMcpTools.cs",
-        "Editor/Services/Samples/ParticleSamples.GlowTrails.cs",
-        "Editor/Services/Samples/ParticleSamples.RibbonFacing.cs",
-        "Editor/Services/Samples/ParticleSamples.Orientation.cs",
+        "Tests/TestGraphs.GlowTrails.cs", "Editor/Assets/Samples/CpuGlowTrails.lfxproj",
+        "Editor/Assets/Samples/CpuRibbonFaceCamera.lfxproj",
+        "Tests/TestGraphs.Orientation.cs",
         "Editor/Assets/Nodes/RenderRibbonFacing.json",
         "Editor/Assets/Enums/RibbonFacingMode.json",
         "Tests/RenderGraphOrientationTests.cs",
@@ -4159,7 +4127,7 @@
         "Editor/Services/Gpu/GpuRenderGraph.Particle.cs",
         "Core/include/liberafx/engine/Renderer/LbCpuSpriteGpu.h", "Core/include/liberafx/engine/Renderer/LbCpuSpritePrepare.h",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/Sprite/LbUnrealCpuSpriteGpu.cpp", "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/Sprite/LbUnrealCpuSpritePrepare.cpp",
-        "Editor/Services/Samples/RenderNodeAuthoring.cs",
+        "Editor/Services/Assets/RenderNodeAuthoring.cs",
         "Core/Source/Renderer/LbInteropRenderGraph.cpp", "Core/Source/Renderer/LbRenderGraphBatch.cpp", "Core/Source/Renderer/LbRenderGraphBatch.h", "Core/Source/Renderer/LbRenderGraphEvaluator.cpp", "Core/Source/Renderer/LbRenderGraphInternal.h", "Core/Source/Renderer/LbRenderGraphProgram.cpp", "Core/Source/Renderer/LbRenderGraphSpace.cpp", "Core/Source/Renderer/RenderGraph.cmake", "Core/Source/Renderer/Sprite/LbCpuSpriteGpu.cpp", "Core/Source/Renderer/Sprite/LbCpuSpritePrepare.cpp", "Core/Source/Renderer/Sprite/LbCpuSpriteUpload.h",
         "Core/include/liberafx/engine/Renderer/LbRenderGraph.h",
         "Core/include/liberafx/engine/Renderer/LbRenderMath.h",
@@ -4301,7 +4269,6 @@
         "Editor/Models/Graph/VertexAnimationPins.cs",
         "Editor/Services/Mcp/LiberaFxMcpTools.VertexAnimations.cs",
         "Tools/write-animated-glb.gd",
-        "Editor/Services/Samples/ParticleSamples.Butterflies.cs",
         "Editor/Assets/Samples/CpuButterflies.lfxproj",
         "Editor/Assets/Samples/Butterfly.glb",
         "Tools/write-butterfly-glb.gd",
@@ -4766,7 +4733,7 @@
       "summary": "Direct Draw node: sprite, model and ribbon cards drawn straight from the Render Graph without a particle system.",
       "paths": [
         "Editor/Models/Graph/DirectDrawSchema.cs",
-        "Editor/Services/Samples/DirectDrawAuthoring.cs",
+        "Editor/Services/Assets/DirectDrawAuthoring.cs",
         "Tests/DirectDrawShrinkTests.cs",
         "Tests/DirectDrawTests.cs",
         "Tests/DirectDrawLifecycleTests.cs",
@@ -4799,7 +4766,7 @@
         "Core/include/liberafx/engine/Renderer/LbMetaballMesher.h",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/Metaball/LbUnrealMetaballMesher.cpp",
         "Core/Shared/Shaders/GpuMetaball/**",
-        "Editor/Services/Samples/ParticleSamples.Metaball.cs",
+        "Editor/Assets/Samples/Unlisted/GpuMetaball.lfxproj", "Editor/Assets/Samples/Unlisted/DirectMetaball.lfxproj",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuMetaballRenderer.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Render/LiberaGpuMetaballSurface.h",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuMetaball*",
@@ -4847,8 +4814,8 @@
       "group": "render",
       "summary": "#175 captures: a decal lies along a same-footprint marker model (top-down); a soft sprite fades where it cuts the ground (side view); #223 a ribbon brighter than white is not clamped (top-down rings).",
       "paths": [
-        "Editor/Services/Samples/ParticleSamples.VisualChecks.cs",
-        "Editor/Services/Samples/ParticleSamples.SortVisualCheck.cs",
+        "Tests/TestGraphs.VisualChecks.cs",
+        "Tests/TestGraphs.SortVisualCheck.cs",
         "Tests/VisualCheckFixtures.cs",
         "docs/design/visual-checks.md",
         "Plugins/Unity/Editor/Tests/LiberaVisualScene.cs",
@@ -4857,7 +4824,6 @@
       ],
       "dependsOn": ["decal", "cpu-particles", "ribbon"],
       "tests": {
-
       },
       "alsoAsks": ["soft_sprites"]
     },
@@ -4867,8 +4833,8 @@
       "group": "particles",
       "summary": "The standard modules (#170) as Graph Groups in the kernels of GPU particles, with the CPU's values (#175, #360); the GpuStandardModules sample compares a CPU row and a GPU row in every engine.",
       "paths": [
-        "Editor/Services/Samples/ParticleSamples.GpuModules.cs",
-        "Editor/Services/Samples/ParticleSamples.GpuModulesVariables.cs",
+        "Tests/TestGraphs.GpuModules.cs",
+        "Tests/TestGraphs.GpuModulesVariables.cs",
         "Editor/Assets/Samples/GpuStandardModules.lfxproj",
         "Tests/GpuModuleTests.cs",
         "Tests/StandardModuleKernelTests.cs",
@@ -4950,7 +4916,7 @@
         "Core/include/liberafx/engine/Renderer/LbFakeLight.h", "Core/Source/Renderer/LbFakeLight.cpp",
         "Core/Shared/Shaders/FakeLight/**", "Core/Shared/Shaders/FakeLightRows/**",
         "Editor/Assets/Nodes/CpuParticleLightRenderer.json", "Editor/Assets/Nodes/GpuParticleLightRenderer.json", "Editor/Models/Graph/LightRenderer.cs",
-        "Editor/Services/Samples/ParticleSamples.TrailLights.cs", "Editor/Assets/Samples/CpuTrailLights.lfxproj",
+        "Editor/Assets/Samples/CpuTrailLights.lfxproj",
         "Tests/LightRendererTests.cs", "Tests/LightsFixture.cs",
         "Plugins/Godot/src/Renderer/Light/LiberaFxGodotCpuLights.cpp", "Plugins/Godot/src/Renderer/Light/LiberaFxGodotEngineLights.*",
         "Plugins/Godot/src/Gpu/LiberaFxGodotGpuLights.*", "Plugins/Godot/Tests/lights_smoke.gd",
@@ -5108,19 +5074,11 @@
         "Converter/Cpu/ProceduralPixelCompilation.cs",
         "Converter/Cpu/ProceduralProgramBindings.cs",
         "Editor/Services/Procedural/**",
-        "Editor/Services/Samples/ProceduralSamples.cs",
-        "Editor/Services/Samples/ParticleSamples.Petals.cs",
-        "Editor/Services/Samples/ParticleSamples.Tornado.cs",
-        "Editor/Services/Samples/ParticleSamples.Slash.cs",
-        "Editor/Services/Samples/ParticleSamples.Shockwave.cs",
-        "Editor/Services/Samples/ParticleSamples.EnergyBall.cs",
+        "Tests/Fixtures/Graphs/Simple*.lfxproj",
+        "Editor/Assets/Samples/ProceduralSlash.lfxproj",
+        "Editor/Assets/Samples/ProceduralShockwave.lfxproj",
         "Editor/Assets/Samples/ProceduralEnergyBall.lfxproj",
         "Tests/EnergyBallTests.cs",
-        "Editor/Services/Samples/ParticleSamples.OneShot.cs",
-        "Editor/Services/Samples/ParticleSamples.Fluids2D.cs",
-        "Editor/Services/Samples/ParticleSamples.Vine.cs",
-        "Editor/Services/Samples/ParticleSamples.DomeBurst.cs",
-        "Editor/Services/Samples/ParticleSamples.SplineBeam.cs",
         "Tests/ProceduralModelPlayback.cs",
         "Tests/SplineBeamFixture.cs",
         "Editor/Assets/Samples/DirectPetals.lfxproj",
@@ -5260,9 +5218,7 @@
       },
       "smokeQuestions": ["texture_assets"],
       "smoke": {
-
       "dotnet": ["--procedural-resources"]
-
       }
     },
     {
@@ -5271,7 +5227,6 @@
       "group": "render",
       "summary": "#526: an effect gives post process values (Output Properties), Core merges them for each camera, and the Controller of each engine passes them to one material for each module, which runs in the engine's own post process.",
       "paths": [
-        "Editor/Services/Samples/ParticleSamples.PostProcess.cs",
         "Core/Source/Renderer/LbPostProcessModules.cpp",
         "Core/Source/Renderer/LbRadialBlur.cpp",
         "Core/Source/Renderer/LbRadialBlurCards.cpp",
@@ -5279,7 +5234,6 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealRadialBlurCards.cpp",
         "Editor/Assets/Nodes/CpuParticleRadialBlurRenderer.json",
         "Editor/Models/Graph/RadialBlurRenderer.cs",
-        "Editor/Services/Samples/ParticleSamples.Blasts.cs",
         "Editor/Assets/Samples/BlastField.lfxproj",
         "Tests/RadialBlurCardFixture.cs",
         "Tests/RadialBlurRendererTests.cs",
@@ -5949,7 +5903,7 @@
         "Converter/Cpu/CameraFollowLowering.cs",
         "Converter/Cpu/CameraLoweringBuilder.cs",
         "Converter/Cpu/OwnerDiscontinuityLowering.cs",
-        "Editor/Services/Samples/ParticleSamples.Weather.cs",
+        "Editor/Assets/Samples/CameraRainVolume.lfxproj", "Editor/Assets/Samples/CameraSnowFollow.lfxproj", "Editor/Assets/Samples/CameraDustAhead.lfxproj",
         "Converter/Cpu/GpuDiscontinuityLowering.cs",
         "Editor/Assets/Nodes/RenderCameraWrap.json",
         "Editor/Assets/Nodes/CameraAnchor.json",
@@ -6120,7 +6074,6 @@
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.PreviewReport.cs",
         "Editor/ViewModels/Main/MainViewModel.PreviewReport.cs",
         "Tests/PreviewReport*Tests.cs",
-        "Editor/Services/Samples/ParticleSamples.Signals.cs",
         "Editor/Assets/Samples/SoundSignals.lfxproj"
       ],
       "dependsOn": [
@@ -6493,7 +6446,6 @@
         "Editor/Services/Project/GraphFlowLayout.cs",
         "Editor/Services/Project/SnapshotLayout.cs",
         "Editor/Services/Project/GraphBlocks.cs",
-        "Editor/Services/Samples/SampleSketch.cs",
         "Editor/Services/Assets/NodeFavoritesService.cs",
         "Editor/Services/Assets/LocalProjectCatalog.cs",
         "Tests/GraphUxTests.cs",
@@ -6783,27 +6735,25 @@
       "group": "authoring",
       "summary": "Built-in sample effects and templates authored in code and shipped as .lfxproj samples.",
       "paths": [
-        "Editor/Services/Samples/ParticleSamples.cs",
-        "Editor/Services/Samples/ParticleSamples.RenderTargets.cs",
-        "Editor/Services/Samples/ParticleSamples.ScanDome.cs",
+        "Editor/Services/Assets/BundledSamples.cs", "Tests/GraphBuilder.cs", "Tests/TestGraphs.Files.cs", "Tests/TestGraphs.Common.cs",
+        "Editor/Assets/Samples/CpuScanDome.lfxproj",
         "Tests/ScanDomeTests.cs",
-        "Editor/Services/Samples/ParticleSamples.WaterMagic.cs",
-        "Editor/Services/Samples/ParticleSamples.NumberStage.cs",
+        "Editor/Assets/Samples/CpuWaterMagic.lfxproj",
         "Tests/WaterMagicTests.cs",
-        "Editor/Services/Samples/ParticleSamples.ToonSmoke.cs",
+        "Editor/Assets/Samples/CpuToonSmoke.lfxproj",
         "Tests/ToonSmokeTests.cs",
-        "Editor/Services/Samples/ParticleSamples.WeatherRain.cs",
-        "Editor/Services/Samples/ParticleSamples.WeatherSnow.cs", "Editor/Services/Samples/ParticleSamples.SnowCrystals.cs",
-        "Editor/Services/Samples/ParticleSamples.WeatherClouds.cs",
+        "Editor/Assets/Samples/WeatherRain.lfxproj",
+        "Editor/Assets/Samples/WeatherSnow.lfxproj", "Editor/Assets/Samples/SnowCrystals.lfxproj",
+        "Editor/Assets/Samples/WeatherClouds.lfxproj", "Editor/Assets/Samples/WeatherCloudsOpen.lfxproj",
         "Tests/WeatherSampleTests.cs",
-        "Editor/Services/Samples/EffectSampleAuthoring.cs",
-        "Editor/Services/Samples/GameEffectTemplates.cs", "Editor/Services/Samples/EffectTemplates.cs",
+        "Editor/Services/Assets/AssetEffectAuthoring.cs",
+        "Editor/Services/Assets/GameEffects.cs", "Editor/Services/Assets/EffectTemplates.cs",
         "Editor/Assets/Samples/**",
         "Samples/**",
         "Tests/ParticleSamplesTests.cs",
         "Tests/SampleSpawnSourceTests.cs",
-        "Tests/EffectSampleAuthoringTests.cs",
-        "Tests/SampleRegeneration.cs"
+        "Tests/AssetEffectAuthoringTests.cs",
+        "Tests/SampleFiles.cs"
       ],
       "dependsOn": ["cpu-particles", "gpu-particles", "world-field", "ribbon", "constraints", "splines-curves", "metaball", "post-process", "render-targets", "point-sets"],
       "tests": {
@@ -6817,8 +6767,8 @@
       "id": "sample-checks",
       "title": "Checks of Every Sample",
       "group": "authoring",
-      "summary": "Every sample written in code compiles, can be pasted and keeps what it shows. The file of a sample also belongs to the feature that it shows.",
-      "paths": ["Editor/Services/Samples/**"],
+      "summary": "Every sample compiles, can be pasted, keeps what it shows, and its file is what the editor saves. The file of a sample also belongs to the feature that it shows.",
+      "paths": ["Editor/Assets/Samples/**", "Tests/Fixtures/Graphs/**", "Tests/SampleFiles.cs"],
       "dependsOn": ["samples"],
       "tests": {
         "dotnet": ["--particle-samples", "--bundled-samples"]
@@ -6833,9 +6783,8 @@
       "group": "authoring",
       "summary": "Hit marks as a game has them (#354): a plain hit, fire and a critical hit, all on one clock, and a shield that is hit (#348), checked in pictures.",
       "paths": [
-        "Editor/Services/Samples/ParticleSamples.HitMarks.cs",
+        "Editor/Assets/Samples/HitMarkBasic.lfxproj", "Editor/Assets/Samples/HitMarkFire.lfxproj", "Editor/Assets/Samples/HitMarkCritical.lfxproj",
         "Editor/Assets/Samples/HitMark*.lfxproj",
-        "Editor/Services/Samples/ParticleSamples.HitShield.cs",
         "Editor/Assets/Samples/HitShield.lfxproj",
         "Plugins/Godot/Tests/hit_marks_smoke.gd"
       ],
@@ -6853,9 +6802,7 @@
       },
       "smokeQuestions": ["sample_pictures", "hit_shield"],
       "smoke": {
-
       "dotnet": ["--particle-samples"]
-
       }
     },
     {
@@ -6864,10 +6811,6 @@
       "group": "authoring",
       "summary": "A stream of fire that burns until Finish, and a lightning strike in two looks (#357): the bolt in one piece and on its place, checked in pixels and in pictures.",
       "paths": [
-        "Editor/Services/Samples/ParticleSamples.Breath.cs",
-        "Editor/Services/Samples/ParticleSamples.Lightning.cs",
-        "Editor/Services/Samples/ParticleSamples.LightningPainted.cs",
-        "Editor/Services/Samples/ParticleSamples.LightningStrips.cs",
         "Editor/Assets/Samples/FireBreath.lfxproj",
         "Editor/Assets/Samples/LightningStrike.lfxproj",
         "Editor/Assets/Samples/LightningStrikeToon.lfxproj",
@@ -6894,17 +6837,11 @@
       "group": "authoring",
       "summary": "Flames drawn by image nodes on sprites (#357), soft, in flat colours, as a candle, and bent by the air of a fluid (#488): filled at the foot over their whole loop, checked in pixels and in pictures.",
       "paths": [
-        "Editor/Services/Samples/ParticleSamples.Flames.cs",
-        "Editor/Services/Samples/FlamePicture.cs",
-        "Editor/Services/Samples/PictureSteps.cs",
         "Editor/Models/Graph/GlowingLineMaterial.cs",
         "Editor/Assets/Samples/DarkFlame.lfxproj",
         "Editor/Assets/Samples/ToonFlame.lfxproj",
-        "Editor/Services/Samples/ParticleSamples.SmallFlames.cs",
-        "Editor/Services/Samples/SmallFlamePicture.cs",
         "Editor/Assets/Samples/SimpleFlame.lfxproj",
         "Editor/Assets/Samples/CandleFlame.lfxproj",
-        "Editor/Services/Samples/ParticleSamples.FlameInWind.cs",
         "Editor/Assets/Samples/FlameInWind.lfxproj",
         "Tests/SmallFlameTests.cs",
         "docs/site/simple-flame.md",
@@ -6932,8 +6869,8 @@
       "group": "authoring",
       "summary": "The everyday effects of other engines built with the Effect Graph only (#163): fire, smoke, sparks, explosion, hit, muzzle flash, magic circle, rain and snow, portal, trail, landing dust, splash, aura, beam and magic fire, played in the three engines.",
       "paths": [
-        "Editor/Services/Samples/ParticleSamples.Reference.cs",
-        "Editor/Services/Samples/ParticleSamples.Portal.cs",
+        "Tests/TestGraphs.Reference.cs", "Editor/Assets/Samples/ReferenceFire.lfxproj", "Editor/Assets/Samples/ReferenceSmoke.lfxproj", "Editor/Assets/Samples/ReferenceSparks.lfxproj", "Editor/Assets/Samples/ReferenceExplosion.lfxproj", "Editor/Assets/Samples/ReferenceMuzzleFlash.lfxproj", "Editor/Assets/Samples/ReferenceMagicCircle.lfxproj", "Editor/Assets/Samples/ReferenceTrail.lfxproj", "Editor/Assets/Samples/ReferenceLandingDust.lfxproj", "Editor/Assets/Samples/ReferenceSplash.lfxproj", "Editor/Assets/Samples/ReferenceAura.lfxproj", "Editor/Assets/Samples/ReferenceBeam.lfxproj", "Editor/Assets/Samples/ReferenceToonFlame.lfxproj", "Editor/Assets/Samples/ReferenceMagicFire.lfxproj",
+        "Editor/Assets/Samples/SparkPortal.lfxproj",
         "Tests/SparkPortalTests.cs"
       ],
       "dependsOn": ["samples", "cpu-particles", "direct-draw"],
@@ -7368,14 +7305,12 @@
     {"kind": "dotnet", "name": "--project-shader-timing-fixtures", "reason": "fixture writer (Tools/Benchmarks/Measure-ProjectShader.py)"},
     {"kind": "dotnet", "name": "--procedural-program-fixture", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--pixel-program-fixture", "reason": "fixture writer"},
-    {"kind": "dotnet", "name": "--regenerate-samples", "reason": "fixture writer (sample output)"},
+    {"kind": "dotnet", "name": "--save-samples", "reason": "fixture writer (samples as the editor saves them)"},
     {"kind": "dotnet", "name": "--relayout-samples", "reason": "fixture writer (places of the cards in samples and modules)"},
     {"kind": "dotnet", "name": "--card-sizes", "reason": "tool (one quarter of the card size check, which --authoring-batch runs whole)"},
     {"kind": "dotnet", "name": "--show-graph", "reason": "tool (draws one graph in the editor view)"},
     {"kind": "dotnet", "name": "--past-assets-update", "reason": "rewrites Tests/PastAssets expectations (intentional changes only)"},
     {"kind": "dotnet", "name": "--text-default-fixture", "reason": "fixture writer (the letters of a new Text card)"},
-    {"kind": "dotnet", "name": "--write-authoring-samples", "reason": "fixture writer (sample output)"},
-    {"kind": "dotnet", "name": "--fireworks-save-sample", "reason": "fixture writer (sample output)"},
     {"kind": "dotnet", "name": "--godot-breakpoint", "reason": "engine-bound (needs a running engine or engine executable)"},
     {"kind": "dotnet", "name": "--godot-package-preview", "reason": "engine-bound (needs a running engine or engine executable)"},
     {"kind": "dotnet", "name": "--shader-sdk-godot", "reason": "engine-bound (needs a running engine or engine executable)"},

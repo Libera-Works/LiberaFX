@@ -4,7 +4,7 @@ using System.Text.Json;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 namespace LiberaFx.Tests;
 
@@ -52,7 +52,7 @@ internal static class SharedDirectionFixtures
         SharedPointNames.Current = [Entry];
         try
         {
-            var graph = SampleOwnerWiring.Wire(Map(ParticleSamples.Create(ParticleSamples.SharedChandelierName)), "shared-directions");
+            var graph = OwnerWiring.Wire(Map(BundledSamples.Open("CpuSharedChandelier")), "shared-directions");
             GraphValidator.ValidateDocument(graph);
             return (graph, SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
         }

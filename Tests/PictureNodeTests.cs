@@ -10,7 +10,7 @@ using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Models.Commands;
 using LiberaFx.Services.Project;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Panels;
@@ -176,7 +176,7 @@ internal static class PictureNodeTests
     private static void Flames(string? folder)
     {
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
-        foreach (var (name, recipe) in new[] { ("Dark flame, soft", FlamePicture.Soft()), ("Dark flame, toon", FlamePicture.Toon()) })
+        foreach (var (name, recipe) in new[] { ("Dark flame, soft", TestGraphs.Picture("DarkFlame", "Flame picture")), ("Dark flame, toon", TestGraphs.Picture("ToonFlame", "Flame picture")) })
         {
             var made = graph.CreateNode(new("ProceduralTexture"), 0, graph.Nodes.Count * 300);
             graph.RenameNode(made, name);
@@ -201,7 +201,7 @@ internal static class PictureNodeTests
     {
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
         var id = graph.CreateNode(new("ProceduralTexture"), 0, 0).Id;
-        graph.ApplyProceduralRecipe(graph.GetNode(id), FlamePicture.Soft());
+        graph.ApplyProceduralRecipe(graph.GetNode(id), TestGraphs.Picture("DarkFlame", "Flame picture"));
         ProceduralPixelOperation Now(uint kind) => ProceduralResourceSchema.ReadEffective(graph.CreateSnapshot().Nodes.Single()).Operations.First(op => op.Kind == kind);
         var workspace = new ProceduralWorkspaceView();
         Show(workspace, window =>
@@ -262,7 +262,7 @@ internal static class PictureNodeTests
 
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
         var id = graph.CreateNode(new("ProceduralTexture"), 0, 0).Id;
-        graph.ApplyProceduralRecipe(graph.GetNode(id), FlamePicture.Toon());
+        graph.ApplyProceduralRecipe(graph.GetNode(id), TestGraphs.Picture("ToonFlame", "Flame picture"));
         var workspace = new ProceduralWorkspaceView();
         Show(workspace, window =>
         {
@@ -285,7 +285,7 @@ internal static class PictureNodeTests
     {
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
         var id = graph.CreateNode(new("ProceduralTexture"), 0, 0).Id;
-        graph.ApplyProceduralRecipe(graph.GetNode(id), FlamePicture.Toon());
+        graph.ApplyProceduralRecipe(graph.GetNode(id), TestGraphs.Picture("ToonFlame", "Flame picture"));
         graph.OpenCardDisplay(graph.GetNode(id), true);
         var node = graph.Nodes.Single(item => item.Definition.Kind.Value == "ImageColorRamp");
         graph.SelectNode(node);

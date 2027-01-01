@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 /// <summary>#347 Even Directions: the same directions on the CPU and with the GPU's operations, of length 1 and evenly spread, for any Number and Count.</summary>
 internal static partial class PointSetCompilationTests
@@ -46,7 +46,7 @@ internal static partial class PointSetCompilationTests
     /// <summary>The first <paramref name="numbers"/> directions of the CPU, each compared with the formula and with the GPU.</summary>
     private static (float X, float Y, float Z)[] Directions(nint library, string shape, int count, int numbers, bool wired)
     {
-        var graph = Stage(Numbered(Cards(Rockets(ParticleSamples.CpuEventRockets(), 1), numbers)), "Sparks", "CpuParticleSpawn", spawn =>
+        var graph = Stage(Numbered(Cards(Rockets(TestGraphs.Open("CpuEventRockets"), 1), numbers)), "Sparks", "CpuParticleSpawn", spawn =>
         {
             var own = spawn.Nodes.Single(node => node.Kind.Value == "EventOfParticle");
             var output = spawn.Nodes.Single(node => node.Kind.Value == "CpuParticleAttributesOutput");

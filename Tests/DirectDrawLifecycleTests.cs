@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 namespace LiberaFx.Tests;
 
@@ -40,7 +40,7 @@ public static class DirectDrawLifecycleTests
 
             // Fireworks: Launch (2 s) and Burst (1.5 s) draw Direct Draw spheres; each scope ends at its
             // Lifetime, so the idle root ends once the last Burst is gone (before: never).
-            var fireworks = Create(SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(FireworksSample.Create())));
+            var fireworks = Create(SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(TestGraphs.Open("LaunchAndBurst"))));
             try
             {
                 var at = Run(fireworks, 0, 10);
@@ -61,7 +61,7 @@ public static class DirectDrawLifecycleTests
 
             // #194: Direct Ribbons of a Point Set topology have no particle program at all; with End automatically when
             // idle on (the default) the root still stays, from the first frame on.
-            var rings = SpawnableGroupPackage.Compile(ParticleSamples.Create(ParticleSamples.PointSetRingsName));
+            var rings = SpawnableGroupPackage.Compile(BundledSamples.Open("DirectPointSetRings"));
             Require(rings.AutoDestroyWhenIdle, "The rings sample keeps End automatically when idle on.");
             var ringsHost = Create(SpawnableGroupPackageBinary.Serialize(rings));
             try

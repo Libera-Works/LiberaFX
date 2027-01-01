@@ -3,7 +3,7 @@ using System.Text.Json;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 namespace LiberaFx.Tests;
 
@@ -11,18 +11,18 @@ namespace LiberaFx.Tests;
 // with the effect; the systems that make and count the events are in the group. The engines run the same graph (gpu-fireworks-group.lfxp).
 internal static class GpuEventSpawnGroupTests
 {
-    private const string Rockets = ParticleSamples.GpuFireworksRockets, Sparks = ParticleSamples.GpuFireworksSparks;
+    private const string Rockets = TestGraphs.GpuFireworksRockets, Sparks = TestGraphs.GpuFireworksSparks;
 
     public static void Run()
     {
-        var root = ParticleSamples.GpuEventRockets();
+        var root = TestGraphs.GpuEventRockets();
         Runs("deaths", InGroup(root));
         // A hit of Collide Shape reaches the Event Points through Emit Event.
         var drops = CollideFixtures.GpuSplash().Nodes.Single(node => node.Name == "Drops");
         Runs("a hit (Emit Event)", InGroup(From(root, drops, "emitted")));
         Runs("deaths and Emit Event", InGroup(From(root, drops, "all")));
         // Two groups with systems of the same names: each spawns from its own.
-        var (first, second) = (InGroup(root), InGroup(ParticleSamples.GpuEventRockets()));
+        var (first, second) = (InGroup(root), InGroup(TestGraphs.GpuEventRockets()));
         var (start, added) = (first.Nodes.Single(node => node.Kind.Value == "OnStart"), second.Nodes.Single(node => node.Kind == GraphNodeKind.SpawnableGroup));
         var (both, group) = (Node("Sequence", "Both"), first.Nodes.Single(node => node.Kind == GraphNodeKind.SpawnableGroup));
         Runs("two groups", first with { Nodes = [.. first.Nodes, both, added with { Name = "Burst 2" }], Connections = [.. first.Connections.Where(edge => edge.SourceNodeId != start.Id),
@@ -33,19 +33,19 @@ internal static class GpuEventSpawnGroupTests
         Expect(InGroup(root, node => node.Name == Rockets), "'Sparks' counts the events of 'Rocket deaths'", "'Rockets'", "same Spawnable Group");
 
         // Broken links and spray are made by the effect itself only.
-        var pairs = ParticleSamples.GpuEventPointSources().Nodes.Single(node => node.Name == ParticleSamples.GpuEventPairs);
+        var pairs = TestGraphs.GpuEventPointSources().Nodes.Single(node => node.Name == TestGraphs.GpuEventPairs);
         SpawnableGroupPackage.Compile(From(root, pairs, "broken"));
         Expect(InGroup(From(root, pairs, "broken")), "'Rocket deaths'", "'Pairs'", "inside the Spawnable Group 'Burst'", "Move");
-        var spray = ParticleSamples.FluidSpray();
+        var spray = TestGraphs.FluidSpray();
         Expect(InGroup(spray), "'Spray'", "'Water'", "inside the Spawnable Group 'Burst'", "Move");
-        Expect(InGroup(spray, node => node.Name == ParticleSamples.FluidSprayDrops), "'Drops' counts the events of 'Spray'", "'Water'", "put both outside of the groups");
+        Expect(InGroup(spray, node => node.Name == TestGraphs.FluidSprayDrops), "'Drops' counts the events of 'Spray'", "'Water'", "put both outside of the groups");
         // A group next to the water has nothing to do with its spray.
         SpawnableGroupPackage.Compile(spray with { Nodes = [.. spray.Nodes, .. InGroup(new([root.Nodes.Single(node => node.Name == Rockets)], [])).Nodes] });
         Console.WriteLine("GPU event spawn in Spawnable Groups: deaths, hits, both, two groups, and the refused scopes passed.");
     }
 
     public static void WriteFixture(string directory) => File.WriteAllBytes(Path.Combine(directory, "gpu-fireworks-group.lfxp"),
-        SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(InGroup(ParticleSamples.GpuEventRockets()))));
+        SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(InGroup(TestGraphs.GpuEventRockets()))));
 
     // The nodes of `inside` (default: all but the layers) in a group "Burst" that starts once with the effect.
     private static GraphSnapshot InGroup(GraphSnapshot graph, Func<GraphNodeSnapshot, bool>? inside = null)

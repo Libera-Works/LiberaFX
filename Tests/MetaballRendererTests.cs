@@ -5,7 +5,6 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Gpu;
-using LiberaFx.Services.Samples;
 using LiberaFx.Services.Sprite;
 
 namespace LiberaFx.Tests;
@@ -60,9 +59,8 @@ public static class MetaballRendererTests
         Directory.CreateDirectory(directory);
         foreach (var (sample, file) in new[] { ("CpuMetaball", "cpu-metaball"), ("GpuMetaball", "gpu-metaball"), ("DirectMetaball", "direct-metaball") })
         {
-            using var source = File.Create(Path.Combine(directory, sample + ".lfxproj"));
-            ParticleSamples.SaveAsync(source, sample).GetAwaiter().GetResult();
-            File.WriteAllBytes(Path.Combine(directory, file + ".lfxp"), EffectBinary.Compile(ParticleSamples.Create(sample)));
+            File.WriteAllBytes(Path.Combine(directory, sample + ".lfxproj"), TestGraphs.Bytes(BundledSamples.Open(sample)));
+            File.WriteAllBytes(Path.Combine(directory, file + ".lfxp"), EffectBinary.Compile(BundledSamples.Open(sample)));
         }
         File.WriteAllBytes(Path.Combine(directory, "shared-metaball.lfxp"), EffectBinary.Compile(SharedSample()));
         File.WriteAllBytes(Path.Combine(directory, "gpu-metaball-engine.lfxp"), EffectBinary.Compile(GpuEngineMaterialSample()));
@@ -71,7 +69,7 @@ public static class MetaballRendererTests
     // #499: two CPU Metaball Renderers with the same values on one system: an engine builds and sends one surface for both.
     public static GraphSnapshot SharedSample()
     {
-        var graph = ParticleSamples.Create("CpuMetaball");
+        var graph = BundledSamples.Open("CpuMetaball");
         var system = graph.Nodes.Single(node => node.ChildGraph?.Nodes.Any(IsRenderer) == true);
         var second = GroupCompilationResolver.Clone(new([system.ChildGraph!.Nodes.Single(IsRenderer)], []), Guid.NewGuid(), out _).Nodes[0];
         var child = system.ChildGraph with { Nodes = [.. system.ChildGraph.Nodes, second with { X = second.X + 320 }] };
@@ -86,14 +84,14 @@ public static class MetaballRendererTests
     // The GpuMetaball sample with an Engine Material on the GPU Particle's Material pin.
     public static GraphSnapshot GpuEngineMaterialSample()
     {
-        var graph = ParticleSamples.Create("GpuMetaball");
+        var graph = BundledSamples.Open("GpuMetaball");
         var gpu = graph.Nodes.Single(node => node.Kind.Value == "CpuParticle");
         var definition = GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == "EngineMaterial");
         var material = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, gpu.X - 320, gpu.Y + 200,
             definition.PortType, definition.PortCategory, Parameters:
             [new("materialSchema", "string", JsonSerializer.SerializeToElement(
                 RenderNodeSchema.EncodeMaterials([new(0, GpuEngineMaterialPath, "M_MetaballSurface", [])])))]);
-        var synchronized = gpu with { ChildGraph = ParticleSamples.Builder.WithRendererInputs(gpu.ChildGraph!) };
+        var synchronized = gpu with { ChildGraph = GraphBuilder.WithRendererInputs(gpu.ChildGraph!) };
         var pin = RendererInputs.OuterPin(synchronized.ChildGraph, synchronized.ChildGraph!.Nodes.Single(node => node.Name == "GPU Metaball Renderer").Id, RendererInputs.MaterialPort)!;
         return graph with
         {
@@ -141,7 +139,7 @@ public static class MetaballRendererTests
             "GPU Metaball Renderer packages its metaball settings and Render Graph outputs: " + binding.ToJsonString());
 
         // The style that the MCP tool puts into a graph draws its droplets too.
-        using var styled = JsonDocument.Parse(SpawnableGroupPackage.Compile(ParticleSamples.ForDocument("GpuMetaball")).RootGpuPrograms);
+        using var styled = JsonDocument.Parse(SpawnableGroupPackage.Compile(BundledSamples.Open("GpuMetaball")).RootGpuPrograms);
         Require(styled.RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings")[0].GetProperty("renderer").GetString() == "builtin:metaball",
             "The style GpuMetaball has its GPU Metaball Renderer.");
 

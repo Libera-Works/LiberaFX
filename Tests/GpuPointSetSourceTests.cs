@@ -6,7 +6,7 @@ using LiberaFx.Converter.Cpu;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.Tests;
@@ -19,11 +19,11 @@ internal static class GpuPointSetSourceTests
 {
     private static GraphSnapshot CountedByCopy(GraphSnapshot graph, string domain)
     {
-        var copy = graph.Nodes.Single(node => node.Name == ParticleSamples.GpuPointSetCopy);
+        var copy = graph.Nodes.Single(node => node.Name == TestGraphs.GpuPointSetCopy);
         var stage = ParticleEmission.Stage(copy.ChildGraph)!;
         var definition = GraphNodeDefinition.Find(new GraphNodeKind(PointSetCountBinding.Kind))!;
         var count = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, "Points", 0, 0, definition.PortType, definition.PortCategory, Parameters:
-            [new("pointSet", "string", JsonSerializer.SerializeToElement(ParticleSamples.GpuPointSetLines)), new("domain", "string", JsonSerializer.SerializeToElement(domain))]);
+            [new("pointSet", "string", JsonSerializer.SerializeToElement(TestGraphs.GpuPointSetLines)), new("domain", "string", JsonSerializer.SerializeToElement(domain))]);
         var counted = stage with { ChildGraph = stage.ChildGraph! with { Nodes = [.. stage.ChildGraph!.Nodes, count] } };
         var changed = copy with { ChildGraph = copy.ChildGraph! with { Nodes = copy.ChildGraph!.Nodes.Select(node => node.Id == stage.Id ? counted : node).ToArray() } };
         return graph with { Nodes = graph.Nodes.Select(node => node.Id == copy.Id ? changed : node).ToArray() };
@@ -31,11 +31,11 @@ internal static class GpuPointSetSourceTests
 
     public static void Run()
     {
-        var graph = ParticleSamples.GpuPointSetSources();
+        var graph = TestGraphs.GpuPointSetSources();
         var table = PointSetTable.Extract(graph);
-        var points = table.IndexOf(ParticleSamples.GpuPointSetPoints);
-        var lines = table.IndexOf(ParticleSamples.GpuPointSetLines);
-        Require(points >= 0 && lines >= 0 && table.Sets[points].ParticleSystem == ParticleSamples.GpuPointSetSwarm &&
+        var points = table.IndexOf(TestGraphs.GpuPointSetPoints);
+        var lines = table.IndexOf(TestGraphs.GpuPointSetLines);
+        Require(points >= 0 && lines >= 0 && table.Sets[points].ParticleSystem == TestGraphs.GpuPointSetSwarm &&
             table.Sets[lines].TopologyRoute is { Gpu: true, Rule: "chain" }, "Particle Points name a GPU system; Topology Points a topology of GPU particles.");
         Require(table.Sets[points].CpuRead && !table.Sets[lines].CpuRead, "Echo (CPU) reads Swarm Points; nothing on the CPU reads Swarm Lines.");
         // #534: the Emission of GPU particles runs on the CPU, so its Point Set Count needs the points there; the events so far are counted on the GPU.
@@ -195,11 +195,11 @@ internal static class GpuPointSetSourceTests
     // #175 GPU Event Points: the program publishes them from its Events buffer and its packets record events.
     private static void RunEvents()
     {
-        var graph = ParticleSamples.GpuEventPointSources();
+        var graph = TestGraphs.GpuEventPointSources();
         var table = PointSetTable.Extract(graph);
-        var deaths = table.IndexOf(ParticleSamples.GpuEventDeaths);
-        var emits = table.IndexOf(ParticleSamples.GpuEventEmits);
-        var glitter = table.IndexOf(ParticleSamples.GpuEventGlitter);
+        var deaths = table.IndexOf(TestGraphs.GpuEventDeaths);
+        var emits = table.IndexOf(TestGraphs.GpuEventEmits);
+        var glitter = table.IndexOf(TestGraphs.GpuEventGlitter);
         Require(deaths >= 0 && emits >= 0 && glitter >= 0 && table.Sets[deaths].Events == 1 && table.Sets[emits].Events == 2, "Event Points of GPU Sparks: deaths and Emit Event.");
         var package = SpawnableGroupPackage.Compile(graph);
         var json = JsonDocument.Parse(System.Text.Encoding.UTF8.GetString(package.RootGpuPrograms)).RootElement;
@@ -237,8 +237,8 @@ internal static class GpuPointSetSourceTests
         Export<DestroyPayload>("libera_gpu_payload_destroy")(payload);
 
         // #193: Pairs publishes the links its Constraint breaks, 8 a particle; its packets record no particle events.
-        var links = table.IndexOf(ParticleSamples.GpuEventLinks);
-        Require(links >= 0 && table.Sets[links].Events == PointSetTable.BrokenEvents && table.Sets[links].ParticleSystem == ParticleSamples.GpuEventPairs,
+        var links = table.IndexOf(TestGraphs.GpuEventLinks);
+        Require(links >= 0 && table.Sets[links].Events == PointSetTable.BrokenEvents && table.Sets[links].ParticleSystem == TestGraphs.GpuEventPairs,
             "Event Points of GPU Pairs: broken links.");
         var pairs = FindProgram(json, "pointSetPublishes", skip: 1) ?? throw new InvalidOperationException("Pairs publishes no Point Sets.");
         var linkPublish = pairs.GetProperty("pointSetPublishes").EnumerateArray().Single();
@@ -249,10 +249,10 @@ internal static class GpuPointSetSourceTests
             Require(BitConverter.ToUInt32(Convert.FromBase64String(kernel.GetProperty("base64").GetString()!), 56) == 0, "Pairs' packets record no events.");
         GraphSnapshot WithPairs(Func<GraphNodeSnapshot, GraphNodeSnapshot> change) => graph with
         {
-            Nodes = graph.Nodes.Select(node => node.Name == ParticleSamples.GpuEventPairs ? change(node) : node).ToArray()
+            Nodes = graph.Nodes.Select(node => node.Name == TestGraphs.GpuEventPairs ? change(node) : node).ToArray()
         };
         Expect(() => PointSetTable.Extract(WithPairs(node => ParticleConnect.Constraints(node).Aggregate(node, (left, card) => ParticleConnect.Remove(left, card.Id)))), "which has no Constraint");
-        Expect(() => PointSetTable.Extract(WithPairs(node => ParticleSamples.WithGpuConstraints(ParticleConnect.WithCards(node, []), GpuConstraintSamples.CreateRope(), [[(GpuConstraintSamples.Links, 0)]], 0, 2))), "never break a link");
+        Expect(() => PointSetTable.Extract(WithPairs(node => TestGraphs.WithGpuConstraints(ParticleConnect.WithCards(node, []), GpuConstraintSamples.CreateRope(), [[(GpuConstraintSamples.Links, 0)]], 0, 2))), "never break a link");
 
         // #347 event names: a name that nobody fires.
         var wrong = graph with
@@ -261,7 +261,7 @@ internal static class GpuPointSetSourceTests
             {
                 ChildGraph = node.ChildGraph! with
                 {
-                    Nodes = node.ChildGraph.Nodes.Select(item => item.Name != ParticleSamples.GpuEventGlitter ? item : item with
+                    Nodes = node.ChildGraph.Nodes.Select(item => item.Name != TestGraphs.GpuEventGlitter ? item : item with
                     {
                         Parameters = [.. item.Parameters!.Where(value => value.Id != EventNames.Parameter), new(EventNames.Parameter, "string", JsonSerializer.SerializeToElement("Gliter"))]
                     }).ToArray()
@@ -283,7 +283,7 @@ internal static class GpuPointSetSourceTests
         var count = template with
         {
             Id = Guid.NewGuid(), Name = "Count", Kind = new GraphNodeKind(PointSetCountBinding.Kind), ChildGraph = null,
-            Parameters = [new NodeParameterSnapshot("pointSet", "string", JsonSerializer.SerializeToElement(ParticleSamples.GpuEventDeaths)),
+            Parameters = [new NodeParameterSnapshot("pointSet", "string", JsonSerializer.SerializeToElement(TestGraphs.GpuEventDeaths)),
                 new NodeParameterSnapshot("domain", "string", JsonSerializer.SerializeToElement(domain))]
         };
         return graph with { Nodes = [.. graph.Nodes, count] };
@@ -291,29 +291,29 @@ internal static class GpuPointSetSourceTests
 
     public static void WriteFixture(string directory)
     {
-        var graph = ParticleSamples.GpuPointSetSources();
+        var graph = TestGraphs.GpuPointSetSources();
         File.WriteAllBytes(Path.Combine(directory, "gpu-point-set-source.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
         File.WriteAllBytes(Path.Combine(directory, "particle-points.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(LiberaFx.Tests.RouteFixtures.ParticlePoints())));
         // "Swarm <id>", "Copy <id>", "Echo <id>": engines bind and find the systems by id.
         File.WriteAllLines(Path.Combine(directory, "gpu-point-set-source.nodes.txt"),
-            graph.Nodes.Where(node => node.Name is ParticleSamples.GpuPointSetSwarm or ParticleSamples.GpuPointSetCopy or "Echo")
+            graph.Nodes.Where(node => node.Name is TestGraphs.GpuPointSetSwarm or TestGraphs.GpuPointSetCopy or "Echo")
                 .Select(node => $"{node.Name} {node.Id:D}"));
         // #175 GPU Event Points: "Sparks <id>", "Copy <id>", "Echo <id>"; #193 "Pairs", "Linkcopy", "Linkecho".
-        var events = ParticleSamples.GpuEventPointSources();
+        var events = TestGraphs.GpuEventPointSources();
         File.WriteAllBytes(Path.Combine(directory, "gpu-event-points.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(events)));
         File.WriteAllLines(Path.Combine(directory, "gpu-event-points.nodes.txt"),
-            events.Nodes.Where(node => node.Name is ParticleSamples.GpuEventSparks or ParticleSamples.GpuPointSetCopy or "Echo"
-                    or ParticleSamples.GpuEventPairs or ParticleSamples.GpuEventLinkCopy or ParticleSamples.GpuEventLinkEcho)
+            events.Nodes.Where(node => node.Name is TestGraphs.GpuEventSparks or TestGraphs.GpuPointSetCopy or "Echo"
+                    or TestGraphs.GpuEventPairs or TestGraphs.GpuEventLinkCopy or TestGraphs.GpuEventLinkEcho)
                 .Select(node => $"{node.Name.Replace(" ", "")} {node.Id:D}"));
         // #212 indirect GPU spawn: GpuEventRockets, "Rockets <id>", "Sparks <id>".
-        var fireworks = ParticleSamples.GpuEventRockets();
+        var fireworks = TestGraphs.GpuEventRockets();
         File.WriteAllBytes(Path.Combine(directory, "gpu-fireworks.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(fireworks)));
         File.WriteAllLines(Path.Combine(directory, "gpu-fireworks.nodes.txt"),
-            fireworks.Nodes.Where(node => node.Name is ParticleSamples.GpuFireworksRockets or ParticleSamples.GpuFireworksSparks)
+            fireworks.Nodes.Where(node => node.Name is TestGraphs.GpuFireworksRockets or TestGraphs.GpuFireworksSparks)
                 .Select(node => $"{node.Name} {node.Id:D}"));
         GpuEventSpawnGroupTests.WriteFixture(directory);
         // #399 spray of a Fluid 3D's water: "Drops <id>".

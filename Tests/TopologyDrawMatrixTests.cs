@@ -1,3 +1,4 @@
+using LiberaFx.Services.Assets;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using LiberaFx.Models.Graph;
@@ -145,7 +146,7 @@ internal static class TopologyDrawMatrixTests
         Require(OwnerOnDirect(LiberaFx.Tests.RouteFixtures.TopologyRibbons()) is { Length: > 0 } particles && particles.All(wired => !wired),
             "Direct Draws of particle ◆ topologies keep their Draw Matrix unconnected.");
         InGroup();
-        Require(OwnerOnDirect(LiberaFx.Services.Samples.ParticleSamples.Create(LiberaFx.Services.Samples.ParticleSamples.PointSetRingsName)) is { Length: > 0 } rings && rings.All(wired => wired),
+        Require(OwnerOnDirect(BundledSamples.Open("DirectPointSetRings")) is { Length: > 0 } rings && rings.All(wired => wired),
             "DirectPointSetRings: Direct Draws of a Point Set ◆ keep their Draw Matrix.");
         Console.WriteLine("Topology Draw Matrix: one Draw Matrix per point (the Direct Draw's), CPU and GPU, passed.");
     }

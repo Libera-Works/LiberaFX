@@ -12,7 +12,6 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
 using LiberaFx.Services.Settings;
 using LiberaFx.Tests;
 using LiberaFx.ViewModels.Graph;
@@ -494,10 +493,10 @@ internal static class GpuKernelGroupTests
     {
         var others = new List<string>();
         // The numbers are exact: the text takes up to four multiplications more, and behind those a wasted one of the groups would hide. Fewer is a better kernel: write it here.
-        foreach (var (sample, heat, update, work) in new[] { (ParticleSamples.RibbonDustName, "@Heat", DustStirred, new[] { ("spawn", 74), ("update", 54) }),
-            (ParticleSamples.RibbonSleeveName, "@Heat * @Heat", DustGripped, [("spawn", 75), ("update", 52)]) })
+        foreach (var (sample, heat, update, work) in new[] { ("GpuRibbonDust", "@Heat", DustStirred, new[] { ("spawn", 74), ("update", 54) }),
+            ("GpuRibbonSleeve", "@Heat * @Heat", DustGripped, [("spawn", 75), ("update", 52)]) })
         {
-            var dust = LiberaFx.Converter.Cpu.RunsOnLowering.Lower(ParticleSamples.Create(sample)).Nodes.Single(node => node.Kind == GpuParticleEditorService.Kind);
+            var dust = LiberaFx.Converter.Cpu.RunsOnLowering.Lower(BundledSamples.Open(sample)).Nodes.Single(node => node.Kind == GpuParticleEditorService.Kind);
             var program = Expanded(dust).Program;
             var options = new DslLoweringOptions { AttributeDeclarations = [.. program.Attributes] };
             var look = DustLook.Replace("HEAT", heat, StringComparison.Ordinal);

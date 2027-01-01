@@ -1,6 +1,6 @@
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 namespace LiberaFx.Tests;
 
@@ -35,20 +35,20 @@ internal static partial class MaterialParameterFixtures
 
     internal static GraphSnapshot PointNet()
     {
-        var root = new ParticleSamples.Builder();
+        var root = new GraphBuilder();
         var lines = root.DirectRibbon("Net", (TopologyLayer.DrawParameter, "string", "Net"), ("width", "float", .1d));
         root.WireRibbon(root.AddProcedural("ProceduralMaterial", "Own number", OwnNumber()), lines);
         var above = root.Add("Transform", "Two metres up", ("position", "vector3", new[] { 0d, 2, 0 }));
         root.Wire(root.Add("OwnerMatrix", "Owner Matrix"), above, "parent", "value");
         root.Wire(above, lines, "drawMatrix", "value");
-        var attributes = new ParticleSamples.Builder();
+        var attributes = new GraphBuilder();
         var box = attributes.AddProcedural("ProceduralModel", "Thin box", new ProceduralRecipe
         {
             Shape = Array.IndexOf(ProceduralResourceSchema.ShapeNames, "Box"), Size = [1.2f, 1.2f, .001f], SegmentsU = 1, SegmentsV = 1
         });
         attributes.Wire(box, attributes.Add(PointSetTable.OutputKind, "Point Set", ("name", "string", "Corners"), ("mergeDistance", "float", .01)), "model", "value");
         root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", attributes.Graph);
-        var topology = new ParticleSamples.Builder();
+        var topology = new GraphBuilder();
         var source = topology.Add("TopologySource", "Corners", (TopologyLayer.SourceParameter, "string", "Corners"));
         var rule = topology.Add(TopologyLayer.SurfaceEdgesKind.Value, "Edges");
         topology.Wire(source, rule, TopologyLayer.DrawPort);

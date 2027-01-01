@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 namespace LiberaFx.Tests;
 
@@ -12,21 +12,21 @@ internal static partial class WorldFieldTests
 {
     private static void FieldSamples()
     {
-        var explosion = ParticleSamples.Create("FieldExplosion");
-        var plasma = ParticleSamples.Create("FieldPlasmaBall");
+        var explosion = BundledSamples.Open("FieldExplosion");
+        var plasma = BundledSamples.Open("FieldPlasmaBall");
         GraphValidator.ValidateDocument(explosion);
         GraphValidator.ValidateDocument(plasma);
         var table = WorldFieldTable.Extract(explosion);
-        var blast = table.Fields[table.Find(ParticleSamples.ExplosionBlast)];
-        Require(table.Fields[table.Find(ParticleSamples.ExplosionGather)] is { TimeShape: WorldFieldTimeShape.Burst, Strength: > 0 } &&
+        var blast = table.Fields[table.Find("Blast")];
+        Require(table.Fields[table.Find("Gather")] is { TimeShape: WorldFieldTimeShape.Burst, Strength: > 0 } &&
             blast is { Delay: .6, Growth: 12, Shell: 1.5, Physics: true, Linger: 1.5, Strength: < 0 } &&
-            table.Fields[table.Find(ParticleSamples.ExplosionAir)].Kind == WorldFieldKind.CollectFields, "Blast waits for Gather, then grows as a shell with physics, and lingers.");
+            table.Fields[table.Find("Air")].Kind == WorldFieldKind.CollectFields, "Blast waits for Gather, then grows as a shell with physics, and lingers.");
         var plasmaTable = WorldFieldTable.Extract(plasma);
-        Require(plasmaTable.Fields[plasmaTable.Find(ParticleSamples.PlasmaHand)].Kind == WorldFieldKind.CollectExternal, "The plasma ball reads the Hand.");
+        Require(plasmaTable.Fields[plasmaTable.Find("Hand")].Kind == WorldFieldKind.CollectExternal, "The plasma ball reads the Hand.");
 
         // GpuRibbonDust: every ribbon passes the path's third knot at 2 s (u = 0.2, where the bundle is thin), so Near is strong
         // there at 3 s, not yet at 1 s and no longer at 8 s, when the Trails have left. The ribbons fit a Derived Field's 4,096 points.
-        var dust = ParticleSamples.Create(ParticleSamples.RibbonDustName);
+        var dust = BundledSamples.Open("GpuRibbonDust");
         GraphValidator.ValidateDocument(dust);
         double Near(double seconds) => LiberaFx.Services.Bake.FieldSampler.Sample(dust, "Near", seconds, [-1.5, 5.6, 1], PreviewNativeLibrary.ResolveLibraryPath())[3];
         var (early, passing, gone) = (Near(1), Near(3), Near(8));
@@ -42,7 +42,7 @@ internal static partial class WorldFieldTests
         var heads = dust.Nodes.Single(node => node.Name == "Ribbon heads");
         Require(Setting(heads, "capacity") * Setting(All(heads.ChildGraph!).Single(node => node.Name == "Trail of each head"), "points") * 2 is > 0 and <= 4096, "The Derived Field reads all of the ribbons.");
         // GpuRibbonSleeve: its Fields read only the last half second, so the light has left the place at 3 s, while the ribbons are still there.
-        var sleeve = ParticleSamples.Create(ParticleSamples.RibbonSleeveName);
+        var sleeve = BundledSamples.Open("GpuRibbonSleeve");
         GraphValidator.ValidateDocument(sleeve);
         double[] Sleeve(string field, double seconds) => LiberaFx.Services.Bake.FieldSampler.Sample(sleeve, field, seconds, [-1.5, 5.6, 1], PreviewNativeLibrary.ResolveLibraryPath());
         var (before, front, behind) = (Sleeve("Sleeve", 1)[3], Sleeve("Sleeve", 1.9)[3], Sleeve("Sleeve", 3)[3]);
@@ -86,7 +86,7 @@ internal static partial class WorldFieldTests
             {
                 // Field kinds samples (docs/design/field-kinds.md): measures of a system at the given frames.
                 double[] Track(string sample, string system, int[] at, Func<(double X, double Y, double Z)[], double> measure) =>
-                    Follow(ParticleSamples.Create(sample), system, at, measure);
+                    Follow(BundledSamples.Open(sample), system, at, measure);
                 double[] Follow(GraphSnapshot graph, string system, int[] at, Func<(double X, double Y, double Z)[], double> measure)
                 {
                     GraphValidator.ValidateDocument(graph);
@@ -119,7 +119,7 @@ internal static partial class WorldFieldTests
                 // #111: the dust gathers onto the SDF torus (1.5 m ring, 0.4 m tube) and stays near its surface.
                 static double Torus((double X, double Y, double Z) p) =>
                     Math.Abs(Math.Sqrt(Math.Pow(Math.Sqrt(p.X * p.X + p.Z * p.Z) - 1.5, 2) + p.Y * p.Y) - .4);
-                var crawl = Track("FieldSdfCrawl", "Dust", [1, 240], points => points.Average(Torus));
+                var crawl = Follow(TestGraphs.Open("FieldSdfCrawl"), "Dust", [1, 240], points => points.Average(Torus));
                 Require(crawl[0] > .5 && crawl[1] < .2, $"The SDF Field gathers the dust onto the ring: mean distance {string.Join(" → ", crawl)}.");
                 // CpuPointSetTopology: the Derived Field pulls the dust from 1.5 m to the ball's lines, and the sparks are born on the ring of
                 // 1.8 m that the Field Seeds remembers.
@@ -150,10 +150,10 @@ internal static partial class WorldFieldTests
                     }
                     finally { Check(release(host)); }
                 }
-                var vortex = ParticleSamples.Create("FieldParticleVortex");
+                var vortex = BundledSamples.Open("FieldParticleVortex");
                 var spinning = Spin(vortex);
                 var streamLayer = GraphLayers.Find(vortex, GraphLayer.Field)!;
-                var calm = streamLayer.ChildGraph!.Nodes.Single(node => node.Name == ParticleSamples.ParticleVortexStream);
+                var calm = streamLayer.ChildGraph!.Nodes.Single(node => node.Name == "Stream");
                 var stopped = Spin(ReplaceNode(vortex, calm with
                 {
                     Parameters = calm.Parameters!.Select(item => item.Id == "strength"
@@ -161,10 +161,10 @@ internal static partial class WorldFieldTests
                 }));
                 Require(spinning > .05 && spinning > 5 * stopped,
                     $"The Dust at the height of the Swarm turns in the wind the Swarm makes: {spinning:0.###} rad vs {stopped:0.###} rad without Stream (frames 110 → 120).");
-                var parent = ParticleSamples.Create("FieldParentExplosion");
+                var parent = BundledSamples.Open("FieldParentExplosion");
                 GraphValidator.ValidateDocument(parent);
                 var parentTable = WorldFieldTable.Extract(parent);
-                var wake = parentTable.Fields[parentTable.Find(ParticleSamples.ParentExplosionWake)];
+                var wake = parentTable.Fields[parentTable.Find("Wake")];
                 Require(wake.IsLocal && wake.Gather is { Source: WorldFieldGatherSource.Cpu, Channel: WorldFieldGatherChannel.Velocity } &&
                     parentTable.SystemTags(parent.Nodes.Single(node => node.Name == "Blast")).Contains(WorldFieldTable.GatherTag(parentTable.Find("Wake"))),
                     $"The parent's Blast feeds Wake, a Local Particle Field: local {wake.IsLocal}, {wake.Gather}.");

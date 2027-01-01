@@ -20,7 +20,7 @@ EXCEPTIONS = {
     ('Editor/Views/Gpu/FluidWorkspaceView.Fluid3D.cs', 'Pressure ↔ PressureScratch'): 'names of the fields, as in the lines of the other passes',
 }
 # The samples name their nodes, and what the MCP server says is for a program.
-NOT_SEARCHED = ('/obj/', '/bin/', '/Services/Samples/', '/Mcp/')
+NOT_SEARCHED = ('/obj/', '/bin/', '/Mcp/')
 
 STRING = re.compile(r'\$?@?"((?:[^"\\]|\\.)*)"')
 ASSIGNED = re.compile(r'\b(?:Text|Header|Content|Title|SuggestedFileName|PlaceholderText|Watermark|Description|Message|Status|StatusText|Caption|Label|Summary|'

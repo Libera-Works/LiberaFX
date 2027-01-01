@@ -1,3 +1,4 @@
+using LiberaFx.Services.Assets;
 using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
@@ -49,7 +50,7 @@ internal static class RibbonDocumentationCapture
     // The CpuFountain particle with a Trail named "Wake" in its Topology Graph and a Ribbon renderer drawing it.
     private static void CaptureRenderer(string directory, string language)
     {
-        var sample = LiberaFx.Services.Samples.ParticleSamples.Create("CpuFountain");
+        var sample = BundledSamples.Open("CpuFountain");
         var particle = sample.Nodes.First(node => TopologyLayer.IsParticleProducer(node.Kind));
         var withTopology = GraphLayers.EnsureParticleTopology(particle, out var container);
         var source = container.ChildGraph!.Nodes.Single(node => node.Kind == TopologyLayer.SourceKind) with { X = 0, Y = 0 };

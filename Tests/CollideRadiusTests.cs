@@ -5,7 +5,7 @@ using System.Text.Json;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.Tests;
 
 // #208 Radius from Size: the sparks of CpuCollideSparks with a size that changes every step, on the native runtime, against

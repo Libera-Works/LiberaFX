@@ -10,7 +10,7 @@ using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.CardPictures;
 using LiberaFx.Services.PointSets;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.Views.Graph;
@@ -54,7 +54,7 @@ internal static partial class ReferencePictureTests
     // Every bundled sample is complete, so nothing may be missing there, and every kind of answer that they can give must come.
     private static IEnumerable<(string Sample, GraphNodeSnapshot Card, ReferencedResource Resource)> AllOfSamples()
     {
-        foreach (var name in ParticleSamples.Names)
+        foreach (var name in BundledSamples.Names)
         {
             var found = new List<(string, GraphNodeSnapshot, ReferencedResource)>();
             void Visit(GraphSnapshot document, GraphSnapshot level)
@@ -67,7 +67,7 @@ internal static partial class ReferencePictureTests
                     if (node.ChildGraph is { } child) Visit(EffectNodeSchema.IsEffect(node) ? child : document, child);
                 }
             }
-            var root = ParticleSamples.Create(name);
+            var root = BundledSamples.Open(name);
             Visit(root, root);
             foreach (var item in found) yield return item;
         }
@@ -137,7 +137,7 @@ internal static partial class ReferencePictureTests
         }
 
         var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
-        workspace.InitializeFromSnapshot(ParticleSamples.Create("CpuPointSetTopology"));
+        workspace.InitializeFromSnapshot(BundledSamples.Open("CpuPointSetTopology"));
         Require(workspace.EnterLayer(GraphLayer.Attribute), "The Attribute Graph opens.");
         var window = new Window { Width = 1600, Height = 1000, Content = new GraphEditorView { DataContext = workspace } };
         window.Show();
@@ -219,7 +219,7 @@ internal static partial class ReferencePictureTests
     // The two logos of the sample are a plane each; what is seen is the ring and the disc that the weight leaves.
     private static void Logos()
     {
-        var root = ParticleSamples.Create("CpuLogoMorph");
+        var root = BundledSamples.Open("CpuLogoMorph");
         double[] Radii(string name)
         {
             var logo = ReferencedResources.PointSet(root, name);
@@ -230,7 +230,7 @@ internal static partial class ReferencePictureTests
             Require(logo.Chain is not null && stats is { Points: 65 * 65 }, name + " has a weight and keeps the count of its source.");
             return [.. stats!.Sample.Chunk(3).Select(at => new System.Numerics.Vector3(at[0], at[1], at[2]).Length() / 3d)];
         }
-        var (ring, disc) = (Radii(ParticleSamples.LogoFromPointSet), Radii(ParticleSamples.LogoToPointSet));
+        var (ring, disc) = (Radii("LogoA"), Radii("LogoB"));
         Require(ring.Length > 500 && ring.Min() is > .2 and < .26 && ring.Max() is > .34 and < .4, $"Logo A is a ring from {ring.Min():0.00} to {ring.Max():0.00} with {ring.Length} points.");
         Require(disc.Length > 500 && disc.Min() < .03 && disc.Max() is > .32 and < .38, $"Logo B is a disc from {disc.Min():0.00} to {disc.Max():0.00} with {disc.Length} points.");
     }
@@ -331,7 +331,7 @@ internal static partial class ReferencePictureTests
     {
         var theme = new ThemeSettingsService();
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
-        graph.InitializeFromSnapshot(ParticleSamples.Create("CpuLogoMorph"));
+        graph.InitializeFromSnapshot(BundledSamples.Open("CpuLogoMorph"));
         var view = new GraphEditorView { DataContext = graph };
         var window = new Window { Width = 1600, Height = 1000, Content = view };
         window.Show();

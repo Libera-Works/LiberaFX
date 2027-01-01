@@ -1,6 +1,6 @@
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Procedural;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 /// <summary>
 /// #405: an effect that checks the Distance to Lines step where it is drawn. The distances that Core gives along a row and a column of the picture stand in
@@ -44,7 +44,7 @@ internal static class LineDistanceFixture
 
     public static GraphSnapshot Create()
     {
-        var sample = ProceduralSamples.Create("Slash");
+        var sample = TestGraphs.Open("SimpleSlash");
         return sample with
         {
             Nodes = [.. sample.Nodes.Select(node => ProceduralResourceSchema.Name(node.Kind) switch

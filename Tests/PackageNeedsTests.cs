@@ -5,7 +5,6 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Procedural;
-using LiberaFx.Services.Samples;
 
 namespace LiberaFx.Tests;
 
@@ -34,9 +33,9 @@ internal static class PackageNeedsTests
 
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var wrong = new List<string>();
-        foreach (var name in ParticleSamples.Names)
+        foreach (var name in BundledSamples.Names)
         {
-            var graph = ParticleSamples.Create(name);
+            var graph = BundledSamples.Open(name);
             var wanted = NeedsOf(graph);
             seen.UnionWith(wanted);
             var package = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
@@ -53,7 +52,7 @@ internal static class PackageNeedsTests
             TargetRenderers.Current = [new("Unity/builtin", 1), new("Unity/urp", 3)];
             foreach (var (name, need) in new[] { ("GpuCurl100k", "gpuParticles"), ("Fluid3DFire", "fluids") })
             {
-                var graph = ParticleSamples.Create(name);
+                var graph = BundledSamples.Open(name);
                 foreach (var node in DrawLevelsTree.Walk(DrawLevelsTree.Build(graph)).Select(place => place.Row.Node).Where(node => GraphNodeDefinition.Find(node.Kind)?.Needs.Contains(need) == true || need == "gpuParticles" && RunsOnSetting.IsOnGpu(node)).Reverse().ToArray())   // the cards before their particle
                     graph = DrawLevelsEdits.SetFeatureLevelOn(graph, node.Id, 1, false);
                 var package = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph).For("Unity"));
@@ -89,9 +88,16 @@ internal static class PackageNeedsTests
         Console.WriteLine("Package needs tests passed.");
     }
 
-    /// <summary>The first sample that needs this and nothing else of what a quality level of an engine can lack ("": nothing).</summary>
-    internal static GraphSnapshot SampleWith(string need) => ParticleSamples.Names.Select(ParticleSamples.Create).First(graph =>
-        string.Join(',', NeedsOf(graph).Intersect(["depthFade", "decals", "postProcess", "renderTargets"])) == need);
+    /// <summary>A sample that needs this and nothing else of what a quality level of an engine can lack ("": nothing).</summary>
+    internal static GraphSnapshot SampleWith(string need)
+    {
+        var graph = BundledSamples.Open(need switch
+        {
+            "depthFade" => "FieldVortexPuff", "decals" => "GpuDecalLights", "postProcess" => "HitFlash", "renderTargets" => "CpuWaterMagic", _ => "CpuRadial"
+        });
+        var needs = string.Join(',', NeedsOf(graph).Intersect(["depthFade", "decals", "postProcess", "renderTargets"]));
+        return needs == need ? graph : throw new InvalidOperationException($"The sample for '{need}' needs '{needs}': take another one.");
+    }
 
     private static HashSet<string> NeedsOf(GraphSnapshot graph)
     {

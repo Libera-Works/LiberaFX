@@ -220,7 +220,7 @@ internal static class DependencyGraphTests
         var graph = main.RequireGraph();
         Require(graph.EnterLayer(GraphLayer.Effect), "The Effect Graph opens.");
         graph = main.ActiveGraphProvider.Graph;
-        var sprite = LiberaFx.Services.Samples.RenderNodeAuthoring.CreateSprite(graph,
+        var sprite = RenderNodeAuthoring.CreateSprite(graph,
             new LiberaFx.Services.Assets.EngineAsset("/Game/Tests/Flap.Flap", "Flap", "texture", "Unreal", 64, 16), 4, 1, 12);
         var saved = JsonDocument.Parse(Pump(LibraryMcpTools.Assets(main, action: "save", nodeId: sprite.Id.ToString("D"), name: "Flap"))).RootElement;
         var id = saved.GetProperty("saved").GetProperty("id").GetGuid();

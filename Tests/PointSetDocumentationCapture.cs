@@ -5,7 +5,7 @@ using Avalonia.Threading;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Panels;
@@ -35,7 +35,7 @@ internal static class PointSetDocumentationCapture
             {
                 text.SelectedLanguage = text.Languages.Single(item => item.Id == language);
                 text.SelectedNodeLanguage = text.Languages.Single(item => item.Id == language);
-                var surface = ParticleSamples.Create("CpuMeshSurface");
+                var surface = BundledSamples.Open("CpuMeshSurface");
                 Layer(directory, $"point-set-attribute-graph-{language}.png", surface, GraphLayer.Attribute,
                     graph => graph.Nodes.Single(node => node.Kind.Value == PointSetTable.OutputKind).Id);
                 Layer(directory, $"point-set-emitter-{language}.png", surface, GraphLayer.Effect, null, workspace =>
@@ -47,9 +47,9 @@ internal static class PointSetDocumentationCapture
                 Viewer(directory, $"point-set-viewer-{language}.png", surface);
                 CurveViewer(directory, $"point-set-curve-viewer-{language}.png");
                 TextDialog(directory, $"text-dialog-{language}.png");
-                Layer(directory, $"point-set-attributes-{language}.png", ParticleSamples.Create("CpuPointAttributes"), GraphLayer.Attribute,
+                Layer(directory, $"point-set-attributes-{language}.png", BundledSamples.Open("CpuPointAttributes"), GraphLayer.Attribute,
                     graph => graph.Nodes.Single(node => node.Kind.Value == PointSetTable.AttributesKind).Id, height: 1240);
-                var route = ParticleSamples.Create("CpuPointSetTopology");
+                var route = BundledSamples.Open("CpuPointSetTopology");
                 Layer(directory, $"point-set-route-attribute-{language}.png", route, GraphLayer.Attribute,
                     graph => graph.Nodes.First(node => node.Kind.Value == PointSetTable.TopologyKind).Id);
                 Layer(directory, $"point-set-route-field-{language}.png", route, GraphLayer.Field,
@@ -110,7 +110,7 @@ internal static class PointSetDocumentationCapture
         var graph = GraphLayers.Find(sample, GraphLayer.Attribute)!.ChildGraph!;
         var output = graph.Nodes.Single(node => node.Kind.Value == PointSetTable.OutputKind);
         var model = PointSetViewerWindow.SourceModel(graph, output.Id)!;
-        var window = new PointSetViewerWindow(ParticleSamples.MeshSurfacePointSet, model) { Width = 1280, Height = 720 };
+        var window = new PointSetViewerWindow("Sphere", model) { Width = 1280, Height = 720 };
         window.Show();
         var load = window.LoadAsync();
         for (var spin = 0; spin < 2000 && !load.IsCompleted; spin++) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(5); }
@@ -143,7 +143,7 @@ internal static class PointSetDocumentationCapture
 
     private static void CurveViewer(string directory, string file)
     {
-        var root = LiberaFx.Tests.PointSetGpuTests.Spline(ParticleSamples.Create("CpuMeshSurface"), CurveDocumentationKnots, closed: false);
+        var root = LiberaFx.Tests.PointSetGpuTests.Spline(BundledSamples.Open("CpuMeshSurface"), CurveDocumentationKnots, closed: false);
         var graph = GraphLayers.Find(root, GraphLayer.Attribute)!.ChildGraph!;
         var output = graph.Nodes.Single(node => node.Kind.Value == PointSetTable.OutputKind);
         var model = PointSetViewerWindow.SourceModel(graph, output.Id)!;

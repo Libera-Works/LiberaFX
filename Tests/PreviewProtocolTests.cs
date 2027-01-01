@@ -10,7 +10,7 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Project;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.ViewModels.Main;
 
 internal static partial class PreviewProtocolTests
@@ -99,7 +99,7 @@ internal static partial class PreviewProtocolTests
         if (bytes.Length < 16 || !bytes.AsSpan(0, 4).SequenceEqual("LFXP"u8))
             throw new InvalidOperationException("CpuFountain did not compile to a valid LFXP package.");
 
-        var beamSnapshot = LiberaFx.Services.Samples.ProceduralSamples.Create("Beam");
+        var beamSnapshot = TestGraphs.Open("SimpleBeam");
         var beamPackage = LiberaFx.Converter.Cpu.SpawnableGroupPackage.Compile(beamSnapshot, includePreviewSignalKeys: true);
         var beamBytes = LiberaFx.Converter.Cpu.SpawnableGroupPackageBinary.Serialize(beamPackage);
         if (beamBytes.Length < 16 || !beamBytes.AsSpan(0, 4).SequenceEqual("LFXP"u8))

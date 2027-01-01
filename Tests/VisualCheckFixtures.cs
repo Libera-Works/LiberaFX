@@ -3,11 +3,10 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Gpu;
-using LiberaFx.Services.Samples;
 
 namespace LiberaFx.Tests;
 
-// #175 box 7 visual checks (docs/design/visual-checks.md): ParticleSamples.DecalSoftVisualCheck compiled for the engine
+// #175 box 7 visual checks (docs/design/visual-checks.md): TestGraphs.DecalSoftVisualCheck compiled for the engine
 // captures (Tests/Engines/decal_box.py, soft_sprites.py and sprite_order.py).
 // --visual-check-fixtures DIR writes visual-check.lfxp and visual-check.txt ("turn <degrees>").
 internal static class VisualCheckFixtures
@@ -16,11 +15,11 @@ internal static class VisualCheckFixtures
     {
         Directory.CreateDirectory(directory);
         // As a saved effect has one: Unreal makes files of its pictures only with an id, and the mobile renderer needs the files (#391).
-        var graph = ParticleSamples.DecalSoftVisualCheck() with { AssetId = Guid.Parse("39100000-0000-4000-8000-000000000175") };
+        var graph = TestGraphs.DecalSoftVisualCheck() with { AssetId = Guid.Parse("39100000-0000-4000-8000-000000000175") };
         GraphValidator.ValidateDocument(graph);
         File.WriteAllBytes(Path.Combine(directory, "visual-check.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
         File.WriteAllLines(Path.Combine(directory, "visual-check.txt"),
-            [$"turn {ParticleSamples.VisualCheckTurn.ToString(System.Globalization.CultureInfo.InvariantCulture)}"]);
+            [$"turn {TestGraphs.VisualCheckTurn.ToString(System.Globalization.CultureInfo.InvariantCulture)}"]);
         // #226 the sort row's GPU Particles, "Gpu <id>" (Unity binds each GPU program by node id).
         File.WriteAllLines(Path.Combine(directory, "visual-check.nodes.txt"),
             graph.Nodes.Where(node => node.Kind.Value == "GpuParticle").Select(node => $"Gpu {node.Id:D}"));
@@ -48,15 +47,15 @@ internal static class VisualCheckFixtures
         try
         {
             for (var frame = 0; frame <= 30; ++frame) Check(Export<Advance>("libera_spawnable_host_advance")(host, frame / 60.0, frame == 0 ? 0 : 1 / 60.0));
-            foreach (var name in new[] { ParticleSamples.VisualCheckSoftName, ParticleSamples.VisualCheckHardName,
-                         ParticleSamples.VisualCheckBuiltInSoftName, ParticleSamples.VisualCheckBuiltInHardName,
-                         ParticleSamples.VisualCheckBuiltInFadeName })
+            foreach (var name in new[] { TestGraphs.VisualCheckSoftName, TestGraphs.VisualCheckHardName,
+                         TestGraphs.VisualCheckBuiltInSoftName, TestGraphs.VisualCheckBuiltInHardName,
+                         TestGraphs.VisualCheckBuiltInFadeName })
             {
                 Check(Export<Count>("libera_spawnable_host_cpu_particle_count")(host, graph.Nodes.Single(node => node.Name == name).Id.ToByteArray(true), out var alive));
                 if (alive != 1) throw new InvalidOperationException($"{name}: {alive} particles alive, expected 1.");
             }
             // #226 every CPU sort pair keeps its two particles.
-            foreach (var (_, gpu, mode, method) in ParticleSamples.VisualCheckSortRow.Where(item => !item.Gpu))
+            foreach (var (_, gpu, mode, method) in TestGraphs.VisualCheckSortRow.Where(item => !item.Gpu))
             {
                 var name = $"Sort CPU {mode} {method}";
                 Check(Export<Count>("libera_spawnable_host_cpu_particle_count")(host, graph.Nodes.Single(node => node.Name == name).Id.ToByteArray(true), out var alive));

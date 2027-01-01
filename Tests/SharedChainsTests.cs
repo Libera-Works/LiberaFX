@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.Models.Commands;
 
@@ -21,11 +21,11 @@ internal static class SharedChainsTests
     internal static void Run()
     {
         var saved = SharedPointNames.Current;
-        SharedPointNames.Current = ParticleSamples.SharedNames(ParticleSamples.SharedChainsName);
+        SharedPointNames.Current = BundledSamples.SharedNames("DirectSharedChains");
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
         try
         {
-            var graph = ParticleSamples.Create(ParticleSamples.SharedChainsName);
+            var graph = BundledSamples.Open("DirectSharedChains");
             GraphValidator.ValidateDocument(graph);
             Compile(graph);
             Editor(graph);
@@ -43,13 +43,13 @@ internal static class SharedChainsTests
     private static void Compile(GraphSnapshot graph)
     {
         var table = PointSetTable.Extract(graph);
-        var links = table.Find(ParticleSamples.SharedChainsSet) ?? throw new InvalidOperationException("No Links Point Set.");
-        Require(links is { Shared: not null, Constraint: { Field: ParticleSamples.SharedChainsField, FieldStrength: 1, InvMassColumn: 0 } },
+        var links = table.Find("Links") ?? throw new InvalidOperationException("No Links Point Set.");
+        Require(links is { Shared: not null, Constraint: { Field: "Breeze", FieldStrength: 1, InvMassColumn: 0 } },
             "The shared points are constrained, read InvMass and are pushed by Breeze.");
         Require(RootFlow.Build(graph) is { World: { Constraints: 1, FieldToConstraint: true, TopologyToConstraint: true }, Local.Constraints: 0 },
             "The overview shows the Constraint in World, with the Field's arrow.");
         _ = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
-        Expect(() => SpawnableGroupPackage.Compile(WithField(graph, "Gale")), $"there is no ◇ Gale (has: {ParticleSamples.SharedChainsField})");
+        Expect(() => SpawnableGroupPackage.Compile(WithField(graph, "Gale")), $"there is no ◇ Gale (has: Breeze)");
         Require(!SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(WithField(graph, "")))
             .SequenceEqual(SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph))), "The Field is part of the package.");
     }
@@ -61,8 +61,8 @@ internal static class SharedChainsTests
         Require(workspace.EnterLayer(GraphLayer.Attribute), "The Attribute Graph opens.");
         var card = workspace.Nodes.Single(node => node.Definition.TypeName == PointSetConstraintCompilation.Kind);
         var field = card.InlineParameters.Single(parameter => parameter.Id == "field");
-        Require(field.StringChoice == ParticleSamples.SharedChainsField &&
-                field.StringChoices.Select(choice => choice.Value).SequenceEqual(["", ParticleSamples.SharedChainsField]), "The card offers no Field and Breeze.");
+        Require(field.StringChoice == "Breeze" &&
+                field.StringChoices.Select(choice => choice.Value).SequenceEqual(["", "Breeze"]), "The card offers no Field and Breeze.");
     }
 
     private static void Hang(nint library, GraphSnapshot graph)
@@ -156,7 +156,7 @@ internal static class SharedChainsTests
             // The Constraint's own links are ◆ Chains joined over the set: the lines the ribbon draws.
             var sets = PointSetTable.Extract(graph).Sets;
             _lines = (uint)sets.Select((set, index) => (set, index))
-                .Single(item => item.set.Name == CpuParticleCompilation.ConstraintPointSetName(ParticleSamples.SharedChainsTopology, 0)).index;
+                .Single(item => item.set.Name == CpuParticleCompilation.ConstraintPointSetName("Chains", 0)).index;
             _own = Export<SetOwner>("libera_spawnable_host_set_owner_matrix");
             _origin = Export<GetOrigin>("libera_spawnable_host_get_origin");
             _value = Export<RootValue>("libera_spawnable_host_root_value");
@@ -176,7 +176,7 @@ internal static class SharedChainsTests
             var ids = Enumerable.Range(1, Points).Select(at => (ulong)at).ToArray();
             var mass = Enumerable.Range(0, Points).SelectMany(at => new[] { at == 0 ? 0f : 1f, 0, 0, 0 }).ToArray();
             var basis = new Basis { AxisX = 1, AxisY = 2, AxisZ = 3, UnitsPerMetre = 1 };
-            Check(_publish(_world, (ulong)lamp + 1, ParticleSamples.SharedChainsPoints, positions, ids, Points,
+            Check(_publish(_world, (ulong)lamp + 1, "SM_Chandelier/Chain", positions, ids, Points,
                 [PointSetConstraintCompilation.InvMassColumn], 1, mass, ref basis));
         }
 

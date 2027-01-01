@@ -1,6 +1,6 @@
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
-using static LiberaFx.Services.Samples.ParticleSamples;
+using static TestGraphs;
 
 namespace LiberaFx.Tests;
 
@@ -10,9 +10,9 @@ internal static class MeshSurfaceFixture
 {
     internal static GraphSnapshot Create()
     {
-        var root = new Builder();
+        var root = new GraphBuilder();
         root.System(false, 256, 0, 3, [0.2, 0.65, 1, 1], pointSet: MeshSurfacePointSet);
-        var attributes = new Builder();
+        var attributes = new GraphBuilder();
         var mesh = attributes.AddProcedural("ProceduralModel", "Emitter sphere", new ProceduralRecipe { Shape = 11, Size = [2, 2, 2], SegmentsU = 24, SegmentsV = 12 });
         attributes.Wire(mesh, attributes.Add(PointSetTable.OutputKind, "Point Set", ("name", "string", MeshSurfacePointSet)), "model", "value");
         root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", attributes.Graph);

@@ -5,7 +5,6 @@ using LiberaFx.Services.Assets;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Project;
-using LiberaFx.Services.Samples;
 using LiberaFx.Converter.Gpu;
 
 namespace LiberaFx.Tests;
@@ -26,13 +25,13 @@ internal static class GpuModuleTests
 
     private static void VerifySample()
     {
-        var graph = ParticleSamples.Create(ParticleSamples.GpuStandardModules);
+        var graph = BundledSamples.Open(TestGraphs.GpuStandardModules);
         GraphValidator.ValidateDocument(graph);
         Require(Services.Gpu.GpuRootLifetime.InEditor(graph) is { Unbounded.Count: 0, Seconds: > 2.9 and < 3.1 }, "The edited graph knows the longest life of the GPU row, which a group in its kernel sets.");
         VerifyLifeInEditor(graph);
         var package = SpawnableGroupPackage.Compile(graph);
         Require(package.CpuPrograms.Length > 0 && package.RootGpuPrograms.Length > 0, "The sample compiles its CPU and GPU rows.");
-        var row = ParticleSamples.GpuModulesProgram();
+        var row = TestGraphs.GpuModulesProgram();
         var program = Services.Gpu.GpuKernelGroups.Expand(new Services.Gpu.GpuEditorState { Program = row.Program }, row.Groups).Program;
         Require(GpuCompiler.Validate(program).Count == 0, "The GPU row's program validates.");
 
@@ -40,11 +39,11 @@ internal static class GpuModuleTests
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
         var memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
         T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
-        static byte[] Key(GraphSnapshot graph) => graph.Nodes.Single(node => node.Name == ParticleSamples.GpuModulesCpuName).Id.ToByteArray(true);
+        static byte[] Key(GraphSnapshot graph) => graph.Nodes.Single(node => node.Name == TestGraphs.GpuModulesCpuName).Id.ToByteArray(true);
         var key = Key(graph);
         // Plays the package for 1 s with the game's seed (null = not set) and returns the instance seed in use and the
         // (id, Life), positions and colors of the particles of the system in key.
-        (uint Seed, List<(ulong Id, double Life)> Lives, List<Vector3> Positions, List<Vector4> Colors) Play(SpawnableGroupPackage played, uint? seed, int frames = 60, int count = ParticleSamples.GpuModulesCount)
+        (uint Seed, List<(ulong Id, double Life)> Lives, List<Vector3> Positions, List<Vector4> Colors) Play(SpawnableGroupPackage played, uint? seed, int frames = 60, int count = TestGraphs.GpuModulesCount)
         {
             var bytes = SpawnableGroupPackageBinary.Serialize(played);
             Check(Export<CreateHost>("libera_spawnable_host_create")(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
@@ -105,17 +104,17 @@ internal static class GpuModuleTests
             Require(Play(package with { Seed = 9 }, 5) is { Seed: 5 } set && set.Lives.SequenceEqual(five.Lives), "The placed effect's seed wins.");
             // The engine tests' effect has the Location modules too: each particle stands far enough from its place in the sample
             // and from the others that a wrong module fails their comparison.
-            var located = ParticleSamples.GpuModulesForEngines();
+            var located = TestGraphs.GpuModulesForEngines();
             key = Key(located);
             var placed = Play(SpawnableGroupPackage.Compile(located), null).Positions;
             var apart = placed.SelectMany((one, i) => placed.Skip(i + 1).Select(other => Vector3.Distance(one, other))).Min();
             var moved = placed.Min(one => positions.Min(other => Vector3.Distance(one, other)));
             Require(apart > .02f && moved > .01f, $"The Location modules place the row (apart {apart}, moved {moved}).");
-            foreach (var (frames, value) in new[] { (20, (float)ParticleSamples.VariableBefore), (60, (float)ParticleSamples.VariableAfter) })
+            foreach (var (frames, value) in new[] { (20, (float)TestGraphs.VariableBefore), (60, (float)TestGraphs.VariableAfter) })
             {
                 key = Key(located);
                 Require(Play(SpawnableGroupPackage.Compile(located), null, frames).Colors.All(color => color.Z == value), $"The blue of the CPU row is its variable, {value} in step {frames}.");
-                key = located.Nodes.Single(node => node.Name == ParticleSamples.VariableEffectName).Id.ToByteArray(true);
+                key = located.Nodes.Single(node => node.Name == TestGraphs.VariableEffectName).Id.ToByteArray(true);
                 var red = Play(SpawnableGroupPackage.Compile(located), null, frames, 1).Colors[0].X;
                 Require(red == value, $"The variable of the Effect Graph is {value} in step {frames}, not {red}.");
             }
@@ -144,13 +143,13 @@ internal static class GpuModuleTests
     internal static void WriteFixtures(string directory)
     {
         Directory.CreateDirectory(directory);
-        var graph = ParticleSamples.GpuModulesForEngines();
+        var graph = TestGraphs.GpuModulesForEngines();
         File.WriteAllBytes(Path.Combine(directory, "gpu-modules.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
         File.WriteAllLines(Path.Combine(directory, "gpu-modules.txt"),
-            [$"cpu {graph.Nodes.Single(node => node.Name == ParticleSamples.GpuModulesCpuName).Id:D}",
-             $"gpu {graph.Nodes.Single(node => node.Name == ParticleSamples.GpuModulesGpuName).Id:D}",
-             $"effect {graph.Nodes.Single(node => node.Name == ParticleSamples.VariableEffectName).Id:D}",
-             $"offset {ParticleSamples.GpuModulesRowOffset.ToString(System.Globalization.CultureInfo.InvariantCulture)}"]);
+            [$"cpu {graph.Nodes.Single(node => node.Name == TestGraphs.GpuModulesCpuName).Id:D}",
+             $"gpu {graph.Nodes.Single(node => node.Name == TestGraphs.GpuModulesGpuName).Id:D}",
+             $"effect {graph.Nodes.Single(node => node.Name == TestGraphs.VariableEffectName).Id:D}",
+             $"offset {TestGraphs.GpuModulesRowOffset.ToString(System.Globalization.CultureInfo.InvariantCulture)}"]);
         Console.WriteLine($"GPU module fixtures written to {directory}.");
     }
 

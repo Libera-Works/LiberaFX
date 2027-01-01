@@ -75,7 +75,7 @@ internal static class ParticleSignalTests
     // #352: the sample that the pages show: one Burn at the start, and a Hit for each spark that meets the ground, there and with its speed.
     private static void TheSample()
     {
-        var package = Compile(LiberaFx.Services.Samples.ParticleSamples.Create(LiberaFx.Services.Samples.ParticleSamples.SoundSignalsName));
+        var package = Compile(BundledSamples.Open("SoundSignals"));
         using var host = new Host(package);
         Heard[] heard = [.. host.Started, .. Play(host, 180)];
         Heard[] Of(string name) => [.. heard.Where(item => item.IsSignal && package.GameIoPorts[(int)item.Port].Name == name)];

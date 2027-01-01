@@ -1,5 +1,5 @@
 using LiberaFx.Converter.Cpu;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 // #270: the converter IR passes (docs/design/vm-speed.md, "Converter IR: built"). They run on distribution CPU
 // particle stages only, every pass does work on a sample built from modules, the programs they do not run on are
@@ -9,7 +9,7 @@ internal static class VmIrPassTests
 {
     public static void Run()
     {
-        var graph = ParticleSamples.Create("ReferenceSparks");
+        var graph = BundledSamples.Open("ReferenceSparks");
         var reports = new List<VfxIrReport>();
         byte[] Compile()
         {

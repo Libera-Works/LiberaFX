@@ -1,6 +1,6 @@
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Procedural;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 /// <summary>
 /// #410: the sample ProceduralEnergyBall as the runtime draws its material on the ball of the preview, over its whole loop: a bright line inside
@@ -12,7 +12,7 @@ internal static class EnergyBallTests
 
     public static void Run(string? directory = null)
     {
-        var graph = ParticleSamples.Create(ParticleSamples.EnergyBallName);
+        var graph = BundledSamples.Open("ProceduralEnergyBall");
         Require(!graph.AutoDestroyWhenIdle && graph.Nodes.Count(node => node.Kind.Value == DirectDrawSchema.KindName) == 1, "The energy ball is one draw that loops.");
         var clouds = ProceduralTexturePreview.Render(Node(graph, "Clouds"), 0, default, 256, asInput: true);
         var material = Node(graph, "Rim material");

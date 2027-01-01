@@ -8,7 +8,7 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Services.Bake;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 /// <summary>
 /// #400 a fluid as pictures with an engine that this test plays: what is asked of it, the effect with only the fluid drawn,
@@ -46,14 +46,14 @@ internal static class FluidPicturesTests
 
     private static void VerifyIsolation()
     {
-        var smoke = ParticleSamples.Create("Fluid3DSmoke");
+        var smoke = BundledSamples.Open("Fluid3DSmoke");
         var litSmoke = WithSceneLight(smoke);
         Require(FluidPictures.LitBy(Fluid(smoke)) == Fluid3DLightSource.None && FluidPictures.LitBy(Fluid(litSmoke)) == Fluid3DLightSource.Scene &&
-            FluidPictures.LitBy(Fluid(WithSceneLight(ParticleSamples.Create("Fluid3DWater")))) == Fluid3DLightSource.None, "The dialog knows whose light is fixed.");
+            FluidPictures.LitBy(Fluid(WithSceneLight(BundledSamples.Open("Fluid3DWater")))) == Fluid3DLightSource.None, "The dialog knows whose light is fixed.");
         Require(FluidPictures.LitBy(Fluid(FluidPictures.Isolate(litSmoke, Fluid(litSmoke).Id))) == Fluid3DLightSource.Scene, "The fluid keeps its light.");
 
         // GPU particles that read the smoke: they still run, and draw nothing.
-        var graph = ParticleSamples.Create("Fluid3DParticles");
+        var graph = BundledSamples.Open("Fluid3DParticles");
         var fluid = Fluid(graph);
         var alone = FluidPictures.Isolate(graph, fluid.Id);
         var particles = All(alone).Single(node => node.Kind.Value == "CpuParticle");
@@ -88,7 +88,7 @@ internal static class FluidPicturesTests
     // A Spawnable Group around the fluid plays once from the start: it loses what spawns it and where.
     private static void VerifyGroups()
     {
-        var graph = ParticleSamples.Create("Fluid3DExplosion");
+        var graph = BundledSamples.Open("Fluid3DExplosion");
         var fluid = Fluid(graph).Id;
         var group = graph.Nodes.Single(node => node.Kind == GraphNodeKind.SpawnableGroup);
         void Once(GraphSnapshot effect, string what)
@@ -156,7 +156,7 @@ internal static class FluidPicturesTests
         }, "127.0.0.1");
         Require(telemetry.Receive(peer, Encoding.UTF8.GetBytes(
             """{"type":"hello","version":1,"engine":"Godot","role":"editor","capabilities":["previewPictures","previewPictureSequence"]}""")), "Hello is taken.");
-        var graph = ParticleSamples.Create("Fluid3DFire");
+        var graph = BundledSamples.Open("Fluid3DFire");
         var fluid = Fluid(graph).Id;
         var settings = new PictureSequenceSettings { Name = "Fire", Width = 32, Height = 16, Frames = 3, Seconds = 0.1 };
         var steps = new List<double>();

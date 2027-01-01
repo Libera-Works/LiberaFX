@@ -9,7 +9,7 @@ using LiberaFx.Services.Bake;
 using LiberaFx.Services.Mcp;
 using LiberaFx.Services.PointSets.Files;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Panels;
 

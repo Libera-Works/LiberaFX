@@ -5,7 +5,6 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Gpu;
-using LiberaFx.Services.Samples;
 using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.Tests;
@@ -40,7 +39,7 @@ internal static partial class RenderGraphOrientationTests
     {
         var values = new List<(string, object)> { ("mode", mode), ("twist", twist) };
         if (axis is not null) values.Add(("axis", axis));
-        return Renderer(kind, ParticleSamples.WithRibbonFacing(RenderGraphSchema.CreateDefault(Definition(kind).Kind), [.. values]));
+        return Renderer(kind, TestGraphs.WithRibbonFacing(RenderGraphSchema.CreateDefault(Definition(kind).Kind), [.. values]));
     }
 
     private static void VerifyRibbonFacing()
@@ -134,7 +133,7 @@ internal static partial class RenderGraphOrientationTests
     private static void VerifySamples()
     {
         // Three ribbons on one topology, each facing another way.
-        var graph = ParticleSamples.Create(ParticleSamples.RibbonFacingName);
+        var graph = BundledSamples.Open("CpuRibbonFaceCamera");
         var ribbons = graph.Nodes.SelectMany(node => node.ChildGraph?.Nodes ?? []).Where(node => node.Kind == RibbonRendererSchema.CpuKind).ToArray();
         Require(ribbons.Length == 3, "The sample draws three ribbons.");
         foreach (var ribbon in ribbons)

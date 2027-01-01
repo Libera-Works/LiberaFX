@@ -4,7 +4,7 @@ using System.Text;
 using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Converter.Gpu;
@@ -99,12 +99,12 @@ internal static class Fluid2DPlaceFixtures
         foreach (var (sample, frames, camera) in new[] { ("FluidSmoke", 150, "-1.8 1.2 -3.2 0 0 0 45"), ("FluidShallowWater", 60, "-7 6 -11 0 0 0 50") })
         {
             File.WriteAllBytes(Path.Combine(directory, sample + ".lfxp"),
-                SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ParticleSamples.Create(sample))));
+                SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(BundledSamples.Open(sample))));
             lines.Append($"camera {camera}\nplay {sample}.lfxp {frames}\npicture {sample}\n");
         }
         // #399: where a jet hits a pool, with the drops that the water throws.
         File.WriteAllBytes(Path.Combine(directory, "FluidSprayLook.lfxp"),
-            SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ParticleSamples.FluidSprayLook())));
+            SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(TestGraphs.FluidSprayLook())));
         // Frame 36, just after the first impact: the same drops in every engine. Later the rounding of the water has grown.
         lines.Append("camera 1 1.3 -3 1 0.8 1 22\nplay FluidSprayLook.lfxp 36\npicture FluidSprayFirst\nplay FluidSprayLook.lfxp 150\npicture FluidSprayLook\n");
         parts.Add(lines.Length);

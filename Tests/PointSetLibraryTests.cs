@@ -5,7 +5,7 @@ using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Dependencies;
 using LiberaFx.Services.PointSets;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.Tests;
 
 // #215 (docs/design/shared-libraries.md §5.2/§5.3): Point Set libraries. The store and the fragment rules, External
@@ -143,7 +143,7 @@ internal static partial class PointSetLibraryTests
         var soft = SpawnableGroupPackage.Compile(SetLoad(hard, "soft"));
         var softBytes = SpawnableGroupPackageBinary.Serialize(soft);
         var output = soft.PointSetLibraries.Single().Output;
-        Require(soft.PointSetLibraries.Single() is { Soft: true, PointKind: 1 } && output == ParticleSamples.MeshSurfacePointSet &&
+        Require(soft.PointSetLibraries.Single() is { Soft: true, PointKind: 1 } && output == "Sphere" &&
             Count(softBytes, payload) == 0, "A soft library is not in the package; its slot names the output.");
         var container = PointSetLibrary.WriteContainer(asset.Id, asset.Name, output, asset.Revision, soft.PointSetLibraries[0].Payload);
         var back = PointSetLibrary.ReadContainer(container);

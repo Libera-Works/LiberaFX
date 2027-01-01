@@ -6,7 +6,7 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.Converter.Gpu;
 
 namespace LiberaFx.Tests;
@@ -35,15 +35,15 @@ public static class MorphColorTests
     // The sample and its GPU form compile; the CPU one stores Target 3 + Target Color 4 + Home 3 + Source Color 4 custom channels.
     private static void VerifySamplesCompile()
     {
-        foreach (var (name, graph) in new[] { ("CpuLogoMorph", ParticleSamples.Create("CpuLogoMorph")), ("GPU logo morph", GpuLogoMorph()) })
+        foreach (var (name, graph) in new[] { ("CpuLogoMorph", BundledSamples.Open("CpuLogoMorph")), ("GPU logo morph", GpuLogoMorph()) })
         {
             var table = PointSetTable.Extract(graph);
-            foreach (var set in new[] { ParticleSamples.LogoFromPointSet, ParticleSamples.LogoToPointSet })
+            foreach (var set in new[] { "LogoA", "LogoB" })
                 Require(table.Find(set) is { AttributeRule.Length: > 16, Weighting: { Attribute: 5, Lane: 3 } },
                     $"{name}: {set} carries its Point Texture rule and the alpha weight.");
             SpawnableGroupPackage.Compile(graph);
         }
-        var payload = SpawnableGroupPackage.Compile(ParticleSamples.Create("CpuLogoMorph")).CpuPrograms;
+        var payload = SpawnableGroupPackage.Compile(BundledSamples.Open("CpuLogoMorph")).CpuPrograms;
         Require(BinaryPrimitives.ReadUInt32LittleEndian(payload.AsSpan(FirstCustomCountOffset)) == 14,
             "Target, Target Color, Home and Source Color take 3 + 4 + 3 + 4 custom channels.");
         // Arrive's Color output unused: no Source Color channel.
@@ -52,18 +52,18 @@ public static class MorphColorTests
             "Without Arrive Color nothing more is stored.");
     }
 
-    private static GraphSnapshot GpuLogoMorph() => ParticleSamples.Place(MorphFixtures.GpuLogoMorph(), "GpuLogoMorph");
+    private static GraphSnapshot GpuLogoMorph() => TestGraphs.Place(MorphFixtures.GpuLogoMorph(), "GpuLogoMorph");
 
     // A Point Texture needs exactly one source.
     private static void VerifyPointTextureErrors()
     {
-        var graph = ParticleSamples.LogoMorph(TextureIdentity);
-        Reject(EditPointTexture(graph, ParticleSamples.LogoFromPointSet, node => node with
+        var graph = TestGraphs.LogoMorph(TextureIdentity);
+        Reject(EditPointTexture(graph, "LogoA", node => node with
         {
             Parameters = [.. (node.Parameters ?? []).Where(p => p.Id != "texture")]
         }), "needs a texture");
         // Both sources: give logo B's Point Texture an engine identity next to its Procedural Texture.
-        Reject(EditPointTexture(graph, ParticleSamples.LogoToPointSet, node => node with
+        Reject(EditPointTexture(graph, "LogoB", node => node with
         {
             Parameters = [.. (node.Parameters ?? []).Where(p => p.Id != "texture"), new("texture", "string", JsonSerializer.SerializeToElement("Other"))]
         }), "has both a Procedural Texture and an engine texture");
@@ -72,7 +72,7 @@ public static class MorphColorTests
     // The editor preview runs the rule as Core does: logo A's colour at exact UVs (no rasterization).
     private static void VerifyProceduralPointTexture()
     {
-        var rule = PointSetTable.Extract(ParticleSamples.Create("CpuLogoMorph")).Find(ParticleSamples.LogoFromPointSet)!.AttributeRule!;
+        var rule = PointSetTable.Extract(BundledSamples.Open("CpuLogoMorph")).Find("LogoA")!.AttributeRule!;
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
         var preview = Marshal.GetDelegateForFunctionPointer<AttributesPreview>(NativeLibrary.GetExport(library, "libera_point_set_attributes_preview"));
         (float U, float V)[] uvs = [(.8f, .5f), (.5f, .5f), (.5f, .2f), (.2f, .5f), (1.4f, .5f)];
@@ -98,7 +98,7 @@ public static class MorphColorTests
         }
         Require(colors[3] > .99f && colors[7] < 1e-6f, "The ring is opaque on its line and transparent in its centre.");
         // An Engine Texture reads zeros in the editor preview.
-        var engineRule = PointSetTable.Extract(ParticleSamples.LogoMorph(TextureIdentity)).Find(ParticleSamples.LogoFromPointSet)!.AttributeRule!;
+        var engineRule = PointSetTable.Extract(TestGraphs.LogoMorph(TextureIdentity)).Find("LogoA")!.AttributeRule!;
         Require(preview(engineRule, (uint)engineRule.Length, vertices, (uint)uvs.Length, colors) == 0 && colors.All(value => value == 0),
             "An Engine Texture reads (0, 0, 0, 0) until an engine sends it.");
     }
@@ -121,7 +121,7 @@ public static class MorphColorTests
         foreach (var age in new[] { 0f, .5f, 1.25f, 2.5f, 4f })
         {
             var color = GpuColor(update, Blue, target, age);
-            var p = Math.Clamp(CoreValues.Ease(age / (float)ParticleSamples.LogoArrivalSeconds, 9), 0, 1);
+            var p = Math.Clamp(CoreValues.Ease(age / (float)2.5, 9), 0, 1);
             for (var lane = 0; lane < 4; lane++)
                 Require(Math.Abs(color[lane] - (Blue[lane] + (target[lane] - Blue[lane]) * p)) < 1e-6, $"GPU Arrive Color at age {age}, lane {lane}.");
         }
@@ -139,7 +139,7 @@ public static class MorphColorTests
     // following it, Arrive Color on every particle, and the lowered GPU math giving the same colour at the same age.
     private static void VerifyCpuRuntimeAndParity()
     {
-        var graph = ParticleSamples.LogoMorph(TextureIdentity, rate: 400, burst: 0);
+        var graph = TestGraphs.LogoMorph(TextureIdentity, rate: 400, burst: 0);
         var gpuUpdate = GpuGoalLowering.Lower(GpuProgram(GpuLogoMorph())).Kernels.Single(kernel => kernel.Stage == KernelStage.Update);
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
         T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
@@ -196,7 +196,7 @@ public static class MorphColorTests
             {
                 // Logo B's palette has red 1, so red is the progress (blue's red is 0).
                 var progress = color[0];
-                var candidates = new[] { age, age - step }.Select(a => Math.Clamp(CoreValues.Ease((float)(a / ParticleSamples.LogoArrivalSeconds), 9), 0, 1)).ToArray();
+                var candidates = new[] { age, age - step }.Select(a => Math.Clamp(CoreValues.Ease((float)(a / 2.5), 9), 0, 1)).ToArray();
                 Require(candidates.Any(p => Math.Abs(p - progress) < 1e-4), $"CPU colour follows the eased progress (red {progress}, age {age}).");
                 if (progress < .05) continue;
                 // The target colour this particle carries, recovered from the blend, lies on logo B's palette.
@@ -208,7 +208,7 @@ public static class MorphColorTests
                 var gpu = new[] { age, age - step }.Select(a => GpuColor(gpuUpdate, Blue, [.. target.Select(value => (float)value)], (float)a));
                 Require(gpu.Any(c => c.Select((value, lane) => Math.Abs(value - color[lane])).Max() < 2e-4),
                     $"The GPU Arrive Color matches the CPU colour (age {age}).");
-                if (age >= ParticleSamples.LogoArrivalSeconds)
+                if (age >= 2.5)
                 {
                     ++arrived;
                     var radius = Math.Sqrt(position[0] * position[0] + position[1] * position[1]);
@@ -237,7 +237,7 @@ public static class MorphColorTests
             throw new ArgumentException("Use an absolute new fixture directory.");
         Directory.CreateDirectory(directory);
         // CPU: particles born on logo A's plane (the engine's 2 x 2 texture, opaque everywhere) and kept there with its colour.
-        var cpu = Stay(ParticleSamples.LogoMorph(TextureIdentity, rate: 0, burst: 256));
+        var cpu = Stay(TestGraphs.LogoMorph(TextureIdentity, rate: 0, burst: 256));
         Write(directory, "point-set-texture", cpu, cpu.Nodes.Single(node => node.Kind.Value == "CpuParticle").Id);
         // GPU: 64 particles likewise (Color = the point's colour).
         var gpu = WithGpuProgram(MorphFixtures.GpuLogoMorph(TextureIdentity, burst: 64, capacity: 64), program => program with
@@ -247,19 +247,19 @@ public static class MorphColorTests
         });
         Write(directory, "gpu-point-set-texture", gpu, gpu.Nodes.Single(node => node.Kind.Value == "GpuParticle").Id);
         // The logo sample and its GPU form (procedural logos): after 3 s every particle has arrived on logo B with its colours.
-        var logo = ParticleSamples.Create("CpuLogoMorph");
+        var logo = BundledSamples.Open("CpuLogoMorph");
         Write(directory, "logo-morph", logo, logo.Nodes.Single(node => node.Kind.Value == "CpuParticle").Id);
         var gpuLogo = MorphFixtures.GpuLogoMorph(burst: 64, capacity: 64);
         Write(directory, "gpu-logo-morph", gpuLogo, gpuLogo.Nodes.Single(node => node.Kind.Value == "GpuParticle").Id);
         // MorphFixtures.GpuPointSetMorph: its Emission bursts 4,096, particles past the sphere's 325 points get no life,
         // and after 3 s the 325 that live have arrived (orange). Engines check that it spawns at all.
-        var gpuMorph = ParticleSamples.Place(MorphFixtures.GpuPointSetMorph(), "GpuPointSetMorph");
+        var gpuMorph = TestGraphs.Place(MorphFixtures.GpuPointSetMorph(), "GpuPointSetMorph");
         Write(directory, "gpu-point-set-morph", gpuMorph, gpuMorph.Nodes.Single(node => node.Kind.Value == "GpuParticle").Id);
         // liberafx_morph_color_tests: logo A's rule reading the Engine Texture, and the procedural ring rule.
         File.WriteAllBytes(Path.Combine(directory, "point-texture.lfpa"),
-            PointSetTable.Extract(cpu).Find(ParticleSamples.LogoFromPointSet)!.AttributeRule!);
+            PointSetTable.Extract(cpu).Find("LogoA")!.AttributeRule!);
         File.WriteAllBytes(Path.Combine(directory, "logo-ring.lfpa"),
-            PointSetTable.Extract(logo).Find(ParticleSamples.LogoFromPointSet)!.AttributeRule!);
+            PointSetTable.Extract(logo).Find("LogoA")!.AttributeRule!);
         Console.WriteLine("Morph colour fixtures written to " + directory);
     }
 

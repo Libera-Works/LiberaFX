@@ -3,7 +3,7 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Services.Gpu;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.Views.Gpu;
 
 namespace LiberaFx.Tests;
@@ -62,7 +62,7 @@ public static partial class DrawOrderTests
         // #395: the same particles with a small, a middle and a large program; the large one draws with the Render Graph of a sample's layer.
         static IEnumerable<GraphNodeSnapshot> Everything(GraphSnapshot graph) =>
             graph.Nodes.SelectMany(node => node.ChildGraph is { } child ? Everything(child).Prepend(node) : [node]);
-        var layer = Everything(ParticleSamples.Create("ReferenceSplash")).First(node => MaterialParameterPins.IsSprite(node.Kind) && node.ChildGraph is not null).ChildGraph!;
+        var layer = Everything(BundledSamples.Open("ReferenceSplash")).First(node => MaterialParameterPins.IsSprite(node.Kind) && node.ChildGraph is not null).ChildGraph!;
         foreach (var slots in (uint[])[256, 1000, 100_000])
         {
             WriteGpuChildrenFixture(directory, $"gpu-program-small-{slots}.lfxp", slots, slots / 2.0);

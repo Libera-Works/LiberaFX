@@ -6,7 +6,6 @@ using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.Input;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
-using LiberaFx.Services.Samples;
 using LiberaFx.Services.Settings;
 
 namespace LiberaFx.ViewModels.Assets;

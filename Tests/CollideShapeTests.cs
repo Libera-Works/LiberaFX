@@ -5,7 +5,7 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.Tests;
 
 // #167 Collision without a Field, on the native runtime: the CpuCollideSparks sparks stay above the ground and out of
@@ -106,12 +106,12 @@ internal static partial class CollideShapeTests
             Console.WriteLine($"  CpuCollideRain: {splashes} splash particle frames, none under the roof");
 
             // The samples (#368), whose shapes are drawn: nothing passes through what one sees, and every hit shows.
-            var shower = PlayGraph(ParticleSamples.Create("CpuCollideSparks"), 150).SelectMany(frame => frame["Sparks"].Values).ToArray();
+            var shower = PlayGraph(BundledSamples.Open("CpuCollideSparks"), 150).SelectMany(frame => frame["Sparks"].Values).ToArray();
             Require(shower.Length > 10000 && shower.All(item => item.Position.Y >= 0.01f - 1e-4f && !(item.Position.X is > .5f and < 1.1f &&
                 item.Position.Y < .6f && MathF.Abs(item.Position.Z) < .3f)), $"The sample's sparks stay out of the ground and the crate ({shower.Length}).");
             var onTop = shower.Count(item => item.Position.X is > .5f and < 1.1f && MathF.Abs(item.Position.Z) < .3f && item.Position.Y < .8f);
             Require(onTop > 100, $"The sample's sparks hit the top of the crate ({onTop}).");
-            var weather = PlayGraph(ParticleSamples.Create("CpuCollideRain"), 240);
+            var weather = PlayGraph(BundledSamples.Open("CpuCollideRain"), 240);
             Require(weather.All(frame => frame["Rain"].Values.All(item => item.Position.Y >= -1e-4f &&
                 !(MathF.Abs(item.Position.X) < 1.2f && MathF.Abs(item.Position.Z) < 1.2f && MathF.Abs(item.Position.Y - 2) < .25f))),
                 "The sample's drops stay out of the roof and the ground.");

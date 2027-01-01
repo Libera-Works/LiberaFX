@@ -77,7 +77,7 @@ internal static partial class WorldFieldTests
             graph = graph with { Nodes = [.. graph.Nodes, blower with { Parameters = [.. (blower.Parameters ?? []).Where(item => item.Id != WorldFieldTable.FluidStrengthParameter),
                 Parameter(WorldFieldTable.FluidStrengthParameter, "float", 4d)] }] };
         }
-        graph = LiberaFx.Services.Samples.SampleOwnerWiring.Wire(Staying(graph) with { AutoDestroyWhenIdle = false }, "gpu-fluids");
+        graph = OwnerWiring.Wire(Staying(graph) with { AutoDestroyWhenIdle = false }, "gpu-fluids");
         if (pushed) return WithLocalFields(graph, [], ("Blower", "Ink", FluidPushes.Pin));
         return wire ? WithLocalFields(graph, [Kind("WorldFieldProcedural", "Calm", ("strength", 0d)), Kind(WorldFieldTable.CompositeKind, "Both")],
             ("Ink", "Both", "a"), ("Calm", "Both", "b")) : graph;

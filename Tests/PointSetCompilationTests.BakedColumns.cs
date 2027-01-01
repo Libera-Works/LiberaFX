@@ -4,7 +4,7 @@ using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Bake;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 // #116 Named columns of baked points (docs/design/bake.md §2.1): the file, what the package keeps of it, and a native particle that is
 // born at the place a column says.

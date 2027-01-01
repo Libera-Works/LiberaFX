@@ -2,7 +2,7 @@ using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Procedural;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 /// <summary>#557 SparkPortal: every layer makes sparks over the whole loop without drops, and a small ring is a small hole before the same place.</summary>
 internal static class SparkPortalTests
@@ -11,7 +11,7 @@ internal static class SparkPortalTests
 
     public static void Run()
     {
-        var graph = ParticleSamples.Create(ParticleSamples.SparkPortalName);
+        var graph = BundledSamples.Open("SparkPortal");
         var report = EffectStatisticsMeasurement.Measure(graph, PreviewNativeLibrary.ResolveLibraryPath(), 16);
         var silent = report.Systems.Where(system => system.PeakParticles == 0).Select(system => system.Name).ToArray();
         Require(silent.Length == 0 && !report.HasDrops, $"every layer makes particles without drops in two loops (silent: {string.Join(", ", silent)}; {string.Join("; ", report.Lines())}).");

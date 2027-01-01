@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 // #165 stage 3 (docs/design/bones.md): the rotation and the velocity of a bone, in the BulletHell sample with one more step:
 // particle n is at point n + (the point's rotation applied to an offset) + a tenth of the point's velocity.
@@ -52,7 +52,7 @@ internal static partial class PointSetCompilationTests
 
     private static void BoneTurnsOfTheCard(nint library)
     {
-        var plain = ParticleSamples.Create(ParticleSamples.BulletHellName);
+        var plain = BundledSamples.Open("BulletHell");
         var turned = PointSetTable.Extract(WithBoneTurns(plain, "hand", true));
         Require(turned.Sets.Single().Bones is { Absolute: true, RotationColumn: 2, VelocityColumn: 3 } &&
                 turned.Columns.Select(column => (column.Name, column.Width)).SequenceEqual([("Alive", 1), ("Group", 1), ("Rotation", 4), ("Velocity", 3)]),
@@ -107,7 +107,7 @@ internal static partial class PointSetCompilationTests
     private static void WriteBoneTurnFixtures(string directory)
     {
         // One graph, so that both have the system of bone-turn.system.txt.
-        var graph = ParticleSamples.Create(ParticleSamples.BulletHellName);
+        var graph = BundledSamples.Open("BulletHell");
         foreach (var (file, absolute) in new[] { ("bone-turn.lfxp", false), ("bone-axes.lfxp", true) })
             File.WriteAllBytes(Path.Combine(directory, file), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(WithBoneTurns(graph, "", absolute))));
         File.WriteAllText(Path.Combine(directory, "bone-turn.system.txt"), graph.Nodes.Single(node => node.Kind.Value == "CpuParticle").Id.ToString("D"));

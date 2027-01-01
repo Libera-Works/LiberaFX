@@ -1,7 +1,7 @@
 using System.Text.Json;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 
 namespace LiberaFx.Tests;
 
@@ -38,7 +38,7 @@ public static class RadialBlurRendererTests
         Require(draw.GetProperty("depthTest").GetBoolean() && draw.GetProperty("renderGraph").GetString() is { Length: > 0 } &&
             draw.GetProperty("target").GetProperty("kind").GetString() == "framebuffer", "A new Direct Radial Blur packages its defaults: " + draw.GetRawText());
         Require(!Blurs(RadialBlurCardFixture.Graph(depthTest: false)).Single().GetProperty("depthTest").GetBoolean(), "The depth test can be switched off.");
-        Require(Blurs(ParticleSamples.Create(ParticleSamples.BlastFieldName)).Count == 2, "BlastField has a card for the big and one for the small blasts.");
+        Require(Blurs(BundledSamples.Open("BlastField")).Count == 2, "BlastField has a card for the big and one for the small blasts.");
         Console.WriteLine("PASS Radial Blur Renderer: cards, outputs, package, sample");
     }
 

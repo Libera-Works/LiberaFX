@@ -3,7 +3,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.Views.Graph;
 
@@ -15,8 +15,8 @@ internal static class EmitPatternEditorTests
 {
     public static void Run()
     {
-        foreach (var name in new[] { ParticleSamples.ElementHitsName, ParticleSamples.BulletHellName })
-            Require(!ParticleSamples.Create(name).AutoDestroyWhenIdle, name + " must keep End automatically when idle off.");
+        foreach (var name in new[] { "ElementHits", "BulletHell" })
+            Require(!BundledSamples.Open(name).AutoDestroyWhenIdle, name + " must keep End automatically when idle off.");
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
         graph.InitializeFromSnapshot(RouteFixtures.PointSetFieldTopology());
         graph.ShowRootOverview();

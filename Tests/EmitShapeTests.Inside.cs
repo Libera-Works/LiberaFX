@@ -116,11 +116,7 @@ internal static partial class EmitShapeTests
 
     private static GraphSnapshot Dense(GraphSnapshot scene) => scene with
     {
-        Nodes = [.. scene.Nodes.Select(node => node.Kind.Value != "CpuParticle" ? node : node with
-        {
-            Parameters = [.. node.Parameters!.Where(value => value.Id is not "rate" and not "capacity"),
-                new("rate", "float", JsonSerializer.SerializeToElement(8000.0)), new("capacity", "int", JsonSerializer.SerializeToElement(4096))]
-        })]
+        Nodes = [.. scene.Nodes.Select(node => node.Kind.Value != "CpuParticle" ? node : TestGraphs.Emitting(node, rate: 8000, capacity: 4096))]
     };
 
     // The shape card's name becomes an output, with a card before it.

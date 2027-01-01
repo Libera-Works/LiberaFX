@@ -8,7 +8,6 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Mcp;
-using LiberaFx.Services.Samples;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.Views.Graph;
@@ -20,30 +19,30 @@ internal static class WaterSprayTests
 {
     public static void Run()
     {
-        var plain = SampleOwnerWiring.MoveProviders(ParticleSamples.Create("Fluid3DWater"));
+        var plain = OwnerWiring.MoveProviders(BundledSamples.Open("Fluid3DWater"));
         var water = GpuPointSetSources.ScopeWaters(plain).Single();
-        Require(ParticleSamples.SprayProblem(plain, water.Id) is null, "A water of the effect can have spray.");
+        Require(WaterSpray.Problem(plain, water.Id) is null, "A water of the effect can have spray.");
 
-        var once = ParticleSamples.AddSpray(plain, water.Id, out var drops);
+        var once = WaterSpray.Add(plain, water.Id, out var drops);
         Check(once, 1);
         Require(once.Nodes.All(node => node.Kind.Value != "GpuParticle"), "The drops are a Particle that runs on the GPU.");
         var card = once.Nodes.Single(node => node.Id == drops);
-        Require(card.Name == ParticleSamples.SprayDropsName && card.ChildGraph!.Nodes.Any(node => node.ChildGraph?.Nodes.Any(inner => inner.GroupAsset?.Id == CpuParticleModuleLibrary.EndInWaterId) == true),
+        Require(card.Name == "Spray drops" && card.ChildGraph!.Nodes.Any(node => node.ChildGraph?.Nodes.Any(inner => inner.GroupAsset?.Id == CpuParticleModuleLibrary.EndInWaterId) == true),
             "The drops end by the module End in Water.");
         Require(plain.Nodes.All(node => once.Nodes.Any(other => other.Id == node.Id)), "Nothing of the effect is lost.");
         // Two sprays of one water stand beside each other.
-        Check(ParticleSamples.AddSpray(once, water.Id, out _), 2);
+        Check(WaterSpray.Add(once, water.Id, out _), 2);
         // A name with letters that mean something in the text of a kernel.
         var odd = Renamed(plain, water.Id, "Wasser \"1\": {a}");
-        Check(ParticleSamples.AddSpray(odd, water.Id, out _), 1);
+        Check(WaterSpray.Add(odd, water.Id, out _), 1);
 
-        Require(ParticleSamples.SprayProblem(Renamed(plain, water.Id, " "), water.Id) == "Fluid3D.AddSpray.NoName", "A water needs a name.");
+        Require(WaterSpray.Problem(Renamed(plain, water.Id, " "), water.Id) == "Fluid3D.AddSpray.NoName", "A water needs a name.");
         var local = GraphLayers.LocalField(plain)!;
         var twin = plain with { Nodes = [.. plain.Nodes.Select(node => node.Id != local.Id ? node : node with { ChildGraph = node.ChildGraph! with { Nodes = [.. node.ChildGraph.Nodes, water with { Id = Guid.NewGuid() }] } })] };
-        Require(ParticleSamples.SprayProblem(twin, water.Id) == "Fluid3D.AddSpray.SameName", "Two waters with one name are refused.");
+        Require(WaterSpray.Problem(twin, water.Id) == "Fluid3D.AddSpray.SameName", "Two waters with one name are refused.");
         var definition = GraphNodeDefinition.Find(GraphNodeKind.SpawnableGroup)!;
         var grouped = new GraphSnapshot([new(Guid.NewGuid(), definition.Kind, "Group", 0, 0, definition.PortType, definition.PortCategory, ChildGraph: plain)], []);
-        Require(ParticleSamples.SprayProblem(grouped, water.Id) == "Fluid3D.AddSpray.InGroup", "A water in a Spawnable Group is refused.");
+        Require(WaterSpray.Problem(grouped, water.Id) == "Fluid3D.AddSpray.InGroup", "A water in a Spawnable Group is refused.");
 
         VerifyEditor(plain, water.Id);
         Console.WriteLine("Add spray: the cards, a second spray, odd names, the refused waters, the menu, undo and the MCP tool passed.");
@@ -81,7 +80,7 @@ internal static class WaterSprayTests
             var before = graph.CreateSnapshot();
             item.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
             Pump(window);
-            Require(!graph.IsLocalFieldOverview && graph.SelectedNodes is [{ Name: ParticleSamples.SprayDropsName }], "The Effect Graph opens with the new particle selected.");
+            Require(!graph.IsLocalFieldOverview && graph.SelectedNodes is [{ Name: "Spray drops" }], "The Effect Graph opens with the new particle selected.");
             Check(graph.CreateSnapshot(), 1);
             Require(history.Undo() && GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()), "One undo step takes everything back.");
 

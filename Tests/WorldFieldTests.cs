@@ -1,3 +1,4 @@
+using LiberaFx.Services.Assets;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using LiberaFx.Models.Graph;
@@ -237,10 +238,10 @@ internal static partial class WorldFieldTests
     // the center; the Topology Graph draws Radial tethers from the center to what it holds.
     private static void Tethers()
     {
-        var graph = LiberaFx.Services.Samples.ParticleSamples.Create("FieldTethers");
+        var graph = BundledSamples.Open("FieldTethers");
         GraphValidator.ValidateDocument(graph);
         var table = WorldFieldTable.Extract(graph);
-        var index = table.Find(LiberaFx.Services.Samples.ParticleSamples.TethersCapturedField);
+        var index = table.Find("Swallowed");
         Require(index >= 0 && table.Fields[index].Memory && table.Fields[index].Forget == .3, "Swallowed remembers what comes in.");
         var package = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph));
         Require(BitConverter.ToUInt32(package.CpuPrograms.AsSpan(0, 4)) == LiberaFx.Models.FormatVersions.CpuParticlePackage, "Field memory travels in the CPU package.");

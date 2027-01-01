@@ -4,7 +4,7 @@ using System.Text.Json;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.Tests;
@@ -47,8 +47,8 @@ internal static partial class WorldFieldTests
         workspace.InitializeFromSnapshot(root);
         Require(workspace.EnterLayer(GraphLayer.Field), "The World Field graph opens.");
         Require(workspace.TypeProblems.Single(problem => problem.Message.Contains("40 × 40 × 40")).Node.HasDiagnostics, "The Problems list and the card say it, with the size.");
-        foreach (var sample in ParticleSamples.Names)
-            Require(Layers(ParticleSamples.Create(sample)).All(layer => !FieldLingerHints.Of(layer).Any()), sample + ": a Field is too large to linger.");
+        foreach (var sample in BundledSamples.Names)
+            Require(Layers(BundledSamples.Open(sample)).All(layer => !FieldLingerHints.Of(layer).Any()), sample + ": a Field is too large to linger.");
 
         static IEnumerable<GraphSnapshot> Layers(GraphSnapshot graph) =>
             graph.Nodes.Where(node => node.ChildGraph is not null).SelectMany(node => Layers(node.ChildGraph!)).Prepend(graph);
@@ -64,7 +64,7 @@ internal static partial class WorldFieldTests
         var memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
         try
         {
-            var graph = ParticleSamples.Create("FieldExplosion");
+            var graph = BundledSamples.Open("FieldExplosion");
             var embers = graph.Nodes.Single(node => node.Name == "Embers").Id.ToByteArray(true);
             var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
             Check(Export<CreateWorld>("libera_effect_world_create")(8, 0, out world));

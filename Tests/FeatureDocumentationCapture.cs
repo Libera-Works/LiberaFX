@@ -1,3 +1,4 @@
+using LiberaFx.Services.Assets;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
@@ -77,7 +78,7 @@ internal static class FeatureDocumentationCapture
         var project = Path.Combine(root, "DriftHome.lfxproj");
         Git("init", "--initial-branch=main");
         var graph = new GraphWorkspaceViewModel(new LiberaFx.Models.Commands.UndoRedoManager());
-        graph.InitializeFromSnapshot(LiberaFx.Services.Samples.ParticleSamples.Create("CpuDriftHome"));
+        graph.InitializeFromSnapshot(BundledSamples.Open("CpuDriftHome"));
         Commit("First version");
         graph.EnterLayer(GraphLayer.Effect);
         graph.RenameNode(graph.Nodes.First(node => GraphLayers.IsParticle(node.Definition.Kind)), "Slow drift");

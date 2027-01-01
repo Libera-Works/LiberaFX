@@ -4,7 +4,6 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
 using LiberaFx.Services.Settings;
 
 // #170 standard modules: every module loads as a locked standard group with valid metadata; placed with instance
@@ -148,7 +147,7 @@ internal static class CommonModuleTests
             void VerifyProgress()
             {
                 const int Hold = 4, Steps = 14; // the number stays for four frames: 0, .4 … 2.8 … .4, 0
-                var frames = Play(DrivenByProgress(ParticleSamples.Create(ParticleSamples.OneByOneName)), Hold * (Steps + 1), frame => Math.Min(frame / Hold, Math.Max(0, Steps - frame / Hold)) * .4);
+                var frames = Play(DrivenByProgress(BundledSamples.Open("CpuOneByOne")), Hold * (Steps + 1), frame => Math.Min(frame / Hold, Math.Max(0, Steps - frame / Hold)) * .4);
                 Dictionary<ulong, (Vector3 Position, Vector2 Size)> At(int step) => frames[step * Hold + Hold - 1];
                 for (var step = 1; step < Steps / 2; step++)
                 {
@@ -162,7 +161,7 @@ internal static class CommonModuleTests
             // first; back from 7.5 s to 10.5 s; the word lies down from 11.3 s to 12.5 s. The same Progress shows the same places on both ways.
             void VerifyReveal()
             {
-                var graph = ParticleSamples.Create(ParticleSamples.TextRevealName);
+                var graph = BundledSamples.Open("CpuTextReveal");
                 static IEnumerable<GraphNodeSnapshot> All(GraphSnapshot graph) => graph.Nodes.SelectMany(node => node.ChildGraph is { } child ? All(child).Prepend(node) : [node]);
                 int Noises(string stage) => All(All(graph).Single(node => CpuParticleSchema.Name(node.Kind) == stage).ChildGraph!).Count(node => GraphNodeDefinition.Find(node.Kind)?.TypeName == "CurlNoise");
                 Require(Noises("CpuParticleSpawn") == 3 && Noises("CpuParticleUpdate") == 0, "The flow is asked once, at birth, and not in Update.");
@@ -297,11 +296,11 @@ internal static class CommonModuleTests
     // Stretch by Speed and Camera Offset in a sprite Render Graph, Spawn per Unit Distance in Emission: all compile.
     private static void VerifyRenderAndEmission()
     {
-        var graph = ParticleSamples.Create("CpuFountain");
+        var graph = BundledSamples.Open("CpuFountain");
         var system = graph.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind));
         var child = system.ChildGraph!;
         var draw = child.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSpriteDraw");
-        var render = ParticleSamples.AlongVelocity(draw.Kind, .05);
+        var render = TestGraphs.AlongVelocity(draw.Kind, .05);
         var output = render.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
         var offset = StandardModuleInstance.Create(CpuParticleModuleLibrary.CameraOffsetId, Guid.NewGuid(), null, 0, 400, ("Offset", .3));
         var positionEdge = render.Connections.Single(edge => edge.TargetNodeId == output.Id && edge.TargetPortId == "position");
@@ -351,7 +350,7 @@ internal static class CommonModuleTests
         Action<GraphNodeSnapshot, GraphNodeSnapshot, List<GraphNodeSnapshot>, List<GraphConnectionSnapshot>> spawn,
         Action<GraphNodeSnapshot, GraphNodeSnapshot, List<GraphNodeSnapshot>, List<GraphConnectionSnapshot>> update)
     {
-        var graph = ParticleSamples.Create("CpuFountain");
+        var graph = BundledSamples.Open("CpuFountain");
         var system = graph.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind));
         var child = system.ChildGraph!;
         GraphNodeSnapshot Edit(GraphNodeSnapshot stage,

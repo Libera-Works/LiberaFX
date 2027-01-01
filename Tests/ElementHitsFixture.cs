@@ -1,6 +1,6 @@
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
-using static LiberaFx.Services.Samples.ParticleSamples;
+using static TestGraphs;
 
 namespace LiberaFx.Tests;
 
@@ -13,14 +13,14 @@ internal static class ElementHitsFixture
 
     internal static GraphSnapshot Create()
     {
-        var root = new Builder();
+        var root = new GraphBuilder();
         (string Name, double[] Color)[] elements =
             [("Fire", [2.2, .7, .15, 1]), ("Ice", [.45, .85, 2.2, 1]), ("Thunder", [1.8, 1.8, .5, 1])];
         foreach (var (element, color) in elements)
         {
             var signal = root.Add("InputSignal", "Hit" + element, ("name", "string", "Hit" + element),
                 ("valueType", SignalValueTypeEnum, SignalValueWorldPosition));
-            var hit = new Builder();
+            var hit = new GraphBuilder();
             var position = hit.Add("SpawnInputVector3", "Hit position (captured)");
             var system = hit.System(false, 48, 0, .45, color, externalPosition: true, name: element + " sparks", size: .1);
             hit.Wire(position, system.Node, CpuParticleSchema.PortId(system.PositionInput!.Value));

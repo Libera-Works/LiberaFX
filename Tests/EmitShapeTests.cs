@@ -5,7 +5,7 @@ using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.Settings;
 
 namespace LiberaFx.Tests;
@@ -120,7 +120,7 @@ internal static partial class EmitShapeTests
     private static GraphSnapshot Scene(GraphSnapshot shapes, GraphNodeSnapshot emitter, string position = "position", string normal = "normal",
         GraphNodeSnapshot[]? more = null, GraphConnectionSnapshot[]? wires = null)
     {
-        var sample = ParticleSamples.Create("CpuFountain");
+        var sample = BundledSamples.Open("CpuFountain");
         var entry = Node("CpuParticleStageEvent");
         var output = Node("CpuParticleAttributesOutput");
         var (lanes, four, colour) = (Node("BreakVector3"), Node("ComposeVector4"), Node("Vector4ToColor"));
@@ -290,7 +290,7 @@ internal static partial class EmitShapeTests
         GpuCompiler.Compile(With(starter, Named("surface")));
 
         // In an effect: the name goes, and with a formula the points too.
-        var root = GraphLayers.Ensure(LiberaFx.Converter.Cpu.RunsOnLowering.Lower(ParticleSamples.Create("GpuCameraSnowFollow")), GraphLayer.Attribute, out _);
+        var root = GraphLayers.Ensure(LiberaFx.Converter.Cpu.RunsOnLowering.Lower(BundledSamples.Open("GpuCameraSnowFollow")), GraphLayer.Attribute, out _);
         GraphSnapshot Emit(string pick) => root with
         {
             Nodes = [.. root.Nodes.Select(node =>

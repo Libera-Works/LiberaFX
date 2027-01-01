@@ -2,7 +2,7 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Models.Commands;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Project;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.ViewModels.Graph;
 
 // #178 the preview time range: Auto plays until the effect ends (measured on the native runtime), effects that never
@@ -24,16 +24,16 @@ internal static class PreviewRangeTests
     {
         var library = Library();
         var wrong = new List<string>();
-        foreach (var name in ParticleSamples.Names)
+        foreach (var name in BundledSamples.Names)
             try
             {
-                var length = EffectLengthMeasurement.Measure(ParticleSamples.Create(name), library, 60, 1);
+                var length = EffectLengthMeasurement.Measure(BundledSamples.Open(name), library, 60, 1);
                 if (length.Failure is not null || (length.Kind == EffectLengthKind.Ends ? length.Seconds <= 0 : string.IsNullOrEmpty(length.Reason)))
                     wrong.Add($"{name}: {length}");
             }
             catch (Exception exception) { wrong.Add($"{name}: {exception.GetType().Name} {exception.Message}"); }
         Require(wrong.Count == 0, "Every bundled effect has a length for the Auto range:\n" + string.Join("\n", wrong));
-        Console.WriteLine($"Lengths: {ParticleSamples.Names.Count} bundled effects measured.");
+        Console.WriteLine($"Lengths: {BundledSamples.Names.Count} bundled effects measured.");
     }
 
     private static void Playback()
@@ -171,7 +171,7 @@ internal static class PreviewRangeTests
     {
         var library = Library();
         // A burst that ends: the length is positive, the same every time and frame-exact at the measured rate.
-        var ends = ParticleSamples.Create(EndingSample);
+        var ends = BundledSamples.Open(EndingSample);
         var first = EffectLengthMeasurement.Measure(ends, library, 60);
         var second = EffectLengthMeasurement.Measure(ends, library, 60);
         Require(first.Kind == EffectLengthKind.Ends && first.Seconds > 0 && first.Seconds < EffectLengthMeasurement.MaximumSeconds &&
@@ -182,16 +182,16 @@ internal static class PreviewRangeTests
             $"Another frame rate gives the same length within a frame ({at30.Seconds} vs {first.Seconds}).");
 
         // #368: the second rocket of Fireworks waits 0.7 s in a Delay, rises 1.2 s and bursts for 2.5 s; then the effect is over.
-        var fireworks = EffectLengthMeasurement.Measure(ParticleSamples.Create("Fireworks"), library, 60);
+        var fireworks = EffectLengthMeasurement.Measure(BundledSamples.Open("Fireworks"), library, 60);
         Require(fireworks.Kind == EffectLengthKind.Ends && Math.Abs(fireworks.Seconds - 4.4) < .05,
             $"Fireworks ends by itself after its second rocket ({fireworks}).");
 
         // AutoDestroyWhenIdle decides whether the engine destroys the instance, not whether the effect visibly ends.
         var kept = EffectLengthMeasurement.Measure(ends with { AutoDestroyWhenIdle = false }, library, 60);
         Require(Same(kept, first), $"AutoDestroyWhenIdle off gives the same length ({kept}).");
-        var reference = EffectLengthMeasurement.Measure(ParticleSamples.Create("ReferenceExplosion"), library, 60);
+        var reference = EffectLengthMeasurement.Measure(BundledSamples.Open("ReferenceExplosion"), library, 60);
         Require(Same(reference, new(EffectLengthKind.Ends, 4)), $"ReferenceExplosion (AutoDestroyWhenIdle off) ends at 4 s ({reference}).");
-        var continuous = EffectLengthMeasurement.Measure(ParticleSamples.Create(ContinuousSample), library, 60, 3);
+        var continuous = EffectLengthMeasurement.Measure(BundledSamples.Open(ContinuousSample), library, 60, 3);
         Require(continuous.Kind == EffectLengthKind.NeverEnds && continuous.Reason!.Contains("3 s"),
             $"A continuous emitter does not end within the limit ({continuous}).");
 
@@ -211,9 +211,9 @@ internal static class PreviewRangeTests
         // GPU particles: last spawn + longest lifetime; a rate forever or a fluid has no end.
         var debris = EffectLengthMeasurement.Measure(LiberaFx.Tests.CollideFixtures.Debris(), library, 60);
         Require(Same(debris, new(EffectLengthKind.Ends, 3)), $"A GPU burst with Lifetime 3 ends at 3 s ({debris}).");
-        var morph = EffectLengthMeasurement.Measure(ParticleSamples.Place(LiberaFx.Tests.MorphFixtures.GpuLogoMorph(), "GpuLogoMorph"), library, 60);
+        var morph = EffectLengthMeasurement.Measure(TestGraphs.Place(LiberaFx.Tests.MorphFixtures.GpuLogoMorph(), "GpuLogoMorph"), library, 60);
         Require(morph.Kind == EffectLengthKind.Ends && morph.Seconds >= 6, $"The GPU logo morph ends after its 6 s lifetime ({morph}).");
-        var rate = EffectLengthMeasurement.Measure(ParticleSamples.Create(GpuSample), library, 60);
+        var rate = EffectLengthMeasurement.Measure(BundledSamples.Open(GpuSample), library, 60);
         Require(rate.Kind == EffectLengthKind.NeverEnds && rate.Reason!.Contains("rate forever"),
             $"GPU particles spawning at a rate never end ({rate}).");
         var hosted = EffectLengthMeasurement.Measure(LiberaFx.Tests.TwinFixtures.GpuCameraDustAhead(), library, 60);
@@ -221,11 +221,11 @@ internal static class PreviewRangeTests
             $"GPU particles fed at a rate by an Emission card never end ({hosted}).");
         var longLived = EffectLengthMeasurement.Measure(LiberaFx.Tests.TwinFixtures.GpuGlowTrails(), library, 60);
         Require(longLived.Kind == EffectLengthKind.NeverEnds, $"GpuGlowTrails never ends ({longLived}).");
-        var fluid = EffectLengthMeasurement.Measure(ParticleSamples.Create("FluidSmoke"), library, 60);
+        var fluid = EffectLengthMeasurement.Measure(BundledSamples.Open("FluidSmoke"), library, 60);
         Require(fluid.Kind == EffectLengthKind.NeverEnds && fluid.Reason!.Contains("fluid"), $"A fluid has no lifetime ({fluid}).");
         using var cancel = new CancellationTokenSource();
         cancel.Cancel();
-        Require(Throws(() => EffectLengthMeasurement.Measure(ParticleSamples.Create(ContinuousSample), library, 60, 3, cancel.Token)),
+        Require(Throws(() => EffectLengthMeasurement.Measure(BundledSamples.Open(ContinuousSample), library, 60, 3, cancel.Token)),
             "A measurement can be cancelled.");
     }
 

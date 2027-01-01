@@ -4,7 +4,7 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
-using LiberaFx.Services.Samples;
+using LiberaFx.Services.Assets;
 using LiberaFx.Converter.Gpu;
 
 namespace LiberaFx.Tests;
@@ -171,7 +171,7 @@ internal static class FixedStepFixtures
     {
         foreach (var (sample, draws) in new[] { ("CpuScanDome", 2), ("DirectRubberBand", 1) })
         {
-            var render = System.Text.Json.Nodes.JsonNode.Parse(SpawnableGroupPackage.Compile(ParticleSamples.Create(sample)).RootRenderConfiguration)!;
+            var render = System.Text.Json.Nodes.JsonNode.Parse(SpawnableGroupPackage.Compile(BundledSamples.Open(sample)).RootRenderConfiguration)!;
             string[] Rows(System.Text.Json.Nodes.JsonNode? rows) => [.. rows!.AsArray().Select(row => row!.GetValue<string>())];
             var drawn = render["cpuParticles"]!.AsArray().Where(draw => draw!["drawMatrixRowNodeIds"] is not null).Select(draw => Rows(draw!["drawMatrixRowNodeIds"])).ToList();
             var following = (render["ownerDrawRows"] as System.Text.Json.Nodes.JsonArray ?? []).Select(Rows).ToList();
