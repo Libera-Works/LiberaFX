@@ -200,7 +200,7 @@ fx.finished.connect(func(reason: int): print(reason)) # REASON_ENDED、REASON_ST
 
 | 結果や状態 | すること |
 | --- | --- |
-| *NotReady* | エフェクトがまだ再生されていません。Signal は Play のあとに送ります。 |
+| *NotReady* | エフェクトがまだ再生されていません。Signal は Play のあとに送ります。または、オブジェクトがオフのとき、シーンの外にあるときに Play が呼ばれました。戻ってから、もう一度呼びます。 |
 | *NodeNotFound* | その名前の入力がありません。大文字と小文字は区別されます。`GetGameIoPorts()`（Godot は `get_game_io_ports()`）で名前の一覧が見られます。名前を変えたあとは、エフェクトを書き出し直します。 |
 | *InvalidValueType* | 値の数が合っていません。色に数値を 1 つだけ渡した場合などです。 |
 | *Busy* | 別のスレッドから呼ばれました。エンジンのメインスレッドから呼びます。 |

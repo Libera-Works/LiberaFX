@@ -145,7 +145,7 @@ liberafx::Player& LiberaFxEffect::player()
 int LiberaFxEffect::play()
 {
     if (wrongThread("play")) return code(Result::Busy);
-    if (!is_inside_tree()) return code(Result::InvalidArgument);
+    if (!is_inside_tree()) return code(Result::NotReady);
     static_cast<void>(shared_world()); // its frame tells the end, also of a play that cannot begin
     auto needsHost = false;
     if (const auto result = player().play(needsHost); result != Result::Ok || !needsHost) {
@@ -160,7 +160,7 @@ int LiberaFxEffect::play()
 int LiberaFxEffect::restart()
 {
     if (wrongThread("restart")) return code(Result::Busy);
-    if (!is_inside_tree()) return code(Result::InvalidArgument);
+    if (!is_inside_tree()) return code(Result::NotReady);
     stop();
     return play();
 }

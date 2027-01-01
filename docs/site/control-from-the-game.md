@@ -200,7 +200,7 @@ For a wrong name or value the log also has a warning, once in each play: it name
 
 | The result or the state | What to do |
 | --- | --- |
-| *NotReady* | The effect does not play yet. Send Signals after Play. |
+| *NotReady* | The effect does not play yet: send Signals after Play. Or Play was called while the object was switched off or outside the scene: call it again once it is back. |
 | *NodeNotFound* | The effect has no input of this name. Capital letters count. `GetGameIoPorts()` (Godot: `get_game_io_ports()`) lists the names; export the effect again after a rename. |
 | *InvalidValueType* | The value has the wrong number of parts, for example one number for a colour. |
 | *Busy* | The call came from another thread. Call from the engine's main thread. |

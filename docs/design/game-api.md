@@ -433,6 +433,8 @@ foreach (var effect in LiberaFxGameTags.Find(new[] { "Crowd" })) {
   its first advance, because the poses arrive with the frame. What can never load is Failed at once: a missing or broken
   package, or a bound library that lacks what the effect needs. A bound library whose asset cannot be loaded does not stop
   the effect (#581): it plays, that library's Point Set is empty, and one warning names it.
+- **Outside the scene** (#647): the object is switched off, the component is not registered, or the node is not in the tree. Play and Restart
+  return `NotReady` and change nothing, because no frame would come. Call Play again once it is back.
 - **A stopped or finished effect.** Finish and Pause do nothing, Stop only makes a finished one Idle (§2.3), and all return `Ok`: safe to repeat.
   Signals return `NotReady`. Properties are kept for the next Play.
 - **A destroyed object.** The engine's own rule: a null or invalid object in Unreal, Unity's destroyed object, a freed

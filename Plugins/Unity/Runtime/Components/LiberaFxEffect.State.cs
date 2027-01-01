@@ -79,12 +79,16 @@ namespace LiberaFx.Unity
         /// <summary>Loading because of an unbound soft library, which only the game or the author can bind.</summary>
         internal bool WaitsForLibraries => waitingForLibraries;
 
-        /// <summary>Plays from 0. A paused effect goes on; one that plays already is left alone (see <see cref="Restart"/>).</summary>
+        // #647 switched off: no frame would come.
+        private bool OutOfTheGame => Application.isPlaying && !manualPreviewTime && !isActiveAndEnabled;
+
+        /// <summary>Plays from 0. A paused effect goes on; one that plays already is left alone (see <see cref="Restart"/>).
+        /// NotReady while the object or the component is switched off.</summary>
         public NativeResult Play()
         {
             if (WrongThread(nameof(Play))) return NativeResult.Busy;
             SwitchOnAgain();
-            return StartAnew(null);
+            return OutOfTheGame ? NativeResult.NotReady : StartAnew(null);
         }
 
         /// <summary>Stops what plays and plays from 0.</summary>
@@ -96,6 +100,7 @@ namespace LiberaFx.Unity
         {
             if (WrongThread(nameof(Restart))) return NativeResult.Busy;
             SwitchOnAgain();
+            if (OutOfTheGame) return NativeResult.NotReady;
             var stopped = StopPlayback();
             return stopped == NativeResult.Ok ? StartAnew(clip) : stopped;
         }
