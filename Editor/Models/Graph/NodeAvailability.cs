@@ -121,18 +121,15 @@ public static class NodeAvailability
         // #562: a pin beside the values does not take a node away from a kernel. No wire fits on it there: a wire that chooses a Point Set,
         // and the Signal of a Compare, whose Condition is a value.
         var stage = NodePlaces.IsGpuStage(place);
-        IEnumerable<(string? Type, GraphPortCategory? Category)> ports =
-        [
-            (definition.PortType, definition.PortCategory),
-            .. (definition.InputPorts ?? []).Where(port => !stage || port.PortType != SelectSchema.PointSetType).Select(port => (port.PortType, port.Category)),
-            .. (definition.OutputPorts ?? []).Where(port => !stage || port.Category != GraphPortCategory.Signal).Select(port => (port.PortType, port.Category))
-        ];
-        foreach (var (type, category) in ports)
-        {
-            var effective = category == GraphPortCategory.Signal ? "Signal" : type ?? definition.PortType;
-            if (!Carries(place, effective)) return effective;
-        }
+        if (Uncarried(definition.PortType, definition.PortCategory) is { } own) return own;
+        foreach (var port in definition.InputPorts ?? [])
+            if ((!stage || port.PortType != SelectSchema.PointSetType) && Uncarried(port.PortType, port.Category) is { } input) return input;
+        foreach (var port in definition.OutputPorts ?? [])
+            if ((!stage || port.Category != GraphPortCategory.Signal) && Uncarried(port.PortType, port.Category) is { } output) return output;
         return null;
+
+        string? Uncarried(string? type, GraphPortCategory? category) =>
+            (category == GraphPortCategory.Signal ? "Signal" : type ?? definition.PortType) is var effective && Carries(place, effective) ? null : effective;
     }
 
     /// <summary>How <paramref name="definition"/> can be used in <paramref name="place"/>: its places, then the value types.</summary>

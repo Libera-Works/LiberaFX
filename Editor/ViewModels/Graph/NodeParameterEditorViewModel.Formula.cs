@@ -92,8 +92,12 @@ public sealed partial class NodeParameterEditorViewModel
         if (_graph.IsOpen(_node)) _formula = _graph.FormulaOf(_node, _definition);
         _formulaValue?.Follow();
         if (before?.Whole != _formula?.Whole) Refresh();
-        else RaiseFormula();
+        else if (_raised != Shown()) RaiseFormula();
     }
+
+    // What the field says beside the text. In a graph with hundreds of formulas an edit changes it for one of them.
+    private (bool, bool, bool, bool, string) Shown() => (CanHaveFormula, CanEditFormula, IsFormula, IsWholeFormula, FormulaMistake);
+    private (bool, bool, bool, bool, string) _raised;
 
     /// <summary>The whole value becomes a formula, made of the numbers and the formulas that its boxes have; or starts with what was typed behind "=".</summary>
     public void StartFormula(string? typed)
@@ -301,6 +305,7 @@ public sealed partial class NodeParameterEditorViewModel
 
     private void RaiseFormula()
     {
+        _raised = Shown();
         OnPropertyChanged(nameof(CanHaveFormula));
         OnPropertyChanged(nameof(CanEditFormula));
         OnPropertyChanged(nameof(IsFormula));

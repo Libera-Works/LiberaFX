@@ -21,7 +21,37 @@ public sealed partial class GraphWorkspaceViewModel
     {
         _formulaNodes = null;
         // No field is seen while the text of a Code node is open, and every calculation in it is a formula of its own.
-        if (!IsCodeGraph) FormulaNamesChanged?.Invoke();
+        if (!IsCodeGraph) ForAllFormulas(() => FormulaNamesChanged?.Invoke());
+    }
+
+    /// <summary>What the formulas of this graph have in common, while all of them are asked and nothing changes.</summary>
+    private sealed class FormulaTexts(GraphWorkspaceViewModel graph)
+    {
+        private readonly GraphSnapshot _level = graph.CreateCurrentSnapshot();
+        private readonly HashSet<ExpressionOwner> _marks = [.. graph.Nodes.Select(node => node.ExpressionOwner).OfType<ExpressionOwner>()];
+        private EffectPrinter.Expressions? _printed;
+        private Lazy<HashSet<string>>? _taken;
+
+        public bool Has(ExpressionOwner mark) => _marks.Contains(mark);
+
+        public string? Of(Guid node, string? port)
+        {
+            _printed ??= new(_level, graph.CurrentOwnerKind(), graph.Lines?.Names);
+            _taken ??= new(() => ExpressionNodes.TakenNames(_level, graph.CurrentOwnerKind(), graph.Lines?.Names));
+            return _printed.Text(node, port) is { } text ? ExpressionNodes.Bare(text, _taken) : null;
+        }
+    }
+
+    private FormulaTexts? _formulaTexts;
+    private bool _asksAllFormulas;
+
+    // Each formula alone works out the names of the whole graph, which with hundreds of them is most of the time of an edit.
+    private void ForAllFormulas(Action ask)
+    {
+        var (before, asks) = (_formulaTexts, _asksAllFormulas);
+        (_formulaTexts, _asksAllFormulas) = (null, true);
+        try { ask(); }
+        finally { (_formulaTexts, _asksAllFormulas) = (before, asks); }
     }
 
     // After an edit, an undo and a redo, in this graph and in another one: a name that a formula says can be one of further out.
@@ -123,7 +153,7 @@ public sealed partial class GraphWorkspaceViewModel
     /// <summary>The formula of a value: its whole text, and what each box of a vector has. Null while it is a number or a wire of its own.</summary>
     internal (string Whole, FormulaPart[]? Parts)? FormulaOf(GraphNodeViewModel node, NodeParameterDefinition value)
     {
-        if (!Nodes.Contains(node)) return null;
+        if (!IsOpen(node)) return null;
         if (node.ConstantKind is not null)
         {
             if (ConstantFormula.Parts(SnapshotOf(node), lane => Connections.Any(wire => wire.Target == node && wire.TargetPortId == lane) ? FormulaTextOf(node, lane) : null) is { } boxes)
@@ -132,12 +162,12 @@ public sealed partial class GraphWorkspaceViewModel
         }
         if (!FormulaPort(node, value, out var port)) return null;
         var mark = new ExpressionOwner(node.Id, port);
-        if (Nodes.All(item => item.ExpressionOwner != mark) || FormulaTextOf(node, port) is not { } text) return null;
+        if (!(_asksAllFormulas ? (_formulaTexts ??= new(this)).Has(mark) : Nodes.Any(item => item.ExpressionOwner == mark)) || FormulaTextOf(node, port) is not { } text) return null;
         return (text, FormulaText.Parts(text, FormulaText.Width(value.Type)));
     }
 
     // As somebody writes it: time, not time().
-    private string? FormulaTextOf(GraphNodeViewModel node, string? port) =>
+    private string? FormulaTextOf(GraphNodeViewModel node, string? port) => _asksAllFormulas ? (_formulaTexts ??= new(this)).Of(node.Id, port) :
         GetExpressionText(node, port) is { } text ? ExpressionNodes.Bare(text, CreateCurrentSnapshot(), CurrentOwnerKind(), Lines?.Names) : null;
 
     internal FormulaDraft? DraftOf(GraphNodeViewModel node, NodeParameterDefinition value, int part) => _formulaDrafts.GetValueOrDefault((node.Id, value.Id, part));

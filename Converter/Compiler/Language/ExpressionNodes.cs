@@ -243,9 +243,7 @@ internal static partial class ExpressionNodes
         IReadOnlyDictionary<Guid, string>? knownNames = null)
     {
         ArgumentNullException.ThrowIfNull(graph);
-        if (EffectPrinter.ExpressionLines(graph, ownerId, portId, graphOwner, knownNames) is not var (lines, result))
-            return null;
-        return EffectExpression.Write(result, wire => lines.GetValueOrDefault(wire.Name));
+        return new EffectPrinter.Expressions(graph, graphOwner, knownNames).Text(ownerId, portId);
     }
 
     internal static HashSet<Guid> CollectOwnedExpressionIds(IEnumerable<GraphNodeSnapshot> nodes, Guid ownerId, string? portId)
@@ -407,12 +405,19 @@ internal static partial class ExpressionNodes
     public static string Bare(string text, GraphSnapshot graph, GraphNodeKind? graphOwner, IReadOnlyDictionary<Guid, string>? knownNames)
     {
         if (!text.Contains("()", StringComparison.Ordinal)) return text;
-        HashSet<string>? taken = null;
+        return Bare(text, new Lazy<HashSet<string>>(() => TakenNames(graph, graphOwner, knownNames)));
+    }
+
+    /// <summary>The names that a word without brackets would mean instead of a call.</summary>
+    internal static HashSet<string> TakenNames(GraphSnapshot graph, GraphNodeKind? graphOwner, IReadOnlyDictionary<Guid, string>? knownNames) => [.. AllNames(graph, graphOwner, knownNames)];
+
+    internal static string Bare(string text, Lazy<HashSet<string>> taken)
+    {
+        if (!text.Contains("()", StringComparison.Ordinal)) return text;
         return EmptyCalls().Replace(text, call =>
         {
             if (call.Groups["word"] is not { Success: true, Value: var word } || Alone(word) is null) return call.Value;
-            taken ??= [.. AllNames(graph, graphOwner, knownNames)];
-            return taken.Contains(word) ? call.Value : word;
+            return taken.Value.Contains(word) ? call.Value : word;
         });
     }
 

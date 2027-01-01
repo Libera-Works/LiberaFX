@@ -62,19 +62,28 @@ public static class EffectPrinter
         }
     }
 
-    /// <summary>Turns marked nodes of one input into parsed Carina lines and the root operand (#621).</summary>
-    internal static (IReadOnlyDictionary<string, EffectLine> Lines, WireOperand Result)? ExpressionLines(
-        GraphSnapshot graph,
-        Guid ownerId,
-        string? portId,
-        GraphNodeKind? ownerKind,
-        IReadOnlyDictionary<Guid, string>? known)
+    /// <summary>The expressions of one graph as it is now. What they have in common, its names and wires, is worked out once for all of them.</summary>
+    internal sealed class Expressions
     {
-        graph = ExpressionNodes.DropInvalidMarks(EffectForm.Of(graph));
-        var scope = new Scope(graph, ownerKind, known ?? graph.Lines?.Names ?? new Dictionary<Guid, string>(), ownerKind is null ? 0 : 1);
-        var names = new Dictionary<Guid, string>();
-        scope.Collect(names);
-        return scope.ExpressionLines(ownerId, portId, names);
+        private readonly Scope _scope;
+
+        /// <summary>How often a graph was prepared, which takes as long as the graph is large. A test holds that the number of formulas does not count.</summary>
+        internal static int Prepared { get; private set; }
+
+        public Expressions(GraphSnapshot graph, GraphNodeKind? ownerKind, IReadOnlyDictionary<Guid, string>? known)
+        {
+            Prepared++;
+            graph = ExpressionNodes.DropInvalidMarks(EffectForm.Of(graph));
+            _scope = new(graph, ownerKind, known ?? graph.Lines?.Names ?? new Dictionary<Guid, string>(), ownerKind is null ? 0 : 1);
+            var names = new Dictionary<Guid, string>();
+            _scope.Collect(names);
+            _scope.PrepareExpressions(names);
+        }
+
+        public (IReadOnlyDictionary<string, EffectLine> Lines, WireOperand Result)? Lines(Guid ownerId, string? portId) => _scope.ExpressionLines(ownerId, portId);
+
+        /// <summary>As <see cref="ExpressionNodes.ToText"/>.</summary>
+        public string? Text(Guid ownerId, string? portId) => Lines(ownerId, portId) is var (lines, result) ? EffectExpression.Write(result, wire => lines.GetValueOrDefault(wire.Name)) : null;
     }
 
     /// <summary>One node of a graph that <see cref="CodeText.Write"/> puts into words. <see cref="Reason"/> is why it cannot.</summary>
@@ -228,18 +237,26 @@ public static class EffectPrinter
             }
         }
 
-        public (IReadOnlyDictionary<string, EffectLine> Lines, WireOperand Result)? ExpressionLines(Guid ownerId, string? portId, Dictionary<Guid, string> names)
+        private ILookup<ExpressionOwner, Card> _hidden = null!;
+        private ILookup<Guid, GraphConnectionSnapshot> _incoming = null!;
+
+        public void PrepareExpressions(Dictionary<Guid, string> names)
         {
             PrepareWires(names);
-            var rootWire = _wires.FirstOrDefault(wire => wire.TargetNodeId == ownerId && wire.TargetPortId == portId);
+            _hidden = _cards.Where(card => card.Node.ExpressionOwner is not null).ToLookup(card => card.Node.ExpressionOwner!);
+            _incoming = _wires.ToLookup(wire => wire.TargetNodeId);
+        }
+
+        /// <summary>After <see cref="PrepareExpressions"/>, for as many expressions as there are.</summary>
+        public (IReadOnlyDictionary<string, EffectLine> Lines, WireOperand Result)? ExpressionLines(Guid ownerId, string? portId)
+        {
+            var rootWire = _incoming[ownerId].FirstOrDefault(wire => wire.TargetPortId == portId);
             if (rootWire is null || !_byId.TryGetValue(rootWire.SourceNodeId, out var rootSource) || !_byId.TryGetValue(ownerId, out var ownerCard))
                 return null;
             var lines = new Dictionary<string, EffectLine>(StringComparer.Ordinal);
             var read = new HashSet<Guid>();
-            var mark = new ExpressionOwner(ownerId, portId);
-            foreach (var card in _cards)
+            foreach (var card in _hidden[new ExpressionOwner(ownerId, portId)])
             {
-                if (card.Node.ExpressionOwner != mark) continue;
                 if (card.Closed || card.Trigger is not null)
                     throw new InvalidOperationException($"'{card.Name}' cannot be written inside an expression.");
                 var data = new EffectGraphText();

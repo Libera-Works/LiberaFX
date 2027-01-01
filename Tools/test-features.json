@@ -511,6 +511,7 @@
         "Tests/CodeNodeTests.More.cs",
         "Tests/CodeSignTests.cs",
         "Tests/FormulaFieldTests.cs",
+        "Tests/FormulaManyTests.cs",
         "Tests/FormulaPictures.cs",
         "Tests/ProjectTextTests.cs",
         "Tests/SaveBesideWindowTests.cs",
@@ -524,7 +525,7 @@
       ],
       "dependsOn": ["graph-model", "vfx-program"],
       "tests": {
-        "dotnet": ["--effect-language", "--code-text", "--code-node", "--expression-nodes", "--formula-fields", "--project-text", "--project-save"]
+        "dotnet": ["--effect-language", "--code-text", "--code-node", "--expression-nodes", "--formula-fields", "--formula-many", "--project-text", "--project-save"]
       },
       "smoke": {
         "dotnet": ["--effect-language", "--expression-nodes"]

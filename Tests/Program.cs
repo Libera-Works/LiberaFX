@@ -1846,6 +1846,12 @@ internal static class Program
             ParameterRowTests.Run();
             return;
         }
+        if (args is ["--formula-many"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.FormulaManyTests.Run();
+            return;
+        }
         if (args is ["--code-node"])
         {
             InitializeIsolatedUi();
