@@ -40,7 +40,7 @@ public static class EffectLengthMeasurement
         var package = SpawnableGroupPackage.Compile(root with { AutoDestroyWhenIdle = true }, includePreviewSignalKeys: true);
         cancellation.ThrowIfCancellationRequested();
         if (package.RootGpuLifetime is { Known: false })
-            return new(EffectLengthKind.NeverEnds, Reason: $"GPU particles {string.Join(", ", (GpuRootLifetime.Of(root)?.Unbounded ?? []).Select(item => item.Name))}: no longest lifetime is known");
+            return new(EffectLengthKind.NeverEnds, Reason: $"GPU particles {string.Join(", ", (GpuRootLifetime.Of(LiberaFx.Converter.Cpu.RunsOnLowering.InEditor(root))?.Unbounded ?? []).Select(item => item.Name))}: no longest lifetime is known");
         IReadOnlyList<EffectValueNote> values = [];
         var slow = new Dictionary<(Guid, bool), SlowStage>();
         var cpu = CpuEnd(package, nativeLibrary, framesPerSecond, maximumSeconds, gpu.Lifetime is not null, ref values, slow, cancellation);

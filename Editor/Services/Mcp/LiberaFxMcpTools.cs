@@ -262,7 +262,7 @@ public sealed partial class LiberaFxMcpTools
                 cpuProgramsBase64 = Convert.ToBase64String(package.CpuPrograms),
                 package.RootGpuContainers,
                 // #290: what Finish without a time waits for, for GPU particles at the effect root.
-                rootGpuLifetime = GpuRootLifetime.Of(snapshot, document) is { } gpuLife ? new
+                rootGpuLifetime = GpuRootLifetime.Of(Converter.Cpu.RunsOnLowering.InEditor(snapshot), Converter.Cpu.RunsOnLowering.InEditor(document)) is { } gpuLife ? new
                 {
                     seconds = gpuLife.FinishSeconds,
                     automaticEndSeconds = gpuLife.Seconds, // with the children of GPU events still to come

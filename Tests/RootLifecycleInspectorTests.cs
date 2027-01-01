@@ -45,6 +45,10 @@ internal static class RootLifecycleInspectorTests
         RenderViewNames();
         Mcp(LiberaFx.Tests.FinishFixtures.GpuRockets(), null);
         Mcp(LiberaFx.Tests.FinishFixtures.GpuEndlessSparks(), "Sparks");
+        // A Particle card that runs on the GPU is a GPU particle here too.
+        var burst = WaitForSignalTests.System(3, false);
+        Mcp(new([burst with { Parameters = [.. burst.Parameters ?? [], LiberaFx.Tests.FinishFixtures.Parameter(LiberaFx.Models.Graph.RunsOnSetting.ParameterId,
+            LiberaFx.Models.Graph.RunsOnSetting.ParameterType, LiberaFx.Models.Graph.RunsOnSetting.Gpu)] }], []), null);
         EndsByItself(LiberaFx.Tests.FinishFixtures.Automatic(), null);
         EndsByItself(new([WaitForSignalTests.System(0, false, rate: 30)], []) { AutoDestroyWhenIdle = true }, "CPU Particle");
         UnboundedGpu(LiberaFx.Tests.FinishFixtures.Automatic(), null);
