@@ -34,13 +34,13 @@ Status: plan, accepted 2027-01-01, nothing built. Counted on 2027-01-01, before 
 2. **Calls that end the component inside themselves** (OnFinished with Destroy, OnSignal). The rule "nothing is read after a handler but the weak pointer" must hold for the play too. The tests for it exist (finish, game API).
 3. **Settings that become live by accident**: see "change of the package". A test changes each setting while it plays and says when it counts.
 4. 24 render files change their parameter type: many lines, little thought. The compiler finds them.
-5. Saved assets: the inner one is transient, so no saved level or Blueprint holds it. IgnoredEffects of a Field Source changes its class (below).
+5. Saved assets: the inner one is transient, so no saved level or Blueprint holds it. Ignored Effects of a Field Source changes its type (below).
 
 ## Lines (estimate)
 Bridge and sync about -330, public functions that forward twice about -250, header of the inner class about -280 (about 200 more only move), the inner component's life and its copies of checks about -200. Together **about -1,000 (900 to 1,300)** in the runtime. Tests stay about equal.
 
 ## Steps, each green alone
-0. Fault and dead code (below). Small.
+0. The fault of Ignored Effects, and dead code (below).
 1. Tests: `NewObject<ULiberaSpawnableComponent>` becomes the public component. 24 members exist only inside (about 160 uses; UpdateOwnerPresentation 30, TimeSeconds 20, bIsPlaying 15, ...). Those with a public twin take it, UpdateOwnerPresentation goes where a tick follows, the rest goes through one C++ accessor to the play. No check changes. The runtime is the same but for the accessor.
 2. Strong owner pointers become weak (risk 1).
 3. Settings and delegates: the inner one reads the component; SyncSettings, the slot copies and the 35 twins go. The check that slots are copied once (LiberaClipFrameTests.cpp:70-78) then has nothing to check: its place is taken by "a changed slot counts in the next frame".
@@ -56,28 +56,15 @@ Each step lands alone when it is green. Full Unreal automation after 2, 4, 5 and
 
 **Speed**: after step 4 a small benchmark is written (many effects playing, many starts in one frame). It is run on a quiet machine, before against after.
 
-## Remains of old designs
-**A fault.** `IgnoredEffects` of a Field Source (LiberaFieldComponents.h:119) takes the inner class. The documentation says it takes effects. In the editor nothing can be chosen, because the inner one exists only after Play. Unity (`LiberaFxEffect`) and Godot (the path of a player) take the effect. The repair has a test that chooses the public component before Play. The same class is in the event (`Source`, LiberaRuntimeTypes.h:270), beside `Effect`. Both become the public component in step 0.
+## Step 0: remains of old designs
+**Ignored Effects.** The list of a Field Source took the inner class, which exists only after Play, so nothing could be chosen in the editor. It now holds component references (`FComponentReference` with the engine's component picker): for a plain pointer to a component the Details panel offers only assets. An effect of the same Blueprint can be chosen too. `SetEffectIgnored` is the call for a running game. A reference to an actor that is gone ignores nothing; the engine alone would look for the same name in the own actor.
 
-**Dead, to delete in step 0** (nobody calls them, tests included):
-- LiberaIsOrthographic (LiberaCameraProjection.h:45)
-- IsModel (LiberaGpuCpuSprites.h:88)
-- LiberaSetFluidPoolIdleLimit (LiberaGpuFluidPool.h:26, .cpp:125)
-- LiberaEffectMatrixLanes (LiberaSpawnableComponentPrivate.h:133)
-- SetNodeParameter, the one for a single value (LiberaSpawnableComponent.h:524, Control.cpp:228)
-- LastBand (LiberaLodViews.h:97, .cpp:187)
-- DiscardPrepared (LiberaSpawnableRenderState.h:41, .cpp:138)
-- LiberaSceneDepthForCpu::IsReading (LiberaSceneDepthForCpu.h:14, LiberaSharedEffectWorld.cpp:576)
-- managedCpuDirectPreviousPaths (LiberaSpawnableFactory.h:28)
-- GetReadyProjectIdentity (LiberaEditorResourceIdentityAdapter.h:12, .cpp:382)
-- the inner tick group (LiberaSpawnableComponent.cpp:314 and 830)
+**The event.** `Source` is the public component, still weak: `Effect` is a strong pointer that the garbage collector sees only where the event is a property, and a C++ handler may keep an event longer than the effect lives.
+
+**Gone:** members that nobody called, the inner tick group, results of runs on UE 5.7, and the redirect of the material expression to LiberaUncooked (no asset that the plugin ships holds either name). Version guards for older engines stay, as the rule for dropped versions says.
 
 **Only tests call it:** ULiberaGpuEffectRuntime::Pause (LiberaGpuEffectRuntime.h:246, test LiberaGpuRuntimeTests.cpp:243). That class still has the shape of a component (Initialize with an actor, Play, Pause, Stop, bIsPlaying): step 7.
 
 **Not called, but public C++:** SubmitReplace, SubmitFinish, GetSessionId of FLiberaLiveGameSession (LiberaLiveGameSession.h:35, 38, 44). Not to be deleted without a decision.
-
-**Text:** Plugins/Unreal/USAGE.txt has results of runs on UE 5.7, which is not supported any more (lines 31, 60, 151, 183, 288, 351, 382, 438, 525, 543, 604, 694), and line 11 still says that the GPU asset plays alone. They go in step 0.
-
-**A bridge:** LiberaUncookedModule.cpp:114-118 redirects the material expression from the runtime module to LiberaUncooked, for assets saved before the move. No asset that the plugin ships holds the old or the new name (searched), so it goes in step 0 by the rule of no bridges.
 
 Not found: custom versions, deprecated properties, settings that nobody reads. The two PostLoad functions are no bridges. The search was by name, so a function that is called but has no effect can still be there.
