@@ -206,8 +206,7 @@ Unity を開き直し、パッケージ・native 読込エラーを先に解消�
 ### 2. LIBERA FX を起動して接続
 
 LIBERA FX を起動して `.lfxproj` を保存します。
-Unity の **Tools → LiberaFx → Preview → Connect to LIBERA FX** を開きます
-（**Tools → LiberaFx → Resources** にも同じウィンドウがあります）。
+Unity の **Tools → LiberaFx → Preview → Connect to LIBERA FX** を開きます。
 描画する場合は **Play the desktop preview in the Scene view** をオン（既定）のままにします。接続中は変更できません。
 描画をオフにした接続はリソースの照会だけを行います。
 

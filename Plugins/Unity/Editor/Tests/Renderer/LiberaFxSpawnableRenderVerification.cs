@@ -29,7 +29,6 @@ namespace LiberaFx.Unity.Editor
             EditorApplication.playModeStateChanged += OnPlayModeChanged;
         }
 
-        [MenuItem("LiberaFx/Verify root and Spawnable rendering")]
         public static void Run()
         {
             try

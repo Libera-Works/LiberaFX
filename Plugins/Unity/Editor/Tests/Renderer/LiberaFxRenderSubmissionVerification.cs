@@ -8,7 +8,6 @@ namespace LiberaFx.Unity.Editor
 {
     public static class LiberaFxRenderSubmissionVerification
     {
-        [MenuItem("LiberaFx/Verify direct renderer batching and lifecycle")]
         public static void Run()
         {
             // In batch mode (-executeMethod) the editor exits with the result, like the other verifications.
@@ -451,7 +450,6 @@ namespace LiberaFx.Unity.Editor
 
         // A CPU sprite emitter of a compiler package (LIBERAFX_UNITY_CPU_FIXTURE) renders through one direct
         // submission and no GameObjects, releases it on Stop and acquires exactly one again on restart.
-        [MenuItem("LiberaFx/Verify CPU particle renderer lifecycle")]
         public static void RunCpuParticleLifecycle()
         {
             var path = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_CPU_FIXTURE");

@@ -32,7 +32,6 @@ namespace LiberaFx.Unity
         private bool Busy => live != null && live.CurrentState != LiberaFxLivePreview.State.Disconnected;
 
         [MenuItem("Tools/LiberaFx/Preview/Connect to LIBERA FX")]
-        [MenuItem("Tools/LiberaFx/Resources/Connect to LIBERA FX")]
         private static void Open()
         {
             var window = GetWindow<LiberaFxUnityResourceIdentityConnection>();

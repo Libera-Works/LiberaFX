@@ -216,8 +216,7 @@ first. See [supported platforms and installation](engine-integration.md#platform
 ### 2. Launch and pair the editors
 
 Start LIBERA FX and save your `.lfxproj`. In Unity choose
-**Tools → LiberaFx → Preview → Connect to LIBERA FX** (the same window is under
-**Tools → LiberaFx → Resources**). Leave **Play the desktop preview in the Scene view**
+**Tools → LiberaFx → Preview → Connect to LIBERA FX**. Leave **Play the desktop preview in the Scene view**
 on (the default) if you want rendering; it cannot be changed while connected. A
 connection with rendering off only serves resources.
 

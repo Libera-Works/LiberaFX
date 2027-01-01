@@ -42,7 +42,7 @@ are recorded together with the affected nodes in document history.
 ResourceIdentityResolver reports unregistered, offline, missing, query failure, and type
 mismatch separately. The desktop routes correlated project, resource, parameter-schema, and
 Unity-delivery requests through the authenticated preview scene protocol. The Unity Editor
-has an explicit WSS client under Tools > LiberaFx > Resources > Connect to LIBERA FX. Copy
+has an explicit WSS client under Tools > LiberaFx > Preview > Connect to LIBERA FX. Copy
 the Preview WSS endpoint, preview-only token, and SHA-256 TLS certificate fingerprint from
 the desktop Preview pane; credentials are held only in the open Unity window and are not
 written to EditorPrefs. The client requests protocol 3, advertises resourceIdentity, pins

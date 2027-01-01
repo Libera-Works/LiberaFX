@@ -38,7 +38,6 @@ namespace LiberaFx.Unity.Editor
             EditorApplication.playModeStateChanged += OnPlayModeChanged;
         }
 
-        [MenuItem("LiberaFx/Verify scoped GPU Spawnable integration (D3D11)")]
         public static void Run()
         {
             try

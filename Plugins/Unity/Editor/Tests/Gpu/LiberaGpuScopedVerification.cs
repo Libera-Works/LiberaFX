@@ -16,7 +16,6 @@ namespace LiberaFx.Unity.Editor
                 : Path.Combine(directory, "spawnable-gpu-verification.txt");
         }
 
-        [MenuItem("LiberaFx/Verify scoped GPU runtime")]
         public static void Run()
         {
             GameObject firstObject = null;
