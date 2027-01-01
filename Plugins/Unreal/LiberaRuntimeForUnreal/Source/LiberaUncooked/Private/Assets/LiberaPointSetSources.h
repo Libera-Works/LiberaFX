@@ -4,7 +4,7 @@
 
 struct FLiberaPointSetMeshBake;
 struct FLiberaPointSetTextureBake;
-class ULiberaSpawnableComponent;
+class ULiberaEffectComponent;
 class USkeletalMesh;
 class UStaticMesh;
 class UTexture;
@@ -16,6 +16,6 @@ namespace LiberaPointSetSources
 bool ReadMesh(UStaticMesh& mesh, FLiberaPointSetMeshBake& out);
 bool ReadMesh(USkeletalMesh& mesh, FLiberaPointSetMeshBake& out);
 bool ReadTexture(UTexture& texture, FLiberaPointSetTextureBake& out);
-void Keep(ULiberaSpawnableComponent& owner, const FLiberaPointSetMeshBake& fresh);
-void Keep(ULiberaSpawnableComponent& owner, const FLiberaPointSetTextureBake& fresh);
+void Keep(ULiberaEffectComponent& owner, const FLiberaPointSetMeshBake& fresh);
+void Keep(ULiberaEffectComponent& owner, const FLiberaPointSetTextureBake& fresh);
 }

@@ -1,4 +1,4 @@
-#include "Components/LiberaSpawnableComponent.h"
+#include "Components/LiberaEffectComponent.h"
 #include "Transport/LiberaSharedEffectWorld.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkinnedAsset.h"
@@ -86,24 +86,13 @@ void PutBoneSlotMatrix(const FMatrix& matrix, float* out)
 }
 }
 
-void ULiberaSpawnableComponent::SetBoneSlot(const FString& Slot, const FString& Bones, USkinnedMeshComponent* Skeleton)
-{
-    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    auto* entry = BoneSlots.FindByPredicate([&](const FLiberaBoneSlot& item) { return item.Slot == Slot; });
-    if (!entry) entry = &BoneSlots.AddDefaulted_GetRef();
-    entry->Slot = Slot;
-    entry->Bones = Bones;
-    entry->Skeleton = Skeleton;
-}
-
 void ULiberaSpawnableComponent::FollowBonePose(USkinnedMeshComponent& mesh) const
 {
     // A placed Libera Effect ticks its playback, whose own tick is off: that component has to wait.
     auto* ticking = BoneTickOwner.Get();
     if (!ticking)
     {
-        ticking = const_cast<USceneComponent*>(PlacementSource.Get());
-        if (!ticking) ticking = const_cast<ULiberaSpawnableComponent*>(this);
+        ticking = &Effect();
         BoneTickOwner = ticking;
     }
     for (auto* pose : {&mesh, mesh.LeaderPoseComponent.Get()})
@@ -143,7 +132,8 @@ liberafx::Result ULiberaSpawnableComponent::PublishBoneSlots(liberafx::Spawnable
         }
         bPackageBoneSlotsRead = true;
     }
-    if (BoneSlots.IsEmpty() && BoneSlotStates.IsEmpty() && PackageBoneSlots.IsEmpty()) return liberafx::Result::Ok;
+    const auto& slots = Effect().BoneSlots;
+    if (slots.IsEmpty() && BoneSlotStates.IsEmpty() && PackageBoneSlots.IsEmpty()) return liberafx::Result::Ok;
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     // The slots of this component, then those of the effect that it says nothing about. Core's list counts for an empty one.
     struct FEntry
@@ -157,14 +147,14 @@ liberafx::Result ULiberaSpawnableComponent::PublishBoneSlots(liberafx::Spawnable
     {
         return list.FindByPredicate([&](const FLiberaBoneSlot& item) { return item.Slot == slot; });
     };
-    for (const auto& item : BoneSlots)
+    for (const auto& item : slots)
     {
         if (item.Slot.IsEmpty()) continue;
         const auto* package = item.Bones.IsEmpty() ? named(PackageBoneSlots, item.Slot) : nullptr;
         entries.Add({item.Slot, package ? package->Bones : item.Bones, item.Skeleton.Get()});
     }
     for (const auto& item : PackageBoneSlots)
-        if (!item.Bones.IsEmpty() && !named(BoneSlots, item.Slot)) entries.Add({item.Slot, item.Bones, nullptr});
+        if (!item.Bones.IsEmpty() && !named(slots, item.Slot)) entries.Add({item.Slot, item.Bones, nullptr});
     // A slot that left the component is empty from now on.
     for (auto index = BoneSlotStates.Num() - 1; index >= 0; --index)
     {

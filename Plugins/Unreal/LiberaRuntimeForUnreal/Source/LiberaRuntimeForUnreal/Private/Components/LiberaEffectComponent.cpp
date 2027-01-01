@@ -215,7 +215,6 @@ void ULiberaEffectComponent::TickComponent(float deltaTime, ELevelTick tickType,
     if (PackagePlayback && Package)
     {
         auto playback = PackagePlayback;
-        SyncSettings();
         playback->UpdateOwnerPresentation();
         if (PackagePlayback != playback || !IsValid(playback))
         {
@@ -236,6 +235,6 @@ void ULiberaEffectComponent::Deactivate()
 void ULiberaEffectComponent::PostEditChangeProperty(FPropertyChangedEvent& event)
 {
     Super::PostEditChangeProperty(event);
-    if (PackagePlayback) PackagePlayback->SetInitialProperties(InitialProperties); // #424: a playing effect follows
+    if (PackagePlayback) PackagePlayback->FollowInitialProperties(); // #424: a playing effect follows
 }
 #endif

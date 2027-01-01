@@ -9,6 +9,7 @@
 #include "LiberaEffectComponent.generated.h"
 
 namespace liberafx::host { struct ParameterDeltaUpdate; }
+struct FLiberaGpuDrawBoxLog;
 class UCameraComponent;
 class USkinnedMeshComponent;
 
@@ -614,8 +615,6 @@ private:
     ELiberaRuntimeResult Start();
     ELiberaRuntimeResult StartPackage();
     ULiberaSpawnableComponent* EnsurePackagePlayback();
-    // The settings that may change while it plays.
-    void SyncSettings();
     void SyncPackageState();
     friend class ULiberaSpawnableComponent; // Follow and Hear
     bool Mirrors(const ULiberaSpawnableComponent& playback) const;
@@ -640,7 +639,7 @@ private:
         FString& Problem) const;
     ELiberaRuntimeResult KeepGameValue(FLiberaNameRef Name, TConstArrayView<double> Values, TOptional<ELiberaSpatialValueKind> Kind);
     ELiberaRuntimeResult RefuseProperty(ELiberaRuntimeResult Result, const FString& Problem);
-    TSharedRef<TArray<FLiberaGameValue>> GameValues = MakeShared<TArray<FLiberaGameValue>>();
+    TArray<FLiberaGameValue> GameValues;
 
     // LiberaEffectFinished.cpp
     ELiberaRuntimeResult StartChosen();

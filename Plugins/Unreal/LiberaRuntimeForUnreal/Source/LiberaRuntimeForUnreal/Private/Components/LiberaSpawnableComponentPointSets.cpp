@@ -1,4 +1,4 @@
-#include "Components/LiberaSpawnableComponent.h"
+#include "Components/LiberaEffectComponent.h"
 #include "Transport/LiberaSharedEffectWorld.h"
 #include "Animation/MorphTarget.h"
 #include "Components/SkinnedMeshComponent.h"
@@ -124,8 +124,8 @@ bool ULiberaSpawnableComponent::SupplySkeletalPointSet(const FString& identity, 
     fresh.Identity = identity;
     auto* editor = ILiberaEditorServices::Get();
     const auto read = editor && editor->ReadPointSetMesh(*mesh, fresh);
-    if (read) editor->KeepBake(*this, fresh);
-    const auto* baked = PointSetMeshBakes.FindByPredicate([&](const FLiberaPointSetMeshBake& entry) { return entry.Identity == identity; });
+    if (read) editor->KeepBake(Effect(), fresh);
+    const auto* baked = Effect().PointSetMeshBakes.FindByPredicate([&](const FLiberaPointSetMeshBake& entry) { return entry.Identity == identity; });
     const auto* use = read ? &fresh : baked;
     if (!use || use->BoneCount <= 0)
     {
@@ -233,8 +233,8 @@ bool ULiberaSpawnableComponent::SupplyPointSetMeshes()
                 read = ReadRenderData(*mesh, fresh);
             }
         }
-        if (read && editor) editor->KeepBake(*this, fresh); // so that a cooked build reads the same mesh
-        const auto* baked = PointSetMeshBakes.FindByPredicate([&](const FLiberaPointSetMeshBake& entry) { return entry.Identity == identity; });
+        if (read && editor) editor->KeepBake(Effect(), fresh); // so that a cooked build reads the same mesh
+        const auto* baked = Effect().PointSetMeshBakes.FindByPredicate([&](const FLiberaPointSetMeshBake& entry) { return entry.Identity == identity; });
         const auto* use = read ? &fresh : baked;
         if (!use)
         {
@@ -264,8 +264,8 @@ bool ULiberaSpawnableComponent::SupplyPointSetTextures()
         auto* editor = ILiberaEditorServices::Get();
         auto* texture = editor ? FindPointSetTexture(*this, identity) : nullptr;
         const auto read = texture && editor->ReadPointSetTexture(*texture, fresh);
-        if (read) editor->KeepBake(*this, fresh);
-        const auto* baked = PointSetTextureBakes.FindByPredicate([&](const FLiberaPointSetTextureBake& entry) { return entry.Identity == identity; });
+        if (read) editor->KeepBake(Effect(), fresh);
+        const auto* baked = Effect().PointSetTextureBakes.FindByPredicate([&](const FLiberaPointSetTextureBake& entry) { return entry.Identity == identity; });
         const auto* use = read ? &fresh : baked;
         if (!use)
         {
@@ -284,11 +284,3 @@ bool ULiberaSpawnableComponent::SupplyPointSetTextures()
     return true;
 }
 
-#if WITH_EDITOR
-void ULiberaSpawnableComponent::BakePointSetMeshes()
-{
-    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    const auto idle = GetState() == ELiberaEffectState::Idle;
-    if (Restart() == ELiberaRuntimeResult::Ok && idle) Stop();
-}
-#endif

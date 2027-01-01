@@ -183,6 +183,8 @@ bool FLiberaBoneSlotTest::RunTest(const FString &)
 
     // Another list while it plays; a bone is as good as a socket. The missing name is looked for again, and said once.
     one.Effect->SetBoneSlot(TEXT("Bullets"), TEXT("Foot_*, ") + root.ToString());
+    step(1);
+    follows(one, 0, TEXT("Foot_L"), TEXT("Changed, in the next frame"));
     step(40);
     follows(one, 0, TEXT("Foot_L"), TEXT("Changed"));
     follows(one, 1, TEXT("Foot_R"), TEXT("Changed"));

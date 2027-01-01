@@ -7,10 +7,10 @@
 bool FLiberaSpawnableRenderState::FImpl::DrawBoxPlace(const FInstance& instance, const FLiberaDrawPlacement& placement, int32 gpuIndex,
     const FString& renderer, FLiberaGpuDrawBoxPlace& out) const
 {
-    if (!Owner.DrawBoxes || !instance.Definition->GpuNodeIds.IsValidIndex(gpuIndex) ||
+    if (!Owner.Effect().DrawBoxes || !instance.Definition->GpuNodeIds.IsValidIndex(gpuIndex) ||
         !InstancePlacement(placement, instance).WorldToBox(&Owner, out.WorldToBox, out.Eye))
         return false;
-    out.Log = Owner.DrawBoxes;
+    out.Log = Owner.Effect().DrawBoxes;
     out.Key = {instance.Definition->GpuNodeIds[gpuIndex].ToString(EGuidFormats::DigitsWithHyphensLower), renderer,
         placement.BoundsMode == ELiberaBoundsMode::Camera};
     return true;
@@ -18,7 +18,7 @@ bool FLiberaSpawnableRenderState::FImpl::DrawBoxPlace(const FInstance& instance,
 
 bool FLiberaSpawnableRenderState::FImpl::ModelBoxPlace(const FInstance& instance, int32 index, FLiberaGpuDrawBoxPlace& out) const
 {
-    if (!Owner.DrawBoxes) return false;
+    if (!Owner.Effect().DrawBoxes) return false;
     const auto& model = instance.Definition->GpuModels[index];
     const auto* mesh = model.bSprite ? model.Sprite.Mesh.Get()
         : !model.ProceduralModel.IsEmpty() && instance.GpuProceduralMeshes.IsValidIndex(index)
@@ -30,7 +30,7 @@ bool FLiberaSpawnableRenderState::FImpl::ModelBoxPlace(const FInstance& instance
 
 void FLiberaSpawnableRenderState::FImpl::PlaceStripBoxes(const FInstance& instance)
 {
-    if (!Owner.DrawBoxes) return;
+    if (!Owner.Effect().DrawBoxes) return;
     const auto& programs = instance.Definition->GpuStrips;
     for (auto gpuIndex = 0; gpuIndex < programs.Num(); ++gpuIndex)
     {

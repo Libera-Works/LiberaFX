@@ -2,7 +2,7 @@
 #include "LiberaRenderCamera.h"
 #include "LiberaDrawViews.h"
 
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "Render/LiberaCameraProjection.h"
 #include "Camera/CameraComponent.h"
 #include "Components/LiberaRenderViewsComponent.h"
@@ -64,7 +64,7 @@ bool LiberaReadRenderCamera(const ULiberaSpawnableComponent& owner, FVector& loc
             return true;
         }
     }
-    if (auto* overrideCamera = owner.EffectCameraOverride.Get(); IsValid(overrideCamera))
+    if (auto* overrideCamera = owner.Effect().EffectCameraOverride.Get(); IsValid(overrideCamera))
         return ReadCameraComponent(*overrideCamera, location, rotation, projection);
     auto* world = owner.GetWorld();
     auto* controller = world ? world->GetFirstPlayerController() : nullptr;

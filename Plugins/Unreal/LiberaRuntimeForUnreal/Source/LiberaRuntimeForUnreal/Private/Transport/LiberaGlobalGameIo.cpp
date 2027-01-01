@@ -378,7 +378,7 @@ void ULiberaGlobals::TellSignal(const liberafx::GlobalSignalEvent& signal, const
     event.Values.Append(signal.values, signal.width);
     event.EffectId = static_cast<int64>(signal.effect);
     event.InstanceNumber = static_cast<int64>(signal.instance);
-    if (sender) event.Effect = sender->PublicEffect();
+    if (sender) event.Effect = &sender->Effect();
     double position[3]{};
     if (liberafx::convertCoordinates(Basis(), liberafx::SpatialValueKind::Position, true, signal.position, 3, position) == liberafx::Result::Ok)
         event.Position = FVector(position[0], position[1], position[2]);
@@ -409,11 +409,6 @@ ELiberaRuntimeResult ULiberaGlobals::GetEventPropertyInWorld(const FLiberaGameIo
 }
 
 // ---- The effect's side ----
-
-ULiberaEffectComponent* ULiberaSpawnableComponent::PublicEffect() const
-{
-    return const_cast<ULiberaEffectComponent*>(Cast<ULiberaEffectComponent>(PlacementSource.Get()));
-}
 
 void ULiberaSpawnableComponent::JoinGlobals(liberafx::SpawnableHost& host)
 {

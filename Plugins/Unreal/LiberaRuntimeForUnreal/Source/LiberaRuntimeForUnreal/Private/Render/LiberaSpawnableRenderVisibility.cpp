@@ -2,7 +2,7 @@
 // of the frame that drew a primitive (on screen and not occluded). A renderer card whose primitives were not stamped
 // with the last frame that the render thread has finished was not seen; the Core tracker decides whether to build its render data this frame.
 #include "LiberaSpawnableRenderStateImpl.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "Render/LiberaPostProcess.h"
 
 void FLiberaSpawnableRenderState::FImpl::BeginVisibilityFrame()
@@ -19,7 +19,7 @@ void FLiberaSpawnableRenderState::FImpl::BeginVisibilityFrame()
     const auto tolerance = FMath::Max(1e-3, FMath::Abs(VisibilityPreviousTime) * 1e-6);
     const auto* rendered = world ? world->GetSubsystem<ULiberaPostProcessSubsystem>() : nullptr;
     VisibilitySeenTime = (rendered ? rendered->GetNewestRenderedTime(VisibilityPreviousTime, tolerance) : VisibilityPreviousTime) - tolerance;
-    Visibility.setEnabled(Owner.bSkipUnseenDraws);
+    Visibility.setEnabled(Owner.Effect().bSkipUnseenDraws);
 }
 
 uint64 FLiberaSpawnableRenderState::FImpl::VisibilityKey(const FInstance& instance, const FGuid& renderer, uint32 kind)

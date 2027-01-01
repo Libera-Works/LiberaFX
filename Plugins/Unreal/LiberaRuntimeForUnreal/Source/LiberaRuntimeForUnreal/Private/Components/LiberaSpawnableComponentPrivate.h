@@ -2,7 +2,7 @@
 // debugger state. Methods: LiberaSpawnableComponent.cpp (lifecycle, playback, frames, events),
 // LiberaSpawnableComponentControl.cpp, LiberaSpawnableComponentInspection.cpp.
 #pragma once
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "Render/LiberaCameraProjection.h"
 #include <string>
 #include "LiberaProceduralMaterial.h"
@@ -85,7 +85,7 @@ inline FLiberaCameraViewSample SampleLiberaCameraComponent(const UCameraComponen
 
 inline FLiberaCameraViewSample SampleLiberaGameView(const ULiberaSpawnableComponent& effect)
 {
-    if (auto* overrideCamera = effect.EffectCameraOverride.Get(); IsValid(overrideCamera))
+    if (auto* overrideCamera = effect.Effect().EffectCameraOverride.Get(); IsValid(overrideCamera))
         return SampleLiberaCameraComponent(overrideCamera);
     auto Sample = FLiberaCameraViewSample{};
     auto* world = effect.GetWorld();

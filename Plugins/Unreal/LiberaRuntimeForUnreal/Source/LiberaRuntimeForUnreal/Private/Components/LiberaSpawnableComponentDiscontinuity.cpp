@@ -21,7 +21,7 @@ const USceneComponent* ULiberaSpawnableComponent::OwnerPlacement() const
     const auto* owner = GetOwner();
     if (!owner) return nullptr;
     const auto* root = owner->GetRootComponent();
-    if (const auto* source = PlacementSource.Get(); source && source->GetOwner() == owner &&
+    if (const auto* source = &Effect(); source->GetOwner() == owner &&
         (source == root || source->GetAttachParent()))
         return source;
     return root;
@@ -90,10 +90,10 @@ liberafx::Result ULiberaSpawnableComponent::PublishFrameInputs(liberafx::Spawnab
         PackageViews.Reset();
         for (const auto& name : host.frameInputPorts().views) PackageViews.Add(FName(UTF8_TO_TCHAR(name.c_str())));
     }
-    inputs.settings.cameraCutDistance = CameraCutDistance;
-    inputs.settings.teleportDistance = TeleportDistance;
-    inputs.settings.detectReattach = bDetectReattach;
-    inputs.settings.cameraCutDiscontinuity = bDetectCameraCut;
+    inputs.settings.cameraCutDistance = Effect().CameraCutDistance;
+    inputs.settings.teleportDistance = Effect().TeleportDistance;
+    inputs.settings.detectReattach = Effect().bDetectReattach;
+    inputs.settings.cameraCutDiscontinuity = Effect().bDetectCameraCut;
     inputs.beginFrame();
     {
         TRACE_CPUPROFILER_EVENT_SCOPE(Libera_Advance_Camera);

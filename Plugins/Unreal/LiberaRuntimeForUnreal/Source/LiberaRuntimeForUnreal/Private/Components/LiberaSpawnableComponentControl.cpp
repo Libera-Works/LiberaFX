@@ -118,13 +118,13 @@ FVector ULiberaSpawnableComponent::EffectLocationToWorld(FVector effectLocation)
 liberafx::CoordinateBasis ULiberaSpawnableComponent::EffectCoordinateBasis() const
 {
     return NativeHost() ? NativeHost()->coordinateBasis() :
-        liberafx::CoordinateBasis{{EffectAxes.X, EffectAxes.Y, EffectAxes.Z}, HostUnitsPerMetre};
+        liberafx::CoordinateBasis{{Effect().EffectAxes.X, Effect().EffectAxes.Y, Effect().EffectAxes.Z}, Effect().HostUnitsPerMetre};
 }
 
 FMatrix ULiberaSpawnableComponent::EffectToHostMatrix() const
 {
     const auto coordinates = NativeHost() ? NativeHost()->coordinateBasis() :
-        liberafx::CoordinateBasis{{EffectAxes.X, EffectAxes.Y, EffectAxes.Z}, HostUnitsPerMetre};
+        liberafx::CoordinateBasis{{Effect().EffectAxes.X, Effect().EffectAxes.Y, Effect().EffectAxes.Z}, Effect().HostUnitsPerMetre};
     auto lanes = std::array<double, 16>{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
     if (liberafx::convertCoordinates(coordinates, liberafx::SpatialValueKind::CanonicalDrawTransform,
         true, lanes.data(), lanes.size(), lanes.data()) != liberafx::Result::Ok) return FMatrix::Identity;
@@ -196,7 +196,6 @@ auto ULiberaSpawnableComponent::SetTimeScale(double ratio) -> ELiberaRuntimeResu
         const auto result = NativeHost()->setTimeScale(ratio);
         if (result != liberafx::Result::Ok) return Report(ToLiberaResult(result));
     }
-    TimeScale = ratio;
     return Report(ELiberaRuntimeResult::Ok);
 }
 
@@ -209,8 +208,6 @@ auto ULiberaSpawnableComponent::SetSeed(int64 NewSeed) -> ELiberaRuntimeResult
         const auto result = NativeHost()->setSeed(static_cast<uint32>(NewSeed));
         if (result != liberafx::Result::Ok) return Report(ToLiberaResult(result));
     }
-    Seed = NewSeed;
-    bOverrideSeed = true;
     if (bLoading)
     {
         PlaySeed = static_cast<uint32>(NewSeed);

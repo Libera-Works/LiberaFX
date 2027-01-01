@@ -1,38 +1,9 @@
 #include "LiberaEffectComponent.h"
-#include "LiberaSlotCopies.h"
 #include "Components/LiberaGameThread.h"
 
 #include "LiberaSpawnableAsset.h"
 #include "LiberaGpuEffectRuntime.h"
 #include "GameFramework/Actor.h"
-
-namespace LiberaSlotCopies
-{
-static uint64 GCopies = 0;
-
-// Names are compared with their case: the playback looks them up as they are written.
-static bool Same(const FLiberaPointSetSplineSlot& a, const FLiberaPointSetSplineSlot& b)
-{
-    return a.Slot.Equals(b.Slot) && a.Splines == b.Splines;
-}
-
-static bool Same(const FLiberaBoneSlot& a, const FLiberaBoneSlot& b)
-{
-    return a.Slot.Equals(b.Slot) && a.Bones.Equals(b.Bones) && a.Skeleton == b.Skeleton;
-}
-
-// Every frame comes here, and the slots almost never change.
-template <typename T> static void Copy(TArray<T>& to, const TArray<T>& from)
-{
-    auto same = to.Num() == from.Num();
-    for (auto index = 0; same && index < from.Num(); ++index) same = Same(to[index], from[index]);
-    if (same) return;
-    to = from;
-    ++GCopies;
-}
-
-uint64 Count() { return GCopies; }
-}
 
 auto ULiberaEffectComponent::SetPackage(ULiberaSpawnableAsset* newPackage) -> ELiberaRuntimeResult
 {
@@ -61,8 +32,7 @@ ULiberaSpawnableComponent* ULiberaEffectComponent::EnsurePackagePlayback()
 {
     if (PackagePlayback || !GetOwner()) return PackagePlayback;
     PackagePlayback = NewObject<ULiberaSpawnableComponent>(GetOwner(), NAME_None, RF_Transient);
-    PackagePlayback->bAutoPlay = false;
-    PackagePlayback->PlacementSource = this;
+    PackagePlayback->Component = this;
     GetOwner()->AddInstanceComponent(PackagePlayback);
     PackagePlayback->RegisterComponent();
     return PackagePlayback;
@@ -83,55 +53,14 @@ auto ULiberaEffectComponent::StartPackage() -> ELiberaRuntimeResult
         return LastResult = ELiberaRuntimeResult::NotReady;
     }
     playback->Package = Package;
-    playback->EffectAxes = EffectAxes;
-    playback->HostUnitsPerMetre = HostUnitsPerMetre;
     playback->AssetBindings = AssetBindings;
-    playback->MaxActivePerTemplate = MaxActivePerTemplate;
-    playback->MemoryBudgetBytesPerTemplate = MemoryBudgetBytesPerTemplate;
-    playback->EventCapacity = EventCapacity;
-    playback->InstructionBudget = PackageInstructionBudget;
-    playback->bOverrideSeed = bOverrideSeed;
-    playback->Seed = Seed;
-    playback->GameTags = GameTags;
-    playback->InitialProperties = InitialProperties;
-    playback->GameValues = GameValues;
     playback->bUseRealTime = bUseRealTime;
     if (bUseRealTime) SetTickableWhenPaused(true); // this component ticks the playback, also through the game's pause
-    playback->TopologyBackend = TopologyBackend;
-    playback->bUsePreparedHosts = bUsePreparedHosts;
-    playback->PreparedHostCapacity = PreparedHostCapacity;
-    playback->PreparationWorkers = PreparationWorkers;
-    if (playback->PointSetMeshBakes.IsEmpty()) playback->PointSetMeshBakes = PointSetMeshBakes;
-    if (playback->PointSetTextureBakes.IsEmpty()) playback->PointSetTextureBakes = PointSetTextureBakes;
-    SyncSettings();
     if (bSuppressPreviewDebugDraw) playback->ClearPreviewDebugDraw();
     const auto result = playback->Restart();
     if (PackagePlayback != playback) return LastResult;
-#if WITH_EDITOR
-    // Baked while it started; this component is the one that is saved.
-    PointSetMeshBakes = playback->PointSetMeshBakes;
-    PointSetTextureBakes = playback->PointSetTextureBakes;
-#endif
     SyncPackageState();
     return LastResult = result;
-}
-
-void ULiberaEffectComponent::SyncSettings()
-{
-    TRACE_CPUPROFILER_EVENT_SCOPE(Libera_Effect_SyncSettings);
-    if (!PackagePlayback) return;
-    PackagePlayback->TimeScale = TimeScale;
-    PackagePlayback->bKeepsPreviewReport = bKeepsPreviewReport;
-    PackagePlayback->DrawBoxes = DrawBoxes;
-    PackagePlayback->EffectCameraOverride = EffectCameraOverride;
-    PackagePlayback->FluidLight = FluidLight;
-    PackagePlayback->CameraCutDistance = CameraCutDistance;
-    PackagePlayback->bSkipUnseenDraws = bSkipUnseenDraws;
-    LiberaSlotCopies::Copy(PackagePlayback->SplineSlots, SplineSlots);
-    LiberaSlotCopies::Copy(PackagePlayback->BoneSlots, BoneSlots);
-    PackagePlayback->bDetectReattach = bDetectReattach;
-    PackagePlayback->TeleportDistance = TeleportDistance;
-    PackagePlayback->bDetectCameraCut = bDetectCameraCut;
 }
 
 void ULiberaEffectComponent::ReportOwnerDiscontinuity(const FTransform& Previous, const FTransform& New, int32 Kind)

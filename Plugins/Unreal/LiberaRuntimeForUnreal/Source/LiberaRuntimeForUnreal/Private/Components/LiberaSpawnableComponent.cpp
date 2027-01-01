@@ -103,16 +103,6 @@ auto ULiberaSpawnableComponent::AttachExecutionDebugger(int64 generation, FGuid 
     return ELiberaRuntimeResult::Ok;
 }
 
-void ULiberaSpawnableComponent::AttachLocalDebugger()
-{
-    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-#if WITH_EDITORONLY_DATA
-    auto invitation = MoveTemp(LocalDebuggerInvitation);
-    LocalDebuggerInvitation.Reset();
-    Report(AttachExecutionDebugger(GetDebuggerGeneration(), DebugContainerId, DebugInstanceId, invitation.TrimStartAndEnd()));
-#endif
-}
-
 bool ULiberaSpawnableComponent::DebugJobPending() const
 {
     return DebugState && DebugState->IsPending();
@@ -145,17 +135,6 @@ void ULiberaSpawnableComponent::DetachExecutionDebugger()
     if (!DebugState) return;
     ReleaseDebugger();
     Settle(static_cast<uint8>(liberafx::Result::Ok));
-}
-
-void ULiberaSpawnableComponent::BeginPlay()
-{
-    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    Super::BeginPlay();
-    if (bUsePreparedHosts && Package)
-    {
-        Prewarm();
-    }
-    if (bAutoPlay) Play();
 }
 
 void ULiberaSpawnableComponent::EndPlay(const EEndPlayReason::Type endPlayReason)
@@ -212,7 +191,7 @@ void ULiberaSpawnableComponent::OnComponentDestroyed(bool bDestroyingHierarchy)
 auto ULiberaSpawnableComponent::CreateHost() -> ELiberaRuntimeResult
 {
     KeptReport.Reset();
-    const auto coordinates = liberafx::CoordinateBasis{{EffectAxes.X, EffectAxes.Y, EffectAxes.Z}, HostUnitsPerMetre};
+    const auto coordinates = liberafx::CoordinateBasis{{Effect().EffectAxes.X, Effect().EffectAxes.Y, Effect().EffectAxes.Z}, Effect().HostUnitsPerMetre};
     if (!liberafx::validCoordinateBasis(coordinates)) return Refuse(ELiberaRuntimeResult::InvalidArgument);
     if (!Package) return Refuse(ELiberaRuntimeResult::InvalidArgument);
 
@@ -253,10 +232,10 @@ auto ULiberaSpawnableComponent::CreateHost() -> ELiberaRuntimeResult
     }
     auto options = liberafx::SpawnableHostOptions{};
     ApplyGroupLimits(options);
-    options.eventCapacity = static_cast<std::size_t>(FMath::Max(1, EventCapacity));
-    options.instructionBudget = static_cast<std::size_t>(FMath::Max(1, InstructionBudget));
+    options.eventCapacity = static_cast<std::size_t>(FMath::Max(1, Effect().EventCapacity));
+    options.instructionBudget = static_cast<std::size_t>(FMath::Max(1, Effect().PackageInstructionBudget));
     ApplyLiberaRuntimeProfile(options);
-    options.topologyBackend = HostTopologyBackend(TopologyBackend);
+    options.topologyBackend = HostTopologyBackend(Effect().TopologyBackend);
     options.threads = FLiberaTaskScheduler::GetGameThreads(); // #151 / #251: large systems' Update on the task graph
     auto host = liberafx::host::PlaybackHost{};
     const auto registry = LiberaNativeNodeSnapshot();
@@ -267,14 +246,14 @@ auto ULiberaSpawnableComponent::CreateHost() -> ELiberaRuntimeResult
                                           registry->policies.GetData() + registry->policies.Num());
     }
     auto preparedOptions = liberafx::SpawnableHostPoolOptions{};
-    preparedOptions.capacity=static_cast<std::size_t>(FMath::Clamp(PreparedHostCapacity,1,1024));
-    preparedOptions.preparationWorkers=static_cast<std::size_t>(FMath::Clamp(PreparationWorkers,1,16));
+    preparedOptions.capacity=static_cast<std::size_t>(FMath::Clamp(Effect().PreparedHostCapacity,1,1024));
+    preparedOptions.preparationWorkers=static_cast<std::size_t>(FMath::Clamp(Effect().PreparationWorkers,1,16));
     preparedOptions.host=options;
     preparedOptions.registry = projectNodes.GetData();
     preparedOptions.registryCount = projectNodes.Num();
     {
     TRACE_CPUPROFILER_EVENT_SCOPE(Libera_Start_Host);
-    result = bUsePreparedHosts ? LiberaSharedEffects::Acquire(GetWorld(), packageBytes.GetData(), packageBytes.Num(),
+    result = Effect().bUsePreparedHosts ? LiberaSharedEffects::Acquire(GetWorld(), packageBytes.GetData(), packageBytes.Num(),
                                                              preparedOptions, host)
                                : liberafx::Result::NotReady;
     if (result==liberafx::Result::NotReady) {
@@ -289,7 +268,7 @@ auto ULiberaSpawnableComponent::CreateHost() -> ELiberaRuntimeResult
         LastError = Package->GetName() + TEXT(": the effect cannot be made from its package (InvalidBinary). If another version of LIBERA FX exported it, export it again.");
     if (result == liberafx::Result::Ok) result = host->setCoordinateBasis(coordinates);
     if (result == liberafx::Result::Ok) result = LiberaReportRenderer(*host, GetWorld(), *Package); // #391
-    if (result == liberafx::Result::Ok) result = host->setTimeScale(TimeScale);
+    if (result == liberafx::Result::Ok) result = host->setTimeScale(Effect().TimeScale);
     if (result == liberafx::Result::Ok && PlaySeed) result = host->setSeed(*PlaySeed); // #213: before the first advance
     if (result == liberafx::Result::Ok && PlayTrulyRandom) result = host->setTrulyRandomSeed(*PlayTrulyRandom);
     if (result == liberafx::Result::Ok) result = ApplyInstanceOptions(*host); // #289
@@ -318,7 +297,7 @@ auto ULiberaSpawnableComponent::CreateHost() -> ELiberaRuntimeResult
     }
     RenderState->CountMissingRenderers(FGuid{}, *starting); // #302
     JoinGlobals(*starting);
-    if (const auto* effect = PublicEffect()) effect->CheckSignalBindings();
+    Effect().CheckSignalBindings();
 
     TRACE_CPUPROFILER_EVENT_SCOPE(Libera_Start_FirstStep);
     result = PublishLiberaFrameInputs(*starting, *this);
@@ -455,14 +434,14 @@ void ULiberaSpawnableComponent::TickDebugger(float deltaTime)
     auto request = ILiberaStepDebugger::FRequest{};
     request.time = RealTimeSeconds + static_cast<double>(deltaTime);
     request.frameDelta = deltaTime;
-    if (!FMath::IsFinite(request.time) || !FMath::IsFinite(TimeScale) || TimeScale < 0)
+    if (!FMath::IsFinite(request.time) || !FMath::IsFinite(Effect().TimeScale) || Effect().TimeScale < 0)
     {
         Fail(ELiberaRuntimeResult::InvalidArgument);
         return;
     }
     auto result = PublishLiberaFrameInputs(*NativeHost(), *this);
     state->Attempts = 0;
-    if (result == liberafx::Result::Ok) result = NativeHost()->setTimeScale(TimeScale);
+    if (result == liberafx::Result::Ok) result = NativeHost()->setTimeScale(Effect().TimeScale);
     if (result == liberafx::Result::Ok) result = state->Submit(request);
     if (result != liberafx::Result::Ok) Fail(ToLiberaResult(result));
 }
@@ -490,11 +469,10 @@ void ULiberaSpawnableComponent::TickComponent(float deltaTime, ELevelTick tickTy
     }
     if (!bIsPlaying && !WaitsForItsEnd()) return;
     TRACE_CPUPROFILER_EVENT_SCOPE(Libera_Advance_Queue);
-    const auto* effect = PublicEffect();
-    Player->setHeard(OnHostEvent.IsBound() || (effect && effect->OnHostEvent.IsBound()) ? ~0u : kLbHeardAlways);
+    Player->setHeard(Effect().OnHostEvent.IsBound() ? ~0u : kLbHeardAlways);
     const auto keep = Stage;
     const auto self = TWeakObjectPtr<ULiberaSpawnableComponent>(this);
-    const auto result = LiberaSharedEffects::Add(*this, *Player, *keep, deltaTime, TimeScale, AloneWorld);
+    const auto result = LiberaSharedEffects::Add(*this, *Player, *keep, deltaTime, Effect().TimeScale, AloneWorld);
     if (!self.IsValid() || result == liberafx::Result::Ok || result == liberafx::Result::NotReady) return;
     LastResult = ToLiberaResult(result);
     Follow();
@@ -599,10 +577,9 @@ void ULiberaSpawnableComponent::Follow()
     bPaused = Player->paused();
     bIsPlaying = Player->host() && !bRootFinished && !bPaused;
     if (!host && RenderState) DropPicture();
-    auto* effect = PublicEffect();
-    if (effect && effect->PackagePlayback == this)
+    if (Effect().PackagePlayback == this)
     {
-        if (!effect->Mirrors(*this)) effect->SyncPackageState();
+        if (!Effect().Mirrors(*this)) Effect().SyncPackageState();
     }
     else SetComponentTickEnabled(bIsPlaying || WaitsForItsEnd() || NeedsIdleTick() || DebugState != nullptr);
 }
@@ -623,7 +600,7 @@ void ULiberaSpawnableComponent::Hear(const liberafx::StageEvent& event, int64 de
 {
     const auto self = TWeakObjectPtr<ULiberaSpawnableComponent>(this);
     Follow();
-    const auto effect = TWeakObjectPtr<ULiberaEffectComponent>(PublicEffect());
+    const auto effect = TWeakObjectPtr<ULiberaEffectComponent>(&Effect());
     if (event.kind == liberafx::StageEventKind::Instance)
     {
         const auto& native = *event.lifecycle;
@@ -635,8 +612,7 @@ void ULiberaSpawnableComponent::Hear(const liberafx::StageEvent& event, int64 de
         told.Seed = static_cast<int64>(native.seed);
         told.SignalNodeId = LiberaGuid(native.signalNodeId);
         told.ParentInstanceId = static_cast<int64>(native.parentInstanceId);
-        OnHostEvent.Broadcast(told);
-        if (effect.IsValid()) effect->OnHostEvent.Broadcast(told);
+        effect->OnHostEvent.Broadcast(told);
     }
     else if (event.kind == liberafx::StageEventKind::Error)
     {
@@ -649,18 +625,16 @@ void ULiberaSpawnableComponent::Hear(const liberafx::StageEvent& event, int64 de
             LastError = ReportedError = message;
             Follow();
         }
-        OnError.Broadcast(result, message);
-        if (effect.IsValid()) effect->OnError.Broadcast(result, message);
+        effect->OnError.Broadcast(result, message);
     }
     else if (event.kind == liberafx::StageEventKind::Finished)
     {
-        if (effect.IsValid()) effect->HearFinished(static_cast<ELiberaFinishReason>(event.finish), event.play, event.playsAgain);
+        effect->HearFinished(static_cast<ELiberaFinishReason>(event.finish), event.play, event.playsAgain);
     }
     else if (event.signal && event.host)
     {
         const auto signal = event.kind == liberafx::StageEventKind::Signal;
-        const auto heard = signal ? OnSignal.IsBound() || (effect.IsValid() && effect->HearsSignals())
-                                  : OnPropertyChanged.IsBound() || (effect.IsValid() && effect->OnPropertyChanged.IsBound());
+        const auto heard = signal ? effect->HearsSignals() : effect->OnPropertyChanged.IsBound();
         if (!heard) return;
         const auto& native = *event.signal;
         auto told = FLiberaGameIoEvent{};
@@ -694,8 +668,6 @@ void ULiberaSpawnableComponent::Hear(const liberafx::StageEvent& event, int64 de
         }
         told.Name = UTF8_TO_TCHAR(name);
         told.NameId = FLiberaName::IdOf(*told.Name);
-        (signal ? OnSignal : OnPropertyChanged).Broadcast(told);
-        if (!effect.IsValid()) return;
         if (signal) effect->HearSignal(told);
         else effect->OnPropertyChanged.Broadcast(told);
     }
@@ -717,21 +689,21 @@ bool ULiberaSpawnableComponent::UsesPreparedStorage() const
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     return NativeHost() && bPreparedStorage;
 }
-ELiberaRuntimeResult ULiberaSpawnableComponent::Prewarm()
+ELiberaRuntimeResult ULiberaSpawnableComponent::Prewarm(ULiberaSpawnableAsset& package)
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    if (!IsInGameThread() || !Package) { return ELiberaRuntimeResult::NotReady; }
+    if (!IsInGameThread()) { return ELiberaRuntimeResult::NotReady; }
     const auto registry=LiberaNativeNodeSnapshot();
     const auto projectNodes = registry->ProjectDescriptors();
     auto options=liberafx::SpawnableHostPoolOptions{};
     // #153: the profile's preparedHostPool caps how far the world's pools grow (LiberaSharedEffects::Prepare).
-    options.capacity=static_cast<std::size_t>(FMath::Clamp(PreparedHostCapacity,1,1024));
-    options.preparationWorkers=static_cast<std::size_t>(FMath::Clamp(PreparationWorkers,1,16));
-    options.host.eventCapacity=static_cast<std::size_t>(FMath::Max(1,EventCapacity));
-    options.host.instructionBudget=static_cast<std::size_t>(FMath::Max(1,InstructionBudget));
+    options.capacity=static_cast<std::size_t>(FMath::Clamp(Effect().PreparedHostCapacity,1,1024));
+    options.preparationWorkers=static_cast<std::size_t>(FMath::Clamp(Effect().PreparationWorkers,1,16));
+    options.host.eventCapacity=static_cast<std::size_t>(FMath::Max(1,Effect().EventCapacity));
+    options.host.instructionBudget=static_cast<std::size_t>(FMath::Max(1,Effect().PackageInstructionBudget));
     ApplyGroupLimits(options.host);
     ApplyLiberaRuntimeProfile(options.host);
-    options.host.topologyBackend = HostTopologyBackend(TopologyBackend);
+    options.host.topologyBackend = HostTopologyBackend(Effect().TopologyBackend);
     if (!registry->policies.IsEmpty())
     {
         options.host.customNodePolicies.assign(registry->policies.GetData(),
@@ -739,7 +711,7 @@ ELiberaRuntimeResult ULiberaSpawnableComponent::Prewarm()
     }
     options.registry = projectNodes.GetData();
     options.registryCount = projectNodes.Num();
-    const auto played=LiberaPlayedPackage(*Package); // #141: warm what the next Play will create
+    const auto played=LiberaPlayedPackage(package); // #141: warm what the next Play will create
     auto bytes = played.Bytes;
     auto plan = std::shared_ptr<const liberafx::host::EffectPlan>{}; // #394: Play finds it
     if (const auto read = liberafx::host::processEffectPlans().get(bytes.GetData(), bytes.Num(), plan); read != liberafx::Result::Ok)
@@ -751,12 +723,12 @@ ELiberaRuntimeResult ULiberaSpawnableComponent::Prewarm()
     {
         auto load = TArray<FSoftObjectPath>{};
         auto error = FString{};
-        if (LiberaBindSoftLibraries(*Package, bytes, plan->package(), bound, load, error) != ELiberaRuntimeResult::Ok) return ELiberaRuntimeResult::NotReady;
+        if (LiberaBindSoftLibraries(package, bytes, plan->package(), bound, load, error) != ELiberaRuntimeResult::Ok) return ELiberaRuntimeResult::NotReady;
         bytes = bound;
         if (const auto read = liberafx::host::processEffectPlans().get(bytes.GetData(), bytes.Num(), plan); read != liberafx::Result::Ok)
             return ToLiberaResult(read);
     }
-    Package->HoldPlans(ownPlan, plan == ownPlan ? nullptr : plan);
+    package.HoldPlans(ownPlan, plan == ownPlan ? nullptr : plan);
     if (!LiberaWithoutGraphics()) plan->readAhead(plan->featureLevel(LiberaRendererId(GetWorld())), true);
     return ToLiberaResult(LiberaSharedEffects::Prepare(GetWorld(),bytes.GetData(),bytes.Num(),options));
 }
@@ -775,7 +747,7 @@ auto ULiberaSpawnableComponent::Report(ELiberaRuntimeResult result) -> ELiberaRu
     // The message of an earlier error does not explain this one.
     if (LastError.IsEmpty() || LastError == ReportedError) LastError = ErrorText(result);
     ReportedError = LastError;
-    if (auto* effect = PublicEffect(); effect && effect->PackagePlayback == this) effect->SyncPackageState();
+    if (Effect().PackagePlayback == this) Effect().SyncPackageState();
     return result;
 }
 
@@ -804,7 +776,7 @@ auto ULiberaSpawnableComponent::Fail(ELiberaRuntimeResult result) -> ELiberaRunt
 
 void ULiberaSpawnableComponent::KeepReport(const liberafx::SpawnableHost* host, ELiberaRuntimeResult error)
 {
-    if (!bKeepsPreviewReport || !host) return; // #445
+    if (!host || !Effect().bKeepsPreviewReport) return; // #445
     auto text = std::string{};
     if (host->previewReport(ToCoreResult(error), text) == liberafx::Result::Ok) KeptReport = UTF8_TO_TCHAR(text.c_str());
 }

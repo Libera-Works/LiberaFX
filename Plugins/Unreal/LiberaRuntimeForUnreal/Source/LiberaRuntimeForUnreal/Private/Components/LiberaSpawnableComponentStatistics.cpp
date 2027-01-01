@@ -49,9 +49,9 @@ static FString LiberaGroupName(const liberafx::SpawnableHost& host, const libera
 
 void ULiberaSpawnableComponent::ApplyGroupLimits(liberafx::SpawnableHostOptions& options) const
 {
-    if (MaxActivePerTemplate > 0) options.maxActivePerTemplate = FMath::Min(static_cast<std::size_t>(MaxActivePerTemplate), liberafx::kLbMaxInstancesPerGroup);
-    if (MemoryBudgetBytesPerTemplate > 0)
-        options.memoryBudgetBytesPerTemplate = static_cast<std::size_t>(FMath::Max<int64>(1024, MemoryBudgetBytesPerTemplate));
+    if (Effect().MaxActivePerTemplate > 0) options.maxActivePerTemplate = FMath::Min(static_cast<std::size_t>(Effect().MaxActivePerTemplate), liberafx::kLbMaxInstancesPerGroup);
+    if (Effect().MemoryBudgetBytesPerTemplate > 0)
+        options.memoryBudgetBytesPerTemplate = static_cast<std::size_t>(FMath::Max<int64>(1024, Effect().MemoryBudgetBytesPerTemplate));
 }
 
 // #376: names the Spawnable Group that left instances out, its limit and the setting; false for another counter.

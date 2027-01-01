@@ -1,7 +1,7 @@
 #include "LiberaPointSetSources.h"
 
 #include "Animation/MorphTarget.h"
-#include "Components/LiberaSpawnableComponent.h"
+#include "Components/LiberaEffectComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture.h"
@@ -133,7 +133,7 @@ bool ReadTexture(UTexture& texture, FLiberaPointSetTextureBake& out)
     return true;
 }
 
-template<class T> static void keep(ULiberaSpawnableComponent& owner, TArray<T>& bakes, const T& fresh, TFunctionRef<bool(const T&)> isSame)
+template<class T> static void keep(ULiberaEffectComponent& owner, TArray<T>& bakes, const T& fresh, TFunctionRef<bool(const T&)> isSame)
 {
     auto* baked = bakes.FindByPredicate([&](const T& entry) { return entry.Identity == fresh.Identity; });
     if (baked && isSame(*baked)) return;
@@ -142,7 +142,7 @@ template<class T> static void keep(ULiberaSpawnableComponent& owner, TArray<T>& 
     else bakes.Add(fresh);
 }
 
-void Keep(ULiberaSpawnableComponent& owner, const FLiberaPointSetMeshBake& fresh)
+void Keep(ULiberaEffectComponent& owner, const FLiberaPointSetMeshBake& fresh)
 {
     keep<FLiberaPointSetMeshBake>(owner, owner.PointSetMeshBakes, fresh, [&](const FLiberaPointSetMeshBake& baked)
     {
@@ -152,7 +152,7 @@ void Keep(ULiberaSpawnableComponent& owner, const FLiberaPointSetMeshBake& fresh
     });
 }
 
-void Keep(ULiberaSpawnableComponent& owner, const FLiberaPointSetTextureBake& fresh)
+void Keep(ULiberaEffectComponent& owner, const FLiberaPointSetTextureBake& fresh)
 {
     keep<FLiberaPointSetTextureBake>(owner, owner.PointSetTextureBakes, fresh, [&](const FLiberaPointSetTextureBake& baked)
     {

@@ -67,26 +67,30 @@ liberafx::SpawnableHost* ULiberaSpawnableComponent::GetGameTagHost() const
 
 liberafx::Result ULiberaSpawnableComponent::ApplyInstanceOptions(liberafx::SpawnableHost& host)
 {
-    if (bUseRealTime) SetTickableWhenPaused(true); // a real-time effect runs through the game's pause
-    // #424. A value for a property that this package does not have, or has with another type, waits for a package that does.
-    for (const auto& item : InitialProperties)
-        static_cast<void>(host.setStartGameProperty(FTCHARToUTF8(*item.Name).Get(), item.Values.GetData(), static_cast<std::size_t>(item.Values.Num())));
+    GivenProperties.Reset();
+    GiveInitialProperties(host);
     ApplyGameValues(host);
-    const auto tags = LiberaGameTagsDetail::FUtf8Strings(GameTags);
+    const auto tags = LiberaGameTagsDetail::FUtf8Strings(Effect().GameTags);
     return host.setGameTags(tags.Pointers.data(), tags.Pointers.size());
 }
 
-void ULiberaSpawnableComponent::SetInitialProperties(const TArray<FLiberaInitialProperty>& Values)
+// #424. A value for a property that this package does not have, or has with another type, waits for a package that does.
+void ULiberaSpawnableComponent::GiveInitialProperties(liberafx::SpawnableHost& host)
+{
+    for (const auto& name : GivenProperties) static_cast<void>(host.setStartGameProperty(FTCHARToUTF8(*name).Get(), nullptr, 0));
+    GivenProperties.Reset();
+    for (const auto& item : Effect().InitialProperties)
+    {
+        static_cast<void>(host.setStartGameProperty(FTCHARToUTF8(*item.Name).Get(), item.Values.GetData(), static_cast<std::size_t>(item.Values.Num())));
+        GivenProperties.Add(item.Name);
+    }
+}
+
+void ULiberaSpawnableComponent::FollowInitialProperties()
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
-    const auto previous = MoveTemp(InitialProperties);
-    InitialProperties = Values;
-    if (!NativeHost()) return;
-    for (const auto& item : previous)
-        static_cast<void>(NativeHost()->setStartGameProperty(FTCHARToUTF8(*item.Name).Get(), nullptr, 0));
-    for (const auto& item : InitialProperties)
-        static_cast<void>(NativeHost()->setStartGameProperty(FTCHARToUTF8(*item.Name).Get(), item.Values.GetData(), static_cast<std::size_t>(item.Values.Num())));
+    if (NativeHost()) GiveInitialProperties(*NativeHost());
 }
 
 float ULiberaSpawnableComponent::TimeSourceDelta(float deltaTime) const
@@ -172,9 +176,7 @@ TArray<ULiberaEffectComponent*> ULiberaGameTagsLibrary::FindEffectsByGameTags(co
     auto effects = TArray<ULiberaEffectComponent*>{};
     for (auto* component : LiberaGameTagsDetail::Matching(world, query.Native))
     {
-        // #290: the game gets the component it placed, never the package playback inside.
-        auto* placed = const_cast<USceneComponent*>(component->PlacementSource.Get());
-        if (auto* effect = Cast<ULiberaEffectComponent>(placed)) effects.Add(effect);
+        effects.Add(&component->Effect()); // #290: the component that the game placed
     }
     return effects;
 }

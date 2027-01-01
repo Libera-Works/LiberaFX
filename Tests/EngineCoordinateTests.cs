@@ -94,7 +94,7 @@ internal static class EngineCoordinateTests
             "Unity's spawnable component does not default to CoordinateBasis.Unity.");
 
         // Unreal's component properties.
-        foreach (var header in new[] { "LiberaEffectComponent.h", "LiberaSpawnableComponent.h" })
+        foreach (var header in new[] { "LiberaEffectComponent.h" })
         {
             var text = Read("Plugins", "Unreal", "LiberaRuntimeForUnreal", "Source", "LiberaRuntimeForUnreal",
                 "Public", "Components", header);

@@ -9,7 +9,7 @@ class FRDGBuilder;
 
 /// What an editor's preview measures of GPU draws (#413, docs/design/bounds.md, "What the preview measures"): the box of the
 /// sprites, models and strips that were drawn, in the space of their Bounds. Only an effect whose preview gave it a log
-/// (ULiberaSpawnableComponent::DrawBoxes) has one: in a game nothing is dispatched or read back.
+/// (ULiberaEffectComponent::DrawBoxes) has one: in a game nothing is dispatched or read back.
 struct FLiberaGpuDrawBoxKey
 {
     /// The GPU Particle's node id, and in it the flow id of a sprite or model, or the node id of a Ribbon Renderer.

@@ -1,6 +1,6 @@
 #include "LiberaSceneLight.h"
 #include "LiberaGpuEffectRuntime.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/World.h"
@@ -57,7 +57,7 @@ TOptional<Fluid3DSceneLight> LiberaFluidSceneLight(const ULiberaSpawnableCompone
     static auto told = false;
     if (!std::exchange(told, true))
         UE_LOG(LogTemp, Display, TEXT("LIBERA FX: the colour of a sky light cannot be read; a lit Fluid 3D uses its own \"light from all around\"."));
-    if (const auto* chosen = owner.FluidLight.Get())
+    if (const auto* chosen = owner.Effect().FluidLight.Get())
     {
         // The author chose this light: switched off it gives none.
         auto result = Fluid3DSceneLight{};

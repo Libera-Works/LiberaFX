@@ -1,4 +1,4 @@
-#include "Components/LiberaSpawnableComponent.h"
+#include "Components/LiberaEffectComponent.h"
 #include "Transport/LiberaSharedEffectWorld.h"
 #include "Components/SplineComponent.h"
 #include "GameFramework/Actor.h"
@@ -92,7 +92,7 @@ liberafx::Result ULiberaSpawnableComponent::PublishPointSetCurves(liberafx::Spaw
             }
             if (sent->Knots.Num() < static_cast<int32>(slot.count)) sent->Knots.SetNum(slot.count);
             auto splines = TArray<const USplineComponent*>{};
-            if (const auto* bound = SplineSlots.FindByPredicate([&](const FLiberaPointSetSplineSlot& item) { return item.Slot == sent->Slot; }))
+            if (const auto* bound = Effect().SplineSlots.FindByPredicate([&](const FLiberaPointSetSplineSlot& item) { return item.Slot == sent->Slot; }))
                 for (const auto& spline : bound->Splines) splines.Add(spline.Get());
             else
                 for (const auto* spline : ownSplines) splines.Add(spline);

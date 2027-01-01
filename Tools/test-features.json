@@ -2802,6 +2802,7 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaEffectFinished.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaFinishedEventTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaCollectedEffectTests.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaPlaySettingsTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Assets/LiberaEffectComponentDetails.*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaInitialValueTests.cpp"
       ],
@@ -2850,6 +2851,11 @@
           "unreal": ["Libera.Runtime.EffectIsCollected"],
           "byHand": "it looks at the objects of the engine after a garbage collection",
           "without": {"unity": "a destroyed object goes at once", "godot": "a freed node goes at once"}
+        },
+        "settings_while_playing": {
+          "unreal": ["Libera.Runtime.SettingsWhilePlaying"],
+          "byHand": "it writes the properties of the engine's own component",
+          "open": {"unity": "the settings of the component, written while it plays", "godot": "the settings of the node, written while it plays"}
         },
         "playback_table": {
           "godot": ["playback_table_smoke"],

@@ -80,9 +80,9 @@ void ULiberaSpawnableComponent::ChooseSeed()
 {
     PlaySeed.Reset();
     PlayTrulyRandom.Reset();
-    if (bOverrideSeed)
+    if (Effect().bOverrideSeed)
     {
-        PlaySeed = static_cast<uint32>(FMath::Clamp<int64>(Seed, 0, 0xffffffffll));
+        PlaySeed = static_cast<uint32>(FMath::Clamp<int64>(Effect().Seed, 0, 0xffffffffll));
         return;
     }
     if (!Package) return;

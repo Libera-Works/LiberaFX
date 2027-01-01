@@ -103,10 +103,10 @@ auto ULiberaEffectComponent::KeepGameValue(FLiberaNameRef Name, TConstArrayView<
         if (const auto result = CheckGameValue(Name, Values, Kind, problem); result != ELiberaRuntimeResult::Ok)
             return RefuseProperty(result, problem);
     }
-    auto* item = GameValues->FindByPredicate([&](const auto& entry) { return entry.Name.GetId() == Name.Id; });
+    auto* item = GameValues.FindByPredicate([&](const auto& entry) { return entry.Name.GetId() == Name.Id; });
     if (!item)
     {
-        item = &GameValues->AddDefaulted_GetRef();
+        item = &GameValues.AddDefaulted_GetRef();
         item->Name = FLiberaName(Name.Text);
     }
     item->Values.Reset();
@@ -144,7 +144,7 @@ auto ULiberaEffectComponent::SetPropertyTransform(FLiberaNameRef name, const FTr
 auto ULiberaEffectComponent::ClearProperty(FLiberaNameRef name) -> ELiberaRuntimeResult
 {
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
-    const auto removed = GameValues->RemoveAll([&](const auto& entry) { return entry.Name.GetId() == name.Id; });
+    const auto removed = GameValues.RemoveAll([&](const auto& entry) { return entry.Name.GetId() == name.Id; });
     if (TakesProperties()) return LastResult = PackagePlayback->ClearProperty(name);
     if (removed != 0) return LastResult = ELiberaRuntimeResult::Ok;
     auto problem = FString{};
@@ -157,17 +157,17 @@ auto ULiberaEffectComponent::ClearProperties() -> ELiberaRuntimeResult
 {
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     if (TakesProperties())
-        for (const auto& item : *GameValues) PackagePlayback->ClearProperty(item.Name);
-    GameValues->Reset();
+        for (const auto& item : GameValues) PackagePlayback->ClearProperty(item.Name);
+    GameValues.Reset();
     return LastResult = ELiberaRuntimeResult::Ok;
 }
 
 // Before the first step, so what is born at time 0 has them.
 void ULiberaSpawnableComponent::ApplyGameValues(liberafx::SpawnableHost& host)
 {
-    if (!GameValues || GameValues->IsEmpty()) return;
+    if (Effect().GameValues.IsEmpty()) return;
     const auto ports = LiberaGameValuesDetail::Ports(Package);
-    for (auto& item : *GameValues)
+    for (auto& item : Effect().GameValues)
     {
         auto problem = FString{};
         if (LiberaGameValuesDetail::Fits(ports, item.Name, item.Values.Num(), problem) == ELiberaRuntimeResult::Ok)

@@ -33,7 +33,7 @@
 #include "liberafx/engine/Renderer/LbDecalBox.h"
 #include "Materials/Material.h"
 
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "Components/LiberaHostAccess.h"
 #include "LiberaSpawnableAsset.h"
 #include "Gpu/LiberaGpuEffect.h"

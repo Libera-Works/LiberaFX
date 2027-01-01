@@ -68,8 +68,8 @@ public:
     virtual bool ReadPointSetMesh(UStaticMesh& mesh, FLiberaPointSetMeshBake& out) override { return LiberaPointSetSources::ReadMesh(mesh, out); }
     virtual bool ReadPointSetMesh(USkeletalMesh& mesh, FLiberaPointSetMeshBake& out) override { return LiberaPointSetSources::ReadMesh(mesh, out); }
     virtual bool ReadPointSetTexture(UTexture& texture, FLiberaPointSetTextureBake& out) override { return LiberaPointSetSources::ReadTexture(texture, out); }
-    virtual void KeepBake(ULiberaSpawnableComponent& owner, const FLiberaPointSetMeshBake& fresh) override { LiberaPointSetSources::Keep(owner, fresh); }
-    virtual void KeepBake(ULiberaSpawnableComponent& owner, const FLiberaPointSetTextureBake& fresh) override { LiberaPointSetSources::Keep(owner, fresh); }
+    virtual void KeepBake(ULiberaEffectComponent& owner, const FLiberaPointSetMeshBake& fresh) override { LiberaPointSetSources::Keep(owner, fresh); }
+    virtual void KeepBake(ULiberaEffectComponent& owner, const FLiberaPointSetTextureBake& fresh) override { LiberaPointSetSources::Keep(owner, fresh); }
 
     virtual bool GetPackageResourceKeys(const ULiberaSpawnableAsset& asset, TArray<FLiberaPackageResourceOverride>& keys, FString& error) override
     {

@@ -5,9 +5,8 @@
 
 class FPrimitiveSceneProxy;
 class ULiberaClipSubsystem;
-class ULiberaEffectComponent;
 class ULiberaSpawnableAsset;
-class ULiberaSpawnableComponent;
+class ULiberaEffectComponent;
 class ULiberaTimedEffectNotifyState;
 class UMaterial;
 class UMaterialInterface;
@@ -91,8 +90,8 @@ public:
     virtual bool ReadPointSetMesh(USkeletalMesh& mesh, FLiberaPointSetMeshBake& out) = 0;
     virtual bool ReadPointSetTexture(UTexture& texture, FLiberaPointSetTextureBake& out) = 0;
     /** The component is saved with it, so that a cooked build reads the same. */
-    virtual void KeepBake(ULiberaSpawnableComponent& owner, const FLiberaPointSetMeshBake& fresh) = 0;
-    virtual void KeepBake(ULiberaSpawnableComponent& owner, const FLiberaPointSetTextureBake& fresh) = 0;
+    virtual void KeepBake(ULiberaEffectComponent& owner, const FLiberaPointSetMeshBake& fresh) = 0;
+    virtual void KeepBake(ULiberaEffectComponent& owner, const FLiberaPointSetTextureBake& fresh) = 0;
 
     // Effect assets (LiberaPackageResources.h).
     virtual bool GetPackageResourceKeys(const ULiberaSpawnableAsset& asset, TArray<FLiberaPackageResourceOverride>& keys, FString& error) = 0;

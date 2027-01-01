@@ -14,7 +14,6 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Transport/LiberaSharedEffectWorld.h"
-#include "Transport/LiberaSlotCopies.h"
 
 // #370: what an effect on an animation costs in each frame while it lives. The game thread does not wait for the frame that
 // another thread calculates, and the effect's slots are copied only when they have changed.
@@ -64,18 +63,6 @@ bool FLiberaClipFrameTest::RunTest(const FString&)
         TestTrue(TEXT("The effect is calculated on another thread"), after.Started - before.Started >= 20);
         TestEqual(TEXT("The game thread does not wait for it"), after.Joined, before.Joined);
         TestTrue(TEXT("The effect still lives"), clips->NumSpawned() == 1 && !effect->IsOver());
-
-        effect->SplineSlots.AddDefaulted();
-        effect->BoneSlots.AddDefaulted();
-        const auto start = LiberaSlotCopies::Count();
-        step(20);
-        TestEqual(TEXT("New slots are copied once each, not in every frame"), LiberaSlotCopies::Count() - start, uint64(2));
-        effect->BoneSlots[0].Slot = effect->BoneSlots[0].Slot.ToLower();
-        step(3);
-        TestEqual(TEXT("A name that changes only its case is copied"), LiberaSlotCopies::Count() - start, uint64(3));
-        effect->SplineSlots.Reset();
-        step(3);
-        TestEqual(TEXT("A list that becomes empty is copied"), LiberaSlotCopies::Count() - start, uint64(4));
 
         effect->Stop();
         TestTrue(TEXT("A stopped effect is over"), effect->IsOver());

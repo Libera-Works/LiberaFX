@@ -165,7 +165,7 @@ auto ULiberaEffectComponent::SetInitialPropertyValues(const FString& Name, const
         item->Name = Name;
     }
     item->Values = Values;
-    if (PackagePlayback) PackagePlayback->SetInitialProperties(InitialProperties);
+    if (PackagePlayback) PackagePlayback->FollowInitialProperties();
     return LastResult = ELiberaRuntimeResult::Ok;
 }
 
@@ -188,7 +188,7 @@ auto ULiberaEffectComponent::ClearInitialProperty(const FString& Name) -> ELiber
 {
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     InitialProperties.RemoveAll([&](const auto& entry) { return entry.Name.Equals(Name, ESearchCase::CaseSensitive); });
-    if (PackagePlayback) PackagePlayback->SetInitialProperties(InitialProperties);
+    if (PackagePlayback) PackagePlayback->FollowInitialProperties();
     return LastResult = ELiberaRuntimeResult::Ok;
 }
 
@@ -253,19 +253,7 @@ auto ULiberaEffectComponent::Prewarm() -> ELiberaRuntimeResult
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     auto* playback = Package ? EnsurePackagePlayback() : nullptr;
     if (!playback) return LastResult = ELiberaRuntimeResult::NotReady;
-    // The package playback may play another package now; the pool is made from the settings of the next Play.
-    const auto playing = playback->Package;
-    playback->Package = Package;
-    playback->EventCapacity = EventCapacity;
-    playback->InstructionBudget = PackageInstructionBudget;
-    playback->MaxActivePerTemplate = MaxActivePerTemplate;
-    playback->MemoryBudgetBytesPerTemplate = MemoryBudgetBytesPerTemplate;
-    playback->TopologyBackend = TopologyBackend;
-    playback->PreparedHostCapacity = PreparedHostCapacity;
-    playback->PreparationWorkers = PreparationWorkers;
-    const auto result = playback->Prewarm();
-    playback->Package = playing;
-    return LastResult = result;
+    return LastResult = playback->Prewarm(*Package);
 }
 
 #if WITH_EDITOR
@@ -290,7 +278,6 @@ void ULiberaEffectComponent::SetBoneSlot(const FString& Slot, const FString& Bon
     entry->Slot = Slot;
     entry->Bones = Bones;
     entry->Skeleton = Skeleton;
-    // The playback takes the list with its next step (SyncSettings).
 }
 
 void ULiberaEffectComponent::SetEffectOrigin(FVector WorldPosition)
