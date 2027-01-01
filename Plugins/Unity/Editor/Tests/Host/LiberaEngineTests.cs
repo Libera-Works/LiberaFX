@@ -577,7 +577,7 @@ namespace LiberaFx.Unity.Editor
                 {
                     topologies.Add(Quoted(system.role) + ":[" + string.Join(",", Enumerable.Range(0, gpu.TopologyCount).Select(index =>
                     {
-                        if (!gpu.ReadTopologyForTest(index, 256, out var counters, out var points)) throw new InvalidOperationException("Read the joined line of " + system.role);
+                        if (!gpu.ReadTopologyForTest(index, int.MaxValue, out var counters, out var points)) throw new InvalidOperationException("Read the joined line of " + system.role);
                         var numbers = "[" + string.Join(",", counters.Take(6)) + "]";
                         return $"{{\"counters\":{numbers},\"drawn\":{numbers},\"points\":{Quoted(Convert.ToBase64String(MemoryMarshal.AsBytes(points.AsSpan()).ToArray()))}}}";
                     })) + "]");

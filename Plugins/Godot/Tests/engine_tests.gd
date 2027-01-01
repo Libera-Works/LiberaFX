@@ -437,7 +437,7 @@ func read(player: Variant, effect: Dictionary, only_ids: bool, found: Dictionary
 					if line.get("result", -1) != 0:
 						return "Read the joined line: " + str(line.get("error", ""))
 					lines.append({"topologies": line["topologies"], "counters": Array(line["counters"]).slice(0, 6), "drawn": Array(line["published"]).slice(0, 6),
-						"points": Marshalls.raw_to_base64((line["points"] as PackedFloat32Array).slice(0, 256 * 12).to_byte_array())})
+						"points": Marshalls.raw_to_base64((line["points"] as PackedFloat32Array).to_byte_array())})
 				found["topologies"][wanted["role"]] = lines
 				var drawn: PackedByteArray = gpu.get("drawn", PackedByteArray())
 				if drawn:

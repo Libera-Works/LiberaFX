@@ -953,7 +953,8 @@ struct FPlayer
                     {
                         TArray<uint32> counters;
                         TArray<FVector4f> points;
-                        if (!FLiberaGpuVerification::ReadTopology(*runtime, topology, 256, counters, points, report)) return TEXT("Read the joined line: ") + report;
+                        if (!FLiberaGpuVerification::ReadTopology(*runtime, topology, MAX_int32, counters, points, report)) return TEXT("Read the joined line: ") + report;
+                        points.SetNum(FMath::Min(points.Num(), static_cast<int32>(counters[0]) * 3));   // room for more points than there are
                         TArray<TSharedPtr<FJsonValue>> numbers;
                         for (auto index = 0; index < 6; ++index) numbers.Add(MakeShared<FJsonValueNumber>(counters[index]));
                         auto line = MakeShared<FJsonObject>();

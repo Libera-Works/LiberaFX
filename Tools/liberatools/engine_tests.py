@@ -423,7 +423,7 @@ class Topology:
     def __init__(self, raw: dict):
         self.points, self.segments, self.vertices, self.instances = (raw['counters'][index] for index in (0, 1, 4, 5))
         self.drawn: bool = raw['drawn'] == raw['counters']   # the drawing gets the same numbers
-        rows = list(struct.iter_unpack('<4f4f2f2I', base64.b64decode(raw['points'])))[:self.points]   # at most 256
+        rows = list(struct.iter_unpack('<4f4f2f2I', base64.b64decode(raw['points'])))
         self.places = [row[:3] for row in rows]   # in the world of the effect
         self.widths = [row[3] for row in rows]
         self.along = [row[8] for row in rows]
