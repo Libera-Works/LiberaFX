@@ -19,6 +19,7 @@ public class LiberaGpuRuntime : ModuleRules
         var pluginRoot = Path.GetFullPath(Path.Combine(ModuleDirectory, "..", ".."));
         var coreInclude = Path.Combine(pluginRoot, "Source", "ThirdParty", "LiberaRuntimeCore", "include");
         var marker = Path.Combine(pluginRoot, ".libera-core-source-path");
+        if (File.Exists(marker)) ExternalDependencies.Add(marker); // as in LiberaRuntimeCore.Build.cs
         if (!File.Exists(Path.Combine(coreInclude, "liberafx", "engine", "Fields", "LbFluid2D.h")) && File.Exists(marker))
         {
             var linkedRuntime = File.ReadAllText(marker).Trim();

@@ -31,6 +31,10 @@ public class LiberaRuntimeCore : ModuleRules
             throw new BuildException("LiberaRuntimeCore sources are missing. Use Install-LiberaRuntimeForUnreal.py (copy or --link).");
         }
 
+        // The build tool keeps what these rules said until a file they name changes: without the mark it would go on with the Core of before.
+        var marker = Path.GetFullPath(Path.Combine(ModuleDirectory, "..", "..", ".libera-core-source-path"));
+        if (File.Exists(marker)) ExternalDependencies.Add(marker);
+
         PublicIncludePaths.Add(Path.Combine(coreRoot, "include"));
         PrivateIncludePaths.Add(coreRoot);
         PrivateIncludePaths.Add(Path.Combine(coreRoot, "Source"));
