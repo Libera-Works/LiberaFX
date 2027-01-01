@@ -410,11 +410,11 @@ auto SpawnableHost::setTimeScale(double ratio) -> Result {
 auto SpawnableHost::setValuedSignalFiringsPerFrame(std::uint32_t limit) noexcept -> Result {
   if (impl_->operationActive) return Result::Busy;
   if (!limit || limit > kLbMaxValuedSignalFiringsPerFrame) return Result::InvalidArgument;
-  impl_->options.valuedSignalFiringsPerFrame = limit;
+  impl_->signalValueLimit = limit;
   return Result::Ok;
 }
 auto SpawnableHost::valuedSignalFiringsPerFrame() const noexcept -> std::uint32_t {
-  return impl_->options.valuedSignalFiringsPerFrame;
+  return impl_->signalValueLimit;
 }
 auto SpawnableHost::setSeed(std::uint32_t seed) -> Result {
   if (impl_->operationActive) return Result::Busy;
@@ -543,7 +543,7 @@ auto SpawnableHost::fireGameSignalImpl(NameId name, const double *values,
   }
   // The last Signal waits for room in the event queue: this one would take its value away.
   if (host.pendingPump && host.gameIo->signalsPending()) return Result::QueueRejected;
-  if (values && host.valuedSignalFirings >= host.options.valuedSignalFiringsPerFrame) {
+  if (values && host.valuedSignalFirings >= host.signalValueLimit) {
     ++host.valuedSignalRejects;
     return Result::QueueRejected;
   }
@@ -740,7 +740,7 @@ auto SpawnableHost::fireInstanceSignal(const SpawnableDebugTarget &target,
     return notifyEndRequestImpl(target.scope, port.nodeId);
   }
   if (!values || width != value.width) return Result::InvalidValueType;
-  if (impl_->valuedSignalFirings >= impl_->options.valuedSignalFiringsPerFrame) {
+  if (impl_->valuedSignalFirings >= impl_->signalValueLimit) {
     ++impl_->valuedSignalRejects;
     return Result::QueueRejected;
   }

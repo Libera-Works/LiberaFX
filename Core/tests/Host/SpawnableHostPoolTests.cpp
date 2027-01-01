@@ -3,6 +3,7 @@
 #include "../../Source/Fields/LbWorldField.h"
 #include "liberafx/engine/Host/LbSpawnableHostPool.h"
 #include "liberafx/engine/Host/LbEffectWorld.h"
+#include "liberafx/engine/Fields/LbFluidGridPool.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -193,6 +194,21 @@ void growth() {
     auto reserved=std::unique_ptr<SpawnableHostPool>{}; check(SpawnableHostPool::create(basic(),ahead,reserved));
     check(reserved->reserve(5)); require(reserved->stats().capacity==5,"reserve() did not prepare hosts.");
     require(reserved->reserve(9)==Result::InsufficientWork && reserved->stats().capacity==8,"reserve() passed the maximum.");
+}
+// What the last play was told or set must not reach the next one: a limit that was changed, and that a message was told. (A message
+// that nobody read stays: it is of the same effect, and some are told only once.)
+void leftovers() {
+    auto options=SpawnableHostPoolOptions{}; options.capacity=1; options.maximumCapacity=1; options.host.valuedSignalFiringsPerFrame=7;
+    auto pool=std::unique_ptr<SpawnableHostPool>{}; check(SpawnableHostPool::create(basic(),options,pool));
+    auto lease=SpawnableHostLease{}; SpawnableHost* host=nullptr; auto text=std::string{};
+    const auto fluid=gpu::FluidGridKey{gpu::FluidGridKind::Fluid2D,64,64,1};
+    check(pool->acquire(lease,host));
+    check(host->setValuedSignalFiringsPerFrame(3)); host->fluidLeftOut(fluid,1); require(host->nextPointSetMessage(text),"No message.");
+    check(pool->release(lease)); check(pool->acquire(lease,host));
+    require(host->valuedSignalFiringsPerFrame()==7,"A reused host kept the Signal limit of its last play.");
+    host->fluidLeftOut(fluid,1);
+    require(host->nextPointSetMessage(text),"A reused host did not tell that a fluid does not run.");
+    check(pool->release(lease));
 }
 void compare(SpawnableHost& actual,SpawnableHost& expected,const std::array<std::uint8_t,16>& system) {
     std::size_t a=0,b=0; check(actual.cpuParticleCount(system.data(),a)); check(expected.cpuParticleCount(system.data(),b));
@@ -508,6 +524,7 @@ int main(int argc,char** argv) {
         liberafx::pool_tests::instanceCleanup();
         liberafx::pool_tests::contracts();
         liberafx::pool_tests::growth();
+        liberafx::pool_tests::leftovers();
         liberafx::pool_tests::gameThreads();
         fieldFrameRecycling();
         for (auto index=1;index<argc;++index) {

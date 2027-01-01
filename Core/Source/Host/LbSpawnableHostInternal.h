@@ -571,8 +571,8 @@ struct SpawnableHost::Impl final {
   // Owners are (scopeTag, instance) sorted by tag; scope times hold one scope's age chain.
   static constexpr std::size_t kLbMaxScopeDepth = 64;
   // #196 / #257: valued signal firings (root and instance) accepted between two advances, the limit
-  // (options.valuedSignalFiringsPerFrame) and the firings it rejected since the host started (statistics).
-  std::uint32_t valuedSignalFirings = 0;
+  // (options.valuedSignalFiringsPerFrame, until somebody sets another for this play) and the firings it rejected since the host started (statistics).
+  std::uint32_t valuedSignalFirings = 0, signalValueLimit = options.valuedSignalFiringsPerFrame;
   std::uint64_t valuedSignalRejects = 0;
   mutable std::vector<std::pair<std::uint64_t, const InstanceInfo *>> captureOwners;
   void gatherFieldOwners() const; // fills captureOwners
