@@ -3,6 +3,7 @@
 #include "../Gpu/LbGpuPayloadDetail.h"
 #include "LbSpawnableHostInternal.h"
 #include "liberafx/engine/Package/LbPackageBlocks.generated.h"
+#include "liberafx/engine/Vm/LbExecutionDebugProtocol.h"
 #include <algorithm>
 #include <cstring>
 #include <functional>
@@ -296,6 +297,14 @@ std::size_t EffectPlans::size() const noexcept
 {
     const auto lock = std::lock_guard<std::mutex>(impl_->mutex);
     return impl_->entries.size();
+}
+
+std::uint64_t EffectPlans::programIdentity(const EffectPlan &plan) const noexcept
+{
+    const auto lock = std::lock_guard<std::mutex>(impl_->mutex);
+    for (const auto &entry : impl_->entries)
+        if (entry.key == &plan) return ExecutionDebugProtocol::programIdentity(entry.bytes.data(), entry.bytes.size());
+    return 0;
 }
 
 EffectPlans &processEffectPlans()

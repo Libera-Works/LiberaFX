@@ -15,7 +15,7 @@
 #include "liberafx/engine/Math/LbNameId.h"
 
 namespace liberafx { namespace post_process { struct Entry; struct ModuleEntry; struct RadialBlurPoint; } }
-namespace liberafx { enum class GameCallKind : std::uint8_t; struct ScopeClock; enum class Result : std::uint8_t; enum class FieldSourceKind : std::uint8_t; class SpawnableHost; struct SpawnableHostOptions; enum class StatisticsCounter : std::uint32_t; struct SpawnableScope; class Player; struct StageItem; struct StageEvent; struct StageScopeChange; struct CpuParticleSnapshot; struct CpuParticleTiming; struct CoordinateBasis; struct EffectFinishState; struct GpuStep; struct SpawnablePackage; struct PackageGameIoPort; struct RenderParticle; namespace point_set { class PointSet; struct SurfaceEdges; } namespace host { struct ParameterDeltaUpdate; class FrameInputs; } namespace ribbon_adapter { struct Definition; } }
+namespace liberafx { enum class GameCallKind : std::uint8_t; struct ScopeClock; enum class Result : std::uint8_t; enum class FieldSourceKind : std::uint8_t; class SpawnableHost; struct SpawnableHostOptions; enum class StatisticsCounter : std::uint32_t; struct SpawnableScope; class Player; struct StageItem; struct StageEvent; struct StageScopeChange; struct CpuParticleSnapshot; struct CpuParticleTiming; struct CoordinateBasis; struct EffectFinishState; struct GpuStep; struct SpawnablePackage; struct PackageGameIoPort; struct RenderParticle; namespace point_set { class PointSet; struct SurfaceEdges; } namespace host { struct ParameterDeltaUpdate; class FrameInputs; class EffectPlan; } namespace ribbon_adapter { struct Definition; } }
 namespace LiberaSharedEffects { struct FState; }
 class FLiberaStage;
 // #593: a name for the calls of a play: a text or a FLiberaName. (Those of ULiberaEffectComponent have the text as an overload,
@@ -472,7 +472,7 @@ private:
     TUniquePtr<FLiberaSpawnableRenderState> RenderState;
     TSharedPtr<ILiberaStepDebugger, ESPMode::NotThreadSafe> DebugState;
     mutable TSharedPtr<FLiberaPostProcessKept, ESPMode::NotThreadSafe> PostProcessKept; // null until the effect has a post process
-    uint64 DebugPackageIdentity = 0;
+    std::shared_ptr<const liberafx::host::EffectPlan> Plan; // of the host that plays; the step debugger asks for its identity
     uint64 HostGeneration = 0;
     bool bPlayingAssetOverride = false;
     uint16 ReportedDrops = 0; // #109/#128: counters (LbStatistics.h) already warned about

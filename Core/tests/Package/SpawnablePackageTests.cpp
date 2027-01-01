@@ -2,6 +2,7 @@
 #include "liberafx/engine/Package/LbPackageBlocks.generated.h"
 #include "liberafx/engine/Package/LbFormatVersions.h"
 #include "liberafx/engine/Host/LbEffectPlan.h"
+#include "liberafx/engine/Vm/LbExecutionDebugProtocol.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include <algorithm>
 #include <fstream>
@@ -37,6 +38,8 @@ void plans(const std::vector<std::uint8_t>& a, const std::vector<std::uint8_t>& 
     auto edited = a; // the buffer of an asset that is loaded again in place
     require(known.get(a.data(), a.size(), first) == Result::Ok && known.get(edited.data(), edited.size(), again) == Result::Ok &&
         first && again == first && known.size() == 1, "The same bytes must give the same plan.");
+    require(known.programIdentity(*first) == liberafx::host::ExecutionDebugProtocol::programIdentity(a.data(), a.size()) &&
+        liberafx::host::processEffectPlans().programIdentity(*first) == 0, "A plan must tell the debugger the identity of its own bytes.");
     edited = b;
     require(known.get(edited.data(), edited.size(), other) == Result::Ok && other != first && known.size() == 2 &&
         other->package().parentBytecode != first->package().parentBytecode, "A changed package must not keep the old plan.");

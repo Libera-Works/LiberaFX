@@ -69,6 +69,8 @@ public:
     // side; when two threads load the same one, both get the plan of the first.
     Result get(const std::uint8_t *bytes, std::size_t count, std::shared_ptr<const EffectPlan> &out) noexcept;
     std::size_t size() const noexcept; // plans in use
+    // ExecutionDebugProtocol::programIdentity of the bytes of a plan in use, made when a debugger asks; 0 for a plan of others.
+    std::uint64_t programIdentity(const EffectPlan &plan) const noexcept;
 };
 // The one that the engines ask at each start.
 LIBERA_RUNTIME_CORE_API EffectPlans &processEffectPlans();

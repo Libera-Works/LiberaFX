@@ -14,7 +14,6 @@
 #include "LiberaLibraryBinding.h"
 #include "liberafx/engine/Host/LbRuntimeProfile.h"
 #include "liberafx/engine/Live/LbLiveGame.h"
-#include "liberafx/engine/Vm/LbExecutionDebugProtocol.h"
 
 #include <string>
 #include <utility>
@@ -73,7 +72,7 @@ auto FLiberaEffectPlay::AttachExecutionDebugger(int64 generation, FGuid containe
     auto target = liberafx::SpawnableDebugTarget{};
     auto result = NativeHost()->debugTarget(scope, target);
     if (result != liberafx::Result::Ok) return ToLiberaResult(result);
-    auto candidate = make(*NativeHost(), target, DebugPackageIdentity, invitation, result);
+    auto candidate = make(*NativeHost(), target, liberafx::host::processEffectPlans().programIdentity(*Plan), invitation, result);
     if (!candidate) return ToLiberaResult(result);
     if (result = Player->hold(true); result != liberafx::Result::Ok) return ToLiberaResult(result);
     DebugState = MoveTemp(candidate);
@@ -223,8 +222,7 @@ auto FLiberaEffectPlay::CreateHost() -> ELiberaRuntimeResult
     bPreparedStorage = host.get_deleter().pool != nullptr;
     const auto starting = std::shared_ptr<liberafx::SpawnableHost>(std::move(host));
     TGuardValue<liberafx::SpawnableHost*> start(StartingHost, starting.get());
-    if (LiberaLivePreviewParts().MakeStepDebugger)
-        DebugPackageIdentity = liberafx::host::ExecutionDebugProtocol::programIdentity(packageBytes.GetData(), packageBytes.Num());
+    Plan = plan;
     ++HostGeneration;
     bPlayingAssetOverride = played.Override != nullptr;
     RenderState = MoveTemp(rendering);
@@ -757,6 +755,7 @@ void FLiberaEffectPlay::DropPicture()
     ReleaseDebugger();
     ReleaseBoneSlots(); // #165
     RenderState.Reset();
+    Plan.reset();
     LastSimulationBatchSize = 0;
 }
 
