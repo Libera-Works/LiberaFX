@@ -25,8 +25,6 @@ namespace LiberaFx.Unity
         public float exposureCompensation;
         public float[] tint, up;
         public bool cameraFacing, crossRibbon;
-        // #286: drawn by a Direct Draw's card: built with OwnDraw alone, not on top of the system's Draw Matrix.
-        public bool direct;
         // #140: built only to publish Topology Points (LIBERA_GPU_TOPOLOGY_PUBLISH_ONLY); never drawn.
         public bool publishOnly;
         // #193: a Constraint Solver link topology (publish-only): 1 Stretch, 2 Bend; built with the identify bit.
@@ -37,10 +35,6 @@ namespace LiberaFx.Unity
         public uint uvMode; // #89: LIBERA_RIBBON_UV_* (0 stretch, 1 tile, 2 3-Slice Length, 3 3-Slice Ratio)
         // Custom Topology (rule 7): the rule graph (CustomTopologyCompilation.GpuProgram).
         public LiberaGpuTopologyCustomPayload custom;
-        // #92: the Ribbon renderer's own Draw Matrix rows (FloatX4 values in the program's scope) when connected; it
-        // applies on top of the system's Draw Matrix. Null: identity.
-        internal byte[][] DrawRowBytes;
-        internal byte[][] LookNodeBytes; // #562: the nodes of width and tint, read in every frame
         // #130 / #133: its target, draw order and bounds.
         internal LiberaFxDrawSort sort = LiberaFxDrawSort.None;
         // #128: the Ribbon renderer's own Render Graph (rows of RenderStride floats) when it is not the default; null: nothing to evaluate.
@@ -87,7 +81,6 @@ namespace LiberaFx.Unity
             SrcBlendAlphaId = Shader.PropertyToID("_LiberaSrcBlendAlpha"), DstBlendAlphaId = Shader.PropertyToID("_LiberaDstBlendAlpha");
 
         readonly LiberaGpuTopologyDrawPayload draw;
-        internal bool Direct => draw.direct; // #286
         // #181 / #341: with a material the surface it draws; null: the plain strip (GpuTopologyDraw).
         readonly LiberaGpuTopologySurface surface;
         readonly LiberaGpuKeptBuffers work = new LiberaGpuKeptBuffers(); // the registers of a rule graph
@@ -103,12 +96,17 @@ namespace LiberaFx.Unity
         GraphicsBuffer history, meta, points, segments, counters, args, pointRows;
         readonly Vector4[] pointRowValues = new Vector4[3];
         int capacity;
-        // #92: the Ribbon renderer's own Draw Matrix (effect space; identity unconnected) and, per build,
-        // simulation space -> effect world (OwnDraw x the system's Draw Matrix). Topologies live in effect world.
-        internal Matrix4x4 OwnDraw = Matrix4x4.identity;
+        // #92: from simulation space to effect world, where topologies live.
         internal float Width;
         internal Vector4 Tint;
         internal Matrix4x4 PointsToEffect { get; private set; } = Matrix4x4.identity;
+
+        internal unsafe void Take(NativeGpuFrameTopology values)
+        {
+            PointsToEffect = NativeGpuWork.Matrix(values.pointsToEffect, 3);
+            (Width, Tint) = (values.width, new Vector4(values.tint[0], values.tint[1], values.tint[2], values.tint[3]));
+        }
+
         bool built, stepped; // stepped: the buffers hold a step (its Trail history, neighbours, ranks)
 
         // Draw order and bounds of this Ribbon renderer (#130, #133) and the material it draws with.
@@ -153,7 +151,7 @@ namespace LiberaFx.Unity
         /// Graph's view and tier, as the sprite Render Graph takes them. stage: the part of it; drawn: the particles the
         /// points show (null: particles).
         /// </summary>
-        internal void Build(ComputeBuffer particles, uint particleLayout, int particleCapacity, float time, Matrix4x4 systemDraw,
+        internal void Build(ComputeBuffer particles, uint particleLayout, int particleCapacity, float time,
             Camera camera = null, Matrix4x4? effectToWorld = null, int qualityTier = 0, LiberaScopeShaderValues scope = default,
             LiberaGpuTopologyStage stage = LiberaGpuTopologyStage.All, ComputeBuffer drawn = null)
         {
@@ -167,8 +165,6 @@ namespace LiberaFx.Unity
             var step = stage != LiberaGpuTopologyStage.Frame;
             var emit = stage != LiberaGpuTopologyStage.Step;
             if (!step && (!stepped || capacity != particleCapacity || DrawSkipped)) return;
-            // #286: one Draw Matrix per point, the drawer's: a Direct Draw's card builds with its own alone.
-            PointsToEffect = draw.direct ? OwnDraw : OwnDraw * systemDraw;
             for (var row = 0; row < 3; ++row) pointRowValues[row] = PointsToEffect.GetRow(row);
             if (draw.surfaceSet >= 0)
             {

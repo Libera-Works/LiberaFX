@@ -27,7 +27,6 @@ namespace LiberaFx.Unity.Editor
         private static Mesh cubeMesh;
         private static LiberaGpuParticleRuntime zeroDeltaRuntime, rootGpuRuntimeAtEnd;
         private static LiberaGpuParticle[] zeroDeltaBaseline, pausedParticles;
-        private static NativeGpuSpawnClock zeroDeltaClock;
         private static int zeroDeltaDispatchCount, zeroDeltaDrawCount, rootGpuDispatchCountBeforeEnd;
         private static string finiteGpuNodeId, rootGpuNodeId;
         private static int phase, afterFrame, errors;
@@ -144,7 +143,6 @@ namespace LiberaFx.Unity.Editor
                     zeroDeltaRuntime = runtimes[0];
                     zeroDeltaBaseline = new LiberaGpuParticle[zeroDeltaRuntime.Capacity];
                     zeroDeltaRuntime.ReadbackForDiagnostics(zeroDeltaBaseline);
-                    zeroDeltaClock = zeroDeltaRuntime.births;
                     zeroDeltaDispatchCount = zeroDeltaRuntime.DispatchCount;
                     zeroDeltaDrawCount = zeroDeltaRuntime.DrawCount;
                 };
@@ -190,10 +188,10 @@ namespace LiberaFx.Unity.Editor
                             Require(zeroDeltaRuntime != null && zeroDeltaBaseline != null &&
                                 component.EffectTime == 0 && ReferenceEquals(runtime, zeroDeltaRuntime) &&
                                 runtime.DispatchCount == zeroDeltaDispatchCount &&
-                                runtime.DrawCount >= zeroDeltaDrawCount && runtime.births.Equals(zeroDeltaClock) &&
+                                runtime.DrawCount >= zeroDeltaDrawCount &&
                                 ReadbackEquals(runtime, zeroDeltaBaseline),
-                                "TimeScale=0 dispatched GPU work, moved its clock of births on, or mutated its particle buffer.");
-                            proof.Add("PASS: TimeScale=0 left compute dispatch, the clock of births and particle buffer untouched; camera draws may retain the paused output.");
+                                "TimeScale=0 dispatched GPU work or mutated its particle buffer.");
+                            proof.Add("PASS: TimeScale=0 left compute dispatch and particle buffer untouched; camera draws may retain the paused output.");
                             SetTimeScale(1);
                             releasedFiniteTimeScale = true;
                             Next(0);

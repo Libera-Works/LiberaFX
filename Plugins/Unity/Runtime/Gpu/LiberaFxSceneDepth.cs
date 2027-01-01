@@ -56,16 +56,15 @@ namespace LiberaFx.Unity
 
         // The four mapping rows of a SceneDepth slot: simulation space to view rows, then
         // (P00, P11, depth scale, 1 / width). All zero (nothing collides) without depth.
-        internal static bool Mapping(Matrix4x4 simulationToWorld, out Vector4 r0, out Vector4 r1, out Vector4 r2, out Vector4 r3)
+        internal static unsafe bool Mapping(Matrix4x4 simulationToWorld, Vector4[] rows, int first)
         {
-            r0 = r1 = r2 = r3 = Vector4.zero;
-            if (!IsValid) return false;
-            var toView = worldToView * simulationToWorld;
-            r0 = toView.GetRow(0);
-            r1 = toView.GetRow(1);
-            r2 = toView.GetRow(2);
-            r3 = new Vector4(p00, p11, 1, 1f / texture.width);
-            return true;
+            var picture = new NativeGpuFrameDepth { orthographic = p00 < 0 ? 1u : 0u, width = IsValid ? (uint)texture.width : 0u };
+            (picture.projection[0], picture.projection[1]) = (p00, p11);
+            var draw = stackalloc float[16];
+            NativeGpuWork.Matrix(draw, simulationToWorld);
+            for (var lane = 0; lane < 16; ++lane) picture.worldToView[lane] = worldToView[lane / 4, lane % 4];
+            fixed (Vector4* to = &rows[first])
+                return LiberaNative.libera_gpu_frame_depth(null, null, draw, &picture, out *(float*)to) == NativeResult.Ok;
         }
 
         // Linearizes this camera's depth texture after it renders, every frame (built-in pipeline:

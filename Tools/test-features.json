@@ -987,7 +987,6 @@
         "Core/include/liberafx/renderer/RenderGraph.h",
         "Core/include/liberafx/renderer/Sprite.h",
         "Plugins/Godot/src/Player/LiberaFxGodotPlayerDiscontinuity.cpp",
-        "Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Discontinuity.cs",
         "Plugins/Unity/Runtime/Components/LiberaFxEffect.Discontinuity.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaSpawnableComponentDiscontinuity.cpp",
         "Plugins/Unity/Runtime/Host/LiberaFxPreparedPools.cs",
@@ -1458,6 +1457,7 @@
         "Tests/GpuFastMathTests.cs",
         "Tests/IrOwnerTests.cs",
         "Core/include/liberafx/GpuFrame.h",
+        "Plugins/Unity/Runtime/Gpu/LiberaGpuFrames.cs",
         "Core/include/liberafx/engine/Gpu/LbGpuFrame.h",
         "Editor/Assets/Gpu/**",
         "Tools/Write-GpuLayout.py",
@@ -1853,7 +1853,6 @@
       "summary": "#182: the GPU Emitter State Input's Delta Matrix / Delta Position, computed by each engine every step (FieldMappings rows 22-26) as the CPU Emitter Input does.",
       "paths": [
         "Core/include/liberafx/engine/Gpu/LbGpuEmitterDelta.h",
-        "Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.EmitterDelta.cs",
         "Tests/EmitterDeltaFixtures.cs"
       ],
       "dependsOn": ["gpu-particles", "cpu-particles"],

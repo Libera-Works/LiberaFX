@@ -30,7 +30,7 @@ namespace LiberaFx.Unity
         {
             foreach (var topology in topologies)
                 if (topology.Links != 0 && topology.Group == constraint)
-                    topology.Build(state.particles, state.particleLayout, program.capacity, elapsed, drawRows, null, effectToWorld, qualityTier, scope, LiberaGpuTopologyStage.All);
+                    topology.Build(state.particles, state.particleLayout, program.capacity, elapsed, null, effectToWorld, qualityTier, scope, LiberaGpuTopologyStage.All);
             constraintPasses.Link(constraint, topologies);
         }
 

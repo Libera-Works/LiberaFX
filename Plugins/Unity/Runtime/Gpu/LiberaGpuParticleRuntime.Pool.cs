@@ -8,8 +8,6 @@ namespace LiberaFx.Unity
     // the scope or before anything reads or writes its particles.
     public sealed partial class LiberaGpuParticleRuntime
     {
-        static Vector4[] defaultFieldMappings;
-
         // Decals evaluate their Render Graph right after the step.
         bool PutsOff(LiberaGpuParticleResources state) => state.poolSlot != null && LiberaGpuPool.InScope && decalProjectors == null && !lender;
 
@@ -17,7 +15,7 @@ namespace LiberaFx.Unity
         {
             if (!PutsOff(state)) return false;
             UploadFieldMappings(); // refreshes the rows, and the system's own copy for a step that is alone
-            LiberaGpuPool.AddStep(this, state.poolSlot, values, fieldMappings ?? (defaultFieldMappings ??= NewFieldMappings()), stepTextures);
+            LiberaGpuPool.AddStep(this, state.poolSlot, values, fieldMappings, stepTextures);
             DispatchCount += 2;
             return true;
         }

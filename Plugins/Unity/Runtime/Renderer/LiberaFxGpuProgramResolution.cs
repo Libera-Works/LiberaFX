@@ -26,9 +26,7 @@ namespace LiberaFx.Unity
             // #509: the package says all that a program needs, so it plays without an entry in a binding asset. An entry may be older than the
             // package: the size is always the package's, and a texture that the program no longer reads is passed over.
             if (!gpuPrograms.TryGetValue(nodeId, out var configured))
-                configured = new LiberaFxUnityGpuProgramBinding { nodeId = nodeId, spawnRate = 100 };
-            if (float.IsNaN(configured.spawnRate) || float.IsInfinity(configured.spawnRate) || configured.spawnRate < 0)
-                throw new InvalidOperationException("Unity GPU spawn rate is invalid for " + nodeId + ".");
+                configured = new LiberaFxUnityGpuProgramBinding { nodeId = nodeId };
             var generated = GeneratedResources(payload, index, info.resourceCount);
             var generatedIds = new HashSet<string>(generated.Select(reference => reference.resourceId), StringComparer.Ordinal);
             var programTextures = (configured.textures ?? Array.Empty<LiberaGpuTextureBinding>())
@@ -127,7 +125,6 @@ namespace LiberaFx.Unity
             for (var publish = 0u; publish < pointSetPublishes.Length; ++publish)
                 pointSetPublishes[publish] = LiberaGpuPointSetPublishPayload.FromCore(payload.PointSetPublish(index, publish),
                     topologyDraws.Length);
-            byte[] OptionalId(uint flags, uint flag, byte* id) => simulates && (flags & flag) != 0 ? NativeDescriptions.Bytes(id) : null;
             return new LiberaFxPreparedGpuProgram
             {
                 fieldSource = simulates && (info.flags & LiberaNative.LIBERA_GPU_PROGRAM_HAS_FIELD_SOURCE) != 0,
@@ -143,13 +140,12 @@ namespace LiberaFx.Unity
                     .WithLevels(scopeLevels, payload.DrawLevelsEntry(index, 0, place)), // #146/#185
                 topologyDraws = topologyDraws,
                 topologyMaterials = topologyMaterials,
-                nodeId = nodeId, nodeIdBytes = NativeDescriptions.Bytes(info.nodeId),
+                nodeId = nodeId,
                 draws = draws, borrows = !simulates,
                 rendererId = draws ? payload.String(LiberaNative.LIBERA_GPU_STRING_RENDERER_FLOW_ID, index, place) : null,
                 textures = programTextures,
                 program = gpuProgram,
                 packageMetadata = metadata,
-                spawnRate = metadata.AuthoredSpawnRate ? metadata.spawnRate : configured.spawnRate,
                 sizeScale = sizeScale,
                 spriteMaterial = spriteMaterial,
                 frameBlend = draws && !isModel && !isMetaball && !isDecal && (renderer.flags & LiberaNative.LIBERA_GPU_RENDERER_FRAME_BLEND) != 0,
@@ -163,18 +159,7 @@ namespace LiberaFx.Unity
                 generatedResources = generated,
                 model = model, // null for a Procedural Model without an Engine Material
                 proceduralModel = proceduralModel,
-                proceduralModelMaterial = isModel ? proceduralMaterial : null,
-                // The render configuration's bindings of this program, matched to it by Core.
-                drawMatrixRowNodeBytes = (info.flags & LiberaNative.LIBERA_GPU_PROGRAM_HAS_DRAW_MATRIX) != 0
-                    ? NativeDescriptions.Rows(info.drawMatrixRows, 4) : null,
-                emitterMatrixRowNodeBytes = simulates && (info.flags & LiberaNative.LIBERA_GPU_PROGRAM_HAS_EMITTER_MATRIX) != 0
-                    ? NativeDescriptions.Rows(info.emitterMatrixRows, 4) : null,
-                discontinuityRowNodeBytes = simulates && (info.flags & LiberaNative.LIBERA_GPU_PROGRAM_HAS_DISCONTINUITY) != 0
-                    ? NativeDescriptions.Rows(info.discontinuityRows, LiberaGpuParticleRuntime.EffectValueRowCount) : null,
-                burstCountNodeBytes = OptionalId(info.flags, LiberaNative.LIBERA_GPU_PROGRAM_HAS_BURST_TRIGGER, info.burstCountNode),
-                burstValueNodeBytes = OptionalId(info.flags, LiberaNative.LIBERA_GPU_PROGRAM_HAS_BURST_TRIGGER, info.burstValueNode),
-                spawnRateNodeBytes = OptionalId(info.flags, LiberaNative.LIBERA_GPU_PROGRAM_DYNAMIC_SPAWN_RATE, info.spawnRateSource),
-                spawnRateComponent = (int)info.spawnRateComponent
+                proceduralModelMaterial = isModel ? proceduralMaterial : null
             };
         }
 
@@ -286,12 +271,9 @@ namespace LiberaFx.Unity
                 tint = new[] { info.tint[0], info.tint[1], info.tint[2], info.tint[3] },
                 cameraFacing = (info.flags & LiberaNative.LIBERA_GPU_TOPOLOGY_CAMERA_FACING) != 0,
                 crossRibbon = (info.flags & LiberaNative.LIBERA_GPU_TOPOLOGY_CROSS_RIBBON) != 0,
-                direct = (info.flags & LiberaNative.LIBERA_GPU_TOPOLOGY_DIRECT) != 0,
                 publishOnly = (info.flags & LiberaNative.LIBERA_GPU_TOPOLOGY_PUBLISH_ONLY) != 0,
                 links = (info.flags & LiberaNative.LIBERA_GPU_TOPOLOGY_LINKS) == 0 ? 0u : (info.flags & LiberaNative.LIBERA_GPU_TOPOLOGY_LINKS_BEND) != 0 ? 2u : 1u,
                 constraint = info.constraint, group = info.group, surfaceSet = info.surfaceSet, valueRows = info.valueRows,
-                LookNodeBytes = (info.flags & LiberaNative.LIBERA_GPU_TOPOLOGY_HAS_LOOK) != 0 ? NativeDescriptions.Rows(info.lookNodes, 2) : null,
-                DrawRowBytes = (info.flags & LiberaNative.LIBERA_GPU_TOPOLOGY_HAS_DRAW_MATRIX) != 0 ? NativeDescriptions.Rows(info.drawMatrixRows, 4) : null,
                 sort = Sort(info.targetKind, info.slotBlend, info.sortGroup, info.globalOrder, info.order,
                     payload.String(LiberaNative.LIBERA_GPU_STRING_TOPOLOGY_TARGET_SLOT, program, index),
                     (info.flags & LiberaNative.LIBERA_GPU_TOPOLOGY_HAS_BOUNDS) != 0, info.boundsMode, info.boundsPadding, info.boundsCenter,

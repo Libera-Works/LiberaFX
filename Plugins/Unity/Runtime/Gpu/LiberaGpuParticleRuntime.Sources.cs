@@ -33,12 +33,6 @@ namespace LiberaFx.Unity
         internal int SourceCount => sources.Count;
         internal LiberaGpuSource Source(int index) => sources[index];
 
-        /// <summary>By the system's Draw Matrix (effect space).</summary>
-        internal void PlaceSources(in Matrix4x4 draw)
-        {
-            foreach (var source in sources) source.Place(draw);
-        }
-
         void ReadSources(LiberaGpuParticleResources state)
         {
             if (sources.Count == 0) return;

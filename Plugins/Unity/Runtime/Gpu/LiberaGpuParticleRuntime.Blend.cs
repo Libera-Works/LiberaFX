@@ -38,7 +38,9 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>#277: a fixed-step effect, whose BlendRender follows its steps each frame: its ribbons are built there.</summary>
-        internal bool BlendsRender { get; set; }
+        internal bool BlendsRender { get; private set; }
+        float renderBlend = -1;
+        internal void BlendRender() => BlendRender(renderBlend);
 
         // Before the advance's last step: the particles become the previous step.
         public void CaptureRenderPrevious()

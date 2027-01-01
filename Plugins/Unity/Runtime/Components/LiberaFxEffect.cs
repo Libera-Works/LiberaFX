@@ -726,9 +726,11 @@ namespace LiberaFx.Unity
                 CountMissingRenderers(candidate, plan.root);
                 SetNodePacks(plan); // #327
                 rootDefinition = plan.root;
+                gpuFrames = new LiberaGpuFrames();
                 rootRenderScope = LiberaFxRenderScope.CreatePending(transform, plan.root,
                     true, null, 0, 0, rootSeed, suppressPreviewDebugDraw,
-                    renderStatistics, coordinateBasis, seeds: candidate);
+                    renderStatistics, coordinateBasis, host: candidate, frames: gpuFrames)
+                    ?? throw new InvalidOperationException("The effect is gone.");
 
                 var current = host;
                 BindCurrentCamera(current);
@@ -746,10 +748,10 @@ namespace LiberaFx.Unity
                     return FailPlayback(result, result == NativeResult.UnsupportedBinary ? "The effect was exported by another version of LIBERA FX. Export it again."
                         : "Native Spawnable initialization failed: " + result + ".");
                 if (inGame) LiberaFxGlobals.WarnOfMismatches(this, current);
-                rootRenderScope.QualityTier = GpuQualityTier();
-                rootRenderScope.Initialize(current, EffectTime); // 0, or the end of an Effect Warmup (#562)
+                rootRenderScope.Initialize(current);
                 frameInputsFrame = -1; // #449: an animation can still move the owner before the first step of this frame
                 stage.ApplyScopes(player);
+                if (host == current && !rootFinished) UpdateRenderScopes(current, EffectTime); // 0, or the end of an Effect Warmup (#562)
                 return host == current || State != LiberaFxEffectState.Failed ? NativeResult.Ok : NativeResult.InternalError; // or the game has stopped it
             }
             catch (Exception error)

@@ -98,24 +98,13 @@ namespace LiberaFx.Unity
             if (!templateDefinitions.TryGetValue(templateId, out var definition))
                 throw new InvalidOperationException("Spawn event references unknown template " + templateId + ".");
             if (late && current.ReadScopeEmissionEnd(item.ContainerId, item.InstanceId, out _) == NativeResult.InvalidHandle) return null; // gone since
-            // InvalidHandle means the scope is gone; NodeNotFound and other
-            // errors remain visible when Initialize reads the actual binding.
-            foreach (var gpu in definition.gpuPrograms)
-            {
-                if (gpu.spawnRateNodeBytes == null) continue;
-                var state = current.ReadChildValue(item.ContainerId, item.InstanceId,
-                    gpu.spawnRateNodeBytes, out _);
-                if (state == NativeResult.InvalidHandle) return null;
-                if (state != NativeResult.Ok)
-                    throw new InvalidOperationException("GPU spawn rate source could not be read: " + state + ".");
-            }
             var scope = LiberaFxRenderScope.CreatePending(transform, definition, false,
                 item.ContainerId, item.InstanceId, item.Time, item.Seed, suppressPreviewDebugDraw,
-                renderStatistics, current.CoordinateBasis, item.ParentInstanceId, FindLiveScope, current);
+                renderStatistics, current.CoordinateBasis, item.ParentInstanceId, FindLiveScope, current, gpuFrames);
+            if (scope == null) return null;
             try
             {
-                scope.QualityTier = GpuQualityTier();
-                scope.Initialize(current, EffectTime);
+                scope.Initialize(current);
                 CountMissingRenderers(current, definition); // #302
                 return scope;
             }
@@ -142,35 +131,28 @@ namespace LiberaFx.Unity
             return true;
         }
 
-        private void UpdateRenderScopes(NativeSpawnableHost current, double time)
+        private unsafe void UpdateRenderScopes(NativeSpawnableHost current, double time)
         {
-            // What came back from the graphics card goes to the host first, with where its systems stand now: then their steps ask again.
-            rootRenderScope?.PlaceSources(current);
-            foreach (var scope in instanceScopes) scope?.PlaceSources(current);
-            NativeInstance.Check(current.Core.PublishGpuSources());
-            var tier = GpuQualityTier();
-            if (rootRenderScope != null)
+            var frames = gpuFrames; // the game can stop or restart the effect meanwhile
+            if (frames == null) return;
+            var frame = frames.Take(current);
+            try
             {
-                rootRenderScope.QualityTier = tier;
-                rootRenderScope.SetVisibility(drawVisibility, skipUnseenDraws);
+                // What came back from the graphics card goes to the host first, with where its systems stand now: then their steps ask again.
+                rootRenderScope?.PlaceSources(current);
+                foreach (var scope in instanceScopes) scope?.PlaceSources(current);
+                NativeInstance.Check(current.Core.PublishGpuSources());
+                rootRenderScope?.SetVisibility(drawVisibility, skipUnseenDraws);
+                rootRenderScope?.Update(current, time, frame);
+                for (var slot = 0; host == current && slot < instanceScopes.Count; ++slot)
+                {
+                    var scope = instanceScopes[slot];
+                    if (scope == null) continue;
+                    scope.SetVisibility(drawVisibility, skipUnseenDraws);
+                    scope.Update(current, time, frame);
+                }
             }
-            rootRenderScope?.Update(current, time);
-            for (var slot = 0; host == current && slot < instanceScopes.Count; ++slot)
-            {
-                var scope = instanceScopes[slot];
-                if (scope == null) continue;
-                scope.QualityTier = tier;
-                scope.SetVisibility(drawVisibility, skipUnseenDraws);
-                scope.Update(current, time);
-            }
-        }
-
-        // #109: the tier GPU Scalability reads, as the CPU nodes read it: a Known tier, otherwise -1 (High).
-        private int GpuQualityTier()
-        {
-            var snapshot = ReadHostQuality();
-            if (snapshot.Availability == HostQualityAvailability.Known) return (int)snapshot.Tier;
-            return host?.QualityTier() ?? -1; // #146: the project's default tier baked into the package, else High
+            finally { frames.Give(frame); }
         }
 
         // The play cannot begin or go on. The Error event comes with the frame, and then the end.
@@ -211,12 +193,16 @@ namespace LiberaFx.Unity
             templateDefinitions.Clear();
         }
 
+        private LiberaGpuFrames gpuFrames; // while there are scopes
+
         private void ReleaseAllScopes()
         {
             var root = rootRenderScope;
             rootRenderScope = null;
             root?.Dispose();
             for (var slot = 0; slot < instanceScopes.Count; ++slot) ReleaseScope(slot);
+            gpuFrames?.Dispose();
+            gpuFrames = null;
         }
 
         private void ReleaseScope(int slot)

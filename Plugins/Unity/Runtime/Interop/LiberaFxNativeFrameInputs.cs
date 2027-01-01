@@ -112,25 +112,6 @@ namespace LiberaFx.Unity
             return result;
         }
 
-        /// <summary>
-        /// The GPU births of one scope (containerId null = the effect) for the step (stepStart, now] in effect time:
-        /// open = false once the step starts at or after the scope's emission end; a released child has ended.
-        /// </summary>
-        public static NativeResult EmissionWindow(NativeInstance.NativeSpawnableHostBase host, byte[] containerId, ulong instance,
-            double stepStart, double scopeStart, double now, out bool open, out double seconds)
-        {
-            open = false;
-            seconds = 0;
-            if (containerId != null && containerId.Length != 16) return NativeResult.InvalidArgument;
-            NativeResult result;
-            uint isOpen;
-            fixed (byte* container = containerId)
-                result = LiberaNative.libera_spawnable_host_emission_window(host.RuntimeHandle, containerId == null ? 0u : 1u, container,
-                    containerId == null ? 0ul : instance, stepStart, scopeStart, now, out isOpen, out seconds);
-            open = isOpen != 0;
-            return result;
-        }
-
         private static void Lanes(UnityEngine.Matrix4x4 matrix, double[] values)
         {
             for (var row = 0; row < 4; ++row)

@@ -3,37 +3,47 @@ using UnityEngine;
 
 namespace LiberaFx.Unity
 {
-    // The rows of _FieldMappings, refreshed before a dispatch: the effect -> view rows of the Scene Depth slots, then the values of
-    // the owner and of the emitter.
+    // The rows of _FieldMappings (Resources/LiberaGpuParticle.compute): the scene depth of the texture slots, which only the engine has, then the
+    // Owner Discontinuity (#128), the Emitter Delta (#182) and how the births are spread (#437), as Core's frame gives them for each step.
     public sealed partial class LiberaGpuParticleRuntime
     {
+        // Texture slots of one program, _FlowMap0-3 (liberafx::gpu::kGpuMaxFlowResources; limit gpu-texture-slots).
+        internal const int MaxTextureSlots = 4;
+        const int FirstFrameRow = MaxTextureSlots * 4, FrameRowCount = 6 + 5 + 8; // GpuParticle.lsl
+        internal const int FieldMappingRowCount = FirstFrameRow + FrameRowCount;
         // Scene Depth slots (W7c): the captured linear depth and effect -> view rows.
         int[] sceneDepthSlots;
         Vector4[] fieldMappings;
+        bool fieldMappingsDirty;
+
+        // Without a frame: no discontinuity, and an emitter that stands still.
+        internal static Vector4[] NewFieldMappings()
+        {
+            var rows = new Vector4[FieldMappingRowCount];
+            for (var row = 0; row < 4; ++row) rows[FirstFrameRow + 2 + row][row] = rows[FirstFrameRow + 6 + row][row] = 1;
+            return rows;
+        }
+
+        unsafe void TakeRows(float* frameRows)
+        {
+            var from = new ReadOnlySpan<Vector4>(frameRows + FirstFrameRow * 4, FrameRowCount);
+            var to = fieldMappings.AsSpan(FirstFrameRow);
+            if (from.SequenceEqual(to)) return;
+            from.CopyTo(to);
+            fieldMappingsDirty = true;
+        }
 
         void UploadFieldMappings()
         {
-            if (sceneDepthSlots == null && !effectValuesDirty || mappingBuffer == null) return;
-            fieldMappings ??= NewFieldMappings();
-            // #128: the Owner Discontinuity rows after the field rows (LiberaGpuParticleRuntime.Discontinuity.cs).
-            Array.Copy(effectValueRows, 0, fieldMappings, DiscontinuityRow, EffectValueRowCount);
-            Array.Copy(emitterDeltaRows, 0, fieldMappings, EmitterDeltaRow, EmitterDeltaRowCount); // #182
-            Array.Copy(birthRows, 0, fieldMappings, BirthRow, BirthRowCount); // #437
-            effectValuesDirty = false;
-            var consumerToWorld = effectToWorld * drawRows;
+            if (sceneDepthSlots == null && !fieldMappingsDirty || mappingBuffer == null) return;
             if (sceneDepthSlots != null)
+            {
                 LiberaFxSceneDepth.Want(LiberaFxRenderViewFilter.EffectCamera(LiberaFxRenderViewFilter.Game, transform, NativeDescriptions.ViewDependentPerCamera));
-            if (sceneDepthSlots != null)
                 foreach (var slot in sceneDepthSlots)
-                {
-                    if (slot * 4 + 3 >= DiscontinuityRow) continue;
-                    var valid = LiberaFxSceneDepth.Mapping(consumerToWorld, out var r0, out var r1, out var r2, out var r3);
-                    fieldMappings[slot * 4] = r0;
-                    fieldMappings[slot * 4 + 1] = r1;
-                    fieldMappings[slot * 4 + 2] = r2;
-                    fieldMappings[slot * 4 + 3] = r3;
-                    stepTextures[slot] = valid ? LiberaFxSceneDepth.Texture : null;
-                }
+                    if (slot < MaxTextureSlots)
+                        stepTextures[slot] = LiberaFxSceneDepth.Mapping(effectToWorld * drawRows, fieldMappings, slot * 4) ? LiberaFxSceneDepth.Texture : null;
+            }
+            fieldMappingsDirty = false;
             mappingBuffer.SetData(fieldMappings);
         }
     }

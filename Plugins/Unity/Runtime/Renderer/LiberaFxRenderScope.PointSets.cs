@@ -28,19 +28,16 @@ namespace LiberaFx.Unity
             }
         }
 
-        private void PublishGpuPointSets(NativeInstance.NativeSpawnableHostBase host, double delta, bool last)
+        private unsafe void PublishGpuPointSets(NativeGpuFrame* frame, uint round)
         {
-            var scopeContainer = rootScope ? null : containerId;
-            var scopeInstance = rootScope ? 0ul : instanceId;
             var any = false;
             foreach (var gpu in gpuPrograms)
             {
                 if (!gpu || gpu.PointSetPublishCount == 0) continue;
                 any = true;
-                var stopped = gpuDrawTransforms.TryGetValue(gpu, out var prepared) && SystemStopped(host, gpu, prepared.nodeId);
-                // A frame without a step takes no snapshot: that would clear the events before a reader took them. #549: a system that stops has
-                // empty sets from now on.
-                if (stopped ? !gpu.QualityStopped : gpu.WantsStep(delta)) gpu.SnapshotPointSets(last, stopped);
+                var step = gpu.FrameSystem.Step(frame, round);
+                if (step != null && (step->flags & LiberaNative.LIBERA_GPU_FRAME_SNAPSHOT) != 0)
+                    gpu.SnapshotPointSets((step->flags & LiberaNative.LIBERA_GPU_FRAME_LAST) != 0);
             }
             if (!any) return;
             foreach (var source in gpuPrograms)

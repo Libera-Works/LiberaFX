@@ -57,16 +57,6 @@ namespace LiberaFx.Unity
         public int TopologyCount => topologies.Count;
         internal LiberaGpuTopology Topology(int index) => topologies[index];
 
-        /// <summary>#92: topology draw index's own Draw Matrix (effect space; identity unconnected).</summary>
-        internal void SetTopologyDrawMatrix(int index, Matrix4x4 matrix)
-        {
-            if (index < 0 || index >= topologies.Count) throw new ArgumentOutOfRangeException(nameof(index));
-            if (!IsFiniteAffine(matrix)) throw new ArgumentException("GPU topology Draw Matrix must be finite and affine.");
-            topologies[index].OwnDraw = matrix;
-        }
-
-        internal void SetTopologyLook(int index, float width, Vector4 tint) => (topologies[index].Width, topologies[index].Tint) = (width, tint); // #562
-
         /// <summary>Tests only: reads back the counters and the first points topology `index` built.</summary>
         public bool ReadTopologyForTest(int index, int maxPoints, out uint[] counters, out Vector4[] points)
         {
@@ -83,7 +73,7 @@ namespace LiberaFx.Unity
             if (stage == LiberaGpuTopologyStage.Step) // #277: what joins what; the frame decides the views and draws
             {
                 foreach (var topology in topologies)
-                    if (topology.Links == 0) topology.Build(state.particles, state.particleLayout, program.capacity, time, drawRows, null, effectToWorld, qualityTier, scope, stage);
+                    if (topology.Links == 0) topology.Build(state.particles, state.particleLayout, program.capacity, time, null, effectToWorld, qualityTier, scope, stage);
                 return;
             }
             // #128: a Ribbon renderer's Render Graph runs once per build, for the step's camera (else the effect's), with the
@@ -92,7 +82,6 @@ namespace LiberaFx.Unity
             foreach (var topology in topologies)
                 if (topology.ReadsView) readsView = NativeDescriptions.ViewDependentPerCamera;
             var view = LiberaFxRenderViewFilter.EffectCamera(drawSort.renderView, transform, readsView, camera);
-            // #92: topologies are built in effect world: each Ribbon renderer's Draw Matrix x this system's.
             foreach (var topology in topologies)
             {
                 if (topology.Links != 0) continue; // built by the step, before their Constraint (LinkConstraint)
@@ -121,7 +110,7 @@ namespace LiberaFx.Unity
                     if (topology.DrawSkipped) drawVisibility.MarkOff(key, "gpuRibbon", label);
                     else drawVisibility.Build(key, true, SkipUnseenDraws, "gpuRibbon", label);
                 }
-                topology.Build(state.particles, state.particleLayout, program.capacity, time, drawRows, ownView, effectToWorld, qualityTier, scope,
+                topology.Build(state.particles, state.particleLayout, program.capacity, time, ownView, effectToWorld, qualityTier, scope,
                     stage, stage == LiberaGpuTopologyStage.Frame ? DrawParticles(state) : null);
                 MeasureStrips(topology, ownView); // #413
             }
@@ -133,11 +122,8 @@ namespace LiberaFx.Unity
             foreach (var topology in topologies)
             {
                 if (topology.PublishOnly || topologySlots.ContainsKey(topology)) continue; // #140: publish-only is never drawn
-                var placed = drawTransformConnected || !topology.OwnDraw.isIdentity;
-                // #286: a Direct Draw's card is placed by its own Draw Matrix alone.
-                var bounds = placed
-                    ? TransformBounds(new Bounds(Vector3.zero, boundsSize),
-                        topology.Direct ? effectToWorld * topology.OwnDraw : effectToWorld * topology.OwnDraw * drawRows)
+                var bounds = drawTransformConnected
+                    ? TransformBounds(new Bounds(Vector3.zero, boundsSize), effectToWorld * topology.PointsToEffect)
                     : new Bounds(emitterPosition, boundsSize);
                 var sort = topology.Sort;
                 if (!LiberaFxLodViews.Draws(camera, sort, transform)) continue; // #146/#185 LOD per view

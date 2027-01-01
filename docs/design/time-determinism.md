@@ -80,7 +80,7 @@ Built 2026-12-14.
     Field gather/reduce, Point Sets) read the particles. Unreal: `LiberaGpuParticleBlend.cpp`
     (`FLiberaGpuParticleResources::DrawnParticles`), driven by `IssueGpuFrame`; Godot: `LiberaFxGodotGpuBlend.cpp`
     (`EmitterResources::drawParticles`), in `PackageGpuRenderer::advance`; Unity: `LiberaGpuParticleRuntime.Blend.cs`
-    (`DrawParticles`), driven by `LiberaFxRenderScope.BlendFixed`. Effects without a fixed step allocate nothing.
+    (`DrawParticles`), driven by `LiberaFxRenderScope.Update`. Effects without a fixed step allocate nothing.
   - *Engine switch.* Unreal `ULiberaEffectComponent::SetRenderInterpolation`, `ULiberaSpawnableComponent::ReadRenderBlend` (C++), Unity
     `LiberaFxEffect.RenderInterpolation` (null = the runtime default) / `RenderBlend`, Godot
     `LiberaFxEffect.set_render_interpolation` / `get_render_interpolation` / `get_render_blend`.
@@ -191,7 +191,7 @@ Built 2026-12-14.
   (draws the last step). Every step has the same delta at every frame rate (Godot: the step length; Unreal: step end
   minus the previous step end, the same values at every rate). Unreal: `LiberaSpawnableRenderFixedStep.cpp`
   (`FLiberaScopedGpuDispatch::Steps`); Godot: `Player::advanceGpu` (`EmitterFrame::inputStep`); Unity:
-  `LiberaFxRenderScope.RunSteps`. Godot's game player and execution
+  `LiberaFxRenderScope.RunRound`, with the steps and values of Core's frame. Godot's game player and execution
   debugger share `PackageGpuRenderer::advanceFrame`. Not changed: no GPU shader or particle layout.
 - **Tests.** `--fixed-step`: settings, package block, CpuFountain at 60 Hz bit-identical at 30/60/144 fps over 2 s
   (and different without the fixed step), a 1 s hitch runs 4 steps. `--fixed-step-gpu`: the recorded per-step

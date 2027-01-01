@@ -439,11 +439,6 @@ namespace LiberaFx.Unity
                             out *(LiberaFx.NativeValue*)target);
                 }
 
-                // #437: 32 floats, the birth rows of a GPU system for a step of the last advance (all zero: not spread).
-                internal NativeResult ReadGpuBirthSpread(byte[] containerId, ulong instance, byte[] systemId, uint step, float* rows) =>
-                    systemId == null || containerId != null && containerId.Length != 16
-                        ? NativeResult.InvalidArgument : Core.GpuBirthSpread(containerId, instance, systemId, step, rows, out _);
-
                 public NativeResult SetGameSpatialProperty(LiberaFxName name, SpatialValueKind kind, double[] values) =>
                     values == null ? NativeResult.InvalidArgument : Core.SetGameSpatialPropertyById(name.Id, (uint)kind, values);
 

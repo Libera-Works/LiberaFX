@@ -26,7 +26,6 @@ namespace LiberaFx.Unity
         internal const int EventSpawnStateWords = 16;
         ComputeBuffer spawnState;
         uint eventSpawnSet, eventSpawnPerEvent;
-        bool eventSpawnInstalled;
         DropReader dropReader;
 
         // Brings the running total of one SpawnState back, 2-3 frames late: one read at a time, only after a step that took
@@ -78,9 +77,6 @@ namespace LiberaFx.Unity
             ResetEventSpawn();
         }
 
-        /// <summary>#290: after Finish no event is taken any more, so no child is born.</summary>
-        internal bool EventSpawnEnded { get; set; }
-
         internal bool HasEventSpawn => spawnState != null;
 
         /// <summary>Tests: reads SpawnState back (16 words).</summary>
@@ -93,21 +89,12 @@ namespace LiberaFx.Unity
 
         void ResetEventSpawn()
         {
-            eventSpawnInstalled = false;
             dropReader = null;
             if (spawnState == null) return;
             var words = new uint[EventSpawnStateWords];
             words[6] = eventSpawnSet;
             words[7] = eventSpawnPerEvent;
             spawnState.SetData(words);
-        }
-
-        // PrepareSpawn decides the births of this step from the host's count and, on the first step after the install, from the events.
-        void TakeEvents(ref NativeGpuWorkStepValues values)
-        {
-            values.eventSpawn = 1;
-            values.takeEvents = eventSpawnInstalled && !EventSpawnEnded ? 1u : 0u;
-            eventSpawnInstalled = false;
         }
 
         // After the step.
@@ -123,7 +110,6 @@ namespace LiberaFx.Unity
         {
             spawnState?.Release();
             spawnState = null;
-            eventSpawnInstalled = false;
             dropReader = null;
         }
     }

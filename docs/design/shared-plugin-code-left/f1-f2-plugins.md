@@ -69,6 +69,15 @@ frame is given back when the graph has copied its uploads, not when it was recor
 
 `LiberaGpuParticleRuntime` can also play alone (`StepCircular`, public). It has no host, so it keeps its own small step until its way is decided (two ways, section 2.8). It is not part of these numbers. C# reads the frame as `LiberaGpuFrame*`; no list is made of it.
 
+### What F2 in Unity settled
+
+- **One frame for one effect** (`LiberaGpuFrames`): made after the advance, read in place, given back when all its scopes have recorded their steps. The scope and the runtime ask Core nothing about a step any more. A new instance takes its first steps from the frame, too, so
+  there is one way for a first step, a step and a fixed step where there were three.
+- **Water that throws points** (`surfaceEvents`) is registered as a system, because the particles that are born of them ask Core how many snapshots there were. Its steps in the frame are not read before F7. All other fluids are not registered and do not count in the 512 MiB yet.
+- **Stays:** `RenderView` and `RenderProjection`. `libera_gpu_frame_view` takes the basis and the origin; the six places that draw, those of the CPU particles among them, have the finished matrix. It is no value of a step. It goes with the cameras.
+- **A runtime that plays alone** (`Step`, `StepCircular`, `StepSpawnable`) keeps its clock of births and has no Emitter Delta: its emitter stands still for the shader.
+- **The spawn rate of a binding** (`LiberaFxUnityGpuProgramBinding.spawnRate`) is read by nobody: Core knows the rate of a program, or it is 0.
+
 ## Godot
 
 | File | F1 away | F2 away | What goes, what stays |

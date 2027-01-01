@@ -7,7 +7,6 @@ namespace LiberaFx.Unity
     // publish-only topology of them) and the install of published regions into its own World Field data.
     public sealed partial class LiberaGpuParticleRuntime
     {
-        internal const int WorldFieldGpuWrittenWord = 27; // world_field::pack header: first GPU-written word (0 = none)
         LiberaGpuPointSetPublish[] pointSetPublishes = Array.Empty<LiberaGpuPointSetPublish>();
         // #175 GPU Event Points: 2 x capacity copies the steps record (Emit Event, then deaths) when a publish has events;
         // #193 with broken links 8 x capacity more, which the Constraint writes.
@@ -102,9 +101,6 @@ namespace LiberaFx.Unity
         {
             if (worldFieldWordCount == 0 || worldFieldData == null) return; // no World Field data: no Point Set block
             publish.Install(worldFieldData);
-            // #212: the next step takes the installed events. The spray of water comes before each fixed step (#399), other sets once a
-            // frame: a set that the spawn does not read must not make it take the same events again.
-            if (publish.Set == eventSpawnSet) eventSpawnInstalled = true;
         }
 
         void ReleasePointSetPublishes()

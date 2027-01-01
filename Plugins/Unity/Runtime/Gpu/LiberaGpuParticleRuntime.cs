@@ -34,7 +34,6 @@ namespace LiberaFx.Unity
         [NonSerialized] LiberaGpuProgram enabledProgram;
         [SerializeField] bool automaticUpdate = true;
         [SerializeField] float spawnRate = 64;
-        double dynamicSpawnRate = -1;
         [SerializeField] float billboardSizeScale = 1;
         [SerializeField] uint emitterSeed = 1;
         [SerializeField] Vector3 boundsSize = new Vector3(1000, 1000, 1000);
@@ -43,6 +42,8 @@ namespace LiberaFx.Unity
         // borrows its particles and only draws them.
         LiberaGpuParticleRuntime lender;
         internal bool Borrows => lender;
+        /// <summary>Of a system that an effect plays; one that borrows its particles has that of the other.</summary>
+        internal LiberaGpuSystem FrameSystem;
         ParticleSpriteAnimation spriteAnimation;
         LiberaGpuBillboardSubmission billboardSubmission; // the per-camera draw hook
         MaterialPropertyBlock properties;
@@ -51,8 +52,6 @@ namespace LiberaFx.Unity
         Matrix4x4 effectToWorld = Matrix4x4.identity;
         Matrix4x4 drawRows = Matrix4x4.identity;
         Matrix4x4 emitterTransform = Matrix4x4.identity;
-        Matrix4x4 prevEmitterTransform = Matrix4x4.identity;
-        bool hasPrevEmitterTransform;
         Matrix4x4 renderView; // of the last Render Graph asked for
         readonly double[] renderProjection = new double[4];
         public void SetEmitterTransform(Matrix4x4 matrix)
@@ -228,7 +227,8 @@ namespace LiberaFx.Unity
             instructions = nextInstructions; registers = nextRegisters;
             renderInstructions = nextRenderInstructions;
             mappingBuffer = nextMappings; rowsStandIn = nextRows;
-            ResetEffectValues();
+            fieldMappings = NewFieldMappings();
+            fieldMappingsDirty = false;
             sceneDepthSlots = Enumerable.Range(0, metadata.resources.Length).Where(i => metadata.resources[i].kind == "SceneDepth").ToArray();
             if (sceneDepthSlots.Length == 0) sceneDepthSlots = null;
             for (var slot = 0; slot < stepTextures.Length; ++slot)
@@ -241,7 +241,7 @@ namespace LiberaFx.Unity
             effectToWorld = drawRows = Matrix4x4.identity;
             drawTransformConnected = false;
             billboardSizeScale = 1;
-            births = default; elapsed = 0; dynamicSpawnRate = -1;
+            births = default; elapsed = 0;
             RuntimeExecuted = false; DispatchCount = DrawCount = 0;
             billboardSubmission = new LiberaGpuBillboardSubmission(transform, DrawBillboards, () => drawSort.renderView, this);
         }
@@ -304,21 +304,25 @@ namespace LiberaFx.Unity
             drawTransformConnected = connected;
         }
 
-        internal void SetDynamicSpawnRate(double value)
+        /// <summary>What this frame draws with, also when no step comes. effectWorldToWorld: effect world to Unity world.</summary>
+        internal unsafe void TakeFrame(NativeGpuFrame* frame, NativeGpuFrameSystem* system, in Matrix4x4 effectWorldToWorld)
         {
-            if (double.IsNaN(value) || double.IsInfinity(value) || value < 0 || value > 1000000)
-                throw new ArgumentOutOfRangeException(nameof(value), "GPU spawn rate must be finite and between 0 and 1000000.");
-            resources?.InvalidateScope();
-            dynamicSpawnRate = value;
+            ref var part = ref frame->scopes[system->scope];
+            SetRenderSpace(effectWorldToWorld, NativeGpuWork.Matrix(system->draw, 4));
+            scope = new LiberaScopeShaderValues(part);
+            qualityTier = (int)part.qualityTier;
+            for (var index = 0; index < topologies.Count; ++index) topologies[index].Take(frame->topologies[system->topologies + index]);
+            renderBlend = part.blend;
+            BlendsRender = renderBlend >= 0 || blendDrawn != null;
+            QualityStopped = (system->flags & LiberaNative.LIBERA_GPU_FRAME_STOPPED) != 0;
+            if (QualityStopped) elapsed = system->time;
+            if ((system->flags & LiberaNative.LIBERA_GPU_FRAME_CLEAR) == 0 || lender) return;
+            SnapshotPointSets(stopped: true);
+            resources.BeginMutation();
+            ClearParticles(resources);
+            billboardSubmission?.Clear();
+            ResetEventSpawn();
         }
-
-        // #109: the live quality tier (0 Low .. 4 Cinematic, -1 = not provided, read as High) that Scalability
-        // and Quality Tier read in GPU programs. The shader constant is tier + 1, so 0 means not provided.
-        internal void SetQualityTier(int tier) => qualityTier = tier < 0 ? 0 : Math.Min(tier, 4) + 1;
-
-        // #290, #562: what Finish State and the ages read in the Render Graph. Spawn and Update read it
-        // from their effect value rows.
-        internal void SetScope(in LiberaScopeShaderValues value) => scope = value;
 
         static bool IsFiniteAffine(Matrix4x4 matrix)
         {
@@ -371,13 +375,9 @@ namespace LiberaFx.Unity
                 (!circular && spawnCount > (uint)program.capacity - spawnStart))
                 throw new ArgumentOutOfRangeException(nameof(spawnCount), "Spawn range must fit capacity.");
             LiberaNative.libera_gpu_spawn_clock_place(ref births, (uint)program.capacity, spawnStart, spawnCount, out var step);
-            StepInternal(deltaTime, step, emitterPosition, camera);
+            StepInternal(StepValues(deltaTime, step, emitterPosition), step.constraintTotal, emitterPosition, camera);
         }
 
-        // Advances one isolated Spawnable GPU scope. Fractional births and circular
-        // buffer position belong to this component instance and reset on configure.
-        // emissionDelta (<= effectLocalDelta) limits continuous births to the part of
-        // the step before the scope's emission end; null keeps the whole step.
         /// <summary>
         /// The World Fields (W6-1) of this frame: words packed by the native host for this scope
         /// (world_field::pack). Zero words: there is none. Applies to the next dispatch.
@@ -386,42 +386,57 @@ namespace LiberaFx.Unity
         {
             if (!IsConfigured) throw new InvalidOperationException("GPU runtime is not configured.");
             if (count < 0 || count > 0 && (words == null || count > words.Length)) throw new ArgumentOutOfRangeException(nameof(count));
-            if (count == 0)
+            SetWorldFieldData(words, count, count);
+        }
+
+        // upload: only so many words change; a new buffer takes them all.
+        void SetWorldFieldData(uint[] words, int count, int upload)
+        {
+            worldFieldWordCount = fluidGrids.Read(words, count);
+            if (count == 0) return;
+            if (worldFieldData == null || worldFieldData.count < worldFieldWordCount)
             {
-                worldFieldWordCount = 0;
-                return;
-            }
-            // #140: header word 27 is the first GPU-written word (GPU Point Set regions, filled by Install each frame):
-            // only the words before it cross the bus, except on a new buffer, which takes them all (the zeros).
-            var upload = count;
-            if (count > WorldFieldGpuWrittenWord && words[WorldFieldGpuWrittenWord] != 0 && words[WorldFieldGpuWrittenWord] < count)
-                upload = (int)words[WorldFieldGpuWrittenWord];
-            var block = fluidGrids.Read(words, count);
-            if (worldFieldData == null || worldFieldData.count < block)
-            {
-                var size = Math.Max(1024, Math.Max(block, worldFieldData != null ? worldFieldData.count * 2 : 0)); // a released buffer has no count
+                var size = Math.Max(1024, Math.Max(worldFieldWordCount, worldFieldData != null ? worldFieldData.count * 2 : 0)); // a released buffer has no count
                 worldFieldData?.Release();
                 worldFieldData = null; // also when the new one cannot be made
                 worldFieldData = new ComputeBuffer(size, 4);
                 upload = count;
             }
             worldFieldData.SetData(words, 0, 0, upload);
-            worldFieldWordCount = block;
         }
 
-        /// <summary>Whether the step of a frame in which the system's time moved by `delta` seconds runs: when time has moved, and the
-        /// first one always. In a pause everything that waits for a step stays.</summary>
-        internal unsafe bool WantsStep(double delta)
+        static uint[] frameWords = new uint[1024];
+
+        /// <summary>The World Fields of the step, before the Point Sets are installed into them.</summary>
+        internal unsafe void TakeWorldFields(NativeGpuFrame* frame, in NativeGpuFrameStep step)
         {
-            if (lender) return delta > 0 || !RuntimeExecuted; // #562
-            fixed (NativeGpuSpawnClock* clock = &births) return LiberaNative.libera_gpu_spawn_clock_runs(clock, delta) != 0;
+            var count = (int)step.worldFieldWords;
+            if (frameWords.Length < count) frameWords = new uint[Math.Max(count, frameWords.Length * 2)];
+            new ReadOnlySpan<uint>(frame->words + step.worldFields, count).CopyTo(frameWords);
+            SetWorldFieldData(frameWords, count, (int)step.worldFieldUpload);
         }
 
-        /// <summary>Births at the next step beside those of the rate, up to the capacity.</summary>
-        internal void AddBurst(uint count) => LiberaNative.libera_gpu_spawn_clock_add_burst(ref births, count, (uint)Capacity);
+        /// <summary>One step of Core's frame. A runtime that borrows its particles draws what the step of the other one left.</summary>
+        internal unsafe void Step(NativeGpuFrame* frame, in NativeGpuFrameStep step)
+        {
+            if (lender)
+            {
+                Follow(step.values.time, Vector3.zero, null);
+                return;
+            }
+            if ((step.flags & LiberaNative.LIBERA_GPU_FRAME_COPY) != 0) CaptureRenderPrevious();
+            TakeRows(frame->mappings + step.mappings);
+            if (worldFieldWordCount != 0) fluidGrids.Place(worldFieldData); // the fluids of this scope have stepped
+            var values = step.values;
+            values.fieldMappings = null; // a step that is put off outlives the frame
+            values.clearEvents = 0; // SnapshotPointSets has: a clear in a list would be an upload
+            StepInternal(values, step.constraintTotal, Vector3.zero, null);
+        }
 
-        internal void ClearBurst() => LiberaNative.libera_gpu_spawn_clock_clear_burst(ref births);
-
+        // Advances one isolated Spawnable GPU scope. Fractional births and circular
+        // buffer position belong to this component instance and reset on configure.
+        // emissionDelta (<= effectLocalDelta) limits continuous births to the part of
+        // the step before the scope's emission end; null keeps the whole step.
         public void StepSpawnable(float effectLocalDelta, Vector3 emitterPosition, Camera camera = null, uint extraBurst = 0,
             float? emissionDelta = null)
         {
@@ -437,22 +452,22 @@ namespace LiberaFx.Unity
             emitting = Math.Min(emitting, effectLocalDelta);
             if (lender)
             {
-                Follow(effectLocalDelta, emitterPosition, camera);
+                Follow(elapsed + effectLocalDelta, emitterPosition, camera);
                 return;
             }
             if (worldFieldWordCount != 0) fluidGrids.Place(worldFieldData); // the fluids of this scope have stepped
             ValidateSimulationFrame(effectLocalDelta, emitterPosition);
-            if (extraBurst != 0) AddBurst(extraBurst);
-            StepBirths(effectLocalDelta, dynamicSpawnRate >= 0 ? dynamicSpawnRate : spawnRate, emitting, emitterPosition, camera);
+            if (extraBurst != 0) LiberaNative.libera_gpu_spawn_clock_add_burst(ref births, extraBurst, (uint)Capacity);
+            StepBirths(effectLocalDelta, spawnRate, emitting, emitterPosition, camera);
         }
 
         // #562: the runtime that has the particles has stepped; this one draws them.
-        void Follow(float deltaTime, Vector3 emitterPosition, Camera camera)
+        void Follow(float time, Vector3 emitterPosition, Camera camera)
         {
             resources.InvalidateScope();
             var state = resources;
             state.BeginMutation();
-            elapsed += deltaTime;
+            elapsed = time;
             StepDecals(state, camera);
             StepLights(state, camera);
             RuntimeExecuted = true;
@@ -464,22 +479,19 @@ namespace LiberaFx.Unity
         {
             if (LiberaNative.libera_gpu_spawn_clock_step(ref births, (uint)program.capacity, rate, emitting, out var step) != NativeResult.Ok)
                 throw new ArgumentOutOfRangeException(nameof(rate), "The spawn rate is negative, or the spawn count overflowed.");
-            resources.InvalidateScope();
-            StepInternal(deltaTime, step, emitterPosition, camera);
+            StepInternal(StepValues(deltaTime, step, emitterPosition), step.constraintTotal, emitterPosition, camera);
         }
 
-        void StepInternal(float deltaTime, in NativeGpuSpawnStep step, Vector3 emitterPosition, Camera camera)
+        void StepInternal(NativeGpuWorkStepValues values, uint born, Vector3 emitterPosition, Camera camera)
         {
-            if (proceduralMaterial != null) resources?.InvalidateScope();
+            resources.InvalidateScope();
             var state = resources;
             state.BeginMutation();
-            elapsed += deltaTime;
-            AdvanceEmitterDelta(); // #182: before prevEmitterTransform moves on
+            elapsed = values.time;
             state.EnsureWritable();
-            var values = StepValues(state, deltaTime, step, emitterPosition);
-            prevEmitterTransform = emitterTransform;
-            hasPrevEmitterTransform = true;
-            DispatchSimulation(state, values, step.constraintTotal);
+            values.particleBase = (uint)state.ParticleBase;
+            values.spawnPerSlot = LiberaGpuPool.LiveOnly ? 0u : 1u;
+            DispatchSimulation(state, values, born);
             BuildTopologies(state, elapsed, camera, BlendsRender ? LiberaGpuTopologyStage.Step : LiberaGpuTopologyStage.All);
             ReadSources(state);
             StepDecals(state, camera); // #175
@@ -500,26 +512,22 @@ namespace LiberaFx.Unity
             if (float.IsInfinity(elapsed + deltaTime)) throw new ArgumentOutOfRangeException(nameof(deltaTime), "GPU time overflow.");
         }
 
-        // What this system does in its next step. The births wrap around the ring inside the kernel, so each flow stage is one dispatch.
-        NativeGpuWorkStepValues StepValues(LiberaGpuParticleResources state, float deltaTime, in NativeGpuSpawnStep step, Vector3 emitterPosition)
+        // What a system that plays alone does in its next step. The births wrap around the ring inside the kernel, so each flow stage is one dispatch.
+        unsafe NativeGpuWorkStepValues StepValues(float deltaTime, in NativeGpuSpawnStep step, Vector3 emitterPosition)
         {
             var values = new NativeGpuWorkStepValues
             {
-                capacity = (uint)program.capacity, particleBase = (uint)state.ParticleBase, // #278
-                worldFieldWords = (uint)worldFieldWordCount, qualityTier = (uint)qualityTier, spawnStart = step.start, spawnCount = step.count,
-                spawnTotal = step.bornBefore, emitterSeed = emitterSeed, spawnPerSlot = LiberaGpuPool.LiveOnly ? 0u : 1u, deltaTime = deltaTime, time = elapsed,
+                capacity = (uint)program.capacity, worldFieldWords = (uint)worldFieldWordCount, qualityTier = (uint)qualityTier, spawnStart = step.start,
+                spawnCount = step.count, spawnTotal = step.bornBefore, emitterSeed = emitterSeed, deltaTime = deltaTime, time = elapsed + deltaTime,
                 remembers = program.remembers
             };
-            unsafe
-            {
-                NativeGpuWork.Set(values.emitterPosition, emitterPosition);
-                NativeGpuWork.Matrix(values.emitterRows, emitterTransform);
-            }
+            NativeGpuWork.Set(values.emitterPosition, emitterPosition);
+            NativeGpuWork.Matrix(values.emitterRows, emitterTransform);
             return values;
         }
 
         // #108: with constraints, Begin and the first links run between Spawn and Update, the Constraints after Update.
-        void DispatchSimulation(LiberaGpuParticleResources state, NativeGpuWorkStepValues values, uint born)
+        void DispatchSimulation(LiberaGpuParticleResources state, in NativeGpuWorkStepValues values, uint born)
         {
             state.BeginMutation();
             state.MarkSubmitted();
@@ -528,7 +536,6 @@ namespace LiberaFx.Unity
             UploadFieldMappings();
             var constraints = constraintPasses;
             foreach (var topology in topologies) topology.Born = born; // #479
-            if (spawnState != null) TakeEvents(ref values); // #212: the GPU decides the births
             DispatchCount += 2; // stages run, also a Spawn without spawns
             LiberaGpuWork.Clear(); // an exception may have left some
             AddStep(state, values, constraints != null ? NativeGpuWorkStepPart.Spawn : NativeGpuWorkStepPart.All);
@@ -718,28 +725,8 @@ namespace LiberaFx.Unity
             running = false;
             billboardSubmission?.Clear();
         }
-        /// <summary>#231: stopped by its quality tier (LiberaFxRenderScope.HoldStopped); set false when it runs again.</summary>
-        internal bool QualityStopped { get; set; }
-
-        /// <summary>
-        /// #231 one stopped frame: the first clears every particle (and the spawn carry, event spawns and draws); each one
-        /// moves the system's clock on, so it resumes empty at the effect's age without a catch-up.
-        /// </summary>
-        internal void HoldStopped(float delta)
-        {
-            if (!IsConfigured) return;
-            if (!QualityStopped)
-            {
-                var state = resources;
-                state.BeginMutation();
-                ClearParticles(state);
-                billboardSubmission?.Clear();
-                ResetEventSpawn();
-                LiberaNative.libera_gpu_spawn_clock_stop(ref births);
-                QualityStopped = true;
-            }
-            elapsed += delta;
-        }
+        /// <summary>#231: stopped by its quality tier: it has no steps and shows nothing. It begins empty, at the effect's age, when it runs again.</summary>
+        internal bool QualityStopped { get; private set; }
 
         public void ResetSimulation()
         {
@@ -749,10 +736,8 @@ namespace LiberaFx.Unity
             ClearParticles(state);
             billboardSubmission?.Clear();
             ResetEventSpawn(); // #212
-            births = default; elapsed = 0; dynamicSpawnRate = -1; RuntimeExecuted = false; DispatchCount = DrawCount = 0;
+            births = default; elapsed = 0; RuntimeExecuted = false; DispatchCount = DrawCount = 0;
             blendPreviousValid = false; // #250: nothing left to mix with
-            ResetEmitterDelta(); // #182: the next step reads an identity delta
-            effectValuesDirty = true;
         }
         // Explicit diagnostics only; never called by the simulation or renderer.
         public void ReadbackForDiagnostics(LiberaGpuParticle[] destination)

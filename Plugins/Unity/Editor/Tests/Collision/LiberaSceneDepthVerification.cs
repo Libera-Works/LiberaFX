@@ -254,7 +254,9 @@ namespace LiberaFx.Unity.Editor
                 Camera.main.targetTexture = texture;
                 Camera.main.Render();
                 Camera.main.targetTexture = null;
-                Require(LiberaFxSceneDepth.Mapping(Matrix4x4.identity, out var right, out var down, out var forward, out var projection), name + ": there is a picture.");
+                var rows = new Vector4[4];
+                Require(LiberaFxSceneDepth.Mapping(Matrix4x4.identity, rows, 0), name + ": there is a picture.");
+                var (right, down, forward, projection) = (rows[0], rows[1], rows[2], rows[3]);
                 var picture = LiberaFxSceneDepth.Texture;
                 var request = AsyncGPUReadback.Request(picture);
                 request.WaitForCompletion();

@@ -266,11 +266,6 @@ GetTemplatePayload(Byte[] containerId, SpawnableTemplatePayloadKind kind, out By
 GetTimeSnapshot(out EffectTimeSnapshot snapshot)
   Ok, snapshot EffectTimeSnapshot{0 0 0 0 1} <- ()
   gone: disposed, snapshot null <- ()
-GpuBirths(Boolean burst, Byte[] container, Byte[] node, Double value)
-  0.5 <- (burst False, container known, node known, value 0.5); container null; container zero; container unknown; node zero; node unknown
-  0 <- burst True; container[0]; container[15]; container[17]; node null; node[0]; node[15]; node[17]; value 0; value -1; value NaN
-  gone: disposed <- (burst False, container known, node known, value 0.5); burst True; container null; container zero; container unknown; node null; node zero; node unknown; value 0; value -1; value NaN
-  gone: 0 <- container[0]; container[15]; container[17]; node[0]; node[15]; node[17]
 GpuSystemStopped(Byte[] containerId, Byte[] system)
   'False' <- (containerId known, system known); containerId null; containerId[0]; containerId[15]; containerId[17]; containerId zero; containerId unknown; system null; system[0]; system[15]; system[17]; system zero; system unknown
   gone: disposed <- (containerId known, system known); containerId null; containerId zero; containerId unknown; system null; system zero; system unknown
@@ -343,11 +338,6 @@ ReadFixedStepValue(Byte[] containerId, UInt64 instance, Byte[] id, UInt32 step, 
   InvalidArgument, value NativeValue{0 0 0 0 0 0} <- (containerId known, instance 1, id known, step 0); containerId null; containerId[0]; containerId[15]; containerId[17]; containerId zero; containerId unknown; instance 0; instance 999; id null; id[0]; id[15]; id[17]; id zero; id unknown; step 1; step 2
   gone: disposed, value null <- (containerId known, instance 1, id known, step 0); containerId null; containerId zero; containerId unknown; instance 0; instance 999; id zero; id unknown; step 1; step 2
   gone: InvalidArgument, value NativeValue{0 0 0 0 0 0} <- containerId[0]; containerId[15]; containerId[17]; id null; id[0]; id[15]; id[17]
-ReadGpuBirthSpread(Byte[] containerId, UInt64 instance, Byte[] systemId, UInt32 step, Single* rows)
-  Ok <- (containerId known, instance 1, systemId known, step 0); containerId null; containerId zero; containerId unknown; instance 0; instance 999; systemId zero; systemId unknown; step 1; step 2
-  InvalidArgument <- containerId[0]; containerId[15]; containerId[17]; systemId null; systemId[0]; systemId[15]; systemId[17]
-  gone: disposed <- (containerId known, instance 1, systemId known, step 0); containerId null; containerId zero; containerId unknown; instance 0; instance 999; systemId zero; systemId unknown; step 1; step 2
-  gone: InvalidArgument <- containerId[0]; containerId[15]; containerId[17]; systemId null; systemId[0]; systemId[15]; systemId[17]
 ReadGroupLimit(Boolean memory, out LiberaFxGroupLimit group)
   'False', group LiberaFxGroupLimit{null null 0 0 'False'} <- (memory False); memory True
   gone: disposed, group null <- (memory False); memory True

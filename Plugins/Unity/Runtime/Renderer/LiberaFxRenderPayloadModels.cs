@@ -104,9 +104,7 @@ namespace LiberaFx.Unity
     internal sealed class LiberaFxPreparedGpuProgram
     {
         public ParticleSpriteAnimation spriteAnimation;
-        public float spawnRate;
         public string nodeId;
-        public byte[] nodeIdBytes; // the same, as Core reads it
         public bool draws, borrows; // #562: false: only simulated, with its ribbons; true: draws the particles of the entry in front
         public string rendererId; // #413: the flow id of its sprite, model or other renderer
         public LiberaGpuTextureBinding[] textures; // the static ones; a fluid's are in generatedResources
@@ -116,14 +114,6 @@ namespace LiberaFx.Unity
         // A sprite's material (sprite-materials.md) and whether its flipbook crossfades frames.
         public LiberaFxPreparedSpriteMaterial spriteMaterial;
         public bool frameBlend;
-        public byte[][] drawMatrixRowNodeBytes;
-        public byte[][] emitterMatrixRowNodeBytes;
-        // #128: the six Owner Discontinuity rows (gpuDiscontinuity), or null.
-        public byte[][] discontinuityRowNodeBytes;
-        public byte[] burstCountNodeBytes;
-        public byte[] burstValueNodeBytes;
-        public byte[] spawnRateNodeBytes;
-        public int spawnRateComponent;
         internal LiberaFxGeneratedGpuResource[] generatedResources = Array.Empty<LiberaFxGeneratedGpuResource>();
         public LiberaFxPreparedRenderNode model; // A GPU Model Renderer's model and materials, else null.
         // #181: a GPU Model Renderer's Procedural Model (then model is null) and its Procedural Material, if any.

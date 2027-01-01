@@ -40,7 +40,6 @@ namespace LiberaFx.Unity
         // #391: a fluid whose row is off at the quality tier or Feature Level is stopped, as a GPU particle that is set to Stop.
         private void HoldStoppedFluids(NativeInstance.NativeSpawnableHostBase host)
         {
-            if (host == null) return;
             foreach (var fluid in fluidPrograms) fluid.HoldStopped(FluidStopped(host, fluid.NodeId));
             foreach (var volume in volumePrograms) volume.HoldStopped(FluidStopped(host, volume.NodeId));
         }
@@ -55,7 +54,7 @@ namespace LiberaFx.Unity
         // The Fields that push the fluids, as of this frame's advance.
         private void ReadVolumeFields(NativeInstance.NativeSpawnableHostBase host)
         {
-            if (host == null || volumePrograms.Count == 0) return;
+            if (volumePrograms.Count == 0) return;
             if (volumePrograms.Exists(volume => volume.UsesWorldFields))
             {
                 var fields = host.WorldFieldGpuData(rootScope ? null : containerId, rootScope ? 0 : instanceId, -1, ref worldFieldWords, out var fieldWords);

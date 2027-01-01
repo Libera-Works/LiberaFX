@@ -18,6 +18,14 @@ namespace LiberaFx.Unity
                 for (var column = 0; column < 4; ++column) rows[row * 4 + column] = value[row, column];
         }
 
+        /// <summary>count: how many rows there are; the others are those of the identity.</summary>
+        internal static Matrix4x4 Matrix(float* rows, int count)
+        {
+            var value = Matrix4x4.identity;
+            for (var lane = 0; lane < count * 4; ++lane) value[lane / 4, lane % 4] = rows[lane];
+            return value;
+        }
+
         /// <summary>The first three rows of value, as the lists have them.</summary>
         internal static void Rows(float* rows, in Matrix4x4 value)
         {
