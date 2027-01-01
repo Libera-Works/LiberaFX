@@ -106,9 +106,13 @@ public:
 
     /** #289 time source: advance by the world's real (undilated) delta instead of the game delta (Global Time
         Dilation x the owner's Custom Time Dilation), also while the game is paused. Off, the effect stands still while
-        the game is paused (still drawn) unless Tick Even When Paused (Component Tick) is on. Applies from the next Play. */
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Time")
+        the game is paused (still drawn) unless Tick Even When Paused (Component Tick) is on. It may change while the effect plays. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, BlueprintSetter = SetUseRealTime, Category = "Libera Runtime|Time")
     bool bUseRealTime = false;
+
+    /** The time source, also of an effect that plays. While the game is paused only this call wakes one that was off. */
+    UFUNCTION(BlueprintSetter)
+    void SetUseRealTime(bool bOn);
 
     /** #416 (docs/design/game-seed.md): on, this placed effect plays with Seed, whatever Use Seed in the effect says: the same
         seed plays the same random values, CPU and GPU particles alike. It then takes none from Libera Random. */
@@ -665,5 +669,6 @@ private:
     bool bPlayOpen = false; // Play was called in the game, and its end is not told yet
     bool bHiddenByEnd = false;
     bool bStopping = false;
+    bool bTicksForRealTime = false; // else Tick Even When Paused is the choice of the user
     bool bStartFailed = false; // Play failed before the package playback took over
 };

@@ -255,6 +255,8 @@ void ULiberaEffectComponent::TickComponent(float deltaTime, ELevelTick tickType,
 void ULiberaEffectComponent::PostEditChangeProperty(FPropertyChangedEvent& event)
 {
     Super::PostEditChangeProperty(event);
-    if (PackagePlayback) PackagePlayback->FollowInitialProperties(); // #424: a playing effect follows
+    if (!PackagePlayback) return;
+    PackagePlayback->FollowInitialProperties(); // #424: a playing effect follows
+    SetUseRealTime(bUseRealTime);
 }
 #endif

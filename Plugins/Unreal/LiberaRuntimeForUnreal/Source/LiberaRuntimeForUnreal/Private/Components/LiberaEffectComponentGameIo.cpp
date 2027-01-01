@@ -235,6 +235,15 @@ auto ULiberaEffectComponent::SetRenderInterpolation(bool bOn) -> ELiberaRuntimeR
     return LastResult = result == ELiberaRuntimeResult::NotReady ? ELiberaRuntimeResult::Ok : result;
 }
 
+void ULiberaEffectComponent::SetUseRealTime(bool bOn)
+{
+    LIBERA_GAME_THREAD_OR();
+    bUseRealTime = bOn;
+    if (bOn == bTicksForRealTime || (bOn && PrimaryComponentTick.bTickEvenWhenPaused)) return;
+    bTicksForRealTime = bOn;
+    SetTickableWhenPaused(bOn); // this component ticks the playback, also through the game's pause
+}
+
 int64 ULiberaEffectComponent::GetInstanceSeed() const
 {
     if (Package && PackagePlayback && PackagePlayback->GetState() != ELiberaEffectState::Idle) return PackagePlayback->GetInstanceSeed();

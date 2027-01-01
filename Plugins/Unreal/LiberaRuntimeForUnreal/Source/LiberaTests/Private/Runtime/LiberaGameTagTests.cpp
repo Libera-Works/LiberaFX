@@ -133,7 +133,7 @@ bool FLiberaGameTagTest::RunTest(const FString&)
     TestTrue(TEXT("An empty Signal name stops at once"), listener->GetPlay()->GetGameTagHost() == nullptr);
 
     // Time source: the game delta is 0 (paused or dilated to 0); Use Real Time advances by the real delta.
-    field->bUseRealTime = true; // counts from the next start
+    field->bUseRealTime = true;
     TestEqual(TEXT("Start with Use Real Time"), field->Restart(), ELiberaRuntimeResult::Ok);
     field->GetOwner()->CustomTimeDilation = 0;
     plain->GetOwner()->CustomTimeDilation = 0;

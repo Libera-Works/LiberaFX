@@ -125,10 +125,9 @@ public:
     FVector EffectOrigin() const;
     liberafx::CoordinateBasis EffectCoordinateBasis() const;
 
-    // Fixed by Play: another package, other bindings or another time source of the component count from the next one.
+    // Fixed by Play: another package or other bindings of the component count from the next one.
     TObjectPtr<ULiberaSpawnableAsset> Package;
     TArray<FLiberaSpawnableAssetBinding> AssetBindings;
-    bool bUseRealTime = false;
 
     // External Points (#105): gives a slot the game's points (world positions; colors optional, one per point).
     void SetPointSetPoints(const FString& Slot, const TArray<FVector>& Positions, const TArray<FLinearColor>& Colors);

@@ -75,7 +75,7 @@ bool FLiberaPlaySettingsTest::RunTest(const FString&)
     effect.AssetBindings.Add({TEXT("nothing"), fountain});
     TestEqual(TEXT("Another package is taken"), effect.SetPackage(listens), kLbOk);
     const auto id = effect.GetEffectId();
-    TestEqual(TEXT("Use Real Time waits for the next Play"), advances(), kLbStep, 1e-4);
+    TestEqual(TEXT("Use Real Time counts at once"), advances(), 0.25, 1e-4);
     TestEqual(TEXT("What plays goes on"), effect.GetEffectId(), id);
     TestEqual(TEXT("Game Tags wait"), tagged(), 0);
     TestEqual(TEXT("Host Units Per Metre waits"), metre(), 100.0, 1e-3);
@@ -84,7 +84,7 @@ bool FLiberaPlaySettingsTest::RunTest(const FString&)
     TestEqual(TEXT("Package waits: the first effect has no such Signal"), effect.SendSignal(TEXT("trigger")), ELiberaRuntimeResult::NodeNotFound);
 
     if (!TestEqual(TEXT("Restart"), effect.Restart(), kLbOk)) return false;
-    TestEqual(TEXT("Use Real Time counts"), advances(), 0.25, 1e-4);
+    TestEqual(TEXT("Use Real Time counts on"), advances(), 0.25, 1e-4);
     TestEqual(TEXT("Game Tags count"), tagged(), 1);
     TestEqual(TEXT("Host Units Per Metre counts"), metre(), 50.0, 1e-3);
     TestEqual(TEXT("The seed counts"), effect.GetInstanceSeed(), wanted);

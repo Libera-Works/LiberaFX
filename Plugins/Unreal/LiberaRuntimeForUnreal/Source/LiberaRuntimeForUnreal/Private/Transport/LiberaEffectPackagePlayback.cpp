@@ -57,8 +57,7 @@ auto ULiberaEffectComponent::StartPackage() -> ELiberaRuntimeResult
     }
     playback->Package = Package;
     playback->AssetBindings = AssetBindings;
-    playback->bUseRealTime = bUseRealTime;
-    if (bUseRealTime) SetTickableWhenPaused(true); // this component ticks the playback, also through the game's pause
+    SetUseRealTime(bUseRealTime);
     return LastResult = playback->Restart();
 }
 
