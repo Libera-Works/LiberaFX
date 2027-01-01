@@ -129,12 +129,6 @@ public partial class NodePropertiesView : UserControl
     {
         var pane = DataContext as NodePropertiesPaneViewModel;
         var node = pane?.InspectorNode;
-        var topologyVisible = LiberaFx.Models.Graph.ParticleAuthoringCapabilities.TrailChainAvailable &&
-            node is not null && pane is not null && pane.Graph.Nodes.Contains(node) &&
-            LiberaFx.Models.Graph.ParticleTopology.IsContainer(node.Definition.Kind);
-        ParticleTopologyHost.Content = topologyVisible
-            ? new LiberaFx.Views.Graph.ParticleTopologyEditorView(pane!.Graph, node!.Id) : null;
-        ParticleTopologyHost.IsVisible = topologyVisible;
         // #361: an input or output card has a type to choose.
         var typed = node is not null && pane!.Graph.BoundaryChoices(node).Count > 1;
         if (!typed) BoundaryTypeHost.Content = null;

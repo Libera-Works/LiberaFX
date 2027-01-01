@@ -1,4 +1,4 @@
-﻿using System.Collections.Concurrent;
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.WebSockets;
 using System.Security.Cryptography;
@@ -486,17 +486,7 @@ public sealed class PreviewHost : IDisposable
                     resourceGraph = publication.Graph;
                     resourceContext = null;
                     resourceFailed = false;
-                    var hasRibbon = ParticleTopology.DescribeDrafts(publication.Graph)
-                        .Any(draft => draft.Backend == ParticleTopologyBackend.CPU &&
-                                      draft.Settings.Kind != ParticleTopologySettingsKind.Draft);
-                    if (hasRibbon && publication.ParametersOnly && !force) continue; // a ribbon has no parameters to send
-                    if (hasRibbon)
-                    {
-                        if (!preview.ProjectResources)
-                            throw new InvalidDataException("This package preview backend does not resolve project-scoped resources.");
-                        resourceContext = await PreviewResourceBindings.ResolveUnrealRibbonEffectAsync(publication.Graph, _assets!, id, cancellation);
-                    }
-                    else if (PreviewResourceBindings.HasMappings(publication.Graph))
+                    if (PreviewResourceBindings.HasMappings(publication.Graph))
                     {
                         // #97: the assets recorded for this peer's engine; slots without one keep their value.
                         var engine = engineDefinition.Id;

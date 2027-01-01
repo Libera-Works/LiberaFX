@@ -447,27 +447,6 @@ internal static class ViewSmokeTests
         }
     }
 
-    public static void VerifyParticleTopologyEditorView()
-    {
-        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
-        graph.InitializeFromSnapshot(RouteFixtures.RibbonGlow());
-        var cpuNode = graph.Nodes.First(n => ParticleTopology.IsContainer(n.Definition.Kind));
-        var view = new ParticleTopologyEditorView(graph, cpuNode.Id);
-        var host = new Window { Width = 420, Height = 360, Content = view };
-        try
-        {
-            host.Show();
-            Dispatcher.UIThread.RunJobs();
-            var topologyCombo = view.GetVisualDescendants().OfType<ComboBox>().FirstOrDefault(c => c.Name == "TopologyMode");
-            Require(topologyCombo is not null && topologyCombo.ItemCount > 0,
-                "ParticleTopologyEditorView did not render TopologyMode ComboBox.");
-        }
-        finally
-        {
-            if (host.IsVisible) host.Close();
-        }
-    }
-
     public static void VerifyTimelineViews()
     {
         var playback = new EditorPlayback();

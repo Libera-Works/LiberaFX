@@ -834,7 +834,6 @@ internal static class Program
         {
             InitializeIsolatedUi();
             LiberaFx.Tests.TopologyLayerTests.Run();
-            LiberaFx.Tests.ViewSmokeTests.VerifyParticleTopologyEditorView();
             return;
         }
         if (args is ["--morph-color"])

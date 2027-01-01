@@ -1,8 +1,4 @@
 {
   "SharedRibbon.Material": "Material",
-  "SharedRibbon.NamedRenderer": "{0} ({1})",
-  "SharedRibbon.DraftCreateUnavailable": "Select an unlocked particle system without an existing topology.",
-  "SharedRibbon.DraftUnavailable": "The topology draft is no longer available.",
-  "SharedRibbon.PreservedDraftLocked": "Attach the Ribbon to edit its preserved topology settings, or delete the draft explicitly.",
-  "SharedRibbon.InvalidTopologyName": "Topology name must contain 1–128 non-control characters."
+  "SharedRibbon.NamedRenderer": "{0} ({1})"
 }

@@ -33,27 +33,6 @@
     { "id": "sourceName", "name": "Source name", "displayNameKey": "Ribbon.SourceName", "type": "string", "defaultValue": "" },
     { "id": "fieldWrite", "name": "Write to World Field", "displayNameKey": "Field.WriteToWorldField", "type": "bool", "defaultValue": false }, {"id":"fieldCell","name":"Field readback cell","displayNameKey":"Field.ReadbackCell","type":"float","defaultValue":0.5,"enabledWhen":{"parameter":"runsOn","equals":1}},
     {
-      "id": "liberafxParticleTopologyDraft",
-      "name": "Particle topology",
-      "type": "particleTopology",
-      "defaultValue": null,
-      "hidden": true
-    },
-    {
-      "id": "liberafxParticleTopologyGraph",
-      "name": "Particle topology graph",
-      "type": "particleTopologyGraph",
-      "defaultValue": null,
-      "hidden": true
-    },
-    {
-      "id": "liberafxCpuSpriteTopology",
-      "name": "CPU Sprite topology",
-      "type": "cpuSpriteTopology",
-      "defaultValue": null,
-      "hidden": true
-    },
-    {
       "id": "capacity",
       "name": "Capacity",
       "displayNameKey": "Cpu.Parameter.Capacity",

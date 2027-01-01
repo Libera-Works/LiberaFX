@@ -86,23 +86,6 @@ public sealed class ParticleMaterialBindingsView : UserControl
             {
                 attributes = ParticleMaterialBindings.CpuSources(context.System?.Parameters);
                 sources.AddRange(attributes.Select(source => new Source(source.Attribute, 0, source.Width, source.Label)));
-                if (context.Topology is { } topo)
-                {
-                    var topoLabel = !string.IsNullOrWhiteSpace(topo.TopologyName)
-                        ? topo.TopologyName
-                        : LocalizationService.Shared.Get("Editor.Node.Topology" + topo.Topology switch
-                        {
-                            ParticleTopologyMode.Trail => "Trail",
-                            ParticleTopologyMode.Spatial => "Spatial",
-                            ParticleTopologyMode.ShortestPath => "ShortestPath",
-                            ParticleTopologyMode.NeighborPropagation => "Propagation",
-                            _ => "Chain"
-                        });
-                    foreach (var output in TopologyOutputCatalog.ForMode(topo.Topology))
-                        sources.Add(new(TopologyOutputCatalog.AttributePrefix + output.Id,
-                            TopologyOutputCatalog.VirtualSlotBase + output.SlotOffset, 1,
-                            $"{topoLabel} › {output.DisplayName}"));
-                }
             }
             foreach (var parameter in context.Parameters)
             {

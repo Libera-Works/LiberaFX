@@ -22,7 +22,6 @@ public partial class GraphEditorView
         {
             previous.GpuEditorRequested -= OpenFluidWorkspace;
             previous.ProceduralEditorRequested -= OpenProceduralWorkspace;
-            previous.TopologyEditorRequested -= OpenTopologyWorkspace;
             previous.SpecializedNavigationRequested -= RestoreSpecializedNavigation;
             previous.CardStageSelectionRequested -= SelectCardStage;
             previous.PropertyChanged -= FollowCardGraph;
@@ -38,7 +37,6 @@ public partial class GraphEditorView
         _specializedDocument = graph.Document;
         _specializedDocument.GpuEditorRequested += OpenFluidWorkspace;
         _specializedDocument.ProceduralEditorRequested += OpenProceduralWorkspace;
-        _specializedDocument.TopologyEditorRequested += OpenTopologyWorkspace;
         _specializedDocument.SpecializedNavigationRequested += RestoreSpecializedNavigation;
         _specializedDocument.CardStageSelectionRequested += SelectCardStage;
         _specializedDocument.PropertyChanged += FollowCardGraph;
@@ -136,9 +134,6 @@ public partial class GraphEditorView
         if (stage is not null) document.EnterGraph(stage);
         document.ActivateEditingWorkspace();
     }
-
-    // A particle's first Topology, or a card of its Connect: an ordinary graph level inside the particle.
-    private void OpenTopologyWorkspace(object? sender, Guid nodeId) => OpenConnectCard(sender, nodeId, null);
 
     internal void OpenConnectCard(object? sender, Guid nodeId, Guid? card)
     {

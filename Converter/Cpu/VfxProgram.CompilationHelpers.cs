@@ -104,7 +104,6 @@ public sealed partial class VfxProgram
         UnknownNodes.RequireNone(graph);
         TemporalValueSchema.ValidateContext(graph);
         GraphValidator.Validate(graph);
-        ParticleTopology.RejectUnsupported(graph);
     }
 
     private static GraphSnapshot LowerLifecycle(GraphSnapshot graph, bool hasLife)

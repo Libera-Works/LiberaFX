@@ -301,10 +301,10 @@ worth having, and the project format would have to change after the RC. So d sho
 | Values of the emitter and the step | 5 | 14 | 1 | 0 | 1 |
 | Types of a custom attribute | 5 | 0 | 3 | 0 | 1 |
 | Renderer cards | 6 | 0 | 1 | 0 | 0 |
-| Settings, pins and Render Outputs of the cards that both have | 138 | 5 | 0 | 0 | 6 |
-| Settings and pins of the particle card | 11 | 11 | 0 | 1 | 3 |
+| Settings, pins and Render Outputs of the cards that both have | 138 | 4 | 0 | 0 | 6 |
+| Settings and pins of the particle card | 9 | 11 | 0 | 1 | 2 |
 | Standard modules | 78 | 0 | 0 | 0 | 1 |
-| **Together** | 648 | 67 | 13 | 11 | 28 |
+| **Together** | 646 | 66 | 13 | 11 | 27 |
 
 ### Item 4: What a kernel has, in modules too
 
@@ -364,7 +364,7 @@ worth having, and the project format would have to change after the RC. So d sho
 | emitter | `finishProgress`, `isFinishing`, `timeSinceFinish` | GPU | The node Finish State. |
 | emitter | `qualityTier` | GPU | The node Quality Tier. |
 | emitter | `spawnIndex` | GPU | The node Spawn Index. |
-| setting | `Sprite.compositionData`, `Sprite.spriteData`, `Sprite.spriteLibrary`, `Sprite.topologyId` | CPU | In the state of the GPU particle card. |
+| setting | `Sprite.compositionData`, `Sprite.spriteData`, `Sprite.spriteLibrary` | CPU | In the state of the GPU particle card. |
 | setting | `Sprite.drawScale` | CPU | Size Scale in the state of the GPU particle card. |
 | particle | `particle pin discontinuityDelta`, `particle pin discontinuityDistance`, `particle pin discontinuityHappened`, `particle pin discontinuityKind`, `particle pin discontinuityOffset` | GPU | A particle input takes the values of Owner Discontinuity. |
 | particle | `particle.attributes`, `particle.burst`, `particle.capacity`, `particle.rate`, `particle.seed` | CPU | In the state of the GPU particle card. |
@@ -395,7 +395,6 @@ worth having, and the project format would have to change after the RC. So d sho
 | setting | `Decal.particleMaterialBindings` | GPU | Nothing reads it: a Decal takes no Procedural Material. It can go. |
 | particle | `particle pin emitterPosition` | GPU | An old pin. A wire to it is an error, and the place of the card does the same. |
 | particle | `particle.gpuState` | GPU | The kernels and settings of the GPU particle card. |
-| particle | `particle.liberafxCpuSpriteTopology` | CPU | Kept for the picture of the editor. |
 | module | `Sphere Glow Texture` | CPU | Not made for a stage. |
 
 <!-- particle-parity:end -->

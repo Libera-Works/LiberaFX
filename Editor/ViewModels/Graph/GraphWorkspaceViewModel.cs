@@ -20,7 +20,6 @@ namespace LiberaFx.ViewModels.Graph;
 public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposable
 {
     public event EventHandler<Guid>? GpuEditorRequested;
-    public event EventHandler<Guid>? TopologyEditorRequested;
 
     // Transient preview intent only: never a graph edit or an undoable command.
     public event EventHandler<Guid>? PreviewSignalRequested;
@@ -76,22 +75,6 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         }
     }
 
-    public void OpenTopologyEditor(GraphNodeViewModel node)
-    {
-        if (!Nodes.Contains(node) || !ParticleTopology.IsContainer(node.Definition.Kind))
-        {
-            return;
-        }
-
-        if (_document.TopologyEditorRequested is { } requested)
-        {
-            requested.Invoke(this, node.Id);
-        }
-        else
-        {
-            SetConnectionStatus("Inline.ExternalEditorUnavailable");
-        }
-    }
     private const int MaxGraphDepth = 12;
     private readonly UndoRedoManager _history;
     public GroupAssetCatalog? GroupAssets { get; }
@@ -163,7 +146,6 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         get => _selectedNode;
         private set
         {
-            if (value is not null) _selectedTopologyOwner = null;
             if (!SetProperty(ref _selectedNode, value))
             {
                 return;
@@ -183,39 +165,19 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
 
     public bool HasNoSelection => SelectedNode is null;
 
-    private GraphNodeViewModel? _selectedTopologyOwner;
     private GraphNodeViewModel? _selectedContainerOwner;
     public GraphNodeViewModel? ContainingSpawnable => _containingSpawnable;
-    public bool IsTopologyCardSelected => SelectedNode is null && _selectedTopologyOwner is not null;
-    public GraphNodeViewModel? InspectorNode => IsCodeGraph ? ContainingSpawnable : SelectedNode ?? _selectedTopologyOwner ?? _selectedContainerOwner ?? ContainingSpawnable;
-
-    public void SelectTopology(GraphNodeViewModel? owner)
-    {
-        SelectedNode = null;
-        _selectedContainerOwner = null;
-        if (ReferenceEquals(_selectedTopologyOwner, owner))
-        {
-            OnPropertyChanged(nameof(IsTopologyCardSelected));
-            OnPropertyChanged(nameof(InspectorNode));
-            return;
-        }
-        _selectedTopologyOwner = owner;
-        OnPropertyChanged(nameof(IsTopologyCardSelected));
-        OnPropertyChanged(nameof(InspectorNode));
-    }
+    public GraphNodeViewModel? InspectorNode => IsCodeGraph ? ContainingSpawnable : SelectedNode ?? _selectedContainerOwner ?? ContainingSpawnable;
 
     public void SelectContainer(GraphNodeViewModel? owner)
     {
         SelectedNode = null;
-        _selectedTopologyOwner = null;
         if (ReferenceEquals(_selectedContainerOwner, owner))
         {
-            OnPropertyChanged(nameof(IsTopologyCardSelected));
             OnPropertyChanged(nameof(InspectorNode));
             return;
         }
         _selectedContainerOwner = owner;
-        OnPropertyChanged(nameof(IsTopologyCardSelected));
         OnPropertyChanged(nameof(InspectorNode));
     }
 
@@ -242,7 +204,6 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
             return true;
         }
     }
-    public bool IsRibbonAuthoringScope => IsRootGraph || IsSpawnableOnlyGraph;
     public IReadOnlyList<Guid> CurrentGraphPath => _graphPath.ToArray();
 
     /// <summary>#369: neither the switch nor a Life Time at the root ends the effect.</summary>

@@ -22,18 +22,10 @@ public partial class MainViewModel
             // currently navigated child graph. No history/settings mutation.
             return new LiveGameGraphSource(document.Workspace.CreateSnapshot(), document.FileName,
                 TeamProfiles.Active.GroupDirectory, GroupAssets.Standard);
-        }, resolveResources: async (snapshot, engine, token) =>
-        {
-            var hasRibbon = ParticleTopology.DescribeDrafts(snapshot)
-                .Any(draft => draft.Settings.Kind != ParticleTopologySettingsKind.Draft);
-            if (!hasRibbon && !PreviewResourceBindings.HasMappings(snapshot)) return null;
+        }, resolveResources: (snapshot, engine, _) =>
             // #97: the assets recorded for the game's engine; slots without one keep their value.
-            if (!hasRibbon) return EnginePackageExport.PreviewContext(snapshot, engine, ConnectedEngineProject(engine));
-            var peers = PreviewTelemetry.Clients()
-                .Where(peer => peer.Engine == engine && PreviewAssets.Supports(peer.ClientId, "resourceIdentity")).ToArray();
-            if (peers.Length != 1) return null;
-            return await PreviewResourceBindings.ResolveUnrealRibbonEffectAsync(snapshot, PreviewAssets, peers[0].ClientId, token);
-        }, connectedProject: ConnectedEngineProject); // #141: Transfer exports for the connected engine project
+            Task.FromResult(PreviewResourceBindings.HasMappings(snapshot) ? EnginePackageExport.PreviewContext(snapshot, engine, ConnectedEngineProject(engine)) : null),
+            connectedProject: ConnectedEngineProject); // #141: Transfer exports for the connected engine project
         return new LiveGameWindow(model);
     }
 }

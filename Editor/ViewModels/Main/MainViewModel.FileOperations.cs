@@ -155,11 +155,6 @@ public sealed partial class MainViewModel
             // #141: exported packages carry the asset's identity, so the game can take transfers for it.
             document.EnsureAssetId();
             var snapshot = exported = document.Workspace.CreateSnapshot();
-            if (TryGetTopologyExportWarning(snapshot, out var warningKey, out var warningArgs))
-            {
-                SetFileStatus(warningKey, warningArgs);
-                return;
-            }
             foreach (var note in GlobalGameIoLowering.Notes(snapshot)) Log.Add("Export", note); // #290: names the game cannot use
             // #97: one package per target engine, Name.<engine>.lfxp, from the assets recorded for each engine.
             var baseName = EnginePackageExport.BaseName(document.FileName);
@@ -248,50 +243,6 @@ public sealed partial class MainViewModel
     // #97: the project a connected engine reports, used when assets are recorded for several of its projects.
     internal EngineProjectIdentity? ConnectedEngineProject(string engine) =>
         AssetBrowser.ConnectedEngines().FirstOrDefault(item => item.Engine == engine)?.ReadyProject;
-
-    internal static bool TryGetTopologyExportWarning(GraphSnapshot snapshot, out string key, out object?[] args)
-    {
-        var draft = ParticleTopology.DescribeDrafts(snapshot).FirstOrDefault();
-        if (draft is null)
-        {
-            key = "";
-            args = [];
-            return false;
-        }
-
-        var scope = snapshot;
-        var path = new List<GraphNodeSnapshot>();
-        foreach (var id in draft.ContainerPath)
-        {
-            var container = scope.Nodes.First(node => node.Id == id);
-            path.Add(container);
-            scope = container.ChildGraph!;
-        }
-        var particle = scope.Nodes.First(node => node.Id == draft.NodeId);
-        key = draft.Settings.Kind is ParticleTopologySettingsKind.Diagnostic or ParticleTopologySettingsKind.CrossDiagnostic or ParticleTopologySettingsKind.WidthProfile or ParticleTopologySettingsKind.WidthWave or ParticleTopologySettingsKind.Trail
-            ? path.Count == 0 ? "Cpu.Diagnostic.ExportBlockedRoot" : "Cpu.Diagnostic.ExportBlockedNested"
-            : path.Count == 0 ? "Particle.TopologyExportRoot" : "Particle.TopologyExportNested";
-        args = path.Count == 0 ? [new TopologyNodeLabel(particle)] :
-            [new TopologyNodeLabel(particle), new TopologyPathLabel(path)];
-        return true;
-    }
-
-    private sealed class TopologyNodeLabel(GraphNodeSnapshot node)
-    {
-        public override string ToString()
-        {
-            var definition = GraphNodeDefinition.Find(node.Kind);
-            return definition is not null && node.Name == definition.Name
-                ? LocalizationService.Shared.GetNodeLabel(definition.DisplayNameKey, node.Name)
-                : node.Name;
-        }
-    }
-
-    private sealed class TopologyPathLabel(IReadOnlyList<GraphNodeSnapshot> nodes)
-    {
-        public override string ToString() =>
-            string.Join(" → ", nodes.Select(node => new TopologyNodeLabel(node).ToString()));
-    }
 
     private bool _choosingSaveFile;
 

@@ -69,12 +69,10 @@ public sealed partial class GraphWorkspaceViewModel
         }
         if (entry.Path.Length > 0 && entry.Path[^1] == nodeId && currentContainer is not null)
         {
-            return ParticleTopology.IsContainer(currentContainer.Kind);
+            return ParticleEmission.IsContainer(currentContainer.Kind);
         }
         var node = graph.Nodes.FirstOrDefault(item => item.Id == nodeId);
-        return node is not null && (GpuParticleEditorService.IsGpu(node.Kind) ||
-            ProceduralResourceSchema.IsMetadata(node.Kind) ||
-            ParticleTopology.IsContainer(node.Kind));
+        return node is not null && (ProceduralResourceSchema.IsMetadata(node.Kind) || ParticleEmission.IsContainer(node.Kind));
     }
 
     private void NavigateHistory(int direction)

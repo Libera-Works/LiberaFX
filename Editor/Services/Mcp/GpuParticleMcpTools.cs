@@ -55,7 +55,6 @@ public sealed class GpuParticleMcpTools
         operations = GpuOperationRegistry.Operations.Values.Concat(ProjectNodePacks.Usable.Select(item => item.Descriptor)),
         attributes = ParticleAbi.Attributes, uniforms = ParticleAbi.Uniforms, limits = new GpuLimits(),
         flowKinds = new[] { "Spawn", "Update", "RenderSprite" },
-        trailChain = ParticleAuthoringCapabilities.TrailChain,
         gpuRibbons = "Draw a GPU Particle's particles as a ribbon from a Topology: put its Source name in a Trail, Chain or Radial and draw it with a GPU Ribbon Renderer card (" + LiberaFx.Models.Graph.RibbonRendererSchema.GpuKindName + ") in the GPU Particle. Trail maxLength caps a trail's length; the card's uvMode 4 (Tile (World)) pins the texture to the world. Its Material pin on the GPU Particle ('<renderer>: Material'): nothing draws the built-in white strip (blended as alpha), a Procedural Material puts its texture on the strip and decides the blend (additive for a glow), an Engine Material (exactly one material) draws the strips as a camera-facing surface with that material (in Godot it must include libera_metaball.gdshaderinc, as for a GPU Metaball).",
         futureUnsupported = new[] { "RenderStartTexture", "ComputePass", "Quaternion" },
         multiplyAdd = "mad(a, b, c) -> a * b + c as one instruction, on scalars and vectors. It is never made of a multiply and an add by itself: write it where you mean it.",
@@ -175,9 +174,7 @@ public sealed class GpuParticleMcpTools
         {
             var node = Seen(activeGraph, nodeId);
             var state = GpuKernelGroups.WithPins(GpuParticleEditorService.ReadState(node), node.ChildGraph);
-            var draft = ParticleTopology.Read(node.Parameters);
-            return Json(new { nodeId, state, diagnostics = GpuParticleEditorService.Diagnostics(state, node.ChildGraph),
-                trailChainDraft = draft, warning = draft is null ? null : ParticleTopology.UnsupportedMessage });
+            return Json(new { nodeId, state, diagnostics = GpuParticleEditorService.Diagnostics(state, node.ChildGraph) });
         });
 
     [McpServerTool(Name = "gpu_apply_plan"), Description("Apply a bounded JSON array of edits to a Fluid2D / Fluid3D node as one undo operation. Read editSchema from gpu_describe before constructing the plan. An edit that cannot be read refuses the whole plan; requireValid also refuses one with which the fluid does not compile. A Particle on the GPU is edited in its graphs, with the libera_graph tools.")]
@@ -204,7 +201,6 @@ public sealed class GpuParticleMcpTools
         await OnUi(() =>
         {
             var node = Seen(activeGraph, nodeId);
-            ParticleTopology.RejectUnsupported(node.Parameters);
             var state = GpuParticleEditorService.ReadState(node);
             var errors = GpuParticleEditorService.Diagnostics(state, node.ChildGraph);
             if (errors.Count != 0) return Json(new { nodeId, success = false, diagnostics = errors, runtimeExecuted = false });
@@ -245,7 +241,6 @@ public sealed class GpuParticleMcpTools
         await OnUi(() =>
         {
             var node = Seen(activeGraph, nodeId);
-            ParticleTopology.RejectUnsupported(node.Parameters);
             var state = GpuParticleEditorService.ReadState(node);
             var source = GpuParticleEditorService.Export(state, format);
             return Json(new { nodeId, format, source,

@@ -143,7 +143,7 @@ internal static class ParticleMaterialBindingTests
                 new() { Operations = [spare], OutputRegister = 1 }), reads: false);
             SpriteHoldsItsMaterial(engine, both, spare);
             var card = linked.Nodes.SelectMany(node => node.ChildGraph?.Nodes ?? []).Single(node => RibbonRendererSchema.Is(node.Kind));
-            Require(ParticleMaterialBindingAuthoring.Resolve(linked, card.Id) is { Parameters.Length: 1, Topology: null } context && context.IsGpu == (engine == "gpu"),
+            Require(ParticleMaterialBindingAuthoring.Resolve(linked, card.Id) is { Parameters.Length: 1 } context && context.IsGpu == (engine == "gpu"),
                 "The inspector offers the links of a Ribbon card of particles.");
             if (engine == "cpu") // a high slot takes a free lane
                 Require(SpawnableGroupPackage.Compile(ParticleAttributeFixtures.With(MaterialParameterFixtures.Linked(plain, recipe, "High"),

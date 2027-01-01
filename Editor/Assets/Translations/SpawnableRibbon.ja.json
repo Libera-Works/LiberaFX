@@ -1,4 +1,0 @@
-{
-  "SpawnableRibbon.TopologyTitle": "Topology · 実験中",
-  "SpawnableRibbon.TopologyHelp": "このカードはパーティクルの既存の実験的 Topology を編集します。独立して再利用できるソースではありません。Trail の制限、幅カーブと波はパーティクルのインスペクターで編集します。汎用的な複数 consumer と一般的なリボン描画は未対応です。"
-}

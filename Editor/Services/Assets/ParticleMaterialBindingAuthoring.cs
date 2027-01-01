@@ -6,8 +6,7 @@ using LiberaFx.Services.Gpu;
 namespace LiberaFx.Services.Assets;
 
 public sealed record ParticleMaterialBindingContext(GraphNodeSnapshot Renderer, GraphNodeSnapshot? System,
-    GraphNodeSnapshot? Material, ParticleMaterialParameter[] Parameters, string? FlowId,
-    ParticleTopologySettings? Topology = null)
+    GraphNodeSnapshot? Material, ParticleMaterialParameter[] Parameters, string? FlowId)
 {
     public bool IsGpu => FlowId is not null;
 }
@@ -30,7 +29,7 @@ public static class ParticleMaterialBindingAuthoring
                         (RibbonRendererSchema.Is(n.Kind) || (gpu ? GpuRenderGraph.IsRenderer(n.Kind) : CpuParticleSchema.IsRenderer(n.Kind)))) : null;
                 if (draw is not null)
                 {
-                    var ribbon = RibbonRendererSchema.Is(draw.Kind); // #341: no flow step, no topology outputs
+                    var ribbon = RibbonRendererSchema.Is(draw.Kind); // #341: no flow step
                     var flowId = gpu && !ribbon ? GpuRenderGraph.FlowId(draw) : null;
                     var port = RendererInputs.OuterPin(node.ChildGraph, draw.Id, RendererInputs.MaterialPort) ?? "";
                     var flat = GroupBoundaryLowering.Lower(scope);
@@ -39,8 +38,7 @@ public static class ParticleMaterialBindingAuthoring
                     var parameters = material is not null && ProceduralResourceSchema.Name(material.Kind) == "ProceduralMaterial"
                         ? ParticleMaterialBindings.Parameters(material) : [];
                     return new(draw, node, material,
-                        parameters, gpu ? flowId ?? "" : null,
-                        gpu || ribbon ? null : ParticleTopology.Read(node.Parameters));
+                        parameters, gpu ? flowId ?? "" : null);
                 }
                 if (node.ChildGraph is { } child && !CpuParticleSchema.IsContainer(node.Kind))
                     if (Visit(child) is { } result) return result;

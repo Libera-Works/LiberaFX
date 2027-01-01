@@ -80,20 +80,6 @@
     { "id": "fieldWrite", "name": "Write to World Field", "displayNameKey": "Field.WriteToWorldField", "type": "bool", "defaultValue": false },
     { "id": "fieldCell", "name": "Field readback cell", "displayNameKey": "Field.ReadbackCell", "type": "float", "defaultValue": 0.5 },
     {
-      "id": "liberafxParticleTopologyDraft",
-      "name": "Particle topology",
-      "type": "particleTopology",
-      "defaultValue": null,
-      "hidden": true
-    },
-    {
-      "id": "liberafxParticleTopologyGraph",
-      "name": "Particle topology graph",
-      "type": "particleTopologyGraph",
-      "defaultValue": null,
-      "hidden": true
-    },
-    {
       "id": "gpuState",
       "name": "GPU workspace",
       "type": "gpuState",

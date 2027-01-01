@@ -16,7 +16,6 @@ public static partial class CpuParticleCompilation
 {
     public static object[] Draws(GraphSnapshot graph, IRenderResourceBindingContext? resources, VfxCompileOptions? options = null)
     {
-        ParticleTopology.RejectUnsupported(graph);
         return CollectDraws(graph, resources, options);
     }
 
@@ -563,7 +562,6 @@ public static partial class CpuParticleCompilation
 
     public static byte[] AddDraws(byte[] scene, GraphSnapshot graph, IRenderResourceBindingContext? resources, VfxCompileOptions? options = null)
     {
-        ParticleTopology.RejectUnsupported(graph);
         if (!Contains(graph))
         {
             return scene;

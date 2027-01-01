@@ -196,8 +196,7 @@ public sealed partial class GraphWorkspaceViewModel
         Nodes = graph.Nodes.Select(node => node with
         {
             Id = ids[node.Id],
-            Parameters = ParticleTopology.CloneIdentity(CpuSpriteTopology.RemapReferences(
-                GpuParticleEditorService.RemapReferences(node, ids, cloneRendererIdentity: true), ids)),
+            Parameters = GpuParticleEditorService.RemapReferences(node, ids, cloneRendererIdentity: true),
             ChildGraph = node.ChildGraph is { } child ? RemapGraph(child, ids) : null,
             ExpressionOwner = node.ExpressionOwner is { } eo && ids.TryGetValue(eo.NodeId, out var newOwnerId)
                 ? eo with { NodeId = newOwnerId } : node.ExpressionOwner,
@@ -270,8 +269,7 @@ public sealed partial class GraphWorkspaceViewModel
             {
                 Nodes = replacement.Nodes.Select(newNode => originals.TryGetValue(newNode.Id, out var oldNode) ? newNode with
                 {
-                    Parameters = ParticleTopology.CloneIdentity(CpuSpriteTopology.RemapReferences(
-                        GpuParticleEditorService.RemapReferences(oldNode, pastedNodeIds, cloneRendererIdentity: true), pastedNodeIds)),
+                    Parameters = GpuParticleEditorService.RemapReferences(oldNode, pastedNodeIds, cloneRendererIdentity: true),
                     ChildGraph = oldNode.ChildGraph is { } oldChild && newNode.ChildGraph is { } newChild
                         ? RewriteNested(oldChild, newChild) : newNode.ChildGraph
                 } : newNode).ToArray()
@@ -282,8 +280,7 @@ public sealed partial class GraphWorkspaceViewModel
         foreach (var original in snapshot.Nodes)
         {
             var replacement = nodesByOldId[original.Id];
-            replacement.SetParametersValue(ProceduralPixelGraph.WithOwnLink(replacement.Id, ParticleTopology.CloneIdentity(CpuSpriteTopology.RemapReferences(
-                GpuParticleEditorService.RemapReferences(original, pastedNodeIds, cloneRendererIdentity: true), pastedNodeIds)), links));
+            replacement.SetParametersValue(ProceduralPixelGraph.WithOwnLink(replacement.Id, GpuParticleEditorService.RemapReferences(original, pastedNodeIds, cloneRendererIdentity: true), links));
             if (original.ChildGraph is { } oldChild && replacement.ChildGraph is { } newChild)
                 replacement.SetChildGraphValue(RewriteNested(oldChild, newChild));
             if (original.ExpressionOwner is { } eo)

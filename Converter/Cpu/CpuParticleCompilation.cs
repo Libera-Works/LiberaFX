@@ -32,7 +32,6 @@ public static partial class CpuParticleCompilation
     public static (GraphSnapshot Graph, byte[] Payload, IReadOnlyDictionary<Guid, Guid> SignalTypes) Lower(
         GraphSnapshot original, IRenderResourceBindingContext? resources, VfxCompileOptions? options)
     {
-        ParticleTopology.RejectUnsupported(original);
         CpuParticleSchema.ValidateContext(original);
         var graph = TemporalValueSchema.Lower(HostReadOutputLowering.Lower(
             ParticleEmissionLowering.Lower(GroupBoundaryLowering.Lower(original), gpu: false)));

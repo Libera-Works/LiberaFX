@@ -51,22 +51,6 @@ public static class NodeParameter
 
     public static bool IsValidValue(string type, JsonElement value)
     {
-        if (type == CpuSpriteTopology.ParameterType)
-        {
-            try { _ = CpuSpriteTopology.Parse(value); return true; }
-            catch (InvalidDataException) { return false; }
-        }
-        if (type == ParticleTopology.ParameterType)
-        {
-            try { _ = ParticleTopology.Parse(value); return true; }
-            catch (InvalidDataException) { return false; }
-        }
-        if (type == ParticleTopologyGraph.ParameterType)
-        {
-            if (value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined) return true;
-            try { _ = ParticleTopologyGraph.Parse(value); return true; }
-            catch (InvalidDataException) { return false; }
-        }
         if (type == GraphLayers.TagsParameterType) return GraphLayers.IsValidTagsValue(value);
         if (type == "gpuState") return Services.Gpu.GpuParticleEditorService.IsStateValue(value);
         if (type == "proceduralState") return value.ValueKind == JsonValueKind.String &&

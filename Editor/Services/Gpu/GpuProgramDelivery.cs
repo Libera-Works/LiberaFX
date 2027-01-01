@@ -330,7 +330,6 @@ public static class GpuProgramDeliveryService
 
     private static GpuEditorState StateForDelivery(GraphSnapshot graph, GraphNodeSnapshot node, bool hostEmission = true)
     {
-        ParticleTopology.RejectUnsupported(node.Parameters);
         var state = GpuParticleEditorService.ReadState(node);
         if (!hostEmission) state = GpuParticleEditorService.WithEmissionDefaults(state, node.ChildGraph);
         if (hostEmission && (ParticleEmission.Stage(node.ChildGraph) is not null || node.Parameters?.Any(p => p.Id == "liberafxEmissionTotal") == true))
@@ -373,8 +372,6 @@ public static class GpuProgramDeliveryService
         var state = GpuParticleEditorService.ReadState(node);
         foreach (var diagnostic in GpuParticleEditorService.Diagnostics(state, node.ChildGraph))
             yield return new(node.Id, diagnostic);
-        if (ParticleTopology.Read(node.Parameters) is not null)
-            yield return new(node.Id, new GpuDiagnostic("ParticleTopologyUnsupported", ParticleTopology.UnsupportedMessage));
     }
 
     public static IReadOnlyList<GpuGeneratedRenderTexture> GeneratedDrawBindings(GraphSnapshot graph)

@@ -67,7 +67,6 @@
   {"id": "setting:Sprite.compositionData", "has": "CPU", "verdict": "named", "why": "In the state of the GPU particle card."},
   {"id": "setting:Sprite.spriteData", "has": "CPU", "verdict": "named", "why": "In the state of the GPU particle card."},
   {"id": "setting:Sprite.spriteLibrary", "has": "CPU", "verdict": "named", "why": "In the state of the GPU particle card."},
-  {"id": "setting:Sprite.topologyId", "has": "CPU", "verdict": "named", "why": "In the state of the GPU particle card."},
   {"id": "setting:Sprite.drawScale", "has": "CPU", "verdict": "named", "why": "Size Scale in the state of the GPU particle card."},
   {"id": "particle:particle.attributes", "has": "CPU", "verdict": "named", "why": "In the state of the GPU particle card."},
   {"id": "particle:particle.burst", "has": "CPU", "verdict": "named", "why": "In the state of the GPU particle card."},
@@ -114,7 +113,6 @@
   {"id": "setting:Model.flowId", "has": "GPU", "verdict": "other", "why": "Ties the card to its step in the kernel workspace."},
   {"id": "setting:Sprite.flowId", "has": "GPU", "verdict": "other", "why": "Ties the card to its step in the kernel workspace."},
   {"id": "setting:Decal.particleMaterialBindings", "has": "GPU", "verdict": "other", "why": "Nothing reads it: a Decal takes no Procedural Material. It can go."},
-  {"id": "particle:particle.liberafxCpuSpriteTopology", "has": "CPU", "verdict": "other", "why": "Kept for the picture of the editor."},
   {"id": "particle:particle.gpuState", "has": "GPU", "verdict": "other", "why": "The kernels and settings of the GPU particle card."},
   {"id": "particle:particle pin emitterPosition", "has": "GPU", "verdict": "other", "why": "An old pin. A wire to it is an error, and the place of the card does the same."},
   {"id": "module:Sphere Glow Texture", "has": "CPU", "verdict": "other", "why": "Not made for a stage."}

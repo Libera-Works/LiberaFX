@@ -79,10 +79,7 @@ internal sealed class PackagePreviewSender(string signalControl = "godot_preview
                 checked((ulong)_lastSent));
         try
         {
-            var hasCpuRibbon = ParticleTopology.DescribeDrafts(publication.Graph)
-                .Any(draft => draft.Backend == ParticleTopologyBackend.CPU &&
-                              draft.Settings.Kind != ParticleTopologySettingsKind.Draft);
-            if (!force && !hasCpuRibbon && supportsParameterDelta && _good is { } prev &&
+            if (!force && supportsParameterDelta && _good is { } prev &&
                 prev.DocumentId == publication.DocumentId &&
                 _lastTransport is not null && CompiledPreviewProtocol.SamePlayback(_lastTransport, publication) &&
                 prev.IncludePreviewDebugDraw == publication.IncludePreviewDebugDraw &&

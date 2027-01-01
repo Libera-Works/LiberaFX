@@ -181,8 +181,7 @@ public sealed partial class GraphWorkspaceViewModel
             var clonedChildren = graph.Nodes.ToDictionary(node => node.Id, node => node.ChildGraph is null ? null : Clone(node.ChildGraph));
             var nodes = graph.Nodes.Select(node => node with
             {
-                Id = ids[node.Id], Parameters = ParticleTopology.CloneIdentity(CpuSpriteTopology.RemapReferences(
-                    GpuParticleEditorService.RemapReferences(node, ids, cloneRendererIdentity: true), ids)),
+                Id = ids[node.Id], Parameters = GpuParticleEditorService.RemapReferences(node, ids, cloneRendererIdentity: true),
                 ChildGraph = clonedChildren[node.Id],
                 ExpressionOwner = node.ExpressionOwner is { } eo && ids.TryGetValue(eo.NodeId, out var newOwnerId)
                     ? new ExpressionOwner(newOwnerId, graph.Nodes.FirstOrDefault(item => item.Id == eo.NodeId) is { } ownerSpec
@@ -245,7 +244,6 @@ public sealed partial class GraphWorkspaceViewModel
         OnPropertyChanged(nameof(IsEffectLayer));
         OnPropertyChanged(nameof(IsDirectSpawnableGraph));
         OnPropertyChanged(nameof(IsSpawnableOnlyGraph));
-        OnPropertyChanged(nameof(IsRibbonAuthoringScope));
         OnPropertyChanged(nameof(IsReadOnly));
         OnPropertyChanged(nameof(IsCpuParticleOverview));
         OnPropertyChanged(nameof(IsCodeGraph));

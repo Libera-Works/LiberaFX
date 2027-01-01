@@ -120,7 +120,7 @@ public static class RunsOnLowering
         var child = card.ChildGraph with { Nodes = nodes.ToArray() };
         // What a GPU particle has in its program, or has no use for.
         var kept = (card.Parameters ?? []).Where(parameter => parameter.Id is not (RunsOnSetting.ParameterId or ParticleAttributeSchema.List or
-            "capacity" or "seed" or "rate" or "burst" or "queueCapacity" or "liberafxCpuSpriteTopology")).ToArray();
+            "capacity" or "seed" or "rate" or "burst" or "queueCapacity")).ToArray();
         var state = GpuParticleEditorService.WithEmissionDefaults(new GpuEditorState { Program = program with { Flow = flow }, RendererSettings = settings }, child);
         return (GpuKernelGroups.Expand(GpuParticleEditorService.WithState(
             card with { Kind = definition.Kind, PortType = definition.PortType, PortCategory = definition.PortCategory, Parameters = kept, ChildGraph = child }, state)), inputs);
@@ -183,7 +183,7 @@ public static class RunsOnLowering
     /// <summary>The parameters of a renderer: the ones of a sprite's pictures are settings now, and a material link names an attribute by its key.</summary>
     private static IReadOnlyList<NodeParameterSnapshot> Links(GraphNodeSnapshot node, GpuProgram program, Func<GraphNodeSnapshot, string, InvalidDataException> refuse)
     {
-        var parameters = (node.Parameters ?? []).Where(parameter => parameter.Id is not ("spriteData" or "compositionData" or "spriteLibrary" or "drawScale" or "topologyId")).ToArray();
+        var parameters = (node.Parameters ?? []).Where(parameter => parameter.Id is not ("spriteData" or "compositionData" or "spriteLibrary" or "drawScale")).ToArray();
         var links = ParticleMaterialBindings.ReadAll(parameters);
         if (links.All(link => ParticleAttributeSchema.NameIn(link.Attribute) is null)) return parameters;
         links = [.. links.Select(link => ParticleAttributeSchema.NameIn(link.Attribute) is not { } name ? link : link with

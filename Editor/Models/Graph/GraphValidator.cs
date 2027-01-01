@@ -11,7 +11,6 @@ public static class GraphValidator
         snapshot = UnknownNodes.WithoutUnread(snapshot);
         var nodeIds = new HashSet<Guid>();
         Validate(snapshot, nodeIds, 0);
-        ValidateTopologyIdentities(snapshot, nodeIds);
         GraphLayers.Validate(snapshot);
     }
 
@@ -20,29 +19,11 @@ public static class GraphValidator
         snapshot = UnknownNodes.WithoutUnread(snapshot);
         var nodeIds = new HashSet<Guid>();
         Validate(snapshot, nodeIds, 0, false, null, true);
-        ValidateTopologyIdentities(snapshot, nodeIds);
         GraphLayers.Validate(snapshot);
         CpuParticleSchema.ValidateContext(snapshot);
         RenderGraphSchema.ValidateLocations(snapshot);
         ParticleEmission.Validate(snapshot);
         TemporalValueSchema.ValidateContext(snapshot);
-    }
-
-    private static void ValidateTopologyIdentities(GraphSnapshot snapshot, HashSet<Guid> nodeIds)
-    {
-        var topologyIds = new HashSet<Guid>();
-        void CheckTopologyIds(GraphSnapshot scope)
-        {
-            foreach (var node in scope.Nodes)
-            {
-                var draftId = ParticleTopology.IsContainer(node.Kind) ? ParticleTopology.Read(node.Parameters)?.TopologyId : null;
-                if (draftId is { } topologyId && topologyId != Guid.Empty &&
-                        (nodeIds.Contains(topologyId) || !topologyIds.Add(topologyId)))
-                        throw new InvalidDataException("Particle topology identities must be unique within the document.");
-                if (node.ChildGraph is { } child) CheckTopologyIds(child);
-            }
-        }
-        CheckTopologyIds(snapshot);
     }
 
     /// <summary>Checks a graph that is not in the document yet. <paramref name="parent"/>: the kind of node it will be
@@ -114,31 +95,6 @@ public static class GraphValidator
             {
                 if (ParameterProblem(definition, parameters) is { } wrong)
                     throw new InvalidDataException($"The project contains invalid node parameters: '{node.Name}' ({node.Kind.Value}, {node.Id:D}) {wrong}.");
-                if (parameters.Any(parameter =>
-                        parameter.Type == ParticleTopology.ParameterType &&
-                            (!ParticleTopology.IsContainer(node.Kind) || parameter.Id != ParticleTopology.ParameterId) ||
-                        ParticleTopology.IsContainer(node.Kind) && parameter.Id == ParticleTopology.ParameterId &&
-                            parameter.Type != ParticleTopology.ParameterType))
-                    throw new InvalidDataException("Particle topology belongs only to a CPU or GPU Particle container.");
-                if (parameters.Any(parameter =>
-                        parameter.Type == ParticleTopologyGraph.ParameterType &&
-                            (!ParticleTopology.IsContainer(node.Kind) || parameter.Id != ParticleTopologyGraph.ParameterId) ||
-                        ParticleTopology.IsContainer(node.Kind) && parameter.Id == ParticleTopologyGraph.ParameterId &&
-                            parameter.Type != ParticleTopologyGraph.ParameterType))
-                    throw new InvalidDataException("Particle topology graph belongs only to a CPU or GPU Particle container.");
-                if (parameters.Any(parameter =>
-                        parameter.Type == CpuSpriteTopology.ParameterType &&
-                            (!CpuParticleSchema.IsContainer(node.Kind) || parameter.Id != CpuSpriteTopology.ParameterId) ||
-                        CpuParticleSchema.IsContainer(node.Kind) && parameter.Id == CpuSpriteTopology.ParameterId &&
-                            parameter.Type != CpuSpriteTopology.ParameterType))
-                    throw new InvalidDataException("CPU Sprite topology belongs only to a CPU Particle container.");
-                if (ParticleTopology.IsContainer(node.Kind) &&
-                    ParticleTopology.Read(parameters) is { Kind: ParticleTopologySettingsKind.Diagnostic or ParticleTopologySettingsKind.CrossDiagnostic or ParticleTopologySettingsKind.WidthProfile or ParticleTopologySettingsKind.WidthWave or ParticleTopologySettingsKind.Trail } &&
-                    !CpuParticleSchema.IsContainer(node.Kind))
-                    throw new InvalidDataException("The sequential diagnostic is limited to CPU particles.");
-                if (GpuParticleEditorService.IsGpu(node.Kind) &&
-                    ParticleTopology.Read(parameters)?.SuspendedRibbon is not null)
-                    throw new InvalidDataException("Suspended CPU Ribbon settings belong only to a CPU particle system.");
             }
             RenderNodeSchema.ValidateNodeParameters(definition, node.Parameters);
             GameIoSchema.ValidateNodeParameters(definition, node.Parameters);

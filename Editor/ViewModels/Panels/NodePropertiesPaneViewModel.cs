@@ -42,17 +42,8 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
     public bool HasGpuInspector => _activeGraph.ActiveGpuInspector is not null &&
         (_node is null || _node.Id == _activeGraph.ActiveGpuContainerId);
     public GraphNodeViewModel? InspectorNode => _node;
-    public bool ShowInspectorNodeParameters => _node is { IsCode: false } && !_graph.IsTopologyCardSelected;
+    public bool ShowInspectorNodeParameters => _node is { IsCode: false };
     public bool HasInspectorTarget => _node is not null;
-    public bool HasUnsupportedParticleTopology => !ParticleAuthoringCapabilities.TrailChainAvailable && _node is not null &&
-        ParticleTopology.IsContainer(_node.Definition.Kind) &&
-        ParticleTopology.Read(_node.Parameters) is { Kind: ParticleTopologySettingsKind.Draft };
-    public bool CanRemoveUnsupportedParticleTopology => HasUnsupportedParticleTopology &&
-        _node is not null && _graph.Nodes.Contains(_node) && !_graph.IsReadOnly &&
-        !_node.IsLocked && !_node.IsParameterLocked(ParticleTopology.ParameterId);
-    public string RemoveUnsupportedParticleTopologyHint => LocalizationService.Shared.Get(
-        CanRemoveUnsupportedParticleTopology ? "Particle.TopologyRemoveHelp" : "Particle.TopologyRemoveUnavailable");
-    public IRelayCommand RemoveUnsupportedParticleTopologyCommand { get; }
     public bool ShowRootEffectSettings => _graph.IsRootGraph && !HasInspectorTarget;
     // Root overview, empty space clicked: the effect's tags (how it meets World Fields).
     public bool ShowEffectTags => _graph.Document.IsRootOverview && !HasInspectorTarget;
@@ -299,11 +290,6 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
             () => CanBakeField && HasFieldBake);
         PublishCurvesCommand = new RelayCommand(() => RunGroupAction(() => _graph.PublishGroupCurves()),
             () => CanPublishCurves);
-        RemoveUnsupportedParticleTopologyCommand = new RelayCommand(() =>
-        {
-            if (CanRemoveUnsupportedParticleTopology && _node is { } node)
-                _graph.SetParticleTopology(node, ParticleTopology.Encode(null));
-        }, () => CanRemoveUnsupportedParticleTopology);
         ToggleNodeLockCommand = new RelayCommand(() =>
         {
             if (_node is not null && CanToggleNodeLock)
@@ -430,7 +416,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
             OnPropertyChanged(nameof(CanEditRootWarmup));
             RefreshNodeLockState();
         }
-        if (e.PropertyName is nameof(GraphWorkspaceViewModel.IsRibbonAuthoringScope) or nameof(GraphWorkspaceViewModel.IsSpawnableOnlyGraph) or
+        if (e.PropertyName is nameof(GraphWorkspaceViewModel.IsSpawnableOnlyGraph) or
             nameof(GraphWorkspaceViewModel.ContainingSpawnable))
             RefreshNodeLockState();
         if (e.PropertyName == nameof(GraphWorkspaceViewModel.IsReadOnly)) RefreshNodeLockState();
@@ -477,7 +463,6 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
         }
         if (e.PropertyName is nameof(GraphNodeViewModel.Parameters) or nameof(GraphNodeViewModel.GroupOverrides))
         {
-            OnPropertyChanged(nameof(HasUnsupportedParticleTopology));
             RefreshNodeLockState();
             RaiseRendererPlacementChanged();
             foreach (var parameter in Parameters) parameter.Refresh();
@@ -652,9 +637,6 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
         OnPropertyChanged(nameof(CanToggleNodeLock));
         OnPropertyChanged(nameof(NodeLockIcon));
         OnPropertyChanged(nameof(NodeLockHint));
-        OnPropertyChanged(nameof(CanRemoveUnsupportedParticleTopology));
-        OnPropertyChanged(nameof(RemoveUnsupportedParticleTopologyHint));
-        RemoveUnsupportedParticleTopologyCommand.NotifyCanExecuteChanged();
         ToggleNodeLockCommand.NotifyCanExecuteChanged();
     }
 
@@ -717,7 +699,6 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
         OnPropertyChanged(nameof(GroupExposedDiagnostics));
         OnPropertyChanged(nameof(InspectorNode));
         OnPropertyChanged(nameof(ShowInspectorNodeParameters));
-        OnPropertyChanged(nameof(HasUnsupportedParticleTopology));
         OnPropertyChanged(nameof(HasInspectorTarget));
         OnPropertyChanged(nameof(HasGpuInspector));
         OnPropertyChanged(nameof(HasGpuInspectorDefaultTitle));

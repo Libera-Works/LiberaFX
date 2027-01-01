@@ -21,7 +21,6 @@ public sealed class ChatMcpClient : IDisposable
     {
         "libera_graph_analyze_optimization", "libera_graph_read", "libera_graph_list_node_types", "libera_graph_list_enums", "libera_graph_describe_node_ports",
         "libera_graph_describe_group", "libera_graph_describe_spawnable", "libera_graph_particle_capabilities",
-        "libera_graph_read_particle_topology", "libera_graph_set_particle_topology", "libera_graph_inspect_particle_topology",
         "libera_graph_create_node", "libera_graph_connect_nodes", "libera_graph_rename_node",
         "libera_graph_move_node", "libera_graph_set_parameter", "libera_graph_delete_node", "libera_graph_replace_unknown_node",
         "libera_missing_assets", "libera_missing_assets_reassign", "libera_dependencies",
@@ -33,8 +32,7 @@ public sealed class ChatMcpClient : IDisposable
     public static bool NeedsConfirmation(string name) => name is not
         ("libera_graph_analyze_optimization" or "libera_graph_read" or "libera_graph_list_node_types" or "libera_graph_list_enums" or "libera_graph_describe_node_ports" or
          "libera_graph_describe_group" or "libera_graph_describe_spawnable" or "libera_graph_preview_layout" or
-         "libera_graph_particle_capabilities" or "libera_graph_read_particle_topology" or
-         "libera_graph_inspect_particle_topology" or "libera_missing_assets" or "libera_dependencies" or
+         "libera_graph_particle_capabilities" or "libera_missing_assets" or "libera_dependencies" or
          "libera_docs_list" or "libera_docs_search" or "libera_docs_read" or "libera_tool_help");
 
     public ChatMcpClient(string endpoint, string token)

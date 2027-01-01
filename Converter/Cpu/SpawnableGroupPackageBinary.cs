@@ -498,8 +498,6 @@ public static partial class SpawnableGroupPackageBinary
             foreach (var node in nodes)
             {
                 if (node is null) throw new InvalidDataException("Invalid GPU container metadata.");
-                ParticleTopology.RejectUnsupported(node.Parameters);
-                if (node.ChildGraph is { } child) ParticleTopology.RejectUnsupported(child);
             }
             if (payload.Length == 0) return;
             try
