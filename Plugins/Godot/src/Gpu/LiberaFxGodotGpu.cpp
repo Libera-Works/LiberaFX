@@ -182,6 +182,7 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
                 auto material = godot::Ref<godot::ShaderMaterial>{};
                 material.instantiate();
                 material->set_shader(sprites::proceduralModelShader(procedural_adapter::Blend::Alpha, true, false, !emitter.materialParameters.empty()));
+                material->set_shader_parameter("libera_own_model", !emitter.proceduralModel.empty());
                 resourceOwner.material = material;
                 node->set_material_override(material);
                 resourceOwner.parameters = attachParameters(emitter, !emitter.materialParameters.empty(), node->get_instance()); // #337

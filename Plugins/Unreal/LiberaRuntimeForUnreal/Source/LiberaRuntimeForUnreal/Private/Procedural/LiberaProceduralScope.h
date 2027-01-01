@@ -55,8 +55,9 @@ public:
     // #181: a Model Renderer's Procedural Model (CPU and GPU) as a static mesh in host units with its pivot at the origin, rebuilt
     // when the model's vertices or triangles change (compare the pointer). Null when it is not a model of this scope.
     UStaticMesh* GetModelMesh(const FString& resourceId, FString& error);
-    // #351: gives a "Moving" master (LiberaProceduralMaterial::ResolveSprite) the frames of a Vertex Animation of this scope.
-    void BindMovement(const FString& resourceId, UMaterialInstanceDynamic& material) const;
+    // Tells a master (LiberaProceduralMaterial::ResolveSprite) that it draws this model of the scope, which has colours at its vertices, and gives
+    // a "Moving" one the frames of a Vertex Animation (#351).
+    void BindModel(const FString& resourceId, UMaterialInstanceDynamic& material) const;
     bool IsEmptyModel(const FString& resourceId) const; // a model of this scope without triangles now: nothing to draw
     bool ReadsLodFade(const FString& resourceId) const; // #285: a Procedural Material with the LOD Fade operation
     // #394: whether a CPU sprite's Procedural Material reads the particle values texture: a Custom value, or the local time

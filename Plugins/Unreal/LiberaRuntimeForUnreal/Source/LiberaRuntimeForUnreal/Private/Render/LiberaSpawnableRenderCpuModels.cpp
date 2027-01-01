@@ -124,7 +124,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateProceduralModelMaterial(const FIn
         if (!created) return Fail(TEXT("Could not create a Procedural Model material."));
         created->SetTextureParameterValue(TEXT("Texture"), LiberaProceduralMaterial::WhiteTexture());
         created->SetScalarParameterValue(TEXT("ParticleValuesEnabled"), LiberaInstanceParameters::ModelValues(system.Parameters));
-        if (!system.ProceduralModel.IsEmpty()) instance.Procedural->BindMovement(system.ProceduralModel, *created); // #351
+        if (!system.ProceduralModel.IsEmpty()) instance.Procedural->BindModel(system.ProceduralModel, *created); // #351
         batch.ModelMaterials.Init(TStrongObjectPtr<UMaterialInterface>(created), slots);
     }
     if (system.ProceduralMaterial.IsEmpty()) return true;

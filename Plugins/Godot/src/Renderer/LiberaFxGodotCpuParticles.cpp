@@ -134,8 +134,7 @@ auto PackageRenderRenderer::reserveMirror(CpuParticleRenderInstance& renderable,
     }
     if (renderable.mirrorCapacity < renderable.capacity)
     {
-        server->multimesh_allocate_data(renderable.mirrorMultiMesh.get(), static_cast<std::int32_t>(renderable.capacity),
-            godot::RenderingServer::MULTIMESH_TRANSFORM_3D, false, true);
+        render_detail::allocateInstances(*server, renderable.mirrorMultiMesh.get(), static_cast<std::int32_t>(renderable.capacity));
         renderable.mirrorCapacity = renderable.capacity;
     }
     // #285: the CPU member array only on the CPU path (released on the GPU route, as the plain one is).
@@ -470,6 +469,7 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
             renderable.spriteMaterial.instantiate();
             renderable.spriteMaterial->set_shader(sprites::proceduralModelShader(surface::inView(blend, draw.sort.viewLayer, draw.target.adds), doubleSided, lodFade,
                 renderable.parameters != nullptr, animation != nullptr));
+            renderable.spriteMaterial->set_shader_parameter("libera_own_model", true);
             if (animation) animation->bind(renderable.spriteMaterial);
             draw_order::prioritize(renderable.spriteMaterial, draw.sort);
         }
@@ -522,8 +522,7 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
             return Result::InvalidArgument;
         }
         // Transform, then INSTANCE_CUSTOM = the Render Graph color (sprites and models alike).
-        server->multimesh_allocate_data(renderable.multiMesh.get(), static_cast<std::int32_t>(capacity),
-                                        godot::RenderingServer::MULTIMESH_TRANSFORM_3D, false, true);
+        render_detail::allocateInstances(*server, renderable.multiMesh.get(), static_cast<std::int32_t>(capacity));
         renderable.capacity = capacity;
     }
     // #285: the CPU instance array exists only on the CPU path; on the GPU sprite chain the kernel writes the
@@ -921,12 +920,12 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
     if (!renderable.boundsValid) {
         return Result::NonFinite;
     }
-    server->multimesh_set_buffer(renderable.multiMesh.get(), renderable.buffer);
+    render_detail::setInstances(*server, renderable.multiMesh.get(), renderable.buffer);
     server->multimesh_set_visible_instances(renderable.multiMesh.get(),
         static_cast<std::int32_t>(renderable.activeCount));
     if (renderable.mirrorMultiMesh.isValid())
     {
-        if (mirrorCount) server->multimesh_set_buffer(renderable.mirrorMultiMesh.get(), renderable.mirrorBuffer);
+        if (mirrorCount) render_detail::setInstances(*server, renderable.mirrorMultiMesh.get(), renderable.mirrorBuffer);
         server->multimesh_set_visible_instances(renderable.mirrorMultiMesh.get(), static_cast<std::int32_t>(mirrorCount));
     }
     ++cpuBufferUploads_;

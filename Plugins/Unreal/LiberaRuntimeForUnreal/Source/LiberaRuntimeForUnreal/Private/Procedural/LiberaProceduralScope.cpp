@@ -428,7 +428,8 @@ UStaticMesh* FLiberaProceduralScope::GetModelMesh(const FString& resourceId, FSt
     return resource.Mesh->Update(view, resource.bMoves, error);
 }
 
-void FLiberaProceduralScope::BindMovement(const FString& resourceId, UMaterialInstanceDynamic& material) const
+void FLiberaProceduralScope::BindModel(const FString& resourceId, UMaterialInstanceDynamic& material) const
 {
+    material.SetScalarParameterValue(TEXT("OwnModel"), 1);
     if (const auto found = Impl->Animations.find(resourceId); found != Impl->Animations.end()) found->second->Bind(material);
 }

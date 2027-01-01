@@ -13,10 +13,10 @@ namespace LiberaProceduralMesh
 // Unreal shows the side of a triangle that Core's normal does not point to.
 constexpr bool kLbFrontAlongNormal = false;
 
-// As the engine builds a mesh from a description: the colour goes into the buffer as sRGB.
+// A material reads the number that the buffer stores, so that is the colour itself.
 static FColor VertexColor(const float* color)
 {
-    return FLinearColor(color[0], color[1], color[2], color[3]).ToFColor(true);
+    return FLinearColor(color[0], color[1], color[2], color[3]).ToFColor(false);
 }
 
 static FBoxSphereBounds HostBounds(const liberafx::procedural_adapter::ModelBounds& bounds)
@@ -45,7 +45,7 @@ static UStaticMesh* BuildMesh(TConstArrayView<LiberaProceduralModelVertex> verti
         attributes.GetVertexInstanceNormals()[instance] = FVector3f(v.normal[0], v.normal[1], v.normal[2]);
         attributes.GetVertexInstanceTangents()[instance] = FVector3f(v.tangent[0], v.tangent[1], v.tangent[2]);
         attributes.GetVertexInstanceBinormalSigns()[instance] = v.tangent[3];
-        attributes.GetVertexInstanceColors()[instance] = FVector4f(v.color[0], v.color[1], v.color[2], v.color[3]);
+        attributes.GetVertexInstanceColors()[instance] = FVector4f(FLinearColor(VertexColor(v.color))); // the engine stores it as sRGB
         instances.Add(instance);
     }
     for (auto i = 0; i + 2 < indices.Num(); i += 3)

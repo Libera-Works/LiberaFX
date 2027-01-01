@@ -298,7 +298,8 @@ A model of your game engine can be the start of a Procedural Model:
   A cube with vertices at its corners alone stays straight between them. When a bend has edges, cut the model into more
   segments along its length in your modelling tool. The built-in cubes of the engines differ here: Unreal's has a row of
   vertices at half its height, so the same twist gives it another outline than Unity's and Godot's.
-* The model keeps its UVs and its vertex colours. Its normals stay as they were imported until a
+* The model keeps its UVs and its vertex colours, 0 to 1. The colours are multiplied with what the
+  material shows. Its normals stay as they were imported until a
   step moves its points. Then they are calculated again, and hard edges stay hard.
 * All of it is drawn with the one material of the renderer, also when the asset has several material slots.
 * The limits are those of every Procedural Model: 65,536 vertices and 131,072 triangles, or

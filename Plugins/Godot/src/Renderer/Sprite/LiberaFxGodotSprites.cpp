@@ -305,6 +305,7 @@ auto proceduralModelShader(surface::Blend blend, bool doubleSided, bool lodFade,
         shader = make(header + lod_fade_material::declaration(lodFade) + godot::String(procedural_shader::kLbMaterial) +
             (values ? "\n#define LIBERA_MODEL_VALUES\n" + godot::String::utf8(parameter_include::include) : godot::String{}) +
             (values && animated ? animationText() : godot::String{}) + R"(
+uniform bool libera_own_model = false; // #647: LIBERA FX's own models are multiplied by the colours of their vertices, a mesh of the engine is not
 varying flat vec4 libera_color;
 #ifdef LIBERA_MODEL_VALUES
 varying flat vec4 libera_time;
@@ -333,7 +334,7 @@ void vertex() {
 void fragment() {
     ParticleMaterialValues particle = ParticleMaterialValues(libera_time.yxzw, libera_color, libera_custom0, libera_custom1, libera_custom2, vec4(0), 0.0,
         vec4(0), vec4(0), vec4(0), LiberaSceneView(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX), libera_lod_fade, LIBERA_SURFACE_ANGLE);
-    vec4 value = (pixel_count > 0 ? EvaluatePixel(UV, particle) * vec4(vec3(pixel_emission), 1.0) : vec4(1.0)) * libera_color;
+    vec4 value = (pixel_count > 0 ? EvaluatePixel(UV, particle) * vec4(vec3(pixel_emission), 1.0) : vec4(1.0)) * libera_color * (libera_own_model ? COLOR : vec4(1.0));
     LIBERA_SURFACE(value.rgb, value.a)
 }
 )");

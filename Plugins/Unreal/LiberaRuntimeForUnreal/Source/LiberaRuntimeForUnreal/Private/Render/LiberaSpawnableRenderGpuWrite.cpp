@@ -92,7 +92,7 @@ bool FLiberaSpawnableRenderState::FImpl::CreateGpuProceduralModel(FInstance& ins
     else if (auto* material = instance.GpuSpriteMaterials[index].IsValid() ? instance.GpuSpriteMaterials[index].Get() : MakeSpriteMaterial(model.Sprite))
     {
         material->SetScalarParameterValue(TEXT("ParticleValuesEnabled"), LiberaInstanceParameters::ModelValues(model.Sprite.Parameters));
-        if (!model.ProceduralModel.IsEmpty() && instance.Procedural) instance.Procedural->BindMovement(model.ProceduralModel, *material); // #351
+        if (!model.ProceduralModel.IsEmpty() && instance.Procedural) instance.Procedural->BindModel(model.ProceduralModel, *material); // #351
         // One slot, or every slot of an Engine Model (#380).
         const auto slots = model.ProceduralModel.IsEmpty() && mesh ? FMath::Max(1, mesh->GetStaticMaterials().Num()) : 1;
         materials.Init(TStrongObjectPtr<UMaterialInterface>(material), slots);

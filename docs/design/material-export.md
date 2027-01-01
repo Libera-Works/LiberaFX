@@ -349,7 +349,7 @@ The setup does not depend on the triangles, only on the number of slots. So a me
 | --- | --- | --- |
 | **UV** | first set, V as LIBERA FX defines it | first set. Unity's V grows up there, so the Unity wrapper gives the program `1 - v`; Unreal and Godot give it as it is. One value for the draw, not another shader. Without a UV set the picture is one colour: say so once in the log |
 | **Normal, tangent** | not read: the materials are unlit | the same. World Offset along a normal (#379) would need the normal in the vertex stage; lit materials would need both, and the tangent only with a normal map |
-| **Vertex colour** | Unity and Unreal multiply it, Godot does not | read in no engine, because imported meshes often keep masks there (2026-12-25, #380) |
+| **Vertex colour** | multiplied in every engine (#647) | read in no engine, because imported meshes often keep masks there (2026-12-25, #380) |
 | **Particle colour** | from the draw, as today | the same |
 | **Age, lifetime, random, custom values** | as LIBERA FX's own material parameters (#337, `LiberaModelParticle.hlsl` and its counterparts) | the same parameters. An Engine Material can receive them already (#300); the written wrapper must read them, and the converter must pass them for an Engine Model as it does for a Procedural Model now |
 | **Scene depth, camera distance, LOD Fade** | from the wrapper | the same |

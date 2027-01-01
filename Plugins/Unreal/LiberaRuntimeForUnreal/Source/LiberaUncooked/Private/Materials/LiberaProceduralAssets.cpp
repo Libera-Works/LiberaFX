@@ -8,6 +8,7 @@
 #include "Materials/MaterialExpressionTextureSampleParameter2D.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
+#include "Materials/MaterialExpressionLinearInterpolate.h"
 #include "Materials/MaterialExpressionVertexColor.h"
 #include "Materials/MaterialExpressionMultiply.h"
 #include "Materials/MaterialExpressionComponentMask.h"
@@ -305,6 +306,20 @@ static UMaterial* makeMaster(const FString& name, liberafx::procedural_adapter::
     tintRgb->R = tintRgb->G = tintRgb->B = true; tintRgb->A = false; expressions.AddExpression(tintRgb);
     auto* rgb = multiply(multiply(multiply(rgbMask, 0, tintRgb, 0), 0, tint, 0), 0, emission, 0);
     auto* alpha = multiply(multiply(alphaMask, 0, tintAlpha, 0), 0, tint, 4);
+    if (sprite)
+    {
+        // #647: a model of LIBERA FX's own is multiplied by the colours of its vertices, a sprite and a mesh of the engine are not.
+        auto* own = NewObject<UMaterialExpressionScalarParameter>(material);
+        own->ParameterName = TEXT("OwnModel"); own->DefaultValue = 0; expressions.AddExpression(own);
+        const auto vertex = [&](int32 output)
+        {
+            auto* node = NewObject<UMaterialExpressionLinearInterpolate>(material);
+            node->ConstA = 1; node->B.Connect(output, color); node->Alpha.Connect(0, own); expressions.AddExpression(node);
+            return node;
+        };
+        rgb = multiply(rgb, 0, vertex(0), 0);
+        alpha = multiply(alpha, 0, vertex(4), 0);
+    }
     if (!solid)
     {
         auto* water = WaterFade(material, metresPerUnit, error); // #470

@@ -187,7 +187,7 @@ auto PackageRenderRenderer::makeCpuBatch(godot::Node3D& parent, const godot::Ref
     out.multiMesh = OwnedRenderingRid(server->multimesh_create());
     if (!out.multiMesh.isValid()) return Result::InsufficientWork;
     // The Render Graph color is the instance's custom data (INSTANCE_CUSTOM), for materials to use.
-    server->multimesh_allocate_data(out.multiMesh.get(), 1, godot::RenderingServer::MULTIMESH_TRANSFORM_3D, false, true);
+    render_detail::allocateInstances(*server, out.multiMesh.get(), 1);
     if (mesh.is_valid()) server->multimesh_set_mesh(out.multiMesh.get(), mesh->get_rid());
     server->multimesh_set_visible_instances(out.multiMesh.get(), 0);
     out.instance = OwnedRenderingRid(server->instance_create());

@@ -5469,6 +5469,7 @@
           "byHand": "the materials of the project are written in the language of each engine"
         },
         "procedural_material": {},
+        "model_vertex_color": {},
         "material_on_model": {
           "godot": ["engine_model_smoke"],
           "unity": ["LiberaFx.Unity.Editor.LiberaMaterialParameterVerification.Run"],
