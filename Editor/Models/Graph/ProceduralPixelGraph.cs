@@ -157,7 +157,8 @@ public static class ProceduralPixelGraph
         var place = places is not null ? places[^1] : Beside(result, Position(result, columns.Max() + 1));
         nodes.Add(new(result, resultDefinition.Kind, resultDefinition.Name, place.X, place.Y, resultDefinition.PortType,
             resultDefinition.PortCategory, Parameters: values));
-        var kept = previous?.Nodes.Where(node => !IsResult(node.Kind) && Operator(node.Kind) is null).ToArray() ?? [];
+        // The nodes of a group are rows of the recipe.
+        var kept = previous?.Nodes.Where(node => !IsResult(node.Kind) && Operator(node.Kind) is null && node.Kind != GraphNodeKind.GraphGroup).ToArray() ?? [];
         nodes.AddRange(kept);
         var keptIds = kept.Select(node => node.Id).ToHashSet();
         edges.AddRange(previous?.Connections.Where(edge => keptIds.Contains(edge.SourceNodeId) && keptIds.Contains(edge.TargetNodeId)) ?? []);
@@ -205,6 +206,7 @@ public static class ProceduralPixelGraph
     /// </summary>
     public static ProceduralRecipe ToRecipe(GraphNodeKind kind, GraphSnapshot graph, IReadOnlyList<NodeParameterSnapshot>? parameters)
     {
+        graph = PictureGroups.Flatten(graph);
         var rows = new Rows(graph, strict: true);
         var results = graph.Nodes.Where(node => IsResult(node.Kind)).ToArray();
         if (results.Length != 1)
@@ -251,7 +253,7 @@ public static class ProceduralPixelGraph
     /// </summary>
     public static IReadOnlyList<ProceduralPixelOperation> PinOperations(GraphSnapshot graph)
     {
-        var rows = new Rows(graph, strict: false);
+        var rows = new Rows(PictureGroups.Flatten(graph, strict: false), strict: false);
         rows.VisitAll();
         return rows.Operations;
     }

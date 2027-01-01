@@ -199,7 +199,9 @@ public static class ProceduralResourceSchema
         // 76: the surface's normal in the axes of the world (#490).
         "SurfaceNormal",
         // 77: the picture of the step before, while a texture repeats, and then the finished one (#542).
-        "LastPicture"];
+        "LastPicture",
+        // 78: how large a pixel is in the UV that the picture is drawn with (#542).
+        "PixelSize"];
     public const uint OutputChannelsKind = 46;
     public const uint DistortionRingKind = 47;
     public const uint DepthFadeKind = 48;
@@ -228,6 +230,7 @@ public static class ProceduralResourceSchema
     public const uint FresnelKind = 75;
     public const uint SurfaceNormalKind = 76;
     public const uint LastPictureKind = 77;
+    public const uint PixelSizeKind = 78;
 
     /// <summary>The choices of a kind that has a list: the node's parameter and its values, in the order of <see cref="ProceduralPixelOperation.Mode"/>.</summary>
     public static (string Parameter, string[] Names)? PixelMode(uint kind) => kind switch
@@ -273,7 +276,7 @@ public static class ProceduralResourceSchema
         int.TryParse(port.AsSpan(7), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var slot) ? slot : null;
     /// <summary>How many different textures a material can read in every engine (#356).</summary>
     public static int MaximumTextures => LimitRegistry.Count("material-textures");
-    public static bool IsPixelSource(uint kind) => kind is 0 or 1 or 2 or >= 33 and <= 38 or 45 or OutputChannelsKind or LodFadeKind or FresnelKind or SurfaceNormalKind;
+    public static bool IsPixelSource(uint kind) => kind is 0 or 1 or 2 or >= 33 and <= 38 or 45 or OutputChannelsKind or LodFadeKind or FresnelKind or SurfaceNormalKind or PixelSizeKind;
     public static bool IsPixelBinary(uint kind) => kind is 16 or >= 17 and <= 22 or 29 or >= 39 and <= 42 or NoiseKind or CurlNoiseKind or TilesKind or PolarUvKind or DivideKind or StepKind or DotKind or CrossKind or LastPictureKind;
     public static int PixelInputCount(uint kind) => IsPixelSource(kind) ? 0 : kind == 42 ? 4 : kind is 41 or DisplaceKind or ClampKind ? 3 : IsPixelBinary(kind) ? 2 : 1;
     // Compose3/4 retain the 64-byte native ABI: values[0/1] hold Z/W source registers.

@@ -219,6 +219,7 @@
   "PictureNodes.SurfaceNormal.Space": "座標系",
   "PictureNodes.SurfaceNormal.World": "ワールド",
   "PictureNodes.SurfaceNormal.Camera": "カメラ",
+  "PictureNodes.Groups.NodesOnly": "このグラフには Graph Group があり、スタックでは表示できません。ノードのまま表示します。",
   "PictureNodes.Repeat": "繰り返す",
   "PictureNodes.Repeat.Start": "最初の絵",
   "PictureNodes.Repeat.Next": "次の絵",

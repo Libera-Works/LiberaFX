@@ -468,8 +468,20 @@ CPU · [時間と決定性](time-and-determinism.md)
 WeatherSnow
 {: .doc-card-title}
 
-風に揺れながら降り、白い地面に積もって溶ける雪。最初のフレームからもう降っています。  
-CPU · [時間と決定性](time-and-determinism.md)
+風に揺れながら降り、白い地面に積もって溶ける雪。手前の雪は、ひとつずつ形の違う六角形の結晶です。  
+CPU · [時間と決定性](time-and-determinism.md) · [概要](procedural.md)
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+![SnowCrystals](../images/samples/SnowCrystals.jpg){: loading="lazy"}
+
+SnowCrystals
+{: .doc-card-title}
+
+沈みながら育っていく雪の結晶。グループ「Snow Crystal」が、書き出しのときに 9 個の結晶を計算します。  
+CPU · [概要](procedural.md)
 {: .doc-card-desc}
 
 </div>

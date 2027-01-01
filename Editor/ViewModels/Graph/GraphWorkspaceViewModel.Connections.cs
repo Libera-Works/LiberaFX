@@ -317,7 +317,7 @@ public sealed partial class GraphWorkspaceViewModel
             !SelectTakes(scene, source, srcEff.PortType, srcEff.Category, target, dstEff.PortType, targetPortId) &&
             (srcEff.Category != dstEff.Category ||
              (!source.IsPolymorphic && !target.IsPolymorphic && !source.IsAnyReroute && !target.IsAnyReroute &&
-              !GraphMatrixTypes.Compatible(srcEff.PortType, dstEff.PortType)) ||
+              !GraphMatrixTypes.Compatible(srcEff.PortType, dstEff.PortType) && !PictureGroups.Takes(place, srcEff.PortType, dstEff.PortType)) ||
              // A node that takes its type from its wires takes a value through a reroute as it does without one.
              ((source.IsAnyReroute || target.IsAnyReroute) && !dstEff.IsPolymorphic && !GraphMatrixTypes.Compatible(srcEff.PortType, dstEff.PortType))))
         {

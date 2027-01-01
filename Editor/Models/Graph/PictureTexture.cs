@@ -17,7 +17,7 @@ public static class PictureTexture
     /// </summary>
     public static Split? Of(GraphNodeSnapshot material, Guid texture)
     {
-        if (ProceduralResourceSchema.Name(material.Kind) != "ProceduralMaterial") return null;
+        if (ProceduralResourceSchema.Name(material.Kind) != "ProceduralMaterial" || PictureGroups.Has(material.ChildGraph)) return null;
         var recipe = ProceduralResourceSchema.ReadEffective(material);
         var operations = recipe.Operations;
         IEnumerable<uint> Inputs(ProceduralPixelOperation op) => Enumerable.Range(0, ProceduralResourceSchema.PixelInputCount(op.Kind))

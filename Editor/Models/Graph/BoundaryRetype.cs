@@ -83,7 +83,7 @@ public static class BoundaryRetype
                     }).ToArray()
                 };
             }
-            return Fitting(graph, after, edge => IsOwn(edge, own, depth == path.Count ? null : nodeId));
+            return Fitting(graph, after, edge => IsOwn(edge, own, depth == path.Count ? null : nodeId), NodeAvailability.PlaceOf(root, [.. path.Take(depth)]));
         }
 
         IReadOnlyList<GraphConnectionSnapshot> Ports(IReadOnlyList<GraphConnectionSnapshot> connections)
@@ -94,7 +94,7 @@ public static class BoundaryRetype
         }
 
         // The wires of the pin that do not fit, also behind a reroute, go.
-        GraphSnapshot Fitting(GraphSnapshot before, GraphSnapshot after, Func<GraphConnectionSnapshot, bool> isOwn)
+        GraphSnapshot Fitting(GraphSnapshot before, GraphSnapshot after, Func<GraphConnectionSnapshot, bool> isOwn, NodePlace place)
         {
             if (!after.Connections.Any(isOwn)) return after;
             var names = after.Nodes.ToDictionary(node => node.Id);
@@ -105,11 +105,11 @@ public static class BoundaryRetype
             }
             if (otherCategory) return Without(after, isOwn);
             static (Guid, string?, Guid) Key(GraphTypeDiagnostic item) => (item.NodeId, item.InputPortId, item.SourceNodeId);
-            var known = GraphTypeDiagnostics.Analyze(before, includeChildren: false).Select(Key).ToHashSet();
+            var known = GraphTypeDiagnostics.Analyze(before, includeChildren: false, place: place).Select(Key).ToHashSet();
             while (true)
             {
                 var near = Near(after, isOwn, names);
-                var wrong = GraphTypeDiagnostics.Analyze(after, includeChildren: false).Select(Key).Where(key => !known.Contains(key)).ToHashSet();
+                var wrong = GraphTypeDiagnostics.Analyze(after, includeChildren: false, place: place).Select(Key).Where(key => !known.Contains(key)).ToHashSet();
                 bool Gone(GraphConnectionSnapshot edge) => near.Contains(edge) && wrong.Contains((edge.TargetNodeId, edge.TargetPortId, edge.SourceNodeId));
                 if (!after.Connections.Any(Gone)) return after;
                 after = Without(after, Gone);

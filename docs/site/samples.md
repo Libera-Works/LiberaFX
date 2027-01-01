@@ -468,8 +468,20 @@ CPU · [Time and determinism](time-and-determinism.md)
 WeatherSnow
 {: .doc-card-title}
 
-Snow that sways in the wind, comes to lie on white ground and melts. It is there from the first frame.  
-CPU · [Time and determinism](time-and-determinism.md)
+Snow that sways in the wind, comes to lie on white ground and melts. The flakes in front are snow crystals, each one different.  
+CPU · [Time and determinism](time-and-determinism.md) · [Overview](procedural.md)
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+![SnowCrystals](images/samples/SnowCrystals.jpg){: loading="lazy"}
+
+SnowCrystals
+{: .doc-card-title}
+
+Snow crystals that grow while they sink. The group Snow Crystal calculates nine of them at export.  
+CPU · [Overview](procedural.md)
 {: .doc-card-desc}
 
 </div>

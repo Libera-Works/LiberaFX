@@ -5073,7 +5073,7 @@
         "Editor/Views/Controls/EffectOrbit.cs",
         "Editor/Views/Procedural/**",
         "Editor/ViewModels/Procedural/**",
-        "Tests/PictureNodeControlTests.cs", "Tests/PictureNodeTests.cs", "Tests/PictureTextureTests.cs", "Tests/NormalSlotTests.cs", "Tests/PictureRepeatTests*.cs", "Tests/NoiseCardTests.cs", "Tests/NoiseDocumentationCapture.cs", "docs/site/noises.md", "docs/site/ja/noises.md", "docs/site/images/editor/noise-*", "docs/site/images/word-rim.png", "docs/site/images/editor/draw-lines-*", "Tests/TileCardTests.cs", "Tests/TileCellFixture.cs", "Tests/PictureMathsTests.cs", "Tests/DistanceToLinesTests*.cs", "Tests/LineDistanceFixture.cs", "Tests/FresnelFixture.cs",
+        "Tests/PictureNodeControlTests.cs", "Tests/PictureNodeTests.cs", "Tests/PictureTextureTests.cs", "Tests/NormalSlotTests.cs", "Tests/PictureRepeatTests*.cs", "Tests/SnowCrystalTests*.cs", "Editor/Services/Assets/SnowCrystalGraphLibrary.cs", "Editor/Models/Graph/PictureGroups.cs", "Tests/NoiseCardTests.cs", "Tests/NoiseDocumentationCapture.cs", "docs/site/noises.md", "docs/site/ja/noises.md", "docs/site/images/editor/noise-*", "docs/site/images/word-rim.png", "docs/site/images/editor/draw-lines-*", "Tests/TileCardTests.cs", "Tests/TileCellFixture.cs", "Tests/PictureMathsTests.cs", "Tests/DistanceToLinesTests*.cs", "Tests/LineDistanceFixture.cs", "Tests/FresnelFixture.cs",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Procedural.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Procedural/LiberaProcedural*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaProceduralMeshTests.cpp",
@@ -5119,7 +5119,7 @@
       "dependsOn": ["geometry-plan", "runtime-host", "shader-sdk", "engine-resources"],
       "ui": ["--procedural-local-preview", "--procedural-resources", "--picture-node-controls", "--picture-nodes"],
       "tests": {
-        "dotnet": ["--procedural-resources", "--energy-ball", "--procedural-local-preview", "--picture-node-controls", "--picture-nodes", "--reference-pictures", "--noise-card", "--tile-card", "--distance-to-lines", "--procedural-program-bytes", "--pixel-programs", "--ir-owners", "--procedural-graphs", "--picture-repeats"],
+        "dotnet": ["--procedural-resources", "--energy-ball", "--procedural-local-preview", "--picture-node-controls", "--picture-nodes", "--reference-pictures", "--noise-card", "--tile-card", "--distance-to-lines", "--procedural-program-bytes", "--pixel-programs", "--ir-owners", "--procedural-graphs", "--picture-repeats", "--snow-crystals"],
         "ctest": ["liberafx_draw_description_tests", "liberafx_interop_adapters_tests"]
       },
       "questions": {
@@ -6707,7 +6707,7 @@
         "Editor/Services/Samples/ParticleSamples.ToonSmoke.cs",
         "Tests/ToonSmokeTests.cs",
         "Editor/Services/Samples/ParticleSamples.WeatherRain.cs",
-        "Editor/Services/Samples/ParticleSamples.WeatherSnow.cs",
+        "Editor/Services/Samples/ParticleSamples.WeatherSnow.cs", "Editor/Services/Samples/ParticleSamples.SnowCrystals.cs",
         "Editor/Services/Samples/ParticleSamples.WeatherClouds.cs",
         "Tests/WeatherSampleTests.cs",
         "Editor/Services/Samples/EffectSampleAuthoring.cs",

@@ -21,6 +21,9 @@ public static class CardGraph
         parameters?.FirstOrDefault(item => item.Id == DisplayParameter)?.Value is { ValueKind: JsonValueKind.String } value &&
         value.GetString() == NodesDisplay;
 
+    /// <summary>The same for an owner with this graph. The stack writes a graph again from its rows and has no card for a group, so a graph with groups has only Nodes.</summary>
+    public static bool OpensAsNodes(IReadOnlyList<NodeParameterSnapshot>? parameters, GraphSnapshot? graph) => OpensAsNodes(parameters) || PictureGroups.Has(graph);
+
     public static IReadOnlyList<NodeParameterSnapshot> WithDisplay(IReadOnlyList<NodeParameterSnapshot>? parameters, bool nodes) =>
         [.. (parameters ?? []).Where(item => item.Id != DisplayParameter),
             new(DisplayParameter, "string", JsonSerializer.SerializeToElement(nodes ? NodesDisplay : StackDisplay))];

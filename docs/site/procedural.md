@@ -38,6 +38,8 @@ A soft shape gets some noise, is bent upward, and takes its colours at the end: 
 | light and shadow that you paint yourself, in clear tones | [Surface Normal](#surface-normal) |
 | bumps that are painted, not modelled | [The Normal slot](#normal-slot) |
 | a pattern that grows by itself: frost, spots, cracks | [Repeat and Last Picture](#repeat-picture) |
+| snow crystals, each one different | [Snow crystals](#snow-crystals) |
+| fine details that do not glitter when they get small | [Pixel Size](#pixel-size) |
 | no hard line where smoke meets the ground | [Depth Fade](#soft) |
 
 ## Make one and use it {#use}
@@ -276,6 +278,39 @@ In Next, each Last Picture reads one cell: its own, or the one so many **Cells r
 - Nothing in Start and Next can change while the effect plays: no Time, and no wire from the effect graph.
 - At most 256 cells a side, 100,000 steps and 64 pictures. Many cells with many channels can be too large for one texture; the message then says how much Last Picture takes. The outputs X, Y, Z and W read one channel each, and only what is read is kept.
 - A Procedural Material does not repeat. Read the texture in it.
+
+### Snow crystals {#snow-crystals}
+
+Two ready-made [groups](groups.md#where-a-group-can-be-used) in the Node List of a picture's **Nodes** view. Their rule is the one above with weather added, and every crystal becomes a different one.
+
+**Use them for:** falling snow, ice magic, frost on a window, ornaments.
+
+1. In a Procedural Texture, place **Snow Crystal** and wire its **Color**, **Start** and **Next** to the same pins of the Image Result.
+2. On the Image Result turn on **Repeat**, with Steps 100,000, Cells 162, Mirror **Six-fold** and Pictures 4. They end by themselves when a crystal is complete. **Crystals** and **Cells** of the group are the same numbers as Pictures and Cells.
+3. In a Procedural Material, place **Snow Crystal Look**, wire its **Color** to the Image Result, and the texture to **Texture 0** of the material. Blend is **Alpha**.
+4. To let the crystals grow, wire **Particle Normalized Age** through a **Curve** to **Growth**.
+
+| Setting | Small | Large |
+| --- | --- | --- |
+| **Changes of weather** (Snow Crystal) | Simple, clear shapes | Fine, rich detail |
+| **Cells** (Snow Crystal and Result) | Ready sooner and smaller, with fewer details. 96 is enough for falling snow | Fine arms, for a crystal that fills the picture |
+| **Soft dot below** (Snow Crystal Look) | Crystals stay crystals until far away, and their thin arms may glitter | They become soft dots sooner |
+
+**Kind** makes only plates, stars or ferns; **Seed** makes other crystals. Each particle picks a crystal, a turn and a mirror image by its Particle Seed.
+
+**Tip:** turn the crystals with **Turn**, not with the sprite: then the light stays where it is. Samples: `SnowCrystals`, `WeatherSnow`
+
+Crystals are calculated once, on the first export: one or two seconds each with 162 cells. After that they come from the store.
+
+### Pixel Size {#pixel-size}
+
+Gives how much of the picture one pixel of the screen covers: X across, Y up. 1 divided by it is the size of the picture on the screen, in pixels.
+
+**Use it for:** details that fade before they get too small, lines that stay one pixel wide.
+
+**Tip:** a **Smoothstep** of Pixel Size from 1/32 to 1/16 is 0 on a large sprite and 1 on a tiny one. Blend with it from the fine picture to a soft dot.
+
+In a Procedural Texture it is the size of a pixel of that texture.
 
 ### Depth Fade {#soft}
 

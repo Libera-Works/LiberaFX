@@ -79,6 +79,12 @@ internal static class SampleRegeneration
             File.WriteAllBytes(path, LiberaFx.Services.Assets.GroupAssetLibrary.SerializeAsset(saved with { Graph = LiberaFx.Services.Assets.BillboardGraphLibrary.Create(kind) }));
             Console.WriteLine("Saved " + path);
         }
+        foreach (var id in new[] { LiberaFx.Services.Assets.SnowCrystalGraphLibrary.CrystalId, LiberaFx.Services.Assets.SnowCrystalGraphLibrary.LookId })
+        {
+            var path = Path.Combine(modules, $"{id:N}.lfxgroup");
+            File.WriteAllBytes(path, LiberaFx.Services.Assets.GroupAssetLibrary.SerializeAsset(LiberaFx.Services.Assets.SnowCrystalGraphLibrary.Create(id)));
+            Console.WriteLine("Saved " + path);
+        }
     }
 
     // A copy of a locked module that was arranged or divided into blocks since gets the module's arrangement of today; its ids stay.

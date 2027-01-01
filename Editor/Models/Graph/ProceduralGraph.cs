@@ -89,7 +89,7 @@ public static class ProceduralGraph
     /// <summary>The producer with <paramref name="shown"/> as its result, and only the nodes that make it: its picture.</summary>
     public static GraphNodeSnapshot Showing(GraphNodeSnapshot owner, Guid shown)
     {
-        var graph = owner.ChildGraph!;
+        var graph = IsModel(owner.Kind) ? owner.ChildGraph! : PictureGroups.Flatten(owner.ChildGraph!);
         var needed = new HashSet<Guid>();
         var open = new Stack<Guid>([shown]);
         while (open.TryPop(out var id))

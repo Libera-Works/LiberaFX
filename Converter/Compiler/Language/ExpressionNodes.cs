@@ -228,7 +228,7 @@ internal static partial class ExpressionNodes
         var allById = combined.Nodes.ToDictionary(node => node.Id);
         foreach (var (wire, column) in createdWires)
         {
-            if (EffectReader.WireTypeProblem(resolved, allById[wire.SourceNodeId], allById[wire.TargetNodeId], wire, Said(allById[wire.SourceNodeId])) is { } problem)
+            if (EffectReader.WireTypeProblem(resolved, combined.Nodes, allById[wire.SourceNodeId], allById[wire.TargetNodeId], wire, Said(allById[wire.SourceNodeId])) is { } problem)
                 throw LineParser.Error(column, problem);
         }
 

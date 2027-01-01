@@ -343,6 +343,18 @@ internal static class Program
             return;
         }
         // #542; with a folder it measures large snow crystals and saves their pictures there.
+        if (args is ["--snow-crystals"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.SnowCrystalTests.Run();
+            return;
+        }
+        if (args is ["--snow-crystals", var snowFolder, var snowSeed, var snowKind, var snowCells, var snowCount])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.SnowCrystalTests.Draw(snowFolder, int.Parse(snowSeed), int.Parse(snowKind), int.Parse(snowCells), int.Parse(snowCount));
+            return;
+        }
         if (args is ["--picture-repeats"] or ["--picture-repeats", _])
         {
             InitializeIsolatedUi();

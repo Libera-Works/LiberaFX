@@ -12,7 +12,12 @@ public static partial class ParticleSamples
     private const string SnowHits = "Flakes on the ground";
     private const double SnowFrom = 7;
 
-    private sealed record SnowLayer(string Name, int Capacity, double Rate, double Wide, double Deep, double Away, double Large, double Sway, double[] Colour, bool Lands);
+    private sealed record SnowLayer(string Name, int Capacity, double Rate, double Wide, double Deep, double Away, double Large, double Sway, double[] Colour, bool Lands)
+    {
+        /// <summary>The material gets the direction of the light as the turned sprite sees it.</summary>
+        public bool Crystals { get; init; }
+    }
+    private const string SnowLight = "Light";
 
     private static GraphSnapshot WeatherSnow()
     {
@@ -26,13 +31,18 @@ public static partial class ParticleSamples
         ground.Init((600, 600), [100, 100], 0, [.70, .77, .89, .92]);
         FireSystem(root, "White ground", 1, CloudBurst(1), ground, new FireStage(update: true), cover, drawn: OnTheGround());
 
-        root.Block("Snow", "The same flake three times. Near: few, large and out of focus. Middle: they come to lie on the ground. Far: many and tiny. The camera looks along +Z from about 9 m in front of the middle.\n" +
-            "同じ雪を 3 つの奥行きで出します。手前は少なく、大きく、ぼけている。中ほどは地面に積もる。奥は多くて小さい。");
+        root.Block("Snow", "Snow in three depths. Near: few and large. They are snow crystals with six arms, which Snow Crystal grows at export, and four crystals in any turn make them all different. Middle: they come to lie on the ground. Far: many and tiny. The camera looks along +Z from about 9 m in front of the middle.\n" +
+            "雪を 3 つの奥行きで出します。手前は少なく、大きい。Snow Crystal が書き出しのときに育てた六角形の結晶で、4 つの結晶の向きを変えて、どれも違って見せます。中ほどは地面に積もる。奥は多くて小さい。");
         root.Add("OwnerMatrix", "Owner Matrix"); // where the game puts the effect
-        var soft = FireMaterial(root, "Near flake material", SoftMaterial);
+        var crystals = CrystalTexture(root, "Four crystals", 4, 96, 256, 11);
+        var near = CrystalMaterial(root, "Near flake material", crystals, 4, (graph, look) =>
+        {
+            graph.Wire(graph.Add("ImageParticleColor", "Particle Color"), look.Node.Id, look.In("Colour"), "value");
+            graph.Wire(graph.Add("ImageParticleParam", SnowLight, ("parameterName", "string", SnowLight), ("parameterWidth", "int", 2)), look.Node.Id, look.In("Light direction"), "value");
+        });
         var flake = FireMaterial(root, "Flake material", SnowFlakeMaterial());
         root.Wire(noise, flake, "texture0", "value");
-        SnowFall(root, soft, new("Near flakes", 256, 26, 4.5, 1.6, -5.6, .20, .5, [.80, .86, .97, .34], false));
+        SnowFall(root, near, new("Near flakes", 256, 26, 4.5, 1.6, -5.6, .16, .5, [.90, .95, 1, .9], false) { Crystals = true });
         SnowFall(root, flake, new("Snow", 2048, 220, 9, 5, 0, .092, .45, [.88, .93, 1, .8], true));
         SnowFall(root, flake, new("Far snow", 8192, 520, 18, 5, 12, .085, .3, [.62, .70, .85, .42], false));
 
@@ -69,7 +79,7 @@ public static partial class ParticleSamples
         spawn.Init(layer.Lands ? (12, 12) : (6, 8), [layer.Large, layer.Large], .75, layer.Colour);
         var update = new FireStage(update: true);
         var g = update.G;
-        Guid Wave(string name, Guid turns, string? port = "value") { var wave = g.Add("Sin", name); g.Wire(turns, wave, "a", port); return wave; }
+        Guid Wave(string name, Guid turns, string? port = "value", string kind = "Sin") { var wave = g.Add(kind, name); g.Wire(turns, wave, "a", port); return wave; }
         Guid Turns(string name, double sample, double slow, double fast)
         {
             var angle = g.Add("Mad", name);
@@ -96,6 +106,15 @@ public static partial class ParticleSamples
         g.Block("Turn", "It turns in the picture, and gets narrow when it turns its edge to us.\n画面の中で回り、横を向くと細くなります。");
         var angle = Turns("Turn", 15, -1.6, 1.6);
         update.Set("rotation", angle, "value");
+        if (layer.Crystals)
+        {
+            g.Block("Light", "The light comes from above left, however the flake is turned. So its direction turns the other way for the material.\n光は、雪がどう回っても左上から来ます。そのため、マテリアルに渡す向きを逆に回します。");
+            var from = g.Add("Subtract", "Against the turn", ("a", "float", 2.2)); g.Wire(angle, from, "b", "value");
+            var light = g.Add("ComposeVector2", SnowLight); g.Wire(Wave("Across", from, null, "Cos"), light, "x", "value"); g.Wire(Wave("Up", from, null), light, "y", "value");
+            var tell = g.Add("CpuParticleSetMaterial", "Tell the material", ("parameterName", "string", SnowLight), ("type", "string", "FloatX2"));
+            g.Wire(update.Out, tell, "signal", "then"); g.Wire(light, tell, "value", "value");
+            g.Block("Turn");
+        }
         var narrow = g.Add("Mad", "How wide", ("b", "float", .3), ("c", "float", .7)); g.Wire(Wave("Turns its edge to us", Turns("Tumble", 17, 1.5, 3.5)), narrow, "a", "value");
         var sized = g.Module(CpuParticleModuleLibrary.SizeOverLifeId, null, ("Size", new[] { layer.Large, layer.Large }), ("Size Random", .75), ("Start Scale", 1d), ("End Scale", 1d));
         var shape = g.Add("ComposeVector2", "Narrower", ("y", "float", 1d)); g.Wire(narrow, shape, "x", "value");

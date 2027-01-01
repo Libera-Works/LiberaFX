@@ -14,7 +14,8 @@ internal static class WeatherSampleTests
     {
         // A material runs for each pixel of a card. The first clouds had 43 and 299 steps, most of the 299 computed again. The mist had 12 while steps were joined (#395).
         Steps(ParticleSamples.WeatherRainName, 14);
-        Steps(ParticleSamples.WeatherSnowName, 12);
+        // The near flakes are lit crystals (#542), on a few small sprites.
+        Steps(ParticleSamples.WeatherSnowName, 12, "Near flake material", 150);
         Steps(ParticleSamples.WeatherCloudsName, 8);
         Steps(ParticleSamples.WeatherCloudsOpenName, 32);
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
@@ -30,7 +31,7 @@ internal static class WeatherSampleTests
         finally { NativeLibrary.Free(library); }
     }
 
-    private static void Steps(string name, int most)
+    private static void Steps(string name, int most, string? apart = null, int mostApart = 0)
     {
         var graph = ProceduralLowering.Lower(ParticleSamples.Create(name));
         var incoming = graph.Connections.ToLookup(edge => edge.TargetNodeId);
@@ -39,7 +40,8 @@ internal static class WeatherSampleTests
         foreach (var node in materials)
         {
             var program = PixelProgramCompiler.Compile("ProceduralMaterial", ProceduralResourceSchema.ReadEffective(node), node, incoming);
-            Require(program.Steps.Length <= most && program.Cost.ComputedAgain == 0, $"{name}, {node.Name}: {program.Steps.Length} steps, at most {most}, and none again.");
+            var (limit, again) = node.Name == apart ? (mostApart, .05) : (most, 0);
+            Require(program.Steps.Length <= limit && program.Cost.PartAgain <= again, $"{name}, {node.Name}: {program.Steps.Length} steps, at most {limit}, and {program.Cost.PartAgain:P0} again, at most {again:P0}.");
         }
     }
 

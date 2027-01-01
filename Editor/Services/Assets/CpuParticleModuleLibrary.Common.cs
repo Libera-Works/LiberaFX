@@ -647,6 +647,12 @@ public sealed record StandardModuleInstance(GraphNodeSnapshot Node, GroupAsset A
     {
         if (!CpuParticleModuleLibrary.TryCreate(moduleId, out var asset))
             throw new ArgumentException($"{moduleId} is not a standard CPU particle module.", nameof(moduleId));
+        return Create(asset, instanceId, name, x, y, settings);
+    }
+
+    /// <summary>The same for any asset.</summary>
+    public static StandardModuleInstance Create(GroupAsset asset, Guid instanceId, string? name, double x, double y, params (string Setting, object Value)[] settings)
+    {
         var ids = asset.Graph.Nodes.ToDictionary(node => node.Id, node => new Guid(System.Security.Cryptography.SHA256.HashData(
             System.Text.Encoding.UTF8.GetBytes($"{instanceId:N}.{node.Id:N}")).AsSpan(0, 16), true));
         var child = asset.Graph with

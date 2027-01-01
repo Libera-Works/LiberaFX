@@ -5,7 +5,7 @@ its time go on, and the ribbon, which faces the camera, is there only while ther
 from liberatools.engine_tests import Effect, Record, Scene, must
 
 LOOPING = ('ReferenceFire', 'ReferenceSmoke', 'ReferenceSparks', 'ReferenceMagicCircle', 'ReferenceTrail', 'ReferenceAura', 'ReferenceBeam', 'ReferenceToonFlame',
-           'ReferenceMagicFire', 'SimpleFlame', 'CandleFlame', 'FlameInWind', 'GpuRibbonSleeve')
+           'ReferenceMagicFire', 'SimpleFlame', 'CandleFlame', 'FlameInWind', 'GpuRibbonSleeve', 'WeatherSnow', 'SnowCrystals')
 ONCE = ('ReferenceExplosion', 'ReferenceMuzzleFlash', 'ReferenceLandingDust', 'ReferenceSplash', 'SparkPortal')
 
 

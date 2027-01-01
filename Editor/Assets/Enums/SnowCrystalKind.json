@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "typeId": "54200000-0000-4000-8000-000000000101",
+  "namespace": "LiberaFx",
+  "name": "SnowCrystalKind",
+  "values": [
+    { "value": 0, "name": "Mixed", "displayNameKey": "Modules.SnowCrystal.Kind.Mixed" },
+    { "value": 1, "name": "Plates", "displayNameKey": "Modules.SnowCrystal.Kind.Plates" },
+    { "value": 2, "name": "Stars", "displayNameKey": "Modules.SnowCrystal.Kind.Stars" },
+    { "value": 3, "name": "Ferns", "displayNameKey": "Modules.SnowCrystal.Kind.Ferns" }
+  ]
+}

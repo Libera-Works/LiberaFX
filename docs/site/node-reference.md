@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 487 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 488 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -67,10 +67,10 @@ This reference covers 487 built-in authoring definitions. Some typed variants ar
   - [Point Attributes (3)](#family-group-point-attributes)
   - [Point Sets (16)](#family-group-point-sets)
   - [Preview (1)](#family-group-preview)
-  - [Procedural (94)](#family-group-procedural)
+  - [Procedural (95)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (15)](#family-group-topology)
-- [Standard Group Modules (47)](#standard-modules)
+- [Standard Group Modules (49)](#standard-modules)
 
 <span id="category-control"></span>
 ## Flow and lifecycle
@@ -5525,6 +5525,15 @@ This reference covers 487 built-in authoring definitions. Some typed variants ar
 - **Outputs:** Value `value`: `FloatX4`
 - **Usable in:** Procedural Material
 
+<span id="node-imagepixelsize"></span>
+#### Pixel Size
+
+`ImagePixelSize` — How large a pixel is in the UV, X across and Y up: 0.01 when the picture is 100 pixels wide on the screen. It gets larger the farther away the picture is. For detail that goes away at small sizes. In a texture: 1 divided by its resolution.
+
+- **Inputs:** None
+- **Outputs:** Value `value`: `FloatX4`, X `x`: `FloatX4`, Y `y`: `FloatX4`
+- **Usable in:** Procedural Texture, Procedural Material
+
 <span id="node-imagepolaruv"></span>
 #### Polar UV
 
@@ -6722,3 +6731,37 @@ Sets Life to 0 (the particle is removed) when it is in the water of a Fluid 3D. 
 - **Units:** Water From 0 to 1 (1 = all water); Not Before in seconds.
 - **State:** Stateless. No hidden particle state, scheduler, or random seed.
 - **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+
+### Snow Crystal
+
+Snow crystals that grow by calculation, for a Procedural Texture that repeats. Wire Color, Start and Next to the Result of the same names. Set there: Repeat on, Steps 100000, Cells 162, Mirror Six-fold, and Pictures as large as Crystals. The steps run at export.
+
+- **Inputs:** None
+- **Outputs:** Color, Start, Next
+- **Phase:** At export
+- **Units:** UV 0-1
+- **State:** Stateless. No hidden particle state, scheduler, or random seed.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+- **Seed:** Another number makes other crystals. 0 to 4095.
+- **Kind:** Mixed: every crystal has its own weather. Or only plates, stars or ferns.
+- **Changes of weather:** How often the weather changes while a crystal grows. More changes make more detail.
+- **Crystals:** How many crystals stand side by side in the texture. Pictures of the Result is the same number.
+- **Cells:** The same number as Cells of the Result. Fewer cells are quicker and coarser.
+
+### Snow Crystal Look
+
+Light and colour for the crystals of Snow Crystal, for a Procedural Material. Wire Color to the Result and the texture to the slot of the material. The Particle Seed chooses the crystal, its turn and its mirror image.
+
+- **Inputs:** Texture 0 of the material, Particle Seed
+- **Outputs:** Color
+- **Phase:** Each pixel
+- **Units:** UV 0-1
+- **State:** Stateless. No hidden particle state, scheduler, or random seed.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+- **Growth:** 0: nothing yet. 1: the whole crystal. Wire the age of the particle through a Curve to let it grow.
+- **Turn:** Turns the crystal, in whole turns. The light stays in its place, which a turned sprite cannot do.
+- **Light direction:** Where the light comes from in the picture: X right, Y up.
+- **Colour:** The bright side of the ice. Its alpha is the opacity.
+- **Fresh ice:** How bright the edge is where the crystal grows now.
+- **Crystals:** The same number as Crystals of Snow Crystal.
+- **Soft dot below:** A crystal smaller than so many pixels is drawn as a soft dot, because its thin arms would glitter. 0: never.

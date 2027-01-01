@@ -126,6 +126,6 @@ public sealed partial class GraphWorkspaceViewModel
         _document.NavigateToNode([.. _graphPath, .. problem.Path], problem.Picture, frameSelection: false);
         // A linked group that is locked does not open.
         if (_document.Nodes.FirstOrDefault(node => node.Id == problem.Picture) is not { } picture) return;
-        _document.ShowCardGraph(picture, CardGraph.OpensAsNodes(picture.Parameters), problem.Node is { } node ? [node] : null);
+        _document.ShowCardGraph(picture, CardGraph.OpensAsNodes(picture.Parameters, picture.ChildGraph), problem.Node is { } node ? [node] : null);
     }
 }

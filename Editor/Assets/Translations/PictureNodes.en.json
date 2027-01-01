@@ -219,6 +219,7 @@
   "PictureNodes.SurfaceNormal.Space": "Space",
   "PictureNodes.SurfaceNormal.World": "World",
   "PictureNodes.SurfaceNormal.Camera": "Camera",
+  "PictureNodes.Groups.NodesOnly": "This graph has Graph Groups, and the stack has no card for them. It stays as Nodes.",
   "PictureNodes.Repeat": "Repeat",
   "PictureNodes.Repeat.Start": "Start",
   "PictureNodes.Repeat.Next": "Next",

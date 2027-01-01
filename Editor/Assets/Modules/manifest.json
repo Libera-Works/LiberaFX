@@ -760,5 +760,47 @@
     "backendKey": "Modules.Backend.GenericPortable",
     "keywords": ["water", "fluid", "spray", "splash", "drop", "kill", "remove", "水", "しぶき", "水滴", "流体", "消す"],
     "parameters": []
+  },
+  {
+    "id": "54200000-0000-4000-8000-000000000001",
+    "nameKey": "Modules.SnowCrystal.Name",
+    "descriptionKey": "Modules.SnowCrystal.Description",
+    "categoryKey": "Procedural.Group",
+    "phaseKey": "Modules.Phase.AtExport",
+    "unitsKey": "Modules.Units.SnowCrystal",
+    "inputsKey": "Modules.Inputs.None",
+    "outputsKey": "Modules.Outputs.SnowCrystal",
+    "stateKey": "Modules.State.Stateless",
+    "backendKey": "Modules.Backend.GenericPortable",
+    "keywords": ["snow", "crystal", "snowflake", "ice", "winter", "雪", "結晶", "氷", "冬"],
+    "parameters": [
+      { "itemId": "42647ea9-7911-11e6-096b-2abe12cc4808", "nameKey": "Modules.SnowCrystal.Parameter.Seed", "descriptionKey": "Modules.SnowCrystal.Parameter.Seed.Description" },
+      { "itemId": "9d868307-b060-4e6e-bc6f-1b55c300d78a", "nameKey": "Modules.SnowCrystal.Parameter.Kind", "descriptionKey": "Modules.SnowCrystal.Parameter.Kind.Description" },
+      { "itemId": "6f12625c-29c6-1215-95ff-8f46f3b173e1", "nameKey": "Modules.SnowCrystal.Parameter.Changes", "descriptionKey": "Modules.SnowCrystal.Parameter.Changes.Description" },
+      { "itemId": "e714a3c5-610a-2c86-7ce7-0a3e390a4dd7", "nameKey": "Modules.SnowCrystal.Parameter.Crystals", "descriptionKey": "Modules.SnowCrystal.Parameter.Crystals.Description" },
+      { "itemId": "1050bd23-0ca0-12b9-b5d1-c672bd18bbde", "nameKey": "Modules.SnowCrystal.Parameter.Cells", "descriptionKey": "Modules.SnowCrystal.Parameter.Cells.Description" }
+    ]
+  },
+  {
+    "id": "54200000-0000-4000-8000-000000000002",
+    "nameKey": "Modules.SnowCrystalLook.Name",
+    "descriptionKey": "Modules.SnowCrystalLook.Description",
+    "categoryKey": "Procedural.Group",
+    "phaseKey": "Modules.Phase.EachPixel",
+    "unitsKey": "Modules.Units.SnowCrystal",
+    "inputsKey": "Modules.Inputs.SnowCrystalLook",
+    "outputsKey": "Modules.Outputs.SnowCrystalLook",
+    "stateKey": "Modules.State.Stateless",
+    "backendKey": "Modules.Backend.GenericPortable",
+    "keywords": ["snow", "crystal", "snowflake", "ice", "winter", "雪", "結晶", "氷", "冬"],
+    "parameters": [
+      { "itemId": "0c6570f3-1049-3a26-8bb2-1f720f103d57", "nameKey": "Modules.SnowCrystalLook.Parameter.Growth", "descriptionKey": "Modules.SnowCrystalLook.Parameter.Growth.Description" },
+      { "itemId": "86c7349a-f0fe-0c46-aeb3-b7ec3f050f3e", "nameKey": "Modules.SnowCrystalLook.Parameter.Turn", "descriptionKey": "Modules.SnowCrystalLook.Parameter.Turn.Description" },
+      { "itemId": "07e31fdd-6a30-7a20-1034-fa1f02af30aa", "nameKey": "Modules.SnowCrystalLook.Parameter.Light", "descriptionKey": "Modules.SnowCrystalLook.Parameter.Light.Description" },
+      { "itemId": "3019c375-8569-e8f9-eb67-8a84db8c3fc1", "nameKey": "Modules.SnowCrystalLook.Parameter.Colour", "descriptionKey": "Modules.SnowCrystalLook.Parameter.Colour.Description" },
+      { "itemId": "42aed138-5340-604c-0674-da372390888b", "nameKey": "Modules.SnowCrystalLook.Parameter.Fresh", "descriptionKey": "Modules.SnowCrystalLook.Parameter.Fresh.Description" },
+      { "itemId": "3af79063-77a7-c4ac-6a8f-2a93ff51c904", "nameKey": "Modules.SnowCrystalLook.Parameter.Crystals", "descriptionKey": "Modules.SnowCrystalLook.Parameter.Crystals.Description" },
+      { "itemId": "2f5a07c5-9d04-5f00-5b0e-3f1b088f5047", "nameKey": "Modules.SnowCrystalLook.Parameter.Dot", "descriptionKey": "Modules.SnowCrystalLook.Parameter.Dot.Description" }
+    ]
   }
 ]

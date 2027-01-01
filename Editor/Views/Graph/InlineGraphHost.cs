@@ -103,7 +103,7 @@ public sealed class InlineGraphHost : ContentControl
             }
             return;
         }
-        if (node.IsProcedural && !(CardGraph.IsOwner(node.BaseDefinition.Kind) && CardGraph.OpensAsNodes(node.Parameters)))
+        if (node.IsProcedural && !(CardGraph.IsOwner(node.BaseDefinition.Kind) && CardGraph.OpensAsNodes(node.Parameters, node.ChildGraph)))
         {
             if (_procedural is null)
             {

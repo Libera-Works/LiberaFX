@@ -19,7 +19,7 @@ public static partial class ParticleSamples
             "CpuConstraintRope", "CpuConstraintCloth", ClothOnBallName, RubberBandName, WaterMagicName, "CpuMetaball", "GpuMetaball", "DirectMetaball", ToonSmokeName, "HitFlash", BlastFieldName, PointFileName,
             "DistortionShockwave", "DistortionTrailFade", CpuTrailLights, RibbonFacingName,
             PointSetFireworksName, "GpuFireworks",
-            WeatherRainName, WeatherSnowName, WeatherCloudsName, WeatherCloudsOpenName, CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow, TextBurstName, TextRevealName,
+            WeatherRainName, WeatherSnowName, SnowCrystalsName, WeatherCloudsName, WeatherCloudsOpenName, CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow, TextBurstName, TextRevealName,
             .. GlowTrailNames, .. ReferenceNames, .. CollideNames, CpuDriftHome, GpuDecalLights, GpuStandardModules,
             SoundSignalsName, ElementHitsName, SolarSystemName, BulletHellName, PetalsName, TornadoName, VineName, DomeBurstName, SlashName, ShockwaveName, EnergyBallName, SimpleFlameName, CandleFlameName, FlameInWindName, SplineBeamName, ScanDomeName, SparkPortalName, RibbonDustName, RibbonSleeveName, PointSetBandName, DroneShowBreakName, HitMarkName, HitMarkFireName, HitMarkCriticalName, HitShieldName, DarkFlameName, ToonFlameName, OneByOneName, ButterfliesName, SwordTrailName, FootstepDustName];
 
@@ -39,6 +39,7 @@ public static partial class ParticleSamples
         if (name == ToonSmokeName) return ToonSmoke(); // #468
         if (name == WeatherRainName) return WeatherRain(); // #163
         if (name == WeatherSnowName) return WeatherSnow();
+        if (name == SnowCrystalsName) return SnowCrystals(); // #542
         if (name is WeatherCloudsName or WeatherCloudsOpenName) return WeatherClouds(opens: name == WeatherCloudsOpenName);
         if (name is "CpuMetaball" or "GpuMetaball" or "DirectMetaball") return Metaball(name);
         if (name == "HitFlash") return HitFlash();
@@ -504,7 +505,10 @@ public static partial class ParticleSamples
         // #170: a standard module with its settings as Group instance values.
         public LiberaFx.Services.Assets.StandardModuleInstance Module(Guid moduleId, string? name, params (string Setting, object Value)[] settings)
         {
-            var module = LiberaFx.Services.Assets.StandardModuleInstance.Create(moduleId, Guid.NewGuid(), name, 0, 0, settings);
+            return Place(LiberaFx.Services.Assets.StandardModuleInstance.Create(moduleId, Guid.NewGuid(), name, 0, 0, settings));
+        }
+        public LiberaFx.Services.Assets.StandardModuleInstance Place(LiberaFx.Services.Assets.StandardModuleInstance module)
+        {
             _nodes.Add(module.Node);
             _blocks.Take(module.Node.Id);
             return module;

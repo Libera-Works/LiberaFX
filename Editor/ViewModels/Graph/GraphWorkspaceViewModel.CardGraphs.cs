@@ -48,6 +48,11 @@ public sealed partial class GraphWorkspaceViewModel
         }
         if (nodes || CanvasCardOwner is not { } canvas) return;
         var selected = SelectedNode?.Id;
+        if (PictureGroups.Has(canvas.ChildGraph) || Nodes.Any(node => node.IsGraphGroup))
+        {
+            SetConnectionStatus("PictureNodes.Groups.NodesOnly");
+            return;
+        }
         LeaveCardGraph();
         if (Nodes.FirstOrDefault(node => node.Id == canvas.Id) is not { } owner) return;
         OpenCardDisplay(owner, false, selected is { } id ? [id] : null);
@@ -58,6 +63,11 @@ public sealed partial class GraphWorkspaceViewModel
     {
         if (!Nodes.Contains(owner) || !CardGraph.IsOwner(owner.BaseDefinition.Kind))
             throw new InvalidOperationException("The node has no card graph.");
+        if (!nodes && PictureGroups.Has(owner.ChildGraph))
+        {
+            SetConnectionStatus("PictureNodes.Groups.NodesOnly");
+            return;
+        }
         if (CardGraph.OpensAsNodes(owner.Parameters) != nodes && !IsReadOnly)
         {
             _document._changingCardDisplay = true;
@@ -119,6 +129,7 @@ public sealed partial class GraphWorkspaceViewModel
     {
         var before = CreateSnapshot();
         if (CardOwnerIn(before) is not { } owner || IsReadOnly || node.IsLocked || !Nodes.Contains(node)) throw new InvalidOperationException("The noise cannot be edited.");
+        if (PictureGroups.Has(owner.ChildGraph)) throw new InvalidOperationException(LocalizationService.Shared.Get("PictureNodes.Groups.NodesOnly"));
         var recipe = ProceduralPixelGraph.ToRecipe(owner.Kind, owner.ChildGraph!, owner.Parameters);
         var next = NoisePresets.Apply(recipe, Array.FindIndex(recipe.Operations, op => op.Id == node.Id), preset);
         ProceduralResourceSchema.Validate(next, ProceduralResourceSchema.Name(owner.Kind)!);
@@ -166,11 +177,28 @@ public sealed partial class GraphWorkspaceViewModel
 
     internal sealed record CardPictures(GraphNodeSnapshot Owner, IReadOnlyList<GraphNodeSnapshot?> Textures, IReadOnlyList<GraphConnectionSnapshot> Around);
 
+    // The owner whose picture the nodes on the canvas belong to, also from inside a Graph Group in its graph, and how many steps of the path lead to its level.
+    private (GraphNodeSnapshot Owner, int Depth)? PictureOwner()
+    {
+        if (CanvasCardOwner is { } direct) return (direct, _graphPath.Count - 1);
+        (GraphNodeSnapshot, int)? found = null;
+        var graph = _rootSnapshot;
+        for (var depth = 0; depth < _graphPath.Count; depth++)
+        {
+            if (graph.Nodes.FirstOrDefault(node => node.Id == _graphPath[depth]) is not { ChildGraph: { } child } owner) return null;
+            if (CardGraph.IsOwner(owner.Kind)) found = (owner, depth);
+            else if (owner.Kind != GraphNodeKind.GraphGroup) found = null;
+            graph = child;
+        }
+        return found;
+    }
+
     /// <summary>What the pictures on the nodes are drawn from: the owner with the graph on the canvas, the textures wired to it, and the wires around it.</summary>
     internal CardPictures? CardPictureSource()
     {
-        if (CanvasCardOwner is not { } owner) return null;
-        var around = LiberaFx.Services.CardPictures.ReferencedResources.WithoutReroutes(GraphAt(_rootSnapshot, _graphPath.Take(_graphPath.Count - 1).ToArray())!);
+        if (PictureOwner() is not { } picture) return null;
+        var (owner, depth) = picture;
+        var around = LiberaFx.Services.CardPictures.ReferencedResources.WithoutReroutes(GraphAt(_rootSnapshot, _graphPath.Take(depth).ToArray())!);
         return new(owner, Enumerable.Range(0, ProceduralResourceSchema.TextureSlots).Select(slot => around.Connections.FirstOrDefault(edge =>
                 edge.TargetNodeId == owner.Id && edge.TargetPortId == "texture" + slot) is { } edge &&
             around.Nodes.FirstOrDefault(node => node.Id == edge.SourceNodeId) is { } source &&

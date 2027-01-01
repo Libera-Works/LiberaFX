@@ -11,11 +11,12 @@ internal static class NormalSlot
     public const string FeedsKey = "PictureNodes.Normal.Feeds", UnreadKey = "PictureNodes.Normal.Unread", NoUvKey = "PictureNodes.Normal.NoUv";
 
     /// <summary>Whether a node stands before the Normal slot of the Result of its graph.</summary>
-    public static bool Feeds(GraphSnapshot graph, Guid node) => Before(graph, ProceduralPixelGraph.NormalPort).Contains(node);
+    public static bool Feeds(GraphSnapshot graph, Guid node) => Before(PictureGroups.Flatten(graph, strict: false), ProceduralPixelGraph.NormalPort).Contains(node);
 
     /// <summary>The nodes that look at a normal and feed the slot, so that they see the surface's own whatever they are set to.</summary>
     public static IEnumerable<Guid> SeeTheSurface(GraphSnapshot graph)
     {
+        graph = PictureGroups.Flatten(graph, strict: false);
         var before = Before(graph, ProceduralPixelGraph.NormalPort);
         return graph.Nodes.Where(node => before.Contains(node.Id) && Looks(node)).Select(node => node.Id);
     }
@@ -23,6 +24,7 @@ internal static class NormalSlot
     /// <summary>The Result whose slot has a wire that nothing in the picture looks at.</summary>
     public static Guid? Unread(GraphSnapshot graph)
     {
+        graph = PictureGroups.Flatten(graph, strict: false);
         if (graph.Nodes.FirstOrDefault(node => ProceduralPixelGraph.IsResult(node.Kind)) is not { } result || !Wired(graph, result.Id)) return null;
         return Read(graph, result) ? null : result.Id;
     }
@@ -34,8 +36,8 @@ internal static class NormalSlot
             foreach (var card in holder.ChildGraph!.Nodes.Where(node => GraphNodeDefinition.Find(node.Kind)?.TypeName?.EndsWith("MetaballRenderer", StringComparison.Ordinal) == true))
                 if (RendererInputs.OuterPin(holder.ChildGraph, card.Id, RendererInputs.MaterialPort) is { } pin &&
                     level.Connections.FirstOrDefault(edge => edge.TargetNodeId == holder.Id && edge.TargetPortId == pin) is { } wire &&
-                    level.Nodes.FirstOrDefault(node => node.Id == wire.SourceNodeId) is { ChildGraph: { } graph } material &&
-                    ProceduralResourceSchema.Name(material.Kind) == "ProceduralMaterial" &&
+                    level.Nodes.FirstOrDefault(node => node.Id == wire.SourceNodeId) is { ChildGraph: { } inside } material &&
+                    ProceduralResourceSchema.Name(material.Kind) == "ProceduralMaterial" && PictureGroups.Flatten(inside, strict: false) is var graph &&
                     graph.Nodes.FirstOrDefault(node => ProceduralPixelGraph.IsResult(node.Kind)) is { } result &&
                     Wired(graph, result.Id) && Read(graph, result) && !Is(result, ProceduralPixelGraph.NormalIsParameter, ProceduralPixelGraph.NormalIs[1]))
                     yield return (holder.Id, material.Name);

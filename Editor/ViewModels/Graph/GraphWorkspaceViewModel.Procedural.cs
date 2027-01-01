@@ -10,7 +10,7 @@ public sealed partial class GraphWorkspaceViewModel
     public void OpenProceduralEditor(GraphNodeViewModel node)
     {
         if (!Nodes.Contains(node) || !ProceduralResourceSchema.IsMetadata(node.Definition.Kind)) return;
-        ShowCardGraph(node, CardGraph.OpensAsNodes(node.Parameters), null);
+        ShowCardGraph(node, CardGraph.OpensAsNodes(node.Parameters, node.ChildGraph), null);
     }
 
     /// <summary>A new shape card of the Attribute Graph (#192), named after its shape. One undo step.</summary>
@@ -27,6 +27,8 @@ public sealed partial class GraphWorkspaceViewModel
     {
         if (!Nodes.Contains(node) || !ProceduralResourceSchema.IsMetadata(node.Definition.Kind))
             throw new InvalidOperationException("The procedural producer is not in this graph.");
+        // The groups would be gone for good.
+        if (PictureGroups.Has(node.ChildGraph)) throw new InvalidOperationException(LocalizationService.Shared.Get("PictureNodes.Groups.NodesOnly"));
         ProceduralResourceSchema.Validate(recipe, ProceduralResourceSchema.Name(node.Definition.Kind)!);
         // The recipe is the graph inside the node (#114, #192); the stages keep their node ids.
         ApplyProcedural(node, ProceduralGraph.WithRecipe(Producer(node), recipe));

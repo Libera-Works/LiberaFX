@@ -863,7 +863,7 @@ public static partial class EffectReader
                 var (wire, place) = (_wires[index], _places[index]);
                 var (source, target) = (nodes[wire.SourceNodeId], nodes[wire.TargetNodeId]);
                 if (source.Pins.Definition is null || target.Pins.Definition is null) continue;
-                if (WireTypeProblem(resolved, source.Node, target.Node, wire) is { } problem) Note(place.Row, place.Column, problem);
+                if (WireTypeProblem(resolved, rows.Select(row => row.Node), source.Node, target.Node, wire) is { } problem) Note(place.Row, place.Column, problem);
             }
         }
 
@@ -1188,11 +1188,13 @@ public static partial class EffectReader
         return Words.Raw(value.Pin);
     }
 
-    internal static string? WireTypeProblem(IReadOnlyDictionary<Guid, GraphNodeDefinition> resolved, GraphNodeSnapshot source, GraphNodeSnapshot target, GraphConnectionSnapshot wire, string? said = null)
+    internal static string? WireTypeProblem(IReadOnlyDictionary<Guid, GraphNodeDefinition> resolved, IEnumerable<GraphNodeSnapshot> level, GraphNodeSnapshot source,
+        GraphNodeSnapshot target, GraphConnectionSnapshot wire, string? said = null)
     {
         var gives = resolved[source.Id].GetOutputPortType(wire.SourcePortId);
         var takes = resolved[target.Id].GetInputPortType(wire.TargetPortId);
-        if (gives is null || takes is null || GraphMatrixTypes.Compatible(gives, takes) || GraphPolymorphism.CanBroadcast(target, wire.TargetPortId, gives, takes)) return null;
+        if (gives is null || takes is null || GraphMatrixTypes.Compatible(gives, takes) || GraphPolymorphism.CanBroadcast(target, wire.TargetPortId, gives, takes) ||
+            PictureGroups.Takes(level, gives, takes)) return null;
         return $"This pin takes {GraphNodeDefinition.DisplayPortType(takes)}, and '{said ?? source.Name}' gives {GraphNodeDefinition.DisplayPortType(gives)}.";
     }
 }

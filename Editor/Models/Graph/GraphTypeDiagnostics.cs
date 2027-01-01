@@ -10,11 +10,11 @@ public static class GraphTypeDiagnostics
 {
     public static IReadOnlyList<GraphTypeDiagnostic> Analyze(GraphSnapshot graph,
         IEnumerable<GraphNodeDefinition>? availableDefinitions = null, bool includeChildren = true,
-        IReadOnlyDictionary<Guid, GraphNodeDefinition>? resolvedDefinitions = null)
+        IReadOnlyDictionary<Guid, GraphNodeDefinition>? resolvedDefinitions = null, NodePlace place = NodePlace.Effect)
     {
         var result = new List<GraphTypeDiagnostic>();
         var conversions = new GraphConversionRegistry(availableDefinitions ?? GraphNodeDefinition.All);
-        void Visit(GraphSnapshot current)
+        void Visit(GraphSnapshot current, NodePlace here)
         {
             var nodes = current.Nodes.ToDictionary(item => item.Id);
             var effective = ReferenceEquals(current, graph) && resolvedDefinitions is not null
@@ -23,16 +23,16 @@ public static class GraphTypeDiagnostics
             {
                 var source = effective[connection.SourceNodeId].GetOutputPortType(connection.SourcePortId);
                 var target = effective[connection.TargetNodeId].GetInputPortType(connection.TargetPortId);
-                if (source is not null && target is not null && !GraphMatrixTypes.Compatible(source, target) &&
+                if (source is not null && target is not null && !GraphMatrixTypes.Compatible(source, target) && !PictureGroups.Takes(here, source, target) &&
                     !GraphPolymorphism.CanBroadcast(nodes[connection.TargetNodeId], connection.TargetPortId, source, target))
                     result.Add(new(connection.TargetNodeId, connection.TargetPortId,
                         connection.SourceNodeId, source, target)
                     { Conversion = conversions.Resolve(source, target) });
             }
             foreach (var node in includeChildren ? nodes.Values : Enumerable.Empty<GraphNodeSnapshot>())
-                if (node.ChildGraph is not null) Visit(node.ChildGraph);
+                if (node.ChildGraph is not null) Visit(node.ChildGraph, NodeAvailability.ChildPlace(node, here));
         }
-        Visit(graph);
+        Visit(graph, place);
         return result;
     }
 

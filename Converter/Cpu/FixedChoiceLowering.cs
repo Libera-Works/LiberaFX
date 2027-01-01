@@ -8,7 +8,8 @@ namespace LiberaFx.Converter.Cpu;
 /// decide already. A Select or an Enum Select whose choice is a number keeps only the chosen input, and the default inside a Graph
 /// Group gives way to the wire outside. The nodes that only the other side read go with it. This must run on the document as it was
 /// authored: later steps stand live values (a game's inputs, a particle's attributes) in as Float nodes, which look like numbers.
-/// The precision of the maths nodes (<see cref="MathPrecision"/>, #361) is such a choice too.
+/// The precision of the maths nodes (<see cref="MathPrecision"/>, #361) is such a choice too, and the groups in a picture are put in
+/// here (<see cref="PictureGroups"/>, #542): the later steps know groups of values that run, and a picture has none.
 /// </summary>
 public static class FixedChoiceLowering
 {
@@ -52,7 +53,7 @@ public static class FixedChoiceLowering
     private readonly record struct Fixed(double Number, bool IsBool);
 
     /// <param name="running">Nodes that look like a number but stand for a value of the running effect (a wire of a GPU kernel).</param>
-    public static GraphSnapshot Lower(GraphSnapshot graph, IReadOnlySet<Guid>? running = null) => Again(MathPrecision.Lower(graph), running);
+    public static GraphSnapshot Lower(GraphSnapshot graph, IReadOnlySet<Guid>? running = null) => Again(MathPrecision.Lower(PictureGroups.Lower(graph)), running);
 
     /// <summary>The same for a graph whose maths nodes are settled: a node set to exact no longer says so, and would become a fast one.</summary>
     public static GraphSnapshot Again(GraphSnapshot graph, IReadOnlySet<Guid>? running)

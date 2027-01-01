@@ -730,7 +730,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         var byId = Nodes.ToDictionary(node => node.Id);
         var problems = new List<GraphProblemViewModel>();
         foreach (var diagnostic in GraphTypeDiagnostics.Analyze(snapshot, AvailableNodeDefinitions,
-                     includeChildren: false, resolvedDefinitions: effective))
+                     includeChildren: false, resolvedDefinitions: effective, place: CurrentPlace))
         {
             if (!byId.TryGetValue(diagnostic.NodeId, out var target) ||
                 !byId.TryGetValue(diagnostic.SourceNodeId, out var source))

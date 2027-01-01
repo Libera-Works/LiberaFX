@@ -176,7 +176,7 @@ public sealed partial class GraphWorkspaceViewModel
             NavigateToNode(parent[..^1], owner.Id, frameSelection: false);
             if (Nodes.FirstOrDefault(node => node.Id == owner.Id) is not { } card) return;
             if (owner.Kind == GpuParticleEditorService.Kind) OpenGpuEditor(card);
-            else ShowCardGraph(card, CardGraph.OpensAsNodes(card.Parameters), [path[^1]]);
+            else ShowCardGraph(card, CardGraph.OpensAsNodes(card.Parameters, card.ChildGraph), [path[^1]]);
             return;
         }
         NavigateToNode(parent, path[^1]);

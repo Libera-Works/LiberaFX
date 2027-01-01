@@ -84,6 +84,15 @@ The nodes inside decide it: a group that reads the **Age** of **Particle Stage I
 
 In the Inspector, **Usable in** lists the places. Uncheck one to keep the group out of it, for example a helper meant for **Update** only. You can narrow the places, not add to them.
 
+#### Groups in a picture {#groups-in-a-picture}
+
+The graph of a Procedural Texture or Procedural Material takes Graph Groups too, with two differences:
+
+* Every value in a picture has four channels, so wires of different widths fit. A pin for one number takes the first channel, and one number fills all four.
+* A picture with a group opens as **Nodes** only. The **Stack** has no card for a group.
+
+At export the nodes of the group take its place, so a group costs exactly what its nodes cost.
+
 ### Reuse it in other effects
 
 1. Choose a **Group library directory** in **Edit → Settings → Project → Projects and Folders** and save the profile.

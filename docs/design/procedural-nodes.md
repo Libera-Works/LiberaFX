@@ -125,7 +125,7 @@ cache key. The code is written for "an owner with a card graph", not for texture
   the node keeps its name and the search finds both words. Missing ones (Remap as a node) are added for **every** graph.
   **Built so far in the graph of a picture:** Constant, Add, Subtract, Multiply, Lerp, Saturate, Power, Min, Max, Smoothstep, Invert,
   Channel, Compose for 2, 3 and 4 values, Divide, Clamp, Remap, Abs, Step, Fraction, Sin, Cos, Dot, Cross, Length, Normalize,
-  Mask and Break. Not yet: Graph Groups, and Remap as a node of the other graphs. The node file of the later ones names the
+  Mask and Break, and Graph Groups (2027-01-01, #542: `PictureGroups` puts their nodes in their place before anything else reads the picture). Not yet: Remap as a node of the other graphs. The node file of the later ones names the
   node that it is in the other graphs (`"sharedNode"`): the name, the pins' names, the values and their defaults come from there.
   They are made of the operations that a pixel program had, none was added: a Length of 4 channels is 5 steps, a Dot of 4
   is 5, a Cross 7 and a Normalize 6 or 7. A step has no limit inside, so Length needs no scaling for large vectors.
@@ -389,7 +389,8 @@ in `CardGraph.OpensAsNodes`.
   are FloatX4, so each output of a node file says when it is one number (`"singleValue"`). Pixels that happen to be equal do not count. A Constant or a
   Color Ramp with four equal channels counts as a number: that is how masks are made, and a click shows it as a transparent grey.
 - **Undo** of a switch also shows the display it brings back.
-- **Not in yet:** Graph Groups inside an image graph (the compiler cannot read them), and adding or dragging a card in the
+- **Graph Groups** inside an image graph open only as Nodes: the stack writes the graph again from its rows and would lose the group.
+- **Not in yet:** adding or dragging a card in the
   stack still works on rows and does not rewire as 2.1 says. Pictures on nodes are drawn at time 0. Chips have no colours
   by value type until stage 5.
 

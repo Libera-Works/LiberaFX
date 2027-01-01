@@ -50,6 +50,8 @@ internal enum PictureKind
     SurfaceNormal,
     /// <summary>Inputs: UV, which picture (0: the first). Values: cells to the right, cells up. Variant: 0 blended between cells, 1 the nearest one. <see cref="PictureNode.Last"/>. A texture only.</summary>
     LastPicture,
+    /// <summary>No input and no values: the size of a pixel in the UV that the picture is drawn with, x across and y up.</summary>
+    PixelSize,
     /// <summary>Input: the position. <see cref="PictureNode.Keys"/>; variant 0 linear, 1 smooth, 2 step.</summary>
     ColorRamp,
     /// <summary>Not a node of the author: the Normal slot of a material's result. Input: what the slot reads. Variant: 0 a normal picture, 1 a direction in the world.</summary>
@@ -414,6 +416,10 @@ internal sealed class PixelProgramCompiler
             case PictureKind.Output: result = In(0); break;
             case PictureKind.Constant: result = Row(V(0), V(1), V(2), V(3)); break;
             case PictureKind.Time: result = Step(PixelStepKind.Time); break;
+            case PictureKind.PixelSize:
+                result = Step(PixelStepKind.PixelSize);
+                if (output > 0) result = Lanes(result, output - 1);
+                break;
             case PictureKind.TransformUv: result = Step(PixelStepKind.TransformUv, In(0), Row(V(0), V(1), V(2), V(3)), Row(V(4), V(5), V(6))); break;
             case PictureKind.Linear: result = Step(PixelStepKind.Linear, In(0), Row(V(0), V(1), V(2))); break;
             case PictureKind.Radial: result = Step(PixelStepKind.Radial, In(0), Row(V(0), V(1), V(2))); break;
@@ -1077,7 +1083,7 @@ internal sealed class PixelProgramCompiler
         return With(best, true) is { } found && found.Weight <= cost.Weight * (1 - SavesEnough) ? (nodes[best].Id, found.Weight) : null;
     }
 
-    private static bool CanBecomeTexture(PixelStepKind kind) => kind is < PixelStepKind.Particle or > PixelStepKind.CameraFade and not (PixelStepKind.TextureSample or PixelStepKind.ExposureCompensation or PixelStepKind.Fresnel or PixelStepKind.SurfaceNormal or PixelStepKind.BendNormal);
+    private static bool CanBecomeTexture(PixelStepKind kind) => kind is < PixelStepKind.Particle or > PixelStepKind.CameraFade and not (PixelStepKind.PixelSize or PixelStepKind.TextureSample or PixelStepKind.ExposureCompensation or PixelStepKind.Fresnel or PixelStepKind.SurfaceNormal or PixelStepKind.BendNormal);
 
     // A wired speed may move at any time.
     private bool Moves(in PixelCall step) => step.Kind == PixelStepKind.Time || step is { Kind: PixelStepKind.ScrollUv, B: var speed } && speed!.Row is not ({ Z: <= 0 } or { X: 0, Y: 0 });

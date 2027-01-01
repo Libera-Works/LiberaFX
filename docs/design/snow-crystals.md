@@ -1,6 +1,6 @@
 # Snow crystals that grow by calculation (#542)
 
-**Built: Repeat, Last Picture and the run of the steps (2027-01-01). Not built: the two groups and the sample.** The pictures below come from the trial outside the product. The design keeps the decision of 2026-12-30: a Procedural Texture can **repeat** its graph and
+**Built (2027-01-01): Repeat, Last Picture and the run of the steps; the two groups; the sample `SnowCrystals`; the near flakes of `WeatherSnow`.** The pictures below come from the trial outside the product. The design keeps the decision of 2026-12-30: a Procedural Texture can **repeat** its graph and
 read its **Last Picture**, the crystal is a ready-made group, and there is no node that only makes snow. New is **where the steps run: at export**.
 Then no plugin has to change. Core got one function, which only the converter and the editor call.
 
@@ -86,6 +86,22 @@ Steps on the graphics card, at import or while the effect runs, stay possible la
 - **Pictures** on the Result makes several with the same steps. The output Number tells them apart, and the input Picture number chooses one. So one texture can hold
   several crystals.
 
+### The two groups, as built
+
+- `SnowCrystalGraphLibrary` makes them from image nodes, `--regenerate-modules` writes the files, and a test compares both. Before, a picture could not hold a Graph Group;
+  `PictureGroups` now puts the nodes of each group in its place, first of all steps of an export.
+- **A random number without state:** white noise read at a place made of the seed and the number of the crystal. Each crystal reads its weather from the reach of its tips.
+- Broad spells change between a plate and broad branches, so *Plates* are not all plain hexagons. A ramp of *steps* holds the five climates.
+- At the end of the steps the vapour and the water are set to 0. Nobody reads them, and a package gets 40 % smaller.
+- **When a cell froze** is how far the crystal reached at that moment, not how far the cell is from the middle. Otherwise a growing crystal is the finished one
+  cut along a hexagon, with straight ends.
+- **No crystal reaches the border:** the steps end when the tips are at 74 % of the grid, whatever *Cells* is, and a finished crystal fills 94 % of its square.
+- **More pins than planned:** *Cells* (the group must know how far the edge is), *Crystals* and *Turn* on the look (a turned sprite turns its light too), and *Soft dot below*.
+- **Small flakes:** the new node **Pixel Size** gives the operation that Core and the shaders had already. Below 32 pixels the look fades into a soft dot. This stays
+  until textures have smaller copies ([Small sizes of a baked texture](small-sizes.md)).
+- The look keeps the place and the direction of the light in one value: a material has 8 registers, and the first version calculated half of its work again.
+- In `WeatherSnow` the sprite turns, so its Update gives the material the direction of the light turned back (*Set Material Param*).
+
 ## Cost
 
 | What | Measured |
@@ -97,7 +113,21 @@ Steps on the graphics card, at import or while the effect runs, stay possible la
 | The same export again | 4 ms, 20 ms, 31 ms, from memory or from the files |
 | Longest time the window stood still, 12 crystals that nobody had calculated | Before: Export 4,243 ms, Write Pictures 4,258 ms. Now: 25 ms and 55 ms. Opening the texture 184 ms, a compile of the live preview 260 ms: that is the work of the window itself, not the steps |
 | From a newer edit to the end of the older steps | 15 ms |
-| While the effect runs | One texture read and about 30 to 40 simple operations a pixel (estimated from the trial's formula). Nothing is calculated again |
+| While the effect runs | The material of the near flakes has 145 steps a pixel, that of the sample `SnowCrystals` 161. No crystal is grown again |
+
+`WeatherSnow` before and after, and the sample. The computer was busy, so these show the order of magnitude only. The frame times before and after differ less than two runs of the same effect:
+
+| What | `WeatherSnow` before | `WeatherSnow` now | `SnowCrystals` |
+| --- | --- | --- | --- |
+| Crystals, and cells from the middle to the tip | none | 4, 96 | 9, 128 |
+| Export for three engines, nothing stored yet | 2.4 to 3.4 s | 5.0 to 6.2 s | 16 s |
+| The same with the steps stored | | 3.5 to 4.7 s | 3.0 s |
+| Package | 109 KB | 183 KB | 220 KB |
+| Memory of the crystal texture | none | 512 KiB | 8 MiB |
+| Particles on the CPU, a frame, Godot | 2.5 to 2.7 ms | 1.6 to 2.2 ms | 0.3 ms |
+| GPU, a frame, Godot, 1920 x 1080 | 2.1 to 4.3 ms | 2.3 to 2.6 ms | 8 ms |
+
+`SnowCrystals` is a close-up: its crystals fill much of the picture and lie over each other. Use the look on large sprites with care.
 
 ## What the trial shows
 
@@ -124,5 +154,5 @@ Agreed (user, 2027-01-01): the two ready-made groups, and the near flakes of `We
 ## Order of work
 
 1. Done: Repeat and Last Picture in the converter and in the preview, with the store for finished pictures.
-2. The two groups and a sample that shows growth. The glitter of small flakes has to be solved first.
-3. The near flakes of `WeatherSnow`, seen in all three engines.
+2. Done: the two groups and the sample `SnowCrystals`. Small flakes fade into a soft dot.
+3. Done: the near flakes of `WeatherSnow`.
