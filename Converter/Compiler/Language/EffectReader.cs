@@ -56,9 +56,11 @@ public static partial class EffectReader
     public static EffectRead Read(EffectFile file) => Read(file, []);
 
     /// <summary>The text of a Code node (<see cref="CodeText.Read"/>).</summary>
-    internal static CodeRead ReadCode(string text, Guid card, IReadOnlyDictionary<string, Guid> ids, NodePlace? place)
+    /// <param name="pins">What the settings of the graph say of pins that no line has any more (<see cref="CodeText.PinsKey"/>).</param>
+    internal static CodeRead ReadCode(string text, Guid card, IReadOnlyDictionary<string, Guid> ids, NodePlace? place, IReadOnlyList<string>? pins = null)
     {
         var file = new EffectFile();
+        if (pins is not null) file.Settings[CodeText.PinsKey] = new JsonArray([.. pins.Select(pin => (JsonNode)pin)]);
         file.Graphs.Add(EffectFile.Main, new() { Code = [.. CodeText.Lines(text)], Ids = new(ids, StringComparer.Ordinal) });
         return new Reading(file, new Dictionary<(string, int), (int, string)>(), false).RunCode(card, place);
     }
@@ -265,6 +267,7 @@ public static partial class EffectReader
             if (settings.Count == 0) return graph;
             var json = (JsonObject)settings.DeepClone();
             json.Remove(CodeText.ViewKey);
+            json.Remove(CodeText.PinsKey);
             foreach (var name in new[] { "Nodes", "Connections", "Code" })
                 if (json.ContainsKey(name)) throw new InvalidDataException($"{where} has {name}; those stand in the code.");
             (json["Nodes"], json["Connections"]) = (new JsonArray(), new JsonArray());

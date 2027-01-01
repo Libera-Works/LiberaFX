@@ -29,6 +29,9 @@ public static class CodeText
     /// <summary>In the settings of a graph in the file: that it is shown as text.</summary>
     internal const string ViewKey = "view", View = "code";
 
+    /// <summary>In the same settings, while the text has a mistake: the pins that no line says any more, each as its line with the number of its place in front. The wires around the card end at them until the text is right.</summary>
+    internal const string PinsKey = "pins";
+
     /// <summary>The name of a calculation inside a line. No line can have it, as a name in the text has no #.</summary>
     internal static string Part(string line, int number) => $"{line}#{number}";
 
@@ -58,7 +61,49 @@ public static class CodeText
             ids[came.Name] = gone.Id;
             renamed = true;
         }
-        return renamed ? EffectReader.ReadCode(text, card, ids, place) : read;
+        if (renamed) read = EffectReader.ReadCode(text, card, ids, place);
+        // With a mistake nobody knows yet which pins the text will have, so none goes.
+        return read.HasMistakes && Gone(before with { Nodes = [.. before.Nodes.Where(node => !IsPin(node) || ids.GetValueOrDefault(node.Name) == node.Id)] }, read.Graph) is { Count: > 0 } gones
+            ? EffectReader.ReadCode(text, card, ids, place, gones) : read;
+    }
+
+    // No name has two #, so no line can read a pin that none has any more.
+    internal static string KeptName(string name) => "##" + name;
+
+    private static bool IsPin(GraphNodeSnapshot node) => GroupBoundarySchema.IsInput(node.Kind) || GroupBoundarySchema.IsOutput(node.Kind);
+
+    /// <summary>The pins of <paramref name="before"/> that the graph of a text does not have, each in front of the one that stood behind it.</summary>
+    private static List<string> Gone(GraphSnapshot before, GraphSnapshot now)
+    {
+        var lines = Parts(now.Code ?? "");
+        var said = EffectPrinter.PinLines(before);
+        var gone = new List<string>();
+        for (var index = 0; index < said.Count; index++)
+        {
+            if (now.Nodes.Any(node => IsPin(node) && node.Name == said[index].Name)) continue;
+            var next = said.Skip(index + 1).Select(pin => lines.GetValueOrDefault(pin.Name)).FirstOrDefault(number => number > 0);
+            gone.Add($"{(next > 0 ? next : Lines(now.Code ?? "").Length + 1)} {said[index].Text}");
+        }
+        return gone;
+    }
+
+    /// <summary>The same for a graph that has them already: what its file says beside the text.</summary>
+    internal static IReadOnlyList<string> Kept(GraphSnapshot graph)
+    {
+        var lines = Parts(graph.Code!);
+        // Only a pin that no line names is one of these, or one whose line cannot be read.
+        if (graph.Nodes.All(node => !IsPin(node) || lines.ContainsKey(node.Name)) && graph.Nodes.All(node => !EffectReader.IsClosed(node.Kind))) return [];
+        var read = EffectReader.ReadCode(graph.Code!, Guid.Empty, new Dictionary<string, Guid>(), null);
+        return read.HasMistakes ? Gone(graph, read.Graph) : [];
+    }
+
+    // What the lines of a text are called, as far as that can be seen.
+    private static Dictionary<string, int> Parts(string text)
+    {
+        var names = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var (line, index) in Lines(text).Select((line, index) => (line, index)))
+            if (!line.TrimStart().StartsWith("//", StringComparison.Ordinal) && EffectReader.Guess(line) is { } name) names.TryAdd(name, index + 1);
+        return names;
     }
 
     /// <summary>Where the nodes of a Code node stand in its text: for a message that names a node.</summary>
@@ -66,11 +111,15 @@ public static class CodeText
 
     /// <summary>One calculation of the text, or a line that cannot be read.</summary>
     /// <param name="Argument">For a calculation inside a line: the argument of that line that it is part of.</param>
-    internal sealed record Row(int Number, string Raw, string Name, EffectLine? Line, (int Column, string Message)? Wrong = null, (string Line, int Argument)? Argument = null);
+    internal sealed record Row(int Number, string Raw, string Name, EffectLine? Line, (int Column, string Message)? Wrong = null, (string Line, int Argument)? Argument = null)
+    {
+        /// <summary>A pin that no line says any more (<see cref="PinsKey"/>). No line can read it.</summary>
+        public bool IsKept { get; init; }
+    }
 
     /// <summary>Takes the text apart. Every mistake is a row of its own.</summary>
     /// <param name="closed">Why a line cannot stay although it can be read, or null.</param>
-    internal static IReadOnlyList<Row> Rows(IReadOnlyList<string> text, Func<int, (int Column, string Message)?> closed)
+    internal static IReadOnlyList<Row> Rows(IReadOnlyList<string> text, Func<int, (int Column, string Message)?> closed, IReadOnlyList<string>? pins = null)
     {
         // First only what the lines are called and what they are: a name can be read above the line that has it.
         var lines = new Dictionary<string, EffectLine>(StringComparer.Ordinal);
@@ -80,6 +129,11 @@ public static class CodeText
         // A line that is wrong has its name too, so that the ones that read it are not wrong as well.
         for (var index = 0; index < Math.Min(text.Count, MaxLines); index++)
             if (Parse(text[index], null, out var wrong) is null && EffectReader.Guess(text[index]) is { } name && !name.Contains('#') && !text[index].TrimStart().StartsWith("//", StringComparison.Ordinal)) names.TryAdd(name, index + 1);
+
+        var kept = new Dictionary<string, (int Line, IReadOnlyList<EffectLine> Parts)>(StringComparer.Ordinal);
+        foreach (var pin in pins ?? [])
+            if (pin.IndexOf(' ') is > 0 and var at && int.TryParse(pin.AsSpan(0, at), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var place) &&
+                Parse(pin[(at + 1)..], null, out _) is [.., { Form: LineForm.Input or LineForm.Output } said] parts && !lines.ContainsKey(said.Name!)) kept.TryAdd(said.Name!, (Math.Max(1, place), parts));
 
         var rows = new List<Row>();
         var calculations = 0;
@@ -110,12 +164,27 @@ public static class CodeText
                 continue;
             }
             // A pin stays when only its value is wrong, so its wires do too.
-            var kept = Pin(raw, wrong.Value.Column) is { } pin && names.GetValueOrDefault(pin.Name!) == number ? pin : null;
             var own = EffectReader.Guess(raw);
-            var called = kept is null && own is not null && names.GetValueOrDefault(own) == number ? own : $"#{number}";
+            var stays = Pin(raw, wrong.Value.Column) is { } pin && names.GetValueOrDefault(pin.Name!) == number ? pin : null;
+            // Or when the card had it before, and the rest of the line cannot be read now.
+            if (stays is null && own is not null && names.GetValueOrDefault(own) == number && kept.TryGetValue(own, out var old)) stays = old.Parts[^1];
+            if (stays is not null) kept.Remove(stays.Name!);
+            var called = stays is null && own is not null && names.GetValueOrDefault(own) == number ? own : $"#{number}";
             rows.Add(new(number, raw.Trim(), called, null, wrong));
-            if (kept is { Form: LineForm.Output }) kept = kept with { Arguments = [new(null, new WireOperand(called, null, wrong.Value.Column), wrong.Value.Column)] };
-            if (kept is not null) rows.Add(new(number, raw.Trim(), kept.Name!, kept));
+            if (stays is { Form: LineForm.Output }) stays = stays with { Arguments = [new(null, new WireOperand(called, null, wrong.Value.Column), wrong.Value.Column)] };
+            if (stays is not null) rows.Add(new(number, raw.Trim(), stays.Name!, stays));
+        }
+        foreach (var (name, (line, parts)) in kept.OrderBy(pin => pin.Value.Line))
+        {
+            if (rows.Any(row => row.Name == name)) continue;
+            var said = new List<Row>();
+            Add(said, line, "", parts);
+            var at = rows.FindIndex(row => !row.IsKept && row.Number >= line);
+            rows.InsertRange(at < 0 ? rows.Count : at, said.Select(row => row with
+            {
+                IsKept = true, Argument = row.Argument is var (reader, argument) ? (KeptName(reader), argument) : null,
+                Line = row.Line! with { Arguments = [.. row.Line.Arguments.Select(item => item.Value is WireOperand wire ? item with { Value = wire with { Name = KeptName(wire.Name) } } : item)] }
+            }));
         }
         return rows;
     }
@@ -130,7 +199,13 @@ public static class CodeText
             wrong = (MaxLetters + 1, $"A line has at most {MaxLetters} letters.");
             return null;
         }
-        try { return LineParser.ParseCode(raw, Part, found); }
+        try
+        {
+            var lines = LineParser.ParseCode(raw, Part, found);
+            // An input is known here already, with its type and its value: when something is wrong with them, its pin stays.
+            if (lines is [{ Form: LineForm.Input } input]) EffectReader.CheckInput(input);
+            return lines;
+        }
         catch (LineSyntaxException error)
         {
             wrong = (Math.Clamp(error.Column, 1, raw.Length + 1), error.Message);

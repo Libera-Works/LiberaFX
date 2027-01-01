@@ -94,6 +94,15 @@ public static class EffectPrinter
         return scope.CodeLines(names);
     }
 
+    /// <summary>The inputs and outputs of the graph of a text, each as a line that says it. What goes to an output is not in it.</summary>
+    internal static IReadOnlyList<(string Name, string Text)> PinLines(GraphSnapshot graph)
+    {
+        var scope = new Scope(new([.. graph.Nodes.Where(node => GroupBoundarySchema.IsInput(node.Kind) || GroupBoundarySchema.IsOutput(node.Kind))], []) { Code = "" }, GraphNodeKind.GraphGroup, new Dictionary<Guid, string>(), 1);
+        var names = new Dictionary<Guid, string>();
+        scope.Collect(names);
+        return scope.PinLines(names);
+    }
+
     private static void Add(EffectFile file, EffectFile loose)
     {
         foreach (var (name, value) in loose.Rest) file.Rest.TryAdd(name, value?.DeepClone());
@@ -246,6 +255,12 @@ public static class EffectPrinter
             return (lines, new WireOperand(rootSource.Name, pin, 1));
         }
 
+        public IReadOnlyList<(string Name, string Text)> PinLines(Dictionary<Guid, string> names)
+        {
+            PrepareWires(names);
+            return [.. _cards.Select(card => (card.Name, GroupBoundarySchema.IsInput(card.Node.Kind) ? Line(card, new EffectGraphText(), [], false).Text : $"output {Words.Name(card.Name)} = 0"))];
+        }
+
         public IReadOnlyList<CodeLine> CodeLines(Dictionary<Guid, string> names)
         {
             PrepareWires(names);
@@ -281,6 +296,7 @@ public static class EffectPrinter
             {
                 var said = new EffectGraphText { Code = [.. CodeText.Lines(_graph.Code!)], Settings = path == EffectFile.Main ? [] : Changed(_graph) };
                 if (path != EffectFile.Main) said.Settings[CodeText.ViewKey] = CodeText.View;
+                if (CodeText.Kept(_graph) is { Count: > 0 } pins) (path == EffectFile.Main ? file.Settings : said.Settings)[CodeText.PinsKey] = new JsonArray([.. pins.Select(pin => (JsonNode)pin)]);
                 foreach (var node in _graph.Nodes.Where(node => node.Id != CodeText.Id(cardId ?? Guid.Empty, node.Name))) said.Ids[node.Name] = node.Id;
                 file.Graphs.Add(path, said);
                 return;

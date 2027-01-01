@@ -26,6 +26,7 @@ internal static class CodeTextTests
     {
         TextToNodes();
         IdsStay();
+        PinsStay();
         NamesThatAreRead();
         Mistakes();
         Limits();
@@ -93,6 +94,41 @@ internal static class CodeTextTests
         var typed = Good("Colour : input Vector3\noutput a = 1", Good("Age : input Scalar\noutput a = 1").Graph);
         var two = Good("c : input Scalar\nd : input Scalar\noutput o = c", Good("a : input Scalar\nb : input Scalar\noutput o = a").Graph);
         Require(Node(typed, "Colour").Id == CodeText.Id(Card, "Colour") && Node(two, "c").Id == CodeText.Id(Card, "c"), "An input took the node of one that it is not.");
+    }
+
+    /// <summary>While the text has a mistake, no pin goes: the wires around the card end at them. Also in the file, and only as long as the mistake is there.</summary>
+    private static void PinsStay()
+    {
+        static string Pins(GraphSnapshot graph) => string.Join(' ', graph.Nodes.Where(node => GroupBoundarySchema.IsInput(node.Kind) || GroupBoundarySchema.IsOutput(node.Kind)).Select(node => node.Name));
+        static Guid Id(GraphSnapshot graph, string name) => graph.Nodes.Single(node => node.Name == name).Id;
+        var text = Ember.ReplaceLineEndings("\n");
+        var good = Good(text);
+        var pins = Pins(good.Graph);
+        foreach (var (from, to) in new[]
+                 {
+                     ("Age  : input Scalar = 0", "Age  : inp"), ("Age  : input Scalar = 0", "Age"), ("Age  : input Scalar = 0", " : input Scalar = 0"), ("Age  : input Scalar = 0", ""), ("Age  : input Scalar = 0", "Age  : input Scal"), ("Age  : input Scalar = 0", "Age  : input Scalar = (1, 2)"), ("Age  : input Scalar = 0", "Age  : input Scalar = Life"),
+                     ("output Brightness = clamp(fade * flicker)", "output Brig"), ("output Brightness = clamp(fade * flicker)", "output Brightness ="), ("output Brightness = clamp(fade * flicker)", "(")
+                 })
+        {
+            var wrong = CodeText.Read(text.Replace(from, to, StringComparison.Ordinal), Card, good.Graph);
+            Require(wrong.HasMistakes && Pins(wrong.Graph) == pins && pins.Split(' ').All(name => Id(wrong.Graph, name) == Id(good.Graph, name)), $"'{to}' in the place of '{from}' leaves the pins {Pins(wrong.Graph)}.");
+            Require(wrong.Problems.Count == CodeText.Read(wrong.Graph.Code!, Card).Problems.Count, $"'{to}': a pin that is kept changes the mistakes: {string.Join("; ", wrong.Problems)}");
+            Require(Good(text, wrong.Graph).Graph is var back && back.Nodes.Select(node => node.Id).SequenceEqual(good.Graph.Nodes.Select(node => node.Id)), "A text that is repaired is not the one before.");
+            // In the file, with its wires.
+            var read = EffectReader.Read(Fountain(false, Code(text))).Graph;
+            var card = Embers(read);
+            var broken = With(read, node => node with { ChildGraph = CodeText.Read(text.Replace(from, to, StringComparison.Ordinal), card.Id, node.ChildGraph).Graph });
+            var file = EffectPrinter.Print(broken);
+            var opened = EffectReader.ReadToOpen(EffectFile.Read(file.Write()));
+            Require(GraphSnapshot.ContentEquals(opened.Graph, broken), $"'{to}' in the place of '{from}': the file gives another effect: {file.Write()}");
+            // Somebody who repairs it there is done with the pins that were kept.
+            var own = file.Graphs[Path_];
+            own.Code.Clear();
+            own.Code.AddRange(text.Split('\n'));
+            Require(GraphSnapshot.ContentEquals(EffectReader.Read(file).Graph, read), $"'{to}' in the place of '{from}': the file that was repaired is another effect.");
+        }
+        // Without a mistake a line that goes takes its pin with it.
+        Require(Pins(Good("a : input Scalar\noutput o = a", Good("a : input Scalar\nb : input Scalar\noutput o = a").Graph).Graph) == "a o", "A pin stays although its line is gone.");
     }
 
     private static void NamesThatAreRead()

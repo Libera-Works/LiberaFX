@@ -29,7 +29,10 @@ public static partial class EffectReader
                 Loose(path, name, data);
                 _problems.Add(new(path, 0, 0, $"There is data for '{name}', which a text cannot have. It is kept, but nothing uses it.", EffectProblemKind.Note));
             }
-            var rows = CodeText.Rows(text.Code, line => Closed(path, line));
+            var pins = ((path == EffectFile.Main ? file.Settings : text.Settings)[CodeText.PinsKey] as JsonArray)?.Select(Text).OfType<string>().ToArray() ?? [];
+            // Somebody who repaired the text in the file has done with them.
+            if (pins.Length > 0 && !ReadCode(string.Join('\n', text.Code), _cards[path], new Dictionary<string, Guid>(), null).HasMistakes) pins = [];
+            var rows = CodeText.Rows(text.Code, line => Closed(path, line), pins);
             var graph = new GraphReading(this, path, new() { Code = text.Code, Ids = text.Ids, Rest = text.Rest }, GraphNodeKind.GraphGroup, 0, rows).Run(places);
             return graph with { Code = string.Join('\n', text.Code) };
         }
@@ -63,6 +66,16 @@ public static partial class EffectReader
         }
     }
 
+    /// <summary>Throws for an input of a Code node with a type or a value that there is not.</summary>
+    internal static void CheckInput(EffectLine line)
+    {
+        var (definition, kind) = IdentifyLine(line, GraphNodeKind.GraphGroup, allowUnknown: false);
+        if (line.Arguments is [{ Value: WireOperand wire }, ..]) throw LineParser.Error(wire.Column, "The value of an input is a plain number, a vector, true or false.");
+        BuildLineNode(line, definition, kind, line.Name!, Guid.Empty, child: null, static _ => null, data: null, ownerRenderer: null, linkId: null, layoutNameOverride: null,
+            addKeyIds: static (_, _) => { }, readComponents: static (_, _, column) => throw LineParser.Error(column, "A curve or a table cannot stand in a Code node. Put its card outside, and bring its value in by an input."),
+            allowData: false, allowHeld: false);
+    }
+
     private sealed partial class Row
     {
         /// <summary>For a calculation inside a line of a text: the line, and the argument of it that this one is part of.</summary>
@@ -78,13 +91,16 @@ public static partial class EffectReader
             return graph;
         }
 
+        private readonly HashSet<Row> _kept = [];
+
         private void CodeLines(IReadOnlyList<CodeText.Row> code)
         {
             foreach (var item in code)
             {
                 var row = new Row { Number = item.Number, Raw = item.Raw, Line = item.Line, Name = item.Name, Part = item.Argument };
                 _rows.Add(row);
-                _byName.Add(row.Name, row);
+                if (item.IsKept) _kept.Add(row);
+                _byName.Add(item.IsKept ? CodeText.KeptName(row.Name) : row.Name, row);
                 if (item.Wrong is { } wrong) Close(row, wrong.Column, wrong.Message);
             }
         }
@@ -102,7 +118,7 @@ public static partial class EffectReader
             return found;
         }
 
-        private string NearLine(string name) => code is null ? "" : NearNames.Hint(name, _rows.Where(row => row.Part is null && !row.Name.Contains('#')).Select(row => row.Name));
+        private string NearLine(string name) => code is null ? "" : NearNames.Hint(name, _rows.Where(row => row.Part is null && !_kept.Contains(row) && !row.Name.Contains('#')).Select(row => row.Name));
 
         /// <summary>Lines that read each other: the one that closes the circle is wrong.</summary>
         private void Circles()
