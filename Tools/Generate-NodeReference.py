@@ -1,4 +1,7 @@
-"""Generate the public, bilingual reference for built-in authoring nodes."""
+"""Generate the public, bilingual reference for built-in authoring nodes.
+
+  python Tools/Generate-NodeReference.py docs/site
+  python Tools/Generate-NodeReference.py --check      fails when the committed pages in docs/site are out of date, writes nothing"""
 
 import argparse
 import importlib.util
@@ -342,12 +345,15 @@ def use_assets(path):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("site", type=Path, help="Staged Jekyll site directory")
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("site", type=Path, nargs="?", help="Staged Jekyll site directory")
+    parser.add_argument("--check", action="store_true", help="Compare the pages in docs/site instead of writing them")
     parser.add_argument("--assets", type=Path, default=ASSETS,
                         help="Assets folder of the documented checkout (a release tag's for the Pages root, #288)")
     args = parser.parse_args()
-    target = args.site
+    if args.check == (args.site is not None):
+        parser.error("name a site directory, or --check")
+    target = args.site or ROOT / "docs/site"
     use_assets(args.assets.resolve())
     nodes = AVAILABILITY.node_files()
     nodes = [node for node in nodes if not (node["namespace"] == "LiberaFx" and
@@ -355,10 +361,17 @@ def main():
     assert nodes and len(nodes) == len({node["kind"] for node in nodes})
     enums = {enum["typeId"]: enum for path in sorted((ASSETS / "Enums").glob("*.json")) if (enum := load(path))}
     modules = [module for module in load(ASSETS / "Modules" / "manifest.json") if not module.get("legacy")]
+    stale = []
     for language, directory in (("en", target), ("ja", target / "ja")):
-        directory.mkdir(parents=True, exist_ok=True)
-        (directory / "node-reference.md").write_text(render(nodes, enums, modules, language), encoding="utf-8")
-    print(f"Generated {len(nodes)} built-in node entries and {len(modules)} standard modules in English and Japanese.")
+        page, text = directory / "node-reference.md", render(nodes, enums, modules, language)
+        if not args.check:
+            directory.mkdir(parents=True, exist_ok=True)
+            page.write_text(text, encoding="utf-8")
+        elif not page.is_file() or page.read_text(encoding="utf-8") != text:
+            stale.append(page.relative_to(ROOT).as_posix())
+    if stale:
+        sys.exit(f"Out of date (run python Tools/Generate-NodeReference.py docs/site): {', '.join(stale)}")
+    print(f"{'Checked' if args.check else 'Generated'} {len(nodes)} built-in node entries and {len(modules)} standard modules in English and Japanese.")
 
 
 if __name__ == "__main__":

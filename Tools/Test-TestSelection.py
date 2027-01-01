@@ -19,7 +19,7 @@ Native tests are registered per feature in Core/tests/cmake/<feature>.cmake. Thi
 - a file that the check of a generated table reads does not select that check (the suite generated-code), or selects it alone
   although no rule knows the file;
 - a file that the Shader SDK writes does not select its drift check (the suite shader-sdk), or that suite is not the first;
-- a Tools/Write-*.py with --check is a step of no suite, or generated-code runs one without knowing what it reads;
+- a Tools/Write-*.py or Generate-*.py with --check is a step of no suite, or generated-code runs one without knowing what it reads;
 - --check lets a script pass that is not Python (#315);
 - a C# file that a compiler fixture is written with does not select fixtures-regen and the tests that read the fixture, or a
   switch of regen-fixtures.py leads to no file (Tools/liberatools/fixture_use.py, #597);
@@ -500,10 +500,10 @@ NOT_IN_A_SUITE = {'Tools/Write-ThirdPartyNotices.py': 'needs the restored releas
 
 
 def every_generator() -> None:
-    """Every Tools/Write-*.py with --check is a step of generated-code or docs-links, and generated-code runs for what its scripts read."""
+    """Every Tools/Write-*.py and Generate-*.py with --check is a step of generated-code or docs-links, and generated-code runs for what its scripts read."""
     suites = json.loads(read('Tools/test-impact.json'))['suites']
     steps = {name: {step['run'][1] for step in suites[name]['steps'] if step.get('run', [])[2:] == ['--check']} for name in ('generated-code', 'docs-links')}
-    scripts = {f'Tools/{path.name}' for path in TOOLS.glob('Write-*.py') if re.search(r'["\']--check["\']', read(path))}
+    scripts = {f'Tools/{path.name}' for path in (*TOOLS.glob('Write-*.py'), *TOOLS.glob('Generate-*.py')) if re.search(r'["\']--check["\']', read(path))}
     missing = scripts - steps['generated-code'] - steps['docs-links']
     check(missing == set(NOT_IN_A_SUITE), f'--check of these scripts and the list NOT_IN_A_SUITE differ: {sorted(missing ^ set(NOT_IN_A_SUITE))}')
     known = {script for suite, script, _ in impact.readers if suite == 'generated-code'}

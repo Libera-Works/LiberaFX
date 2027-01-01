@@ -137,6 +137,7 @@
       "steps": [
         { "run": ["{python}", "Tools/Test-DocumentationLinks.py"] },
         { "run": ["{python}", "Tools/Write-FeatureGraph.py", "--check"] },
+        { "run": ["{python}", "Tools/Generate-NodeReference.py", "--check"] },
         { "run": ["{python}", "Tools/Write-NodeAvailability.py", "--check"] },
         { "run": ["{python}", "Tools/Write-RendererTable.py", "--check"] },
         { "run": ["{python}", "Tools/Write-SampleGallery.py", "--check"] },
@@ -500,7 +501,7 @@
     {
       "name": "Node reference and site inputs",
       "globs": ["Editor/Assets/Translations/**", "Editor/Assets/Brand/LiberaFx.ico"],
-      "suites": ["docs-pages"]
+      "suites": ["docs-links", "docs-pages"]
     },
     {
       "name": ".NET smoke tests",
@@ -540,7 +541,7 @@
     },
     {
       "name": "GPU contract tests",
-      "globs": ["Converter/Gpu.Tests/**"],
+      "globs": ["Converter/Gpu.Tests/**", "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Gpu/Fixtures/**"],
       "suites": ["gpu-core"]
     },
     {

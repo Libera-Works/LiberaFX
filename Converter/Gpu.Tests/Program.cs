@@ -330,6 +330,8 @@ internal static partial class Program
             Run("the passes and the account of the instruction IR (#395)", IrTests.Run);
             PacketPassTests.Run();
             PackageBlockTests.Run();
+            if (args.Length == 0) // --export also runs outside the repository
+                Run("the reference values that the Unreal tests read are what this program writes", CheckReferenceCases);
             if (args.Length == 2 && args[0] == "--export-fluid")
             {
                 ExportFluid2D(args[1]);

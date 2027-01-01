@@ -289,6 +289,24 @@ internal static partial class Program
     private static float[] Array(Vector3 p) => [p.X, p.Y, p.Z];
     // Of the cases without a recorded reference (#395 gives the others the tolerance of their operation).
     private const float MathAbsolute = 0.0002f, MathRelative = 0.0001f;
+    // Unreal reads committed copies of the two files; the other engines get them from --export.
+    private static void CheckReferenceCases()
+    {
+        const string Copies = "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Gpu/Fixtures";
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Combine(root.FullName, "LiberaFx.slnx"))) root = root.Parent ?? throw new InvalidOperationException("The repository was not found.");
+        var directory = Directory.CreateTempSubdirectory("liberafx-references-");
+        try
+        {
+            ExportReferenceCases(directory.FullName);
+            foreach (var name in new[] { "math.reference.json", "noise.reference.json" })
+            {
+                string Text(string folder) => File.ReadAllText(Path.Combine(folder, name)).ReplaceLineEndings("\n").TrimEnd();
+                Check(Text(directory.FullName) == Text(Path.Combine(root.FullName, Copies)), $"{Copies}/{name} is out of date: write it with Converter/Gpu.Tests --export <folder> and copy it");
+            }
+        }
+        finally { directory.Delete(true); }
+    }
     private static void ExportReferenceCases(string directory)
     {
         var points = new List<(string Label, Vector3 P, uint Seed)>

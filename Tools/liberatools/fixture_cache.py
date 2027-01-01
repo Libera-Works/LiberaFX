@@ -49,7 +49,8 @@ REVIEWED = {
     'Tests/MaterialParameterFixtures.cs': 1, 'Tests/NodeAvailabilityTests.cs': 1, 'Tests/RenderParticleCustomTests.cs': 2,
     'Tests/NodePackSampleTests.cs': 1, 'Tests/ProjectShaderTests.cs': 3, 'Tests/ShaderSdkTests.cs': 3, 'Tests/ThirdPartyNoticesTests.cs': 3,
     'Tests/EditorDocumentationCapture.cs': 1, 'Tests/ParticleParityTests.cs': 2,
-    'Tests/CheckedInGpuProgramTests.cs': 1, 'Tests/ShippedSampleTests.cs': 4}
+    'Tests/CheckedInGpuProgramTests.cs': 1, 'Tests/ShippedSampleTests.cs': 4,
+    'Converter/Gpu.Tests/MathNoiseTests.cs': 1}   # compared without arguments only; the producer runs --export
 
 # Ignored files are inputs too (a .csproj.user changes a build), except what the builds and tools write themselves.
 _OUTPUT_FOLDERS = {'bin', 'obj', '__pycache__', 'binaries', 'intermediate', '.vs', '.idea', '.claude', 'testresults'}
