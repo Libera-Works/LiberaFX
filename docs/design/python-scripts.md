@@ -82,7 +82,7 @@ Unity), `dotnet-results/summary.txt` and `times.txt`, the Unreal logs, and the l
 - More arguments for the Unreal editor stand after `--`. Unreal puts the quotes around values with spaces back itself, so a plain argument list is enough.
 - Trees are copied in Python on every system: `files.copy_tree` for a whole new copy, `files.sync_tree` where only what changed may be touched
   (a staged package or plugin, so that imports and builds stay incremental).
-- Changed on purpose: `run-dotnet-suites` ends with 1 when a suite failed (it ended with 0 and only said so); `run-ue-tests` deletes the log of an
+- Changed on purpose: `run-dotnet-suites` ends with 1 when a suite failed (it ended with 0 and only said so), and since #649 it wants names or `--all`; `run-ue-tests` deletes the log of an
   earlier run first, so an editor that never started cannot pass by it.
 - `LiberaShaderWarmup.cs` still names the old runner in a comment: its text is part of the Unity template's hash, so correct it with its next real change.
 

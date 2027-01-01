@@ -1,9 +1,11 @@
 """Runs every .NET smoke suite except fixture writers and engine-bound switches.
 
-  python run-dotnet-suites.py <results folder> [--switch ...]
+  python run-dotnet-suites.py <results folder> --switch [--switch ...]
+  python run-dotnet-suites.py <results folder> --all
 
-With switches after the results folder, only those run (Select-Tests passes the switches of the selected features); without
-them, every suite runs. A named switch is never dropped: one the test program does not have is reported as failed. A run that
+Only the named switches run (Select-Tests passes those of the selected features); --all runs every suite. Without a name
+nothing runs and the exit code is 2 (#649): an empty list is a selection that found nothing, not a wish for everything.
+A named switch is never dropped: one the test program does not have is reported as failed. A run that
 ran no suite fails (#305). Exit code 1 when a suite failed; the last lines name the failures.
 Environment: LIBERAFX_TEST_BIN, LIBERAFX_PREVIEW_NATIVE_LIBRARY (LIBERAFX_NATIVE_TEST_LIBRARY defaults to it),
 LIBERAFX_DOTNET_JOBS (parallel suites, default 8; 1 = one at a time).
@@ -30,6 +32,7 @@ from liberatools import engine_run, files, paths, processes
 from liberatools.program_switches import PROGRAM, every_suite, named_switches
 
 SHADER_SDK = '--shader-sdk'
+EVERY = '--all'
 # No suite needs the OS focus or mouse: the UI suites raise Avalonia input events in process (Tests/InProcessInput.cs). Only
 # the audit that reads pixels back from its window runs alone, in case it is ever selected by name.
 _ALONE = {'--editor-appearance-audit'}
@@ -186,9 +189,13 @@ def main() -> int:
             print(f'run-dotnet-suites: set {name}.', file=sys.stderr)
             return 2
     selected, known = set(sys.argv[2:]), known_switches()
+    if not selected or EVERY in selected and len(selected) > 1:
+        print(f'run-dotnet-suites: {EVERY} or names, not both.' if selected else
+              f'run-dotnet-suites: no suite is named, so none runs. Name them, or give {EVERY} for all {len(every_suite(known)) + 1}.', file=sys.stderr)
+        return 2
     jobs = int(os.environ.get('LIBERAFX_DOTNET_JOBS') or 8)
     unknown: set[str] = set()
-    if selected:
+    if EVERY not in selected:
         shader, switches, unknown = SHADER_SDK in selected, selected & known - {SHADER_SDK}, selected - known - {SHADER_SDK}
     else:
         shader, switches = True, every_suite(known)

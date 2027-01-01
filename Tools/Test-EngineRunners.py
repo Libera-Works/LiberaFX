@@ -570,8 +570,18 @@ def dotnet(root: Path) -> None:
     check(timed == {'--authored-quality', '--language-startup', '--shader-sdk', '--budget', '--sequence'}, f'.NET: times.txt has {timed}')
     code, text = bench.run(output, '--budget', **variables)
     check(code == 0 and re.search(r'(?m)^failures:\s*\r?\nnone\s*$', text) is not None, f'.NET: a good run says so: {text}')
+    # #649: a script whose selection came back empty played all 320 suites. Only --all does that.
+    before = len(bench.calls())
+    code, text = bench.run(output, **variables)
+    check(code == 2 and len(bench.calls()) == before and '--all' in text and (output / 'summary.txt').read_text().split() == ['0', '--budget'],
+          f'.NET: without names nothing runs, and the last results stay: {code} {text[-300:]}')
+    code, text = bench.run(output, '--all', '--budget', **variables)
+    check(code == 2 and len(bench.calls()) == before and 'not both' in text, f'.NET: --all beside a name is refused: {code} {text[-300:]}')
     module = load('run-dotnet-suites')
     suites = module.every_suite(module.known_switches())
+    code, text = bench.run(output, '--all', **variables)
+    played = {line.split()[1] for line in (output / 'summary.txt').read_text().splitlines()}
+    check({*suites, '--shader-sdk'} <= played and '--all' not in played, f'.NET: --all plays every suite: {len(played)} of {len(suites) + 1}')
     check({'--budget', '--viewer-discovery', '--live-game-editor-ui', '--recovery'} <= suites and not {'--recovery-child', '--shader-sdk', '--all-documentation', '--real-rhi-fixtures', '--engine-parity'} & suites,
           '.NET: a full run has the suites, not the writers, the engine checks and the process a suite starts itself')
 

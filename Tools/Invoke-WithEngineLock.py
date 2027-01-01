@@ -3,7 +3,7 @@ Godot) one of that engine (Unity 2 slots, Unreal and Godot 1), a compile (Build.
 
   python Tools/Invoke-WithEngineLock.py --engine compile --purpose "UE 5.9 build for #153" -- "C:/Program Files/Epic Games/UE_5.9/Engine/Build/BatchFiles/Build.bat" MyProject28Editor Win64 Development G:/.../MyProject28.uproject
   python Tools/Invoke-WithEngineLock.py --engine compile --purpose "GDExtension" -- cmake -S src -B build --then cmake --build build
-  python Tools/Invoke-WithEngineLock.py --engine tests --unchanged <build folder> --purpose "#153 .NET suites" -- python .agents/skills/.../run-dotnet-suites.py <results>
+  python Tools/Invoke-WithEngineLock.py --engine tests --unchanged <build folder> --purpose "#153 .NET suites" -- python .agents/skills/.../run-dotnet-suites.py <results> --all
   python Tools/Invoke-WithEngineLock.py --engine measure --purpose "VM baseline" -- python Tools/Measure-VmBaseline.py --output-directory <new folder>
   python Tools/Invoke-WithEngineLock.py --status     # who holds each engine's slots and the measuring lock now, and who waits
 

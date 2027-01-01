@@ -86,7 +86,7 @@ def scope_values(selection: Selection) -> dict[str, str | list[str]]:
 
     def ctest_regex(names: list[str]) -> str:
         return '^(' + '|'.join(re.sub(r'([\\.^$|()\[\]{}*+?])', r'\\\1', name) for name in names) + ')$' if names else '.'
-    return {'dotnetSwitches': scope.get('dotnet', []), 'ctestRegex': ctest_regex(selection.plain_ctests), 'ctestFixtureRegex': ctest_regex(selection.fixture_ctests),
+    return {'dotnetSwitches': scope.get('dotnet', ['--all']), 'ctestRegex': ctest_regex(selection.plain_ctests), 'ctestFixtureRegex': ctest_regex(selection.fixture_ctests),
             'ueFilter': '+'.join(scope.get('unreal', [])) or 'StartsWith:Libera', 'godotSmokes': ','.join(scope.get('godot', [])) or 'all',
             'unityMethods': ','.join(scope.get('unity', [])) or 'all',
             **{f'{name}@{suite}': every for suite in selection.whole for name, every in (('ueFilter', 'StartsWith:Libera'), ('unityMethods', 'all'))}}

@@ -341,6 +341,8 @@ def spread(folder: Path) -> None:
             ('loose/a.cpp', None, None, 'unassigned'), ('loose/all.cpp', None, None, ''), ('loose/VmA.cs', None, [], 'unassigned')):
         found = Selection(paths.REPOSITORY, own_map, made_up, Request(paths=[path]))
         noted = [name for name in ('no_ui_test', 'unassigned') if getattr(found, name)]
+        given = suite_run.scope_values(found)['dotnetSwitches']   # #649: the runner takes no names for nothing, and --all for every suite
+        check(given == (['--all'] if dotnet is None else sorted(dotnet)), f'{path}: run-dotnet-suites.py gets {given}.')
         check((found.scope.get('dotnet'), found.scope.get('godot')) == (None if dotnet is None else sorted(dotnet), godot) and noted == ([note] if note else []),
               f'A change to {path} runs {found.scope} and notes {noted}.')
 
