@@ -245,8 +245,12 @@ internal static partial class CodeNodeTests
         Press(value, Key.Enter);
         Wait(shown.Window);
         Require(Part<TextBlock>(shown.Code, "CodeValues").Text == "3.00\ntrue\nfalse\n0", "Another value: " + Part<TextBlock>(shown.Code, "CodeValues").Text);
-        // The words that go on, and the one that begins.
+        // A colour, whose node is registered in another way than the other types.
         var box = shown.Box;
+        Put(box, "tint : input Color = (1, 0.5, 0.25, 1)\nfour = colorToVector4(tint)\noutput y = four * 2");
+        Wait(shown.Window);
+        Require(Part<TextBlock>(shown.Code, "CodeValues").Text?.Split('\n') is ["1.00  0.500  0.250  1.00", "1.00  0.500  0.250  1.00", "2.00  1.00  0.500  2.00"], "The values of a colour: " + Part<TextBlock>(shown.Code, "CodeValues").Text);
+        // The words that go on, and the one that begins.
         foreach (var (typed, word, result) in new[] { ("a = big an", "and", "a = big and "), ("a = big o", "or", "a = big or "), ("a = no", "not", "a = not ") })
         {
             Put(box, "x : input Scalar = 2\nbig = x > 1\noutput y = x\n" + typed);

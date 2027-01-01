@@ -167,6 +167,10 @@ internal static class PictureTextureTests
                     LiberaFx.Services.Settings.LocalizationService.Shared.SelectedLanguage = LiberaFx.Services.Settings.LocalizationService.Shared.Languages.Single(item => item.Id == language);
                     Pump(window, () => Total()?.Headline is not null);
                     Require(Total()?.Headline is not null, $"{sample}: the Inspector says nothing.");
+                    // A texture that comes by a Reroute is in the picture too. Without it the snow crystal is a white square.
+                    var status = view.GetVisualDescendants().OfType<TextBlock>().Single(line => line.Name == "TexturePreviewStatus");
+                    Pump(window, () => !string.IsNullOrEmpty(status.Text));
+                    Require(!string.IsNullOrEmpty(status.Text) && !status.Text.Contains('\n'), $"{sample}: the Inspector shows data and no picture: {status.Text}");
                     if (Environment.GetEnvironmentVariable("LIBERAFX_PROCEDURAL_UI_PROOF") is not { Length: > 0 } folder) continue;
                     // The picture below is drawn in the background; the details are open in one of them.
                     Pump(window, () => view.GetVisualDescendants().OfType<Image>().Any(image => image.Source is not null));

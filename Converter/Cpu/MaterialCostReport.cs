@@ -34,7 +34,7 @@ public static class MaterialCostReport
             var text = $"Material '{node.Name}': {Percent(cost.PartAgain)} % of its work is values that are computed again, because the picture needs more of them at one time than the shader can hold.";
             if (PixelProgramCompiler.TextureFor(recipe, node, incoming, cost) is not var (id, weight)) return text + " Fewer branches that come together late, or several textures, help.";
             var best = recipe.Operations.FirstOrDefault(op => op.Id == id);
-            var name = best is null ? "" : string.IsNullOrWhiteSpace(best.Name) ? ProceduralResourceSchema.PixelNames[best.Kind] : best.Name.Trim();
+            var name = best is null ? "" : ProceduralResourceSchema.NodeName(best.Kind, best.Name);
             return text + $" It helps most to make '{name}' a texture: that saves about {Percent(1 - weight / cost.Calculations)} % of the whole.";
         }
         // The conversion itself says what is wrong with such a picture.

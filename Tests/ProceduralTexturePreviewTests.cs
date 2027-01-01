@@ -125,12 +125,12 @@ internal static class ProceduralTexturePreviewTests
         var node = graph.CreateNode(new("ProceduralTexture"));
         var saved = graph.CreateSnapshot();
         var owner = saved.Nodes.Single();
-        var reroute = GraphNodeDefinition.Find(new GraphNodeKind("Reroute"))!;
+        var stranger = GraphNodeDefinition.Find(new GraphNodeKind("ComposeVector4"))!; // no node of a picture
         var child = owner.ChildGraph!;
         var broken = saved with { Nodes = [owner with { ChildGraph = child with { Nodes = child.Nodes.Select(item => item.Kind.Value != "ImageInvert" ? item
-            : item with { Kind = reroute.Kind, PortType = reroute.PortType, PortCategory = reroute.PortCategory, Parameters = null }).ToArray(), Connections = child.Connections.Where(edge =>
+            : item with { Kind = stranger.Kind, PortType = stranger.PortType, PortCategory = stranger.PortCategory, Parameters = null }).ToArray(), Connections = child.Connections.Where(edge =>
                 child.Nodes.Single(item => item.Id == edge.TargetNodeId).Kind.Value != "ImageInvert").Select(edge => edge with { SourcePortId =
-                child.Nodes.Single(item => item.Id == edge.SourceNodeId).Kind.Value == "ImageInvert" ? reroute.OutputPorts?[0].Id : edge.SourcePortId }).ToArray() } }] };
+                child.Nodes.Single(item => item.Id == edge.SourceNodeId).Kind.Value == "ImageInvert" ? stranger.OutputPorts?[0].Id : edge.SourcePortId }).ToArray() } }] };
         graph = new GraphWorkspaceViewModel(new UndoRedoManager());
         graph.InitializeFromSnapshot(broken);
         var view = new ProceduralWorkspaceView();

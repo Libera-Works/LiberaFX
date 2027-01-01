@@ -48,8 +48,10 @@ internal static class CodeTextTests
         foreach (var page in new[] { "code-node.md", "ja/code-node.md" })
         {
             var texts = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Docs", page)).ReplaceLineEndings("\n").Split("```text\n").Skip(1).Select(part => part[..part.IndexOf("```", StringComparison.Ordinal)]).ToArray();
-            Require(texts.Length == 2, $"{page} has {texts.Length} texts.");
-            foreach (var text in texts) Good(text);
+            Require(texts.Length == 3, $"{page} has {texts.Length} texts.");
+            foreach (var text in texts)
+                if (!text.Contains("image.", StringComparison.Ordinal)) Good(text);
+                else Require(CodeText.Read(text, Card, null, NodePlace.ProceduralMaterial).Problems is [], $"{page}: {text}");
         }
     }
 
@@ -257,7 +259,7 @@ internal static class CodeTextTests
                     refused++;
                     continue;
                 }
-                var read = CodeText.Read(text.Text, node.Id);
+                var read = CodeText.Read(text.Text, node.Id, child); // a group of a picture has its words
                 Require(read.Problems.Count == 0, $"{where}, '{node.Name}': {read.Problems.FirstOrDefault()}\n{text.Text}");
                 Require(Kinds(read.Graph) == Kinds(EffectForm.Of(child)), $"{where}, '{node.Name}' has other nodes:\n{Kinds(EffectForm.Of(child))}\n{Kinds(read.Graph)}\n{text.Text}");
                 written++;

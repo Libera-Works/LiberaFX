@@ -32,7 +32,7 @@ public sealed partial class ProceduralWorkspaceView
     private bool _previewSelectedStage;
     private readonly CompiledPictureCosts _costs = new();
     private readonly PictureCostViewModel _pictureCost;
-    private readonly TextBlock _texturePreviewStatus = new() { FontSize = 11, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _texturePreviewStatus = new() { Name = "TexturePreviewStatus", FontSize = 11, TextWrapping = TextWrapping.Wrap };
     private readonly NumericUpDown _texturePreviewTime = new() { Minimum = 0, Maximum = 1_000_000, Value = 0, Increment = .1m, FormatString = "0.0##", ShowButtonSpinner = false, Width = 68, VerticalAlignment = VerticalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center };
     private readonly IconButton _texturePreviewPlay = new() { Icon = Models.Appearance.EditorIcon.Play, Width = InputSize.Height, Height = InputSize.Height, MinWidth = InputSize.Height, MinHeight = InputSize.Height, Padding = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
     private readonly DispatcherTimer _texturePreviewTimer = new() { Interval = TimeSpan.FromMilliseconds(100) };
@@ -196,14 +196,12 @@ public sealed partial class ProceduralWorkspaceView
             var textureInputs = new GraphNodeSnapshot?[ProceduralResourceSchema.TextureSlots];
             if (ProceduralResourceSchema.Name(node.BaseDefinition.Kind) == "ProceduralMaterial")
             {
+                // A wire may come by a Reroute.
+                var level = Services.CardPictures.ReferencedResources.WithoutReroutes(_workspace.CreateCurrentSnapshot());
                 for (var slot = 0; slot < textureInputs.Length; slot++)
                 {
-                    var edge = _workspace.Connections.FirstOrDefault(e => e.Target.Id == node.Id && e.TargetPortId == "texture" + slot);
-                    if (edge?.Source is { } src && ProceduralResourceSchema.Name(src.BaseDefinition.Kind) == "ProceduralTexture")
-                    {
-                        textureInputs[slot] = new GraphNodeSnapshot(src.Id, src.BaseDefinition.Kind, src.Name, 0, 0,
-                            src.PortType, src.BaseDefinition.PortCategory, ChildGraph: src.ChildGraph, Parameters: src.Parameters);
-                    }
+                    var edge = level.Connections.FirstOrDefault(e => e.TargetNodeId == node.Id && e.TargetPortId == "texture" + slot);
+                    if (edge is not null && level.Nodes.FirstOrDefault(item => item.Id == edge.SourceNodeId) is { } source && ProceduralResourceSchema.Name(source.Kind) == "ProceduralTexture") textureInputs[slot] = source;
                 }
             }
             ProceduralTexturePreviewFrame?[]? renderedInputs = null;

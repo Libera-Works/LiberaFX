@@ -6,7 +6,7 @@ using LiberaFx.Services.Mcp;
 internal static partial class McpToolContractTests
 {
     // Bytes. A new tool may need more: then raise it knowingly, every conversation of every client pays for it.
-    private const int LongestToolList = 107_500, LongestNewParticle = 4_000;
+    private const int LongestToolList = 108_000, LongestNewParticle = 4_000;
 
     private static async Task ShortAnswers(LocalPreviewMcpClient client, JsonElement tools)
     {

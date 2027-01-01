@@ -54,7 +54,7 @@ public sealed class CompiledPictureCosts : IPictureCostSource
             var again = cost.PartAgain;
             // Only a material samples textures. Finding the node takes as long as compiling, so only when it is shown.
             var texture = again >= PixelProgramCost.ClearPart && kind == "ProceduralMaterial" ? PixelProgramCompiler.TextureFor(recipe, picture, incoming, cost) : null;
-            var names = recipe.Operations.ToDictionary(op => op.Id, op => string.IsNullOrWhiteSpace(op.Name) ? GraphNodeDefinition.Find(new("Image" + ProceduralResourceSchema.PixelNames[op.Kind]))?.Name ?? ProceduralResourceSchema.PixelNames[op.Kind] : op.Name.Trim());
+            var names = recipe.Operations.ToDictionary(op => op.Id, op => ProceduralResourceSchema.NodeName(op.Kind, op.Name));
             // The parts of the nodes, largest first; the same part keeps the order of the graph.
             var order = recipe.Operations.Select((op, index) => (op.Id, index)).ToDictionary(item => item.Id, item => item.index);
             var shares = cost.Nodes.Where(node => node.Value.Calculations > 0 && node.Value.Calculations >= cost.Calculations * LargePart && names.ContainsKey(node.Key)).OrderByDescending(node => node.Value.Calculations).ThenBy(node => order[node.Key])

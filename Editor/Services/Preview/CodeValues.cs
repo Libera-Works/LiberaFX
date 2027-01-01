@@ -69,7 +69,8 @@ internal sealed class CodeValues : IDisposable
         var inputs = new Dictionary<Guid, string?>();
         var nodes = level.Nodes.Select(node =>
         {
-            if (!GroupBoundarySchema.IsInput(node.Kind) || GraphNodeDefinition.Find(new(node.PortType)) is not { } constant || constant.Parameters.FirstOrDefault(item => item.Id == ParameterReads.Value) is not { } value) return node;
+            // Of a node that was registered later, such as Color, the kind is its type id and not its name.
+            if (!GroupBoundarySchema.IsInput(node.Kind) || (GraphNodeDefinition.Find(new(node.PortType)) ?? (GraphNodeDefinition.TryFind("LiberaFx." + node.PortType, out var registered) ? registered : null)) is not { } constant || constant.Parameters.FirstOrDefault(item => item.Id == ParameterReads.Value) is not { } value) return node;
             inputs[node.Id] = constant.OutputPorts is { Count: > 0 } ports ? ports[0].Id : null;
             var said = node.Parameters?.FirstOrDefault(item => item.Id == "value")?.Value ?? GraphNodeDefinition.Find(node.Kind)?.Parameters.FirstOrDefault(item => item.Id == "value")?.DefaultValue;
             return node with { Kind = constant.Kind, PortType = constant.PortType, PortCategory = constant.PortCategory, Parameters = [new(value.Id, value.Type, said is { } number ? number : value.DefaultValue)] };
