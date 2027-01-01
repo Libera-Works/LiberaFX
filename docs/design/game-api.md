@@ -607,6 +607,7 @@ Each returns the engine's result type; doing what is already done returns Ok.
 | A GPU particle program without its effect, as a file `.lfxgpu` (2027-01-01): gone, use the exported package (`.lfxp`) | `GpuEffect`, `SetGpuEffect`, `GpuEmitterSeed`, `ULiberaGpuEffectAsset` → gone | the fields of `LiberaGpuParticleRuntime`, its own play and `LiberaGpuProgram.Parse` → gone | it never had one |
 | The same in Core and the tools | `readGpuProgram`, C: `libera_gpu_payload_read_program` → gone; read the scopes of a package with `libera_gpu_payload_read` | as in Unreal | MCP: `lfxgpuPath` of `gpu_export_bundle` → gone |
 | Memory of one effect on the GPU (foundation 2, F2): its particles and its fluids share 512 MiB. Until now only the fluids counted. An effect that needs more is refused, and the message says why | – (fluids are checked as before) | both together | both together |
+| What counts toward these 512 MiB (2027-01-01): also the solver of Constraints (80 bytes a GPU particle), its collision shapes, and the values that a GPU ribbon hands to its material, which nobody counted before. An effect near the limit can be refused now, in the game and at the export; lower a Capacity | the same | the same | the same |
 | Hide, freeze, budget priority of one effect; when finished | **A3**, names of §2.3 | **A3** | **A3** |
 
 Everything else a component has (cameras, coordinates, origin, discontinuity, splines and points, bindings, performance)
