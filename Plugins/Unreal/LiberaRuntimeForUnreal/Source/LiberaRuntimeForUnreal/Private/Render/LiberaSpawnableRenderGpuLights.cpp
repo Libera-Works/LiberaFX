@@ -12,7 +12,7 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnGpuLights(FInstance& instance, int
     return true;
 }
 
-bool FLiberaSpawnableRenderState::FImpl::UpdateGpuLights(FInstance& instance, int32 index, ULiberaGpuEffectRuntime& runtime, bool visible,
+bool FLiberaSpawnableRenderState::FImpl::UpdateGpuLights(FInstance& instance, int32 index, FLiberaGpuEffectRuntime& runtime, bool visible,
     const FMatrix& inverseView, const FVector& origin, const FVector4d& projection)
 {
     const auto& model = instance.Definition->GpuModels[index];

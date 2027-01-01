@@ -149,7 +149,7 @@ void FLiberaGpuState::Clear(FRHICommandListImmediate& commandList)
     graph.Execute();
 }
 
-liberafx::Result ULiberaGpuEffectRuntime::JoinHost(liberafx::SpawnableHost& host, const liberafx::SpawnableScope& scope,
+liberafx::Result FLiberaGpuEffectRuntime::JoinHost(liberafx::SpawnableHost& host, const liberafx::SpawnableScope& scope,
     std::shared_ptr<const liberafx::gpu_payload::ScopePayload> payload, uint32 index, const FString& effect, FString& why)
 {
     using liberafx::gpu::GpuSystemKind;
@@ -164,7 +164,7 @@ liberafx::Result ULiberaGpuEffectRuntime::JoinHost(liberafx::SpawnableHost& host
     return result;
 }
 
-void ULiberaGpuEffectRuntime::SubmitFrame(const std::shared_ptr<liberafx::gpu::GpuFrames>& frames)
+void FLiberaGpuEffectRuntime::SubmitFrame(const std::shared_ptr<liberafx::gpu::GpuFrames>& frames)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(LiberaGpu_SubmitFrame);
     check(IsInGameThread());
@@ -174,7 +174,7 @@ void ULiberaGpuEffectRuntime::SubmitFrame(const std::shared_ptr<liberafx::gpu::G
     for (auto index = 0u; index < frame->systemCount; ++index)
     {
         const auto& system = frame->systems[index];
-        auto& runtime = *reinterpret_cast<ULiberaGpuEffectRuntime*>(UPTRINT(system.user)); // alive: it holds the system (JoinHost)
+        auto& runtime = *reinterpret_cast<FLiberaGpuEffectRuntime*>(UPTRINT(system.user)); // alive: it holds the system (JoinHost)
         runtime.Elapsed = system.time;
         runtime.StepsGiven += system.stepCount;
         runtime.bQualityStopped = (system.flags & LIBERA_GPU_FRAME_STOPPED) != 0;
@@ -189,13 +189,13 @@ void ULiberaGpuEffectRuntime::SubmitFrame(const std::shared_ptr<liberafx::gpu::G
     });
 }
 
-void ULiberaGpuEffectRuntime::BeginGpuBatch()
+void FLiberaGpuEffectRuntime::BeginGpuBatch()
 {
     check(IsInGameThread());
     ++GOpenBatches;
 }
 
-void ULiberaGpuEffectRuntime::EndGpuBatch()
+void FLiberaGpuEffectRuntime::EndGpuBatch()
 {
     check(IsInGameThread() && GOpenBatches > 0);
     if (--GOpenBatches > 0 || !GFramesWait) return;
@@ -203,7 +203,7 @@ void ULiberaGpuEffectRuntime::EndGpuBatch()
     ENQUEUE_RENDER_COMMAND(LiberaGpuWaitingSteps)([](FRHICommandListImmediate& commandList) { RunWaitingSteps(commandList); });
 }
 
-void ULiberaGpuEffectRuntime::FinishFrames()
+void FLiberaGpuEffectRuntime::FinishFrames()
 {
     check(IsInGameThread());
     GFramesWait = false;

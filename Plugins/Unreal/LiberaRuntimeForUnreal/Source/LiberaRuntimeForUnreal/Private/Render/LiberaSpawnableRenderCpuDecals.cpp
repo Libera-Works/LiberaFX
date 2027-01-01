@@ -166,7 +166,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuDecal(FInstance& instance, con
     return true;
 }
 
-void FLiberaSpawnableRenderState::FImpl::UpdateGpuDecals(FInstance& instance, int32 index, ULiberaGpuEffectRuntime& runtime,
+void FLiberaSpawnableRenderState::FImpl::UpdateGpuDecals(FInstance& instance, int32 index, FLiberaGpuEffectRuntime& runtime,
     bool visible, const FMatrix& inverseView, const FVector& origin, const FVector4d& projection)
 {
     const auto& model = instance.Definition->GpuModels[index];

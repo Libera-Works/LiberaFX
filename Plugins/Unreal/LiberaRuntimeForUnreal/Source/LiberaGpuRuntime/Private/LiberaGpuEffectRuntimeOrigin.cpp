@@ -4,7 +4,7 @@
 #include "LiberaGpuState.h"
 #include "RenderingThread.h"
 
-bool ULiberaGpuEffectRuntime::SetEffectOrigin(const FVector& hostOrigin, const FVector& effectOrigin)
+bool FLiberaGpuEffectRuntime::SetEffectOrigin(const FVector& hostOrigin, const FVector& effectOrigin)
 {
     check(IsInGameThread());
     if (hostOrigin.ContainsNaN() || effectOrigin.ContainsNaN())

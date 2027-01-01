@@ -6,7 +6,7 @@
 #include "LiberaGpuState.h"
 #include "LiberaGpuCopies.h"
 
-TArray<FString> ULiberaGpuEffectRuntime::GetDecalSteps() const
+TArray<FString> FLiberaGpuEffectRuntime::GetDecalSteps() const
 {
     auto steps = TArray<FString>{};
     if (State)
@@ -15,7 +15,7 @@ TArray<FString> ULiberaGpuEffectRuntime::GetDecalSteps() const
     return steps;
 }
 
-TArray<FString> ULiberaGpuEffectRuntime::GetLightSteps() const
+TArray<FString> FLiberaGpuEffectRuntime::GetLightSteps() const
 {
     auto steps = TArray<FString>{};
     if (State)
@@ -67,7 +67,7 @@ private:
     FString FlowId;
 };
 
-LiberaFakeLights::FRowSourceRef ULiberaGpuEffectRuntime::LightSource(const FString& flowId)
+LiberaFakeLights::FRowSourceRef FLiberaGpuEffectRuntime::LightSource(const FString& flowId)
 {
     check(IsInGameThread());
     if (!State || !bIsPlaying) return nullptr;
@@ -75,7 +75,7 @@ LiberaFakeLights::FRowSourceRef ULiberaGpuEffectRuntime::LightSource(const FStri
     return LightSources.Add(flowId, LiberaFakeLights::FRowSourceRef(MakeShared<FLiberaGpuLightSource, ESPMode::ThreadSafe>(State.ToSharedRef(), flowId)));
 }
 
-bool ULiberaGpuEffectRuntime::RequestDecalRows(const FString& flowId, const FMatrix& cameraInverseView, const FVector& cameraOrigin,
+bool FLiberaGpuEffectRuntime::RequestDecalRows(const FString& flowId, const FMatrix& cameraInverseView, const FVector& cameraOrigin,
     const FVector4d& cameraProjection, uint64 ticket)
 {
     check(IsInGameThread());
@@ -110,7 +110,7 @@ bool ULiberaGpuEffectRuntime::RequestDecalRows(const FString& flowId, const FMat
     return true;
 }
 
-bool ULiberaGpuEffectRuntime::ConsumeDecalRows(const FString& flowId, TArray<float>& rows, int32& stride, int32 slots[6], uint64* outTicket)
+bool FLiberaGpuEffectRuntime::ConsumeDecalRows(const FString& flowId, TArray<float>& rows, int32& stride, int32 slots[6], uint64* outTicket)
 {
     const auto* readback = DecalReadbacks.Find(flowId);
     const auto* step = State ? State->Flow.FindByPredicate([&](const auto& item) { return item.Id == flowId && item.MakesObjects(); }) : nullptr;

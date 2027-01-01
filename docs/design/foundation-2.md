@@ -756,8 +756,8 @@ None of them was a Blueprint function, and neither docs, examples nor samples na
 | H1 | `ULiberaSpawnableComponent::ReadCpuFieldBatch` | nothing; nobody called it |
 | H1 | `ULiberaSpawnableComponent::GetRootRenderView` | `DrawsRootRenderView` says whether a view draws it |
 | H1 | `ULiberaSpawnableAsset::HasUniqueResourceOverride` | `FindResourceOverride` |
-| H1 | `ULiberaGpuEffectRuntime::GetPreviewBounds`, `LocalPreviewBounds` | nothing; the runtime measures the bounds itself |
-| H1 | `ULiberaGpuEffectRuntime::GetSceneViewExtension`, `IsGpuBatching`, `GetDecalReadbacksQueued` | nothing |
+| H1 | `FLiberaGpuEffectRuntime::GetPreviewBounds`, `LocalPreviewBounds` | nothing; the runtime measures the bounds itself |
+| H1 | `FLiberaGpuEffectRuntime::GetSceneViewExtension`, `IsGpuBatching`, `GetDecalReadbacksQueued` | nothing |
 | H1 | `FLiberaGpuCpuSprites::IsConfigured`, `FLiberaGpuMetaballSurface::GetMaxVertices` | nothing |
 | – | `ULiberaGpuEffectAsset`, `ULiberaEffectComponent::GpuEffect` and `SetGpuEffect`, the import of `.lfxgpu` | an exported package (`.lfxp`) in **Package** |
 | G5 | `FLiberaLiveGameSession` | the same class, in the module `LiberaLivePreview` (not in Shipping games); `ULiberaLiveGameEndpointComponent` stays where it is, and in a Shipping game it does nothing |

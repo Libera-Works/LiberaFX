@@ -116,7 +116,7 @@ void AddLiberaGpuSurfaceWritePasses(FRDGBuilder& graph, FLiberaGpuMetaballSurfac
     graph.SetBufferAccessFinal(args, ERHIAccess::IndirectArgs | ERHIAccess::SRVMask);
 }
 
-TArray<FString> ULiberaGpuEffectRuntime::GetMetaballSteps() const
+TArray<FString> FLiberaGpuEffectRuntime::GetMetaballSteps() const
 {
     auto steps = TArray<FString>{};
     if (State)
@@ -125,13 +125,13 @@ TArray<FString> ULiberaGpuEffectRuntime::GetMetaballSteps() const
     return steps;
 }
 
-int32 ULiberaGpuEffectRuntime::GetMetaballMaxVertices(const FString& flowId) const
+int32 FLiberaGpuEffectRuntime::GetMetaballMaxVertices(const FString& flowId) const
 {
     const auto* step = State ? State->Flow.FindByPredicate([&](const auto& item) { return item.Id == flowId && item.bMetaball; }) : nullptr;
     return step ? int32(liberafx::metaball::GpuVertexBudget(step->MetaballMaxGridResolution)) : 0;
 }
 
-bool ULiberaGpuEffectRuntime::WriteMetaballSurface(const TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe>& surface,
+bool FLiberaGpuEffectRuntime::WriteMetaballSurface(const TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe>& surface,
     const FString& flowId, const FMatrix& cameraInverseView, const FVector& cameraOrigin, const FVector4d& cameraProjection)
 {
     check(IsInGameThread());

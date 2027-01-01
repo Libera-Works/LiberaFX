@@ -42,7 +42,7 @@ bool FLiberaSpawnableRenderState::FImpl::ValidateGpuScope(const FInstance& insta
             [&](const auto& entry) { return entry.NodeId == system; });
         const auto fluid = volume || instance.Definition->FluidPrograms.ContainsByPredicate(
             [&](const auto& entry) { return entry.NodeId == system; });
-        if (!key.IsValid() || !IsValid(runtime) || !runtime->bIsPlaying || seen.Contains(system) ||
+        if (!key.IsValid() || !runtime || !runtime->bIsPlaying || seen.Contains(system) ||
             fluid != instance.GpuRuntimeIsFluid[index] ||
             runtime->IsFluid2D() != (fluid && !volume) || runtime->IsFluid3D() != volume ||
             (fluid ? particle != INDEX_NONE || runtime->Effect != nullptr :
@@ -503,7 +503,7 @@ bool FLiberaSpawnableRenderState::FImpl::MakeGpuFrame(liberafx::SpawnableHost& h
     auto result = GpuFrames->begin();
     if (result == liberafx::Result::Busy)
     {
-        ULiberaGpuEffectRuntime::FinishFrames(); // the render thread is eight frames behind, as in a test that never draws
+        FLiberaGpuEffectRuntime::FinishFrames(); // the render thread is eight frames behind, as in a test that never draws
         result = GpuFrames->begin();
     }
     if (result != liberafx::Result::Ok) return Fail(TEXT("The GPU frame of the effect cannot be made."), ToLiberaResult(result));
@@ -518,12 +518,12 @@ bool FLiberaSpawnableRenderState::FImpl::MakeGpuFrame(liberafx::SpawnableHost& h
 void FLiberaSpawnableRenderState::FImpl::IssueGpuFrame()
 {
     check(IsInGameThread());
-    ULiberaGpuEffectRuntime::SubmitFrame(GpuFrames);
+    FLiberaGpuEffectRuntime::SubmitFrame(GpuFrames);
     WriteGpuModels(); // after the steps, which they read
 }
 
 // GpuIndex counts the definition's particle programs; the instance's runtimes put fluids first.
-ULiberaGpuEffectRuntime* LiberaSpawnableRender::GpuModelRuntime(const FInstance& instance, int32 gpuIndex)
+FLiberaGpuEffectRuntime* LiberaSpawnableRender::GpuModelRuntime(const FInstance& instance, int32 gpuIndex)
 {
     if (!instance.Definition->GpuNodeIds.IsValidIndex(gpuIndex)) return nullptr;
     const auto& id = instance.Definition->GpuNodeIds[gpuIndex];
@@ -536,7 +536,7 @@ ULiberaGpuEffectRuntime* LiberaSpawnableRender::GpuModelRuntime(const FInstance&
 
 // The surface a GPU metaball's or ribbon's compute writes.
 TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe> LiberaSpawnableRender::MakeGpuSurface(const FDefinition::FGpuModel& model,
-    const ULiberaGpuEffectRuntime& runtime, ERHIFeatureLevel::Type featureLevel)
+    const FLiberaGpuEffectRuntime& runtime, ERHIFeatureLevel::Type featureLevel)
 {
     return MakeShared<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe>(featureLevel,
         uint32(model.bRibbonSurface ? runtime.GetTopologySurfaceMaxVertices(model.TopologyIndex)

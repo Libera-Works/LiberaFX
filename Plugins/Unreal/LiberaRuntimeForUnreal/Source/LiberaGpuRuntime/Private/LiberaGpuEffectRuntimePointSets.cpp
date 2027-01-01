@@ -37,12 +37,12 @@ void FLiberaGpuState::AddPointSetSnapshotPasses(FRDGBuilder& graph, bool last,
     }
 }
 
-int32 ULiberaGpuEffectRuntime::GetPointSetPublishCount() const
+int32 FLiberaGpuEffectRuntime::GetPointSetPublishCount() const
 {
     return State ? State->PointSetPublishes.Num() : 0;
 }
 
-const liberafx::gpu_payload::PointSetPublish* ULiberaGpuEffectRuntime::GetPointSetPublish(int32 index) const
+const liberafx::gpu_payload::PointSetPublish* FLiberaGpuEffectRuntime::GetPointSetPublish(int32 index) const
 {
     return State && State->PointSetPublishes.IsValidIndex(index) ? State->PointSetPublishes[index]->Desc.get() : nullptr;
 }

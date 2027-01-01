@@ -52,7 +52,7 @@ struct FLbPoolScopeScene
     bool Create(FAutomationTestBase& test, const TArray<uint8>& bytes, int32 effects, ELbPoolMode mode)
     {
         Mode = mode;
-        ULiberaGpuEffectRuntime::SetGpuBatching(mode != ELbPoolMode::Unbatched);
+        FLiberaGpuEffectRuntime::SetGpuBatching(mode != ELbPoolMode::Unbatched);
         auto* package = NewObject<ULiberaSpawnableAsset>();
         if (!test.TestEqual(TEXT("Accept the package"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
         auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
@@ -100,7 +100,7 @@ struct FLbPoolScopeScene
         FlushRenderingCommands();
         Effects.Reset();
         Actors.Reset();
-        ULiberaGpuEffectRuntime::SetGpuBatching(true);
+        FLiberaGpuEffectRuntime::SetGpuBatching(true);
     }
     // One frame of every effect; the shared effect world's advance (post actor tick) opens the batch scope itself.
     void Frame()
@@ -214,7 +214,7 @@ bool FLiberaGpuPoolScopeTimingsTest::RunTest(const FString&)
                 }
                 const auto after = LiberaGpuReadDispatchCounts();
                 uint64 pools = 0, slots = 0, used = 0, poolBytes = 0, usedBytes = 0;
-                ULiberaGpuEffectRuntime::ReadGpuPoolTotals(pools, slots, used, poolBytes, usedBytes);
+                FLiberaGpuEffectRuntime::ReadGpuPoolTotals(pools, slots, used, poolBytes, usedBytes);
                 const auto milliseconds = !fullTimings ? FString(TEXT("not timed")) : FString::Printf(
                     TEXT("ms per frame: game %.3f, render thread %.3f, GPU wait %.3f, total %.3f%s"), game * 1000 / Frames, render * 1000 / Frames,
                     gpu * 1000 / Frames, (game + render + gpu) * 1000 / Frames,
@@ -317,11 +317,11 @@ bool FLiberaGpuPoolScopeEqualTest::RunTest(const FString&)
         ON_SCOPE_EXIT { scene.Destroy(); };
         {
             uint64 pools = 0, slots = 0, used = 0, poolBytes = 0, usedBytes = 0;
-            ULiberaGpuEffectRuntime::ReadGpuPoolTotals(pools, slots, used, poolBytes, usedBytes);
+            FLiberaGpuEffectRuntime::ReadGpuPoolTotals(pools, slots, used, poolBytes, usedBytes);
             AddInfo(FString::Printf(TEXT("%s, before: %llu pools, %llu slots, %llu used, %llu pool buffers made so far"),
-                PoolModeName(mode), pools, slots, used, ULiberaGpuEffectRuntime::ReadGpuPoolAllocations()));
+                PoolModeName(mode), pools, slots, used, FLiberaGpuEffectRuntime::ReadGpuPoolAllocations()));
         }
-        const auto allocationsBefore = ULiberaGpuEffectRuntime::ReadGpuPoolAllocations();
+        const auto allocationsBefore = FLiberaGpuEffectRuntime::ReadGpuPoolAllocations();
         const auto started = FPlatformTime::Seconds();
         if (!scene.Create(*this, bytes, 16, mode) || !scene.Fire(*this, 0, 4)) return false;
         const auto before = LiberaGpuReadDispatchCounts();
@@ -332,9 +332,9 @@ bool FLiberaGpuPoolScopeEqualTest::RunTest(const FString&)
         }
         passes = LiberaGpuReadDispatchCounts().Passes - before.Passes;
         AddInfo(FString::Printf(TEXT("%s: %.2f s, %llu pool buffers made during the run"), PoolModeName(mode),
-            FPlatformTime::Seconds() - started, ULiberaGpuEffectRuntime::ReadGpuPoolAllocations() - allocationsBefore));
+            FPlatformTime::Seconds() - started, FLiberaGpuEffectRuntime::ReadGpuPoolAllocations() - allocationsBefore));
         uint64 slots = 0, poolBytes = 0, usedBytes = 0;
-        if (mode == ELbPoolMode::Pooled) ULiberaGpuEffectRuntime::ReadGpuPoolTotals(sharedPools, slots, sharedUsed, poolBytes, usedBytes);
+        if (mode == ELbPoolMode::Pooled) FLiberaGpuEffectRuntime::ReadGpuPoolTotals(sharedPools, slots, sharedUsed, poolBytes, usedBytes);
         auto holders = TMap<FIntVector, int32>{};
         for (auto* actor : scene.Actors)
         {
@@ -360,7 +360,7 @@ bool FLiberaGpuPoolScopeEqualTest::RunTest(const FString&)
                     FLiberaGpuVerification::ReadStepCounts(*runtime, given, recorded);
                     // #296: no step is lost between the game thread and the render thread (a racing scope check dropped one).
                     TestEqual(*FString::Printf(TEXT("%s, %s: every step given is recorded"), PoolModeName(mode),
-                        *runtime->GetName()), recorded, given);
+                        *entry.Origin), recorded, given);
                     entry.Origin += FString::Printf(TEXT(", pool, chunk, slot %s, steps given %u, recorded %u"), *place.ToString(), given, recorded);
                 }
         }
@@ -490,11 +490,11 @@ bool FLiberaGpuPoolScopeHoldTest::RunTest(const FString&)
         LiberaTestFrame::End();
         effect->Stop();
         FlushRenderingCommands();
-        if (frames++ == 0) allocationsAfterFirst = ULiberaGpuEffectRuntime::ReadGpuPoolAllocations();
+        if (frames++ == 0) allocationsAfterFirst = FLiberaGpuEffectRuntime::ReadGpuPoolAllocations();
     }
-    const auto allocations = ULiberaGpuEffectRuntime::ReadGpuPoolAllocations();
+    const auto allocations = FLiberaGpuEffectRuntime::ReadGpuPoolAllocations();
     uint64 pools = 0, slots = 0, used = 0, poolBytes = 0, usedBytes = 0;
-    ULiberaGpuEffectRuntime::ReadGpuPoolTotals(pools, slots, used, poolBytes, usedBytes);
+    FLiberaGpuEffectRuntime::ReadGpuPoolTotals(pools, slots, used, poolBytes, usedBytes);
     AddInfo(FString::Printf(TEXT("%d spawn/destroy frames: %llu pool allocations after the first frame, %llu at the end; %llu pools held"),
         frames, allocationsAfterFirst, allocations, pools));
     TestTrue(TEXT("The first frame creates a pool"), allocationsAfterFirst > 0 && pools > 0);
@@ -507,7 +507,7 @@ bool FLiberaGpuPoolScopeHoldTest::RunTest(const FString&)
         FlushRenderingCommands();
         FPlatformProcess::Sleep(0.1f);
     }
-    ULiberaGpuEffectRuntime::ReadGpuPoolTotals(pools, slots, used, poolBytes, usedBytes);
+    FLiberaGpuEffectRuntime::ReadGpuPoolTotals(pools, slots, used, poolBytes, usedBytes);
     TestEqual(TEXT("The empty pool is freed after the hold"), pools, uint64(0));
     TestEqual(TEXT("Its memory is freed"), poolBytes, uint64(0));
     return !HasAnyErrors();

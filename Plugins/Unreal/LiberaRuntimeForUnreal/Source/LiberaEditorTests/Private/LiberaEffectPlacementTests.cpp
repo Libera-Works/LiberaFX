@@ -6,7 +6,6 @@
 #include "LiberaEffectActorFactory.h"
 #include "Components/LiberaFieldComponents.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaGpuEffectRuntime.h"
 #include "AssetRegistry/AssetData.h"
 #include "AssetSelection.h"
 #include "Editor.h"
@@ -30,8 +29,7 @@ bool FLiberaEffectPlacementTest::RunTest(const FString&)
     TestFalse(TEXT("Factory rejects unrelated assets"), factory->CanCreateActorFrom(FAssetData(unsupported), error));
     TestTrue(TEXT("Invalid asset rejection is explained"), !error.IsEmpty());
     TestTrue(TEXT("Only the public effect component is addable"),
-        ULiberaEffectComponent::StaticClass()->HasMetaData(TEXT("BlueprintSpawnableComponent")) &&
-        !ULiberaGpuEffectRuntime::StaticClass()->IsChildOf(UActorComponent::StaticClass()));
+        ULiberaEffectComponent::StaticClass()->HasMetaData(TEXT("BlueprintSpawnableComponent")));
     auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false)
         .CreatePhysicsScene(false).CreateNavigation(false).CreateAISystem(false)
         .ShouldSimulatePhysics(false).SetTransactional(false);

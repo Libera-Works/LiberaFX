@@ -12,46 +12,46 @@ struct LIBERATESTS_API FLiberaGpuVerification
 {
     // Replaces the captured scene depth (W7c) with `depth`: width x height linear view depths in Unreal units, row 0 at the top, seen by a camera
     // with this world-to-view matrix (column convention: x right, y up, z forward) and projection scales (negative: without perspective).
-    static bool SetSceneDepth(ULiberaGpuEffectRuntime& runtime, const TArray<float>& depth, int32 width, int32 height,
+    static bool SetSceneDepth(FLiberaGpuEffectRuntime& runtime, const TArray<float>& depth, int32 width, int32 height,
         const FMatrix& worldToView, float p00, float p11);
     // The first `count` particles of the live buffer, with every row whatever the program stores (read them with liberafx::gpu::readGpuParticle).
-    static bool ReadParticles(ULiberaGpuEffectRuntime& runtime, int32 count, TArray<uint8>& bytes, FString& report);
+    static bool ReadParticles(FLiberaGpuEffectRuntime& runtime, int32 count, TArray<uint8>& bytes, FString& report);
     // #296: the pool, chunk and slot this system's particles live in (all -1 when it has none).
-    static bool ReadPoolSlot(ULiberaGpuEffectRuntime& runtime, FIntVector& place);
+    static bool ReadPoolSlot(FLiberaGpuEffectRuntime& runtime, FIntVector& place);
     // #296: the steps this system was given (game thread) and the steps recorded for it (render thread).
-    static void ReadStepCounts(ULiberaGpuEffectRuntime& runtime, uint32& given, uint32& recorded);
+    static void ReadStepCounts(FLiberaGpuEffectRuntime& runtime, uint32& given, uint32& recorded);
     // #455: the next read-backs come back empty.
     static void LoseReadbacks(int32 count);
     // The seconds that this fluid has simulated, -1 without one.
-    static double ReadFluidTime(ULiberaGpuEffectRuntime& runtime);
+    static double ReadFluidTime(FLiberaGpuEffectRuntime& runtime);
     // #299: the grids of this fluid made on the GPU and those that came back, and the greatest speed in the newest. False: no fluid with tags.
-    static bool ReadFluidFieldState(ULiberaGpuEffectRuntime& runtime, int32& grids, int32& deliveries, float& speed);
+    static bool ReadFluidFieldState(FLiberaGpuEffectRuntime& runtime, int32& grids, int32& deliveries, float& speed);
     // #212: the 16 SpawnState words (LbGpuEventSpawn.h) of a program that spawns per GPU event.
-    static bool ReadSpawnState(ULiberaGpuEffectRuntime& runtime, TArray<uint32>& words, FString& report);
-    static int32 TopologyCount(ULiberaGpuEffectRuntime& runtime);
+    static bool ReadSpawnState(FLiberaGpuEffectRuntime& runtime, TArray<uint32>& words, FString& report);
+    static int32 TopologyCount(FLiberaGpuEffectRuntime& runtime);
     // W6-2: topology `index`'s counters (points, segments; 4..7 the draw arguments) and its first `pointCount` built points
     // (3 float4 each: position + width, color, u / along / strip).
-    static bool ReadTopology(ULiberaGpuEffectRuntime& runtime, int32 index, int32 pointCount, TArray<uint32>& counters,
+    static bool ReadTopology(FLiberaGpuEffectRuntime& runtime, int32 index, int32 pointCount, TArray<uint32>& counters,
         TArray<FVector4f>& points, FString& report);
     // Whether some of the first 32 particles live and every value of those is finite.
-    static bool VerifyGpuSmoke(ULiberaGpuEffectRuntime& runtime, FString& report);
+    static bool VerifyGpuSmoke(FLiberaGpuEffectRuntime& runtime, FString& report);
     // The Published buffer: cells x 2 float4 (velocity + density, then temperature, smoke, water fraction).
-    static bool ReadFluid3D(ULiberaGpuEffectRuntime& runtime, TArray<FVector4f>& published, FIntVector& grid, FString& report);
+    static bool ReadFluid3D(FLiberaGpuEffectRuntime& runtime, TArray<FVector4f>& published, FIntVector& grid, FString& report);
     // The Velocity and Dye cell buffers (index x + W * y).
-    static bool ReadFluid2D(ULiberaGpuEffectRuntime& runtime, TArray<FVector4f>& velocity, TArray<FVector4f>& dye, FIntPoint& grid, FString& report);
+    static bool ReadFluid2D(FLiberaGpuEffectRuntime& runtime, TArray<FVector4f>& velocity, TArray<FVector4f>& dye, FIntPoint& grid, FString& report);
     // #140: records publish `index`'s snapshot from the current buffers (no readback), then copies its region and the inputs it read: the
     // particles (capacity, with every row), or the topology's points (point capacity x 12 floats), segments (point capacity words) and
     // the 8 shared counters.
-    static bool ReadPointSetPublish(ULiberaGpuEffectRuntime& runtime, int32 index, TArray<uint32>& region, TArray<uint8>& particles,
+    static bool ReadPointSetPublish(FLiberaGpuEffectRuntime& runtime, int32 index, TArray<uint32>& region, TArray<uint8>& particles,
         TArray<FVector4f>& points, TArray<uint32>& segments, TArray<uint32>& counters, FString& report);
     // #250: the previous-step copy and the particles drawn (the blend of the copy and the live buffer while blended, else the live
     // buffer), the first `count` particles of each, with every row.
-    static bool ReadRenderBlend(ULiberaGpuEffectRuntime& runtime, int32 count, TArray<uint8>& previous, TArray<uint8>& drawn,
+    static bool ReadRenderBlend(FLiberaGpuEffectRuntime& runtime, int32 count, TArray<uint8>& previous, TArray<uint8>& drawn,
         bool& blended, FString& report);
     // How often points (W6-3) or the cells of its Particle Fields came back; unset: the system is no such source.
-    static TOptional<int32> Deliveries(const ULiberaGpuEffectRuntime& runtime, liberafx::gpu::GpuSourceKind kind);
+    static TOptional<int32> Deliveries(const FLiberaGpuEffectRuntime& runtime, liberafx::gpu::GpuSourceKind kind);
     // The read-backs of publish `index`.
-    static liberafx::gpu::Readback::Counts PointSetCounts(const ULiberaGpuEffectRuntime& runtime, int32 index);
-    static TSharedPtr<FLiberaGpuState, ESPMode::ThreadSafe>& State(ULiberaGpuEffectRuntime& runtime) { return runtime.State; }
+    static liberafx::gpu::Readback::Counts PointSetCounts(const FLiberaGpuEffectRuntime& runtime, int32 index);
+    static TSharedPtr<FLiberaGpuState, ESPMode::ThreadSafe>& State(FLiberaGpuEffectRuntime& runtime) { return runtime.State; }
 };
 #endif

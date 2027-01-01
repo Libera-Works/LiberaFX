@@ -128,7 +128,7 @@ bool FLiberaPointSetGpuTest::RunTest(const FString &)
             AddInfo(effect->LastError);
             return false;
         }
-        auto findGpu = [&]() -> ULiberaGpuEffectRuntime *
+        auto findGpu = [&]() -> FLiberaGpuEffectRuntime *
         {
             const auto runtimes = LiberaTestGpu::Runtimes(actor);
             return runtimes.IsEmpty() ? nullptr : runtimes[0];

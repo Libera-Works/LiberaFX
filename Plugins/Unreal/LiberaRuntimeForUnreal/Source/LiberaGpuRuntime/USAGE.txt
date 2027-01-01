@@ -15,7 +15,7 @@ on the shared LiberaGpuInterpreter.usf.
 The texture of a Flow Map Field uses the same UTexture2D binding: RG is decoded from
 [0,1] to [-1,1] into the grid of the Field, once. Linear vector data is recommended.
 
-ULiberaGpuEffectRuntime is an internal UObject, not an actor component.
+FLiberaGpuEffectRuntime is an internal UObject, not an actor component.
 The internal `FLiberaEffectPlay` gives it Core's frames during package playback. Each
 runtime holds separate GPU buffers. Packet limits of the converter
 are 256 registers per kernel, 64 kernels, and 256 MiB total particle and

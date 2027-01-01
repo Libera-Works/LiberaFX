@@ -1,7 +1,6 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "UObject/Object.h"
 #include <array>
 #include <atomic>
 #include <memory>
@@ -11,7 +10,8 @@
 #include "Render/LiberaRenderTargetPass.h"
 #include "Gpu/LiberaGpuModelShare.h"
 #include "Render/LiberaFakeLights.h"
-#include "LiberaGpuEffectRuntime.generated.h"
+#include "UObject/StrongObjectPtr.h"
+#include "UObject/WeakObjectPtr.h"
 
 namespace liberafx
 {
@@ -69,16 +69,17 @@ struct FLiberaGpuTopologySurface;
 namespace liberafx::point_set { struct SurfaceEdges; }
 namespace liberafx::gpu { struct Fluid2DSettings; struct Fluid3DSettings; struct Fluid3DSceneLight; }
 
-UCLASS(Transient)
-class LIBERAGPURUNTIME_API ULiberaGpuEffectRuntime : public UObject
+// One GPU particle system or fluid of an effect's instance. Whoever plays it owns it, and its graphics memory goes with it.
+class LIBERAGPURUNTIME_API FLiberaGpuEffectRuntime
 {
-    GENERATED_BODY()
-
 public:
-    ULiberaGpuEffectRuntime();
-    virtual ~ULiberaGpuEffectRuntime() override;
+    FLiberaGpuEffectRuntime();
+    ~FLiberaGpuEffectRuntime();
+    FLiberaGpuEffectRuntime(const FLiberaGpuEffectRuntime&) = delete;
+    FLiberaGpuEffectRuntime& operator=(const FLiberaGpuEffectRuntime&) = delete;
 
-    void Initialize(AActor* owner);
+    // node: the one it plays, for its name in the GPU profiler.
+    void Initialize(AActor* owner, const FGuid& node = {});
     // Once after Play: from now on Core makes the steps of this system with those of its host (LbGpuFrame.h). payload: the scope's; index: of the
     // program or fluid in it. InvalidHandle: the scope is over already, which is no fault. Else `why` says what is wrong, or that the memory of
     // the effect is full; effect: its name for that text.
@@ -133,7 +134,7 @@ public:
         const FMatrix44f& localToWorld, bool visible, bool automaticPlane = true,
         const FMatrix44f& effectToHost = FMatrix44f::Identity, UTexture2D* texture = nullptr);
     // output: the producer's fluid output, as Core's payload reader gives it (it must match the resource's).
-    bool BindGeneratedTexture(int32 slot, ULiberaGpuEffectRuntime* producer,
+    bool BindGeneratedTexture(int32 slot, FLiberaGpuEffectRuntime* producer,
         liberafx::gpu_payload::GeneratedOutput output);
     bool SetFluidPresentation(const FMatrix44f& localToWorld, bool visible, const FMatrix44f* effectToHost = nullptr);
     bool IsFluid2D() const;
@@ -243,8 +244,6 @@ public:
 
     bool Play();
 
-    void Pause();
-
     void Stop();
 
     bool ResetEffect();
@@ -252,14 +251,11 @@ public:
     /// #231 (quality-lod.md §8.1): its quality tier stops it, as of the last frame.
     bool IsQualityStopped() const { return bQualityStopped; }
 
-    virtual void BeginDestroy() override;
-
 private:
     bool bQualityStopped = false; // #231
     void InvalidateParticleScope();
     friend struct FLiberaGpuVerification; // LiberaTests reads the GPU state through it
-    UPROPERTY(Transient)
-    TArray<TObjectPtr<ULiberaFluidOutputTexture>> FluidOutputTextures;
+    TArray<TStrongObjectPtr<ULiberaFluidOutputTexture>> FluidOutputTextures;
     TSharedPtr<FLiberaGpuState, ESPMode::ThreadSafe> State;
     uint32 RenderViewToken = 0;
     TArray<uint32> LodTokens;
@@ -267,6 +263,7 @@ private:
     TSharedPtr<FLiberaGpuFluid3DConfiguration, ESPMode::ThreadSafe> Fluid3DConfiguration;
     TSharedPtr<FLiberaGpuViewExtension, ESPMode::ThreadSafe> ViewExtension;
     TWeakObjectPtr<AActor> Owner;
+    FGuid Node;
     std::shared_ptr<liberafx::gpu::GpuSystem> System; // JoinHost; the host leaves it out when this is gone
     double Elapsed = 0; // the time of its particles after the last frame
     uint32 StepsGiven = 0; // #296: to the render thread; tests compare it with FLiberaGpuState::StepsRecorded
@@ -287,6 +284,5 @@ private:
     FVector EffectOrigin = FVector::ZeroVector;
     TMap<int32, TWeakPtr<FLiberaGpuState, ESPMode::ThreadSafe>> GeneratedTextureSources;
     // #341: GetTopologyValues, by topology.
-    UPROPERTY(Transient)
-    TArray<TObjectPtr<UTextureRenderTarget2D>> TopologyValues;
+    TArray<TStrongObjectPtr<UTextureRenderTarget2D>> TopologyValues;
 };

@@ -344,7 +344,7 @@ public:
 
     int32 GetGpuInstanceCount() const;
     /** Tests: adds the GPU systems and fluids of the live scopes, as they began. */
-    void GetGpuRuntimes(TArray<class ULiberaGpuEffectRuntime*>& runtimes) const;
+    void GetGpuRuntimes(TArray<class FLiberaGpuEffectRuntime*>& runtimes) const;
 
     /** #128 limits and costs: CPU time, particles, memory and every counter with the limit behind it
         (docs/site/limits-and-costs.md). False when nothing plays. */

@@ -110,7 +110,7 @@ void FLiberaSpawnableRenderState::FImpl::SubmitGpuSpriteTarget(FInstance& instan
     if (!instance.GpuRenderTargets.IsValidIndex(index) || !instance.GpuRenderTargets[index]) return;
     auto& handle = *instance.GpuRenderTargets[index];
     const auto& model = instance.Definition->GpuModels[index];
-    ULiberaGpuEffectRuntime* runtime = nullptr;
+    FLiberaGpuEffectRuntime* runtime = nullptr;
     const auto& id = instance.Definition->GpuNodeIds.IsValidIndex(model.GpuIndex) ? instance.Definition->GpuNodeIds[model.GpuIndex] : FGuid{};
     for (auto gpu = 0; gpu < instance.Gpu.Num(); ++gpu)
         if (instance.GpuRuntimeNodeIds.IsValidIndex(gpu) && instance.GpuRuntimeNodeIds[gpu] == id && !instance.GpuRuntimeIsFluid[gpu])

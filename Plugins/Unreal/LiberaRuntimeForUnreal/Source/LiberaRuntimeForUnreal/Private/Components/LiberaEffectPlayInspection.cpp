@@ -216,7 +216,7 @@ void FLiberaEffectPlay::GetDrawVisibility(int64& builtFrames, int64& skippedFram
     if (RenderState) RenderState->GetDrawVisibility(builtFrames, skippedFrames, skippingDraws);
 }
 
-void FLiberaEffectPlay::GetGpuRuntimes(TArray<ULiberaGpuEffectRuntime*>& runtimes) const
+void FLiberaEffectPlay::GetGpuRuntimes(TArray<FLiberaGpuEffectRuntime*>& runtimes) const
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     if (RenderState) RenderState->GetGpuRuntimes(runtimes);

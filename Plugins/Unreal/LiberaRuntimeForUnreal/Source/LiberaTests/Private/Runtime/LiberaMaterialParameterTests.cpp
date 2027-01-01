@@ -154,10 +154,12 @@ UMaterial* Material(EShow show)
     return material;
 }
 
+// Not among them: the rows of particle values that a GPU ribbon writes for its material (FLiberaGpuEffectRuntime::GetTopologyValues), four full floats.
 int32 ProceduralTextures()
 {
     auto count = 0;
-    for (TObjectIterator<UTextureRenderTarget2D> texture; texture; ++texture) count += texture->GetOuter() == GetTransientPackage();
+    for (TObjectIterator<UTextureRenderTarget2D> texture; texture; ++texture)
+        count += texture->GetOuter() == GetTransientPackage() && texture->OverrideFormat != PF_A32B32G32R32F;
     return count;
 }
 

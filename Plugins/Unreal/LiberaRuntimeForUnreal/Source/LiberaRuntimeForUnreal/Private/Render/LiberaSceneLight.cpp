@@ -74,7 +74,7 @@ TOptional<Fluid3DSceneLight> LiberaFluidSceneLight(const FLiberaEffectPlay& owne
     return known->Value;
 }
 
-TOptional<Fluid3DSceneLight> LiberaFluidSceneLight(const FLiberaEffectPlay& owner, const ULiberaGpuEffectRuntime& fluid)
+TOptional<Fluid3DSceneLight> LiberaFluidSceneLight(const FLiberaEffectPlay& owner, const FLiberaGpuEffectRuntime& fluid)
 {
     const auto* settings = fluid.GetFluid3DSettings();
     return settings ? LiberaFluidSceneLight(owner, *settings) : TOptional<Fluid3DSceneLight>{};

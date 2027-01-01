@@ -11,7 +11,7 @@ static std::shared_ptr<const Part> PartOf(const std::shared_ptr<Whole>& whole, c
     return {whole, &part};
 }
 
-ULiberaGpuEffectRuntime* FLiberaSpawnableRenderState::FImpl::FindAncestorProducer(
+FLiberaGpuEffectRuntime* FLiberaSpawnableRenderState::FImpl::FindAncestorProducer(
     const FInstance& instance, const FGuid& producer) const
 {
     const auto* definition = instance.Definition;
@@ -98,18 +98,20 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
     });
     instance->Retained = &Retained;
     if (!liberafx::fitsEffectMemory(RetainedBytes(), instance->Definition->GpuBytes)) return FailMemory(instance->Definition->GpuBytes);
-    const auto addFluid = [&](const FFluidProgram& fluid) -> bool
+    const auto addRuntime = [&](const FGuid& node, bool fluid)
     {
-        auto runtime = TStrongObjectPtr<ULiberaGpuEffectRuntime>(
-            NewObject<ULiberaGpuEffectRuntime>(actor, NAME_None, RF_Transient));
-        runtime->Initialize(actor);
+        auto* runtime = instance->Gpu.Add_GetRef(MakeUnique<FLiberaGpuEffectRuntime>()).Get();
+        runtime->Initialize(actor, node);
         runtime->SetRenderViewToken(instance->Definition->RenderViewToken.PrimIDValue); // #128
         runtime->SetLodTokens(LiberaSpawnableRender::LodTokenValues(instance->Lod)); // #146/#185
         runtime->SetEffectOrigin(Owner.EffectOriginHost(), Owner.EffectOrigin()); // #144 stage 5
-        instance->Gpu.Add(MoveTemp(runtime));
-        instance->GpuRuntimeNodeIds.Add(fluid.NodeId);
-        instance->GpuRuntimeIsFluid.Add(true);
-        auto gpu = instance->Gpu.Last().Get();
+        instance->GpuRuntimeNodeIds.Add(node);
+        instance->GpuRuntimeIsFluid.Add(fluid);
+        return runtime;
+    };
+    const auto addFluid = [&](const FFluidProgram& fluid) -> bool
+    {
+        auto* gpu = addRuntime(fluid.NodeId, true);
         auto drawTransform = FMatrix44f::Identity;
         auto connected = false;
         if (container.IsValid() &&
@@ -127,16 +129,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
     const auto addVolume = [&](const FFluid3DProgram& volume) -> bool
     {
         const auto& from = *volume.From;
-        auto runtime = TStrongObjectPtr<ULiberaGpuEffectRuntime>(
-            NewObject<ULiberaGpuEffectRuntime>(actor, NAME_None, RF_Transient));
-        runtime->Initialize(actor);
-        runtime->SetRenderViewToken(instance->Definition->RenderViewToken.PrimIDValue); // #128
-        runtime->SetLodTokens(LiberaSpawnableRender::LodTokenValues(instance->Lod)); // #146/#185
-        runtime->SetEffectOrigin(Owner.EffectOriginHost(), Owner.EffectOrigin()); // #144 stage 5
-        instance->Gpu.Add(MoveTemp(runtime));
-        instance->GpuRuntimeNodeIds.Add(volume.NodeId);
-        instance->GpuRuntimeIsFluid.Add(true);
-        auto gpu = instance->Gpu.Last().Get();
+        auto* gpu = addRuntime(volume.NodeId, true);
         auto drawTransform = FMatrix44f::Identity;
         auto connected = false;
         if (container.IsValid() &&
@@ -219,16 +212,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
     for (auto gpuIndex = 0; gpuIndex < instance->Definition->Gpu.Num(); ++gpuIndex)
     {
         const auto& asset = instance->Definition->Gpu[gpuIndex];
-        auto runtime = TStrongObjectPtr<ULiberaGpuEffectRuntime>(
-            NewObject<ULiberaGpuEffectRuntime>(actor, NAME_None, RF_Transient));
-        runtime->Initialize(actor);
-        runtime->SetRenderViewToken(instance->Definition->RenderViewToken.PrimIDValue); // #128
-        runtime->SetLodTokens(LiberaSpawnableRender::LodTokenValues(instance->Lod)); // #146/#185
-        runtime->SetEffectOrigin(Owner.EffectOriginHost(), Owner.EffectOrigin()); // #144 stage 5
-        instance->Gpu.Add(MoveTemp(runtime));
-        instance->GpuRuntimeNodeIds.Add(instance->Definition->GpuNodeIds[gpuIndex]);
-        instance->GpuRuntimeIsFluid.Add(false);
-        auto gpu = instance->Gpu.Last().Get();
+        auto* gpu = addRuntime(instance->Definition->GpuNodeIds[gpuIndex], false);
         gpu->SetEventSpawnDrops(EventSpawnDrops); // #399
         if (!gpu->SetEffect(asset))
             return Fail(TEXT("GPU instance creation failed: ") + gpu->LastError);
@@ -264,7 +248,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
     return true;
 }
 
-bool FLiberaSpawnableRenderState::FImpl::JoinHost(const FInstance& instance, ULiberaGpuEffectRuntime& runtime, uint32 index)
+bool FLiberaSpawnableRenderState::FImpl::JoinHost(const FInstance& instance, FLiberaGpuEffectRuntime& runtime, uint32 index)
 {
     const auto host = Host(instance);
     if (!host) return Fail(TEXT("The effect cannot be read."), host.Result);

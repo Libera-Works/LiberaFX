@@ -206,7 +206,7 @@ void AddLiberaGpuInstanceSceneHide(FRDGBuilder& graph, const FGPUSceneWriteDeleg
     AddLiberaGpuInstanceSceneWrite(graph, params, instances, nullptr, instanceCount, FVector::ZeroVector, nullptr, nullptr, {});
 }
 
-TArray<FString> ULiberaGpuEffectRuntime::GetModelSteps() const
+TArray<FString> FLiberaGpuEffectRuntime::GetModelSteps() const
 {
     auto steps = TArray<FString>{};
     if (State)
@@ -215,7 +215,7 @@ TArray<FString> ULiberaGpuEffectRuntime::GetModelSteps() const
     return steps;
 }
 
-TArray<FString> ULiberaGpuEffectRuntime::GetSpriteSteps() const
+TArray<FString> FLiberaGpuEffectRuntime::GetSpriteSteps() const
 {
     auto steps = TArray<FString>{};
     if (State)
@@ -224,17 +224,17 @@ TArray<FString> ULiberaGpuEffectRuntime::GetSpriteSteps() const
     return steps;
 }
 
-int32 ULiberaGpuEffectRuntime::GetParticleCapacity() const
+int32 FLiberaGpuEffectRuntime::GetParticleCapacity() const
 {
     return State ? State->Capacity : 0;
 }
 
-uint32 ULiberaGpuEffectRuntime::GetParticleBytes() const
+uint32 FLiberaGpuEffectRuntime::GetParticleBytes() const
 {
     return State ? State->ParticleBytes() : 0;
 }
 
-int32 ULiberaGpuEffectRuntime::GetStepInstanceCount(const FString& flowId) const
+int32 FLiberaGpuEffectRuntime::GetStepInstanceCount(const FString& flowId) const
 {
     const auto* step = State ? State->Flow.FindByPredicate([&](const auto& item) { return item.Id == flowId; }) : nullptr;
     if (!step) return 0;
@@ -506,7 +506,7 @@ FLiberaGpuBuiltInstances TakeLiberaGpuInstances(FRDGBuilder& graph, const FLiber
 }
 }
 
-bool ULiberaGpuEffectRuntime::WriteModelInstances(FSceneInterface* scene, FPrimitiveSceneDesc* primitive,
+bool FLiberaGpuEffectRuntime::WriteModelInstances(FSceneInterface* scene, FPrimitiveSceneDesc* primitive,
     const FString& flowId, const FMatrix& cameraInverseView, const FVector& cameraOrigin, const FVector4d& cameraProjection,
     int32 wordFirstVector, int32 wordVectors, const FLiberaGpuDrawBoxPlace* box, const FLiberaGpuModelShare& share)
 {
@@ -550,7 +550,7 @@ bool ULiberaGpuEffectRuntime::WriteModelInstances(FSceneInterface* scene, FPrimi
     return true;
 }
 
-FLiberaRenderTargetGpuSource ULiberaGpuEffectRuntime::GetRenderTargetSpriteSource(const FString& flowId) const
+FLiberaRenderTargetGpuSource FLiberaGpuEffectRuntime::GetRenderTargetSpriteSource(const FString& flowId) const
 {
     check(IsInGameThread());
     if (!State || !bIsPlaying) return {};

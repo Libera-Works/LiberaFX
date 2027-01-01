@@ -1,4 +1,4 @@
-// Reads of a playing ULiberaGpuEffectRuntime's GPU state (see the header).
+// Reads of a playing FLiberaGpuEffectRuntime's GPU state (see the header).
 #include "LiberaGpuVerification.h"
 #include "RHIGPUReadback.h"
 
@@ -13,7 +13,7 @@
 
 using liberafx::gpu::kLbGpuFullParticleBytes;
 
-bool FLiberaGpuVerification::SetSceneDepth(ULiberaGpuEffectRuntime& runtime, const TArray<float>& depth, int32 width, int32 height,
+bool FLiberaGpuVerification::SetSceneDepth(FLiberaGpuEffectRuntime& runtime, const TArray<float>& depth, int32 width, int32 height,
     const FMatrix& worldToView, float p00, float p11)
 {
     if (!runtime.State || GUsingNullRHI || width <= 0 || height <= 0 || depth.Num() != width * height || !(p00 * p11 > 0)) return false;
@@ -34,7 +34,7 @@ bool FLiberaGpuVerification::SetSceneDepth(ULiberaGpuEffectRuntime& runtime, con
     return true;
 }
 
-bool FLiberaGpuVerification::ReadParticles(ULiberaGpuEffectRuntime& runtime, int32 count, TArray<uint8>& bytes, FString& report)
+bool FLiberaGpuVerification::ReadParticles(FLiberaGpuEffectRuntime& runtime, int32 count, TArray<uint8>& bytes, FString& report)
 {
     bytes.Reset();
     if (!runtime.State || GUsingNullRHI || GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5)
@@ -70,7 +70,7 @@ bool FLiberaGpuVerification::ReadParticles(ULiberaGpuEffectRuntime& runtime, int
     return copied;
 }
 
-bool FLiberaGpuVerification::ReadPoolSlot(ULiberaGpuEffectRuntime& runtime, FIntVector& place)
+bool FLiberaGpuVerification::ReadPoolSlot(FLiberaGpuEffectRuntime& runtime, FIntVector& place)
 {
     place = FIntVector(-1, -1, -1);
     if (!runtime.State) return false;
@@ -83,7 +83,7 @@ bool FLiberaGpuVerification::ReadPoolSlot(ULiberaGpuEffectRuntime& runtime, FInt
     return true;
 }
 
-void FLiberaGpuVerification::ReadStepCounts(ULiberaGpuEffectRuntime& runtime, uint32& given, uint32& recorded)
+void FLiberaGpuVerification::ReadStepCounts(FLiberaGpuEffectRuntime& runtime, uint32& given, uint32& recorded)
 {
     FlushRenderingCommands();
     given = runtime.StepsGiven;
@@ -95,14 +95,14 @@ void FLiberaGpuVerification::LoseReadbacks(int32 count)
     LiberaGpuCopies::LoseNext(count);
 }
 
-double FLiberaGpuVerification::ReadFluidTime(ULiberaGpuEffectRuntime& runtime)
+double FLiberaGpuVerification::ReadFluidTime(FLiberaGpuEffectRuntime& runtime)
 {
     if (!runtime.State || (!runtime.State->Volume && !runtime.FluidConfiguration)) return -1;
     FlushRenderingCommands();
     return runtime.State->Volume ? runtime.State->Volume->Work.time : runtime.State->FluidWork.time;
 }
 
-bool FLiberaGpuVerification::ReadFluidFieldState(ULiberaGpuEffectRuntime& runtime, int32& grids, int32& deliveries, float& speed)
+bool FLiberaGpuVerification::ReadFluidFieldState(FLiberaGpuEffectRuntime& runtime, int32& grids, int32& deliveries, float& speed)
 {
     if (!runtime.State || !runtime.State->FluidField) return false;
     FlushRenderingCommands();
@@ -113,7 +113,7 @@ bool FLiberaGpuVerification::ReadFluidFieldState(ULiberaGpuEffectRuntime& runtim
     return true;
 }
 
-TOptional<int32> FLiberaGpuVerification::Deliveries(const ULiberaGpuEffectRuntime& runtime, liberafx::gpu::GpuSourceKind kind)
+TOptional<int32> FLiberaGpuVerification::Deliveries(const FLiberaGpuEffectRuntime& runtime, liberafx::gpu::GpuSourceKind kind)
 {
     auto found = TOptional<int32>{};
     if (runtime.State)
@@ -122,12 +122,12 @@ TOptional<int32> FLiberaGpuVerification::Deliveries(const ULiberaGpuEffectRuntim
     return found;
 }
 
-liberafx::gpu::Readback::Counts FLiberaGpuVerification::PointSetCounts(const ULiberaGpuEffectRuntime& runtime, int32 index)
+liberafx::gpu::Readback::Counts FLiberaGpuVerification::PointSetCounts(const FLiberaGpuEffectRuntime& runtime, int32 index)
 {
     return runtime.State->PointSetPublishes[index]->Source->counts();
 }
 
-bool FLiberaGpuVerification::ReadSpawnState(ULiberaGpuEffectRuntime& runtime, TArray<uint32>& words, FString& report)
+bool FLiberaGpuVerification::ReadSpawnState(FLiberaGpuEffectRuntime& runtime, TArray<uint32>& words, FString& report)
 {
     words.Reset();
     if (!runtime.State || GUsingNullRHI || runtime.State->EventSpawnPerEvent == 0)
@@ -159,12 +159,12 @@ bool FLiberaGpuVerification::ReadSpawnState(ULiberaGpuEffectRuntime& runtime, TA
     return copied;
 }
 
-int32 FLiberaGpuVerification::TopologyCount(ULiberaGpuEffectRuntime& runtime)
+int32 FLiberaGpuVerification::TopologyCount(FLiberaGpuEffectRuntime& runtime)
 {
     return runtime.State ? runtime.State->Topologies.Num() : 0;
 }
 
-bool FLiberaGpuVerification::ReadTopology(ULiberaGpuEffectRuntime& runtime, int32 index, int32 pointCount, TArray<uint32>& counters,
+bool FLiberaGpuVerification::ReadTopology(FLiberaGpuEffectRuntime& runtime, int32 index, int32 pointCount, TArray<uint32>& counters,
     TArray<FVector4f>& points, FString& report)
 {
     counters.Reset();
@@ -204,7 +204,7 @@ bool FLiberaGpuVerification::ReadTopology(ULiberaGpuEffectRuntime& runtime, int3
     return copied;
 }
 
-bool FLiberaGpuVerification::VerifyGpuSmoke(ULiberaGpuEffectRuntime& runtime, FString& report)
+bool FLiberaGpuVerification::VerifyGpuSmoke(FLiberaGpuEffectRuntime& runtime, FString& report)
 {
     if (!runtime.State || GUsingNullRHI || GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5)
     {
@@ -269,7 +269,7 @@ bool FLiberaGpuVerification::VerifyGpuSmoke(ULiberaGpuEffectRuntime& runtime, FS
     return alive > 0;
 }
 
-bool FLiberaGpuVerification::ReadFluid3D(ULiberaGpuEffectRuntime& runtime, TArray<FVector4f>& published, FIntVector& grid, FString& report)
+bool FLiberaGpuVerification::ReadFluid3D(FLiberaGpuEffectRuntime& runtime, TArray<FVector4f>& published, FIntVector& grid, FString& report)
 {
     published.Reset();
     if (!runtime.State || !runtime.State->Volume || GUsingNullRHI || GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5)
@@ -314,7 +314,7 @@ bool FLiberaGpuVerification::ReadFluid3D(ULiberaGpuEffectRuntime& runtime, TArra
     return true;
 }
 
-bool FLiberaGpuVerification::ReadFluid2D(ULiberaGpuEffectRuntime& runtime, TArray<FVector4f>& velocity, TArray<FVector4f>& dye, FIntPoint& grid, FString& report)
+bool FLiberaGpuVerification::ReadFluid2D(FLiberaGpuEffectRuntime& runtime, TArray<FVector4f>& velocity, TArray<FVector4f>& dye, FIntPoint& grid, FString& report)
 {
     velocity.Reset();
     dye.Reset();
@@ -367,7 +367,7 @@ bool FLiberaGpuVerification::ReadFluid2D(ULiberaGpuEffectRuntime& runtime, TArra
     return true;
 }
 
-bool FLiberaGpuVerification::ReadPointSetPublish(ULiberaGpuEffectRuntime& runtime, int32 index, TArray<uint32>& region, TArray<uint8>& particles,
+bool FLiberaGpuVerification::ReadPointSetPublish(FLiberaGpuEffectRuntime& runtime, int32 index, TArray<uint32>& region, TArray<uint8>& particles,
     TArray<FVector4f>& points, TArray<uint32>& segments, TArray<uint32>& counters, FString& report)
 {
     region.Reset();
@@ -459,7 +459,7 @@ bool FLiberaGpuVerification::ReadPointSetPublish(ULiberaGpuEffectRuntime& runtim
     return copied;
 }
 
-bool FLiberaGpuVerification::ReadRenderBlend(ULiberaGpuEffectRuntime& runtime, int32 count, TArray<uint8>& previous, TArray<uint8>& drawn,
+bool FLiberaGpuVerification::ReadRenderBlend(FLiberaGpuEffectRuntime& runtime, int32 count, TArray<uint8>& previous, TArray<uint8>& drawn,
     bool& blended, FString& report)
 {
     blended = false;

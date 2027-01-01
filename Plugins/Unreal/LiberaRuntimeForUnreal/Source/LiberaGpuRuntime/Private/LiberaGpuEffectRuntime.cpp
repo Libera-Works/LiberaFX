@@ -29,7 +29,7 @@ bool FlowMapIsWhole(UTexture2D& texture)
 }
 }
 
-UTexture* ULiberaGpuEffectRuntime::GetFluidOutputTexture(liberafx::gpu_payload::GeneratedOutput output)
+UTexture* FLiberaGpuEffectRuntime::GetFluidOutputTexture(liberafx::gpu_payload::GeneratedOutput output)
 {
     using liberafx::gpu_payload::GeneratedOutput;
     if (!State || !State->bFluid2D || !bIsPlaying)
@@ -48,14 +48,14 @@ UTexture* ULiberaGpuEffectRuntime::GetFluidOutputTexture(liberafx::gpu_payload::
     FluidOutputTextures.SetNum(3);
     if (!FluidOutputTextures[index])
     {
-        auto* texture = NewObject<ULiberaFluidOutputTexture>(this, NAME_None, RF_Transient);
+        auto* texture = NewObject<ULiberaFluidOutputTexture>(GetTransientPackage(), NAME_None, RF_Transient);
         texture->Initialize(State, index);
-        FluidOutputTextures[index] = texture;
+        FluidOutputTextures[index].Reset(texture);
     }
-    return FluidOutputTextures[index];
+    return FluidOutputTextures[index].Get();
 }
 
-bool ULiberaGpuEffectRuntime::SetProceduralMaterial(const FLiberaProceduralMaterialBinding& binding, const FString& flowId)
+bool FLiberaGpuEffectRuntime::SetProceduralMaterial(const FLiberaProceduralMaterialBinding& binding, const FString& flowId)
 {
     if (!State || !binding.Program || binding.Count == 0)
     {
@@ -297,16 +297,16 @@ void RemoveWater()
 }
 }
 
-ULiberaGpuEffectRuntime::ULiberaGpuEffectRuntime() = default;
+FLiberaGpuEffectRuntime::FLiberaGpuEffectRuntime() = default;
 
-ULiberaGpuEffectRuntime::~ULiberaGpuEffectRuntime() = default;
+FLiberaGpuEffectRuntime::~FLiberaGpuEffectRuntime() { Stop(); }
 
-double ULiberaGpuEffectRuntime::GetSimulationTime() const
+double FLiberaGpuEffectRuntime::GetSimulationTime() const
 {
     return Elapsed;
 }
 
-bool ULiberaGpuEffectRuntime::SetEffect(TSharedPtr<const FLiberaGpuEffect> newEffect)
+bool FLiberaGpuEffectRuntime::SetEffect(TSharedPtr<const FLiberaGpuEffect> newEffect)
 {
     Stop();
     FluidConfiguration.Reset();
@@ -317,7 +317,7 @@ bool ULiberaGpuEffectRuntime::SetEffect(TSharedPtr<const FLiberaGpuEffect> newEf
     return true;
 }
 
-bool ULiberaGpuEffectRuntime::SetFluid2D(const liberafx::gpu::Fluid2DSettings& settings,
+bool FLiberaGpuEffectRuntime::SetFluid2D(const liberafx::gpu::Fluid2DSettings& settings,
     float sizeScale, const FMatrix44f& localToWorld, bool visible, bool automaticPlane, const FMatrix44f& effectToHost, UTexture2D* texture)
 {
     check(IsInGameThread());
@@ -343,7 +343,7 @@ bool ULiberaGpuEffectRuntime::SetFluid2D(const liberafx::gpu::Fluid2DSettings& s
     return true;
 }
 
-bool ULiberaGpuEffectRuntime::SetFluidPresentation(const FMatrix44f& localToWorld, bool visible, const FMatrix44f* effectToHost)
+bool FLiberaGpuEffectRuntime::SetFluidPresentation(const FMatrix44f& localToWorld, bool visible, const FMatrix44f* effectToHost)
 {
     check(IsInGameThread());
     if (!FluidConfiguration || !IsFiniteAffineDrawTransform(localToWorld) ||
@@ -380,7 +380,7 @@ bool ULiberaGpuEffectRuntime::SetFluidPresentation(const FMatrix44f& localToWorl
     return true;
 }
 
-bool ULiberaGpuEffectRuntime::IsFluid2D() const
+bool FLiberaGpuEffectRuntime::IsFluid2D() const
 {
     return FluidConfiguration.IsValid();
 }
@@ -392,7 +392,7 @@ static bool LiberaFluid3DTransformsValid(const FMatrix44f& domainToHost, const F
         FMath::Abs(effectToHost.Determinant()) >= 1.e-8f;
 }
 
-bool ULiberaGpuEffectRuntime::SetFluid3D(const liberafx::gpu::Fluid3DSettings& settings, const FMatrix44f& domainToHost,
+bool FLiberaGpuEffectRuntime::SetFluid3D(const liberafx::gpu::Fluid3DSettings& settings, const FMatrix44f& domainToHost,
     const FMatrix44f& effectToHost, bool visible)
 {
     check(IsInGameThread());
@@ -413,7 +413,7 @@ bool ULiberaGpuEffectRuntime::SetFluid3D(const liberafx::gpu::Fluid3DSettings& s
     return true;
 }
 
-bool ULiberaGpuEffectRuntime::SetFluid3DPresentation(const FMatrix44f& domainToHost, const FMatrix44f& effectToHost, bool visible,
+bool FLiberaGpuEffectRuntime::SetFluid3DPresentation(const FMatrix44f& domainToHost, const FMatrix44f& effectToHost, bool visible,
     const liberafx::gpu::Fluid3DSceneLight* light)
 {
     check(IsInGameThread());
@@ -445,18 +445,18 @@ bool ULiberaGpuEffectRuntime::SetFluid3DPresentation(const FMatrix44f& domainToH
     return true;
 }
 
-const liberafx::gpu::Fluid3DSettings* ULiberaGpuEffectRuntime::GetFluid3DSettings() const
+const liberafx::gpu::Fluid3DSettings* FLiberaGpuEffectRuntime::GetFluid3DSettings() const
 {
     return Fluid3DConfiguration ? &Fluid3DConfiguration->Settings : nullptr;
 }
 
-bool ULiberaGpuEffectRuntime::IsFluid3D() const
+bool FLiberaGpuEffectRuntime::IsFluid3D() const
 {
     return Fluid3DConfiguration.IsValid();
 }
 
-bool ULiberaGpuEffectRuntime::BindGeneratedTexture(int32 slot,
-    ULiberaGpuEffectRuntime* producer, liberafx::gpu_payload::GeneratedOutput output)
+bool FLiberaGpuEffectRuntime::BindGeneratedTexture(int32 slot,
+    FLiberaGpuEffectRuntime* producer, liberafx::gpu_payload::GeneratedOutput output)
 {
     check(IsInGameThread());
     const auto program = Effect ? Effect->GetProgram() : FLiberaGpuEffect::FProgram{};
@@ -471,7 +471,7 @@ bool ULiberaGpuEffectRuntime::BindGeneratedTexture(int32 slot,
     return true;
 }
 
-void ULiberaGpuEffectRuntime::SetLodTokens(TArray<uint32> tokens)
+void FLiberaGpuEffectRuntime::SetLodTokens(TArray<uint32> tokens)
 {
     LodTokens = MoveTemp(tokens);
     if (!State) return;
@@ -488,19 +488,19 @@ uint64 LiberaGpuLodViewKey(const FSceneView& view)
     return (uint64{1} << 40) | (uint64(uint32(view.PlayerIndex) & 0xffff) << 8) | uint64(uint8(view.StereoViewIndex + 1));
 }
 
-void ULiberaGpuEffectRuntime::SetRenderViewToken(uint32 token)
+void FLiberaGpuEffectRuntime::SetRenderViewToken(uint32 token)
 {
     RenderViewToken = token;
     if (State) State->ViewToken.store(token, std::memory_order_relaxed);
 }
 
-void ULiberaGpuEffectRuntime::InvalidateParticleScope()
+void FLiberaGpuEffectRuntime::InvalidateParticleScope()
 {
     check(IsInGameThread());
     if (State) State->ScopeEpoch->invalidate();
 }
 
-bool ULiberaGpuEffectRuntime::SetRenderBasis(const liberafx::CoordinateBasis& basis)
+bool FLiberaGpuEffectRuntime::SetRenderBasis(const liberafx::CoordinateBasis& basis)
 {
     check(IsInGameThread());
     if (!liberafx::validCoordinateBasis(basis))
@@ -535,7 +535,7 @@ bool ULiberaGpuEffectRuntime::SetRenderBasis(const liberafx::CoordinateBasis& ba
     return true;
 }
 
-bool ULiberaGpuEffectRuntime::SetTopologySurface(int32 index, const std::shared_ptr<const liberafx::point_set::SurfaceEdges>& edges)
+bool FLiberaGpuEffectRuntime::SetTopologySurface(int32 index, const std::shared_ptr<const liberafx::point_set::SurfaceEdges>& edges)
 {
     check(IsInGameThread());
     if (!edges)
@@ -567,7 +567,7 @@ bool ULiberaGpuEffectRuntime::SetTopologySurface(int32 index, const std::shared_
     return true;
 }
 
-void ULiberaGpuEffectRuntime::SetTopologyDrawBoxes(const TArray<TOptional<FLiberaGpuDrawBoxPlace>>& places)
+void FLiberaGpuEffectRuntime::SetTopologyDrawBoxes(const TArray<TOptional<FLiberaGpuDrawBoxPlace>>& places)
 {
     check(IsInGameThread());
     if (!State) return;
@@ -578,7 +578,7 @@ void ULiberaGpuEffectRuntime::SetTopologyDrawBoxes(const TArray<TOptional<FLiber
     });
 }
 
-bool ULiberaGpuEffectRuntime::ResetEffect()
+bool FLiberaGpuEffectRuntime::ResetEffect()
 {
     // Even a rejected reset attempt aborts outstanding candidates. The old
     // scope is closed only once a replacement has passed validation below.
@@ -596,7 +596,7 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
         return false;
     }
     auto state = MakeShared<FLiberaGpuState, ESPMode::ThreadSafe>();
-    state->ProfileName = GetPathName();
+    state->ProfileName = owner->GetPathName() + TEXT(".") + Node.ToString();
     if (Fluid3DConfiguration)
     {
         const auto& configuration = *Fluid3DConfiguration;
@@ -750,20 +750,14 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
     return true;
 }
 
-bool ULiberaGpuEffectRuntime::Play()
+bool FLiberaGpuEffectRuntime::Play()
 {
     if (!State && !ResetEffect()) return false;
     bIsPlaying = true;
     return true;
 }
 
-void ULiberaGpuEffectRuntime::Pause()
-{
-    InvalidateParticleScope();
-    bIsPlaying = false;
-}
-
-void ULiberaGpuEffectRuntime::Stop()
+void FLiberaGpuEffectRuntime::Stop()
 {
     if (bDrawsWater) RemoveWater();
     bDrawsWater = false;
@@ -819,23 +813,24 @@ void ULiberaGpuEffectRuntime::Stop()
     Elapsed = 0;
 }
 
-void ULiberaGpuEffectRuntime::Initialize(AActor* owner)
+void FLiberaGpuEffectRuntime::Initialize(AActor* owner, const FGuid& node)
 {
     Stop();
     Owner = owner;
+    Node = node;
     if (!owner)
     {
         LastError = TEXT("GPU runtime owner is unavailable.");
     }
 }
 
-void ULiberaGpuEffectRuntime::SetGpuBatching(bool enabled)
+void FLiberaGpuEffectRuntime::SetGpuBatching(bool enabled)
 {
     check(IsInGameThread());
     GLiberaGpuBatching = enabled;
 }
 
-void ULiberaGpuEffectRuntime::ReadGpuPoolTotals(uint64& pools, uint64& slots, uint64& usedSlots, uint64& bytes, uint64& usedBytes)
+void FLiberaGpuEffectRuntime::ReadGpuPoolTotals(uint64& pools, uint64& slots, uint64& usedSlots, uint64& bytes, uint64& usedBytes)
 {
     const auto totals = LiberaGpuReadPoolTotals();
     pools = totals.pools;
@@ -845,25 +840,19 @@ void ULiberaGpuEffectRuntime::ReadGpuPoolTotals(uint64& pools, uint64& slots, ui
     usedBytes = totals.usedBytes;
 }
 
-auto ULiberaGpuEffectRuntime::ReadGpuPoolAllocations() -> uint64
+auto FLiberaGpuEffectRuntime::ReadGpuPoolAllocations() -> uint64
 {
     return LiberaGpuReadPoolTotals().allocations;
 }
 
-void ULiberaGpuEffectRuntime::SetGpuLiveOnly(bool enabled)
+void FLiberaGpuEffectRuntime::SetGpuLiveOnly(bool enabled)
 {
     check(IsInGameThread());
     ENQUEUE_RENDER_COMMAND(LiberaGpuLiveOnly)([enabled](FRHICommandListImmediate&) { GLiberaGpuLiveOnly = enabled; });
 }
 
-void ULiberaGpuEffectRuntime::SetGpuStaged(bool enabled)
+void FLiberaGpuEffectRuntime::SetGpuStaged(bool enabled)
 {
     check(IsInGameThread());
     ENQUEUE_RENDER_COMMAND(LiberaGpuStaged)([enabled](FRHICommandListImmediate&) { GLiberaGpuStaged = enabled; });
-}
-
-void ULiberaGpuEffectRuntime::BeginDestroy()
-{
-    Stop();
-    Super::BeginDestroy();
 }

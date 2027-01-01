@@ -231,7 +231,7 @@ bool FLiberaGpuScopeLifetimeTest::RunTest(const FString& parameters)
 
     // Actual GT Stop must close the stable scope handle, not whichever physical
     // owner the render thread might have selected after initialization.
-    auto runtime = TStrongObjectPtr<ULiberaGpuEffectRuntime>(NewObject<ULiberaGpuEffectRuntime>());
+    auto runtime = MakeUnique<FLiberaGpuEffectRuntime>();
     FLiberaGpuVerification::State(*runtime) = MakeShared<FLiberaGpuState, ESPMode::ThreadSafe>();
     FLiberaGpuVerification::State(*runtime)->Capacity = 8;
     const auto expectScopeRevoked = [&](const TCHAR* label, auto mutate)
@@ -240,7 +240,6 @@ bool FLiberaGpuScopeLifetimeTest::RunTest(const FString& parameters)
         mutate();
         TestFalse(label, ticket.isCurrent());
     };
-    expectScopeRevoked(TEXT("Pause revokes pending scope work"), [&]() { runtime->Pause(); });
     expectScopeRevoked(TEXT("A failed reset still aborts pending scope work"), [&]()
     {
         TestFalse(TEXT("Reset without a live owner is rejected"), runtime->ResetEffect());

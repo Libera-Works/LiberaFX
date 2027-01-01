@@ -54,14 +54,14 @@ bool FLiberaGpuStagesTest::RunTest(const FString&)
     ON_SCOPE_EXIT
     {
         for (auto* package : packages) package->RemoveFromRoot();
-        ULiberaGpuEffectRuntime::SetGpuStaged(true);
+        FLiberaGpuEffectRuntime::SetGpuStaged(true);
     };
     if (HasAnyErrors()) return false;
 
     auto many = uint64(0), few = uint64(0), again = uint64(0); // #388: instance writes kept after the large scene, after a small one, and made while the large one went on
     const auto play = [&](bool staged, TArray<TArray<FFloat16Color>>& pictures, bool calm = false) -> bool
     {
-        ULiberaGpuEffectRuntime::SetGpuStaged(staged);
+        FLiberaGpuEffectRuntime::SetGpuStaged(staged);
         auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
             .CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false);
         auto* world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
@@ -234,7 +234,7 @@ bool FLiberaGpuStagesSlotTest::RunTest(const FString&)
     auto effects = TArray<ULiberaEffectComponent*>{};
     ON_SCOPE_EXIT
     {
-        ULiberaGpuEffectRuntime::SetGpuStaged(true);
+        FLiberaGpuEffectRuntime::SetGpuStaged(true);
         for (auto* effect : effects) effect->Stop();
         FlushRenderingCommands();
         LiberaTestWorld::Destroy(world);
@@ -285,7 +285,7 @@ bool FLiberaGpuStagesSlotTest::RunTest(const FString&)
     // The same particles each time: the first picture only prepares the materials.
     const auto capture = [&](bool staged)
     {
-        ULiberaGpuEffectRuntime::SetGpuStaged(staged);
+        FLiberaGpuEffectRuntime::SetGpuStaged(staged);
         world->SendAllEndOfFrameUpdates();
         FlushRenderingCommands();
         view->CaptureScene();

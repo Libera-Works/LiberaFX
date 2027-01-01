@@ -229,7 +229,7 @@ struct LIBERAGPURUNTIME_API FLiberaGpuState : FLiberaGpuPixelMaterial
     liberafx::CoordinateBasis RenderBasis{};
     FMatrix44f EffectToHost = FMatrix44f::Identity;
     float UnitsPerMetre = 1;
-    // #144 stage 5: the instance origin O (ULiberaGpuEffectRuntime::SetEffectOrigin), render thread copy. EffectToHost
+    // #144 stage 5: the instance origin O (FLiberaGpuEffectRuntime::SetEffectOrigin), render thread copy. EffectToHost
     // and every host-space GPU position are relative to HostOrigin.
     FVector HostOrigin = FVector::ZeroVector;
     FVector EffectOrigin = FVector::ZeroVector;
@@ -355,9 +355,9 @@ struct TLiberaGpuReturnedLists
         Free.Add(MoveTemp(list));
     }
 };
-// #309: ULiberaGpuEffectRuntime::SetGpuLiveOnly (render thread; LiberaGpuParticleDispatch.cpp).
+// #309: FLiberaGpuEffectRuntime::SetGpuLiveOnly (render thread; LiberaGpuParticleDispatch.cpp).
 extern bool GLiberaGpuLiveOnly;
-// #336: ULiberaGpuEffectRuntime::SetGpuStaged (render thread; LiberaGpuModelRenderer.cpp).
+// #336: FLiberaGpuEffectRuntime::SetGpuStaged (render thread; LiberaGpuModelRenderer.cpp).
 extern bool GLiberaGpuStaged;
 
 // In every build: GetNativeDraws reads drawn models back.

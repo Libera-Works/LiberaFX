@@ -49,23 +49,24 @@ void AddValueRowsPass(FRDGBuilder& graph, FLiberaGpuTopology& topology, FGlobalS
 }
 }
 
-int32 ULiberaGpuEffectRuntime::GetTopologyValueRows(int32 topology) const
+int32 FLiberaGpuEffectRuntime::GetTopologyValueRows(int32 topology) const
 {
     return State && State->Topologies.IsValidIndex(topology) ? int32(State->Topologies[topology].Draw->valueRows) : 0;
 }
 
-UTexture* ULiberaGpuEffectRuntime::GetTopologyValues(int32 topology)
+UTexture* FLiberaGpuEffectRuntime::GetTopologyValues(int32 topology)
 {
     check(IsInGameThread());
     const auto rows = GetTopologyValueRows(topology);
     if (rows == 0) return nullptr;
     if (TopologyValues.Num() <= topology) TopologyValues.SetNum(topology + 1);
-    auto& texture = TopologyValues[topology];
+    auto* texture = TopologyValues[topology].Get();
     const auto points = State->Topologies[topology].Draw->pointCapacity(uint32(State->Capacity));
     const auto width = 256 * rows, height = int32(FMath::DivideAndRoundUp(points, 256u));
     if (texture && texture->SizeX == width && texture->SizeY == height) return texture;
     if (height > int32(GetMax2DTextureDimension())) return nullptr;
-    texture = NewObject<UTextureRenderTarget2D>(this, NAME_None, RF_Transient);
+    texture = NewObject<UTextureRenderTarget2D>(GetTransientPackage(), NAME_None, RF_Transient);
+    TopologyValues[topology].Reset(texture);
     texture->bCanCreateUAV = true;
     texture->bAutoGenerateMips = false;
     texture->Filter = TF_Nearest;
@@ -84,13 +85,13 @@ UTexture* ULiberaGpuEffectRuntime::GetTopologyValues(int32 topology)
     return texture;
 }
 
-int32 ULiberaGpuEffectRuntime::GetTopologySurfaceMaxVertices(int32 topology) const
+int32 FLiberaGpuEffectRuntime::GetTopologySurfaceMaxVertices(int32 topology) const
 {
     return State && State->Topologies.IsValidIndex(topology) && State->Topologies[topology].IsSurface()
         ? int32(State->Topologies[topology].Draw->surfaceVertices(uint32(State->Capacity))) : 0;
 }
 
-bool ULiberaGpuEffectRuntime::WriteTopologySurface(const TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe>& surface,
+bool FLiberaGpuEffectRuntime::WriteTopologySurface(const TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe>& surface,
     int32 topologyIndex, const FMatrix& cameraInverseView, const FVector& cameraOrigin, const FVector4d& cameraProjection)
 {
     check(IsInGameThread());

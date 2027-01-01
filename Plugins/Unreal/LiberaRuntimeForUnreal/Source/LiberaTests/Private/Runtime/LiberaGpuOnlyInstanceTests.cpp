@@ -159,7 +159,7 @@ bool FLiberaGpuOnlyInstancesTest::RunTest(const FString&)
         }
     };
     warm(60); // the effect's particles are alive
-    ULiberaGpuEffectRuntime* runtime = nullptr;
+    FLiberaGpuEffectRuntime* runtime = nullptr;
     for (auto* candidate : LiberaTestGpu::Runtimes(actor))
         if (!candidate->GetSpriteSteps().IsEmpty()) runtime = candidate;
     if (!TestNotNull(TEXT("The effect's GPU sprites"), runtime)) return false;

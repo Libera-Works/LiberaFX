@@ -537,7 +537,7 @@ struct FInstance
     TArray<FPreparedCpuSprite> Prepared; // #394: of the draws in CpuDraws, by their index
     TArray<TUniquePtr<FLiberaRibbonRenderer>> Ribbons;
     FLiberaRibbonHistoryScope RibbonHistory;
-    TArray<TStrongObjectPtr<ULiberaGpuEffectRuntime>> Gpu;
+    TArray<TUniquePtr<FLiberaGpuEffectRuntime>> Gpu;
     TArray<FGuid> GpuRuntimeNodeIds;
     TArray<bool> GpuRuntimeIsFluid;
     // One engine-instanced primitive per Definition->GpuModels entry, written from the GPU each frame.
@@ -575,13 +575,7 @@ struct FInstance
         for (auto& lights : GpuLights)
             if (lights.Value && lights.Value->Engine) lights.Value->Engine->Remove();
         if (Retained) Procedural->Release(*Retained);
-        for (auto& runtime : Gpu)
-        {
-            if (runtime.IsValid())
-            {
-                runtime->Stop();
-            }
-        }
+        for (auto& runtime : Gpu) runtime->Stop(); // all, before the first one goes
     }
 };
 // #146/#185: the scope's quality / LOD tokens as the GPU runtime takes them (by entry); #262 each instance its own.
@@ -609,9 +603,9 @@ inline FLiberaDrawPlacement InstancePlacement(const FLiberaDrawPlacement& placem
 }
 
 // The runtime of a definition's particle program (GpuIndex counts those; the instance's runtimes put fluids first).
-ULiberaGpuEffectRuntime* GpuModelRuntime(const FInstance& instance, int32 gpuIndex);
+FLiberaGpuEffectRuntime* GpuModelRuntime(const FInstance& instance, int32 gpuIndex);
 TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe> MakeGpuSurface(const FDefinition::FGpuModel& model,
-    const ULiberaGpuEffectRuntime& runtime, ERHIFeatureLevel::Type featureLevel);
+    const FLiberaGpuEffectRuntime& runtime, ERHIFeatureLevel::Type featureLevel);
 }
 using namespace LiberaSpawnableRender;
 
@@ -625,8 +619,8 @@ struct FLiberaSpawnableRenderState::FImpl
     TArray<TUniquePtr<FInstance>> Instances;
     // Non-owning index of the runtimes pinned by Instances. One registry for
     // this effect's existing Host; never another Host per system or renderer.
-    TMap<FLiberaScopedGpuKey, ULiberaGpuEffectRuntime*> GpuScopes;
-    // What the GPU systems do in a frame: made by Core in StageUpdate, run by the render thread (ULiberaGpuEffectRuntime::SubmitFrame), which
+    TMap<FLiberaScopedGpuKey, FLiberaGpuEffectRuntime*> GpuScopes;
+    // What the GPU systems do in a frame: made by Core in StageUpdate, run by the render thread (FLiberaGpuEffectRuntime::SubmitFrame), which
     // may hold a frame longer than this object lives.
     std::shared_ptr<liberafx::gpu::GpuFrames> GpuFrames = std::make_shared<liberafx::gpu::GpuFrames>();
     bool bGpuAdmissionClosed = false;
@@ -706,7 +700,7 @@ struct FLiberaSpawnableRenderState::FImpl
         FGuid container, int64 instance,
         FMatrix44f& matrix, bool& connected);
     // Core makes the steps of this runtime from now on. index: of its program or fluid in GpuPayload.
-    bool JoinHost(const FInstance& instance, ULiberaGpuEffectRuntime& runtime, uint32 index);
+    bool JoinHost(const FInstance& instance, FLiberaGpuEffectRuntime& runtime, uint32 index);
     // #262 (instance-matrix.md): where the Instance Matrix has a Spawnable instance, in host world.
     void ReadAnchor(FInstance& instance) const;
     FLiberaHostAccess Host(const FInstance& instance) const { return Owner.AccessHost(instance.Container, instance.Id); }
@@ -719,7 +713,7 @@ struct FLiberaSpawnableRenderState::FImpl
     bool IsGpuSystemStopped(const FInstance& instance, const FGuid& node) const;
     bool Spawn(FGuid container, int64 id, double time, uint64 seed, int64 parentInstance = 0);
     // The live Fluid 2D runtime an ancestor scope of this instance owns, or null.
-    ULiberaGpuEffectRuntime* FindAncestorProducer(const FInstance& instance, const FGuid& producer) const;
+    FLiberaGpuEffectRuntime* FindAncestorProducer(const FInstance& instance, const FGuid& producer) const;
 
     bool ReadCpuModel(const liberafx::draw::Draw& description, const FDefinition& definition, FCpuParticleDraw& draw);
     bool ReadProceduralModelMaster(const FDefinition& definition, FCpuParticleDraw& draw);
@@ -834,7 +828,7 @@ struct FLiberaSpawnableRenderState::FImpl
     bool UpdateCpuLight(FInstance& instance, const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch);
     // The same for GPU particles, by index of Definition->GpuModels.
     bool SpawnGpuLights(FInstance& instance, int32 index, const FDefinition::FGpuModel& model);
-    bool UpdateGpuLights(FInstance& instance, int32 index, ULiberaGpuEffectRuntime& runtime, bool visible, const FMatrix& inverseView,
+    bool UpdateGpuLights(FInstance& instance, int32 index, FLiberaGpuEffectRuntime& runtime, bool visible, const FMatrix& inverseView,
         const FVector& origin, const FVector4d& projection);
     // The decal material of a decal card (CPU or GPU): an instance of its Engine Material, or of the engine's default.
     UMaterialInstanceDynamic* MakeDecalMaterial(const FCpuParticleDraw& system);
@@ -842,7 +836,7 @@ struct FLiberaSpawnableRenderState::FImpl
     // `index` of pool; false when the transform is not finite. A box without depth or width hides the decal.
     bool PlaceDecal(FLiberaDecalPool& pool, int32 index, const liberafx::decal::Box& box, UMaterialInterface* material);
     // #175 a GPU Decal Renderer: the newest read-back rows of the entry's step as decals, then this frame's request.
-    void UpdateGpuDecals(FInstance& instance, int32 index, ULiberaGpuEffectRuntime& runtime, bool visible,
+    void UpdateGpuDecals(FInstance& instance, int32 index, FLiberaGpuEffectRuntime& runtime, bool visible,
         const FMatrix& inverseView, const FVector& origin, const FVector4d& projection);
     TArray<float> ReadbackRows; // of the GPU decals or engine lights that are placed just now; kept for the next
 

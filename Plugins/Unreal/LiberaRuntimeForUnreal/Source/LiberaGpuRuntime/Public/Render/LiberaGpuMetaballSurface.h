@@ -1,5 +1,5 @@
 // GPU Metaball Renderer surface (docs/design/metaball-renderer.md): the retained render-thread geometry
-// one renderer draws. The metaball compute (ULiberaGpuEffectRuntime::WriteMetaballSurface) writes its
+// one renderer draws. The metaball compute (FLiberaGpuEffectRuntime::WriteMetaballSurface) writes its
 // vertex buffers and indexed indirect arguments each frame; a scene proxy draws it with its material
 // through Draw, so the vertex count never comes back to the CPU.
 #pragma once

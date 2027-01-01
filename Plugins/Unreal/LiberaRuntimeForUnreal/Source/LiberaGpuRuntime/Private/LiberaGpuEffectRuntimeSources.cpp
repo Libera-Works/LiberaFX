@@ -22,7 +22,7 @@ void FLiberaGpuState::AddSourcePasses(FRDGBuilder& graph, FRDGBufferRef particle
     }
 }
 
-liberafx::Result ULiberaGpuEffectRuntime::PlaceSources(liberafx::SpawnableHost& host, const liberafx::SpawnableScope& scope, const uint8* node)
+liberafx::Result FLiberaGpuEffectRuntime::PlaceSources(liberafx::SpawnableHost& host, const liberafx::SpawnableScope& scope, const uint8* node)
 {
     check(IsInGameThread());
     if (!State) return liberafx::Result::Ok;
@@ -62,7 +62,7 @@ liberafx::Result ULiberaGpuEffectRuntime::PlaceSources(liberafx::SpawnableHost& 
     return liberafx::Result::Ok;
 }
 
-bool ULiberaGpuEffectRuntime::SetFluidReads(std::shared_ptr<const liberafx::gpu_payload::FluidField> field,
+bool FLiberaGpuEffectRuntime::SetFluidReads(std::shared_ptr<const liberafx::gpu_payload::FluidField> field,
     std::shared_ptr<const liberafx::gpu_payload::FieldSource> cells, std::shared_ptr<const std::vector<liberafx::gpu_payload::SurfaceEvents>> events, uint32 seed)
 {
     check(IsInGameThread());

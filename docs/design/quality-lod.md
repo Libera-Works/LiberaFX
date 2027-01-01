@@ -307,7 +307,7 @@ setting. A Stop row is stopped where its **effective** membership (the row met w
 - **GPU Particle, Stop:** the same, done by each engine's GPU step: Core answers whether the system is stopped
   (`SpawnableHost::gpuSystemStopped`, C `libera_spawnable_host_gpu_system_stopped`); while it is, the engine does not
   simulate it, drops its bursts and, on the first stopped frame, clears its particles, spawn carry and cursor. Its clock
-  keeps following the effect (Unreal `ULiberaGpuEffectRuntime::HoldStopped`, Unity takes it from Core's frame,
+  keeps following the effect (Unreal `FLiberaGpuEffectRuntime::HoldStopped`, Unity takes it from Core's frame,
   Godot `PackageGpuRenderer::advance`, which uses the host's time).
 - **Fluid (#391):** the same question with the fluid's node id. While it is stopped the engine neither steps nor draws it and hands a Field a fluid that
   stands still; on the first stopped frame it goes back to the state before its first step. Grids and textures stay.

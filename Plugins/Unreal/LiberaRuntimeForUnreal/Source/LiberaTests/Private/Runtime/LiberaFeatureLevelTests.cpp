@@ -108,7 +108,7 @@ bool FLiberaGpuBelowSm5Test::RunTest(const FString&)
         auto* root = NewObject<USceneComponent>(actor);
         actor->SetRootComponent(root);
         root->RegisterComponent();
-        auto fluid = TStrongObjectPtr<ULiberaGpuEffectRuntime>(NewObject<ULiberaGpuEffectRuntime>(actor, NAME_None, RF_Transient));
+        auto fluid = MakeUnique<FLiberaGpuEffectRuntime>();
         fluid->Initialize(actor);
         TestTrue(FString::Printf(TEXT("%s: the fluid is configured (%s)"), *name, *fluid->LastError),
             fluid->SetFluid2D(liberafx::gpu::Fluid2DSettings{}, 1, FMatrix44f::Identity, true));

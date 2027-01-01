@@ -459,8 +459,8 @@ class FWorlds
             const LiberaCpuSpriteBatches::FCollect batches(world);
             // #278: the GPU systems these completions step share their pools across effects: one batch scope for the
             // world's advance records them together (one pass per kernel and pool), when the scope closes.
-            ULiberaGpuEffectRuntime::BeginGpuBatch();
-            ON_SCOPE_EXIT { ULiberaGpuEffectRuntime::EndGpuBatch(); };
+            FLiberaGpuEffectRuntime::BeginGpuBatch();
+            ON_SCOPE_EXIT { FLiberaGpuEffectRuntime::EndGpuBatch(); };
             {
                 TRACE_CPUPROFILER_EVENT_SCOPE(Libera_Effect_Events);
                 const LiberaHandoffTimings::FScope timing(LiberaHandoffTimings::EStage::Events);

@@ -816,7 +816,7 @@ struct FPlayer
     static void Received(AActor &actor, bool asked, FJsonObject &state)
     {
         TArray<TSharedPtr<FJsonValue>> points, gathers, simulated;
-        for (auto *runtime : asked ? LiberaTestGpu::Runtimes(&actor) : TArray<ULiberaGpuEffectRuntime *>())
+        for (auto *runtime : asked ? LiberaTestGpu::Runtimes(&actor) : TArray<FLiberaGpuEffectRuntime *>())
         {
             if (const auto count = FLiberaGpuVerification::Deliveries(*runtime, liberafx::gpu::GpuSourceKind::Points)) points.Add(MakeShared<FJsonValueNumber>(*count));
             if (const auto count = FLiberaGpuVerification::Deliveries(*runtime, liberafx::gpu::GpuSourceKind::ParticleGrid)) gathers.Add(MakeShared<FJsonValueNumber>(*count));
@@ -865,7 +865,7 @@ struct FPlayer
             published.SetArrayField(role->AsString(), {});
         }
         const auto runtimes = LiberaTestGpu::Runtimes(item.actor);
-        TSet<ULiberaGpuEffectRuntime *> taken;
+        TSet<FLiberaGpuEffectRuntime *> taken;
         for (const auto &value : item.wanted.GetArrayField(TEXT("gpu")))
         {
             const auto &wanted = *value->AsObject();
@@ -937,7 +937,7 @@ struct FPlayer
     }
 
     // What the system has published, and what Core makes of the same particles.
-    static FString Published(ULiberaGpuEffectRuntime &runtime, int32 index, TArray<TSharedPtr<FJsonValue>> &items)
+    static FString Published(FLiberaGpuEffectRuntime &runtime, int32 index, TArray<TSharedPtr<FJsonValue>> &items)
     {
         const auto &from = *runtime.GetPointSetPublish(index);
         const auto joined = from.topology != liberafx::gpu_payload::kLbNoTopologyDraw;

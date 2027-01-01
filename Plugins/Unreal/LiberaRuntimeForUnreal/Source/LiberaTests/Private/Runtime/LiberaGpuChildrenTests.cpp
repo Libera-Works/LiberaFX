@@ -60,8 +60,8 @@ bool FLiberaGpuChildrenTest::RunTest(const FString&)
     const auto liveCases = FPlatformMisc::GetEnvironmentVariable(TEXT("LIBERAFX_GPU_LIVE_CASES"));
     const auto run = [&](const FString& file, bool batched, int32 liveChildren = INDEX_NONE) -> bool
     {
-        ULiberaGpuEffectRuntime::SetGpuBatching(batched);
-        ON_SCOPE_EXIT { ULiberaGpuEffectRuntime::SetGpuBatching(true); };
+        FLiberaGpuEffectRuntime::SetGpuBatching(batched);
+        ON_SCOPE_EXIT { FLiberaGpuEffectRuntime::SetGpuBatching(true); };
         const auto timed = liveChildren != INDEX_NONE;
         TArray<uint8> bytes;
         if (!TestTrue(*(TEXT("Read ") + file), FFileHelper::LoadFileToArray(bytes, timed ? *file : *FPaths::Combine(directory, *file))))
@@ -188,8 +188,8 @@ bool FLiberaGpuChildrenTest::RunTest(const FString&)
                     {
                         const auto round = turnIndex / modes.Num(), at = turnIndex % modes.Num();
                         const auto& mode = modes[round % 2 == 0 ? at : modes.Num() - 1 - at];
-                        ULiberaGpuEffectRuntime::SetGpuLiveOnly(mode != TEXT("full"));
-                        ULiberaGpuEffectRuntime::SetGpuStaged(mode != TEXT("apart"));
+                        FLiberaGpuEffectRuntime::SetGpuLiveOnly(mode != TEXT("full"));
+                        FLiberaGpuEffectRuntime::SetGpuStaged(mode != TEXT("apart"));
                         tick(10);
                         const auto countsBefore = LiberaGpuReadDispatchCounts();
                         const auto groupsBefore = countsBefore.SimulationGroups;
@@ -207,8 +207,8 @@ bool FLiberaGpuChildrenTest::RunTest(const FString&)
                             each(countsBefore.LonePasses, countsAfter.LonePasses), turn.GpuBusy);
                     }
                 }
-                ULiberaGpuEffectRuntime::SetGpuLiveOnly(true);
-                ULiberaGpuEffectRuntime::SetGpuStaged(true);
+                FLiberaGpuEffectRuntime::SetGpuLiveOnly(true);
+                FLiberaGpuEffectRuntime::SetGpuStaged(true);
                 return true;
             }
             const auto times = tick(Frames);
@@ -257,12 +257,12 @@ bool FLiberaGpuChildrenBatchedTest::RunTest(const FString&)
     // 16 children fired 8 a frame, then `playFrames` on: every child's particle buffer, sorted (the children differ by position).
     const auto run = [&](bool batched, TArray<TArray<uint8>>& particles, uint64& passes, bool liveOnly = true) -> bool
     {
-        ULiberaGpuEffectRuntime::SetGpuBatching(batched);
-        ULiberaGpuEffectRuntime::SetGpuLiveOnly(liveOnly);
+        FLiberaGpuEffectRuntime::SetGpuBatching(batched);
+        FLiberaGpuEffectRuntime::SetGpuLiveOnly(liveOnly);
         ON_SCOPE_EXIT
         {
-            ULiberaGpuEffectRuntime::SetGpuBatching(true);
-            ULiberaGpuEffectRuntime::SetGpuLiveOnly(true);
+            FLiberaGpuEffectRuntime::SetGpuBatching(true);
+            FLiberaGpuEffectRuntime::SetGpuLiveOnly(true);
         };
         auto* package = NewObject<ULiberaSpawnableAsset>();
         if (!TestEqual(TEXT("Accept gpu-children.lfxp"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
