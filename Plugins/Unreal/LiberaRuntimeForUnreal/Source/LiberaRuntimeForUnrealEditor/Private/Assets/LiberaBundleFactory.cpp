@@ -6,6 +6,7 @@
 #include "LiberaLibraryAsset.h"
 #include "LiberaLibraryBinding.h"
 #include "LiberaLibraryFactory.h"
+#include "LiberaRendererCheck.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaTextureAssets.h"
 #include "Misc/FileHelper.h"
@@ -58,6 +59,8 @@ bool ULiberaBundleFactory::ImportBundle(ULiberaSpawnableAsset& asset, TConstArra
         UE_LOG(LogLiberaBundleImport, Error, TEXT("The effect in %s is not a valid LIBERA FX package."), *filename);
         return false;
     }
+    asset.KeepNamedResources();
+    LiberaRendererCheck::Report(asset); // #391
     auto folder = libraryFolder;
     if (folder.IsEmpty()) folder = GetDefault<ULiberaLibraryImportSettings>()->LibraryFolder.Path;
     if (folder.IsEmpty() || !FPackageName::IsValidTextForLongPackageName(folder / TEXT("X"))) folder = dropFolder;

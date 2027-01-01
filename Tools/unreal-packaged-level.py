@@ -1,5 +1,6 @@
 """Runs inside Unreal (Tools/Check-UnrealPackagedGame.py): imports the effects and saves a level with a camera that sees each of them in
-a cell of its own. The argument is a JSON file: folder (in the content), level, camera (distance in cm, field of view), effects."""
+a cell of its own. The argument is a JSON file: folder (in the content), level, camera (distance in cm, field of view), effects, and a
+material to make that only an effect names."""
 import json
 import sys
 
@@ -18,6 +19,16 @@ camera.camera_component.set_editor_property("constrain_aspect_ratio", False)
 actors.spawn_actor_from_class(unreal.PlayerStart, unreal.Vector(-3 * plan["distance"], 0, 0))  # the player has a body: behind the camera
 light = actors.spawn_actor_from_class(unreal.DirectionalLight, unreal.Vector(-500, 0, 800), unreal.Rotator(roll=0, pitch=-35, yaw=20))
 light.light_component.set_editor_property("intensity", 3.0)
+
+folder, name = plan["material"].rsplit("/", 1)
+material = tools.create_asset(name, folder, unreal.Material, unreal.MaterialFactoryNew())
+material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+material.set_editor_property("used_with_instanced_static_meshes", True)
+colour = unreal.MaterialEditingLibrary.create_material_expression(material, unreal.MaterialExpressionConstant3Vector)
+colour.set_editor_property("constant", unreal.LinearColor(0.02, 0.3, 0.05, 1.0))
+unreal.MaterialEditingLibrary.connect_material_property(colour, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+if not unreal.EditorAssetLibrary.save_loaded_asset(material, only_if_is_dirty=False):
+    raise SystemExit(f"LEVEL FAILED: {plan['material']} cannot be saved")
 
 imported = {}
 for effect in plan["effects"]:

@@ -72,6 +72,16 @@ func run() -> void:
 func places() -> void:
 	const COMPATIBILITY := "gl_compatibility"
 	check(RendererCheck.places("forward_plus", "mobile", COMPATIBILITY, ["Windows Desktop"]).is_empty(), "a new project")
+	# At an export only the renderer of its platform counts.
+	var chosen := {RendererCheck.METHOD_SETTING: "forward_plus", RendererCheck.METHOD_SETTING + ".mobile": COMPATIBILITY, RendererCheck.METHOD_SETTING + ".web": COMPATIBILITY}
+	var setting := func(name: String) -> String: return chosen[name]
+	check(RendererCheck.export_places(["pc", "windows"], setting).is_empty(), "an export for Windows")
+	check(RendererCheck.export_places(["mobile", "android"], setting) == PackedStringArray([RendererCheck.PHONES]), "an export for phones")
+	check(RendererCheck.export_places(["web"], setting) == PackedStringArray([RendererCheck.WEB]), "an export for Web")
+	chosen[RendererCheck.METHOD_SETTING + ".mobile"] = "mobile"
+	check(RendererCheck.export_places(["mobile"], setting).is_empty(), "an export for phones with the Mobile renderer")
+	chosen[RendererCheck.METHOD_SETTING] = COMPATIBILITY
+	check(RendererCheck.export_places(["pc"], setting) == PackedStringArray([RendererCheck.OWN]), "a project with Compatibility")
 	check(RendererCheck.places("forward_plus", "mobile", COMPATIBILITY, ["Web"]) == PackedStringArray([RendererCheck.WEB]), "a project for Web")
 	check(RendererCheck.places("mobile", COMPATIBILITY, "", []) == PackedStringArray([RendererCheck.PHONES]), "Compatibility on phones")
 	check(RendererCheck.places(COMPATIBILITY, COMPATIBILITY, COMPATIBILITY, ["Web"]) == own, "Compatibility everywhere")

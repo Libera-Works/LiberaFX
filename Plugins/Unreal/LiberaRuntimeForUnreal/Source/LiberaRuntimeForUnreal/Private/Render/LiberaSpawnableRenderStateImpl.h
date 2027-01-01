@@ -658,6 +658,8 @@ struct FLiberaSpawnableRenderState::FImpl
         if (bAllowPackageOverride && Owner.Package)
             if (auto* asset = Owner.Package->FindResourceOverride(identity, kind))
                 return Cast<T>(asset);
+        if (Owner.Package)
+            if (auto* asset = Cast<T>(Owner.Package->FindNamedResource(identity))) return asset;
         if (!FPackageName::IsValidObjectPath(identity)) return nullptr;
         return LoadObject<T>(nullptr, *identity);
     }

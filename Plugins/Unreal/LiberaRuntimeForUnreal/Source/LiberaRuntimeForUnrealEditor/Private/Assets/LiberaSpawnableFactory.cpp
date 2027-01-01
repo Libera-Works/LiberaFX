@@ -95,6 +95,7 @@ auto ULiberaSpawnableFactory::FactoryCreateFile(UClass* inClass, UObject* inPare
         return nullptr;
     }
     UpdateImportData(*asset, filename);
+    asset->KeepNamedResources();
     ULiberaLibraryFactory::ReportSoftLibraries(*asset); // #244
     LiberaTextureAssets::Update(*asset); // #357
     LiberaRendererCheck::Report(*asset); // #391
@@ -159,6 +160,7 @@ auto ULiberaSpawnableFactory::Reimport(UObject* object) -> EReimportResult::Type
     }
     asset->AssetImportData->Modify();
     UpdateImportData(*asset, filename);
+    asset->KeepNamedResources();
     ULiberaLibraryFactory::ReportSoftLibraries(*asset); // #244
     LiberaTextureAssets::Update(*asset); // #357
     LiberaRendererCheck::Report(*asset); // #391

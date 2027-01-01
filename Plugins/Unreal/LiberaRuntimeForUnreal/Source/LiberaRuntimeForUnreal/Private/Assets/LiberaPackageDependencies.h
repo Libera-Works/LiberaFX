@@ -11,5 +11,9 @@ class ULiberaSpawnableAsset;
 // (no Unreal asset: the effect was not exported for Unreal).
 TArray<FString> LiberaCheckPackageDependencies(const ULiberaSpawnableAsset &asset);
 
+// Every object path of this project that the package names, once each: the dependency table's hard resources and, in the editor, the
+// renderers' keys. Nothing is loaded.
+TArray<FString> LiberaNamedObjects(const ULiberaSpawnableAsset &asset);
+
 // Logs the table and warns about each unresolved hard dependency. Returns their number.
 int32 LiberaReportPackageDependencies(const ULiberaSpawnableAsset &asset);

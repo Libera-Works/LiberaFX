@@ -42,6 +42,7 @@ func export_and_look(folder: String, filter: String, plugin: bool) -> String:
 	write(folder, "addons/liberafx/plugin.cfg", "[plugin]\nname=\"x\"\ndescription=\"\"\nauthor=\"\"\nversion=\"1\"\nscript=\"plugin.gd\"\n")
 	write(folder, "addons/liberafx/plugin.gd", "@tool\nextends EditorPlugin\nvar it: EditorExportPlugin\nfunc _enter_tree() -> void:\n\tGDExtensionManager.load_extension(\"%s\")\n\tit = preload(\"liberafx_export_plugin.gd\").new()\n\tadd_export_plugin(it)\nfunc _exit_tree() -> void:\n\tremove_export_plugin(it)\n" % ProjectSettings.globalize_path("res://liberafx.gdextension"))
 	write(folder, "addons/liberafx/liberafx_export_plugin.gd", FileAccess.get_file_as_string("res://liberafx_export_plugin.gd"))
+	write(folder, "addons/liberafx/liberafx_renderer_check.gd", FileAccess.get_file_as_string("res://liberafx_renderer_check.gd"))
 	var pack := folder + ".pck"
 	var output := []
 	var code: int = load("res://liberafx_test_child.gd").run(["--headless", "--path", folder, "--export-pack", "pack", pack], output)

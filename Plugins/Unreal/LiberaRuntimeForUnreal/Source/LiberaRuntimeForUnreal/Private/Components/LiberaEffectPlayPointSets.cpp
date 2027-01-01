@@ -44,11 +44,19 @@ liberafx::Result PublishPointSetSections(liberafx::SpawnableHost& host, const st
         names.empty() ? nullptr : names.data(), static_cast<uint32>(names.size()));
 }
 
+// The project's asset that the package names by this path.
+template<class T> T* FindNamed(const FLiberaEffectPlay& owner, const FString& identity)
+{
+    if (!identity.StartsWith(TEXT("/"))) return nullptr;
+    auto* kept = owner.Package ? Cast<T>(owner.Package->FindNamedResource(identity)) : nullptr;
+    return kept ? kept : LoadObject<T>(nullptr, *identity, nullptr, LOAD_NoWarn | LOAD_Quiet);
+}
+
 UStaticMesh* FindPointSetMesh(const FLiberaEffectPlay& owner, const FString& identity)
 {
     for (const auto& binding : owner.AssetBindings)
         if (binding.Identity == identity) return Cast<UStaticMesh>(binding.Asset);
-    return identity.StartsWith(TEXT("/")) ? LoadObject<UStaticMesh>(nullptr, *identity, nullptr, LOAD_NoWarn | LOAD_Quiet) : nullptr;
+    return FindNamed<UStaticMesh>(owner, identity);
 }
 
 // #102 Point Texture: the texture an identity names (Asset Bindings, then the identity as an asset path).
@@ -56,7 +64,7 @@ UTexture* FindPointSetTexture(const FLiberaEffectPlay& owner, const FString& ide
 {
     for (const auto& binding : owner.AssetBindings)
         if (binding.Identity == identity) return Cast<UTexture>(binding.Asset);
-    return identity.StartsWith(TEXT("/")) ? LoadObject<UTexture>(nullptr, *identity, nullptr, LOAD_NoWarn | LOAD_Quiet) : nullptr;
+    return FindNamed<UTexture>(owner, identity);
 }
 
 bool ReadRenderData(UStaticMesh& mesh, FLiberaPointSetMeshBake& out)

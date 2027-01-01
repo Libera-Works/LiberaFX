@@ -4,7 +4,7 @@
 The suite unreal-ship only compiles the plugin for a game. What a finished game lacks shows here: a shader that was not cooked, a file that
 stays outside the package, code that only the editor or only a build with a log has. The level holds one effect of each kind in a cell of
 its own; in every game each cell has to move, and the two games have to show about the same. One more effect may not be seen: the project's
-profile leaves it out (#537).
+profile leaves it out (#537). Another one is drawn with a material of the project that nothing but the effect names.
 
   python Tools/Check-UnrealPackagedGame.py --plugin <prebuilt plugin> --converter <LiberaFxConverter> --work <short folder> [--code]
 
@@ -86,17 +86,25 @@ class Effect(NamedTuple):
     away: float = 0.0       # cm behind the others; a small effect stands before them
     bars: bool = False      # something for a distortion to bend
     sorted: bool = False    # its GPU sprites are sorted by View Depth, so the game needs the shaders of the sort (#574)
+    named: bool = False     # its material is the project's own (NAMED): only the package has the name, so the import must keep the asset
     limited: bool = False   # one more than the project's profile allows, and the farthest: a game that has the profile does not draw it
 
+    @property
+    def file(self) -> str:
+        return self.sample + ('Named' if self.named else '')
 
+
+# Above a limited one stands an effect that stays in its cell, and beside it a small one: what comes over counts as the limited one's.
 EFFECTS = (Effect('CpuFountain', 'CPU particles'), Effect('GpuCurlTurbulence', 'GPU particles, sorted', sorted=True), Effect('ProceduralEnergyBall', 'Procedural Material'),
-           Effect('FluidFire', '2D fluid', away=-1000), Effect('FieldFluidCarry', '3D fluid', away=-600), Effect('DistortionShockwave', 'post process (distortion)', bars=True),
-           Effect('CpuFountain', "the project's limits", away=600, limited=True))
+           Effect('DistortionShockwave', 'post process (distortion)', bars=True),
+           Effect('FluidFire', '2D fluid', away=-1000), Effect('FieldFluidCarry', '3D fluid', away=-600), Effect('CpuFountain', "the project's limits", away=600, limited=True),
+           Effect('CpuFountain', "the project's own material", away=400, named=True))
 PREVIEW = b'unrealPackagePreview'               # what the live preview says to the editor
 # What the components for the live preview and the live game say when the level starts, and what a function of the debugger answers without
 # a debugger. In a development game the first one waits for the editor, in words that change.
 SAID = {'Shipping': ('This build has no live preview.', 'This build has no live game.', 'UnsupportedBinary'),
         'Development': (None, 'Supply an existing absolute private isolated session root, never a project directory.', 'InvalidHandle')}
+NAMED = '/Game/LiberaNamed/M_Named'
 COLUMNS = 4
 WIDTH, HEIGHT = 1280, 720
 DISTANCE, FIELD_OF_VIEW = 1500.0, 60.0          # cm and degrees
@@ -106,8 +114,8 @@ ENOUGH = 'it goes on after its last picture'       # a Shipping game does not re
 MOVING, CHANGE = 0.004, 16
 ALIKE = 4.0                                      # so many times more may one game move than the other: the particles are random
 LEVEL = '/Game/LiberaPackaged/L_Packaged'
-# What the plugin reads from the disk while a game runs: the project's own profile (docs/site/scalability.md).
-NEEDED = ('Config/LiberaFx.lfxprofile',)
+# What the package must have: the project's own profile, which the plugin reads from the disk (docs/site/scalability.md), and the asset that an effect names.
+NEEDED = ('Config/LiberaFx.lfxprofile', f"Content/{NAMED.removeprefix('/Game/')}.uasset")
 
 
 def sort_sprites(project: Path) -> None:
@@ -122,6 +130,20 @@ def sort_sprites(project: Path) -> None:
                 found += 1
     if not found:
         raise PackagingFailed(f'{project.name} has no GPU sprites to sort')
+    project.write_text(json.dumps(described, ensure_ascii=False), encoding='utf-8')
+
+
+def name_material(project: Path) -> None:
+    """Gives the sprites of CpuFountain the Engine Material NAMED in place of their Procedural Material."""
+    described = json.loads(project.read_text(encoding='utf-8-sig'))
+    graphs = described['graphs']
+    main = graphs['main']
+    name = NAMED.rsplit('/', 1)[1]
+    schema = json.dumps({'version': 1, 'materials': [{'slot': 0, 'path': f'{NAMED}.{name}', 'name': name}], 'parameters': []})
+    del graphs['Glow material'], graphs['Glow texture']
+    main['code'] = ['`Glow material` = engineMaterial(materialSchema: @)' if line.startswith('`Glow material` =') else line
+                    for line in main['code'] if not line.startswith('`Glow texture` =')]
+    main.setdefault('data', {})['Glow material'] = {'values': {'materialSchema': {'type': 'string', 'value': schema}}}
     project.write_text(json.dumps(described, ensure_ascii=False), encoding='utf-8')
 
 
@@ -210,6 +232,10 @@ class Check(PackagedGame):
             shutil.copy2(paths.REPOSITORY / f'Editor/Assets/Samples/{sample}.lfxproj', projects)
         for sample in {effect.sample for effect in EFFECTS if effect.sorted}:
             sort_sprites(projects / f'{sample}.lfxproj')
+        for effect in EFFECTS:
+            if effect.named:
+                shutil.copy2(paths.REPOSITORY / f'Editor/Assets/Samples/{effect.sample}.lfxproj', projects / f'{effect.file}.lfxproj')
+                name_material(projects / f'{effect.file}.lfxproj')
         self.run([self.options.converter, 'batch', projects, packages], 'convert', 10, 'Converting the samples failed')
         self.write_project(CODE.replace('NAME', self.name) if self.options.code else '')
         (self.project / 'Config/DefaultEngine.ini').write_text(f'''[/Script/EngineSettings.GameMapsSettings]
@@ -220,8 +246,8 @@ r.DefaultFeature.AutoExposure=False
 ''', encoding='utf-8')
         allowed = sum(not effect.limited for effect in EFFECTS)
         (self.project / 'Config/LiberaFx.lfxprofile').write_text(f'[profile]\nname = Packaged\n[limits]\nbudgetEffects = {allowed}\n', encoding='utf-8')
-        plan = {'folder': LEVEL.rsplit('/', 1)[0], 'level': LEVEL, 'distance': DISTANCE, 'fieldOfView': FIELD_OF_VIEW, 'effects': [
-            {'name': f'FX_{effect.sample}', 'package': (packages / f'{effect.sample}.unreal.lfxp').as_posix(), 'x': effect.away, 'y': y, 'z': z, 'bars': effect.bars}
+        plan = {'folder': LEVEL.rsplit('/', 1)[0], 'level': LEVEL, 'distance': DISTANCE, 'fieldOfView': FIELD_OF_VIEW, 'material': NAMED, 'effects': [
+            {'name': f'FX_{effect.file}', 'package': (packages / f'{effect.file}.unreal.lfxp').as_posix(), 'x': effect.away, 'y': y, 'z': z, 'bars': effect.bars}
             for effect, (y, z, _) in zip(EFFECTS, cells())]}
         engine_run.write_json(self.project / 'level.json', plan)
 

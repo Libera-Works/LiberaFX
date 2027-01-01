@@ -10,6 +10,7 @@
 #include "LiberaGlobalPicker.h"
 #include "LiberaNameDetails.h"
 #include "LiberaProjectFactory.h"
+#include "LiberaRendererCheck.h"
 #include "LiberaSourceProjectDetails.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableAssetDetails.h"
@@ -30,6 +31,7 @@
 #include "Misc/Paths.h"
 #include "Sequencer/LiberaEffectTrackEditor.h"
 #include "ToolMenus.h"
+#include "UObject/ObjectSaveContext.h"
 #include "UObject/Package.h"
 
 #define LOCTEXT_NAMESPACE "LiberaRuntimeForUnrealEditor"
@@ -70,6 +72,12 @@ public:
         {
             CookLiberaProjectAsset(rules);
         });
+        // #391: the project's settings can have changed since the import, so the cook says it too.
+        beforeSave = UPackage::PreSavePackageWithContextEvent.AddLambda([](UPackage* package, FObjectPreSaveContext context)
+        {
+            if (!context.IsCooking()) return;
+            if (const auto* effect = Cast<ULiberaSpawnableAsset>(package->FindAssetInPackage())) LiberaRendererCheck::Report(*effect);
+        });
         LiberaTextureAssets::Startup();
         preview.Start();
     }
@@ -77,6 +85,7 @@ public:
     {
         FCoreDelegates::GetOnPostEngineInit().Remove(proceduralInit);
         UE::Cook::FDelegates::ModifyCook.Remove(modifyCook);
+        UPackage::PreSavePackageWithContextEvent.Remove(beforeSave);
         FReimportManager::Instance()->OnPreReimport().Remove(preDiagnosticReimport);
         FReimportManager::Instance()->OnPostReimport().Remove(postDiagnosticReimport);
         UToolMenus::UnregisterOwner(this);
@@ -101,6 +110,7 @@ public:
 private:
     FDelegateHandle effectTrack;
     FDelegateHandle modifyCook;
+    FDelegateHandle beforeSave;
     FDelegateHandle proceduralInit;
     FDelegateHandle preDiagnosticReimport;
     FDelegateHandle postDiagnosticReimport;

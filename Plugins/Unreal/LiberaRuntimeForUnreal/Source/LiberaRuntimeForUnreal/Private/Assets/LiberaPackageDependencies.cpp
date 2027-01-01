@@ -41,10 +41,10 @@ FString LiberaDependencyId(const std::array<std::uint8_t, 16> &id)
                            (uint32(id[6]) << 8) | id[7], (uint32(id[8]) << 8) | id[9], id[10], id[11], id[12], id[13], id[14], id[15]);
 }
 
-// An object path that names no package and that no override replaces.
+// An object path that names no package, that no override replaces and whose asset the import did not find either (it can have moved).
 bool LiberaMissingObject(const ULiberaSpawnableAsset &asset, const FString &identity)
 {
-    if (asset.HasResourceOverride(identity)) return false;
+    if (asset.HasResourceOverride(identity) || asset.FindNamedResource(identity)) return false;
     return !FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(identity));
 }
 
@@ -90,6 +90,22 @@ TArray<FString> LiberaCheckPackageDependencies(const ULiberaSpawnableAsset &asse
                 problems.Add(LiberaMissingText(asset, key.Identity));
         }
     return problems;
+}
+
+TArray<FString> LiberaNamedObjects(const ULiberaSpawnableAsset &asset)
+{
+    auto names = TArray<FString>{};
+    auto package = liberafx::SpawnablePackage{};
+    if (!LiberaLoadDependencyPackage(asset, package)) return names;
+    for (const auto &item : package.dependencies)
+        if (const auto name = FString(UTF8_TO_TCHAR(item.name.c_str())); item.kind == 2 && item.strength == 0 && FPackageName::IsValidObjectPath(name))
+            names.AddUnique(name);
+    auto keys = TArray<FLiberaPackageResourceOverride>{};
+    auto error = FString{};
+    if (auto* editor = ILiberaEditorServices::Get(); editor && editor->GetPackageResourceKeys(asset, keys, error))
+        for (const auto &key : keys)
+            if (FPackageName::IsValidObjectPath(key.Identity)) names.AddUnique(key.Identity);
+    return names;
 }
 
 int32 LiberaReportPackageDependencies(const ULiberaSpawnableAsset &asset)

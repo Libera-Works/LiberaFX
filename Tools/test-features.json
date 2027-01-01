@@ -6964,6 +6964,7 @@
         "Plugins/Unity/Editor/Importers/LiberaFxRendererCheck.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Assets/LiberaRendererCheck.*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaRendererCheckTests.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaNamedResourcesTests.cpp",
         "Plugins/Unity/Editor/Tests/Renderer/LiberaRendererCheckVerification.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaGraphics.*",
         "Editor/Models/Graph/TargetRenderers.cs",
@@ -7007,6 +7008,11 @@
           "unity": ["LiberaFx.Unity.Editor.LiberaRendererCheckVerification.Run"],
           "unreal": ["Libera.Editor.Spawnable.RendererCheck"],
           "byHand": "each engine's own importer and assets"
+        },
+        "named_resources": {
+          "unreal": ["Libera.Editor.Spawnable.NamedResources"],
+          "byHand": "Unreal's own importer and references",
+          "without": {"godot": "its importer stores the resources themselves (asset_pick_play_smoke)", "unity": "its importer stores the assets themselves"}
         },
         "renderer_changes": {
           "unreal": ["Libera.Runtime.RendererChanges", "Libera.Runtime.RendererInUse"],

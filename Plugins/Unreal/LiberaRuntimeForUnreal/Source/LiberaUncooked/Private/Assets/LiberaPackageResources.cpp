@@ -196,6 +196,7 @@ TArray<FString> FLiberaPackageResources::CheckInstancedMaterials(const ULiberaSp
     {
         if (identity.IsEmpty() || identity.StartsWith(TEXT("builtin:"))) return nullptr;
         if (auto* bound = asset.FindResourceOverride(identity, kind)) return bound;
+        if (auto* kept = asset.FindNamedResource(identity)) return kept->IsA(FLiberaPackageResources::GetClass(kind)) ? kept : nullptr;
         return FPackageName::IsValidObjectPath(identity)
             ? StaticLoadObject(FLiberaPackageResources::GetClass(kind), nullptr, *identity, nullptr, LOAD_NoWarn) : nullptr;
     };

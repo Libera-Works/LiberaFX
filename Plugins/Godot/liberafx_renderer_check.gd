@@ -1,6 +1,6 @@
 @tool
 extends RefCounted
-## What the project's renderer cannot play of an effect, said when the effect is imported.
+## What the project's renderer cannot play of an effect, said when the effect is imported and when it is exported.
 
 const METHOD_SETTING := "rendering/renderer/rendering_method"
 const OWN := "this project's renderer"
@@ -57,6 +57,25 @@ static func export_platforms() -> PackedStringArray:
 		for section in presets.get_sections():
 			found.append(str(presets.get_value(section, "platform", "")))
 	return found
+
+
+## Where an export with these features uses Compatibility: the setting of its platform counts. setting: gives a project setting.
+static func export_places(features: PackedStringArray, setting: Callable) -> PackedStringArray:
+	for each in [["web", WEB], ["mobile", PHONES]]:
+		if features.has(each[0]):
+			return PackedStringArray([each[1]] if setting.call(METHOD_SETTING + "." + each[0]) == "gl_compatibility" else [])
+	return PackedStringArray([OWN] if setting.call(METHOD_SETTING) == "gl_compatibility" else [])
+
+
+## The same at an export, for an effect that goes into the game: the project's renderer can have changed since the import.
+static func warn_at_export(path: String, features: PackedStringArray) -> void:
+	if not path.get_extension().to_lower() in ["lfxp", "lfxbundle"]:
+		return
+	var whose := export_places(features, func(name: String) -> String: return str(ProjectSettings.get_setting(name, "")))
+	var package: Resource = null if whose.is_empty() else load(path)
+	var text := "" if package == null else problem(path, package.get("package_bytes"), whose, package.get("texture_assets"))
+	if not text.is_empty():
+		push_warning(text)
 
 
 static func warn(source_file: String, package_bytes: PackedByteArray, textures: Dictionary) -> void:

@@ -6,6 +6,7 @@ extends EditorExportPlugin
 ## the game reads. Of the LIBERA editor's project file the game gets the globals (#290) and the render target slots as two small binary
 ## lists, not the file itself: a game reads no JSON (#589).
 
+const RendererCheck := preload("liberafx_renderer_check.gd")
 const INTERPRETER_SETTING := "libera_fx/shaders/project_interpreter"
 const PROJECT_FILE_SETTING := "libera_fx/runtime/project_settings_file"
 const SLOTS_EXTENSION := ".slots" # kLbSlotBlockExtension of the extension
@@ -20,6 +21,10 @@ func _export_begin(_features: PackedStringArray, _is_debug: bool, _path: String,
 	_add_named_file(INTERPRETER_SETTING, "the game would refuse the effects that use the project's shader functions")
 	_add_project_file()
 	_add_profiles("res://")
+
+
+func _export_file(path: String, _type: String, features: PackedStringArray) -> void:
+	RendererCheck.warn_at_export(path, features)
 
 
 func _add_named_file(setting: String, without: String) -> void:

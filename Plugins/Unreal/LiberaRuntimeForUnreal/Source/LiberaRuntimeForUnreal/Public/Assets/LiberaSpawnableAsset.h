@@ -96,6 +96,9 @@ public:
     /** #217: an override of any kind replaces the engine asset named identity. */
     bool HasResourceOverride(const FString& identity) const;
 
+    /** The project's asset that the package names by this path: the import keeps it, so the cook takes it along and it may move. Null: none. */
+    UObject* FindNamedResource(const FString& identity) const;
+
     /** #217 (dependency-graph.md §7): checks the hard dependencies of the package's dependency table without loading
         anything: every engine resource it names must exist in this project (or be replaced by a resource override),
         and a resource the package names only by its display name has no Unreal asset (the effect was not exported
@@ -109,6 +112,10 @@ public:
     virtual void PreEditUndo() override;
     virtual void PostEditChangeProperty(FPropertyChangedEvent& event) override;
     virtual void GetAssetRegistryTags(FAssetRegistryTagsContext context) const override;
+    /** An import calls it: loads what the package names and keeps it (FindNamedResource). */
+    void KeepNamedResources();
+    /** The cook takes along what the package names, also of an effect whose import did not keep it. */
+    virtual void OnCookEvent(UE::Cook::ECookEvent event, UE::Cook::FCookEventContext& context) override;
 #endif
 
     /** #215/#244: the library bound to each soft Point Set library slot of the package (entry i = slot i; imported .lfxpts
@@ -162,5 +169,8 @@ private:
     // Hard references keep editor-selected assets in the cook and follow UE renames.
     UPROPERTY()
     TArray<FLiberaPackageResourceOverride> ResourceOverrides;
+    // By the path that the package has.
+    UPROPERTY()
+    TMap<FString, TObjectPtr<UObject>> NamedResources;
     friend struct FLiberaPackageResources; // LiberaUncooked: sets an override
 };

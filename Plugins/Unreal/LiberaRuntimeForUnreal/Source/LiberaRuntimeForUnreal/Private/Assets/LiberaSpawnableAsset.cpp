@@ -11,6 +11,7 @@
 #include "LiberaNativeState.h"
 #include "Gpu/LiberaGpuEffect.h"
 #if WITH_EDITOR
+#include "Cooker/CookEvents.h"
 #include "EditorFramework/AssetImportData.h"
 #include "UObject/AssetRegistryTagsContext.h"
 #endif
@@ -161,6 +162,12 @@ bool ULiberaSpawnableAsset::HasResourceOverride(const FString& identity) const
     });
 }
 
+UObject* ULiberaSpawnableAsset::FindNamedResource(const FString& identity) const
+{
+    const auto* found = NamedResources.Find(identity);
+    return found ? found->Get() : nullptr;
+}
+
 int32 ULiberaSpawnableAsset::CheckDependencies(TArray<FString>& Problems) const
 {
     Problems = LiberaCheckPackageDependencies(*this);
@@ -169,6 +176,28 @@ int32 ULiberaSpawnableAsset::CheckDependencies(TArray<FString>& Problems) const
 }
 
 #if WITH_EDITOR
+void ULiberaSpawnableAsset::KeepNamedResources()
+{
+    check(IsInGameThread());
+    auto kept = TMap<FString, TObjectPtr<UObject>>{};
+    for (const auto& name : LiberaNamedObjects(*this))
+    {
+        auto* asset = StaticLoadObject(UObject::StaticClass(), nullptr, *name, nullptr, LOAD_NoWarn | LOAD_Quiet);
+        // Not at its path any more: the one that the import before this one found there.
+        if (!asset) asset = FindNamedResource(name);
+        if (asset) kept.Add(name, asset);
+    }
+    NamedResources = MoveTemp(kept);
+}
+
+void ULiberaSpawnableAsset::OnCookEvent(UE::Cook::ECookEvent event, UE::Cook::FCookEventContext& context)
+{
+    Super::OnCookEvent(event, context);
+    if (event != UE::Cook::ECookEvent::PlatformCookDependencies || !context.IsCooking()) return;
+    for (const auto& name : LiberaNamedObjects(*this))
+        if (!HasResourceOverride(name) && !FindNamedResource(name)) context.AddRuntimeDependency(FSoftObjectPath(name));
+}
+
 void ULiberaSpawnableAsset::GetAssetRegistryTags(FAssetRegistryTagsContext context) const
 {
     Super::GetAssetRegistryTags(context);
