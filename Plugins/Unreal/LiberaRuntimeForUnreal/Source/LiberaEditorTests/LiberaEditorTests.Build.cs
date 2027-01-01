@@ -21,7 +21,7 @@ public class LiberaEditorTests : ModuleRules
         {
             "Core", "CoreUObject", "Engine", "UnrealEd", "AdvancedPreviewScene", "AnimGraph", "AppFramework", "ApplicationCore", "AssetRegistry", "AssetTools", "BlueprintGraph",
             "ContentBrowser", "DeveloperSettings", "EditorFramework", "GraphEditor", "InputCore", "Json", "LevelSequence", "MeshDescription",
-            "MovieScene", "MovieSceneTools", "MovieSceneTracks", "ProceduralMeshComponent", "PropertyEditor", "RenderCore", "RHI", "Sequencer", "Slate", "SlateCore",
+            "MovieScene", "MovieSceneTools", "MovieSceneTracks", "PhysicsCore", "ProceduralMeshComponent", "PropertyEditor", "RenderCore", "RHI", "Sequencer", "Slate", "SlateCore",
             "StaticMeshDescription", "ToolMenus",
             "LiberaRuntimeCore", "LiberaRuntimeForUnreal", "LiberaLivePreview", "LiberaUncooked", "LiberaRuntimeForUnrealEditor", "LiberaGpuRuntime", "LiberaTests"
         });

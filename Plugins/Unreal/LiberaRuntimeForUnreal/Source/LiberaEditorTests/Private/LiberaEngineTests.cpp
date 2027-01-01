@@ -2,6 +2,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/LightComponent.h"
 #include "Components/SceneComponent.h"
+#include "Components/SphereComponent.h"
 #include "Components/SplineComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Dom/JsonObject.h"
@@ -23,6 +24,7 @@
 #include "Components/LiberaFieldComponents.h"
 #include "Components/LiberaPointSourceComponent.h"
 #include "Components/LiberaRenderViewsComponent.h"
+#include "LiberaQualityContext.h"
 #include "LiberaQualityLibrary.h"
 #include "LiberaScopeTestScene.h"
 #include "LiberaSharedEffectWorld.h"
@@ -43,6 +45,7 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
+#include "Physics/Experimental/PhysScene_Chaos.h"
 #include "Policies/CondensedJsonPrintPolicy.h"
 #include "RHIGlobals.h"
 #include "Serialization/JsonReader.h"
@@ -93,7 +96,7 @@ TSharedPtr<FJsonValue> Row(std::initializer_list<double> values, bool onlyIds)
     return MakeShared<FJsonValueArray>(row);
 }
 
-// What the plugin warns of, while a scene plays.
+// What the plugin warns of and its errors, while a scene plays.
 struct FWarnings : FOutputDevice
 {
     FCriticalSection lock;
@@ -103,7 +106,7 @@ struct FWarnings : FOutputDevice
     bool CanBeUsedOnMultipleThreads() const override { return true; }
     void Serialize(const TCHAR *text, ELogVerbosity::Type verbosity, const FName &category) override
     {
-        if (verbosity != ELogVerbosity::Warning || !(category.ToString().Contains(TEXT("Libera")) || FCString::Strstr(text, TEXT("LIBERA FX")))) return;
+        if ((verbosity != ELogVerbosity::Warning && verbosity != ELogVerbosity::Error) || !(category.ToString().Contains(TEXT("Libera")) || FCString::Strstr(text, TEXT("LIBERA FX")))) return;
         FScopeLock scope(&lock);
         told.Add(MakeShared<FJsonValueString>(text));
     }
@@ -134,12 +137,15 @@ struct FPlayer
     ULiberaFinishTestListener *listener = nullptr;
     TMap<FString, USceneComponent *> sources;
     TMap<FString, TPair<ULiberaFieldReceiverComponent *, const TArray<TSharedPtr<FJsonValue>> *>> receivers;
+    TMap<FString, USphereComponent *> bodies;
     TMap<int32, UCameraComponent *> cameras;
-    LiberaScopeTest::FScopeView studio, beside; // for pictures
+    LiberaScopeTest::FScopeView studio, beside, later; // for pictures; later: the one that the game shows after the first
+    LiberaScopeTest::FScopeView *shown = &studio;
+    bool solid = false, broughtProfile = false;
     FTransform eye;
     bool seen = false;
     TSharedRef<FJsonObject> reads = MakeShared<FJsonObject>(), frames = MakeShared<FJsonObject>(), answers = MakeShared<FJsonObject>();
-    TArray<TSharedPtr<FJsonValue>> signals;
+    TArray<TSharedPtr<FJsonValue>> signals, errors; // errors: of the event
 
     // What went wrong, or nothing.
     FString Play()
@@ -148,20 +154,29 @@ struct FPlayer
         record.SetObjectField(TEXT("frames"), frames);
         record.SetObjectField(TEXT("answers"), answers);
         if (scene.HasField(TEXT("wrong"))) return scene.GetStringField(TEXT("wrong"));
+        const auto has = [&](const TCHAR *what)
+        {
+            return scene.GetArrayField(TEXT("steps")).ContainsByPredicate([&](const TSharedPtr<FJsonValue> &step) { return step->AsObject()->GetStringField(TEXT("what")) == what; });
+        };
+        const auto physics = has(TEXT("body"));
+        solid = has(TEXT("box"));
         auto init = UWorld::InitializationValues()
                         .AllowAudioPlayback(false)
-                        .CreatePhysicsScene(false)
+                        .CreatePhysicsScene(physics)
                         .RequiresHitProxies(false)
                         .CreateNavigation(false)
                         .CreateAISystem(false)
-                        .ShouldSimulatePhysics(false);
+                        .ShouldSimulatePhysics(physics);
         world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
         if (!world) return TEXT("no world");
         const auto tier = ULiberaQualityLibrary::GetLiberaQualityTier();
         ON_SCOPE_EXIT
         {
             ULiberaQualityLibrary::SetLiberaQualityTier(tier);
+            if (broughtProfile) BringProfile({});
             FLiberaGpuVerification::LoseReadbacks(0);
+            if (listener)
+                for (const auto &error : listener->Errors) errors.Add(MakeShared<FJsonValueString>(error));
             LiberaTestWorld::Destroy(world);
             if (seen) GEngine->DestroyWorldContext(world);
             for (const auto &texture : textures) texture->Rename(nullptr, GetTransientPackage(), REN_DontCreateRedirectors | REN_NonTransactional); // the next scene may miss it
@@ -193,11 +208,11 @@ struct FPlayer
                     Advance(seconds);
                     for (auto &item : effects)
                         if (item.wanted.GetBoolField(TEXT("depth")) && !item.sees) item.sees = GiveDepth(*item.actor, item.wanted.GetBoolField(TEXT("orthographic")));
-                    if (beside.View && step.GetBoolField(TEXT("rendered")))
+                    if ((beside.View || solid) && step.GetBoolField(TEXT("rendered")))
                     {
                         world->SendAllEndOfFrameUpdates();
-                        studio.View->CaptureScene();
-                        beside.View->CaptureScene();
+                        shown->View->CaptureScene();
+                        if (beside.View) beside.View->CaptureScene();
                     }
                     if (step.GetBoolField(TEXT("rendered"))) LiberaTestFrame::EndAndWaitForGpu();
                     for (const auto &item : effects)
@@ -222,6 +237,49 @@ struct FPlayer
             {
                 auto *other = NewActor(Place(step));
                 one.actor->AttachToActor(other, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+            }
+            else if (what == TEXT("carry")) one.actor->GetAttachParentActor()->AttachToActor(NewActor(FTransform::Identity), FAttachmentTransformRules::KeepWorldTransform);
+            else if (what == TEXT("body")) AddBody(step);
+            else if (what == TEXT("physicsRate")) {} // the physics goes with the pictures
+            else if (what == TEXT("box"))
+            {
+                auto *box = world->SpawnActor<AStaticMeshActor>(Position(step, TEXT("position")), FRotator::ZeroRotator);
+                box->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+                box->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+                box->SetActorScale3D(Direction(step.GetArrayField(TEXT("scale"))));
+            }
+            else if (what == TEXT("hide"))
+            {
+                const auto how = step.GetStringField(TEXT("how"));
+                one.actor->SetActorHiddenInGame(how == TEXT("owner"));
+                effect->SetHiddenInGame(how == TEXT("effect"));
+            }
+            else if (what == TEXT("effectCamera")) effect->EffectCameraOverride = NewCamera(*step.GetObjectField(TEXT("view")));
+            else if (what == TEXT("otherCamera"))
+            {
+                const auto &view = *step.GetObjectField(TEXT("view"));
+                if (seen) OpenCamera(later, view);
+                if (seen) shown = &later;
+                for (auto index = 0; index < effects.Num(); ++index) effects[index].component->EffectCameraOverride = cameras[index] = NewCamera(view);
+            }
+            else if (what == TEXT("profile")) BringProfile(step.GetStringField(TEXT("source")));
+            else if (what == TEXT("takeOut"))
+            {
+                if (step.GetBoolField(TEXT("on"))) effect->UnregisterComponent();
+                else effect->RegisterComponent();
+            }
+            else if (what == TEXT("losePackage")) effect->Package = nullptr;
+            else if (what == TEXT("prepare"))
+            {
+                effect->PreparedHostCapacity = step.GetIntegerField(TEXT("frames"));
+                result = effect->Prewarm();
+            }
+            else if (what == TEXT("setPlace"))
+            {
+                const auto place = Direction(step.GetArrayField(TEXT("position")));
+                const auto name = step.GetStringField(TEXT("name"));
+                result = step.GetStringField(TEXT("how")) != TEXT("direction") ? effect->SetPropertyLocation(name, place * 100)
+                    : effect->SetPropertySpatial(name, ELiberaSpatialValueKind::Direction, {place.X, place.Y, place.Z});
             }
             else if (what == TEXT("publish")) Publish(step);
             else if (what == TEXT("moveSource")) sources[step.GetStringField(TEXT("source"))]->GetOwner()->SetActorLocation(Position(step, TEXT("position")));
@@ -371,6 +429,49 @@ struct FPlayer
         TArray<TSharedPtr<FJsonValue>> row;
         for (const auto number : numbers) row.Add(MakeShared<FJsonValueNumber>(number));
         return row;
+    }
+
+    // The project has one; an effect cannot bring it.
+    void BringProfile(const FString &text)
+    {
+        FString wrong;
+        if (!SetLiberaRuntimeProfileText(text, wrong)) UE_LOG(LogTemp, Warning, TEXT("%s"), *wrong);
+        broughtProfile = true;
+    }
+
+    void AddBody(const FJsonObject &step)
+    {
+        auto *actor = world->SpawnActor<AActor>();
+        auto *ball = NewObject<USphereComponent>(actor);
+        ball->InitSphereRadius(25);
+        ball->SetCollisionProfileName(TEXT("PhysicsActor"));
+        ball->BodyInstance.SleepFamily = ESleepFamily::Custom;
+        ball->BodyInstance.CustomSleepThresholdMultiplier = 0;
+        actor->SetRootComponent(ball);
+        ball->SetWorldLocation(Position(step, TEXT("position")));
+        ball->RegisterComponent();
+        ball->SetEnableGravity(false);
+        ball->SetLinearDamping(0);
+        ball->SetSimulatePhysics(true);
+        ball->SetMassOverrideInKg(NAME_None, 5);
+        ball->SetCenterOfMass(Position(step, TEXT("scale")));
+        bodies.Add(step.GetStringField(TEXT("source")), ball);
+        if (step.GetArrayField(TEXT("tags")).IsEmpty()) return;
+        auto *receiver = NewObject<ULiberaFieldReceiverComponent>(actor);
+        for (const auto &tag : step.GetArrayField(TEXT("tags"))) receiver->Tags.Add(tag->AsString());
+        receiver->ForceScale = 0;
+        receiver->RegisterComponent();
+        receivers.Add(step.GetStringField(TEXT("source")), {receiver, nullptr});
+    }
+
+    // A camera of the game that draws nothing.
+    UCameraComponent *NewCamera(const FJsonObject &view)
+    {
+        auto *camera = NewObject<UCameraComponent>(NewActor(FTransform::Identity));
+        camera->RegisterComponent();
+        const auto place = Look(view);
+        camera->SetWorldLocationAndRotation(place.GetLocation(), place.GetRotation());
+        return camera;
     }
 
     AActor *NewActor(const FTransform &at)
@@ -553,8 +654,16 @@ struct FPlayer
     void Advance(float seconds)
     {
         ++GFrameCounter; // a test is one frame of the engine, and what is looked up once a frame would stay as it is
+        if (!bodies.IsEmpty())
+        {
+            world->SetupPhysicsTickFunctions(seconds);
+            world->StartPhysicsSim();
+            world->GetPhysicsScene()->WaitPhysScenes(); // the engine waits with a task of its own; the end of a step asserts that it did
+            world->FinishPhysicsSim();
+        }
         for (const auto &source : sources) source.Value->TickComponent(seconds, LEVELTICK_All, &source.Value->PrimaryComponentTick);
-        for (const auto &item : effects) item.component->TickComponent(seconds, LEVELTICK_All, &item.component->PrimaryComponentTick);
+        for (const auto &item : effects)
+            if (item.component->IsRegistered()) item.component->TickComponent(seconds, LEVELTICK_All, &item.component->PrimaryComponentTick);
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, seconds);
         if (!seen) return;
         LiberaTestFrame::End();
@@ -600,13 +709,18 @@ struct FPlayer
         Aim(camera, view);
     }
 
+    static FTransform Look(const FJsonObject &view)
+    {
+        const auto from = Position(view, TEXT("eye"));
+        return FTransform(FRotationMatrix::MakeFromXZ(Position(view, TEXT("at")) - from, Direction(view.GetArrayField(TEXT("up")))).ToQuat(), from);
+    }
+
     // The first camera is also the one that the effects know.
     void Aim(LiberaScopeTest::FScopeView &camera, const FJsonObject &view)
     {
-        const auto from = Position(view, TEXT("eye")), at = Position(view, TEXT("at"));
-        const auto place = FTransform(FRotationMatrix::MakeFromXZ(at - from, Direction(view.GetArrayField(TEXT("up")))).ToQuat(), from);
-        camera.Eye = from;
-        camera.View->GetOwner()->SetActorLocationAndRotation(from, place.GetRotation());
+        const auto place = Look(view);
+        camera.Eye = place.GetLocation();
+        camera.View->GetOwner()->SetActorLocationAndRotation(camera.Eye, place.GetRotation());
         camera.View->OrthoWidth = view.GetNumberField(TEXT("metres")) * 100;
         const auto fov = view.GetNumberField(TEXT("fov"));
         camera.View->ProjectionType = fov > 0 ? ECameraProjectionMode::Perspective : ECameraProjectionMode::Orthographic;
@@ -656,6 +770,8 @@ struct FPlayer
         auto *effect = NewObject<ULiberaEffectComponent>(actor);
         effect->bAutoPlay = false;
         effect->Package = package;
+        if (!wanted.GetStringField(TEXT("whenFinished")).IsEmpty()) effect->WhenFinished = ELiberaWhenFinished::Hide;
+        if (const auto profile = wanted.GetStringField(TEXT("profile")); !profile.IsEmpty()) BringProfile(profile);
         if (const auto compute = wanted.GetStringField(TEXT("compute")); !compute.IsEmpty())
         {
             effect->TopologyBackend = compute == TEXT("on") ? ELiberaTopologyBackendChoice::ComputeOnly : ELiberaTopologyBackendChoice::Parent;
@@ -684,6 +800,7 @@ struct FPlayer
             };
             effect->OnSignal.AddDynamic(listener, &ULiberaFinishTestListener::Hear);
         }
+        effect->OnError.AddDynamic(listener, &ULiberaFinishTestListener::HearError);
         for (const auto &texture : wanted.GetArrayField(TEXT("textures")))
             AddTexture(*effect, texture->AsObject()->GetStringField(TEXT("identity")), texture->AsObject()->GetIntegerField(TEXT("width")), texture->AsObject()->GetArrayField(TEXT("texels")), texture->AsObject()->GetBoolField(TEXT("mips")));
         for (const auto &mesh : wanted.GetArrayField(TEXT("meshes")))
@@ -721,12 +838,25 @@ struct FPlayer
         for (const auto &[receiver, asks] : receivers)
         {
             TArray<TSharedPtr<FJsonValue>> rows;
-            for (const auto &ask : *asks.Value)
+            const auto add = [&](const FLiberaFieldSample &sample)
             {
-                const auto sample = asks.Key->QueryAt(Position(*ask->AsObject(), TEXT("numbers")));
                 rows.Add(Row({static_cast<double>(sample.Count), sample.Influence, sample.Force.Y / 100, sample.Force.Z / 100, sample.Force.X / 100}, false)); // cm/s2
+            };
+            if (asks.Value)
+                for (const auto &ask : *asks.Value) add(asks.Key->QueryAt(Position(*ask->AsObject(), TEXT("numbers"))));
+            else // one without places feels now what it feels in a step of the physics
+            {
+                asks.Key->TickComponent(0, LEVELTICK_All, &asks.Key->PrimaryComponentTick);
+                add(asks.Key->LastSample);
             }
             felt->SetArrayField(receiver, rows);
+        }
+        auto speeds = MakeShared<FJsonObject>();
+        found->SetObjectField(TEXT("bodies"), speeds);
+        for (const auto &[body, ball] : bodies)
+        {
+            const auto speed = ball->GetPhysicsLinearVelocity() / 100;
+            speeds->SetArrayField(body, Json({speed.Y, speed.Z, speed.X}));
         }
         TArray<liberafx::FieldPhysicsEvent> pushes;
         found->SetNumberField(TEXT("pushes"), LiberaSharedEffects::LastPhysicsEvents(world, pushes));
@@ -1058,6 +1188,7 @@ bool FLiberaEngineTests::RunTest(const FString &)
         {
             LiberaEngineTests::FWarnings warnings;
             record->SetStringField(TEXT("error"), player.Play());
+            record->SetArrayField(TEXT("errors"), player.errors);
             GLog->Flush();
             record->SetArrayField(TEXT("told"), warnings.told);
         }

@@ -4,7 +4,7 @@ The effect blows 3 m/s2 up in a box of 3 m for a second and stops. Its wind stay
 another scene. A second effect, which has no wind, plays on."""
 from liberatools.engine_tests import Effect, Record, Scene, must
 
-WITHOUT = {'unreal': 'a level has a world of its own there; the player does not change the level yet'}
+WITHOUT = {'unreal': 'a level has a world of its own there'}
 SCENES = {'a wind that lingers': Scene(Effect('wf/preview-linger.lfxp'), Effect('gameio/Places.lfxp', position=(9, 0, 0))).receiver('wind', ('Libera.Wind',), [(.5, 0, .5)]).step(60).stop().step(6).read('left behind')
           .change_scene().step(3).read('next scene')}
 

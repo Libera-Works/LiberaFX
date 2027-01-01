@@ -5,8 +5,7 @@ It has its full size for a camera to the right of the effect and none for one to
 of the effect on the other. Without a camera of its own the effect takes the one of the picture."""
 from liberatools.engine_tests import Record, Scene, View, must
 
-WITHOUT = {'unity.builtin': 'Unity draws decals in the Universal Render Pipeline only',
-           'unreal': 'the player has no camera of the effect yet'}
+WITHOUT = {'unity.builtin': 'Unity draws decals in the Universal Render Pipeline only'}
 
 
 def view(x: float) -> View:

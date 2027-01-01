@@ -5,8 +5,6 @@ Each has its full radius for a camera to the right of the effect and none for on
 of the effect on the other. Without a camera of its own the effect takes the one of the picture."""
 from liberatools.engine_tests import LIMITED, Record, Scene, View, must
 
-WITHOUT = {'unreal': 'the player has no camera of the effect yet'}
-
 
 def view(x: float) -> View:
     return View(14, (x, 10, 0), (x, 0, 0), size=200, white=True, sun=())

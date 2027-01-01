@@ -3,7 +3,6 @@
 The game prepares one. Unity has prepared 16 by itself before, as for every effect of a scene, so 18 play."""
 from liberatools.engine_tests import OK, Effect, Record, Scene, must
 
-WITHOUT = {'unreal': 'the profile that stops the pool is a setting of the project'}
 # The limit per template is one that no other question has, so no other pool fits.
 PROFILE = '[limits]\npreparedHostPool = 1\nmaxActivePerTemplate = 77\n'
 

@@ -4,7 +4,6 @@ The value of the Quality Branch is 1 from High up. The game has chosen no tier. 
 cannot be read changes nothing."""
 from liberatools.engine_tests import Record, Scene, cell, must
 
-WITHOUT = {'unreal': 'the profile is a setting of the project, an effect cannot bring one'}
 LOW = '[profile]\ndefaultTier = Low\n'
 WANTED = {'with it': 0, 'taken away': 1, 'brought again': 0, 'one that cannot be read': 1}
 SCENES = {'a profile': Scene('quality/AuthoredQuality.lfxp', plays=False, profile=LOW, nodes={'branch': cell('quality/AuthoredQuality.json', 'quality')})
