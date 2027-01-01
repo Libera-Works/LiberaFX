@@ -140,9 +140,9 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>
-        /// The view a Camera box follows, in Unity world: the Game view camera the effect publishes (the camera its
-        /// Camera Wrap draws around), else the drawing camera, else Camera.main, else the owner. A scope in another
-        /// Render View (#128) follows the camera that draws that view.
+        /// The view a Camera box follows, in Unity world: the camera that draws, as the draw's Camera Wrap does (#647: of two far from
+        /// each other each has its own), else the Game view camera the effect publishes, else Camera.main, else the owner. A scope in
+        /// another Render View (#128) follows the camera that draws that view.
         /// </summary>
         internal static Vector3 ViewPosition(Transform owner, Camera drawing, string renderView = LiberaFxRenderViewFilter.Game)
         {
@@ -151,9 +151,10 @@ namespace LiberaFx.Unity
                 var viewCamera = LiberaFxRenderViewFilter.CameraFor(renderView, null);
                 if (viewCamera) return viewCamera.transform.position;
             }
+            if (drawing) return drawing.transform.position;
             var effect = owner ? owner.GetComponentInParent<LiberaFxEffect>(true) : null;
             if (effect && effect.TryGetGameViewPosition(out var position)) return position;
-            var camera = drawing ? drawing : Camera.main;
+            var camera = Camera.main;
             return camera ? camera.transform.position : owner ? owner.position : Vector3.zero;
         }
 
