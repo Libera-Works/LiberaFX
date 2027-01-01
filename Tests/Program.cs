@@ -2701,6 +2701,11 @@ internal static class Program
             LiberaFx.Tests.ParticleSignalTests.Run();
             return;
         }
+        if (args is ["--emission-timing"]) // #346
+        {
+            LiberaFx.Tests.EmissionTimingTests.Run();
+            return;
+        }
         if (args is ["--branch"]) // #361
         {
             LiberaFx.Tests.BranchTests.Run();

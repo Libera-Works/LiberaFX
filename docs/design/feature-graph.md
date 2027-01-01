@@ -1310,11 +1310,11 @@ Play runs Core's start step: the t = 0 burst is born at Play on CPU and GPU in e
 
 - Depends on: `spawn-timing`, `fixed-step-engines`
 - Used by: `shared-engine-tests`
-- Files: `Core/Source/Particles/LbBirthSpread.h`, `Core/Source/Particles/LbBirthSpread.cpp`, `Core/Source/Particles/LbCpuParticleBirths.cpp`, `Core/Source/Host/LbSpawnableHostBirthSpread.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Particles/LbUnrealBirthSpread.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Particles/LbUnrealCpuParticleBirths.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealSpawnableHostBirthSpread.cpp`, `Editor/Models/Graph/BirthSpreadSetting.cs`, `Converter/Cpu/BirthSpreadLowering.cs`, `Tests/SpreadBirthsFixtures.cs`, `Tests/SpreadBirthsFixtures.LifeSteps.cs`, `Tests/SpreadBirthsFixtures.Standing.cs`, `Tests/SpreadBirthsFixtures.Stopped.cs`, `Core/tests/cmake/spread-births.cmake`, `Core/tests/Particles/SpreadBirthsTests.cpp`
+- Files: `Core/Source/Particles/LbBirthSpread.h`, `Core/Source/Particles/LbBirthSpread.cpp`, `Core/Source/Particles/LbCpuParticleBirths.cpp`, `Core/Source/Host/LbSpawnableHostBirthSpread.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Particles/LbUnrealBirthSpread.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Particles/LbUnrealCpuParticleBirths.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealSpawnableHostBirthSpread.cpp`, `Editor/Models/Graph/BirthSpreadSetting.cs`, `Converter/Cpu/BirthSpreadLowering.cs`, `Converter/Cpu/EmissionTimingLowering.cs`, `Editor/Models/Graph/BurstTiming.cs`, `Tests/EmissionTimingTests.cs`, `Tests/SpreadBirthsFixtures.cs`, `Tests/SpreadBirthsFixtures.LifeSteps.cs`, `Tests/SpreadBirthsFixtures.Standing.cs`, `Tests/SpreadBirthsFixtures.Stopped.cs`, `Core/tests/cmake/spread-births.cmake`, `Core/tests/Particles/SpreadBirthsTests.cpp`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--spread-births` (smoke) |
+| Logic | .NET | `--spread-births` (smoke), `--emission-timing` |
 | Native | ctest | `liberafx_spread_births_tests` (smoke) |
 
 | Asked in the engines | Godot | Unity | Unreal | Written |

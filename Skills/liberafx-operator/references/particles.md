@@ -6,6 +6,9 @@
   shot at the particle's start = Emission Start → Then → Initial Burst Count N, rate 0 (CpuRadial); on an event = a
   Group Input (Signal) + Burst in the Emission graph, the parent's Signal wired to the new particle pin
   (CameraSnowFollow).
+- Times of births are numbers on the cards, not nodes: Burst `delay`, `repeats` (1 to 1000 bursts for one Signal) and
+  `interval`; Emitter Rate `duration` (seconds from the start of the effect or its Spawnable Group; 0 = no end). None of
+  them is a pin. The effect can still end by itself after them.
 - Do not wire the Effect Graph's On Start to a Burst pin for a start burst; root On Start → Then starts and orders
   Spawnable Groups. A custom Emission graph (e.g. a Burst pin) counts as able to emit again, so its root does not end
   by itself.

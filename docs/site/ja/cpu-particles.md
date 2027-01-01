@@ -82,7 +82,7 @@ Sprite・Model・Metaball のカードの **グラフを編集** で、そのレ
 
 **Emission** カードからは、CPU と GPU のパーティクルで共通のグラフを開きます。新しいパーティクルには次のノードが入っています。
 
-- **連続放出 Emitter**：1 秒あたりの数。端数は持ち越されるので、毎秒 2.5 なら 2 秒ごとに 5 個です。
+- **連続放出 Emitter**：1 秒あたりの数。端数は持ち越されるので、毎秒 2.5 なら 2 秒ごとに 5 個です。**続く時間（秒）** を入れると、エフェクトか Spawnable Group の開始からその時間で終わります。0 なら終わりません。
 - **Initial Burst**：Emitter の開始時に **Emission Start** から一度だけ発火する **Burst**。
 - **Spawn requests**：パーティクルにいくつ作るかを伝える出力。
 
@@ -90,10 +90,25 @@ Sprite・Model・Metaball のカードの **グラフを編集** で、そのレ
 
 このグラフで使えるほかのノード：
 
-- **Burst**：Signal を受け取るたびに **Count** を足します。
+- **Burst**：Signal を受け取るたびに **Count** を足します。[1 つの Signal で何回も出す](#burst-times) も見てください。
 - **Emitter Context**：Emitter の現在と前回の変換・時刻。動く Emitter の軌跡に沿って出すときなどに使います。
 - **Previous Value**：前回のシミュレーションステップの値を覚えます。
 - **Group Input**：ここに置いた Group Input は、外側の **Particle** カードの入力ピンになります。Group Input Signal と **Burst** を使うと、親グラフからバーストを発火できます。
+
+### 1 つの Signal で何回も出す {#burst-times}
+
+**Burst** カードには、時間を決める数が 3 つあります。
+
+| 数 | 意味 |
+| --- | --- |
+| **遅延（秒）** | Signal が来てから最初の Burst までの時間です。 |
+| **回数** | Signal 1 つで出す Burst の数です。1 から 1000 まで。 |
+| **間隔（秒）** | 次の Burst までの時間です。 |
+
+3 連射の銃なら、Count を 1、回数を 3、間隔を 0.08 にします。次の Signal が来ると新しい列が始まり、前の列も最後まで続きます。
+
+- 粒の数は、どのフレームレートでも、一時停止をはさんでも、固定ステップでも同じです。長いフレームの中の Burst は、エフェクトが次に計算する瞬間に生まれます。次の Burst の時刻か、フレームの終わりです。だから粒の年齢は、Burst の時刻から数えるより小さいことがあります。差は 1 フレームより短い時間です。
+- 自動で終わるエフェクトは、最後の Burst と、連続放出 Emitter の続く時間が終わるのを待ちます。
 
 <a id="births-along-the-way"></a>
 
@@ -127,7 +142,7 @@ Sprite・Model・Metaball のカードの **グラフを編集** で、そのレ
 
 パーティクルの開始時に出す分は **Initial Burst** に入れます。Effect Graph の **開始時（On Start）** を Burst のピンにつなぐ形にはしません。Effect Graph の **開始時（On Start）→ Then** は、Spawnable Group などもっと大きな部分を始めたり順番を付けたりするのに使います（[花火サンプル](fireworks.md) を参照）。
 
-Emission グラフが連続放出 Emitter と Initial Burst だけなら、パーティクルはもう出すものがないと分かります。**連続放出 Emitter** が 0 なら、粒が消えたあとエフェクトは[自動で終われます](signals-and-lifecycle.md#how-an-effect-ends)。それ以外の Emission グラフ（Burst のピンがあるものなど）は、まだ出すかもしれないと扱われるので、それを持つエフェクトのルートは自動では終わりません。寿命を付けた Spawnable Group に入れるか、ゲームから終わらせます。
+Emission グラフが連続放出 Emitter と Initial Burst だけなら、パーティクルはもう出すものがないと分かります。**連続放出 Emitter** が 0 か、**続く時間** があれば、粒が消えたあとエフェクトは[自動で終われます](signals-and-lifecycle.md#how-an-effect-ends)。それ以外の Emission グラフ（Burst のピンがあるものなど）は、まだ出すかもしれないと扱われるので、それを持つエフェクトのルートは自動では終わりません。寿命を付けた Spawnable Group に入れるか、ゲームから終わらせます。
 
 ### 開始時からパーティクルがある状態にする（Warmup） {#warmup}
 

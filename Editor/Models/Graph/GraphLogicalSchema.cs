@@ -91,8 +91,8 @@ public static class GraphLogicalSchema
         }
         if (IsEmissionBurst(definition))
         {
-            var value = nodeParameters?.SingleOrDefault(p => p.Id == "value")?.Value ?? definition.Parameters.Single().DefaultValue;
-            if (nodeParameters?.Any(p => p.Id != "value" || p.Type != "float") == true || !value.TryGetDouble(out var count) || !double.IsFinite(count) || count < 0 || count > uint.MaxValue || Math.Truncate(count) != count)
+            var value = nodeParameters?.SingleOrDefault(p => p.Id == "value")?.Value ?? definition.Parameters.Single(p => p.Id == "value").DefaultValue;
+            if (nodeParameters?.Any(p => p.Id != "value" && !BurstTiming.IsTiming(p.Id) || p.Type != "float") == true || !value.TryGetDouble(out var count) || !double.IsFinite(count) || count < 0 || count > uint.MaxValue || Math.Truncate(count) != count)
                 throw new InvalidDataException("Burst Count must be an exact nonnegative UInt32.");
             return;
         }

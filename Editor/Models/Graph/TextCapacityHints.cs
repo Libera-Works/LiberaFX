@@ -325,14 +325,15 @@ internal static class TextCapacityHints
                 total += StaticBurstCount(child);
             if (node.Kind.Value != "EmissionBurst") continue;
             var wire = incoming[node.Id].FirstOrDefault(edge => edge.TargetPortId == "value");
+            var times = BurstTiming.Of(node)!.Value.Count;
             if (wire is null)
             {
                 if (PointSetTable.EffectiveValue(node, "value") is { ValueKind: JsonValueKind.Number } num && double.IsFinite(num.GetDouble()))
-                    total += Math.Max(0, num.GetDouble());
+                    total += times * Math.Max(0, num.GetDouble());
             }
             else if (ConstantFloatValue(wire.SourceNodeId, byId) is { } constant)
             {
-                total += Math.Max(0, constant);
+                total += times * Math.Max(0, constant);
             }
         }
         return total;

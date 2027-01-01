@@ -665,13 +665,16 @@ This reference covers 492 built-in authoring definitions. Some typed variants ar
 <span id="node-emissionburst"></span>
 #### Burst
 
-`EmissionBurst` — Each Emit samples Count and adds it to Requested total. Then is sent once for each incoming Emit. Add Requested total to the Emission graph output.
+`EmissionBurst` — Each Emit samples Count and adds it to Requested total. Delay waits before the first burst. Repeats is the number of bursts for one Emit, and Interval the time from one to the next. Then is sent with every burst. Add Requested total to the Emission graph output.
 
 - **Inputs:** Emit `signal`: `Signal`, Count `value`: `Float`
 - **Outputs:** Requested total `value`: `Float`, Then `signal`: `Signal`
 - **Usable in:** Emission
 - **Settings and defaults:**
   - Count `value` (`float`): `0`
+  - Delay (s) `delay` (`float`): `0`
+  - Repeats `repeats` (`float`): `1`
+  - Interval (s) `interval` (`float`): `0.1`
 
 <span id="node-emissionstart"></span>
 #### Emission Start
@@ -3037,13 +3040,14 @@ This reference covers 492 built-in authoring definitions. Some typed variants ar
 <span id="node-emitterrate"></span>
 #### Emitter Rate
 
-`EmitterRate` — Integrates particles per second into a cumulative requested count. Fractional counts accumulate per emitter instance; repeated evaluation at the same time does not emit twice. Add the output to Spawn requests inside Emission. No update Signal is required.
+`EmitterRate` — Integrates particles per second into a cumulative requested count. Fractional counts accumulate per emitter instance; repeated evaluation at the same time does not emit twice. Duration ends the births that many seconds after the effect or its Spawnable Group started; 0 has no end. Add the output to Spawn requests inside Emission. No update Signal is required.
 
 - **Inputs:** Particles / second `rate`: `Float`
 - **Outputs:** Emitted total `value`: `Float`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Particles / second `rate` (`float`): `30`
+  - Duration (s) `duration` (`float`): `0`
 
 <span id="node-pointset"></span>
 #### Point Set

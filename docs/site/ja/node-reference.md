@@ -665,13 +665,16 @@ title: 標準ノード図鑑
 <span id="node-emissionburst"></span>
 #### Burst
 
-`EmissionBurst` — Emit を受け取るたびに Count を読み、Requested total に加算します。Then は各 Emit に対して一度送られます。Requested total を Emission グラフの出力に加算してください。
+`EmissionBurst` — Emit を受け取るたびに Count を読み、Requested total に加算します。遅延は最初の Burst まで待つ時間です。回数は Emit 1 回で出す Burst の数、間隔は次の Burst までの時間です。Then は Burst のたびに送られます。Requested total を Emission グラフの出力に加算してください。
 
 - **入力:** Emit `signal`: `Signal`, Count `value`: `Float`
 - **出力:** Requested total `value`: `Float`, Then `signal`: `Signal`
 - **使える場所:** Emission
 - **設定と既定値:**
   - Count `value` (`float`): `0`
+  - 遅延（秒） `delay` (`float`): `0`
+  - 回数 `repeats` (`float`): `1`
+  - 間隔（秒） `interval` (`float`): `0.1`
 
 <span id="node-emissionstart"></span>
 #### Emission Start
@@ -3037,13 +3040,14 @@ title: 標準ノード図鑑
 <span id="node-emitterrate"></span>
 #### 連続放出 Emitter
 
-`EmitterRate` — 毎秒の生成率から累積生成数を作ります。端数は Emitter インスタンスごとに繰り越し、同じ時刻の再評価では重複生成しません。Emission 内の Spawn requests に出力を加算します。更新用 Signal は不要です。
+`EmitterRate` — 毎秒の生成率から累積生成数を作ります。端数は Emitter インスタンスごとに繰り越し、同じ時刻の再評価では重複生成しません。続く時間を入れると、エフェクトか Spawnable Group の開始からその秒数で生成を終えます。0 なら終わりません。Emission 内の Spawn requests に出力を加算します。更新用 Signal は不要です。
 
 - **入力:** 毎秒の生成数 `rate`: `Float`
 - **出力:** 累積生成数 `value`: `Float`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - 毎秒の生成数 `rate` (`float`): `30`
+  - 続く時間（秒） `duration` (`float`): `0`
 
 <span id="node-pointset"></span>
 #### Point Set

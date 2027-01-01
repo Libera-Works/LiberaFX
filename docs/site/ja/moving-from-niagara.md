@@ -51,7 +51,7 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 | 機能 | 状態 | LIBERA FX では |
 |---|---|---|
 | Spawn Rate | ✓ あり | パーティクルの [Emission](cpu-particles.md#emission-host-graph) グラフの **連続放出 Emitter**。 |
-| Spawn Burst Instantaneous | ✓ あり | Emission グラフの **Initial Burst**（開始時に 1 回）か、Signal を入れる **Burst**。 |
+| Spawn Burst Instantaneous | ✓ あり | Emission グラフの **Initial Burst**（開始時に 1 回）か、Signal を入れる **Burst**。遅延、回数、間隔はカードにあります。 |
 | Spawn Per Unit | ✓ あり | Emission グラフの **距離で発生**（Spawn per Unit Distance）標準モジュール。Emitted Total を Spawn requests に足す。 |
 | Shape Location (box, sphere, torus, cone) | ✓ あり | Spawn の **形状から放出**（新規: 球・箱・円）と、標準モジュール **Sphere / Box / Torus / Cone Location**。 |
 | Shape Location (cylinder) | ↔ 別のやり方 | Attribute Graph の円柱（Cylinder）と **形状から放出**。 |

@@ -63,6 +63,7 @@
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\GraphEnumDefinition.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\GraphLayers.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\GraphLogicalSchema.cs" />
+    <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\BurstTiming.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\GraphMatrixLowering.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\GraphMatrixTypes.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\GraphNodeDefinition.cs" />

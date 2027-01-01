@@ -23,8 +23,10 @@ public static class ParticleEmissionLowering
             var node = original;
             if (ParticleEmission.IsContainer(node.Kind) && GpuParticleEditorService.IsGpu(node.Kind) == gpu &&
                 (!gpu || !GpuParticleEditorService.ReadState(node).IsFluid) &&
-                ParticleEmission.Stage(node.ChildGraph) is { ChildGraph: { } emission } stage)
+                ParticleEmission.Stage(node.ChildGraph) is { ChildGraph: { } authored } stage)
             {
+                var emission = EmissionTimingLowering.Lower(authored); // #346
+                stage = stage with { ChildGraph = emission };
                 IEnumerable<Guid> Contexts(GraphSnapshot scope) => scope.Nodes.SelectMany(n =>
                     TemporalValueSchema.IsContext(n.Kind) ? new[] { n.Id } :
                     n.Kind == GraphNodeKind.GraphGroup && n.ChildGraph is { } child ? Contexts(child) : []);

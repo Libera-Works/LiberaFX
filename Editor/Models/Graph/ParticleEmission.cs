@@ -75,6 +75,7 @@ public static class ParticleEmission
             new GraphConnectionSnapshot(continuous.Id, sum.Id, "a", "value"),
             new GraphConnectionSnapshot(initial.Id, sum.Id, "b", "value"), new GraphConnectionSnapshot(sum.Id, output.Id) };
         if (!expected.All(graph.Connections.Contains)) return false;
+        if (BurstTiming.Of(initial) is not { IsPlain: true } || BurstTiming.DurationOf(continuous) > 0) return false; // #346
         rate = continuous.Parameters?.SingleOrDefault(p => p.Id == "rate")?.Value.GetDouble() ?? 30;
         var value = initial.Parameters?.SingleOrDefault(p => p.Id == "value")?.Value.GetDouble() ?? 0;
         if (!double.IsFinite(rate) || rate < 0 || rate > 1_000_000 || !double.IsFinite(value) || value < 0 || value > uint.MaxValue || Math.Truncate(value) != value) return false;

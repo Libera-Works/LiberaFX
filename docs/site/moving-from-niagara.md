@@ -51,7 +51,7 @@ Three habits change when you come to LIBERA FX:
 | Feature | Status | In LIBERA FX |
 |---|---|---|
 | Spawn Rate | ✓ Same idea | **Emitter Rate** in the particle's [Emission](cpu-particles.md#emission-host-graph) graph. |
-| Spawn Burst Instantaneous | ✓ Same idea | **Initial Burst** (once at start) or **Burst** fed by a Signal, in the Emission graph. |
+| Spawn Burst Instantaneous | ✓ Same idea | **Initial Burst** (once at start) or **Burst** fed by a Signal, in the Emission graph. Delay, Repeats and Interval are on its card. |
 | Spawn Per Unit | ✓ Same idea | **Spawn per Unit Distance** standard module in the Emission graph; add its Emitted Total into Spawn requests. |
 | Shape Location (box, sphere, torus, cone) | ✓ Same idea | **Emit from Shape** (New: Sphere, Box or Circle) and the **Sphere / Box / Torus / Cone Location** standard modules in Spawn. |
 | Shape Location (cylinder) | ↔ Different way | **Emit from Shape** with a Cylinder of the Attribute Graph. |

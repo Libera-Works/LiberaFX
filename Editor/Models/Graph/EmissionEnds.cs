@@ -98,7 +98,7 @@ public static class EmissionEnds
                 switch (CpuParticleSchema.Name(node.Kind))
                 {
                     case "Float" when edges.Length == 0:
-                    case "EmitterRate" when edges.Length == 0 && Number(node, "rate") is 0:
+                    case "EmitterRate" when edges.Length == 0 && Number(node, "rate") is 0 || Number(node, BurstTiming.Duration) > 0:
                     case "PointSetCount" when edges.Length == 0 && Text(node, "domain") == "events": return null;
                     case "EmissionBurst": return Signal(node, []); // how many is read when the Signal comes, so it may be wired
                     case "GroupOutputFloat" or "Add" or "Multiply":

@@ -81,7 +81,7 @@ The engine draws all particles of a renderer together. It does not create one sc
 
 The **Emission** card opens a graph shared by CPU and GPU particles. A new particle has:
 
-- **Emitter Rate**: particles per second. Fractions carry over, so 2.5 per second emits 5 particles every 2 seconds.
+- **Emitter Rate**: particles per second. Fractions carry over, so 2.5 per second emits 5 particles every 2 seconds. **Duration (s)** ends it that long after the effect or its Spawnable Group started; 0 has no end.
 - **Initial Burst**: a **Burst** that fires once from **Emission Start** when the emitter starts.
 - **Spawn requests**: the output that tells the particle how many to create.
 
@@ -89,10 +89,25 @@ Emission is the only place that sets how many particles are born, for CPU and GP
 
 Other nodes for this graph:
 
-- **Burst**: adds its **Count** each time it receives a Signal.
+- **Burst**: adds its **Count** each time it receives a Signal. See [Several bursts from one Signal](#burst-times).
 - **Emitter Context**: the emitter's current and previous transform and time, for example to emit along the path of a moving emitter.
 - **Previous Value**: remembers a value from the previous simulation step.
 - **Group Input**: a Group Input placed here becomes an input pin on the **Particle** card. Use a Group Input Signal and a **Burst** to fire bursts from the parent graph.
+
+### Several bursts from one Signal {#burst-times}
+
+A **Burst** card has three numbers for its times:
+
+| Number | Meaning |
+| --- | --- |
+| **Delay (s)** | How long the first burst waits after the Signal. |
+| **Repeats** | How many bursts one Signal gives, from 1 to 1000. |
+| **Interval (s)** | The time from one burst to the next. |
+
+For a gun that fires three times, set Count 1, Repeats 3 and Interval 0.08. A new Signal starts a new row of bursts, and the earlier row goes on.
+
+- The number of particles is the same at every frame rate, over a pause and with a fixed step. In a long frame a burst is born at the next moment that the effect calculates: the next burst, or the end of the frame. So its particles can be younger than the burst's own time says, by less than one frame.
+- An effect that ends by itself waits for the last burst, and for the Duration of an Emitter Rate.
 
 <a id="births-along-the-way"></a>
 
@@ -126,7 +141,7 @@ The bundled samples set emission in one of three ways, always inside the Emissio
 
 A burst at the start of the particle belongs in **Initial Burst**, not in an **On Start** of the Effect Graph wired to a Burst pin. Use the Effect Graph's **On Start → Then** to start and order larger parts, such as Spawnable Groups (see [Fireworks](fireworks.md)).
 
-A particle whose Emission graph is only Emitter Rate and Initial Burst knows when it has nothing left to emit: with **Emitter Rate** 0 the effect can [end by itself](signals-and-lifecycle.md#how-an-effect-ends) once the particles have died. Any other Emission graph, for example one with a Burst pin, counts as able to emit again, so an effect root that holds it does not end by itself. Put such a particle in a Spawnable Group with a **Life Time**, or end the effect from the game.
+A particle whose Emission graph is only Emitter Rate and Initial Burst knows when it has nothing left to emit: with **Emitter Rate** 0, or with a **Duration**, the effect can [end by itself](signals-and-lifecycle.md#how-an-effect-ends) once the particles have died. Any other Emission graph, for example one with a Burst pin, counts as able to emit again, so an effect root that holds it does not end by itself. Put such a particle in a Spawnable Group with a **Life Time**, or end the effect from the game.
 
 ### Particles that are already there at the start (Warmup) {#warmup}
 

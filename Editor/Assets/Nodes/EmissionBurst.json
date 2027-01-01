@@ -47,6 +47,9 @@
       "type": "float",
       "whole": true,
       "defaultValue": 0
-    }
+    },
+    { "id": "delay", "name": "Delay (s)", "displayNameKey": "Emission.Param.Delay", "type": "float", "defaultValue": 0 },
+    { "id": "repeats", "name": "Repeats", "displayNameKey": "Emission.Param.Repeats", "type": "float", "whole": true, "defaultValue": 1 },
+    { "id": "interval", "name": "Interval (s)", "displayNameKey": "Emission.Param.Interval", "type": "float", "defaultValue": 0.1 }
   ]
 }
