@@ -1113,6 +1113,43 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_system_create(LiberaSpawnableHostHan
 
 void LIBERA_INTEROP_CALL libera_gpu_system_release(LiberaGpuSystemHandle system) { delete system; }
 
+struct LiberaEffectMemory final { liberafx::EffectMemoryShare share; };
+
+LiberaResult LIBERA_INTEROP_CALL libera_effect_memory_take(LiberaSpawnableHostHandle host, uint64_t bytes, uint64_t resource,
+    const char* effect, LiberaEffectMemoryHandle* outShare, char* message, uint64_t messageCapacity)
+{
+    if (message && messageCapacity) message[0] = '\0';
+    if (!outShare) return LIBERA_INVALID_ARGUMENT;
+    *outShare = nullptr;
+    const auto result = liberafx::interop_detail::guardedSpawnable(host, [&]() -> LiberaResult
+    {
+        auto made = std::make_unique<LiberaEffectMemory>();
+        auto why = std::string{};
+        made->share = liberafx::interop_detail::findSpawnableHost(host)->takeGraphicsMemory(bytes, resource, effect ? std::string_view(effect) : std::string_view{}, &why);
+        writeMessage(why, message, messageCapacity);
+        if (!made->share) return LIBERA_INSUFFICIENT_WORK;
+        *outShare = made.release();
+        return LIBERA_OK;
+    });
+    if (result == LIBERA_OUT_OF_MEMORY) writeMessage("The computer has no memory left for the sum of an effect.", message, messageCapacity);
+    return result;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_effect_memory_take_fluid(LiberaSpawnableHostHandle host, LiberaGpuPayloadHandle payload,
+    uint32_t kind, uint32_t index, const char* effect, LiberaEffectMemoryHandle* outShare, char* message, uint64_t messageCapacity)
+{
+    if (outShare) *outShare = nullptr;
+    if (!payload) return LIBERA_INVALID_HANDLE;
+    const auto& from = payload->payload;
+    if (kind == LIBERA_GPU_SYSTEM_FLUID2D && index < from.fluids2D.size())
+        return libera_effect_memory_take(host, liberafx::gpu::fluidBytes(from.fluids2D[index]), 0, effect, outShare, message, messageCapacity);
+    if (kind == LIBERA_GPU_SYSTEM_FLUID3D && index < from.fluids3D.size())
+        return libera_effect_memory_take(host, liberafx::gpu::fluidBytes(from.fluids3D[index]), 0, effect, outShare, message, messageCapacity);
+    return LIBERA_INVALID_ARGUMENT;
+}
+
+void LIBERA_INTEROP_CALL libera_effect_memory_release(LiberaEffectMemoryHandle share) { delete share; }
+
 LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_bytes(LiberaGpuPayloadHandle payload, uint64_t* outBytes)
 {
     if (!payload) return LIBERA_INVALID_HANDLE;

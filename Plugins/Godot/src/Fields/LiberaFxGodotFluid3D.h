@@ -53,7 +53,7 @@ void registerFluid3DClasses();
 class PackageFluid3DRenderer final {
 public:
     static auto create(std::vector<Fluid3DProgram> rootPrograms, std::vector<Fluid3DTemplate> templates,
-        const std::shared_ptr<liberafx::EffectMemory>& memory, std::unique_ptr<PackageFluid3DRenderer>& out, godot::String& error) -> Result;
+        SpawnableHost& host, const std::string& effectName, std::unique_ptr<PackageFluid3DRenderer>& out, godot::String& error) -> Result;
     ~PackageFluid3DRenderer();
 
     auto attach(godot::Node& owner, godot::String& error) -> Result;

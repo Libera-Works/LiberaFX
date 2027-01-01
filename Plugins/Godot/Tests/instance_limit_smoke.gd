@@ -132,25 +132,25 @@ func fluids() -> void:
 		"the fourth does not fit, and the message names the effect, what it wanted and the limit: " + why)
 
 
-# #394: a hundred shots show one model. It is there once, so it counts once against the 256 MiB of models that Godot gives an effect, and not at
+# #394: about two hundred shots show one model. It is there once, so it counts once against the 512 MiB of an effect, and not at
 # all when the last shot ended; two rounds.
 func shared_model() -> void:
-	const SHOTS := 100
-	const MEMORY := 256 * 1024 * 1024
+	const SHOTS := 199
+	const MEMORY := 512 * 1024 * 1024
 	check(player._play_package(FileAccess.get_file_as_bytes("res://SharedModel.lfxp")) == 0, "the weapon with a model plays")
 	frame(0)
-	check(player._test_procedural_bytes() == 0, "no shot, no memory")
+	check(player._test_graphics_memory() == 0, "no shot, no memory")
 	for round in range(2):
 		frame(1)
-		var one: int = player._test_procedural_bytes()
+		var one: int = player._test_graphics_memory()
 		check(one * SHOTS > MEMORY, "the shots would not fit with a model each: %d bytes a model" % one)
 		for index in range(3):
-			frame(33)
+			frame(66)
 		check(player.is_playing() and player._test_read_model_vertices().size() == SHOTS, "every shot shows its model")
-		check(player._test_procedural_bytes() == one, "the shared model counts once: %d" % player._test_procedural_bytes())
+		check(player._test_graphics_memory() == one, "the shared model counts once: %d" % player._test_graphics_memory())
 		for index in range(30):
 			frame(0)
-		check(player.is_playing() and player._test_procedural_bytes() == 0, "the count is zero again after round %d" % round)
+		check(player.is_playing() and player._test_graphics_memory() == 0, "the count is zero again after round %d" % round)
 
 
 func frame(shots: int) -> void:

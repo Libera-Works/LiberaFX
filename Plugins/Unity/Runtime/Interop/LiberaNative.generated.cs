@@ -4386,6 +4386,12 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern void libera_gpu_system_release(IntPtr system);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_effect_memory_take(ulong host, ulong bytes, ulong resource, byte* effect, out IntPtr outShare, byte* message, ulong messageCapacity);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_effect_memory_take_fluid(ulong host, IntPtr payload, uint kind, uint index, byte* effect, out IntPtr outShare, byte* message, ulong messageCapacity);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern void libera_effect_memory_release(IntPtr share);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_gpu_payload_bytes(IntPtr payload, out ulong outBytes);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_gpu_frames_create(out IntPtr outFrames);

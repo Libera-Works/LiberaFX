@@ -2665,6 +2665,9 @@ static_assert(offsetof(LiberaGpuSystemInput, instanceId) == 40, "LiberaGpuSystem
 static_assert(offsetof(LiberaGpuSystemInput, user) == 48, "LiberaGpuSystemInput.user");
 FUNCTION(libera_gpu_system_create, LiberaResult, LiberaSpawnableHostHandle, const LiberaGpuSystemInput*, const char*, LiberaGpuSystemHandle*, char*, uint64_t);
 FUNCTION(libera_gpu_system_release, void, LiberaGpuSystemHandle);
+FUNCTION(libera_effect_memory_take, LiberaResult, LiberaSpawnableHostHandle, uint64_t, uint64_t, const char*, LiberaEffectMemoryHandle*, char*, uint64_t);
+FUNCTION(libera_effect_memory_take_fluid, LiberaResult, LiberaSpawnableHostHandle, LiberaGpuPayloadHandle, uint32_t, uint32_t, const char*, LiberaEffectMemoryHandle*, char*, uint64_t);
+FUNCTION(libera_effect_memory_release, void, LiberaEffectMemoryHandle);
 FUNCTION(libera_gpu_payload_bytes, LiberaResult, LiberaGpuPayloadHandle, uint64_t*);
 static_assert(sizeof(LiberaGpuFrameScope) == 80, "LiberaGpuFrameScope");
 static_assert(offsetof(LiberaGpuFrameScope, containerId) == 0, "LiberaGpuFrameScope.containerId");

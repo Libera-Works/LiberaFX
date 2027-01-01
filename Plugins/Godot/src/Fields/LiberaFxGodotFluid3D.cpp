@@ -31,25 +31,11 @@ auto fail(String& target, const String& message, Result result = Result::NotRead
     return result;
 }
 
-auto storageBytes(const liberafx::gpu::Fluid3DSettings& settings) -> std::uint64_t
-{
-    // Seven one-vector grids and the two-vector Published grid, and the light grid of a lit fluid.
-    return liberafx::gpu::fluid3DCellCount(settings) * 16 * (liberafx::gpu::kLbFluid3DFieldCount + 1) + liberafx::gpu::fluid3DLightBytes(settings);
-}
-
-// With what the Point Sets of its water keep: the records, the points and their scratch (#399).
-auto storageBytes(const Fluid3DProgram& program) -> std::uint64_t
-{
-    auto bytes = storageBytes(program.settings);
-    for (const auto& item : program.described->surfaceEvents)
-        bytes += std::uint64_t{item.publish.slots} * liberafx::gpu::kLbGpuFullParticleBytes + (std::uint64_t{item.publish.regionWords} + item.publish.scratchWords) * 4;
-    return bytes;
-}
-
 struct VolumeState final {
     Fluid3DProgram program;
     Resources resources;
     std::shared_ptr<liberafx::gpu::GpuSystem> system; // of a water that throws points, else null
+    EffectMemoryShare memory; // of the others: a system counts by itself
     Transform3D domainToWorld;
     // #144 stage 5: the domain without the instance origin O (relative, like the GPU consumers' Draw Matrices).
     Transform3D domainRelative;
@@ -95,7 +81,8 @@ struct PackageFluid3DRenderer::Impl {
     std::vector<Fluid3DTemplate> templates;
     std::vector<std::unique_ptr<VolumeState>> active;
     std::uint64_t owner = 0;
-    std::shared_ptr<liberafx::EffectMemory> memory; // of the effect, with its other fluids
+    SpawnableHost* host = nullptr; // its graphics memory, for the fluids too
+    std::string effectName;
     std::uint64_t reservedBytes = 0;
     bool reportedDrop = false;
     std::uint64_t droppedCount = 0; // #128: every dropped fluid, for the effect statistics
@@ -103,10 +90,14 @@ struct PackageFluid3DRenderer::Impl {
     // A grid set refused by the pool cap (#123): out stays null and the volume does not run.
     auto createState(const Fluid3DProgram& program, std::unique_ptr<VolumeState>& out, String& detail) -> Result
     {
-        const auto bytes = storageBytes(program);
-        if (const auto refusal = memory->refusal(bytes); !refusal.empty())
-            return fail(detail, String::utf8(refusal.c_str()), Result::InsufficientWork);
+        const auto bytes = liberafx::gpu::fluidBytes(*program.described);
         auto state = std::make_unique<VolumeState>();
+        if (program.described->surfaceEvents.empty())
+        {
+            auto why = std::string{};
+            state->memory = host->takeGraphicsMemory(bytes, 0, effectName, &why);
+            if (!state->memory) return fail(detail, String::utf8(why.c_str()), Result::InsufficientWork);
+        }
         state->program = program;
         const auto result = bridge->allocate(program.settings, program.described, state->resources, detail);
         if (result == fluid3d::kLbDroppedByPool)
@@ -140,7 +131,6 @@ struct PackageFluid3DRenderer::Impl {
         state->draw->settings = program.settings;
         fluid3d::registerVolume(state->draw);
         reservedBytes += bytes;
-        memory->add(bytes);
         out = std::move(state);
         return Result::Ok;
     }
@@ -150,9 +140,7 @@ struct PackageFluid3DRenderer::Impl {
         if (!state) return;
         fluid3d::unregisterVolume(state->draw);
         bridge->release(std::move(state->resources));
-        const auto bytes = storageBytes(state->program);
-        reservedBytes -= bytes;
-        memory->release(bytes);
+        reservedBytes -= liberafx::gpu::fluidBytes(*state->program.described);
         state.reset();
     }
 
@@ -218,7 +206,7 @@ PackageFluid3DRenderer::PackageFluid3DRenderer(std::unique_ptr<Impl> impl) noexc
 PackageFluid3DRenderer::~PackageFluid3DRenderer() = default;
 
 auto PackageFluid3DRenderer::create(std::vector<Fluid3DProgram> rootPrograms, std::vector<Fluid3DTemplate> templates,
-    const std::shared_ptr<liberafx::EffectMemory>& memory, std::unique_ptr<PackageFluid3DRenderer>& out, String& detail) -> Result
+    SpawnableHost& host, const std::string& effectName, std::unique_ptr<PackageFluid3DRenderer>& out, String& detail) -> Result
 {
     detail = String{};
     if (!Thread::is_main_thread() || out) return fail(detail, "Godot Fluid 3D must be created on the main thread", Result::InvalidArgument);
@@ -232,7 +220,8 @@ auto PackageFluid3DRenderer::create(std::vector<Fluid3DProgram> rootPrograms, st
         if (!std::all_of(definition.programs.begin(), definition.programs.end(), valid))
             return fail(detail, "Invalid Godot Fluid 3D settings", Result::UnsupportedBinary);
     auto impl = std::make_unique<Impl>();
-    impl->memory = memory;
+    impl->host = &host;
+    impl->effectName = effectName;
     impl->templates = std::move(templates);
     auto result = fluid3d::sharedBridge(impl->bridge, detail);
     if (result != Result::Ok) return result;

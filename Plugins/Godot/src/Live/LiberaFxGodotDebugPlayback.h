@@ -210,7 +210,7 @@ public:
                     textureBindings_, materialBindings_, candidate->renderer, gpuError_);
             }
             if (result == Result::Ok) {
-                result = candidate->renderer->attach(*this, CoordinateBasis::godot());
+                result = candidate->renderer->attach(*this, CoordinateBasis::godot(), candidate->package->runtime(), {}, gpuError_);
             }
             if (result == Result::Ok && candidate->gpu) {
                 result = candidate->gpu->attach(*this, gpuError_);

@@ -84,6 +84,23 @@ void play(const std::filesystem::path& path)
     LIBERAFX_CHECK(libera_spawnable_host_advance(host, 0, 0) == LIBERA_OK);
     auto bytes = std::uint64_t{};
     LIBERAFX_CHECK(libera_gpu_payload_bytes(payload, &bytes) == LIBERA_OK && bytes > 0 && bytes < 256ull * 1024 * 1024);
+    // The same sum for what is no GPU system.
+    auto share = LiberaEffectMemoryHandle{}, again = LiberaEffectMemoryHandle{}, refused = LiberaEffectMemoryHandle{};
+    char refusal[256] = "x";
+    LIBERAFX_CHECK(libera_effect_memory_take(host, 300ull << 20, 7, "Fire", &share, refusal, sizeof refusal) == LIBERA_OK && share && !refusal[0]);
+    LIBERAFX_CHECK(libera_effect_memory_take(host, 300ull << 20, 7, "Fire", &again, nullptr, 0) == LIBERA_OK && again); // one thing, shown twice
+    LIBERAFX_CHECK(libera_effect_memory_take(host, 300ull << 20, 0, "Fire", &refused, refusal, sizeof refusal) == LIBERA_INSUFFICIENT_WORK && !refused);
+    LIBERAFX_CHECK(std::string(refusal).rfind("The effect 'Fire' needs 300 MiB more graphics memory. It holds 300 MiB, and one effect may hold 512 MiB", 0) == 0);
+    libera_effect_memory_release(share);
+    LIBERAFX_CHECK(libera_effect_memory_take(host, 300ull << 20, 0, nullptr, &refused, nullptr, 0) == LIBERA_INSUFFICIENT_WORK);
+    libera_effect_memory_release(again);
+    LIBERAFX_CHECK(libera_effect_memory_take(host, 300ull << 20, 0, nullptr, &share, nullptr, 0) == LIBERA_OK);
+    libera_effect_memory_release(share);
+    libera_effect_memory_release(nullptr);
+    LIBERAFX_CHECK(libera_effect_memory_take(host, 1, 0, nullptr, nullptr, nullptr, 0) == LIBERA_INVALID_ARGUMENT);
+    LIBERAFX_CHECK(libera_effect_memory_take_fluid(host, payload, LIBERA_GPU_SYSTEM_PARTICLES, 0, nullptr, &share, nullptr, 0) == LIBERA_INVALID_ARGUMENT);
+    LIBERAFX_CHECK(libera_effect_memory_take_fluid(host, payload, LIBERA_GPU_SYSTEM_FLUID3D, 1000, nullptr, &share, nullptr, 0) == LIBERA_INVALID_ARGUMENT);
+    LIBERAFX_CHECK(libera_effect_memory_take_fluid(host, nullptr, LIBERA_GPU_SYSTEM_FLUID2D, 0, nullptr, &share, nullptr, 0) == LIBERA_INVALID_HANDLE && !share);
 
     auto input = LiberaGpuSystemInput{};
     input.structSize = sizeof input;

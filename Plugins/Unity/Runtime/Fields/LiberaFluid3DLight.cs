@@ -35,15 +35,6 @@ namespace LiberaFx.Unity
             return result;
         }
 
-        /// <summary>The bytes of the light grid (and of the fire's light in it), as Core counts them.</summary>
-        internal static long Bytes(LiberaFluid3DSettings settings)
-        {
-            if (settings.light.source == 0 || settings.model == 2) return 0;
-            var plan = default(NativeFluid3DLightPlan);
-            Update(settings, default, Matrix4x4.identity, ref plan);
-            return 8L * plan.cells[0] * plan.cells[1] * plan.cells[2] * (plan.embers != 0 ? 2 : 1);
-        }
-
         LiberaFluid3DLight(LiberaFluid3DSettings settings, LiberaFxEffect effect)
         {
             this.settings = settings;

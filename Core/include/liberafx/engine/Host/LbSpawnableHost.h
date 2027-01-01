@@ -4,6 +4,7 @@
 #include "liberafx/engine/Particles/LbCpuParticles.h"
 #include "liberafx/engine/Vm/LbCustomNodePolicy.h"
 #include "liberafx/engine/Host/LbEffectBudget.h"
+#include "liberafx/engine/Host/LbEffectMemory.h"
 #include "liberafx/engine/Host/LbGameTags.h"
 #include "liberafx/engine/Host/LbGeneratorPool.h"
 #include "liberafx/engine/Host/LbNamedIo.h"
@@ -397,6 +398,12 @@ public:
     // the memory that an effect may have. InvalidArgument: its payload is that of another scope or effect. InvalidHandle: the scope's instance is
     // not alive. effect: its name, for why. why: for the log.
     Result addGpuSystem(const std::shared_ptr<gpu::GpuSystem>& system, const SpawnableScope& scope, std::string_view effect = {}, std::string* why = nullptr);
+    // The same memory for what is no GPU system: a fluid, a procedural resource. bytes: without the pixels of textures. resource: 0, or a number
+    // for something that several scopes of the effect show; it counts once. Empty, and why has the text for the log: there is no room for it.
+    // Keep the share as long as the thing lives. Owner thread.
+    [[nodiscard]] auto takeGraphicsMemory(std::uint64_t bytes, std::uint64_t resource = 0, std::string_view effect = {}, std::string* why = nullptr) -> EffectMemoryShare;
+    // What the effect holds now.
+    [[nodiscard]] auto graphicsMemory() const noexcept -> std::uint64_t;
     // After an advance: writes what the systems do in this frame into the frame that is being made, and places their sources (GpuSource::place), so
     // that publishGpuSources comes after it. On failure the frame has nothing of this host, and every
     // system and source of it is as it was. Owner thread, between advances.

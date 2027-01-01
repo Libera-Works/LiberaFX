@@ -57,7 +57,6 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
         (*definition)->Ribbons.Num() +
         (Owner.IsPreviewDebugDrawSuppressed() ? 0 : static_cast<int32>((*definition)->DebugDraws.size())) > 4096)
         return Fail(TEXT("More than 4096 renderers would be active in one effect."));
-    if (!liberafx::fitsEffectMemory(RetainedBytes(), (*definition)->GpuBytes)) return FailMemory((*definition)->GpuBytes);
     auto actor = Owner.GetOwner();
     if (!actor || !actor->GetWorld()) return Fail(TEXT("Rendering requires a registered world owner."));
     auto instance = MakeUnique<FInstance>();
@@ -87,8 +86,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
     {
         return Fail(proceduralError);
     }
-    // #394: what other instances of the effect hold already is there once.
-    instance->Procedural->Acquire(Retained);
+    if (!TakeProceduralMemory(*instance)) return false;
     instance->Procedural->SetFluidPictures([this, made = instance.Get()](const FGuid& producer, liberafx::draw::TextureOutput output) -> UTexture*
     {
         using liberafx::gpu_payload::GeneratedOutput;
@@ -96,8 +94,6 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
         if (!made->Gpu.IsValidIndex(index) || IsGpuSystemStopped(*made, producer)) return nullptr;
         return made->Gpu[index]->GetFluidOutputTexture(output == liberafx::draw::TextureOutput::FluidDye ? GeneratedOutput::Dye : GeneratedOutput::Field);
     });
-    instance->Retained = &Retained;
-    if (!liberafx::fitsEffectMemory(RetainedBytes(), instance->Definition->GpuBytes)) return FailMemory(instance->Definition->GpuBytes);
     const auto addRuntime = [&](const FGuid& node, bool fluid)
     {
         auto* runtime = instance->Gpu.Add_GetRef(MakeUnique<FLiberaGpuEffectRuntime>()).Get();
@@ -243,9 +239,20 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
     {
         return false; // Local instance destructor stops every staged runtime.
     }
-    GpuBytes += instance->Definition->GpuBytes;
     Instances.Add(MoveTemp(instance));
     return true;
+}
+
+bool FLiberaSpawnableRenderState::FImpl::TakeProceduralMemory(FInstance& instance)
+{
+    const auto host = Host(instance);
+    if (!host) return Fail(TEXT("The effect cannot be read."), host.Result);
+    const auto effect = std::string(TCHAR_TO_UTF8(*EffectName()));
+    auto why = std::string{};
+    if (instance.Procedural->TakeMemory(*host.Host, effect, why)) return true;
+    const auto message = FString(UTF8_TO_TCHAR(why.c_str()));
+    UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: %s"), *message);
+    return Fail(message, ToLiberaResult(liberafx::Result::InsufficientWork));
 }
 
 bool FLiberaSpawnableRenderState::FImpl::JoinHost(const FInstance& instance, FLiberaGpuEffectRuntime& runtime, uint32 index)

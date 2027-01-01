@@ -24,9 +24,7 @@ namespace LiberaFx.Unity
 
         readonly LiberaFluid3DSettings settings;
         readonly Transform owner;
-        readonly LiberaFxRenderStatisticsCounter memoryCounter;
         readonly MaterialPropertyBlock properties = new MaterialPropertyBlock();
-        long reservedBytes;
         readonly LiberaGpuKeptBuffers work = new LiberaGpuKeptBuffers();
         readonly uint seed;
         NativeGpuWorkFluid3DState state;
@@ -69,7 +67,7 @@ namespace LiberaFx.Unity
             LiberaGpuModules.Fluid3DTexture.Load();
         }
 
-        internal LiberaFluid3DInstance(Transform owner, LiberaFxPreparedFluid3DProgram prepared, LiberaFxRenderStatisticsCounter statistics,
+        internal LiberaFluid3DInstance(Transform owner, LiberaFxPreparedFluid3DProgram prepared,
             uint seed = 0, in LiberaGpuSourceScope scope = default)
         {
             this.owner = owner;
@@ -80,15 +78,10 @@ namespace LiberaFx.Unity
             fluidGrids = new LiberaFluidGridReader(settings.inLoop != 0);
             var native = settings.Native();
             NativeDescriptions.Require(LiberaNative.libera_fluid3d_validate(&native), "libera_fluid3d_validate");
-            memoryCounter = statistics;
             surfaceEvents = new LiberaFluid3DSurfaceEvents[prepared.surfaceEvents.Length];
             try
             {
                 var cells = (int)settings.CellCount;
-                var bytes = (long)cells * 16 * (LiberaFluid3DSettings.FieldCount + 1) + LiberaFluid3DLight.Bytes(settings);
-                foreach (var events in prepared.surfaceEvents) bytes += LiberaFluid3DSurfaceEvents.Bytes(events.publish);
-                memoryCounter?.ReserveFluid(bytes);
-                reservedBytes = memoryCounter == null ? 0 : bytes;
                 ValidateAssets();
                 // #123: the grids come from the fluid pool (reused or prewarmed); the first list zeroes them.
                 gridKey = new LiberaFluidGridKey(LiberaFluidGridKind.Fluid3D, settings.width, settings.height, settings.depth);
@@ -293,15 +286,13 @@ namespace LiberaFx.Unity
             grid = null;
             if (fields != null && oldGrid == null) buffers.AddRange(fields);
             var oldMaterial = material;
-            var retired = reservedBytes;
             fields = null; nodes = worldFieldData = null;
-            material = null; reservedBytes = 0;
+            material = null;
             LiberaGpuRetirement.Retire(() =>
             {
                 foreach (var buffer in buffers) buffer?.Release();
                 if (oldMaterial) DestroyOwned(oldMaterial);
                 LiberaFxFluidPool.Release(key, oldGrid);
-                memoryCounter?.ReleaseFluid(retired);
             });
         }
 

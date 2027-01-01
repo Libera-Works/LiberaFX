@@ -491,7 +491,6 @@ struct FDefinition
         }
     };
     TArray<FGpuModel> GpuModels;
-    uint64 GpuBytes = 0;
 };
 
 // #256 (LiberaSpawnableRenderCpuSprites.cpp): a CPU sprite draw's particles read from the host and packed for the GPU
@@ -522,7 +521,6 @@ struct FPreparedCpuSprite
 struct FInstance
 {
     TUniquePtr<FLiberaProceduralScope> Procedural;
-    liberafx::procedural_adapter::RetainedBytes* Retained = nullptr; // of the effect, once Procedural is counted there
     TUniquePtr<ILiberaDebugDraw> Debug;
     FGuid Container;
     int64 Id = 0;
@@ -574,7 +572,6 @@ struct FInstance
             if (batch.Light.Engine) batch.Light.Engine->Remove();
         for (auto& lights : GpuLights)
             if (lights.Value && lights.Value->Engine) lights.Value->Engine->Remove();
-        if (Retained) Procedural->Release(*Retained);
         for (auto& runtime : Gpu) runtime->Stop(); // all, before the first one goes
     }
 };
@@ -613,9 +610,6 @@ struct FLiberaSpawnableRenderState::FImpl
 {
     FLiberaEffectPlay& Owner;
     TMap<FGuid, TUniquePtr<FDefinition>> Definitions;
-    // #394: the procedural resources of Instances (which release theirs), one that several instances share once. GpuBytes
-    // is what every instance has for itself.
-    liberafx::procedural_adapter::RetainedBytes Retained;
     TArray<TUniquePtr<FInstance>> Instances;
     // Non-owning index of the runtimes pinned by Instances. One registry for
     // this effect's existing Host; never another Host per system or renderer.
@@ -625,11 +619,9 @@ struct FLiberaSpawnableRenderState::FImpl
     std::shared_ptr<liberafx::gpu::GpuFrames> GpuFrames = std::make_shared<liberafx::gpu::GpuFrames>();
     bool bGpuAdmissionClosed = false;
     uint64 GpuHostGeneration = 0; // Runtime boundary only, never a saved UUID.
-    uint64 GpuBytes = 0;
     ELiberaRuntimeResult Failure = ELiberaRuntimeResult::InvalidValueType;
-    uint64 RetainedBytes() const { return GpuBytes + Retained.total(); }
     explicit FImpl(FLiberaEffectPlay& owner) : Owner(owner) {}
-    bool FailMemory(uint64 wanted); // #574: over the memory of one effect
+    bool TakeProceduralMemory(FInstance& instance); // of the one sum of the effect, which its host has
     FString EffectName() const; // for such a text
     // #300: only a project that is not cooked can say that a package's parameters do not fit.
     static FString WrongParameters(const liberafx::draw::MaterialParameters& parameters)

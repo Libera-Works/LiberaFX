@@ -268,7 +268,7 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
         result = updateCurrentCamera(*host);
     }
     if (result == Result::Ok) {
-        result = candidate->renderer->attach(*this, coordinateBasis_);
+        result = candidate->renderer->attach(*this, coordinateBasis_, *host, String(get_name()).utf8().get_data(), gpuError_);
         if (result == Result::Ok) candidate->renderer->reportMissingRenderers(*host, get_name()); // #302
     }
     if (result == Result::Ok && candidate->gpu) {

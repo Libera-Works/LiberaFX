@@ -3,13 +3,6 @@
 #include "LiberaSceneLight.h"
 #include "LiberaGraphics.h"
 
-bool FLiberaSpawnableRenderState::FImpl::FailMemory(uint64 wanted)
-{
-    const auto message = FString(UTF8_TO_TCHAR(liberafx::effectMemoryRefusal(TCHAR_TO_UTF8(*EffectName()), RetainedBytes(), wanted).c_str()));
-    UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: %s"), *message);
-    return Fail(message);
-}
-
 FString FLiberaSpawnableRenderState::FImpl::EffectName() const
 {
     const auto* actor = Owner.GetOwner();
@@ -216,7 +209,6 @@ void FLiberaSpawnableRenderState::UpdateOwnerPresentation()
     }
 }
 
-uint64 FLiberaSpawnableRenderState::RetainedBytes() const { return Impl->RetainedBytes(); }
 int32 FLiberaSpawnableRenderState::DrawCount() const
 {
     auto count = 0;

@@ -200,6 +200,7 @@ struct Scope
     std::uint64_t instance = 0;
     double started = 0;
     bool visible = true;
+    std::vector<EffectMemoryShare> memory; // of its resources; one that several scopes share counts once (#394)
 };
 }
 
@@ -235,18 +236,15 @@ struct ProceduralPackageRenderer::Impl
     godot::Ref<godot::ImageTexture> white;
     godot::Ref<godot::ImageTexture> black; // #488: a fluid without a picture; made when a material needs it
     FluidPicture fluidPicture;
-    procedural_adapter::RetainedBytes retained; // #394: of scopes, one that several of them share once
-    void release(const procedural_godot::Scope& scope)
-    {
-        for (const auto& [id, resource] : scope.resources) retained.release(resource.get());
-    }
+    SpawnableHost* host = nullptr;
+    std::string effectName;
     auto create(const procedural_godot::Definition& definition, const procedural_godot::Id& container,
-        std::uint64_t instance, double time) -> Result;
+        std::uint64_t instance, double time, godot::String& error) -> Result;
 };
 using namespace procedural_godot;
 
 auto ProceduralPackageRenderer::Impl::create(const Definition& definition, const Id& container,
-    std::uint64_t instance, double time) -> Result
+    std::uint64_t instance, double time, godot::String& error) -> Result
 {
     if (definition.resources.empty())
     {
@@ -333,10 +331,13 @@ auto ProceduralPackageRenderer::Impl::create(const Definition& definition, const
             scope->resources.emplace(id, std::move(retainedResource));
         }
     }
-    for (const auto& [id, resource] : scope->resources) retained.acquire(resource.get(), definition.resources.at(id).bytes + resource->animationBytes);
-    if (retained.total() > 256 * 1024 * 1024)
+    for (const auto& [id, resource] : scope->resources)
     {
-        release(*scope);
+        auto why = std::string{};
+        scope->memory.push_back(host->takeGraphicsMemory(definition.resources.at(id).bytes + resource->animationBytes,
+            reinterpret_cast<std::uintptr_t>(resource.get()), effectName, &why));
+        if (scope->memory.back()) continue;
+        error = godot::String::utf8(why.c_str());
         return Result::InsufficientWork;
     }
     index[{container, instance}] = scope.get();
@@ -380,7 +381,7 @@ void ProceduralPackageRenderer::prepareNothing(const SpawnablePackage& package)
 {
     for (const auto& item : package.templates) impl_->templates.emplace(item.containerId, Definition{});
 }
-auto ProceduralPackageRenderer::attach(Node3D& owner, const CoordinateBasis& basis) -> Result
+auto ProceduralPackageRenderer::attach(Node3D& owner, const CoordinateBasis& basis, SpawnableHost& host, const std::string& effectName, godot::String& error) -> Result
 {
     impl_->owner = &owner;
     impl_->basis = basis;
@@ -395,15 +396,17 @@ auto ProceduralPackageRenderer::attach(Node3D& owner, const CoordinateBasis& bas
         whiteId = white->get_instance_id();
     }
     impl_->white = white;
-    return impl_->create(impl_->rootDefinition, {}, 0, 0);
+    impl_->host = &host;
+    impl_->effectName = effectName;
+    return impl_->create(impl_->rootDefinition, {}, 0, 0, error);
 }
-auto ProceduralPackageRenderer::handleEvent(const SpawnableHostEvent& event) -> Result
+auto ProceduralPackageRenderer::handleEvent(const SpawnableHostEvent& event, godot::String& error) -> Result
 {
     auto id = Id{}; std::copy_n(event.containerId, 16, id.begin());
     if (event.kind == SpawnableHostEventKind::Spawn)
     {
         const auto found = impl_->templates.find(id);
-        return found == impl_->templates.end() ? Result::InvalidBinary : impl_->create(found->second, id, event.instanceId, event.time);
+        return found == impl_->templates.end() ? Result::InvalidBinary : impl_->create(found->second, id, event.instanceId, event.time, error);
     }
     if (event.kind == SpawnableHostEventKind::Stop || event.kind == SpawnableHostEventKind::Destroy ||
         event.kind == SpawnableHostEventKind::ForceTerminated)
@@ -413,7 +416,6 @@ auto ProceduralPackageRenderer::handleEvent(const SpawnableHostEvent& event) -> 
             if (((*scope)->container == id && (*scope)->instance == event.instanceId) ||
                 event.kind == SpawnableHostEventKind::ForceTerminated && event.instanceId == 0)
             {
-                impl_->release(**scope);
                 impl_->index.erase({(*scope)->container, (*scope)->instance});
                 scope = impl_->scopes.erase(scope);
             }
@@ -506,7 +508,6 @@ auto ProceduralPackageRenderer::update(SpawnableHost& host, double time) -> Resu
     }
     return Result::Ok;
 }
-auto ProceduralPackageRenderer::retainedBytes() const -> std::uint64_t { return impl_->retained.total(); }
 auto ProceduralPackageRenderer::hasResources() const -> bool
 {
     return !impl_->rootDefinition.resources.empty() || std::any_of(impl_->templates.begin(), impl_->templates.end(),

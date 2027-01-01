@@ -108,7 +108,7 @@ void SpawnableHost::Impl::sweepGpuSystems(bool hold) noexcept
         auto held = entry.system.lock();
         if (!held)
         {
-            gpuSystemBytes -= entry.bytes;
+            graphicsMemory->release(entry.bytes);
             continue;
         }
         if (hold) entry.held = std::move(held);
@@ -141,10 +141,10 @@ auto SpawnableHost::addGpuSystem(const std::shared_ptr<gpu::GpuSystem>& system, 
         if (known.system.lock() == system) return wrongCall("The effect has this GPU system already.", Result::InvalidArgument, why);
     try
     {
-        if (!fitsEffectMemory(host.gpuSystemBytes, system->bytes())) host.sweepGpuSystems(false);
-        if (!fitsEffectMemory(host.gpuSystemBytes, system->bytes()))
+        if (!fitsEffectMemory(host.graphicsMemory->held(), system->bytes())) host.sweepGpuSystems(false);
+        if (!fitsEffectMemory(host.graphicsMemory->held(), system->bytes()))
         {
-            if (why) *why = effectMemoryRefusal(effect, host.gpuSystemBytes, system->bytes());
+            if (why) *why = effectMemoryRefusal(effect, host.graphicsMemory->held(), system->bytes());
             return Result::InsufficientWork;
         }
         auto entry = Impl::GpuSystemEntry{};
@@ -161,8 +161,26 @@ auto SpawnableHost::addGpuSystem(const std::shared_ptr<gpu::GpuSystem>& system, 
         outOfMemory("a GPU system of the effect", effect, why);
         return Result::InsufficientWork;
     }
-    host.gpuSystemBytes += system->bytes();
+    host.graphicsMemory->add(system->bytes());
     return Result::Ok;
+}
+
+auto SpawnableHost::takeGraphicsMemory(std::uint64_t bytes, std::uint64_t resource, std::string_view effect, std::string* why) -> EffectMemoryShare
+{
+    auto& host = *impl_;
+    if (why) why->clear();
+    auto share = EffectMemoryShare::take(host.graphicsMemory, bytes, resource);
+    if (share) return share;
+    host.sweepGpuSystems(false); // what an engine let go of counts no longer
+    share = EffectMemoryShare::take(host.graphicsMemory, bytes, resource);
+    if (!share && why) *why = effectMemoryRefusal(effect, host.graphicsMemory->held(), bytes);
+    return share;
+}
+
+auto SpawnableHost::graphicsMemory() const noexcept -> std::uint64_t
+{
+    impl_->sweepGpuSystems(false);
+    return impl_->graphicsMemory->held();
 }
 
 // One host's part of a frame.

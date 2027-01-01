@@ -69,6 +69,7 @@ namespace LiberaFx.Unity
         private readonly List<LiberaFxDebugDrawInstance> debugDraws = new List<LiberaFxDebugDrawInstance>();
         private readonly Dictionary<string, LiberaFxProceduralResource> proceduralResources = new Dictionary<string, LiberaFxProceduralResource>(StringComparer.Ordinal);
         internal IEnumerable<LiberaFxProceduralResource> ProceduralResourcesForDiagnostics => proceduralResources.Values;
+        private LiberaEffectMemoryShares memory; // of the procedural resources and fluids
         private readonly List<LiberaFxProceduralResource> proceduralOrder = new List<LiberaFxProceduralResource>();
         private readonly List<LiberaGpuParticleRuntime> gpuPrograms = new List<LiberaGpuParticleRuntime>();
         internal IReadOnlyList<LiberaGpuParticleRuntime> GpuForDiagnostics => gpuPrograms;
@@ -123,6 +124,7 @@ namespace LiberaFx.Unity
                 RenderView = LiberaFxRenderViewFilter.Effective(prepared.renderView)
             };
             var sources = new LiberaGpuSourceScope(host, isRoot ? null : containerId, instanceId);
+            scope.memory = new LiberaEffectMemoryShares(host, statistics?.owner);
             try
             {
                 if (prepared.renderNodes.Length == 0 && prepared.cpuParticles.Length == 0 &&
@@ -154,6 +156,7 @@ namespace LiberaFx.Unity
                     var producer = LiberaFxProceduralResource.Acquire(procedural, resource, scope.proceduralResources, statistics,
                         coordinateBasis);
                     scope.proceduralResources.Add(resource.nodeId, producer);
+                    scope.memory.Take(producer.MemoryBytes, producer.number);
                 }
                 foreach (var producer in scope.proceduralResources.Values)
                 {
@@ -164,17 +167,26 @@ namespace LiberaFx.Unity
                     if (producer.definition.kind == "ProceduralMaterial") scope.proceduralOrder.Add(producer);
                 // #123: a fluid the fluid memory cap refuses does not run (warned once); the effect keeps running.
                 foreach (var fluid in prepared.fluidPrograms ?? Array.Empty<LiberaFxPreparedFluidProgram>())
+                {
+                    scope.memory.TakeFluid(fluid.payload, LiberaNative.LIBERA_GPU_SYSTEM_FLUID2D, fluid.index);
                     try { scope.fluidPrograms.Add(new LiberaFluid2DInstance(renderParent, fluid, statistics, sources)); }
-                    catch (LiberaFluidGridDroppedException) { }
+                    catch (LiberaFluidGridDroppedException) { scope.memory.GiveBackLast(); }
+                }
                 foreach (var material in scope.proceduralOrder)
                     material.ConnectFluids((producer, output) => scope.TryGetOwnGeneratedOutput(producer, output, out var picture) ? picture : null);
                 foreach (var volume in prepared.fluid3DPrograms ?? Array.Empty<LiberaFxPreparedFluid3DProgram>())
                 {
-                    try { scope.volumePrograms.Add(new LiberaFluid3DInstance(renderParent, volume, statistics, unchecked((uint)seed), sources)); }
-                    catch (LiberaFluidGridDroppedException) { continue; }
+                    // A water that throws points is a GPU system, which counts by itself.
+                    if (volume.surfaceEvents.Length == 0) scope.memory.TakeFluid(volume.payload, LiberaNative.LIBERA_GPU_SYSTEM_FLUID3D, volume.index);
+                    try { scope.volumePrograms.Add(new LiberaFluid3DInstance(renderParent, volume, unchecked((uint)seed), sources)); }
+                    catch (LiberaFluidGridDroppedException)
+                    {
+                        if (volume.surfaceEvents.Length == 0) scope.memory.GiveBackLast();
+                        continue;
+                    }
                     if (volume.surfaceEvents.Length == 0) continue;
                     // #399: Core counts what its water throws, for the particles that are born of it.
-                    if (frames.Add(sources, volume.payload, LiberaNative.LIBERA_GPU_SYSTEM_FLUID3D, volume.index) is not { } spray) return Over();
+                    if (frames.Add(sources, volume.payload, LiberaNative.LIBERA_GPU_SYSTEM_FLUID3D, volume.index, statistics?.owner) is not { } spray) return Over();
                     scope.gpuSystems.Add(spray);
                 }
                 foreach (var node in prepared.renderNodes)
@@ -211,7 +223,7 @@ namespace LiberaFx.Unity
                 foreach (var gpu in prepared.gpuPrograms)
                 {
                     var system = gpu.borrows ? simulated.FrameSystem
-                        : frames.Add(sources, gpu.program.Payload, LiberaNative.LIBERA_GPU_SYSTEM_PARTICLES, gpu.program.Index);
+                        : frames.Add(sources, gpu.program.Payload, LiberaNative.LIBERA_GPU_SYSTEM_PARTICLES, gpu.program.Index, statistics?.owner);
                     if (system == null) return Over();
                     if (!gpu.borrows) scope.gpuSystems.Add(system);
                     var textures = new List<LiberaGpuTextureBinding>();
@@ -573,6 +585,7 @@ namespace LiberaFx.Unity
             gpuPrograms.Clear();
             foreach (var system in gpuSystems) system.Dispose();
             gpuSystems.Clear();
+            memory?.Dispose();
             if (scopeObject) DestroyOwned(scopeObject);
             scopeObject = null;
         }

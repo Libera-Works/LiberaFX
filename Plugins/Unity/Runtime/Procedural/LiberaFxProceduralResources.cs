@@ -99,7 +99,10 @@ namespace LiberaFx.Unity
         /// <summary>#192: a model whose Point Set has no points yet: its mesh is empty, and its first Upload sizes it.</summary>
         internal bool Empty => uploadVertices == null || uploadVertices.Length == 0;
         private readonly LiberaFxRenderStatisticsCounter statistics;
-        private long reservedBytes;
+        private static ulong lastNumber;
+        /// <summary>For the graphics memory of an effect (LiberaEffectMemoryShares): which one this is, and its bytes.</summary>
+        internal readonly ulong number = ++lastNumber;
+        internal long MemoryBytes { get; private set; }
         private bool connected;
 
         internal LiberaFxProceduralResource(LiberaFxProceduralDescription description, LiberaFxProceduralDefinition definition,
@@ -126,19 +129,16 @@ namespace LiberaFx.Unity
                     Movement = new LiberaFxVertexAnimation(definition.animation, hostBasis, out var resting);
                     mesh = new Mesh { name = "Libera FX Vertex Animation" };
                     Upload(resting);
-                    statistics?.ReserveProcedural(Movement.Bytes);
-                    reservedBytes = Movement.Bytes;
+                    MemoryBytes = Movement.Bytes;
                 }
                 catch { Dispose(); throw; }
                 return;
             }
             LiberaProceduralNative.Check(LiberaNative.libera_procedural_adapter_create(description.Handle, definition.index,
                 out adapter), "creation");
-            // The pixels of a texture are the author's choice and not in the budget, as in Core (LbDrawDescription.h).
-            var budgetBytes = (long)definition.retainedBytes -
+            // The pixels of a texture are the author's choice and do not count, as in Core (LbDrawDescription.h).
+            MemoryBytes = (long)definition.retainedBytes -
                 (definition.kind == "ProceduralTexture" ? 8L * definition.resolution * definition.resolution : 0);
-            statistics?.ReserveProcedural(budgetBytes);
-            reservedBytes = budgetBytes;
             try
             {
                 if (model)
@@ -406,7 +406,6 @@ namespace LiberaFx.Unity
         {
             if (disposed || --leases > 0) return;
             disposed = true;
-            if (reservedBytes != 0) { statistics?.ReleaseProcedural(reservedBytes); reservedBytes = 0; }
             if (adapter != IntPtr.Zero) { LiberaNative.libera_procedural_adapter_destroy(adapter); adapter = IntPtr.Zero; }
             rowBuffer?.Dispose(); rowBuffer = null;
             Movement?.Dispose();

@@ -33,11 +33,11 @@ public:
     auto prepare(const host::EffectPlan& plan,
         const std::unordered_map<std::string, godot::Ref<godot::Texture2D>>& textures) -> Result;
     // `basis` is the player's coordinate basis: Procedural Models are converted into it, axes and units (#162).
-    auto attach(godot::Node3D& owner, const CoordinateBasis& basis) -> Result;
-    auto handleEvent(const SpawnableHostEvent& event) -> Result;
+    // `host` has the graphics memory of the effect; error: why the resources do not fit (`effectName` is in it).
+    auto attach(godot::Node3D& owner, const CoordinateBasis& basis, SpawnableHost& host, const std::string& effectName, godot::String& error) -> Result;
+    auto handleEvent(const SpawnableHostEvent& event, godot::String& error) -> Result;
     auto update(SpawnableHost& host, double time) -> Result;
     auto hasResources() const -> bool;
-    auto retainedBytes() const -> std::uint64_t; // #394: the memory of the live scopes' resources, against their limit
     // Null: no such texture or material in the scope. Valid until the scope's resources change.
     auto resolveResourceTexture(const std::uint8_t* container, std::uint64_t instance,
                                 const std::string& resourceId, godot::Ref<godot::Texture2D>& outTexture) const

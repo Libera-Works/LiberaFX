@@ -1,11 +1,12 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
+#include <string>
 
 namespace liberafx::procedural_adapter { enum class Blend : std::uint32_t; }
 class UTexture;
 class ULiberaSpawnableAsset;
-namespace liberafx::procedural_adapter { class RetainedBytes; }
+namespace liberafx { class SpawnableHost; }
 namespace liberafx { struct SpawnablePackage; }
 class UStaticMesh;
 class FLiberaEffectPlay;
@@ -44,9 +45,9 @@ public:
     using FFluidPicture = TFunction<UTexture*(const FGuid& producer, liberafx::draw::TextureOutput output)>;
     void SetFluidPictures(FFluidPicture pictures);
     bool Create(FLiberaEffectPlay& owner, const TSharedPtr<FLiberaProceduralDefinition>& definition, FString& error);
-    // #394: counts the resources of the scope in the memory of its effect; one that another scope holds too counts once.
-    void Acquire(liberafx::procedural_adapter::RetainedBytes& retained) const;
-    void Release(liberafx::procedural_adapter::RetainedBytes& retained) const;
+    // #394: counts the resources of the scope in the memory of its effect, until the scope goes; one that another scope holds too counts once.
+    // False: there is no room, and why says so, with the effect's name.
+    bool TakeMemory(liberafx::SpawnableHost& host, const std::string& effect, std::string& why);
     // points: the Point Sets of the scope, for the models that copy to them; such a model is empty until they have points.
     bool Update(const liberafx::procedural_adapter::Read& read, const liberafx::procedural_adapter::ReadPoints& points,
         double time, FString& error);

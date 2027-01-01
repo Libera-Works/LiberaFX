@@ -184,8 +184,6 @@ auto PackageGpuRenderer::create(const host::EffectPlan& plan, SpawnableHost& hos
         out.reset(new PackageGpuRenderer(std::move(impl)));
         return Result::Ok;
     }
-    // The fluids of the effect share one budget. Its particles and procedural resources come into it with the pools (#574).
-    const auto memory = std::make_shared<liberafx::EffectMemory>(effectName);
     auto fluidTemplates = std::vector<Fluid2DTemplate>{};
     for (const auto& definition : impl->templates) {
         if (!definition.fluids.empty()) {
@@ -194,7 +192,7 @@ auto PackageGpuRenderer::create(const host::EffectPlan& plan, SpawnableHost& hos
     }
     if (!rootFluids.empty() || !fluidTemplates.empty()) {
         result = PackageFluid2DRenderer::create(std::move(rootFluids), std::move(fluidTemplates),
-            memory, impl->fluids, error);
+            host, effectName, impl->fluids, error);
         if (result != Result::Ok) {
             return result;
         }
@@ -204,7 +202,7 @@ auto PackageGpuRenderer::create(const host::EffectPlan& plan, SpawnableHost& hos
         if (!definition.volumes.empty()) volumeTemplates.push_back({definition.containerId, definition.volumes});
     if (!rootVolumes.empty() || !volumeTemplates.empty())
     {
-        result = PackageFluid3DRenderer::create(std::move(rootVolumes), std::move(volumeTemplates), memory, impl->volumes, error);
+        result = PackageFluid3DRenderer::create(std::move(rootVolumes), std::move(volumeTemplates), host, effectName, impl->volumes, error);
         if (result != Result::Ok) return result;
     }
     if (impl->emitters.empty() && impl->templates.empty() && !impl->fluids && !impl->volumes) {

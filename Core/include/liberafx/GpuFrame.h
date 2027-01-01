@@ -32,6 +32,7 @@ extern "C" {
 /* ---- A GPU particle program or a fluid of one instance ---- */
 
 typedef struct LiberaGpuSystem* LiberaGpuSystemHandle;
+typedef struct LiberaEffectMemory* LiberaEffectMemoryHandle;
 
 enum { LIBERA_GPU_SYSTEM_PARTICLES = 0, LIBERA_GPU_SYSTEM_FLUID2D = 1, LIBERA_GPU_SYSTEM_FLUID3D = 2 };
 
@@ -47,8 +48,8 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuSystemInput {
     uint64_t user;                /* any number of yours; it comes back in LiberaGpuFrameSystem */
 } LiberaGpuSystemInput;
 
-/* Before you make its buffers. INSUFFICIENT_WORK: there is no room for it, and message says why: the GPU systems of an effect may hold 512 MiB.
-   What you released counts no longer; procedural resources are not in the sum. The message is another one when the computer has no memory left
+/* Before you make its buffers. INSUFFICIENT_WORK: there is no room for it, and message says why: the GPU systems, fluids and procedural resources of an
+   effect may hold 512 MiB together. What you released counts no longer. The message is another one when the computer has no memory left
    (OUT_OF_MEMORY, or INSUFFICIENT_WORK, too). INVALID_HANDLE: the instance is over already, as one that began and ended within one advance is; its
    end is among the events of the host. INVALID_ARGUMENT, too: the payload is that of another scope or effect. effect: its name for the message
    (UTF-8), or NULL. message: NULL, or messageCapacity bytes for a text that ends with 0. */
@@ -56,6 +57,15 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_system_create(Lib
     const char* effect, LiberaGpuSystemHandle* outSystem, char* message, uint64_t messageCapacity);
 /* With the instance. The next frame is without it. */
 LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_gpu_system_release(LiberaGpuSystemHandle system);
+/* The same 512 MiB for what is no GPU system: a fluid, a procedural resource. bytes: without the pixels of textures. resource: 0, or a number for
+   something that several scopes of the effect show; it counts once. INSUFFICIENT_WORK: there is no room for it, and message says why, as above.
+   Release the share with the thing; it may outlive the host. The thread of the host. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_memory_take(LiberaSpawnableHostHandle host, uint64_t bytes, uint64_t resource,
+    const char* effect, LiberaEffectMemoryHandle* outShare, char* message, uint64_t messageCapacity);
+/* What one fluid of a payload needs, for an engine that does not give this fluid to Core as a GPU system (a system counts by itself). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_memory_take_fluid(LiberaSpawnableHostHandle host, LiberaGpuPayloadHandle payload,
+    uint32_t kind, uint32_t index, const char* effect, LiberaEffectMemoryHandle* outShare, char* message, uint64_t messageCapacity);
+LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_effect_memory_release(LiberaEffectMemoryHandle share);
 /* The graphics memory that the GPU systems of a scope need, as the limit counts it. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_bytes(LiberaGpuPayloadHandle payload, uint64_t* outBytes);
 

@@ -150,7 +150,11 @@ int32 FLiberaEffectPlay::GetRenderObjectCount() const
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     return RenderState ? RenderState->DrawCount() : 0;
 }
-uint64 FLiberaEffectPlay::GetRetainedRenderBytes() const { return RenderState ? RenderState->RetainedBytes() : 0; }
+uint64 FLiberaEffectPlay::GetRetainedRenderBytes() const
+{
+    const auto* host = NativeHost();
+    return host ? host->graphicsMemory() : 0;
+}
 void FLiberaEffectPlay::GetNativeRenderSubmissionStats(int32& logicalRenderObjects,
     int32& nativePrimitives, int32& opaqueBatches, int32& cpuParticleBatches,
     int32& liveCpuParticles, int32& allocatedInstanceCapacity, uint64& submittedBytes) const

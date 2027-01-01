@@ -149,11 +149,29 @@ void effectMemory()
         "Use smaller grids, lower capacities or fewer instances at once.") == 0 && bytes == std::strlen(text));
     require(libera_effect_memory_refusal("Fire", 4, 0, UINT64_MAX, text, 11, &bytes) == LIBERA_OK && std::strcmp(text, "The effect") == 0);
     require(libera_effect_memory_refusal(nullptr, 4, 0, 1, nullptr, 0, &bytes) == LIBERA_INVALID_ARGUMENT);
-    auto memory = liberafx::EffectMemory("Fire");
-    memory.add(500 * mebibyte);
-    require(memory.refusal(12 * mebibyte).empty() && memory.refusal(13 * mebibyte).find("'Fire' needs 13 MiB") != std::string::npos);
-    memory.release(1 * mebibyte);
-    require(memory.held() == 499 * mebibyte && memory.refusal(13 * mebibyte).empty());
+    // Shares: what several scopes show counts once (#394), and a share gives its part back when it goes, also after the host.
+    using Share = liberafx::EffectMemoryShare;
+    auto memory = std::make_shared<liberafx::EffectMemory>();
+    auto fluid = Share::take(memory, 500 * mebibyte, 0);
+    require(fluid && memory->held() == 500 * mebibyte && !Share::take(memory, 13 * mebibyte, 0) && !Share::take(memory, 13 * mebibyte, 7));
+    for (auto round = 0; round < 2; ++round)
+    {
+        auto shots = std::vector<Share>{};
+        for (auto shot = 0; shot < 200; ++shot) shots.push_back(Share::take(memory, 12 * mebibyte, 7));
+        require(shots.back() && memory->held() == 512 * mebibyte && !Share::take(memory, 1, 0) && Share::take(memory, 0, 0));
+        shots.erase(shots.begin(), shots.end() - 1);
+        require(memory->held() == 512 * mebibyte);
+        auto last = std::move(shots.back());
+        shots.clear();
+        require(memory->held() == 512 * mebibyte);
+        last = Share{};
+        require(memory->held() == 500 * mebibyte);
+    }
+    const auto watch = std::weak_ptr<liberafx::EffectMemory>(memory);
+    memory.reset();
+    require(!watch.expired());
+    fluid.reset();
+    require(watch.expired() && !fluid);
 }
 
 struct Engine {

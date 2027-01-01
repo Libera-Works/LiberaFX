@@ -143,7 +143,8 @@ void PackageRenderRenderer::reportMissingRenderers(SpawnableHost& host, const go
     }
 }
 
-auto PackageRenderRenderer::attach(godot::Node& owner, const CoordinateBasis& coordinates) -> Result
+auto PackageRenderRenderer::attach(godot::Node& owner, const CoordinateBasis& coordinates, SpawnableHost& host, const std::string& effectName,
+    godot::String& error) -> Result
 {
     auto frame = godot::Transform3D{};
     const auto converted = effectToHost(coordinates, {}, frame);
@@ -168,7 +169,7 @@ auto PackageRenderRenderer::attach(godot::Node& owner, const CoordinateBasis& co
     owner.add_child(root_);
     root_->set_transform(frame);
     root_->setRenderer(this);
-    const auto proceduralResult = procedural_->attach(*root_, coordinates_);
+    const auto proceduralResult = procedural_->attach(*root_, coordinates_, host, effectName, error);
     if (proceduralResult != Result::Ok)
     {
         return proceduralResult;
@@ -556,7 +557,7 @@ auto PackageRenderRenderer::missingRenderers(const std::uint8_t containerId[16])
 auto PackageRenderRenderer::handleEvent(const SpawnableHostEvent& event, PackageGpuRenderer* gpu,
     godot::String& gpuError) -> Result
 {
-    const auto proceduralResult = procedural_->handleEvent(event);
+    const auto proceduralResult = procedural_->handleEvent(event, gpuError);
     if (proceduralResult != Result::Ok)
     {
         return proceduralResult;

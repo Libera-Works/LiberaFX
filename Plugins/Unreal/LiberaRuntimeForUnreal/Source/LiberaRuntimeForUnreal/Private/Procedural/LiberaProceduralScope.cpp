@@ -2,6 +2,7 @@
 #include "Transport/LiberaHandoffTimings.h"
 #include "liberafx/engine/Procedural/LbProceduralCache.h"
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "LiberaProceduralScopeInternal.h"
 #include "LiberaProceduralMaterial.h"
 #include "LiberaProceduralMesh.h"
@@ -20,6 +21,7 @@
 #include "Engine/StaticMesh.h"
 #include "UObject/Package.h"
 #include <algorithm>
+#include <vector>
 
 struct FLiberaProceduralScope::FImpl
 {
@@ -53,6 +55,7 @@ struct FLiberaProceduralScope::FImpl
     FFluidPicture FluidPicture;
     std::map<FString, std::shared_ptr<FResource>> Resources;
     std::map<FString, std::shared_ptr<FLiberaVertexAnimationModel>> Animations; // #351
+    std::vector<liberafx::EffectMemoryShare> Memory; // TakeMemory
     TWeakObjectPtr<ULiberaEffectComponent> Owner;
     float LocalTime = 0;
     // Makes resource's program: the shared one of its constant rows (#300), else its own.
@@ -235,15 +238,17 @@ bool FLiberaProceduralScope::Create(FLiberaEffectPlay& owner,
     Impl->Owner = &owner.Effect();
     return true;
 }
-void FLiberaProceduralScope::Acquire(liberafx::procedural_adapter::RetainedBytes& retained) const
+bool FLiberaProceduralScope::TakeMemory(liberafx::SpawnableHost& host, const std::string& effect, std::string& why)
 {
-    for (const auto& [id, resource] : Impl->Resources) retained.acquire(resource.get(), Impl->Definition->Resources.at(id).Bytes);
-    for (const auto& [id, model] : Impl->Animations) retained.acquire(model.get(), model->Bytes);
-}
-void FLiberaProceduralScope::Release(liberafx::procedural_adapter::RetainedBytes& retained) const
-{
-    for (const auto& [id, resource] : Impl->Resources) retained.release(resource.get());
-    for (const auto& [id, model] : Impl->Animations) retained.release(model.get());
+    const auto take = [&](const void* resource, uint64 bytes) {
+        Impl->Memory.push_back(host.takeGraphicsMemory(bytes, reinterpret_cast<std::uintptr_t>(resource), effect, &why));
+        return bool(Impl->Memory.back());
+    };
+    for (const auto& [id, resource] : Impl->Resources)
+        if (!take(resource.get(), Impl->Definition->Resources.at(id).Bytes)) return false;
+    for (const auto& [id, model] : Impl->Animations)
+        if (!take(model.get(), model->Bytes)) return false;
+    return true;
 }
 bool FLiberaProceduralScope::Update(const liberafx::procedural_adapter::Read& read,
     const liberafx::procedural_adapter::ReadPoints& points, double time, FString& error)

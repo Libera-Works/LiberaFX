@@ -5,8 +5,10 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <utility>
 
 namespace liberafx {
@@ -27,22 +29,77 @@ inline auto effectMemoryRefusal(std::string_view effect, std::uint64_t held, std
         " MiB. Use smaller grids, lower capacities or fewer instances at once.";
 }
 
-// What the live scopes of one effect hold. Owner thread.
+// What the live scopes of one effect hold: GPU systems, fluids, procedural resources. The host of the effect has it
+// (SpawnableHost::takeGraphicsMemory). Owner thread.
 class EffectMemory final {
 public:
-    explicit EffectMemory(std::string effect = {}) : effect_(std::move(effect)) {}
     [[nodiscard]] auto held() const noexcept -> std::uint64_t { return held_; }
-    // Empty: there is room for bytes. Otherwise the text for the log.
-    [[nodiscard]] auto refusal(std::uint64_t bytes) const -> std::string
-    {
-        return fitsEffectMemory(held_, bytes) ? std::string{} : effectMemoryRefusal(effect_, held_, bytes);
-    }
     void add(std::uint64_t bytes) noexcept { held_ += bytes; }
     void release(std::uint64_t bytes) noexcept { held_ -= std::min(bytes, held_); }
 
 private:
-    std::string effect_;
+    friend class EffectMemoryShare;
+    struct Resource { std::uint64_t bytes = 0, users = 0; };
     std::uint64_t held_ = 0;
+    std::unordered_map<std::uint64_t, Resource> resources_; // that several scopes may show: each counts once
+};
+
+// A part of it, given back when this goes. It may outlive the host. Owner thread.
+class EffectMemoryShare final {
+public:
+    EffectMemoryShare() = default;
+    EffectMemoryShare(EffectMemoryShare&& from) noexcept : memory_(std::move(from.memory_)), resource_(from.resource_), bytes_(from.bytes_) {}
+    auto operator=(EffectMemoryShare&& from) noexcept -> EffectMemoryShare&
+    {
+        if (this == &from) return *this;
+        reset();
+        memory_ = std::move(from.memory_);
+        resource_ = from.resource_;
+        bytes_ = from.bytes_;
+        return *this;
+    }
+    ~EffectMemoryShare() { reset(); }
+    // resource: 0, or the number of something that other scopes of the effect may show too. Empty: there is no room.
+    [[nodiscard]] static auto take(const std::shared_ptr<EffectMemory>& memory, std::uint64_t bytes, std::uint64_t resource) -> EffectMemoryShare
+    {
+        auto share = EffectMemoryShare{};
+        if (resource != 0)
+        {
+            const auto known = memory->resources_.find(resource);
+            if (known == memory->resources_.end())
+            {
+                if (!fitsEffectMemory(memory->held_, bytes)) return share;
+                memory->resources_.emplace(resource, EffectMemory::Resource{bytes, 1});
+                memory->add(bytes);
+            }
+            else ++known->second.users;
+        }
+        else
+        {
+            if (!fitsEffectMemory(memory->held_, bytes)) return share;
+            memory->add(bytes);
+        }
+        share.memory_ = memory;
+        share.resource_ = resource;
+        share.bytes_ = bytes;
+        return share;
+    }
+    void reset() noexcept
+    {
+        const auto memory = std::move(memory_);
+        memory_.reset();
+        if (!memory) return;
+        if (resource_ == 0) return memory->release(bytes_);
+        const auto known = memory->resources_.find(resource_);
+        if (known == memory->resources_.end() || --known->second.users != 0) return;
+        memory->release(known->second.bytes);
+        memory->resources_.erase(known);
+    }
+    explicit operator bool() const noexcept { return memory_ != nullptr; }
+
+private:
+    std::shared_ptr<EffectMemory> memory_;
+    std::uint64_t resource_ = 0, bytes_ = 0;
 };
 
 }

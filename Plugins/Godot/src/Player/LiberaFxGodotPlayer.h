@@ -379,7 +379,7 @@ public:
     // #192: the vertices of each Procedural Model that plays, as they are drawn (PackedVector3Array, the mesh's space).
     godot::Array _test_read_model_vertices();
     // #394: the memory of the live instances' procedural resources, against their limit.
-    std::int64_t _test_procedural_bytes();
+    std::int64_t _test_graphics_memory();
     // #290: moves the host's clock ahead, so every later advance fails (time may not go back).
     int _test_break_clock();
     void _test_preview_clip() { startClipPreview(); } // as in the editor

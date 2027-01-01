@@ -114,8 +114,8 @@ Result SpawnableHost::Impl::resetUserInputsForPoolReuse() noexcept
     host.rootCurveOverrides.items.clear();
     host.rootCurveOverrides.views.clear();
     host.disconnectGpuSources();
+    for (const auto& entry : host.gpuSystems) host.graphicsMemory->release(entry.bytes); // a share that the last user still holds goes by itself
     host.gpuSystems.clear();
-    host.gpuSystemBytes = 0;
     host.gpuFieldSources.clear();
     host.fluidFieldSources.clear();
     host.particleFieldSources.clear();

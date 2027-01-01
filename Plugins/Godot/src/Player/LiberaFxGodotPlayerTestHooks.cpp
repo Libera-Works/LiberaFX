@@ -28,10 +28,10 @@ Dictionary LiberaFxEffect::_test_span_times()
     return out;
 }
 
-std::int64_t LiberaFxEffect::_test_procedural_bytes()
+std::int64_t LiberaFxEffect::_test_graphics_memory()
 {
-    const auto* procedural = playback_ && playback_->renderer ? playback_->renderer->testProcedural() : nullptr;
-    return procedural ? static_cast<std::int64_t>(procedural->retainedBytes()) : 0;
+    const auto host = player_ ? player_->host() : nullptr;
+    return host ? static_cast<std::int64_t>(host->graphicsMemory()) : 0;
 }
 
 godot::Array LiberaFxEffect::_test_read_model_vertices()

@@ -23,9 +23,6 @@ namespace LiberaFx.Unity
         internal LiberaGpuPointSetPublish Publish { get; private set; }
         internal ComputeBuffer Records { get; private set; }
 
-        internal static long Bytes(LiberaGpuPointSetPublishPayload publish) =>
-            (long)publish.slots * LiberaGpuLayout.FullRows * LiberaGpuLayout.RowStride + ((long)publish.regionWords + publish.scratchWords) * 4;
-
         internal LiberaFluid3DSurfaceEvents(LiberaFluid3DEventsPayload payload)
         {
             this.payload = payload;

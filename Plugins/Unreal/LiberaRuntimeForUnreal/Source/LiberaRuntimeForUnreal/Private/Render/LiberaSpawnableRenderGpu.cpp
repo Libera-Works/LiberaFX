@@ -93,7 +93,6 @@ void FLiberaSpawnableRenderState::FImpl::RetireScope(FGuid container, int64 inst
         {
             GpuScopes.Remove(FLiberaScopedGpuKey{container, instance, system});
         }
-        GpuBytes -= Instances[index]->Definition->GpuBytes;
         // FInstance stops its own runtimes. Their scope/admission closes
         // now; actual GPU producer/source/consumer fences still own all
         // admitted physical storage and material pins until retirement.
@@ -344,7 +343,6 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const liberafx::host::EffectPla
         return true;
     }
     definition.GpuPayload = shared;
-    definition.GpuBytes = liberafx::gpu::scopeBytes(payload);
     for (const auto& packaged : payload.programs)
     {
         // #132: the strip pass draws into the scene only. Under a Render Texture target a ribbon without a material becomes a

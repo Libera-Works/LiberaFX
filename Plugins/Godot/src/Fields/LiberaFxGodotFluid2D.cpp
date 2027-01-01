@@ -1,6 +1,7 @@
 // PackageFluid2DRenderer: Fluid 2D domains of a package, their scopes, presentation and test controls.
 #include "LiberaFxGodotFluid2DBridge.h"
 #include "../Renderer/LiberaFxGodotWorld.h"
+#include "liberafx/engine/Gpu/LbGpuFrame.h"
 #include <cstring>
 #include <godot_cpp/variant/utility_functions.hpp>
 
@@ -62,6 +63,7 @@ struct FluidState final {
     Basis lightAxes; // What the material has: effect axes to world, for the light of the shading.
     RID drawItem;
     bool stopped = false; // #391: off at the quality tier or Feature Level in use
+    EffectMemoryShare memory;
 };
 
 auto transformFromRows(const std::array<std::array<double, 4>, 4>& matrix,
@@ -157,7 +159,8 @@ struct PackageFluid2DRenderer::Impl {
     Ref<Shader> shader;
     std::uint64_t rootNodeId = 0;
     RenderingServer* server = nullptr;
-    std::shared_ptr<liberafx::EffectMemory> memory; // of the effect, with its other fluids
+    SpawnableHost* host = nullptr; // its graphics memory, for the fluids too
+    std::string effectName;
     std::uint64_t reservedBytes = 0;
     bool reportedDrop = false;
     std::uint64_t droppedCount = 0; // #128: every dropped fluid, for the effect statistics
@@ -184,10 +187,11 @@ struct PackageFluid2DRenderer::Impl {
     auto createState(const Fluid2DProgram& program, std::unique_ptr<FluidState>& output,
         String& detail) -> Result
     {
-        const auto bytes = static_cast<std::uint64_t>(program.settings.width) * program.settings.height * 144;
-        if (const auto refusal = memory->refusal(bytes); !refusal.empty())
-            return error(detail, String::utf8(refusal.c_str()), Result::InsufficientWork);
+        const auto bytes = liberafx::gpu::fluidBytes(*program.described);
         auto state = std::make_unique<FluidState>();
+        auto why = std::string{};
+        state->memory = host->takeGraphicsMemory(bytes, 0, effectName, &why);
+        if (!state->memory) return error(detail, String::utf8(why.c_str()), Result::InsufficientWork);
         state->program = program;
         auto map = RID{};
         if (const auto uploaded = mapOf(program, map, detail); uploaded != Result::Ok) return uploaded;
@@ -212,7 +216,6 @@ struct PackageFluid2DRenderer::Impl {
         state->colorTexture.instantiate(); state->colorTexture->set_texture_rd_rid(state->resources.colorOutput);
         state->resources.fluidField = gpu_detail::makeFluidField(program.described->field);
         reservedBytes += bytes;
-        memory->add(bytes);
         output = std::move(state);
         return Result::Ok;
     }
@@ -321,9 +324,7 @@ struct PackageFluid2DRenderer::Impl {
         }
         auto detail = String{};
         bridge->release(std::move(state->resources), detail);
-        const auto bytes = static_cast<std::uint64_t>(state->program.settings.width) * state->program.settings.height * 144;
-        reservedBytes -= bytes;
-        memory->release(bytes);
+        reservedBytes -= liberafx::gpu::fluidBytes(*state->program.described);
         state.reset();
     }
 
@@ -361,7 +362,7 @@ PackageFluid2DRenderer::~PackageFluid2DRenderer() = default;
 
 auto PackageFluid2DRenderer::create(std::vector<Fluid2DProgram> rootPrograms,
     std::vector<Fluid2DTemplate> templates,
-    const std::shared_ptr<liberafx::EffectMemory>& memory, std::unique_ptr<PackageFluid2DRenderer>& out, String& detail) -> Result
+    SpawnableHost& host, const std::string& effectName, std::unique_ptr<PackageFluid2DRenderer>& out, String& detail) -> Result
 {
     detail = String{};
     if (!Thread::is_main_thread() || out) {
@@ -395,7 +396,8 @@ auto PackageFluid2DRenderer::create(std::vector<Fluid2DProgram> rootPrograms,
     }
 
     auto impl = std::make_unique<Impl>();
-    impl->memory = memory;
+    impl->host = &host;
+    impl->effectName = effectName;
     impl->server = RenderingServer::get_singleton();
     if (!impl->server) {
         return error(detail, "Godot RenderingServer is unavailable", Result::NotReady);

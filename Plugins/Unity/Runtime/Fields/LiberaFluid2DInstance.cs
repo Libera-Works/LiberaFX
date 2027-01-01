@@ -22,8 +22,6 @@ namespace LiberaFx.Unity
         private int worldFieldWords;
         private readonly LiberaFluidGridReader fluidGrids;
         private Matrix4x4 effectToWorld = Matrix4x4.identity, domainToEffect = Matrix4x4.identity;
-        private readonly LiberaFxRenderStatisticsCounter memoryCounter;
-        private long reservedBytes;
         private ComputeBuffer[] buffers;
         private LiberaFluidGrid grid;
         private LiberaFluidGridKey gridKey;
@@ -74,12 +72,8 @@ namespace LiberaFx.Unity
             work = new LiberaGpuKeptBuffers();
             FluidField = LiberaFluidField.Of(prepared.fluidField, scope, prepared.payload, LiberaNative.LIBERA_GPU_SOURCE_OF_FLUID2D, prepared.index);
             PlaceDomain();
-            memoryCounter = statistics;
             try
             {
-                var bytes = (long)settings.width * settings.height * 144;
-                memoryCounter?.ReserveFluid(bytes);
-                reservedBytes = memoryCounter == null ? 0 : bytes;
                 ValidateAssets();
                 // #123: the grids and outputs come from the fluid pool (reused when a stopped fluid of this size
                 // returned them or Prewarm made them); the first list clears the grids and renders every output.
@@ -309,16 +303,11 @@ namespace LiberaFx.Unity
             worldFieldData = null;
             work?.Dispose();
             buffers = null; output = null; fieldOutput = null; colorOutput = null; mesh = null; material = null;
-            var retiredBytes = reservedBytes;
-            reservedBytes = 0;
             oldWorld?.Release();
             // Pooled grids go back to the pool (after the GPU is done with them), never released here.
             if (oldGrid != null) { oldBuffers = null; oldOutput = oldFieldOutput = oldColorOutput = null; }
             if (oldGrid == null && oldBuffers == null && !oldOutput && !oldFieldOutput && !oldColorOutput && !oldMesh && !oldMaterial)
-            {
-                memoryCounter?.ReleaseFluid(retiredBytes);
                 return;
-            }
             LiberaGpuRetirement.Retire(() =>
             {
                 if (oldBuffers != null) foreach (var buffer in oldBuffers) buffer?.Release();
@@ -328,7 +317,6 @@ namespace LiberaFx.Unity
                 if (oldMesh) DestroyOwned(oldMesh);
                 if (oldMaterial) DestroyOwned(oldMaterial);
                 LiberaFxFluidPool.Release(key, oldGrid);
-                memoryCounter?.ReleaseFluid(retiredBytes);
             });
         }
 

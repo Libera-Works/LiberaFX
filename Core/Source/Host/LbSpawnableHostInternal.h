@@ -821,7 +821,7 @@ struct SpawnableHost::Impl final {
   };
   struct GpuFrameMaker;
   std::vector<GpuSystemEntry> gpuSystems;
-  std::uint64_t gpuSystemBytes = 0; // of gpuSystems; at most kLbEffectMemoryBytes
+  std::shared_ptr<EffectMemory> graphicsMemory = std::make_shared<EffectMemory>(); // of gpuSystems, and the shares that the engine holds
   std::uint64_t gpuFrames = 0;         // so far; InstanceInfo::gpuFrame
   bool gpuRested = false;              // ownerRested of an advance that no frame has seen yet
   void sweepGpuSystems(bool hold) noexcept;

@@ -876,6 +876,16 @@ void admission()
     LIBERAFX_CHECK(effectMemoryRefusal({}, 0, 1).rfind("The effect needs 1 MiB", 0) == 0);
     large.systems.pop_back(); // what the engine lets go of counts no longer
     LIBERAFX_CHECK(large.add(0, {}, &why) == Result::Ok && why.empty());
+    // A fluid or a procedural resource takes its share of the same 512 MiB, and a system finds what they left.
+    const auto before = large.host->graphicsMemory();
+    LIBERAFX_CHECK(!large.host->takeGraphicsMemory(153ull << 20, 0, "Fire", &why) && why.rfind("The effect 'Fire' needs 153 MiB more graphics memory. It holds 458 MiB", 0) == 0);
+    large.systems.pop_back();
+    auto model = large.host->takeGraphicsMemory(153ull << 20, 7, "Fire", &why);
+    LIBERAFX_CHECK(model && why.empty() && large.host->graphicsMemory() < before + (1ull << 20));
+    LIBERAFX_CHECK(large.host->takeGraphicsMemory(153ull << 20, 7)); // the same model in another scope
+    LIBERAFX_CHECK(large.add(0, {}, &why) == Result::InsufficientWork && !why.empty());
+    model.reset();
+    LIBERAFX_CHECK(large.add(0, {}, &why) == Result::Ok && large.host->graphicsMemory() == before);
     // One scope of more than 256 MiB is no reason to refuse it.
     auto wide = Hand{};
     LIBERAFX_CHECK(wide.host->advance(0, 0) == Result::Ok);

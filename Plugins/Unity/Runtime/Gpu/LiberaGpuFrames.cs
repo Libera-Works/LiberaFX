@@ -60,7 +60,7 @@ namespace LiberaFx.Unity
         internal LiberaGpuFrames() => NativeInstance.Check(LiberaNative.libera_gpu_frames_create(out handle));
 
         /// <summary>Before the system makes a buffer. Null: the instance is over already. kind: LIBERA_GPU_SYSTEM_*.</summary>
-        internal LiberaGpuSystem Add(in LiberaGpuSourceScope scope, NativeGpuPayload payload, uint kind, uint index)
+        internal LiberaGpuSystem Add(in LiberaGpuSourceScope scope, NativeGpuPayload payload, uint kind, uint index, UnityEngine.Object effect)
         {
             var input = new NativeGpuSystemInput
             {
@@ -70,7 +70,10 @@ namespace LiberaFx.Unity
             for (var at = 0; scope.container != null && at < 16; ++at) input.containerId[at] = scope.container[at];
             var message = stackalloc byte[1024];
             message[0] = 0;
-            var result = LiberaNative.libera_gpu_system_create(scope.host.RuntimeHandle, &input, null, out var system, message, 1024);
+            IntPtr system;
+            NativeResult result;
+            fixed (byte* name = LiberaEffectMemoryShares.NameOf(effect))
+                result = LiberaNative.libera_gpu_system_create(scope.host.RuntimeHandle, &input, name, out system, message, 1024);
             if (result == NativeResult.InvalidHandle) return null;
             if (result != NativeResult.Ok) throw Refused("A GPU system cannot play", result, message);
             return systems[users] = new LiberaGpuSystem(this, users, system);

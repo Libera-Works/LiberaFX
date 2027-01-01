@@ -25,24 +25,6 @@ namespace LiberaFx.Unity
     {
         internal LiberaFxRenderStatistics value;
         internal UnityEngine.Object owner; // the effect, named in a refusal
-        private long reservedFluidBytes;
-        private long reservedProceduralBytes;
-        internal void ReserveProcedural(long bytes)
-        {
-            if (bytes < 0 || bytes > 128L * 1024 * 1024 - reservedProceduralBytes)
-                throw new InvalidOperationException("Active procedural storage exceeds the 128 MiB effect budget.");
-            reservedProceduralBytes += bytes;
-        }
-        internal void ReleaseProcedural(long bytes) { reservedProceduralBytes -= bytes; }
-        internal void ReserveFluid(long bytes)
-        {
-            // The particles and procedural resources of the effect come into this budget with the pools (#574).
-            var refusal = NativeFluid.EffectMemoryRefusal(owner, reservedFluidBytes, bytes);
-            if (refusal != null) throw new InvalidOperationException(refusal);
-            reservedFluidBytes += bytes;
-        }
-        internal void ReleaseFluid(long bytes) { reservedFluidBytes -= bytes; }
-
         internal void Reset()
         {
             value = default;

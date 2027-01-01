@@ -65,7 +65,7 @@ class PackageFluid2DRenderer final {
 public:
     static auto create(std::vector<Fluid2DProgram> rootPrograms,
         std::vector<Fluid2DTemplate> templates,
-        const std::shared_ptr<liberafx::EffectMemory>& memory, std::unique_ptr<PackageFluid2DRenderer>& out, godot::String& error) -> Result;
+        SpawnableHost& host, const std::string& effectName, std::unique_ptr<PackageFluid2DRenderer>& out, godot::String& error) -> Result;
     ~PackageFluid2DRenderer();
 
     auto attach(godot::Node& owner, godot::String& error) -> Result;
