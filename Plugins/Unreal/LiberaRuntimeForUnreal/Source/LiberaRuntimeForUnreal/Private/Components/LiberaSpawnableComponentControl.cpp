@@ -241,7 +241,7 @@ auto ULiberaSpawnableComponent::SetNodeParameters(
         for (auto attempt = 0; result == liberafx::Result::QueueRejected && attempt < 16; ++attempt)
         {
             if (attempt) Stage->ApplyScopes(Player.Get());
-            if (NativeHost() != current || HostGeneration != generation) return LastResult;
+            if (NativeHost() != current || HostGeneration != generation) return Effect().LastResult;
             result = current->advance(current->timeSnapshot().realTime, 0); // a frame that completes later may have moved it
         }
         return Settle(static_cast<uint8>(result));

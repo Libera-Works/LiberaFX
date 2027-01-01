@@ -117,7 +117,7 @@ bool ULiberaSpawnableComponent::SupplySkeletalPointSet(const FString& identity, 
     auto* mesh = Cast<USkeletalMesh>(asset);
     if (!component || !mesh)
     {
-        LastError = FString::Printf(TEXT("Skeletal Mesh '%s': the effect's owner needs a Skeletal Mesh Component with that mesh."), *identity);
+        Effect().LastError = FString::Printf(TEXT("Skeletal Mesh '%s': the effect's owner needs a Skeletal Mesh Component with that mesh."), *identity);
         return false;
     }
     auto fresh = FLiberaPointSetMeshBake{};
@@ -129,7 +129,7 @@ bool ULiberaSpawnableComponent::SupplySkeletalPointSet(const FString& identity, 
     const auto* use = read ? &fresh : baked;
     if (!use || use->BoneCount <= 0)
     {
-        LastError = FString::Printf(TEXT("Skeletal Mesh '%s' has no baked skin: play the effect once in the editor (or Bake Point Set Meshes)."), *identity);
+        Effect().LastError = FString::Printf(TEXT("Skeletal Mesh '%s' has no baked skin: play the effect once in the editor (or Bake Point Set Meshes)."), *identity);
         return false;
     }
     const auto vertices = static_cast<uint32>(use->Vertices.Num() / FloatsPerVertex);
@@ -151,7 +151,7 @@ bool ULiberaSpawnableComponent::SupplySkeletalPointSet(const FString& identity, 
         result = NativeHost()->setPointSetMeshMorphs(name.c_str(), use->Morphs.GetData(), vertices, static_cast<uint32>(morphCount));
     if (result != liberafx::Result::Ok)
     {
-        LastError = FString::Printf(TEXT("Skeletal Mesh '%s' could not be used as a Point Set (%d)."), *identity, static_cast<int32>(result));
+        Effect().LastError = FString::Printf(TEXT("Skeletal Mesh '%s' could not be used as a Point Set (%d)."), *identity, static_cast<int32>(result));
         return false;
     }
     PointSetSkins.Add({liberafx::sharedName(name), component, use->BoneCount, morphCount});
@@ -238,7 +238,7 @@ bool ULiberaSpawnableComponent::SupplyPointSetMeshes()
         const auto* use = read ? &fresh : baked;
         if (!use)
         {
-            LastError = FString::Printf(TEXT("Engine Mesh '%s': bind it to a Static Mesh in Asset Bindings (or use the mesh's asset path). ")
+            Effect().LastError = FString::Printf(TEXT("Engine Mesh '%s': bind it to a Static Mesh in Asset Bindings (or use the mesh's asset path). ")
                                         TEXT("In a cooked build, play the effect once in the editor (or Bake Point Set Meshes) first."), *identity);
             return false;
         }
@@ -246,7 +246,7 @@ bool ULiberaSpawnableComponent::SupplyPointSetMeshes()
         if (result == liberafx::Result::Ok) result = PublishPointSetSections(*NativeHost(), name, *use);
         if (result != liberafx::Result::Ok)
         {
-            LastError = FString::Printf(TEXT("Engine Mesh '%s' could not be used as a Point Set (%d)."), *identity, static_cast<int32>(result));
+            Effect().LastError = FString::Printf(TEXT("Engine Mesh '%s' could not be used as a Point Set (%d)."), *identity, static_cast<int32>(result));
             return false;
         }
     }
@@ -269,7 +269,7 @@ bool ULiberaSpawnableComponent::SupplyPointSetTextures()
         const auto* use = read ? &fresh : baked;
         if (!use)
         {
-            LastError = FString::Printf(TEXT("Engine Texture '%s' (Point Texture): bind it to a texture in Asset Bindings (or use the ")
+            Effect().LastError = FString::Printf(TEXT("Engine Texture '%s' (Point Texture): bind it to a texture in Asset Bindings (or use the ")
                                         TEXT("texture's asset path). In a cooked build, play the effect once in the editor (or Bake Point Set Meshes) first."), *identity);
             return false;
         }
@@ -277,7 +277,7 @@ bool ULiberaSpawnableComponent::SupplyPointSetTextures()
                 use->Pixels.GetData(), use->bSRGB);
             result != liberafx::Result::Ok)
         {
-            LastError = FString::Printf(TEXT("Engine Texture '%s' could not be read by Point Texture (%d)."), *identity, static_cast<int32>(result));
+            Effect().LastError = FString::Printf(TEXT("Engine Texture '%s' could not be read by Point Texture (%d)."), *identity, static_cast<int32>(result));
             return false;
         }
     }

@@ -14,8 +14,7 @@ ULiberaEffectComponent* ULiberaGlobals::FindEffect(int64 EffectId) const
     if (!Playback) return nullptr;
     LiberaSharedEffects::JoinAdvance(GetGameInstance()->GetWorld()); // an effect may end in it
     const auto* player = Playback->Native()->find(static_cast<uint64>(EffectId));
-    const auto* component = player ? FLiberaStage::Component(player->user()) : nullptr;
-    return component ? &component->Effect() : nullptr;
+    return player ? FLiberaStage::Component(player->user()) : nullptr;
 }
 
 // Is the actor or its root hidden?

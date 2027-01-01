@@ -7,6 +7,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "Misc/ScopeExit.h"
 #include "UObject/StrongObjectPtr.h"
 #include "UObject/UObjectIterator.h"
 #include "UObject/WeakObjectPtr.h"
@@ -125,6 +126,46 @@ bool FLiberaCollectedEffectTest::RunTest(const FString&)
     // What is held is found, so an empty list above means something.
     const auto held = Left(*this, FPaths::Combine(nodes, TEXT("many-renderers.lfxp")), EEnd::Held);
     TestTrue(TEXT("A component that somebody holds is found"), held.ContainsByPredicate([](const FString& name) { return name.StartsWith(TEXT("LiberaEffectComponent ")); }));
+    return !HasAnyErrors();
+}
+
+// The component alone hears that it is unregistered (docs/design/unreal-one-component.md, step 4): the editor registers it again at every change in
+// the Details, and the effect goes on; a world that goes takes the effect's graphics memory with it at once (#274).
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaRegisteredAgainTest, "Libera.Runtime.RegisteredAgain",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaRegisteredAgainTest::RunTest(const FString&)
+{
+    using namespace LiberaGameApiTest;
+    auto nodes = FString{};
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaEffectNodeFixtures="), nodes)) return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaEffectNodeFixtures"));
+    const auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
+        .CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false);
+    for (const auto* name : {TEXT("many-renderers.lfxp"), TEXT("many-renderers-gpu.lfxp")})
+    {
+        auto scene = FGameScene{*this};
+        scene.World = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
+        ON_SCOPE_EXIT { LiberaTestWorld::Destroy(scene.World); };
+        auto* asset = scene.Read(FPaths::Combine(nodes, name));
+        if (!asset) return false;
+        scene.Place(asset);
+        if (!scene.Play()) return false;
+        scene.Step(5);
+        auto& effect = *scene.Effect;
+        const auto draws = [&] { return effect.GetGpuInstanceCount() + effect.GetRenderObjectCount(); };
+        const auto time = effect.GetEffectTime();
+        const auto drawn = draws();
+        TestTrue(FString::Printf(TEXT("%s draws"), name), drawn > 0);
+        effect.ReregisterComponent();
+        TestEqual(TEXT("Registered again, it still has what it draws"), draws(), drawn);
+        scene.Step();
+        TestTrue(TEXT("and it goes on, not from its beginning"), effect.IsPlaying() && effect.GetEffectTime() > time);
+        scene.World->bIsTearingDown = true;
+        effect.UnregisterComponent();
+        TestEqual(TEXT("In a world that goes nothing of it is left at once"), draws(), 0);
+        TestFalse(TEXT("nor does it play"), effect.IsPlaying());
+        scene.World->bIsTearingDown = false;
+    }
     return !HasAnyErrors();
 }
 #endif

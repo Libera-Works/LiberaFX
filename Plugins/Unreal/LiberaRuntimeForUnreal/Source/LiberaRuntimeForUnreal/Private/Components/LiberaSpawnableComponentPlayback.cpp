@@ -47,7 +47,7 @@ auto ULiberaSpawnableComponent::Play() -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
-    if (!IsRegistered() || !EnsurePlayer()) return Report(ELiberaRuntimeResult::NotReady);
+    if (!Effect().IsRegistered() || !EnsurePlayer()) return Report(ELiberaRuntimeResult::NotReady);
     if (!IsOver()) return SetPaused(false);
     auto needsHost = false;
     if (const auto result = Player->play(needsHost); result != liberafx::Result::Ok) return Report(ToLiberaResult(result));
@@ -59,7 +59,7 @@ auto ULiberaSpawnableComponent::Restart() -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
-    if (!IsRegistered() || !EnsurePlayer()) return Report(ELiberaRuntimeResult::NotReady);
+    if (!Effect().IsRegistered() || !EnsurePlayer()) return Report(ELiberaRuntimeResult::NotReady);
     const auto stopped = Stop();
     return stopped == ELiberaRuntimeResult::Ok ? Play() : stopped;
 }
@@ -67,12 +67,12 @@ auto ULiberaSpawnableComponent::Restart() -> ELiberaRuntimeResult
 auto ULiberaSpawnableComponent::PlayWithoutPackage() -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    if (!IsRegistered() || !EnsurePlayer()) return LastResult = ELiberaRuntimeResult::NotReady;
+    if (!Effect().IsRegistered() || !EnsurePlayer()) return Effect().LastResult = ELiberaRuntimeResult::NotReady;
     if (const auto stopped = Stop(); stopped != ELiberaRuntimeResult::Ok) return stopped;
-    LastError.Reset();
+    Effect().LastError.Reset();
     ReportedError.Reset();
     auto needsHost = false;
-    return LastResult = ToLiberaResult(Player->play(needsHost));
+    return Effect().LastResult = ToLiberaResult(Player->play(needsHost));
 }
 
 // #416 (docs/design/game-seed.md §4): the order of the Play calls decides who gets which seed, not how long each one loads.
@@ -102,24 +102,24 @@ auto ULiberaSpawnableComponent::SetPaused(bool bPause) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
-    if (!Player) return LastResult = ELiberaRuntimeResult::Ok;
+    if (!Player) return Effect().LastResult = ELiberaRuntimeResult::Ok;
     // #440, #290: the global Signals of the pause pass by unheard. While the worker has the host, TickDebugger sees to it after the job.
     if (DebugJobPending())
     {
         DebugState->bSkipSignals |= bPaused && !bPause;
         bPaused = bPause;
         bIsPlaying = !bPause;
-        return LastResult = ELiberaRuntimeResult::Ok;
+        return Effect().LastResult = ELiberaRuntimeResult::Ok;
     }
     const auto result = Player->setPaused(bPause);
     Follow();
-    return LastResult = ToLiberaResult(result);
+    return Effect().LastResult = ToLiberaResult(result);
 }
 
 auto ULiberaSpawnableComponent::StartHost() -> ELiberaRuntimeResult
 {
     bLoading = false;
-    LastError.Reset();
+    Effect().LastError.Reset();
     ReportedError.Reset();
     const auto result = CreateHost();
     if (bLoading) Follow(); // it ticks, to see what the game binds
@@ -148,8 +148,8 @@ ELiberaRuntimeResult ULiberaSpawnableComponent::BindSoftLibraries(TConstArrayVie
     {
         // Not bound (NotReady: the game may still do it) or not fitting (InvalidArgument: it never will). The message names
         // the library, its id and the output.
-        if (LastError != error) UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: %s"), *error);
-        LastError = error;
+        if (Effect().LastError != error) UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: %s"), *error);
+        Effect().LastError = error;
         bLoading = result == ELiberaRuntimeResult::NotReady;
         AwaitedLibraries = Package->SoftLibraries;
         AwaitedPackage = Package.Get();
@@ -158,7 +158,7 @@ ELiberaRuntimeResult ULiberaSpawnableComponent::BindSoftLibraries(TConstArrayVie
     bLoading = true;
     AwaitedLibraries = Package->SoftLibraries;
     AwaitedPackage = Package.Get();
-    LastError = TEXT("Loading the effect's soft Point Set libraries; it plays once they are loaded.");
+    Effect().LastError = TEXT("Loading the effect's soft Point Set libraries; it plays once they are loaded.");
     SoftLibraryLoad = UAssetManager::GetStreamableManager().RequestAsyncLoad(paths, FStreamableDelegate::CreateWeakLambda(this, [this]()
     {
         if (!Package || !bLoading) return;
@@ -192,7 +192,7 @@ auto ULiberaSpawnableComponent::Stop(FLiberaAnyName SignalName) -> ELiberaRuntim
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
-    if (!Player) return LastResult = ELiberaRuntimeResult::Ok;
+    if (!Player) return Effect().LastResult = ELiberaRuntimeResult::Ok;
     BeginAgain = EBeginAgain::No;
     if (!SignalName.IsEmpty() && !bLoading && Player->state() != liberafx::PlayState::Idle) // while Loading it is a plain Stop
     {
@@ -202,7 +202,7 @@ auto ULiberaSpawnableComponent::Stop(FLiberaAnyName SignalName) -> ELiberaRuntim
         if (result != liberafx::Result::Ok) return Report(ToLiberaResult(result));
         if (Player->host()) return Settle(static_cast<uint8>(result)); // it got the Signal and ends itself
         Follow();
-        return LastResult = ELiberaRuntimeResult::Ok;
+        return Effect().LastResult = ELiberaRuntimeResult::Ok;
     }
     bLoading = false;
     if (SoftLibraryLoad) SoftLibraryLoad->CancelHandle(); // its completion, also one already due, does not run
@@ -211,7 +211,7 @@ auto ULiberaSpawnableComponent::Stop(FLiberaAnyName SignalName) -> ELiberaRuntim
     ReleaseDebugger();
     const auto result = Player->stop(); // drops the Output Signals that wait
     Follow();
-    return LastResult = ToLiberaResult(result);
+    return Effect().LastResult = ToLiberaResult(result);
 }
 
 auto ULiberaSpawnableComponent::GetPropertyValues(FLiberaAnyName name, TArray<double>& values) const -> ELiberaRuntimeResult

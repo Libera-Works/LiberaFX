@@ -31,10 +31,11 @@ auto ULiberaEffectComponent::SetPackage(ULiberaSpawnableAsset* newPackage) -> EL
 ULiberaSpawnableComponent* ULiberaEffectComponent::EnsurePackagePlayback()
 {
     if (PackagePlayback || !GetOwner()) return PackagePlayback;
-    PackagePlayback = NewObject<ULiberaSpawnableComponent>(GetOwner(), NAME_None, RF_Transient);
+    PackagePlayback = NewObject<ULiberaSpawnableComponent>(this, NAME_None, RF_Transient);
     PackagePlayback->Component = this;
-    GetOwner()->AddInstanceComponent(PackagePlayback);
-    PackagePlayback->RegisterComponent();
+#if WITH_EDITOR // the engine has the event, and the preview of another renderer, only there
+    FWorldDelegates::OnPreRecreateScene.AddUObject(this, &ULiberaEffectComponent::BeforeNewScene);
+#endif
     return PackagePlayback;
 }
 
@@ -56,11 +57,7 @@ auto ULiberaEffectComponent::StartPackage() -> ELiberaRuntimeResult
     playback->AssetBindings = AssetBindings;
     playback->bUseRealTime = bUseRealTime;
     if (bUseRealTime) SetTickableWhenPaused(true); // this component ticks the playback, also through the game's pause
-    if (bSuppressPreviewDebugDraw) playback->ClearPreviewDebugDraw();
-    const auto result = playback->Restart();
-    if (PackagePlayback != playback) return LastResult;
-    SyncPackageState();
-    return LastResult = result;
+    return LastResult = playback->Restart();
 }
 
 void ULiberaEffectComponent::ReportOwnerDiscontinuity(const FTransform& Previous, const FTransform& New, int32 Kind)
@@ -75,25 +72,6 @@ void ULiberaEffectComponent::ReportOwnerJump(int32 Kind)
     if (Package && PackagePlayback) PackagePlayback->ReportOwnerJump(Kind);
 }
 
-// #394: true when SyncPackageState would change nothing, as after almost every frame of a playing effect.
-bool ULiberaEffectComponent::Mirrors(const ULiberaSpawnableComponent& playback) const
-{
-    return PackagePlayback == &playback && playback.bIsPlaying && !playback.IsOver() && LastResult == playback.LastResult &&
-        LastError.Equals(playback.LastError) && IsComponentTickEnabled() && !playback.IsComponentTickEnabled();
-}
-
-void ULiberaEffectComponent::SyncPackageState()
-{
-    TRACE_CPUPROFILER_EVENT_SCOPE(Libera_Effect_SyncState);
-    if (!PackagePlayback || !Package) return;
-    LastResult = PackagePlayback->LastResult;
-    LastError = PackagePlayback->LastError;
-    // The public component is the only tick owner, including after callbacks.
-    PackagePlayback->SetComponentTickEnabled(false);
-    SetComponentTickEnabled(PackagePlayback->bIsPlaying || PackagePlayback->WaitsForItsEnd() || PackagePlayback->NeedsIdleTick() || PackagePlayback->HasPendingDebugWork() ||
-        PackagePlayback->GetRenderObjectCount() > 0 || PackagePlayback->GetGpuInstanceCount() > 0);
-}
-
 int64 ULiberaEffectComponent::GetPackageDebuggerGeneration() const
 {
     LIBERA_GAME_THREAD_OR(0);
@@ -105,9 +83,7 @@ auto ULiberaEffectComponent::AttachPackageDebugger(int64 generation, FGuid conta
 {
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     if (!PackagePlayback) return ELiberaRuntimeResult::NotReady;
-    auto result = PackagePlayback->AttachExecutionDebugger(generation, containerId, instanceId, invitation);
-    SyncPackageState();
-    return result;
+    return PackagePlayback->AttachExecutionDebugger(generation, containerId, instanceId, invitation);
 }
 
 auto ULiberaEffectComponent::SetNodeParameters(
@@ -118,22 +94,16 @@ auto ULiberaEffectComponent::SetNodeParameters(
     {
         return LastResult = ELiberaRuntimeResult::NotReady;
     }
-    auto playback = PackagePlayback;
-    auto result = playback->SetNodeParameters(updates, updateCount);
-    if (PackagePlayback == playback)
-    {
-        SyncPackageState();
-    }
-    return LastResult = result;
+    return LastResult = PackagePlayback->SetNodeParameters(updates, updateCount);
 }
 
-void ULiberaEffectComponent::ReleasePackagePlayback()
+void ULiberaEffectComponent::EndPlayback()
 {
-    auto playback = PackagePlayback;
-    PackagePlayback = nullptr;
-    if (playback) playback->DestroyComponent();
+    if (PackagePlayback) PackagePlayback->LeaveStage();
     SetComponentTickEnabled(false);
 }
+
+void ULiberaEffectComponent::BeforeNewScene(UWorld* world) { PackagePlayback->BeforeNewScene(world); }
 
 void ULiberaEffectComponent::HearSignal(const FLiberaGameIoEvent& event)
 {
@@ -146,30 +116,21 @@ auto ULiberaEffectComponent::Finish(float seconds) -> ELiberaRuntimeResult
 {
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::Ok; // nothing plays that could finish
-    auto playback = PackagePlayback;
-    auto result = playback->Finish(seconds);
-    if (PackagePlayback == playback) SyncPackageState();
-    return LastResult = result;
+    return LastResult = PackagePlayback->Finish(seconds);
 }
 
 auto ULiberaEffectComponent::ForceTerminateChild(FGuid containerId, int64 instanceId) -> ELiberaRuntimeResult
 {
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
-    auto playback = PackagePlayback;
-    auto result = playback->ForceTerminateChild(containerId, instanceId);
-    if (PackagePlayback == playback) SyncPackageState();
-    return LastResult = result;
+    return LastResult = PackagePlayback->ForceTerminateChild(containerId, instanceId);
 }
 
 auto ULiberaEffectComponent::NotifyEndRequest(FGuid userSignalNodeId) -> ELiberaRuntimeResult
 {
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
-    auto playback = PackagePlayback;
-    auto result = playback->NotifyEndRequest(userSignalNodeId);
-    if (PackagePlayback == playback) SyncPackageState();
-    return LastResult = result;
+    return LastResult = PackagePlayback->NotifyEndRequest(userSignalNodeId);
 }
 
 auto ULiberaEffectComponent::NotifyChildEndRequest(FGuid containerId, int64 instanceId,
@@ -177,30 +138,21 @@ auto ULiberaEffectComponent::NotifyChildEndRequest(FGuid containerId, int64 inst
 {
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
-    auto playback = PackagePlayback;
-    auto result = playback->NotifyChildEndRequest(containerId, instanceId, userSignalNodeId);
-    if (PackagePlayback == playback) SyncPackageState();
-    return LastResult = result;
+    return LastResult = PackagePlayback->NotifyChildEndRequest(containerId, instanceId, userSignalNodeId);
 }
 
 auto ULiberaEffectComponent::DispatchNodeSignal(FGuid nodeId) -> ELiberaRuntimeResult
 {
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
-    auto playback = PackagePlayback;
-    auto result = playback->DispatchSignal(nodeId);
-    if (PackagePlayback == playback) SyncPackageState();
-    return LastResult = result;
+    return LastResult = PackagePlayback->DispatchSignal(nodeId);
 }
 
 auto ULiberaEffectComponent::SendSignal(FLiberaNameRef name) -> ELiberaRuntimeResult
 {
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
-    auto playback = PackagePlayback;
-    auto result = playback->SendSignal(name);
-    if (PackagePlayback == playback) SyncPackageState();
-    return LastResult = result;
+    return LastResult = PackagePlayback->SendSignal(name);
 }
 
 auto ULiberaEffectComponent::GetInstanceTarget(FGuid containerId, int64 instanceId, int64& generation) -> ELiberaRuntimeResult
@@ -233,10 +185,7 @@ auto ULiberaEffectComponent::FireInstanceSignal(int64 generation, FGuid containe
 {
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     if (!Package || !PackagePlayback) return ELiberaRuntimeResult::NotReady;
-    auto playback = PackagePlayback;
-    auto result = playback->FireInstanceSignal(generation, containerId, instanceId, name);
-    if (PackagePlayback == playback) SyncPackageState();
-    return LastResult = result;
+    return LastResult = PackagePlayback->FireInstanceSignal(generation, containerId, instanceId, name);
 }
 
 bool ULiberaEffectComponent::ReadStatisticsCounters(TMap<FString, uint64>& Counters, uint32& SignalValuesPerFrame) const

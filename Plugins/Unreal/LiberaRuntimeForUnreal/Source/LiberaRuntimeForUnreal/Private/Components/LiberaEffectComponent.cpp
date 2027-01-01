@@ -29,7 +29,6 @@ void ULiberaEffectComponent::DetachExecutionDebugger()
     if (Package && PackagePlayback)
     {
         PackagePlayback->DetachExecutionDebugger();
-        SyncPackageState();
     }
 }
 
@@ -72,7 +71,7 @@ void ULiberaEffectComponent::BeginPlay()
 void ULiberaEffectComponent::EndPlay(const EEndPlayReason::Type endPlayReason)
 {
     bPlayOpen = false; // #290: nobody is told
-    ReleasePackagePlayback(); // first: no Stop of the game (#352)
+    EndPlayback(); // first: no Stop of the game (#352)
     Stop();
     Super::EndPlay(endPlayReason);
 }
@@ -80,15 +79,26 @@ void ULiberaEffectComponent::EndPlay(const EEndPlayReason::Type endPlayReason)
 void ULiberaEffectComponent::BeginDestroy()
 {
     bPlayOpen = false;
-    ReleasePackagePlayback();
+    EndPlayback();
     Super::BeginDestroy();
 }
 
 void ULiberaEffectComponent::OnComponentDestroyed(bool bDestroyingHierarchy)
 {
     bPlayOpen = false;
-    ReleasePackagePlayback();
+    EndPlayback();
     Super::OnComponentDestroyed(bDestroyingHierarchy);
+}
+
+void ULiberaEffectComponent::OnUnregister()
+{
+    // #274: a world that is cleaned up or torn down (level unload, world destroyed) takes the effect's GPU buffers and
+    // render work with it now, not when garbage collection later reaches the component. An effect that the editor registers again, as at every
+    // change in the Details, goes on.
+    const auto* world = GetWorld();
+    const auto* owner = GetOwner();
+    if ((world && (world->IsBeingCleanedUp() || world->bIsTearingDown)) || (owner && owner->IsActorBeingDestroyed())) EndPlayback();
+    Super::OnUnregister();
 }
 
 auto ULiberaEffectComponent::GetState() const -> ELiberaEffectState
@@ -169,7 +179,7 @@ auto ULiberaEffectComponent::RefuseStart(ELiberaRuntimeResult result) -> ELibera
     {
         if (playback->PlayWithoutPackage() == ELiberaRuntimeResult::Ok)
         {
-            playback->LastError = message;
+            LastError = message;
             (void)playback->Fail(result);
         }
     }
@@ -183,9 +193,7 @@ auto ULiberaEffectComponent::SetPaused(bool bPause) -> ELiberaRuntimeResult
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     if (Package && PackagePlayback)
     {
-        const auto result = PackagePlayback->SetPaused(bPause);
-        SyncPackageState();
-        return LastResult = result;
+        return LastResult = PackagePlayback->SetPaused(bPause);
     }
     return LastResult = ELiberaRuntimeResult::Ok;
 }
@@ -199,7 +207,6 @@ auto ULiberaEffectComponent::Stop(FLiberaNameRef SignalName) -> ELiberaRuntimeRe
     if (PackagePlayback)
     {
         const auto result = PackagePlayback->Stop(SignalName);
-        SyncPackageState();
         if (result != ELiberaRuntimeResult::Ok) return LastResult = result;
         if (Package && PackagePlayback && PackagePlayback->GetState() != ELiberaEffectState::Idle)
             return LastResult = ELiberaRuntimeResult::Ok; // it got the Signal and ends itself
@@ -214,21 +221,10 @@ void ULiberaEffectComponent::TickComponent(float deltaTime, ELevelTick tickType,
     Super::TickComponent(deltaTime, tickType, tickFunction);
     if (PackagePlayback && Package)
     {
-        auto playback = PackagePlayback;
-        playback->UpdateOwnerPresentation();
-        if (PackagePlayback != playback || !IsValid(playback))
-        {
-            return;
-        }
-        playback->TickComponent(deltaTime, tickType, nullptr);
-        if (PackagePlayback == playback) SyncPackageState();
-        return;
+        const auto self = TWeakObjectPtr<ULiberaEffectComponent>(this);
+        PackagePlayback->UpdateOwnerPresentation();
+        if (self.IsValid()) PackagePlayback->TickPlay(deltaTime);
     }
-}
-
-void ULiberaEffectComponent::Deactivate()
-{
-    Super::Deactivate();
 }
 
 #if WITH_EDITOR

@@ -9,7 +9,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Camera/PlayerCameraManager.h"
 #include "LiberaGlobalGameIo.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "Tasks/Task.h"
 #include "Transport/LiberaStage.h"
 #include "Components/PrimitiveComponent.h"
@@ -311,8 +311,8 @@ class FWorlds
         {
             const auto &item = state.Items[index];
             if (item.host->stopped()) continue; // over since the last frame (a Force, a tag): it takes no inputs, and the advance ends the play
-            auto *component = FLiberaStage::Component(item.user);
-            if (!component || !component->WriteInputs(*item.host)) continue; // it has failed: the stage leaves it out
+            auto *play = FLiberaStage::Play(item.user);
+            if (!play || !play->WriteInputs(*item.host)) continue; // it has failed: the stage leaves it out
             // World Field (#92): effect world is host world under the basis; each system is placed by
             // its Draw Matrix (an effect that follows its actor wires Owner Matrix into it).
             const auto basis = item.host->coordinateBasis();
@@ -471,7 +471,7 @@ class FWorlds
                 // What the drawing registers in the engine may call the game, so an effect further on may be gone by now, or play anew.
                 // A step by hand is refused until the events are told: the items stay.
                 const auto &item = state->Items[index];
-                if (auto *component = FLiberaStage::Component(item.user)) component->DrawFrame(item, static_cast<int32>(state->Count));
+                if (auto *play = FLiberaStage::Play(item.user)) play->DrawFrame(item, static_cast<int32>(state->Count));
             }
         }
         const auto end = FPlatformTime::Seconds();
@@ -495,7 +495,7 @@ void PrepareRender(FState& state, std::size_t count)
     {
         TRACE_CPUPROFILER_EVENT_SCOPE(Libera_Prepare_Collect);
         for (auto index = std::size_t{}; index < count; ++index)
-            if (auto* component = FLiberaStage::Component(state.Items[index].user)) component->CollectSharedRender(state.Items[index], state.Prepares);
+            if (auto* play = FLiberaStage::Play(state.Items[index].user)) play->CollectSharedRender(state.Items[index], state.Prepares);
     }
     state.Preparer.prepare(FLiberaTaskScheduler::GetGameThreads(), state.Prepares.Draws.GetData(),
         static_cast<std::size_t>(state.Prepares.Draws.Num()));
@@ -645,7 +645,7 @@ TSharedPtr<FLiberaStage> StageOf(UWorld *world)
     if (auto *globals = ULiberaGlobals::Get(world)) return globals->Stage();
     return Worlds().Get(world).Stage;
 }
-liberafx::Result Add(ULiberaSpawnableComponent &component, liberafx::Player &player, const FLiberaStage &stage, double delta, double timeScale,
+liberafx::Result Add(ULiberaEffectComponent &component, liberafx::Player &player, const FLiberaStage &stage, double delta, double timeScale,
                      TSharedPtr<FState> &alone)
 {
     auto *world = component.GetWorld();
@@ -672,7 +672,7 @@ liberafx::Result Add(ULiberaSpawnableComponent &component, liberafx::Player &pla
     const auto result = stage.Native()->add(*state.Executor, player, {delta, timeScale, 0, 0});
     if (result != liberafx::Result::Ok) return result;
     state.AddedDelta = FMath::Max(state.AddedDelta, delta);
-    // The group that runs now, not the one of a component: the playback inside a Libera Effect component does not tick itself.
+    // The group that runs now, not the one of the component: the game may call it from another tick.
     state.bQueuedLate |= world->bInTick && world->TickGroup >= kLbKickGroup;
     return result;
 }

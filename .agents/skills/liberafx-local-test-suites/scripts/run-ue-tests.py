@@ -89,7 +89,7 @@ FIXTURES = {
 REPOSITORY = {
 }
 # What --timings runs without a --filter.
-TIMING_TESTS = 'Libera.Runtime.GpuPoolScope.Timings+Libera.Runtime.GpuChildren.Timings+Libera.Runtime.Benchmark.PerView+Libera.Runtime.Benchmark.MaterialParameters'
+TIMING_TESTS = 'Libera.Runtime.GpuPoolScope.Timings+Libera.Runtime.GpuChildren.Timings+Libera.Runtime.Benchmark.PerView+Libera.Runtime.Benchmark.MaterialParameters+Libera.Runtime.Benchmark.EffectComponents'
 # #391: what starts the editor with another renderer than the project's. For mobile the plugin's tests switch the editor's preview
 # themselves, by -LiberaRenderer (LiberaTestRendererStart.cpp): the editor refuses to start on a device below Shader Model 5.
 RENDERERS = {

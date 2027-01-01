@@ -1,25 +1,31 @@
 #include "Transport/LiberaStage.h"
 
-#include "Components/LiberaSpawnableComponent.h"
+#include "Components/LiberaEffectComponent.h"
 #include "LiberaGlobalGameIo.h"
 #include "LiberaNativeState.h"
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
 
-static_assert(sizeof(TWeakObjectPtr<ULiberaSpawnableComponent>) == sizeof(uint64), "a component is the user of its player");
+static_assert(sizeof(TWeakObjectPtr<ULiberaEffectComponent>) == sizeof(uint64), "a component is the user of its player");
 
-uint64 FLiberaStage::User(const ULiberaSpawnableComponent& component)
+uint64 FLiberaStage::User(const ULiberaEffectComponent& component)
 {
-    const auto weak = TWeakObjectPtr<ULiberaSpawnableComponent>(const_cast<ULiberaSpawnableComponent*>(&component));
+    const auto weak = TWeakObjectPtr<ULiberaEffectComponent>(const_cast<ULiberaEffectComponent*>(&component));
     auto user = uint64{};
     FMemory::Memcpy(&user, &weak, sizeof(user));
     return user;
 }
 
-ULiberaSpawnableComponent* FLiberaStage::Component(uint64 user)
+ULiberaEffectComponent* FLiberaStage::Component(uint64 user)
 {
-    auto weak = TWeakObjectPtr<ULiberaSpawnableComponent>{};
+    auto weak = TWeakObjectPtr<ULiberaEffectComponent>{};
     FMemory::Memcpy(&weak, &user, sizeof(user));
     return weak.Get();
+}
+
+ULiberaSpawnableComponent* FLiberaStage::Play(uint64 user)
+{
+    const auto* component = Component(user);
+    return component ? component->FindPlay() : nullptr;
 }
 
 TSharedPtr<FLiberaStage> FLiberaStage::Create(ULiberaGlobals* game)
@@ -68,7 +74,7 @@ void FLiberaStage::ApplyScopes(liberafx::Player* only)
     list.Reset();
     list.Append(changes, static_cast<int32>(count));
     for (const auto& change : list)
-        if (auto* component = Component(change.user)) component->ScopeChanged(change);
+        if (auto* play = Play(change.user)) play->ScopeChanged(change);
     Changes = MoveTemp(list);
 }
 
@@ -82,7 +88,7 @@ void FLiberaStage::Tell()
     if (States && States->heard())
         for (auto item = Playing.CreateIterator(); item; ++item)
         {
-            if (const auto* component = item->Get()) component->PublishOwnerState();
+            if (const auto* component = item->Get()) component->FindPlay()->PublishOwnerState();
             else item.RemoveCurrent();
         }
     auto event = liberafx::StageEvent{};
@@ -103,10 +109,10 @@ void FLiberaStage::Tell()
                 game->TellSignal(*event.global, event.player ? Component(event.user) : nullptr, CurrentDelivery);
             }
         }
-        else if (auto* component = event.player ? Component(event.user) : nullptr)
+        else if (auto* play = event.player ? Play(event.user) : nullptr)
         {
             if (event.host) Basis = event.host->coordinateBasis();
-            component->Hear(event, CurrentDelivery);
+            play->Hear(event, CurrentDelivery);
         }
         CurrentDelivery = 0;
     }

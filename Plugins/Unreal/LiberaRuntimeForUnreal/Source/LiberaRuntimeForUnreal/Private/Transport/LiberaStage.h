@@ -5,6 +5,7 @@
 #include "liberafx/engine/Host/LbStage.h"
 
 class ULiberaGlobals;
+class ULiberaEffectComponent;
 class ULiberaSpawnableComponent;
 
 /** #574 (docs/design/playback-object.md): the playback of a running game. Core's Stage knows who plays and says what the game is told
@@ -15,8 +16,9 @@ class FLiberaStage final : public TSharedFromThis<FLiberaStage>
 public:
     static TSharedPtr<FLiberaStage> Create(ULiberaGlobals* game); // null: no memory
     // A player's user is its component: a weak pointer in 64 bits, so a component that is gone is not found any more.
-    static uint64 User(const ULiberaSpawnableComponent& component);
-    static ULiberaSpawnableComponent* Component(uint64 user);
+    static uint64 User(const ULiberaEffectComponent& component);
+    static ULiberaEffectComponent* Component(uint64 user);
+    static ULiberaSpawnableComponent* Play(uint64 user); // what it plays
 
     const std::shared_ptr<liberafx::Stage>& Native() const { return Stage; }
     void Listen(); // before a frame and before a play begins or ends: does the game hear State Signals?
@@ -34,7 +36,7 @@ public:
     ELiberaRuntimeResult GetEventPropertyInWorld(const FLiberaGameIoEvent& event, const FString& name, ELiberaSpatialValueKind kind,
         TArray<double>& world) const;
 
-    TSet<TWeakObjectPtr<ULiberaSpawnableComponent>> Playing; // only walked while the game hears State Signals
+    TSet<TWeakObjectPtr<ULiberaEffectComponent>> Playing; // only walked while the game hears State Signals
 
 private:
     std::shared_ptr<liberafx::Stage> Stage;

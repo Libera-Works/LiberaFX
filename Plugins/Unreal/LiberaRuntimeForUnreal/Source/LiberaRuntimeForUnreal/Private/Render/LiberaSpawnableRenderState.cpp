@@ -19,7 +19,7 @@ FString FLiberaSpawnableRenderState::FImpl::EffectName() const
 bool FLiberaSpawnableRenderState::FImpl::Fail(const FString& message, ELiberaRuntimeResult result)
 {
     Failure = result;
-    Owner.LastError = message;
+    Owner.Effect().LastError = message;
     // An effect that failed must not leave another system's view publishing while the caller handles the error.
     bGpuAdmissionClosed = bGpuAdmissionClosed || !GpuScopes.IsEmpty();
     for (auto& instance : Instances)

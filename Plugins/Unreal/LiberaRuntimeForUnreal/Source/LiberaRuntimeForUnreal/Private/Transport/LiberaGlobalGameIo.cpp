@@ -173,7 +173,7 @@ void ULiberaGlobals::AdoptBasis(const liberafx::SpawnableHost& host, liberafx::G
     }
 }
 
-void ULiberaGlobals::Join(ULiberaSpawnableComponent& component, liberafx::SpawnableHost& host)
+void ULiberaGlobals::Join(ULiberaEffectComponent& component, liberafx::SpawnableHost& host)
 {
     const auto store = Store();
     if (!store) return;
@@ -365,7 +365,7 @@ ELiberaRuntimeResult ULiberaGlobals::UnbindSignal(FLiberaGlobalId Id, const FLib
         ? ELiberaRuntimeResult::Ok : ELiberaRuntimeResult::NodeNotFound;
 }
 
-void ULiberaGlobals::TellSignal(const liberafx::GlobalSignalEvent& signal, const ULiberaSpawnableComponent* sender, int64 delivery)
+void ULiberaGlobals::TellSignal(const liberafx::GlobalSignalEvent& signal, ULiberaEffectComponent* sender, int64 delivery)
 {
     auto event = FLiberaGameIoEvent{};
     event.Kind = ELiberaGameIoEventKind::OutputSignal;
@@ -378,7 +378,7 @@ void ULiberaGlobals::TellSignal(const liberafx::GlobalSignalEvent& signal, const
     event.Values.Append(signal.values, signal.width);
     event.EffectId = static_cast<int64>(signal.effect);
     event.InstanceNumber = static_cast<int64>(signal.instance);
-    if (sender) event.Effect = &sender->Effect();
+    event.Effect = sender;
     double position[3]{};
     if (liberafx::convertCoordinates(Basis(), liberafx::SpatialValueKind::Position, true, signal.position, 3, position) == liberafx::Result::Ok)
         event.Position = FVector(position[0], position[1], position[2]);
@@ -413,5 +413,5 @@ ELiberaRuntimeResult ULiberaGlobals::GetEventPropertyInWorld(const FLiberaGameIo
 void ULiberaSpawnableComponent::JoinGlobals(liberafx::SpawnableHost& host)
 {
     if (!host.usesGlobalGameIo()) return;
-    if (auto* globals = ULiberaGlobals::Get(this)) globals->Join(*this, host);
+    if (auto* globals = ULiberaGlobals::Get(this)) globals->Join(Effect(), host);
 }

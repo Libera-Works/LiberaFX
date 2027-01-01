@@ -11,7 +11,7 @@
 #include "LiberaGlobalGameIo.generated.h"
 
 class FLiberaStage;
-class ULiberaSpawnableComponent;
+class ULiberaEffectComponent;
 namespace liberafx {
 class GlobalGameIo;
 class SpawnableHost;
@@ -127,11 +127,11 @@ public:
     // ---- For the plugin ----
 
     bool HasStore() const; // false until the first use or the first effect with a global
-    void Join(ULiberaSpawnableComponent& component, liberafx::SpawnableHost& host); // before its first step
+    void Join(ULiberaEffectComponent& component, liberafx::SpawnableHost& host); // before its first step
     // #574: the playback of this game; the first use makes it, null after the game has ended.
     TSharedPtr<FLiberaStage> Stage();
     bool HasStage() const { return Playback.IsValid(); }
-    void TellSignal(const liberafx::GlobalSignalEvent& signal, const ULiberaSpawnableComponent* sender, int64 delivery);
+    void TellSignal(const liberafx::GlobalSignalEvent& signal, ULiberaEffectComponent* sender, int64 delivery);
     liberafx::CoordinateBasis Basis() const; // of the places that the game gives and gets
     ELiberaRuntimeResult GetEventProperty(const FLiberaGameIoEvent& event, const FString& name, TArray<double>& values) const;
     ELiberaRuntimeResult GetEventPropertyInWorld(const FLiberaGameIoEvent& event, const FString& name, ELiberaSpatialValueKind kind,

@@ -85,6 +85,7 @@ auto ULiberaEffectComponent::RefuseProperty(ELiberaRuntimeResult Result, const F
 {
     LastResult = Result;
     LastError = Problem;
+    if (PackagePlayback) PackagePlayback->ReportedError = Problem; // it does not explain the next error
     OnError.Broadcast(Result, Problem);
     return Result;
 }

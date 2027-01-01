@@ -2,10 +2,11 @@
 #include "LiberaSpawnableComponent.h"
 #include "LiberaSpawnableRenderState.h"
 
+bool ULiberaSpawnableComponent::IsPreviewDebugDrawSuppressed() const { return Effect().bSuppressPreviewDebugDraw; }
+
 void ULiberaSpawnableComponent::ClearPreviewDebugDraw()
 {
     check(IsInGameThread());
-    bSuppressPreviewDebugDraw = true;
     if (RenderState) RenderState->ClearPreviewDebugDraw();
 }
 

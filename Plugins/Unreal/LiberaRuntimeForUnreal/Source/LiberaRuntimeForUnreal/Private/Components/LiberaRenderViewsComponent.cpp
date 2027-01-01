@@ -9,7 +9,7 @@
 #include "Engine/TextureRenderTargetCube.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
-#include "LiberaSpawnableComponent.h"
+#include "LiberaEffectComponent.h"
 #include "Render/LiberaRenderViewTokens.h"
 #include "SceneView.h"
 #include "TextureResource.h"
@@ -166,10 +166,11 @@ TArray<FName> LiberaRenderViewSetup::NamesOf(const UWorld* world, const FSceneVi
         list = tag->Views;
     if (!actor) return list;
     // Cameras an effect maps to a view draw that view.
-    for (TObjectIterator<ULiberaSpawnableComponent> it; it; ++it)
+    for (TObjectIterator<ULiberaEffectComponent> it; it; ++it)
     {
-        if (it->GetWorld() != world || !it->IsRegistered()) continue;
-        for (const auto& [name, camera] : it->CameraViews)
+        const auto* play = it->FindPlay();
+        if (!play || it->GetWorld() != world || !it->IsRegistered()) continue;
+        for (const auto& [name, camera] : play->CameraViews)
             if (camera && camera->GetOwner() == actor) list.Add(name);
     }
     return list;

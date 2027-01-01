@@ -334,10 +334,7 @@ auto ULiberaEffectComponent::SetOwnerMatrix(const TArray<double>& values) -> ELi
 #define LIBERA_FORWARD_SIGNAL(Call) \
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy); \
     if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady; \
-    auto playback = PackagePlayback; \
-    auto result = playback->Call; \
-    if (PackagePlayback == playback) SyncPackageState(); \
-    return LastResult = result
+    return LastResult = PackagePlayback->Call
 
 auto ULiberaEffectComponent::SendSignalValues(FLiberaNameRef name, TConstArrayView<double> values)
     -> ELiberaRuntimeResult { LIBERA_FORWARD_SIGNAL(SendSignalValues(name, values)); }

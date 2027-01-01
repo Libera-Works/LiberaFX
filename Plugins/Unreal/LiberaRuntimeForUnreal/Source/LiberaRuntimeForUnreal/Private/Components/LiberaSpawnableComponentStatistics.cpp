@@ -64,7 +64,7 @@ bool ULiberaSpawnableComponent::WarnGroupLimit(const liberafx::SpawnableHost& ho
         return false;
     const auto name = LiberaGroupName(host, report);
     UE_LOG(LogTemp, Warning, TEXT("LIBERA FX %s: the Spawnable Group '%s' left out %llu new instance(s), over its %s of %llu %s. ")
-        TEXT("Check its Life Time against how often it is spawned, and groups inside groups. %s"), *GetPathName(), *name, uint64(report.rejected),
+        TEXT("Check its Life Time against how often it is spawned, and groups inside groups. %s"), *Effect().GetPathName(), *name, uint64(report.rejected),
         memory ? TEXT("memory limit") : TEXT("limit"), uint64(memory ? report.limit / 1024 : report.limit),
         memory ? TEXT("KiB") : TEXT("live instances"),
         memory ? TEXT("If you need that much, raise Memory Budget Bytes Per Template on the component, or memoryPerTemplateKiB in the platform profile, whose value goes first.")
@@ -134,7 +134,7 @@ void ULiberaSpawnableComponent::ReportStatistics(liberafx::SpawnableHost& host)
         ReportedDrops |= uint16(1u << index);
         if (WarnGroupLimit(host, static_cast<liberafx::StatisticsCounter>(index))) continue;
         const auto* limit = liberafx::findLimit(entry.limit);
-        UE_LOG(LogTemp, Warning, TEXT("LIBERA FX %s: %s: %llu [limit %s: %s]"), *GetPathName(), ANSI_TO_TCHAR(entry.title),
+        UE_LOG(LogTemp, Warning, TEXT("LIBERA FX %s: %s: %llu [limit %s: %s]"), *Effect().GetPathName(), ANSI_TO_TCHAR(entry.title),
             counters[index], ANSI_TO_TCHAR(entry.limit),
             limit ? ANSI_TO_TCHAR(liberafx::limitClassName(limit->limitClass)) : TEXT(""));
     }

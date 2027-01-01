@@ -48,12 +48,11 @@ TArray<ULiberaSpawnableComponent*> Matching(UWorld* world, const liberafx::GameT
     auto found = TArray<ULiberaSpawnableComponent*>{};
     if (!world) return found;
     LiberaSharedEffects::JoinAdvance(world); // no advance in flight: the instances are between advances
-    for (TObjectIterator<ULiberaSpawnableComponent> it; it; ++it)
+    for (TObjectIterator<ULiberaEffectComponent> it; it; ++it)
     {
-        auto* component = *it;
-        if (!IsValid(component) || component->GetWorld() != world) continue;
-        auto* host = component->GetGameTagHost();
-        if (host && host->matchesGameTags(query)) found.Add(component);
+        auto* play = IsValid(*it) && it->GetWorld() == world ? it->FindPlay() : nullptr;
+        auto* host = play ? play->GetGameTagHost() : nullptr;
+        if (host && host->matchesGameTags(query)) found.Add(play);
     }
     return found;
 }

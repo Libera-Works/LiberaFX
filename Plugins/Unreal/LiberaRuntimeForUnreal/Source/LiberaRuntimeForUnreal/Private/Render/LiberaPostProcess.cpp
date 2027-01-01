@@ -1,6 +1,6 @@
 #include "Render/LiberaPostProcess.h"
 
-#include "Components/LiberaSpawnableComponent.h"
+#include "Components/LiberaEffectComponent.h"
 #include "LiberaPostProcessViewExtension.h"
 #include "Render/LiberaPostProcessController.h"
 #include "Render/LiberaRenderTargets.h"
@@ -72,11 +72,11 @@ void ULiberaPostProcessSubsystem::MergeModules(const FSceneView& View, const FVe
     const double projection[4]{Projection.X, Projection.Y, Projection.Z, Projection.W};
     auto entries = TArray<ModuleEntry>{};
     auto places = std::vector<RadialBlurPoint>{};
-    for (TObjectIterator<ULiberaSpawnableComponent> it; it; ++it)
-        if (it->GetWorld() == GetWorld() && it->IsRegistered() && it->DrawsRootRenderView(View))
+    for (TObjectIterator<ULiberaEffectComponent> it; it; ++it)
+        if (const auto* play = it->FindPlay(); play && it->GetWorld() == GetWorld() && it->IsRegistered() && play->DrawsRootRenderView(View))
         {
-            it->CollectPostProcessModules(camera.GetData(), projection, entries);
-            it->CollectRadialBlur(camera.GetData(), projection, places);
+            play->CollectPostProcessModules(camera.GetData(), projection, entries);
+            play->CollectRadialBlur(camera.GetData(), projection, places);
         }
     float weights[kLbModules];
     for (auto index = 0u; index < kLbModules; ++index)
@@ -123,11 +123,12 @@ void ULiberaPostProcessSubsystem::ReportMissingController(const FSceneView& View
     if (targets && targets->DrawsDistortion()) return say(TEXT("an effect that draws into the render target Distortion"));
     auto entries = TArray<ModuleEntry>{};
     auto places = std::vector<RadialBlurPoint>{};
-    for (TObjectIterator<ULiberaSpawnableComponent> it; it; ++it)
+    for (TObjectIterator<ULiberaEffectComponent> it; it; ++it)
     {
-        if (it->GetWorld() != GetWorld() || !it->IsRegistered()) continue;
-        it->CollectRadialBlur(camera.GetData(), projection, places); // #556: its renderer cards give no module values
-        if (!it->CollectPostProcessModules(camera.GetData(), projection, entries) && places.empty()) continue;
+        const auto* play = it->FindPlay();
+        if (!play || it->GetWorld() != GetWorld() || !it->IsRegistered()) continue;
+        play->CollectRadialBlur(camera.GetData(), projection, places); // #556: its renderer cards give no module values
+        if (!play->CollectPostProcessModules(camera.GetData(), projection, entries) && places.empty()) continue;
         return say(FString::Printf(TEXT("the effect of '%s'"), *GetNameSafe(it->GetOwner())));
     }
 }

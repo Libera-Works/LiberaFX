@@ -513,6 +513,7 @@ public:
         TArray<double>& world) const;
     // C++ only, for the tests and tools of LIBERA FX: what plays the package. It is there before the first Play too.
     ULiberaSpawnableComponent* GetPlay() const;
+    ULiberaSpawnableComponent* FindPlay() const { return PackagePlayback; } // null before the first Play
     // C++ only: what plays now; null while nothing does.
     const liberafx::SpawnableHost* GetNativeHostForFields() const;
 
@@ -600,7 +601,6 @@ public:
     virtual void TickComponent(float deltaTime, ELevelTick tickType,
         FActorComponentTickFunction* tickFunction) override;
     virtual void BeginDestroy() override;
-    void Deactivate() override;
 #if WITH_EDITOR
     void PostEditChangeProperty(FPropertyChangedEvent& event) override;
 #endif
@@ -608,6 +608,7 @@ public:
 protected:
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type endPlayReason) override;
+    virtual void OnUnregister() override;
     virtual void OnComponentDestroyed(bool bDestroyingHierarchy) override;
 
 private:
@@ -615,10 +616,9 @@ private:
     ELiberaRuntimeResult Start();
     ELiberaRuntimeResult StartPackage();
     ULiberaSpawnableComponent* EnsurePackagePlayback();
-    void SyncPackageState();
-    friend class ULiberaSpawnableComponent; // Follow and Hear
-    bool Mirrors(const ULiberaSpawnableComponent& playback) const;
-    void ReleasePackagePlayback();
+    friend class ULiberaSpawnableComponent;
+    void EndPlayback(); // at once, and nobody is told
+    void BeforeNewScene(UWorld* world);
     bool HearsSignals() const { return OnSignal.IsBound() || !SignalBindings.IsEmpty(); }
     void HearSignal(const FLiberaGameIoEvent& event);
     void HearFinished(ELiberaFinishReason reason, uint32 play, bool playsAgain);

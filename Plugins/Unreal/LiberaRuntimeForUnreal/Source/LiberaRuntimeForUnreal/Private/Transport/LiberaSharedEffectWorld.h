@@ -5,7 +5,7 @@
 #include "liberafx/engine/Host/LbStage.h"
 class FLiberaStage;
 class ULiberaGlobals;
-class ULiberaSpawnableComponent;
+class ULiberaEffectComponent;
 class UWorld;
 
 namespace LiberaSharedEffects
@@ -37,7 +37,7 @@ struct FState;
 TSharedPtr<FLiberaStage> StageOf(UWorld *world);
 // The component's effect advances in the next frame of its world. In a world that is not shared (the editor's own) it advances here
 // and now, by itself, and the handlers are called: `alone` is the effect world that this component then keeps.
-liberafx::Result Add(ULiberaSpawnableComponent &component, liberafx::Player &player, const FLiberaStage &stage, double delta, double timeScale,
+liberafx::Result Add(ULiberaEffectComponent &component, liberafx::Player &player, const FLiberaStage &stage, double delta, double timeScale,
                      TSharedPtr<FState> &alone);
 // #290: every effect of the world reads and sends to this game's globals from the next advance on.
 void UseGlobals(UWorld *world, const std::shared_ptr<liberafx::GlobalGameIo> &store);

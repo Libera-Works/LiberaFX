@@ -290,7 +290,7 @@ class LIBERARUNTIMEFORUNREAL_API ULiberaSpawnableComponent : public UActorCompon
 
 public:
     void ClearPreviewDebugDraw();
-    bool IsPreviewDebugDrawSuppressed() const { return bSuppressPreviewDebugDraw; }
+    bool IsPreviewDebugDrawSuppressed() const;
     ULiberaSpawnableComponent();
     // The Libera Effect that this plays for. It has the settings and the events; what Play has fixed is here.
     ULiberaEffectComponent& Effect() const { return *Component; }
@@ -326,9 +326,6 @@ public:
 
     // External Points (#105): gives a slot the game's points (world positions; colors optional, one per point).
     void SetPointSetPoints(const FString& Slot, const TArray<FVector>& Positions, const TArray<FLinearColor>& Colors);
-
-    UPROPERTY()
-    FString LastError;
 
     void GiveInitialProperties(liberafx::SpawnableHost& host); // #424
     void FollowInitialProperties(); // they have changed
@@ -409,9 +406,6 @@ public:
 
     UPROPERTY()
     bool bRootFinished = false;
-
-    UPROPERTY()
-    ELiberaRuntimeResult LastResult = ELiberaRuntimeResult::NotReady;
 
     ELiberaEffectState GetState() const;
     // Idle, Finished or Failed. It does not wait for the advance in flight (#370).
@@ -605,27 +599,16 @@ public:
 
     void DetachExecutionDebugger();
     bool HasPendingDebugWork() const { return DebugJobPending(); }
-    // It must tick although it does not advance: it waits for a library or for the new scene.
+    // It must tick although it does not advance.
     bool WaitsForItsEnd() const;
-    bool NeedsIdleTick() const { return bLoading || BeginAgain != EBeginAgain::No; }
     // #290: an Input or Output Property by name, in effect space (SpawnableHost::gameProperty), and back to the package's value.
     ELiberaRuntimeResult GetPropertyValues(FLiberaAnyName name, TArray<double>& values) const;
     ELiberaRuntimeResult ClearProperty(FLiberaAnyName name);
 
-    virtual void TickComponent(float deltaTime, ELevelTick tickType,
-        FActorComponentTickFunction* tickFunction) override;
+    void TickPlay(float deltaTime);
     // #103 phase 5: each Skeletal Mesh Point Set's current pose, before every step; #105 changed Engine Splines and
     // External Points too.
     liberafx::Result PublishPointSetPoses(liberafx::SpawnableHost& host) const;
-    virtual void Deactivate() override;
-    virtual void BeginDestroy() override;
-
-protected:
-    virtual void OnRegister() override;
-    virtual void EndPlay(const EEndPlayReason::Type endPlayReason) override;
-    virtual void OnUnregister() override;
-    virtual void OnComponentDestroyed(bool bDestroyingHierarchy) override;
-
 private:
     friend class ULiberaEffectComponent;
     ULiberaEffectComponent* Component = nullptr; // it made this one and ends it
@@ -643,7 +626,6 @@ private:
     friend struct FLiberaShippedMasters; // LiberaUncooked: adds the others
     // Keep SceneProxy's material and approved assets alive until primitive
     // removal has completed, even if public properties change during play.
-    bool bSuppressPreviewDebugDraw = false;
     // #290 (LiberaSpawnableComponentPlayback.cpp): CreateHost with the state around it.
     ELiberaRuntimeResult StartHost();
     ELiberaRuntimeResult CreateHost();
@@ -659,7 +641,6 @@ private:
     // The editor's preview of another renderer replaces the scene of the world, while the effect plays: what the package switches off for a
     // renderer is not read, so the effect begins again with the parts of the new one.
     void BeforeNewScene(UWorld* world);
-    FDelegateHandle SceneReplaced;
     // The asset's Soft Libraries that a Loading effect waits for: another set is tried at once.
     TArray<TSoftObjectPtr<ULiberaLibraryAsset>> AwaitedLibraries;
     TWeakObjectPtr<const ULiberaSpawnableAsset> AwaitedPackage; // the asset that they and the chosen seed belong to
@@ -679,6 +660,7 @@ private:
     bool EnsurePlayer(); // false: the game is over
     void LeaveStage(); // the object goes: nothing more is told of it
     void Follow(); // the properties that mirror the player, the picture of a host that is gone, the ticking
+    void FollowTick(); // the component ticks while there is something to do or to draw
     void DropPicture();
     void KeepReport(const liberafx::SpawnableHost* host, ELiberaRuntimeResult error);
     ELiberaRuntimeResult Refuse(ELiberaRuntimeResult result); // Fail, where there is no picture yet
