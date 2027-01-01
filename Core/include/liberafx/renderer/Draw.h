@@ -426,17 +426,17 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_draw_visibility_updat
    tier and LOD band. Nothing is built; counted as skipped with state OFF (whatever the debug switch says). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_draw_visibility_mark_off(
     LiberaDrawVisibilityHandle tracker, uint64_t draw);
-/* Debug switch: 0 = always build (nothing is skipped), 1 = skip unseen draws (default). */
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_draw_visibility_set_enabled(
-    LiberaDrawVisibilityHandle tracker, uint8_t enabled);
-/* Counters of one draw (zeros when unknown). */
+/* Before the draws of a frame. frame counts up by one from frame to frame (or from step to step, when the draws are asked about once
+   a step); the same number again is the same frame. A draw that was not asked about in the frame before starts again as a new one.
+   enabled: the debug switch, 0 = always build (nothing is skipped), 1 = skip unseen draws. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_draw_visibility_begin_frame(
+    LiberaDrawVisibilityHandle tracker, uint64_t frame, uint8_t enabled);
+/* Counters of one draw (zeros when unknown or gone). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_draw_visibility_counters(
     LiberaDrawVisibilityHandle tracker, uint64_t draw, LiberaDrawVisibilityCounters* outCounters);
-/* Sums over every draw of the tracker; state = number of draws skipped in their last update. */
+/* Sums over every draw of the tracker; state = number of draws skipped in this frame. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_draw_visibility_totals(
     LiberaDrawVisibilityHandle tracker, LiberaDrawVisibilityCounters* outCounters);
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_draw_visibility_forget(
-    LiberaDrawVisibilityHandle tracker, uint64_t draw);
 
 /* Draw placement (liberafx/engine/Renderer/LbDrawPlacement.h). Draws of one Sort Group stack by rank, 1 mm toward the viewer
    per rank (in host units: rank * 0.001 * unitsPerMetre). The bounds box of a draw in its instance's local space,

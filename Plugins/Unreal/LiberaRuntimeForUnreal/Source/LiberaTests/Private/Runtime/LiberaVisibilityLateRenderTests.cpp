@@ -62,6 +62,7 @@ struct FScene
     {
         for (auto index = 0; index < count; ++index)
         {
+            ++GFrameCounter; // a tick function runs once per engine frame
             World->TimeSeconds += Step;
             World->RealTimeSeconds += 1.0 / 60; // goes on in a pause; while it stands still, the renderer ignores its occlusion results
             Effect->TickComponent(static_cast<float>(Step), LEVELTICK_All, &Effect->PrimaryComponentTick);
@@ -80,6 +81,14 @@ struct FScene
             }
             while (Held.Num() > late) ReleaseOldest();
         }
+    }
+
+    // Frames of the game in which the effect is not updated (its component does not tick).
+    void Rest(int32 count)
+    {
+        GFrameCounter += count;
+        World->TimeSeconds += Step * count;
+        World->RealTimeSeconds += count / 60.0;
     }
 
     struct FCounts { int64 Built = 0, Skipped = 0; int32 Skipping = 0; };
@@ -228,6 +237,24 @@ bool FLiberaVisibilityLateRenderTest::RunTest(const FString&)
     TestEqual(TEXT("No view: both cards skip"), scene.Counts().Skipping, 2);
     scene.Frames(4, 0);
     TestEqual(TEXT("The view is back: nothing skips"), scene.Counts().Skipping, 0);
+
+    // An effect that was not updated for a while starts again as a new one: what was known before about its cards is no answer about now.
+    for (const auto rest : {1, 5, 40})
+    {
+        const auto name = FString::Printf(TEXT("After %d frames without an update: "), rest);
+        capture->SetActorRotation(away);
+        scene.Frames(6, 0);
+        TestEqual(*(name + TEXT("both cards skipped before")), scene.Counts().Skipping, 2);
+        scene.Rest(rest);
+        const auto before = scene.Counts();
+        scene.Frames(1, 0);
+        TestEqual(*(name + TEXT("nothing is skipped")), scene.Counts().Skipped, before.Skipped);
+        TestEqual(*(name + TEXT("both cards are built")), scene.Counts().Built - before.Built, int64(2));
+        scene.Frames(4, 0);
+        TestEqual(*(name + TEXT("out of view, the skip sets in again")), scene.Counts().Skipping, 2);
+    }
+    capture->SetActorRotation(at);
+    scene.Frames(4, 0);
 
     // Two views in one frame, one of them sees the effect.
     auto* second = scene.AddCapture();

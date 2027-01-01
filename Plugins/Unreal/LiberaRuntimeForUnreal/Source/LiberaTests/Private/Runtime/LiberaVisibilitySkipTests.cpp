@@ -93,6 +93,7 @@ bool FLiberaVisibilitySkipTest::RunTest(const FString&)
     {
         for (auto index = 0; index < count; ++index)
         {
+            ++GFrameCounter; // a tick function runs once per engine frame
             world->TimeSeconds += 1.0 / 60;
             effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
             FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);

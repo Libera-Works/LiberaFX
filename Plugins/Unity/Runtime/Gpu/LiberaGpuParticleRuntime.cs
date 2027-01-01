@@ -449,6 +449,7 @@ namespace LiberaFx.Unity
         // #562: the runtime that has the particles has stepped; this one draws them.
         void Follow(float time, Vector3 emitterPosition, Camera camera)
         {
+            BeginVisibilityStep();
             resources.InvalidateScope();
             var state = resources;
             state.BeginMutation();
@@ -469,6 +470,7 @@ namespace LiberaFx.Unity
 
         void StepInternal(NativeGpuWorkStepValues values, uint born, Vector3 emitterPosition, Camera camera)
         {
+            BeginVisibilityStep();
             resources.InvalidateScope();
             var state = resources;
             state.BeginMutation();

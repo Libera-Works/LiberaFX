@@ -15,7 +15,7 @@ namespace liberafx::godot_adapter {
 
 void PackageGpuRenderer::Impl::decideVisibility(godot::Node3D* root, bool budgetHidden)
 {
-    if (root) visibility.beginFrame(*root, skipUnseen);
+    if (root) visibility.beginFrame(*root, ++visibilitySteps, skipUnseen); // asked after a step only
     lightRoot = root ? static_cast<std::uint64_t>(root->get_instance_id()) : 0;
     for (auto& emitter : emitters)
     {

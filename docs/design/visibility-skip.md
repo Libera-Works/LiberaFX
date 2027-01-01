@@ -39,9 +39,14 @@ per-frame render data of cards that were not. The simulation never stops; whethe
 ## 2. Core
 
 `liberafx/engine/Renderer/LbDrawVisibility.h` (`DrawVisibilityTracker`, `Core/Source/Renderer/LbDrawVisibility.cpp`): `update(drawKey, seenLastFrame)`
-returns whether to build, and counts built and skipped frames per card and in total. C ABI
-`liberafx/Renderer.h`: `libera_draw_visibility_create / release / update / set_enabled / counters /
-totals / forget`. Tests: ctest `liberafx_draw_visibility_tests`, .NET `--visibility-skip` (C ABI).
+returns whether to build, and counts built and skipped frames per card and in total. `beginFrame(frame, enabled)` comes before the cards of
+a frame. **An answer counts for the next frame only:** a card that was not asked about in the frame before (its effect was hidden, paused or
+culled) starts again as a new one, so an old answer never skips it. A card that is gone (an instance of a Spawnable Group that ended) is
+forgotten by the same rule; the totals keep its frames. Until 2027-01-02 nothing was ever forgotten: an effect that played for long grew, and
+Unreal went over all cards of the past in each frame. Unreal, and the CPU cards of Unity and Godot, give the engine's frame number. Their GPU
+cards are asked about once a simulation step and give the number of the step; they test the view of now, or every view since the last step. C ABI
+`liberafx/Renderer.h`: `libera_draw_visibility_create / release / update / begin_frame / counters /
+totals`. Tests: ctest `liberafx_draw_visibility_tests`, .NET `--visibility-skip` (C ABI).
 
 ## 3. What "drawn" means per engine
 
@@ -72,7 +77,7 @@ GPU cards without a Fixed box (older packages) cover the world and are never cul
 
 ## 4. Tests
 
-- Native: `liberafx_draw_visibility_tests` (grace, resume, thinning, switch, totals).
+- Native: `liberafx_draw_visibility_tests` (grace, resume, thinning, switch, totals, a card that comes back after a pause, a long play).
 - .NET: `CommentImageSmokeTests --visibility-skip` (the same through the C ABI).
 - Unreal: `Libera.Runtime.VisibilitySkip` (`-LiberaDrawOrderFixtures`): a scene capture looks at, away from and back at
   two CPU sprite cards; real RHI. `Libera.Runtime.VisibilityLateRender` holds the render thread back by 0 to 3 frames: in view every frame is

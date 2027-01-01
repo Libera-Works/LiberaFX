@@ -26,7 +26,8 @@ namespace liberafx::godot_adapter::visibility {
 class Tracker final {
 public:
     // Reads the frustum of the camera current in node's viewport (none: every draw counts as seen).
-    void beginFrame(const godot::Node& node, bool enabled);
+    // frame: DrawVisibilityTracker::beginFrame.
+    void beginFrame(const godot::Node& node, std::uint64_t frame, bool enabled);
     // Whether a box (local to toWorld) is inside the frustum of the player's viewport or, only looked at when it is not,
     // of another drawing viewport of its world (LiberaFxGodotViewports.h).
     auto sees(const godot::AABB& local, const godot::Transform3D& toWorld) const -> bool;
@@ -50,7 +51,9 @@ private:
         std::string nodeId;
     };
     liberafx::visibility::DrawVisibilityTracker tracker_;
+    auto labelOf(std::uint64_t key) -> Label&; // a new one is empty; those of the draws that the tracker forgot go
     std::unordered_map<std::uint64_t, Label> labels_;
+    std::size_t sweepLabelsAt_ = 32;
     using Planes = std::vector<godot::Plane>;
     static auto inside(const Planes& planes, const godot::AABB& box) -> bool;
     void readOthers() const;

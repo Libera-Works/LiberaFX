@@ -142,6 +142,7 @@ namespace LiberaFx.Unity
                 rootRenderScope?.PlaceSources(current);
                 foreach (var scope in instanceScopes) scope?.PlaceSources(current);
                 NativeInstance.Check(current.Core.PublishGpuSources());
+                drawVisibility.BeginFrame((ulong)Time.frameCount, skipUnseenDraws);
                 rootRenderScope?.SetVisibility(drawVisibility, skipUnseenDraws);
                 rootRenderScope?.Update(current, time, frame);
                 for (var slot = 0; host == current && slot < instanceScopes.Count; ++slot)

@@ -1,10 +1,75 @@
 // #135 visibility skip bookkeeping (docs/design/sort-order.md §4).
 #include "liberafx/engine/Renderer/LbDrawVisibility.h"
 #include "../TestCheck.h"
+#include <algorithm>
 
 using liberafx::visibility::DrawState;
 using liberafx::visibility::DrawVisibilityTracker;
 using liberafx::visibility::kLbSkipAfterUnseenFrames;
+
+namespace {
+// A draw that was not asked about for some frames starts as a new one does: what was known about it before is no answer about now.
+void gapTest()
+{
+    for (const auto gap : {1u, 2u, 7u, 100u})
+        for (const auto wasOff : {false, true})
+        {
+            constexpr auto kLbBack = 1ull, kLbOther = 2ull; // the other draw goes on meanwhile, or the whole effect rests
+            for (const auto othersGoOn : {false, true})
+            {
+                auto tracker = DrawVisibilityTracker{};
+                auto frame = std::uint64_t{100};
+                for (auto i = 0; i < 6; ++i)
+                {
+                    tracker.beginFrame(++frame, true);
+                    LIBERAFX_CHECK(tracker.update(kLbBack, false) == (i == 0));
+                    (void)tracker.update(kLbOther, false);
+                }
+                LIBERAFX_CHECK(tracker.skippingDraws() == 2);
+                if (wasOff) { tracker.beginFrame(++frame, true); tracker.markOff(kLbBack); (void)tracker.update(kLbOther, false); }
+                for (auto i = 0u; i < gap; ++i)
+                {
+                    ++frame;
+                    if (!othersGoOn) continue;
+                    tracker.beginFrame(frame, true);
+                    (void)tracker.update(kLbOther, false);
+                }
+                auto fresh = DrawVisibilityTracker{};
+                for (const auto seen : {false, false, false, true, false, false})
+                {
+                    tracker.beginFrame(++frame, true);
+                    fresh.beginFrame(frame, true);
+                    LIBERAFX_CHECK(tracker.update(kLbBack, seen) == fresh.update(kLbBack, seen));
+                    const auto a = tracker.counters(kLbBack), b = fresh.counters(kLbBack);
+                    LIBERAFX_CHECK(a.built == b.built && a.skipped == b.skipped && a.unseenFrames == b.unseenFrames && a.state == b.state);
+                }
+            }
+        }
+}
+
+// An effect that plays for long: 40 draws stay, and in each frame a new instance draws for three frames and is gone. What is gone is
+// forgotten, what stays keeps its counts, and the totals keep everything.
+void longPlayTest()
+{
+    auto tracker = DrawVisibilityTracker{};
+    constexpr auto kLbFrames = 5000u, kLbStaying = 40u;
+    auto most = std::size_t{};
+    for (auto frame = 0u; frame < kLbFrames; ++frame)
+    {
+        tracker.beginFrame(frame, true);
+        auto skipping = 0u;
+        for (auto stays = 0u; stays < kLbStaying; ++stays) skipping += tracker.update(stays, stays % 2 == 0) ? 0u : 1u;
+        for (auto age = 0u; age < 3 && age <= frame; ++age) skipping += tracker.update(1000 + frame - age, false) ? 0u : 1u;
+        LIBERAFX_CHECK(tracker.skippingDraws() == skipping);
+        most = std::max(most, tracker.knownDraws());
+    }
+    LIBERAFX_CHECK(most <= 3 * (kLbStaying + 3));
+    for (auto stays = 0u; stays < kLbStaying; ++stays)
+        LIBERAFX_CHECK(tracker.counters(stays).built + tracker.counters(stays).skipped == kLbFrames);
+    LIBERAFX_CHECK(tracker.counters(1000).built == 0);
+    LIBERAFX_CHECK(tracker.totals().built + tracker.totals().skipped == std::uint64_t{kLbFrames} * (kLbStaying + 3) - 3);
+}
+}
 
 int main()
 {
@@ -43,38 +108,41 @@ int main()
     LIBERAFX_CHECK(tracker.counters(draw).skipped == 5);
 
     // Debug switch off: always build, nothing counted as skipped; back on: skips at once (frames stayed unseen).
-    tracker.setEnabled(false);
+    tracker.beginFrame(0, false);
     for (auto frame = 0; frame < 4; ++frame) LIBERAFX_CHECK(tracker.update(draw, false));
     LIBERAFX_CHECK(tracker.counters(draw).skipped == 5 && tracker.counters(draw).state == DrawState::Unseen);
-    tracker.setEnabled(true);
+    tracker.beginFrame(0, true);
     LIBERAFX_CHECK(!tracker.update(draw, false));
     LIBERAFX_CHECK(tracker.counters(draw).skipped == 6);
 
     const auto totals = tracker.totals();
     LIBERAFX_CHECK(totals.skipped == 6 && totals.built == tracker.counters(draw).built + tracker.counters(other).built);
 
-    // Forget drops a draw (a removed renderer card); clear drops everything.
-    tracker.forget(draw);
+    // Clear drops everything: the draw is a new one.
+    tracker.clear();
     LIBERAFX_CHECK(tracker.counters(draw).built == 0);
     LIBERAFX_CHECK(tracker.update(draw, false));
 
     // Thinning: while skipping, one refresh build every kLbRefreshSkippedFrames frames (unseen frames 9, 17, ...).
-    tracker.forget(draw);
+    tracker.clear();
     for (auto frame = 1; frame <= 20; ++frame)
         LIBERAFX_CHECK(tracker.update(draw, false) == (frame == 1 || frame == 9 || frame == 17));
     LIBERAFX_CHECK(tracker.counters(draw).built == 3 && tracker.counters(draw).skipped == 17);
     // #236: off (quality/LOD) skips whatever the switch says, is its own state and restarts the unseen count, so the
     // draw builds in the first frame a view draws it again.
-    tracker.forget(draw);
+    tracker.clear();
     for (auto frame = 0; frame < 3; ++frame) (void)tracker.update(draw, false);
-    tracker.setEnabled(false);
+    tracker.beginFrame(0, false);
     tracker.markOff(draw);
-    tracker.setEnabled(true);
+    tracker.beginFrame(0, true);
     counters = tracker.counters(draw);
     LIBERAFX_CHECK(counters.state == DrawState::Off && counters.unseenFrames == 0 && counters.skipped == 3);
     LIBERAFX_CHECK(tracker.skippingDraws() == 0);
     LIBERAFX_CHECK(tracker.update(draw, false) && tracker.counters(draw).state == DrawState::Unseen);
     tracker.clear();
     LIBERAFX_CHECK(tracker.totals().built == 0 && tracker.skippingDraws() == 0);
+
+    gapTest();
+    longPlayTest();
     return 0;
 }

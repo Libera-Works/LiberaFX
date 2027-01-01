@@ -15,11 +15,15 @@
 // - While skipping, one frame in kLbRefreshSkippedFrames still builds (counted as built, state Unseen), so data and
 //   bounds are at most that many frames old.
 // - A draw that has never been reported builds (new draws are never skipped).
+// - An answer counts for the next frame only. A draw that was not asked about in the frame before (its effect was hidden, paused or
+//   culled) starts again as a new one, with counters of its own; the totals keep what it counted.
+// - So nobody has to say that a draw is gone (an instance of a Spawnable Group that ended): it is forgotten.
 // - With the tracker disabled (the per-card debug switch "Always build"), every call builds and nothing is counted as
 //   skipped.
 
 #include "liberafx/engine/Math/LbNameId.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <unordered_map>
 
@@ -60,21 +64,33 @@ public:
     // so the draw builds in the first frame a view draws it again.
     void markOff(std::uint64_t draw);
 
-    // Global switch (debug): false = always build. Counters keep their values.
-    void setEnabled(bool enabled) noexcept { enabled_ = enabled; }
+    // Before the draws of a frame. `frame` counts up by one from frame to frame, as the engine counts them; an adapter that asks once
+    // in each simulation step counts its steps. The same number again is the same frame. enabled: the debug switch, false = always build.
+    void beginFrame(std::uint64_t frame, bool enabled) noexcept;
     bool enabled() const noexcept { return enabled_; }
 
-    // Counters of one draw (zeros when unknown) and of all draws.
+    // Counters of one draw (zeros when unknown or gone) and of all draws.
     DrawCounters counters(std::uint64_t draw) const;
     DrawCounters totals() const noexcept { return totals_; }
-    std::uint32_t skippingDraws() const noexcept;
+    std::uint32_t skippingDraws() const noexcept { return skipping_; } // in this frame
+    std::size_t knownDraws() const noexcept { return draws_.size(); }
 
-    void forget(std::uint64_t draw) { draws_.erase(draw); }
-    void clear() noexcept { draws_.clear(); totals_ = {}; }
+    void clear() noexcept;
 
 private:
-    std::unordered_map<std::uint64_t, DrawCounters> draws_;
+    struct Draw final {
+        DrawCounters counters;
+        std::uint64_t asked = 0; // the last frame it was asked about in
+    };
+    auto isGone(const Draw& draw) const noexcept -> bool { return draw.asked != frame_ && draw.asked + 1 != frame_; }
+    Draw& ask(std::uint64_t draw);
+    void setState(Draw& draw, DrawState state) noexcept;
+
+    std::unordered_map<std::uint64_t, Draw> draws_;
     DrawCounters totals_;
+    std::uint64_t frame_ = 0;
+    std::size_t forgetAt_ = 16; // so many draws are known when those that are gone are looked for
+    std::uint32_t skipping_ = 0;
     bool enabled_ = true;
 };
 

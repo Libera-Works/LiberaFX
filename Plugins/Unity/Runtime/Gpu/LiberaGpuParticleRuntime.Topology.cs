@@ -107,7 +107,7 @@ namespace LiberaFx.Unity
                 {
                     var key = 2ul + (ulong)topologies.IndexOf(topology);
                     if (topology.DrawSkipped) drawVisibility.MarkOff(key, "gpuRibbon", nodeId);
-                    else drawVisibility.Build(key, true, SkipUnseenDraws, "gpuRibbon", nodeId);
+                    else drawVisibility.Build(key, true, "gpuRibbon", nodeId);
                 }
                 topology.Build(state.particles, state.particleLayout, program.capacity, time, ownView, effectToWorld, qualityTier, scope,
                     stage, stage == LiberaGpuTopologyStage.Frame ? DrawParticles(state) : null);

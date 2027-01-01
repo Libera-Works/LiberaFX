@@ -95,11 +95,11 @@ LiberaResult LIBERA_INTEROP_CALL libera_draw_visibility_mark_off(LiberaDrawVisib
     catch (const std::bad_alloc&) { return LIBERA_INSUFFICIENT_WORK; }
 }
 
-LiberaResult LIBERA_INTEROP_CALL libera_draw_visibility_set_enabled(LiberaDrawVisibilityHandle tracker, uint8_t enabled)
+LiberaResult LIBERA_INTEROP_CALL libera_draw_visibility_begin_frame(LiberaDrawVisibilityHandle tracker, uint64_t frame, uint8_t enabled)
 {
     auto* found = find(tracker);
     if (!found) return LIBERA_INVALID_HANDLE;
-    found->setEnabled(enabled != 0);
+    found->beginFrame(frame, enabled != 0);
     return LIBERA_OK;
 }
 
@@ -121,13 +121,5 @@ LiberaResult LIBERA_INTEROP_CALL libera_draw_visibility_totals(
     auto* found = find(tracker);
     if (!found) return LIBERA_INVALID_HANDLE;
     write(found->totals(), found->skippingDraws(), *counters);
-    return LIBERA_OK;
-}
-
-LiberaResult LIBERA_INTEROP_CALL libera_draw_visibility_forget(LiberaDrawVisibilityHandle tracker, uint64_t draw)
-{
-    auto* found = find(tracker);
-    if (!found) return LIBERA_INVALID_HANDLE;
-    found->forget(draw);
     return LIBERA_OK;
 }

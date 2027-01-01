@@ -9,6 +9,7 @@
 #include <godot_cpp/variant/typed_array.hpp>
 
 #include <algorithm>
+#include <iterator>
 
 namespace liberafx::godot_adapter::visibility {
 
@@ -22,9 +23,9 @@ void readPlanes(const godot::Camera3D& camera, std::vector<godot::Plane>& out)
 
 } // namespace
 
-void Tracker::beginFrame(const godot::Node& node, bool enabled)
+void Tracker::beginFrame(const godot::Node& node, std::uint64_t frame, bool enabled)
 {
-    tracker_.setEnabled(enabled);
+    tracker_.beginFrame(frame, enabled);
     planes_.clear();
     others_.clear();
     othersRead_ = false;
@@ -78,9 +79,24 @@ auto Tracker::seenBy(const godot::Camera3D& camera, const godot::AABB& box) -> b
     return inside(planes, box);
 }
 
+auto Tracker::labelOf(std::uint64_t key) -> Label&
+{
+    if (const auto found = labels_.find(key); found != labels_.end()) return found->second;
+    if (labels_.size() >= sweepLabelsAt_)
+    {
+        for (auto label = labels_.begin(); label != labels_.end();)
+        {
+            const auto counters = tracker_.counters(label->first);
+            label = counters.built + counters.skipped == 0 ? labels_.erase(label) : std::next(label);
+        }
+        sweepLabelsAt_ = std::max<std::size_t>(32, labels_.size() * 2);
+    }
+    return labels_[key];
+}
+
 auto Tracker::build(std::uint64_t key, bool seen, const char* kind, const std::uint8_t* nodeId, bool lodOff) -> bool
 {
-    auto& label = labels_[key];
+    auto& label = labelOf(key);
     if (label.kind.empty())
     {
         static constexpr char digits[] = "0123456789abcdef";
@@ -105,6 +121,7 @@ auto Tracker::list() const -> godot::Array
     for (const auto& [key, label] : labels_)
     {
         const auto counters = tracker_.counters(key);
+        if (counters.built + counters.skipped == 0) continue; // gone
         auto entry = godot::Dictionary{};
         entry["kind"] = godot::String(label.kind.c_str());
         entry["node_id"] = godot::String(label.nodeId.c_str());

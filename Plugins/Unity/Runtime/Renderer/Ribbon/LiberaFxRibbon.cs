@@ -217,7 +217,7 @@ namespace LiberaFx.Unity
         }
 
         internal void Update(NativeInstance.NativeSpawnableHostBase host, bool root, byte[] container,
-            ulong instance, double time, LiberaFxDrawVisibility visibility = null, ulong visibilityKey = 0, bool skipUnseen = false)
+            ulong instance, double time, LiberaFxDrawVisibility visibility = null, ulong visibilityKey = 0)
         {
             ForgetPostponed();
             if (System.Threading.Thread.CurrentThread.ManagedThreadId != ownerThread ||
@@ -250,7 +250,7 @@ namespace LiberaFx.Unity
             var seen = TakeSeen();
             var unseen = false;
             if (!BuildsMesh) visibility?.MarkOff(visibilityKey, "cpuRibbon", NodeId);
-            else if (visibility != null && !visibility.Build(visibilityKey, seen, skipUnseen, "cpuRibbon", NodeId))
+            else if (visibility != null && !visibility.Build(visibilityKey, seen, "cpuRibbon", NodeId))
             {
                 unseen = Decide(viewCamera, true) == LiberaFxRibbonBuild.KeepLast;
             }

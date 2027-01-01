@@ -245,10 +245,9 @@ FUNCTION(libera_draw_visibility_create, LiberaResult, LiberaDrawVisibilityHandle
 FUNCTION(libera_draw_visibility_release, LiberaResult, LiberaDrawVisibilityHandle);
 FUNCTION(libera_draw_visibility_update, LiberaResult, LiberaDrawVisibilityHandle, uint64_t, uint8_t, uint8_t*);
 FUNCTION(libera_draw_visibility_mark_off, LiberaResult, LiberaDrawVisibilityHandle, uint64_t);
-FUNCTION(libera_draw_visibility_set_enabled, LiberaResult, LiberaDrawVisibilityHandle, uint8_t);
+FUNCTION(libera_draw_visibility_begin_frame, LiberaResult, LiberaDrawVisibilityHandle, uint64_t, uint8_t);
 FUNCTION(libera_draw_visibility_counters, LiberaResult, LiberaDrawVisibilityHandle, uint64_t, LiberaDrawVisibilityCounters*);
 FUNCTION(libera_draw_visibility_totals, LiberaResult, LiberaDrawVisibilityHandle, LiberaDrawVisibilityCounters*);
-FUNCTION(libera_draw_visibility_forget, LiberaResult, LiberaDrawVisibilityHandle, uint64_t);
 FUNCTION(libera_draw_bounds_resolve, LiberaResult, uint32_t, double, const double*, const double*, const double*, const double*, const double*, uint32_t, const double*, const double*, double*);
 static_assert(sizeof(LiberaDrawnBoxSeen) == 104, "LiberaDrawnBoxSeen");
 static_assert(offsetof(LiberaDrawnBoxSeen, any) == 0, "LiberaDrawnBoxSeen.any");

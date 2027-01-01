@@ -3471,13 +3471,11 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_draw_visibility_mark_off(ulong tracker, ulong draw);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_draw_visibility_set_enabled(ulong tracker, byte enabled);
+        internal static extern NativeResult libera_draw_visibility_begin_frame(ulong tracker, ulong frame, byte enabled);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_draw_visibility_counters(ulong tracker, ulong draw, out NativeDrawVisibilityCounters outCounters);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_draw_visibility_totals(ulong tracker, out NativeDrawVisibilityCounters outCounters);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_draw_visibility_forget(ulong tracker, ulong draw);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_draw_bounds_resolve(uint mode, double padding, double* center, double* extent, double* axes, double* owner, double* cameras, uint cameraCount, double* instance, double* measured, double* @out);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

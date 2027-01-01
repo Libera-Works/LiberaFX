@@ -9,6 +9,7 @@
 #include "liberafx/engine/Particles/LbCpuParticles.h"
 #include "liberafx/engine/Procedural/LbParticleMaterial.h"
 #include "liberafx/engine/Host/LbSceneBindings.h"
+#include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/base_material3d.hpp>
 #include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
@@ -221,7 +222,7 @@ auto PackageRenderRenderer::updateValues(SpawnableHost& host, double effectTime)
         coordinateFrame_ = frame;
         if (root_ && root_->is_inside_tree() && root_->get_global_transform() != frame) root_->set_global_transform(frame);
     }
-    if (root_) visibility_.beginFrame(*root_, skipUnseen_); // #135: this frame's camera frustum
+    if (root_) visibility_.beginFrame(*root_, godot::Engine::get_singleton()->get_process_frames(), skipUnseen_); // #135: this frame's camera frustum
     auto result = procedural_->update(host, effectTime);
     if (result != Result::Ok)
     {

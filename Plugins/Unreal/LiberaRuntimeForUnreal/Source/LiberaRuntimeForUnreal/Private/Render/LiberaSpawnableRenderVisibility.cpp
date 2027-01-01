@@ -20,7 +20,7 @@ void FLiberaSpawnableRenderState::FImpl::BeginVisibilityFrame()
     const auto tolerance = FMath::Max(1e-3, FMath::Abs(VisibilityPreviousTime) * 1e-6);
     const auto* rendered = world ? world->GetSubsystem<ULiberaPostProcessSubsystem>() : nullptr;
     VisibilitySeenTime = (rendered ? rendered->GetNewestRenderedTime(VisibilityPreviousTime, tolerance) : VisibilityPreviousTime) - tolerance;
-    Visibility.setEnabled(Owner.Effect().bSkipUnseenDraws);
+    Visibility.beginFrame(GFrameCounter, Owner.Effect().bSkipUnseenDraws);
 }
 
 uint64 FLiberaSpawnableRenderState::FImpl::VisibilityKey(const FInstance& instance, const FGuid& renderer, uint32 kind)

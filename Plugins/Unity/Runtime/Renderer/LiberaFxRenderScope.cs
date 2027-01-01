@@ -365,7 +365,7 @@ namespace LiberaFx.Unity
             {
                 // #254 / #487: listed with the other cards: "off (quality/LOD)" while no camera draws it, skipped while none sees it.
                 var ribbonKey = LiberaFxDrawVisibility.Key(plane.NodeIdBytes, rootScope ? null : containerId, instanceId, 8u);
-                plane.Update(host, rootScope, containerId, instanceId, localTime, visibility, ribbonKey, skipUnseenDraws);
+                plane.Update(host, rootScope, containerId, instanceId, localTime, visibility, ribbonKey);
             }
             foreach (var cpuParticleRenderer in cpuParticleRenderers)
             {
@@ -381,7 +381,7 @@ namespace LiberaFx.Unity
                     cpuParticleRenderer.ForgetPostponed();
                     continue;
                 }
-                if (visibility != null && !visibility.Build(visibilityKey, seen, skipUnseenDraws, cpuParticleRenderer.VisibilityKind,
+                if (visibility != null && !visibility.Build(visibilityKey, seen, cpuParticleRenderer.VisibilityKind,
                         cpuParticleRenderer.NodeId))
                 {
                     cpuParticleRenderer.Postpone(host, rootScope ? null : containerId, instanceId); // #485

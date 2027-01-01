@@ -12,6 +12,10 @@ namespace LiberaFx.Unity
         internal bool SkipUnseenDraws { get; set; } = true;
         readonly LiberaFxDrawVisibility drawVisibility = new LiberaFxDrawVisibility();
         bool seenSinceStep, buildRender = true;
+        ulong visibilitySteps;
+
+        // The cards are asked about once a step, and what the cameras of every frame since the last step saw is the answer.
+        void BeginVisibilityStep() => drawVisibility.BeginFrame(++visibilitySteps, SkipUnseenDraws);
 
         public IReadOnlyList<LiberaFxDrawVisibility.Entry> InspectDrawVisibility() => drawVisibility.Inspect();
         public void GetDrawVisibility(out ulong builtFrames, out ulong skippedFrames, out uint skippingDraws) =>
@@ -34,7 +38,7 @@ namespace LiberaFx.Unity
                 seenSinceStep = false;
                 return;
             }
-            buildRender = drawVisibility.Build(1, seen, SkipUnseenDraws, kind, nodeId);
+            buildRender = drawVisibility.Build(1, seen, kind, nodeId);
             seenSinceStep = false;
         }
 
