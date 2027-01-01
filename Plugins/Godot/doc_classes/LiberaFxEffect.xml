@@ -526,6 +526,7 @@
 			<param index="1" name="value" type="Variant" />
 			<description>
 				Sets the Input Property [param name]. The playing effect reads it in its next step; one that does not play yet starts with it. The value stays over [method stop], [method restart] and [method play] until [method clear_property]; it is not saved with the scene. [param value] is a bool, a number, a [Vector2], [Vector3], [Vector4], [Color] or [Transform3D], or an array of numbers. A [Vector3] for a World Position and a [Transform3D] for a Matrix are places in the Godot world; everything else, and every array of numbers, is in effect space.
+				A [Vector3] for a plain Vector3 property is three bare numbers, such as a size. If it is a place or a direction of the Godot world, say so with [method set_property_spatial]; otherwise its z points the wrong way in the effect.
 			</description>
 		</method>
 		<method name="set_property_id">
@@ -542,7 +543,7 @@
 			<param index="1" name="kind" type="int" />
 			<param index="2" name="values" type="PackedFloat64Array" />
 			<description>
-				Sets a property whose [param values] are in Godot coordinates of the given [param kind], as in [method send_signal_spatial].
+				Sets a property whose [param values] are in Godot coordinates of the given [param kind], as in [method send_signal_spatial]: for example 0 for a place and 2 for a direction. The effect's origin is not taken away from a place.
 			</description>
 		</method>
 		<method name="set_property_spatial_id">

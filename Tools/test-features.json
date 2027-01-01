@@ -2856,6 +2856,7 @@
       },
       "questions": {
         "game_values": {},
+        "game_places": {},
         "reparent": {
           "godot": ["reparent_smoke"],
           "byHand": "calls and scripts of each engine's own language",
