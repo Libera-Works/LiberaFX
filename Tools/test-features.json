@@ -2838,6 +2838,8 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaFinishedEventTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaCollectedEffectTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaPlaySettingsTests.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaPlaySettingsHostTests.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaPlaySettingsJumpTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaEffectComponentBenchmark.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Assets/LiberaEffectComponentDetails.*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaInitialValueTests.cpp"
@@ -2894,7 +2896,7 @@
           "without": {"unity": "its editor does not take a component out of the scene for a change", "godot": "its editor does not take a node out of the scene for a change"}
         },
         "settings_while_playing": {
-          "unreal": ["Libera.Runtime.SettingsWhilePlaying"],
+          "unreal": ["Libera.Runtime.SettingsWhilePlaying", "Libera.Runtime.HostSettingsWhilePlaying", "Libera.Runtime.JumpSettingsWhilePlaying"],
           "byHand": "it writes the properties of the engine's own component",
           "open": {"unity": "the settings of the component, written while it plays", "godot": "the settings of the node, written while it plays"}
         },

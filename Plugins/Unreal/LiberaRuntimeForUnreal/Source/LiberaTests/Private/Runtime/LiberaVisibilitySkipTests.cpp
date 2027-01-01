@@ -154,6 +154,13 @@ bool FLiberaVisibilitySkipTest::RunTest(const FString&)
     TestEqual(TEXT("Switch off: nothing skipped out of view"), forced.Skipped, back.Skipped);
     TestTrue(TEXT("Switch off: built every frame"), forced.Built - back.Built >= 12);
 
+    // On again while it plays and nobody looks: it skips again, after the grace frames at the latest.
+    effect->bSkipUnseenDraws = true;
+    frame(8);
+    const auto again = counts();
+    TestTrue(*FString::Printf(TEXT("Switch on: skips again (%lld)"), again.Skipped - forced.Skipped), again.Skipped - forced.Skipped >= 8);
+    TestEqual(TEXT("Switch on: both cards skipping"), again.Skipping, 2);
+
     // #487: a CPU ribbon (a Chain that faces the camera, with a Render Graph) builds no strip while no view sees it; what is drawn
     // stays the strip built last. In its second frame back it has the strip of that frame.
     effect->Stop();

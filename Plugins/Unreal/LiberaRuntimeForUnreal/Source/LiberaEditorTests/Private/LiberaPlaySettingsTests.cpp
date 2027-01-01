@@ -13,7 +13,8 @@
 
 // docs/design/unreal-one-component.md, risk 3: a play reads the settings of its component. Each one is changed here while the effect plays, by
 // writing the property, and the test says when it counts: in the next frame, or from the next Play. Bone slots: Libera.Runtime.BoneSlot. Skip Unseen
-// Draws: Libera.Runtime.VisibilitySkip, where a view draws.
+// Draws: Libera.Runtime.VisibilitySkip, where a view draws. What the host gets: Libera.Runtime.HostSettingsWhilePlaying. What counts as a jump of
+// the owner: Libera.Runtime.JumpSettingsWhilePlaying.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaPlaySettingsTest, "Libera.Runtime.SettingsWhilePlaying",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
