@@ -89,6 +89,8 @@ bool FLiberaEffectPlay::DebugJobPending() const
 auto FLiberaEffectPlay::SubmitToDebugger(const FLiberaDebugRequest& request) -> ELiberaRuntimeResult
 {
     if (Stage->IsTelling()) return ELiberaRuntimeResult::Busy;
+    DrawStepIfDue();
+    if (!DebugState) return Effect().LastResult; // the drawing has failed
     const auto result = DebugState->Submit(request.Job);
     if (result == liberafx::Result::Ok) Effect().SetComponentTickEnabled(true);
     return ToLiberaResult(result);
@@ -248,7 +250,8 @@ auto FLiberaEffectPlay::CreateHost() -> ELiberaRuntimeResult
     }
     Stage->Playing.Add(&Effect());
     Stage->ApplyScopes(Player.Get());
-    if (!RefreshRendering()) return Effect().LastResult;
+    Follow();
+    DrawStepLater();
     return Effect().LastResult = ELiberaRuntimeResult::Ok;
 }
 
@@ -346,6 +349,7 @@ void FLiberaEffectPlay::TickDebugger(float deltaTime)
         }
         if (result != liberafx::Result::Ok && advance) Fail(ToLiberaResult(result));
         else Settle(static_cast<uint8>(result));
+        if (DebugState && advance) DrawStepLater();
         return;
     }
     if (!bIsPlaying)
@@ -361,6 +365,8 @@ void FLiberaEffectPlay::TickDebugger(float deltaTime)
         Fail(ELiberaRuntimeResult::InvalidArgument);
         return;
     }
+    DrawStepIfDue();
+    if (!DebugState || !NativeHost()) return; // the drawing has failed
     auto result = PublishLiberaFrameInputs(*NativeHost(), *this);
     state->Attempts = 0;
     if (result == liberafx::Result::Ok) result = NativeHost()->setTimeScale(Effect().TimeScale);
@@ -521,7 +527,9 @@ ELiberaRuntimeResult FLiberaEffectPlay::Settle(uint8 status)
 {
     const auto generation = HostGeneration;
     Stage->ApplyScopes(Player.Get());
-    if (generation != HostGeneration || !RefreshRendering()) return Effect().LastResult;
+    if (generation != HostGeneration || !NativeHost() || DebugJobPending()) return Effect().LastResult;
+    Follow();
+    DrawLater();
     return Report(ToLiberaResult(static_cast<liberafx::Result>(status)));
 }
 
@@ -701,11 +709,39 @@ void FLiberaEffectPlay::KeepReport(const liberafx::SpawnableHost* host, ELiberaR
     if (host->previewReport(ToNativeResult(error), text) == liberafx::Result::Ok) KeptReport = UTF8_TO_TCHAR(text.c_str());
 }
 
-bool FLiberaEffectPlay::RefreshRendering()
+void FLiberaEffectPlay::DrawLater()
+{
+    if (std::exchange(bPictureDue, true)) return;
+    LiberaSharedEffects::DrawLater(Effect());
+}
+
+void FLiberaEffectPlay::DrawStepLater()
+{
+    DrawLater();
+    bStepDue = bPictureDue && RenderState && RenderState->GpuCount() > 0;
+}
+
+void FLiberaEffectPlay::DrawIfDue()
+{
+    if (std::exchange(bPictureDue, false)) (void)RefreshRendering();
+}
+
+void FLiberaEffectPlay::DrawStepIfDue()
+{
+    if (bStepDue) (void)RefreshRendering(true);
+}
+
+bool FLiberaEffectPlay::RefreshRendering(bool onlySteps)
 {
     if (!NativeHost() || DebugJobPending()) return false;
+    bStepDue = false;
+    if (!onlySteps)
+    {
+        ++PicturesMade;
+        bPictureDue = false;
+    }
     Follow();
-    if (RenderState && !RenderState->Update(TimeSeconds, NativeHost()->rootFinished()))
+    if (RenderState && !RenderState->Update(TimeSeconds, NativeHost()->rootFinished(), onlySteps))
     {
         Fail(RenderState->FailureResult());
         return false;
@@ -717,6 +753,7 @@ bool FLiberaEffectPlay::RefreshRendering()
 void FLiberaEffectPlay::DropPicture()
 {
     ++HostGeneration;
+    bPictureDue = bStepDue = false;
     ReleaseDebugger();
     ReleaseBoneSlots(); // #165
     RenderState.Reset();

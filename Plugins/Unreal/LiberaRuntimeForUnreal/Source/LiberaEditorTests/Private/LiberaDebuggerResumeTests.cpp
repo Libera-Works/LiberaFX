@@ -99,9 +99,14 @@ bool FLiberaPackageDebuggerResumeTest::RunTest(const FString&)
     globals->SendSignalFloat(hit, 2);
     TestEqual(TEXT("Resume while the worker has the effect"), component->SetPaused(false), ok);
     TestTrue(TEXT("It still stands"), component->GetPlay()->HasPendingDebugWork());
+    const auto pictures = component->GetPlay()->PicturesMade;
+    world->SendAllEndOfFrameUpdates();
+    TestEqual(TEXT("The end of the frame does not touch what the worker has"), component->GetPlay()->PicturesMade, pictures);
     controller.Restart();
     TestTrue(TEXT("Go on"), controller.Exchange(6) && controller.Frame[5] == 0);
     TestTrue(TEXT("The frame ends"), controller.Until([&] { tick(); return !component->GetPlay()->HasPendingDebugWork(); }));
+    world->SendAllEndOfFrameUpdates();
+    TestTrue(TEXT("What the worker did is drawn with the frame"), component->GetPlay()->PicturesMade > pictures);
     TestTrue(TEXT("More frames"), frame() && frame());
     TestTrue(TEXT("What was sent in the pause is not heard after it"), booms == TArray<double>{1});
     globals->SendSignalFloat(hit, 3);

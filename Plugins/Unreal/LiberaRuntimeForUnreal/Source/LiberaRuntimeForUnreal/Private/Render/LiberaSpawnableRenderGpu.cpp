@@ -494,11 +494,11 @@ bool FLiberaSpawnableRenderState::FImpl::MakeGpuFrame(liberafx::SpawnableHost& h
     return result == liberafx::Result::Ok || Fail(UTF8_TO_TCHAR(why.c_str()), ToLiberaResult(result));
 }
 
-void FLiberaSpawnableRenderState::FImpl::IssueGpuFrame()
+void FLiberaSpawnableRenderState::FImpl::IssueGpuFrame(bool onlySteps)
 {
     check(IsInGameThread());
     FLiberaGpuEffectRuntime::SubmitFrame(GpuFrames);
-    WriteGpuModels(); // after the steps, which they read
+    if (!onlySteps) WriteGpuModels(); // after the steps, which they read
 }
 
 // GpuIndex counts the definition's particle programs; the instance's runtimes put fluids first.

@@ -95,6 +95,26 @@ stop still removes its draws in the same frame (§4 a). A value that a handler s
 - Unreal draws scene proxies, which go with the end-of-frame updates; Godot draws nodes and instances, which go at once.
 - All three meet this case today already: the handler of a later effect stops one that has drawn. A test in each engine makes it sure: two effects, the second one's handler stops the first, and the picture has no first.
 
+**a2. A call of the game draws nothing** (2027-01-02, #574). `play`, a Signal, `finish` and the end of an instance change the effect at once, and its picture is made once, with the frame that the call is in. Unity and Godot always did so, but for `play`, which draws its first picture inside the call. Unreal
+made the picture of the whole effect inside each call, so N Signals in a frame drew the living instances N times, and each new draw began as a primitive of its own before it joined the batch of its world. Now the component is marked
+(`LiberaSharedEffects::DrawLater`), and the marked ones are drawn together before the world sends its end-of-frame updates, unless the shared frame has drawn them by then. Code that looks at a picture directly after a call, as tests do, sends those
+updates itself (`UWorld::SendAllEndOfFrameUpdates`). Test: `Libera.Runtime.PictureOnce`.
+
+In the Unreal editor a material asks for its shaders when something is drawn with it. Before, `play` drew a primitive without a particle and so asked for them; now the first particle does. An effect whose first
+particle is born later can therefore show it a little later in the editor, the first time only; the message that the material still compiles comes as before. Asking inside `play` would need that drawing again, or all
+shaders of the material instead of the ones in use. A packaged game has its shaders and sees no difference.
+
+*The one order of GPU steps and pictures in a frame* (Unreal). The GPU takes the steps of an advance with the picture, and the next advance forgets them. So:
+
+1. Effects with a GPU step that no picture has seen (a start with its Warmup, a step of the debugger) run their steps in a batch of their own. Nothing is made from the particles here, as a picture of the same frame follows.
+2. All effects advance.
+3. One batch: the GPU steps of all its effects, together where they share a pool.
+4. In the same batch, after those steps: what is made from the particles. Those are the surfaces of metaballs, the meshes of ribbons and the rows of decals and lights, which are asked for once in a frame (`liberafx::gpu::Readback`).
+5. Effects that a call marks after that: before the end-of-frame updates one more batch, 3 and 4. Such an effect asks for its decal rows a second time; of more than three requests on their way the newest is left out.
+6. The engine draws. Sprites, models, lights and a ribbon without a material read the particles now.
+
+A batch is closed before the next advance and before the engine draws. Without 1 the GPU begins one step late, which the shared questions see (`life_steps`, `stage_inputs`, `effect_nodes`). Unity and Godot run the first step inside Play.
+
 *Nothing is used twice in one frame.* Core gives a stopped host back to its pool when the next frame begins, not in the call. The GPU buffers stay with the engine's own hold ([gpu-small-systems.md](gpu-small-systems.md)). Cost: a Restart
 in a handler needs one host more for the rest of the frame; when the pool may not grow, the play takes an ordinary host, as today.
 

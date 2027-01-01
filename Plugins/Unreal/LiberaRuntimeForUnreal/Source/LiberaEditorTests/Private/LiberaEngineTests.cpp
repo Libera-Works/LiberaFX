@@ -825,6 +825,7 @@ struct FPlayer
 
     FString ReadAll(const FString &name, bool onlyIds)
     {
+        world->SendAllEndOfFrameUpdates(); // the frame ends: a start gives the GPU its first step with the picture
         TArray<TSharedPtr<FJsonValue>> heard, states;
         for (const auto &signal : listener->Heard) heard.Add(MakeShared<FJsonValueString>(signal));
         auto found = MakeShared<FJsonObject>(), cpu = MakeShared<FJsonObject>(), gpu = MakeShared<FJsonObject>(), births = MakeShared<FJsonObject>();

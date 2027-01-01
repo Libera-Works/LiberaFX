@@ -105,10 +105,10 @@ void FLiberaSpawnableRenderState::Stop(FGuid container, int64 instance)
     Impl->RetireScope(container, instance);
 }
 
-bool FLiberaSpawnableRenderState::Update(double time, bool rootFinished)
+bool FLiberaSpawnableRenderState::Update(double time, bool rootFinished, bool onlySteps)
 {
     if (rootFinished) Stop(FGuid{}, 0);
-    return Impl->Update(time);
+    return Impl->Update(time, onlySteps);
 }
 
 ELiberaRuntimeResult FLiberaSpawnableRenderState::FailureResult() const { return Impl->Failure; }

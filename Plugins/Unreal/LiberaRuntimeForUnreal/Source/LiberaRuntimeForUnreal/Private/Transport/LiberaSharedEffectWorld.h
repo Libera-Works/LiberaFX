@@ -39,6 +39,9 @@ TSharedPtr<FLiberaStage> StageOf(UWorld *world);
 // and now, by itself, and the handlers are called: `alone` is the effect world that this component then keeps.
 liberafx::Result Add(ULiberaEffectComponent &component, liberafx::Player &player, const FLiberaStage &stage, double delta, double timeScale,
                      TSharedPtr<FState> &alone);
+// The component's picture is made before the frame goes to the renderer (the world's end-of-frame updates), once however many
+// calls changed it, and not at all if the effect advances before.
+void DrawLater(ULiberaEffectComponent &component);
 // #290: every effect of the world reads and sends to this game's globals from the next advance on.
 void UseGlobals(UWorld *world, const std::shared_ptr<liberafx::GlobalGameIo> &store);
 // #179: lets a world that is not a game world (the editor preview's isolated scene) share one effect world, so the

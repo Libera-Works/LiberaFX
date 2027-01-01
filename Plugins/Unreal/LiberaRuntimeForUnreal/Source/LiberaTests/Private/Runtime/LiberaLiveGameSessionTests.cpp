@@ -111,7 +111,11 @@ bool FLiberaLiveGameSessionTest::RunTest(const FString&)
     TestNotNull(TEXT("Real public effect component"), original);
     TestEqual(TEXT("Real rendered object from compiled graph"), original->GetRenderObjectCount(), 1);
     auto draws = TArray<FLiberaNativeDrawInfo>{};
-    if (original) original->GetNativeDraws(draws);
+    if (original)
+    {
+        original->GetWorld()->SendAllEndOfFrameUpdates(); // a call is drawn with the frame
+        original->GetNativeDraws(draws);
+    }
     TestEqual(TEXT("Real game mesh draw"), draws.Num(), 1);
     auto firstPosition = draws.IsEmpty() ? FVector::ZeroVector : draws[0].LocalTransform.GetLocation();
     auto failed = send(TEXT("replace"), selected, unsupported);
@@ -124,6 +128,7 @@ bool FLiberaLiveGameSessionTest::RunTest(const FString&)
     TestEqual(TEXT("Supported authored graph update commits"), changed->GetStringField(TEXT("result")), FString(TEXT("Ok")));
     TestTrue(TEXT("Generation-scoped instance now owns replacement component"), session->Resolve(id) != original && session->Resolve(id));
     TestTrue(TEXT("Replaced game actor is actually destroyed"), originalOwner && originalOwner->IsActorBeingDestroyed());
+    session->Resolve(id)->GetWorld()->SendAllEndOfFrameUpdates();
     session->Resolve(id)->GetNativeDraws(draws);
     TestEqual(TEXT("Exactly one real renderer after commit"), draws.Num(), 1);
     if (!draws.IsEmpty()) TestFalse(*FString::Printf(TEXT("New graph arithmetic reaches real renderer transform (%s)"),

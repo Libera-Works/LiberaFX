@@ -1297,6 +1297,7 @@
         "Tests/InstanceLimitFixtures.cs",
         "Plugins/Godot/Tests/instance_limit_smoke.gd",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/LivePreview/LiberaInstanceLimitTests.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaPictureOnceTests.cpp",
         "Editor/Assets/Enums/SignalValueType.json",
         "docs/design/signal-values.md",
         "Plugins/Unity/Editor/Tests/Host/LiberaFxSourceBatchAcceptanceVerification*.cs",
@@ -1347,7 +1348,7 @@
           "without": {"godot": "the size of its queue cannot be set"}
         },
         "memory_of_an_effect": {
-          "unreal": ["Libera.Runtime.Spawnable.SharedModelMemory", "Libera.Runtime.Spawnable.FluidMemory"],
+          "unreal": ["Libera.Runtime.Spawnable.SharedModelMemory", "Libera.Runtime.Spawnable.FluidMemory", "Libera.Runtime.PictureOnce"],
           "byHand": "it counts the work and reads the buffers of each engine; the picture is the same",
           "open": {"godot": "many shots with one model, and fluids counted by memory", "unity": "many shots with one model, and fluids counted by memory"}
         }

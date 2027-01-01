@@ -98,6 +98,7 @@ bool FLiberaBudgetTest::RunTest(const FString &)
         return any;
     };
 
+    world->SendAllEndOfFrameUpdates(); // both are drawn once before one of them is hidden
     TestTrue(TEXT("Profile with budgetEffects = 1"), SetLiberaRuntimeProfileText(TEXT("[limits]\nbudgetEffects = 1\n"), error));
     tick(10);
     const auto first = hidden(0);

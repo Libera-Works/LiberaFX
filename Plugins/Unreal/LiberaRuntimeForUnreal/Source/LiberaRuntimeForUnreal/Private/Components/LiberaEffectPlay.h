@@ -172,6 +172,10 @@ public:
     void CollectSharedRender(const liberafx::StageItem& item, FLiberaPrepareDraws& draws);
     void ScopeChanged(const liberafx::StageScopeChange& change);
     void DrawFrame(const liberafx::StageItem& item, int32 batchSize);
+    void DrawIfDue(); // at the end of the frame, what no advance has drawn
+    bool IsStepDue() const { return bStepDue; }
+    void DrawStepIfDue(); // before an advance, which forgets the steps of the last one: what the GPU has not seen of them
+    uint32 PicturesMade = 0; // for the tests: how often all its instances were made ready to draw
     void Hear(const liberafx::StageEvent& event, int64 delivery); // a handler may destroy the component, and this with it
     /** #256: the host the render state reads (game thread, or the shared preparation). */
     liberafx::SpawnableHost* RenderHost() const;
@@ -419,8 +423,8 @@ private:
     void DropPicture();
     void KeepReport(const liberafx::SpawnableHost* host, ELiberaRuntimeResult error);
     ELiberaRuntimeResult Refuse(ELiberaRuntimeResult result); // Fail, where there is no picture yet
-    // After a call that may have begun or ended instances: they are drawn, and the call's result is reported. What the effect tells
-    // about it comes with the next frame, never inside the game's own call.
+    // After a call that may have begun or ended instances: reports the call's result. The instances are drawn with the frame that the
+    // call is in; what the effect tells about them comes with the next one.
     ELiberaRuntimeResult Settle(uint8 result);
     // The host of the play that runs or has finished; the one that is about to begin; or null.
     liberafx::SpawnableHost* NativeHost() const;
@@ -456,7 +460,10 @@ private:
     mutable bool bPackageBoneSlotsRead = false;
     mutable TArray<TWeakObjectPtr<UActorComponent>> BonePrerequisites;
     mutable TWeakObjectPtr<UActorComponent> BoneTickOwner;
-    bool RefreshRendering();
+    bool RefreshRendering(bool onlySteps = false);
+    void DrawLater(); // what a call changed is drawn with the frame, not inside the call (LiberaSharedEffects::DrawLater)
+    void DrawStepLater(); // the same after an advance, whose steps the GPU takes with the picture
+    bool bPictureDue = false, bStepDue = false;
     bool DebugJobPending() const;
     /// While the debugger holds the effect: its worker does what the game asks for.
     ELiberaRuntimeResult SubmitToDebugger(const FLiberaDebugRequest& request);

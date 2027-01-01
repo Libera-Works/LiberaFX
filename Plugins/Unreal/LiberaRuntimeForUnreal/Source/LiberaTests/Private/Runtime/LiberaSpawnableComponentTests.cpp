@@ -273,6 +273,7 @@ bool FLiberaOpaqueBatchRenderingTest::RunTest(const FString&)
         component->TickComponent(0.1f, LEVELTICK_All, nullptr);
     }
     auto renderFence = FRenderCommandFence{};
+    world->SendAllEndOfFrameUpdates(); // a call is drawn with the frame
     renderFence.BeginFence();
     renderFence.Wait();
     auto logicalRenderObjects = 0, nativePrimitives = 0, opaqueBatches = 0;
@@ -309,6 +310,7 @@ bool FLiberaOpaqueBatchRenderingTest::RunTest(const FString&)
     {
         component->TickComponent(0.1f, LEVELTICK_All, nullptr);
     }
+    world->SendAllEndOfFrameUpdates(); // a call is drawn with the frame
     renderFence.BeginFence();
     renderFence.Wait();
     component->GetNativeRenderSubmissionStats(logicalRenderObjects, nativePrimitives, opaqueBatches,
@@ -330,6 +332,7 @@ bool FLiberaOpaqueBatchRenderingTest::RunTest(const FString&)
     {
         component->TickComponent(0.1f, LEVELTICK_All, nullptr);
     }
+    world->SendAllEndOfFrameUpdates(); // a call is drawn with the frame
     renderFence.BeginFence();
     renderFence.Wait();
     component->GetNativeRenderSubmissionStats(logicalRenderObjects, nativePrimitives, opaqueBatches,
@@ -425,6 +428,7 @@ bool FLiberaCpuSpriteRenderingTest::RunTest(const FString&)
         component->TickComponent(0.1f, LEVELTICK_All, nullptr);
     }
     auto renderFence = FRenderCommandFence{};
+    world->SendAllEndOfFrameUpdates(); // a call is drawn with the frame
     renderFence.BeginFence();
     renderFence.Wait();
     auto logicalRenderObjects = 0, nativePrimitives = 0, opaqueBatches = 0;
@@ -490,6 +494,7 @@ bool FLiberaSpawnableGameIoRenderTest::RunTest(const FString&)
     TestEqual(TEXT("Root rendering starts without child instances"), component->Play(), ELiberaRuntimeResult::Ok);
     TestEqual(TEXT("Root owns one renderer"), component->GetRenderObjectCount(), 1);
     // Each Draw is a Direct Draw Model card: GetNativeDraws reports one entry per drawn model.
+    world->SendAllEndOfFrameUpdates(); // a call is drawn with the frame
     auto draws = TArray<FLiberaNativeDrawInfo>{};
     component->GetNativeDraws(draws);
     TestEqual(TEXT("Root draws one model"), draws.Num(), 1);

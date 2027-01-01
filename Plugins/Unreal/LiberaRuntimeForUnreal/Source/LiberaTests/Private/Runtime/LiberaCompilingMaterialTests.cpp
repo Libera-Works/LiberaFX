@@ -262,6 +262,7 @@ bool FLiberaCompilingMaterialToldTest::RunTest(const FString&)
     // The engine compiles on demand: the first picture asks for the shaders.
     auto capture = CreateCapture(*world, FVector::ZeroVector, 400.0);
     auto pixels = TArray<FColor>{};
+    for (auto frame = 0; frame < 100; ++frame) StepFrame(*world, *effect, 1.0f / 60); // a particle a second: the first one is there
     if (!TestTrue(TEXT("Drawn while the material compiles"), CapturePixels(*world, capture, pixels))) return false;
     TestTrue(TEXT("The material still compiles when the test looks"), material->IsCompiling());
     TestTrue(TEXT("The statistics name the material"), told() == TArray<FString>{material->GetPathName()});

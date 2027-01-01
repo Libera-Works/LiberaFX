@@ -871,9 +871,9 @@ struct FLiberaSpawnableRenderState::FImpl
     void FillVisibility(const FInstance& instance, const FGuid& renderer, uint32 kind, FLiberaNativePrimitiveSortInfo& info) const;
     bool StageUpdate(double time);
     bool MakeGpuFrame(liberafx::SpawnableHost& host); // after every source has its place
-    void IssueGpuFrame();
+    void IssueGpuFrame(bool onlySteps);
 
-    bool Update(double time)
+    bool Update(double time, bool onlySteps)
     {
         {
             const LiberaHandoffTimings::FScope timing(LiberaHandoffTimings::EStage::Stage);
@@ -881,7 +881,7 @@ struct FLiberaSpawnableRenderState::FImpl
             if (!StageUpdate(time)) return false;
         }
         const LiberaHandoffTimings::FScope timing(LiberaHandoffTimings::EStage::Issue);
-        IssueGpuFrame();
+        IssueGpuFrame(onlySteps);
         return true;
     }
 };

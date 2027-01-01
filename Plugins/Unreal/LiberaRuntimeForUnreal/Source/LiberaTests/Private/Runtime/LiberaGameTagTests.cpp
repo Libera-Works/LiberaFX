@@ -195,6 +195,7 @@ bool FLiberaGameTagTest::RunTest(const FString&)
     paused->SetPaused(true);
     auto draws = [&](bool off)
     {
+        world->SendAllEndOfFrameUpdates(); // a call is drawn with the frame
         auto primitives = TArray<FLiberaNativePrimitiveSortInfo>{};
         paused->GetNativePrimitiveSortInfo(primitives);
         auto count = 0;

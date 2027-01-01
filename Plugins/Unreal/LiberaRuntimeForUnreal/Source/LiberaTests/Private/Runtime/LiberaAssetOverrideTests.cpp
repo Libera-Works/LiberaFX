@@ -88,6 +88,7 @@ bool FLiberaAssetOverrideTest::RunTest(const FString&)
         actor->AddInstanceComponent(component);
         component->RegisterComponent();
         TestEqual(*FString::Printf(TEXT("%s plays"), name), component->Play(), ELiberaRuntimeResult::Ok);
+        world->SendAllEndOfFrameUpdates(); // a call is drawn with the frame
         return component;
     };
     auto position = [&](ULiberaEffectComponent* component) {

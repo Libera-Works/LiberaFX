@@ -168,6 +168,8 @@ engines; a `ParticleBase` constant everywhere, no copies; one free list; memory 
 
 ### 8.2 Scope: one world scope a frame
 
+When the steps, what is made from the particles and the drawing come in a frame of Unreal: [playback-object.md](playback-object.md) §4 a2, the only place for it.
+
 The shared effect world opens one batch scope around its completions (Unreal `LiberaSharedEffectWorld`, Godot
 `LiberaFxGodot::_process` / `advance_now`, Unity `LiberaFxSharedSimulation` and the preview world). Inside it every
 pooled system queues its step; the scope's end steps each chunk of a pool once per kernel. Out of a scope a step dispatches alone at its slot's base.

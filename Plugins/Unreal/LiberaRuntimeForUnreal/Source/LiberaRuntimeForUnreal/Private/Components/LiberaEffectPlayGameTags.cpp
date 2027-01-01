@@ -114,8 +114,7 @@ int32 ULiberaGameTagsLibrary::Apply(const UObject* WorldContextObject, const TAr
                 nullptr, outcome) != liberafx::Result::Ok)
             continue;
         ++count;
-        // #290: an effect that does not tick now (its own Pause, or the game's) shows the change at once.
-        if (!component->bIsPlaying || world->IsPaused()) component->RefreshRendering();
+        component->DrawLater(); // #290: also an effect that does not tick now (its own Pause, or the game's) shows the change
     }
     return count;
 }

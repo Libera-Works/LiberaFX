@@ -189,6 +189,7 @@ bool FLiberaSpawnableRootGpuFixtureTest::RunTest(const FString&)
     TestEqual(TEXT("Natural end retires root GPU"), component->Finish(0), ELiberaRuntimeResult::Ok);
     // #290: over by the game's call, so Ending until the next frame has delivered its last Signals (game-api.md 2.6).
     TestTrue(TEXT("Manual root ends"), component->GetState() == ELiberaEffectState::Ending);
+    world->SendAllEndOfFrameUpdates(); // a call is drawn with the frame
     TestEqual(TEXT("No GPU scope survives root completion"), component->GetGpuInstanceCount(), 0);
     AdvanceFrame(world, component, 0.25f);
     TestTrue(TEXT("Manual root naturally finishes"), component->GetState() == ELiberaEffectState::Finished);

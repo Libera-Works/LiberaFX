@@ -101,6 +101,7 @@ struct FState
     std::shared_ptr<liberafx::GlobalGameIo> GlobalStore;
     TMap<FString, int64> DanglingSince;
     TSet<FString> DanglingWarned;
+    TSet<TWeakObjectPtr<ULiberaEffectComponent>> PictureDue; // DrawLater
     ~FState() { Forget(); }
     void Forget()
     {
@@ -160,7 +161,7 @@ class FWorlds
         TickHandle = FWorldDelegates::OnWorldPostActorTick.AddRaw(this, &FWorlds::Tick);
         CleanupHandle = FWorldDelegates::OnWorldCleanup.AddRaw(this, &FWorlds::Cleanup);
         // #256: the frame goes to the renderer (end-of-frame updates) or the next frame starts: the advance is done.
-        EndOfFrameHandle = FWorldDelegates::OnWorldPreSendAllEndOfFrameUpdates.AddRaw(this, &FWorlds::FinishWorld);
+        EndOfFrameHandle = FWorldDelegates::OnWorldPreSendAllEndOfFrameUpdates.AddRaw(this, &FWorlds::EndOfFrame);
         TickStartHandle = FWorldDelegates::OnWorldTickStart.AddLambda([this](UWorld *world, ELevelTick, float)
         {
             FinishWorld(world);
@@ -190,6 +191,33 @@ class FWorlds
     {
         if (GInFlight.load(std::memory_order_relaxed) == 0) return;
         if (const auto lifetime = States.FindRef(world)) Finish(world, lifetime);
+    }
+    void EndOfFrame(UWorld *world)
+    {
+        FinishWorld(world);
+        DrawDue(world, false);
+    }
+    // onlySteps: before an advance, what the GPU has not seen of the last one; the picture of the frame comes later. The batch is
+    // closed here: before the next advance, and before the engine draws (docs/design/playback-object.md §4 a2).
+    void DrawDue(UWorld *world, bool onlySteps)
+    {
+        const auto lifetime = States.FindRef(world);
+        if (!lifetime || lifetime->PictureDue.IsEmpty() || lifetime->bCompleting) return;
+        auto due = TArray<TWeakObjectPtr<ULiberaEffectComponent>>{};
+        for (const auto &effect : lifetime->PictureDue)
+        {
+            const auto *play = effect.IsValid() ? FLiberaStage::Play(FLiberaStage::User(*effect)) : nullptr;
+            if (play && (!onlySteps || play->IsStepDue())) due.Add(effect);
+        }
+        if (!onlySteps) lifetime->PictureDue.Reset();
+        if (due.IsEmpty()) return;
+        TRACE_CPUPROFILER_EVENT_SCOPE(Libera_DrawLater);
+        const LiberaCpuSpriteBatches::FCollect batches(world);
+        FLiberaGpuEffectRuntime::BeginGpuBatch();
+        ON_SCOPE_EXIT { FLiberaGpuEffectRuntime::EndGpuBatch(); };
+        for (const auto &effect : due)
+            if (auto *play = effect.IsValid() ? FLiberaStage::Play(FLiberaStage::User(*effect)) : nullptr)
+                onlySteps ? play->DrawStepIfDue() : play->DrawIfDue();
     }
     // The advances in flight that the effects of this world take part in: a game has one stage for all its worlds.
     void JoinWorld(UWorld *world)
@@ -305,6 +333,7 @@ class FWorlds
     {
         TRACE_CPUPROFILER_EVENT_SCOPE(Libera_World_Gather);
         if (!state.Stage || !state.HasExecutor()) return false;
+        DrawDue(world, true);
         state.GatherStart = FPlatformTime::Seconds();
         state.AddedDelta = -1;
         state.bFramed = true;
@@ -392,6 +421,7 @@ class FWorlds
         auto &state = *lifetime;
         FinishStage(state.Stage);
         if (!state.HasExecutor()) return liberafx::Result::InsufficientWork;
+        DrawDue(world, true);
         state.Stage->Listen();
         auto *one = &player;
         if (const auto begun = state.Stage->Native()->beginStep(*state.Executor, &one, 1, delta, 0, state.Items, state.Count);
@@ -643,6 +673,10 @@ void AdvanceNow(UWorld *world)
     const auto delta = FMath::Max(lifetime->AddedDelta, 0.0);
     lifetime->bSteppedByCaller = true;
     worlds.Advance(world, lifetime, delta);
+}
+void DrawLater(ULiberaEffectComponent &component)
+{
+    if (auto *world = component.GetWorld()) Worlds().Get(world).PictureDue.Add(&component);
 }
 TSharedPtr<FLiberaStage> StageOf(UWorld *world)
 {

@@ -201,6 +201,8 @@ auto FLiberaEffectPlay::SetNodeParameters(
     if (!updates && updateCount != 0) return ELiberaRuntimeResult::InvalidArgument;
     if (!NativeHost()) return ELiberaRuntimeResult::NotReady;
     if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
+    if (!bIsPlaying) DrawStepIfDue();
+    if (!NativeHost()) return Effect().LastResult;
     auto* current = NativeHost();
     auto generation = HostGeneration;
     auto result = current->setNodeParameters(updates, updateCount);

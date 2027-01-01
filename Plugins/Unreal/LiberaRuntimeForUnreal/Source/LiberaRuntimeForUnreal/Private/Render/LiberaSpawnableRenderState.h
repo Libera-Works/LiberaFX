@@ -33,7 +33,8 @@ public:
     bool Prepare(const liberafx::host::EffectPlan& plan);
     bool Spawn(FGuid container, int64 instance, double time, uint64 seed, int64 parentInstance = 0);
     void Stop(FGuid container, int64 instance);
-    bool Update(double time, bool rootFinished);
+    // onlySteps: a picture of the same frame follows, which makes the surfaces and asks for the decal rows, both once a frame.
+    bool Update(double time, bool rootFinished, bool onlySteps = false);
     // #256: this frame's render data that needs no engine object (game thread): CollectPrepared adds its draws, the caller
     // has Core prepare them, and FinishPrepared takes the results. Update takes the data, and drops what it does not take.
     void CollectPrepared(const liberafx::SpawnableHost& host, FLiberaPrepareDraws& draws);
