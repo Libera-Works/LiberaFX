@@ -724,7 +724,7 @@ void manyEvents()
                 for (auto player = std::size_t{}; player < 2; ++player)
                     LIBERAFX_CHECK(game[player].host()->dispatchSignal(id(42).data()) == Result::Ok);
             for (auto index = std::size_t{}; index < 3; ++index)
-                LIBERAFX_CHECK(game.stage->add(*game.world, game[index], {1.0 / 64, 1, flags, 0}) == Result::Ok);
+                LIBERAFX_CHECK(game.stage->add(*game.world, game[index], {1.0 / 64, 1, 0, flags}) == Result::Ok);
             (void)game.frame(1.0 / 64);
             LIBERAFX_CHECK(born.size() == 1000u * (round + 1));
             for (auto index = std::size_t{}; index < 3; ++index)
