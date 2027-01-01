@@ -135,7 +135,6 @@ void FLiberaSpawnableRenderState::FinishPrepared(FLiberaPrepareDraws& draws)
     }
 }
 
-void FLiberaSpawnableRenderState::DiscardPrepared() { ++Impl->Preparation; }
 
 void FLiberaSpawnableRenderState::UpdateOwnerPresentation()
 {

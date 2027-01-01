@@ -10,8 +10,6 @@ class UWorld;
 // hands the newest image to Core before each shared advance.
 namespace LiberaSceneDepthForCpu
 {
-// Game thread: whether the world's readback runs (an effect of the last shared advance collides with the depth).
-LIBERARUNTIMEFORUNREAL_API bool IsReading(UWorld* world);
 // Tests: from the next shared advance on, use this image instead of the readback (an empty image ends it).
 LIBERARUNTIMEFORUNREAL_API void SetImageForTest(UWorld* world, const FLiberaSceneDepthImage& image);
 } // namespace LiberaSceneDepthForCpu

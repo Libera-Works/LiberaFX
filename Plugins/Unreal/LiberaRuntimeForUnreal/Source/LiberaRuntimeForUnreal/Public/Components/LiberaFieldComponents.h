@@ -64,7 +64,7 @@ struct LIBERARUNTIMEFORUNREAL_API FLiberaFieldSample
     FVector Force = FVector::ZeroVector;
 };
 
-class ULiberaSpawnableComponent;
+class ULiberaEffectComponent;
 
 // Registers this component's shape with Libera every frame (W7a). Effects collect
 // it with Collect External Shapes by its tags (for example a hand pushing plasma).
@@ -116,7 +116,7 @@ public:
 
     // Effects that do not see this source (for example the player's own aura).
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera FX|Field")
-    TArray<TObjectPtr<ULiberaSpawnableComponent>> IgnoredEffects;
+    TArray<TObjectPtr<ULiberaEffectComponent>> IgnoredEffects;
 
     virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction *ThisTickFunction) override;
     virtual void OnUnregister() override;

@@ -129,15 +129,6 @@ inline auto LiberaMatrixLanes(const FMatrix& matrix) -> std::array<double, 16>
     return lanes;
 }
 
-// A host world transform as an effect-space Matrix property value (the conversion setOwnerMatrix applies).
-inline auto LiberaEffectMatrixLanes(const liberafx::SpawnableHost& host, const FMatrix& matrix,
-    std::array<double, 16>& lanes) -> liberafx::Result
-{
-    lanes = LiberaMatrixLanes(matrix);
-    return liberafx::convertCoordinates(host.coordinateBasis(), liberafx::SpatialValueKind::Transform,
-        false, lanes.data(), lanes.size(), lanes.data());
-}
-
 // A camera for Core's frame inputs (#139): its unscaled transform and projection in host units.
 inline auto ToCoreCameraSample(const FLiberaCameraViewSample& sample) -> liberafx::host::CameraSample
 {

@@ -379,21 +379,6 @@ namespace
     }
 }
 
-bool FLiberaEditorResourceIdentityAdapter::GetReadyProjectIdentity(FGuid& id, FString& error)
-{
-    const auto state = ReadProjectIdentity();
-    auto candidate = FGuid{};
-    if (state.Status != TEXT("Ready") ||
-        !FGuid::ParseExact(state.ProjectId, EGuidFormats::DigitsWithHyphens, candidate) ||
-        !candidate.IsValid())
-    {
-        error = state.Detail.IsEmpty() ? TEXT("Unreal project identity is not ready.") : state.Detail;
-        return false;
-    }
-    id = candidate;
-    return true;
-}
-
 FString FLiberaEditorResourceIdentityAdapter::ProcessRequest(const FString& requestText)
 {
     check(IsInGameThread());

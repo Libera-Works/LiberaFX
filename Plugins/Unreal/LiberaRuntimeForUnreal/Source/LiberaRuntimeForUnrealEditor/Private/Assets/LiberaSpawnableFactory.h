@@ -25,7 +25,6 @@ public:
     void EndManagedReimport(UObject* object, bool succeeded);
 
 private:
-    TMap<TWeakObjectPtr<UObject>, FString> managedCpuDirectPreviousPaths;
     static bool ReadPackage(const FString& filename, TArray<uint8>& bytes);
     static void UpdateImportData(ULiberaSpawnableAsset& asset, const FString& filename);
 };

@@ -184,11 +184,6 @@ uint32 CurrentTier(uint32 projectDefault)
 
 uint64 ViewKey(const FSceneView& view) { return LiberaGpuLodViewKey(view); }
 
-int32 LastBand(const FScope& scope, uint64 viewKey)
-{
-    return Registry::Views().state(scope.Key, viewKey).band;
-}
-
 void Apply(const UWorld* world, FSceneView& view)
 {
     check(IsInGameThread());

@@ -5,6 +5,7 @@
 #include "LiberaEffectComponent.h"
 #include "LiberaSpawnableComponent.h"
 #include "LiberaEffectActorFactory.h"
+#include "Components/LiberaFieldComponents.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaGpuEffectRuntime.h"
 #include "AssetRegistry/AssetData.h"
@@ -52,6 +53,12 @@ bool FLiberaEffectPlacementTest::RunTest(const FString&)
         TestEqual(TEXT("Dropped asset can be recovered from the actor"), factory->GetAssetFromActorInstance(actor), static_cast<UObject*>(package));
         TestTrue(TEXT("Matching asset slot is assigned without playback"),
             actor->EffectComponent->Package == package && !actor->EffectComponent->IsPlaying());
+        // A Field Source of another actor ignores the effect: chosen in the Details, which sets the list by text, and never played.
+        auto* source = NewObject<ULiberaFieldSourceComponent>(world->SpawnActor<AActor>());
+        const auto* list = FindFProperty<FProperty>(source->GetClass(), GET_MEMBER_NAME_CHECKED(ULiberaFieldSourceComponent, IgnoredEffects));
+        TestTrue(TEXT("An effect in the level can be chosen in Ignored Effects before it plays"), list &&
+            list->ImportText_InContainer(*FString::Printf(TEXT("(\"%s\")"), *actor->EffectComponent->GetPathName()), source, source, PPF_None) &&
+            source->IgnoredEffects.Num() == 1 && source->IgnoredEffects[0] == actor->EffectComponent);
         actor->Destroy();
     }
     LiberaTestWorld::Destroy(world);

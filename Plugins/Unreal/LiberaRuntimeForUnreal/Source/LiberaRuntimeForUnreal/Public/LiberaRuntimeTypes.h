@@ -5,7 +5,6 @@
 
 class ULiberaEffectComponent;
 class ULiberaGlobals;
-class ULiberaSpawnableComponent;
 
 UENUM(BlueprintType)
 enum class ELiberaRuntimeResult : uint8
@@ -267,7 +266,7 @@ struct FLiberaGameIoEvent
     // What ULiberaGameIoEventLibrary reads the Output Properties with: the effect or, for a global Signal, the store, their
     // number in Core, and the delivery.
     UPROPERTY()
-    TWeakObjectPtr<ULiberaSpawnableComponent> Source;
+    TWeakObjectPtr<ULiberaEffectComponent> Source;
     UPROPERTY()
     TWeakObjectPtr<ULiberaGlobals> Globals;
     UPROPERTY()

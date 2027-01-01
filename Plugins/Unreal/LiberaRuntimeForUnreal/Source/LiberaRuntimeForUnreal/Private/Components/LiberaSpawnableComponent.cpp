@@ -311,7 +311,6 @@ auto ULiberaSpawnableComponent::CreateHost() -> ELiberaRuntimeResult
     bPlayingAssetOverride = played.Override != nullptr;
     RenderState = MoveTemp(rendering);
     if (!SupplyPointSetMeshes()) return Refuse(ELiberaRuntimeResult::InvalidArgument); // it has said why
-    if (!starting->package().cpuPrograms.empty()) PrimaryComponentTick.TickGroup = TG_PostUpdateWork;
     {
         TRACE_CPUPROFILER_EVENT_SCOPE(Libera_Start_SpawnDraws);
         if (!RenderState->Spawn(FGuid{}, 0, 0, starting->instanceSeed())) // #213: the root's GPU programs get its seed
@@ -671,7 +670,7 @@ void ULiberaSpawnableComponent::Hear(const liberafx::StageEvent& event, int64 de
         told.Kind = LiberaIoEventKind(native.kind);
         told.bIsColor = native.isColor;
         told.Values.Append(native.values, native.width);
-        told.Source = this;
+        told.Source = effect;
         told.Effect = effect.Get();
         told.Properties = native.properties;
         told.EffectId = static_cast<int64>(native.effect);
@@ -827,7 +826,6 @@ void ULiberaSpawnableComponent::DropPicture()
     ++HostGeneration;
     ReleaseDebugger();
     ReleaseBoneSlots(); // #165
-    PrimaryComponentTick.TickGroup = TG_PrePhysics;
     RenderState.Reset();
     LastSimulationBatchSize = 0;
 }

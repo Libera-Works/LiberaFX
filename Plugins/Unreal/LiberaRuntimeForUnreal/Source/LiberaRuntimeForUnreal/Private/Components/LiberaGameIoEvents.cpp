@@ -22,6 +22,25 @@ auto ULiberaSpawnableComponent::GetEventPropertyInWorld(const FLiberaGameIoEvent
     return Stage ? Stage->GetEventPropertyInWorld(event, name, kind, world) : ELiberaRuntimeResult::NotReady;
 }
 
+auto ULiberaEffectComponent::GetEventProperty(const FLiberaGameIoEvent& event, const FString& name,
+    TArray<double>& values) const -> ELiberaRuntimeResult
+{
+    values.Reset();
+    return PackagePlayback ? PackagePlayback->GetEventProperty(event, name, values) : ELiberaRuntimeResult::NotReady;
+}
+
+auto ULiberaEffectComponent::GetEventPropertyInWorld(const FLiberaGameIoEvent& event, const FString& name,
+    ELiberaSpatialValueKind kind, TArray<double>& world) const -> ELiberaRuntimeResult
+{
+    world.Reset();
+    return PackagePlayback ? PackagePlayback->GetEventPropertyInWorld(event, name, kind, world) : ELiberaRuntimeResult::NotReady;
+}
+
+const liberafx::SpawnableHost* ULiberaEffectComponent::GetNativeHostForFields() const
+{
+    return PackagePlayback ? PackagePlayback->GetNativeHostForFields() : nullptr;
+}
+
 bool ULiberaSpawnableComponent::HasOutputSignal(const FString& name, FString& names) const
 {
     names = NativeHost() ? FString(UTF8_TO_TCHAR(NativeHost()->outputSignalNames().c_str())) : FString{};

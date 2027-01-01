@@ -7,7 +7,6 @@ Prepared/shared simulation
   custom data; the sprite material reads them. Visible parts add quad
   instances, not simulation instances. Particle age includes effect time scale.
   Use matching compiler, Core and plugin sources.
-  The GPU asset serializes and validates its timeline for standalone playback.
   The Libera Effect component prepares Prepared Host Capacity (default 16, #153) hosts
   per package/options pool with Preparation Workers (4), under Performance.
   Every effect of a level shares World Fields and points. A pool grows in chunks of that size up to the
@@ -28,9 +27,7 @@ Scope
   Spawnable playback creates bound mesh/sprite renderers and delegates GPU
   compute and GPU sprite/model instances to the separate LiberaGpuRuntime module.
   Supported: the latest two Unreal versions, currently UE 5.8 and 5.9 (developed
-  and tested on 5.9; 5.8 is packaged at release). Past result: UHT and the Win64
-  Development Editor build succeeded using the local UE 5.7.4 SDK and MyProject28
-  linked installation (UE 5.7 is no longer supported).
+  and tested on 5.9; 5.8 is packaged at release).
   Engine task/render snapshot and independent recorder automation passed locally.
   Live MCP-to-UE scalar (20) and Vector4 ([11,22,33,44]) results, profile reception,
   and the editor profiler's live rows, native values and start/stop were verified.
@@ -57,7 +54,7 @@ Attaching (#209)
   the actor's root component, as before.
   Camera-facing mode uses EffectCameraOverride or the first player's camera.
   Fixed-up mode also works without a camera. Ribbon colors must be within 0..1.
-  UE 5.7.4 NullRHI automation checks native descriptor registration, bounds,
+  NullRHI automation checks native descriptor registration, bounds,
   geometry payload accounting and absence of an ISM Component. NullRHI does not
   verify pixels or GPU rendering. Separate D3D11/SM5 acceptance verifies red/green
   vertex-colored pixels and a clear target after Stop for the fixed-up fixture.
@@ -149,7 +146,6 @@ GPU Fluid3D smoke/fire/water (docs/design/fluid-3d.md)
   Automation: the shared engine tests (Libera.EngineTests):
   Tests/Engines/fluid_3d_drawn.py, fluid_3d_light.py, fluid_cameras.py and
   fluid_field.py of the repository.
-  Local UE 5.7 D3D12 (SM6) run on 2026-12-07: passed.
 
 Compiler verification
   For console portability, changes to this plugin and the embedded Core must
@@ -181,10 +177,7 @@ Engine version compatibility
   Use UE 5.9 for routine checks. Repeat the Clang compilation, MSVC linking and
   affected automation on every supported version at feature/release milestones,
   or earlier when a change touches a version-specific engine API.
-  Past result (UE 5.7.4, no longer a supported version): Clang compilation, MSVC
-  Editor linking and the isolated preview scene/grid regression passed. Older
-  version guards stay as best effort with no guarantee; UE 5.7 and earlier are
-  not built or tested.
+  UE 5.7 and earlier are not built or tested.
 
 Import and use
   Export compiled effects as `.lfxp` packages. The package importer validates
@@ -285,9 +278,7 @@ Effect package playback
   that view's camera (SetCameraView, else a tagged camera or Scene
   Capture). VR: camera-facing GPU particles face the centre of the eyes;
   Libera.RenderViews.StereoFacing 1 faces each eye. LogLiberaRenderViews warns
-  about a view no camera draws. Test: Tests/Engines/render_views.py in the repository. The native descriptor
-  implementation is verified against the public Scene APIs in UE 5.7.4;
-  other engine versions still require their own build/automation validation.
+  about a view no camera draws. Test: Tests/Engines/render_views.py in the repository.
   GetRenderObjectCount reports logical render objects. A Spawnable draws only
   through its renderer cards; GetNativeDraws lists each drawn model of a CPU or
   Direct Draw Model card (draw id, scope, instance, world transform).
@@ -348,9 +339,7 @@ Effect package playback
   device. Root GPU particles without a known longest lifetime cannot end
   automatically: disable AutoDestroyWhenIdle and call Finish(Seconds) or Stop. Per-template named game I/O is unsupported;
   use root game I/O with Spawnable Capture/Live and instance-identified outputs.
-  UE 5.7.4 isolated Clang compilation and MSVC Editor linking passed. The
-  Libera.Runtime.Spawnable.ComponentFixture passed in the user's isolated
-  Editor session with the compiler-produced Fireworks LFXP fixture. It checks
+  Libera.Runtime.Spawnable.ComponentFixture plays the Fireworks fixture. It checks
   package asset validation, component startup, child draining, root completion
   and explicit Stop. Supply -LiberaSpawnableFixture=<absolute path> and run
   "Automation RunTests Libera.Runtime.Spawnable.ComponentFixture" in Output Log.
@@ -378,11 +367,11 @@ Effect package playback
   These lifecycle/rendering fixtures exercise the package playback path through
   the effect component. Libera.Editor.Effect.ViewportAssetPlacement verifies that
   the package factory places the public effect actor/component, rejects unrelated
-  assets, and retains package and standalone GPU asset assignments.
-  Isolated UE 5.7 D3D11 automation also passed GameIoRendering (root properties,
-  named spawn signals and overlapping Capture/Live values) and GpuFixture
-  (actual particle dispatch/readback, independent local clocks, paused playback,
-  natural scope release, Stop and component destruction). Supply the matching
+  assets, and retains the package.
+  GameIoRendering covers root properties,
+  named spawn signals and overlapping Capture/Live values; GpuFixture covers
+  actual particle dispatch/readback, independent local clocks, paused playback,
+  natural scope release, Stop and component destruction. Supply the matching
   compiler-produced fixtures using -LiberaSpawnableGameIoFixture=<absolute path>
   and -LiberaSpawnableGpuFixture=<absolute path to spawnable.gpu.lfxp>, then run
   "Automation RunTests Libera.Runtime.Spawnable". RootGpuFixture additionally passed actual root dispatch/readback, natural
@@ -434,10 +423,6 @@ Effect package playback
   Supply a compiler-produced package using -LiberaSpawnableFixture=<absolute path>;
   use -LiberaSpawnableRequiredKinds=Model,Texture,Material when the fixture
   actually contains all those resources. Old fixture contents are not rewritten.
-  Effect Age, root Instance Age and unscaled Delta Time were verified in an
-  isolated UE 5.7 MSVC automation world using compiler-produced bytecode and a
-  0.5 playback rate. UE 5.7 Win64 Clang compilation was checked separately
-  without linking; this does not verify a console SDK or Clang-linked UE.
   Libera.Runtime.Binding.ChildDelayFixture also verifies an authored child
   OnStart -> Delay(3) -> Delay(1) chain against the Core embedded in Unreal:
   Life Time(2) retains pending work, Instance Age advances after the deadline,
@@ -522,7 +507,7 @@ Profiling and native feedback
   standalone per-node recording flags.
   For GPU timing, launch the Editor or Development game with -trace=cpu,frame,gpu
   and -tracefile=<absolute-path>. Reproduce the effect across multiple game
-  frames on a graphics RHI and open the trace in Unreal Insights. On UE 5.7,
+  frames on a graphics RHI and open the trace in Unreal Insights. There,
   set r.RDG.Events 2 to include nested scopes, or 3 for pass labels containing
   the owning runtime path and interpreter kernel ID. Look for LiberaGpu.Simulate,
   LiberaGpu.RenderGraph and LiberaGpu.RendererInstances (GPU sprites and
@@ -539,17 +524,6 @@ Profiling and native feedback
   r.RDG.Events 0. Compare frame times after warmup under identical settings,
   including a build without instrumentation if measuring instrumentation cost
   rather than the cost of enabling recording.
-
-  Verified on UE 5.7.4 / D3D11, Radeon RX 6700 XT, in a 1280x720 game
-  viewport with one authored GPU emitter and eight standalone CPU effects.
-  Two captures recorded GPU pass medians of 15.45-16.30 us for simulation
-  and 7.10-8.60 us for billboards across the disconnected and connected Matrix
-  phases. Matrix validation/rebasing and render-thread handoff appeared only
-  in the connected phase. With recording, trace channels and RDG events off,
-  frame-time medians stayed within run-to-run variation of the pre-change
-  build (four runs each, 720 measured frames per phase per run after warmup).
-  These are local measurements, not performance guarantees for other workloads
-  or graphics backends.
 
   Connected peers explicitly advertise engine, role and capabilities. Editor,
   runtime and viewer roles do not imply asset catalog or profiling support.
@@ -600,9 +574,7 @@ Validation sources
   UE automation includes asset ownership, GUID identity and transport checks.
   Tests\CommentImageSmokeTests.csproj --runtime-integration selects focused managed
   protocol, telemetry UI and MCP parameter checks. These passed locally.
-  Libera.Runtime.Adapters passed
-  in UE 5.7.4 Win64. Other automation cases and Linux/macOS execution remain
-  separate validation requirements.
+  Linux and macOS are not tested.
 
 CPU particle Sprite billboards
   CPU packages use LFXP container version 1/package version 1; the renderers
@@ -691,7 +663,6 @@ require normal playback readback. Vorticity is a separate neighborhood force.
 
 Current engine acceptance targets are Windows UE 5.9 (D3D12; UE 5.8 is packaged
 at release), Unity 6.3 LTS and 7.0, and Godot 4.8 Forward+/Mobile (minimum 4.7).
-Earlier D3D11/UE 5.7 and Godot 4.7.2 runs are past results.
 
 Particle material custom links
 -----------------------------

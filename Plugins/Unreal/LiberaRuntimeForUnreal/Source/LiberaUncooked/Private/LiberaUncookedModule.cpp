@@ -15,7 +15,6 @@
 #include "Modules/ModuleManager.h"
 #include "Render/LiberaCameraProjection.h"
 #include "Render/LiberaInstancedUsage.h"
-#include "UObject/CoreRedirects.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogLiberaInstancedUsage, Log, All);
 
@@ -111,11 +110,6 @@ class FLiberaUncookedModule final : public IModuleInterface
 public:
     virtual void StartupModule() override
     {
-        // Classes that were in the runtime: assets that were saved then still load.
-        auto redirects = TArray<FCoreRedirect>{};
-        redirects.Emplace(ECoreRedirectFlags::Type_Class, TEXT("/Script/LiberaRuntimeForUnreal.MaterialExpressionLiberaParameter"),
-            TEXT("/Script/LiberaUncooked.MaterialExpressionLiberaParameter"));
-        FCoreRedirects::AddRedirectList(redirects, TEXT("LiberaUncooked"));
         ILiberaEditorServices::Set(&Services);
     }
     virtual void ShutdownModule() override

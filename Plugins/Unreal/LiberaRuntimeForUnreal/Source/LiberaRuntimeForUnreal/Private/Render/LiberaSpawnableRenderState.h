@@ -35,10 +35,8 @@ public:
     bool Update(double time, bool rootFinished);
     // #256: this frame's render data that needs no engine object (game thread): CollectPrepared adds its draws, the caller
     // has Core prepare them, and FinishPrepared takes the results. Update takes the data, and drops what it does not take.
-    // DiscardPrepared drops it (the host advanced again).
     void CollectPrepared(const liberafx::SpawnableHost& host, FLiberaPrepareDraws& draws);
     static void FinishPrepared(FLiberaPrepareDraws& draws);
-    void DiscardPrepared();
     ELiberaRuntimeResult FailureResult() const;
     void UpdateOwnerPresentation();
     int32 DrawCount() const;

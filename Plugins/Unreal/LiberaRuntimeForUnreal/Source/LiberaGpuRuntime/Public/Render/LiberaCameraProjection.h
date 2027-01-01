@@ -41,8 +41,3 @@ inline FVector4d LiberaHostProjection(const FMatrix& Projection, double NearPlan
     return Projection.M[3][3] >= 0.5 ? FVector4d(1, 2.0 / y, aspect, nearPlane)
         : FVector4d(0, 2.0 * FMath::Atan(1.0 / y), aspect, nearPlane);
 }
-
-inline bool LiberaIsOrthographic(const FVector4d& HostProjection)
-{
-    return HostProjection.X == 1;
-}

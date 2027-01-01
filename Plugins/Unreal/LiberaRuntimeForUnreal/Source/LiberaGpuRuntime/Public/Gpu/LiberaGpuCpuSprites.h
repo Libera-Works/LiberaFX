@@ -84,8 +84,6 @@ public:
     // (at least InstanceCount(frame.Count)); the rest are hidden. share (models): which of them it shows.
     bool Write(FSceneInterface* scene, FPrimitiveSceneDesc* primitive, int32 capacity,
         TSharedRef<const FLiberaGpuCpuSpriteFrame, ESPMode::ThreadSafe> frame, const FLiberaGpuModelShare& share = {});
-    // Whether the chain writes model instances (the draw is a CPU Model Renderer's).
-    bool IsModel() const { return Step.IsValid() && Step->bModel; }
     // #285 stage 1: the chain for a Render Texture target: the slot pass runs it on frame in each view that draws the
     // slot and draws the instances it writes (rows relative to frame.HostOrigin, channels 4-19). Empty without a step.
     FLiberaRenderTargetGpuSource RenderTargetSource(TSharedRef<const FLiberaGpuCpuSpriteFrame, ESPMode::ThreadSafe> frame) const;

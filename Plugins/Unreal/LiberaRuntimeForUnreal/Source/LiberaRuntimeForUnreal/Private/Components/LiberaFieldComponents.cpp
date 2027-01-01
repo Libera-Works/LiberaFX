@@ -2,8 +2,8 @@
 #include "Components/PrimitiveComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "LiberaEffectComponent.h"
 #include "LiberaSharedEffectWorld.h"
-#include "LiberaSpawnableComponent.h"
 
 ULiberaFieldSourceComponent::ULiberaFieldSourceComponent()
 {

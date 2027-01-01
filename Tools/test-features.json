@@ -2801,6 +2801,7 @@
         "Plugins/Unity/Editor/Tests/Host/LiberaGameApiVerification.Finished.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaEffectFinished.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaFinishedEventTests.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaCollectedEffectTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Assets/LiberaEffectComponentDetails.*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaInitialValueTests.cpp"
       ],
@@ -2844,6 +2845,11 @@
           "unity": ["LiberaFx.Unity.Editor.LiberaGameApiVerification.Run"],
           "unreal": ["Libera.Runtime.FinishedEvent"],
           "byHand": "calls and scripts of each engine's own language"
+        },
+        "effect_is_collected": {
+          "unreal": ["Libera.Runtime.EffectIsCollected"],
+          "byHand": "it looks at the objects of the engine after a garbage collection",
+          "without": {"unity": "a destroyed object goes at once", "godot": "a freed node goes at once"}
         },
         "playback_table": {
           "godot": ["playback_table_smoke"],

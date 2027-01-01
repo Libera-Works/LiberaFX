@@ -521,8 +521,6 @@ public:
     /** The instance seed of the play, also of a Shared or Truly Random one. */
     int64 GetInstanceSeed() const;
 
-    ELiberaRuntimeResult SetNodeParameter(const FGuid& containerId, const FGuid& nodeId,
-        uint32 inputSlot, uint32 component, bool isInt32, int32 intValue, double floatValue);
     ELiberaRuntimeResult SetNodeParameters(const liberafx::host::ParameterDeltaUpdate* updates,
         std::size_t updateCount);
 

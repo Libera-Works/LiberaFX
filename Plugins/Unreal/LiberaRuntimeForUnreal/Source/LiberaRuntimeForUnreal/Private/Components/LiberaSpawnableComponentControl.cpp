@@ -225,22 +225,6 @@ auto ULiberaSpawnableComponent::GetInstanceSeed() const -> int64
     return NativeHost() ? static_cast<int64>(NativeHost()->instanceSeed()) : static_cast<int64>(PlaySeed.Get(0));
 }
 
-auto ULiberaSpawnableComponent::SetNodeParameter(const FGuid& containerId, const FGuid& nodeId,
-    uint32 inputSlot, uint32 component, bool isInt32, int32 intValue, double floatValue) -> ELiberaRuntimeResult
-{
-    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    if (!nodeId.IsValid()) return ELiberaRuntimeResult::InvalidArgument;
-    auto update = liberafx::host::ParameterDeltaUpdate{};
-    if (containerId.IsValid()) LiberaNodeIdBytes(containerId, update.containerId);
-    LiberaNodeIdBytes(nodeId, update.nodeId);
-    update.inputSlot = inputSlot;
-    update.component = component;
-    update.isInt32 = isInt32;
-    update.intValue = intValue;
-    update.floatValue = floatValue;
-    return SetNodeParameters(&update, 1);
-}
-
 auto ULiberaSpawnableComponent::SetNodeParameters(
     const liberafx::host::ParameterDeltaUpdate* updates, std::size_t updateCount) -> ELiberaRuntimeResult
 {

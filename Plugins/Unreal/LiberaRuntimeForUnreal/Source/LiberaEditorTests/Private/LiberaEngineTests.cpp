@@ -244,7 +244,7 @@ struct FPlayer
                 auto *field = CastChecked<ULiberaFieldSourceComponent>(sources[step.GetStringField(TEXT("source"))]);
                 field->bEnabled = step.GetBoolField(TEXT("on"));
                 field->IgnoredEffects.Reset();
-                if (const auto index = step.GetIntegerField(TEXT("index")); index >= 0) field->IgnoredEffects.Add(effects[index].Inner());
+                if (const auto index = step.GetIntegerField(TEXT("index")); index >= 0) field->IgnoredEffects.Add(effects[index].component);
                 const auto kind = step.GetIntegerField(TEXT("kind"));
                 if (kind == 1)   // a socket of the mesh that it stands on
                 {

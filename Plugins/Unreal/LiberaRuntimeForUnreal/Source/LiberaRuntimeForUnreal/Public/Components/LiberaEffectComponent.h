@@ -506,6 +506,13 @@ public:
     // #250, C++ only: draws a playing fixed-step effect between its steps (the default) or at its last step.
     ELiberaRuntimeResult SetRenderInterpolation(bool bOn);
 
+    // C++ only: an Output Property that came with a Signal of this effect, while its handlers run.
+    ELiberaRuntimeResult GetEventProperty(const FLiberaGameIoEvent& event, const FString& name, TArray<double>& values) const;
+    ELiberaRuntimeResult GetEventPropertyInWorld(const FLiberaGameIoEvent& event, const FString& name, ELiberaSpatialValueKind kind,
+        TArray<double>& world) const;
+    // C++ only: what plays now; null while nothing does.
+    const liberafx::SpawnableHost* GetNativeHostForFields() const;
+
     // C++ only: a node's value by its id.
     ELiberaRuntimeResult ReadRootValue(FGuid nodeId, FVector4& value, int32& componentCount) const;
     /** #263: adds this effect's counters to Counters (see ULiberaSpawnableComponent::ReadStatisticsCounters). */

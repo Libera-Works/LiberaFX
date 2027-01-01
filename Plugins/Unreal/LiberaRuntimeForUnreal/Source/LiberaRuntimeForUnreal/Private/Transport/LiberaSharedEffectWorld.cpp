@@ -573,12 +573,6 @@ void FKickTick::ExecuteTick(float, ELevelTick, ENamedThreads::Type, const FGraph
 }
 } // namespace LiberaSharedEffects
 
-bool LiberaSceneDepthForCpu::IsReading(UWorld *world)
-{
-    const auto *state = world ? LiberaSharedEffects::Worlds().Find(world) : nullptr;
-    return state && state->bSceneDepthReading;
-}
-
 void LiberaSceneDepthForCpu::SetImageForTest(UWorld *world, const FLiberaSceneDepthImage &image)
 {
     if (!world) return;
