@@ -8,8 +8,8 @@ same speed-up for every graph however it is written.
 - **No superinstructions, never, on any backend.** No special opcodes for frequent op sequences, and no instruction made of several nodes: they grow the VM and its upkeep.
 - **No JIT, never.** Machine code made at run time is not allowed on consoles or iOS.
 - **The VMs stay, as the standard and portable way:** the live preview and packages loaded in a running game need them.
-- **C++ for an effect, generated ahead of time and compiled with the game: not built now and not planned.** It may be considered later, decided by a measurement (user, 2027-01-01). Choosing the operation is 1 to 5 % of the
-  CPU's time; what the platform's compiler gains beyond that is not measured.
+- **On the CPU, C++ for an effect, generated ahead of time and compiled with the game: not built now and not planned.** It may be considered later, decided by a measurement (user, 2027-01-01). Choosing the operation is 1 to 5 % of the
+  CPU's time; what the platform's compiler gains beyond that is not measured. Shaders for the GPU are another matter: [one-vm-source.md](one-vm-source.md), section 4.
 - **No hidden fast paths, never, on any backend.** An optimization must apply the same way to every node and every way of wiring them. If
   one way of writing a graph were faster, designers would learn to avoid some nodes. Cost is made visible in the
   statistics instead (#271), and the docs never say which nodes to avoid.

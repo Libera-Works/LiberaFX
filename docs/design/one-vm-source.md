@@ -7,7 +7,7 @@ The idea: as `.lsl` gives every engine its shaders, one intermediate language gi
 VM made for the effect.
 
 **The goal (user, 2026-12-23): one shared VM.** Its source is written once. The C++ and the GPU version are generated from it when
-that source changes, as with `.lsl`, and not once per effect. That is stage 1. A VM per effect (stage 3) is off the plan.
+that source changes, as with `.lsl`, and not once per effect. That is stage 1. A VM per effect (stage 3) was off the plan; for the GPU a trial has brought the question back (section 4).
 
 **In short:** worth doing for upkeep, in small steps. Stage 1 makes nothing faster. The one speed gain found is on the GPU, and it needs no
 new VM: **46 % of the GPU instructions in the samples can go** with two ordinary passes (section 3.2). Start there.
@@ -289,10 +289,13 @@ Each operation carries flags from the one table: works lane by lane, reads outsi
 
 They do not need the shared IR. Written now on the GPU's list of instructions, they move into the IR later.
 
-## 4. Stage 3: a VM for the effect or the project (off the plan)
+## 4. Stage 3: a VM for the effect or the project
 
-**Decided 2026-12-23: not planned.** The shared VM is enough. This comes back only if a measurement shows a very large gain. Nothing is built for it, and
-no other stage is shaped around it. The rest of this section is kept for its facts.
+**Decided 2026-12-23: not planned.** The shared VM is enough, and this comes back only if a measurement shows a very large gain.
+
+**2027-01-01, for the GPU: a trial points to such a gain.** Since then shaders of the third column, straight code, can be written from Pyxis through Vela. On a busy computer they took 3 to 20 times less time than the interpreter for an
+Update of 1,000,000 particles ([foundation-2.md](foundation-2.md), the questions of P7). It is measured again in the quiet window, and whether products use them is decided after that. The interpreter stays for the live preview and until
+a shader is there. For the CPU nothing changes: see below. The rest of this section is from 2026-12-23.
 
 | | One interpreter (today) | Interpreter with only the operations in use | Straight shader code |
 | --- | --- | --- | --- |
@@ -309,7 +312,7 @@ no other stage is shaped around it. The rest of this section is kept for its fac
 - The samples use 42 of the 62 instructions. A shorter list of cheap operations gains little by itself. What costs is the heavy features compiled in: World Fields, Point Sets, depth, curl noise. FXC
   needs 31.5 s for `Simulate`, DXC 2.5 s (shader-sdk.md, 6.1).
 - **On the CPU** a VM for the project gains nothing: choosing the operation is 1 to 5 % of the time. C++ for each effect, generated ahead of time and compiled with the game, is not built now and not planned.
-  It may be considered later, decided by a measurement (user, 2027-01-01): what the platform's compiler gains beyond the choice of the operation is not measured. The VMs stay in any case, and the rules against
+  It may be considered later, decided by a measurement (user, 2027-01-01): what the platform's compiler gains beyond the choice of the operation is not measured. This is about the CPU only. The VMs stay in any case, and the rules against
   a JIT, against fast paths for patterns of nodes and against one instruction of several nodes hold for every backend.
 - Systems with the same program are drawn and simulated together already (#274, #278), and that would go on.
 
@@ -351,7 +354,7 @@ the loss. Stopping in the middle of request 9 is the bad place: until the last u
 1. **Do requests 1 to 3 now.** They are small, need no decision and are the only speed in this document.
 2. **Then the trial of stage 1.** Its value is upkeep: one place for each formula, which is what "never maintain two versions" asks for.
 3. **Stage 2 after stage 1**, because the flags of its passes come from the same table.
-4. **No stage 3** (section 4).
+4. **No stage 3** (section 4; for the GPU open again since the trial of 2027-01-01).
 
 Decided by the user (2026-12-23):
 

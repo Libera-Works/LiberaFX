@@ -586,7 +586,18 @@ yet; `LiberaFxConverter inspect <file> --vela` shows it, and `--shaders <folder>
 | When is it compiled? | **Godot**: by the game, from the text, as the interpreter is today; the text can be in the package. **Unity**: at the import; the converter writes a `.compute` file beside the package, since a game cannot compile one. **Unreal**: in the editor and at the cook. A global shader needs a class in C++, so a shader for each effect needs another way there: see below |
 | How many does a project have? | One for each Spawn and each Update of a GPU Particle: 2.8 for a sample that has any, at most 8. Programs with the same text share one; the names of the nodes are not part of the text that ships. 100 such effects are about 280 shaders: 2 to 3 minutes of FXC on one core, and only what changed is compiled again |
 | What plays until it is there? | The interpreter, from the same packet and the same buffers. The shader takes over at the next step. The live preview always uses the interpreter |
-| How fast is it? | Prepared, not measured yet: `Tests --vela-godot <godot> time` runs an Update of five samples, one with a fluid and one with Point Sets, with 1,000, 100,000 and 1,000,000 particles, both ways in turn, 40 rounds after a start that does not count; it checks that all particles live, and takes about two minutes. Each measurement is 20 million particles or 1,000 dispatches: with less the card stays at a low clock. It needs a computer that does nothing else |
+| How fast is it? | **A trial points to a large gain** (table below); to be measured again in the quiet window. `Tests --vela-godot <godot> time` runs an Update of five samples, one with a fluid and one with Point Sets, with 1,000, 100,000 and 1,000,000 particles, both ways in turn, 40 rounds after a start that does not count; it checks that all particles live, and takes about two minutes. Each measurement is 20 million particles or 1,000 dispatches: with less the card stays at a low clock. It needs a computer that does nothing else |
+
+**The trial of the time** (2027-01-01, Godot, one graphics card of the middle class, beside other work; the Update alone, without births, sorting and drawing). 1,000,000 particles; a second run gave the same within 5 %. It is **a trial, not the measurement**: that waits for the
+quiet window, and whether products use the shaders is decided after it. The interpreter stays for the live preview and until a shader is there.
+
+| Update | Interpreter | Shader from Vela | |
+| --- | --- | --- | --- |
+| `GpuCurlTurbulence` | 2.64 ms | 0.75 ms | 3.5 times |
+| `GpuFireworks`, its four | 0.73 to 2.47 ms | 0.23 to 0.29 ms | 3.1 to 8.6 times |
+| `GpuFluidVelocity` | 1.61 ms | 0.25 ms | 6.3 times |
+| `GpuPointSetBand` | 6.08 ms | 0.78 ms | 7.8 times |
+| `GpuStandardModules` | 4.72 ms | 0.24 ms | 20 times |
 
 **The time that a read of a World Field costs FXC** (2027-01-01; processor time of `fxc` with `cs_5_0`, one run each beside other work, so differences below a fifth mean nothing). Every number has reads whose result is used: FXC drops the others, and an
 earlier table that said "2 to 3 s for each further read" had measured those. No part alone is to blame. With 2 reads (11 s) leaving out one kind of field saves 1 to 5 s, whichever it is; the time grows faster than the length of the program.
