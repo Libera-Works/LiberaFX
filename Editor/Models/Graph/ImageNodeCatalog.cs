@@ -16,8 +16,6 @@ public static class ImageNodeCatalog
 
     /// <summary>Whether this is a node of the graph of a picture, and of nothing else.</summary>
     public static bool Has(GraphNodeKind kind) => Known.Contains(kind.Value);
-    private static readonly Lazy<HashSet<string>> KnownNames = new(() => [.. Names.Select(item => item.Name)]);
-    private static HashSet<string> Known => KnownNames.Value;
 
     private static readonly (string Suffix, string Name)[] Names =
     [
@@ -94,4 +92,7 @@ public static class ImageNodeCatalog
         ("0000004e", "ImagePixelSize"),
         ("000000ff", "ImageResult"),
     ];
+
+    // Below Names: static fields get their values in the order of the text.
+    private static readonly HashSet<string> Known = [.. Names.Select(item => item.Name)];
 }
