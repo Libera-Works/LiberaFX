@@ -245,7 +245,8 @@ public sealed class CodeView : UserControl
         var (calculations, cpu, gpu) = GraphWorkspaceViewModel.CodeCost(code);
         gpu &= onGpu.Count == 0;
         _count.Text = LocalizationService.Shared.Get("Code.Calculations", calculations);
-        _sides.Text = LocalizationService.Shared.Get(cpu && gpu ? "Code.Runs.Both" : cpu ? "Code.Runs.Cpu" : gpu ? "Code.Runs.Gpu" : "Code.Runs.Here");
+        // What only the GPU refuses is said above, and "on the CPU only" beside "on the GPU" reads as the opposite.
+        _sides.Text = onGpu.Count > 0 ? "" : LocalizationService.Shared.Get(cpu && gpu ? "Code.Runs.Both" : cpu ? "Code.Runs.Cpu" : gpu ? "Code.Runs.Gpu" : "Code.Runs.Here");
         _seen?.Follow(code);
         Here();
     }

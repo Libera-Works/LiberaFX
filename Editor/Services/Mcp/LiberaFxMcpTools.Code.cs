@@ -29,7 +29,7 @@ public sealed partial class LiberaFxMcpTools
             IReadOnlyList<string> lost = [];
             if (nodeId is null && !graph.IsCodeGraph)
             {
-                if (!graph.CanCreateCode) throw new McpException("A Code node cannot be made in the open graph.");
+                if (!graph.CanCreateCode) throw new McpException(graph.IsPictureGraph ? "This is the graph of a picture, and " + GroupPlaces.NoCodeInPicture : "A Code node cannot be made in the open graph.");
                 RequireCode(code, Guid.NewGuid(), null, graph.CurrentPlace);
                 var made = graph.CreateCodeNode(code, x, y, name);
                 path = [.. graph.GraphPath, made.Id];

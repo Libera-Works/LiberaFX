@@ -151,7 +151,7 @@ internal static partial class CodeNodeTests
                     Speak(language);
                     Wait(shown.Window);
                     Require(Mistakes() is [var only] && only == said, $"The text says '{string.Join("; ", Mistakes())}', not '{said}'.");
-                    Require(Part<TextBlock>(shown.Code, "CodeSides").Text == LocalizationService.Shared.Get("Code.Runs.Cpu"), "The foot of the page says that the text runs on the GPU.");
+                    Require(Part<TextBlock>(shown.Code, "CodeSides").Text is "", "The foot of the page says where the text runs, beside a mistake that says it otherwise.");
                     Require(shown.Pins!.GetVisualDescendants().OfType<TextBlock>().Any(row => row.Text == said && row.IsEffectivelyVisible), "The Inspector does not say the line.");
                 }
                 Picture(shown, "gpu-line-ja");
@@ -188,6 +188,48 @@ internal static partial class CodeNodeTests
         try { CodeTextTests.Compile(CodeTextTests.InARenderGraph(text)); Require(false, "Octaves that are calculated went to the GPU."); }
         catch (InvalidDataException error) { Require(error.Message.Contains("'twinkle', line 3: "), "The Render Graph does not name the line: " + error.Message); }
         CodeTextTests.Compile(CodeTextTests.InARenderGraph(text.Replace("1 + Turn", "3")));
+    }
+
+    /// <summary>In the graph of a picture a Code node is refused, whichever way it comes there, and as cards it is taken again.</summary>
+    private static void NotInPictures()
+    {
+        GraphNodeSnapshot Node(string kind, GraphSnapshot? child = null) => GraphNodeDefinition.Find(new(kind)) is { } own
+            ? new(Guid.NewGuid(), own.Kind, own.Name, 0, 0, own.PortType, own.PortCategory, ChildGraph: child) : throw new InvalidOperationException(kind);
+        foreach (var kind in new[] { "ProceduralTexture", "ProceduralMaterial" })
+        {
+            var result = Node(ProceduralPixelGraph.ResultKind);
+            var card = Node("GraphGroup") with { Name = "Pattern" };
+            card = card with { ChildGraph = CodeText.Read("output y = image.radial()", card.Id).Graph };
+            var pin = GroupBoundarySchema.OutputPortId(card.ChildGraph!.Nodes.Single(node => GroupBoundarySchema.IsOutput(node.Kind)).Id);
+            var picture = Node(kind, new([result, card], [new(card.Id, result.Id, "color", pin)]));
+            var graph = new GraphWorkspaceViewModel(new LiberaFx.Models.Commands.UndoRedoManager());
+            graph.InitializeFromSnapshot(new([picture], []));
+            Require(graph.CanCreateCode, "The effect graph offers no Code node.");
+            graph.NavigateToNode([picture.Id], Guid.Empty, frameSelection: false);
+
+            graph.SelectNode(graph.GetNode(result.Id));
+            Require(!graph.CanCreateCode && !graph.CanTurnIntoCode && graph.NamedNodePresets().All(preset => preset.Kind != NamedNodePreset.Code), $"{kind}: the editor offers a Code node in a picture.");
+            var asked = LiberaFxMcpTools.SetCode(new ActiveGraphProvider(graph), "output y = 1");
+            while (!asked.IsCompleted) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); Thread.Sleep(1); }
+            Require(asked.Exception?.GetBaseException().Message.Contains(GroupPlaces.NoCodeInPicture, StringComparison.Ordinal) == true, $"{kind}: an assistant is told '{asked.Exception?.GetBaseException().Message}'.");
+            foreach (var language in new[] { "en", "ja" })
+            {
+                Speak(language);
+                var said = LocalizationService.Shared.Get("Code.NotInPicture", "Pattern");
+                Require(graph.AvailabilityProblems(graph.CreateCurrentSnapshot()).Any(problem => problem.NodeId == card.Id && problem.Message == said), $"{kind}: a pasted Code node has no red frame that says why.");
+                Require(!graph.CanCreateGroup(card.ChildGraph, "Pattern", out var why) && why == said, $"{kind}: one of the library is refused with '{why}'.");
+            }
+            Speak("en");
+            string? Refused()
+            {
+                try { NodeAvailability.RequireUsable(graph.CreateSnapshot()); return null; }
+                catch (InvalidDataException error) { return error.Message; }
+            }
+            Require(Refused()?.Contains("image nodes", StringComparison.Ordinal) == true, $"{kind}: the export says '{Refused()}'.");
+            Require(!GroupPlaces.Shown(card.ChildGraph!).Any(place => place.ToString() == kind), $"{kind}: the Inspector offers it as a place.");
+            graph.TurnIntoCards(graph.GetNode(card.Id));
+            Require(Refused() is null && !graph.AvailabilityProblems(graph.CreateCurrentSnapshot()).Any(), $"{kind}: as cards it is refused too: {Refused()}");
+        }
     }
 
     private static void Picture(Shown shown, string name)

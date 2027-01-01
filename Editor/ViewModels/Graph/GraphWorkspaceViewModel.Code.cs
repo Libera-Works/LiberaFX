@@ -16,7 +16,10 @@ public sealed partial class GraphWorkspaceViewModel
     public bool IsCodeGraph => _graphPath.Count > 0 && _inlinePathExists && GraphAt(_rootSnapshot, _graphPath)?.Code is not null;
     public bool IsCanvasShown => !IsCpuParticleOverview && !IsCodeGraph;
 
-    public bool CanCreateCode => _graphPath.Count < MaxGraphDepth && !IsCodeGraph && CanCreateNode(GraphNodeKind.GraphGroup, out _);
+    public bool CanCreateCode => _graphPath.Count < MaxGraphDepth && !IsCodeGraph && !IsPictureGraph && CanCreateNode(GraphNodeKind.GraphGroup, out _);
+
+    /// <summary>A Code node cannot stand here yet (<see cref="GroupPlaces.IsCodeInPicture"/>).</summary>
+    internal bool IsPictureGraph => CurrentPlace is NodePlace.ProceduralTexture or NodePlace.ProceduralMaterial;
 
     public GraphNodeViewModel CreateCodeNode(double? x = null, double? y = null) => CreateCodeNode(NewCode, x, y);
 

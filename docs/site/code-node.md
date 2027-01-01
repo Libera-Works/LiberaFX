@@ -105,4 +105,6 @@ In the Inspector, **Group asset** saves the Code node to the project library, an
 
 Signals, F-Curves, tables, pictures and nodes with a graph inside do not go into the text. Put their cards beside the Code node and bring the value in by an input. A text has at most 400 lines.
 
+A Code node cannot stand in the graph of a Procedural Texture or Material yet. One that you paste there has a red frame, and the effect is not exported. Use the image nodes, or turn it into nodes.
+
 The bundled sample `CpuTextReveal` has a Code node in **Letters ▸ Spawn**: **When it lets go** works out the second in which each point of a letter drifts away.

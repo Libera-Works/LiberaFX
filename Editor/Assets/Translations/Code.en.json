@@ -58,6 +58,7 @@
   "Code.NameTaken": "The name {0} cannot be used: it is empty, or another line has it.",
   "Code.New": "New Code node",
   "Code.NoSuchPin": "{0} gives {1}, and a Code node has no pin of that type.",
+  "Code.NotInPicture": "{0}: a Code node cannot calculate a picture yet. Use the image nodes, or turn it into nodes.",
   "Code.NothingToTurn": "Select the nodes that the text shall say.",
   "Code.OnGpu": "On the GPU: {0}",
   "Code.OnlyByText": "The nodes of a Code node change only by its text.",

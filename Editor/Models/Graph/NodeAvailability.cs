@@ -240,8 +240,10 @@ public static class NodeAvailability
                         yield return new NodeAvailabilityProblem(node, path, place, type);
                 }
             }
+            if (node.Kind == GraphNodeKind.GraphGroup && GroupPlaces.IsCodeInPicture(node.ChildGraph, place))
+                yield return new NodeAvailabilityProblem(node, path, place, null, GroupPlaces.NoCodeInPicture);
             // #360: a group its author keeps to other places.
-            if (node.Kind == GraphNodeKind.GraphGroup && node.ChildGraph is { GroupPlaces: { } allowed } && !allowed.Contains(NodePlaces.Id(place)))
+            else if (node.Kind == GraphNodeKind.GraphGroup && node.ChildGraph is { GroupPlaces: { } allowed } && !allowed.Contains(NodePlaces.Id(place)))
                 yield return new NodeAvailabilityProblem(node, path, place, null, "its author lets it be used only in " +
                     string.Join(", ", allowed.Select(id => NodePlaces.TryParsePlace(id, out var other) ? PlaceName(other) : id)) + ".");
             if (recursive && node.ChildGraph is { } child)

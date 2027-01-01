@@ -13,7 +13,8 @@ public sealed partial class GraphWorkspaceViewModel
 
     /// <summary>Why a group cannot be used in <paramref name="place"/> (localized), or null.</summary>
     public static string? GroupPlaceMessage(GraphSnapshot content, string name, NodePlace place) =>
-        GroupPlaces.Problem(content, place) is { } problem ? LocalizationService.Shared.Get("NodeAvailability.GroupContent", name, PlaceLabel(place), problem.Node.Name)
+        GroupPlaces.IsCodeInPicture(content, place) ? LocalizationService.Shared.Get("Code.NotInPicture", name)
+        : GroupPlaces.Problem(content, place) is { } problem ? LocalizationService.Shared.Get("NodeAvailability.GroupContent", name, PlaceLabel(place), problem.Node.Name)
         : GroupPlaces.Allows(content, place) ? null : LocalizationService.Shared.Get("NodeAvailability.GroupLimit", name, PlaceLabel(place));
 
     /// <summary>A new Graph Group node that is in no graph yet: a use of a group of the library, or an empty one.</summary>

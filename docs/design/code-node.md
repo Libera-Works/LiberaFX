@@ -1,6 +1,6 @@
 # Code node: a part of the graph as text (#612)
 
-**Status:** design, 2026-12-31. Built on 2027-01-01: pieces 1 to 5 of section 8 (section 11). Open: the owner on the GPU (6) and `repeat` (7). The user saw a picture of the card and the open text on 2027-01-01 (section 1.1). It stands on [effect-ir.md](effect-ir.md) (the language Carina, Pyxis), [graph-group-inputs.md](graph-group-inputs.md) and the formulas in number fields (#621).
+**Status:** design, 2026-12-31. Built on 2027-01-01: pieces 1 to 5 of section 8 (section 11). Open: pictures (7) and turns with `sum`, `average`, `min`, `max` (8). The user saw a picture of the card and the open text on 2027-01-01 (section 1.1). It stands on [effect-ir.md](effect-ir.md) (the language Carina, Pyxis), [graph-group-inputs.md](graph-group-inputs.md) and the formulas in number fields (#621).
 Marked: **decided** (the user, in an issue or a skill), **recommended** (this page), **tried** (run for this page).
 
 ## In short
@@ -12,7 +12,7 @@ What has to be built is the language for several calculations in a line, the fie
 
 ## 1. What the user sees
 
-- **Code** in the node list, everywhere a Graph Group of values can stand: Effect Graph, Spawnable Group, Spawn and Update on the CPU and the GPU, Render Graph. Not in pictures (Procedural Texture and Material) until groups can stand there (#464).
+- **Code** in the node list, everywhere a Graph Group of values can stand: Effect Graph, Spawnable Group, Spawn and Update on the CPU and the GPU, Render Graph. Not in pictures (Procedural Texture and Material) until the text speaks their nodes (section 2.3).
 - The card shows its name, its pins and the first lines. A double click opens the text where a group opens its graph.
 - **The Inspector has its inputs and outputs** (the user, 2027-01-01; section 1.1), also when the card is only selected.
 - Pins come from the lines `x : input Scalar = 0` and `output y = …`. An edit in the Inspector writes such a line. So the text is the only place that says what the pins are.
@@ -71,7 +71,7 @@ Carina as it is, with these additions. All but the first two are for the text of
 | `a > b`, `<`, `>=`, `<=` | Compare | new |
 | `not a`, `a and b`, `a or b` | Not, And, Or | new |
 | `c ? yes : no` | Select on a Bool | new |
-| `repeat` with a fixed number of turns | the calculations of each turn, one after the other (section 2.2) | new, last |
+| `sum 8 { … }`, `average`, `min`, `max` | the calculations of each turn, and what joins them (section 2.2) | decided, last |
 
 - **No `let`.** The issue asked for it on 2026-12-29; on the next day `name = value` was decided for Carina. A line that begins with `let` gets the message that it is not needed.
 - **No line changes a name that has a value.** Order means nothing, as everywhere in Carina.
@@ -83,31 +83,91 @@ Carina as it is, with these additions. All but the first two are for the text of
 
 `c ? a : b` gives the value of one side, but both are calculated, as with the card Select (`value-logic.md`). A division by zero on the other side is ignored. The page for users says it once: a choice saves no time.
 
-### 2.2 Loops
+### 2.2 Several turns, one value: `sum`, `average`, `min`, `max`
 
-**A design, nothing of it is built.** It waits for the user, who sees it with this picture.
+**Decided** by the user on 2027-01-01: the purpose is the name. **Nothing of it is built yet**; it waits until the old forms are gone from the reader (#564), as both change the same file, and the user sees the picture first.
 
-![A line with repeat in an open Code node, the four turns that the converter writes, and what 8 and 64 turns cost](../images/code-node-repeat.png)
-
-```text
-waves = repeat 4 from 0 { waves + sin(Age * (index + 1)) / (index + 1) }
-```
-
-Inside the brackets the name of the line is the value of the turn before; the first turn has the value behind `from`. `index` is 0 in the first turn. What stands between the brackets may go over several lines; it is one calculation. So no line changes a name that has a value.
-
-**What becomes of it.** The converter writes the turns out. The line above is exactly this, and the VMs and the written shaders get no loop:
+![A blur with average, an outline with max, waves with sum and the distance to the nearest point with min, and what they cost](../images/code-node-sum.png)
 
 ```text
-waves_1 = 0       + sin(Age * (0 + 1)) / (0 + 1)
-waves_2 = waves_1 + sin(Age * (1 + 1)) / (1 + 1)
-waves_3 = waves_2 + sin(Age * (2 + 1)) / (2 + 1)
-waves   = waves_3 + sin(Age * (3 + 1)) / (3 + 1)
+Height = sum 4 {
+    n = index + 1
+    sin(Age * n) / n
+}
 ```
 
-**One node keeps its own instructions.** Each calculation of each turn is a node of its own, with its own instructions, and its owner is the line, the calculation in it and the turn. No pass merges the instructions of several nodes, of several turns neither.
-Only a value that two nodes calculate exactly alike is calculated once, as everywhere ([effect-ir.md](effect-ir.md), section 2.2): `index + 1` above stands twice in the line and runs once in each turn.
+- `sum N { … }`, `average N { … }`, `min N { … }`, `max N { … }`. N is how many turns there are, and `index` is 0 in the first one.
+- The last line inside is the value of the turn. Lines before it may have names of their own (`name = value`), which nobody outside sees. Two blocks can both have an `offset`.
+- Inside, everything outside can be read: inputs, other lines, the result of another block.
+- A block is a value like a call: `max 8 { … } - own.alpha` is a line too. A line break or `;` stands between two lines inside.
+- No line changes a name that has a value, and no turn reads the one before it. So order means nothing here either.
 
-**What it costs.** Measured on 2027-01-01 with the line above written out by hand as 0 to 64 lines, in the Update of the sample CPU Fountain, once on the CPU and once with Runs On: GPU:
+**What becomes of it.** The converter writes the turns out, and the VMs and the written shaders get no loop:
+
+```text
+n#0 = 0 + 1      turn#0 = sin(Age * n#0) / n#0
+n#1 = 1 + 1      turn#1 = sin(Age * n#1) / n#1      …
+Height = turn#0 + turn#1 + turn#2 + turn#3
+```
+
+`min` and `max` join the turns with Min and Max, and `average` divides the sum by N. One turn is its own value. There is no first value that somebody would have to choose.
+
+**One node keeps its own instructions.** Each calculation of each turn is a node of its own, and its owner is the line, the calculation in it and the turn. No pass merges the instructions of several nodes, of several turns neither.
+Only a value that two nodes calculate exactly alike is calculated once, as everywhere ([effect-ir.md](effect-ir.md), section 2.2).
+
+**Types**
+
+| The turn gives | `sum`, `average` | `min`, `max` |
+| --- | --- | --- |
+| Scalar | Scalar | Scalar |
+| Vector2, 3, 4 | the same, part by part | the same, part by part, like the nodes. So the result can be a vector that no turn gave |
+| Color | Color, part by part with the alpha | the same |
+| Int | Scalar | Scalar |
+| Bool | a mistake: write `x > 1 ? 1 : 0`, and the sum counts | a mistake |
+| Matrix | a mistake | a mistake |
+
+Add, Min and Max take Scalar and vectors today, and refuse a Color and an Int (tried). So a Color goes through Color to Vector4 in each turn and back once at the end, and an Int becomes a Scalar. `index` is the plain number of the turn, as if it stood there, so it fits an Int input such as `sampleIndex` too.
+
+To find the nearest of several points, and not only its distance, `min` is not enough. That needs the general form below.
+
+**What the reader has to learn** (looked at on 2027-01-01, nothing changed)
+
+- **`max 8 { … }` beside `max(a, b)`:** clear after two words. A name, then a number, is a mistake in every line of today ("'8' is too much here"). So `max` and `sum` stay free as names: `max = 3` and `max + max(1, max)` still read as they do now.
+- **Names inside fit.** A calculation inside a line has a name that nobody can write (`waves#2`), and its owner is the argument of the line that it ends in. A line of a turn becomes `waves#3.n`, and the same rule finds its owner. A line that nothing reads belongs to the block. Changing 4 to 5 adds the nodes of one turn, and those of the others keep their ids.
+- **What is work:** today a line of the text is a line of the calculation. Lines from `{` to its `}` have to be joined first, and a mistake has to say the line as well as the column. The list of pins in the Inspector, the completion list and the names of a text with a mistake look at single lines, and must leave out those in a block.
+
+**Messages**
+
+| Somebody writes | Message |
+| --- | --- |
+| `max 8 (…)` | The turns stand in curly brackets: `max 8 { … }`. |
+| `sum { … }` | How many turns? Write `sum 8 { … }`. |
+| `sum n { … }`, `sum 2.5 { … }`, `sum 100 { … }` | The number of turns is a plain number from 1 to 64. |
+| `sum(a, b)` | There is no call `sum`. `a + b` adds two values, `sum 8 { … }` adds turns. |
+| the last line is `d = …` | The last line in the brackets is the value of the turn. Write `d` below it. |
+| nothing in the brackets | The brackets are empty. Write the value of a turn. |
+| no `}` | The `{` of line 3 is not closed. It marks line 3, not the end of the text |
+| `input` or `output` inside | Inputs and outputs stand outside the brackets. |
+| a name from inside, read outside | `offset` stands in the brackets of line 3 and counts only there. |
+| a name inside that an outer line has | The name `offset` is taken by line 2. As everywhere, so nobody has to know which one is meant |
+| `index` outside | `index` counts only in `sum`, `average`, `min` and `max`. |
+| one inside another | One of these cannot stand inside another yet. |
+
+A mistake names its line once, not once for each turn. Only when a single turn has it, the message says which: `Line 5, turn 3: …`.
+
+**Limits**
+
+| | | Why |
+| --- | --- | --- |
+| Turns | a plain number from 1 to 64, no name and no calculation | the converter has to know it when it exports |
+| Calculations | 1,024 in a Code node, after writing out. 64 turns have room for 16 each | as without turns |
+| World Fields | at most 4 reads in all turns together | FXC took 105 s with 5 |
+| In each other | not for now | two meanings of `index`. A second block can read the first |
+| Ending early | no | a particle that stops early saves nothing in a block of 32 on the CPU |
+
+**What it costs.** It grows evenly: N turns cost N times one turn. Nothing is saved against the same lines written by hand, and nothing is lost.
+
+The line above, written out by hand, in the Update of the sample CPU Fountain, once on the CPU and once with Runs On: GPU (2027-01-01):
 
 | | Without | 8 turns | 64 turns | Each turn |
 | --- | --- | --- | --- | --- |
@@ -119,37 +179,54 @@ Only a value that two nodes calculate exactly alike is calculated once, as every
 | Written shader: instructions of FXC | 701 | 1,061 | 3,569 | 45 |
 | Written shader: time of FXC, one run beside other work | 0.3 s | 0.5 s | 2.1 s | 0.03 s |
 
-- The cost grows evenly: 64 turns cost 64 times one turn. Nothing is saved against the same lines written by hand, and nothing is lost.
-- **Time in play is not measured.** It needs a quiet machine, and is part of the work when this is built.
-- What stands in the brackets decides, not the number: a Curl Noise in each of 16 turns took FXC 8 s ([foundation-2.md](foundation-2.md), P7). A read of a World Field is worse, as each read gets a copy of its function.
-
-**Limits**
-
-| | | Why |
-| --- | --- | --- |
-| Turns | a plain number from 1 to 64, no name and no calculation | the converter has to know it |
-| Calculations | 1,024 in a Code node, after writing out. 64 turns have room for 16 each | as without `repeat` |
-| World Fields | at most 4 reads in all turns together | the time of FXC above: 105 s with 5 |
-| In each other | no `repeat` inside another | two meanings of `index`. A second line with a `repeat` can read the first |
-| Ending early | no. Whoever wants it chooses inside: `done ? waves : waves + …`. Both sides are calculated (section 2.1) | a particle that stops early saves nothing in a block of 32 on the CPU |
-| Types | the value behind `from` gives the type, and the brackets must give the same one | the next turn reads it |
+What stands in the brackets decides, not the number: a Curl Noise in each of 16 turns took FXC 8 s ([foundation-2.md](foundation-2.md), P7). **Time in play is not measured.** It needs a quiet machine, and is part of the work when this is built.
 
 **What somebody sees**
 
-- The value beside the line is that of the last turn. The card shows the line as it is written, with the number of calculations: `4 turns, 24 calculations`.
-- A mistake names the line once, not once for each turn. Only when a single turn has it, the message names the turn: `Line 5, turn 3: …`.
-- `random()` gives the same number in every turn, as it hangs on its Sample Index and not on the node. For another one in each turn: `random(sampleIndex: index)`. The page for users says so.
-- Changing 4 to 5 adds the nodes of one turn; those of the others keep their ids.
-- **Turn into cards** writes the turns out as cards. The way back gives lines, no `repeat`.
+- Beside the line of the block stands its result. Beside a line inside stands its value in the first turn, as `0: 0.565`.
+- The card shows the lines as they are written, with the number of calculations: `4 turns, 24 calculations`.
+- A random number is the same in every turn, as it hangs on its Sample Index and not on the node. For another one in each turn: `randomScalar(sampleIndex: index)`. The page for users says so.
+- **Turn into cards** writes the turns out as cards. The way back gives lines, no block.
+- **The page for users** begins with what it is for, and has the four examples of the picture, each with its own: blur, outline, waves, nearest point. Only then come the rules. It says that the number of turns is fixed at export and that no turn ends early.
 
-**Other ways**
+**Possible later: the general form.** `waves = repeat 4 from 0 { waves + … }`, in which the name of the line is the value of the turn before. It could do what the four cannot: a product, octaves that fold a position, the nearest point itself. The user found it too special: it does not say what it is for. It is not built.
 
-| | For | Against |
-| --- | --- | --- |
-| `repeat N from V { … }`, written out (**recommended**) | one rule for all: sums, products, octaves of noise, folding a position | long programs with many turns |
-| Only `sum(4, sin(Age * (index + 1)) / (index + 1))` | shorter to read | sums only; folding a position does not go |
-| A real loop in the VMs | a short kernel; the number of turns could be a value | both VMs, their checks and the written shader need jumps, and the instructions that run are the same number. An owner would no longer say which turn |
-| `for`, with lines that change a name | known from other languages | order would mean something, as nowhere else in Carina |
+**Other ways:** a real loop in the VMs would make a short kernel, but the instructions that run are the same number, both VMs and the written shader would need jumps, and an owner would no longer say which turn. `for` with lines that change a name would make order mean something, as nowhere else in Carina.
+
+### 2.3 In the graph of a picture
+
+Reading a texture around a pixel, for a blur or an outline, is to be a main use of section 2.2. So a Code node has to work in the graph of a Procedural Texture or Material first.
+
+**Today** (tried on 2027-01-01, with 20 texts in both kinds): since groups can stand there (#542), a Code node could too, and it half worked. A text of `image.…` calls that read each other gave the right picture. Every sign (`+`, `-s`, `>`, `? :`), every plain number or vector and every call without `image.` was refused, each with its line. No text gave a wrong picture.
+**So it is closed until it is right:** the editor and the AI tool do not offer a Code node there. One that comes by paste or from a file has a red frame, and the export stops. The message says what to do: use the image nodes, or turn it into cards.
+
+**What is missing** (piece 7)
+
+| | |
+| --- | --- |
+| Signs and numbers | become Image Add, Multiply …, and Image Constant. The file form does the first already, for a graph that knows it is a picture; the text of a Code node is read as that of any group |
+| Calls | `sin(x)`, `max(a, b)`, `vector2(x, y)` mean the image node of the same name there. `image.` may stand in front, and is needed for what only a picture has: `image.uv()`, `image.textureSample(uv: …)`, `image.lastPicture()` |
+| One part of a value | `s.red`, `s.alpha`: Image Channel |
+| `a > b`, `c ? a : b` | there is no image node that chooses. Refused with a message that names `step` and `lerp` |
+| The value beside a line | a pixel has one, a picture has not. "–" for a line that reads the UV, a texture or the last picture; a number for all others |
+| Mistakes | with their line, as everywhere. The compiler of pictures names a node, and the node has its line already |
+| Last Picture | only in a Procedural Texture that repeats, and it reads whole cells there: no blur with half a pixel |
+
+**Cost of the two examples.** Written out by hand with image nodes in a Procedural Material, compiled today:
+
+| | 4 turns | 8 turns | 16 turns | 64 turns | Each turn |
+| --- | --- | --- | --- | --- | --- |
+| Blur: reads of the texture per pixel | 4 | 8 | 16 | 64 | 1 |
+| Blur: steps per pixel | 12 | 24 | 48 | 192 | 3 |
+| Blur: bytes of the program | 528 | 976 | 1,872 | 7,248 | 112 |
+| Outline: reads of the texture per pixel | 5 | 9 | 17 | – | 1, and one of its own |
+| Outline: steps per pixel | 18 | 34 | 66 | – | 4 |
+| Outline: bytes of the program | 720 | 1,296 | 2,448 | – | 144 |
+
+- The directions are numbers, so their `sin` and `cos` cost nothing. A radius that changes with the age adds 10 steps for 8 turns.
+- **Limits of a material:** at most 3 of the 8 registers are used, 4 with the changing radius. The limit of 32 operations that #356 names is gone from the compiler; a program has 65,536 rows. The 4 texture slots do not matter here, as every turn reads the same slot. The part of #356 that matters is the last one: the card has to say how heavy a material is, as 16 reads for each pixel of a large sprite are much.
+- A Texture Sample can stand in a Procedural Material only. A blur in a Procedural Texture is not possible.
+- Time on a graphics card is not measured, nor the programs in the three engines.
 
 ## 3. Text, cards and files
 
@@ -210,7 +287,8 @@ The limits of the place count as for cards. A Code node of its own: 400 lines, 4
 | 4 | Turn into code, turn into nodes (**built**) | M | 1, 2 |
 | 5 | AI tool, pages EN and JA, operator skill, a sample that reads well (**built**) | S–M | 2 |
 | 6 | Owner on the GPU in messages (**built**, section 11) | S | – |
-| 7 | `repeat` (designed in section 2.2) | M | the user's answer, 3, two real effects |
+| 7 | In the graph of a picture (section 2.3). Until then it is refused there with a message (**built**) | M | the old forms gone from the reader (#564) |
+| 8 | `sum`, `average`, `min`, `max` (section 2.2, **decided**), with blur, outline, waves and nearest point as tests and on the page | M | 3, 7, #564 |
 
 1 to 5 are the first version. Files: `Converter/Compiler/Language` (a new `CodeText.cs`, `LineParser.Expression.cs`), `Editor/Models/Graph` (`GraphSnapshot`, `EffectForm` in the compiler), `Editor/ViewModels/Graph` (`GraphWorkspaceViewModel.Code.cs`), a new view in `Editor/Views/Graph`,
 `Editor/Services/Mcp`, `docs/site/carina.md`, a page `code-node.md`. No file of Core or of a plugin.
@@ -237,7 +315,7 @@ long texts turns out badly in piece 2, look at a ready-made control then.
 | 4 | Where do pins come from? | from the text; the Inspector writes its lines (**decided**, section 1.1) |
 | 5 | A wrong text while playing | the last good one plays on |
 | 6 | Choice in a line | `c ? yes : no` (**agreed**, see below) |
-| 7 | Loops in the first version? | no, piece 7 |
+| 7 | Loops in the first version? | no, piece 8. `sum`, `average`, `min` and `max` with a number of turns (**decided**, 2027-01-01, section 2.2); no general `repeat` |
 
 **3 and 6 were put to the user** with the picture on 2027-01-01. The user went on to the details without an objection, so they count as agreed: the text is the truth, `condition ? a : b`, and the value beside each line. In 3 the price is that a Code node cannot be edited half as text, half as cards. In 6 the question was what an artist reads more easily: `Age > 2 ? red : blue` or `select(Age > 2, blue, red)`. The second needs nothing new, but the order is that of the card: False first.
 
