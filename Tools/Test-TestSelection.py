@@ -322,8 +322,13 @@ def spread(folder: Path) -> None:
     def feature(name: str, *depends: str) -> dict:
         return {'id': name, 'paths': [f'{name}/**'], 'dependsOn': list(depends), 'smoke': {'dotnet': [f'--{name}-s'], 'godot': [f'{name}_s']},
                 'tests': {'dotnet': [f'--{name}', f'--{name}-s', f'--{name}-view'], 'godot': [name, f'{name}_s']}, 'ui': [f'--{name}-view']}
-    data = {'features': [feature('base'), feature('middle', 'base'), feature('top', 'middle'), feature('other')], 'translations': {'Base': 'base'},
-            'layers': {'ui': ['**/*.axaml', 'Editor/Assets/Translations/**'], 'editor': ['**/Vm*'], 'compiler': [], 'runtime': ['**/*.cpp']},
+    tested, pictures = feature('tested', 'other'), feature('pictures', 'other')
+    tested['paths'], pictures['paths'] = ['Tests/CurveLutTests.cs', 'Tests/made-up.txt'], ['Tests/Made*Capture.cs', 'pictures/**']
+    pictures['tests']['dotnet'] = pictures['smoke']['dotnet'] = ['--picture']
+    above = feature('above', 'tested')
+    data = {'features': [feature('base'), feature('middle', 'base'), feature('top', 'middle'), feature('other'), tested, above, pictures], 'translations': {'Base': 'base'},
+            'reads': [{'test': '--reader', 'paths': ['base/read.*', 'loose/read.*', 'loose/all.*']}],
+            'layers': {'tests': ['Tests/**'], 'ui': ['**/*.axaml', 'Editor/Assets/Translations/**'], 'editor': ['**/Vm*'], 'compiler': [], 'runtime': ['**/*.cpp']},
             'views': [{'paths': ['base/Mapped.axaml'], 'tests': ['--mapped'], 'driven': False}], 'sharedStyles': {'paths': ['App.axaml'], 'tests': ['--styles']},
             'ownership': {'required': ['loose/**'], 'everything': ['loose/all.*']}}
     file = folder / 'spread.json'
@@ -338,13 +343,39 @@ def spread(folder: Path) -> None:
             ('middle/a.cpp', ['--middle', '--middle-s', '--middle-view', '--top-s'], ['middle', 'middle_s', 'top_s'], ''),
             ('base/View.axaml', ['--base-view'], [], ''), ('base/Mapped.axaml', ['--mapped'], [], 'no_ui_test'), ('App.axaml', ['--styles'], [], ''),
             ('Editor/Assets/Translations/Base.ja.json', ['--base-view'], [], ''), ('new/View.axaml', ['--styles'], [], 'unassigned'),
-            ('loose/a.cpp', None, None, 'unassigned'), ('loose/all.cpp', None, None, ''), ('loose/VmA.cs', None, [], 'unassigned')):
+            ('loose/a.cpp', None, None, 'unassigned'),
+            # #649: a shared file of the runtime runs the smoke test of every feature, and who reads the file itself.
+            ('loose/all.cpp', [f'--{name}-s' for name in ('above', 'base', 'middle', 'other', 'tested', 'top')] + ['--picture', '--reader'], None, ''),
+            ('base/read.cpp', every_base + smokes + ['--reader'], ['base', 'base_s', 'middle_s', 'top_s'], ''),
+            # A test spreads to no dependent.
+            ('Tests/made-up.txt', ['--tested', '--tested-s', '--tested-view'], ['tested', 'tested_s'], ''),
+            ('Tests/MadeUpCapture.cs', ['--picture'], ['pictures', 'pictures_s'], ''), ('pictures/a.cpp', ['--picture'], ['pictures', 'pictures_s'], ''),
+            ('other/a.cpp', ['--above-s', '--other', '--other-s', '--other-view', '--picture', '--tested-s'], ['above_s', 'other', 'other_s', 'pictures_s', 'tested_s'], ''), ('loose/VmA.cs', None, [], 'unassigned')):
         found = Selection(paths.REPOSITORY, own_map, made_up, Request(paths=[path]))
         noted = [name for name in ('no_ui_test', 'unassigned') if getattr(found, name)]
         given = suite_run.scope_values(found)['dotnetSwitches']   # #649: the runner takes no names for nothing, and --all for every suite
         check(given == (['--all'] if dotnet is None else sorted(dotnet)), f'{path}: run-dotnet-suites.py gets {given}.')
         check((found.scope.get('dotnet'), found.scope.get('godot')) == (None if dotnet is None else sorted(dotnet), godot) and noted == ([note] if note else []),
               f'A change to {path} runs {found.scope} and notes {noted}.')
+
+    # #649: a deleted file runs the tests of those who owned it, and a test file also the switches that call its class.
+    found = Selection(paths.REPOSITORY, own_map, made_up, Request(paths=['gone/a.cpp'], former={'gone/a.cpp': ['top']}))
+    check(found.scope['dotnet'] == ['--top', '--top-s', '--top-view'], f'A deleted file of top runs {found.scope}.')
+    called = Selection(paths.REPOSITORY, impact, graph, Request(paths=['Tests/PointSetCompilationTests.BoneSlots.cs'])).scope.get('dotnet') or []
+    check('--event-points' in called and len(called) < 20, f'A part of PointSetCompilationTests runs {called}.')
+
+
+def history() -> None:
+    """#649: the suites that were red in the past are still selected by the files that were changed then."""
+    replay = test_selection.load_script('Tools/Replay-TestSelection.py')
+    written = json.loads(replay.HISTORY.read_text(encoding='utf-8'))
+    for run, _, names in replay.replay(paths.REPOSITORY, written['runs'], impact, graph):
+        if new := replay.unexpected(run, names, written['expected']):
+            failures.append(f"{run['run']}: today's rules would miss {', '.join(new)}, red then (python Tools/Replay-TestSelection.py).")
+    kept, graph.reads = graph.reads, []
+    blind = {name for _, _, names in replay.replay(paths.REPOSITORY, written['runs'], impact, graph) for name in names}
+    graph.reads = kept
+    check({'--project-text', '--shader-sdk'} <= blind, f'Without "reads" the history misses only {blind}: it would not see a rule that loses something.')
 
 
 def switch_blocks() -> None:
@@ -790,6 +821,7 @@ def main() -> int:
     system_scripts()
     files_without_a_rule()
     smoke_packages()
+    history()
     fixture_arguments()
     with tempfile.TemporaryDirectory(prefix='liberafx-selection-') as scratch:
         root = Path(scratch)

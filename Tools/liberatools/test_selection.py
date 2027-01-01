@@ -118,9 +118,10 @@ class FeatureGraph:
         self.data = native_tests.with_native_tests(with_questions(json.loads(written)), REPOSITORY / native_tests.FOLDER)
         self.features = {feature['id']: feature for feature in self.data['features']}
         self.paths = {name: Globs(feature.get('paths')) for name, feature in self.features.items()}
-        self.layers = {name: Globs(self.data['layers'].get(name)) for name in ('ui', 'editor', 'compiler', 'runtime')}
+        self.layers = {name: Globs(self.data['layers'].get(name)) for name in ('tests', 'ui', 'editor', 'compiler', 'runtime')}
         self.views = [(Globs(view['paths']), view) for view in self.data['views']]
         self.shared_styles, self.shared_tests = Globs(self.data['sharedStyles']['paths']), self.data['sharedStyles']['tests']
+        self.reads = [(Globs(entry['paths']), entry['test']) for entry in self.data.get('reads', [])]
         self.required, self.everything = (Globs(self.data['ownership'][name]) for name in ('required', 'everything'))
 
     def tests(self, feature: str, kind: str) -> list[str]:
@@ -137,7 +138,7 @@ class FeatureGraph:
         return {*self.shared_tests, *(name for feature in self.features for name in (*self.tests(feature, 'dotnet'), *self.ui(feature)))}
 
     def layer(self, path: str) -> str:
-        """ui, editor, compiler, runtime or other: ui and editor narrow the selection, the rest spread fully."""
+        """tests, ui, editor, compiler, runtime or other: the first three narrow the selection, the rest spread fully."""
         return next((name for name, globs in self.layers.items() if globs.match(path)), 'other')
 
     @staticmethod
@@ -231,6 +232,9 @@ def check_ownership(repository: Path, graph: FeatureGraph, impact: ImpactMap | N
     # All of it at once: the local CI compares the lists of two commits to find the request that brought a gap.
     if unlisted:
         lines.append(f'FAIL: {len(unlisted)} test(s) in no feature of Tools/test-features.json and not under unassigned: ' + ', '.join(unlisted))
+    # A change of a shared Core file runs the smoke tests of every feature (#649): without one, a feature is passed by in silence.
+    if smokeless := [name for name in graph.features if graph.tests(name, 'dotnet') and not graph.smoke(name, 'dotnet')]:
+        lines.append(f'FAIL: {len(smokeless)} feature(s) of Tools/test-features.json have .NET tests and no .NET smoke test: ' + ', '.join(smokeless))
     lines.append(question_count(graph.written))
     questions = wrong_questions(graph.written, {file.stem for file in (repository / 'Tests/Engines').glob('*.py')})
     if questions:
@@ -252,7 +256,7 @@ def check_ownership(repository: Path, graph: FeatureGraph, impact: ImpactMap | N
     if scripts:
         lines += [f'FAIL: {len(scripts)} script(s) run on one system only (.agents/skills/liberafx-local-test-suites, "Scripts are Python"):',
                   *(f'  {path} {SYSTEM_SCRIPT_NOTE}' for path in scripts)]
-    if unlisted or gone or questions or orphans or narrowed or unmapped or scripts:
+    if unlisted or gone or smokeless or questions or orphans or narrowed or unmapped or scripts:
         return False, lines
     return True, [*lines, 'OK: every file in the required areas belongs to a feature, every tracked file has a rule, and every script is Python.']
 
@@ -269,6 +273,7 @@ class Request:
     engines: tuple[str, ...] = ('Unreal', 'Godot', 'Unity')
     before_main: bool = False
     only_suites: list[str] = dataclasses.field(default_factory=list)
+    former: dict[str, list[str]] | None = None   # deleted files -> who owned them; None: read from the base
 
 
 @dataclasses.dataclass
@@ -294,6 +299,8 @@ class Selection:
         self.unassigned: list[str] = []
         self.no_ui_test: list[str] = []
         self.changed = self._changed_paths()
+        self.former = self._former_owners()
+        self._blocks: list[tuple[set[str], str]] | None = None   # of Tests/Program.cs: its tests, its text
         self.layers = {path: graph.layer(path) for path in self.changed}
         self._select_suites()
         self.filtered = [suite for suite in self.reasons if impact.suites[suite].get('engine') not in (None, *request.engines)]
@@ -395,6 +402,40 @@ class Selection:
             for suite in self.impact.suites:
                 self._add_reason(suite, 'unmapped path (fail safe)', path)
 
+    def _former_owners(self) -> dict[str, list[str]]:
+        """Deleted files -> the features that owned them (#649): the map of today no longer names them, and a file in no feature
+        runs every test. Read from the map at the base, so there is none with --paths."""
+        request = self.request
+        if request.former is not None:
+            return request.former
+        gone = [path for path in self.changed if not (self.repository / path).exists()]
+        if request.paths or not gone:
+            return {}
+        fork = git_lines(self.repository, 'merge-base', request.base, request.head)
+        written = git_lines(self.repository, 'show', f'{fork[0]}:Tools/test-features.json') if fork else None
+        try:
+            features = json.loads('\n'.join(written or []).removeprefix('\ufeff'))['features']
+        except (ValueError, KeyError):
+            return {}
+        before = {feature['id']: Globs(feature.get('paths')) for feature in features if feature['id'] in self.graph.features}
+        return {path: owners for path in gone if (owners := [name for name, globs in before.items() if globs.match(path)])}
+
+    def _owners(self, path: str) -> list[str]:
+        return self.graph.owners(path) or ([] if self.graph.everything.match(path) else self.former.get(path, []))
+
+    def _suites_of_class(self, path: str) -> set[str]:
+        """The switches whose block in Tests/Program.cs calls a class of this test file, whatever feature owns the file."""
+        file = self.repository / path
+        if not path.endswith('.cs') or path == program_switches.PROGRAM or not file.is_file():
+            return set()
+        if self._blocks is None:
+            lines = (self.repository / program_switches.PROGRAM).read_text(encoding='utf-8-sig').split('\n')
+            self._blocks = [(block.tests, '\n'.join(lines[block.start - 1:block.end]))
+                            for block in program_switches.read_blocks(lines, self.graph.dotnet_switches()) or []]
+        classes = '|'.join(re.findall(r'^[\w ]*\bclass (\w+)', file.read_text(encoding='utf-8-sig'), re.MULTILINE))
+        called = re.compile(rf'\b(?:{classes})\.') if classes else None
+        return {test for tests, text in self._blocks if called and called.search(text) for test in tests}
+
     def _fixture_readers(self, places: set[str]) -> dict[str, list[str]]:
         """Kind -> the tests that read these places, without those of an engine that no feature has (measurements)."""
         found = {}
@@ -463,13 +504,17 @@ class Selection:
         full: list[str] = []                            # changed features whose dependents run their smoke tests of every kind,
         editor: list[str] = []                          # and those whose dependents run only the .NET ones
         for path, layer in self.layers.items():
-            owners = graph.owners(path)
+            owners = self._owners(path)
             for owner in owners:
                 self.hits.setdefault(owner, []).append(path)
-                self.hit_layers.setdefault(owner, set()).add(layer if layer in ('ui', 'editor') else 'full')
+                self.hit_layers.setdefault(owner, set()).add(layer if layer in ('ui', 'editor', 'tests') else 'full')
             places = self.impact.fixtures.places(path)
             for kind, names in self._fixture_readers(places).items():
                 self._add_why(f"[fixtures] tests that read {', '.join(sorted(places))}", path, kind, names)
+            if 'dotnet-smoke' in self.path_suites[path]:
+                for globs, test in graph.reads:
+                    if globs.match(path):
+                        self._add_why(f'[reads] {test} checks these files itself', path, 'dotnet', [test])
             if layer == 'ui':
                 self._select_ui_tests(path, owners)
             elif layer == 'editor' and owners:
@@ -477,7 +522,12 @@ class Selection:
                 for owner in owners:
                     self._add_why(f'[editor] {owner} (.NET tests)', path, 'dotnet', graph.tests(owner, 'dotnet'))
             elif owners:
-                full += owners
+                called = self._suites_of_class(path) if layer == 'tests' else set()
+                self._add_why('[tests] the switches that call the changed class', path, 'dotnet', called)
+                # No code of the product reads a test, so nothing that depends on the owner can break by it (#649). Only when no
+                # .NET test is found that would run the file does it spread like any other.
+                if layer != 'tests' or not (called or any(graph.tests(owner, 'dotnet') for owner in owners)):
+                    full += owners
                 for owner in owners:
                     for kind in KIND_SUITES:
                         self._add_why(f'[{layer}] {owner} (all tests)', path, kind, graph.tests(owner, kind))
@@ -507,10 +557,16 @@ class Selection:
     def _select_every_test(self, path: str, layer: str, every: set[str]) -> None:
         """A path outside every feature runs every test of the kinds it selects."""
         shared = self.graph.everything.match(path)
+        # .NET reaches Core only through the native library (#649): the smoke tests of every feature see a fault in it, and
+        # "reads" adds the suites that read the sources. The native tests and the engines still run everything.
+        whole = not (shared and layer == 'runtime')
+        if not whole and 'dotnet-smoke' in self.path_suites[path]:
+            self._add_why('[runtime] smoke of every feature (ownership.everything, through the native library)', path, 'dotnet',
+                          {name for feature in self.graph.features for name in self.graph.smoke(feature, 'dotnet')})
         if not shared and self.graph.required.match(path):
             self.unassigned.append(path)
         for kind, suite in KIND_SUITES.items():
-            if suite in self.path_suites[path] and (layer != 'editor' or kind == 'dotnet') and kind not in every:
+            if suite in self.path_suites[path] and (layer != 'editor' or kind == 'dotnet') and (whole or kind != 'dotnet') and kind not in every:
                 cause = 'is shared by every feature (ownership.everything)' if shared else 'is in no feature'
                 self.notes.append(f'every {kind} test: {path} {cause}')
                 every.add(kind)

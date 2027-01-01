@@ -778,7 +778,7 @@
     {
       "name": "Test selection data, the feature graph and its page",
       "$comment": "The three .ps1 went with #315 stage 3; named so that a change that deletes or still edits them does not select everything.",
-      "globs": ["Tools/test-impact.json", "Tools/Select-Tests.py", "Tools/liberatools/**", "Tools/Invoke-WithEngineLock.py", "Tools/Compile-UnityPackage.py", "Tools/Compile-Core.py", "Tools/Check-UnrealPackagedGame.py", "Tools/Check-UnrealPackagedSlots.py", "Tools/unreal-packaged-level.py", "Tools/unreal-packaged-slots.py", "Tools/Check-Release.py", "Tools/Build-UnrealShippedPlugin.py", "Tools/test-features.json", "docs/design/feature-graph.md"],
+      "globs": ["Tools/test-impact.json", "Tools/Select-Tests.py", "Tools/Replay-TestSelection.py", "Tools/selection-history.json", "Tools/liberatools/**", "Tools/Invoke-WithEngineLock.py", "Tools/Compile-UnityPackage.py", "Tools/Compile-Core.py", "Tools/Check-UnrealPackagedGame.py", "Tools/Check-UnrealPackagedSlots.py", "Tools/unreal-packaged-level.py", "Tools/unreal-packaged-slots.py", "Tools/Check-Release.py", "Tools/Build-UnrealShippedPlugin.py", "Tools/test-features.json", "docs/design/feature-graph.md"],
       "suites": ["docs-links"]
     },
     {

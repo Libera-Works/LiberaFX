@@ -2,6 +2,7 @@
   "$comment": [
     "Feature graph of LIBERA FX: drives test selection (Tools/Select-Tests.py) and the programmer-docs feature diagram (Tools/Write-FeatureGraph.py).",
     "FILE LAYERS (layers): every changed file has a layer. ui = Views, axaml, translations, styles; editor = ViewModels; anything else (compiler, models, runtime, tests) is 'full'. The layer decides how far a change spreads (see below).",
+    "  tests  : Tests/**: the tests of the owning features and every switch whose block in Tests/Program.cs calls a class of the file. Nothing of the product reads a test, so the dependents stay out (#649).",
     "  full   : all tests of the owning features (every kind), plus the smoke tests of every feature that depends on them.",
     "  editor : the .NET tests of the owning features, plus the .NET smoke tests of the features that depend on them. No ctest, no engine tests.",
     "  ui     : only the UI tests that drive the changed view (no ctest, no engine tests, no downstream spread). Resolution order: sharedStyles, views[], translations[prefix] / views[] with a translation glob, then the owning feature's ui list.",
@@ -14,11 +15,14 @@
     "translations: Editor/Assets/Translations/<Prefix>.<lang>.json -> owning feature (uses that feature's ui tests; a feature without ui tests falls back to its dotnet smoke tests).",
     "sharedStyles: styles every view uses (EditorChrome.axaml, App.axaml); a change runs only these few representative UI suites.",
     "ownership: required = areas where every tracked file must belong to a feature (checked by Select-Tests.py --check; an unowned file there is warned by name); everything = files that deliberately run every test (shared test harness); they need no feature. A feature that owns such a file narrows it to the tests of its owners, so Select-Tests.py --check refuses that unless the feature gives the reason: \"narrows\": { \"<file>\": \"<why these tests are enough>\" }.",
+    "A file of ownership.everything under Core runs the .NET smoke test of every feature instead of every .NET test, because .NET reaches Core only through the native library (#649); ctest and the engines still run everything. So every feature with .NET tests has a smoke test. A deleted file keeps the owners that the map at the base gave it.",
+    "reads: .NET tests that read files which belong to other features, with the reason. A change of these files runs them too.",
     "unassigned: switches/tests that are not part of any feature's suite (fixture writers that regen-fixtures.py does not run, engine-bound runners, child processes, manual captures and measurements). Select-Tests.py --check fails when an entry of smokes.json or verifications.json, an Unreal test, or a .NET switch that a full .NET run plays (every_suite in Tools/liberatools/program_switches.py) is in neither a feature nor this list.",
     "Node definitions (Editor/Assets/Nodes/*.json) are assigned to the feature that owns the node; generic math nodes belong to builtin-nodes."
   ],
   "schemaVersion": 2,
   "layers": {
+    "tests": ["Tests/**"],
     "ui": ["Editor/Views/**", "**/*.axaml", "Editor/Assets/Translations/**"],
     "editor": ["Editor/ViewModels/**"],
     "compiler": ["Conversion/**", "Converter/Cpu/**", "Editor/Services/Dependencies/**", "Editor/Models/Dependencies/**", "Editor/Services/Gpu/**", "Editor/Services/Procedural/**", "Editor/Services/PointSets/**", "Editor/Services/Materials/**", "Editor/Services/Sprite/**", "Editor/Services/Preview/**", "Editor/Models/Graph/**", "Editor/Models/Resources/**", "Editor/Assets/Nodes/**", "Editor/Assets/Enums/**", "Editor/Assets/Modules/**", "Editor/Assets/Polymorphism/**", "Editor/Assets/Tags/**", "Editor/Assets/Engines/**", "Converter/**", "SDK/*.json", "Converter/Cli/**"],
@@ -29,8 +33,9 @@
     "tests": ["--window-layout", "--settings-fonts", "--gpu-editor", "--graph-ux"]
   },
   "ownership": {
-    "required": ["Editor/Views/**", "Editor/ViewModels/**", "Editor/Models/**", "Editor/Services/**", "Editor/Assets/Translations/**", "Editor/Assets/Nodes/**", "Editor/Assets/Enums/**", "Editor/Assets/Tags/**", "Editor/Assets/Polymorphism/**", "Editor/App.axaml", "Editor/App.axaml.cs", "Core/**", "SDK/LiberaFx.Shaders.Abstractions/**", "SDK/LiberaFx.Shaders.Backends/**", "Conversion/**", "Converter/**", "SDK/*.json"],
+    "required": ["Tests/*.cs", "Editor/Views/**", "Editor/ViewModels/**", "Editor/Models/**", "Editor/Services/**", "Editor/Assets/Translations/**", "Editor/Assets/Nodes/**", "Editor/Assets/Enums/**", "Editor/Assets/Tags/**", "Editor/Assets/Polymorphism/**", "Editor/App.axaml", "Editor/App.axaml.cs", "Core/**", "SDK/LiberaFx.Shaders.Abstractions/**", "SDK/LiberaFx.Shaders.Backends/**", "Conversion/**", "Converter/**", "SDK/*.json"],
     "everything": [
+      "Tests/CommentImageSmokeTests.csproj", "Tests/TestEnvironment.cs", "Tests/NativeLibraryResolver.cs", "Tests/Program.cs", "Directory.Build.props", ".agents/skills/liberafx-local-test-suites/scripts/run-dotnet-suites.py", "Tools/liberatools/engine_run.py",
       "Core/CMakeLists.txt",
       "Core/tests/cmake/shared.cmake",
       "Core/tests/cmake/README.txt",
@@ -122,6 +127,14 @@
       "Plugins/Unreal/USAGE.txt"
     ]
   },
+  "reads": [
+    { "test": "--shader-sdk", "paths": ["Core/Source/**", "Core/Shared/Shaders/**"],
+      "why": "It searches these sources for library mathematics that is not deterministic (#144). On 2027-01-01 a std::hypot in Core/Source/Gpu passed the lane, because only the Shader SDK named the test." },
+    { "test": "--project-text", "paths": ["Tests/PastAssets/**"],
+      "why": "It opens every past project and wants it in the form of its time. On 2027-01-01 some had been written again in today's form, and only the effect language named the test." },
+    { "test": "--particle-parity", "paths": ["Editor/Assets/Nodes/**", "Editor/Assets/Modules/**", "Tests/Fixtures/ParticleParity/**"],
+      "why": "It compares the definitions of the nodes, cards and modules of CPU and GPU particles with the lists in docs/design/cpu-gpu-parity.md. On 2027-01-01 a changed particle card left the lists old." }
+  ],
   "translations": {
     "Conversion": "file-conversion",
     "Formula": "effect-language",
@@ -546,12 +559,14 @@
       "group": "core",
       "summary": "#74: samples that LiberaFxConverter batch writes without the editor are imported and played in Unreal and Unity: GPU particles, a Fluid 2D, GPU with CPU particles.",
       "paths": [
+        "Tools/Packaging/Native/**",
         "Converter/Cli/Program.cs",
         "Tests/Fixtures/converted-effects.txt",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaConvertedPackagesTests.cpp",
         "Plugins/Unity/Editor/Tests/Host/LiberaConvertedPackagesVerification.cs"
       ],
       "dependsOn": ["vfx-program", "spawnable-package"],
+      "smoke": { "dotnet": ["--effect-binary"] },
       "tests": {
         "dotnet": ["--effect-binary", "--linked-standard-modules"]
       },
@@ -577,6 +592,7 @@
       "group": "core",
       "summary": "Scalar, vector, integer, quaternion and random nodes with their native implementations.",
       "paths": [
+        "Tests/OperationDifferenceTests.cs", "Tests/ParticleRandomTests.cs", "Tests/CoreValues.cs",
         "docs/design/builtin-math.md",
         "Core/Source/Vm/LbBuiltinNodes.cpp",
         "Core/Source/Vm/LbBuiltinNodesInternal.h",
@@ -789,6 +805,7 @@
       },
       "smokeQuestions": ["math_determinism"],
       "smoke": {
+        "dotnet": ["--curve-lut"],
         "ctest": ["liberafx_deterministic_math_tests", "liberafx_typed_math_tests"]
       }
     },
@@ -821,6 +838,7 @@
       },
       "alsoAsks": ["math_determinism", "placed_pictures"],
       "smoke": {
+        "dotnet": ["--world-fields"],
         "ctest": ["liberafx_large_world_tests"]
       }
     },
@@ -910,6 +928,7 @@
       "group": "authoring",
       "summary": "#180: another .lfxproj played inside this effect as a linked Spawnable Group copy (Game I/O pins, Matrix, end when idle, update/lock, cycle refusal).",
       "paths": [
+        "Tests/WaitForSignalTests.cs",
         "Editor/Models/Graph/EffectNodeSchema.cs",
         "Editor/Models/Graph/EffectPlaceLowering.cs",
         "Editor/Models/Graph/EmissionEnds.cs",
@@ -1232,6 +1251,7 @@
       "group": "core",
       "summary": "Named game inputs/outputs, instance properties and signals and scene bindings exchanged with the game.",
       "paths": [
+        "Tests/SignalPositionTests.cs", "Tests/SignalPropertyTests.cs",
         "docs/design/instance-game-io.md",
         "Editor/Models/Graph/GameIoSchema.cs",
         "Editor/Models/Graph/NameId.cs", "Tests/NameIdTests.cs", "Core/include/liberafx/engine/Math/LbNameId.h", "Core/include/liberafx/engine/Math/LbSharedName.h", "Core/Source/Math/LbSharedName.cpp", "Core/include/liberafx/engine/Host/LbMessageQueue.h", "Core/include/liberafx/engine/PointSets/LbPointSetKey.h",
@@ -1336,6 +1356,7 @@
       "group": "particles",
       "summary": "CPU particle emitters, update stages, custom attributes, modules and the native batch simulator.",
       "paths": [
+        "Tests/CpuParticleCompilationTests.Optimizer.cs", "Tests/CpuParticleSnapshotLayout.cs", "Tests/EngineComparisonTemplateFixture.cs", "Tests/StageTimeFixtures.cs",
         "Editor/Models/Graph/CpuParticleNodeCatalog.cs",
         "Editor/Models/Graph/CpuParticleSchema.cs",
         "Editor/Models/Graph/ParticleEmission.cs",
@@ -1485,6 +1506,7 @@
       "group": "particles",
       "summary": "GPU particle compiler (LiberaFx.Converter.Gpu), GPU editor workspace, program delivery and the per-engine compute runtimes.",
       "paths": [
+        "Tests/GpuVariableTests.cs", "Tests/IrHeadTests.cs", "Tests/PyxisTextTests.cs", "Tests/VelaFields.cs", "Tests/VelaPrograms.cs", "Tests/VelaTests.cs", "Tests/VelaValueTests.cs", "Tests/Fixtures/Vela/**",
         "Tests/GpuFastMathTests.cs",
         "Tests/IrOwnerTests.cs",
         "Core/include/liberafx/GpuFrame.h",
@@ -2040,6 +2062,8 @@
       "smokeQuestions": ["clips"],
       "smoke": {
 
+      "dotnet": ["--shipped-samples"]
+
       }
     },
     {
@@ -2304,6 +2328,7 @@
       ],
       "dependsOn": ["point-sets"],
       "ui": ["--text-points"],
+      "smoke": { "dotnet": ["--text-points"] },
       "tests": {
         "dotnet": ["--text-points", "--text-capacity-hints", "--particle-samples", "--emit-shapes"]
       },
@@ -2369,6 +2394,7 @@
         }
       },
       "smoke": {
+        "dotnet": ["--shared-chandelier"],
         "ctest": ["liberafx_shared_point_sets_tests"]
       }
     },
@@ -2548,6 +2574,7 @@
       "group": "particles",
       "summary": "Quality tiers, quality branches and authored scalability applied by the compiler and the engine quality context.",
       "paths": [
+        "Tests/QualityLodTests.Fade.cs",
         "Converter/Gpu/GpuScalabilityLowering.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Transport/LiberaQualityContext.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Transport/LiberaQualityContext.h",
@@ -2880,6 +2907,7 @@
       },
       "smokeQuestions": ["script_api"],
       "smoke": {
+        "dotnet": ["--playback-table"],
         "ctest": ["liberafx_interop_game_api_tests"]
       }
     },
@@ -3775,6 +3803,7 @@
       "group": "geometry",
       "summary": "#164: real engine content in each engine: an effect on a character's bone (socket) follows the bone, its rotation and the character's scale every frame; particles ride an Engine Spline with Follow Curve; Unreal game calls (play, signals with values, stop) work through the Blueprint VM.",
       "paths": [
+        "Tests/CurveFixtures.cs",
         "Tests/WorldFieldTests.Attach.cs",
         "Tests/PointSetCompilationTests.EngineFollow.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaEngineContentTests.cpp",
@@ -4079,6 +4108,7 @@
       "group": "render",
       "summary": "Mandatory Render Graph between simulation and renderers: contract, compilation, native evaluator, render queue and generic engine submission.",
       "paths": [
+        "Tests/CpuSpriteGpuCurveTests.cs",
         "Editor/Models/Graph/RenderGraphContract.cs",
         "Editor/Models/Graph/RenderGraphSchema.cs",
         "Editor/Models/Graph/RenderParticleCustomSchema.cs",
@@ -4285,6 +4315,7 @@
         "vertex_animation": {}
       },
       "smoke": {
+        "dotnet": ["--vertex-animation"],
         "ctest": ["liberafx_vertex_animation_tests"]
       }
     },
@@ -4818,6 +4849,7 @@
         "docs/design/game-seed.md"
       ],
       "dependsOn": ["cpu-particles", "gpu-particles"],
+      "smoke": { "dotnet": ["--gpu-modules"] },
       "tests": {
         "dotnet": ["--gpu-modules"]
       },
@@ -4998,6 +5030,7 @@
       "group": "render",
       "summary": "Meshes from a graph of shapes, modifiers, Merge and groups (#192): what every procedural model is in a package.",
       "paths": [
+        "Tests/GeometryGraphTests.cs",
         "Core/include/liberafx/renderer/Procedural.h",
         "Core/Source/Procedural/GeometryPlan.cmake", "Core/Source/Procedural/GeometryPlanInternal.h", "Core/Source/Procedural/GeometryPlanLayout.cpp", "Core/Source/Procedural/GeometryPlanMesh.cpp", "Core/Source/Procedural/GeometryPlanPacket.cpp", "Core/Source/Procedural/GeometryPlanPointSet.cpp", "Core/Source/Procedural/GeometryPlanPreview.cpp", "Core/Source/Procedural/GeometryPlanRun.cpp", "Core/Source/Procedural/GeometryPlanSweep.cpp", "Core/Source/Procedural/LbGeometryPlan.cpp",
         "Core/include/liberafx/engine/Procedural/LbGeometryPlan.h",
@@ -5023,6 +5056,7 @@
         "dotnet": ["--geometry-plan-writer"]
       },
       "smoke": {
+        "dotnet": ["--geometry-plan-writer"],
         "ctest": ["liberafx_geometry_plan_tests", "liberafx_geometry_plan_packet_tests", "liberafx_geometry_plan_sweep_tests", "liberafx_geometry_plan_sweep_corner_tests", "liberafx_geometry_plan_revolve_tests", "liberafx_geometry_plan_point_set_tests", "liberafx_geometry_plan_normal_tests", "liberafx_geometry_plan_even_sphere_tests"]
       }
     },
@@ -5032,6 +5066,7 @@
       "group": "render",
       "summary": "Procedural models, textures and materials: graph lowering, native pixel/model evaluation, caches and per-engine resources.",
       "paths": [
+        "Tests/CardGraphTests.cs",
         "Core/include/liberafx/renderer/Procedural.h",
         "Core/Shared/Shaders/Exposure/**", "Plugins/Unity/Runtime/LiberaParams/Exposure.*", "Plugins/Unity/Runtime/Universal/LiberaFxExposurePass.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Public/LiberaParams/Exposure.ush", "Plugins/Unreal/LiberaRuntimeForUnreal/Content/Materials/MF_LiberaExposure.uasset",
@@ -5197,6 +5232,8 @@
       },
       "smokeQuestions": ["texture_assets"],
       "smoke": {
+
+      "dotnet": ["--procedural-resources"]
 
       }
     },
@@ -5610,6 +5647,7 @@
       "group": "render",
       "summary": "#128: a scope draws only into cameras that draw its Render View (untagged = Game; tagged or mapped cameras draw the views they name), view-dependent Render Graph inputs, facing and Camera bounds evaluate for the view's camera, VR faces the stereo centre; #285 viewDependent draws evaluate per camera (split screen). Core rules (LbRenderViews), Unreal view tokens in HiddenPrimitives, Unity per-camera filter, Godot view layers.",
       "paths": [
+        "Tests/CurveFixtures.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealRenderViews.cpp",
         "Core/Source/Interop/LbInteropRenderViews.cpp",
         "Plugins/Godot/src/Renderer/LiberaFxGodotCameraProjection.h",
@@ -5679,6 +5717,7 @@
       },
       "alsoAsks": ["split_screen"],
       "smoke": {
+        "dotnet": ["--draw-order"],
         "ctest": ["liberafx_render_views_tests"]
       }
     },
@@ -6057,6 +6096,7 @@
         "game-io",
         "live-preview"
       ],
+      "smoke": { "dotnet": ["--preview-report"] },
       "tests": {
         "dotnet": ["--preview-report", "--preview-report-views"]
       },
@@ -6361,6 +6401,7 @@
       "group": "authoring",
       "summary": "Node graph editor: workspace view models, node views, connections and snapping, reroutes, layout, outliner, properties and history panes.",
       "paths": [
+        "Tests/EffectCardTests.cs", "Tests/FoldedInputsTests.cs", "Tests/InProcessInput.cs", "Tests/ViewSmokeTests.cs", "Editor/ViewModels/Graph/GraphWorkspaceViewModel.EffectComment.cs",
         "Tests/FirstStepsTests.cs",
         "Editor/Views/Graph/GraphEditorView*",
         "Editor/Views/Graph/GraphNodeView.axaml*",
@@ -6541,6 +6582,7 @@
       "group": "authoring",
       "summary": "Inline groups, group assets/library, exposed group parameters and the standard module library.",
       "paths": [
+        "Tests/GroupUpdateValueTests.cs", "Tests/CoreValues.cs",
         "Converter/Cpu/FixedChoiceLowering.cs",
         "Editor/Models/Graph/GroupBoundaryLowering.cs",
         "Editor/Models/Graph/GroupBoundarySchema.cs",
@@ -6602,6 +6644,7 @@
       "group": "authoring",
       "summary": "Application shell: main window, docking and layout presets, settings, themes, fonts, localization, startup and updates.",
       "paths": [
+        "Tests/LanguageSwitchTests.cs", "Tools/Test-UntranslatedTexts.py",
         "Editor/Views/HandlerFailure.cs",
         "Editor/App.axaml",
         "Editor/App.axaml.cs",
@@ -6778,6 +6821,8 @@
       },
       "smokeQuestions": ["sample_pictures", "hit_shield"],
       "smoke": {
+
+      "dotnet": ["--particle-samples"]
 
       }
     },
@@ -7154,6 +7199,7 @@
       "group": "tooling",
       "summary": "Editor extension host, provider contracts, inspector plugins, bundled VCS provider and the Anything search.",
       "paths": [
+        "Editor/Extensions/**",
         "SDK/LiberaFx.Extensions.Abstractions/**",
         "SDK/LiberaFx.Inspector.Abstractions/**",
         "Editor/Services/Extensions/AnythingSearch.cs",

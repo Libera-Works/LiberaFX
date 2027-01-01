@@ -132,6 +132,7 @@ def render(data):
         "| --- | --- | --- |",
         "| ui | " + ", ".join(f"`{g}`" for g in data.get("layers", {}).get("ui", [])) + " | Only the UI tests that drive the changed view (see Views below); no ctest, no engine tests, no dependents. Shared styles run a few representative UI suites. |",
         "| editor | " + ", ".join(f"`{g}`" for g in data.get("layers", {}).get("editor", [])) + " | The .NET tests of the owning features and the .NET smoke tests of their dependents. |",
+        "| tests | " + ", ".join(f"`{g}`" for g in data.get("layers", {}).get("tests", [])) + " | All tests of the owning features and the .NET switches that call a class of the file; no dependents. |",
         "| compiler, runtime | everything else | All tests of the owning features and the smoke tests of every feature that depends on them (directly or through others). |",
         "",
         "Tests have layers too: **ui** (the .NET switches that drive the feature's views), **logic** (the other",
