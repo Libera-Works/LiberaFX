@@ -13,6 +13,7 @@ namespace LiberaFx.Tests;
 //   color-{cpu,gpu}-trail.lfxp    its Particle Color: white, the strip's colour after the Render Graph (the particles are red)
 //   tile-{cpu,gpu}-chain.lfxp     its UV, (U, V, 0), with Tile every 0.25 m: U runs from 0 to 1 in every repeat
 //   tilepicture-{cpu,gpu}-chain.lfxp   the same with an Engine Texture in its first texture slot (#647)
+//   long-gpu-chain.lfxp           500 particles a second, white, and 64 pieces between each two: 128,000 quads in the 4 s of a life, more than a mesh of a ribbon has (#647)
 //   tile-direct-ribbon.lfxp       the same on a Point List of one metre
 //   normal-{cpu,gpu}-chain.lfxp   its Surface Normal / 2 + 0.5 in the axes of the world (#490); normalcamera-*: in those of the camera.
 //                                 The strips do not turn to the camera: they face (0.6, 0, -0.8), to the right and to the front
@@ -59,6 +60,7 @@ internal static partial class MaterialParameterFixtures
             Save($"normalcamera-{engine}-chain", RibbonGraph(engine, "TopologyChain", Normal(true), Turned));
         }
         Save("links-direct-net", PointNet());
+        Save("long-gpu-chain", Long(RibbonGraph("gpu", "TopologyChain", Pixel(37))));
         Save("tile-direct-ribbon", RibbonGraph("direct", "", Pixel(0), Tile));
     }
 
@@ -68,6 +70,27 @@ internal static partial class MaterialParameterFixtures
         Nodes = [.. graph.Nodes.Select(node => node.ChildGraph?.Nodes.Any(item => RibbonRendererSchema.Is(item.Kind)) == true
             ? Changed(node, RibbonRendererSchema.Is, card => Link(recipe, attribute.Contains(':') ? attribute : card.Kind == RibbonRendererSchema.GpuKind
                 ? GpuAttribute(new(attribute, LiberaFx.Converter.Gpu.GpuType.Float)) : ParticleAttributeFixtures.Pin(attribute), 0)(card)) : node)]
+    };
+
+    private static GraphSnapshot Long(GraphSnapshot graph) => graph with
+    {
+        Nodes = [.. graph.Nodes.Select(node =>
+        {
+            if (GpuParticleEditorService.IsGpu(node.Kind))
+            {
+                var state = GpuParticleEditorService.ReadState(node);
+                node = GpuParticleEditorService.WithState(node, state with { Program = state.Program with { Capacity = 4096 } });
+                return node with { ChildGraph = node.ChildGraph! with { Nodes = [.. node.ChildGraph.Nodes.Select(item =>
+                    ParticleEmission.IsStage(item.Kind) ? ParticleEmission.Create(node.Id, 500, 0) : item)] } };
+            }
+            if (node.ChildGraph is not { } layer || layer.Nodes.FirstOrDefault(item => item.Kind == TopologyLayer.ChainKind) is not { } chain) return node;
+            var pieces = Node("TopologyInterpolate", Parameter("pieces", "int", 64));
+            return node with { ChildGraph = layer with
+            {
+                Nodes = [.. layer.Nodes, pieces],
+                Connections = [.. layer.Connections.Select(wire => wire.SourceNodeId == chain.Id ? wire with { SourceNodeId = pieces.Id } : wire), new(chain.Id, pieces.Id, TopologyLayer.DrawPort)]
+            } };
+        })]
     };
 
     private static GraphSnapshot WithPicture(GraphSnapshot graph)

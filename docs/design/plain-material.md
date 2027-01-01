@@ -102,7 +102,7 @@ One commit for each, and each can land alone: it changes one renderer in Core, U
 
 ## 9. Ribbons of the GPU: the Procedural Material in the strip's pixels
 
-**Status:** design, 2027-01-01, before the build. Decided by the coordinator: the strip's shader makes its vertices as today and runs the Procedural Material in its pixels. The mesh stays for an Engine Material only.
+**Status:** built in Godot (#341) and Unity (#647); Unreal is open. Decided by the coordinator: the strip's shader makes its vertices as today and runs the Procedural Material in its pixels. The mesh stays for an Engine Material only.
 
 ### What is there today [read]
 
@@ -112,7 +112,7 @@ One commit for each, and each can land alone: it changes one renderer in Core, U
 | Unity | the strip (`LiberaGpuTopologyDraw.shader`, `DrawProceduralIndirect`) | the mesh (`RenderMeshIndirect`) | the mesh |
 | Unreal | the strip, in a pass of its own after all translucency | the mesh, as the effect's primitive | the mesh |
 
-So Godot is the example that runs, and only Unity and Unreal change. The mathematics of the strip is in Core for all of them (`GpuTopologyStrip.lsl`); its vertex function stands three times, in `GpuTopologyDraw.lsl`, in `GpuTopologySurface.lsl` and in Godot's include. The first two become one function that gives a corner (place, normal, U and V, colour, segment, place along it), and each of them only stores it.
+That was the state before #647. Godot is the example that ran, and only Unity and Unreal change. The mathematics of the strip is in Core for all of them (`GpuTopologyStrip.lsl`); its vertex function stands three times, in `GpuTopologyDraw.lsl`, in `GpuTopologySurface.lsl` and in Godot's include. The first two become one function that gives a corner (place, normal, U and V, colour, segment, place along it), and each of them only stores it.
 
 ### What the pixel needs
 
@@ -144,9 +144,10 @@ The mesh holds 65,536 quads (`kLbRibbonSurfaceMaxVertices`); a cross ribbon has 
 
 ### Steps
 
-1. The message, in Core, for the mesh (`gpu_payload::ribbonMeshNotice`, in the warning that every engine asks a host for; limit `gpu-ribbon-mesh`). Built for an Engine Material. A Procedural Material on a GPU ribbon still has the mesh in Unity and Unreal until steps 3 and 4, and nothing is said of it: Core does not know the engine.
-2. One corner function in Core's shaders, with equal pictures.
-3. Unity: Procedural Materials on the strip. The compiler then adds the plain material, and `LiberaGpuTopologyDraw.shader` goes. Godot loses its branch without a program.
+1. The message, in Core, for the mesh (`gpu_payload::ribbonMeshNotice`, in the warning that every engine asks a host for; limit `gpu-ribbon-mesh`). Built. A Procedural Material on a GPU ribbon still has the mesh in Unreal until step 4, and the message speaks of it there too: Unreal says so when it asks (`SpawnableHost::rendererWarning(true)`); step 4 takes that word away.
+2. One corner function in Core's shaders, with equal pictures: `GpuTopologyStripCorner.lsl`. Built.
+3. Unity: Procedural Materials on the strip, `LiberaProcedural.shader` with the keyword `LIBERA_RIBBON_STRIP` (`LiberaDrawVertex.hlsl`). One side or both is the pixel's question, as in Godot. Built.
 4. Unreal, after the decision about the draw list.
+5. The compiler adds the plain material to a GPU ribbon without one. `LiberaGpuTopologyDraw.shader` goes, and Godot loses its branch without a program. This comes after step 4: before it, a plain ribbon in Unreal would get the mesh and its limit.
 
 **Questions, red or green before each:** the pictures of `ribbon_drawn`, `ribbon_material`, `ribbon_repeats`, `gpu_topology` and `topology_ribbon`; a ribbon of 70,000 segments, whose end is seen (red today with a Procedural Material in Unity and Unreal); in Unreal a sprite of a later card in front of the ribbon (red today without a material).

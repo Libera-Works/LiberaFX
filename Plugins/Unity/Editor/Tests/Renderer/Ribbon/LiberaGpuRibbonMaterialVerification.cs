@@ -133,8 +133,8 @@ namespace LiberaFx.Unity.Editor
                 var engine = name.EndsWith("engine", StringComparison.Ordinal);
                 var topologies = effect.GpuParticles()
                     .SelectMany(gpu => Enumerable.Range(0, gpu.TopologyCount).Select(gpu.Topology)).ToArray();
-                Require(topologies.Length == 1 && topologies[0].Surface != null,
-                    name + $" draws its ribbon as a surface with its material ({topologies.Length} GPU topologies).");
+                Require(topologies.Length == 1 && (topologies[0].Surface != null) == engine,
+                    name + $" draws its ribbon with its material, as a mesh for an Engine Material alone ({topologies.Length} GPU topologies).");
                 var (lit, redPixels) = Coverage();
                 report += $"{name}: lit={lit} red={redPixels}\n";
                 if (engine) Require(redPixels > 50, name + ": the Engine Material draws the ribbon surface: " + report);

@@ -11,16 +11,20 @@ namespace LiberaFx.Unity
 
     // #341 (docs/design/ribbon-materials.md): what LiberaProcedural.shader needs of a ribbon besides its strip
     // (Resources/LiberaRibbonValues.hlsl). A material that reads particle values gets the Keyword variant and a buffer of
-    // value rows; its vertices then carry the segment's first row and the place along the segment in UV 1.
+    // value rows; a CPU ribbon's vertices then carry the segment's first row and the place along the segment in UV 1.
     internal static class LiberaFxRibbonValues
     {
-        internal const string Keyword = "LIBERA_RIBBON_VALUES";
+        internal const string Keyword = "LIBERA_RIBBON_VALUES", StripKeyword = "LIBERA_RIBBON_STRIP"; // a GPU ribbon (#647)
         internal static readonly int BufferId = Shader.PropertyToID("_LiberaRibbonValues"),
             LayoutId = Shader.PropertyToID("_LiberaRibbonLayout"), RepeatId = Shader.PropertyToID("_LiberaRibbonRepeat");
 
         /// <summary>The shared material of a ribbon with this Procedural Material.</summary>
         internal static Material Material(Shader shader, LiberaFxProceduralResource look) =>
             LiberaFxSharedMaterials.Procedural(shader, look, look.ParticleRows != 0 ? Keyword : null);
+
+        /// <summary>That of a GPU ribbon, whose vertices the shader makes of the points that the topology built.</summary>
+        internal static Material StripMaterial(Shader shader, LiberaFxProceduralResource look) =>
+            LiberaFxSharedMaterials.Procedural(shader, look, StripKeyword);
 
         /// <summary>1 where the U mapping repeats, as Core says: the material sees 0 to 1 in each.</summary>
         internal static float Repeat(uint uvMode) => LiberaNative.libera_ribbon_uv_repeats(uvMode);

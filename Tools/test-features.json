@@ -3966,6 +3966,8 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuTopologySurface.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuSurfaceState.h",
         "Plugins/Unity/Runtime/Gpu/LiberaGpuTopologySurface.cs",
+        "Plugins/Unity/Runtime/Resources/LiberaTopologyStrip.hlsl",
+        "Plugins/Unity/Runtime/Resources/LiberaDrawVertex.hlsl",
         "Plugins/Unity/Runtime/Resources/LiberaGpuTopologySurface.compute",
         "Plugins/Godot/src/Gpu/Shaders/LiberaGpuTopologySurface.*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuTopologySurface.usf",

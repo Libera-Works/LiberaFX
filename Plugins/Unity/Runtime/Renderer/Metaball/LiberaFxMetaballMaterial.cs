@@ -55,7 +55,7 @@ namespace LiberaFx.Unity
                     throw new InvalidOperationException((ribbon ? "GPU ribbon" : "Metaball") + " procedural material is outside this resource scope.");
                 var shader = Resources.Load<Shader>("LiberaProcedural");
                 if (!shader || !shader.isSupported) throw new InvalidOperationException("Procedural draw shader is unavailable.");
-                material = ribbon ? LiberaFxRibbonValues.Material(shader, procedural) : LiberaFxSharedMaterials.Procedural(shader, procedural);
+                material = ribbon ? LiberaFxRibbonValues.StripMaterial(shader, procedural) : LiberaFxSharedMaterials.Procedural(shader, procedural);
                 ParticleRows = ribbon ? procedural.ParticleRows : 0;
                 return;
             }
@@ -67,6 +67,7 @@ namespace LiberaFx.Unity
 
         /// <summary>#341: the value rows a GPU ribbon's points need for its Procedural Material (0: it reads none).</summary>
         internal uint ParticleRows { get; }
+        internal bool Procedural => procedural != null;
 
         internal int PropertyCount => prepared.texturePropertyIds.Length + prepared.parameterPropertyIds.Length + generated.Length +
             (procedural != null ? 1 : 0);

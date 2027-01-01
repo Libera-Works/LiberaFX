@@ -4,7 +4,7 @@ using UnityEngine.Rendering;
 
 namespace LiberaFx.Unity
 {
-    // #181 / #341: a GPU Ribbon Renderer with an Engine Material or a Procedural Material. Per camera a list of Core (#574,
+    // #181: a GPU Ribbon Renderer with an Engine Material, which takes its vertices from a mesh only. Per camera a list of Core (#574,
     // addTopologySurface) turns the strips the topology built into triangles facing that
     // camera, in Unity world space and in the GPU metaball vertex layout; the metaball glue kernels
     // (Resources/LiberaGpuMetaballMesh.compute) copy them into a Mesh's raw vertex buffer and write the indexed indirect
@@ -14,19 +14,13 @@ namespace LiberaFx.Unity
         static readonly int DrawArgsId = Shader.PropertyToID("_DrawArgs"), VerticesId = Shader.PropertyToID("_Vertices"),
             MaxVerticesId = Shader.PropertyToID("_MaxVertices"), MeshVerticesId = Shader.PropertyToID("_MeshVertices"),
             MeshArgsId = Shader.PropertyToID("_MeshArgs"), FlipWindingId = Shader.PropertyToID("_FlipWinding"),
-            SegmentUvId = Shader.PropertyToID("_SegmentUv"), OriginId = Shader.PropertyToID("_Origin");
+            OriginId = Shader.PropertyToID("_Origin");
         static readonly VertexAttributeDescriptor[] Layout =
         {
             new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.Float32, 3),
             new VertexAttributeDescriptor(VertexAttribute.Normal, VertexAttributeFormat.Float32, 3),
             new VertexAttributeDescriptor(VertexAttribute.Color, VertexAttributeFormat.Float32, 4),
             new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 2)
-        };
-        // #341: the segment a vertex lies on (LiberaRibbonValues.hlsl).
-        static readonly VertexAttributeDescriptor[] ValueLayout =
-        {
-            Layout[0], Layout[1], Layout[2], Layout[3],
-            new VertexAttributeDescriptor(VertexAttribute.TexCoord1, VertexAttributeFormat.Float32, 2)
         };
 
         readonly ComputeShader glue;
@@ -43,15 +37,11 @@ namespace LiberaFx.Unity
         internal int DrawCount { get; private set; }
         internal Material Material => material?.material;
         internal MaterialPropertyBlock Properties => properties;
-        /// <summary>#341: the value rows behind the topology's points, when the material reads them (else 0).</summary>
-        internal uint ValueRows { get; }
 
         // maxVertices: the payload's surface vertex capacity (TopologyDraw::surfaceVertices), whole quads.
-        // valueRows: those of the topology (LiberaGpuTopologyDrawPayload).
-        internal LiberaGpuTopologySurface(int maxVertices, LiberaFxMetaballMaterialInstance material, uint valueRows)
+        internal LiberaGpuTopologySurface(int maxVertices, LiberaFxMetaballMaterialInstance material)
         {
             this.material = material ?? throw new ArgumentNullException(nameof(material));
-            ValueRows = material.ParticleRows != 0 ? valueRows : 0;
             MaxVertices = maxVertices - maxVertices % 6;
             if (MaxVertices <= 0) throw new ArgumentOutOfRangeException(nameof(maxVertices));
             try
@@ -68,7 +58,7 @@ namespace LiberaFx.Unity
                 meshArgs.SetData(new[] { new GraphicsBuffer.IndirectDrawIndexedArgs { instanceCount = 1 } });
                 mesh = new Mesh { name = "Libera FX GPU ribbon surface", hideFlags = HideFlags.DontSave };
                 mesh.vertexBufferTarget |= GraphicsBuffer.Target.Raw;
-                mesh.SetVertexBufferParams(MaxVertices, ValueRows != 0 ? ValueLayout : Layout);
+                mesh.SetVertexBufferParams(MaxVertices, Layout);
                 mesh.SetIndexBufferParams(MaxVertices, IndexFormat.UInt32);
                 var indices = new uint[MaxVertices];
                 for (var index = 0; index < indices.Length; ++index) indices[index] = (uint)index;
@@ -82,7 +72,6 @@ namespace LiberaFx.Unity
                 glue.SetBuffer(copyVertices, MeshVerticesId, meshVertices);
                 glue.SetBuffer(writeArgs, MeshArgsId, meshArgs);
                 glue.SetInt(MaxVerticesId, MaxVertices);
-                glue.SetInt(SegmentUvId, ValueRows != 0 ? 1 : 0);
                 material.Apply(properties);
             }
             catch
@@ -92,9 +81,8 @@ namespace LiberaFx.Unity
             }
         }
 
-        // Expands the strips the topology built last (effect world, placed by effectToWorld) facing camera; points holds
-        // pointCapacity points, the value rows behind them.
-        internal unsafe void Build(GraphicsBuffer points, uint pointCapacity, GraphicsBuffer segments, GraphicsBuffer counters, Camera camera,
+        // Expands the strips the topology built last (effect world, placed by effectToWorld) facing camera.
+        internal unsafe void Build(GraphicsBuffer points, GraphicsBuffer segments, GraphicsBuffer counters, Camera camera,
             Matrix4x4 effectToWorld, LiberaGpuTopologyDrawPayload draw)
         {
             if (disposed) throw new ObjectDisposedException(nameof(LiberaGpuTopologySurface));
@@ -121,10 +109,6 @@ namespace LiberaFx.Unity
             // The quads' corner order follows the strip, not the camera: each triangle is turned to face its normal.
             glue.SetInt(FlipWindingId, 2);
             glue.Dispatch(writeArgs, 1, 1, 1);
-            properties.SetFloat(LiberaFxRibbonValues.RepeatId, LiberaFxRibbonValues.Repeat(draw.uvMode));
-            if (ValueRows == 0) return;
-            properties.SetBuffer(LiberaFxRibbonValues.BufferId, points);
-            properties.SetVector(LiberaFxRibbonValues.LayoutId, LiberaFxRibbonValues.GpuLayout(pointCapacity, ValueRows));
         }
 
         // Copies the surface built last into the mesh, relative to origin: Graphics.RenderMeshIndirect places a mesh at its
@@ -139,7 +123,6 @@ namespace LiberaFx.Unity
         internal void Draw(Camera camera, int layer, Bounds worldBounds, Material drawMaterial)
         {
             if (disposed || mesh == null) return;
-            material.Refresh(properties);
             var parameters = new RenderParams(drawMaterial ? drawMaterial : material.material)
             {
                 camera = camera,
@@ -158,7 +141,6 @@ namespace LiberaFx.Unity
         internal void Record(CommandBuffer commands, Material drawMaterial)
         {
             if (disposed || mesh == null) return;
-            material.Refresh(properties);
             Place(Vector3.zero);
             commands.DrawMeshInstancedIndirect(mesh, 0, drawMaterial, 0, meshArgs, 0, properties);
             DrawCount++;

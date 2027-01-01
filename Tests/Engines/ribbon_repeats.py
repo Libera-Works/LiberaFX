@@ -12,13 +12,14 @@ SCENES |= {side: Scene(f'material-parameters/tilepicture-{side}-chain.lfxp', tex
 
 
 def check(records: dict[str, Record]) -> None:
-    once, twice = (record.pictures['end'] for record in (records['generated-ribbon'], records['generated-ribbon-tile']))
-    half = twice.size // 2
-    lit = [sum(max(twice.pixel(x, y)) > .051 for y in range(twice.size) for x in side) for side in (range(half), range(half, twice.size))]
-    all_of_it = sum(value > .051 for value in once.bright())
-    must(all_of_it > 1000, f'the ribbon with the picture once is drawn: {all_of_it} pixels')
-    must(all(abs(part - all_of_it / 2) < .1 * all_of_it for part in lit), f'each repeat is the picture in half its width, {all_of_it / 2:.0f} pixels: {lit}')
-    for side in ('cpu', 'gpu'):
+    if 'generated-ribbon' in records:
+        once, twice = (record.pictures['end'] for record in (records['generated-ribbon'], records['generated-ribbon-tile']))
+        half = twice.size // 2
+        lit = [sum(max(twice.pixel(x, y)) > .051 for y in range(twice.size) for x in side) for side in (range(half), range(half, twice.size))]
+        all_of_it = sum(value > .051 for value in once.bright())
+        must(all_of_it > 1000, f'the ribbon with the picture once is drawn: {all_of_it} pixels')
+        must(all(abs(part - all_of_it / 2) < .1 * all_of_it for part in lit), f'each repeat is the picture in half its width, {all_of_it / 2:.0f} pixels: {lit}')
+    for side in {'cpu', 'gpu'} & set(records):
         picture = records[side].pictures['end']
         column = [picture.pixel(picture.size // 2, y) for y in range(picture.size)]
         runs, run = [], []  # the green of each stretch that is not white

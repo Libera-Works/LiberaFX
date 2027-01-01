@@ -81,8 +81,10 @@ namespace LiberaFx.Unity
             SrcBlendAlphaId = Shader.PropertyToID("_LiberaSrcBlendAlpha"), DstBlendAlphaId = Shader.PropertyToID("_LiberaDstBlendAlpha");
 
         readonly LiberaGpuTopologyDrawPayload draw;
-        // #181 / #341: with a material the surface it draws; null: the plain strip (GpuTopologyDraw).
+        // #181: with an Engine Material the surface it draws. #341, #647: a Procedural Material runs in the strip's pixels
+        // (LiberaProcedural.shader). Both null: the plain strip (GpuTopologyDraw).
         readonly LiberaGpuTopologySurface surface;
+        readonly LiberaFxMetaballMaterialInstance look;
         readonly LiberaGpuKeptBuffers work = new LiberaGpuKeptBuffers(); // the registers of a rule graph
         // Custom Topology (rule 7): its program, and what its kernels keep from a step to its frames.
         GraphicsBuffer customProgram, ranks, outputs;
@@ -114,11 +116,11 @@ namespace LiberaFx.Unity
         // #285 evaluated per camera: the Render Graph reads the view rows or projection (Camera facing alone is the strip
         // shader's own, per camera already).
         internal bool ReadsView => renderPass != null && (draw.viewDependent & 3u) != 0;
-        internal Material Material => surface?.Material ?? material;
+        internal Material Material => surface?.Material ?? look?.material ?? material;
         internal LiberaGpuTopologySurface Surface => surface;
 
-        // surfaceMaterial: the instance of the material on the Material pin (this topology then owns it and draws as a surface), else null.
-        internal LiberaGpuTopology(LiberaGpuTopologyDrawPayload draw, LiberaFxMetaballMaterialInstance surfaceMaterial = null)
+        // pinned: the instance of the material on the Material pin, which this topology then owns, else null.
+        internal LiberaGpuTopology(LiberaGpuTopologyDrawPayload draw, LiberaFxMetaballMaterialInstance pinned = null)
         {
             this.draw = draw ?? throw new ArgumentNullException(nameof(draw));
             (Width, Tint) = (draw.width, new Vector4(draw.tint[0], draw.tint[1], draw.tint[2], draw.tint[3]));
@@ -126,7 +128,8 @@ namespace LiberaFx.Unity
             LiberaGpuModules.Topology.Load();
             if (draw.Custom) LiberaGpuModules.TopologyCustom.Load();
             if (draw.subdivisions > 1) LiberaGpuModules.TopologyInterpolate.Load();
-            if (surfaceMaterial != null) surface = new LiberaGpuTopologySurface((int)draw.surfaceVertices, surfaceMaterial, draw.valueRows);
+            if (pinned != null && pinned.Procedural) (look = pinned).Apply(properties);
+            else if (pinned != null) surface = new LiberaGpuTopologySurface((int)draw.surfaceVertices, pinned);
             var shader = Shader.Find("Hidden/LiberaFx/GpuTopologyDraw");
             if (!shader || !shader.isSupported)
                 throw new InvalidOperationException("The GPU topology shader (Hidden/LiberaFx/GpuTopologyDraw) is unavailable.");
@@ -279,14 +282,14 @@ namespace LiberaFx.Unity
             LiberaFxLodFade.Apply(surface != null ? surface.Properties : properties, Material, camera, Sort, owner); // #285
             if (surface != null)
             {
-                surface.Build(PointsFor(camera), SegmentCapacity, segments, counters, camera, effectToWorld, draw);
+                surface.Build(PointsFor(camera), segments, counters, camera, effectToWorld, draw);
                 surface.Draw(camera, layer, bounds, drawMaterial);
                 return;
             }
             // The generated shader takes clip space from _ViewProjection (column vectors), not Unity's built-ins.
             var viewProjection = LiberaFxDrawView.Of(camera, out var preViewTranslation);
             Bind(camera, effectToWorld, viewProjection, preViewTranslation, draw.exposureCompensation);
-            Graphics.DrawProceduralIndirect(drawMaterial ? drawMaterial : material, bounds, MeshTopology.Triangles, args, 16, camera, properties,
+            Graphics.DrawProceduralIndirect(drawMaterial ? drawMaterial : Material, bounds, MeshTopology.Triangles, args, 16, camera, properties,
                 ShadowCastingMode.Off, false, layer);
         }
 
@@ -333,7 +336,7 @@ namespace LiberaFx.Unity
             if (!built || !camera) return;
             if (surface != null)
             {
-                surface.Build(PointsFor(camera), SegmentCapacity, segments, counters, camera, effectToWorld, draw);
+                surface.Build(PointsFor(camera), segments, counters, camera, effectToWorld, draw);
                 surface.Record(commands, drawMaterial);
                 return;
             }
@@ -367,6 +370,12 @@ namespace LiberaFx.Unity
             properties.SetFloat(WidthToHostId, (float)draw.sizeScale * ((Vector3)effectToWorld.GetColumn(0)).magnitude);
             properties.SetFloat(TargetLightId, 1f);
             properties.SetFloat(ExposureCompensationId, exposureCompensation);
+            if (look == null) return;
+            look.Refresh(properties);
+            var rows = look.ParticleRows != 0 ? draw.valueRows : 0;
+            properties.SetBuffer(LiberaFxRibbonValues.BufferId, PointsFor(camera)); // the rows are behind the points
+            properties.SetVector(LiberaFxRibbonValues.LayoutId, rows != 0 ? LiberaFxRibbonValues.GpuLayout(SegmentCapacity, rows) : Vector4.zero);
+            properties.SetFloat(LiberaFxRibbonValues.RepeatId, LiberaFxRibbonValues.Repeat(draw.uvMode));
         }
 
         /// <summary>Tests only: the counters and the first points the last step built.</summary>
@@ -419,6 +428,7 @@ namespace LiberaFx.Unity
             work.Dispose();
             renderPass?.Dispose();
             surface?.Dispose();
+            look?.Dispose();
             LiberaFxSharedMaterials.Release(material);
         }
     }

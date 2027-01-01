@@ -10,18 +10,24 @@ CBUFFER_END
 #include "LiberaDrawParticle.hlsl"
 #include "LiberaEngineMesh.hlsl"
 #include "LiberaSceneView.hlsl"
+#define LIBERA_WORLD_CLIP(world) TransformWorldToHClip(world)
+#define LIBERA_WORLD_VIEW(world) TransformWorldToView(world)
+#include "LiberaDrawVertex.hlsl"
 int _UsePixelProgram;
-struct Vertex { float4 position : POSITION; float3 normal : NORMAL; float2 uv : TEXCOORD0; float4 color : COLOR; float2 segment : TEXCOORD1; float4 liberaRow : TEXCOORD6; };
-struct Pixel { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; float3 view : TEXCOORD1; nointerpolation float row : TEXCOORD2; float place : TEXCOORD3; float3 normal : TEXCOORD4; };
 Pixel vert(Vertex input)
 {
+#if defined(LIBERA_RIBBON_STRIP)
+    return LiberaStripVertex(input, _Color);
+#else
     Pixel output; output.position = TransformObjectToHClip(input.position.xyz);
     output.view = TransformWorldToView(TransformObjectToWorld(input.position.xyz)); output.normal = LiberaViewNormal(input.normal);
     output.uv = LiberaMeshUv(input.uv); output.color = LiberaMeshColor(input.color) * _Color * LiberaDrawColor(input.liberaRow);
     output.row = LiberaDrawRow(input.segment.x, input.liberaRow); output.place = input.segment.y; return output;
+#endif
 }
 half4 frag(Pixel input) : SV_Target
 {
+    LiberaStripCut(input);
     ParticleMaterialValues particle = LiberaDrawParticle(float2(input.row, input.place), input.color,
         LiberaSceneView(input.position, input.view), input.normal, LiberaViewToward(input.view));
     LIBERA_SURFACE_AXES(particle, input.view)
@@ -29,5 +35,5 @@ half4 frag(Pixel input) : SV_Target
     return half4(value.rgb * _Emission, LiberaSurfaceAlpha(value.a) * LiberaWater(input.position, input.view));
 }
 // #343: the opaque scene's depth and normals, before it is shaded; only an opaque or masked material is there.
-half4 depth(Pixel input) : SV_Target { if (_LiberaSurface >= 0.0) frag(input); return input.position.z; }
-half4 normals(Pixel input) : SV_Target { if (_LiberaSurface >= 0.0) frag(input); return LiberaSurfaceNormal(input.view); }
+half4 depth(Pixel input) : SV_Target { LiberaStripCut(input); if (_LiberaSurface >= 0.0) frag(input); return input.position.z; }
+half4 normals(Pixel input) : SV_Target { LiberaStripCut(input); if (_LiberaSurface >= 0.0) frag(input); return LiberaSurfaceNormal(input.view); }

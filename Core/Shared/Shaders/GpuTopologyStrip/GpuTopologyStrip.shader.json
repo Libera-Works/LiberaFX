@@ -1,6 +1,6 @@
 {
-  // A corner of a ribbon strip (#82 W8-4, #647) for the shaders that draw one in an engine's own pass: Godot's
-  // spatial topology material, which reads the points from a texture. GpuTopologyDraw and
+  // A corner of a ribbon strip (#82 W8-4, #647) for the shaders that draw one in an engine's own pass: Unity's
+  // LiberaProcedural.shader, and Godot's spatial topology material, which reads the points from a texture. GpuTopologyDraw and
   // GpuTopologySurface import the two sources.
   "schemaVersion": 1,
   "id": "gpu-topology-strip",
@@ -46,6 +46,7 @@
         }
       },
       "outputs": {
+        "unity": { "path": "Runtime/Resources/LiberaTopologyStrip.hlsl", "guard": "LIBERA_TOPOLOGY_STRIP_INCLUDED" },
         "godot": { "path": "src/Gpu/Shaders/LiberaGpuTopologyStrip.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuTopologyStrip" }
       }
     }

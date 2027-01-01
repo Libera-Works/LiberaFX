@@ -58,7 +58,9 @@ namespace LiberaFx.Unity
         internal static Material Procedural(Shader shader, LiberaFxProceduralResource pixels, string keyword = null) => pixels == null
             ? Of(shader, "Libera FX Procedural Material", keyword)
             : Blended(Of(shader, "Libera FX Procedural Material", keyword, Blend(pixels.definition,
-                new Constant("_Cull", pixels.definition.doubleSided ? 0 : 2), new Constant("_Emission", pixels.definition.emission),
+                new Constant(keyword == LiberaFxRibbonValues.StripKeyword ? "_LiberaStripOneSided" : "_Cull",
+                    pixels.definition.doubleSided ? 0 : keyword == LiberaFxRibbonValues.StripKeyword ? 1 : 2),
+                new Constant("_Emission", pixels.definition.emission),
                 LiberaFxLodFade.ReadsConstant(pixels.ReadsLodFade))), pixels.definition);
 
         /// <summary>A Procedural Material's blend as constants of LIBERA's shaders, after the given ones (#343: an opaque or

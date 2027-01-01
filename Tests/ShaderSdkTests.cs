@@ -870,6 +870,12 @@ ParticleMaterialValues MakeParticle()
                         " return LiberaFluid2DShade(float4(1, 1, 1, 1), float4(s, 0, 0), 1u, 0.5, normalize(n), float3(0, 0, 1), float3(0, 1, 0)); }\n";
                     variants.Add(("material", text + entry, "Main", "ps_6_0"));
                 }
+                else if (shader.Module.Id == "gpu-topology-strip")
+                {
+                    const string entry = "float4 Main(uint id : SV_VertexID) : SV_Position { LiberaTopologyCorner corner = LiberaTopologyCornerAt(id, float3(0, 0, 0));" +
+                        " return float4(corner.position + corner.normal + float3(corner.uv, corner.along), corner.color.a + float(corner.segment) + float(corner.valid)); }\n";
+                    variants.Add(("material", text + entry, "Main", "vs_6_0"));
+                }
                 else if (shader.Module.Id == "water-fade")
                 {
                     // #470: Unity's file also reads the picture of the water, with the camera's constant that the engine declares.

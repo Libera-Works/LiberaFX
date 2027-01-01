@@ -13,8 +13,8 @@ namespace LiberaFx.Unity
         readonly Dictionary<LiberaGpuTopology, LiberaFxRenderTargetMeshDraw> topologySlots = new Dictionary<LiberaGpuTopology, LiberaFxRenderTargetMeshDraw>();
 
         /// <summary>
-        /// The program's GPU topology draws (validated payloads) and their Material pins: null none, the white strip; an Engine
-        /// Material or a Procedural Material draws the strips as a surface (#181, #341).
+        /// The program's GPU topology draws (validated payloads) and their Material pins: null none, the white strip; a Procedural
+        /// Material runs in the strip's pixels; an Engine Material draws the strips as a surface (#181, #341, #647).
         /// </summary>
         internal void ConfigureTopologies(LiberaGpuTopologyDrawPayload[] draws, LiberaFxPreparedMetaballMaterial[] materials = null,
             IReadOnlyDictionary<string, LiberaFxProceduralResource> proceduralResources = null,
