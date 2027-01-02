@@ -291,7 +291,7 @@ typedef struct LiberaGpuWorkStepValues {
     uint32_t remembers;                /* bit 0 the Spawn, bit 1 the Update packet reads other particles by their ID: bit 1 of its header word 14 */
     float deltaTime, time;             /* time: after the step */
     float emitterPosition[3], emitterRows[16]; /* 4 x 4 row-major */
-    const float* fieldMappings;        /* 23 rows of four floats; NULL: zeros */
+    const float* fieldMappings;        /* 28 rows of four floats; NULL: zeros */
 } LiberaGpuWorkStepValues;
 
 enum { LIBERA_GPU_WORK_STEP_ALL = 0, LIBERA_GPU_WORK_STEP_SPAWN = 1, LIBERA_GPU_WORK_STEP_UPDATE = 2 };

@@ -356,7 +356,7 @@ FieldMappings, Instances as read-only `buffer`s, plus SceneDepth). That is 5 of 
 Unity D3D11's 8 UAVs, so there is room for a counter buffer later; the live GPU count is not read back yet (guard
 `gpu-particle-counts`) and GPU capacity is the authored capacity. Scene Depth is the only texture of a GPU Particle (#535: three
 slots for other textures went, because nothing could fill them). Fields, fluids and Flow Maps are read from WorldFieldData.
-FieldMappings holds the 4 rows of Scene Depth, then those of the Owner Discontinuity, the Emitter Delta and the births (23 rows, 368 bytes). Fluid 3D draws from half4 3D textures copied from the simulation
+FieldMappings holds the 4 rows of Scene Depth, then those of the Owner Discontinuity, the Emitter Delta and the births (28 rows, 448 bytes). Fluid 3D draws from half4 3D textures copied from the simulation
 (docs/design/fluid-3d.md section 5.1). GPU time per effect is not measured (guard
 `gpu-time-per-effect`); Unreal adds engine-wide `stat gpu` scopes (LiberaFX GPU Simulate, Render Graph, Fluid 3D).
 

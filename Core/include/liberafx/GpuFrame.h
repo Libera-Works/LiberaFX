@@ -120,7 +120,7 @@ typedef struct LiberaGpuFrameStep {
     uint32_t worldFields;         /* first in words. Steps of one system with the same number have the same words: upload them once */
     uint32_t worldFieldWords;     /* 0: it reads no World Fields */
     uint32_t worldFieldUpload;    /* only so many change: the graphics card writes those behind them. A new buffer takes all */
-    uint32_t mappings;            /* first in mappings: 23 rows of four. The first 4 are zeros for you to fill in: the scene depth, which
+    uint32_t mappings;            /* first in mappings: 28 rows of four. The first 4 are zeros for you to fill in: the scene depth, which
                                      only you have (libera_gpu_frame_depth). A fluid has none */
     LiberaGpuWorkStepValues values; /* for LiberaGpuWorkStep: only particleBase is yours. A fluid: deltaTime, time and
                                      worldFieldWords, and emitterSeed for LiberaGpuWorkFluid3D.seed. worldFieldWords is the size of the buffer,
