@@ -79,7 +79,7 @@ internal sealed class CardReferencePictures(Func<Rect?> visibleArea)
         foreach (var node in graph.Nodes)
         {
             var shown = found.GetValueOrDefault(node.Id) ?? [];
-            if (shown.Count > 0 || node.HasReferences)
+            if (shown.Count > 0 || node.References.Count > 0)
                 node.SetReferences(shown, shown.Count > 0 && PictureRow.IsOpenAtFirst(node.ValuesOnly, shown));
         }
         QueueShow();
@@ -89,10 +89,11 @@ internal sealed class CardReferencePictures(Func<Rect?> visibleArea)
     {
         if (_graph is not { } graph || _pictures is not { } pictures || visibleArea() is not { } area) return;
         // The height of a card is not known here; a card that begins a little above the view may still reach into it.
-        CardReference[] visible = [.. graph.Nodes.Where(node => node.ShowsReferences && node.DisplayX <= area.Right && node.DisplayX + node.RenderedWidth >= area.X &&
-            node.DisplayY <= area.Bottom && node.DisplayY + Math.Max(node.RenderedHeight, 600) >= area.Y).SelectMany(node => node.References)];
-        pictures.Ask(visible.Select(item => item.Resource));
-        foreach (var item in visible)
-            if (pictures.Get(item.Resource) is { } shown) item.Show(shown.Picture, shown.Problem);
+        // A card whose own picture no engine has sent yet shows nothing, not even the button that unfolds it, so it asks although it is folded.
+        var visible = graph.Nodes.Where(node => (node.ShowsReferences || node.References.Any(item => item.IsAwaited)) && node.DisplayX <= area.Right && node.DisplayX + node.RenderedWidth >= area.X &&
+            node.DisplayY <= area.Bottom && node.DisplayY + Math.Max(node.RenderedHeight, 600) >= area.Y).SelectMany(node => node.References.Select(item => (Node: node, Item: item))).ToArray();
+        pictures.Ask(visible.Select(card => card.Item.Resource));
+        foreach (var (node, item) in visible)
+            if (pictures.Get(item.Resource) is { } shown) node.ShowReference(item, shown.Picture, shown.Problem);
     }
 }

@@ -50,6 +50,7 @@ internal sealed class PointSetPicture : Decorator
         if (found is null) return;
         if (Child is not ReferencePictureView { DataContext: CardReference shown } || !shown.Follow(found))
             Child = new ReferencePictureView { DataContext = shown = new CardReference(found, isOwn: !_named) };
+        _pictures.Ask([found]);
         if (_pictures.Get(found) is { } picture) shown.Show(picture.Picture, picture.Problem);
     }
 }

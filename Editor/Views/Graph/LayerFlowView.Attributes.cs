@@ -6,6 +6,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.CardPictures;
 using LiberaFx.Services.PointSets;
 using LiberaFx.Services.Settings;
@@ -142,16 +143,22 @@ public sealed partial class LayerFlowView
         tagsButton.Click += (_, e) => { ShowTags(graph, node, tagsButton); e.Handled = true; };
         left.Children.Add(tagsButton);
         row.Children.Add(left);
-        var thumbnail = Thumbnail(ReferencedResources.Output(snapshot, output));
+        var resource = ReferencedResources.Output(snapshot, output).WithAsset(graph.ResourceIdentities);
+        if (resource is { Asset: { } asset, Source: { } source } && PointSetCardStats.Get(source) is null) _engineAssets.Add(asset);
+        var thumbnail = Thumbnail(resource);
         Grid.SetColumn(thumbnail, 1);
         row.Children.Add(thumbnail);
         ToolTip.SetTip(row, text.Get("Layers.Card.OpenViewer"));
         body.Children.Add(row);
     }
 
+    // #481: the assets of the engine whose cards show the engine's own picture of them.
+    private readonly List<EngineAssetUse> _engineAssets = [];
+
     // The points, or why there are none to show (#473).
     private static Border Thumbnail(ReferencedResource resource)
     {
+        var sent = resource.Asset is { } asset ? EngineThumbnails.Shared.Get(asset) : null;
         var stats = default(PointSetStats);
         var made = resource.Source is not { } source || PointSetCardStats.TryGet(source, resource.Chain, out stats);
         var problem = "PictureNodes.Reference." + resource.Kind switch
@@ -165,6 +172,7 @@ public sealed partial class LayerFlowView
             Width = ThumbnailWidth, Height = ThumbnailHeight, CornerRadius = new CornerRadius(4), Margin = new Thickness(6, 0, 0, 0),
             Background = PointPicture.Background, VerticalAlignment = VerticalAlignment.Top,
             Child = stats is not null ? new Image { Source = PointPicture.Create(stats, ThumbnailWidth, ThumbnailHeight), Stretch = Stretch.None }
+                : sent is not null ? new Image { Source = sent, Stretch = Stretch.Uniform }
                 : new TextBlock
                 {
                     Text = LocalizationService.Shared.Get(made || resource.Kind != ReferencedKind.Points ? problem : "Layers.Card.Computing"),
