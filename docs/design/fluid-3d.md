@@ -78,7 +78,7 @@ SDK の raster パス `Fluid3DVolume`。領域の箱の 36 頂点を描き、ピ
 | エンジン | 水を描く所 | テクスチャ |
 |---|---|---|
 | Godot | `CompositorEffect` の PRE_TRANSPARENT | グローバル uniform `libera_water_extent`。Mobile + MSAA では水を最後に描き、薄くしない |
-| Unity | レンダーキュー 2990 | グローバルテクスチャ。HDRP は未対応 |
+| Unity | レンダーキュー 2990 | グローバルテクスチャ |
 | Unreal | PostOpaque のデリゲート | 同梱の `RT_LiberaWaterExtent`。マスターマテリアルが直接読む。大きさはゲームスレッドが、ビューを描く直前に描画先の大きさから決める。新しいビューや大きくなったビューも最初のフレームから薄くなる。描画先より大きく描くとき（Screen Percentage が 100 より上）だけ、大きさが次のフレーム（遅くともその次）に合う |
 
 確認は `visual-checks.md` の「Water and what stands in it」。

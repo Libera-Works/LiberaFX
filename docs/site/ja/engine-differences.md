@@ -164,7 +164,7 @@ title: エンジンごとの違い
 * **Metaball の面の座標空間：** Unreal と Unity は面をワールド空間で書き、オブジェクトの変換は単位行列です。そのため、オブジェクト空間の位置や法線を読む Engine Material にはワールド空間の値が渡ります。Godot はエフェクト空間のまま、描画の変換の下に置き、原点をエフェクトの持ち主の位置（描画順の基準点）へ移します。
 * **Engine Material を付けた GPU Metaball と GPU パーティクルのリボン（Godot）：** Godot ではメッシュの頂点を GPU から書けないため、面は頂点シェーダーで読み出します。Engine Material は、`libera_metaball.gdshaderinc` を include して `LIBERA_METABALL_VERTEX` を呼ぶシェーダーの `ShaderMaterial` にしてください（[エンジンのマテリアル](engine-integration.md#engine-materials)を参照）。`StandardMaterial3D` などそれ以外のマテリアルは使わず、面の色だけをライティングなしで描き、Godot が 1 回警告を出します。Procedural Material と、CPU の Metaball Renderer・Ribbon Renderer では、マテリアルをふつうに使えます。
 * **見えない描画を省く処理：** Unreal はレンダラー自身の結果を使うので、遮蔽とすべてのビューを含みます。Unity と Godot は描画のカリング用ボックスをカメラの視錐台とだけ比べるため、遮蔽された描画は作り続けます。Godot は、エフェクトのワールドを映しているすべてのビューポートのカメラを調べます。更新が Disabled のビューポート、隠れているウィンドウ、隠れている SubViewportContainer の中は数えません。更新が *When Visible* か *Once* のものは、描いているかどうかを Godot が教えないので、いつも数えます。Unity の GPU カードは、省いている間も、それが見えるカメラでは評価します。
-* **ポストプロセス：** どのエンジンでも、シーンに [Post Process Controller](engine-integration.md#post-process-controller) が必要です。Unity はビルトインのレンダーパイプラインと、**Add Post Process** でフィーチャーを足した URP で描きます。HDRP には対応していません。Godot は Forward+ と Mobile で描きます。Compatibility では描きません。Mobile では、画像が 2 までの光しか持てないため、2 を超える光は切り捨てられます（**HDR 2D** がオンのときを除きます）。2 以下の光では、どちらのレンダラーでも同じ絵になります。Godot の Mobile レンダラーを確認したのは Windows 環境で、スマートフォンにはまだ対応していません。
+* **ポストプロセス：** どのエンジンでも、シーンに [Post Process Controller](engine-integration.md#post-process-controller) が必要です。Unity はビルトインのレンダーパイプラインと、**Add Post Process** でフィーチャーを足した URP で描きます。Godot は Forward+ と Mobile で描きます。Compatibility では描きません。Mobile では、画像が 2 までの光しか持てないため、2 を超える光は切り捨てられます（**HDR 2D** がオンのときを除きます）。2 以下の光では、どちらのレンダラーでも同じ絵になります。Godot の Mobile レンダラーを確認したのは Windows 環境で、スマートフォンにはまだ対応していません。
 * **レンダーターゲット：** Unreal、Unity（ビルトインパイプラインと、`LiberaFxPostProcessFeature` を追加した URP）、Godot は、Procedural Material か既定のマテリアルを使う CPU・GPU・Direct のスプライトをスロットへ描き、モジュール Distortion がそれを読みます。Unreal は、Render Texture ターゲットの下の Model・Ribbon・Metaball レンダラーと Engine Material を使うスプライトを、それぞれのマテリアルでスロットへ描きます。マテリアルはアンリットか半透明に限ります（エミッシブを RGB に、不透明度を A に書きます。エンジンのメッシュの既定のマテリアルのような、ライティングする不透明のマテリアルは何も描かず、1 回ログに出します）。マテリアルのない GPU パーティクルの Ribbon は、点の色で描きます。Unity は、それぞれのマテリアルでスロットへ描きます（スロットのブレンドは、マテリアルのコピーにブレンドのプロパティを通して設定します）。Godot は、Model・Metaball・Ribbon レンダラーと Engine Material を使うスプライトを、レイヤービューを通してスロットへ描きます（それぞれの Godot マテリアルで描きます。符号付きの値と深度テストには Forward+ が必要です。ライティングするマテリアルは、カメラに映るディレクショナル・オムニ・スポットのライトを受けますが、環境光は受けません）。Godot のディストーション合成はデスクトップの Forward+ と Mobile で動きます。スマートフォンにはまだ対応していません。3 つのエンジンとも、**InUse** のスロットを描くものがある間は残します。Framebuffer のレンダラーは、どのエンジンでもこれまでどおり描きます。
 * **描画順：** Global Order は、Unreal では半透明の並べ替えの優先度に、Godot ではマテリアルの `render_priority` に、Unity ではレンダーキュー（3000 + Global Order）になります。Godot と Unity では、Global Order が 0 以外のときはマテリアルのコピーで描くので、共有の Engine Material は変わりません。Unreal と Unity は描画のバウンズの中心で並べるため、並べ替える描画のバウンズは持ち主の位置を中心にした箱になり、レンダラーのバウンズを含みます（Unity はスタックの 1 つにつき 1 mm ずつカメラ側へずらします）。カリングは正しいままですが、パーティクルが持ち主から遠く離れると甘くなります。Unreal では、マテリアルのない GPU パーティクルのリボンレンダラーはシーンの半透明描画の後に描かれ、順番の外にあります。
 * **自分のマテリアルでの UV：** LIBERA FX の V は、スプライトではどのエンジンでも下へ増えます。Unity では、LIBERA FX の流れをスプライトや読み込んだモデルに使うマテリアルで V を逆にします。Unreal と Godot では、エンジンの画像をリボンに貼るマテリアルで V を逆にします。[UV](material-parameters.md#uv) を見てください。
@@ -183,7 +183,7 @@ title: エンジンごとの違い
 Procedural Material の **深度フェード** と **カメラフェード** はどこでも同じように動きます。距離はメートルで、シーンの深度を読めないときの深度フェードは 1（ぼかさない）で、推測はしません。カメラフェードは深度を使わないので、マテリアルが描ける所ならどこでも動きます。各エンジンの深度の読み方は次のとおりです。
 
 * **Unreal:** Procedural Material のマスター（`M_Procedural_*`）は半透明で、**Scene Depth** と **Pixel Depth** を読みます。センチメートルをメートルに直します。マスターは最初に使ったときにエディターが作ります。
-* **Unity:** カメラの深度テクスチャ `_CameraDepthTexture` を読みます。組み込みのパイプラインでは、深度フェードを使うマテリアルを付けると LIBERA FX がカメラの深度テクスチャをオンにします。URP では URP アセット（またはカメラ）の **Depth Texture** をオンにしてください。オフのときの深度フェードは 1 です。URP の Render Scale でも正しく動きます（0.5 で確認）。XR のシングルパスインスタンシングにはまだ対応していません。深度は URP の目ごとのテクスチャから読みますが、スプライトと Procedural Material のパスはまだ目を選びません。バッチの実行には XR の機器がないので、確かめていません。HDRP は対象外です。
+* **Unity:** カメラの深度テクスチャ `_CameraDepthTexture` を読みます。組み込みのパイプラインでは、深度フェードを使うマテリアルを付けると LIBERA FX がカメラの深度テクスチャをオンにします。URP では URP アセット（またはカメラ）の **Depth Texture** をオンにしてください。オフのときの深度フェードは 1 です。URP の Render Scale でも正しく動きます（0.5 で確認）。XR のシングルパスインスタンシングにはまだ対応していません。深度は URP の目ごとのテクスチャから読みますが、スプライトと Procedural Material のパスはまだ目を選びません。バッチの実行には XR の機器がないので、確かめていません。
 * **Godot:** Forward+・Mobile・Compatibility の深度テクスチャ（`hint_depth_texture`）を、逆射影で距離に直して読みます。
 * **シーンが無い所:** エディターのプレビュー、テクスチャのベイク、レンダーターゲットに描くパスは深度を読まないので、どちらのフェードも 1 です。
 
@@ -191,7 +191,7 @@ Procedural Material の **深度フェード** と **カメラフェード** は
 
 [ブレンド](procedural-resources.md#blending)が **不透明** か **マスク** の Procedural Material は、どのエンジンでも同じ形に描かれ、マスクの輪郭も同じ位置に出ます。違いは次のとおりです。
 
-* **影：** Model Renderer か Metaball Renderer のカードで **影を落とす**（Cast Shadows）をオンにするまで、何も影を落としません。オンにすると、不透明とマスクのマテリアルが 3 つのエンジンすべてで影を落とします。Engine Material は、影を落とせるものなら落とします（Unity では影のパス `ShadowCaster` が必要です）。Unity の HDRP では Procedural Material は影を落としません。
+* **影：** Model Renderer か Metaball Renderer のカードで **影を落とす**（Cast Shadows）をオンにするまで、何も影を落としません。オンにすると、不透明とマスクのマテリアルが 3 つのエンジンすべてで影を落とします。Engine Material は、影を落とせるものなら落とします（Unity では影のパス `ShadowCaster` が必要です）。
 * **Unity のビルトインパイプライン：** カメラの深度テクスチャに入らないので、その手前のソフトパーティクルはぼけません。
 
 ## 霧（フォグ） {#fog}
@@ -199,7 +199,7 @@ Procedural Material の **深度フェード** と **カメラフェード** は
 エフェクトは、どのエンジンでもシーンの霧を受けます。受けないのは、Procedural Material の[霧を受ける](procedural-resources.md#blending)をオフにしたときだけです。自分で作ったマテリアルは、そのマテリアルの設定に従います。違いは次のとおりです。
 
 * **Unreal：** 不透明とマスクの霧は、エンジンがシーンと一緒にかけます。そのため、「霧を受ける」が効くのはアルファと加算だけです。
-* **Unity：** **Lighting** ウィンドウの霧を、ビルトインパイプラインと URP で受けます。HDRP の霧は別の仕組みなので、LIBERA FX のマテリアルは受けません。
+* **Unity：** **Lighting** ウィンドウの霧を、ビルトインパイプラインと URP で受けます。
 * **Godot：** Environment の霧を受けます。**Volumetric Fog** では加算は弱くなりません。カメラが複数あるとき、加算はメインのカメラの Environment の霧に従います。
 
 ## 単位 {#units}

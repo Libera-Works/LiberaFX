@@ -69,6 +69,9 @@ compilation or import tests alone are not visual acceptance.
 
 ### Support and verification
 
+- **Not supported: Unity's High Definition Render Pipeline (HDRP).** Use the Universal Render Pipeline (URP), which is Unity's own choice for
+  new projects, or in Unity 6.3 the built-in pipeline. In an HDRP project nothing of an effect is drawn, and the Console says so once. The
+  effect still plays and sends its Signals.
 - **Supported:** Unreal Engine 5.8 and 5.9 (the latest two), Unity 6.3 LTS and
   7.0, Godot 4.8 and later.
 - **Tested by the maintainers on real GPUs:** during development, UE 5.9 with

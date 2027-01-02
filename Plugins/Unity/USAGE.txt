@@ -38,7 +38,7 @@ Sprite editor animations (updated sources)
   Sprite timing uses FPS. Use matching compiler, native plugin and package.
     Local Windows/D3D11 Play Mode acceptance used Unity 7000.0.0a16, Built-In
     and an isolated SRP. Unity 7 alpha requires -enable-builtin-rp-fallback for
-    Built-In RP shaders. URP/HDRP, IL2CPP and other platforms are not certified
+    Built-In RP shaders. URP, IL2CPP and other platforms are not certified
     by that check.
 Nested Spawnables and Core procedural mesh emitters support prepared/shared
 playback. Project native nodes declare independent reusable, workerSafe and

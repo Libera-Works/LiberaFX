@@ -76,6 +76,6 @@ updates. Built-In pre-cull and SRP begin-camera callbacks draw retained output
 without dispatching compute, so paused/manual-preview particles remain visible.
 Stop/reset withdraw submissions; disposal removes callbacks. Callbacks respect
 camera layers and editor preview scenes. The repeatable check replaces the earlier
-test-side command-buffer workaround. URP/HDRP, player/IL2CPP, packaged Unreal
+test-side command-buffer workaround. URP, player/IL2CPP, packaged Unreal
 applications, and other engine versions are not certified by the Play Mode/raster
 checks above. Raw logs and captures stay under the ignored local `build/` directory.

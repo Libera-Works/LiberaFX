@@ -474,7 +474,7 @@ namespace LiberaFx.Unity
                 }
             }
             catch (InvalidOperationException) { return NativeResult.InvalidBinary; } // Play says why
-            if (!LiberaFxGraphics.Missing) package.ReadPlanAhead(bound);
+            if (!LiberaFxGraphics.DrawsNothing) package.ReadPlanAhead(bound);
             UseRuntimeProfile();
             var result = LiberaFxSharedSimulation.Prewarm(played, PreparedOptions);
             if (LiberaFxSharedSimulation.TakePrewarmRefusal() is string refusal) Debug.LogWarning("LIBERA FX " + ShownName + ": " + refusal, this);
@@ -831,6 +831,7 @@ namespace LiberaFx.Unity
                 templates.Add(templateKey, prepared);
             }
             LiberaFxGraphics.WarnOfEmptyValues(candidate, package, this);
+            LiberaFxGraphics.WarnOfPipeline();
             return new PlaybackPlan { bindings = bindings, root = root, templates = templates };
         }
 

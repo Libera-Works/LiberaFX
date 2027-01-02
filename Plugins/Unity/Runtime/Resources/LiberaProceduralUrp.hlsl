@@ -1,4 +1,4 @@
-// What the passes of Libera/Procedural for the Universal Render Pipeline share. No HLSLINCLUDE: Unity puts one into the programs of every SubShader, also of HDRP.
+// What the passes of Libera/Procedural for the Universal Render Pipeline share. No HLSLINCLUDE: Unity puts one into the programs of every SubShader.
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
 CBUFFER_START(UnityPerMaterial)

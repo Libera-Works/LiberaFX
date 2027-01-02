@@ -110,7 +110,7 @@ GPU particles whose operations live only inside a program, not as graph nodes, a
 The table is the state of 2026-12-23, before the runs of §16, and shows why they were needed. The engine definitions are ahead of it: every
 cell that had a **?** has its answer there, and the page about the engine differences is made from them.
 
-✓ yes, △ limited, ✗ no, ? not known. **r** = run in the engine, **c** = read in the code. Unity HDRP is not listed (§11, question 4).
+✓ yes, △ limited, ✗ no, ? not known. **r** = run in the engine, **c** = read in the code. Unity HDRP is out of scope (§11, question 4).
 
 | Feature | Unreal Deferred | Unreal Forward | Unreal Mobile | Unity URP | Unity Built-in | Godot Forward+ | Godot Mobile | Godot Compatibility |
 | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
@@ -333,7 +333,10 @@ machine time. 8 and 9 come after 3, as the user decided; 8 can run beside 4 to 6
 3. **Is something that is not known shown on the card too?** Answered: no, only in the Inspector and as a number in the settings. With
    Unreal Mobile checked nearly every card would have a question mark today, and the grey would no longer stand out.
 4. **Unity HDRP in the list?** Answered: no. The docs say that it is not a target. Listed with question marks it would look
-   like a promise.
+   like a promise. Decided further (2027-01-02): no version supports HDRP, because Unity's own pipeline for new projects is URP. No shader and no
+   code of ours knows it. With an HDRP asset in use nothing of an effect is drawn and nothing runs on the GPU, also with the user's own materials;
+   the effect plays on and sends its Signals, and one sentence says so, once in a session and once for an import or a build
+   (`LiberaFxGraphics.DrawsNothing`, the gate of a server without graphics). Another pipeline that we do not know still draws, with Core's warning.
 5. **Can a grey node still be added from the menu?** Answered: yes, with the mark and the reason. Blocking it would get in the way of
    effects that use it only on strong devices. The mark in the menu comes with request 5.
 6. **A draw that is off at a low quality tier: grey or not?** Answered: grey, the quality levels do not count (§6). Since §12 the author switches the row off for the

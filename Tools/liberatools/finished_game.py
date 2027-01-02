@@ -156,6 +156,12 @@ def distance(a: Image.Image, b: Image.Image) -> float:
     return sum(worst) / len(worst)
 
 
+def compared(folder: Path, item: dict) -> tuple[int, int]:
+    """(the pixels that are not those of the empty scene, those of them with the colour of a missing shader) of a picture of results.json."""
+    empty, picture = _open(folder / item['empty']), _open(folder / item['file'])
+    return changed_pixels(empty, picture), pink_pixels(empty, picture)
+
+
 def look(folder: Path, reference: Path | None = None, unseen: tuple = (), known: str = '') -> tuple[list[str], list[str]]:
     """(faults, one line for each picture) of the game that wrote folder/results.json. unseen: the shots that this renderer cannot show;
     known: a pattern of what the log may say."""
@@ -168,8 +174,7 @@ def look(folder: Path, reference: Path | None = None, unseen: tuple = (), known:
         if not (folder / item['file']).is_file():
             lines.append(f"{name}: play said {item['play']}; {waited}")
             continue
-        empty, picture = _open(folder / item['empty']), _open(folder / item['file'])
-        seen, pink = changed_pixels(empty, picture), pink_pixels(empty, picture)
+        seen, pink = compared(folder, item)
         line = f'{name}: {seen} pixels; {waited}'
         if item['shot'].endswith('-limited'):
             if seen >= FEWEST:
@@ -181,7 +186,7 @@ def look(folder: Path, reference: Path | None = None, unseen: tuple = (), known:
         if pink > 100:
             faults.append(f'{name}: {pink} pixels have the colour of a missing shader')
         if reference and (reference / item['file']).is_file():
-            apart = distance(_open(reference / item['file']), picture)
+            apart = distance(_open(reference / item['file']), _open(folder / item['file']))
             line += f'; {apart:.0f} from the editor'
             farthest = limits.get(item['shot'], FARTHEST)
             if apart > farthest:

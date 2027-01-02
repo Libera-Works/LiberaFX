@@ -12,6 +12,26 @@ namespace LiberaFx.Unity
     {
         internal static readonly bool Missing = SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null;
 
+        /// <summary>Nothing of an effect is drawn and nothing runs on the GPU, but it plays on and sends its Signals: a server without graphics,
+        /// or the High Definition Render Pipeline, which is out of scope (user, 2027-01-02). Asked at Play, for the whole play.</summary>
+        internal static bool DrawsNothing => Missing || RendererId() == HighDefinition;
+
+        internal const string HighDefinition = "HDRenderPipelineAsset"; // the type, as RendererIdOf names it
+        internal const string NoHighDefinition = "LiberaFx: the High Definition Render Pipeline (HDRP) is not supported, so effects are not drawn. " +
+            "Use the Universal Render Pipeline or the built-in pipeline.";
+        private static bool toldOfPipeline;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void StartSession() => toldOfPipeline = false; // Play Mode without a domain reload
+
+        /// <summary>Says once in a session why nothing is seen.</summary>
+        internal static void WarnOfPipeline()
+        {
+            if (toldOfPipeline || Missing || RendererId() != HighDefinition) return;
+            toldOfPipeline = true;
+            Debug.LogWarning(NoHighDefinition);
+        }
+
         // A server plays the same effect again and again: each package is told of once.
         private static readonly HashSet<string> told = new HashSet<string>(StringComparer.Ordinal);
 
@@ -43,7 +63,7 @@ namespace LiberaFx.Unity
             out bool changed)
         {
             changed = false;
-            if (Missing) return NativeResult.Ok;
+            if (DrawsNothing) return NativeResult.Ok;
             var result = host.SetRenderer(RendererId(), out changed);
             if (result != NativeResult.Ok || !changed) return result;
             if (host.GetRendererWarning(out var warning) == NativeResult.Ok && warning.Length != 0 && package.TellOnce(warning))

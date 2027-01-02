@@ -25,7 +25,7 @@ Every feature must work on each target below. Record new per-engine decisions in
 - **Unity** (decided 2026-12-10).
   - Unity 6.3 LTS: support both the built-in render pipeline and URP fully. LTS projects still use both.
   - Unity 7.0: URP is the main pipeline. The built-in pipeline runs there only through `-enable-builtin-rp-fallback`, so do not design for it first.
-  - HDRP is out of scope for every version. Say so in the docs; do not half-support it.
+  - HDRP is out of scope for every version (user, 2027-01-02). No shader, no code and no branch for it: the one gate is `LiberaFxGraphics.DrawsNothing`.
   - A feature that draws or composites needs a built-in path and a URP path (for example a camera command buffer and a `ScriptableRendererFeature`), each verified in its own project. Verification on built-in alone does not cover URP.
   - **Colour space** (2026-12-17, #282): the runtime works in linear; colour parity with Unreal and Godot is promised only in Linear projects (the docs say so). Gamma projects are not converted.
   - Everyday tests run on Unity 6.3 LTS (7.0 is still an alpha, so its own bugs would hide ours); Unity 7.0 runs in the pre-release run with every supported version (#246, 2026-12-16; see *Engine versions* in `liberafx-local-test-suites`). Release packages are built per version (6.3 and 7.0).

@@ -25,7 +25,7 @@ A Procedural Material's `blend` is `alpha`, `additive`, `opaque` or `masked`. Wh
 - **Shadows (#647):** the renderer's card decides, not the material: "Cast Shadows" (`castShadows`) on the Model and the Metaball Renderer, for CPU and
   GPU particles and Direct Draw, off by default in every engine. Core hands it to the plugins as `LIBERA_DRAW_CAST_SHADOWS` and
   `LIBERA_GPU_RENDERER_CAST_SHADOWS`, and only for a draw into the scene. A blended material casts none; the card says so. Unity: the
-  `ShadowCaster` passes of `LiberaShadowPass.hlsl` (the built-in pipeline and URP; HDRP has none). Asked by `Tests/Engines/cast_shadows.py`.
+  `ShadowCaster` passes of `LiberaShadowPass.hlsl` (the built-in pipeline and URP). Asked by `Tests/Engines/cast_shadows.py`.
 
 ## Fog {#fog}
 
@@ -40,7 +40,7 @@ Fog", `receivesFog`), beside the blend, and is on by default in all three engine
 | A render target slot, a View Place | nothing: they are no scene |
 
 - **Unity:** `LiberaFog` (`LiberaSurface.hlsl`) in every pass that draws colour for the built-in pipeline and URP. `_LiberaFog` on the shared
-  material (`LiberaFxSharedMaterials.cs`) is 0, 1 or 2. HDRP's fog is another system, which its unlit shaders would have to sample.
+  material (`LiberaFxSharedMaterials.cs`) is 0, 1 or 2.
 - **Godot:** its own fog; `fog_disabled` without. Its own adds the fog's colour to additive light too, so additive shaders are
   `fog_disabled` and compute the same formula from the values of the Environment (`godot-material-before.gdshader`). A shader has
   no built-in for them.

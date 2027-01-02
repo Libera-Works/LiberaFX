@@ -270,8 +270,6 @@ Procedural Texture とその Normal Map は Procedural Material に接続する�
   パーティクルからその場所までの移動量を World Offset で渡します。
 - **Godot：** `fragment()` の `NORMAL` と `VERTEX` は、カメラから見た値です。先に向きを
   `(VIEW_MATRIX * vec4(direction, 0.0)).xyz` で合わせます。
-- **Unity HDRP：** Position ノードの *World* は、カメラから数えた値です。エンジンのワールドは
-  *Absolute World* です。
 
 ## 値がおかしいとき {#troubleshooting}
 

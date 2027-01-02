@@ -9,7 +9,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 
 /// <summary>
-/// Makes the scene of FinishedGame (Tools/Test-UnityFinishedGame.py). LIBERAFX_GAME_PIPELINE is builtin, urp or urpalone. This file uses
+/// Makes the scene of FinishedGame (Tools/Test-UnityFinishedGame.py). LIBERAFX_GAME_PIPELINE is builtin, urp, urpalone or shaders (HDRP). This file uses
 /// the editor part of the plugin; FinishedGameBuild.cs does not.
 /// </summary>
 public static partial class FinishedGameBuild
@@ -33,9 +33,11 @@ public static partial class FinishedGameBuild
     {
         var urp = Setting("PIPELINE") != "builtin";
         // #606: a URP game that uses effects and nothing else of ours. What URP draws for them must come into the game by itself.
-        var alone = Setting("PIPELINE") == "urpalone";
+        // HDRP is not supported: nothing of an effect may be seen in it.
+        var high = Setting("PIPELINE") == "shaders";
+        var alone = high || Setting("PIPELINE") == "urpalone";
         PlayerSettings.colorSpace = ColorSpace.Linear;
-        var pipeline = urp ? UniversalPipeline(alone) : null;
+        var pipeline = high ? HighDefinitionPipeline() : urp ? UniversalPipeline(alone) : null;
         GraphicsSettings.defaultRenderPipeline = pipeline;
         QualitySettings.renderPipeline = pipeline;
 
@@ -45,7 +47,7 @@ public static partial class FinishedGameBuild
         sun.transform.rotation = Quaternion.Euler(50, 30, 0);
         RenderSettings.ambientMode = AmbientMode.Flat;
         RenderSettings.ambientLight = new Color(.35f, .35f, .35f);
-        var squares = Squares(urp);
+        var squares = Squares(high ? "HDRP/Lit" : urp ? "Universal Render Pipeline/Lit" : "Standard");
         Stand("Ground", Vector3.zero, Quaternion.identity, squares);
         Stand("Wall", new Vector3(0, 0, 5), Quaternion.Euler(-90, 0, 0), squares);
 
@@ -69,11 +71,13 @@ public static partial class FinishedGameBuild
         // The button of the Controller's inspector.
         if (!alone) foreach (var item in LiberaFxPostProcessSetup.Incomplete()) LiberaFxPostProcessSetup.Add(item);
 #if LIBERA_GAME_URP
-        if (alone) Expose(camera);
+        if (alone && !high) Expose(camera);
 #endif
         EditorSceneManager.SaveScene(scene, ScenePath);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
         AssetDatabase.SaveAssets();
+        // An import says once that the project's pipeline is not supported.
+        if (high) AssetDatabase.ImportAsset("Assets/Effects", ImportAssetOptions.ImportRecursive | ImportAssetOptions.ForceUpdate);
     }
 
     static FinishedGame.Shot Make(Entry entry, TextAsset profile)
@@ -111,15 +115,15 @@ public static partial class FinishedGameBuild
         item.GetComponent<Renderer>().sharedMaterial = material;
     }
 
-    static Material Squares(bool urp)
+    static Material Squares(string shader)
     {
         var picture = new Texture2D(2, 2, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };
         Color light = new Color(.34f, .35f, .37f), dark = new Color(.20f, .21f, .23f);
         picture.SetPixels(new[] { light, dark, dark, light });
         picture.Apply();
         AssetDatabase.CreateAsset(picture, "Assets/Squares.asset");
-        var material = new Material(Shader.Find(urp ? "Universal Render Pipeline/Lit" : "Standard")) { mainTexture = picture, mainTextureScale = new Vector2(30, 30) };
-        material.SetFloat(urp ? "_Smoothness" : "_Glossiness", 0);
+        var material = new Material(Shader.Find(shader)) { mainTexture = picture, mainTextureScale = new Vector2(30, 30) };
+        material.SetFloat(shader == "Standard" ? "_Glossiness" : "_Smoothness", 0);
         AssetDatabase.CreateAsset(material, "Assets/Squares.mat");
         return material;
     }
@@ -139,6 +143,13 @@ public static partial class FinishedGameBuild
         camera.gameObject.AddComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>().renderPostProcessing = true;
     }
 #endif
+
+    static RenderPipelineAsset HighDefinitionPipeline()
+    {
+        var pipeline = (RenderPipelineAsset)ScriptableObject.CreateInstance("UnityEngine.Rendering.HighDefinition.HDRenderPipelineAsset");
+        AssetDatabase.CreateAsset(pipeline, "Assets/Pipeline.asset");
+        return pipeline;
+    }
 
     static RenderPipelineAsset UniversalPipeline(bool alone)
     {

@@ -237,7 +237,7 @@ namespace LiberaFx.Unity
                 sceneDepthTestDirty = false;
                 return;
             }
-            if (LiberaFxGraphics.Missing) return; // no camera has a depth
+            if (LiberaFxGraphics.DrawsNothing) return; // no camera has a depth
             var uses = false;
             LiberaFxEffect reader = null;
             for (var i = 0; i < stage.ItemCount && !uses; ++i)

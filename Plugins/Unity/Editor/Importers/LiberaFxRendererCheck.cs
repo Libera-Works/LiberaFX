@@ -49,13 +49,21 @@ namespace LiberaFx.Unity.Editor
                 var problems = Problems(effect.PackageBytes, levels ??= LevelsOf(InstalledPlatforms()));
                 if (problems.Count != 0) Debug.LogWarning("LIBERA FX: " + path + ": " + string.Join(" ", problems), effect);
             }
+            if (levels != null) WarnOfPipeline(levels);
         }
 
         public void OnPreprocessBuild(BuildReport report)
         {
-            var text = ForBuild(LevelsOf(new[] { NamedBuildTarget.FromBuildTargetGroup(report.summary.platformGroup) }),
-                AssetDatabase.FindAssets("t:" + nameof(LiberaFxEffectAsset)).Select(AssetDatabase.GUIDToAssetPath).Distinct());
+            var levels = LevelsOf(new[] { NamedBuildTarget.FromBuildTargetGroup(report.summary.platformGroup) });
+            WarnOfPipeline(levels);
+            var text = ForBuild(levels, AssetDatabase.FindAssets("t:" + nameof(LiberaFxEffectAsset)).Select(AssetDatabase.GUIDToAssetPath).Distinct());
             if (text.Length != 0) Debug.LogWarning(text);
+        }
+
+        // Once for an import or a build, however many effects it has; the effects themselves say it in Play Mode and in the game.
+        private static void WarnOfPipeline(IReadOnlyList<Level> levels)
+        {
+            if (levels.Any(level => level.Renderer == LiberaFxGraphics.HighDefinition)) Debug.LogWarning(LiberaFxGraphics.NoHighDefinition);
         }
 
         /// <summary>One text for all effects: each problem with the effects that have it.</summary>

@@ -193,7 +193,7 @@ Water is drawn before everything transparent, and smoke and fire after it. So sp
 * The [Draw Order](draw-order.md) card does not list the water, because it always comes first.
 * When two waters lie one behind the other, particles fade by only one of them.
 * **Godot**, Mobile renderer with MSAA: water is drawn last there, and nothing fades. Turn MSAA off, or use Forward+.
-* **Unity**: works with the built-in pipeline and URP. With HDRP, nothing fades. Water asks the camera for its depth texture. Smoke and fire do not ask, and use it only when it is there. Turn on **Depth Texture** in the URP asset to let solid objects stop them inside the box.
+* **Unity**: works with the built-in pipeline and URP. Water asks the camera for its depth texture. Smoke and fire do not ask, and use it only when it is there. Turn on **Depth Texture** in the URP asset to let solid objects stop them inside the box.
 
 A scene without water does no extra work for this.
 

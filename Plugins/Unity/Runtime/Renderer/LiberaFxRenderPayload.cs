@@ -145,7 +145,7 @@ namespace LiberaFx.Unity
         private LiberaFxPreparedScope Prepare(string templateId, byte[] renderBytes, NativeGpuPayload payload, Func<NativeRenderDescription> describe)
         {
             // It lives as long as something that is prepared here and names an entry of it.
-            if (LiberaFxGraphics.Missing) return LiberaFxPreparedScope.WithoutDraws(templateId, (int)payload.Info.containerCount);
+            if (LiberaFxGraphics.DrawsNothing) return LiberaFxPreparedScope.WithoutDraws(templateId, (int)payload.Info.containerCount);
             cannotPass.Clear();
             var generatedDrawBindings = GeneratedDrawBindings(payload);
             ReadRender(renderBytes, describe, generatedDrawBindings, payload.Info.programCount != 0, out var renderView, out var cpuParticles, out var unmerged, out var missingRenderers, out var renderNodes);

@@ -312,7 +312,7 @@ table, look there.
   Godot does not tell whether it draws. Unity's GPU cards are evaluated for
   any camera that sees them, even while skipped.
 * **Post Process:** Every engine needs a [Post Process Controller](engine-integration.md#post-process-controller) in the scene. Unity draws it in the
-  built-in pipeline and in URP with the features of **Add Post Process**; HDRP is not supported. Godot draws it
+  built-in pipeline and in URP with the features of **Add Post Process**. Godot draws it
   in Forward+ and Mobile, not in Compatibility. On Mobile light above 2 is cut,
   because the picture keeps no more, unless **HDR 2D** is on; below that both
   renderers show the same. Godot's Mobile renderer was tested on Windows; phones are not supported yet.
@@ -437,7 +437,7 @@ reads the depth:
   0.5). XR single-pass instanced is not supported yet: the depth is read
   from URP's per-eye texture, but the sprite and Procedural Material passes
   do not pick the eye yet. It is not checked, because batch runs have no XR
-  device. HDRP is not a target.
+  device.
 * **Godot:** the depth texture (`hint_depth_texture`) in Forward+, Mobile and
   Compatibility, converted with the inverse projection.
 * **No scene:** the editor's preview, texture bakes and passes that draw into a
@@ -449,8 +449,7 @@ A Procedural Material with **Opaque** or **Masked** [blending](procedural-resour
 with its masked edge at the same place. Differences:
 
 * **Shadows:** nothing casts them until **Cast Shadows** is on at the card of a Model Renderer or a Metaball Renderer. Then an Opaque or a
-  Masked material casts them in all three engines. An Engine Material does if it can: in Unity it needs a shadow pass (`ShadowCaster`). In
-  Unity's HDRP a Procedural Material casts none.
+  Masked material casts them in all three engines. An Engine Material does if it can: in Unity it needs a shadow pass (`ShadowCaster`).
 * **Unity, built-in pipeline:** they do not appear in the camera's depth texture, so a soft particle in front of them does not fade on them.
 
 ## Fog {#fog}
@@ -460,7 +459,7 @@ An effect receives the fog of the scene in every engine, unless its Procedural M
 
 * **Unreal:** the engine lays the fog over Opaque and Masked materials together with the scene, so Receive Fog has an effect on Alpha and
   Additive only.
-* **Unity:** the fog of the **Lighting** window, in the built-in pipeline and URP. HDRP has another fog, which LIBERA FX's materials do not receive.
+* **Unity:** the fog of the **Lighting** window, in the built-in pipeline and URP.
 * **Godot:** the fog of the Environment. **Volumetric Fog** does not make Additive weaker, and in a picture with several cameras Additive
   takes the fog of the main camera's Environment.
 

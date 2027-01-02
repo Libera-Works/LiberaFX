@@ -69,6 +69,7 @@ GPU パーティクルと流体には GPU の描画バックエンドが必要�
 
 ### サポートと検証
 
+- **対応していないもの: Unity の High Definition Render Pipeline（HDRP）。** Unity が新しいプロジェクトの標準にしている Universal Render Pipeline（URP）か、Unity 6.3 ではビルトインのパイプラインを使ってください。HDRP のプロジェクトでは、エフェクトは何も描かれず、Console に 1 回だけ知らせが出ます。エフェクトの再生と Signal の送信は続きます。
 - **サポート:** Unreal Engine 5.8 と 5.9(最新 2 バージョン)、Unity 6.3 LTS と
   7.0、Godot 4.8 以降。
 - **メンテナーが実 GPU で確認:** 開発中は UE 5.9(D3D12)、Unity 6.3、Godot 4.8

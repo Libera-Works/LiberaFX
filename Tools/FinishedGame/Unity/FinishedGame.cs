@@ -28,7 +28,7 @@ public sealed class FinishedGame : MonoBehaviour
     }
 
     [Serializable]
-    sealed class Picture { public string shot, file, empty, play; public float firstMilliseconds, againMilliseconds; }
+    sealed class Picture { public string shot, file, empty, play; public float firstMilliseconds, againMilliseconds; public double played; }
 
     [Serializable]
     sealed class Results
@@ -70,7 +70,8 @@ public sealed class FinishedGame : MonoBehaviour
 #else
             "Mono";
 #endif
-        results.pipeline = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline ? "URP" : "built-in";
+        var pipeline = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline;
+        results.pipeline = !pipeline ? "built-in" : pipeline.GetType().Name.StartsWith("HD", StringComparison.Ordinal) ? "HDRP" : "URP";
         results.graphics = SystemInfo.graphicsDeviceType.ToString();
         results.unity = Application.unityVersion;
         results.development = Debug.isDebugBuild;
@@ -110,7 +111,7 @@ public sealed class FinishedGame : MonoBehaviour
                 if (module != "") yield return Frames(3);
                 var file = name + "-" + (module != "" ? module : at.ToString()) + ".png";
                 yield return Take(file);
-                results.pictures.Add(new Picture { shot = shot.name, file = file, empty = empty, play = said, firstMilliseconds = first });
+                results.pictures.Add(new Picture { shot = shot.name, file = file, empty = empty, play = said, firstMilliseconds = first, played = shot.effect.EffectTime });
             }
         }
         if (shot.screen)

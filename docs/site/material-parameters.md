@@ -288,8 +288,6 @@ Engine Material parameter that a graph animates.
   Pass the way from the particle to the place as World Offset instead.
 - **Godot:** in `fragment()`, `NORMAL` and `VERTEX` are seen from the camera.
   Turn the direction first: `(VIEW_MATRIX * vec4(direction, 0.0)).xyz`.
-- **Unity HDRP:** the *World* space of a Position node is counted from the
-  camera. *Absolute World* is the engine's world.
 
 ## When the value is wrong {#troubleshooting}
 
