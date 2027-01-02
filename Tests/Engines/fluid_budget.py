@@ -1,8 +1,8 @@
 """All fluids of a picture share one limit of work, so that a slow graphics card still answers in time (#622, docs/design/fluid-budget.md).
 
 One water of 64 x 64 x 64 cells is below the limit: it keeps the time of its effect, and nothing is said. Six of them that take long steps are far
-above it: each waits at times and goes on again, none is left behind, and it is said once that the fluid is slower: for each
-effect, in Unity for each asset (#192)."""
+above it: each waits at times and goes on again, none is left behind, and it is said once that the fluid is slower: the
+engines tell a fault of an effect once for its package, however many play it (#192)."""
 from liberatools.engine_tests import Effect, Record, Scene, must
 
 WATER, MANY, FRAMES = 'samples/Fluid3DWater.lfxp', 6, 24
@@ -22,4 +22,4 @@ def check(records: dict[str, Record]) -> None:
     must(max(times) < .9 * effects[0].time, f'the limit takes effect: {times} of {effects[0].time} s')
     must(min(times) > .5 * max(times), f'no fluid is left behind: {times}')
     slower = [line for line in many.told if 'runs slower than the effect' in line]
-    must(len(many.told) == len(slower) == (1 if many.column.startswith('unity') else MANY), f'it is said once: {many.told}')
+    must(len(many.told) == len(slower) == 1, f'it is said once: {many.told}')
