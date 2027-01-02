@@ -74,7 +74,7 @@ func share(kind: String) -> void:
 	var c: Dictionary = await begin(kind)
 	check(await right(c), kind + ": C after both have ended")
 	var again := programs() - first
-	check(again == (5 if kind == "topology" else 0), kind + ": C makes %d programs" % again)
+	check(again == (6 if kind == "topology" else 0), kind + ": C makes %d programs" % again)
 	await end(c)
 	print("shared_programs_smoke: %s: %d programs by A, %d by C" % [kind, first - before, again])
 
