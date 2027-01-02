@@ -375,6 +375,15 @@ public sealed class ParameterEditorHost : ContentControl
         {
             var curve = new CurveKeysEditor(CurveParameter.Parse(parameter.InspectorValue));
             curve.Committed += edited => parameter.TrySetInspectorValue(edited.ToJson());
+            void ShowInput()
+            {
+                curve.Outside = parameter.CurveOutside;
+                curve.ShowInput(parameter.CurveInputRange, parameter.CanFitCurveInput);
+            }
+            void Edited(object? sender, EventArgs e) => ShowInput();
+            curve.FitInput += parameter.FitCurveInput;
+            curve.AttachedToVisualTree += (_, _) => { parameter.History.StateChanged += Edited; ShowInput(); };
+            curve.DetachedFromVisualTree += (_, _) => parameter.History.StateChanged -= Edited;
             parameter.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName is null or "" or nameof(parameter.JsonValue) or nameof(parameter.ValueText)) curve.Curve = CurveParameter.Parse(parameter.InspectorValue);

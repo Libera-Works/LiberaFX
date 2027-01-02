@@ -368,6 +368,12 @@ internal static class Program
             else LiberaFx.Tests.PictureRepeatTests.Run();
             return;
         }
+        if (args is ["--curve-input"] or ["--curve-input", _]) // #531; with a folder: pictures of the curve editor
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.CurveInputTests.Run(args.Length > 1 ? args[1] : null);
+            return;
+        }
         if (args is ["--picture-nodes"] or ["--picture-nodes", _])
         {
             InitializeIsolatedUi();

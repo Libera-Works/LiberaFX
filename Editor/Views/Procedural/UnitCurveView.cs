@@ -2,6 +2,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
+using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Procedural;
 using LiberaFx.Views.Controls;
 
@@ -55,6 +56,7 @@ public sealed class UnitCurveView : StackPanel
         {
             if (Editor is { } editor && !editor.Curve.Keys.SequenceEqual(_model.Value.Curve.Keys)) editor.Curve = _model.Value.Curve;
             _outside.SelectedIndex = _model.Value.Repeat ? 1 : 0;
+            if (Editor is not null) Editor.Outside = _model.Value.Repeat ? CurveOutside.Repeat : CurveOutside.Hold;
         }
         finally { _showing = false; }
     }

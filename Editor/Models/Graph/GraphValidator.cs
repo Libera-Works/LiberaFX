@@ -219,7 +219,7 @@ public static class GraphValidator
             if (!ids.Add(parameter.Id)) return $"has the parameter '{parameter.Id}' twice";
             if (string.IsNullOrWhiteSpace(parameter.Type) || parameter.Type.Length > 128) return $"has the parameter '{parameter.Id}' with a type that is empty or too long ('{Short(parameter.Type)}')";
             if (!RenderNodeSchema.IsValidParameterValue(definition, parameter))
-                return $"has the value {(parameter.Value.ValueKind == JsonValueKind.Undefined ? "(none)" : Short(parameter.Value.GetRawText()))} for '{parameter.Id}' ({parameter.Type}), which it does not take";
+                return $"has the value {(parameter.Value.ValueKind == JsonValueKind.Undefined ? "(none)" : Short(parameter.Value.GetRawText()))} for '{parameter.Id}' ({parameter.Type}), which it does not take.{CurveParameter.Why(parameter.Type, parameter.Value)}".TrimEnd('.');
         }
         return null;
 
