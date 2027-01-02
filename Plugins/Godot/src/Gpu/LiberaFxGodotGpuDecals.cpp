@@ -78,6 +78,7 @@ void placeRows(Emitter& emitter, Node3D& root, GpuDecalState& state)
             server->decal_set_normal_fade(decal, state.normalFade);
             server->decal_set_fade(decal, 0, 0); // no fade towards the box's top and bottom
             server->instance_set_base(instance, decal);
+            draw_order::applyInstance(instance, emitter.sort, emitter.lodUnitsPerMetre); // #647: its order and its Render View
             state.decals.push_back(decal);
             state.instances.push_back(instance);
             state.placed.emplace_back();

@@ -4912,7 +4912,9 @@
         "decal_far": {},
         "decal_bright": {},
         "decal_glow": {},
-        "decal_mirrored": {}
+        "decal_mirrored": {},
+        "decal_order": {},
+        "decal_view": {}
       },
       "smoke": {
         "dotnet": ["--decal-renderer"],
@@ -5504,6 +5506,7 @@
         "Editor/Services/Mcp/DrawOrderMcpTools.cs",
         "Tests/DrawOrderTests.cs",
         "Tests/DrawOrderTests.Ties.cs",
+        "Tests/DrawOrderTests.Decals.cs",
         "Tests/DrawOrderTests.RenderView.cs",
         "Editor/Models/Graph/RenderViews.cs",
         "Editor/Services/Project/ProjectRenderViews.cs",

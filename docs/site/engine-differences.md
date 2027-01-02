@@ -213,8 +213,8 @@ table, look there.
   Unreal makes one primitive per view, for up to 16 views. Godot makes one copy
   per camera on that camera's reserved LOD layer; a camera past the reserved
   layers does not draw them (logged once).
-* **Render views (all engines):** Render Texture slot draws follow the view in Unity only, and Fluid 2D
-  / 3D volumes ignore the view so far.
+* **Render views (all engines):** Render Texture slot draws follow the view in Unity only, decals
+  in Godot only, and Fluid 2D / 3D volumes ignore the view so far.
 * **Render views, Godot:** a scope in another view draws on that view's
   visibility layer (layers 29 to 32), and a tagged or mapped camera gets the
   layer in its cull mask. Game effects stay on their nodes' layers, so a view

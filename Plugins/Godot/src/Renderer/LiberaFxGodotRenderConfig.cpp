@@ -154,6 +154,7 @@ auto PackageRenderRenderer::readDraws(const host::EffectPlan& plan, std::size_t 
             if (result == Result::Ok && !place(described, view, layer, particle.target, particle.sort, particle.bounds))
                 result = Result::InvalidBinary;
             particle.sort.levels = {levels, described.target.levels};
+            particle.sort.decal = particle.decal;
             particle.mayShareBatch = draw::mayShareBatch(description, static_cast<std::size_t>(&described - description.draws.data()), gpuParticles);
         }
         // #302 a project's own renderer: nothing registers one in Godot yet, so its draw is left out, counted and named.

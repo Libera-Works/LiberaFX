@@ -179,6 +179,7 @@ auto PackageRenderRenderer::placeCpuDecals(SpawnableHost& host, const CpuParticl
         server->decal_set_fade(decal.get(), 0, 0); // no fade towards the box's top and bottom
         server->instance_set_base(instance.get(), decal.get());
         server->instance_set_scenario(instance.get(), scenario);
+        draw_order::applyInstance(instance.get(), draw.sort, host.coordinateBasis().unitsPerMetre); // #647: its order and its Render View
         server->instance_set_visible(instance.get(), false);
         renderable.decals.push_back(std::move(decal));
         renderable.decalInstances.push_back(std::move(instance));

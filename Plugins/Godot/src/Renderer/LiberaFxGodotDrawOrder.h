@@ -40,6 +40,7 @@ struct Key final {
     // Index into the scope's sortGroups (target.group) and that group's Global Order, clamped to -128..127.
     std::int32_t group = 0;
     std::int32_t priority = 0;
+    bool decal = false; // #647: Godot sorts decals by their own distance, and knows no priority for them
     // #128: the scope's Render View, and for a Framebuffer draw of a non-Game view its layer bit (render_views).
     bool framebuffer = true;
     godot::String view = "Game";
@@ -96,6 +97,7 @@ auto placeRelative(const godot::Transform3D& relative, const godot::Vector3& anc
 // Returns the LOD layer mask it set, or kLbUnmanagedMask when the draw's mask is not LOD's (#254: 0 = no camera draws it).
 inline constexpr std::uint32_t kLbUnmanagedMask = ~0u;
 // Only the place in the Draw Stack: for the copy of a draw that one camera sees, whose layer mask names that camera.
+// A decal: once, when it is made (its Global Order is in it too).
 void applyStackPlace(const godot::RID& instance, const Key& key, double unitsPerMetre);
 auto applyInstance(const godot::RID& instance, const Key& key, double unitsPerMetre, const godot::Vector3* anchor = nullptr,
     int tier = -1, std::uint64_t lodKey = 0) -> std::uint32_t;

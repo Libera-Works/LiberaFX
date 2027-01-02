@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "PrimitiveComponentId.h"
+#include "liberafx/engine/Renderer/LbDecalBox.h"
 #include "liberafx/engine/Renderer/LbDrawPlacement.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 
@@ -93,6 +94,7 @@ struct FLiberaDrawPlacement
 
     float SortDistanceOffset() const { return bSorted ? -static_cast<float>(Order) * Epsilon : 0.f; }
     int32 SortPriority() const { return FMath::Clamp(Priority, int32(MIN_int16), int32(MAX_int16)); }
+    int32 DecalOrder() const { return liberafx::decal::sortOrder(Priority, static_cast<std::uint32_t>(Order)); } // #647
     // Whether the scene bounds differ from the measured ones.
     bool ChangesBounds() const { return bSorted || BoundsMode != ELiberaBoundsMode::Legacy; }
     // The scene bounds of a draw of owner (a ULiberaEffectComponent) whose geometry measured `measured` (host world).

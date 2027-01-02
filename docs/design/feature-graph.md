@@ -24,7 +24,7 @@ To add a feature, add it to `Tools/test-features.json` with its files, dependenc
 run `python Tools/Write-FeatureGraph.py`.
 
 What the engines are asked is a table in each feature: a question is written once and every engine plays it, or it says why not
-([engine-tests.md](engine-tests.md)). 269 questions to the engines about 87 features: 145 written once for all, 124 by hand with a reason, 0 still to be shared; 44 time(s) an engine is not asked yet.
+([engine-tests.md](engine-tests.md)). 271 questions to the engines about 87 features: 147 written once for all, 124 by hand with a reason, 0 still to be shared; 44 time(s) an engine is not asked yet.
 
 ```mermaid
 flowchart LR
@@ -2267,6 +2267,8 @@ CPU / Direct / GPU Decal Renderer (#171, #175): a box per particle projected by 
 | `decal_bright` | the same test | the same test | the same test | [Tests/Engines/decal_bright.py](../../Tests/Engines/decal_bright.py) |
 | `decal_glow` | the same test | the same test | the same test | [Tests/Engines/decal_glow.py](../../Tests/Engines/decal_glow.py) |
 | `decal_mirrored` | the same test | the same test | the same test | [Tests/Engines/decal_mirrored.py](../../Tests/Engines/decal_mirrored.py) |
+| `decal_order` | the same test | the same test | the same test | [Tests/Engines/decal_order.py](../../Tests/Engines/decal_order.py) |
+| `decal_view` | the same test | the same test | the same test | [Tests/Engines/decal_view.py](../../Tests/Engines/decal_view.py) |
 
 #### Geometry Plan (`geometry-plan`)
 
@@ -2381,7 +2383,7 @@ Renderer sortGroup / sortOrder parameters, scope Sort Groups (root SortGroups, a
 
 - Depends on: `render-targets`
 - Used by: `bounds`, `particle-sort`, `past-assets`, `render-views`, `visibility-skip`
-- Files: `Editor/Models/Graph/DrawOrder.cs`, `Editor/Models/Graph/DrawOrderEdits.cs`, `Converter/Cpu/DrawOrderLowering.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.DrawOrder.cs`, `Editor/Views/Graph/DrawStackView.cs`, `Editor/Services/Mcp/DrawOrderMcpTools.cs`, `Tests/DrawOrderTests.cs`, `Tests/DrawOrderTests.Ties.cs`, `Tests/DrawOrderTests.RenderView.cs`, `Editor/Models/Graph/RenderViews.cs`, `Editor/Services/Project/ProjectRenderViews.cs`, `Editor/Services/Mcp/RenderViewMcpTools.cs`, `Editor/ViewModels/Panels/NodePropertiesPaneViewModel.RenderView.cs`, `Plugins/Godot/src/Renderer/LiberaFxGodotDrawOrder.*`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuDrawOrder.cpp`, `Plugins/Unity/Runtime/Renderer/LiberaFxDrawOrder.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaDrawPlacement.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderPlacement.cpp`
+- Files: `Editor/Models/Graph/DrawOrder.cs`, `Editor/Models/Graph/DrawOrderEdits.cs`, `Converter/Cpu/DrawOrderLowering.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.DrawOrder.cs`, `Editor/Views/Graph/DrawStackView.cs`, `Editor/Services/Mcp/DrawOrderMcpTools.cs`, `Tests/DrawOrderTests.cs`, `Tests/DrawOrderTests.Ties.cs`, `Tests/DrawOrderTests.Decals.cs`, `Tests/DrawOrderTests.RenderView.cs`, `Editor/Models/Graph/RenderViews.cs`, `Editor/Services/Project/ProjectRenderViews.cs`, `Editor/Services/Mcp/RenderViewMcpTools.cs`, `Editor/ViewModels/Panels/NodePropertiesPaneViewModel.RenderView.cs`, `Plugins/Godot/src/Renderer/LiberaFxGodotDrawOrder.*`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuDrawOrder.cpp`, `Plugins/Unity/Runtime/Renderer/LiberaFxDrawOrder.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaDrawPlacement.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderPlacement.cpp`
 - Translations: `DrawOrder.*`
 
 | Layer | Kind | Tests |

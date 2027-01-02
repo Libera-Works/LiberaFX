@@ -3,6 +3,7 @@
 #include "LiberaFxGodotSharedMaterials.h"
 #include "LiberaFxGodotRenderTargetLayers.h"
 #include "LiberaFxGodotRenderViews.h"
+#include "liberafx/engine/Renderer/LbDecalBox.h"
 #include "liberafx/engine/Renderer/LbRenderViews.h"
 
 #include <godot_cpp/classes/geometry_instance3d.hpp>
@@ -125,7 +126,9 @@ static auto layerMaskOf(const Key& key, std::uint64_t instanceKey, double unitsP
 void applyStackPlace(const godot::RID& instance, const Key& key, double unitsPerMetre)
 {
     if (auto* server = godot::RenderingServer::get_singleton(); server && instance.is_valid())
-        server->instance_set_pivot_data(instance, stackOffset(key.order, unitsPerMetre), false);
+        server->instance_set_pivot_data(instance, key.decal
+            ? decal::sortDistance(decal::sortOrder(key.priority, static_cast<std::uint32_t>(key.order)), unitsPerMetre)
+            : stackOffset(key.order, unitsPerMetre), false);
 }
 
 auto applyInstance(const godot::RID& instance, const Key& key, double unitsPerMetre, const godot::Vector3* anchor, int tier,

@@ -54,6 +54,8 @@ X Axis, Y Axis and Z Axis are directions of the **world**, not of the object tha
 
 A decal is one object in the scene, and every camera shows the same one. If its Render Graph reads the camera (**Render View**, **Facing** a camera), the decal follows **one camera**: the one that [Render View](render-graph.md#engine-support) uses for decals. With one camera on screen nothing is special. In split screen, or with a second camera that draws the effect, every camera shows the decal as placed for that one camera. The card shows a note about it, and the game logs a warning once when more than one camera draws such a decal.
 
+The [Render View](render-graph.md#render-view) of the effect decides where its decals show in Godot only. In Unity and Unreal Engine a decal belongs to the scene, and no camera can leave it out.
+
 The decal covers every surface inside the box. Make the box only as deep as needed, so it does not reach a floor below or a ceiling above.
 
 ## Settings
@@ -73,6 +75,14 @@ Without a material, the whole decal box is filled with the Color; its alpha fade
 A decal is equally strong at every height inside its box, with a material too: Godot's own fade towards the top and bottom of a Decal is off.
 
 A decal draws into the scene only, not into a [Render Texture target](render-targets.md).
+
+## Decals on top of each other {#order}
+
+Where two decals cover one surface, the one with the higher **Global Order** is on top, and with the same Global Order the one that the [Draw Stack](draw-order.md) has last. Unlike for the other renderers, the distance to the camera does not count, and it holds between two effects too. Decals of one card have no fixed order among themselves.
+
+* The engine's own decals have the order 0, which is that of the first place in the Draw Stack with Global Order 0. A negative Global Order puts a decal under them.
+* In Unity the order of LIBERA FX is added to the **Draw Order** of the material. A material whose shader has no such property keeps its place.
+* Godot's **Mobile** and **Compatibility** renderers know no order for decals: they draw the decals of a mesh in the order in which they reached it.
 
 ## Engines
 

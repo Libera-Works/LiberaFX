@@ -4883,6 +4883,8 @@ namespace LiberaFx
         // liberafx/renderer/Decal.h
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_decal_boxes(NativeDecalRows* rows, NativeDecalBox* outBoxes, out uint outCount);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern int libera_decal_sort_order(int globalOrder, uint order);
 
         // liberafx/Statistics.h
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

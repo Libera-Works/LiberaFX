@@ -28,6 +28,21 @@ inline auto normalFade(double maxAngle) noexcept -> float
     return static_cast<float>(end > 0.999 ? 0.999 : end);
 }
 
+// #647 Which of two decals on one surface covers the other: the one with the higher number. An engine has one number for each decal and no
+// distance that counts, so the Global Order decides first, then the place in the Draw Stack; the 1023rd place and all after it share one.
+inline constexpr auto kLbPlacesInGlobalOrder = 1024u;
+inline constexpr auto sortOrder(std::int32_t globalOrder, std::uint32_t order) noexcept -> std::int32_t
+{
+    return globalOrder * static_cast<std::int32_t>(kLbPlacesInGlobalOrder) + static_cast<std::int32_t>(std::min(order, kLbPlacesInGlobalOrder - 1));
+}
+
+// For Godot, which sorts decals by their distance to the camera, the nearest last: how much nearer one counts, in the host's units. 100 m for a
+// place, so that it wins over the distance between two decals of one view.
+inline constexpr auto sortDistance(std::int32_t sortOrder, double unitsPerMetre) noexcept -> double
+{
+    return sortOrder * 100.0 * (unitsPerMetre > 0 ? unitsPerMetre : 1.0);
+}
+
 // A smaller box draws nothing. Cubic metres.
 inline constexpr auto kLbSmallestVolume = 1e-12;
 

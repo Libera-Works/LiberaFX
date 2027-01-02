@@ -19,14 +19,14 @@ namespace LiberaFx.Unity
         internal Vector3 DecalSize(int index) => decalProjectors.DecalSize(index);
 
         // The decal material of a configured builtin:decal program: the card's Engine Material, or null for URP's default.
-        internal void ConfigureDecal(LiberaFxPreparedMetaballMaterial prepared,
+        internal void ConfigureDecal(LiberaFxPreparedMetaballMaterial prepared, LiberaFxDrawSort sort,
             IReadOnlyDictionary<string, LiberaFxProceduralResource> proceduralResources, Func<string, uint, Texture> resolveGenerated = null)
         {
             if (!IsConfigured || !gpuProgram.IsDecal)
                 throw new InvalidOperationException("Configure a GPU decal program first.");
             var material = prepared?.engineMaterial ? new LiberaFxMetaballMaterialInstance(prepared, proceduralResources, resolveGenerated) : null;
             ReleaseDecal();
-            decalProjectors = new LiberaFxDecalProjectors(transform, nodeId, material, gpuProgram.DecalMaxAngle);
+            decalProjectors = new LiberaFxDecalProjectors(transform, nodeId, material, gpuProgram.DecalMaxAngle, (sort ?? LiberaFxDrawSort.None).DecalOrder);
             decalReadback = new LiberaGpuRowsReadback(program.capacity * gpuProgram.renderStride);
         }
 

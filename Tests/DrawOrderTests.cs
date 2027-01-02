@@ -421,6 +421,7 @@ public static partial class DrawOrderTests
         Write("draw-order.lfxp", 0);
         Write("draw-order-front.lfxp", 1);
         WriteTieFixtures(directory); // #647
+        WriteDecalFixtures(directory);
         WriteRenderViewFixtures(directory);
         WriteQualityLodFixture(directory);
         RenderBlockFixtures.WriteBands(directory);

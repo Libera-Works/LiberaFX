@@ -94,6 +94,9 @@ Findings that change the plan:
   position, so there ε grows with the distance from the world's origin (two to four steps of a float; #602).
 
 - Opaque draws ignore order.
+- Decals have one number and no anchor (#647): `decal::sortOrder` in Core, Global Order x 1024 + place in the stack, is Unreal's `SortOrder` and is added to
+  Unity's `_DrawOrder`. Godot sorts decals by distance, so there it becomes a sorting offset of 100 m for each step. Godot's Mobile and Compatibility
+  renderers sort no decals.
 - Render Texture slots: Libera's own pass (#112 R2) draws in the Draw Stack order exactly; groups of several effects in
   one slot are ordered by anchor distance. Order matters only for Alpha and Multiply blends.
 

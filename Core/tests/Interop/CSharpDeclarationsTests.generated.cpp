@@ -3324,6 +3324,7 @@ static_assert(offsetof(LiberaDecalBox, color) == 96, "LiberaDecalBox.color");
 static_assert(offsetof(LiberaDecalBox, row) == 112, "LiberaDecalBox.row");
 static_assert(offsetof(LiberaDecalBox, reserved) == 116, "LiberaDecalBox.reserved");
 FUNCTION(libera_decal_boxes, LiberaResult, const LiberaDecalRows*, LiberaDecalBox*, uint32_t*);
+FUNCTION(libera_decal_sort_order, int32_t, int32_t, uint32_t);
 static_assert(sizeof(LiberaProfilingHooks) == (sizeof(void*) == 8 ? 40 : 28), "LiberaProfilingHooks");
 static_assert(offsetof(LiberaProfilingHooks, structSize) == 0, "LiberaProfilingHooks.structSize");
 static_assert(offsetof(LiberaProfilingHooks, nodes) == 4, "LiberaProfilingHooks.nodes");
