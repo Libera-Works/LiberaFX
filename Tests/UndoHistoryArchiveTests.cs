@@ -82,7 +82,7 @@ internal static class UndoHistoryArchiveTests
         }
 
         var real = Error(Fail);
-        Action[] edits = [() => graph.MoveNode(graph.GetNode(particle.Id), 777, 555), () => graph.OpenInlineGraph(graph.GetNode(particle.Id)).CreateNode(GraphNodeKind.Float, 30, 40)];
+        Action[] edits = [() => graph.MoveNode(graph.GetNode(particle.Id), 777, 555), () => graph.OpenInlineGraph(graph.GetNode(particle.Id)).CreateNode(new("CpuParticleLightRenderer"), 30, 40)];
         for (var good = 1; good <= edits.Length; good++)
         {
             var (before, step, revision, steps) = (graph.CreateSnapshot(), graph.History.CurrentNodeId, graph.History.TimelineRevisionId, graph.History.GetItems().Count);
