@@ -118,6 +118,19 @@ public sealed record GpuTopologyDraw(Guid NodeId, string Rule, int TrailPoints, 
     public int Passes { get; init; }
     public double BlendWeight { get; init; }
     public bool IncludeSelf { get; init; }
+    /// <summary>#524 neighbour rules: 0 all particles may be neighbours, 1 those of another group only, 2 of the same. The group is an
+    /// attribute with one number, at a packet slot of the compiled particle (<see cref="WithGroup"/>).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int JoinGroup { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int JoinSlot { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int JoinType { get; init; }
+    /// <summary>The name of that attribute. It does not reach the runtime.</summary>
+    [JsonIgnore]
+    public string? JoinAttribute { get; init; }
+    public GpuTopologyDraw WithGroup(GpuParticleRecord stored) => JoinAttribute is null ? this
+        : GpuPointValue.Of(stored, JoinAttribute, 0) is var place ? this with { JoinSlot = place.Slot, JoinType = place.Type } : this;
     public double FilterLength { get; init; }
     /// <summary>#149 Trail: the tail is cut (interpolated) to this length; 0 off.</summary>
     public double MaxLength { get; init; }
@@ -667,6 +680,8 @@ public static class GpuProgramDeliveryService
                         Metadata = delivery.Metadata with { ContentHash = compiled.ContentHashWithEvents() }
                     };
             }
+            if (delivery.TopologyDraws?.Any(draw => draw.JoinGroup != 0) == true) // #524
+                delivery = delivery with { TopologyDraws = [.. delivery.TopologyDraws.Select(draw => draw.WithGroup(compiled.Record))] };
             if (GpuEventSpawnLowering.Read(node) is { } eventSpawn)
             {
                 if (delivery.TopologyDraws?.Any(draw => draw.Surface is not null) == true)

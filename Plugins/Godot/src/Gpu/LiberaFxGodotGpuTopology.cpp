@@ -102,12 +102,13 @@ void releaseTopologyShaders()
     for (auto& shader : topologyProgramShaders) shader.unref();
 }
 
-auto GpuTopologyPipelines::create(RenderingDevice& device, String& error) -> Result
+auto GpuTopologyPipelines::create(RenderingDevice& device, bool joins, String& error) -> Result
 {
     if (ready()) return Result::Ok;
     constexpr gpu_work::Module modules[]{gpu_work::Module::Topology, gpu_work::Module::TopologyCustom, gpu_work::Module::TopologyInterpolate,
-        gpu_work::Module::TopologyRender, gpu_work::Module::TopologySurface};
-    for (auto index = std::size_t{}; index < programs.size(); ++index)
+        gpu_work::Module::TopologyRender, gpu_work::Module::TopologySurface, gpu_work::Module::TopologyJoined};
+    static_assert(std::size(modules) == std::tuple_size_v<decltype(programs)>);
+    for (auto index = std::size_t{}; index < programs.size() - (joins ? 0 : 1); ++index)
         if (const auto made = programs[index].create(device, modules[index], error); made != Result::Ok) return made;
     if (const auto made = compile(device, liberafx::gpu::shaders::kLbGpuTopologyPublish, "LiberaFX GPU topology Publish", publishShader, publishPipeline, error);
         made != Result::Ok)

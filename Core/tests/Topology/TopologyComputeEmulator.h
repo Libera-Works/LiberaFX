@@ -4,6 +4,7 @@
 // a LiberaTopologyComputeFrame like an engine: one thread at a time, every group of 64, buffers kept per topology.
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
+#include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 #include "liberafx/engine/Gpu/LbGpuWork.h"
 #include <algorithm>
 #include <cmath>
@@ -126,6 +127,7 @@ inline LiberaParticle loadParticle(const void* buffer, uint index, uint layout)
         std::vector<uint> Segments, Counters, PointValues, Places;                                          \
         std::vector<uint4> Named; /* a row of named attributes for each particle, behind the fixed rows */  \
         uint Capacity = 0, Rule = 0, TrailPoints = 0, PointCapacity = 0, SegmentCapacity = 0;               \
+        bool Joined = false; /* #524: the kernels are those of gpu-topology-joined */                       \
         uint Planes = 1, UvMode = 0, Reset = 0;                                                             \
         float Time = 0, MaxAge = 0, MinDistance = 0, MaxSegment = 0, TailWidth = 1, TailAlpha = 1;          \
         float WidthScale = 1;                                                                               \
@@ -173,6 +175,17 @@ LIBERA_DECLARATIONS
 #undef LIBERA_DECLARATIONS
 #define LIBERA_DECLARATIONS // the places come before the kernels, and need the context
 #include "../../Shared/Shaders/GpuShared/GpuStripPlaces.lsl"
+// The kernels of the two modules differ in this function alone.
+#define LiberaTopologyMayJoin LiberaTopologyMayJoinNear
+#include "../../Shared/Shaders/GpuTopology/GpuTopologyNear.lsl"
+#undef LiberaTopologyMayJoin
+#define LiberaTopologyMayJoin LiberaTopologyMayJoinAsked
+#include "../../Shared/Shaders/GpuTopology/GpuTopologyJoins.lsl"
+#undef LiberaTopologyMayJoin
+inline bool LiberaTopologyMayJoin(uint a, uint b, float d)
+{
+    return g->Joined ? LiberaTopologyMayJoinAsked(a, b, d) : LiberaTopologyMayJoinNear(a, b, d);
+}
 #include "../../Shared/Shaders/GpuTopology/GpuTopology.lsl"
 inline float4& pointsAt(uint index) { return g->Points.at(index); }
 inline uint4 loadNamed(uint particle) { return g->Named.at(particle); }
@@ -275,6 +288,7 @@ struct TopologyComputeEmulator final {
         ++frames;
         auto& c = context;
         const auto& k = frame.constants;
+        c.Joined = liberafx::gpu::gpuTopologyJoins(k.reset, k.minDistance); // as addTopologyFrame chooses the module (GpuWorkTests.cpp)
         c.Capacity = k.capacity; c.TrailPoints = k.trailPoints; c.PointCapacity = k.pointCapacity;
         c.SegmentCapacity = k.segmentCapacity; c.Planes = k.planes; c.UvMode = k.uvMode;
         c.Reset = k.reset; c.Time = k.time; c.MaxAge = k.maxAge; c.MinDistance = k.minDistance; c.MaxSegment = k.maxSegment;

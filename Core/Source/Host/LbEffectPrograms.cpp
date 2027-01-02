@@ -3,6 +3,7 @@
 #include "liberafx/engine/Host/LbEffectPrograms.h"
 #include "liberafx/engine/Fields/LbFluid3DLight.h"
 #include "liberafx/engine/Fields/LbFluidField.h"
+#include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 
 namespace liberafx::host
 {
@@ -41,6 +42,11 @@ void addTopology(EffectPrograms& out, const gpu_payload::TopologyDraw& draw, con
     if (rule == TopologyRule::ShortestPath) kernels |= bit(Seed) | bit(Relax);
     if (rule == TopologyRule::Propagation) kernels |= bit(Relax);
     if (rule != TopologyRule::Custom) kernels |= bit(Count) | bit(Build);
+    if (draw.joins()) // #524: these four come from the module for a Min Distance or a Join Group
+    {
+        out.add(Module::TopologyJoined, (kernels & bit(Neighbors) ? bit(0) : 0u) | (kernels & bit(Relax) ? bit(1) : 0u) | bit(2) | bit(3));
+        kernels &= ~(bit(Neighbors) | bit(Relax) | bit(Count) | bit(Build));
+    }
     if (draw.subdivisions <= 1) kernels |= bit(Args);
     out.add(Module::Topology, kernels);
     if (draw.custom) out.add(Module::TopologyCustom);
@@ -126,7 +132,12 @@ void addDraws(EffectPrograms& out, const draw::RenderDescription& description, c
         if (resource.kind == draw::ProceduralKind::Texture) out.add(Module::Procedural);
     for (const auto& draw : description.draws)
     {
-        if (options.cpuTopologies && draw.ribbon) out.add(Module::Topology);
+        if (options.cpuTopologies && draw.ribbon)
+        {
+            const auto& topology = draw.ribbon->topology;
+            out.add(Module::Topology);
+            if (ribbon_adapter::joinsPairs(topology.rule) && gpu::gpuTopologyJoins(topology.joinGroup, topology.minDistance)) out.add(Module::TopologyJoined);
+        }
         const auto model = draw.kind == draw::Kind::Model;
         if (!options.cpuDraws || (draw.kind != draw::Kind::Sprite && !model) || (model && draw.proceduralModel) || !draw.gpuRenderGraph ||
             !draw.gpuRenderGraph->program)

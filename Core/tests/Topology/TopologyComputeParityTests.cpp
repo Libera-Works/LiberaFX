@@ -232,6 +232,13 @@ void run(const Case& c, bool reverse, bool torn = false)
             for (auto* topology : {cpu, gpu})
                 check(libera_ribbon_topology_set_broken_links(topology, pairs.data(), static_cast<std::uint32_t>(pairs.size() / 2)) == LIBERA_OK, c.name + ": broken links");
         }
+        if (c.desc.joinGroup != 0) // #524: three groups by the id, 0 with both signs
+        {
+            auto groups = std::vector<float>{};
+            for (const auto& p : particles) groups.push_back(p.id % 3 ? 0.25f * static_cast<float>(p.id % 3) : p.id % 2 ? -0.0f : 0.0f);
+            for (auto* topology : {cpu, gpu})
+                check(libera_ribbon_topology_set_groups(topology, groups.data(), count) == LIBERA_OK, c.name + ": groups");
+        }
         for (auto again = 0; again < (c.sameTimeTwice && step % 7 == 3 ? 2 : 1); ++again)
         {
             auto fallback = std::uint32_t{};
@@ -344,6 +351,25 @@ auto cases() -> std::vector<Case>
         d.filterLength = 0.8f;
         out.push_back({"spatial 64 + filter", d, 20});
     }
+    // #524: Min Distance and Join Group, alone and together, for each rule that looks for neighbours.
+    for (const auto rule : {LIBERA_RIBBON_TOPOLOGY_SPATIAL, LIBERA_RIBBON_TOPOLOGY_SHORTEST_PATH, LIBERA_RIBBON_TOPOLOGY_PROPAGATION})
+        for (const auto join : {LIBERA_RIBBON_JOIN_ALL, LIBERA_RIBBON_JOIN_OTHER_GROUP, LIBERA_RIBBON_JOIN_SAME_GROUP})
+            for (const auto nearest : {0.0f, 0.5f})
+            {
+                if (join == LIBERA_RIBBON_JOIN_ALL && nearest == 0) continue; // the cases above and below
+                auto d = baseDesc(rule);
+                d.radius = 1.3f;
+                d.maxNeighbors = 3;
+                d.minDistance = nearest;
+                d.joinGroup = join;
+                if (rule == LIBERA_RIBBON_TOPOLOGY_PROPAGATION)
+                {
+                    d.passes = 2;
+                    d.blendWeight = 0.5f;
+                    d.includeSelf = 1;
+                }
+                out.push_back({"rule " + std::to_string(rule) + " join " + std::to_string(join) + " from " + std::to_string(nearest), d, 30, 3, 40, 4, 1e-5f});
+            }
     for (auto metric = 0u; metric < 2; ++metric)
         for (auto falloff = 0u; falloff < 3; ++falloff)
         {

@@ -374,6 +374,10 @@ struct PointSetSource final {
     std::uint8_t topologyKind = 0;
     std::uint32_t topologyIndex = 0;
     std::uint32_t topologyMax = 0;
+    // #524: the rule joins by this Custom slot of its particles (kind 0); without a Join Group it is not read.
+    bool joinsGroups = false;
+    std::uint32_t joinSlot = 0;
+    std::vector<float> groups;
     // #479 Surface Edges: the set (its index) whose edges join the points of this topology, and the edges it was given.
     std::uint32_t surface = UINT32_MAX;
     std::shared_ptr<const point_set::SurfaceEdges> surfaceSet;

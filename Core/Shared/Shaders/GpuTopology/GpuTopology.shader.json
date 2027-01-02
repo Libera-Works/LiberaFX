@@ -7,7 +7,7 @@
   "version": 4,
   "prefix": "LiberaGpuTopology",
   "source": "GpuTopology.lsl",
-  "imports": [ "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/Random.lsl", "../GpuShared/LinkRandom.lsl", "../GpuShared/RibbonMaterialValues.lsl", "../GpuShared/RibbonParticleRows.lsl", "../GpuShared/RibbonPointValues.lsl", "../GpuShared/GpuRibbonUv.lsl", "../GpuTopologyStrip/GpuTopologyStrip.lsl", "../GpuShared/GpuRibbonSpare.lsl", "../GpuShared/GpuStripPlaces.lsl" ],
+  "imports": [ "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/Random.lsl", "../GpuShared/LinkRandom.lsl", "../GpuShared/RibbonMaterialValues.lsl", "../GpuShared/RibbonParticleRows.lsl", "../GpuShared/RibbonPointValues.lsl", "../GpuShared/GpuRibbonUv.lsl", "../GpuTopologyStrip/GpuTopologyStrip.lsl", "../GpuShared/GpuRibbonSpare.lsl", "../GpuShared/GpuStripPlaces.lsl", "GpuTopologyNear.lsl" ],
   "resources": [
     { "name": "Particles", "kind": "buffer", "type": "LiberaParticle", "rows": true, "layout": "ParticleLayout" },
     // Trail history: per slot TrailPoints entries of 3 float4 (position + time, color, (width, emitted, 0, 0)).
@@ -54,9 +54,12 @@
     // #89: LIBERA_RIBBON_UV_* (0 stretch, 1 tile, 2 3-Slice Length, 3 3-Slice Ratio, 4 tile world #149); Uv its settings
     // (GpuShared/GpuRibbonUv.lsl). One float4 so the block stays at Godot's 128-byte push constant limit.
     { "name": "UvMode", "type": "uint" },
+    // Trail: 1 starts History and Meta again. Neighbour rules: the Join Group (#524), 0 none, else a word of PointValues' form with the
+    // mode from bit 18: 1 joins particles of another group only, 2 of the same.
     { "name": "Reset", "type": "uint" },
     { "name": "Time", "type": "float" },
     { "name": "MaxAge", "type": "float" },
+    // Trail: the head follows the particle until it is so far away. Neighbour rules (#524): nearer particles are not joined.
     { "name": "MinDistance", "type": "float" },
     { "name": "MaxSegment", "type": "float" },
     { "name": "TailWidth", "type": "float" },

@@ -27,6 +27,7 @@ namespace LiberaFx.Unity
         public bool cameraFacing, crossRibbon;
         // #140: built only to publish Topology Points (LIBERA_GPU_TOPOLOGY_PUBLISH_ONLY); never drawn.
         public bool publishOnly;
+        internal bool joins; // #524: its lists have kernels of gpu-topology-joined (LIBERA_GPU_TOPOLOGY_JOINS)
         // #193: a Constraint Solver link topology (publish-only): 1 Stretch, 2 Bend; built with the identify bit.
         public uint links;
         public uint constraint, group; // #469: of one, the Constraint it feeds, and the Constraints that run before it is built
@@ -126,6 +127,7 @@ namespace LiberaFx.Unity
             (Width, Tint) = (draw.width, new Vector4(draw.tint[0], draw.tint[1], draw.tint[2], draw.tint[3]));
             // The shaders of its lists: here, not in the first step.
             LiberaGpuModules.Topology.Load();
+            if (draw.joins) LiberaGpuModules.TopologyJoined.Load();
             if (draw.Custom) LiberaGpuModules.TopologyCustom.Load();
             if (draw.subdivisions > 1) LiberaGpuModules.TopologyInterpolate.Load();
             if (pinned != null && pinned.Procedural) (look = pinned).Apply(properties);

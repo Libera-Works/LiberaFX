@@ -69,7 +69,8 @@ LiberaParticle LiberaParticleFromRows(uint4 row0, uint4 row1, uint4 row2, uint4 
 // source slot goes into lane y of its third vector (otherwise the spare side direction, #301) for the readback, as a float
 // value (exact below 2^24): small slot bits would be denormals, which some compilers flush on the way to memory.
 // Neighbour rules: TrailPoints is MaxNeighbors; Neighbors is (radius, reach,
-// blend, filter length); History holds per slot 16 vectors of neighbour slots
+// blend, filter length); which of those within the radius may be neighbours says LiberaTopologyMayJoin
+// (GpuTopologyNear.lsl, or GpuTopologyJoins.lsl in gpu-topology-joined: #524); History holds per slot 16 vectors of neighbour slots
 // (4 per vector) and 2 colours; Meta the list's last key (distance bits, slot),
 // its length and alive; Counters 2 the oldest age bits, 3 the seed (~slot),
 // 8 the farthest reached distance bits, 9 one more than the last relax pass that changed a distance, and from 16 on two
@@ -310,11 +311,9 @@ float4 LiberaRibbonParticleStandard(float age, float lifetime, uint seed)
 // nothing writes: 0. A named one comes from the last step, also when p is drawn between two (#277).
 // After GpuLayout.generated.lsl. Portable Libera shader source: see docs/design/shader-sdk.md.
 
-float LiberaRibbonPointLane(LiberaParticle p, uint source, uint lane)
+// The word of the particle in slot `source` at a packet slot.
+uint LiberaRibbonParticleBits(LiberaParticle p, uint source, uint slot)
 {
-    uint value = _PointValues[lane];
-    uint slot = value & 65535u;
-    uint kind = value >> 16u;
     uint bits = 0u;
     if (slot < LIBERA_PARTICLE_NAMED_SLOT)
     {
@@ -326,6 +325,15 @@ float LiberaRibbonPointLane(LiberaParticle p, uint source, uint lane)
         if (word / 4u < LiberaParticle_ROWS(_ParticleLayout))
             bits = LiberaParticleNamedGet(LiberaLoadRow__Particles(source,word / 4u), word % 4u, 0u).x;
     }
+    return bits;
+}
+
+float LiberaRibbonPointLane(LiberaParticle p, uint source, uint lane)
+{
+    uint value = _PointValues[lane];
+    uint slot = value & 65535u;
+    uint kind = value >> 16u;
+    uint bits = LiberaRibbonParticleBits(p, source, slot);
     if (kind == 1u) return float(asint(bits));
     if (kind == 2u) return float(bits);
     if (kind == 3u) return bits != 0u ? 1.0 : 0.0;
@@ -819,6 +827,18 @@ uint2 LiberaStripPlacesBefore(uint slot)
 }
 #endif
 
+#ifndef LIBERA_IMPORT_GPUTOPOLOGYNEAR
+#define LIBERA_IMPORT_GPUTOPOLOGYNEAR
+// Which particles within the radius may be neighbours: all. gpu-topology has this, and GpuTopologyJoins.lsl is for the topologies that
+// ask for more (#524). Each rule that looks for neighbours asks it, in its search and for its links.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+bool LiberaTopologyMayJoin(uint a, uint b, float d)
+{
+    return true;
+}
+#endif
+
 
 // #277: which points a strip joins, and in which order, always comes from Particles (the last step), Meta, History and
 // Counters. What a point shows (position, width, colour, values) comes from Drawn: a fixed-step effect's particles between
@@ -1108,7 +1128,7 @@ bool LiberaTopologyInList(uint slot, uint other, float d)
 
 bool LiberaTopologyEdge(uint a, uint b, float d)
 {
-    return LiberaTopologyInList(a, b, d) || LiberaTopologyInList(b, a, d);
+    return LiberaTopologyMayJoin(a, b, d) && (LiberaTopologyInList(a, b, d) || LiberaTopologyInList(b, a, d));
 }
 
 uint LiberaTopologySeed()
@@ -1629,7 +1649,7 @@ void BuildMain(uint3 id)
     if (LiberaTopologyMode(15u, 1u) == 0u) LiberaRibbonStoreSpares(first, first + stored - 1u, closed, 1u);
 }
 
-// Neighbour rules: each live particle's MaxNeighbors nearest within the radius (ties by slot).
+// Neighbour rules: each live particle's MaxNeighbors nearest within the radius that may join it (ties by slot).
 void NeighborsMain(uint3 id)
 {
     uint slot = id.x;
@@ -1646,7 +1666,7 @@ void NeighborsMain(uint3 id)
     {
         if (other == slot || !LiberaTopologyAlive(other)) continue;
         float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
-        if (d > radius) continue;
+        if (d > radius || !LiberaTopologyMayJoin(slot, other, d)) continue;
         if (count == wanted && (d > nearest[count - 1u] || (d == nearest[count - 1u] && other > slots[count - 1u]))) continue;
         uint at = count < wanted ? count : wanted - 1u;
         if (count < wanted) count += 1u;

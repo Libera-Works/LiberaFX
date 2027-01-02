@@ -6268,6 +6268,9 @@ Each line has attributes: Level (0 for the lines that came in), Width (1 there),
 - **Settings and defaults:**
   - Neighbour radius `radius` (`float`): `100`
   - Neighbours per particle (1-64) `maxNeighbors` (`int`): `4`
+  - Min Distance (0 off) `minDistance` (`float`): `0`
+  - Group `group` (`string`): `""`
+  - Connect `joinGroup` (`string`): `"other"`
   - Combine neighbours by `aggregate` (`TopologyAggregate`): Average (0) — Options: Average / Maximum / Minimum / Sum
   - Passes (1-4) `passes` (`int`): `1`
   - Blend (0-1) `blendWeight` (`float`): `0.5`
@@ -6311,6 +6314,9 @@ Each line has attributes: Level (0 for the lines that came in), Width (1 there),
 - **Settings and defaults:**
   - Neighbour radius `radius` (`float`): `100`
   - Neighbours per particle (1-64) `maxNeighbors` (`int`): `4`
+  - Min Distance (0 off) `minDistance` (`float`): `0`
+  - Group `group` (`string`): `""`
+  - Connect `joinGroup` (`string`): `"other"`
   - Reach (0 unlimited) `maxDistance` (`float`): `0`
   - Distance by `metric` (`TopologyMetric`): Length (0) — Options: Length / Steps
   - Fade with distance `falloff` (`TopologyFalloff`): None (0) — Options: None / Linear / Smooth
@@ -6339,6 +6345,9 @@ Each line has attributes: Level (0 for the lines that came in), Width (1 there),
 - **Settings and defaults:**
   - Neighbour radius `radius` (`float`): `100`
   - Neighbours per particle (1-64) `maxNeighbors` (`int`): `4`
+  - Min Distance (0 off) `minDistance` (`float`): `0`
+  - Group `group` (`string`): `""`
+  - Connect `joinGroup` (`string`): `"other"`
   - Width at the tail `tailWidth` (`float`): `1`
   - Opacity at the tail `tailAlpha` (`float`): `1`
 

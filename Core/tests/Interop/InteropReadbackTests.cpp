@@ -187,6 +187,7 @@ auto copied(const gpu_payload::TopologyDraw& from, std::uint32_t capacity) -> Li
     out.loop = from.loop;
     out.valueRows = from.valueRows;
     out.uvMode = from.uvMode;
+    out.joinGroup = from.joinGroup;
     out.maxAge = from.maxAge;
     out.minDistance = from.minDistance;
     out.maxSegment = from.maxSegment;

@@ -2833,6 +2833,168 @@
       ]
     },
     {
+      "module": "gpu-topology-joined",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "src/Gpu/Shaders/LiberaGpuTopologyJoined.h",
+      "sources": [
+        "src/Gpu/Shaders/LiberaGpuTopologyJoined.cpp",
+        "src/Gpu/Modules/LiberaGpuTopologyJoinedModule.generated.cpp"
+      ],
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "_Particles",
+          "slot": 0
+        },
+        {
+          "name": "History",
+          "engineName": "_History",
+          "slot": 1
+        },
+        {
+          "name": "Meta",
+          "engineName": "_Meta",
+          "slot": 2
+        },
+        {
+          "name": "Points",
+          "engineName": "_Points",
+          "slot": 3
+        },
+        {
+          "name": "Segments",
+          "engineName": "_Segments",
+          "slot": 4
+        },
+        {
+          "name": "Counters",
+          "engineName": "_Counters",
+          "slot": 5
+        },
+        {
+          "name": "PointRows",
+          "engineName": "_PointRows",
+          "slot": 6
+        },
+        {
+          "name": "Drawn",
+          "engineName": "_Drawn",
+          "slot": 7
+        },
+        {
+          "name": "PointValues",
+          "engineName": "_PointValues",
+          "slot": 8
+        },
+        {
+          "name": "Places",
+          "engineName": "_Places",
+          "slot": 9
+        },
+        {
+          "name": "Capacity",
+          "engineName": "pc.Capacity",
+          "slot": -1
+        },
+        {
+          "name": "Rule",
+          "engineName": "pc.Rule",
+          "slot": -1
+        },
+        {
+          "name": "TrailPoints",
+          "engineName": "pc.TrailPoints",
+          "slot": -1
+        },
+        {
+          "name": "PointCapacity",
+          "engineName": "pc.PointCapacity",
+          "slot": -1
+        },
+        {
+          "name": "SegmentCapacity",
+          "engineName": "pc.SegmentCapacity",
+          "slot": -1
+        },
+        {
+          "name": "Planes",
+          "engineName": "pc.Planes",
+          "slot": -1
+        },
+        {
+          "name": "UvMode",
+          "engineName": "pc.UvMode",
+          "slot": -1
+        },
+        {
+          "name": "Reset",
+          "engineName": "pc.Reset",
+          "slot": -1
+        },
+        {
+          "name": "Time",
+          "engineName": "pc.Time",
+          "slot": -1
+        },
+        {
+          "name": "MaxAge",
+          "engineName": "pc.MaxAge",
+          "slot": -1
+        },
+        {
+          "name": "MinDistance",
+          "engineName": "pc.MinDistance",
+          "slot": -1
+        },
+        {
+          "name": "MaxSegment",
+          "engineName": "pc.MaxSegment",
+          "slot": -1
+        },
+        {
+          "name": "TailWidth",
+          "engineName": "pc.TailWidth",
+          "slot": -1
+        },
+        {
+          "name": "TailAlpha",
+          "engineName": "pc.TailAlpha",
+          "slot": -1
+        },
+        {
+          "name": "WidthScale",
+          "engineName": "pc.WidthScale",
+          "slot": -1
+        },
+        {
+          "name": "ParticleLayout",
+          "engineName": "pc.ParticleLayout",
+          "slot": -1
+        },
+        {
+          "name": "Uv",
+          "engineName": "pc.Uv",
+          "slot": -1
+        },
+        {
+          "name": "Tint",
+          "engineName": "pc.Tint",
+          "slot": -1
+        },
+        {
+          "name": "Center",
+          "engineName": "pc.Center",
+          "slot": -1
+        },
+        {
+          "name": "Neighbors",
+          "engineName": "pc.Neighbors",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "post-modules-draw",
       "moduleVersion": 1,
       "profile": "raster",

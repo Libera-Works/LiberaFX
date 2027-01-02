@@ -609,6 +609,7 @@ while (rb < list.readbackCount)
 | 21 | `LIBERA_GPU_WORK_MODULE_REACH` | インスタンス到達範囲と最大 World Offset |
 | 22 | `LIBERA_GPU_WORK_MODULE_PARTICLES` | GPU Particle インタープリター（`GpuParticle`） |
 | 24 | `LIBERA_GPU_WORK_MODULE_FAKE_LIGHT_ROWS` | GPU フェイクライト行 |
+| 25 | `LIBERA_GPU_WORK_MODULE_TOPOLOGY_JOINED` | Min Distance か Join Group を使うリボンのトポロジーの接続。使うトポロジーだけが要求する |
 | 32 | `LIBERA_GPU_WORK_MODULE_FLUID3D` | Fluid 3D シミュレーション |
 | 33 | `LIBERA_GPU_WORK_MODULE_FLUID3D_SURFACE_EVENTS` | Fluid 3D のしぶきと表面イベント |
 | 34 | `LIBERA_GPU_WORK_MODULE_FLUID3D_VOLUME_TEXTURE` | Fluid 3D ボリュームテクスチャ |

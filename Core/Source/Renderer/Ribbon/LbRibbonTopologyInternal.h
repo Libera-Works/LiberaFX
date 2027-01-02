@@ -149,6 +149,7 @@ struct Scratch final {
     std::vector<Neighbours::Link> chosen;
     std::vector<std::pair<double, std::uint32_t>> candidates;
     std::vector<std::pair<float, std::uint32_t>> queue;
+    std::vector<std::pair<std::uint64_t, float>> groups; // #524: by rising id, as the particles of a rule are
     std::vector<float> distances;
     std::vector<std::uint32_t> previous;
     std::vector<std::array<double, 4>> values, nextValues;
@@ -156,7 +157,7 @@ struct Scratch final {
     KeptLists kept;
     void reuse() noexcept
     {
-        kept.reuse(ordered, strip, torn, filtered, smooth, ids, lengths, seats, neighbours.links, neighbours.starts, chosen, grid.entries, grid.starts, grid.buckets, candidates, queue,
+        kept.reuse(ordered, strip, torn, filtered, smooth, ids, lengths, seats, neighbours.links, neighbours.starts, chosen, groups, grid.entries, grid.starts, grid.buckets, candidates, queue,
             distances, previous, values, nextValues, segments);
     }
 };
@@ -204,6 +205,7 @@ struct LiberaRibbonTopology final {
     // #479 Surface Edges: corner c is joined to surfaceTargets[surfaceStarts[c] .. surfaceStarts[c + 1]), all higher, rising.
     std::vector<std::uint32_t> surfaceStarts, surfaceTargets;
     bool surfaceOwn = false; // the points are the surface's own
+    std::vector<float> groups; // #524: libera_ribbon_topology_set_groups, of each particle of the next update
     std::shared_ptr<liberafx::ribbon_custom::Rule> custom; // custom rule: the compiled rule graph
     LiberaRibbonTopologyCompute compute;
     liberafx::ribbon_topology::UniqueIds uniqueIds; // validateParticles
@@ -254,6 +256,17 @@ auto validateParticles(LiberaRibbonTopology& topology, const LiberaCpuParticleSn
 void resetCompute(LiberaRibbonTopology& topology);
 // Rule 9 (LbRibbonTopologyEdges.cpp).
 void rebuildSurface(LiberaRibbonTopology& topology, const LiberaCpuParticleSnapshot* particles, std::uint32_t count);
+// #524: Scratch::groups for these particles; empty when the rule has no Join Group.
+void mapGroups(LiberaRibbonTopology& topology, const LiberaCpuParticleSnapshot* particles, std::uint32_t count);
+// #524: whether two particles at distance d within the radius may be neighbours; their places are those of rising ids. Only asked when
+// the topology has a Min Distance or a Join Group. The kernels' twin: LiberaTopologyMayJoin (GpuTopologyJoins.lsl).
+inline auto mayJoin(const LiberaRibbonTopology& topology, std::uint32_t a, std::uint32_t b, float d) noexcept -> bool
+{
+    const auto& desc = topology.desc;
+    if (d < desc.minDistance) return false;
+    const auto& groups = topology.scratch.groups;
+    return desc.joinGroup == 0 || (groups[a].second == groups[b].second) == (desc.joinGroup == LIBERA_RIBBON_JOIN_SAME_GROUP);
+}
 // #341: valueRows for the particles the next values belong to.
 void mapValues(LiberaRibbonTopology& topology, const LiberaCpuParticleSnapshot* particles, std::uint32_t count);
 

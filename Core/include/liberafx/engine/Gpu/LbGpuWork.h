@@ -28,7 +28,7 @@ enum class Module : std::uint32_t { ParticleSort = 0, InstanceParameters = 1, Sp
     PointSetParticles = 6, PointSetTopology = 7, PointSetInstall = 8,
     DrawBox = 9, StripBox = 10, Constraint = 11, FieldReduce = 12, FieldGather = 13,
     Topology = 14, TopologyCustom = 15, TopologyInterpolate = 16, TopologyRender = 17, TopologySurface = 18, Metaball = 19, ParticleBlend = 20, Reach = 21, Particles = 22, LiveInstances = 23,
-    FakeLightRows = 24,
+    FakeLightRows = 24, TopologyJoined = 25,
     Fluid3D = 32, Fluid3DSurfaceEvents = 33, Fluid3DVolumeTexture = 34, Fluid2D = 35, Fluid3DLight = 36,
     Procedural = 37 };
 
@@ -374,6 +374,7 @@ struct TopologyInput {
     std::uint32_t particleLayout = 0; // as in SortInput
     std::uint32_t builtCapacity = 0; // gpu::TopologyDraw::builtCapacity
     std::uint32_t reset = 0;         // 1: History and Meta are new
+    std::uint32_t joinGroup = 0;     // gpu::TopologyDraw::joinGroup
     std::uint32_t rule = 0, metric = 0, falloff = 0, aggregate = 0, passes = 0, includeSelf = 0, links = 0;
     std::uint32_t trailPoints = 0, maxNeighbors = 0, subdivisions = 1, curve = 0, crossRibbon = 0, loop = 0, valueRows = 0, uvMode = 0;
     float time = 0, maxAge = 0, minDistance = 0, maxSegment = 0, maxLength = 0, tailWidth = 0, tailAlpha = 0, width = 0;

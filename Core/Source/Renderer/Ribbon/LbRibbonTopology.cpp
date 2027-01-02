@@ -320,11 +320,13 @@ void rebuildRadial(LiberaRibbonTopology& topology, const std::vector<LiberaCpuPa
     }
 }
 
-// Neighbours (rules 3-5): within radius, each particle's maxNeighbors nearest, made symmetric.
+// Neighbours (rules 3-5): of the particles within radius that may join it (mayJoin), each particle's maxNeighbors nearest, made symmetric.
 // A uniform grid of radius-sized cells keeps the search local. Particles are in spawn order.
 // Distances are binary32, as the topology kernels compute them (GpuTopology.lsl: distance() on float positions), so
 // the radius test and the nearest-first ties (lower spawn index first) pick the same lists on the CPU and on compute.
-auto neighbourEdges(LiberaRibbonTopology& topology, const std::vector<LiberaCpuParticleSnapshot>& particles)
+// Two searches come of this: a topology that asks nothing but the radius has no other test in its inner loop (#524).
+template <typename MayJoin>
+auto searchNeighbours(LiberaRibbonTopology& topology, const std::vector<LiberaCpuParticleSnapshot>& particles, const MayJoin& mayJoin)
     -> const liberafx::ribbon_topology::Neighbours&
 {
     using Link = liberafx::ribbon_topology::Neighbours::Link;
@@ -347,7 +349,7 @@ auto neighbourEdges(LiberaRibbonTopology& topology, const std::vector<LiberaCpuP
             const float dx = p[0] - q[0], dy = p[1] - q[1], dz = p[2] - q[2];
             const float squared = dx * dx + dy * dy + dz * dz;
             const float d = std::sqrt(squared);
-            if (d <= radius) candidates.push_back({d, other});
+            if (d <= radius && mayJoin(index, other, d)) candidates.push_back({d, other});
         });
         const auto keep = std::min<std::size_t>(topology.desc.maxNeighbors, candidates.size());
         std::partial_sort(candidates.begin(), candidates.begin() + static_cast<std::ptrdiff_t>(keep), candidates.end());
@@ -381,6 +383,15 @@ auto neighbourEdges(LiberaRibbonTopology& topology, const std::vector<LiberaCpuP
     starts[particles.size()] = static_cast<std::uint32_t>(end);
     links.resize(end);
     return topology.scratch.neighbours;
+}
+
+auto neighbourEdges(LiberaRibbonTopology& topology, const std::vector<LiberaCpuParticleSnapshot>& particles)
+    -> const liberafx::ribbon_topology::Neighbours&
+{
+    if (topology.desc.joinGroup == 0 && !(topology.desc.minDistance > 0))
+        return searchNeighbours(topology, particles, [](std::uint32_t, std::uint32_t, float) { return true; });
+    return searchNeighbours(topology, particles,
+        [&](std::uint32_t index, std::uint32_t other, float d) { return liberafx::ribbon_topology::mayJoin(topology, index, other, d); });
 }
 
 // The particles by id, in the scratch of the update.
@@ -686,11 +697,12 @@ auto validNeighbourSettings(const LiberaRibbonTopologyDesc& desc) -> bool
     const auto neighbours = neighbourRule(desc.rule);
     if (!std::isfinite(desc.filterLength) || desc.filterLength < 0 || desc.filterLength > 1e15) return false;
     if (!neighbours)
-        return desc.radius == 0 && desc.maxNeighbors == 0 && desc.maxDistance == 0 && desc.metric == 0 &&
+        return desc.radius == 0 && desc.maxNeighbors == 0 && desc.joinGroup == 0 && desc.maxDistance == 0 && desc.metric == 0 &&
             desc.falloff == 0 && desc.aggregate == 0 && desc.passes == 0 && desc.blendWeight == 0 && desc.includeSelf == 0;
     if (!std::isfinite(desc.radius) || !(desc.radius > 0) || desc.radius > 1e15 ||
         desc.maxNeighbors < 1 || desc.maxNeighbors > LIBERA_RIBBON_TOPOLOGY_MAX_NEIGHBORS ||
-        desc.trailPoints != 0 || desc.maxAge != 0 || desc.minDistance != 0 || desc.maxSegment != 0 ||
+        desc.trailPoints != 0 || desc.maxAge != 0 || desc.maxSegment != 0 || desc.joinGroup > LIBERA_RIBBON_JOIN_SAME_GROUP ||
+        !std::isfinite(desc.minDistance) || desc.minDistance < 0 || desc.minDistance > 1e6 ||
         desc.centerX != 0 || desc.centerY != 0 || desc.centerZ != 0)
         return false;
     const auto path = desc.rule == LIBERA_RIBBON_TOPOLOGY_SHORTEST_PATH;
@@ -835,6 +847,17 @@ void liberafx::ribbon_topology::mapValues(LiberaRibbonTopology& topology, const 
     std::sort(topology.valueRows.begin(), topology.valueRows.end());
 }
 
+void liberafx::ribbon_topology::mapGroups(LiberaRibbonTopology& topology, const LiberaCpuParticleSnapshot* particles,
+    std::uint32_t count)
+{
+    auto& groups = topology.scratch.groups;
+    groups.clear();
+    if (topology.desc.joinGroup == 0) return;
+    groups.reserve(count);
+    for (auto index = 0u; index < count; ++index) groups.emplace_back(particles[index].id, topology.groups[index]);
+    std::sort(groups.begin(), groups.end());
+}
+
 auto liberafx::ribbon_topology::validateParticles(LiberaRibbonTopology& topology,
     const LiberaCpuParticleSnapshot* particles, std::uint32_t count) -> LiberaResult
 {
@@ -854,6 +877,7 @@ auto liberafx::ribbon_topology::validateParticles(LiberaRibbonTopology& topology
             if (!topology.uniqueIds.insert(particles[index].id)) return LIBERA_INVALID_ARGUMENT;
     }
     if (topology.nextValues.size() != static_cast<std::size_t>(count) * topology.valueStride) return LIBERA_INVALID_ARGUMENT;
+    if (topology.desc.joinGroup != 0 && topology.groups.size() != count) return LIBERA_INVALID_ARGUMENT;
     return LIBERA_OK;
 }
 
@@ -890,6 +914,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_update(
         topology->links.clear();
         topology->sources.clear();
         liberafx::ribbon_topology::mapValues(*topology, particles, count);
+        liberafx::ribbon_topology::mapGroups(*topology, particles, count);
         // A Trail records the particles' values in its points; every other rule's points name the particles' rows.
         if (topology->desc.rule == LIBERA_RIBBON_TOPOLOGY_TRAIL) topology->values.clear();
         else topology->values = topology->nextValues;
@@ -957,6 +982,24 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_set_values(
         topology->valueStride = 0;
         topology->nextValues.clear();
         topology->trails.clear();
+        return LIBERA_OUT_OF_MEMORY;
+    }
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_set_groups(
+    LiberaRibbonTopologyHandle topology, const float* groups, uint32_t count)
+{
+    if (!topology) return LIBERA_INVALID_HANDLE;
+    if (topology->desc.joinGroup == 0 || (count && !groups)) return LIBERA_INVALID_ARGUMENT;
+    for (auto index = 0u; index < count; ++index)
+        if (!std::isfinite(groups[index])) return LIBERA_INVALID_ARGUMENT;
+    try
+    {
+        topology->groups.assign(groups, groups + count);
+        return LIBERA_OK;
+    }
+    catch (const std::bad_alloc&)
+    {
         return LIBERA_OUT_OF_MEMORY;
     }
 }

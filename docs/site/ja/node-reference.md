@@ -6268,6 +6268,9 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - 近傍の半径 `radius` (`float`): `100`
   - 1 粒あたりの近傍数（1〜64） `maxNeighbors` (`int`): `4`
+  - 最小距離（0 で無効） `minDistance` (`float`): `0`
+  - グループ `group` (`string`): `""`
+  - つなぐ相手 `joinGroup` (`string`): `"other"`
   - 近傍のまとめ方 `aggregate` (`TopologyAggregate`): 平均 (0) — 選択肢: 平均 / 最大 / 最小 / 合計
   - 回数（1〜4） `passes` (`int`): `1`
   - 混ぜる量（0〜1） `blendWeight` (`float`): `0.5`
@@ -6311,6 +6314,9 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - 近傍の半径 `radius` (`float`): `100`
   - 1 粒あたりの近傍数（1〜64） `maxNeighbors` (`int`): `4`
+  - 最小距離（0 で無効） `minDistance` (`float`): `0`
+  - グループ `group` (`string`): `""`
+  - つなぐ相手 `joinGroup` (`string`): `"other"`
   - 到達距離（0 で無制限） `maxDistance` (`float`): `0`
   - 距離の測り方 `metric` (`TopologyMetric`): 長さ (0) — 選択肢: 長さ / 段数
   - 距離で薄くする `falloff` (`TopologyFalloff`): なし (0) — 選択肢: なし / 直線 / 滑らか
@@ -6339,6 +6345,9 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - 近傍の半径 `radius` (`float`): `100`
   - 1 粒あたりの近傍数（1〜64） `maxNeighbors` (`int`): `4`
+  - 最小距離（0 で無効） `minDistance` (`float`): `0`
+  - グループ `group` (`string`): `""`
+  - つなぐ相手 `joinGroup` (`string`): `"other"`
   - 尾の幅 `tailWidth` (`float`): `1`
   - 尾の不透明度 `tailAlpha` (`float`): `1`
 

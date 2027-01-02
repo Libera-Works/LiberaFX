@@ -49,6 +49,15 @@ What each one is good for, and what its settings do to the picture, is in [Topol
 | **Sequential** | Every live particle joined in birth order, red (oldest) to blue (newest). |
 | **Point Order** | The points of a [Point Set](point-sets.md) joined in the set's own order, one strip for each strip [Sort Points](point-sets.md#sort-points) made. A point at the same place as the one before it (a circle's seam) is joined once. **Closed** makes every strip a ring. On [shared points](point-sets.md#shared-points) that [Constrain Points](constraints.md#shared-chains) owns, each Point Source is a strip of its own; without Constrain Points all sources are one strip. Only for Point Set sources. |
 
+### Choose the neighbours {#neighbours}
+
+Spatial, Shortest Path and Neighbor Propagation look for neighbours within **Neighbour radius**. Two settings say which particles can be neighbours:
+
+* **Min Distance** (0 off): particles nearer than this get no line, and they take no place in **Neighbours per particle**. It must be less than the radius.
+* **Group**: a custom attribute of the particles with one number. Particles with the same number are one group. **Connect** is **Different groups only** (for example lines between two swarms, but not inside one) or **The same group only**. An attribute that nothing writes is 0, so all particles are one group.
+
+Group works with the particles of a CPU or GPU Particle. The points of a Field or a Point Set have no custom attributes, and the export says so. When you rename the attribute, choose it again on the card.
+
 ### Combine rules {#combine}
 
 These nodes go below the cards of the rules:

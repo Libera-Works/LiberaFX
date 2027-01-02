@@ -139,6 +139,7 @@ public static class GpuConstraintLinks
             Falloff = route.Falloff, Aggregate = route.Aggregate,
             Passes = route.Passes,
             BlendWeight = route.BlendWeight, IncludeSelf = route.IncludeSelf,
+            JoinGroup = route.JoinGroup, JoinAttribute = route.JoinAttribute,
             Custom = route.GpuProgram,
             PublishOnly = true,
             Links = link.Bend ? 2 : 1,

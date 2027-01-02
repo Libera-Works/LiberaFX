@@ -531,10 +531,12 @@ auto ConstraintSolver::linkTopologies(std::size_t card, const ParticleStorage& s
     try
     {
         linkInput.clear();
+        linkSlots.clear();
         auto start = std::size_t{};
         for (auto slot = std::size_t{}; slot < capacity; ++slot)
         {
             if (!storage.active[slot]) continue;
+            linkSlots.push_back(static_cast<std::uint32_t>(slot));
             if (card == 0 && storage.id[slot] < firstNew)
             {
                 while (start < startSlots.size() && startSlots[start] < slot) ++start; // one that Update ended
@@ -554,6 +556,15 @@ auto ConstraintSolver::linkTopologies(std::size_t card, const ParticleStorage& s
         // More particles than the rule takes: it keeps the first ones, as the topologies after the Constraints do.
         const auto count = std::min(linkInput.size(), std::size_t{source.topologyMax});
         if (const auto joined = library.updateSurface(source); joined != Result::Ok) return joined;
+        if (source.joinsGroups) // #524
+        {
+            try { source.groups.assign(count, 0.0f); }
+            catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+            if (source.joinSlot < storage.custom.size())
+                for (auto index = std::size_t{}; index < count; ++index) source.groups[index] = storage.custom[source.joinSlot][linkSlots[index]];
+            if (const auto given = libera_ribbon_topology_set_groups(source.topology, source.groups.data(), static_cast<std::uint32_t>(count));
+                given != LIBERA_OK) return static_cast<Result>(given);
+        }
         const auto status = libera_ribbon_topology_update(source.topology, time,
             reinterpret_cast<const LiberaCpuParticleSnapshot*>(linkInput.data()), static_cast<std::uint32_t>(count));
         if (status != LIBERA_OK) return status == LIBERA_INSUFFICIENT_WORK ? Result::InsufficientWork : static_cast<Result>(status);

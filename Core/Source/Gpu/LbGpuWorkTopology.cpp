@@ -14,6 +14,12 @@ static_assert(TrailKernel == std::uint32_t{LIBERA_TOPOLOGY_KERNEL_TRAIL} && Neig
     SeedKernel == std::uint32_t{LIBERA_TOPOLOGY_KERNEL_SEED} && RelaxKernel == std::uint32_t{LIBERA_TOPOLOGY_KERNEL_RELAX} &&
     CountKernel == std::uint32_t{LIBERA_TOPOLOGY_KERNEL_COUNT} && BuildKernel == std::uint32_t{LIBERA_TOPOLOGY_KERNEL_BUILD});
 
+// Those of GpuTopologyJoined.shader.json (#524): the ones that ask which particles may be neighbours.
+constexpr auto joinedKernel(std::uint32_t kernel) noexcept -> std::uint32_t
+{
+    return kernel == NeighborsKernel ? 0u : kernel == RelaxKernel ? 1u : kernel == CountKernel ? 2u : kernel == BuildKernel ? 3u : kLbUnbound;
+}
+
 // GpuTopology.shader.json has the constants of a CPU ribbon's frame.
 using TopologyConstants = LiberaTopologyComputeConstants;
 static_assert(sizeof(TopologyConstants) == 128 && offsetof(TopologyConstants, uv) == 64);
@@ -193,7 +199,9 @@ struct TopologyPasses {
     void add(std::uint32_t kernel, std::uint32_t rule)
     {
         constants.rule = rule;
-        addDispatch(builder, module, kernel, Stage::None, step++, bound, append(builder.data, &constants, sizeof constants), sizeof constants,
+        // gpu-topology-joined has the same bindings and constants.
+        const auto joined = neighbourRule(rule & 0xffu) && gpu::gpuTopologyJoins(constants.reset, constants.minDistance) ? joinedKernel(kernel) : kLbUnbound;
+        addDispatch(builder, joined == kLbUnbound ? module : Module::TopologyJoined, joined == kLbUnbound ? kernel : joined, Stage::None, step++, bound, append(builder.data, &constants, sizeof constants), sizeof constants,
             kernel == ArgsKernel ? 1 : groupsFor(constants.capacity));
     }
 };
@@ -240,7 +248,7 @@ void addTopology(Builder& builder, const TopologyInput& input, const TopologyBuf
     const auto trail = input.rule == TrailRule, neighbours = neighbourRule(input.rule);
     const auto step = input.stage != TopologyStage::Frame;
     auto constants = TopologyConstants{input.capacity, 0, neighbours ? input.maxNeighbors : std::max(input.trailPoints, 1u), input.builtCapacity,
-        input.builtCapacity, planesOf(input) | (input.loop ? 256u : 0u) | input.valueRows << 9, input.uvMode, input.reset, input.time, input.maxAge,
+        input.builtCapacity, planesOf(input) | (input.loop ? 256u : 0u) | input.valueRows << 9, input.uvMode, neighbours ? input.joinGroup : input.reset, input.time, input.maxAge,
         input.minDistance, input.maxSegment, input.tailWidth, input.tailAlpha, input.width, input.particleLayout, {}, {},
         {input.center[0], input.center[1], input.center[2], input.maxLength}, {input.radius, input.maxDistance, input.blendWeight, input.filterLength}};
     std::memcpy(constants.uv, input.uv, sizeof constants.uv);
@@ -333,6 +341,7 @@ auto topologyInput(const gpu_payload::TopologyDraw& from, std::uint32_t capacity
     out.uvMode = from.uvMode;
     out.maxAge = from.maxAge;
     out.minDistance = from.minDistance;
+    out.joinGroup = from.joinGroup;
     out.maxSegment = from.maxSegment;
     out.maxLength = from.maxLength;
     out.tailWidth = from.tailWidth;

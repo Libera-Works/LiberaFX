@@ -25,7 +25,8 @@
 // source slot goes into lane y of its third vector (otherwise the spare side direction, #301) for the readback, as a float
 // value (exact below 2^24): small slot bits would be denormals, which some compilers flush on the way to memory.
 // Neighbour rules: TrailPoints is MaxNeighbors; Neighbors is (radius, reach,
-// blend, filter length); History holds per slot 16 vectors of neighbour slots
+// blend, filter length); which of those within the radius may be neighbours says LiberaTopologyMayJoin
+// (GpuTopologyNear.lsl, or GpuTopologyJoins.lsl in gpu-topology-joined: #524); History holds per slot 16 vectors of neighbour slots
 // (4 per vector) and 2 colours; Meta the list's last key (distance bits, slot),
 // its length and alive; Counters 2 the oldest age bits, 3 the seed (~slot),
 // 8 the farthest reached distance bits, 9 one more than the last relax pass that changed a distance, and from 16 on two
@@ -322,7 +323,7 @@ bool LiberaTopologyInList(uint slot, uint other, float d)
 
 bool LiberaTopologyEdge(uint a, uint b, float d)
 {
-    return LiberaTopologyInList(a, b, d) || LiberaTopologyInList(b, a, d);
+    return LiberaTopologyMayJoin(a, b, d) && (LiberaTopologyInList(a, b, d) || LiberaTopologyInList(b, a, d));
 }
 
 uint LiberaTopologySeed()
@@ -844,7 +845,7 @@ void BuildMain(uint3 id)
     if (LiberaTopologyMode(15u, 1u) == 0u) LiberaRibbonStoreSpares(first, first + stored - 1u, closed, 1u);
 }
 
-// Neighbour rules: each live particle's MaxNeighbors nearest within the radius (ties by slot).
+// Neighbour rules: each live particle's MaxNeighbors nearest within the radius that may join it (ties by slot).
 void NeighborsMain(uint3 id)
 {
     uint slot = id.x;
@@ -861,7 +862,7 @@ void NeighborsMain(uint3 id)
     {
         if (other == slot || !LiberaTopologyAlive(other)) continue;
         float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
-        if (d > radius) continue;
+        if (d > radius || !LiberaTopologyMayJoin(slot, other, d)) continue;
         if (count == wanted && (d > nearest[count - 1u] || (d == nearest[count - 1u] && other > slots[count - 1u]))) continue;
         uint at = count < wanted ? count : wanted - 1u;
         if (count < wanted) count += 1u;

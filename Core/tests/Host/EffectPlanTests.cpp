@@ -194,7 +194,7 @@ void programs()
                  Module::Constraint, Module::FieldGather, Module::PointSetInstall, Module::TopologyInterpolate, Module::Fluid3D, Module::Procedural, Module::DrawBox})
             LIBERAFX_CHECK(!list.has(module));
         LIBERAFX_CHECK(list.of(Module::Particles) == 1u && list.of(Module::Topology) == (1u | 1u << 4 | 1u << 5 | 1u << 6)); // Simulate; Trail, Count, Build and Args
-        LIBERAFX_CHECK(list.has(Module::ParticleBlend) == blends);
+        LIBERAFX_CHECK(!list.has(Module::TopologyJoined) && list.has(Module::ParticleBlend) == blends);
     };
     check(host::effectPrograms(host::EffectPlan(data), {}), false);
     auto strips = host::EffectProgramOptions{};
@@ -215,6 +215,26 @@ void programs()
     data.templates.front().renderConfiguration = data.rootRenderConfiguration;
     data.rootGpuBlock.clear();
     check(host::effectPrograms(host::EffectPlan(data), {}), true);
+
+    // #524: a neighbour rule takes its kernels from the joined module when it has a Min Distance or a Join Group, and from the plain one else.
+    const auto neighbours = [&](const std::string& distance) {
+        auto programs = scope.programs;
+        const auto replace = [&](const std::string& from, const std::string& to) {
+            const auto at = programs.find(from);
+            LIBERAFX_CHECK(at != std::string::npos);
+            programs.replace(at, from.size(), to);
+        };
+        replace(R"("rule":"trail","trailPoints":8,"maxAge":1)", R"("rule":"spatial","trailPoints":0,"maxAge":0)");
+        replace(R"("minDistance":0)", R"("minDistance":)" + distance);
+        replace(R"("radius":0,"maxNeighbors":0)", R"("radius":1,"maxNeighbors":4)");
+        auto own = scope_life_packages::listening();
+        own.rootGpuBlock = blocks::test::gpuBlock(scope.containers, programs);
+        own.rootRenderConfiguration = blocks::test::drawBlock(scope.render);
+        return host::effectPrograms(host::EffectPlan(own), {});
+    };
+    const auto plain = neighbours("0"), joined = neighbours("0.5");
+    LIBERAFX_CHECK(!plain.has(Module::TopologyJoined) && plain.of(Module::Topology) == (1u << 1 | 1u << 4 | 1u << 5 | 1u << 6)); // Neighbors, Count, Build, Args
+    LIBERAFX_CHECK(joined.of(Module::TopologyJoined) == (1u | 1u << 2 | 1u << 3) && joined.of(Module::Topology) == 1u << 6); // only Args is the plain one
 }
 } // namespace effect_plan_tests
 

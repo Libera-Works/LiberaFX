@@ -11,17 +11,18 @@
 #include <godot_cpp/variant/utility_functions.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cstring>
 
 namespace liberafx::godot_adapter {
 
 using namespace godot;
 
-// The process's local RenderingDevice and the five kernels, made on first use. Main thread only.
+// The process's local RenderingDevice and the kernels, made on first use. Main thread only.
 class TopologyComputeDevice final {
 public:
     RenderingDevice* device = nullptr;
-    gpu_detail::GpuWorkPrograms programs;
+    std::array<gpu_detail::GpuWorkPrograms, 2> programs; // Topology; TopologyJoined, made for the first list that has it (#524)
 
     // Shared while any Ribbon renderer holds it (freed with the last one, never at static teardown); a device that
     // could not be made is not tried again.
@@ -48,6 +49,19 @@ public:
         memdelete(device);
     }
 
+    auto make(const gpu_work::List& work) -> bool
+    {
+        auto error = String{};
+        for (auto index = 0u; index < work.dispatchCount && !programs[1].ready(); ++index)
+            if (work.dispatches[index].module == static_cast<std::uint32_t>(gpu_work::Module::TopologyJoined) &&
+                programs[1].create(*device, gpu_work::Module::TopologyJoined, error) != Result::Ok)
+            {
+                UtilityFunctions::push_warning("Libera topology compute: ", error);
+                return false;
+            }
+        return true;
+    }
+
     auto buffer(std::uint64_t bytes, const PackedByteArray& data = {}) -> RID
     {
         return device->storage_buffer_create(static_cast<std::uint32_t>(bytes), data);
@@ -61,7 +75,7 @@ private:
         if (!device) return false;
         auto error = String{};
         constexpr auto kernels = (2u << LIBERA_TOPOLOGY_KERNEL_BUILD) - 1; // the ones that Core lists for a CPU topology
-        if (programs.create(*device, gpu_work::Module::Topology, error, kernels) != Result::Ok)
+        if (programs[0].create(*device, gpu_work::Module::Topology, error, kernels) != Result::Ok)
         {
             UtilityFunctions::push_warning("Libera topology compute: topologies stay on the CPU. ", error);
             return false;
@@ -141,7 +155,7 @@ auto TopologyCompute::run(const LiberaTopologyComputeFrame& frame, LiberaTopolog
         gpu_work::addTopologyFrame(builder, frame, {0, 0, 1, 2, 3, 4, 5, 6}); // #277: the points show the same particles
         const RID given[]{particles, rows, history_, meta_, points, segments, counters};
         auto unused = RID{};
-        auto valid = gpu_detail::recordGpuWork(device, device_->programs, builder.view(), given, 7, kept, gpu_work::kLbUnbound, unused);
+        auto valid = device_->make(builder.view()) && gpu_detail::recordGpuWork(device, device_->programs, builder.view(), given, 7, kept, gpu_work::kLbUnbound, unused);
         if (valid)
         {
             device.submit();

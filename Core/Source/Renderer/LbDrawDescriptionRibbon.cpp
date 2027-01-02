@@ -49,6 +49,8 @@ auto topology(const BlockReader& in, const blocks::DrawRibbonRecord& plane, cons
     desc.filterLength = value->filterLength;
     desc.maxLength = value->maxLength; // #149 Trail
     desc.closed = value->closed;       // #183 Point Order
+    desc.joinGroup = value->joinGroup; // #524 neighbour rules
+    out.joinSlot = value->joinSlot;
     out.tear = value->tear; // #193: the strips end at the links these Constraints of the source broke
     out.surface = -1;
     if (desc.rule == LIBERA_RIBBON_TOPOLOGY_SURFACE_EDGES) // #479: the Point Set whose edges join the points

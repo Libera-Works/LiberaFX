@@ -195,6 +195,35 @@ int main()
             const auto& b = withValues.vertices()[withValues.indices()[index]];
             LIBERAFX_CHECK(a.x == b.x && a.y == b.y && a.z == b.z && a.u == b.u && a.v == b.v);
         }
+        // #524: a rule with a Join Group asks the host for the groups of the particles that it joins, a page at a time; one without does not.
+        {
+            auto net = chain;
+            net.topology.rule = LIBERA_RIBBON_TOPOLOGY_SPATIAL;
+            net.topology.radius = 10;
+            net.topology.maxNeighbors = 8;
+            auto asked = 0;
+            const auto readGroups = ReadParticleGroups{[&](std::uint32_t first, float* output, std::uint32_t capacity, std::uint32_t& written) {
+                ++asked;
+                if (first >= 3 || !capacity) return LiberaResult{LIBERA_INVALID_ARGUMENT};
+                *output = first == 1 ? 1.0f : 0.0f;
+                written = 1;
+                return LiberaResult{LIBERA_OK};
+            }};
+            const auto quads = [&](LiberaResult wanted, const ReadParticleGroups& groups) {
+                auto links = Geometry(net);
+                LIBERAFX_CHECK(links.update(net, noScope, Read{}, 0, camera, readThree, readValues, {}, {}, groups) == wanted);
+                return links.counts().vertices;
+            };
+            const auto all = quads(LIBERA_OK, readGroups);
+            LIBERAFX_CHECK(asked == 0);
+            net.topology.joinGroup = LIBERA_RIBBON_JOIN_OTHER_GROUP;
+            LIBERAFX_CHECK(validate(net) && quads(LIBERA_OK, readGroups) * 3 == all * 2 && asked == 3); // two of the three links
+            net.topology.joinGroup = LIBERA_RIBBON_JOIN_SAME_GROUP;
+            LIBERAFX_CHECK(quads(LIBERA_OK, readGroups) * 3 == all);
+            quads(LIBERA_INVALID_ARGUMENT, {});
+            net.pointSet = true; // its points have no attributes
+            LIBERAFX_CHECK(!validate(net));
+        }
         // #479 a net over a Point Set, which has no particles to ask: only the random value, another for each link.
         {
             auto net = chain;

@@ -37,6 +37,7 @@ enum {
     LIBERA_GPU_WORK_MODULE_TOPOLOGY_RENDER = 17, LIBERA_GPU_WORK_MODULE_TOPOLOGY_SURFACE = 18,
     LIBERA_GPU_WORK_MODULE_METABALL = 19, LIBERA_GPU_WORK_MODULE_PARTICLE_BLEND = 20, LIBERA_GPU_WORK_MODULE_REACH = 21,
     LIBERA_GPU_WORK_MODULE_PARTICLES = 22, LIBERA_GPU_WORK_MODULE_FAKE_LIGHT_ROWS = 24,
+    LIBERA_GPU_WORK_MODULE_TOPOLOGY_JOINED = 25,
     /* The fluids. */
     LIBERA_GPU_WORK_MODULE_FLUID3D = 32, LIBERA_GPU_WORK_MODULE_FLUID3D_SURFACE_EVENTS = 33, LIBERA_GPU_WORK_MODULE_FLUID3D_VOLUME_TEXTURE = 34,
     LIBERA_GPU_WORK_MODULE_FLUID2D = 35, LIBERA_GPU_WORK_MODULE_FLUID3D_LIGHT = 36,
@@ -343,6 +344,7 @@ typedef struct LiberaGpuWorkTopology {
     uint32_t rule, metric, falloff, aggregate, passes, includeSelf, links, trailPoints, maxNeighbors;
     uint32_t subdivisions, curve;      /* 1 or more: the pieces of a link (Interpolate) */
     uint32_t crossRibbon, loop, valueRows, uvMode;
+    uint32_t joinGroup;                /* rules 3 to 5 (#524): 0 all; else slot | type << 16 of a scalar attribute | LIBERA_RIBBON_JOIN_... << 18 */
     /* External. drawn: the particles that the points show. pointRows: the rows of toEffect, then the surface of rule 9. counters are all zero
        before a step, and the first two before a frame. */
     uint32_t particles, drawn, pointRows, history, meta, points, segments, counters;

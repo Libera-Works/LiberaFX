@@ -293,6 +293,7 @@ internal static class TopologyDrawMatrixTests
         public float filterLength, maxLength;
         public uint closed; // #183 Point Order
         public uint curve, loop; // #409
+        public uint joinGroup; // #524
     }
 
     [StructLayout(LayoutKind.Sequential)]

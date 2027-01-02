@@ -6,6 +6,7 @@
 #include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 #include "liberafx/engine/Gpu/LbGpuWork.h"
 #include "../TestCheck.h"
+#include <algorithm>
 #include <array>
 #include <set>
 #include <string>
@@ -124,7 +125,10 @@ struct Ribbon {
         {
             const auto& entry = list.dispatches[index];
             auto k = LiberaTopologyComputeConstants{};
-            LIBERAFX_CHECK(entry.module == static_cast<std::uint32_t>(work::Module::Topology) && entry.constantsSize == sizeof k);
+            c.Joined = entry.module == static_cast<std::uint32_t>(work::Module::TopologyJoined); // #524
+            LIBERAFX_CHECK((c.Joined ? entry.kernel < 4 : entry.module == static_cast<std::uint32_t>(work::Module::Topology)) && entry.constantsSize == sizeof k);
+            constexpr std::uint32_t joined[]{LIBERA_TOPOLOGY_KERNEL_NEIGHBORS, LIBERA_TOPOLOGY_KERNEL_RELAX, LIBERA_TOPOLOGY_KERNEL_COUNT, LIBERA_TOPOLOGY_KERNEL_BUILD};
+            const auto kernel = c.Joined ? joined[entry.kernel] : entry.kernel;
             std::memcpy(&k, list.data + entry.constants, sizeof k);
             c.Capacity = k.capacity; c.TrailPoints = k.trailPoints; c.PointCapacity = k.pointCapacity; c.SegmentCapacity = k.segmentCapacity;
             c.Planes = k.planes; c.UvMode = k.uvMode; c.Reset = k.reset; c.Time = k.time; c.MaxAge = k.maxAge; c.MinDistance = k.minDistance;
@@ -134,7 +138,7 @@ struct Ribbon {
             c.Center = float4(k.center[0], k.center[1], k.center[2], k.center[3]);
             c.Neighbors = float4(k.neighbors[0], k.neighbors[1], k.neighbors[2], k.neighbors[3]);
             if (index + 1 == list.dispatchCount) ArgsMain(uint3{0, 0, 0});
-            else LIBERAFX_CHECK(emulator.dispatch(entry.kernel, k.rule));
+            else LIBERAFX_CHECK(emulator.dispatch(kernel, k.rule));
         }
         input.reset = 0;
         auto out = Built{};
@@ -322,6 +326,84 @@ auto cpuRow(std::uint32_t count) -> std::set<Link>
     return links;
 }
 
+// #524: the same particles on the GPU, where the group is a named attribute of theirs, and on the CPU: the same are joined, whatever
+// the type of the attribute, with and without a Min Distance.
+void groupsAsOnTheCpu()
+{
+    constexpr auto count = 96u;
+    auto random = Random{524};
+    auto seen = std::vector<Seen>(count);
+    for (auto slot = 0u; slot < count; ++slot)
+        seen[slot] = {{random.next() * 3, random.next() * 3, random.next() * 3}, 50 - static_cast<float>((slot * 37) % count) * 0.01f, true};
+    const auto oldest = [&](std::uint32_t slot) { return (slot * 37) % count + 1u; }; // its id on the CPU
+    for (const auto rule : {3u, 4u, 5u})
+        for (const auto nearest : {0.0f, 0.6f})
+        {
+            auto byMode = std::vector<std::set<Link>>{};
+            for (const auto mode : {0u, 1u, 2u})
+            {
+                auto desc = LiberaRibbonTopologyDesc{};
+                desc.rule = rule;
+                desc.maxParticles = count;
+                desc.subdivisions = 1;
+                desc.tailWidth = desc.tailAlpha = 1;
+                desc.radius = 1.5f;
+                desc.maxNeighbors = 4;
+                desc.minDistance = nearest;
+                desc.joinGroup = mode;
+                if (rule == 5) desc.passes = 3, desc.blendWeight = 0.5f;
+                auto particles = std::vector<LiberaCpuParticleSnapshot>(count);
+                auto groups = std::vector<float>(count);
+                for (auto slot = 0u; slot < count; ++slot)
+                {
+                    particles[slot].id = oldest(slot);
+                    for (auto axis = 0; axis < 3; ++axis) particles[slot].position[axis] = seen[slot].position[axis];
+                    particles[slot].size[0] = particles[slot].color[3] = 1;
+                    groups[slot] = static_cast<float>(slot % 3);
+                }
+                auto* topology = static_cast<LiberaRibbonTopologyHandle>(nullptr);
+                LIBERAFX_CHECK(libera_ribbon_topology_create(&desc, &topology) == LIBERA_OK);
+                if (mode) LIBERAFX_CHECK(libera_ribbon_topology_set_groups(topology, groups.data(), count) == LIBERA_OK);
+                LIBERAFX_CHECK(libera_ribbon_topology_update(topology, 0, particles.data(), count) == LIBERA_OK);
+                const LiberaRibbonPoint* points = nullptr;
+                const std::uint32_t* starts = nullptr;
+                auto pointCount = 0u, stripCount = 0u;
+                LIBERAFX_CHECK(libera_ribbon_topology_strips(topology, &points, &pointCount, &starts, &stripCount) == LIBERA_OK);
+                const auto link = [](float a, float b) { return Link{std::min(a, b), std::max(a, b)}; };
+                auto cpu = std::set<Link>{};
+                for (auto strip = 0u; strip < stripCount; ++strip) cpu.insert(link(points[starts[strip]].x, points[starts[strip] + 1].x));
+                libera_ribbon_topology_destroy(topology);
+                LIBERAFX_CHECK(cpu.size() > 10);
+
+                for (const auto type : {0u, 1u}) // Float, Int
+                {
+                    if (mode == 0 && type != 0) continue;
+                    auto input = settings(rule, count, count * 12);
+                    input.minDistance = nearest;
+                    input.joinGroup = liberafx::gpu::gpuJoinGroup(mode, LIBERA_PARTICLE_NAMED_SLOT + lfx_topology_lsl::kFirstNamed + 2, type);
+                    for (const auto order : {0u, 1u, 2u})
+                    {
+                        auto ribbon = Ribbon(input, order);
+                        ribbon.emulator.context.Named.assign(count, {});
+                        for (auto slot = 0u; slot < count; ++slot)
+                        {
+                            const auto group = slot % 3;
+                            const auto zero = slot % 2 ? -0.0f : 0.0f; // both are the group 0
+                            ribbon.emulator.context.Named[slot] = lfx_topology_lsl::uint4(slot, slot, type ? group : lfx_topology_lsl::asuint(group ? float(group) : zero), slot);
+                        }
+                        auto gpu = std::set<Link>{};
+                        for (const auto& segment : ribbon.step(seen, 0).segments) gpu.insert(link(segment[0], segment[6]));
+                        if (gpu != cpu)
+                            std::fprintf(stderr, "rule %u join %u type %u from %.1f order %u: %zu links, on the CPU %zu\n", rule, mode, type, nearest, order, gpu.size(), cpu.size());
+                        LIBERAFX_CHECK(gpu == cpu);
+                    }
+                }
+                byMode.push_back(cpu);
+            }
+            LIBERAFX_CHECK(byMode[0] != byMode[1] && byMode[1] != byMode[2] && byMode[0] != byMode[2]);
+        }
+}
+
 void farOnTheShortestPath()
 {
     const auto cpu = cpuRow(100);
@@ -346,5 +428,6 @@ int main(int argc, char** argv)
     if (only.empty() || only == "custom") topology_order_test::customStripsInEveryOrder();
 #endif
     if (only.empty() || only == "path") topology_order_test::farOnTheShortestPath();
+    if (only.empty() || only == "groups") topology_order_test::groupsAsOnTheCpu();
     std::puts("topology order tests passed");
 }

@@ -548,8 +548,11 @@ struct GpuTopologyDrawRecord final
     std::uint32_t group;
     std::uint32_t loop;
     std::uint32_t viewDependent;
+    std::uint32_t joinGroup;
+    std::uint32_t joinSlot;
+    std::uint32_t joinType;
 };
-static_assert(sizeof(GpuTopologyDrawRecord) == 388 && alignof(GpuTopologyDrawRecord) == 4 && std::is_trivially_copyable_v<GpuTopologyDrawRecord>);
+static_assert(sizeof(GpuTopologyDrawRecord) == 400 && alignof(GpuTopologyDrawRecord) == 4 && std::is_trivially_copyable_v<GpuTopologyDrawRecord>);
 static_assert(offsetof(GpuTopologyDrawRecord, nodeId) == 0);
 static_assert(offsetof(GpuTopologyDrawRecord, rule) == 16);
 static_assert(offsetof(GpuTopologyDrawRecord, trailPoints) == 20);
@@ -601,6 +604,9 @@ static_assert(offsetof(GpuTopologyDrawRecord, constraint) == 372);
 static_assert(offsetof(GpuTopologyDrawRecord, group) == 376);
 static_assert(offsetof(GpuTopologyDrawRecord, loop) == 380);
 static_assert(offsetof(GpuTopologyDrawRecord, viewDependent) == 384);
+static_assert(offsetof(GpuTopologyDrawRecord, joinGroup) == 388);
+static_assert(offsetof(GpuTopologyDrawRecord, joinSlot) == 392);
+static_assert(offsetof(GpuTopologyDrawRecord, joinType) == 396);
 inline constexpr FieldInfo kLbGpuTopologyDrawFields[] = {
     {"nodeId", FieldType::Id, false, 1u, 0u, 0u, 0u},
     {"rule", FieldType::Enum, false, 1u, 16u, 9u, 0u},
@@ -653,6 +659,9 @@ inline constexpr FieldInfo kLbGpuTopologyDrawFields[] = {
     {"group", FieldType::U32, false, 1u, 376u, 0u, 0u},
     {"loop", FieldType::Bool, false, 1u, 380u, 0u, 0u},
     {"viewDependent", FieldType::U32, false, 1u, 384u, 0u, 0u},
+    {"joinGroup", FieldType::U32, false, 1u, 388u, 0u, 0u},
+    {"joinSlot", FieldType::U32, false, 1u, 392u, 0u, 0u},
+    {"joinType", FieldType::U32, false, 1u, 396u, 0u, 0u},
 };
 
 // A particle value that the points of a ribbon hold: a scalar attribute, or a word of a named one.
@@ -1722,7 +1731,7 @@ inline constexpr RecordInfo kLbGpuBlockRecords[] = {
     {"GpuConstraint", 68u, 0u, 16u, kLbGpuConstraintFields},
     {"GpuConstraintShape", 32u, 0u, 1u, kLbGpuConstraintShapeFields},
     {"GpuRenderer", 176u, 0u, 25u, kLbGpuRendererFields},
-    {"GpuTopologyDraw", 388u, 0u, 51u, kLbGpuTopologyDrawFields},
+    {"GpuTopologyDraw", 400u, 0u, 54u, kLbGpuTopologyDrawFields},
     {"GpuPointValue", 8u, 0u, 2u, kLbGpuPointValueFields},
     {"GpuCustomTopology", 52u, 0u, 9u, kLbGpuCustomTopologyFields},
     {"GpuRenderGraph", 36u, 0u, 5u, kLbGpuRenderGraphFields},
@@ -2378,9 +2387,11 @@ struct DrawTopologyRecord final
     std::uint32_t closed;
     std::uint32_t tear;
     std::int32_t surface;
+    std::uint32_t joinGroup;
+    std::uint32_t joinSlot;
     Data program;
 };
-static_assert(sizeof(DrawTopologyRecord) == 120 && alignof(DrawTopologyRecord) == 8 && std::is_trivially_copyable_v<DrawTopologyRecord>);
+static_assert(sizeof(DrawTopologyRecord) == 128 && alignof(DrawTopologyRecord) == 8 && std::is_trivially_copyable_v<DrawTopologyRecord>);
 static_assert(offsetof(DrawTopologyRecord, maxAge) == 0);
 static_assert(offsetof(DrawTopologyRecord, rule) == 8);
 static_assert(offsetof(DrawTopologyRecord, trailPoints) == 12);
@@ -2406,7 +2417,9 @@ static_assert(offsetof(DrawTopologyRecord, maxLength) == 96);
 static_assert(offsetof(DrawTopologyRecord, closed) == 100);
 static_assert(offsetof(DrawTopologyRecord, tear) == 104);
 static_assert(offsetof(DrawTopologyRecord, surface) == 108);
-static_assert(offsetof(DrawTopologyRecord, program) == 112);
+static_assert(offsetof(DrawTopologyRecord, joinGroup) == 112);
+static_assert(offsetof(DrawTopologyRecord, joinSlot) == 116);
+static_assert(offsetof(DrawTopologyRecord, program) == 120);
 inline constexpr FieldInfo kLbDrawTopologyFields[] = {
     {"maxAge", FieldType::F64, false, 1u, 0u, 0u, 0u},
     {"rule", FieldType::Enum, false, 1u, 8u, 10u, 0u},
@@ -2433,7 +2446,9 @@ inline constexpr FieldInfo kLbDrawTopologyFields[] = {
     {"closed", FieldType::U32, false, 1u, 100u, 0u, 0u},
     {"tear", FieldType::U32, false, 1u, 104u, 0u, 0u},
     {"surface", FieldType::I32, false, 1u, 108u, 0u, 0u},
-    {"program", FieldType::Bytes, false, 1u, 112u, 0u, 0u},
+    {"joinGroup", FieldType::U32, false, 1u, 112u, 0u, 0u},
+    {"joinSlot", FieldType::U32, false, 1u, 116u, 0u, 0u},
+    {"program", FieldType::Bytes, false, 1u, 120u, 0u, 0u},
 };
 
 // An engine material on a slot.
@@ -2945,7 +2960,7 @@ inline constexpr RecordInfo kLbDrawBlockRecords[] = {
     {"DrawValue", 20u, 0u, 4u, kLbDrawValueFields},
     {"DrawRibbon", 128u, 0u, 22u, kLbDrawRibbonFields},
     {"DrawRibbonPoint", 32u, 0u, 3u, kLbDrawRibbonPointFields},
-    {"DrawTopology", 120u, 0u, 26u, kLbDrawTopologyFields},
+    {"DrawTopology", 128u, 0u, 28u, kLbDrawTopologyFields},
     {"DrawMaterial", 8u, 0u, 2u, kLbDrawMaterialFields},
     {"DrawTexture", 20u, 0u, 5u, kLbDrawTextureFields},
     {"DrawInput", 72u, 4u, 6u, kLbDrawInputFields},
