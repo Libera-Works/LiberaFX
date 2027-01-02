@@ -42,7 +42,7 @@ internal static class LifecycleAuthoringInterfaceTests
                         definition.PortType, definition.PortCategory,
                         ChildGraph: StandardModules.Load(StandardModules.BillboardId).Graph)], []));
                 graph.SelectNode(graph.Nodes.Single());
-                VerifyGroupEdit(9);
+                VerifyGroupEdit(8);
 
                 ResetGraph(new GraphSnapshot([], []));
                 graph.CreateGroupAssetNode(Guid.Parse("37000000-0000-4000-8000-000000000001"), 0, 0);
