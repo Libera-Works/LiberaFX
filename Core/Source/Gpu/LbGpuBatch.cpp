@@ -82,7 +82,6 @@ auto fallbackName(Fallback value) noexcept -> const char*
     case Fallback::Events: return "events";
     case Fallback::PointSetPublish: return "pointSetPublish";
     case Fallback::ParticleFields: return "particleFields";
-    case Fallback::InstanceFluid: return "instanceFluid";
     case Fallback::WorldFields: return "worldFields";
     case Fallback::Count: break;
     }
@@ -99,8 +98,6 @@ auto programFallback(const gpu_payload::Program& program) noexcept -> Fallback
     if (events) return Fallback::Events;
     if (!program.pointSetPublishes.empty()) return Fallback::PointSetPublish;
     if (!program.particleFields.empty() || program.fieldSource) return Fallback::ParticleFields;
-    for (const auto& resource : program.resources)
-        if (resource.producer) return Fallback::InstanceFluid;
     if (world) return Fallback::WorldFields;
     return Fallback::None;
 }

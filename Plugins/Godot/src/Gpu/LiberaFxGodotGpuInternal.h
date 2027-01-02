@@ -60,8 +60,6 @@ using MatrixRows = std::array<NodeId, 4>;
 inline constexpr auto kLbPacketHeaderBytes = liberafx::gpu::kLbGpuPacketHeaderBytes;
 inline constexpr auto kLbInstructionBytes = liberafx::gpu::kLbGpuInstructionBytes;
 inline constexpr auto kLbMaxRegisterWords = liberafx::gpu::kLbGpuMaxRegisterWords;
-inline constexpr auto kLbMaxFlowResources = liberafx::gpu::kLbGpuMaxFlowResources;
-inline constexpr auto kLbFlowHeaderBytes = liberafx::gpu::kLbGpuFlowHeaderBytes;
 inline constexpr auto kLbMissing = std::numeric_limits<std::uint32_t>::max();
 
 struct Kernel {
@@ -154,8 +152,8 @@ struct EmitterConfig {
     std::uint8_t batchFallback = 2; // Disabled until the payload says
     // #212: K children per event of the Event Points set at scope index eventSpawnSet, on the GPU (perEvent 0: none).
     std::uint32_t eventSpawnSet = 0, eventSpawnPerEvent = 0;
-    // Scene Depth slots (W7c): the captured linear depth, mapping rows refreshed every frame.
-    std::array<bool, kLbMaxFlowResources> sceneDepthSlots{};
+    // A kernel reads Scene Depth (W7c): the captured linear depth, its mapping rows refreshed every frame.
+    bool readsSceneDepth = false;
 };
 
 struct KernelResources {
@@ -240,7 +238,7 @@ struct EmitterResources {
         swap(cleanup, other.cleanup);
         swap(kernelResources, other.kernelResources);
         swap(stepWork, other.stepWork);
-        swap(flowMaps, other.flowMaps);
+        swap(sceneDepth, other.sceneDepth);
         swap(registers, other.registers);
         swap(registerCount, other.registerCount);
         swap(renderStorage, other.renderStorage);
@@ -303,8 +301,7 @@ struct EmitterResources {
     std::function<void(EmitterResources&)> cleanup;
     std::array<KernelResources, 2> kernelResources;
     GpuKeptBuffers stepWork; // the uniform sets of its step (#574)
-    // The textures by resource slot (invalid = unused): the depth picture of a Scene Depth slot, which is borrowed.
-    std::array<godot::RID, kLbMaxFlowResources> flowMaps{};
+    godot::RID sceneDepth; // the captured depth picture, borrowed (invalid: not read, or there is none)
     godot::RID registers; // Simulation registers (#225): capacity x registerCount words, word-major.
     std::uint32_t registerCount = 0;
     // Render Graph (renderer bindings): packet, output rows, what its work list makes (#574) and the
@@ -492,7 +489,7 @@ void hideSkippedDraw(const EmitterConfig& emitter, std::uint64_t visualId);
 
 // What Core's frame says of the emitters in one round of steps (LiberaFxGodotGpuFrameInputs.cpp, main thread).
 auto takeRound(const LiberaGpuFrame& frame, std::uint32_t round, std::vector<Emitter>& emitters, godot::String& error) -> Result;
-// The gpu-particle FieldMappings buffer (binding 7): four float4 rows per texture slot (4 slots), then at
+// The gpu-particle FieldMappings buffer (binding 5): the four float4 rows of Scene Depth, then at
 // kLbGpuDiscontinuityRow the rows that Core wrote.
 inline constexpr auto kLbFieldMappingBytes = liberafx::gpu::kLbGpuFieldMappingRowCount * 16u;
 // The Render Graph view rows and projection of the current camera, in effect world space (LiberaFxGodotGpuFrameInputs.cpp).

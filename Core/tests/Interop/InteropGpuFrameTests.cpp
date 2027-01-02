@@ -166,7 +166,7 @@ void play(const std::filesystem::path& path)
                 item.buffers.worldFields = next++;
                 item.buffers.spawnProgram = next++;
                 item.buffers.updateProgram = next++;
-                for (auto& texture : item.buffers.textures) texture = next++;
+                item.buffers.sceneDepth = next++;
                 item.buffers.events = item.buffers.spawnState = item.buffers.fieldMappings = LIBERA_GPU_WORK_UNBOUND;
                 auto inputs = LiberaGpuWorkInputs{};
                 inputs.structSize = sizeof inputs;

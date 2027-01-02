@@ -92,17 +92,15 @@ public sealed class GpuParticleMcpTools
             "e.g. fade with @Color.a = @Color.a * (1 - finishProgress) or shorten life with @Lifetime = min(@Lifetime, @Age + 0.5) under isFinishing. " +
             "A GPU renderer's Render Graph takes the Finish State node (not Custom Topology rules). " +
             "Finish without a time waits for the longest lifetime the converter finds; libera_graph_compile_spawnable reports rootGpuLifetime and the programs without one.",
-        resourceKinds = Enum.GetNames<ResourceKind>(),
         resourcePlanKinds = Enum.GetNames<GpuFlowResourceKind>(),
         resourcePlanActions = "resource-plan uses text: version-1 resource plan JSON; resource-plan-reset restores the built-in plan. Arbitrary plans are source contracts and are rejected for engine playback.",
-        // #392: from the engine definitions; every engine runs the same operations and resource kinds.
-        engines = "Every engine runs all operations and resource kinds listed here. renderers says what each renderer of an engine does with GPU Particles (yes, limited, no, unknown; leftOut: the rest of the effect plays).",
+        // #392: from the engine definitions; every engine runs the same operations.
+        engines = "Every engine runs all operations listed here. renderers says what each renderer of an engine does with GPU Particles (yes, limited, no, unknown; leftOut: the rest of the effect plays).",
         renderers = EngineTargets.Definitions.SelectMany(engine => (engine.Renderers ?? []).Select(renderer => (Id: engine.Id + "/" + renderer.Id, renderer)))
             .ToDictionary(item => item.Id, item => GpuFeatures.ToDictionary(id => id, id => item.renderer.Support(id) is var support && support.Then is { } then
                 ? $"{support.Is}: {then}" : support.Is)),
         textGrammar = "Restricted original typed DSL: let, @Attribute assignment, param(\"deltaTime\"), float2/3/4 constructors, registered math. Not VEX/HLSL.",
         editActions = FluidEditing.Actions,
-        builtinTextures = new[] { "builtin:white" },
         editSchema = new
         {
             action = "required string, one of editActions", text = "version-1 resource plan JSON for resource-plan",

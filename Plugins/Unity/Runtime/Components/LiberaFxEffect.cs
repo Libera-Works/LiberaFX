@@ -743,7 +743,7 @@ namespace LiberaFx.Unity
                 TellOfDraws();
                 CountMissingRenderers(candidate, prepared.root);
                 gpuFrames ??= new LiberaGpuFrames();
-                rootRenderScope = PlayAgain(prepared.root, 0, 0, 0, candidate) ?? LiberaFxRenderScope.CreatePending(transform, prepared.root,
+                rootRenderScope = PlayAgain(prepared.root, 0, 0, candidate) ?? LiberaFxRenderScope.CreatePending(transform, prepared.root,
                     true, null, 0, 0, rootSeed, suppressPreviewDebugDraw,
                     renderStatistics, coordinateBasis, host: candidate, frames: gpuFrames, asset: playedPackage)
                     ?? throw new InvalidOperationException("The effect is gone.");

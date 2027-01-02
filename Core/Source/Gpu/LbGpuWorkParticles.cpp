@@ -9,7 +9,7 @@ namespace gpu_work_detail {
 
 enum ParticleKernel : std::uint32_t { SimulateKernel, ClearEventsKernel, PrepareSpawnKernel };
 enum ParticleSlot : std::uint32_t { ParticlesSlot, RegistersSlot, InstructionsSlot, WorldFieldSlot, EventsSlot, FieldMappingsSlot,
-    InstancesSlot, SamplerSlot, TextureSlot, SpawnStateSlot = TextureSlot + kLbStepTextures, ParticleSlots };
+    InstancesSlot, SamplerSlot, SceneDepthSlot, SpawnStateSlot, ParticleSlots };
 // In the order they run; the constraint solver may stand between Spawn and Update.
 enum ParticleStepNumber : std::uint32_t { RememberStep, PrepareStep, SpawnStep, UpdateStep };
 
@@ -64,11 +64,8 @@ struct ParticleBindings {
             : standIn(gpu::kLbGpuParticleRowBytes, gpu::kLbGpuFullParticleRows, EventsSlot);
         bound[FieldMappingsSlot] = bound[InstancesSlot] = kLbUnbound;
         bound[SamplerSlot] = kLbUnbound;
-        for (auto index = 0u; index < kLbStepTextures; ++index)
-        {
-            bound[TextureSlot + index] = given(builder, buffers.textures[index], module, TextureSlot + index);
-            builder.resources[bound[TextureSlot + index]].kind = kLbTexture;
-        }
+        bound[SceneDepthSlot] = given(builder, buffers.sceneDepth, module, SceneDepthSlot);
+        builder.resources[bound[SceneDepthSlot]].kind = kLbTexture;
         bound[SpawnStateSlot] = buffers.spawnState != kLbUnbound ? given(builder, buffers.spawnState, module, SpawnStateSlot)
             : standIn(4, gpu::event_spawn::kLbEventSpawnStateWords, SpawnStateSlot);
     }
@@ -243,7 +240,7 @@ void PooledSteps::add(Builder& builder, const PooledWork* items, std::uint32_t c
         entry.system = std::uint64_t{item.chunk} << 32 | item.slot; // a slot has one system
         entry.step = item.kind == static_cast<std::uint32_t>(PooledKind::Step);
         entry.place = {0, item.chunk, item.slot};
-        std::copy_n(item.shows, kLbStepTextures, entry.textures.begin());
+        entry.sceneDepth = item.shows;
         order_.add(entry);
     }
     auto number = 0u;

@@ -272,8 +272,7 @@ internal static class FixedStepFixtures
         var state = new GpuEditorState();
         state = state with
         {
-            Program = GpuProgram(),
-            ResourceAssetPaths = state.Program.Resources.ToDictionary(r => r.Id, _ => "builtin:white")
+            Program = GpuProgram()
         };
         var definition = Definition("GpuParticle");
         var id = Guid.NewGuid();

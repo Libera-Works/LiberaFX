@@ -133,9 +133,6 @@ public:
     bool SetFluid2D(const liberafx::gpu::Fluid2DSettings& settings, float sizeScale,
         const FMatrix44f& localToWorld, bool visible, bool automaticPlane = true,
         const FMatrix44f& effectToHost = FMatrix44f::Identity, UTexture2D* texture = nullptr);
-    // output: the producer's fluid output, as Core's payload reader gives it (it must match the resource's).
-    bool BindGeneratedTexture(int32 slot, FLiberaGpuEffectRuntime* producer,
-        liberafx::gpu_payload::GeneratedOutput output);
     bool SetFluidPresentation(const FMatrix44f& localToWorld, bool visible, const FMatrix44f* effectToHost = nullptr);
     bool IsFluid2D() const;
     // A Fluid 2D output (Dye, Field or Color) as an engine texture; nullptr for any other output.
@@ -286,7 +283,6 @@ private:
     FMatrix44f RenderEffectToHost = FMatrix44f::Identity;
     FVector HostOrigin = FVector::ZeroVector;
     FVector EffectOrigin = FVector::ZeroVector;
-    TMap<int32, TWeakPtr<FLiberaGpuState, ESPMode::ThreadSafe>> GeneratedTextureSources;
     // #341: GetTopologyValues, by topology.
     TArray<TStrongObjectPtr<UTextureRenderTarget2D>> TopologyValues;
 };

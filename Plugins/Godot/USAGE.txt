@@ -402,10 +402,9 @@ fallback. Fluid output requires a 3D World3D/viewport and camera for visible
 presentation. GPU particles and fluids now use the same global device, but
 generic cross-container field bindings are still separate implementation work.
 
-Optional typed `generatedResources` and `generatedDrawBindings` describe
-same-scope generated Texture2D bindings from a fluid producer to particle
-resources or ordinary render texture slots. These references appear separately
-from resourceAssetPaths and require no set_texture_binding call. The shared
+Optional typed `generatedDrawBindings` describe same-scope generated Texture2D
+bindings from a fluid producer to the texture slots of draws and materials.
+They require no set_texture_binding call. The shared
 RenderingDevice output is sampled through Texture2DRD; no field readback is
 used for this binding. The source is created and advanced before its consumer.
 An optional automaticPlane=false suppresses the source's separate plane while

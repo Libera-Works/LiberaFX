@@ -202,7 +202,7 @@ internal static class FinishFixtures
         var update = GpuDsl.Compile(FormattableString.Invariant($"@Position = float3({Side} + isFinishing, timeSinceFinish, finishProgress);"), "update", KernelStage.Update);
         var state = new GpuEditorState();
         var program = state.Program with { Capacity = 256, InitialBurst = Burst, SpawnRate = rate, Kernels = [spawn, update] };
-        state = state with { Program = program, ResourceAssetPaths = program.Resources.ToDictionary(r => r.Id, _ => "builtin:white") };
+        state = state with { Program = program };
         var id = Guid.NewGuid();
         var definition = Definition("GpuParticle");
         // The card keeps the parameters that tie it to the program's draw step.

@@ -160,7 +160,7 @@ which `GraphMatrixLowering` makes of vector nodes (#156). `--kernel-groups` comp
 **Built 2026-12-31 (#562), without a change of an engine, a shader or the package.** `GpuStageInputs.cs`.
 
 A GPU particle already has six rows of values that the Effect Graph computes, that Core records for each step and that every engine uploads for each
-instance: those of an Owner Discontinuity (FieldMappings rows 16 to 21). A Particle card on the GPU has no other use for them, because a card has
+instance: those of an Owner Discontinuity (FieldMappings rows 4 to 9). A Particle card on the GPU has no other use for them, because a card has
 ordinary pins for such values. So the inputs of its Spawn and Update travel there.
 
 - **Room:** 22 numbers for a card. A value stays in one row, the widest are placed first, and a value that goes to both stages travels once. When

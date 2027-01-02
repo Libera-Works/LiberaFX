@@ -127,7 +127,7 @@ spawn), so a full trail ends behind the emitter.
   instead of one value for all; what is computed from them runs for each particle in those steps only.
 - **GPU** (the Emitter Position stays as it is: Spawn writes in the emitter's space and the matrix comes after it): the host works out the way after every step (`LbSpawnableHostBirthSpread.cpp`) for the systems listed in the render
   configuration (`gpuBirthSpread`: rows of the matrix, if there is one, and Emitter Rates). The engines only copy its 8 rows into
-  `FieldMappings` (rows 27-34), next to the Emitter Delta: `SpawnableHost::gpuBirthSpread`, C
+  `FieldMappings` (rows 15-22), next to the Emitter Delta: `SpawnableHost::gpuBirthSpread`, C
   `libera_spawnable_host_gpu_birth_spread`. The kernel turns them into the matrix of each birth (`LiberaGpuBirth...`). Row 0 =
   (births to spread, fraction at the start, 1 / amount, angle), 1-3 the start, 4-6 the end turned back, 7 the axis
   and, in its last number, 1 for an emitter that stands still: then only row 0 counts.

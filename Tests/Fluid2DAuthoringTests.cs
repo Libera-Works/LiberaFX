@@ -29,7 +29,6 @@ internal static class Fluid2DAuthoringTests
         Fluid3DTests.SameNames();
         ResourcePlanAuthoringTests.Run();
         FluidInspectorRoutingTests.Run();
-        VerifyGeneratedBindings();
         VerifyFieldBindings();
         VerifyModelsAndDrawBindings();
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
@@ -193,7 +192,7 @@ internal static class Fluid2DAuthoringTests
     public static void WriteFixtures(string directory)
     {
         RequireNewDirectory(directory);
-        foreach (var mode in new[] { "fluid-only", "mixed", "nested", "odd-grid", "draw-matrix", "owner-matrix", "vorticity", "generated-output",
+        foreach (var mode in new[] { "fluid-only", "mixed", "nested", "odd-grid", "draw-matrix", "owner-matrix", "vorticity",
             "free-surface", "free-surface-source", "shallow-water", "shallow-water-source", "combustion", "cold-fuel", "combustion-oracle", "force-acceleration", "force-noise", "force-curl", "force-masked", "force-masked-empty",
             "generated-ribbon", "generated-ribbon-tile", "generated-material", "generated-material-dye", "generated-material-fields", "generated-material-metaball", "generated-material-decal", "generated-fields", "generated-mask" })
         {
@@ -333,7 +332,6 @@ internal static class Fluid2DAuthoringTests
             {
                 GpuParticleEditorService.Create(scope, 420, 80);
             }
-            if (mode == "generated-output") CreateGeneratedConsumer(scope, fluid.Id);
             if (mode is "draw-matrix" or "owner-matrix")
             {
                 // The matrix that places the fluid sits next to it in the Local Field graph.
@@ -511,20 +509,7 @@ internal static class Fluid2DAuthoringTests
         return consumer;
     }
 
-    private static GraphNodeViewModel CreateGeneratedConsumer(GraphWorkspaceViewModel graph, Guid producer)
-    {
-        var consumer = GpuParticleEditorService.Create(graph, 420, 80);
-        GpuParticleEditorService.Change(graph, consumer.Id, state => state with
-        {
-            Program = (state.Program with { Capacity = 1, Resources = [new() { Id = "billboardTexture", Kind = ResourceKind.Texture2D }] })
-                .WithText("spawn", "@Position = float3(0,0,0); @Velocity = float3(0,0,0); @Lifetime = 100; @Size = float2(1,1); @Color = float4(1,1,1,1);")
-                .WithText("update", "@Position = @Position;"),
-            GeneratedResources = new() { ["billboardTexture"] = new(producer, "DyeOutput") }
-        });
-        return consumer;
-    }
-
-    // A GPU Particle reads a Fluid 2D as a Field, by its name: nothing to declare, no texture slot (#455).
+    // A GPU Particle reads a Fluid 2D as a Field, by its name: nothing to declare, no texture (#455).
     private static void VerifyFieldBindings()
     {
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
@@ -537,9 +522,9 @@ internal static class Fluid2DAuthoringTests
         using (var payload = JsonDocument.Parse(package.RootGpuPrograms))
         {
             var delivery = payload.RootElement.GetProperty("programs")[0].GetProperty("delivery");
-            Require(delivery.GetProperty("metadata").GetProperty("resources").GetArrayLength() == 0 &&
+            Require(!delivery.GetProperty("metadata").TryGetProperty("resources", out _) && !delivery.TryGetProperty("resourceAssetPaths", out _) &&
                 payload.RootElement.GetProperty("fluidPrograms")[0].TryGetProperty("fieldGrid", out _),
-                "The reader takes no texture slot, and the fluid has a grid for its readers.");
+                "The reader names no texture, and the fluid has a grid for its readers.");
         }
         // The reader is a card of the compiler, which no file holds; LocalFieldTests saves a Particle card that reads a Field.
         var alone = graph.CreateSnapshot();
@@ -567,38 +552,6 @@ internal static class Fluid2DAuthoringTests
         catch (Exception error) when (error is InvalidDataException or GpuValidationException)
         {
             Require(error.Message.Contains(producer.Name, StringComparison.Ordinal), "The error names the Field that is missing: " + error.Message);
-        }
-    }
-
-    private static void VerifyGeneratedBindings()
-    {
-        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
-        var (fluidGraph, producer) = LocalFieldTestGraphs.AddFluid(graph);
-        var consumer = CreateGeneratedConsumer(graph, producer.Id);
-        var snapshot = graph.CreateSnapshot();
-        using (var payload = JsonDocument.Parse(GpuProgramDeliveryService.CreateExecutablePayload(snapshot)))
-        {
-            var root = payload.RootElement;
-            // Sprites take textures only through materials (sprite-materials.md), so a generated texture
-            // resource no longer consumes the fluid's output; its binding itself is still preserved.
-            Require(root.GetProperty("version").GetInt32() == LiberaFx.Models.FormatVersions.GpuExecutablePayload &&
-                root.GetProperty("programs")[0].GetProperty("delivery").GetProperty("generatedResources")
-                    .GetProperty("billboardTexture").GetProperty("producerNodeId").GetGuid() == producer.Id,
-                "Generated outputs must preserve producer identity and suppress the automatic plane through current manifest fields.");
-        }
-        Require(graph.History.Undo() && graph.History.Redo() &&
-            GraphSnapshot.ContentEquals(snapshot, graph.CreateSnapshot()), "Generated bindings must survive Undo/Redo.");
-        foreach (var reference in new[] { new GeneratedGpuResourceReference(Guid.NewGuid(), "DyeOutput") })
-        {
-            GpuParticleEditorService.Change(graph, consumer.Id, state => state with { GeneratedResources = new() { ["billboardTexture"] = reference } });
-            Require(GpuProgramDeliveryService.Validate(graph.CreateSnapshot()).Count > 0,
-                "Unknown outputs and producers outside the scope must be diagnosed.");
-            try
-            {
-                GpuProgramDeliveryService.CreateExecutablePayload(graph.CreateSnapshot());
-                throw new InvalidOperationException("Invalid generated resource was exported.");
-            }
-            catch (GpuValidationException) { }
         }
     }
 

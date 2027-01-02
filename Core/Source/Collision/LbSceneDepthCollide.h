@@ -6,7 +6,7 @@
 
 // #175 CPU scene-depth collision (docs/design/collide-shapes.md): the engine hands Core a small linear view depth
 // of the camera (one frame late) and CPU particles collide with it in the same steps as the GPU's Scene Depth
-// (GpuParticle.lsl LiberaGpuSceneDepth / LiberaGpuSceneCollide).
+// (GpuParticle.lsl LiberaGpuSceneDepthHit / LiberaGpuSceneCollide).
 namespace liberafx::scene_depth
 {
 using Matrix = std::array<double, 16>;

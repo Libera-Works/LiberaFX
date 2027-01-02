@@ -35,7 +35,7 @@ internal static class IrHeadTests
         };
         var before = GpuIr.Head(kernel);
         Require(before.Names(IrUseKind.ReadsAttribute).SequenceEqual(["Age", "Rotation"]), "before the passes the head names every read.");
-        var compiled = new CompiledRegisterKernel(GpuIr.Lower(kernel), [], GpuParticleRecord.Fixed);
+        var compiled = new CompiledRegisterKernel(GpuIr.Lower(kernel), GpuParticleRecord.Fixed);
         Require(compiled.Head.Names(IrUseKind.ReadsAttribute).SequenceEqual(["Age"]) && compiled.Head.Names(IrUseKind.WritesAttribute).SequenceEqual(["Lifetime"]) &&
             compiled.Head.Names(IrUseKind.Uniform).SequenceEqual(["time"]) && !compiled.Remembers && compiled.AdvanceDefaultAge,
             "after them it names what an instruction still reads: " + string.Join(", ", compiled.Head.Uses));

@@ -58,7 +58,7 @@ public enum GpuInstructionOpcode : uint
     Ease = 48,
     /// <summary>Aux = index in the effect's Field table; Integer0 = output selector (0 influence … 19 capture order, 20 velocity).</summary>
     WorldField = 54,
-    /// <summary>Aux = the SceneDepth slot; Integer0 = output selector; Float0 = thickness (W7c).</summary>
+    /// <summary>Integer0 = output selector; Float0 = thickness (W7c).</summary>
     SceneDepth = 55,
     SceneCollide = 56,
     /// <summary>Aux = index in the scope's Point Set table (Sample, Count); Integer0 = domain or attribute; Float0 = random stream.</summary>

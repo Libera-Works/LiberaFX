@@ -42,7 +42,6 @@ public static class MetaballRendererTests
         var state = GpuParticleEditorService.ReadState(gpu);
         var program = state.Program;
         var flow = program.Flow.Single(item => item.Kind == FlowKind.RenderSprite);
-        program.Flow[program.Flow.IndexOf(flow)] = flow with { Resource = null };
         state.RendererSettings[flow.Id] = new GpuRendererSettings(Renderer: GpuSpriteRenderer.Metaball);
         var child = GpuRenderGraph.Synchronize(gpu.ChildGraph, state, gpu.Id);
         gpu = gpu with

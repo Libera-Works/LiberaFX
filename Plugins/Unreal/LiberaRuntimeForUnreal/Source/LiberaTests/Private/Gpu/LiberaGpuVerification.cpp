@@ -264,8 +264,8 @@ bool FLiberaGpuVerification::VerifyGpuSmoke(FLiberaGpuEffectRuntime& runtime, FS
             }
         }
     }
-    report = FString::Printf(TEXT("GpuRegisterInterpreter capacity=%d sampled=%d alive=%d nativeTextures=%d pixelCount=%u"),
-        state->Capacity, sampleCount, alive, state->Textures.Num(), state->PixelCount);
+    report = FString::Printf(TEXT("GpuRegisterInterpreter capacity=%d sampled=%d alive=%d pixelCount=%u"),
+        state->Capacity, sampleCount, alive, state->PixelCount);
     return alive > 0;
 }
 

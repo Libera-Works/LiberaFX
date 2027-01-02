@@ -30,16 +30,6 @@ internal static class StatisticsTests
                 LimitRegistry.Get("field-grid-cells").Class == LimitRegistry.Constraint, "API and grid limits are real constraints");
         Require(LimitRegistry.ForDiagnostic("RegisterWords")?.Id == "gpu-registers" &&
                 LimitRegistry.ForDiagnostic("NoSuchCode") is null, "diagnostic codes map to limits");
-        // The GPU particle kernel binds 4 texture slots; a fifth is a compile error that cites gpu-texture-slots.
-        Require(LimitRegistry.ForDiagnostic("TextureSlots")?.Id == "gpu-texture-slots" &&
-                LimitRegistry.Get("gpu-texture-slots").Class == LimitRegistry.Constraint &&
-                LimitRegistry.CiteDiagnostic("TextureSlots") == " [limit gpu-texture-slots: real constraint]", "texture slot limit");
-        var sample = LiberaFx.Converter.Gpu.GpuSamples.CreateCurlCloud(64);
-        LiberaFx.Converter.Gpu.ResourceDeclaration Texture(int index) => new() { Id = "texture" + index, Kind = LiberaFx.Converter.Gpu.ResourceKind.Texture2D };
-        var four = sample with { Resources = [.. Enumerable.Range(0, 4).Select(Texture)] };
-        var five = sample with { Resources = [.. Enumerable.Range(0, 5).Select(Texture)] };
-        Require(LiberaFx.Converter.Gpu.GpuCompiler.Validate(four).All(item => item.Code != "TextureSlots") &&
-                LiberaFx.Converter.Gpu.GpuCompiler.Validate(five).Any(item => item.Code == "TextureSlots"), "a fifth texture slot is a compile error");
         Require(LimitRegistry.Cite("field-grid-cells") == " [limit field-grid-cells: real constraint]", "citation: " + LimitRegistry.Cite("field-grid-cells"));
         Require(LimitRegistry.CiteDiagnostic("WorkBudget") == " [limit gpu-work-budget: temporary limit]", "diagnostic citation");
 

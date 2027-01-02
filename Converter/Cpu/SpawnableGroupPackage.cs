@@ -427,12 +427,9 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         var bodyNodes = new Dictionary<GraphSnapshot, GraphNodeSnapshot>(ReferenceEqualityComparer.Instance);
 
         ScopeBuild BuildScope(GraphSnapshot source, Guid? ownerContainerId, IRenderResourceBindingContext? scopeResources,
-            GpuAncestorContext ancestors, Guid? effect = null, Guid? ownerMatrixInput = null, bool publishesPointSets = true)
+            IReadOnlyList<Guid?> parentScopes, Guid? effect = null, Guid? ownerMatrixInput = null, bool publishesPointSets = true)
         {
-            // Local Field: nested scopes see this scope's fluids and every ancestor's; this scope is their nearest parent.
-            var visibleToChildren = new GpuAncestorContext(
-                ancestors.Fluids.Concat(GpuProgramDeliveryService.ScopeFluids(source, ownerContainerId)).ToArray(),
-                [ownerContainerId, .. ancestors.ParentScopes]);
+            IReadOnlyList<Guid?> scopesOfChildren = [ownerContainerId, .. parentScopes]; // nearest first
             var emissionScope = GroupBoundaryLowering.Lower(source);
             // #290: in a scope that ends when idle (the root, #369 an Effect node) an emission that only counts events
             // or bursts from its start (EmissionEnds) ends with them. In a Spawnable Group it counts as one that may go on: it does not wait for its GPU particles.
@@ -449,7 +446,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             ValidateScope(source, ownerContainerId);
             var cpuSource = source;
             // Local Fields (#120): the package records how many scopes up each Local Field's owner is.
-            IReadOnlyList<Guid> fieldScopes = [ownerContainerId ?? Guid.Empty, .. ancestors.ParentScopes.Select(scope => scope ?? Guid.Empty)];
+            IReadOnlyList<Guid> fieldScopes = [ownerContainerId ?? Guid.Empty, .. parentScopes.Select(scope => scope ?? Guid.Empty)];
             // #377: in a table of its own a placed effect's scope is the root.
             if (ownFields && effect is { } placed) fieldScopes = [.. fieldScopes.TakeWhile(scope => scope != placed), Guid.Empty];
             var scopeOptions = options is null && fieldTables.Count == 0 ? null : (options ?? VfxCompileOptions.Distribution) with
@@ -523,8 +520,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                 var isEffect = EffectNodeSchema.IsEffect(node);
                 if (isEffect) bodyNodes.TryAdd(body, node);
                 var childBuild = isEffect
-                    ? BuildScope(body, node.Id, childResources, visibleToChildren, bodyNodes[body].Id, InstanceMatrixLowering.InputOf(bodyNodes[body]))
-                    : BuildScope(body, node.Id, childResources, visibleToChildren, effect, OwnerMatrixLowering.InputOf(node.Id, body), publishesPointSets: false);
+                    ? BuildScope(body, node.Id, childResources, scopesOfChildren, bodyNodes[body].Id, InstanceMatrixLowering.InputOf(bodyNodes[body]))
+                    : BuildScope(body, node.Id, childResources, scopesOfChildren, effect, OwnerMatrixLowering.InputOf(node.Id, body), publishesPointSets: false);
                 var gpuChild = HostReadOutputLowering.Lower(body);
                 var life = childBuild.Graph.Nodes.Where(item => item.Kind.Value == "LifeTime").ToArray();
                 var onStart = childBuild.Graph.Nodes.Where(item => item.Kind.Value == "OnStart").ToArray();
@@ -562,7 +559,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                     new(onStart.SingleOrDefault()?.Id, life.SingleOrDefault()?.Id, ownerDestroy.SingleOrDefault()?.Id),
                     outputs, liveInputs.AsReadOnly(), capturedInputs.AsReadOnly(), signalInputs, signalOutputs)
                 {
-                    GpuPrograms = CreateGpuPrograms(gpuChild, childBuild.RenderConfiguration, childResources, visibleToChildren, options),
+                    GpuPrograms = CreateGpuPrograms(gpuChild, childBuild.RenderConfiguration, childResources, options),
                     LargestInterpolate = GpuProgramDeliveryService.LargestInterpolate(gpuChild),
                     ParentContainerId = ownerContainerId,
                     Name = SpawnableGroupPackageBinary.StoredName(node.Name),
@@ -581,7 +578,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             return new(program.ToPackageBinary(), render, cpu.Payload, flat, program.GameIoPorts, emissionKeepAlive, countsOnGpu);
         }
 
-        var rootBuild = BuildScope(graph, null, resourceContext, GpuAncestorContext.Root);
+        var rootBuild = BuildScope(graph, null, resourceContext, []);
         if (sharedIds.Count != 0)
         {
             ShareTemplateIds(templates, destroyRoutes, signalRoutes, sharedIds);
@@ -640,7 +637,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             DynamicEmissionKeepAlive = rootBuild.Graph.Nodes.Any(node => node.Kind == GpuParticleEditorService.Kind && ParticleStaySetting.Stays(node)) ||
                 KeepsAlive(rootBuild, rootGpuLifetime) || HasDynamicEmission(rootBuild.CpuPrograms, rootBuild.RenderConfiguration, rootBuild.Graph),
             RootGpuContainers = PackageGpuContainers.Collect(rootBuild.Graph).ToArray(),
-            RootGpuPrograms = CreateGpuPrograms(rootBuild.Graph, rootBuild.RenderConfiguration, resourceContext, GpuAncestorContext.Root, options),
+            RootGpuPrograms = CreateGpuPrograms(rootBuild.Graph, rootBuild.RenderConfiguration, resourceContext, options),
             RootLargestInterpolate = GpuProgramDeliveryService.LargestInterpolate(rootBuild.Graph),
             PointSetLibraries = options?.PointSets?.LibraryPayloads.Entries ?? [],
             CostWeight = PackageCostWeight.Of(graph),
@@ -735,9 +732,9 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     }
 
     private static byte[] CreateGpuPrograms(GraphSnapshot graph, byte[] renderConfiguration,
-        IRenderResourceBindingContext? resources, GpuAncestorContext ancestors, VfxCompileOptions? options)
+        IRenderResourceBindingContext? resources, VfxCompileOptions? options)
     {
-        var bytes = GpuProgramDeliveryService.CreateExecutablePayload(graph, resources: resources, ancestors: ancestors, hidden: options?.HiddenPreviewNodeIds);
+        var bytes = GpuProgramDeliveryService.CreateExecutablePayload(graph, resources: resources, hidden: options?.HiddenPreviewNodeIds);
         PackageReferences.Require(renderConfiguration, bytes, graph);
         if (renderConfiguration.Length == 0) return bytes;
         var render = JsonNode.Parse(renderConfiguration)!;

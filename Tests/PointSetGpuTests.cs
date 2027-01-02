@@ -549,7 +549,6 @@ internal static partial class PointSetGpuTests
         var state = new GpuEditorState();
         state = state with
         {
-            ResourceAssetPaths = state.Program.Resources.ToDictionary(r => r.Id, _ => "builtin:white"),
             Program = state.Program with { Capacity = particles, InitialBurst = particles, SpawnRate = 0, Kernels = [spawn, update] }
         };
         var definition = GraphNodeDefinition.Find(new GraphNodeKind("GpuParticle"))!;

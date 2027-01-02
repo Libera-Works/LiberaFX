@@ -73,7 +73,7 @@ run on across the wrap; the one-system path spawns the same way now (one pass in
 other SpawnCount the shader reads its constants as before; one system binds a stand-in for `Instances`.
 
 The Spawn and Update passes of a round read two tables: the Spawn rows carry each slot's range, the Update rows
-range 0 / count 0. One FieldMappings upload holds every slot's 40 rows.
+range 0 / count 0. One FieldMappings upload holds every slot's 28 rows.
 
 ## 5. Systems that still run alone (current limits, to be extended)
 
@@ -90,7 +90,6 @@ list is meant to shrink.
 | `events` | GPU event spawn (#212) and Event Points (#175) |
 | `pointSetPublish` | the system publishes a GPU Point Set (#140) |
 | `particleFields` | Particle Fields and World Field readback of its particles |
-| `instanceFluid` | a texture slot reads a fluid generated in the instance |
 | `worldFields` | the packets read World Fields or Point Sets (per-scope data not in the table yet) |
 
 Every engine batches since stage 2 (§8): the pool is the particle storage, so Unity, which copies only whole

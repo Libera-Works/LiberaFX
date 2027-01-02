@@ -137,9 +137,9 @@ static void solver()
 {
     const auto constrained = [](std::uint32_t rows, const std::string& offsets, const Stores& spawn) {
         // The solver writes Velocity, so there are three fixed rows.
-        return replace(program(gpu::kLbGpuParticleVelocityBit | rows, spawn, {}), R"("resources":[]})", R"("resources":[],"constraints":[{"stretchTopology":"Links",)"
+        return replace(program(gpu::kLbGpuParticleVelocityBit | rows, spawn, {}), R"("flow":)", R"("constraints":[{"stretchTopology":"Links",)"
             R"("bendTopology":"","iterations":8,"substeps":1,"compliance":0,"bendCompliance":0,"damping":0,"breakStretch":0,)" + offsets +
-            R"(,"scratchFloat4PerParticle":5,"linkWordsPerParticle":9,"collideRadius":0,"collideFriction":0,"shapes":[]}]})");
+            R"(,"scratchFloat4PerParticle":5,"linkWordsPerParticle":9,"collideRadius":0,"collideFriction":0,"shapes":[]}],"flow":)");
     };
     const auto offsets = [](int link, int rest, int prev, int id, int invMass, int tension = -1) {
         const auto one = [](const char* name, int value) { return std::string("\"") + name + "\":" + std::to_string(value); };

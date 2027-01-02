@@ -47,7 +47,7 @@ auto StepOrder::plan() -> const std::vector<StepRun>&
     // Side by side what can be one batch; a number at the end, so that the order is the same everywhere.
     const auto group = [this](std::uint32_t index) {
         const auto& each = reported_[index];
-        return std::tie(each.round, each.alone, each.entry.place.chunk, each.entry.textures);
+        return std::tie(each.round, each.alone, each.entry.place.chunk, each.entry.sceneDepth);
     };
     std::sort(order_.begin(), order_.end(), [&](std::uint32_t a, std::uint32_t b) {
         const auto left = group(a), right = group(b);

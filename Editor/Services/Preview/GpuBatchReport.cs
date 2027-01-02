@@ -77,7 +77,6 @@ public static class GpuBatchReport
         "events" => "GPU event spawn and Event Points still run per instance",
         "pointSetPublish" => "systems that publish a GPU Point Set still run per instance",
         "particleFields" => "Particle Fields and field readback still run per instance",
-        "instanceFluid" => "a texture slot reads a fluid of the instance: still per instance",
         "worldFields" => "World Field and Point Set reads still run per instance",
         _ => batch
     };

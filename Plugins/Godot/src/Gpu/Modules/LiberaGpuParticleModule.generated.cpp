@@ -9,8 +9,8 @@ auto gpuParticleModule() -> const GpuWorkModule&
         {"LiberaFX gpu-particle ClearEvents", liberafx::gpu::shaders::kLbGpuParticleClearEvents},
         {"LiberaFX gpu-particle PrepareSpawn", liberafx::gpu::shaders::kLbGpuParticlePrepareSpawn},
     };
-    static constexpr GpuWorkSlot slots[]{GpuWorkSlot::Buffer, GpuWorkSlot::Buffer, GpuWorkSlot::Buffer, GpuWorkSlot::Buffer, GpuWorkSlot::Buffer, GpuWorkSlot::Buffer, GpuWorkSlot::Buffer, GpuWorkSlot::Sampler, GpuWorkSlot::Texture, GpuWorkSlot::Texture, GpuWorkSlot::Texture, GpuWorkSlot::Texture, GpuWorkSlot::Buffer};
-    static const GpuWorkModule made{kernels, 3, 13, 128, 128, slots};
+    static constexpr GpuWorkSlot slots[]{GpuWorkSlot::Buffer, GpuWorkSlot::Buffer, GpuWorkSlot::Buffer, GpuWorkSlot::Buffer, GpuWorkSlot::Buffer, GpuWorkSlot::Buffer, GpuWorkSlot::Buffer, GpuWorkSlot::Sampler, GpuWorkSlot::Texture, GpuWorkSlot::Buffer};
+    static const GpuWorkModule made{kernels, 3, 10, 128, 128, slots};
     return made;
 }
 }

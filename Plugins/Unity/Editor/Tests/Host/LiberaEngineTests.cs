@@ -30,7 +30,7 @@ namespace LiberaFx.Unity.Editor
         [Serializable] class Scene { public string name, wrong, only; public View view, beside; public string[] shared; public Effect[] effects; public Step[] steps; }
         [Serializable] class View { public float metres, fov, fog; public float[] eye, at, up; public bool ground, white, shadows; public int size; public float[] sun; public string shows; }
         [Serializable] class Effect { public string effect, interpolate, compute, profile, whenFinished; public bool manualRoot, plays, fluids, depth, orthographic, sameName; public string[] published, topologies, colored, glowing, halved, lit, particle; public Picture[] textures; public Shape[] meshes; public Knot[] spline; public Group[] instances; public float[] position, about, scale; public float turn; public string[] values; public ParticleSystem[] cpu, gpu, nodes; }
-        [Serializable] class Picture { public string identity, rows; public bool mips, painted; public int width; public float[] texels; }
+        [Serializable] class Picture { public string identity, rows; public bool mips, painted, streamed; public int width; public float[] texels; }
         [Serializable] class Shape { public string identity, shape; }
         [Serializable] class Knot { public float[] point, before, after; }
         [Serializable] class Group { public string role, node; public string[] values; }
@@ -118,6 +118,7 @@ namespace LiberaFx.Unity.Editor
                 Application.logMessageReceivedThreaded += Hear;
                 var wrong = "";
                 var late = LiberaGpuWork.LateLoads;
+                var streaming = (QualitySettings.streamingMipmapsActive, EditorSettings.enableTextureStreamingInPlayMode);
                 var play = Play(scene);
                 while (true)
                 {
@@ -128,6 +129,8 @@ namespace LiberaFx.Unity.Editor
                 if (wrong == "" && LiberaGpuWork.LateLoads != late) wrong = "These shaders loaded in a step, not when the effect was made:" + LiberaGpuWork.LateLoads.Substring(late.Length);
                 foreach (var effect in effects) UnityEngine.Object.Destroy(effect.gameObject);
                 effects.Clear();
+                (QualitySettings.streamingMipmapsActive, EditorSettings.enableTextureStreamingInPlayMode) = streaming;
+                AssetDatabase.DeleteAsset(StreamedFile);
                 if (beside) UnityEngine.Object.Destroy(beside.gameObject);
                 beside = null;
                 foreach (var other in others.Values) UnityEngine.Object.Destroy(other);
@@ -385,13 +388,42 @@ namespace LiberaFx.Unity.Editor
         // Rows of a Unity texture go from the bottom to the top.
         static LiberaFxUnityRenderAssetBinding Texture(Picture picture)
         {
+            if (picture.streamed) return Binding(picture, AssetDatabase.LoadAssetAtPath<Texture2D>(StreamedFile));
             var texture = new Texture2D(picture.width, picture.texels.Length / 4 / picture.width, TextureFormat.RGBAFloat, picture.mips, true);
             var texels = Enumerable.Range(0, picture.texels.Length / 4).Select(index => new Color(picture.texels[index * 4], picture.texels[index * 4 + 1], picture.texels[index * 4 + 2], picture.texels[index * 4 + 3])).ToArray();
             texture.SetPixels(picture.rows == "v0" ? texels : Enumerable.Range(0, texture.height).Reverse().SelectMany(row => texels.Skip(row * picture.width).Take(picture.width)).ToArray());
             texture.Apply(picture.mips);
             RenderTexture target = null;
             if (picture.painted) Graphics.Blit(texture, target = new RenderTexture(texture.width, texture.height, 0, RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear));
-            return new LiberaFxUnityRenderAssetBinding { assetIdentity = picture.identity, texture = target ? target : (Texture)texture, defaultMaterials = new[] { new Material(Shader.Find("Hidden/LiberaFx/Verification/VertexColor")) } };
+            return Binding(picture, target ? target : (Texture)texture);
+        }
+
+        static LiberaFxUnityRenderAssetBinding Binding(Picture picture, Texture texture) =>
+            new LiberaFxUnityRenderAssetBinding { assetIdentity = picture.identity, texture = texture, defaultMaterials = new[] { new Material(Shader.Find("Hidden/LiberaFx/Verification/VertexColor")) } };
+
+        const string StreamedFile = "Assets/LiberaStreamedPicture.png";
+
+        /// <summary>The picture as a file of the project, each texel 128 x 128 large. Afterwards Unity has only its small copies loaded.</summary>
+        static IEnumerator Stream(Picture picture)
+        {
+            const int times = 128;
+            (QualitySettings.streamingMipmapsActive, EditorSettings.enableTextureStreamingInPlayMode) = (true, true);
+            var (rows, file) = (picture.texels.Length / 4 / picture.width, new Texture2D(picture.width * times, picture.texels.Length / 4 / picture.width * times, TextureFormat.RGBA32, false, true));
+            for (var y = 0; y < file.height; ++y)
+                for (var x = 0; x < file.width; ++x)
+                {
+                    var at = ((picture.rows == "v0" ? y / times : rows - 1 - y / times) * picture.width + x / times) * 4;
+                    file.SetPixel(x, y, new Color(picture.texels[at], picture.texels[at + 1], picture.texels[at + 2], picture.texels[at + 3]));
+                }
+            File.WriteAllBytes(StreamedFile, file.EncodeToPNG());
+            UnityEngine.Object.Destroy(file);
+            AssetDatabase.ImportAsset(StreamedFile, ImportAssetOptions.ForceSynchronousImport);
+            var import = (TextureImporter)AssetImporter.GetAtPath(StreamedFile);
+            (import.sRGBTexture, import.mipmapEnabled, import.streamingMipmaps, import.textureCompression) = (false, true, true, TextureImporterCompression.Uncompressed);
+            import.SaveAndReimport();
+            var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(StreamedFile);
+            for (var frame = 0; frame < 300 && texture.loadedMipmapLevel == 0; ++frame) yield return null;
+            if (texture.loadedMipmapLevel == 0) throw new InvalidOperationException("Unity has the whole texture from the start, so the scene asks nothing");
         }
 
         /// <summary>The spline of this owner, which gets one if it has none.</summary>
@@ -412,6 +444,8 @@ namespace LiberaFx.Unity.Editor
             if (!string.IsNullOrEmpty(scene.wrong)) throw new InvalidOperationException(scene.wrong);
             heard.Clear();
             signals.Clear();
+            foreach (var picture in scene.effects.SelectMany(effect => effect.textures).Where(picture => picture.streamed))
+                for (var loading = Stream(picture); loading.MoveNext();) yield return null;
             foreach (var wanted in scene.effects) Begin(wanted, scene.view.metres > 0);
             var first = effects[0];
             var played = 0.0;   // by the first effect, as long as nobody pauses it or starts it anew

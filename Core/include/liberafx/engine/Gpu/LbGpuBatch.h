@@ -21,9 +21,8 @@ enum class Fallback : std::uint8_t {
     Events = 5,          // GPU event spawn (#212) or Event Points (#175)
     PointSetPublish = 6, // the system publishes a GPU Point Set (#140)
     ParticleFields = 7,  // Particle Fields or World Field readback of its particles
-    InstanceFluid = 8,   // a texture slot reads a fluid generated in the instance
-    WorldFields = 9,     // the packets read World Fields or Point Sets (per-instance data not in the table yet)
-    Count = 10
+    WorldFields = 8,     // the packets read World Fields or Point Sets (per-instance data not in the table yet)
+    Count = 9
 };
 
 LIBERA_RUNTIME_CORE_API auto fallbackName(Fallback value) noexcept -> const char*;

@@ -23,8 +23,6 @@ namespace LiberaFx.Unity
             var isModel = gpuProgram.IsModel;
             var isMetaball = gpuProgram.IsMetaball;
             var isDecal = gpuProgram.IsDecal;
-            var generated = GeneratedResources(payload, index, info.resourceCount);
-            var generatedIds = new HashSet<string>(generated.Select(reference => reference.resourceId), StringComparer.Ordinal);
             var materials = RendererMaterials(payload, index, place, LiberaNative.LIBERA_DRAW_LIST_MATERIALS, renderer.materialCount);
             var textures = RendererTextures(payload, index, place, LiberaNative.LIBERA_DRAW_LIST_TEXTURES, renderer.textureCount);
             var inputs = RendererInputs(payload, index, place, LiberaNative.LIBERA_DRAW_LIST_INPUTS, renderer.inputCount);
@@ -88,7 +86,7 @@ namespace LiberaFx.Unity
             try
             {
                 LiberaGpuParticleRuntime.ValidateSpawnableConfiguration(gpuProgram,
-                    spriteMaterial == null ? null : spriteMaterial.engineMaterial, Array.Empty<LiberaGpuTextureBinding>(), generatedIds);
+                    spriteMaterial == null ? null : spriteMaterial.engineMaterial);
             }
             catch (ArgumentException error)
             {
@@ -148,32 +146,10 @@ namespace LiberaFx.Unity
                 metaballIsoLevel = (float)renderer.metaballIsoLevel,
                 metaballVoxelSize = (float)renderer.metaballVoxelSize,
                 metaballMaxGridResolution = (int)renderer.metaballMaxGridResolution,
-                generatedResources = generated,
                 model = model, // null for a Procedural Model without an Engine Material
                 proceduralModel = proceduralModel,
                 proceduralModelMaterial = isModel ? proceduralMaterial : null
             };
-        }
-
-        // Resource slots a fluid output of this scope (or an ancestor scope) feeds; Core matched kinds and producers.
-        private static LiberaFxGeneratedGpuResource[] GeneratedResources(NativeGpuPayload payload, uint program, uint count)
-        {
-            var generated = new List<LiberaFxGeneratedGpuResource>();
-            for (var slot = 0u; slot < count; ++slot)
-            {
-                var resource = payload.Resource(program, slot);
-                if ((resource.flags & LiberaNative.LIBERA_GPU_RESOURCE_GENERATED) == 0) continue;
-                unsafe
-                {
-                    generated.Add(new LiberaFxGeneratedGpuResource
-                    {
-                        resourceId = payload.String(LiberaNative.LIBERA_GPU_STRING_RESOURCE_ID, program, slot),
-                        producerNodeId = NativeDescriptions.Guid(resource.producer),
-                        output = resource.output
-                    });
-                }
-            }
-            return generated.ToArray();
         }
 
         private static LiberaFxRenderMaterialPayload[] RendererMaterials(NativeGpuPayload payload, uint program, uint renderer, uint list, uint count)

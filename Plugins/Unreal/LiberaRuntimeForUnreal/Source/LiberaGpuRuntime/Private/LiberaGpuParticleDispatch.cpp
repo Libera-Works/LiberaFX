@@ -262,14 +262,12 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     };
     // Spawn and Update, with the solver between and behind them.
     auto inputs = FLiberaGpuStepInputs{};
-    FRHITexture* textures[kLbLiberaGpuFlowMapTextureCount] = {};
-    PrepareSimulationInputs(frame, textures);
     inputs.Add(inputs.Buffers.particles, {particles});
     inputs.Add(inputs.Buffers.registers, {registers});
     inputs.Add(inputs.Buffers.worldFields, {worldFields});
     if (events) inputs.Add(inputs.Buffers.events, {events});
     if (spawnState) inputs.Add(inputs.Buffers.spawnState, {spawnState});
-    for (auto index = 0; index < kLbLiberaGpuFlowMapTextureCount; ++index) inputs.Add(inputs.Buffers.textures[index], {nullptr, nullptr, textures[index]});
+    inputs.Add(inputs.Buffers.sceneDepth, {nullptr, nullptr, PrepareSceneDepth(frame)});
     auto spawns = false, updates = false; // tests have programs with one kernel
     for (const auto& step : Flow)
     {
@@ -320,23 +318,19 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     return true; // Command recording only, NOT GPU completion.
 }
 
-void FLiberaGpuState::PrepareSimulationInputs(const FLiberaGpuStep& step, FRHITexture** textures)
+FRHITexture* FLiberaGpuState::PrepareSceneDepth(const FLiberaGpuStep& step)
 {
-    for (auto slot = 0; slot < kLbLiberaGpuFlowMapTextureCount; ++slot)
+    // W7c: the last captured scene depth; without one the rows stay zero and nothing collides.
+    auto* texture = bUsesSceneDepth && SceneDepth.IsValid() ? SceneDepth.Texture->GetRHI() : nullptr;
+    if (bUsesSceneDepth)
     {
-        auto* texture = slot < Textures.Num() ? Textures[slot].GetTexture() : nullptr;
-        // W7c: the last captured scene depth; without one the rows stay zero and nothing collides.
-        if (slot < Textures.Num() && Textures[slot].bSceneDepth)
-        {
-            texture = SceneDepth.IsValid() ? SceneDepth.Texture->GetRHI() : nullptr;
-            auto picture = LiberaGpuFrameDepth{};
-            for (auto lane = 0; lane < 16; ++lane) picture.worldToView[lane] = SceneDepth.WorldToView.M[lane / 4][lane % 4];
-            picture.projection[0] = SceneDepth.P00;
-            picture.projection[1] = SceneDepth.P11;
-            picture.orthographic = SceneDepth.P00 < 0 ? 1 : 0;
-            picture.width = texture ? uint32(SceneDepth.Texture->GetDesc().Extent.X) : 0u;
-            (void)liberafx::gpu::frameDepth(RenderBasis, &EffectOrigin.X, &Draw.M[0][0], picture, step.Mappings() + slot * 16);
-        }
-        textures[slot] = texture ? texture : GWhiteTexture ? GWhiteTexture->TextureRHI.GetReference() : nullptr;
+        auto picture = LiberaGpuFrameDepth{};
+        for (auto lane = 0; lane < 16; ++lane) picture.worldToView[lane] = SceneDepth.WorldToView.M[lane / 4][lane % 4];
+        picture.projection[0] = SceneDepth.P00;
+        picture.projection[1] = SceneDepth.P11;
+        picture.orthographic = SceneDepth.P00 < 0 ? 1 : 0;
+        picture.width = texture ? uint32(SceneDepth.Texture->GetDesc().Extent.X) : 0u;
+        (void)liberafx::gpu::frameDepth(RenderBasis, &EffectOrigin.X, &Draw.M[0][0], picture, step.Mappings());
     }
+    return texture ? texture : GWhiteTexture ? GWhiteTexture->TextureRHI.GetReference() : nullptr;
 }

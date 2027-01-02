@@ -547,8 +547,6 @@ LIBERA_RUNTIME_CORE_API void addProceduralBand(Builder& builder, const Procedura
 // ---- A step of GPU particle systems (GpuParticle.lsl) ----
 // The particle and the event buffers have elements of 16 bytes (kLbGpuParticleRowBytes), however many rows a particle keeps.
 
-inline constexpr std::uint32_t kLbStepTextures = 4;
-
 struct ParticleStepInput {
     std::uint32_t structSize = sizeof(ParticleStepInput);
     std::uint32_t capacity = 0;                   // particles; 0: nothing runs
@@ -569,13 +567,13 @@ inline auto packetRemembers(const std::uint8_t* spawn, const std::uint8_t* updat
 {
     return (spawn[56] >> 1 & 1u) | (update[56] >> 1 & 1u) << 1;
 }
-// The external buffers and textures, by index. The sampler of the textures is linear and clamps: its binding is kLbUnbound.
+// The external buffers and the texture, by index. The sampler of the texture is linear and clamps: its binding is kLbUnbound.
 struct ParticleStepBuffers {
     std::uint32_t particles = 0;
     std::uint32_t registers = kLbUnbound;         // a batch may do without: its own buffer then
     std::uint32_t worldFields = 0;
     std::uint32_t spawnProgram = 0, updateProgram = 0;
-    std::uint32_t textures[kLbStepTextures] = {};
+    std::uint32_t sceneDepth = 0;                 // a texture; a black one when the program does not read Scene Depth
     std::uint32_t events = kLbUnbound, spawnState = kLbUnbound; // none: zeros that nobody reads
     std::uint32_t fieldMappings = kLbUnbound;     // of the Spawn part, for the Update part
 };
@@ -621,7 +619,7 @@ struct PooledWork {
     float alpha = 0;                                  // Blend
     std::uint32_t previous = kLbUnbound, drawn = kLbUnbound; // external, each from its own particle 0
     ParticleStepBuffers buffers;                      // Step: all but registers and fieldMappings, which the list makes. Else particles
-    std::uint64_t shows[kLbStepTextures] = {};        // Step: numbers of what the texture slots show; a batch binds one set of them
+    std::uint64_t shows = 0;                          // Step: a number of the Scene Depth texture; a batch binds one
     ParticleStepInput step;                           // Copy and Blend read capacity alone; particleBase follows from the slot
 };
 

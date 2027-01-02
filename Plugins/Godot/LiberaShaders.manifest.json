@@ -1639,7 +1639,7 @@
       "moduleVersion": 10,
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuParticle.h",
-      "textHash": "9d81d809845d57c53fd9b5a6ce2a0f0ad97815084cd668e11ee0050403b2f54d",
+      "textHash": "0810f2c844bf0634728d81cd96cac6815b1b4b96132d6707e3c248d1b2b3d587",
       "sources": [
         "src/Gpu/Shaders/LiberaGpuParticle.cpp",
         "src/Gpu/Modules/LiberaGpuParticleModule.generated.cpp"
@@ -1681,29 +1681,14 @@
           "slot": 6
         },
         {
-          "name": "FlowMap0",
-          "engineName": "_FlowMap0",
+          "name": "SceneDepth",
+          "engineName": "_SceneDepth",
           "slot": 7
-        },
-        {
-          "name": "FlowMap1",
-          "engineName": "_FlowMap1",
-          "slot": 8
-        },
-        {
-          "name": "FlowMap2",
-          "engineName": "_FlowMap2",
-          "slot": 9
-        },
-        {
-          "name": "FlowMap3",
-          "engineName": "_FlowMap3",
-          "slot": 10
         },
         {
           "name": "SpawnState",
           "engineName": "_SpawnState",
-          "slot": 11
+          "slot": 8
         },
         {
           "name": "Capacity",

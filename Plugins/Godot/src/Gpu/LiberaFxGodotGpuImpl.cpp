@@ -120,7 +120,7 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
         // Never call a stale/global device from this thread on shutdown.
         UtilityFunctions::push_error("Godot GPU emitter cleanup could not reach the render thread: ", error);
     }
-    emitter.flowMaps = {}; // borrowed
+    emitter.sceneDepth = RID{}; // borrowed
     emitter.fieldMappingData = PackedByteArray{};
     emitter.outputTexture.unref();
     emitter.material.unref();

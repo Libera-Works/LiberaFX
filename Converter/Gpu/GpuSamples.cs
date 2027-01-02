@@ -167,7 +167,6 @@ public static class GpuSamples
             Id = "sampleEmitter",
             Capacity = capacity,
             Kernels = [spawn, update],
-            Resources = [],
             Flow =
             [
                 new() { Id="spawnStep",Kind=FlowKind.Spawn,Kernel="spawn",SpawnShape=new() },

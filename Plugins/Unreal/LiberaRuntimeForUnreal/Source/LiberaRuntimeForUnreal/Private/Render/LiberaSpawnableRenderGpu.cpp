@@ -382,8 +382,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const liberafx::host::EffectPla
             if (strip.bDrawn && !ReadPlacement(draw.target, draw.bounds, definition, strip.Placement)) return false;
         }
         auto error = FString{};
-        auto asset = FLiberaGpuEffect::Create(owner,
-            [this](const FString& identity) { return Resolve<UTexture2D>(identity, ELiberaPackageResourceKind::Texture); }, error);
+        auto asset = FLiberaGpuEffect::Create(owner, error);
         if (!asset) return Fail(TEXT("GPU program rejected: ") + error);
         definition.Gpu.Add(MoveTemp(asset));
     }
@@ -408,14 +407,6 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const liberafx::host::EffectPla
         program.From = {shared, &volume};
         if (volume.drawMatrix) definition.GpuDrawTransforms.Add(program.NodeId, Rows(*volume.drawMatrix));
         definition.Fluid3DPrograms.Add(MoveTemp(program));
-    }
-    for (const auto& producer : payload.ancestorProducers)
-    {
-        auto ancestor = FAncestorProducer{};
-        ancestor.NodeId = Guid(producer.nodeId);
-        if (producer.container) ancestor.Container = Guid(*producer.container);
-        ancestor.bVolume = producer.kind == lbgpu::ProducerKind::Fluid3D;
-        definition.AncestorProducers.Add(ancestor);
     }
     // Draw texture slots fed by a Fluid 2D of this scope: the engine material must expose the parameter.
     for (const auto& source : payload.generatedDrawBindings)

@@ -141,8 +141,7 @@ internal static partial class SpreadBirthsFixtures
         var state = new GpuEditorState();
         state = state with
         {
-            Program = state.Program with { Capacity = capacity, InitialBurst = 0, SpawnRate = (float)Rate, Kernels = [spawn, update] },
-            ResourceAssetPaths = state.Program.Resources.ToDictionary(r => r.Id, _ => "builtin:white")
+            Program = state.Program with { Capacity = capacity, InitialBurst = 0, SpawnRate = (float)Rate, Kernels = [spawn, update] }
         };
         var definition = Definition("GpuParticle");
         var id = Guid.NewGuid();

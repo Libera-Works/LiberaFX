@@ -171,7 +171,6 @@ namespace LiberaFx.Unity
                 levels = scopeLevels,
                 renderView = renderView,
                 gpuContainerCount = (int)info.containerCount,
-                parentScopes = ParentScopes(payload),
                 procedural = procedural,
                 renderNodes = nodes,
                 cpuParticles = cpuParticles,
@@ -209,22 +208,6 @@ namespace LiberaFx.Unity
                 };
             }
             return bindings;
-        }
-
-        // Local Field: the scopes above this one, nearest first (null = the root); null when no ancestor fluid is read.
-        private static unsafe string[] ParentScopes(NativeGpuPayload payload)
-        {
-            if (payload.Info.parentScopeCount == 0) return null;
-            // One element per scope: 16 id bytes (capacity counts elements, not bytes); System.Guid only carries them.
-            var ids = payload.Values<Guid>(LiberaNative.LIBERA_GPU_VALUES_PARENT_SCOPES);
-            var scopes = new string[ids.Length];
-            fixed (Guid* first = ids)
-            {
-                var id = (byte*)first;
-                for (var index = 0; index < scopes.Length; ++index)
-                    scopes[index] = NativeDescriptions.IsZero(id + index * 16) ? null : NativeDescriptions.Guid(id + index * 16);
-            }
-            return scopes;
         }
 
         // The texture of a Flow Map; null for a fluid that flows.

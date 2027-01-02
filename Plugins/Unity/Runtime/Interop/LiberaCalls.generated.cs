@@ -1345,13 +1345,6 @@ namespace LiberaFx.Unity
             return info;
         }
 
-        internal NativeGpuResourceInfo Resource(uint program, uint resource)
-        {
-            var info = new NativeGpuResourceInfo { structSize = (uint)sizeof(NativeGpuResourceInfo) };
-            NativeDescriptions.Require(LiberaNative.libera_gpu_payload_resource(Handle, program, resource, ref info), "libera_gpu_payload_resource");
-            return info;
-        }
-
         internal NativeGpuRendererInfo Renderer(uint program, uint renderer)
         {
             var info = new NativeGpuRendererInfo { structSize = (uint)sizeof(NativeGpuRendererInfo) };
@@ -1453,13 +1446,6 @@ namespace LiberaFx.Unity
             var binding = new NativeGpuGeneratedDrawBinding { structSize = (uint)sizeof(NativeGpuGeneratedDrawBinding) };
             NativeDescriptions.Require(LiberaNative.libera_gpu_payload_generated_draw_binding(Handle, index, ref binding), "libera_gpu_payload_generated_draw_binding");
             return binding;
-        }
-
-        internal NativeGpuAncestorProducer AncestorProducer(uint index)
-        {
-            var producer = new NativeGpuAncestorProducer { structSize = (uint)sizeof(NativeGpuAncestorProducer) };
-            NativeDescriptions.Require(LiberaNative.libera_gpu_payload_ancestor_producer(Handle, index, ref producer), "libera_gpu_payload_ancestor_producer");
-            return producer;
         }
 
         internal string String(uint which, uint owner = 0, uint index = 0, uint part = 0)

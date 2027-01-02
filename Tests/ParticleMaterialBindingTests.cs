@@ -213,7 +213,6 @@ internal static class ParticleMaterialBindingTests
         }
         CheckPackage(SpawnableGroupPackage.Compile(snapshot));
         var state = new GpuEditorState();
-        state = state with { ResourceAssetPaths = state.Program.Resources.ToDictionary(r => r.Id, _ => "builtin:white") };
         var flow = state.Program.Flow.Single(f => f.Kind == LiberaFx.Converter.Gpu.FlowKind.RenderSprite);
         var gpu = WithGpuLinks(Node("GpuParticle", new NodeParameterSnapshot(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))),
             links, flow.Id);
@@ -256,7 +255,7 @@ internal static class ParticleMaterialBindingTests
         var state = new GpuEditorState();
         List<LiberaFx.Converter.Gpu.AttributeDeclaration> attributes = [.. state.Program.Attributes, new("Custom0", LiberaFx.Converter.Gpu.GpuType.Float), new("Custom2", LiberaFx.Converter.Gpu.GpuType.Float)];
         var options = new LiberaFx.Converter.Gpu.DslLoweringOptions { AttributeDeclarations = attributes };
-        state = state with { ResourceAssetPaths = state.Program.Resources.ToDictionary(r => r.Id, _ => "builtin:white"), Program = state.Program with { Attributes = attributes } };
+        state = state with { Program = state.Program with { Attributes = attributes } };
         var flow = state.Program.Flow.Single(f => f.Kind == LiberaFx.Converter.Gpu.FlowKind.RenderSprite);
         var gpu = WithGpuLinks(Node("GpuParticle", new NodeParameterSnapshot(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))),
             [new(parameter, ParticleMaterialBindings.GpuAttribute(new("Custom0", LiberaFx.Converter.Gpu.GpuType.Float)), 0, "XX")], flow.Id);
@@ -321,8 +320,7 @@ internal static class ParticleMaterialBindingTests
         var updateText = "@Velocity = float3(0,0,0); @Data19 = @Data19;";
         if (typed) updateText += " @Signed = @Signed; @Count = @Count; @Enabled = @Enabled;";
         var update = LiberaFx.Converter.Gpu.GpuDsl.Compile(updateText, "update", LiberaFx.Converter.Gpu.KernelStage.Update, options: options);
-        state = state with { Program = state.Program with { Capacity = 8, InitialBurst = 0, SpawnRate = 0, Attributes = attributes, Kernels = [spawn, update] },
-            ResourceAssetPaths = state.Program.Resources.ToDictionary(r => r.Id, _ => "builtin:white") };
+        state = state with { Program = state.Program with { Capacity = 8, InitialBurst = 0, SpawnRate = 0, Attributes = attributes, Kernels = [spawn, update] } };
         var compiled = GpuParticleEditorService.Compile(state);
         Require(compiled.Record.NamedNumbers == (typed ? 83 : 80) && compiled.RegisterKernels.All(k => BitConverter.ToUInt32(k.SerializeLittleEndian(), 4) == LiberaFx.Models.FormatVersions.GpuPacket &&
                 BitConverter.ToUInt32(k.SerializeLittleEndian(), 52) == compiled.ParticleLayout),

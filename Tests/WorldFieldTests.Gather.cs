@@ -121,7 +121,6 @@ internal static partial class WorldFieldTests
             options: new DslLoweringOptions { AttributeDeclarations = [.. state.Program.Attributes, heat] });
         state = state with
         {
-            ResourceAssetPaths = state.Program.Resources.ToDictionary(r => r.Id, _ => "builtin:white"),
             Program = state.Program with
             {
                 Capacity = 4, InitialBurst = 1, SpawnRate = 0, Kernels = [spawn, update],

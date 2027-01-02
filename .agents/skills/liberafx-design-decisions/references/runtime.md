@@ -213,6 +213,13 @@
 - **There is no file and no asset for one GPU program without its effect.** `.lfxgpu`, its reader in Core (`readGpuProgram`, `libera_gpu_payload_read_program`), the exporter `Converter/UnrealExport`, Unreal's GPU effect asset and the play of its
   own of Unity's `LiberaGpuParticleRuntime` are gone. A low-level test takes the GPU block of a scope: `UnityGpuFixtureExport.Block` in .NET, `programScope` in the native tests. Do not bring a second way back.
 
+## Scene Depth is the only texture of a GPU Particle's kernels (#535, 2027-01-02)
+
+- **No texture slots, no texture resources, no producers of other scopes in a GPU program.** Three of four slots could hold nothing since pictures
+  come through materials and fluids through the World Field data. They cost three bindings and 12 rows per step, and each engine had its own code for them. `SceneDepth` is bound
+  by its name, and `sceneDepthStages` says which kernels read it. A new picture that a kernel has to read is a new named binding with a reader of its own, never a general slot.
+- The limit `gpu-texture-slots` is gone with them. Packages have another block layout: export them again.
+
 ## Dropped until a real scene needs it (2026-12-24)
 
 - **Drawing only the living particles in Unreal and Unity** (#330, stage 3 of #309): at most 1.9 ms with 60 effects of 16,384 slots that are nearly empty, 0.1 ms or less with one. Godot does it (#295).

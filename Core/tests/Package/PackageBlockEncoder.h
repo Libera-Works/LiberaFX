@@ -391,12 +391,6 @@ inline auto contentHash(const json::Value& delivery) -> std::string
                 text(item["name"].string());
             }
         }
-    number(static_cast<double>(metadata["resources"].size()));
-    for (const auto& resource : metadata["resources"].items())
-    {
-        text(resource["id"].string());
-        text(resource["kind"].string());
-    }
     number(static_cast<double>(metadata["constraints"].size()));
     for (const auto& item : metadata["constraints"].items())
     {

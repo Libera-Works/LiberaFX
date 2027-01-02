@@ -158,7 +158,6 @@ With `"rows": true`, the engine's buffer holds `uint4` rows of 16 bytes, and one
 - **Engine binding budgets**:
   - **Unreal SM5**: at most **64 SRVs** and **8 UAVs** per kernel.
   - **Unity D3D11**: at most **8 UAVs** and **128 SRVs** per kernel.
-  - **GPU Particle texture slots**: capped at **4** textures per program (`gpu-texture-slots`).
 
 ## Constants, packing, and push-constant threshold
 

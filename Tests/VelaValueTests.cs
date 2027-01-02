@@ -415,12 +415,11 @@ func zeros(bytes: int) -> PackedByteArray:
     made.resize(bytes)
     return made
 
-# The 35 rows of a step: Scene Depth, Owner Discontinuity, Emitter Delta, and births that are spread along a way.
+# The 23 rows of a step: Scene Depth, Owner Discontinuity, Emitter Delta, and births that are spread along a way.
 func mappings(births: int) -> PackedByteArray:
     var rows := []
-    # Scene Depth: the way into the view of each of the 4 slots, and its projection: a picture of 16 x 16.
-    for i in 4:
-        rows += [0.8, 0.0, 0.6, 0.1,  0.0, 1.0, 0.0, -0.2,  -0.6, 0.0, 0.8, 5.0,  1.2, 1.2, 10.0, 1.0 / 16.0]
+    # Scene Depth: the way into the view, and its projection: a picture of 16 x 16.
+    rows += [0.8, 0.0, 0.6, 0.1,  0.0, 1.0, 0.0, -0.2,  -0.6, 0.0, 0.8, 5.0,  1.2, 1.2, 10.0, 1.0 / 16.0]
     rows += [1.0, 2.0, 3.5, 0.25,  0.5, -1.0, 2.0, 1.75]
     rows += [0.8, -0.6, 0.0, 0.1,  0.6, 0.8, 0.0, 0.2,  0.0, 0.0, 1.0, 0.3,  0.0, 0.0, 0.0, 1.0]
     rows += [1.0, 0.0, 0.0, 0.02,  0.0, 1.0, 0.0, -0.01,  0.0, 0.0, 1.0, 0.03,  0.0, 0.0, 0.0, 1.0,  0.02, -0.01, 0.03, 0.0]
@@ -450,7 +449,7 @@ func set_of(shader: RID, buffers: Dictionary) -> RID:
     for name: String in places:
         var uniform := RDUniform.new()
         uniform.binding = int(places[name])
-        if name.begins_with("_FlowMap"):
+        if name == "_SceneDepth":
             uniform.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
             uniform.add_id(buffers["sampler"])
             uniform.add_id(buffers["texture"])
@@ -473,7 +472,7 @@ func shared(records: int) -> Dictionary:
     return {"sampler": rd.sampler_create(RDSamplerState.new()), "texture": rd.texture_create(format, RDTextureView.new(), [floats(depth)]),
         "WorldFieldData": rd.storage_buffer_create(256, zeros(256)), "Events": rd.storage_buffer_create(records, zeros(records)),
         "Instances": rd.storage_buffer_create(256, zeros(256)), "SpawnState": rd.storage_buffer_create(64, zeros(64)),
-        "FieldMappings": rd.storage_buffer_create(35 * 16, zeros(35 * 16))}
+        "FieldMappings": rd.storage_buffer_create(23 * 16, zeros(23 * 16))}
 
 func dispatch(file: String, buffers: Dictionary, push: PackedByteArray, threads: int, times := 1) -> void:
     var made := program(file)
@@ -513,7 +512,7 @@ func values(cases: Array) -> void:
             field_words = block.size() / 4
             buffers["WorldFieldData"] = rd.storage_buffer_create(block.size(), block)
         for step in int(item.steps):
-            rd.buffer_update(buffers["FieldMappings"], 0, 35 * 16, mappings(births))
+            rd.buffer_update(buffers["FieldMappings"], 0, 23 * 16, mappings(births))
             var push := constants(capacity, (step * births) % capacity, births, step, step * births)
             for stage: String in ["spawn", "update"]:
                 if item[stage] == "none":
@@ -555,7 +554,7 @@ func values(cases: Array) -> void:
 # The time of one Update on the card. The particles live on: their Lifetime is far away. The two take turns, and the middle one of the rounds counts.
 func times(cases: Array, counts: Array, rounds: int) -> void:
     var buffers := shared(1 << 20)
-    rd.buffer_update(buffers["FieldMappings"], 0, 35 * 16, mappings(0))
+    rd.buffer_update(buffers["FieldMappings"], 0, 23 * 16, mappings(0))
     var empty: RID = buffers["WorldFieldData"]
     var began := Time.get_ticks_msec()
     for index in cases.size():

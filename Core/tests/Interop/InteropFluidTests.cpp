@@ -264,7 +264,7 @@ void layout()
     auto value = LiberaGpuParticleLayout{};
     value.structSize = sizeof(value);
     require(libera_gpu_particle_layout(&value) == LIBERA_OK);
-    require(value.particleStrideBytes == gpu::kLbGpuFullParticleBytes && value.maxTextureSlots == 4 &&
+    require(value.particleStrideBytes == gpu::kLbGpuFullParticleBytes && value.discontinuityRow == gpu::kLbGpuDiscontinuityRow &&
         value.fieldMappingRowCount == gpu::kLbGpuFieldMappingRowCount && value.attributeCount == 9 &&
         value.uniformByteOffsets[8] == 32 && value.instructionBytes == 32 &&
         value.maxRegisterWords == 512 && std::memcmp(value.packetMagic, "LGPK", 4) == 0);

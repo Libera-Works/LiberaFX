@@ -26,6 +26,7 @@
 #include "LiberaGpuVerification.h"
 #include "LiberaSpawnableAsset.h"
 #include "Components/LiberaEffectComponent.h"
+#include "ContentStreaming.h"
 #include "LiberaEffectPlay.h"
 #include "Components/LiberaFieldComponents.h"
 #include "Components/LiberaPointSourceComponent.h"
@@ -188,7 +189,7 @@ struct FPlayer
     TMap<int32, UCameraComponent *> cameras;
     LiberaScopeTest::FScopeView studio, beside, later; // for pictures; later: the one that the game shows after the first
     LiberaScopeTest::FScopeView *shown = &studio;
-    bool solid = false, broughtProfile = false;
+    bool solid = false, broughtProfile = false, streams = false;
     FTransform eye;
     bool seen = false;
     TSharedRef<FJsonObject> reads = MakeShared<FJsonObject>(), frames = MakeShared<FJsonObject>(), answers = MakeShared<FJsonObject>();
@@ -261,6 +262,7 @@ struct FPlayer
                         shown->View->CaptureScene();
                         if (beside.View) beside.View->CaptureScene();
                     }
+                    if (streams) IStreamingManager::Get().UpdateResourceStreaming(seconds, true); // all frames of a scene are in one tick of the editor
                     if (step.GetBoolField(TEXT("rendered"))) LiberaTestFrame::EndAndWaitForGpu();
                     for (const auto &item : effects)
                         if (!item.component->LastError.IsEmpty() && item.Playing() && answers->Values.Num() == 0) return TEXT("Advance: ") + item.component->LastError;
@@ -619,6 +621,34 @@ struct FPlayer
         textures.Emplace(target);
     }
 
+    // A texture as an import makes it, each texel given 128 x 128 large: the engine has only its small copies loaded. What went wrong, or nothing.
+    FString AddStreamed(const FString &identity, int32 width, const TArray<TSharedPtr<FJsonValue>> &numbers)
+    {
+        constexpr auto times = 128;
+        FString package, name;
+        if (!identity.Split(TEXT("."), &package, &name)) return TEXT("a streamed texture needs a path: ") + identity;
+        const auto wide = width * times, high = numbers.Num() / 4 / width * times;
+        TArray<FColor> texels;
+        texels.Reserve(wide * high);
+        for (auto y = 0; y < high; ++y)
+            for (auto x = 0; x < wide; ++x)
+            {
+                const auto at = (y / times * width + x / times) * 4;
+                texels.Add(FLinearColor(numbers[at]->AsNumber(), numbers[at + 1]->AsNumber(), numbers[at + 2]->AsNumber(), numbers[at + 3]->AsNumber()).QuantizeRound());
+            }
+        auto *texture = NewObject<UTexture2D>(CreatePackage(*package), *name);
+        texture->Source.Init(wide, high, 1, 1, TSF_BGRA8, reinterpret_cast<const uint8 *>(texels.GetData()));
+        texture->SRGB = false;
+        texture->CompressionSettings = TC_VectorDisplacementmap;
+        texture->MipGenSettings = TMGS_SimpleAverage;
+        texture->UpdateResource();
+        FTextureCompilingManager::Get().FinishAllCompilation();
+        FlushRenderingCommands();
+        textures.Emplace(texture);
+        streams = true;
+        return texture->IsFullyStreamedIn() ? TEXT("the engine has the whole texture from the start, so the scene asks nothing: is r.TextureStreaming on?") : TEXT("");
+    }
+
     // Each half as large as the one before it, down to one texel: the mean of four, as an import makes them.
     static void AddMips(UTexture2D &texture, TArray<FLinearColor> texels, int32 width, int32 height)
     {
@@ -940,7 +970,11 @@ struct FPlayer
         }
         effect->OnError.AddDynamic(listener, &ULiberaFinishTestListener::HearError);
         for (const auto &texture : wanted.GetArrayField(TEXT("textures")))
-            AddTexture(*effect, texture->AsObject()->GetStringField(TEXT("identity")), texture->AsObject()->GetIntegerField(TEXT("width")), texture->AsObject()->GetArrayField(TEXT("texels")), texture->AsObject()->GetBoolField(TEXT("mips")), texture->AsObject()->GetBoolField(TEXT("painted")));
+            if (texture->AsObject()->GetBoolField(TEXT("streamed")))
+            {
+                if (const auto wrong = AddStreamed(texture->AsObject()->GetStringField(TEXT("identity")), texture->AsObject()->GetIntegerField(TEXT("width")), texture->AsObject()->GetArrayField(TEXT("texels"))); !wrong.IsEmpty()) return wrong;
+            }
+            else AddTexture(*effect, texture->AsObject()->GetStringField(TEXT("identity")), texture->AsObject()->GetIntegerField(TEXT("width")), texture->AsObject()->GetArrayField(TEXT("texels")), texture->AsObject()->GetBoolField(TEXT("mips")), texture->AsObject()->GetBoolField(TEXT("painted")));
         BindMeshes(*effect, wanted.GetArrayField(TEXT("meshes")));
         for (const auto &identity : wanted.GetArrayField(TEXT("colored"))) effect->AssetBindings.Add({identity->AsString(), Colored(*effect)});
         for (const auto &identity : wanted.GetArrayField(TEXT("glowing"))) effect->AssetBindings.Add({identity->AsString(), Glowing(*effect)});

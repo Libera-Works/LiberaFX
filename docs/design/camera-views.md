@@ -132,9 +132,9 @@ policy:
   Discontinuity node; a connected one wins (the snow's far-jump gate). After matrix lowering the values are composed into
   six FloatX4 rows (row 0 = Happened, Kind, Distance; row 1 = Offset; rows 2-5 = Delta Matrix, identity when unwired)
   listed in the render configuration, `gpuDiscontinuity` {nodeId, rowNodeIds[6]} (effect-package playback only). Engines read the six
-  effect values each frame and write them to rows 16-21 of the GpuParticle module's `FieldMappings` buffer, after the
-  4 × 4 texture-slot rows (`LiberaGpuDiscontinuityRow()`; the buffer holds 40 rows: five #182 Emitter Delta rows, eight #437 birth rows and five #632 rows for the Emitter Delta of Spawn follow; always six rows, zeros + identity
-  when the effect has none). They share FieldMappings rather than adding a buffer, which keeps the kernel at 8 SRVs and
+  effect values each frame and write them to rows 4-9 of the GpuParticle module's `FieldMappings` buffer, after the
+  four rows of Scene Depth (`LiberaGpuDiscontinuityRow()`; the buffer holds 28 rows: then come five #182 Emitter Delta rows, eight #437 birth rows, and five #632 rows for the Emitter Delta of Spawn; always six rows, zeros + identity
+  when the effect has none). They share FieldMappings rather than adding a buffer, which keeps the kernel at 5 SRVs and
   4 UAVs (docs/design/limits-and-costs.md). Born-this-step: Update ages a particle by dt before its
   packet, so a newborn has `Age == dt`; programs gate with `greaterthan(@Age, dt)`. The test graph `TwinFixtures.GpuCameraDustAhead` wires the anchor's change (Camera Anchor(New) × Camera Anchor(Previous)⁻¹) into
   Delta Matrix; on a jump frame that equals the CPU twin's emitter delta. It and the sample

@@ -36,22 +36,6 @@ inline bool IsFiniteAffineDrawTransform(const FMatrix44f& matrix)
         FMath::Abs(matrix.M[3][2]) <= 1e-5f && FMath::Abs(matrix.M[3][3] - 1) <= 1e-5f;
 }
 
-struct FLiberaGpuRenderTexture
-{
-    bool bBuiltinWhite = false;
-    FTextureReferenceRHIRef Reference;
-    // Consumers retain their producer through queued rendering work. Producers
-    // never retain consumers, so this cannot form a scope ownership cycle.
-    TSharedPtr<FLiberaGpuState, ESPMode::ThreadSafe> GeneratedOwner;
-    bool bGenerated = false;
-    bool bGeneratedFields = false;
-    bool bGeneratedStraight = false;
-    // W7c: the state's captured scene depth (FLiberaGpuState::SceneDepth), bound at dispatch.
-    bool bSceneDepth = false;
-
-    FRHITexture* GetTexture() const;
-};
-
 struct FLiberaGpuFluid2DConfiguration
 {
     liberafx::gpu::Fluid2DSettings Settings;
@@ -195,7 +179,6 @@ struct LIBERAGPURUNTIME_API FLiberaGpuState : FLiberaGpuPixelMaterial
         MakeShared<FLiberaGpuParticleResources, ESPMode::ThreadSafe>(ScopeEpoch);
     FLiberaGpuEffect::FProgram Program; // Core's, read in place; null for a fluid
     TArray<FLiberaGpuFlowStep> Flow;
-    TArray<FLiberaGpuRenderTexture> Textures;
     // W6-2: Ribbon renderers of this program's particles, built on the GPU after each step.
     TArray<FLiberaGpuTopology> Topologies;
     // What the CPU reads of the particles after each step, or of the cells of a Fluid 3D: points for World Fields (W6-3) and grids for
@@ -317,7 +300,8 @@ struct LIBERAGPURUNTIME_API FLiberaGpuState : FLiberaGpuPixelMaterial
     void BindPrograms(FRDGBuilder& graph);
     // The textures of the four slots, and into the step's rows where the picture of a slot with the scene depth is (one system and every
     // slot of a batch).
-    void PrepareSimulationInputs(const FLiberaGpuStep& step, FRHITexture** textures);
+    // What the kernels read as Scene Depth; its rows go into the step.
+    FRHITexture* PrepareSceneDepth(const FLiberaGpuStep& step);
     void DispatchFluid(FRHICommandListImmediate& commandList, double delta, TConstArrayView<uint32> worldFields);
 };
 

@@ -46,16 +46,6 @@ namespace LiberaFx.Unity
         internal void TellError(in NativePlayerEvent told, string message) =>
             InvokeError(told.result, told.play == PlayState.play && !string.IsNullOrEmpty(LastError) ? LastError : message);
 
-        // Local Field: a live scope by template (null = the root) and instance id.
-        private LiberaFxRenderScope FindLiveScope(string container, ulong instance)
-        {
-            if (container == null) return rootRenderScope;
-            var template = new LiberaFxTemplateKey(Guid.Parse(container));
-            foreach (var scope in instanceScopes)
-                if (scope != null && scope.InstanceId == instance && new LiberaFxTemplateKey(scope.ContainerIdBytes).Equals(template)) return scope;
-            return null;
-        }
-
         private int InstanceScopeCount
         {
             get
@@ -98,9 +88,9 @@ namespace LiberaFx.Unity
             if (!prepared.templates.TryGetValue(templateId, out var definition))
                 throw new InvalidOperationException("Spawn event references unknown template " + templateId + ".");
             if (late && current.ReadScopeEmissionEnd(definition.containerId, item.instanceId, out _) == NativeResult.InvalidHandle) return null; // gone since
-            var scope = PlayAgain(definition, item.instanceId, item.time, item.parentInstanceId, current) ?? LiberaFxRenderScope.CreatePending(transform, definition, false,
+            var scope = PlayAgain(definition, item.instanceId, item.time, current) ?? LiberaFxRenderScope.CreatePending(transform, definition, false,
                 definition.containerId, item.instanceId, item.time, item.seed, suppressPreviewDebugDraw,
-                renderStatistics, current.CoordinateBasis, item.parentInstanceId, FindLiveScope, current, gpuFrames, playedPackage);
+                renderStatistics, current.CoordinateBasis, current, gpuFrames, playedPackage);
             if (scope == null) return null;
             try
             {
@@ -224,7 +214,7 @@ namespace LiberaFx.Unity
         }
 
         // Null: there is none.
-        private LiberaFxRenderScope PlayAgain(LiberaFxPreparedScope definition, ulong instance, double time, ulong parentInstance, NativeSpawnableHost current)
+        private LiberaFxRenderScope PlayAgain(LiberaFxPreparedScope definition, ulong instance, double time, NativeSpawnableHost current)
         {
             if (!restingScopes.TryGetValue(definition, out var scopes)) return null;
             while (scopes.Count != 0)
@@ -232,7 +222,7 @@ namespace LiberaFx.Unity
                 var scope = scopes.Pop();
                 try
                 {
-                    if (scope.PlayAgain(instance, time, parentInstance, current)) return scope;
+                    if (scope.PlayAgain(instance, time, current)) return scope;
                 }
                 catch
                 {

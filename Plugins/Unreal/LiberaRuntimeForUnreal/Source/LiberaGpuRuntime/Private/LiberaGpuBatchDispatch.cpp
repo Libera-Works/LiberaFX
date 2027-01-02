@@ -12,9 +12,6 @@ namespace gpu_batch = liberafx::gpu_batch;
 
 namespace
 {
-using FLbStepTextures = TStaticArray<FRHITexture*, kLbLiberaGpuFlowMapTextureCount>;
-static_assert(kLbLiberaGpuFlowMapTextureCount == std::tuple_size_v<decltype(gpu_batch::StepEntry::textures)>);
-
 // The slots of the systems that step for the first time, so that they can share that step.
 void TakePoolSlots(FRHICommandListImmediate& commandList, const TArray<FLiberaGpuBatchEntry>& entries)
 {
@@ -32,7 +29,7 @@ void TakePoolSlots(FRHICommandListImmediate& commandList, const TArray<FLiberaGp
 // One pass per kernel over the slots of a chunk from the first member's to the last one's. `members`: numbers of entries, by slot. Core writes
 // the rows of the members.
 void DispatchBatch(FRHICommandListImmediate& commandList, const TArray<FLiberaGpuBatchEntry>& entries, TConstArrayView<uint32> members,
-    const FLbStepTextures& textures)
+    FRHITexture* sceneDepth)
 {
     namespace work = liberafx::gpu_work;
     auto& leader = *entries[members[0]].State;
@@ -62,7 +59,7 @@ void DispatchBatch(FRHICommandListImmediate& commandList, const TArray<FLiberaGp
     auto worldFieldWords = 0u;
     inputs.Add(inputs.Buffers.particles, {graph.RegisterExternalBuffer(pool.Particles)});
     inputs.Add(inputs.Buffers.worldFields, {AddLiberaGpuWorldFieldWords(graph, {}, 0, false, TEXT("LiberaGpu.WorldFields"), worldFieldWords)});
-    for (auto index = 0; index < kLbLiberaGpuFlowMapTextureCount; ++index) inputs.Add(inputs.Buffers.textures[index], {nullptr, nullptr, textures[index]});
+    inputs.Add(inputs.Buffers.sceneDepth, {nullptr, nullptr, sceneDepth});
     for (const auto& step : leader.Flow)
     {
         const auto spawn = step.Kind == TEXT("Spawn");
@@ -86,10 +83,10 @@ void LiberaGpuDispatchBatches(FRHICommandListImmediate& commandList, const TArra
 {
     // #388: these keep their memory from frame to frame.
     static auto order = gpu_batch::StepOrder{};
-    static auto textures = TArray<FLbStepTextures>{};
+    static auto depths = TArray<FRHITexture*>{};
     TakePoolSlots(commandList, entries);
     order.clear();
-    textures.SetNumUninitialized(entries.Num(), EAllowShrinking::No);
+    depths.SetNumZeroed(entries.Num(), EAllowShrinking::No);
     for (auto index = 0; index < entries.Num(); ++index)
     {
         const auto& entry = entries[index];
@@ -102,9 +99,8 @@ void LiberaGpuDispatchBatches(FRHICommandListImmediate& commandList, const TArra
         if (reported.step && state.ParticleResources->PoolSlot)
         {
             reported.place = state.ParticleResources->PoolSlot->Place;
-            state.PrepareSimulationInputs(entry.Step, textures[index].GetData());
-            for (auto slot = 0; slot < kLbLiberaGpuFlowMapTextureCount; ++slot)
-                reported.textures[slot] = uint64(reinterpret_cast<UPTRINT>(textures[index][slot]));
+            depths[index] = state.PrepareSceneDepth(entry.Step);
+            reported.sceneDepth = uint64(reinterpret_cast<UPTRINT>(depths[index]));
         }
         order.add(reported);
     }
@@ -112,7 +108,7 @@ void LiberaGpuDispatchBatches(FRHICommandListImmediate& commandList, const TArra
     {
         const auto members = TConstArrayView<uint32>(order.entries().data() + run.first, int32(run.count));
         const auto& entry = entries[members[0]];
-        if (run.batch) DispatchBatch(commandList, entries, members, textures[members[0]]);
+        if (run.batch) DispatchBatch(commandList, entries, members, depths[members[0]]);
         else if (entry.Kind == FLiberaGpuBatchEntry::EKind::CapturePrevious) entry.State->CaptureRenderPrevious(commandList);
         else if (entry.Kind == FLiberaGpuBatchEntry::EKind::Blend) entry.State->BlendRender(commandList, entry.Alpha);
         else entry.State->Dispatch(commandList, entry.Step);

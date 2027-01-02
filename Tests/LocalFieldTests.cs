@@ -268,7 +268,7 @@ internal static partial class LocalFieldTests
         Require(tree.Fields.Single().Node.Id == flow.Id, "A Flow Map Field is a Local Field of its scope.");
         var package = SpawnableGroupPackage.Compile(document);
         var lowered = GpuParticleEditorService.ReadState(package.Templates.Single().GpuContainers.Single());
-        Require(lowered.Program.Resources.Count == 0, "The reader of a Flow Map takes no texture slot.");
+        Require(!GpuSceneDepth.Uses(lowered.Program), "The reader of a Flow Map takes no texture.");
         JsonElement Only(GraphSnapshot graph)
         {
             using var payload = JsonDocument.Parse(SpawnableGroupPackage.Compile(graph).RootGpuPrograms);

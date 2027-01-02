@@ -187,16 +187,12 @@ internal static partial class Program
                 // Default age and spawn semantics run in the shared interpreter (GpuParticle) and are checked on the GPU.
                 Check(GpuCompiler.Compile(p).RegisterKernels.Single().Instructions.Count > 0, "Explicit Age write lowers to a packet");
             });
-            Run("resources flow limits and overflow", () =>
+            Run("flow limits and overflow", () =>
             {
                 var p = GpuSamples.CreateEmitter();
                 Reject(p with { Capacity = uint.MaxValue }, "Capacity");
                 Reject(p with { Capacity = 0 }, "Capacity");
                 Reject(p with { Version = 2 }, "Version");
-                Reject(p with { Resources = [new() { Id = "billboardTexture", Width = uint.MaxValue, Height = uint.MaxValue }] }, "ResourceSize");
-                Reject(p with { Resources = [new() { Id = "billboardTexture", Width = 1, Height = 0 }] }, "ResourceSize");
-                Reject(p with { Resources = [new() { Id = "billboardTexture", Kind = ResourceKind.StorageTexture2D }] }, "UnsupportedResource");
-                Reject(p with { Flow = p.Flow.Select(f => f.Kind == FlowKind.RenderSprite ? f with { Resource = "missingTexture" } : f).ToList() }, "UndefinedResource");
                 Reject(p with { Flow = [new() { Id = "future", Kind = FlowKind.ComputePass }] }, "UnsupportedPass");
                 Reject(p with { Flow = p.Flow.AsEnumerable().Reverse().ToList() }, "FlowOrder");
                 Reject(p with { Flow = [new() { Id = "bad", Kind = FlowKind.Update, Kernel = "spawn" }] }, "StageMismatch");

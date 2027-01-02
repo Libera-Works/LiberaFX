@@ -91,7 +91,7 @@ What the survey had not seen, or had otherwise:
 
 - **A system** (`libera_gpu_system_create`) is one GPU program or fluid of one scope. The host knows it only as long as the engine holds it. Core admits it before the engine makes a buffer: the GPU systems of an effect may hold
   512 MiB, particles and fluids together, the same in all engines. A refusal names the effect, what it wants, what it holds and the limit. The payload has to be that of the scope.
-- **A frame** has five lists: scopes, systems, steps, topologies, views, and behind them the words of the World Fields and the 40 rows of the field mappings. `LiberaGpuWorkStepValues` of a step is finished: births, seed, time, emitter
+- **A frame** has five lists: scopes, systems, steps, topologies, views, and behind them the words of the World Fields and the 28 rows of the field mappings. `LiberaGpuWorkStepValues` of a step is finished: births, seed, time, emitter
   matrix, events. The engine adds its buffers and, in place, the rows 0 to 15 of the scene depth, which only it has.
 - **The order** is the order of the list: by step of the host; in each step the fluids by their order in the effect, then the particles. A step says whether it is the last one, whether the engine keeps the particles before it (render
   interpolation), and whether Point Sets are published before it.

@@ -175,7 +175,7 @@ auto tableForm(const Program& program, const Step& step, Visit visit) -> bool
     case Op::Lines:
     {
         if (!whole(first[0], 1, procedural::kPixelMaximumLineCells) || !(first[1] > 0) || first[1] > 2 ||
-            !whole(first[2], 1, procedural::kPixelMaximumLinePieces) || !whole(first[3], 0, procedural::kPixelMaximumRows * 4)) return false;
+            !whole(first[2], 1, procedural::kPixelMaximumLineParts) || !whole(first[3], 0, procedural::kPixelMaximumRows * 4)) return false;
         const auto cells = static_cast<std::uint32_t>(first[0]), pieces = static_cast<std::uint32_t>(first[2]), entries = static_cast<std::uint32_t>(first[3]);
         const auto cellRows = (cells * cells + 1) / 2, entryRows = (entries + 3) / 4, all = 1 + cellRows + entryRows + pieces * 3;
         if (!program.has(t, all)) return false;
@@ -187,7 +187,7 @@ auto tableForm(const Program& program, const Step& step, Visit visit) -> bool
             if (!whole(entry[n], 0, first[2] * 2 - 1)) return false;
         const auto* piece = entry + std::size_t{entryRows} * 4;
         for (auto n = 0u; n < pieces; ++n, piece += 12)
-            if (!within(piece[8], 0, 1000) || !within(piece[9], 0, 1000) || !whole(piece[10], 0, 3) || !whole(piece[11], 0, 3) ||
+            if (!within(piece[8], 0, 1000) || !within(piece[9], 0, 1000) || !whole(piece[10], 0, 4) || !whole(piece[11], 0, 3) ||
                 (step.variant == 1 && (piece[4] < 0 || piece[5] < 0))) return false;
         visit(t, all);
         return true;
