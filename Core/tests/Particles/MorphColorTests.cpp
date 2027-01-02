@@ -235,6 +235,60 @@ void sharedPicture(const std::filesystem::path& directory) {
         LIBERAFX_CHECK(seen);
     }
 }
+
+// #491: a rule that writes Normal: length 1, the point's own where the result has no direction, and the rest pose of a skinned set.
+void normals(const std::filesystem::path& directory) {
+    const auto load = [&](const char* name) {
+        const auto bytes = readFile(directory / name);
+        auto rule = point_rule::load(bytes.data(), bytes.size());
+        LIBERAFX_CHECK(rule != nullptr);
+        return rule;
+    };
+    const auto read = [](const PointSet& set, std::uint32_t point, double (&lanes)[4]) {
+        LIBERAFX_CHECK(set.read({0, Domain::Point, point, 0, 0}, static_cast<std::uint32_t>(Attribute::Normal), lanes) == Result::Ok);
+    };
+    const auto up = load("normal-up.lfpa"), round = load("normal-round.lfpa"), nothing = load("normal-nothing.lfpa");
+    double lanes[4] = {};
+    auto set = PointSet{};
+    grid(set);
+    LIBERAFX_CHECK(point_rule::apply(*up, set) == Result::Ok);
+    for (auto point = 0u; point < 25; ++point) {
+        read(set, point, lanes);
+        LIBERAFX_CHECK(lanes[0] == 0 && lanes[1] == 1 && lanes[2] == 0); // (0, 2, 0) at length 1
+    }
+    grid(set);
+    LIBERAFX_CHECK(point_rule::apply(*nothing, set) == Result::Ok);
+    read(set, 7, lanes);
+    LIBERAFX_CHECK(lanes[0] == 0 && lanes[1] == 0 && lanes[2] == 1);
+    // Up x Position: -Z for x > 0; no direction on the axis (x = 0), so the grid's own +Z.
+    const auto isRound = [&](const PointSet& of) {
+        for (auto point = 0u; point < 25; ++point) {
+            read(of, point, lanes);
+            LIBERAFX_CHECK(near(lanes[0], 0) && near(lanes[1], 0) && near(lanes[2], point % 5 == 0 ? 1 : -1));
+        }
+    };
+    grid(set);
+    LIBERAFX_CHECK(point_rule::apply(*round, set) == Result::Ok);
+    isRound(set);
+    // Posed before the rule runs: the rule still sees the points at rest, and the pose turns its result once.
+    grid(set);
+    auto bones = std::vector<std::uint16_t>(25 * 4);
+    auto weights = std::vector<float>(25 * 4);
+    for (auto point = 0u; point < 25; ++point) weights[point * 4] = 1;
+    const float half[12] = {-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0}; // half a turn round Y
+    LIBERAFX_CHECK(set.setSkin(bones.data(), weights.data(), 1) == Result::Ok && set.setPose(half, 1) == Result::Ok);
+    LIBERAFX_CHECK(point_rule::apply(*round, set) == Result::Ok);
+    read(set, 6, lanes);
+    LIBERAFX_CHECK(near(lanes[0], 0) && near(lanes[2], 1));
+    set.rest();
+    isRound(set);
+    // A curve has no Normal to write.
+    CurveKnot knots[2] = {};
+    for (auto& knot : knots) { knot.up[1] = 1; knot.scale[0] = knot.scale[1] = knot.scale[2] = 1; }
+    knots[1].position[0] = 1;
+    LIBERAFX_CHECK(set.configureCurve(knots, 2, CurveType::CatmullRom, false) == Result::Ok);
+    LIBERAFX_CHECK(point_rule::apply(*up, set) == Result::InvalidArgument);
+}
 }
 
 int main(int argc, char** argv) {
@@ -251,6 +305,7 @@ int main(int argc, char** argv) {
     engineTexture(directory);
     proceduralTexture(directory);
     sharedPicture(directory);
+    normals(directory);
     std::puts("Morph colour checks passed.");
     return 0;
 }

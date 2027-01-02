@@ -83,7 +83,7 @@ public static class MorphColorTests
             vertices[i * 18 + 11] = uvs[i].V;
         }
         var colors = new float[uvs.Length * 4];
-        Require(preview(rule, (uint)rule.Length, vertices, (uint)uvs.Length, colors) == 0, "The preview runs the logo rule.");
+        Require(preview(rule, (uint)rule.Length, vertices, (uint)uvs.Length, colors, null) == 0, "The preview runs the logo rule.");
         float Smooth(float lo, float hi, float x) { var t = Math.Clamp((x - lo) / (hi - lo), 0, 1); return t * t * (3 - 2 * t); }
         for (var i = 0; i < uvs.Length; i++)
         {
@@ -99,7 +99,7 @@ public static class MorphColorTests
         Require(colors[3] > .99f && colors[7] < 1e-6f, "The ring is opaque on its line and transparent in its centre.");
         // An Engine Texture reads zeros in the editor preview.
         var engineRule = PointSetTable.Extract(TestGraphs.LogoMorph(TextureIdentity)).Find("LogoA")!.AttributeRule!;
-        Require(preview(engineRule, (uint)engineRule.Length, vertices, (uint)uvs.Length, colors) == 0 && colors.All(value => value == 0),
+        Require(preview(engineRule, (uint)engineRule.Length, vertices, (uint)uvs.Length, colors, null) == 0 && colors.All(value => value == 0),
             "An Engine Texture reads (0, 0, 0, 0) until an engine sends it.");
     }
 
@@ -260,6 +260,9 @@ public static class MorphColorTests
             PointSetTable.Extract(cpu).Find("LogoA")!.AttributeRule!);
         File.WriteAllBytes(Path.Combine(directory, "logo-ring.lfpa"),
             PointSetTable.Extract(logo).Find("LogoA")!.AttributeRule!);
+        // #491: rules that write Normal.
+        foreach (var normals in Enum.GetValues<PointAttributesFixture.Normals>())
+            File.WriteAllBytes(Path.Combine(directory, $"normal-{normals}.lfpa".ToLowerInvariant()), PointAttributeCompilation.Compile(PointAttributesFixture.Card(normals)));
         Console.WriteLine("Morph colour fixtures written to " + directory);
     }
 
@@ -386,7 +389,7 @@ public static class MorphColorTests
 
     private static void Require(bool valid, string message) { if (!valid) throw new InvalidOperationException(message); }
     private static void Check(int result) => Require(result == 0, "Native morph colour operation failed: " + result);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int AttributesPreview(byte[] rule, uint ruleBytes, float[] vertices, uint count, float[] colors);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int AttributesPreview(byte[] rule, uint ruleBytes, float[] vertices, uint count, float[] colors, float[]? normals);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Create(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Advance(ulong host, double time, double delta);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);

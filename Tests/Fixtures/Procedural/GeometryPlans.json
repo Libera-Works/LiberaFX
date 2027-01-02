@@ -195,6 +195,18 @@
       "program": "1658e8449443e508"
     },
     {
+      "file": "Editor/Assets/Samples/CpuPointNormals.lfxproj",
+      "node": "c4ee0f80-ba7d-55e8-aa45-7742d220b25f",
+      "kind": "ProceduralModel",
+      "program": "d4db7ab6fef51550"
+    },
+    {
+      "file": "Editor/Assets/Samples/CpuPointNormals.lfxproj",
+      "node": "e39e4ad1-da19-5f4a-b93c-2e56234ce98d",
+      "kind": "ProceduralModel",
+      "program": "d4db7ab6fef51550"
+    },
+    {
       "file": "Editor/Assets/Samples/CpuPointSetTopology.lfxproj",
       "node": "62ddc122-6f27-4fe2-b48d-d436483a905f",
       "kind": "ProceduralModel",

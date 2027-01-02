@@ -107,6 +107,7 @@ internal static partial class PointSetCompilationTests
             ProceduralSpline();
             HandedToPlacedEffect(graph, layer.ChildGraph!.Nodes.Single(node => ProceduralResourceSchema.Name(node.Kind) == "ProceduralModel").Id, library);
             PointAttributes();
+            PointNormals();
             BakedColumns(library);
             TextSample(library);
             LettersAsShapes(library);

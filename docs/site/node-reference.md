@@ -4467,7 +4467,7 @@ This reference covers 499 built-in authoring definitions. Some typed variants ar
 <span id="node-pointsetattributes"></span>
 #### Point Attributes
 
-`PointSetAttributes` — Computes each point's Color with a small graph, once when the Point Set is built. Click Edit Graph on the card: Point Set Point gives the point's Position, Normal, Color, U, V, Index, Count and Fraction, and Point Noise a soft noise of its position (0 to 1). Wire your result into Color. Example: Point Noise → Vector4 (R, G, B = noise, A = 1) → Color makes soft patches; a Point Set Weight after it can then emit only from the bright ones. Point Set Weight reads the colours this card wrote. On a Skeletal Mesh the colours come from the reference pose.
+`PointSetAttributes` — Computes each point's Color, and if you like its Normal, with a small graph, once when the Point Set is built. Click Edit Graph on the card: Point Set Point gives the point's Position, Normal, Color, U, V, Index, Count and Fraction, and Point Noise a soft noise of its position (0 to 1). Wire your result into Color. Example: Point Noise → Vector4 (R, G, B = noise, A = 1) → Color makes soft patches; a Point Set Weight after it can then emit only from the bright ones. Point Set Weight reads the colours this card wrote. Wire a direction into Normal when particles must fly another way from the same shape: whoever reads the points gets it at length 1. A drawn model does not change. With nothing connected, or where the result is zero, a point keeps its own Normal. On a Skeletal Mesh both come from the reference pose, and the bones turn the Normal.
 
 - **Inputs:** Source `value`: `Model`
 - **Outputs:** Points `points`: `Model`

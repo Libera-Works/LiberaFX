@@ -251,6 +251,8 @@ public:
         const std::vector<std::string>& names = {}) noexcept;
     // Pose: boneCount row-major 3x4 matrices (rest to posed, in effect space).
     Result setPose(const float* matrices, std::uint32_t boneCount) noexcept;
+    // Takes the pose and the morph weights away: every attribute then reads as the mesh stores it.
+    void rest() noexcept { pose_.reset(); morphWeights_.reset(); ++revision_; }
     bool skinned() const noexcept { return geometry_->boneCount != 0; }
     // #101 material sections: section k covers primitives [first[k], first[k + 1]) (the last runs to the end);
     // first[0] must be 0 and the starts must not decrease. names: one a section (may be empty). count 0 clears them.
@@ -260,7 +262,7 @@ public:
     // Both read the same at every point and primitive because they share their data; false says nothing.
     bool shares(const PointSet& other) const noexcept
     {
-        return geometry_ == other.geometry_ && colors_ == other.colors_ && user_ == other.user_ && strips_ == other.strips_ && parts_ == other.parts_;
+        return geometry_ == other.geometry_ && colors_ == other.colors_ && normals_ == other.normals_ && user_ == other.user_ && strips_ == other.strips_ && parts_ == other.parts_;
     }
     std::uint32_t sectionCount() const noexcept { return geometry_->sectionFirst.empty() ? 1u : static_cast<std::uint32_t>(geometry_->sectionFirst.size()); }
     // Morphs: morphCount blocks of 6 floats a point (position delta, normal delta; effect space). Clears the
@@ -310,7 +312,12 @@ public:
     // #106 Point Attributes: replaces the Color column with `count` RGBA values (count must equal the point count)
     // until the next configure, without touching the shared geometry (a new pose keeps them through shareColors).
     Result setColors(const float* rgba, std::uint32_t count) noexcept;
+    // Takes `other`'s colours, Normals and user columns, which one rule made, when both share one geometry.
     bool shareColors(const PointSet& other) noexcept;
+    // #491 Point Attributes: replaces the Normal column with `count` xyz values at length 1, in the same way. They are Normals of
+    // the rest pose: a skin turns them, and the shape's morphs, which move its own Normals, leave them. The Tangent stays.
+    // InvalidArgument for curves, whose Normal comes from their frame.
+    Result setNormals(const float* xyz, std::uint32_t count) noexcept;
     bool recolored() const noexcept { return colors_ != nullptr; }
     // #107 Point Attributes user columns: entry k is empty (the set has no column k) or 4 floats a point. Kept until
     // the next configure; a new pose keeps them through shareUserColumns.
@@ -402,11 +409,14 @@ private:
         double points = 0, primitives = 0;
         std::vector<std::uint32_t> pointPicks, primitivePicks; // #101: elements weighing above 0, in order
     };
+    // A built-in column as it is stored, or what replaces it (setColors, setNormals).
+    const std::vector<float>& values(std::uint32_t attribute) const noexcept;
     void corner(std::uint32_t attribute, std::uint32_t point, double* value) const noexcept;
     Result weightByVolume() noexcept;
     void weighPoints(Weights& weights, std::vector<double> point) const;
     std::shared_ptr<const Weights> weights_;
     std::shared_ptr<const std::vector<float>> colors_; // 4 a point, replacing the Color column
+    std::shared_ptr<const std::vector<float>> normals_; // #491: 3 a point, replacing the Normal column
     std::shared_ptr<const std::vector<std::vector<float>>> user_; // #107: per user column, empty or 4 a point
     std::shared_ptr<const CurveParts> parts_; // #539
     std::shared_ptr<const Strips> strips_; // #183 Sort Points, #116 curves; null: one strip

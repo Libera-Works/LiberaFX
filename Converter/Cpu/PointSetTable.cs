@@ -629,6 +629,11 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
                     sets[index] = sets[index] with { MergeDistance = ruleStarts[range].Merge };
                 }
             if (ruleStarts[range].Rule is not { } owner) continue;
+            // #491: a spline makes the Normal from its frame at every place, so a value at its knots would be read by nobody.
+            if (PointAttributeCompilation.WritesNormal(owner))
+                for (var index = ruleStarts[range].Start; index < end; index++)
+                    if (sets[index].Curve is not null || sets[index].CurveSlot is not null)
+                        throw new InvalidDataException($"Point Set '{sets[index].Name}': the Normal of a spline comes from its curve, so Point Attributes cannot write it. Turn the knots with their Roll, or declare an attribute of your own, for example 'Direction:Float3', and read that.");
             var rule = PointAttributeCompilation.Compile(owner, columns);
             for (var index = ruleStarts[range].Start; index < end; index++) sets[index] = sets[index] with { AttributeRule = rule };
         }

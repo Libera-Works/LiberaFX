@@ -111,9 +111,10 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_point_set_fill_previe
     const uint32_t* setStrips, const uint32_t* setTypes, uint32_t sets, uint32_t everyInnerLine, float precision, float distance, uint32_t outResult[5]);
 /* #106 Point Attributes preview (editor viewer; no host): runs an LFPA rule (the compiled per-point graph) over count
    Core vertices (18 floats each: position 3, normal 3, tangent 4, uv0 2, uv1 2, color 4) and writes count RGBA colours,
-   as the runtime does when it builds the Point Set. */
+   as the runtime does when it builds the Point Set. normals (may be null) gets 3 floats a point: the Normals that the rule writes,
+   or the points' own. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_point_set_attributes_preview(
-    const uint8_t* rule, uint32_t ruleBytes, const float* vertices, uint32_t count, float colors[]);
+    const uint8_t* rule, uint32_t ruleBytes, const float* vertices, uint32_t count, float colors[], float normals[]);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_skinned_mesh_identities(
     LiberaSpawnableHostHandle host, char* buffer, uint32_t capacity, uint32_t* outBytes, uint32_t* outCount);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_mesh_skin(

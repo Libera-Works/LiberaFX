@@ -163,6 +163,20 @@ Where two sides of a box meet, each side has its own point: a box has 24 points 
 
 Inside a Point Attributes graph, **Point Set Point** gives the point's **Position**, **Normal**, **Color**, **U** and **V** (UV0), **Index**, the point **Count** and **Fraction** (Index ÷ (Count − 1)); the ordinary math nodes work as everywhere. A Point Set has at most one Point Attributes card, before or after its Point Set Weight; the weight always reads the new colours. On a Skeletal Mesh the colours come from the reference pose; on Particle Points and Topology Points of CPU particles they are computed again every frame.
 
+### Send the particles another way {#write-the-normal}
+
+Particles often fly along the **Normal** of the point on which they are born. **Point Attributes** can write another Normal, so that they fly another way while the shape stays the same. Open `Assets/Samples/CpuPointNormals.lfxproj`: two spheres of the same shape, and only the right one has Point Attributes.
+
+1. Click **Edit Graph** on its card. **CrossVector3** takes the up axis (0, 1, 0) and the **Position** of **Point Set Point**, and its result goes into **Normal** of Render Output. The sparks fly round the axis.
+2. Wire (0, 1, 0) into **Normal** instead: all sparks fly straight up.
+
+- The length does not matter: the Normal is stored at length 1.
+- With nothing connected the points keep their own Normal. So does a point whose result is zero, for example at the two poles of this sphere.
+- On a triangle the Normals of its three corners are blended.
+- Only those who read the points get it: particles, a Point Set Weight, shapes that are copied to the points. A model that you draw keeps its Normals, and so does its light. **Tangent** and **Binormal** stay those of the shape.
+- On a Skeletal Mesh you write the Normal of the reference pose, and the bones turn it. Morphs do not change a written Normal.
+- The Normal of a spline comes from its curve and cannot be written. Turn its knots with **Roll**, or carry a direction in an attribute of your own.
+
 ### Your own attributes
 
 Colour is one value a point can carry; you can add your own. On the Point Attributes card, click **Edit Graph**, select **Render Output** and type in **Point attributes**, for example `Glow:Float, Drift:Float3`. Each name becomes a new input on Render Output; wire what each point should carry into it (Point Noise into Glow, say).

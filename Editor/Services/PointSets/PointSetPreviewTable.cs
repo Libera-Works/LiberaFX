@@ -110,7 +110,7 @@ public sealed class PointSetPreviewTable : IPointSetSheetSource
     public int Count(PointSetDomain domain) => domain == PointSetDomain.Point ? PointCount : PrimitiveCount;
 
     // #106 Point Attributes: runs the compiled per-point graph (LFPA) in the editor's native library, as the runtime
-    // does when it builds the set, and replaces the Color column. Run before Weigh, as the runtime does.
+    // does when it builds the set, and replaces the Color column and, when the card writes it, the Normal column (#491). Run before Weigh, as the runtime does.
     public bool Recolored { get; private set; }
 
     public void Recolor(byte[]? rule)
@@ -120,10 +120,14 @@ public sealed class PointSetPreviewTable : IPointSetSheetSource
         var run = System.Runtime.InteropServices.Marshal.GetDelegateForFunctionPointer<AttributesPreview>(
             System.Runtime.InteropServices.NativeLibrary.GetExport(library, "libera_point_set_attributes_preview"));
         var colors = new float[PointCount * 4];
-        var result = run(rule, (uint)rule.Length, _vertices, (uint)PointCount, colors);
+        var normals = new float[PointCount * 3];
+        var result = run(rule, (uint)rule.Length, _vertices, (uint)PointCount, colors, normals);
         if (result != 0) throw new InvalidDataException($"Point Set '{Name}': Point Attributes cannot run (result {result}).");
         for (var point = 0; point < PointCount; point++)
+        {
             for (var lane = 0; lane < 4; lane++) _vertices[point * Stride + 14 + lane] = colors[point * 4 + lane];
+            for (var lane = 0; lane < 3; lane++) _vertices[point * Stride + 3 + lane] = normals[point * 3 + lane];
+        }
         Recolored = true;
     }
 
@@ -135,7 +139,7 @@ public sealed class PointSetPreviewTable : IPointSetSheetSource
             for (var lane = 0; lane < 4; lane++) vertices[point * Stride + 14 + lane] = _vertices[point * Stride + 14 + lane];
     }
 
-    private delegate int AttributesPreview(byte[] rule, uint ruleBytes, float[] vertices, uint count, float[] colors);
+    private delegate int AttributesPreview(byte[] rule, uint ruleBytes, float[] vertices, uint count, float[] colors, float[]? normals);
 
     // Point Set Weight: each point's weight (as LbPointSet::weight) and each triangle's pick weight (area * mean).
     public static readonly PointSetColumn WeightColumn = new("Weight", 1, -4, "Float");

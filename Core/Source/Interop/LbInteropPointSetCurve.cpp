@@ -64,16 +64,16 @@ LiberaResult LIBERA_INTEROP_CALL libera_point_set_curve_handles(float* knots, ui
     catch (const std::bad_alloc&) { return LIBERA_INSUFFICIENT_WORK; }
 }
 
-// #106: the editor's Point Set viewer shows the colours a Point Attributes rule gives (LbPointRule.cpp).
+// #106: the editor's Point Set viewer shows the colours and the Normals (#491) that a Point Attributes rule gives (LbPointRule.cpp).
 LiberaResult LIBERA_INTEROP_CALL libera_point_set_attributes_preview(
-    const uint8_t* rule, uint32_t ruleBytes, const float* vertices, uint32_t count, float* colors)
+    const uint8_t* rule, uint32_t ruleBytes, const float* vertices, uint32_t count, float* colors, float* normals)
 {
     if (!rule || ruleBytes == 0 || (count && (!vertices || !colors))) return LIBERA_INVALID_ARGUMENT;
     try
     {
         auto loaded = liberafx::point_rule::load(rule, ruleBytes);
         if (!loaded) return LIBERA_INVALID_BINARY;
-        return liberafx::point_rule::run(*loaded, vertices, count, colors) ? LIBERA_OK : LIBERA_INVALID_BINARY;
+        return liberafx::point_rule::run(*loaded, vertices, count, colors, nullptr, normals) ? LIBERA_OK : LIBERA_INVALID_BINARY;
     }
     catch (const std::bad_alloc&) { return LIBERA_INSUFFICIENT_WORK; }
 }

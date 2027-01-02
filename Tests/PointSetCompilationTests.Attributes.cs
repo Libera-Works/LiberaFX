@@ -10,7 +10,7 @@ using LiberaFx.Services.Assets;
 internal static partial class PointSetCompilationTests
 {
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int AttributesPreview(byte[] rule, uint ruleBytes, float[] vertices, uint count, float[] colors);
+    private delegate int AttributesPreview(byte[] rule, uint ruleBytes, float[] vertices, uint count, float[] colors, float[]? normals);
 
     public static void PointAttributes()
     {
@@ -32,12 +32,12 @@ internal static partial class PointSetCompilationTests
             for (var lane = 14; lane < 18; lane++) vertices[point * 18 + lane] = 1;
         }
         var colors = new float[12];
-        Check(preview(set.AttributeRule!, (uint)set.AttributeRule!.Length, vertices, 3, colors));
+        Check(preview(set.AttributeRule!, (uint)set.AttributeRule!.Length, vertices, 3, colors, null));
         for (var point = 0; point < 3; point++)
             Require(OrangeToBlue(colors[point * 4], colors[point * 4 + 1], colors[point * 4 + 2]) && colors[point * 4 + 3] is >= 0 and <= 1,
                 $"Point {point} is coloured by the rule: ({string.Join(", ", colors.Skip(point * 4).Take(4))}).");
         Require(colors[3] != colors[7] || colors[7] != colors[11], "Point Noise varies with the position.");
-        Require(preview([1, 2, 3], 3, vertices, 3, colors) != 0, "A malformed rule is refused.");
+        Require(preview([1, 2, 3], 3, vertices, 3, colors, null) != 0, "A malformed rule is refused.");
 
         var create = Export<Create>("libera_spawnable_host_create");
         var advance = Export<Advance>("libera_spawnable_host_advance");

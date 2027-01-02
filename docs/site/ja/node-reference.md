@@ -4467,7 +4467,7 @@ title: 標準ノード図鑑
 <span id="node-pointsetattributes"></span>
 #### Point Attributes
 
-`PointSetAttributes` — 小さなグラフで各点の Color を計算します。計算は Point Set を作るときに 1 回だけです。カードの「グラフを編集」から開きます。Point Set Point で点の Position、Normal、Color、U、V、番号、Count、Fraction が、Point Noise で位置のなめらかなノイズ（0〜1）が取れます。結果を Color につなぎます。例: Point Noise → Vector4（R・G・B ＝ ノイズ、A ＝ 1）→ Color で、まだら模様になります。後ろに Point Set Weight を置くと、明るいところだけから出せます。Point Set Weight は、このカードが書いた色を読みます。Skeletal Mesh では基本ポーズで色を決めます。
+`PointSetAttributes` — 小さなグラフで各点の Color を計算します。必要なら Normal も書けます。計算は Point Set を作るときに 1 回だけです。カードの「グラフを編集」から開きます。Point Set Point で点の Position、Normal、Color、U、V、番号、Count、Fraction が、Point Noise で位置のなめらかなノイズ（0〜1）が取れます。結果を Color につなぎます。例: Point Noise → Vector4（R・G・B ＝ ノイズ、A ＝ 1）→ Color で、まだら模様になります。後ろに Point Set Weight を置くと、明るいところだけから出せます。Point Set Weight は、このカードが書いた色を読みます。同じ形から別の向きへ粒を飛ばすときは、向きを Normal につなぎます。点を読む側が、長さ 1 にそろえた向きを受け取ります。描画するモデルは変わりません。何もつながないときや、結果が 0 の点では、元の Normal のままです。Skeletal Mesh ではどちらも基本ポーズで決め、Normal は骨と一緒に回ります。
 
 - **入力:** ソース `value`: `Model`
 - **出力:** 点 `points`: `Model`

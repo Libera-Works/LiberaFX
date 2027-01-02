@@ -163,6 +163,20 @@ Spawn では **パーティクル ID** を **Point Set Sample → 番号** に�
 
 Point Attributes のグラフの中では、**Point Set Point** で点の **Position**・**Normal**・**Color**・**U** と **V**（UV0）・**番号**・点の数 **Count**・**Fraction**（Index ÷ (Count − 1)）が取れます。ふつうの計算ノードもそのまま使えます。Point Attributes は 1 つの Point Set に 1 つまでで、Point Set Weight の前でも後ろでもかまいません。重みは常に新しい色を読みます。Skeletal Mesh では基本ポーズで色を決め、CPU パーティクルのパーティクルの点と Topology Points では毎フレーム計算し直します。
 
+### 粒の飛ぶ向きを変える {#write-the-normal}
+
+粒は、生まれた点の **Normal**（法線）の向きへ飛ばすことがよくあります。**Point Attributes** で別の Normal を書くと、形はそのままで、飛ぶ向きだけが変わります。`Assets/Samples/CpuPointNormals.lfxproj` を開きます。同じ形の球が 2 つあり、右の球だけに Point Attributes があります。
+
+1. カードの **グラフを編集** を押します。**CrossVector3**（外積）が、上向きの軸 (0, 1, 0) と **Point Set Point** の **Position** を受け取り、結果が描画出力の **Normal** に入ります。火花は軸のまわりを回る向きへ飛びます。
+2. 代わりに (0, 1, 0) を **Normal** につなぐと、すべての火花がまっすぐ上へ飛びます。
+
+- 長さは気にしなくてかまいません。Normal は長さ 1 にそろえて保存します。
+- 何もつながなければ、点は元の Normal のままです。結果が 0 の点も元のままです。この球では上下の極がそうです。
+- 三角形の上では、3 つの角の Normal を混ぜます。
+- 変わるのは点を読む側だけです。粒、Point Set Weight、点の上に並べる形が読みます。描画するモデルの法線と光の当たり方は変わりません。**Tangent** と **Binormal** も元の形のままです。
+- Skeletal Mesh では基本ポーズの Normal を書きます。骨が動くと一緒に回ります。モーフは、書いた Normal を変えません。
+- 曲線の Normal は曲線から決まるので、書けません。ノットの **Roll** で回すか、自分の属性に向きを入れて使います。
+
 ### 自分の属性 {#your-own-attributes}
 
 点が持てる値は色だけではありません。自分の属性を足せます。Point Attributes カードの **グラフを編集** を押し、**描画出力** を選んで **Point attributes** に、たとえば `Glow:Float, Drift:Float3` と入れます。名前ごとに描画出力の入力が増えるので、各点に持たせたい値をつなぎます（たとえば Point Noise を Glow に）。

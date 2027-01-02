@@ -479,6 +479,18 @@
       "program": "99055539fb14e1f9"
     },
     {
+      "file": "Editor/Assets/Samples/CpuPointNormals.lfxproj",
+      "node": "a384e5d1-0c62-55ae-87c1-b9720549c444",
+      "kind": "ProceduralTexture",
+      "program": "d0cf00a70fc4fef8"
+    },
+    {
+      "file": "Editor/Assets/Samples/CpuPointNormals.lfxproj",
+      "node": "741dcc4f-2f76-5fc8-833c-6d8e3c8f8f38",
+      "kind": "ProceduralMaterial",
+      "program": "842bc1f5a1edbdec"
+    },
+    {
       "file": "Editor/Assets/Samples/CpuPointSetFireworks.lfxproj",
       "node": "546a4e59-17a8-4632-bee4-a070c97750d5",
       "kind": "ProceduralMaterial",

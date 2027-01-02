@@ -255,6 +255,23 @@ internal static partial class PointSetGpuTests
         Require(Distance(sphere.Read(place, 6), expected) < 1e-6 && sphere.Read(place, 7) is [1, 1, 1, 0],
             "A mesh reads Binormal = normal × tangent and Scale 1.");
 
+        // #491: the written Normal is what the shader reads, blended over a triangle and at length 1; the shape is the same.
+        foreach (var normals in new[] { PointAttributesFixture.Normals.Up, PointAttributesFixture.Normals.Round })
+        {
+            var written = new Reference(Pack(Attributes(Graph(), PointAttributesFixture.Card(normals))));
+            for (var particle = 0u; particle < 500; particle++)
+            {
+                var at = written.Sample(0, 1, -1, particle * 2654435761u, 0);
+                var (position, normal) = (written.Read(at, 0), written.Read(at, 1));
+                Require(Distance(position, sphere.Read(at, 0)) == 0, "A written Normal leaves the shape as it is.");
+                Require(Math.Abs(Distance(normal, [0, 0, 0]) - 1) < 1e-5, "A written Normal has the length 1.");
+                if (normals == PointAttributesFixture.Normals.Up) Require(Distance(normal, [0, 1, 0]) < 1e-6, "Every Normal is straight up.");
+                else if (Math.Abs(position[1]) < .9f)
+                    Require(Math.Abs(normal[1]) < 1e-6 && normal[0] * position[2] - normal[2] * position[0] > .99f * MathF.Sqrt(position[0] * position[0] + position[2] * position[2]),
+                        $"The Normal at ({string.Join(", ", position)}) runs round the up axis: ({string.Join(", ", normal)}).");
+            }
+        }
+
         // Curve picks: uniform spreads one step's spawns (closed: k / n, open: k / (n - 1)); sweep is time / duration.
         reference = new Reference(circle);
         for (var spawn = 0u; spawn < 8; spawn++)
@@ -307,6 +324,10 @@ internal static partial class PointSetGpuTests
         File.WriteAllBytes(Path.Combine(directory, "gpu-point-set-attributes.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
                 Attributes(Graph(ColorSpawn, graph.Nodes.Single(node => node.KindDomain == "GpuParticle").Id)))));
+        // #491: the first effect with a written Normal, straight up and round the up axis (PointAttributesFixture.Normals).
+        foreach (var normals in new[] { PointAttributesFixture.Normals.Up, PointAttributesFixture.Normals.Round })
+            File.WriteAllBytes(Path.Combine(directory, $"gpu-point-set-normal-{normals}.lfxp".ToLowerInvariant()),
+                SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(Attributes(graph, PointAttributesFixture.Card(normals)))));
         // #215 Point Set library: the same Sphere read from a library, hard (in the package) and soft (the engine registers
         // gpu-point-set-library.lfxpts before it plays gpu-point-set-library-soft.lfxp). Same particles as gpu-point-set.lfxp.
         File.WriteAllBytes(Path.Combine(directory, "gpu-point-set-library.lfxp"),
@@ -461,11 +482,11 @@ internal static partial class PointSetGpuTests
         """;
 
     // The Point Attributes card of PointAttributesFixture put between the Attribute Graph's source and its output.
-    public static GraphSnapshot Attributes(GraphSnapshot root)
+    public static GraphSnapshot Attributes(GraphSnapshot root, GraphNodeSnapshot? card = null)
     {
         var layer = GraphLayers.Find(root, GraphLayer.Attribute)!;
         var graph = layer.ChildGraph!;
-        var rule = PointAttributesFixture.Card();
+        var rule = card ?? PointAttributesFixture.Card();
         var output = graph.Nodes.First(node => node.Kind.Value == PointSetTable.OutputKind);
         var edge = graph.Connections.Single(item => item.TargetNodeId == output.Id && item.TargetPortId == "model");
         var child = graph with

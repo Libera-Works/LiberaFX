@@ -130,7 +130,7 @@ More: [Use engine meshes](point-sets.md#use-engine-meshes)
 
 ### Point Attributes {#point-attributes}
 
-Gives each point a colour or a value of your own. A particle takes the values of the point where it is born.
+Gives each point a colour, another direction (Normal) or a value of your own. A particle takes the values of the point where it is born.
 
 **Use it for:** flames with patches of colour, particles in the colours of a picture, a glow that differs from place to place.
 
@@ -139,6 +139,8 @@ Gives each point a colour or a value of your own. A particle takes the values of
 | **Frequency** | Large areas of one colour | Fine spots |
 
 **Tip:** use **Point Texture** to take the colours of a picture. Particles from the picture of a logo then have its colours. Samples: `CpuPointAttributes`, `CpuLogoMorph`
+
+**Tip:** wire a direction into **Normal**, and particles that fly along the Normal go that way, from the same shape. See [Send the particles another way](point-sets.md#write-the-normal). Sample: `CpuPointNormals`
 
 More: [Colour the points](point-sets.md#colour-the-points)
 

@@ -3653,7 +3653,7 @@
         "Tests/RouteFixtures.cs",
         "Tests/MeshSurfaceFixture.cs",
         "Tests/PointSetCompilationTests.cs",
-        "Tests/PointSetCompilationTests.Attributes.cs",
+        "Tests/PointSetCompilationTests.Attributes.cs", "Tests/PointSetCompilationTests.Normals.cs",
         "Tests/PointSetCompilationTests.EffectNode.cs",
         "Tests/PointSetGpuTests.SeveralCurves.cs", "Tests/PointAttributesFixture.cs",
         "Tests/PointSetGpuTests.cs",
