@@ -260,7 +260,7 @@ The strength is per second: 1 takes the amount in the middle of the drain once i
 
 The cell-force editor supports up to eight ordered nodes, evaluated per cell: **Cell position**, **Simulation time**, **Noise** or **Curl Noise**, a **Density / water depth** or **Temperature** field, and math/mask nodes (Add, Multiply, Sine, Smoothstep). **Acceleration** pushes everywhere, **Push at the source** only inside [the source](#the-source); in a Fluid 3D both have X, Y and Z. Select **Input A** and **Input B** from earlier nodes. For noise they mean position and time; disconnected noise inputs use the cell position and simulation time.
 
-Example: Cell position + Simulation time → Curl Noise; Curl Noise × Density → force. Noise has frequency, seed, octaves, roughness and animation speed; Smoothstep uses X and Y as its lower and upper thresholds. Value nodes that nothing reads are added together as the force.
+Example: Cell position + Simulation time → Curl Noise; Curl Noise × Density → force. Noise has frequency, seed, octaves, roughness and animation speed. Its pattern is the same at every play; turn on **Another pattern at each play** to add the [seed of the effect](time-and-determinism.md#seeds) to its seed. Smoothstep uses X and Y as its lower and upper thresholds. Value nodes that nothing reads are added together as the force.
 
 <a id="push-the-fluid-with-world-fields-wind"></a>
 

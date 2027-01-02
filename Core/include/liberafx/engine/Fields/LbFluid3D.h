@@ -20,6 +20,7 @@ struct Fluid3DForceNode {
     std::uint32_t seed = 0, octaves = 3;
     std::uint32_t inputA = 0, inputB = 0; // 1-based earlier node, 0 = none.
     float roughness = 0.5f, animationSpeed = 0;
+    std::uint32_t eachPlay = 0; // as Fluid2DForceNode's
 };
 
 // The light on smoke and fire (docs/design/fluid-3d-light.md, LbFluid3DLight.h).
@@ -71,6 +72,7 @@ struct Fluid3DSettings {
     std::int32_t filledBy = -1;
     float fillAmount = 1, fillErosion = 0, fillErosionSize = 0.2f;
     std::uint32_t still = 0; // 1: it is only that shape. Nothing moves, and it is made again only when the shape changes.
+    std::uint32_t instanceSeed = 0; // as Fluid2DSettings'
 };
 
 enum class Fluid3DField : std::int32_t {
@@ -179,7 +181,7 @@ inline auto validFluid3DSettings(const Fluid3DSettings& s) noexcept -> bool
         if (node.kind > 11 || node.inputA > index || node.inputB > index || !range(node.x, -1000, 1000) ||
             !range(node.y, -1000, 1000) || !range(node.z, -1000, 1000) || !range(node.strength, 0, 100) ||
             !range(node.frequency, .001f, 1000) || node.seed > 16777215 || node.octaves < 1 || node.octaves > 8 ||
-            !range(node.roughness, 0, 1) || !range(node.animationSpeed, -100, 100))
+            !range(node.roughness, 0, 1) || !range(node.animationSpeed, -100, 100) || node.eachPlay > 1)
             return false;
     }
     if (s.pushedBy < -1 || s.pushedBy > 255 || s.stepOrder >= kLbFluidSteps || s.inLoop > 1) return false;
@@ -318,7 +320,7 @@ inline auto makeFluid3DNodes(const Fluid3DSettings& s) noexcept -> Fluid3DNodes
         for (auto other = 0u; other < count; ++other)
             if (s.forces[other].inputA == index + 1 || s.forces[other].inputB == index + 1) output = false;
         nodes[index * 4] = {static_cast<float>(node.kind), node.x, node.y, node.z};
-        nodes[index * 4 + 1] = {node.frequency, static_cast<float>(node.seed), static_cast<float>(node.octaves), node.roughness};
+        nodes[index * 4 + 1] = {node.frequency, static_cast<float>(fluidNoiseSeed(node, s.instanceSeed)), static_cast<float>(node.octaves), node.roughness};
         nodes[index * 4 + 2] = {node.animationSpeed, static_cast<float>(node.inputA), static_cast<float>(node.inputB), output ? 1.0f : 0.0f};
         nodes[index * 4 + 3] = {node.strength, 0, 0, 0};
     }

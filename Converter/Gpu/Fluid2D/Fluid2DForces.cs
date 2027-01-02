@@ -20,6 +20,9 @@ public sealed record Fluid2DForceNode
     public uint Octaves { get; init; } = 3;
     public float Roughness { get; init; } = .5f;
     public float AnimationSpeed { get; init; }
+    /// <summary>A noise: <see cref="Seed"/> is added to the seed of the play, so each play has its own pattern.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool EachPlay { get; init; }
 }
 
 public static class Fluid2DForceCompiler

@@ -316,6 +316,7 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuFluidForce {
     float x, y, z, strength, frequency;
     uint32_t seed, octaves, inputA, inputB;
     float roughness, animationSpeed;
+    uint32_t eachPlay; /* as LiberaFluid2DForceNode's */
 } LiberaGpuFluidForce;
 
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuFluid2DSettings {

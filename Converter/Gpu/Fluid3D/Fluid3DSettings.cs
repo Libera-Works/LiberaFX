@@ -25,6 +25,9 @@ public sealed record Fluid3DForceNode
     public uint Octaves { get; init; } = 3;
     public float Roughness { get; init; } = .5f;
     public float AnimationSpeed { get; init; }
+    /// <summary>A noise: <see cref="Seed"/> is added to the seed of the play, so each play has its own pattern.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool EachPlay { get; init; }
 }
 
 public enum Fluid3DLightSource { None, Scene, Own }

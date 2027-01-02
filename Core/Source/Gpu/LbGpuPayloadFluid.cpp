@@ -47,6 +47,7 @@ auto forces(const BlockReader& in, blocks::Rows<blocks::GpuForceRecord> rows, co
         node.octaves = force.octaves;
         node.roughness = force.roughness;
         node.animationSpeed = force.animationSpeed;
+        node.eachPlay = force.eachPlay ? 1 : 0;
         if (volume && (force.seed > 16777215 || !within(force.octaves, 1u, 8u))) return in.fail(at, "invalid force parameters");
     }
     count = static_cast<std::uint32_t>(list.size());

@@ -174,7 +174,7 @@ Spawnable Groups and effects inside the effect get seeds of their own, made from
 
 So an effect with a fixed seed can keep its look and only pick another colour each time. In the Spawn and Update of a Particle every particle still has a value of its own. With **Shared (game)** in a Spawnable Group, all copies of one play get the same number. In a Render Graph, a Custom Topology and Point Attributes the choice is not there: make the number in Spawn and pass it on as an attribute.
 
-**Noise** keeps the pattern of the **Seed** you type. For another pattern at each play, wire a **Random Int** into its Seed. The **Seed** of a Procedural Field takes one as well, in the Field graph.
+**Noise** keeps the pattern of the **Seed** you type. For another pattern at each play, wire a **Random Int** into its Seed. The **Seed** of a Procedural Field takes one as well, in the Field graph. The noise in the forces of a fluid has a check box for it: **Another pattern at each play**.
 
 Two systems with the same **Seed** and the same **Random from** draw the same numbers. A system you add or paste therefore gets a **Seed** that no other system of the effect has. Type the same one twice if two systems should match.
 

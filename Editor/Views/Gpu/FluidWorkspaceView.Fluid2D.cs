@@ -232,6 +232,15 @@ public partial class FluidWorkspaceView
         NodeInspector.Children.Add(box.Explained(text.Get("Fluid.SourceSetsSpeedHint")));
     }
 
+    private static CheckBox? EachPlay(StackPanel panel, Fluid2DForceKind kind, bool on)
+    {
+        if (kind is not (Fluid2DForceKind.Noise or Fluid2DForceKind.CurlNoise)) return null;
+        var text = LocalizationService.Shared;
+        var box = new CheckBox { Name = "FluidForceEachPlay", Content = text.Get("Fluid.Force.EachPlay"), IsChecked = on };
+        panel.Children.Add(box.Explained(text.Get("Fluid.Force.EachPlayHint")));
+        return box;
+    }
+
     private void WarnOfFastSource(bool enabled, float limit, params float[] velocity)
     {
         if (!enabled || Math.Sqrt(velocity.Sum(part => (double)part * part)) <= limit) return;
@@ -282,6 +291,8 @@ public partial class FluidWorkspaceView
                 inputs[id] = input;
                 panel.Children.Add(Controls.ParameterRow.For("Fluid.Force." + id, input));
             }
+            var eachPlay = EachPlay(panel, node.Kind, node.EachPlay);
+            if (eachPlay is not null) eachPlay.IsEnabled = !vm.Graph.IsReadOnly;
             var apply = Button(text.Get("Fluid.Apply"), () => vm.Edit(new()
             {
                 Action = "fluid-force-update", FluidForce = node with
@@ -290,7 +301,7 @@ public partial class FluidWorkspaceView
                     X = Value("X", node.X), Y = Value("Y", node.Y), Strength = Value("Strength", node.Strength),
                     Frequency = Value("Frequency", node.Frequency), Seed = Integer(Value("Seed", node.Seed)),
                     Octaves = Integer(Value("Octaves", node.Octaves)), Roughness = Value("Roughness", node.Roughness),
-                    AnimationSpeed = Value("AnimationSpeed", node.AnimationSpeed)
+                    AnimationSpeed = Value("AnimationSpeed", node.AnimationSpeed), EachPlay = eachPlay?.IsChecked ?? node.EachPlay
                 }
             }));
             apply.IsEnabled = !vm.Graph.IsReadOnly; panel.Children.Add(apply);

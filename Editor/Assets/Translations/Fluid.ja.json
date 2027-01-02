@@ -45,6 +45,8 @@
   "Fluid.Force.Octaves.Hint": "1〜8",
   "Fluid.Force.Roughness": "オクターブの振幅比",
   "Fluid.Force.AnimationSpeed": "ノイズの移動速度",
+  "Fluid.Force.EachPlay": "再生のたびに違う模様",
+  "Fluid.Force.EachPlayHint": "シードをエフェクトのシードに足します。再生ごと、インスタンスごとに模様が変わります。オフのときは、いつも同じ模様です。エフェクトのシードが固定なら、オンでも毎回同じです。",
   "Fluid.Operation.GreaterThan": "より大きい",
   "Fluid.Operation.LessThan": "より小さい",
   "Fluid.DrawConsumers": "描画・マテリアルへのテクスチャ割り当て",

@@ -1538,8 +1538,9 @@ struct GpuForceRecord final
     std::uint32_t octaves;
     float roughness;
     float animationSpeed;
+    std::uint32_t eachPlay;
 };
-static_assert(sizeof(GpuForceRecord) == 88 && alignof(GpuForceRecord) == 4 && std::is_trivially_copyable_v<GpuForceRecord>);
+static_assert(sizeof(GpuForceRecord) == 92 && alignof(GpuForceRecord) == 4 && std::is_trivially_copyable_v<GpuForceRecord>);
 static_assert(offsetof(GpuForceRecord, id) == 0);
 static_assert(offsetof(GpuForceRecord, inputA) == 16);
 static_assert(offsetof(GpuForceRecord, inputB) == 32);
@@ -1553,6 +1554,7 @@ static_assert(offsetof(GpuForceRecord, seed) == 72);
 static_assert(offsetof(GpuForceRecord, octaves) == 76);
 static_assert(offsetof(GpuForceRecord, roughness) == 80);
 static_assert(offsetof(GpuForceRecord, animationSpeed) == 84);
+static_assert(offsetof(GpuForceRecord, eachPlay) == 88);
 inline constexpr FieldInfo kLbGpuForceFields[] = {
     {"id", FieldType::Id, false, 1u, 0u, 0u, 0u},
     {"inputA", FieldType::Id, true, 1u, 16u, 0u, 0u},
@@ -1567,6 +1569,7 @@ inline constexpr FieldInfo kLbGpuForceFields[] = {
     {"octaves", FieldType::U32, false, 1u, 76u, 0u, 0u},
     {"roughness", FieldType::F32, false, 1u, 80u, 0u, 0u},
     {"animationSpeed", FieldType::F32, false, 1u, 84u, 0u, 0u},
+    {"eachPlay", FieldType::Bool, false, 1u, 88u, 0u, 0u},
 };
 
 // The coarse grid of a fluid that is a Field.
@@ -1688,7 +1691,7 @@ inline constexpr RecordInfo kLbGpuBlockRecords[] = {
     {"GpuFieldSource", 24u, 4u, 3u, kLbGpuFieldSourceFields},
     {"GpuFluid3DSettings", 204u, 0u, 49u, kLbGpuFluid3DSettingsFields},
     {"GpuFluidLight", 88u, 0u, 22u, kLbGpuFluidLightFields},
-    {"GpuForce", 88u, 0u, 13u, kLbGpuForceFields},
+    {"GpuForce", 92u, 0u, 14u, kLbGpuForceFields},
     {"GpuFluidGrid", 24u, 0u, 3u, kLbGpuFluidGridFields},
     {"GpuSurfaceEvents", 20u, 0u, 5u, kLbGpuSurfaceEventsFields},
     {"GpuTag", 4u, 0u, 1u, kLbGpuTagFields},
