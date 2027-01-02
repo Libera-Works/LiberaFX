@@ -54,7 +54,7 @@ void lightValues(const SpawnableHost& host, const SceneLight& light, std::array<
     direction = {0, 1, 0};
     color = {0, 0, 0};
     auto towards = std::array<double, 3>{light.towards[0], light.towards[1], light.towards[2]};
-    const auto length = std::hypot(towards[0], towards[1], towards[2]);
+    const auto length = std::sqrt(towards[0] * towards[0] + towards[1] * towards[1] + towards[2] * towards[2]);
     const auto brightest = std::max({light.sun[0], light.sun[1], light.sun[2]});
     if (!(light.known & kLbSceneSunKnown) || !(brightest > 0) || !(length > 0) || !std::isfinite(length + light.sun[0] + light.sun[1] + light.sun[2])) return;
     for (auto& axis : towards) axis /= length;
