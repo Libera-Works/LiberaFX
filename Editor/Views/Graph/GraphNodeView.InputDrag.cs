@@ -79,6 +79,19 @@ public partial class GraphNodeView
         e.Handled = true;
     }
 
+    // #358: a reroute is one dot for both of its pins. While nothing goes into it, a pull to the left is a wire to its input.
+    private bool PullFromRerouteInput(GraphNodeViewModel node, Grid canvas, PointerEventArgs e)
+    {
+        if (!node.IsReroute || node.Workspace.IsReadOnly || node.Workspace.Connections.Any(wire => wire.Target == node) ||
+            this.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.Tag is GraphInputPortDefinition) is not { } pin) return false;
+        var start = _connectionStart;
+        e.Pointer.Capture(pin); // the pull from the output ends here (OnOutputPointerCaptureLost)
+        _inputDrag = new InputDrag { Pin = pin, Node = node, PortId = (pin.Tag as GraphInputPortDefinition)?.Id, Canvas = canvas, Pointer = e.Pointer, Start = start };
+        pin.PointerCaptureLost += OnInputPinCaptureLost;
+        OnInputPinMoved(this, e);
+        return true;
+    }
+
     private void OnInputPinMoved(object? sender, PointerEventArgs e)
     {
         if (_inputDrag is not { } drag || drag.Pointer != e.Pointer) return;
