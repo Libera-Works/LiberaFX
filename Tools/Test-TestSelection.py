@@ -691,6 +691,11 @@ SUITES = {
     'pair': {'tier': 'A', 'title': 'steps side by side', 'sideBySide': True, 'steps': [
         python("import pathlib, sys, time; print('long starts'); time.sleep(3); print('long ends'); sys.exit(1)"), python("print('short ran')"),
         python('import time; time.sleep(3)')]},
+    'kept': {'tier': 'B', 'title': 'kept', 'kept': 'checkout', 'setup': ['once'], 'steps': [python("print('kept ran')")]},
+    'kept-skips': {'tier': 'B', 'title': 'kept with a skip', 'kept': 'checkout', 'steps': [python("print('LIBERA-SKIP {gpu:x} none')")]},
+    'kept-fails': {'tier': 'B', 'title': 'kept and red', 'kept': 'checkout', 'steps': [python('import sys; sys.exit(1)')]},
+    'kept-a': {'tier': 'C', 'title': 'kept beside', 'parallel': True, 'kept': 'checkout', 'steps': [python("print('kept a ran')")]},
+    'kept-alone': {'tier': 'B', 'title': 'kept, one part only alone', 'kept': 'checkout', 'steps': [python("print('0 --x parallel-only (failed in parallel)')")]},
     'side-slow': {'tier': 'C', 'title': 'side slow', 'parallel': True, 'steps': [python('import time; time.sleep(8)')]},
     'side-waits': {'tier': 'C', 'title': 'side waits', 'parallel': True, 'steps': [python('import time; time.sleep(100)')]}}
 
@@ -701,6 +706,8 @@ class Bench:
         self.map = folder / 'map.json'
         (folder / 'paths.json').write_text('{"GodotExe": "from the machine", "Unknown": "x"}')
         os.environ['LIBERAFX_LOCAL_TEST_PATHS'] = str(folder / 'paths.json')
+        os.environ['LIBERAFX_KEPT_RESULTS_FOLDER'] = str(folder / 'kept')
+        os.environ.pop('LIBERAFX_KEPT_RESULTS', None)
 
     def run(self, suites: str, *arguments) -> tuple[int, str, dict[str, dict], dict]:
         """A --run whose changed file selects the suites. Gives the exit code, the output, the rows and the failed tests."""
@@ -757,6 +764,23 @@ def runs(folder: Path) -> None:
     _, rows, _ = bench.expect('first skips skips-part', '', 0, 'first=PASS skips=SKIP skips-part=PASS')
     check([rows[name]['Detail'] for name in ('skips', 'skips-part')] == ['skipped: part {editor:7}', 'skipped: skips-part {gpu:x}'], f'The skips in the last table: {rows}')
     bench.expect('skips', '', 1, 'skips=SKIP', 'nothing ran: every selected suite was skipped')
+    # #597: a green result is taken over while the checkout is as it was. A suite with a skip and a red one always run.
+    _, rows, _ = bench.expect('kept kept-skips', '', 0, 'kept=PASS kept-skips=PASS', 'kept ran', 'setup ran', '[kept-skips] Not kept: it skipped a check')
+    _, rows, _ = bench.expect('kept kept-skips', '', 0, 'kept=PASS kept-skips=PASS', '-kept ran', '-setup ran', '[kept] Not run, kept: green on commit', 'LIBERA-SKIP {gpu:x}')
+    check(rows.get('kept', {}).get('Detail', '').startswith('kept: green on commit ') and not rows['kept-skips']['Detail'].startswith('kept:'), f'The last table says what was taken over: {rows}')
+    bench.expect('kept', '--all-fresh', 0, 'kept=PASS', 'kept ran')
+    code, output, _, _ = bench.run('kept-a side-b')   # they end in any order
+    check(code == 0 and '[kept-a] kept beside (in parallel' in output, f'A kept suite beside another one runs the first time:\n{output}')
+    bench.expect('kept-a side-b', '', 0, 'kept-a=PASS side-b=PASS', '-[kept-a] kept beside (in parallel', '[side-b] side b (in parallel')
+    for _ in range(2):
+        bench.expect('kept-fails', '', 1, 'kept-fails=FAIL', 'exited with 1')
+    for _ in range(2):
+        bench.expect('kept-alone', '', 0, 'kept-alone=PASS', '[kept-alone] Not kept: a part of it passed only at the second attempt')
+    os.environ['LIBERAFX_KEPT_RESULTS'] = 'off'
+    bench.expect('kept', '', 0, 'kept=PASS', 'kept ran')
+    del os.environ['LIBERAFX_KEPT_RESULTS']
+    for name, suite in impact.suites.items():
+        check(suite.get('kept', 'checkout') == 'checkout' and ('stages' not in suite or f"{{{suite['stages']}}}" in json.dumps(suite['steps'])), f'{name}: "kept" is "checkout", and a suite gets the project that it stages.')
     # Every way a step can fail; the run stops there.
     for suite, text in (('exits', 'exited with 3'), ('says-fail', 'output matched failure pattern ^Result=Fail$'), ('says-nothing', 'output did not report success'),
                         ('makes-nothing', 'expected output is missing'), ('no-program', 'did not start')):
