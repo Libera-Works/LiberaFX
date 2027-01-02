@@ -24,6 +24,19 @@ namespace LiberaFx.Unity
             }
         }
 
+        /// <summary>#580: whether a scope of scopeView draws into playView, which the game chose for the play, and not into its own view.</summary>
+        internal static bool OfPlay(string scopeView, string playView)
+        {
+            byte[] scopeBytes = Utf8(scopeView), playBytes = Utf8(playView);
+            fixed (byte* scope = scopeBytes)
+            fixed (byte* play = playBytes)
+            {
+                var result = LiberaNative.libera_render_view_of_play(scope, (ulong)scopeBytes.Length, play, (ulong)playBytes.Length, out var of);
+                if (result != NativeResult.Ok) throw new InvalidOperationException("libera_render_view_of_play failed: " + result);
+                return of != 0;
+            }
+        }
+
         /// <summary>
         /// Whether a camera whose view list is cameraViews (names separated by ',', empty = no list: Game only) draws a
         /// scope whose Render View is scopeView (empty = Game).

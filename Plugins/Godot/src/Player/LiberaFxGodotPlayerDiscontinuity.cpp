@@ -23,6 +23,7 @@ Camera3D* LiberaFxEffect::gameCamera() const
     if (!cameraPath_.is_empty()) camera = godot::Object::cast_to<Camera3D>(get_node_or_null(cameraPath_));
     if (!camera) {
         if (auto* viewport = get_viewport()) camera = viewport->get_camera_3d();
+        camera = render_views::cameraFor(playView_, this, camera); // #580
     }
     return camera;
 }

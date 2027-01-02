@@ -274,6 +274,9 @@ auto readGpuScope(const host::EffectPlan& plan, std::size_t index, std::uint32_t
                 configured.topologyDraws[index].sort.levels = {levels, program.topologyDraws[index].target.levels};
         }
     }
+    auto inView = draw_order::Key{};
+    if (!scope.fluids2D.empty() || !scope.fluids3D.empty()) draw_order::inView(inView, view);
+    const auto fluidLayer = inView.viewLayer != 0 ? inView.viewLayer : 1u;
     for (const auto& fluid : scope.fluids2D)
     {
         auto program = Fluid2DProgram{};
@@ -281,6 +284,7 @@ auto readGpuScope(const host::EffectPlan& plan, std::size_t index, std::uint32_t
         program.settings = fluid.settings;
         program.sizeScale = static_cast<float>(fluid.sizeScale);
         program.automaticPlane = fluid.automaticPlane;
+        program.layer = fluidLayer;
         if (!fluid.texture.empty())
         {
             program.texture = lookup(textures, fluid.texture);
@@ -304,9 +308,7 @@ auto readGpuScope(const host::EffectPlan& plan, std::size_t index, std::uint32_t
         program.settings = fluid.settings;
         program.payload = shared;
         program.described = {shared, &fluid};
-        auto key = draw_order::Key{};
-        draw_order::inView(key, view);
-        if (key.viewLayer != 0) program.layer = key.viewLayer;
+        program.layer = fluidLayer;
         if (fluid.drawMatrix)
         {
             program.hasMatrix = true;

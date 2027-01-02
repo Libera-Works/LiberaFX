@@ -16,11 +16,12 @@
 
 DEFINE_LOG_CATEGORY_STATIC(LogLiberaRenderView, Log, All);
 
-FName LiberaDrawPlacement::RenderView(const FString& view)
+FName LiberaDrawPlacement::RenderView(const FString& view, const FString& playView)
 {
-    auto name = view.IsEmpty() ? FString(TEXT("Game")) : view;
-    const auto utf8 = FTCHARToUTF8(*name);
-    if (!liberafx::render_views::validName(std::string_view(utf8.Get(), utf8.Length())))
+    const auto scope = FTCHARToUTF8(*view), play = FTCHARToUTF8(*playView);
+    const auto utf8 = liberafx::render_views::ofPlay({scope.Get(), std::size_t(scope.Length())}, {play.Get(), std::size_t(play.Length())});
+    auto name = FString(FUTF8ToTCHAR(utf8.data(), int32(utf8.size())));
+    if (!liberafx::render_views::validName(utf8))
     {
         static FCriticalSection lock;
         static TSet<FString> reported;

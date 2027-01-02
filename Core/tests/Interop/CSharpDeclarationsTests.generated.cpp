@@ -254,6 +254,7 @@ static_assert(offsetof(LiberaDrawnBoxSeen, nearMin) == 56, "LiberaDrawnBoxSeen.n
 static_assert(offsetof(LiberaDrawnBoxSeen, nearMax) == 80, "LiberaDrawnBoxSeen.nearMax");
 FUNCTION(libera_drawn_box_add, LiberaResult, LiberaDrawnBoxSeen*, const uint32_t*, const double*);
 FUNCTION(libera_render_view_valid_name, LiberaResult, const char*, uint64_t, uint32_t*);
+FUNCTION(libera_render_view_of_play, LiberaResult, const char*, uint64_t, const char*, uint64_t, uint32_t*);
 FUNCTION(libera_render_view_camera_draws, LiberaResult, const char*, uint64_t, const char*, uint64_t, uint32_t*);
 FUNCTION(libera_render_view_camera_names, LiberaResult, const char*, uint64_t, uint64_t*, uint32_t, uint32_t*);
 FUNCTION(libera_render_view_stereo_centre, LiberaResult, const double*, const double*, double*);

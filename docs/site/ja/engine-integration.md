@@ -823,6 +823,11 @@ libera_post_process_merge_modules(entries, used, weights, 6, merged, 16, &on);  
 
 この 2 つの関数では、Output Property の放射ブラーが 1 つの強さと平均の中心になります。Radial Blur のレンダラーの中心は入りません。`libera_spawnable_host_radial_blur_points` と `libera_radial_blur_merge_points` は、すべての中心をそれぞれの値と一緒に返します。`Core/Shared/Shaders/RadialBlur` で小さいバッファーに 1 つずつ描き、`LiberaPostRadialBlurAlong` で画面を 1 回ぼかします。
 
+ゲームは、[選んだカメラにだけエフェクトを見せる](render-graph.md#chosen-cameras)ことができます。スコープの描画ビュー
+（`libera_render_description_render_view`）を読むときに、ゲームがこの再生に選んだビューを付けて
+`libera_render_view_of_play(scopeView, scopeViewLength, playView, playViewLength, &ofPlay)` を呼んでください。`ofPlay` が 1 なら、スコープは自分のビューではなく、
+選ばれたビューに描きます。そのあと、カメラごとに描くかどうかは `libera_render_view_camera_draws` で分かります。
+
 [レンダーターゲットのスロット](render-targets.md)に描くには、スロットとビューごとにテクスチャが 1 枚いります。スロットの一覧は、プロジェクトの `project.lfxsettings` に入っています。`RenderTargets.json` やスロットの配列も使えます。ゲームは JSON を読みません。ツールで取り込む時や書き出す時に一覧を変換し、できたブロックをゲームに渡します。
 
 ```c

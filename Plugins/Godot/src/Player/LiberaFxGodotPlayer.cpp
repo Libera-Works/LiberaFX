@@ -243,7 +243,8 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
         ? "The effect was exported by another version of LIBERA FX. Export it again" : result == Result::InvalidBinary
         ? "The effect cannot be made from its package. If another version of LIBERA FX exported it, export it again" : "The effect cannot be made from its package");
     auto views = std::optional<draw_order::ScopedViews>{};
-    views.emplace(placeView_); // #125
+    views.emplace(placeView_.is_empty() ? renderView_ : placeView_); // #125, #580
+    playView_ = draw_order::renderView({});
     result = PackageGpuRenderer::create(*plan, *host, textureBindings_, candidate->gpu, gpuError_,
         [this](const draw::Model& model, godot::Ref<godot::Mesh>& mesh, godot::Ref<godot::Material>& material, std::vector<GpuModelInput>& inputs) {
             return PackageRenderRenderer::prepareModelMesh(model, meshBindings_, textureBindings_, materialBindings_, mesh,

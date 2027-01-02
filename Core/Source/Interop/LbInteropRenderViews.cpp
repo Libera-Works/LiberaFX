@@ -32,6 +32,15 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_view_valid_name(const char* name,
     return LIBERA_OK;
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_render_view_of_play(const char* scopeView, uint64_t scopeViewLength,
+    const char* playView, uint64_t playViewLength, uint32_t* outPlay)
+{
+    auto scope = std::string_view{}, play = std::string_view{};
+    if (!outPlay || !text(scopeView, scopeViewLength, scope) || !text(playView, playViewLength, play)) return LIBERA_INVALID_ARGUMENT;
+    *outPlay = !play.empty() && liberafx::render_views::ofPlay(scope, play).data() == play.data() ? 1u : 0u;
+    return LIBERA_OK;
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_render_view_camera_draws(const char* scopeView, uint64_t scopeViewLength,
     const char* cameraViews, uint64_t cameraViewsLength, uint32_t* outDraws)
 {

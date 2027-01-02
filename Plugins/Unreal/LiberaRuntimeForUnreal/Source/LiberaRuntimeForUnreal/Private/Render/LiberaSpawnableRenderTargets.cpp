@@ -47,17 +47,17 @@ bool FLiberaSpawnableRenderState::FImpl::ReadRenderTarget(const liberafx::draw::
 }
 
 TUniquePtr<FLiberaRenderTargetHandle> FLiberaSpawnableRenderState::FImpl::MakeRenderTargetHandle(FName slot, int8 blend,
-    int32 order) const
+    const FLiberaDrawPlacement& placement) const
 {
     const auto* subsystem = ULiberaRenderTargetSubsystem::Find(Owner.GetWorld());
     const auto registry = subsystem ? subsystem->GetRegistry() : nullptr;
-    return registry ? MakeUnique<FLiberaRenderTargetHandle>(registry.ToSharedRef(), slot, blend, order) : nullptr;
+    return registry ? MakeUnique<FLiberaRenderTargetHandle>(registry.ToSharedRef(), slot, blend, placement.Order, placement.ViewToken) : nullptr;
 }
 
 void FLiberaSpawnableRenderState::FImpl::SubmitCpuSpriteTarget(FInstance& instance, const FCpuParticleDraw& system,
     LiberaCpuParticleRendering::FBatch& batch, const FVector& origin, bool visible)
 {
-    if (!batch.RenderTarget) batch.RenderTarget = MakeRenderTargetHandle(system.TargetSlot, system.TargetBlend, system.Placement.Order);
+    if (!batch.RenderTarget) batch.RenderTarget = MakeRenderTargetHandle(system.TargetSlot, system.TargetBlend, system.Placement);
     if (!batch.RenderTarget) return;
     const auto count = batch.Matrices.Num();
     if (!visible || count == 0 || batch.Colors.Num() != count || batch.SpriteChannels.Num() != count * SpriteChannelStride)

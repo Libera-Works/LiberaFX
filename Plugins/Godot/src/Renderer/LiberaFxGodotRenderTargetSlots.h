@@ -62,6 +62,7 @@ struct Sprites final {
     std::int32_t order = 0; // #130: lower draws first within the slot; ties keep the submission order (key)
     std::uint64_t key = 0;
     std::uint64_t scenario = 0; // the World3D scenario the renderer plays in (0: any)
+    std::uint32_t viewLayer = 0; // #580: only cameras that draw this layer of a Render View (0: Game, every camera)
     // CPU and Direct Draw sprites: 16 floats per instance (three host affine rows of the unit quad relative to
     // origin, then the colour) and customStride float4 per instance (channels 4-19).
     std::vector<float> instances;
@@ -99,10 +100,11 @@ public:
     Handle(const Handle&) = delete;
     auto operator=(const Handle&) -> Handle& = delete;
 
-    // This frame's draw (its slot, blend override, order and key are set here).
+    // This frame's draw (its slot, blend override, order, key and the view of ensureView are set here).
     void submit(Sprites&& sprites);
-    // Puts the slot pass (LiberaPostProcessEffect) on the compositor of the camera that draws `node`, once per camera.
-    void ensureView(godot::Node& node);
+    // Puts the slot pass (LiberaPostProcessEffect) on the compositor of the camera that draws `node`, or of those that draw its
+    // Render View, once per camera.
+    void ensureView(godot::Node& node, const godot::String& view);
     // Draws nothing until the next submit.
     void clear();
 
@@ -111,16 +113,18 @@ private:
     std::int8_t blend_ = -1;
     std::int32_t order_ = 0;
     std::uint64_t key_ = 0;
-    std::uint64_t camera_ = 0;
+    std::vector<std::uint64_t> cameras_;
+    std::uint32_t viewLayer_ = 0;
     bool submitted_ = false;
 };
 
-// Render thread: the bound slots and, per slot, the draws for a scenario (0: every draw), ordered by (order, key).
+// Render thread: the bound slots and, per slot, the draws for a scenario (0: every draw) that camera draws (its Render Views;
+// 0: a pass of several cameras, every draw), ordered by (order, key).
 struct Frame final {
     std::vector<SlotPass> slots;
     std::vector<std::vector<std::shared_ptr<const Sprites>>> sprites; // per slot
 };
-auto snapshot(std::uint64_t scenario) -> Frame;
+auto snapshot(std::uint64_t scenario, std::uint64_t camera) -> Frame;
 
 // #526: something draws into a bound slot that the module Distortion reads, in this scenario. Any thread.
 auto drawsDistortion(std::uint64_t scenario) -> bool;

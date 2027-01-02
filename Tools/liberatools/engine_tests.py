@@ -16,7 +16,7 @@ import traceback
 import uuid
 from pathlib import Path
 
-VERSION = 14
+VERSION = 15
 
 
 class Wrong(Exception):
@@ -42,7 +42,7 @@ class Effect:
                  plays: bool = True, published: tuple = (), instances: dict[str, tuple[str, tuple]] | None = None,
                  textures: dict[str, tuple] | None = None, rows: str = 'top', mips: bool = False, painted: bool = False, spline: tuple = (), fluids: bool = False, topologies: tuple = (),
                  meshes: dict[str, str] | None = None, depth: bool = False, orthographic: bool = False, compute: bool | None = None,
-                 colored: tuple = (), glowing: tuple = (), halved: tuple = (), lit: tuple = (), profile: str = '', when_finished: str = ''):
+                 colored: tuple = (), glowing: tuple = (), halved: tuple = (), lit: tuple = (), profile: str = '', when_finished: str = '', shows_to: str = ''):
         """effect: below the fixtures, with a .txt of '<role> <node id>' lines beside it (names of the systems; not needed for GPU systems
         alone). cpu: the roles of the CPU systems that are read, or role -> cell(). gpu: role -> capacity of the GPU systems that are read;
         with 0, or one that several have, they are taken in the order of the engine. manual_root: the root does not end by itself. names:
@@ -63,7 +63,8 @@ class Effect:
         perspective and is 8 m wide, and a step .5 m high fills the quarter of it where x and y are above 2. compute: whether the
         topologies of the CPU particles are made on the graphics card, else as the engine has it. topologies: the roles of the GPU systems whose joined lines, and whose
         particles as they are drawn, every read has. profile: the text of a platform profile (.lfxprofile) that the component or node brings.
-        when_finished: 'hide': it goes out of sight when it is over, to be used again (When Finished)."""
+        when_finished: 'hide': it goes out of sight when it is over, to be used again (When Finished). shows_to: the Render View that the
+        game sets before Play: only cameras that draw it see the effect (Render View of the component or node)."""
         self.effect, self.manual_root, self.position, self.gpu = effect, manual_root, list(position), gpu or {}
         self.cpu = dict(cpu) if isinstance(cpu, dict) else {role: '' for role in cpu}
         self.names = names or re.sub(r'\.lfxp$', '.txt', effect)
@@ -73,7 +74,7 @@ class Effect:
         self.painted = painted
         self.textures, self.rows, self.mips, self.spline, self.fluids, self.topologies = textures or {}, rows, mips, spline, fluids, list(topologies)
         self.colored, self.glowing, self.halved, self.lit = list(colored), list(glowing), list(halved), list(lit)
-        self.profile, self.when_finished = profile, when_finished
+        self.profile, self.when_finished, self.shows_to = profile, when_finished, shows_to
         self.orthographic = orthographic
         self.meshes, self.depth, self.compute = meshes or {}, depth, '' if compute is None else 'on' if compute else 'off'
 
@@ -90,7 +91,7 @@ class Effect:
                              for identity, (width, texels) in ((identity, given if len(given) == 2 else (2, given)) for identity, given in self.textures.items())],
                 'depth': self.depth, 'orthographic': self.orthographic, 'compute': self.compute,
                 'colored': self.colored, 'glowing': self.glowing, 'halved': self.halved, 'lit': self.lit,
-                'profile': self.profile, 'whenFinished': self.when_finished,
+                'profile': self.profile, 'whenFinished': self.when_finished, 'showsTo': self.shows_to,
                 'meshes': [{'identity': identity, 'shape': shape} for identity, shape in self.meshes.items()],
                 'spline': _knots(self.spline),
                 'instances': [{'role': role, 'node': str(uuid.UUID(bytes=(fixtures / file).read_bytes())), 'values': list(names)}

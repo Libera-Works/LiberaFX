@@ -7,6 +7,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "PrimitiveComponentId.h"
 #include "Render/LiberaRenderTargetPass.h"
 #include "RenderGraphFwd.h"
 #include "RendererInterface.h"
@@ -43,7 +44,7 @@ public:
 
     /** Game thread: a primitive's mesh source for slot Slot (#132), until Submit(Key, nullptr). The source runs on the
         render thread and must stay valid until then (the primitive removes it before its scene proxy goes). */
-    void SubmitMeshes(uint64 Key, FName Slot, int8 Blend, int32 Order, FLiberaRenderTargetMeshSource Source);
+    void SubmitMeshes(uint64 Key, FName Slot, int8 Blend, int32 Order, FPrimitiveComponentId View, FLiberaRenderTargetMeshSource Source);
 
     /** Game thread: the slots that have a submitted draw (bound or not). */
     TSet<FName> GetSlotsInUse() const;
@@ -59,6 +60,7 @@ private:
         FName Slot;
         int8 Blend = -1;
         int32 Order = 0;
+        FPrimitiveComponentId View; // #580: only views that draw this Render View's token
         TSharedPtr<const FLiberaRenderTargetSprites, ESPMode::ThreadSafe> Sprites;
         FLiberaRenderTargetMeshSource Meshes;
     };
@@ -84,8 +86,8 @@ class LIBERARUNTIMEFORUNREAL_API FLiberaRenderTargetHandle final
 {
 public:
     FLiberaRenderTargetHandle(const TSharedRef<FLiberaRenderTargetRegistry, ESPMode::ThreadSafe>& InRegistry, FName InSlot,
-        int8 InBlend = -1, int32 InOrder = 0)
-        : Registry(InRegistry), Key(InRegistry->NewKey()), Slot(InSlot), Blend(InBlend), Order(InOrder) {}
+        int8 InBlend, int32 InOrder, FPrimitiveComponentId InView)
+        : Registry(InRegistry), Key(InRegistry->NewKey()), Slot(InSlot), Blend(InBlend), Order(InOrder), View(InView) {}
     ~FLiberaRenderTargetHandle() { Clear(); }
     FLiberaRenderTargetHandle(const FLiberaRenderTargetHandle&) = delete;
     FLiberaRenderTargetHandle& operator=(const FLiberaRenderTargetHandle&) = delete;
@@ -106,5 +108,6 @@ private:
     FName Slot;
     int8 Blend = -1;
     int32 Order = 0;
+    FPrimitiveComponentId View;
     bool bSubmitted = false;
 };

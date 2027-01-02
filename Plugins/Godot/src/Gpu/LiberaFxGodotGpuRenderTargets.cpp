@@ -76,7 +76,7 @@ void PackageGpuRenderer::submitRenderTargets()
             handle->clear();
             continue;
         }
-        handle->ensureView(*root);
+        handle->ensureView(*root, emitter.sort.view);
         auto sprites = render_targets::Sprites{};
         if (entry.multiMesh != resources.multiMesh->get_rid())
         {

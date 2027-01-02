@@ -40,6 +40,24 @@ bool ReadSceneCapture(const USceneCaptureComponent2D& capture, FVector& location
 }
 }
 
+const USceneComponent* LiberaReadViewCamera(const FLiberaEffectPlay& owner, FName view, FVector& location, FQuat& rotation, FVector4d& projection)
+{
+    if (view.IsNone() || view == FName(TEXT("Game"))) return nullptr;
+    const auto* found = owner.CameraViews.Find(view);
+    const USceneComponent* eye = found ? found->Get() : nullptr;
+    if (!IsValid(eye)) eye = LiberaRenderViewSetup::TaggedCamera(owner.GetWorld(), view);
+    if (!eye) return nullptr;
+    if (const auto* camera = Cast<UCameraComponent>(eye)) ReadCameraComponent(*camera, location, rotation, projection);
+    else if (const auto* capture = Cast<USceneCaptureComponent2D>(eye)) ReadSceneCapture(*capture, location, rotation, projection);
+    else
+    {
+        location = eye->GetComponentLocation();
+        rotation = eye->GetComponentQuat();
+        projection = LiberaDefaultHostProjection();
+    }
+    return eye;
+}
+
 bool LiberaReadRenderCamera(const FLiberaEffectPlay& owner, FVector& location, FQuat& rotation,
     FVector4d& projection, FName view)
 {
@@ -52,19 +70,7 @@ bool LiberaReadRenderCamera(const FLiberaEffectPlay& owner, FVector& location, F
         projection = drawing->Projection;
         return true;
     }
-    if (!view.IsNone() && view != FName(TEXT("Game")))
-    {
-        const auto* found = owner.CameraViews.Find(view);
-        if (const UCameraComponent* mapped = found ? found->Get() : nullptr; IsValid(mapped)) return ReadCameraComponent(*mapped, location, rotation, projection);
-        if (auto* tagged = LiberaRenderViewSetup::TaggedCamera(owner.GetWorld(), view))
-        {
-            if (const auto* camera = Cast<UCameraComponent>(tagged)) return ReadCameraComponent(*camera, location, rotation, projection);
-            if (const auto* capture = Cast<USceneCaptureComponent2D>(tagged)) return ReadSceneCapture(*capture, location, rotation, projection);
-            location = tagged->GetComponentLocation();
-            rotation = tagged->GetComponentQuat();
-            return true;
-        }
-    }
+    if (LiberaReadViewCamera(owner, view, location, rotation, projection)) return true;
     if (auto* overrideCamera = owner.Effect().EffectCameraOverride.Get(); IsValid(overrideCamera))
         return ReadCameraComponent(*overrideCamera, location, rotation, projection);
     auto* world = owner.GetWorld();

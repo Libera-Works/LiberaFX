@@ -56,7 +56,7 @@ namespace LiberaFx.Unity
         }
 
         internal LiberaFluid2DInstance(Transform owner, LiberaFxPreparedFluidProgram prepared,
-            LiberaFxRenderStatisticsCounter statistics, in LiberaGpuSourceScope scope = default)
+            LiberaFxRenderStatisticsCounter statistics, in LiberaGpuSourceScope scope = default, string renderView = null)
         {
             this.owner = owner;
             // Identity until the scope places it: an unconnected Draw Matrix is the host world origin.
@@ -107,7 +107,7 @@ namespace LiberaFx.Unity
                 material.SetFloat("_LiberaFluidIgnition", settings.ignitionTemperature);
                 material.SetFloat("_ExposureCompensation", settings.exposureCompensation);
                 material.SetVector("_LiberaFluidFields_TexelSize", new Vector4(1f / settings.width, 1f / settings.height, settings.width, settings.height));
-                submission = new LiberaFxRenderSubmission(look, statistics) { owner = owner };
+                submission = new LiberaFxRenderSubmission(look, statistics) { owner = owner, renderView = renderView };
                 submission.Configure(mesh, material, 0, owner.gameObject.layer, statistics);
                 Reset();
             }

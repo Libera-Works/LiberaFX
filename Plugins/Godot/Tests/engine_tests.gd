@@ -207,6 +207,7 @@ void fragment() { ALBEDO = LiberaOutput(Color.rgb); }"
 			lay_spline(holder, effect["spline"], true)
 		if effect["profile"]:
 			bring_profile(player, effect["profile"])
+		player.render_view = effect["showsTo"]
 		if effect["whenFinished"]:
 			player.when_finished = 1   # Hide
 		player.autoplay = false

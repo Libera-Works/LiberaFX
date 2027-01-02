@@ -800,7 +800,8 @@ namespace LiberaFx.Unity
             // Core reads the package header (#139): Unity keeps no parser of its own.
             var package = StartPackage;
             var packageInfo = LiberaFxPackage.ReadInfo(packageBytes);
-            var bindings = new LiberaFxUnityBindingLookup(engineBindings, package) { effectName = name };
+            var bindings = new LiberaFxUnityBindingLookup(engineBindings, package) { effectName = name, playView = RenderView };
+            playView = LiberaFxDrawSort.ReadRenderView(null, RenderView);
             // A transferred package may name engine assets the asset's import never resolved.
             if (overridden) LiberaFxDevelopment.AddMissingBindings(bindings, packageBytes, engineBindings);
             var renderResult = candidate.GetRootPayload(

@@ -211,7 +211,7 @@ auto RenderTargetPass::buffer(RenderingDevice& rd, std::vector<std::pair<RID, st
 auto RenderTargetPass::render(RenderingDevice& rd, RenderSceneBuffersRD& buffers, RenderSceneData& scene,
     std::uint64_t scenario, std::uint64_t camera) -> RID
 {
-    auto frame = snapshot(scenario);
+    auto frame = snapshot(scenario, camera);
     const auto internal = buffers.get_internal_size();
     if (frame.slots.empty() || internal.x <= 0 || internal.y <= 0) return RID{};
     auto anyDraw = std::any_of(frame.sprites.begin(), frame.sprites.end(), [](const auto& draws) { return !draws.empty(); });

@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Gpu/LiberaGpuCpuSprites.h"
 #include "Camera/CameraComponent.h"
+#include "Components/LiberaRenderViewsComponent.h"
 #include "LiberaTestShaders.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestFrame.h"
@@ -586,6 +587,19 @@ bool FLiberaRenderTargetTest::RunTest(const FString&)
             const auto distorted = CountDifferent(scene, patternBefore, 2e-3f, largest);
             AddInfo(FString::Printf(TEXT("%s over a patterned background: %d pixels distorted (largest %f)"), file, distorted, largest));
             TestTrue(TEXT("The module Distortion changes the scene near the rings"), distorted > 20);
+            // #580: a play that the game shows to chosen cameras only reaches the slot of those cameras.
+            effect->Stop();
+            effect->RenderView = TEXT("Left");
+            TestEqual(TEXT("It plays in the Render View Left"), effect->Play(), ELiberaRuntimeResult::Ok);
+            tick(FString(file).StartsWith(TEXT("gpu-ribbon")) ? 90 : 30);
+            if (!TestTrue(TEXT("Capture without the Render View Left"), capturePixels(scene, slot))) return false;
+            TestEqual(TEXT("A camera that does not draw Left has an empty slot"), slotCoverage(slot, largestSlot), 0);
+            TestEqual(TEXT("A camera that does not draw Left sees the scene as it was"), CountDifferent(scene, patternBefore, 2e-3f, largest), 0);
+            auto* tag = NewObject<ULiberaRenderViewsComponent>(capture);
+            tag->Views = {TEXT("Left")};
+            tag->RegisterComponent();
+            if (!TestTrue(TEXT("Capture with the Render View Left"), capturePixels(scene, slot))) return false;
+            TestTrue(TEXT("A camera that draws Left has the sprites in its slot"), slotCoverage(slot, largestSlot) > 20);
             // Unbound: the renderers are skipped, no error, the scene is as before play.
             targets->UnregisterRenderTarget(DistortionSlot);
             TestFalse(TEXT("The slot is unbound"), targets->IsRenderTargetBound(DistortionSlot));

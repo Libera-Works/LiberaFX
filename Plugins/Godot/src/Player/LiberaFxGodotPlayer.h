@@ -637,6 +637,9 @@ public:
     void set_camera_cut_distance(double metres) { cameraCutDistance_ = metres >= 0 && std::isfinite(metres) ? metres : 10; }
     double get_camera_cut_distance() const { return cameraCutDistance_; }
     void set_camera_view(const String& view, const NodePath& camera);
+    // #580: the view that takes the place of Game in the next play; only cameras that draw it show the effect.
+    void set_render_view(const String& view) { renderView_ = view; }
+    String get_render_view() const { return renderView_; }
     // #128 Owner Discontinuity (LiberaFxGodotPlayerDiscontinuity.cpp): a reported jump of the owner (or camera) is
     // published once, before the next advance, through the reserved __LFX_DISCONTINUITY* inputs. Several reports in
     // one frame keep the first previous and the latest next and kind. Game kinds are >= 0 (negatives become 0).
@@ -910,6 +913,8 @@ private:
     // The player's limits, then the profile's: the same for a prepared and an ordinary host, or a play finds no prepared one.
     void applyLimits(liberafx::SpawnableHostOptions& options) const;
     bool budgetHidden_ = false;
+    String renderView_; // #580: the game's choice, for the next play
+    String playView_ = "Game"; // what a scope of Game draws into in this play
     String placeView_; // #125: empty outside a View Place
     godot::Vector2 placeSize_;
     bool drawsViews_ = false; // it plays and draws on the layer of a view besides Game (render_views::setPlaying)

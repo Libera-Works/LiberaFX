@@ -3490,6 +3490,8 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_render_view_valid_name(byte* name, ulong length, out uint outValid);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_render_view_of_play(byte* scopeView, ulong scopeViewLength, byte* playView, ulong playViewLength, out uint outPlay);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_render_view_camera_draws(byte* scopeView, ulong scopeViewLength, byte* cameraViews, ulong cameraViewsLength, out uint outDraws);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_render_view_camera_names(byte* cameraViews, ulong cameraViewsLength, ulong* names, uint capacity, out uint outCount);

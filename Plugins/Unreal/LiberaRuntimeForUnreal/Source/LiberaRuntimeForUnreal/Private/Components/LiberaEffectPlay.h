@@ -144,6 +144,7 @@ public:
     void SetCameraView(const FString& View, UCameraComponent* Camera);
 
     TMap<FName, TObjectPtr<UCameraComponent>> CameraViews;
+    FName PlayView = TEXT("Game"); // #580: what a scope of Game draws into in this play (ULiberaEffectComponent::RenderView)
     TArray<FName> PackageViews; // #593: the views whose cameras the package reads, once a host (PublishFrameInputs)
 
     /** #128: tells the effect its owner jumped from Previous to New (world transforms). Kind is the game's own value

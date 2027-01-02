@@ -72,6 +72,8 @@ a camera jump — use it to reset weather-style emitters). Names starting `__LFX
   LiberaFxRenderViews, Godot group `libera_view_<Name>`) or mapped with SetCameraView draws those. Any name works; the
   Inspector offers the names the project already uses. The simulation runs once; view-dependent Render Graph inputs,
   facing and Camera bounds evaluate for the view's camera. A view no camera draws is logged.
+  For "this player only" (ink on one half of a split screen, rain in one camera) leave the scope in Game: the game sets
+  `RenderView` (Unreal, Unity) or `render_view` (Godot) on the component or node before Play, and that name takes the place of Game.
 
 ## Weather near the player
 

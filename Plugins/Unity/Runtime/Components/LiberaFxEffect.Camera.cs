@@ -24,6 +24,15 @@ namespace LiberaFx.Unity
         [field: SerializeField]
         public Camera EffectCameraOverride { get; set; }
 
+        /// <summary>
+        /// Shows the effect to chosen cameras only: the Render View that it draws into in place of Game, for example "Left". Cameras whose
+        /// Libera Render Views component lists it, and cameras given with SetCameraView, draw it. Empty: as its author made it. What the
+        /// author drew into another view stays there. Set it before Play; a playing effect keeps its view.
+        /// </summary>
+        [field: SerializeField]
+        public string RenderView { get; set; } = "";
+        private string playView = LiberaFxRenderViewFilter.Game; // what a scope of Game draws into in this play
+
         /// <summary>A view moving farther than this (metres) in one frame reports Cut.</summary>
         [field: SerializeField, Min(0)]
         public float CameraCutDistance { get; set; } = 10;
@@ -100,6 +109,9 @@ namespace LiberaFx.Unity
             {
                 return EffectCameraOverride;
             }
+            // #580: an effect shown to chosen cameras only reads the first of them.
+            var chosen = LiberaFxRenderViewFilter.CameraFor(playView, null);
+            if (chosen) return chosen;
             var rendering = Camera.current;
             if (rendering && rendering.cameraType != CameraType.Game) rendering = null;
             if (rendering && !rendering.targetTexture && rendering.targetDisplay == 0)

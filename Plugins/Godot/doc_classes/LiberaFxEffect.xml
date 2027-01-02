@@ -661,6 +661,9 @@
 		<member name="render_interpolation" type="bool" setter="set_render_interpolation" getter="get_render_interpolation">
 			An effect with a fixed step draws between its last two steps.
 		</member>
+		<member name="render_view" type="String" setter="set_render_view" getter="get_render_view" default="&quot;&quot;">
+			Shows the effect to chosen cameras only: the Render View that it draws into in place of [code]Game[/code], for example [code]Left[/code]. Cameras in the group [code]libera_view_Left[/code], and cameras given with [method set_camera_view], draw it. Empty: as its author made it. What the author drew into another view stays there. Set it before [method play]; a playing effect keeps its view.
+		</member>
 		<member name="runtime_profile" type="String" setter="set_runtime_profile" getter="get_runtime_profile" default="&quot;&quot;">
 			A platform profile (.lfxprofile) with the limits of the effect.
 		</member>

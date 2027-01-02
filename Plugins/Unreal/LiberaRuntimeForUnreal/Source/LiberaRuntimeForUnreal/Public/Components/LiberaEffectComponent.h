@@ -247,6 +247,12 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Camera Views", meta = (ClampMin = "0"))
     double CameraCutDistance = 10;
 
+    /** Shows the effect to chosen cameras only: the Render View that it draws into in place of Game, for example "Left". Cameras
+        whose Libera Render Views component lists it, and cameras given with SetCameraView, draw it. Empty: as its author made it. What the
+        author drew into another view stays there. Set it before Play; a playing effect keeps its view. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Camera Views")
+    FString RenderView;
+
     /** #94: supplies the camera for a named view (None removes it). "Game" is the player's camera. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Camera Views")
     void SetCameraView(const FString& View, UCameraComponent* Camera);

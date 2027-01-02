@@ -27,10 +27,11 @@ namespace LiberaFx.Unity
         /// <summary>
         /// #127/#128: the Render View a scope draws into (Core checks the name; "Game" unless the scope names another).
         /// Cameras draw it when they carry the name (LiberaFxRenderViews); a name Unity cannot draw falls back to Game
-        /// and is logged once.
+        /// and is logged once. playView (#580): what the game chose for the play in place of Game.
         /// </summary>
-        internal static string ReadRenderView(string name)
+        internal static string ReadRenderView(string name, string playView)
         {
+            if (!string.IsNullOrEmpty(playView) && NativeRenderViews.OfPlay(name, playView)) name = playView;
             if (string.IsNullOrEmpty(name)) return LiberaFxRenderViewFilter.Game;
             if (LiberaFxRenderViewFilter.Valid(name)) return name;
             lock (ReportedRenderViews)

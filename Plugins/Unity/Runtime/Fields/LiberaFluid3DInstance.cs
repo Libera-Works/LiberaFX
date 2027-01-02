@@ -68,7 +68,7 @@ namespace LiberaFx.Unity
         }
 
         internal LiberaFluid3DInstance(Transform owner, LiberaFxPreparedFluid3DProgram prepared,
-            uint seed = 0, in LiberaGpuSourceScope scope = default)
+            uint seed = 0, in LiberaGpuSourceScope scope = default, string renderView = null)
         {
             this.owner = owner;
             this.seed = seed;
@@ -102,7 +102,7 @@ namespace LiberaFx.Unity
                 volumeSource = LiberaFluid3DVolumeSource.ForSimulation(settings.width, settings.height, settings.depth);
                 extent = settings.model == 2;
                 if (extent) LiberaFxWaterExtent.Add();
-                submission = new LiberaGpuBillboardSubmission(owner, (camera, _) => Draw(camera));
+                submission = new LiberaGpuBillboardSubmission(owner, (camera, _) => Draw(camera), () => renderView);
             }
             catch { Dispose(); throw; }
         }

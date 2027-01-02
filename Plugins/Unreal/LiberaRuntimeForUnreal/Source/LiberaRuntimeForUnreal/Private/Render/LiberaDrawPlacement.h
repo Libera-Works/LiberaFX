@@ -110,8 +110,9 @@ struct FLiberaDrawPlacement
 namespace LiberaDrawPlacement
 {
 // #127/#128: the Render View a scope draws into (Core's renderView; an invalid name is logged once and draws into
-// Game). Views draw it when their camera carries the name (LiberaRenderViewSubsystem.h).
-FName RenderView(const FString& name);
+// Game). Views draw it when their camera carries the name (LiberaRenderViewTokens.h). playView (#580): what the game chose
+// for the play in place of Game (empty: nothing).
+FName RenderView(const FString& name, const FString& playView);
 // A renderer's placement from Core's draw description (#139): Framebuffer targets sort by their order with their
 // Sort Group's Global Order as priority; Render Texture targets draw into their slot (blend override or -1).
 void FromDescription(const liberafx::draw::Target& target, const liberafx::draw::Bounds& bounds,

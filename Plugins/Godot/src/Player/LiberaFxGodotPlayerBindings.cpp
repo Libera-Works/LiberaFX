@@ -419,6 +419,9 @@ void LiberaFxEffect::_bind_methods()
         &LiberaFxEffect::get_memory_budget_bytes_per_template);
     ADD_PROPERTY(godot::PropertyInfo(godot::Variant::INT, "memory_budget_bytes_per_template", godot::PROPERTY_HINT_RANGE,
         "0,268435456,1024,or_greater,suffix:B"), "set_memory_budget_bytes_per_template", "get_memory_budget_bytes_per_template");
+    godot::ClassDB::bind_method(godot::D_METHOD("set_render_view", "view"), &LiberaFxEffect::set_render_view);
+    godot::ClassDB::bind_method(godot::D_METHOD("get_render_view"), &LiberaFxEffect::get_render_view);
+    ADD_PROPERTY(godot::PropertyInfo(godot::Variant::STRING, "render_view"), "set_render_view", "get_render_view");
     godot::ClassDB::bind_method(godot::D_METHOD("set_camera_cut_distance", "metres"), &LiberaFxEffect::set_camera_cut_distance);
     godot::ClassDB::bind_method(godot::D_METHOD("get_camera_cut_distance"), &LiberaFxEffect::get_camera_cut_distance);
     ADD_PROPERTY(godot::PropertyInfo(godot::Variant::FLOAT, "camera_cut_distance"), "set_camera_cut_distance", "get_camera_cut_distance");

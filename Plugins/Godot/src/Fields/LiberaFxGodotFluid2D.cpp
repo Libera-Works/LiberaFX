@@ -275,6 +275,7 @@ struct PackageFluid2DRenderer::Impl {
         server->instance_set_transform(state.drawItem, state.drawTransform);
         server->instance_geometry_set_cast_shadows_setting(state.drawItem,
             RenderingServer::SHADOW_CASTING_SETTING_OFF);
+        server->instance_set_layer_mask(state.drawItem, state.program.layer);
         server->instance_set_visible(state.drawItem, false);
         return Result::Ok;
     }
