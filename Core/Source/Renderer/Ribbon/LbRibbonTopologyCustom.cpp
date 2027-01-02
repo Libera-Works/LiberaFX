@@ -141,7 +141,15 @@ auto finiteFloat(double value) -> bool { return std::isfinite(value) && std::abs
 } // namespace ribbon_topology_custom_detail
 using namespace ribbon_topology_custom_detail;
 
-auto build(Rule& rule, const std::vector<LiberaCpuParticleSnapshot>& ordered, double time, std::vector<Segment>& out) -> bool
+auto readsTiming(const Rule& rule) -> bool
+{
+    using Attribute = RenderParticleAttribute;
+    const auto reads = [&rule](Attribute attribute) { return rule.program->readsParticleAttribute(attribute); };
+    return reads(Attribute::Age) || reads(Attribute::Life) || reads(Attribute::NormalizedAge);
+}
+
+auto build(Rule& rule, const std::vector<LiberaCpuParticleSnapshot>& ordered, const LiberaCpuParticleTiming* timing, double time,
+    std::vector<Segment>& out) -> bool
 {
     out.clear();
     rule.kept.reuse(rule.particles, rule.custom, rule.outputs, rule.grid.entries, rule.grid.starts, rule.grid.buckets, rule.found, rule.targets);
@@ -160,6 +168,11 @@ auto build(Rule& rule, const std::vector<LiberaCpuParticleSnapshot>& ordered, do
         std::copy_n(source.size, 2, target.size);
         target.id = source.id;
         target.random = source.random; // #416: the Seed of its Random nodes
+        if (timing)
+        {
+            target.age = timing[index].age;
+            target.life = timing[index].life;
+        }
     }
     // Nearest Point searches are shared by the slots that ask for the same radius and direction.
     auto& found = rule.found;

@@ -222,7 +222,7 @@
   "Topology.Custom.Color": "Color",
   "Topology.Custom.Group": "Custom Topology",
   "Editor.Node.TopologyPoint": "Topology Point",
-  "Topology.Help.Point": "The point the rule runs for. Index counts the live points in birth order (0 is the oldest); Count is how many are alive.",
+  "Topology.Help.Point": "The point the rule runs for. Index counts the live points in birth order (0 is the oldest); Count is how many are alive. Age and Life are in seconds, and Normalized Age goes from 0 at birth to 1 at the end; the points of a Point Set have none, so all three are 0.",
   "Topology.Custom.Index": "Index",
   "Topology.Custom.Count": "Count",
   "Topology.Custom.Point": "Point",

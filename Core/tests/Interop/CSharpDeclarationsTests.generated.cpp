@@ -1911,6 +1911,8 @@ FUNCTION(libera_ribbon_topology_reset, void, LiberaRibbonTopologyHandle);
 FUNCTION(libera_ribbon_topology_update, LiberaResult, LiberaRibbonTopologyHandle, double, const LiberaCpuParticleSnapshot*, uint32_t);
 FUNCTION(libera_ribbon_topology_set_values, LiberaResult, LiberaRibbonTopologyHandle, const float*, uint32_t, uint32_t);
 FUNCTION(libera_ribbon_topology_set_groups, LiberaResult, LiberaRibbonTopologyHandle, const float*, uint32_t);
+FUNCTION(libera_ribbon_topology_reads_timing, uint32_t, LiberaRibbonTopologyHandle);
+FUNCTION(libera_ribbon_topology_set_timing, LiberaResult, LiberaRibbonTopologyHandle, const LiberaCpuParticleTiming*, uint32_t);
 FUNCTION(libera_ribbon_topology_point_values, LiberaResult, LiberaRibbonTopologyHandle, float*, uint32_t, uint32_t*);
 FUNCTION(libera_ribbon_topology_strips, LiberaResult, LiberaRibbonTopologyHandle, const LiberaRibbonPoint**, uint32_t*, const uint32_t**, uint32_t*);
 FUNCTION(libera_ribbon_topology_strip_flags, LiberaResult, LiberaRibbonTopologyHandle, const uint32_t**, uint32_t*);

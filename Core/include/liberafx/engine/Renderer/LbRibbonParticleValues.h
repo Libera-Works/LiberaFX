@@ -47,6 +47,30 @@ inline auto readMaterialValues(const SpawnableHost& host, const SpawnableScope& 
 
 } // namespace ribbon_particle_values_detail
 
+// #98: the age and life of the same particles or captured points, for a Custom Topology that reads them.
+inline auto readRibbonParticleTiming(const SpawnableHost& host, const SpawnableScope& scope, const Definition& definition,
+    std::uint32_t first, LiberaCpuParticleTiming* output, std::uint32_t capacity, std::uint32_t& written) -> Result
+{
+    written = 0;
+    if (!output) return Result::InvalidArgument;
+    constexpr auto page = ribbon_particle_values_detail::kLbPage;
+    auto snapshots = std::array<CpuParticleSnapshot, page>{};
+    auto timing = std::array<CpuParticleTiming, page>{};
+    while (written < capacity)
+    {
+        const auto want = std::min<std::size_t>(page, capacity - written);
+        auto count = std::size_t{};
+        const auto result = definition.field >= 0
+            ? host.cpuFieldRead(scope, static_cast<std::size_t>(definition.field), first + written, snapshots.data(), timing.data(), want, count)
+            : host.cpuParticleRead(scope, definition.source.data(), first + written, snapshots.data(), timing.data(), want, count);
+        if (result != Result::Ok) return result;
+        for (auto index = std::size_t{}; index < count; ++index) output[written + index] = {timing[index].age, timing[index].life};
+        written += static_cast<std::uint32_t>(count);
+        if (count < want) break;
+    }
+    return Result::Ok;
+}
+
 // capacity rows of definition.valueFloats() floats from the draw's particle system or Field in the scope, in the order of
 // cpuParticleRead / cpuFieldRead.
 inline auto readRibbonParticleValues(const SpawnableHost& host, const SpawnableScope& scope, const Definition& definition,

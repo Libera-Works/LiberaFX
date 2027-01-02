@@ -74,6 +74,7 @@ class Geometry final {
     // #341: rows of the last update; particleRows_ as read, pointValues_ per strip point, the rest scratch.
     MaterialRows material_;
     std::vector<float> particleRows_, pointValues_, joinGroups_;
+    std::vector<LiberaCpuParticleTiming> timing_; // #98
     std::vector<double> graphValues_; // #494: what the Render Graph reads of pointValues_, a row of customSlotCount per strip point
     std::vector<std::uint32_t> rings_;
     std::vector<LiberaSpriteVertex> quads_;
@@ -83,8 +84,9 @@ class Geometry final {
     std::uint32_t materialFloats_ = 0; // of them, the material's; 0: no material rows
     bool materialRows_ = true, pointValuesRead_ = false;
 
-    // A row of `stride` floats for each of the particles just read.
-    static auto readRows(const ReadParticleValues& read, std::uint32_t count, std::uint32_t stride, std::vector<float>& rows) -> LiberaResult
+    // A row of `stride` numbers for each of the particles just read.
+    template <typename Reader, typename Row>
+    static auto readRows(const Reader& read, std::uint32_t count, std::uint32_t stride, std::vector<Row>& rows) -> LiberaResult
     {
         if (rows.size() < static_cast<std::size_t>(count) * stride) rows.resize(static_cast<std::size_t>(count) * stride);
         auto first = 0u;
@@ -112,6 +114,17 @@ class Geometry final {
         if (!read) return LIBERA_INVALID_ARGUMENT;
         const auto result = readRows(read, count, 1, joinGroups_);
         return result == LIBERA_OK ? libera_ribbon_topology_set_groups(topology_.get(), joinGroups_.data(), count) : result;
+    }
+
+    // #98: their ages, for a Custom Topology that reads them. The points of a Point Set have the age 0.
+    auto readTiming(const ReadParticleTiming& read, std::uint32_t count, bool pointSet) -> LiberaResult
+    {
+        if (libera_ribbon_topology_reads_timing(topology_.get()) == 0) return LIBERA_OK;
+        if (!pointSet && !read) return LIBERA_INVALID_ARGUMENT;
+        auto result = LiberaResult{LIBERA_OK};
+        if (pointSet) timing_.assign(count, LiberaCpuParticleTiming{});
+        else result = readRows(read, count, 1, timing_);
+        return result == LIBERA_OK ? libera_ribbon_topology_set_timing(topology_.get(), timing_.data(), count) : result;
     }
 
     // #479: a Point Set's points have no age, life or custom values, but each has a random value of its own, so a link of theirs has one.
@@ -530,7 +543,8 @@ class Geometry final {
 
     auto updateParticles(const Definition& definition, const Read& read, const ReadParticles& readParticles,
                          const ReadParticleValues& readParticleValues, const ReadBrokenLinks& readBrokenLinks,
-                         const ReadSurface& readSurface, const ReadParticleGroups& readParticleGroups, double time) -> LiberaResult
+                         const ReadSurface& readSurface, const ReadParticleGroups& readParticleGroups,
+                         const ReadParticleTiming& readParticleTiming, double time) -> LiberaResult
     {
         if (created_ != LIBERA_OK) return created_;
         if (!readParticles) return LIBERA_INVALID_ARGUMENT;
@@ -560,6 +574,7 @@ class Geometry final {
             : definition.valueFloats() ? libera_ribbon_topology_set_values(topology_.get(), nullptr, 0, 0)
             : LiberaResult{LIBERA_OK};
         if (result == LIBERA_OK && definition.topology.joinGroup != 0) result = readGroups(readParticleGroups, count);
+        if (result == LIBERA_OK) result = readTiming(readParticleTiming, count, definition.pointSet);
         if (result != LIBERA_OK) return result;
         pending_.placed = false;
         if (definition.tear != 0)
@@ -815,7 +830,8 @@ public:
     auto update(const Definition& definition, HistoryScope& history, const Read& read, double time,
                 const Camera& camera, const ReadParticles& readParticles = {},
                 const ReadParticleValues& readParticleValues = {}, const ReadBrokenLinks& readBrokenLinks = {},
-                const ReadSurface& readSurface = {}, const ReadParticleGroups& readParticleGroups = {}) -> LiberaResult
+                const ReadSurface& readSurface = {}, const ReadParticleGroups& readParticleGroups = {},
+                const ReadParticleTiming& readParticleTiming = {}) -> LiberaResult
     {
         pending_.valid = false;
         if (!std::isfinite(time) || !valid(camera))
@@ -824,7 +840,8 @@ public:
         }
         if (definition.particles)
         {
-            const auto result = updateParticles(definition, read, readParticles, readParticleValues, readBrokenLinks, readSurface, readParticleGroups, time);
+            const auto result = updateParticles(definition, read, readParticles, readParticleValues, readBrokenLinks, readSurface, readParticleGroups,
+                readParticleTiming, time);
             return result == LIBERA_OK ? finishUpdate(definition, read, time, camera) : result;
         }
         auto position = std::array<double, 4>{}, color = std::array<double, 4>{}, width = std::array<double, 4>{};

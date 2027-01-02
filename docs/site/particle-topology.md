@@ -127,12 +127,12 @@ capacity × **Points per trail** is over 1,048,576 (or whose particles outnumber
 
 When none of the rules fits, write your own. Add **Custom Topology** and click **Edit Graph** on its card. Its graph runs once for every live point and says which point it connects to:
 
-- **Topology Point** gives the point: **Index** (its place in birth order; 0 is the oldest), **Count** (how many points are alive), **Position**, **Color** and **Size**.
+- **Topology Point** gives the point: **Index** (its place in birth order; 0 is the oldest), **Count** (how many points are alive), **Position**, **Color**, **Size**, **Age** and **Life** in seconds, and **Normalized Age** (0 at birth, 1 at the end). The points of a Point Set have no age: there the three are 0.
 - **Nearest Point** gives the index of the nearest other point within **Radius** (or -1) and its **Distance**. **Pick** limits it to older or younger points.
 - **Point By Birth Offset** gives the point born **Offset** places later (-1 is the previous point), or -1.
 - The output takes **Link To** (the index to connect to; -1 or out of range draws nothing), **Width** (times the point's size) and **Color**. Turn on **Wrap Link To around** on the card's node to wrap indices past the end back to the start.
 
-A new Custom Topology links each point to the previous one, the same strip as Chain. Some ideas: `Link To = Index + 3` with wrapping joins every third point in a ring; Nearest Point with **Pick: Older points** joins each spark to the closest one born before it.
+A new Custom Topology links each point to the previous one, the same strip as Chain. Some ideas: `Link To = Index + 3` with wrapping joins every third point in a ring; Nearest Point with **Pick: Older points** joins each spark to the closest one born before it. To let the lines of old points go, set Link To to -1 when **Normalized Age** is above 0.5.
 
 Custom Topology runs wherever the other rules run (CPU particles, a remembering World Field, Point Sets, GPU particles). On the GPU, the graph runs in a compute shader every step, a particle using it can hold at most 8192 particles, and the graph can use the nodes a GPU Render Graph can.
 
