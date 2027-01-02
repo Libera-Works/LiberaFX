@@ -119,7 +119,7 @@ struct EmitterConfig {
     // Core describes it; modelMesh is that model with its material overrides, resolved at creation.
     bool model = false;
     std::array<std::uint32_t, 6> modelSlots{};
-    // A GPU Metaball Renderer ("builtin:metaball"): position, radius, weight and color.
+    // A GPU Metaball Renderer ("builtin:metaball"): position, radius, weight and color, and where a shape starts (0: balls).
     bool metaball = false;
     float metaballIsoLevel = 0.5f;
     float metaballVoxelSize = 0.1f;

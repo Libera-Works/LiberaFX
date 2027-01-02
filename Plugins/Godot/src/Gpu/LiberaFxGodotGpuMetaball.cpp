@@ -170,6 +170,7 @@ auto recordMetaball(RenderingDevice& device, const GpuMetaballPipelines& pipelin
     input.rightSlot = emitter.renderSlots[1];
     input.upSlot = emitter.renderSlots[2];
     input.colorSlot = emitter.renderSlots[3];
+    input.shapeSlot = emitter.renderSlots[4];
     input.maxGridResolution = static_cast<std::uint32_t>(std::max(emitter.metaballMaxGridResolution, 0));
     input.maxVertices = resources.maxVertices;
     input.isoLevel = emitter.metaballIsoLevel;

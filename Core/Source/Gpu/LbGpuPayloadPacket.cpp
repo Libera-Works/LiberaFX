@@ -6,6 +6,7 @@
 #include "liberafx/engine/Gpu/LbGpuInstructions.generated.h"
 #include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 #include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
+#include "liberafx/engine/Renderer/LbMetaballMesher.h"
 #include "../Math/LbCurveLut.h"
 
 #include <algorithm>
@@ -590,6 +591,8 @@ auto renderProgram(Reader& reader, GraphSource graph, const std::string& where, 
             out.slots[slot] = static_cast<std::int32_t>(offset);
             matched = true;
         }
+        if (!ribbon && kind == RendererKind::Metaball)
+            for (const auto& shape : metaball::kLbShapeOutputs) matched = matched || output.id == shape.id;
         if (!matched && (ribbon || kind == RendererKind::Metaball || kind == RendererKind::Light))
             return reader.fail(at, "output " + std::string(output.id) + " is not in the renderer contract");
     }
@@ -597,7 +600,18 @@ auto renderProgram(Reader& reader, GraphSource graph, const std::string& where, 
         if (out.slots[slot] < 0)
             return reader.fail(where, std::string("the Render Graph needs output ") + slots[slot].id + " (width " +
                 std::to_string(slots[slot].width) + ")");
-    return true;
+    if (ribbon || kind != RendererKind::Metaball) return true;
+    const auto problem = metaball::FindShape([&](const char* id, std::uint32_t& offset, std::uint32_t& width) {
+        for (const auto& output : outputs)
+            if (output.id == id)
+            {
+                offset = output.offset;
+                width = output.width;
+                return true;
+            }
+        return false;
+    }, out.slots[4]);
+    return problem ? reader.fail(where, problem) : true;
 }
 
 auto customTopology(const BlockReader& in, const blocks::GpuCustomTopologyRecord& record, const std::string& where, CustomTopology& out) -> bool

@@ -194,6 +194,7 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkMetaballs {
     uint32_t count;                    /* particles */
     uint32_t particleBase, particleLayout, outputStride; /* as in LiberaGpuWorkSort */
     uint32_t position, right, up, color; /* places in the output row */
+    uint32_t shape;                    /* where the 14 floats of a shape start in it (renderSlots[4]); 0: all are balls */
     uint32_t maxGridResolution;        /* taken as 8 to 96 */
     uint32_t maxVertices;              /* 1 or more; the surface is cut off there */
     float isoLevel, voxelSize;

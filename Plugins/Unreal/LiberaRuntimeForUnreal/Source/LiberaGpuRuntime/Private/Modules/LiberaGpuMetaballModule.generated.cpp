@@ -21,7 +21,9 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuMetaballParameters, )
     SHADER_PARAMETER(uint32, LiberaGpuMetaballMaxGridResolution)
     SHADER_PARAMETER(uint32, LiberaGpuMetaballMaxVertices)
     SHADER_PARAMETER_ARRAY(FVector4f, LiberaGpuMetaballRows, [3])
-    SHADER_PARAMETER(uint32, Ld8bb7beaLayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
+    SHADER_PARAMETER(uint32, LiberaGpuMetaballShapeSlot)
+    SHADER_PARAMETER(float, LiberaGpuMetaballShapeCore)
+    SHADER_PARAMETER(uint32, L9ed16b90LayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
 END_SHADER_PARAMETER_STRUCT()
 
 LIBERA_GPU_STAGE_PASS(FLiberaGpuMetaballStage, FLiberaGpuMetaballParameters)
@@ -33,6 +35,8 @@ LIBERA_GPU_WORK_KERNEL(LiberaGpuMetaball, ClearGrid, "/LiberaGpu/Private/LiberaG
 LIBERA_GPU_WORK_KERNEL(LiberaGpuMetaball, Splat, "/LiberaGpu/Private/LiberaGpuMetaball.usf")
 LIBERA_GPU_WORK_KERNEL(LiberaGpuMetaball, March, "/LiberaGpu/Private/LiberaGpuMetaball.usf")
 LIBERA_GPU_WORK_KERNEL(LiberaGpuMetaball, FinalizeDraw, "/LiberaGpu/Private/LiberaGpuMetaball.usf")
+LIBERA_GPU_WORK_KERNEL(LiberaGpuMetaball, ReduceShapeBounds, "/LiberaGpu/Private/LiberaGpuMetaball.usf")
+LIBERA_GPU_WORK_KERNEL(LiberaGpuMetaball, SplatShapes, "/LiberaGpu/Private/LiberaGpuMetaball.usf")
 
 const FLiberaGpuModule& LiberaGpuMetaballModule()
 {
@@ -63,8 +67,10 @@ const FLiberaGpuModule& LiberaGpuMetaballModule()
             {STRUCT_OFFSET(FParameters, LiberaGpuMetaballMaxGridResolution), 40, 4},
             {STRUCT_OFFSET(FParameters, LiberaGpuMetaballMaxVertices), 44, 4},
             {STRUCT_OFFSET(FParameters, LiberaGpuMetaballRows), 48, 48},
+            {STRUCT_OFFSET(FParameters, LiberaGpuMetaballShapeSlot), 96, 4},
+            {STRUCT_OFFSET(FParameters, LiberaGpuMetaballShapeCore), 100, 4},
         };
-        made.ConstantsSize = 96;
+        made.ConstantsSize = 112;
         made.Kernels = {
             {&FLiberaGpuMetaballClearWorkCS::GetStaticType(), TEXT("LiberaGpu.Metaball.Clear")},
             {&FLiberaGpuMetaballReduceBoundsWorkCS::GetStaticType(), TEXT("LiberaGpu.Metaball.ReduceBounds")},
@@ -73,6 +79,8 @@ const FLiberaGpuModule& LiberaGpuMetaballModule()
             {&FLiberaGpuMetaballSplatWorkCS::GetStaticType(), TEXT("LiberaGpu.Metaball.Splat")},
             {&FLiberaGpuMetaballMarchWorkCS::GetStaticType(), TEXT("LiberaGpu.Metaball.March")},
             {&FLiberaGpuMetaballFinalizeDrawWorkCS::GetStaticType(), TEXT("LiberaGpu.Metaball.FinalizeDraw")},
+            {&FLiberaGpuMetaballReduceShapeBoundsWorkCS::GetStaticType(), TEXT("LiberaGpu.Metaball.ReduceShapeBounds")},
+            {&FLiberaGpuMetaballSplatShapesWorkCS::GetStaticType(), TEXT("LiberaGpu.Metaball.SplatShapes")},
         };
         return made;
     }();

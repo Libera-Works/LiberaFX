@@ -1430,6 +1430,16 @@
           "name": "Rows",
           "engineName": "pc.Rows",
           "slot": -1
+        },
+        {
+          "name": "ShapeSlot",
+          "engineName": "pc.ShapeSlot",
+          "slot": -1
+        },
+        {
+          "name": "ShapeCore",
+          "engineName": "pc.ShapeCore",
+          "slot": -1
         }
       ]
     },

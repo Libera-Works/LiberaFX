@@ -595,6 +595,34 @@ float3 LiberaGpuCurlNoise(float3 p, uint seed, int octaves, float gain)
 }
 #endif
 
+#ifndef LIBERA_IMPORT_SHAPES
+#define LIBERA_IMPORT_SHAPES
+// The distance functions of LIBERA FX, one for each shape: the SDF Field on the GPU (WorldField.lsl) and metaballs on the GPU and the CPU
+// (GpuMetaball/MetaballShape.lsl; docs/design/metaball-shapes.md). No bindings. After a change run
+// cmake -P Core/Source/Renderer/Metaball/MetaballShapeCpp.cmake.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// The signed distance (negative inside) from p, in the space of the shape. 0 Sphere: size.x the radius. 1 Box: size the half edges. 2 Capsule along Y:
+// size.x the radius, size.y half the line between the centres of its caps. 3 Ring in the XZ plane: size.x the radius of its line, size.y that of
+// the tube. 4 Plane: below Y = 0 is inside.
+float LiberaShapeDistance(uint shape, float3 p, float3 size)
+{
+    if (shape == 0u) return length(p) - size.x;
+    if (shape == 1u)
+    {
+        float3 q = abs(p) - size;
+        return length(max(q, float3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+    }
+    if (shape == 2u) return length(float3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (shape == 3u)
+    {
+        float ring = length(float2(p.x, p.z)) - size.x;
+        return length(float2(ring, p.y)) - size.y;
+    }
+    return p.y;
+}
+#endif
+
 #ifndef LIBERA_IMPORT_WORLDFIELD
 #define LIBERA_IMPORT_WORLDFIELD
 
@@ -773,23 +801,6 @@ float4 LiberaWorldFieldFluid(uint header, float3 p, inout float temperature)
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-float LiberaWorldFieldSdfPrimitive(uint primitive, float3 p, float3 size)
-{
-    if (primitive == 0u) return length(p) - size.x;
-    if (primitive == 1u)
-    {
-        float3 q = abs(p) - size;
-        return length(max(q, float3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
-    }
-    if (primitive == 2u) return length(float3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
-    if (primitive == 3u)
-    {
-        float ring = length(float2(p.x, p.z)) - size.x;
-        return length(float2(ring, p.y)) - size.y;
-    }
-    return p.y;
-}
-
 float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
 {
     if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
@@ -824,7 +835,7 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, float3 q)
             float3 axis = -rotation.xyz;
             float3 t = 2.0 * cross(axis, v);
             float3 local = v + rotation.w * t + cross(axis, t);
-            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
+            float d = LiberaShapeDistance(uint(LiberaWorldFieldFloat(s + 1u)), local,
                 LiberaWorldFieldFloat3(s + 12u));
             distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
                 LiberaWorldFieldFloat(s + 2u));

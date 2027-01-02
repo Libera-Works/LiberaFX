@@ -199,6 +199,7 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
     auto result = host.cpuParticleCount(scope, draw.systemNodeId.data(), count);
     if (result != Result::Ok) return result;
     auto spheres = std::vector<liberafx::metaball::Sphere>{};
+    auto shapes = std::vector<liberafx::metaball::Shape>{}; // empty: all are balls
     if (count > 0)
     {
         const auto& graph = *draw.renderGraph;
@@ -265,6 +266,7 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
                 !std::isfinite(sphere.radius) || !std::isfinite(sphere.weight))
                 return Result::NonFinite;
             spheres.push_back(sphere);
+            if (slots[4] != 0) shapes.push_back(liberafx::metaball::ShapeAt(row + slots[4]));
         }
     }
     const auto settings = liberafx::metaball::Settings{draw.metaballIsoLevel, draw.metaballVoxelSize, draw.metaballMaxGridResolution};
@@ -278,9 +280,10 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
         renderable.cullBox = box;
         return Result::Ok;
     };
+    const auto* shaped = shapes.empty() ? nullptr : shapes.data();
     // #492: balls at rest keep their surface. The vertices also have the shift of the sort anchor and the mirror in them.
     const double place[] = {surfacePlacement.shift.x, surfacePlacement.shift.y, surfacePlacement.shift.z, mirrored ? 1.0 : 0.0};
-    if (!renderable.metaballMemory.mustBuild(spheres.data(), spheres.size(), settings, place, std::size(place)))
+    if (!renderable.metaballMemory.mustBuild(spheres.data(), spheres.size(), settings, place, std::size(place), shaped))
         return boundSurface();
     // #499: another renderer of the scope with the same surface (colour and Distortion of one system) lends its mesh. A mesh
     // that another one draws is never written again: its owner takes a new one. The culling box is on the mesh.
@@ -303,7 +306,7 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
         own.instantiate();
         show(own);
     }
-    const auto mesh = liberafx::metaball::BuildMesh(spheres.data(), spheres.size(), settings, godotThreads());
+    const auto mesh = liberafx::metaball::BuildMesh(spheres.data(), spheres.size(), settings, godotThreads(), shaped);
     ++renderable.metaballBuilds;
     renderable.metaballMesh->clear_surfaces();
     if (mesh.indices.empty() || mesh.indices.size() % 3 != 0)

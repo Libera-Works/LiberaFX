@@ -173,7 +173,7 @@ target_sources(liberafx_runtime PRIVATE Source/Package/LbPackageGameIo.cpp) # #4
 target_sources(liberafx_runtime PRIVATE Source/Package/LbPackageNeeds.cpp) # #391
 target_sources(liberafx_runtime PRIVATE Source/Vm/LbLogicalNodes.cpp)
 target_sources(liberafx_runtime PRIVATE Source/Vm/LbPhasePrimitives.cpp)
-target_sources(liberafx_runtime PRIVATE Source/Renderer/Metaball/LbMetaballMesher.cpp)
+target_sources(liberafx_runtime PRIVATE Source/Renderer/Metaball/LbMetaballMesher.cpp Source/Renderer/Metaball/LbMetaballShape.cpp)
 target_sources(liberafx_runtime PRIVATE Source/Live/LbPreviewConnectionInvitation.cpp)
 target_sources(liberafx_runtime PRIVATE Source/Renderer/LbDrawVisibility.cpp)
 target_sources(liberafx_runtime PRIVATE Source/Renderer/LbViewBoxes.cpp) # #571

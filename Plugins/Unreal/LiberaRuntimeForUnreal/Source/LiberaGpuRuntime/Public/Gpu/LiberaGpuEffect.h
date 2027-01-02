@@ -65,6 +65,7 @@ struct FLiberaGpuFlowStep
     // A GPU Metaball Renderer step ("builtin:metaball"): extracts a fused Marching Cubes mesh
     // from position, radius (RenderRightSlot), weight (RenderUpSlot) and color (RenderColorSlot).
     bool bMetaball = false;
+    int32 RenderShapeSlot = 0; // #489: where the floats of a shape start in a row; 0: all are balls
     float MetaballIsoLevel = 0.5f;
     float MetaballVoxelSize = 0.1f;
     int32 MetaballMaxGridResolution = 48;

@@ -7,10 +7,20 @@
 #include <new>
 #include <vector>
 
+namespace
+{
+auto shapesOf(const float* shapes, uint32_t count) -> std::vector<liberafx::metaball::Shape>
+{
+    auto made = std::vector<liberafx::metaball::Shape>(shapes ? count : 0);
+    if (!made.empty()) std::memcpy(static_cast<void*>(made.data()), shapes, made.size() * sizeof(liberafx::metaball::Shape));
+    return made;
+}
+} // namespace
+
 // Metaball Renderer C ABI (LiberaFX.h): a C ABI host (Unity today) builds its CPU metaball mesh and uploads the GPU
 // TriTable through these, so every engine meshes with the same Core code.
 LiberaResult LIBERA_INTEROP_CALL libera_metaball_build(
-    const float* spheres, uint32_t count, float isoLevel, float voxelSize, int32_t maxGridResolution,
+    const float* spheres, const float* shapes, uint32_t count, float isoLevel, float voxelSize, int32_t maxGridResolution,
     float* vertices, uint32_t vertexCapacity, uint32_t* vertexCount)
 {
     if (!vertexCount || (count > 0 && !spheres)) return LIBERA_INVALID_ARGUMENT;
@@ -28,7 +38,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_metaball_build(
             std::memcpy(sphere.color, source + 5, sizeof(float) * 4);
         }
         const liberafx::metaball::Settings settings{isoLevel, voxelSize, maxGridResolution};
-        const auto mesh = liberafx::metaball::BuildMesh(input.data(), input.size(), settings);
+        const auto made = shapesOf(shapes, count);
+        const auto mesh = liberafx::metaball::BuildMesh(input.data(), input.size(), settings, {}, shapes ? made.data() : nullptr);
         if (mesh.indices.size() > UINT32_MAX) return LIBERA_INSUFFICIENT_WORK;
         *vertexCount = static_cast<uint32_t>(mesh.indices.size());
         if (mesh.indices.empty()) return LIBERA_OK;
@@ -55,6 +66,7 @@ struct LiberaMetaballMemory
 {
     liberafx::metaball::SurfaceMemory memory;
     std::vector<liberafx::metaball::Sphere> spheres;
+    std::vector<liberafx::metaball::Shape> shapes;
     liberafx::metaball::Mesh mesh;
     liberafx::Threads threads;
 };
@@ -72,7 +84,7 @@ void LIBERA_INTEROP_CALL libera_metaball_memory_destroy(LiberaMetaballMemoryHand
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_metaball_memory_must_build(LiberaMetaballMemoryHandle memory,
-    const float* spheres, uint32_t count, float isoLevel, float voxelSize, int32_t maxGridResolution,
+    const float* spheres, const float* shapes, uint32_t count, float isoLevel, float voxelSize, int32_t maxGridResolution,
     const double* place, uint32_t placeCount, uint32_t* mustBuild)
 {
     if (!memory) return LIBERA_INVALID_HANDLE;
@@ -83,7 +95,9 @@ LiberaResult LIBERA_INTEROP_CALL libera_metaball_memory_must_build(LiberaMetabal
         auto& input = memory->spheres;
         input.resize(count);
         if (count > 0) std::memcpy(static_cast<void*>(input.data()), spheres, count * sizeof(liberafx::metaball::Sphere));
-        *mustBuild = memory->memory.mustBuild(input.data(), count, {isoLevel, voxelSize, maxGridResolution}, place, placeCount);
+        memory->shapes = shapesOf(shapes, count);
+        *mustBuild = memory->memory.mustBuild(input.data(), count, {isoLevel, voxelSize, maxGridResolution}, place, placeCount,
+            shapes ? memory->shapes.data() : nullptr);
         return LIBERA_OK;
     }
     catch (const std::bad_alloc&)
@@ -121,7 +135,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_metaball_memory_build(LiberaMetaballMemo
     try
     {
         const auto& balls = memory->memory.spheres();
-        memory->mesh = liberafx::metaball::BuildMesh(balls.data(), balls.size(), memory->memory.settings(), memory->threads);
+        memory->mesh = liberafx::metaball::BuildMesh(balls.data(), balls.size(), memory->memory.settings(), memory->threads,
+            memory->memory.shapes());
         *vertexCount = static_cast<uint32_t>(memory->mesh.vertices.size());
         *indexCount = static_cast<uint32_t>(memory->mesh.indices.size());
         return LIBERA_OK;

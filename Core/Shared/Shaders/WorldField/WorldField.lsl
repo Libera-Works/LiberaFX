@@ -180,23 +180,6 @@ float4 LiberaWorldFieldFluid(uint header, float3 p, inout float temperature LIBE
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-float LiberaWorldFieldSdfPrimitive(uint primitive, float3 p, float3 size)
-{
-    if (primitive == 0u) return length(p) - size.x;
-    if (primitive == 1u)
-    {
-        float3 q = abs(p) - size;
-        return length(max(q, float3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
-    }
-    if (primitive == 2u) return length(float3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
-    if (primitive == 3u)
-    {
-        float ring = length(float2(p.x, p.z)) - size.x;
-        return length(float2(ring, p.y)) - size.y;
-    }
-    return p.y;
-}
-
 float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
 {
     if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
@@ -231,7 +214,7 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, float3 q LIBE
             float3 axis = -rotation.xyz;
             float3 t = 2.0 * cross(axis, v);
             float3 local = v + rotation.w * t + cross(axis, t);
-            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u LIBERA_CONTEXT_ARGS)), local,
+            float d = LiberaShapeDistance(uint(LiberaWorldFieldFloat(s + 1u LIBERA_CONTEXT_ARGS)), local,
                 LiberaWorldFieldFloat3(s + 12u LIBERA_CONTEXT_ARGS));
             distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s LIBERA_CONTEXT_ARGS)), distance, d,
                 LiberaWorldFieldFloat(s + 2u LIBERA_CONTEXT_ARGS));

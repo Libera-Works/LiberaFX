@@ -450,6 +450,7 @@ struct MetaballInput {
     std::uint32_t count = 0;                    // particles; 0: nothing runs
     std::uint32_t particleBase = 0, particleLayout = 0; // as in SortInput
     std::uint32_t outputStride = 0, positionSlot = 0, rightSlot = 0, upSlot = 0, colorSlot = 0; // of the Render Graph's outputs
+    std::uint32_t shapeSlot = 0;                // where the fourteen floats of a shape start in the row (RenderProgram::slots[4]); 0: all are balls
     std::uint32_t maxGridResolution = 0;        // taken as 8 to 96
     std::uint32_t maxVertices = 0;
     float isoLevel = 0, voxelSize = 0;

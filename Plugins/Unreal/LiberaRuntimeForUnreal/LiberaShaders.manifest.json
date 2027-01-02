@@ -1435,6 +1435,16 @@
           "name": "Rows",
           "engineName": "LiberaGpuMetaballRows",
           "slot": -1
+        },
+        {
+          "name": "ShapeSlot",
+          "engineName": "LiberaGpuMetaballShapeSlot",
+          "slot": -1
+        },
+        {
+          "name": "ShapeCore",
+          "engineName": "LiberaGpuMetaballShapeCore",
+          "slot": -1
         }
       ]
     },
@@ -1626,7 +1636,7 @@
       "moduleVersion": 10,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuInterpreter.usf",
-      "textHash": "267e2d34306274338dbcbd517008485092e12474ad7fd3886f345f30011f0e7d",
+      "textHash": "d8294f85ad8dc14df086b55592feee70bff03d12ca48c6805a104820e49f5d1e",
       "sources": [
         "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuParticleModule.generated.cpp"
       ],

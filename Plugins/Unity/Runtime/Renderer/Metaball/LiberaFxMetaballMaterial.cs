@@ -131,13 +131,14 @@ namespace LiberaFx.Unity
             Check(LiberaNative.libera_metaball_memory_set_threads(handle, &threads));
         }
 
-        // place: what else is worked into the vertices.
-        internal bool MustBuild(float[] spheres, int count, LiberaFxPreparedCpuParticleRenderer definition, double[] place)
+        // shapes: null when all are balls. place: what else is worked into the vertices.
+        internal bool MustBuild(float[] spheres, float[] shapes, int count, LiberaFxPreparedCpuParticleRenderer definition, double[] place)
         {
             uint must;
             fixed (float* balls = spheres)
+            fixed (float* others = shapes)
             fixed (double* numbers = place)
-                Check(LiberaNative.libera_metaball_memory_must_build(handle, balls, (uint)count, definition.metaballIsoLevel,
+                Check(LiberaNative.libera_metaball_memory_must_build(handle, balls, others, (uint)count, definition.metaballIsoLevel,
                     definition.metaballVoxelSize, definition.metaballMaxGridResolution, numbers, (uint)place.Length, out must));
             return must != 0;
         }

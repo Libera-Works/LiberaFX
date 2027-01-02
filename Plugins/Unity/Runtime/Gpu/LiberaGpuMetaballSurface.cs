@@ -47,7 +47,7 @@ namespace LiberaFx.Unity
             int maxGridResolution, LiberaFxMetaballMaterialInstance material)
         {
             if (capacity <= 0) throw new ArgumentOutOfRangeException(nameof(capacity));
-            if (slots == null || slots.Length != 4) throw new ArgumentException("A GPU metaball needs four Render Graph slots.");
+            if (slots == null || slots.Length != 5) throw new ArgumentException("A GPU metaball needs five Render Graph slots.");
             this.capacity = capacity;
             this.outputStride = outputStride;
             this.slots = slots;
@@ -116,6 +116,7 @@ namespace LiberaFx.Unity
             item.right = (uint)slots[1];
             item.up = (uint)slots[2];
             item.color = (uint)slots[3];
+            item.shape = (uint)Math.Max(slots[4], 0);
             item.maxGridResolution = (uint)maxResolution;
             item.maxVertices = (uint)MaxVertices;
             item.isoLevel = isoLevel;
