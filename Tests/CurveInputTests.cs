@@ -125,7 +125,7 @@ internal static class CurveInputTests
                     Pump();
                     var editor = window.GetVisualDescendants().OfType<CurveKeysEditor>().Single();
                     Require(Says("CurveNote") == T("Range.Hold") && editor.Canvas.Outside == CurveOutside.Hold, "The editor says what it reads and what is outside: " + Says("CurveNote"));
-                    Require(Says("CurveInput") == T("InputLeaves", "-1", "1") && Find<Button>("CurveFit").IsVisible, "It says what the wire gives: " + Says("CurveInput"));
+                    Require(Says("CurveInput") == T("InputLeaves", "-1.0", "1.0") && Find<Button>("CurveFit").IsVisible, "It says what the wire gives: " + Says("CurveInput"));
                     Save("leaves");
                     graph.SetParameter(curve, "outside", JsonSerializer.SerializeToElement("repeat"));
                     Pump();
@@ -143,7 +143,7 @@ internal static class CurveInputTests
                     Require(Says("CurveNote") == T("Range.Repeat"), "With another key the usual note is back.");
                     Find<Button>("CurveFit").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Pump();
-                    Require(graph.Nodes.Any(node => node.BaseDefinition.Kind.Value == "ImageRemap") && Says("CurveInput") == T("InputFits", "0", "1") && !Find<Button>("CurveFit").IsVisible, "One click brings the wire to 0 to 1.");
+                    Require(graph.Nodes.Any(node => node.BaseDefinition.Kind.Value == "ImageRemap") && Says("CurveInput") == T("InputFits", "0.0", "1.0") && !Find<Button>("CurveFit").IsVisible, "One click brings the wire to 0 to 1.");
 
                     void Save(string name)
                     {
