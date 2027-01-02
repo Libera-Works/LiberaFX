@@ -211,6 +211,21 @@ Trail when a particle is born.
 
 The test is `liberafx_spawnable_host_pool_tests --steady <package>`: 240 frames after the first 600 may not allocate.
 
+### What waits for a drawn frame, in Unreal (#553)
+
+Unreal keeps a write of GPU instances in the scene until a view draws that scene, with all that the write holds: for a CPU sprite, the
+packed particles of the frame. A minimized window or a loading screen that switches world rendering off draws none. Measured with 8
+snow globes in a world that no view draws:
+
+| | Memory |
+| --- | --- |
+| They play on for 600 frames | 4.6 MB more in the first 10 frames, then nothing: a newer write of a primitive takes the place of the one before |
+| They end and start again | 4.6 MB more each time, without the rule below: the scene kept the last write of a removed primitive too |
+| The world is drawn again | all of it is free within 10 frames |
+
+The rule: a primitive takes its last write back when it is removed (`FLiberaNativeInstancedMeshPrimitive::Remove` puts an empty write
+in its place). A world that is drawn in every frame did not grow. The question to the engine is `removed_writes`.
+
 ### What stays while an effect is loaded (#647)
 
 The plays of an effect share what has to be built for it. An explosion that comes, goes and comes again a second later must not
