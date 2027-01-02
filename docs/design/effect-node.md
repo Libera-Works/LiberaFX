@@ -244,6 +244,45 @@ deep. Spawnable nesting stays limited to 12 levels.
 - **MCP**: `libera_effect_node_add`, `libera_effect_node_status` and `libera_effect_node_update`.
 - **Preview**: preview plays the expanded content like any Spawnable Group.
 
+## Pause from the graph (#515): designed, not built
+
+**What the author had to do:** a part had finished moving and only stood there, but its particles were computed in every frame. To save that time, the author made a second, light effect, exchanged the two Effect nodes, and matched the time and the order of the particles by hand.
+
+**How a pause works today** (read in Core, 2027-01-02):
+
+| | The game pauses the effect | The effect is frozen by game tag, or its time scale is 0 |
+| --- | --- | --- |
+| Where | `Player::setPaused` (`LbPlayer.cpp`): the stage does not advance the host | `SpawnableHost::advanceFrameImpl`: an advance with 0 seconds |
+| Cost | none for the simulation | what an advance with 0 seconds costs |
+| Time | Effect time stands still, and with it Instance Age, Delay and Life Time of every group and placed effect in it | the same |
+| A Signal of the game | the graph hears it at once, at the time that stands still (`dispatchSignalImpl`); births wait for the next step | the same |
+| A global Signal | passes by unheard (`skipGlobalSignals`) | an advance hears it |
+
+Both are for the whole host. Nothing holds one instance: `InstanceInfo::frozen` only says that its Life Time is over. So a placed effect stands still only when everything does.
+
+**Recommendation, with the questions of the issue:**
+
+1. **One Bool pin, `Paused`, and not two Signals.** A Bool has no order of events to get wrong, can be computed (`Instance Age > 2`) and can come from the game through an Input Property. Two Signals can set such a value already.
+2. **On Spawnable Groups too.** An Effect node is a Spawnable Group; without it, two kinds of one thing would differ.
+3. **Its whole time stands still:** Instance Age, Delay, Life Time, particles, its Fields and every group in it, as when the game pauses an effect.
+4. **It does not follow its Matrix.** Nothing of it is read or computed, which is the purpose. On the first step after the pause it goes to its new place, and its particles are told that the owner rested (`ownerRested`), as after a pause of the whole effect.
+
+Signals to it behave as in the table: heard at the time that stands still, births wait. A parent that ends, stops or is stopped takes a paused instance with it. A paused instance is not idle, so **End automatically when idle** of the parent waits for it.
+
+**How:** everything in an instance is counted from its start (`ScopeRecord::start`, and `start` of its slot in `GeneratorPool`). So its time stands still when its start moves on with the clock of the effect. One rule in Core; an engine gets the same lists as before.
+
+| Where | What |
+| --- | --- |
+| Converter, `SpawnableGroupSchema` | the pin is a Live input of the group, which Core reads from the owner. Without a wire and with the value off, nothing is written |
+| `advanceInstanceLoop` | reads that one value before `advanceScope`. Paused: no step; `start`, `realStart`, `fieldStart`, `idleSince`, `signalDue` and the slot's `start` move on by the time of this boundary, for the instance and for all it owns |
+| `advanceFrames`, `nextScheduledTime` | its Life Time and Delays do not cut a frame. They are behind the moved start anyway |
+| `scheduledRoutes` | a start that waits for the end of one of its groups moves on as well |
+| `CpuParticleWorld` | its clock of effect time (`lastTime` of the systems and Point Sets) moves on, or the next step would be as long as the pause |
+| `LbSpawnableHostGraphics` | its GPU systems and fluids do not run, keep their particles, and `until` moves on. This is not `gpuSystemStopped`, which clears them |
+| Drawing | unchanged: the last picture |
+
+**The test that proves it:** play an effect with a CPU system, a GPU system, a Delay, a Life Time and a group inside. Pause it at 1 s for 2 s. At every later time it has the same particles, bit for bit, as the same effect that was never paused had 2 s earlier, also with a fixed step and with a pause that begins within a frame. Then measure the paused frames: they cost the read of one value.
+
 ## Limits
 
 - The [post process values](post-process.md) of the source effect become pins of the node, like its other Output Properties (#526).

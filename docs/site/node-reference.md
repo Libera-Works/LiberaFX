@@ -4156,9 +4156,9 @@ This reference covers 500 built-in authoring definitions. Some typed variants ar
 <span id="node-worldfieldcomposite"></span>
 #### Composite Field
 
-`WorldFieldComposite` — Combines two Fields of this graph, wired to A and B (wire a Field node's output). Add sums their forces (Influence is the stronger). Multiply masks A by B's Influence (or by its Density or Temperature, see By): Noise × a Primitive sphere is turbulence only inside the sphere. Blend mixes A to B by Blend, or by the Influence, Density or Temperature of the Field wired to Weight. Max and Min keep whichever has the stronger or weaker Influence. To combine more Fields, wire a Composite into the next one's A (up to 8 in a chain). Example: (Noise × Bounds) + Bounds swirls inside a ball and pulls strays back.
+`WorldFieldComposite` — Combines Fields of this graph, wired to A and B (wire a Field node's output). Drop a third Field and more on the card, and they join in the same way (C, D …). Add sums their forces (Influence is the stronger). Multiply masks A by B's Influence (or by its Density or Temperature, see By): Noise × a Primitive sphere is turbulence only inside the sphere. Blend takes only A and B and mixes them by Blend, or by the Influence, Density or Temperature of the Field wired to Weight. Max and Min keep whichever has the stronger or weaker Influence. For another Operation, wire a Composite into the next one's A (at most 9 Fields in a chain). Example: (Noise × Bounds) + Bounds swirls inside a ball and pulls strays back.
 
-- **Inputs:** A `a`: `Field`, B `b`: `Field`, Weight `weight`: `Field`, Blend `blend`: `Float`
+- **Inputs:** A `a`: `Field`, B `b`: `Field`, Weight `weight`: `Field`, Blend `blend`: `Float`, C, D, … `more0..6`: `Field` (dynamic 0–7, default 0)
 - **Outputs:** Field `field`: `Field`
 - **Usable in:** World Field, Local Field
 - **Settings and defaults:**
@@ -6518,10 +6518,10 @@ Animate red, green, blue and alpha independently over effect time.
 
 Builds a world-facing transform. Connect an explicit world point, or the Translation of Current Camera via Matrix Axes, to Target. Axis Locked preserves World Up.
 
-- **Inputs:** Position, Target, World Up, Local Forward, Local Up, Scale, Pivot, and Tolerance. Target is explicit (use camera position for a camera-facing effect); no engine camera singleton is read.
+- **Inputs:** Position, Target, World Up, Local Forward, Local Up, Scale, and Pivot. Target is explicit (use camera position for a camera-facing effect); no engine camera singleton is read.
 - **Outputs:** World Matrix (Matrix) and Valid (Scalar: 1 for a valid orientation, 0 for a degenerate frame; invalid matrix is zero).
 - **Phase:** Caller-invoked orientation / render-transform preparation
-- **Units:** Position and Target are world positions in the caller's coordinate units; Pivot is mesh-local. World Up and local axes are dimensionless directions; Scale is dimensionless. Tolerance is the caller-selected degeneracy threshold. World Matrix maps mesh-local coordinates into world space.
+- **Units:** Position and Target are world positions in the caller's coordinate units; Pivot is mesh-local. World Up and local axes are dimensionless directions; Scale is dimensionless. World Matrix maps mesh-local coordinates into world space.
 - **State:** Stateless. No hidden particle state, scheduler, or random seed.
 - **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
 - **Mode:** Select spherical camera facing, axis-locked facing, or explicit look-at.

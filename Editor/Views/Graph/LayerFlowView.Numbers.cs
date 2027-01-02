@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -91,14 +92,28 @@ public sealed partial class LayerFlowView
         if (fitting.Count == 0) fitting = Fitting(convert: true);
         // Two Fields go into the first free pin, as between all cards that flow.
         if (source.Definition.GetOutputPortType(fitting.FirstOrDefault()?.Output) is "Field" or "SdfShape" && fitting.Count > 1)
-            return [fitting.FirstOrDefault(wire => !graph.Connections.Any(edge => edge.Target == target && edge.TargetPortId == wire.Input)) ?? fitting[0]];
+        {
+            var more = MoreFields(target);
+            if (more is not null) fitting = [.. fitting.Where(wire => wire.Input != "weight")];
+            return [fitting.FirstOrDefault(wire => !graph.Connections.Any(edge => edge.Target == target && edge.TargetPortId == wire.Input))
+                ?? (more is { } pins && pins.Count < pins.Group.MaxCount ? new FlowWire(fitting[0].Output, DynamicPinSchema.PinId(pins.Group, pins.Count), DynamicPinSchema.PinName(pins.Group, pins.Count)) : fitting[0])];
+        }
         return fitting;
     }
+
+    // #346: the pins of a Composite Field for a third Field and the next ones, which a drop on the card adds; null for another card, and for Blend,
+    // which mixes two and has a Weight.
+    private static (DynamicPinGroupDefinition Group, int Count)? MoreFields(GraphNodeViewModel node) =>
+        node.Definition.Kind.Value == WorldFieldTable.CompositeKind && node.BaseDefinition.DynamicPins is [var group] &&
+        !(node.Parameters.FirstOrDefault(item => item.Id == "operation")?.Value is { ValueKind: JsonValueKind.Number } operation &&
+            operation.GetDouble() == (double)WorldFieldCompositeOperation.Blend) ? (group, DynamicPinSchema.Count(group, node.Parameters)) : null;
 
     /// <summary>Joins two cards of a Field graph, and says which number the wire gives.</summary>
     internal static bool Join(GraphWorkspaceViewModel graph, GraphNodeViewModel from, GraphNodeViewModel to, FlowWire wire, out string? error)
     {
         var (source, target) = (from.Name, to.Name);
+        if (MoreFields(to) is { } more && wire.Input == DynamicPinSchema.PinId(more.Group, more.Count))
+            return graph.TryConnectNextInput(from, to, more.Group, out error, wire.Output);
         if (!graph.TryConnectNodes(from, to, out error, wire.Input, wire.Output, replaceExisting: true, allowAutoConversion: true)) return false;
         if (WorldFieldTable.IsNumberPin(to.Definition.Kind.Value, wire.Input)) graph.SetConnectionStatus("Layers.FlowNumber", source, target, wire.Label);
         return true;

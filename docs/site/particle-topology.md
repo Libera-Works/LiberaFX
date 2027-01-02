@@ -39,7 +39,7 @@ What each one is good for, and what its settings do to the picture, is in [Topol
 
 | Rule | What it draws |
 | --- | --- |
-| **Trail** | Each particle leaves a line of its recent positions (**Points per trail**, 2–4096, over **Length (seconds)**), thinner and fainter toward the tail. **Length (distance, 0 off)** also caps how long the line may be: whichever limit is reached first wins, and the tail is cut smoothly between two points. When a particle dies, its trail shrinks away. |
+| **Trail** | Each particle leaves a line of its recent positions (**Points per trail**, 2–4096, over **Length (seconds)**), thinner and fainter toward the tail. **Length (distance, 0 off)** also caps how long the line may be: whichever limit is reached first wins, and the tail is cut smoothly between two points. When a particle dies, its trail shrinks away. An effect or a group that ends with its last particle takes the trail with it: see [The last trail](#last-trail). |
 | **Chain** | The live particles joined in the order they were born. **Points per line** makes a line of each so many births; **Break longer than** splits it where neighbours are far apart. On a Point Set it is one line through every strip and every Point Source; use Point Order to draw them apart. |
 | **Radial** | A line from **Center** (a position in effect space; with a Field Source, an offset from the Field's center) to each particle. |
 | **Spatial** | Joins particles that are close: each links to its nearest neighbours (**Neighbours per particle**, 1–64) within **Neighbour radius**. |
@@ -57,6 +57,10 @@ Spatial, Shortest Path and Neighbor Propagation look for neighbours within **Nei
 * **Group**: a custom attribute of the particles with one number. Particles with the same number are one group. **Connect** is **Different groups only** (for example lines between two swarms, but not inside one) or **The same group only**. An attribute that nothing writes is 0, so all particles are one group.
 
 Group works with the particles of a CPU or GPU Particle. The points of a Field or a Point Set have no custom attributes, and the export says so. When you rename the attribute, choose it again on the card.
+
+### The last trail {#last-trail}
+
+An effect that ends by itself, and a Spawnable Group, end with their last particle. Then nothing draws the trail any more, and it is gone at once. Give the effect or the group a **Life Time**: the life of the particles plus the **Length (seconds)** of the Trail. Particles that live 0.9 s with a Trail of 0.5 s need 1.4 s. The **Destroy (natural)** of the group then comes at that time, too. When the next part must start with the death of the particle, use its [Event Points](point-sets.md#event-points) and not the end of the group.
 
 ### Combine rules {#combine}
 

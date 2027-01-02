@@ -4156,9 +4156,9 @@ title: 標準ノード図鑑
 <span id="node-worldfieldcomposite"></span>
 #### Composite Field
 
-`WorldFieldComposite` — このグラフの 2 つの Field を合成します。A と B に Field ノードの出力をワイヤでつなぎます。Add は力を足します（影響度は強い方）。Multiply は A に B の影響度（「使う値」で密度か温度も選べます）を掛けるマスクです（Noise × Primitive の球 = 球の中だけの乱流）。Blend は Blend の値、または Weight につないだ Field の影響度・密度・温度で A から B へ混ぜます。Max / Min は影響度が強い方 / 弱い方を選びます。もっと多くの Field を合成するときは、Composite を次の Composite の A につなぎます（最大 8 段）。例: (Noise × Bounds) + Bounds で、球の中で渦を巻き、外へ出たものを引き戻します。
+`WorldFieldComposite` — このグラフの Field を合成します。A と B に Field ノードの出力をワイヤでつなぎます。3 つ目からの Field もカードにそのままドロップすれば、同じ演算で合わさります（C、D …）。Add は力を足します（影響度は強い方）。Multiply は A に B の影響度（「使う値」で密度か温度も選べます）を掛けるマスクです（Noise × Primitive の球 = 球の中だけの乱流）。Blend が使うのは A と B だけで、Blend の値、または Weight につないだ Field の影響度・密度・温度で A から B へ混ぜます。Max / Min は影響度が強い方 / 弱い方を選びます。別の演算も使うときは、Composite を次の Composite の A につなぎます（1 つの連結で Field は 9 つまで）。例: (Noise × Bounds) + Bounds で、球の中で渦を巻き、外へ出たものを引き戻します。
 
-- **入力:** A `a`: `Field`, B `b`: `Field`, 重み `weight`: `Field`, 混ぜ具合 `blend`: `Float`
+- **入力:** A `a`: `Field`, B `b`: `Field`, 重み `weight`: `Field`, 混ぜ具合 `blend`: `Float`, C, D, … `more0..6`: `Field`（動的 0〜7、既定 0）
 - **出力:** Field `field`: `Field`
 - **使える場所:** World Field、Local Field
 - **設定と既定値:**
@@ -6518,10 +6518,10 @@ title: 標準ノード図鑑
 
 ワールド座標の向きを作ります。ターゲットには任意のワールド座標、または 現在のカメラ を 行列の軸 で分解した 移動量 を接続します。軸固定ではワールド上方向を維持します。
 
-- **入力:** Position、Target、ワールド上方向、Local Forward、Local Up、Scale、Pivot、Tolerance。Target は明示入力です（カメラ向きにはカメラ位置を入力）。エンジンの暗黙カメラ参照はありません。
+- **入力:** Position、Target、ワールド上方向、Local Forward、Local Up、Scale、Pivot。Target は明示入力です（カメラ向きにはカメラ位置を入力）。エンジンの暗黙カメラ参照はありません。
 - **出力:** World Matrix（Matrix）と Valid（有効な向きなら Scalar の 1、退化時は 0。無効行列はゼロ）。
 - **フェーズ:** 呼び出し側が実行する向き／描画変換準備
-- **単位:** Position と Target は呼び出し側のワールド座標単位、Pivot はメッシュローカル単位です。ワールド上方向 とローカル軸は無次元方向、Scale は無次元です。Tolerance は退化判定のしきい値です。World Matrix はメッシュローカル座標をワールドへ変換します。
+- **単位:** Position と Target は呼び出し側のワールド座標単位、Pivot はメッシュローカル単位です。ワールド上方向 とローカル軸は無次元方向、Scale は無次元です。World Matrix はメッシュローカル座標をワールドへ変換します。
 - **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
 - **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
 - **モード:** 球面ビルボード、軸固定、または指定点への注視を選びます。

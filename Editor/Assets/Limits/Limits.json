@@ -381,10 +381,10 @@
       "id": "composite-field-steps",
       "class": "temporary",
       "title": "Composite Field chain",
-      "value": "8 chained Composites",
+      "value": "9 Fields in one chain",
       "behavior": "compileError",
-      "description": "A Composite Field chains at most 8 Composites.",
-      "fix": "Flatten the chain."
+      "description": "A chain of Composite Fields joins at most 9 Fields: the first and 8 more. A Carry Field counts as one of the 8.",
+      "fix": "Use fewer Fields in one chain."
     },
     {
       "id": "render-config-size",

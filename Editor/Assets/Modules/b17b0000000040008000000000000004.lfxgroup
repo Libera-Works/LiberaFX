@@ -93,8 +93,7 @@
         "`Local Up` : input Vector3 = (0, 0, 1)",
         "Scale : input Vector3 = (1, 1, 1)",
         "Pivot : input Vector3 = (0, 0, 0)",
-        "Tolerance : input Scalar = 1E-06",
-        "minimumTolerance = max(Tolerance, 1E-12)",
+        "minimumTolerance = 1E-06",
         "targetDirection = Target - Position",
         "unitWorldUp = normalizeVector3(`World Up`)",
         "heightAlongWorldUp = dotVector3(targetDirection, unitWorldUp)",
@@ -205,7 +204,6 @@
         "Local Up": {"x":30,"y":1273,"reroute":{"x":477,"y":1411,"uses":[{"x":11108,"y":396,"to":["localUpValidLength.a","unitLocalUp.a"]}]}},
         "Scale": {"x":477,"y":2030},
         "Pivot": {"x":30,"y":1844},
-        "Tolerance": {"x":7998,"y":396},
         "minimumTolerance": {"x":8328,"y":396,"title":"minimum tolerance"},
         "targetDirection": {"x":477,"y":258,"title":"target direction"},
         "unitWorldUp": {"x":477,"y":120,"title":"unit world up"},
@@ -342,7 +340,7 @@
           "title": "Are the world axes valid?",
           "x": 7968,
           "y": 0,
-          "values": {"text":["1 when every axis is longer than Tolerance, else 0.","どの軸も Tolerance より長ければ 1、そうでなければ 0 です。"],"width":2990,"height":737}
+          "values": {"text":["1 when every axis is longer than the minimum tolerance, else 0.","どの軸も minimum tolerance より長ければ 1、そうでなければ 0 です。"],"width":2990,"height":737}
         },
         {
           "title": "Mesh axes",
@@ -382,7 +380,6 @@
         "Local Up": "cc91da03-edd6-c075-d797-c4d4f8e22114",
         "Scale": "d6722377-b693-633b-8094-4fa091323f5e",
         "Pivot": "3dd51cfc-1fce-4ee7-30da-f56cb456f9ce",
-        "Tolerance": "15a37eb5-5093-b28c-976d-37e203052653",
         "minimumTolerance": "83af8f2b-1097-1daf-cc78-b3f946fb26d3",
         "targetDirection": "798dd207-9c84-533c-0d34-abd92b85afe5",
         "unitWorldUp": "bd5ba3c5-19df-8b8d-b96e-f56d89711bb2",

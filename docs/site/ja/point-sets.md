@@ -117,6 +117,16 @@ Attribute Graph で右クリックし、**ノードを追加 ▸ 形状** から
 
 **動かす場所** が **GPU** の **Particle** カードでも Spawn ステップで同じように選べます。[Particles on the GPU](gpu-particles.md#choose-the-initial-spawn-shape)を参照してください。
 
+### 平らな形をカメラへ向ける {#face-the-camera}
+
+火花で描いたハートや星は平らなので、横から見ると線にしか見えません。粒が生まれるときに、カメラの方へ回します。
+
+1. エフェクトグラフで、**現在のカメラ** の **カメラ行列** を、**パーティクル** カードの **Emitter 行列** につなぎます。
+2. **生成** で、形の上の位置の後ろに **方向を変換** を置きます。行列には **Emitter 入力** の **Emitter 行列** をつなぎます。
+3. 中心を足します。イベントの位置か、**パーティクル Vector3 入力** です。向きを変えるだけなので、カメラの位置は入りません。
+
+形は Attribute Graph で、X と Y の面に立てておきます。カメラがないときは、元の向きのままです。粒は、生まれたときのカメラの向きを保ちます。サンプル `CpuPointSetFireworks` がこの作りです。
+
 ### 形の一部から出す {#emit-from-part-of-the-shape}
 
 ソースと **Point Set Output** の間に **Point Set Weight** を入れます（ソース → Point Set Weight → Point Set Output。1 つの Point Set に 1 つまで）。点ごとの選ばれやすさが変わります。
@@ -187,6 +197,23 @@ Point Attributes のグラフの中では、**Point Set Point** で点の **Posi
 - 名前は英字か `_` で始め、組み込みの名前（Position、Normal、Tangent、UV0、UV1、Color、Binormal、Scale）は使えません。
 - 1 枚のカードに、いくつでも作れます。型に関係なく、1 つにつき 1 点あたり 16 バイトを使います。10,000 点に 10 個なら 1.6 MB です。GPU のパーティクルがその Point Set を読むときは、グラフィックカードでも同じだけ使います。
 - 同じ名前はエフェクトの中のどの Point Set でも同じ属性なので、型をそろえます。宣言していない Point Set では 0 を読むので、1 つのパーティクルのグラフで複数のセットを読めます。
+
+### 時間で変わる形 {#shape-in-time}
+
+プロシージャルモデルの **ねじる**・**波うち**・**ゆらぎ** は、**速度** を入れると自分で動きます。ただし、Attribute Graph に置いたモデルの数値には線をつなげません。ねじりをだんだん強くしたり、ゲームの数値に合わせたりはできないのです。その場合は、粒が位置を読むところで動かします。**更新** に置いた次の [コード](code-node.md) ノードは、どんな形でも Y 軸のまわりに、だんだん強くねじります。
+
+```text
+Place : input Vector3 = (0, 0, 0)
+`Turns per metre` : input Scalar = 0.25
+at    = breakVector3(Place)
+own   = particle.read()
+angle = at.y * `Turns per metre` * own.age * 6.283185
+c     = cos(angle)
+s     = sin(angle)
+output Twisted = vector3(at.x * c + at.z * s, at.y, at.z * c - at.x * s)
+```
+
+点の **Position** を **Place** に、**Twisted** を粒の Position につなぎます。すべての粒を一緒にねじるときは、`own.age` の代わりに **Emitter 入力** の **エフェクト時間** を使います。ゲームの数値で動かすときは、入力ピンを足します。
 
 ### テクスチャを読む {#read-a-texture}
 
@@ -295,9 +322,25 @@ Procedural の形は、決まった順番で行ごとに点を出します。**D
 
 ![2 種類の花火：星、柳](../images/firework-samples.png)
 
-* `CpuPointSetFireworks.lfxproj`：消えたロケット 1 つが、その場所で 140 個の火花になります（死亡）。生成インデックス ÷ 140 の余りが組の中での火花の番号で、火花ごとの向きを決めます。ロケットの尾と火花のきらめきは、**イベントを発行** から始まります。中央から丸く開き、飛びながら Point Set の形になる花火です。140 個のうち n 番目の火花は、星の輪郭の n ÷ 140 の位置を読み（Point Set の **Sample Curve**）、そこを **Target** にします。全員が同じ速さで飛び出し、**Spring** がそれぞれを Target へ引きます（[ゴール](particle-goals.md)）。
+* `CpuPointSetFireworks.lfxproj`：消えたロケット 1 つが、その場所で 140 個の火花になります（死亡）。生成インデックス ÷ 140 の余りが組の中での火花の番号で、火花ごとの向きを決めます。ロケットの尾と火花のきらめきは、**イベントを発行** から始まります。中央から丸く開き、飛びながら Point Set の形になる花火です。140 個のうち n 番目の火花は、星の輪郭の n ÷ 140 の位置を読み（Point Set の **Sample Curve**）、そこを **Target** にします。星はカメラの方を向きます（[平らな形をカメラへ向ける](#face-the-camera)）。全員が同じ速さで飛び出し、**Spring** がそれぞれを Target へ引きます（[ゴール](particle-goals.md)）。
 * `CpuCollideRain.lfxproj`：Update で、地面の「平面に衝突」の Hit が Compare → **イベントを発行** → Life を 0 に設定 を通り、当たり 1 回が 5 個のしぶきになります。
 * `GpuFireworks.lfxproj`：すべて GPU で動く柳の花火です。消えた GPU のロケット 1 つが、CPU を通さずに 96 個の GPU の星になり、長い尾を引いて落ちます（[下記](#gpu-event-points)）。
+
+### ときどき、偶然に起こす {#now-and-then}
+
+火花がときどき光るようにするには、1 秒に数回、偶然に起こるイベントが要ります。**更新** に [コード](code-node.md) ノードを 1 つ置けばできます。
+
+```text
+`Times per second` : input Scalar = 6
+own  = particle.read()
+step = floor(own.age / max(own.stepDelta, 0.0001) + 0.5)
+output Now = randomScalar(sampleIndex: step) < `Times per second` * own.stepDelta ? 1 : 0
+```
+
+1. **Now** を **数値比較** につなぎます。演算は **>**、B は 0.5、モードは **Trueの更新ごと** にします。
+2. その **Event** を **イベントを発行** につなぎます。
+
+1 ステップが長いほど、そのステップで起こる確率も上がります。だから、1 秒 30 ステップでも 144 ステップでも、起こる回数は同じです。**Sample Index** がステップの番号なので、乱数はステップごとに変わります。番号を入れないと、**スカラー乱数** は同じ粒に一生同じ数を返します。**Times per second** は、1 秒のステップ数より小さくします。1 ステップで起こるのは 1 回までです。
 
 ### 切れたつながり {#broken-links}
 

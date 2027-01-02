@@ -44,6 +44,19 @@
       "displayNameKey": "Field.Port.Field"
     }
   ],
+  "dynamicPins": [
+    {
+      "parameterId": "moreCount",
+      "direction": "input",
+      "idPrefix": "more",
+      "nameTemplate": "{C}",
+      "portType": "Field",
+      "portCategory": "Parameter",
+      "defaultCount": 0,
+      "minCount": 0,
+      "maxCount": 7
+    }
+  ],
   "parameters": [
     {
       "id": "fieldName",

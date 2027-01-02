@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Avalonia;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
@@ -112,6 +113,24 @@ public sealed partial class GraphWorkspaceViewModel
                 ConnectionStatus = error;
             }
         }
+    }
+
+    /// <summary>#346: connects to the next pin of a group of pins, which the card gets with this wire. One undo step.</summary>
+    internal bool TryConnectNextInput(GraphNodeViewModel source, GraphNodeViewModel target, DynamicPinGroupDefinition group, out string? error, string? sourcePortId = null)
+    {
+        var count = DynamicPinSchema.Count(group, target.Parameters);
+        string? refused = null;
+        try
+        {
+            _history.RunCompound(HostTexts.Get("History.Connect", "Connect {0} to {1}", source.DisplayName, target.DisplayName), () =>
+            {
+                SetParameter(target, group.ParameterId, JsonSerializer.SerializeToElement(count + 1));
+                if (!TryConnectNodes(source, target, out refused, DynamicPinSchema.PinId(group, count), sourcePortId)) throw new InvalidOperationException(refused ??= "");
+            });
+        }
+        catch (InvalidOperationException) when (refused is not null) { }
+        error = refused;
+        return refused is null;
     }
 
     /// <param name="allowAutoConversion">A conversion node comes between two types that do not fit; it includes <paramref name="takeType"/>.</param>

@@ -127,7 +127,7 @@ GPU パーティクルは流体を GPU 上で読みます。同じエフェク�
 
 | ノード | はたらき |
 |---|---|
-| **Composite Field** | **A** と **B** につないだ 2 つの Field を合成します（Field ノードの出力をワイヤでつなぎます）。**Add** は力を足し、**Multiply** は A に B の影響度を掛けるマスク、**Blend** は **混ぜ具合**、または **重み** につないだ Field の影響度で A から B へ混ぜ（この 2 つは、**使う値** で影響度の代わりに密度か温度も選べます）、**Max** / **Min** は影響度が強い方 / 弱い方を選びます。もっと多くを合成するときは、Composite を次の Composite の A につなぎます（最大 8 段）。 |
+| **Composite Field** | **A** と **B** につないだ Field を合成します（Field ノードの出力をワイヤでつなぎます）。3 つ目からの Field も同じカードにドロップすれば、同じ演算で合わさります（**C**、**D** …）。**Add** は力を足し、**Multiply** は A に B の影響度を掛けるマスク、**Blend** は **混ぜ具合**、または **重み** につないだ Field の影響度で A から B へ混ぜ（この 2 つは、**使う値** で影響度の代わりに密度か温度も選べます）、**Max** / **Min** は影響度が強い方 / 弱い方を選びます。**Blend** が使うのは A と B だけです。別の演算も使うときは、Composite を次の Composite の A につなぎます（1 つの連結で Field は 9 つまで）。 |
 | **Carry Field** | 流れに運ばれる Field です。[流体に運ばれる Field](#carry-field) を参照してください。 |
 | **Procedural Field** | 位置の式で作る、端の無い Field です。**Noise**: カールノイズ（たまらずに渦を巻く流れ）で、**周波数**、**オクターブ数**、**流れる速さ**、**シード** を持ち、影響度は 0〜1 のノイズです。**Gradient**: **Offset** で 0、Offset + **終点** で 1 になり、終点の向きに押します。**Radial**: Offset から外へ押し、**半径** で 0 になるまで **弱まり方** の累乗で弱まります。 |
 | **Derived Field** | エフェクトがすでに持っている線から作る Field です。CPU パーティクルシステムの粒を生まれた順につないだ線（**Ribbon**）、Topology の線（**Topology**）、または曲線の Point Set（**Curve**：Procedural Spline か Engine Spline）。**半径** の中で、いちばん近い線までの Distance、Direction、Along、Tangent と、そこへ引き寄せる **Force**（Direction × 強さ × 影響度）を返します。曲線では **流れ** が線に沿って押し（Tangent × 流れ）、**渦** が線のまわりを回します（(Tangent × Direction) × 渦）。 読むのは 4,096 点までです（Trail では、粒の数 × Trail の点の数 × [補間](particle-topology.md#interpolate) の **1 つなぎの分割数**）。超えた分は読まずに数えます（`fieldTruncations`）。いくつ読まなかったかは、ログに 1 回だけ出ます。 |
@@ -211,7 +211,7 @@ Force も同じ決まりです。Velocity を持つ Field は、Line Velocity、
 | **Push** | 2.5 秒に、真ん中から外へ煙を晴らします。 | Primitive Field。強さを負に、**遅延** 2.5、**Growth** と **Shell** で外へ走る輪に |
 
 1. World Field グラフに 4 つの Field を追加し、それぞれに **Field 名** を付けます。
-2. **Composite Field**（演算 **足す**）で 2 つずつ足します。最後の 1 つの名前を `Flow` にします。
+2. **Composite Field**（演算 **足す**）で足して、結果の名前を `Flow` にします。1 枚のカードに 4 つともドロップできます。サンプルでは、途中の合計も見えるように 3 枚を順につないでいます。
 3. 粒の Update に **World Field** を追加して `Flow` を選び、Force × Step Delta を速度に足します。その後の **Drag** で、煙が飛んでいかないようにします。
 
 粒は `Flow` だけを読むので、力を足す・外す・時間をずらすときに、粒のグラフを開く必要はありません。Push の Delay を 1 にしたり、Swirl の Direction を (0, -1, 0) にしたりして試してください。
