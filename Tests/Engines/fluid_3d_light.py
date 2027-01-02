@@ -21,7 +21,7 @@ SCENES = {'smoke': scene, 'no sun': Scene('samples/Fluid3DThickSmoke.lfxp', view
 
 # Five lights, 1 m apart along x; of engine lights only the three at the left are on. The nearest stands 0.6 m left of the box.
 LAMPS = {'lights': .4, 'lights-fake': -1.6, 'lights-gpu': .4, 'lights-gpu-fake': -1.6}
-SCENES |= {name: Scene('samples/Fluid3DThickSmoke.lfxp', Effect(f'visual-check/{name}.lfxp', position=(x, .7, .6)), view=view(())).step(50, rendered=True).picture('lit')
+SCENES |= {name: Scene(Effect('samples/Fluid3DThickSmoke.lfxp'), Effect(f'visual-check/{name}.lfxp', position=(x, .7, .6)), view=view(())).step(50, rendered=True).picture('lit')
            .stop(of=1).step(20, rendered=True).picture('stopped') for name, x in LAMPS.items()}
 
 
