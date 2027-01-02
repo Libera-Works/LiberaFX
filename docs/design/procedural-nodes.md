@@ -447,7 +447,7 @@ that must be wired first. The editor hides the port until then. The converter re
 | No Point Set chosen | 'Copy to Points' needs a Point Set: choose one from the Attribute Graph. |
 | Unknown Point Set | 'Copy to Points' reads the Point Set 'Ring', which this effect does not have. |
 | Point Set that moves or changes | 'Copy to Points' cannot read the Point Set 'Sparks': its points are particles, and their number changes. The end says why: also for events, topology, a skeleton, a Constraint, points from the game or from another effect, and a model that changes while playing |
-| A Point Set node on points without triangles | 'Point Set' cannot start from the Point Set 'Path': it is a spline and has no triangles. Use a Sweep or a Revolve. For a Skeletal Mesh: a skeleton moves it. Draw the engine's model instead; an emitter can follow it |
+| A Point Set node on points without triangles | 'Point Set' cannot start from the Point Set 'Path': it is a spline and has no triangles. Use a Fill, a Sweep or a Revolve. For a Skeletal Mesh: a skeleton moves it. Draw the engine's model instead; an emitter can follow it |
 | Point Sets whose models read each other | The Point Sets 'Petals' and 'Leaves' are in a circle: each needs the other one first. |
 | A Point Set whose model reads itself | Point Set 'Petals': its Procedural Model reads 'Petals' itself. |
 
@@ -622,6 +622,11 @@ In Core it is a section of the Sweep step ([geometry plan](geometry-plan.md#revo
 
 **Sample: dome burst** (`DirectDomeBurst`). A flat wave with a crest, and an upright dome that End lets rise. The model `SweepShapes` of the engine
 tests has one Revolve of each profile.
+
+#### Fill (#651)
+
+**Fill** makes a flat surface inside closed lines and starts a branch, as a Sweep does: [design](fill.md). In Core it is the step of a Point Set whose mesh is made from
+lines, and in the editor the record of the Point Set node with one part more (`GeometryMesh.Fill`).
 
 ## 7. Considered and refused
 

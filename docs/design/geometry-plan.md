@@ -182,6 +182,8 @@ anything is built.
 - **Refused:** a set that a skeleton or morphs move, a spline, lines, and points without triangles (`Problem::Points`). The limits
   are those of every plan.
 - **Drawn** with one material. The slot numbers are kept for later.
+- **Fill** (#651): the mesh can also be the surface inside the lines of one or more sets (`MeshRule::fill`, a bit for each slot; [design](fill.md)). `fillCurves`
+  makes it, `describeMesh` counts it, and the rest is the same step.
 
 **A Point Set from such a plan.** A Procedural Model of the Attribute Graph can read other sets of its scope. The table has it as
 kind 15: how many sets, its own name, the index and the name of the set of each slot, then the packet. The runtime orders these sets, refuses a circle, and builds
@@ -207,7 +209,7 @@ A package carries the steps as an LFGP packet: 32-bit little-endian words, at mo
 | + Modifier | the 24 words of `LiberaProceduralModelModifier` |
 | + Group | the 18 words of `GroupRule` |
 | + Sweep | the 150 words of `SweepRule`. A curve from outside is not in the packet, and `closed` is 0 there. `strips` is not in it: the runtime finds it with the set |
-| + Point Set | the 7 words of `MeshRule`: the slot, then six zeros, because its counts are known when the set is there |
+| + Point Set | the 12 words of `MeshRule`: the slot, then six zeros, because its counts are known when the set is there. Then five words that are 0 but for a [Fill](fill.md): a bit for each slot with lines (the slot before is 0), every inner line, flip, precision, distance |
 | + Copy to Points | the 15 words of `CopyRule`. Given points are not in the packet |
 
 The order of the fields is in two places: `GeometryPlanWriter.cs` writes it and `GeometryPlanPacket.cpp` reads it. The

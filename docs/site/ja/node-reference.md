@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 496 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 497 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -67,7 +67,7 @@ title: 標準ノード図鑑
   - [Point Attributes (3)](#family-group-point-attributes)
   - [Point Set (16)](#family-group-point-sets)
   - [プレビュー (1)](#family-group-preview)
-  - [Procedural (95)](#family-group-procedural)
+  - [Procedural (96)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (15)](#family-group-topology)
 - [標準 Group モジュール (55)](#standard-modules)
@@ -4783,6 +4783,25 @@ title: 標準ノード図鑑
   - 回転（から・度） `rotationFrom` (`vector3`): `[0, 0, 0]`
   - 回転（まで・度） `rotationTo` (`vector3`): `[0, 0, 0]`
   - シード `seed` (`int`): `1`
+
+<span id="node-geometryfill"></span>
+#### 塗りつぶし
+
+`GeometryFill` — Point Setの閉じた線の内側に、平らな面を張ります。穴も開けられます。厚みは「厚みをつける」で付けます。
+
+- **入力:** なし
+- **出力:** ジオメトリ `value`: `Geometry`
+- **使える場所:** Procedural Model
+- **設定と既定値:**
+  - 線（塗りつぶしが受け取る Point Set は 4 つまでです。もっと多くの線には、テキストの曲線か、2 つ目の塗りつぶしと結合を使います。） `pointSet` (`string`): `""`
+  - 線 2 `pointSet2` (`string`): `""`
+  - 線 3 `pointSet3` (`string`): `""`
+  - 線 4 `pointSet4` (`string`): `""`
+  - 穴 `holes` (`string`): `"byDirection"`
+  - 精度 `precision` (`float`): `0.002`
+  - 内側にも点を置く `innerPoints` (`bool`): `false`
+  - 点の間隔 `distance` (`float`): `0.05`
+  - 面を裏返す `flipped` (`bool`): `false`
 
 <span id="node-geometryinflate"></span>
 #### 膨らませる
