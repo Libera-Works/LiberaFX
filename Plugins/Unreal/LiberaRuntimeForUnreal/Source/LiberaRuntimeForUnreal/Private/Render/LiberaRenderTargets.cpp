@@ -408,6 +408,14 @@ bool ULiberaRenderTargetSubsystem::DrawsDistortion() const
     return false;
 }
 
+bool ULiberaRenderTargetSubsystem::KeepsFront() const
+{
+    const auto* binding = Bindings.Find(Distortion);
+    if (!binding) return false;
+    const auto* texture = binding->Texture.Get();
+    return GPixelFormats[texture ? texture->GetFormat() : PixelFormat(binding->Format)].NumComponents > 2;
+}
+
 void ULiberaRenderTargetSubsystem::PublishBindings()
 {
     auto slots = TArray<FLiberaRenderTargetRegistry::FSlot>{};

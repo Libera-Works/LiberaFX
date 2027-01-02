@@ -584,8 +584,20 @@ bool FLiberaRenderTargetTest::RunTest(const FString&)
             background->GetStaticMeshComponent()->SetMaterial(0, pattern);
             tick(1);
             if (!TestTrue(TEXT("Capture the patterned background while playing"), capturePixels(scene, slot))) return false;
-            const auto distorted = CountDifferent(scene, patternBefore, 2e-3f, largest);
+            auto distorted = CountDifferent(scene, patternBefore, 2e-3f, largest);
             AddInfo(FString::Printf(TEXT("%s over a patterned background: %d pixels distorted (largest %f)"), file, distorted, largest));
+            // #525: B of the slot says "in front, stays as it is". A white ribbon or material writes it, and the texture of this test keeps it.
+            auto bends = 0;
+            for (const auto& pixel : slot) bends += FMath::Max(FMath::Abs(pixel.R.GetFloat()), FMath::Abs(pixel.G.GetFloat())) > 1e-4f && pixel.B.GetFloat() < .999f;
+            if (bends == 0)
+            {
+                TestEqual(TEXT("What says that it is in front bends nothing"), distorted, 0);
+                TestTrue(TEXT("The slot keeps two channels"), targets->RegisterRenderTargetFormat(DistortionSlot, ELiberaRenderTargetFormat::RG16F, 1));
+                if (!TestTrue(TEXT("Capture with two channels"), capturePixels(scene, slot))) return false;
+                distorted = CountDifferent(scene, patternBefore, 2e-3f, largest);
+                AddInfo(FString::Printf(TEXT("%s in a slot of two channels: %d pixels distorted (largest %f)"), file, distorted, largest));
+                TestTrue(TEXT("The slot is the texture again"), targets->RegisterRenderTarget(DistortionSlot, slotTexture));
+            }
             TestTrue(TEXT("The module Distortion changes the scene near the rings"), distorted > 20);
             // #580: a play that the game shows to chosen cameras only reaches the slot of those cameras.
             effect->Stop();

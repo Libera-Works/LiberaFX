@@ -11,6 +11,7 @@
 #include "Render/LiberaPostProcessController.h"
 #include "Render/LiberaRadialBlurPass.h"
 #include "Render/LiberaRenderTargetPass.h"
+#include "Render/LiberaRenderTargets.h"
 #include "RenderGraphBuilder.h"
 #include "RenderGraphUtils.h"
 #include "RenderingThread.h"
@@ -133,7 +134,7 @@ void FLiberaPostProcessScreen::SetupView(FSceneView& View, const ALiberaPostProc
     }
     UTextureRenderTarget2D* blur = nullptr;
     if (!Blur.Places.IsEmpty())
-        blur = BufferFor(View.GetViewKey(), EBuffer::RadialBlur, FIntPoint::DivideAndRoundUp(View.UnscaledViewRect.Size(), kLbBlurPart));
+        blur = BufferFor(View.GetViewKey(), EBuffer::RadialBlur, FIntPoint::DivideAndRoundUp(View.UnscaledViewRect.Size(), kLbBlurPart), PF_FloatRGBA);
     const auto look = FLinearColor(Blur.Opacity, FMath::Clamp(Controller->RadialBlurTaps, int32(LIBERA_RADIAL_BLUR_FEWEST_TAPS), int32(LIBERA_RADIAL_BLUR_MOST_TAPS)), 0, 0);
     if (blur || BlurredViews.Contains(View.GetViewKey()))
     {
@@ -145,6 +146,8 @@ void FLiberaPostProcessScreen::SetupView(FSceneView& View, const ALiberaPostProc
             else Self->RenderBlur.Add(ViewKey, MoveTemp(Places));
         });
     }
+    const auto* slots = ULiberaRenderTargetSubsystem::Find(Controller->GetWorld());
+    const auto format = slots && slots->KeepsFront() ? PF_FloatRGBA : PF_G16R16F; // #525: B, when the slot keeps it
     at = nullptr;
     while (auto* node = View.FinalPostProcessSettings.BlendableManager.IterateBlendables<FNode>(at))
     {
@@ -158,23 +161,23 @@ void FLiberaPostProcessScreen::SetupView(FSceneView& View, const ALiberaPostProc
             if (blur) material->SetTextureParameterValue(FName(LiberaPostProcessMaterials::RadialBlurBuffer), blur);
         }
         if (!On(Values, Module::Distortion) || !ReadsBuffer(*material)) continue;
-        if (auto* buffer = BufferFor(View.GetViewKey(), EBuffer::Distortion, View.UnscaledViewRect.Size()))
+        if (auto* buffer = BufferFor(View.GetViewKey(), EBuffer::Distortion, View.UnscaledViewRect.Size(), format))
             material->SetTextureParameterValue(FName(LiberaPostProcessMaterials::DistortionBuffer), buffer);
     }
     Prune();
 }
 
 // It covers 0 to 1 of the view, whatever resolution the frame ends up with.
-UTextureRenderTarget2D* FLiberaPostProcessScreen::BufferFor(uint32 ViewKey, EBuffer Kind, FIntPoint Size)
+UTextureRenderTarget2D* FLiberaPostProcessScreen::BufferFor(uint32 ViewKey, EBuffer Kind, FIntPoint Size, EPixelFormat Format)
 {
     if (ViewKey == 0 || Size.X <= 0 || Size.Y <= 0) return nullptr;
     auto& buffer = Buffers.FindOrAdd(Key(ViewKey, Kind));
     buffer.Frame = GFrameCounter;
-    if (buffer.Texture.IsValid() && buffer.Texture->SizeX == Size.X && buffer.Texture->SizeY == Size.Y) return buffer.Texture.Get();
+    if (buffer.Texture.IsValid() && buffer.Texture->SizeX == Size.X && buffer.Texture->SizeY == Size.Y && buffer.Texture->GetFormat() == Format) return buffer.Texture.Get();
     auto* made = NewObject<UTextureRenderTarget2D>(GetTransientPackage());
     made->AddressX = made->AddressY = TA_Clamp; // or the outer pixels of the screen read the opposite edge
     made->ClearColor = FLinearColor::Transparent;
-    made->InitCustomFormat(Size.X, Size.Y, Kind == EBuffer::RadialBlur ? PF_FloatRGBA : PF_G16R16F, true);
+    made->InitCustomFormat(Size.X, Size.Y, Format, true);
     made->UpdateResourceImmediate(true);
     buffer.Texture.Reset(made);
     ENQUEUE_RENDER_COMMAND(LiberaPostProcessBuffer)([Self = AsShared(), At = Key(ViewKey, Kind), Resource = made->GameThread_GetRenderTargetResource()](FRHICommandListImmediate&)
