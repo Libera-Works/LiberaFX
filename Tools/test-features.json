@@ -151,6 +151,7 @@
     "ProjectRenderer": "project-renderers",
     "CurveLut": "vm-typed-math",
     "Dependencies": "dependency-graph",
+    "EnginePlugin": "engine-plugin-install",
     "GameTags": "game-tags",
     "Bounds": "bounds",
     "ParticleSort": "particle-sort",
@@ -6595,6 +6596,27 @@
       },
       "smoke": {
         "dotnet": ["--window-layout"]
+      }
+    },
+    {
+      "id": "engine-plugin-install",
+      "title": "Installing the Engine Plugin",
+      "group": "authoring",
+      "summary": "Puts the plugin of Unreal, Unity or Godot into a project from the editor, or updates it, without replacing what the user changed.",
+      "paths": [
+        "Editor/Services/EnginePlugins/**",
+        "Editor/Views/Windows/InstallPluginWindow.cs",
+        "Editor/Services/Settings/FileDownload.cs",
+        "Tools/Packaging/copy-ready.json",
+        "Tests/EnginePluginTests.cs"
+      ],
+      "dependsOn": ["editor-shell"],
+      "ui": ["--engine-plugins"],
+      "tests": {
+        "dotnet": ["--engine-plugins"]
+      },
+      "smoke": {
+        "dotnet": ["--engine-plugins"]
       }
     },
     {

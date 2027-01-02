@@ -1,0 +1,76 @@
+{
+  "Unity": {
+    "folder": "works.libera.liberafx",
+    "items": [
+      "package.json",
+      "Runtime",
+      "Editor",
+      "Samples~",
+      "USAGE.txt",
+      "GPU-USAGE.txt"
+    ],
+    "leftOut": [
+      "Editor/Tests"
+    ],
+    "metas": true,
+    "required": {
+      "win-x64/liberafx_native.dll": "Runtime/Plugins/x86_64/liberafx_native.dll",
+      "win-x64/liberafx_live_preview.dll": "Editor/Plugins/x86_64/liberafx_live_preview.dll"
+    },
+    "optional": {
+      "linux-x64/libliberafx_native.so": "Runtime/Plugins/Linux/x86_64/libliberafx_native.so",
+      "osx-arm64/libliberafx_native.dylib": "Runtime/Plugins/macOS/libliberafx_native.dylib",
+      "linux-x64/libliberafx_live_preview.so": "Editor/Plugins/Linux/x86_64/libliberafx_live_preview.so",
+      "osx-arm64/libliberafx_live_preview.dylib": "Editor/Plugins/macOS/libliberafx_live_preview.dylib"
+    }
+  },
+  "Godot": {
+    "folder": "liberafx",
+    "items": [
+      "samples",
+      "USAGE.txt",
+      "LIVE_PREVIEW.txt",
+      "THIRD-PARTY-NOTICES.txt",
+      "plugin.cfg",
+      "icon.png",
+      "liberafx_editor_plugin.gd",
+      "liberafx_import_plugin.gd",
+      "liberafx_bundle_import_plugin.gd",
+      "liberafx_library_import.gd",
+      "liberafx_import_record.gd",
+      "liberafx_texture_assets.gd",
+      "liberafx_export_plugin.gd",
+      "liberafx_package.gd",
+      "liberafx_record_repair.gd",
+      "liberafx_record_dialog.gd",
+      "liberafx_renderer_check.gd",
+      "liberafx_globals_inspector.gd",
+      "liberafx_preview_pictures.gd",
+      "liberafx_live_preview.gd",
+      "liberafx_package_preview.gd",
+      "liberafx_parameter_node.gd",
+      "liberafx_resource_adapter.gd",
+      "liberafx_statistics_overlay.gd",
+      "shaders/libera_color.gdshaderinc",
+      "shaders/libera_sprite.gdshaderinc",
+      "shaders/libera_metaball.gdshaderinc",
+      "shaders/params/exposure.gdshaderinc",
+      "shaders/params/lodfade.gdshaderinc",
+      "shaders/params/parameters.gdshaderinc",
+      "shaders/post_process"
+    ],
+    "leftOut": [],
+    "metas": false,
+    "required": {
+      "win-x64/liberafx.gdextension": "liberafx.gdextension",
+      "win-x64/bin/liberafx_godot.dll": "bin/liberafx_godot.dll",
+      "win-x64/bin/liberafx_godot.release.dll": "bin/liberafx_godot.release.dll"
+    },
+    "optional": {
+      "linux-x64/bin/libliberafx_godot.so": "bin/libliberafx_godot.so",
+      "osx-arm64/bin/libliberafx_godot.dylib": "bin/libliberafx_godot.dylib",
+      "linux-x64/bin/libliberafx_godot.release.so": "bin/libliberafx_godot.release.so",
+      "osx-arm64/bin/libliberafx_godot.release.dylib": "bin/libliberafx_godot.release.dylib"
+    }
+  }
+}

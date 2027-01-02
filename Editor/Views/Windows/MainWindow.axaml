@@ -65,6 +65,8 @@
                           ToolTip.Tip="{DynamicResource Text.Editor.ExportArchiveHelp}">
                     <MenuItem.Icon><viewsControls:EditorIconView Icon="Export" /></MenuItem.Icon>
                 </MenuItem>
+                <MenuItem x:Name="InstallPluginMenu" Header="{DynamicResource Text.EnginePlugin.Menu}" Click="OnInstallPluginClick"
+                          ToolTip.Tip="{DynamicResource Text.EnginePlugin.MenuHelp}" />
                 <Separator />
                 <MenuItem Header="{DynamicResource Text.Editor.CloseDocument}"
                           Click="OnCloseDocumentClick">

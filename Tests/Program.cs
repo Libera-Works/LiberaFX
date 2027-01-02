@@ -2265,6 +2265,12 @@ internal static class Program
             NodePackTests.Run(args.Length > 1 ? args[1] : null);
             return;
         }
+        if (args is ["--engine-plugins"] or ["--engine-plugins", _])
+        {
+            InitializeIsolatedUi();
+            EnginePluginTests.Run(args.Length > 1 ? args[1] : null);
+            return;
+        }
         if (args is ["--unknown-nodes"])
         {
             if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")))
