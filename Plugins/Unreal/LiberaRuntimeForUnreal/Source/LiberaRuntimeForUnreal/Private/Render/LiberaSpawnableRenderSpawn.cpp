@@ -247,6 +247,7 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnCpuBatch(FInstance& instance, cons
             ? instance.Gpu[sourceIndex]->GetFluidOutputTexture(binding.Output) : nullptr;
     };
     if (system.Light) return SpawnCpuLight(system, batch);
+    if (system.Project) return SpawnCpuProject(system, batch);
     if (system.bDecal || system.bMetaball)
     {
         if (system.bDecal ? !SpawnCpuDecal(system, batch) : !SpawnCpuMetaball(system, batch)) return false;

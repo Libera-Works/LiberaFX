@@ -1,6 +1,6 @@
 # Renderers of a project (#302)
 
-Status: **2027-01-02: R1, R2, R4 and R5 of §8 are written (R4 and R5 not run in an engine yet), R3 and R6 are not; the choices of §9 are made.** A project adds a renderer *card* with a JSON file.
+Status: **2027-01-02: R1 to R5 of §8 are written (R3 to R5 not run in an engine yet), of R6 only the guide; the choices of §9 are made.** A project adds a renderer *card* with a JSON file.
 This note takes such a card through the converter and Core to the project's own drawing code.
 
 ## 1. Decided by the user (2026-12-23)
@@ -148,7 +148,7 @@ func _end(): pass
 ```
 
 ```cpp
-class FRings final : public ILiberaRenderer { void Begin(const FLiberaRendererSetup&); void Draw(const FLiberaRendererFrame&); void End(); }; // Unreal
+class FRings final : public ILiberaRenderer { void Begin(const FLiberaRendererSetup&) override; void Draw(const FLiberaRendererFrame&) override; }; // Unreal
 FLiberaRenderers::Register(TEXT("studio.renderers.fx/Rings"), TypeId, [] { return MakeUnique<FRings>(); });   // StartupModule
 ```
 
@@ -158,15 +158,15 @@ FLiberaRenderers::Register(TEXT("studio.renderers.fx/Rings"), TypeId, [] { retur
 | **The plugin** | the list of names; one object for each draw of each scope instance; the card's values, its Engine Material with its textures and inputs set, a parent that stands at the instance's origin, the Global Order; hides (`Count` 0), ends, and keeps an error of the code from the effect |
 | **The project must not have to** | find its effect, convert places, units or the owner's scale, sort, follow LOD and hiding, free what is under the parent, or know of packages, scopes and worlds |
 
-**Unreal needs** what is in this table, and nothing of Core: `LbUnrealRendererFrame.cpp` is built already. `LiberaSpawnableRenderProject.cpp` leaves the draw
-out today; its draws need an object each, beside the CPU lights (`LiberaSpawnableRenderCpuLights.cpp`), which already fill a `RendererFrameView`. Its parent is a
-scene component of the effect's.
+The code of the guide (docs/site/project-renderers.md) stands in a test of each engine, which compiles it and draws with it;
+`Tools/Test-DocumentationLinks.py` compares the two.
 
 Rules for all engines:
 
 - **When the code is called.** On the main thread, after the effects of a frame have read their particles and not while one of them is at it. So the code may
   stop, restart or destroy any effect, also its own, and register or unregister. What it uses lives until the call has returned. `End` comes
   at once when the instance ends, in Godot before the frame is over; it only frees what the object made.
+- **Unregistering in Unreal** ends the running draws at once, as the module with their code may be unloaded next.
 - **`Draw`** comes once a frame. `Count` is 0 when nothing may be seen: no particles, hidden, or the LOD band is off.
 - **The arrays** are good until `Draw` returns. In the Unity Editor later use throws; Godot's packed arrays are copies, made for the columns that are asked for.
 - **The camera.** The frame is made once, for the scope's camera, as for decals (camera-views.md): the project's code creates engine
@@ -199,7 +199,7 @@ Each leaves all three engines working.
 | **R0** | Every row of §2 marked bold, and Godot's silent one, becomes an error that names the kind. No format change; can go at once | .NET: a project's GPU card is refused by name. Engines: see below |
 | **R1** (built) | Core reads `project`; `RendererFrame`; C ABI. All three engines know the kind, leave the draw out, warn and count | ctest: read, broken packages, frame against the decal's numbers; one engine test each with a written package |
 | **R2** (built) | JSON field, converter for CPU and Direct Draw, errors of §3, editor note, MCP | .NET: package content, every error, unchanged bytes for all samples |
-| **R3** | Unreal registration, example module beside `LiberaProjectNodes` | automation: calls, columns, late registration, end, unregistering and destroying inside `draw` |
+| **R3** (written) | Unreal registration; its example is the guide's, compiled by the tests | automation: calls, columns, late registration, end, unregistering and destroying inside `draw` |
 | **R4** (written) | Unity registration | the same, plus no garbage per frame |
 | **R5** (written) | Godot registration | the same from GDScript |
 | **R6** | C example (`MinimalAdapter`), sample card, docs EN and JA, parity matrix | `liberafx_minimal_adapter`, fixtures |

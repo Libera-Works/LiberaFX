@@ -118,6 +118,8 @@ void FromDescription(const liberafx::draw::Target& target, const liberafx::draw:
 int8 SlotBlendIndex(liberafx::draw::SlotBlend blend);
 // The anchor (scope owner's position, host world) and the effect space -> host world matrix of an effect component.
 bool OwnerFrame(const UObject* owner, FVector& anchor, FMatrix& effectToWorld);
+// The owner's own transform for Core, without the effect's axes. False without an owner.
+bool OwnerToWorld(const UObject* owner, liberafx::host::HostTransform& out);
 // #262: OwnerFrame with the anchor of instance (when set) in place of the owner's position.
 bool AnchorFrame(const UObject* owner, const FLiberaInstanceAnchor* instance, FVector& anchor, FMatrix& effectToWorld);
 // The smallest box centred on anchor that contains box.
