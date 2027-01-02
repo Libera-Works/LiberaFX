@@ -864,6 +864,7 @@
         "Plugins/Unity/Runtime/Interop/LiberaFxCoordinates*.cs",
         "Plugins/Godot/src/Renderer/LiberaFxGodotCoordinates.h",
         "Tests/EmitterMatrixHintTests.cs",
+        "Tests/LifeWordTests.cs",
         "Tests/MatrixNodeTests.cs",
         "Tests/MatrixDecomposeParityTests.cs",
         "Tests/TypedMatrixCompilationTests.cs",
@@ -2189,6 +2190,7 @@
         "Editor/Models/Graph/BirthSpreadSetting.cs",
         "Converter/Cpu/BirthSpreadLowering.cs",
         "Converter/Cpu/EmissionTimingLowering.cs", "Editor/Models/Graph/BurstTiming.cs", "Tests/EmissionTimingTests.cs",
+        "Tests/LifeWordTests.cs",
         "Tests/SpreadBirthsFixtures.cs", "Tests/SpreadBirthsFixtures.LifeSteps.cs", "Tests/SpreadBirthsFixtures.Standing.cs", "Tests/SpreadBirthsFixtures.Stopped.cs"
       ],
       "dependsOn": ["spawn-timing", "fixed-step-engines"],
