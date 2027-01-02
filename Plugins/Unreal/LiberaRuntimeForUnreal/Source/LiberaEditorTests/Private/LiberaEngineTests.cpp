@@ -181,7 +181,7 @@ struct FPlayer
     TArray<TStrongObjectPtr<UTexture>> textures;
     TMap<FString, TStrongObjectPtr<ULiberaSpawnableAsset>> packages;
     UWorld *world = nullptr;
-    ULiberaFinishTestListener *listener = nullptr;
+    TStrongObjectPtr<ULiberaFinishTestListener> listener; // the step "unload" collects garbage, and a dynamic delegate does not hold who hears
     TMap<FString, USceneComponent *> sources;
     TMap<FString, TPair<ULiberaFieldReceiverComponent *, const TArray<TSharedPtr<FJsonValue>> *>> receivers;
     TMap<FString, USphereComponent *> bodies;
@@ -928,7 +928,7 @@ struct FPlayer
         cameras.Add(effects.Num(), camera);
         if (effects.IsEmpty())
         {
-            listener = NewObject<ULiberaFinishTestListener>(actor);
+            listener.Reset(NewObject<ULiberaFinishTestListener>(actor));
             listener->OnAnySignal = [this](const FLiberaGameIoEvent &event)
             {
                 if (event.InstanceId != 0) return;
@@ -936,9 +936,9 @@ struct FPlayer
                 row.Insert(MakeShared<FJsonValueString>(event.Name), 0);
                 signals.Add(MakeShared<FJsonValueArray>(row));
             };
-            effect->OnSignal.AddDynamic(listener, &ULiberaFinishTestListener::Hear);
+            effect->OnSignal.AddDynamic(listener.Get(), &ULiberaFinishTestListener::Hear);
         }
-        effect->OnError.AddDynamic(listener, &ULiberaFinishTestListener::HearError);
+        effect->OnError.AddDynamic(listener.Get(), &ULiberaFinishTestListener::HearError);
         for (const auto &texture : wanted.GetArrayField(TEXT("textures")))
             AddTexture(*effect, texture->AsObject()->GetStringField(TEXT("identity")), texture->AsObject()->GetIntegerField(TEXT("width")), texture->AsObject()->GetArrayField(TEXT("texels")), texture->AsObject()->GetBoolField(TEXT("mips")), texture->AsObject()->GetBoolField(TEXT("painted")));
         BindMeshes(*effect, wanted.GetArrayField(TEXT("meshes")));
