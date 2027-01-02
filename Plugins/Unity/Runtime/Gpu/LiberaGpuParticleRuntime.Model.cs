@@ -108,7 +108,7 @@ namespace LiberaFx.Unity
             var indices = modelMesh.GetIndexCount(0);
             if (indices == proceduralModelIndexCount) return;
             proceduralModelIndexCount = indices;
-            modelArgs.SetData(new[] { indices, (uint)program.capacity, modelMesh.GetIndexStart(0), modelMesh.GetBaseVertex(0), 0u });
+            modelArgs.SetData(LiberaFxEyes.Arguments(indices, (uint)program.capacity, modelMesh.GetIndexStart(0), modelMesh.GetBaseVertex(0), 0));
         }
 
         // Material pin inputs wired to graph values (their source resolved), set every frame by the scope.
@@ -149,7 +149,7 @@ namespace LiberaFx.Unity
             var subMeshes = Math.Min(model.mesh.subMeshCount, model.materials.Length);
             modelInstances = new ComputeBuffer(program.capacity * LiberaGpuLayout.InstanceRows, LiberaGpuLayout.RowStride);
             modelInstances.SetData(new Vector4[program.capacity * LiberaGpuLayout.InstanceRows]);
-            modelArgs = new ComputeBuffer(subMeshes * 5, sizeof(uint), ComputeBufferType.IndirectArguments);
+            modelArgs = new ComputeBuffer(subMeshes * 10, sizeof(uint), ComputeBufferType.IndirectArguments);
             var args = new uint[subMeshes * 5];
             for (var slot = 0; slot < subMeshes; ++slot)
             {
@@ -158,7 +158,7 @@ namespace LiberaFx.Unity
                 args[slot * 5 + 2] = model.mesh.GetIndexStart(slot);
                 args[slot * 5 + 3] = model.mesh.GetBaseVertex(slot);
             }
-            modelArgs.SetData(args);
+            modelArgs.SetData(LiberaFxEyes.Arguments(args));
             modelMesh = model.mesh;
             modelMaterials = new Material[subMeshes];
             ownedModelMaterials = new Material[subMeshes];
@@ -229,8 +229,8 @@ namespace LiberaFx.Unity
                 modelProperties[slot].SetBuffer(ModelDrawInstancesId, mirroredInstances);
                 Draw(mirroredMesh);
 
-                void Draw(Mesh mesh) => Graphics.DrawMeshInstancedIndirect(mesh, slot, drawSort.Prioritized(modelMaterials[slot]), box, modelArgs,
-                    slot * 5 * sizeof(uint), modelProperties[slot], ShadowMode, true, gameObject.layer, camera);
+                void Draw(Mesh mesh) => LiberaFxEyes.Draw(mesh, slot, drawSort.Prioritized(modelMaterials[slot]), box, modelArgs, slot, modelProperties[slot],
+                    ShadowMode, gameObject.layer, camera);
             }
             if (modelVelocity?.Current(camera) is { } velocity)
                 for (var slot = 0; slot < modelMaterials.Length; ++slot)

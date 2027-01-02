@@ -42,6 +42,12 @@
       "timeoutSeconds": 600,
       "$comment": "#285 stage 2: CPU models on the GPU chain by vertex expansion equal the CPU path (positions, the custom data in UV channel 7) and Direct Draw cubes with mirrored placements draw outside-in."
     },
+    "LiberaFx.Unity.Editor.LiberaStereoShaderVerification.Run": {
+      "pipelines": ["builtin", "urp"],
+      "group": true,
+      "timeoutSeconds": 600,
+      "$comment": "#220: the passes of LIBERA FX's shaders compile for XR that draws both eyes in one pass and say the eye; no headset."
+    },
     "LiberaFx.Unity.Editor.LiberaDrawBatchingVerification.Run": {
       "group": true,
       "loop": true,
