@@ -91,6 +91,9 @@ namespace LiberaFx.Unity
             return OutOfTheGame ? NativeResult.NotReady : StartAnew(null);
         }
 
+        /// <summary>The Live Game link plays an effect before it shows it: one that does not start never replaces the one that is seen.</summary>
+        internal NativeResult PlayBeforeShown() => WrongThread(nameof(Play)) ? NativeResult.Busy : StartAnew(null);
+
         /// <summary>Stops what plays and plays from 0.</summary>
         public NativeResult Restart() => RestartWith(null);
 

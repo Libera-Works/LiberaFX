@@ -267,11 +267,11 @@ namespace LiberaFx.Unity
                 candidate.Component = candidate.Owner.AddComponent<LiberaFxEffect>();
                 if (!debugDraw) candidate.Component.ClearPreviewDebugDraw();
                 var result = candidate.Component.ConfigureForSession(candidate.Asset, bindings);
-                if (result == NativeResult.Ok) result = candidate.Component.Play();
+                if (result == NativeResult.Ok) result = candidate.Component.PlayBeforeShown(); // CommitCallback shows it
                 if (candidate.Component.WaitsForLibraries) result = NativeResult.NotReady; // nobody binds it here
                 if (result != NativeResult.Ok)
                 {
-                    error = candidate.Component.LastError;
+                    error = string.IsNullOrEmpty(candidate.Component.LastError) ? "The effect does not start: " + result : candidate.Component.LastError;
                     return result;
                 }
                 key = ++nextPlayback;
