@@ -102,7 +102,7 @@ internal static class NodeAvailabilityTests
             Refused("The node has no input 'matrx'. Did you mean matrix?", "", ", \"passes\": [\"matrx\"]");
             Refused("The node has no value 'folow'.", "\"space\": \"effect\", \"spaceWhen\": { \"parameter\": \"folow\", \"equals\": true },");
             Refused("Only a renderer \"draws\".", "\"draws\": \"sprite\",");
-            Refused("\"draws\" is for the standard renderers. A project's own has \"renderer\".", "\"draws\": \"sprite\", \"rendererTarget\": \"Cpu\", \"renderer\": \"Own.Cards\",");
+            Refused("\"draws\" is for the standard renderers. A project's own has \"renderer\".", "\"draws\": \"sprite\", \"rendererTarget\": \"Cpu\", \"renderer\": \"studio.renderers.words/Card\", \"renderGraph\": { \"outputs\": [{ \"id\": \"position\", \"name\": \"Position\", \"portType\": \"FloatX3\", \"space\": \"Position\", \"default\": { \"particle\": \"position\" } }] },");
             Require(Load("", "", " }, { \"id\": \"set\", \"name\": \"Set\", \"type\": \"string\", \"defaultValue\": \"\", \"editor\": { \"kind\": \"pointSet\" }") == "" &&
                 _loaded!.Parameters[1] is { Names: "pointSet", Editor: { Control: "choices", Typed: false } }, "The name of a thing is not a list.");
             Require(Load("", "", " }, { \"id\": \"set\", \"name\": \"Set\", \"type\": \"string\", \"defaultValue\": \"\", \"editor\": { \"kind\": \"field\", \"typed\": true }") == "" &&
