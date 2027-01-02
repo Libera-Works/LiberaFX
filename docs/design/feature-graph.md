@@ -1547,7 +1547,7 @@ World-wide Field: category nodes and tags merge every Libera source across actor
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--world-fields` (smoke), `--several-fields` |
+| Logic | .NET | `--world-fields` (smoke), `--several-fields`, `--guide-recipes` |
 | Native | ctest | `liberafx_field_tests` (smoke), `liberafx_world_field_memory_tests`, `liberafx_world_field_reuse_tests`, `liberafx_world_field_write_tests`, `liberafx_world_field_kinds_tests` (smoke), `liberafx_world_field_grid_tests`, `liberafx_world_field_sdf_tests`, `liberafx_world_field_draw_matrix_tests`, `liberafx_node_body_bits_tests`, `liberafx_line_velocity_tests`, `liberafx_line_velocity_cost_tests` |
 
 | Asked in the engines | Godot | Unity | Unreal | Written |

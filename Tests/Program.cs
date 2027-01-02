@@ -1821,6 +1821,13 @@ internal static class Program
             Console.WriteLine("Sequence dynamic pins, Signal cardinality, persistence, history, MCP and native execution passed.");
             return;
         }
+        if (args is ["--guide-recipes"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.GuideRecipeTests.Run();
+            Console.WriteLine("The lines of text in the guide do what it says.");
+            return;
+        }
         if (args is ["--several-fields"])
         {
             InitializeIsolatedUi();

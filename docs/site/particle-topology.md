@@ -39,7 +39,7 @@ What each one is good for, and what its settings do to the picture, is in [Topol
 
 | Rule | What it draws |
 | --- | --- |
-| **Trail** | Each particle leaves a line of its recent positions (**Points per trail**, 2–4096, over **Length (seconds)**), thinner and fainter toward the tail. **Length (distance, 0 off)** also caps how long the line may be: whichever limit is reached first wins, and the tail is cut smoothly between two points. When a particle dies, its trail shrinks away. |
+| **Trail** | Each particle leaves a line of its recent positions (**Points per trail**, 2–4096, over **Length (seconds)**), thinner and fainter toward the tail. **Length (distance, 0 off)** also caps how long the line may be: whichever limit is reached first wins, and the tail is cut smoothly between two points. When a particle dies, its trail shrinks away. An effect or a group that ends with its last particle takes the trail with it: see [The last trail](#last-trail). |
 | **Chain** | The live particles joined in the order they were born. **Break longer than** splits it where neighbours are far apart. On a Point Set it is one line through every strip and every Point Source; use Point Order to draw them apart. |
 | **Radial** | A line from **Center** (a position in effect space; with a Field Source, an offset from the Field's center) to each particle. |
 | **Spatial** | Joins particles that are close: each links to its nearest neighbours (**Neighbours per particle**, 1–64) within **Neighbour radius**. |
@@ -48,6 +48,10 @@ What each one is good for, and what its settings do to the picture, is in [Topol
 | **Neighbor Propagation** | Spreads particle colours to their neighbours over 1–4 **Passes** (average, maximum, minimum or sum, mixed in by **Blend**), then draws the neighbour links in the spread colours. |
 | **Sequential** | Every live particle joined in birth order, red (oldest) to blue (newest). |
 | **Point Order** | The points of a [Point Set](point-sets.md) joined in the set's own order, one strip for each strip [Sort Points](point-sets.md#sort-points) made. A point at the same place as the one before it (a circle's seam) is joined once. **Closed** makes every strip a ring. On [shared points](point-sets.md#shared-points) that [Constrain Points](constraints.md#shared-chains) owns, each Point Source is a strip of its own; without Constrain Points all sources are one strip. Only for Point Set sources. |
+
+### The last trail {#last-trail}
+
+An effect that ends by itself, and a Spawnable Group, end with their last particle. Then nothing draws the trail any more, and it is gone at once. Give the effect or the group a **Life Time**: the life of the particles plus the **Length (seconds)** of the Trail. Particles that live 0.9 s with a Trail of 0.5 s need 1.4 s. The **Destroy (natural)** of the group then comes at that time, too. When the next part must start with the death of the particle, use its [Event Points](point-sets.md#event-points) and not the end of the group.
 
 ### Combine rules {#combine}
 

@@ -71,6 +71,18 @@ Some numbers stay fixed, such as the size of a grid: they decide how much memory
 
 The sample **FieldNoiseSphere** has the **Input Property** **Churn** wired to the **Strength** of its noise: change it during play, and the dust calms down or gets wild.
 
+### One time for the Field, the particles and the model {#one-time}
+
+A blast pushes, its sparks begin and its ring opens at the same moment. Write that moment once:
+
+1. In the Effect Graph, add a **Scalar** with the seconds, and wire it into a **Named Reroute Declaration** with the name `When`.
+2. **Field:** add `When` from **Add Node ▸ Value from the graph around** and drag it on the card of the Field. Choose **Delay**.
+3. **Burst:** wire **On Start** into a **Delay** with `When` as its **Seconds**, and the Delay into the Signal pin of the Particle card. That pin comes from a **Group Input (Signal)** in the Emission graph, wired into a **Burst**: see [Continuous, one-shot or on a Signal](cpu-particles.md#continuous-or-burst).
+4. **Update:** add a **Particle Input Scalar**, and wire `When` into its pin on the Particle card. Compare it with the **Effect Time** of an **Emitter Input**.
+5. **Model or material:** wire `When` into the formula that moves it, for example **Instance Age** − `When`.
+
+Now one number moves all of them. An **Input Property** in place of the Scalar gives the moment to the game.
+
 ## World or Local? {#where}
 
 Most kinds of Field are in both graphs. The question is who may feel them.

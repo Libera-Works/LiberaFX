@@ -116,6 +116,16 @@ If you change a shape so that the pick in use no longer fits, the export stops w
 
 A **Particle** card on the GPU has the same choice at its Spawn step: see [Point Sets and Spawn shapes](gpu-particles.md#choose-the-initial-spawn-shape).
 
+### Turn a flat shape to the camera {#face-the-camera}
+
+A heart or a star of sparks is flat: from the side it is only a line. Turn it when the particles are born:
+
+1. In the Effect Graph, wire **Camera Matrix** of a **Current Camera** into the **Emitter Matrix** of the **Particle** card.
+2. In **Spawn**, put **Transform Direction** behind the place on the shape, with the **Emitter Matrix** of an **Emitter Input** as its Matrix.
+3. Add the centre: the place of the event, or a **Particle Input Vector3**. The camera's own place is not used, because a direction has none.
+
+The shape must stand upright in the Attribute Graph, in X and Y. Without a camera it stays as it is. The particles keep the direction that the camera had at their birth. The sample `CpuPointSetFireworks` does it.
+
 ### Emit from part of the shape
 
 Put a **Point Set Weight** between the source and the **Point Set Output** (Source → Point Set Weight → Point Set Output; one per Point Set). It makes some points more likely to be picked:
@@ -171,6 +181,23 @@ To read it on a particle, add **Read Point Attribute** after Point Set Sample (o
 
 - Names start with a letter or `_` and may not be a built-in name (Position, Normal, Tangent, UV0, UV1, Color, Binormal, Scale). Up to 16 a card.
 - The same name means the same attribute in every Point Set of the effect, so give it the same type everywhere. A Point Set whose card does not declare it reads 0, so one particle graph can read several sets.
+
+### A shape that changes with the time {#shape-in-time}
+
+**Twist**, **Wave** and **Noise** of a Procedural Model have a **Speed** and move by themselves. But the numbers of a model in the Attribute Graph take no wire: a twist cannot grow there, or follow a number of the game. Move the places instead, where the particles read them. This [Code](code-node.md) node in **Update** twists any shape around Y, more and more:
+
+```text
+Place : input Vector3 = (0, 0, 0)
+`Turns per metre` : input Scalar = 0.25
+at    = breakVector3(Place)
+own   = particle.read()
+angle = at.y * `Turns per metre` * own.age * 6.283185
+c     = cos(angle)
+s     = sin(angle)
+output Twisted = vector3(at.x * c + at.z * s, at.y, at.z * c - at.x * s)
+```
+
+Wire the **Position** of the point into **Place**, and **Twisted** into the Position of the particle. In place of `own.age`, use the **Effect Time** of an **Emitter Input** when all particles must twist together, or an input pin for a number of the game.
 
 ### Read a texture {#read-a-texture}
 
@@ -279,9 +306,25 @@ Samples:
 
 ![Two shells: a star and a willow](images/firework-samples.png)
 
-* `CpuPointSetFireworks.lfxproj`: each rocket that dies becomes 140 sparks where it died (Deaths). The remainder of Spawn Index ÷ 140 is the spark's number in its group and gives it its own direction. The rockets' tail and the sparks' glitter start from Emit Event. The burst opens round from its centre and turns into the shape of a Point Set. Spark n of 140 reads the outline of a star at n ÷ 140 (Point Set **Sample Curve**) and keeps that place as its **Target**. All sparks leave equally fast, and a **Spring** pulls each one to its Target ([Goals](particle-goals.md)).
+* `CpuPointSetFireworks.lfxproj`: each rocket that dies becomes 140 sparks where it died (Deaths). The remainder of Spawn Index ÷ 140 is the spark's number in its group and gives it its own direction. The rockets' tail and the sparks' glitter start from Emit Event. The burst opens round from its centre and turns into the shape of a Point Set. Spark n of 140 reads the outline of a star at n ÷ 140 (Point Set **Sample Curve**) and keeps that place as its **Target**. The star faces the camera ([Turn a flat shape to the camera](#face-the-camera)). All sparks leave equally fast, and a **Spring** pulls each one to its Target ([Goals](particle-goals.md)).
 * `CpuCollideRain.lfxproj`: in Update, the Hit of the ground's Collide Plane goes through Compare → **Emit Event** → Set Life 0, and each hit becomes 5 splash droplets.
 * `GpuFireworks.lfxproj`: a willow, all on the GPU: each GPU rocket that dies becomes 96 GPU stars that fall on long trails, with no CPU in between ([below](#gpu-event-points)).
+
+### Now and then, at random {#now-and-then}
+
+A spark that glints now and then needs an event that comes by chance, a few times a second. A [Code](code-node.md) node in **Update** does it:
+
+```text
+`Times per second` : input Scalar = 6
+own  = particle.read()
+step = floor(own.age / max(own.stepDelta, 0.0001) + 0.5)
+output Now = randomScalar(sampleIndex: step) < `Times per second` * own.stepDelta ? 1 : 0
+```
+
+1. Wire **Now** into a **Compare** with Operation **>**, B 0.5 and Mode **True Each Update**.
+2. Wire its **Event** into **Emit Event**.
+
+The longer a step is, the larger is the chance in it. So the events come equally often at 30 and at 144 steps a second. Each step takes a random number of its own, because **Sample Index** is the number of the step. Without that, a **Random Scalar** gives a particle the same number all its life. **Times per second** stays below the number of steps a second; one step makes one event at most.
 
 ### Broken links {#broken-links}
 
