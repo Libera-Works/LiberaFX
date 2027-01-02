@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <cstring>
 #include <limits>
+#include <numeric>
 #include <type_traits>
 #include <vector>
 
@@ -193,6 +194,7 @@ struct TopologyComputeEmulator final {
     lfx_topology_lsl::Context context;
     std::vector<float> points;
     bool reverse = false;
+    std::uint32_t shuffle = 0; // #634: not 0: the threads of every dispatch run in an order of their own, made from this number
     bool poison = false; // #301: new History and Points hold NaN, as memory nobody wrote may: whatever reads it shows
     int frames = 0;
 
@@ -220,6 +222,39 @@ struct TopologyComputeEmulator final {
         context.Counters[0] = context.Counters[1] = 0;
         const auto threads = std::max<uint>(1, (context.Capacity + 63) / 64) * 64;
         for (auto t = 0u; t < threads; ++t) BuildMain(uint3{t, 0, 0});
+    }
+
+    // One kernel over the slots of `context`, the threads in the order that reverse and shuffle say.
+    auto dispatch(std::uint32_t kernel, std::uint32_t rule) -> bool
+    {
+        using namespace lfx_topology_lsl;
+        g = &context;
+        context.Rule = rule;
+        auto order = std::vector<uint>(std::max<uint>(1, (context.Capacity + 63) / 64) * 64);
+        std::iota(order.begin(), order.end(), 0u);
+        if (reverse) std::reverse(order.begin(), order.end());
+        if (shuffle)
+        {
+            for (auto left = order.size(); left > 1; --left)
+            {
+                random_ = random_ * 6364136223846793005ull + 2ull * shuffle + 1;
+                std::swap(order[left - 1], order[static_cast<std::size_t>((random_ >> 33) % left)]);
+            }
+        }
+        for (const auto t : order)
+        {
+            const auto id = uint3{t, 0, 0};
+            switch (kernel)
+            {
+            case LIBERA_TOPOLOGY_KERNEL_TRAIL: TrailMain(id); break;
+            case LIBERA_TOPOLOGY_KERNEL_NEIGHBORS: NeighborsMain(id); break;
+            case LIBERA_TOPOLOGY_KERNEL_SEED: SeedMain(id); break;
+            case LIBERA_TOPOLOGY_KERNEL_RELAX: RelaxMain(id); break;
+            case LIBERA_TOPOLOGY_KERNEL_BUILD: BuildMain(id); break;
+            default: return false;
+            }
+        }
+        return true;
     }
 
     LiberaResult execute(const LiberaTopologyComputeFrame& frame, LiberaTopologyComputeReadback& readback)
@@ -252,26 +287,9 @@ struct TopologyComputeEmulator final {
             float4(frame.pointRows[4], frame.pointRows[5], frame.pointRows[6], frame.pointRows[7]),
             float4(frame.pointRows[8], frame.pointRows[9], frame.pointRows[10], frame.pointRows[11])};
         g = &c;
-        const auto threads = std::max<uint>(1, (k.capacity + 63) / 64) * 64;
         for (auto d = 0u; d < frame.dispatchCount; ++d)
-        {
-            const auto& entry = frame.dispatches[d];
-            c.Rule = entry.rule;
-            for (auto repeat = 0u; repeat < entry.repeat; ++repeat)
-                for (auto t = 0u; t < threads; ++t)
-                {
-                    const auto id = uint3{reverse ? threads - 1 - t : t, 0, 0};
-                    switch (entry.kernel)
-                    {
-                    case LIBERA_TOPOLOGY_KERNEL_TRAIL: TrailMain(id); break;
-                    case LIBERA_TOPOLOGY_KERNEL_NEIGHBORS: NeighborsMain(id); break;
-                    case LIBERA_TOPOLOGY_KERNEL_SEED: SeedMain(id); break;
-                    case LIBERA_TOPOLOGY_KERNEL_RELAX: RelaxMain(id); break;
-                    case LIBERA_TOPOLOGY_KERNEL_BUILD: BuildMain(id); break;
-                    default: return LIBERA_INVALID_ARGUMENT;
-                    }
-                }
-        }
+            for (auto repeat = 0u; repeat < frame.dispatches[d].repeat; ++repeat)
+                if (!dispatch(frame.dispatches[d].kernel, frame.dispatches[d].rule)) return LIBERA_INVALID_ARGUMENT;
         const auto used = std::min<uint>(c.Counters[0], k.pointCapacity);
         points.resize(static_cast<std::size_t>(used) * 12);
         for (auto index = 0u; index < used * 3; ++index)
@@ -284,4 +302,7 @@ struct TopologyComputeEmulator final {
         readback.pointFloats = points.size();
         return LIBERA_OK;
     }
+
+private:
+    std::uint64_t random_ = 0x634;
 };
