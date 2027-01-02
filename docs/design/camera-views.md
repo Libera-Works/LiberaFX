@@ -411,6 +411,35 @@ also serves CPU cards under a Render Texture slot. Scene Depth captures the same
   Tests: `LiberaPerViewVerification`, `LiberaSplitScreenVerification` (the work per camera, counted).
 - CPU ribbons and metaballs: done 2026-12-18 (above).
 
+### The second view (#303, 2027-01-02)
+
+The question was whether the second view's Render Graph and sort dispatches can go in one pass for all effects, not one set for each effect.
+**They do, since the shared stages of #336** ([gpu-small-systems.md](gpu-small-systems.md)). The figures that opened the question (Unreal, 16 effects of GPU
+particles, two views: 5.86 to 8.48 ms) were taken two days before those.
+
+| GPU sprites and models | The dispatches of a second view | Read in |
+|---|---|---|
+| Unreal | A view's copy is a pending write like any other. The first scene write of an update builds all pending ones of its scene in shared passes, up to 65,536 instances a group and 16 dispatches a pass, whatever view they are for | `TakeLiberaGpuInstances`, `FLiberaGpuStages` |
+| Unity | The first system that a camera calls does the stages of every system that draws for it, so a second camera costs one wait a stage, not one an effect. The cameras cannot share: the instance buffers are written again for each | `LiberaGpuDrawStages` |
+| Godot | Compute lists for each effect and camera; the engine orders them by what they depend on | `recordViewVariants` |
+
+**Found in Godot, and changed:** a draw that reads the camera ran its Render Graph once too often when two cameras drew it: for its own camera, for the
+second, and for its own again, so that later passes read the right rows. Now the further cameras run first and the draw's own camera last, so two
+cameras are two Render Graphs, not three. One camera does exactly the work of before.
+
+**What a second view still pays,** and why it stays:
+
+- The Render Graph, the sort and the instances of each effect run again: they depend on the camera.
+- CPU ribbons and metaballs that read the camera are built again on the CPU, and a GPU ribbon's points in compute. These are not in the stages. With 16 CPU
+  ribbons Unreal paid 1.3 ms more for two views after #285.
+- The engine's own work for the further view: 0.95 ms in Unreal with no effect at all.
+- Working out once what does not depend on the view ("Compiler split" above) is the only step left that would take work away. The shared passes came
+  first; it is worth a look only if the timing below still shows a large second view.
+
+**Not proved yet:** the time. `Libera.Runtime.Benchmark.PerView` times one and two views; `-LiberaStagesApart` takes the stages away, so the same build
+gives both sides. Its output also counts the passes, and it fails when a second view brings passes for each system. For Godot,
+`second_view_smoke` counts the Render Graphs with one and two cameras.
+
 ### Open questions (answered above)
 
 1. Name and storage of the flag: `viewDependent` with reason bits per draw in the package (recommended), or computed by
