@@ -597,6 +597,11 @@ void testLines()
     // Its ends belong to neighbours: they are no edge.
     auto part = picture({0.25f, 0.4f, 0.75f, 0.4f}, {0.25f, 0.6f, 0.75f, 0.6f}, {1, 1, 0, 0}, 0);
     expect("near an end inside a strip", run(part, {0.27f, 0.5f}), {0.1f, -0.25f, -0.25f, -0.25f});
+    // A tight corner (#535): a piece that only says what is inside, and one that is only an edge.
+    auto body = picture({0.25f, 0.4f, 0.75f, 0.4f}, {0.25f, 0.6f, 0.75f, 0.6f}, {1, 1, 4, 0}, 0);
+    expect("inside a piece without edges", run(body, {0.5f, 0.41f}), {0.25f, -0.25f, -0.25f, -0.25f});
+    auto edge = picture({0.25f, 0.4f, 0.75f, 0.4f}, {0.25f, 0.4f, 0.75f, 0.4f}, {1, 1, 0, 0}, 0);
+    expect("below an edge alone", run(edge, {0.5f, 0.45f}), {-0.05f, -0.25f, -0.25f, -0.25f});
     // Round: a middle line with radii 0.1 and 0; its edge is the line that touches both circles.
     auto drop = picture({0.25f, 0.5f, 0.75f, 0.5f}, {0.1f, 0, 0, 0}, {1, 1, 3, 3}, 1);
     expect("before the thick end", run(drop, {0.1f, 0.5f}), {-0.25f, -0.25f, -0.25f, -0.05f});
@@ -611,11 +616,11 @@ void testLines()
     const Row left{0.25f, 0.4f, 0.75f, 0.4f}, right{0.25f, 0.6f, 0.75f, 0.6f}, how{1, 1, 3, 0};
     const auto refused = [&](ProgramBuilder program) { return trySample(program, {}, rgba) == LIBERA_INVALID_ARGUMENT; };
     for (const auto head : {Row{0, 0.25f, 1, 1}, Row{65, 0.25f, 1, 1}, Row{1.5f, 0.25f, 1, 1}, Row{2, 0.25f, 1, 1}, Row{1, 0, 1, 1}, Row{1, 3, 1, 1},
-             Row{1, 0.25f, 0, 1}, Row{1, 0.25f, 2, 1}, Row{1, 0.25f, 5000, 1}, Row{1, 0.25f, 1, 5}, Row{1, 0.25f, 1, -1}})
+             Row{1, 0.25f, 0, 1}, Row{1, 0.25f, 2, 1}, Row{1, 0.25f, 20000, 1}, Row{1, 0.25f, 1, 5}, Row{1, 0.25f, 1, -1}})
         LIBERAFX_CHECK(refused(picture(left, right, how, 0, head)));
     LIBERAFX_CHECK(refused(picture(left, right, how, 0, {1, 0.25f, 1, 1}, {0, 2, 0, 0})) && refused(picture(left, right, how, 0, {1, 0.25f, 1, 1}, {1, 1, 0, 0})));
     LIBERAFX_CHECK(refused(picture(left, right, how, 0, {1, 0.25f, 1, 1}, {0, 1, 0, 0}, 2)) && refused(picture(left, right, how, 0, {1, 0.25f, 1, 1}, {0, 1, 0, 0}, 0.5f)));
-    LIBERAFX_CHECK(refused(picture(left, right, {-1, 1, 3, 0}, 0)) && refused(picture(left, right, {1, 1, 4, 0}, 0)) && refused(picture(left, right, {1, 1, 3, 4}, 0)));
+    LIBERAFX_CHECK(refused(picture(left, right, {-1, 1, 3, 0}, 0)) && refused(picture(left, right, {1, 1, 5, 0}, 0)) && refused(picture(left, right, {1, 1, 3, 4}, 0)));
     LIBERAFX_CHECK(refused(picture(left, {-0.1f, 0, 0, 0}, how, 1)) && refused(picture(left, right, how, 2)));
     auto material = picture(left, right, how, 0);
     material.header.kind = LIBERA_PROCEDURAL_KIND_MATERIAL;

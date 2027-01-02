@@ -29,6 +29,7 @@ internal static partial class DistanceToLinesTests
         TestEnvironment.NativeLibrary();
         Tapered();
         Corners();
+        TightCorners();
         Smooth();
         Sets();
         Grid();
@@ -134,6 +135,68 @@ internal static partial class DistanceToLinesTests
         PictureLineStrip[] frame = [new([new(.2f, .2f, .1f), new(.8f, .2f, .1f), new(.8f, .8f, .1f), new(.2f, .8f, .1f)], true)];
         foreach (var round in new[] { false, true })
             Require(Draw(frame, round)(.2f, .5f)[0] > .0499f && Draw(frame, round)(.2f, .2f)[0] > .0499f && Math.Abs(Draw(frame, round)(.5f, .5f)[0] + .25f) < 1e-6, "a closed frame");
+    }
+
+    // #535: where a piece is shorter than its corners are deep, its sides crossed and left a hole. Every place beside the middle line is inside, and no distance jumps.
+    private static void TightCorners()
+    {
+        PictureLineStrip Turning(float step, double turn, int seed)
+        {
+            var random = new Random(seed);
+            var (x, y, heading) = (.5f, .5f, random.NextDouble() * 6.28);
+            var points = new PictureLinePoint[9];
+            for (var at = 0; at < points.Length; ++at)
+            {
+                points[at] = new(x, y, .05f * (1 - at / 12f));
+                heading += (random.NextDouble() * 2 - 1) * turn;
+                (x, y) = (x + (float)Math.Cos(heading) * step, y + (float)Math.Sin(heading) * step);
+            }
+            return new(points);
+        }
+        var strips = new List<PictureLineStrip>
+        {
+            new([new(.3f, .5f, .06f), new(.48f, .5f, .06f), new(.49f, .51f, .06f), new(.49f, .7f, .06f)]), // both corners of a short piece turn the same way
+            new([new(.3f, .5f, .06f), new(.48f, .5f, .06f), new(.49f, .51f, .06f), new(.7f, .51f, .06f)]), // and not the same way
+            new([new(.3f, .5f, .06f), new(.6f, .5f, .06f), new(.4f, .5f, .06f)]), // straight back
+            new([new(.49f, .49f, .06f), new(.51f, .49f, .06f), new(.51f, .51f, .06f), new(.49f, .51f, .06f)], true), // a closed one with tight corners only
+        };
+        foreach (var (step, turn) in new[] { (.008f, 1.2), (.008f, 2.5), (.003f, 2.0), (.02f, 1.0) })
+            for (var seed = 0; seed < 12; ++seed) strips.Add(Turning(step, turn, seed));
+        foreach (var corners in new[] { 5, 8, 12 })
+            strips.Add(new([.. Enumerable.Range(0, corners).Select(at => new PictureLinePoint(.5f + .012f * MathF.Cos(at * 2 * MathF.PI / corners), .5f + .012f * MathF.Sin(at * 2 * MathF.PI / corners), .04f))], true));
+        foreach (var (strip, number) in strips.Select((strip, number) => (strip, number)))
+        {
+            var at = Draw([strip]);
+            var points = strip.Points;
+            for (var piece = 0; piece < points.Length - (strip.Closed ? 0 : 1); ++piece)
+            {
+                var (from, to) = (points[piece], points[(piece + 1) % points.Length]);
+                var (dx, dy) = (to.X - from.X, to.Y - from.Y);
+                var length = MathF.Sqrt(dx * dx + dy * dy);
+                foreach (var along in new[] { .1f, .5f, .9f })
+                    foreach (var across in new[] { -.6f, -.3f, 0, .3f, .6f })
+                    {
+                        var half = (from.Width + (to.Width - from.Width) * along) * .5f * across;
+                        var (u, v) = (from.X + dx * along + dy / length * half, from.Y + dy * along - dx / length * half);
+                        Require(at(u, v)[0] > 0, $"strip {number}: a hole in piece {piece} at {along}, {across}: {at(u, v)[0]}");
+                    }
+            }
+            // A distance changes by no more than the way.
+            foreach (var (u, v) in Places(600, number).Select(place => (.4f + place.U * .2f, .4f + place.V * .2f)))
+                Require(Math.Abs(at(u, v)[0] - at(u + 1e-4f, v)[0]) <= 1.02e-4f, $"strip {number}: a jump at {u}, {v}: {at(u, v)[0]} and {at(u + 1e-4f, v)[0]}");
+            // The cells decide nothing here either.
+            PixelProgram Program(int cells) => new([new(PixelStepKind.Lines, 1, 0, PixelProgram.NoInput, PixelProgram.NoInput, PixelProgram.NoInput, 0, 0)],
+                PictureLineTable.Rows([strip], false, .12f, cells), 1, 2, [], new(1, 0, 0, 1, true, false, new Dictionary<Guid, PixelNodeCost>(), 0));
+            var (plain, fast) = (Draw(Program(1)), Draw(Program(16)));
+            foreach (var (u, v) in Places(300, number)) Require(Math.Abs(plain(u, v)[0] - fast(u, v)[0]) < 1e-6, $"strip {number}: cells change {u}, {v}");
+        }
+        // A strip without a tight corner keeps its pieces and gets no row more.
+        Require(PictureLineTable.Rows([new([new(.1f, .1f, .02f), new(.5f, .2f, .02f), new(.9f, .1f, .02f)])], false, .12f, 1)[0].Z == 2, "a wide corner needs no edges of its own");
+        // The worst case: the most pieces, each far shorter than the line is wide.
+        var spiral = new PictureLineStrip([.. Enumerable.Range(0, 4097).Select(at => new PictureLinePoint(.5f + .0001f * at * MathF.Cos(at * .03f), .5f + .0001f * at * MathF.Sin(at * .03f), .03f))]);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        try { Console.WriteLine($"A spiral of 4,096 pieces: {PictureLineTable.Rows([spiral], false, .12f)[0].Z} parts in {clock.ElapsedMilliseconds} ms."); }
+        catch (InvalidDataException error) { Require(error.Message.Contains("turn too tightly", StringComparison.Ordinal), error.Message); }
     }
 
     // Inside there is no seam where pieces meet, and nowhere does a distance change by more than the way: no streaks beside flat pieces and corners.

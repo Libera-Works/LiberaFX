@@ -27,7 +27,7 @@ public sealed record PictureLineSource(string PointSet, int SeenFrom, float Marg
 public static class LineStripsParameter
 {
     public const string Type = "lineStrips";
-    /// <summary>Pieces of one node (kPixelMaximumLinePieces): a strip has one between two of its points.</summary>
+    /// <summary>Pieces of one node: a strip has one between two of its points.</summary>
     public const int MaximumPieces = 4096;
     public const int Sets = 4;
     private const float LargestFall = 100;

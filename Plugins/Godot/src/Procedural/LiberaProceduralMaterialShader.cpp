@@ -2004,11 +2004,11 @@ vec4 PixelLines(vec2 uv, uint table, bool isRound)
         }
         else
         {
-            // Both sides, and an end only where the strip is open. A strip is one shape: its pieces are put together first.
+            // Both sides, and an end only where the strip is open. A strip is one shape: its pieces are put together first. 4: no side is an edge (a tight corner).
             uint ends = uint(how.z);
             for (uint side = 0u; side < 4u; ++side)
             {
-                if (side < 2u || (ends & (side == 2u ? 1u : 2u)) != 0u)
+                if (side < 2u ? (ends & 4u) == 0u : (ends & (side == 2u ? 1u : 2u)) != 0u)
                 {
                     vec2 a = side == 0u ? left.xy : side == 1u ? right.xy : side == 2u ? left.xy : left.zw;
                     vec2 b = side == 0u ? left.zw : side == 1u ? right.zw : side == 2u ? right.xy : right.zw;
@@ -2026,10 +2026,10 @@ vec4 PixelLines(vec2 uv, uint table, bool isRound)
             {
                 value = within ? sqrt(inner) : -sqrt(outer);
                 inner = 65504.0;
-                outer = 65504.0;
-                within = false;
 )LFX"
-R"LFX(            }
+R"LFX(                outer = 65504.0;
+                within = false;
+            }
         }
         if (ready)
         {
@@ -2245,9 +2245,9 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
 #ifndef LIBERA_IMPORT_SURFACE
 #define LIBERA_IMPORT_SURFACE
 // What a Procedural Material's Blend does with a pixel's opacity (docs/design/opaque-masked.md), one rule for every engine.
-// surface: procedural_adapter::surfaceValue (LbProceduralAdapter.h): -2 Alpha or Additive, -1 Opaque, else a masked
 )LFX"
-R"LFX(// material's cutoff. Portable Libera shader source: see docs/design/shader-sdk.md.
+R"LFX(// surface: procedural_adapter::surfaceValue (LbProceduralAdapter.h): -2 Alpha or Additive, -1 Opaque, else a masked
+// material's cutoff. Portable Libera shader source: see docs/design/shader-sdk.md.
 // Whether a masked material leaves the pixel out: it draws where the opacity is the cutoff or more.
 bool LiberaSurfaceCut(float opacity, float surface) { return surface >= 0.0 && !(opacity >= surface); }
 // What is blended: an opaque material, and what a masked one keeps, covers all of the pixel.

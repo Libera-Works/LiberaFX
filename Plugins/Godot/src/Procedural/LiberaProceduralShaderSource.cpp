@@ -1922,11 +1922,11 @@ vec4 PixelLines(vec2 uv, uint table, bool isRound)
         }
         else
         {
-            // Both sides, and an end only where the strip is open. A strip is one shape: its pieces are put together first.
+            // Both sides, and an end only where the strip is open. A strip is one shape: its pieces are put together first. 4: no side is an edge (a tight corner).
             uint ends = uint(how.z);
             for (uint side = 0u; side < 4u; ++side)
             {
-                if (side < 2u || (ends & (side == 2u ? 1u : 2u)) != 0u)
+                if (side < 2u ? (ends & 4u) == 0u : (ends & (side == 2u ? 1u : 2u)) != 0u)
                 {
                     vec2 a = side == 0u ? left.xy : side == 1u ? right.xy : side == 2u ? left.xy : left.zw;
                     vec2 b = side == 0u ? left.zw : side == 1u ? right.zw : side == 2u ? right.xy : right.zw;
@@ -2074,9 +2074,9 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
     case LIBERA_STEP_EDGE: v = vec4(LiberaEdge(variant, a, PixelNoiseScale(b), max(c.x, 0.0), max(c.y, 0.0), pixelSize)); break;
     case LIBERA_STEP_POLAR_UV:
     {
-        // Variant 1 is on a sphere, 2 the place on it around the middle.
 )LFX"
-R"LFX(        vec2 polar = variant == 0u ? LiberaPolar(a.xy, b.xy, c.y / 360.0, c.x) : LiberaSpherePolar(a.xy, b.xy, c.y / 360.0, c.x, variant == 2u);
+R"LFX(        // Variant 1 is on a sphere, 2 the place on it around the middle.
+        vec2 polar = variant == 0u ? LiberaPolar(a.xy, b.xy, c.y / 360.0, c.x) : LiberaSpherePolar(a.xy, b.xy, c.y / 360.0, c.x, variant == 2u);
         v = variant == 2u ? vec4(polar, 0.0, 1.0) : vec4(polar, a.z, a.w);
         break;
     }

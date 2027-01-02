@@ -1961,11 +1961,11 @@ vec4 PixelLines(vec2 uv, uint table, bool isRound)
         }
         else
         {
-            // Both sides, and an end only where the strip is open. A strip is one shape: its pieces are put together first.
+            // Both sides, and an end only where the strip is open. A strip is one shape: its pieces are put together first. 4: no side is an edge (a tight corner).
             uint ends = uint(how.z);
             for (uint side = 0u; side < 4u; ++side)
             {
-                if (side < 2u || (ends & (side == 2u ? 1u : 2u)) != 0u)
+                if (side < 2u ? (ends & 4u) == 0u : (ends & (side == 2u ? 1u : 2u)) != 0u)
                 {
                     vec2 a = side == 0u ? left.xy : side == 1u ? right.xy : side == 2u ? left.xy : left.zw;
                     vec2 b = side == 0u ? left.zw : side == 1u ? right.zw : side == 2u ? right.xy : right.zw;
@@ -2077,11 +2077,11 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
         vec4 lanes = PixelRow(firstConstant + table);
         v = PixelRow(firstConstant + table + 1u);
         v = vec4(lanes.x < 0.0 ? v.x : PixelLane(a, uint(max(lanes.x, 0.0))), lanes.y < 0.0 ? v.y : PixelLane(b, uint(max(lanes.y, 0.0))),
-            lanes.z < 0.0 ? v.z : PixelLane(c, uint(max(lanes.z, 0.0))), lanes.w < 0.0 ? v.w : PixelLane(d, uint(max(lanes.w, 0.0))));
+)LFX"
+R"LFX(            lanes.z < 0.0 ? v.z : PixelLane(c, uint(max(lanes.z, 0.0))), lanes.w < 0.0 ? v.w : PixelLane(d, uint(max(lanes.w, 0.0))));
         break;
     }
-)LFX"
-R"LFX(    case LIBERA_STEP_PARTICLE:
+    case LIBERA_STEP_PARTICLE:
     {
         if (variant == 0u) v = particle.standard;
         else if (variant == 1u) v = particle.color;
@@ -2282,13 +2282,13 @@ SpriteVaryings SpriteVertexMain(uint vertexId)
     return o;
 }
 
-vec4 SpritePixelMain(SpriteVaryings varyings)
+)LFX"
+R"LFX(vec4 SpritePixelMain(SpriteVaryings varyings)
 {
     if (varyings.valid != 1u) ;
     if ((pc.Info.w & 1u) != 0u)
     {
-)LFX"
-R"LFX(        // The slot sits in the world: a fragment behind the scene depth is discarded.
+        // The slot sits in the world: a fragment behind the scene depth is discarded.
         vec4 map = pc.DepthMap;
         float sceneDepth = textureLod(_SceneDepth,varyings.position.xy * map.xy + map.zw,float(0)).x;
         if ((varyings.position.z - sceneDepth) * pc.Options.z < 0.0) ;
@@ -4325,11 +4325,11 @@ vec4 PixelLines(vec2 uv, uint table, bool isRound)
         }
         else
         {
-            // Both sides, and an end only where the strip is open. A strip is one shape: its pieces are put together first.
+            // Both sides, and an end only where the strip is open. A strip is one shape: its pieces are put together first. 4: no side is an edge (a tight corner).
             uint ends = uint(how.z);
             for (uint side = 0u; side < 4u; ++side)
             {
-                if (side < 2u || (ends & (side == 2u ? 1u : 2u)) != 0u)
+                if (side < 2u ? (ends & 4u) == 0u : (ends & (side == 2u ? 1u : 2u)) != 0u)
                 {
                     vec2 a = side == 0u ? left.xy : side == 1u ? right.xy : side == 2u ? left.xy : left.zw;
                     vec2 b = side == 0u ? left.zw : side == 1u ? right.zw : side == 2u ? right.xy : right.zw;
@@ -4441,11 +4441,11 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
         vec4 lanes = PixelRow(firstConstant + table);
         v = PixelRow(firstConstant + table + 1u);
         v = vec4(lanes.x < 0.0 ? v.x : PixelLane(a, uint(max(lanes.x, 0.0))), lanes.y < 0.0 ? v.y : PixelLane(b, uint(max(lanes.y, 0.0))),
-            lanes.z < 0.0 ? v.z : PixelLane(c, uint(max(lanes.z, 0.0))), lanes.w < 0.0 ? v.w : PixelLane(d, uint(max(lanes.w, 0.0))));
+)LFX"
+R"LFX(            lanes.z < 0.0 ? v.z : PixelLane(c, uint(max(lanes.z, 0.0))), lanes.w < 0.0 ? v.w : PixelLane(d, uint(max(lanes.w, 0.0))));
         break;
     }
-)LFX"
-R"LFX(    case LIBERA_STEP_PARTICLE:
+    case LIBERA_STEP_PARTICLE:
     {
         if (variant == 0u) v = particle.standard;
         else if (variant == 1u) v = particle.color;
@@ -4646,13 +4646,13 @@ SpriteVaryings SpriteVertexMain(uint vertexId)
     return o;
 }
 
-vec4 SpritePixelMain(SpriteVaryings varyings)
+)LFX"
+R"LFX(vec4 SpritePixelMain(SpriteVaryings varyings)
 {
     if (varyings.valid != 1u) discard;
     if ((pc.Info.w & 1u) != 0u)
     {
-)LFX"
-R"LFX(        // The slot sits in the world: a fragment behind the scene depth is discarded.
+        // The slot sits in the world: a fragment behind the scene depth is discarded.
         vec4 map = pc.DepthMap;
         float sceneDepth = textureLod(_SceneDepth,varyings.position.xy * map.xy + map.zw,float(0)).x;
         if ((varyings.position.z - sceneDepth) * pc.Options.z < 0.0) discard;

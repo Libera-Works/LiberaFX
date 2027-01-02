@@ -448,7 +448,12 @@ gives it, exactly and in one step.
   This is a length, not Shape's 0 to 1, because bands beside a line must have the same width along all of it.
 - **No seam:** a strip is one shape. Two pieces share their corner to the bit, and an end inside a strip is no edge.
 - **Corners:** sharp ones are worked out by the compiler (`PictureLineTable`) and reach four half widths at most, so one of less than 29 degrees is cut.
-  Round pieces are the shape around two discs. Inside, the distance of round pieces is the largest one of a single piece.
+  Round pieces are the shape around two discs.
+- **Tight corners (#535):** where a corner goes back further than a piece is long, or a side of it would run backwards, the two pieces do not share the inner point of the corner
+  (`PictureLineOutline`). Each goes straight to its own end, so they lie on each other and no hole stays open. Pieces that tight corners join say only what is inside (bit 4 of
+  their ends); the parts of their sides and ends that no other piece of the turn covers are written beside them as edges without an inside. So the
+  distance inside a tight turn is the one to the outline. A strip without a tight corner has the same rows as before. With the edges a table has up to 16,384 parts; more is an error that names Round.
+- Inside, the distance of round pieces is the largest one of a single piece.
 - **Texture only.** A material refuses the node with a sentence, and a material's shader does not contain the code (`LIBERA_PIXEL_BAKE`), so no draw gets heavier.
 - **Cells:** the compiler gives each cell of a grid the pieces that can decide a distance in it. The numbers are those of a picture without cells
   (tested to 1e-6), only sooner. Core checks every number of the table before a shader sees it; the bands of a bake follow the fullest line of cells.
@@ -471,8 +476,8 @@ and more have 64. The largest node has 4,096 pieces (`picture-line-pieces`).
 - **Lines of a Point Set (#467):** `PictureLineBinding` replaces the choice by strips before a picture is compiled, in the export and for the pictures of
   the editor. So the package, Core, the shader and the engines know drawn strips only. Core evaluates the curves (`libera_point_set_curve_preview`);
   `PictureCurveLines` fits them and leaves out the points that are within 1/4,096 of the picture of the line. A picture in the Attribute Graph cannot
-  read a Point Set, because it helps to make them. Their corners are always round: the pieces of a curve are short, and where it turns more tightly than
-  half the width of the line, the sides of sharp pieces cross and leave holes.
+  read a Point Set, because it helps to make them. Their corners are always round: the pieces of a curve are short, so its turns are tight corners,
+  and round pieces need no edges beside them.
 
 **Tests:** `testLines` in `PixelProgramOperationTests.cpp`, `--distance-to-lines`. `Tests/LineDistanceFixture.cs` makes an effect whose baked texture compares its
 distances with those of Core along a row and a column; the three procedural engine tests draw it.
