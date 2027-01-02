@@ -20,6 +20,7 @@ public sealed record SpawnableLifecycle(Guid? OnStartNodeId, Guid? LifeNodeId, G
 // takes Width lanes from the start of that port's value.
 public sealed record SpawnableRouteCapture(Guid TargetNodeId, int Width, Guid? SourceContainerId,
     Guid SourceNodeId, int SourceComponent);
+public sealed record SpawnablePauseSource(Guid SourceNodeId, int SourceComponent);
 public sealed record SpawnableDestroyRoute(Guid SourceContainerId, Guid TargetContainerId,
     IReadOnlyList<SpawnableRouteCapture> Captures, Guid? DelayNodeId = null);
 public sealed record SpawnableTemplate(Guid ContainerId, Guid SignalTypeId, byte[] Bytecode,
@@ -61,6 +62,9 @@ public sealed record SpawnableTemplate(Guid ContainerId, Guid SignalTypeId, byte
     // #262: the index in Inputs of row 0 of the instance's Instance Matrix (rows 0..3 follow), null without one.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? InstanceMatrixInput { get; init; }
+    /// <summary>#515: the Bool of the owner that holds the instances still, as SourceNodeId and SourceComponent (header flag 4194304); null: the pin is not wired.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SpawnablePauseSource? PausedBy { get; init; }
     public bool UsesExtendedCaptureInputs => Inputs.Count > 4 || Inputs.Sum(input => input.Width) > 16;
 }
 /// <summary>#290: seconds the GPU particles of the root or of an Effect node can outlive the end of emission; Known is
@@ -534,20 +538,21 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                         SignalInputProxyNodeId(node.Id, item.Id))).ToArray();
                 var signalOutputs = child.Nodes.Where(item => SpawnableGroupSchema.IsSignalOutput(item.Kind))
                     .Select(item => new SpawnableSignalPort(SpawnableGroupSchema.OutputPortId(item.Id), item.Id)).ToArray();
-                var liveInputs = new List<SpawnableRouteCapture>();
-                foreach (var input in inputs.Where(input => input.IsLive))
+                // What the host reads from the owner in every step: a live input, and the pin Paused (#515).
+                (Guid Node, int Component)? OwnerValue(string port)
                 {
-                    var edge = flat.Connections.SingleOrDefault(item =>
-                        item.TargetNodeId == node.Id && item.TargetPortId == input.PortId);
-                    if (edge is null) continue;
+                    var edge = flat.Connections.SingleOrDefault(item => item.TargetNodeId == node.Id && item.TargetPortId == port);
+                    if (edge is null) return null;
                     var binding = nodes[edge.SourceNodeId];
                     if (binding.Kind == GraphNodeKind.SpawnableGroup)
                         throw new InvalidDataException("Live cannot read a completed Spawnable's local output. Use CaptureAtSpawn on Destroy routes.");
                     // A valued Input Signal's Value pin: as for a captured input above.
-                    liveInputs.Add(GameIoSchema.IsSignalValueSource(binding, edge.SourcePortId)
-                        ? new(input.TemplateNodeId, input.Width, null, GameIoSchema.SignalValueNodeId(binding.Id), 0)
-                        : new(input.TemplateNodeId, input.Width, null, binding.Id, ParameterSourceComponent(binding, edge.SourcePortId)));
+                    return GameIoSchema.IsSignalValueSource(binding, edge.SourcePortId)
+                        ? (GameIoSchema.SignalValueNodeId(binding.Id), 0) : (binding.Id, ParameterSourceComponent(binding, edge.SourcePortId));
                 }
+                var liveInputs = new List<SpawnableRouteCapture>();
+                foreach (var input in inputs.Where(input => input.IsLive))
+                    if (OwnerValue(input.PortId) is { } from) liveInputs.Add(new(input.TemplateNodeId, input.Width, null, from.Node, from.Component));
                 var gpuLifetime = endWhenIdle.Contains(node.Id) ? PackageGpuLifetime.Of(childBuild.Graph, instance: true) : null;
                 templates.Add(new(node.Id, SignalTypeId(node.Id, child), childBuild.Bytecode, inputs,
                     childBuild.RenderConfiguration, PackageGpuContainers.Collect(gpuChild).ToArray(),
@@ -565,6 +570,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                     DynamicEmissionKeepAlive = KeepsAlive(childBuild, gpuLifetime) || HasDynamicEmission(childBuild.CpuPrograms, childBuild.RenderConfiguration, childBuild.Graph),
                     EndWhenIdle = endWhenIdle.Contains(node.Id),
                     Seed = groupSeeds.TryGetValue(node.Id, out var groupSeed) ? groupSeed : null,
+                    PausedBy = OwnerValue(SpawnableGroupSchema.PausedPortId) is { } pause ? new(pause.Node, pause.Component) : null,
                     OwnFields = OwnFields(node.Id),
                     FieldsAtMatrix = OwnFields(node.Id) && fieldsAtMatrix[node.Id]
                 });

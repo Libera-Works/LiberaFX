@@ -40,6 +40,9 @@ public static partial class SpawnableGroupPackageBinary
     private const uint HeaderSystemTrulyRandom = 1048576;
     // #391: no data: a row is off at a Feature Level (docs/design/target-renderers.md §12).
     private const uint HeaderFeatureLevels = 2097152;
+    // #515: the groups whose pin Paused is wired, after the system seeds: u32 count, then in ascending order the template's index
+    // (u32), the node of the owner that gives the Bool and its component (u8).
+    private const uint HeaderPauses = 4194304;
     private static uint SystemSeedFlags(IReadOnlyList<PackageSystemSeed> systems) => (systems.Count == 0 ? 0u : HeaderSystemSeeds) |
         (systems.Any(system => system.Source == SystemSeedSource.TrulyRandom) ? HeaderSystemTrulyRandom : 0u);
     private static bool HasSeeds(SpawnableGroupPackage package) => package.Seed != 0 || package.Templates.Any(template => template.Seed is not null);
@@ -102,7 +105,8 @@ public static partial class SpawnableGroupPackageBinary
             (package.RootLifeNodeId is null ? 0u : HeaderRootLife) |
             (package.ValueRoutes.Count == 0 ? 0u : HeaderValueRoutes) |
             (package.Templates.Any(template => template.Name.Length != 0) ? HeaderGroupNames : 0u) |
-            (package.WarmupTime == 0 ? 0u : HeaderWarmup) | (package.UsesFeatureLevels ? HeaderFeatureLevels : 0u));
+            (package.WarmupTime == 0 ? 0u : HeaderWarmup) | (package.UsesFeatureLevels ? HeaderFeatureLevels : 0u) |
+            (package.Templates.Any(template => template.PausedBy is not null) ? HeaderPauses : 0u));
         if (package.TargetEngine.Length > 64 || package.TargetEngine.Any(char.IsControl))
             throw new InvalidDataException("Invalid package target engine.");
         WriteString(writer, package.TargetEngine);
@@ -205,6 +209,17 @@ public static partial class SpawnableGroupPackageBinary
                 writer.Write((byte)system.Source);
             }
         }
+        if (package.Templates.Any(template => template.PausedBy is not null))
+        {
+            writer.Write((uint)package.Templates.Count(template => template.PausedBy is not null));
+            for (var index = 0; index < package.Templates.Count; index++)
+                if (package.Templates[index].PausedBy is { } pause)
+                {
+                    writer.Write((uint)index);
+                    WriteGuid(writer, pause.SourceNodeId);
+                    writer.Write(checked((byte)pause.SourceComponent));
+                }
+        }
         if (package.AssetId != Guid.Empty) WriteGuid(writer, package.AssetId);
 
         writer.Flush();
@@ -287,7 +302,7 @@ public static partial class SpawnableGroupPackageBinary
             throw new InvalidDataException("Spawnable binary package length mismatch.");
         var packageVersion = reader.ReadInt32();
         var headerFlags = reader.ReadUInt32();
-        if (packageVersion != SpawnableGroupPackage.FormatVersion || (headerFlags & ~(HeaderAssetId | HeaderFixedStep | HeaderTemplateEndWhenIdle | HeaderTemplateBodies | HeaderDependencies | HeaderSeeds | HeaderSeedShared | HeaderSeedTrulyRandom | HeaderTakesShared | HeaderLibraries | HeaderCostWeight | HeaderInstanceMatrix | HeaderRootGpuLifetime | HeaderGlobalGameIo | HeaderTemplateLife | HeaderRootLife | HeaderValueRoutes | HeaderGroupNames | HeaderWarmup | HeaderSystemSeeds | HeaderSystemTrulyRandom | HeaderFeatureLevels)) != 0)
+        if (packageVersion != SpawnableGroupPackage.FormatVersion || (headerFlags & ~(HeaderAssetId | HeaderFixedStep | HeaderTemplateEndWhenIdle | HeaderTemplateBodies | HeaderDependencies | HeaderSeeds | HeaderSeedShared | HeaderSeedTrulyRandom | HeaderTakesShared | HeaderLibraries | HeaderCostWeight | HeaderInstanceMatrix | HeaderRootGpuLifetime | HeaderGlobalGameIo | HeaderTemplateLife | HeaderRootLife | HeaderValueRoutes | HeaderGroupNames | HeaderWarmup | HeaderSystemSeeds | HeaderSystemTrulyRandom | HeaderFeatureLevels | HeaderPauses)) != 0)
             throw new InvalidDataException("Unsupported or malformed Spawnable package metadata.");
 
         var targetEngine = ReadString(reader);
@@ -445,6 +460,20 @@ public static partial class SpawnableGroupPackageBinary
         }
         if ((headerFlags & (HeaderSystemSeeds | HeaderSystemTrulyRandom)) != SystemSeedFlags(systemSeeds))
             throw new InvalidDataException("Invalid package system seeds.");
+        if ((headerFlags & HeaderPauses) != 0)
+        {
+            var pauseCount = reader.ReadUInt32();
+            if (pauseCount == 0 || pauseCount > templates.Length) throw new InvalidDataException("Invalid package pauses.");
+            for (var (at, after) = (0u, -1L); at < pauseCount; at++)
+            {
+                var index = reader.ReadUInt32();
+                var source = ReadGuid(reader);
+                var component = reader.ReadByte();
+                if (index <= after || index >= templates.Length || source == Guid.Empty || component > 3) throw new InvalidDataException("Invalid package pauses.");
+                templates[index] = templates[index] with { PausedBy = new(source, component) };
+                after = index;
+            }
+        }
         var assetId = (headerFlags & HeaderAssetId) != 0 ? ReadGuid(reader) : Guid.Empty;
         if ((headerFlags & HeaderAssetId) != 0 && assetId == Guid.Empty)
             throw new InvalidDataException("Invalid package asset identity.");

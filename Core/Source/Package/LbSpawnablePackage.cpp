@@ -661,6 +661,22 @@ static auto readPackage(const std::uint8_t* bytes, std::size_t byteCount, Spawna
             }
             if (random != ((headerFlags & kLbPackageHeaderSystemTrulyRandom) != 0)) return Result::InvalidBinary;
         }
+        if (headerFlags & kLbPackageHeaderPauses) // #515
+        {
+            auto count = std::uint32_t{};
+            if (!reader.readU32(count) || count == 0 || count > package.templates.size()) return Result::InvalidBinary;
+            auto next = std::uint32_t{};
+            for (auto row = std::uint32_t{}; row < count; ++row)
+            {
+                auto index = std::uint32_t{};
+                auto pause = SpawnablePackageTemplate::Pause{};
+                if (!reader.readU32(index) || index < next || index >= package.templates.size() || !reader.readGuid(pause.nodeId) ||
+                    !reader.readU8(pause.component) || pause.component > 3 || pause.nodeId == std::array<std::uint8_t, 16>{})
+                    return Result::InvalidBinary;
+                package.templates[index].pausedBy = pause;
+                next = index + 1;
+            }
+        }
         // #141: the saved asset's identity closes the package when the header flag says so (never all zero).
         if (headerFlags & kLbPackageHeaderAssetId)
         {

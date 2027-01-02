@@ -189,6 +189,7 @@ public sealed partial class VfxProgram
                 return definition with { TypeId = SpawnableGroupPackage.SignalTypeId(node.Id, node.ChildGraph),
                     InputPorts = (definition.InputPorts ?? []).Where(port =>
                         port.Id == "spawn" || !useExtendedCapture && port.Id != InstanceMatrixLowering.PortId && // #262: lowered into an input
+                        port.Id != SpawnableGroupSchema.PausedPortId && // #515: the host reads it from the owner (SpawnableTemplate.PausedBy)
                         definition.GetInputPortCategory(port.Id) == GraphPortCategory.Parameter).ToArray(),
                     OutputPorts = [new GraphOutputPortDefinition("then", "Then", "Signal", GraphPortCategory.Signal)],
                     Runtime = new GraphRuntimeDefinition("custom", 1, "signal") };
