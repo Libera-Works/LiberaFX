@@ -174,7 +174,8 @@ the option of `group` (`Options::loneDrawsItself`, for C `LIBERA_DRAW_BATCHES_LO
 Where a lone draw draws itself, a new one asks Core (`joinsAtOnce`, for C `libera_draw_batches_joins_at_once`): it goes into the batch with
 its first picture when another draw of its chain is there or has begun in the same frame. So a hundred instances that one Signal starts
 are one draw, and the chain of buffers that a draw of its own needs is made once and not a hundred times. Until 2027-01-02 Unity and Godot
-collected draws only while two or more *effects* played, and every new draw drew itself first.
+collected draws only while two or more *effects* played, and every new draw drew itself first. A card with a quality or LOD entry stays
+alone, as an instance too (who may join, above).
 
 ## 6. Per engine
 

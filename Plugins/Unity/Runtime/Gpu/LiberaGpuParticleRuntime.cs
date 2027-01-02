@@ -129,7 +129,8 @@ namespace LiberaFx.Unity
 
         public void Configure(LiberaGpuProgram next, Material material, LiberaGpuTextureBinding[] bindings) => Configure(next, material, bindings, null);
 
-        void Configure(LiberaGpuProgram next, Material material, LiberaGpuTextureBinding[] bindings, LiberaGpuParticleRuntime lent)
+        void Configure(LiberaGpuProgram next, Material material, LiberaGpuTextureBinding[] bindings, LiberaGpuParticleRuntime lent,
+            ParticleSpriteAnimation animation = null)
         {
             if (next == null) throw new ArgumentNullException(nameof(next));
             ValidateMaterial(material, next);
@@ -146,7 +147,6 @@ namespace LiberaFx.Unity
                 created.Add(buffer);
                 return buffer;
             }
-            Mesh nextQuad = null;
             LiberaGpuParticleResources nextResources;
             ComputeBuffer[] nextInstructions;
             ComputeBuffer nextRegisters, nextRenderInstructions = null;
@@ -171,9 +171,6 @@ namespace LiberaFx.Unity
                     particles = Buffer(checked(capacity * LiberaGpuLayout.Rows(metadata.particleLayout)), LiberaGpuLayout.RowStride);
                     particles.SetData(new Vector4[particles.count]);
                 }
-                nextQuad = CreateQuad();
-                var args = Buffer(1, 5 * sizeof(uint), ComputeBufferType.IndirectArguments);
-                args.SetData(new uint[] { nextQuad.GetIndexCount(0), (uint)capacity, nextQuad.GetIndexStart(0), nextQuad.GetBaseVertex(0), 0 });
                 nextInstructions = new ComputeBuffer[2];
                 for (var stage = 0; stage < 2 && lent == null; ++stage)
                 {
@@ -193,19 +190,14 @@ namespace LiberaFx.Unity
                 nextRows = Buffer(1, 16);
                 nextRows.SetData(new uint[4]);
                 nextConstraints = lent != null ? null : CreateConstraintPasses(next);
-                created.Remove(particles); created.Remove(args);
-                nextResources = new LiberaGpuParticleResources(particles, metadata.particleLayout, null, args, nextQuad,
+                nextResources = new LiberaGpuParticleResources(particles, metadata.particleLayout, null, null, null, // what it draws with: ConfigureSpriteAnimation
                     poolSlot: lent != null ? lent.resources.poolSlot : poolSlot, borrowed: lent != null);
-                nextQuad = null;
-                if (poolSlot == null && lent == null) created.Add(particles);
-                created.Add(args);
             }
             catch
             {
                 if (poolSlot != null) LiberaGpuPool.Free(poolSlot);
                 foreach (var buffer in created) buffer.Release();
                 nextConstraints?.Dispose();
-                if (nextQuad != null) DestroyOwnedObject(nextQuad);
                 throw;
             }
             Release();
@@ -226,7 +218,7 @@ namespace LiberaFx.Unity
             ReleaseBlend(); // #250: a new program has its own capacity; the next frame allocates again
             properties = CreateProperties(resources);
             if (!next.IsModel && material) ConfigureSprite(new LiberaFxPreparedSpriteMaterial { engineMaterial = material }, null);
-            ConfigureSpriteAnimation(null);
+            ConfigureSpriteAnimation(animation);
             effectToWorld = drawRows = Matrix4x4.identity;
             drawTransformConnected = false;
             billboardSizeScale = 1;
@@ -256,7 +248,8 @@ namespace LiberaFx.Unity
         // Each scope owns a separate buffer set and is stepped only by its LiberaFxEffect, never by Unity's global frame delta.
         // material: a sprite's Engine Material (null: a Procedural Material). A Spawnable scope then sets the sprite's own material with ConfigureSprite.
         public void ConfigureForSpawnable(LiberaGpuProgram next, Material material, LiberaGpuTextureBinding[] bindings,
-            uint seed, float rate, float sizeScale = 1, LiberaGpuParticleRuntime particlesOf = null)
+            uint seed, float rate, float sizeScale = 1, LiberaGpuParticleRuntime particlesOf = null,
+            ParticleSpriteAnimation animation = null)
         {
             if (float.IsNaN(rate) || float.IsInfinity(rate) || rate < 0)
                 throw new ArgumentOutOfRangeException(nameof(rate), "Spawn rate must be finite and nonnegative.");
@@ -264,7 +257,7 @@ namespace LiberaFx.Unity
                 throw new ArgumentOutOfRangeException(nameof(sizeScale), "Sprite size scale must be finite and positive.");
             if (particlesOf != null && (!particlesOf.IsConfigured || particlesOf.Borrows || particlesOf.Capacity != next.Metadata.capacity))
                 throw new ArgumentException("These particles cannot be borrowed.", nameof(particlesOf));
-            Configure(next, material, bindings, particlesOf);
+            Configure(next, material, bindings, particlesOf, animation);
             spawnableStepMode = true;
             spawnRate = rate;
             emitterSeed = seed;

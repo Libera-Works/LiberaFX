@@ -308,7 +308,8 @@ namespace LiberaFx.Unity
             renderGraph.Sort(definition.sortMode, definition.sortMethod, definition.sortResolution, renderParticles, total, positionSlot, renderOutputs, ref drawOrder); // #168
             var stride = renderGraph.Stride;
             var instanceCount = checked(total * parts);
-            Reserve(instanceCount, procedural);
+            Reserve(instanceCount);
+            ReserveMaterial(instanceCount, procedural);
             var minimum = new Vector3(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
             var maximum = new Vector3(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
             float extent = 0f, vertexReach = 0f;
@@ -450,8 +451,8 @@ namespace LiberaFx.Unity
             }
         }
 
-        // Grows the instance buffers (powers of two) to hold count instances.
-        private void Reserve(int count, bool procedural)
+        // Grows the instance buffers (powers of two) to hold count instances. Of the CPU path alone: on the GPU chain the kernels write their own.
+        private void Reserve(int count)
         {
             if (instanceBuffer == null || instanceBuffer.count < count * LiberaGpuLayout.InstanceRows)
             {
@@ -463,6 +464,10 @@ namespace LiberaFx.Unity
                 instances = new Vector4[capacity * LiberaGpuLayout.InstanceRows];
                 custom = new Vector4[capacity * LiberaGpuLayout.SpriteChannelsRows];
             }
+        }
+
+        private void ReserveMaterial(int count, bool procedural)
+        {
             // The sprite shader declares _LiberaSpriteMaterial in every variant; D3D12 skips a draw whose
             // declared buffer is unbound, so a non-procedural sprite still binds a minimal one.
             if (materialBuffer == null || procedural && materialBuffer.count < count * 5)

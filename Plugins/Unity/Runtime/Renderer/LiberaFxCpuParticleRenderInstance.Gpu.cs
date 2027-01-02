@@ -111,7 +111,7 @@ namespace LiberaFx.Unity
                 }
             }
             else LiberaFxCpuSpriteBatches.Leave(batchMember);
-            Reserve(procedural ? total * parts : 1, procedural);
+            ReserveMaterial(procedural ? total * parts : 1, procedural);
             gpuSprites.Draw(renderParticles, total, renderCustom, customSlots, view, time, gpuProjection,
                 drawMatrix, definition.drawScale, tier, scope, effectToWorld);
             if (measure) gpuSprites.Measure(total, positions, effectToWorld);

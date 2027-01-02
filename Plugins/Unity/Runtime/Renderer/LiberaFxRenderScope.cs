@@ -233,7 +233,8 @@ namespace LiberaFx.Unity
                     }
                     var runtime = new LiberaGpuParticleRuntime(scope.scopeObject.transform, gpu.nodeId);
                     scope.gpuPrograms.Add(runtime); // now: what follows may throw, and the scope gives back what it holds
-                    runtime.ConfigureForSpawnable(gpu.program, null, textures.ToArray(), 0, 0, gpu.sizeScale, gpu.borrows ? simulated : null);
+                    runtime.ConfigureForSpawnable(gpu.program, null, textures.ToArray(), 0, 0, gpu.sizeScale, gpu.borrows ? simulated : null,
+                        gpu.spriteAnimation);
                     runtime.FrameSystem = system;
                     runtime.ShadowMode = gpu.castShadows ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
                     if (!gpu.borrows) simulated = runtime;
@@ -250,7 +251,6 @@ namespace LiberaFx.Unity
                     else if (gpu.program.IsLight) runtime.ConfigureLight(gpu.nodeId, gpu.sort);
                     // A sprite's material (sprite-materials.md): a Procedural or an Engine Material.
                     else if (gpu.draws) runtime.ConfigureSprite(gpu.spriteMaterial, scope.proceduralResources, gpu.frameBlend);
-                    runtime.ConfigureSpriteAnimation(gpu.spriteAnimation);
                     runtime.ConfigureTopologies(gpu.topologyDraws, gpu.topologyMaterials, scope.proceduralResources, Resolve);
                     runtime.ConfigurePointSetPublishes(gpu.pointSetPublishes, sources); // #140, after its topologies
                     runtime.ConfigureEventSpawn(gpu.eventSpawnSet, gpu.eventSpawnPerEvent); // #212
