@@ -9,6 +9,7 @@
   "group": "Field",
   "order": 470,
   "collects": "fluids",
+  "size": [0, 34],
   "groupNameKey": "Field.Group",
   "portType": "Float",
   "portCategory": "Parameter",

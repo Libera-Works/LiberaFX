@@ -7,10 +7,12 @@ namespace LiberaFx.Services.Project;
 /// <summary>
 /// How large a card is in the graph view, from its definition and its wires, for a layout made without the view (#358).
 /// It follows GraphNodeViewModel.RenderedWidth and the rows of GraphNodeView; GraphFlowLayoutTests compares it with real cards.
+/// What a card shows besides its pins and fields, such as buttons, a hint or long names, stands in its definition: "size", the least
+/// width and the extra height (#648). A node of a picture or of a model shows a picture, so it needs no word for that.
 /// </summary>
 internal static class CardSize
 {
-    private const double Header = 84, Row = 24, Field = InputSize.Height + 4, Advanced = 18;
+    private const double Header = 84, Row = 24, Field = InputSize.Height + 4, Advanced = 18, Picture = 84, ModelPicture = 108;
     internal const double CodeWidth = 300;
 
     internal readonly record struct Card(double Width, double Height, IReadOnlyDictionary<string, double> Inputs, IReadOnlyDictionary<string, double> Outputs)
@@ -30,7 +32,7 @@ internal static class CardSize
             !port.Hidden && !port.Advanced && !definition.IsAdvancedInput(port.Id) && (port.After is not { } before || wiredInputs.Contains(before))).ToArray();
         var outputs = (definition.OutputPorts ?? []).Where(port => !port.Advanced || wiredOutputs.Contains(port.Id)).ToArray();
         var parameters = definition.Parameters.Where(parameter => !parameter.Hidden && !SharedPointCard.HasNoField(definition.Kind, parameter.Id)).ToArray();
-        var constant = node.Kind.Value is "Float" or "FloatX2" or "FloatX3" or "FloatX4" or "Int32" or "Bool";
+        var constant = ConstantFormula.Is(node.Kind);
         var advanced = parameters.Any(parameter => parameter.Advanced) || (definition.InputPorts ?? []).Any(port => definition.IsAdvancedInput(port.Id)) ||
             (definition.OutputPorts ?? []).Any(port => port.Advanced);
 
@@ -62,7 +64,7 @@ internal static class CardSize
             field = Math.Max(field, parameter.Type switch { "vector4" => 340, "vector3" => 260, "vector2" => 190, _ => 0 });
         var outputPins = new Dictionary<string, double>();
         for (var i = 0; i < outputs.Length; i++) outputPins[outputs[i].Id] = top + i * Row;
-        var (minWidth, extra) = Special(node.Kind.Value);
+        var (minWidth, extra) = found.Roles.Size ?? (0, found.PixelOperator is not null ? Picture : found.GeometryOperator is not null ? ModelPicture : 0);
         // A CPU particle is that wide and high because of its pins for a Material or a Model: each has the name of its renderer in a line above it.
         // One that only draws lights, or nothing, has no such pin.
         if (node.Kind.Value == "CpuParticle" && node.ChildGraph?.Nodes.Any(item => CpuParticleSchema.IsRendererInput(item.Kind)) != true) (minWidth, extra) = (0, 0);
@@ -72,7 +74,7 @@ internal static class CardSize
         // The rows of a particle's renderers are a little taller, those of its numbers are not: seen from the third one on.
         extra += 10 * Math.Max(0, inputs.Count(port => port.Id.StartsWith("cpu:", StringComparison.Ordinal) && !(port.PortType ?? "").StartsWith("Float", StringComparison.Ordinal)) - 2);
         // An image node with a name of its own shows its kind below it (20), and may have the mark that says how often it runs (16).
-        if (node.Kind.Value.StartsWith("Image", StringComparison.Ordinal) && !ProceduralPixelGraph.IsResult(node.Kind) && node.Name != definition.Name) extra += 36;
+        if (found.PixelOperator is not null && node.Name != definition.Name) extra += 36;
         var height = Math.Max(y, top + Math.Max(1, outputs.Length) * Row) + Header - 58 + (constant ? 50 : 0) + extra + (pictures ?? 0);
 
         // A pin that a setting switches off is not on the card, unless it has a wire.
@@ -98,21 +100,4 @@ internal static class CardSize
             ? ProceduralResourceSchema.PixelLabelName(kind, port.Name)
             : string.Concat(port.Name.Select((letter, index) => index > 0 && char.IsUpper(letter) && char.IsLower(port.Name[index - 1]) ? " " + letter : letter.ToString()));
     }
-
-    // What a kind of card shows besides its pins and fields: a picture, buttons, a hint, or long names.
-    private static (double Width, double Height) Special(string kind) => kind switch
-    {
-        "CpuParticle" => (443, 62), "GpuParticle" => (300, 48), "DirectDraw" => (296, 34), "SpawnableGroup" => (0, 46), "GraphGroup" => (0, 30),
-        "CpuParticleAttributesOutput" => (0, 32), "RibbonPointList" => (0, 18), "RenderOutput" => (272, 22), "Sequence" => (0, 36), "Select" => (0, 18), "Delay" => (0, 42), "LifeTime" => (0, 38),
-        "CurrentCamera" => (406, 0), "Compare" => (0, 6), "PointSetCurveFollow" => (0, 10), "ProceduralModel" => (320, 2), "ProceduralMaterial" => (0, 14), "Fluid3D" or "Fluid2D" => (407, -5), "CurlNoise" or "Fbm" or "GradientNoise" or "Turbulence" => (350, 0),
-        "Ease" => (0, 84), "VertexAnimation" => (0, 108), "ImageResult" => (0, 100), "GeometryShape" or "GeometryCopyToPoints" or "GeometryPointSet" => (372, 108),
-        "ImageDistanceToLines" => (362, 84), // the long names of its outputs
-        _ when kind.StartsWith("Image", StringComparison.Ordinal) => (0, 84),
-        "GeometrySweep" or "GeometryRevolve" => (0, 134),
-        _ when kind.StartsWith("Geometry", StringComparison.Ordinal) => (0, 108),
-        "CpuParticleWorldField" => (0, 30), // the line that says how late its values are
-        "WorldFieldGather" => (0, 22), "WorldFieldComposite" => (0, 10),
-        _ when kind.StartsWith("WorldFieldCollect", StringComparison.Ordinal) => (0, 34),
-        _ => (0, 0)
-    };
 }

@@ -10,6 +10,7 @@
   "groupNameKey": "Gpu.Group",
   "group": "GPU",
   "order": 30,
+  "size": [300, 48],
   "listed": false,
   "sink": true,
   "portType": "Float",

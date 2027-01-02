@@ -9,6 +9,7 @@
   "groupNameKey": "Editor.NodeGroup.Logic",
   "group": "Logic",
   "order": 1440,
+  "size": [0, 18],
   "keywords": [
     "select",
     "if",

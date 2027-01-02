@@ -9,6 +9,7 @@
   "group": "Field",
   "order": 380,
   "collects": "fields",
+  "size": [0, 34],
   "groupNameKey": "Field.Group",
   "portType": "Float",
   "portCategory": "Parameter",

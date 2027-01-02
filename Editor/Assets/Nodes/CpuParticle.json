@@ -8,6 +8,7 @@
   "displayNameKey": "Editor.Node.CpuParticle",
   "group": "CPU Particles",
   "order": 3910,
+  "size": [443, 62],
   "sink": true,
   "groupNameKey": "Editor.NodeGroup.CpuParticles",
   "descriptionKey": "Cpu.Help.Container",

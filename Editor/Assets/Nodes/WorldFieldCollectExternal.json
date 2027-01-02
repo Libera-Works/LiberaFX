@@ -9,6 +9,7 @@
   "group": "Field",
   "order": 400,
   "collects": "game",
+  "size": [0, 34],
   "groupNameKey": "Field.Group",
   "portType": "Float",
   "portCategory": "Parameter",

@@ -8,6 +8,7 @@
   "descriptionKey": "Field.Help.Gather",
   "group": "Field",
   "order": 480,
+  "size": [0, 22],
   "groupNameKey": "Field.Group",
   "portType": "Float",
   "portCategory": "Parameter",

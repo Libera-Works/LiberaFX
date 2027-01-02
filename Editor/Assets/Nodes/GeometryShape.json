@@ -8,6 +8,7 @@
   "descriptionKey": "Procedural.ShapeDesc",
   "group": "Procedural",
   "order": 5640,
+  "size": [372, 108],
   "groupNameKey": "Procedural.Group",
   "portType": "Geometry",
   "portCategory": "Parameter",

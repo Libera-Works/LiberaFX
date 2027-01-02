@@ -614,7 +614,6 @@
   "Editor/Services/Preview/FormulaSampler.cs": 9,
   "Editor/Services/Preview/PackageParameterDelta.cs": 3,
   "Editor/Services/Preview/PreviewProtocol.cs": 1,
-  "Editor/Services/Project/CardSize.cs": 23,
   "Editor/Services/Sprite/ParticleSpriteAuthoring.cs": 1,
   "Editor/ViewModels/Graph/CardReference.cs": 5,
   "Editor/ViewModels/Graph/GraphNodeViewModel.Ports.cs": 2,

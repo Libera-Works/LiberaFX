@@ -8,6 +8,7 @@
   "descriptionKey": "Noise.Help.Fbm",
   "group": "Noise",
   "order": 1840,
+  "size": [350, 0],
   "groupNameKey": "Editor.NodeGroup.Noise",
   "portType": "Float",
   "portCategory": "Parameter",

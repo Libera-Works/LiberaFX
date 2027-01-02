@@ -8,6 +8,7 @@
   "descriptionKey": "Field.Help.Composite",
   "group": "Field",
   "order": 410,
+  "size": [0, 10],
   "groupNameKey": "Field.Group",
   "portType": "Float",
   "portCategory": "Parameter",

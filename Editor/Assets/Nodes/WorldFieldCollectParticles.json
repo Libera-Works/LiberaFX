@@ -9,6 +9,7 @@
   "group": "Field",
   "order": 360,
   "collects": "particles",
+  "size": [0, 34],
   "groupNameKey": "Field.Group",
   "portType": "Float",
   "portCategory": "Parameter",

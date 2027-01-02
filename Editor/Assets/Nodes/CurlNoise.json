@@ -8,6 +8,7 @@
   "descriptionKey": "Noise.Help.CurlNoise",
   "group": "Noise",
   "order": 1860,
+  "size": [350, 0],
   "groupNameKey": "Editor.NodeGroup.Noise",
   "portType": "FloatX3",
   "portCategory": "Parameter",

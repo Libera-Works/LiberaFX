@@ -10,6 +10,7 @@
   "groupNameKey": "Gpu.Group",
   "group": "GPU",
   "order": 40,
+  "size": [407, -5],
   "portType": "Float",
   "portCategory": "Parameter",
   "needs": ["fluids"],

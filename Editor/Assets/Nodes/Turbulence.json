@@ -8,6 +8,7 @@
   "descriptionKey": "Noise.Help.Turbulence",
   "group": "Noise",
   "order": 1850,
+  "size": [350, 0],
   "groupNameKey": "Editor.NodeGroup.Noise",
   "portType": "Float",
   "portCategory": "Parameter",

@@ -8,6 +8,7 @@
   "descriptionKey": "Procedural.ModifierDesc.Revolve",
   "group": "Procedural",
   "order": 5820,
+  "size": [0, 134],
   "groupNameKey": "Procedural.Group",
   "portType": "Geometry",
   "portCategory": "Parameter",

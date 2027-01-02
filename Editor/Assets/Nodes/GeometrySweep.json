@@ -8,6 +8,7 @@
   "descriptionKey": "Procedural.ModifierDesc.Sweep",
   "group": "Procedural",
   "order": 5800,
+  "size": [0, 134],
   "groupNameKey": "Procedural.Group",
   "portType": "Geometry",
   "portCategory": "Parameter",
