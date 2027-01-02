@@ -228,7 +228,7 @@ public static class EngineResourceTests
             var chosen = parts.Texture with { Parameters = [new("assetPath", "string", JsonSerializer.SerializeToElement("/Game/Spark.Spark")), .. choices.Select(choice => new NodeParameterSnapshot(choice.Id, "string", JsonSerializer.SerializeToElement(choice.Value)))] };
             var package = SpawnableGroupPackage.Compile(new GraphSnapshot([.. parts.Nodes.Select(node => node.Id == chosen.Id ? chosen : node)], parts.Connections));
             using var json = JsonDocument.Parse(package.RootRenderConfiguration);
-            return json.RootElement.GetProperty("proceduralResources").EnumerateArray().Single(item => item.GetProperty("kind").GetString() == "ProceduralMaterial").GetProperty("definition").GetProperty("base64").GetBytesFromBase64();
+            return json.RootElement.GetProperty("proceduralResources").EnumerateArray().Single(item => item.GetProperty("kind").GetString() == "ProceduralMaterial").GetProperty("definition").GetBytesFromBase64();
         }
         static bool Has(byte[] program, float reading) => program.AsSpan().IndexOf(System.Runtime.InteropServices.MemoryMarshal.AsBytes<float>([0, reading, 0, 0])) >= 0;
         var plain = Program();
