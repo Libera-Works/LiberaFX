@@ -37,7 +37,7 @@ public sealed partial class ProceduralWorkspaceView
         var row = _rows[index];
         if (row.Shape is { } shape) return ShapeSummary(shape);
         if (row.Sweep is { } sweep) return SweepSummary(sweep);
-        if (row.Mesh is { } mesh) return $"{PointSetName(mesh.PointSet)}\n{StageDescription(DescriptionKey(KindKey(row)))}";
+        if (row.Mesh is { } mesh) return $"{string.Join(", ", row.PointSets.Select(set => PointSetName(set.Name)))}\n{StageDescription(DescriptionKey(KindKey(row)))}";
         var description = StageDescription(DescriptionKey(KindKey(row)));
         var reads = row.Inputs.Select(StepName).ToList();
         if (row.Copies?.PointSet is { } set) reads.Add(PointSetName(set));
@@ -101,7 +101,7 @@ public sealed partial class ProceduralWorkspaceView
             Choice(parent, "GeometrySource", [T("Shape"), T("Modifier.Sweep"), LocalizationService.Shared.Get("PointSet.PointSet"), T("Modifier.Revolve"), T("Modifier.Fill")], Array.IndexOf(sources, current.Kind.Value),
                 kind => Save(GeometryGraphEdits.SetSource(_node.ChildGraph!, current.Id, new(sources[kind]))));
         }
-        if (current.Mesh is { } mesh) PointSetChoice(parent, mesh.PointSet, set => EditRow(index, row => row with { Mesh = row.Mesh! with { PointSet = set } }));
+        if (current.Mesh is { Fill: null } mesh) PointSetChoice(parent, mesh.PointSet, set => EditRow(index, row => row with { Mesh = row.Mesh! with { PointSet = set } }));
         if (current.Mesh?.Fill is { } fill) FillInspector(parent, index, fill);
         if (current.Shape is not null) ShapeInspector(index);
         if (current.Sweep is { } sweep) SweepInspector(parent, index, sweep);
@@ -112,12 +112,30 @@ public sealed partial class ProceduralWorkspaceView
     private void FillInspector(Panel parent, int index, GeometryFill fill)
     {
         void Edit(Func<GeometryFill, GeometryFill> edit) => EditRow(index, row => row with { Mesh = row.Mesh! with { Fill = edit(row.Mesh!.Fill!) } });
+        LineChoices(parent, index);
         Choice(parent, "FillHoles", [.. GeometryFill.HoleRules.Select(rule => T("FillHoles." + Capital(rule)))], fill.EveryInnerLine ? 1 : 0, rule => Edit(x => x with { EveryInnerLine = rule == 1 }));
         Number(parent, T("FillPrecision"), fill.Precision, v => Edit(x => x with { Precision = v }));
         Toggle(parent, "FillInnerPoints", fill.InnerPoints, b => Edit(x => x with { InnerPoints = b }));
         if (fill.InnerPoints) Number(parent, T("FillDistance"), fill.Distance, v => Edit(x => x with { Distance = v }));
         Toggle(parent, "FillFlipped", fill.Flipped, b => Edit(x => x with { Flipped = b }));
-        ShowFillNote(parent, new(_rows[index].Id, _rows[index].Name, _rows[index].Mesh!.PointSet, fill));
+        ShowFillNote(parent, new(_rows[index].Id, _rows[index].Name, [.. _rows[index].PointSets.Select(set => set.Name)], fill));
+    }
+
+    // One choice more than are set, as the inputs of a Merge. Without one of them the others move up.
+    private void LineChoices(Panel parent, int index)
+    {
+        string[] sets = [.. _rows[index].PointSets.Select(set => set.Name).Where(name => name.Length > 0)];
+        var most = ProceduralGeometryGraph.MoreLines.Length + 1;
+        for (var place = 0; place < Math.Min(sets.Length + 1, most); place++)
+        {
+            var number = place;
+            PointSetChoice(parent, number < sets.Length ? sets[number] : "", chosen => EditRow(index, row =>
+            {
+                string[] next = [.. sets.Take(number).Append(chosen).Concat(sets.Skip(number + 1)).Where(name => name.Length > 0)];
+                return row with { Mesh = row.Mesh! with { PointSet = next.FirstOrDefault() ?? "", PointSetIndex = -1, More = [.. next.Skip(1).Select(name => new PointSetRead(name))] } };
+            }), number == 0 ? T("FillLines") : T("FillLines" + (number + 1)));
+        }
+        if (sets.Length == most) parent.Children.Add(new TextBlock { Text = T("FillLines.Hint"), TextWrapping = Avalonia.Media.TextWrapping.Wrap });
     }
 
     // The same quiet line as on the card. Core fills the lines for it, so it comes a moment later.
@@ -145,10 +163,10 @@ public sealed partial class ProceduralWorkspaceView
         Number(parent, T("Seed"), copies.Seed, v => Edit(x => x with { Seed = Whole(v, 1000000, true) }), whole: (0, 1000000));
     }
 
-    private void PointSetChoice(Panel parent, string chosen, Action<string> choose)
+    private void PointSetChoice(Panel parent, string chosen, Action<string> choose, string? label = null)
     {
         string[] names = [.. _workspace.Document.PointSetNames().Append(chosen).Prepend("").Distinct(StringComparer.Ordinal)]; // one that is gone stays in sight
-        ChoiceText(parent, LocalizationService.Shared.Get("PointSet.PointSet"), names.Select(PointSetName), Array.IndexOf(names, chosen), item => choose(names[item]));
+        ChoiceText(parent, label ?? LocalizationService.Shared.Get("PointSet.PointSet"), names.Select(PointSetName), Array.IndexOf(names, chosen), item => choose(names[item]));
     }
 
     private void SweepInspector(Panel parent, int index, GeometrySweep sweep)

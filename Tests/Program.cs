@@ -281,6 +281,12 @@ internal static class Program
             LiberaFx.Tests.GeometryPlanWriterTests.Run(GodotPackagePreviewTests.FindRepositoryRoot());
             return;
         }
+        if (args is ["--fill-node"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.FillNodeTests.Run();
+            return;
+        }
         if (args is ["--procedural-resources"])
         {
             InitializeIsolatedUi();

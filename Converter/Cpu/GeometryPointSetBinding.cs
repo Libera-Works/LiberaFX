@@ -25,7 +25,7 @@ internal static class GeometryPointSetBinding
 
     /// <summary>The model of a Point Set: the index of each set that it reads, in the order of the slots of its plan.</summary>
     public static int[] ReadBySource(GraphNodeSnapshot model, PointSetTable table) =>
-        [.. ProceduralGeometryGraph.PointSetRows(ProceduralGeometryGraph.Rows(ProceduralResourceSchema.ReadEffective(Bind(model, table)))).Select(row => row.PointSetIndex)];
+        [.. ProceduralGeometryGraph.PointSetsOf(ProceduralGeometryGraph.Rows(ProceduralResourceSchema.ReadEffective(Bind(model, table)))).Select(read => read.Set.Index)];
 
     private static GraphNodeSnapshot Bind(GraphNodeSnapshot node, PointSetTable table)
     {
@@ -38,13 +38,28 @@ internal static class GeometryPointSetBinding
 
     private static GraphNodeSnapshot Resolved(GraphNodeSnapshot reader, PointSetTable table)
     {
-        var name = reader.Parameters?.FirstOrDefault(value => value.Id == ProceduralGeometryGraph.PointSet)?.Value is { ValueKind: JsonValueKind.String } text
-            ? (text.GetString() ?? "").Trim() : "";
+        if (ProceduralGeometryGraph.FillOf(reader) is { Fill: not null, More: { Count: > 0 } more })
+        {
+            var index = more.Select(set => (double)IndexOf(reader, set.Name, table)).ToArray();
+            reader = reader with
+            {
+                Parameters = [.. reader.Parameters!.Where(value => !ProceduralGeometryGraph.MoreLinesIndex.Contains(value.Id)),
+                    .. index.Select((value, number) => new NodeParameterSnapshot(ProceduralGeometryGraph.MoreLinesIndex[number], "float", JsonSerializer.SerializeToElement(value)))]
+            };
+        }
+        return Resolved(reader, IndexOf(reader, Name(reader), table), table);
+    }
+
+    private static string Name(GraphNodeSnapshot reader) =>
+        reader.Parameters?.FirstOrDefault(value => value.Id == ProceduralGeometryGraph.PointSet)?.Value is { ValueKind: JsonValueKind.String } text ? (text.GetString() ?? "").Trim() : "";
+
+    // The set that the reader names, if it can read it.
+    private static int IndexOf(GraphNodeSnapshot reader, string name, PointSetTable table)
+    {
         if (name.Length == 0) throw new InvalidDataException($"'{reader.Name}' needs a Point Set: choose one from the Attribute Graph.");
         var index = table.IndexOf(name);
         if (index < 0) throw new InvalidDataException($"'{reader.Name}' reads the Point Set '{name}', which this effect does not have.");
-        var sweep = reader.Kind.Value is ProceduralGeometryGraph.SweepKind or ProceduralGeometryGraph.RevolveKind;
-        if (sweep && table.Sets[index] is { Curve: null, CurveSlot: null })
+        if (IsSweep(reader) && table.Sets[index] is { Curve: null, CurveSlot: null })
             throw new InvalidDataException($"'{reader.Name}' cannot use the Point Set '{name}' as its {(reader.Kind.Value == ProceduralGeometryGraph.RevolveKind ? "profile" : "path")}: it is not a spline.");
         if (reader.Kind.Value == ProceduralGeometryGraph.MeshKind && WithoutTriangles(table.Sets[index]) is { } points)
             throw new InvalidDataException($"'{reader.Name}' cannot start from the Point Set '{name}': {points}.");
@@ -52,6 +67,14 @@ internal static class GeometryPointSetBinding
             throw new InvalidDataException($"'{reader.Name}' cannot fill the Point Set '{name}': {lines}.");
         if (Moves(table.Sets[index]) is { } reason)
             throw new InvalidDataException($"'{reader.Name}' cannot read the Point Set '{name}': {reason}.");
+        return index;
+    }
+
+    private static bool IsSweep(GraphNodeSnapshot reader) => reader.Kind.Value is ProceduralGeometryGraph.SweepKind or ProceduralGeometryGraph.RevolveKind;
+
+    private static GraphNodeSnapshot Resolved(GraphNodeSnapshot reader, int index, PointSetTable table)
+    {
+        var sweep = IsSweep(reader);
         return reader with
         {
             Parameters = [.. (reader.Parameters ?? []).Where(value => value.Id is not (ProceduralGeometryGraph.PointSetIndex or ProceduralGeometryGraph.Follows or ProceduralGeometryGraph.PathCurves or ProceduralGeometryGraph.PathCorners)),

@@ -14,11 +14,11 @@ namespace LiberaFx.Services.PointSets;
 internal static class SurfaceFillNotes
 {
     /// <param name="Card">The card that shows the note: the model, or the Fill itself in the graph of a model.</param>
-    public sealed record Request(Guid Card, string Name, string PointSet, GeometryFill Fill);
+    public sealed record Request(Guid Card, string Name, IReadOnlyList<string> PointSets, GeometryFill Fill);
 
-    /// <summary>Knots of 16 floats, and for each line its knots and whether it is closed.</summary>
+    /// <summary>Knots of 16 floats, for each line its knots and whether it is closed, for each set its lines and its type.</summary>
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int Preview(float[] knots, uint count, uint[] stripKnots, byte[] stripClosed, uint strips, uint type, uint everyInnerLine, float precision, float distance, uint[] result);
+    private delegate int Preview(float[] knots, uint count, uint[] stripKnots, byte[] stripClosed, uint strips, uint[] setStrips, uint[] setTypes, uint sets, uint everyInnerLine, float precision, float distance, uint[] result);
 
     private const uint Ok = 0, TooMany = 3, NoSurface = 4; // LIBERA_FILL_*
 
@@ -35,7 +35,7 @@ internal static class SurfaceFillNotes
         where node.Kind.Value == ProceduralGeometryGraph.FillKind
         let mesh = ProceduralGeometryGraph.FillOf(node)
         where mesh is { Fill: not null, PointSet.Length: > 0 }
-        select new Request(node.Id, node.Name, mesh.PointSet, mesh.Fill!);
+        select new Request(node.Id, node.Name, [mesh.PointSet, .. mesh.More.Select(set => set.Name)], mesh.Fill!);
 
     /// <summary>The note of each Fill that has one. <paramref name="document"/> has the lines.</summary>
     public static (Guid Card, string Note)[] Of(GraphSnapshot document, IReadOnlyList<Request> requests) =>
@@ -45,7 +45,8 @@ internal static class SurfaceFillNotes
     {
         try
         {
-            return ReferencedPointSets.CurveOf(document, request.PointSet) is { } curve ? Say(request, Ask(curve, request.Fill)) : null;
+            var curves = ReferencedPointSets.CurvesOf(document, request.PointSets);
+            return curves.All(curve => curve is not null) ? Say(request, Ask(curves!, request.Fill)) : null;
         }
         // The export says what is wrong with the lines. Without the native library nothing is known.
         catch (Exception error) when (error is InvalidDataException or InvalidOperationException or DllNotFoundException or EntryPointNotFoundException) { return null; }
@@ -60,12 +61,14 @@ internal static class SurfaceFillNotes
     }
 
     /// <summary>What is wrong, lines that were joined, inner lines without a hole, points, triangles (libera_point_set_fill_preview).</summary>
-    internal static uint[] Ask(ProceduralCurve curve, GeometryFill fill)
+    internal static uint[] Ask(IReadOnlyList<ProceduralCurve> curves, GeometryFill fill)
     {
-        var strips = curve.Strips ?? [(curve.KnotCount, curve.Closed)];
+        var sets = curves.Select(curve => curve.Strips ?? [(curve.KnotCount, curve.Closed)]).ToArray();
+        var strips = sets.SelectMany(set => set).ToArray();
         var result = new uint[5];
-        var status = CoreLibrary.Function<Preview>("libera_point_set_fill_preview")(curve.Knots, (uint)curve.KnotCount, [.. strips.Select(strip => (uint)strip.Knots)],
-            [.. strips.Select(strip => strip.Closed ? (byte)1 : (byte)0)], (uint)strips.Count, curve.Type, fill.EveryInnerLine ? 1u : 0u, fill.Precision, fill.RuleDistance, result);
+        var status = CoreLibrary.Function<Preview>("libera_point_set_fill_preview")([.. curves.SelectMany(curve => curve.Knots)], (uint)curves.Sum(curve => curve.KnotCount), [.. strips.Select(strip => (uint)strip.Knots)],
+            [.. strips.Select(strip => strip.Closed ? (byte)1 : (byte)0)], (uint)strips.Length,
+            [.. sets.Select(set => (uint)set.Count)], [.. curves.Select(curve => (uint)curve.Type)], (uint)curves.Count, fill.EveryInnerLine ? 1u : 0u, fill.Precision, fill.RuleDistance, result);
         return status == 0 ? result : throw new InvalidDataException($"The lines cannot be filled (result {status}).");
     }
 }

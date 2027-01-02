@@ -78,7 +78,9 @@ internal sealed record GeometryStep(GeometryOperation Operation, params uint[] I
     public GeometrySweepRule? Sweep { get; init; }
     /// <summary>PointSet: which of the Point Sets of the model has the triangles. Its counts are known when it is there.</summary>
     public uint MeshSlot { get; init; }
-    /// <summary>PointSet: the set has lines, and the mesh is the surface inside them.</summary>
+    /// <summary>PointSet with a Fill: a bit for each of the Point Sets of the model that gives lines.</summary>
+    public uint LineSlots { get; init; }
+    /// <summary>PointSet: the mesh is the surface inside the lines of sets.</summary>
     public GeometryFill? Fill { get; init; }
 }
 
@@ -96,7 +98,7 @@ internal static class GeometryPlanWriter
     /// <summary>The steps of a geometry graph, one for each row; <paramref name="wired"/> has a bit for each connected value of a node.</summary>
     internal static GeometryStep[] Steps(IReadOnlyList<GeometryRow> rows, Func<Guid, uint> wired)
     {
-        var sets = ProceduralGeometryGraph.PointSetRows(rows).Select(row => row.PointSet).ToArray();
+        var sets = ProceduralGeometryGraph.PointSetsOf(rows).Select(read => read.Set.Name).ToArray();
         uint Slot(GeometryRow row) => row.PointSet is null ? 0u : (uint)Array.IndexOf(sets, row.PointSet);
         return [.. rows.Select(row =>
         {
@@ -117,7 +119,11 @@ internal static class GeometryPlanWriter
                     RadiusCurve = [.. Samples(sweep.RadiusCurve).Select(value => sweep.RadiusScale(value))], TwistCurve = Samples(sweep.TwistCurve)
                 }
             };
-            if (row.Mesh is { } mesh) return new GeometryStep(GeometryOperation.PointSet) { MeshSlot = Slot(row), Fill = mesh.Fill };
+            if (row.Mesh is { } mesh) return new GeometryStep(GeometryOperation.PointSet) 
+            {
+                MeshSlot = mesh.Fill is null ? Slot(row) : 0, Fill = mesh.Fill,
+                LineSlots = mesh.Fill is null ? 0 : row.PointSets.Aggregate(0u, (slots, set) => slots | 1u << Array.IndexOf(sets, set.Name))
+            };
             if (row.Copies is not { } copies) return new GeometryStep(GeometryOperation.Merge, inputs);
             return new GeometryStep(GeometryOperation.CopyToPoints, inputs)
             {
@@ -170,7 +176,7 @@ internal static class GeometryPlanWriter
             case GeometryOperation.PointSet:
                 writer.Write(step.MeshSlot);
                 for (var count = 0; count < 6; count++) writer.Write(0u); // points, triangles, columns, edges, boundary, places
-                writer.Write(step.Fill is null ? 0u : 1u);
+                writer.Write(step.LineSlots);
                 writer.Write(step.Fill?.EveryInnerLine == true ? 1u : 0u);
                 writer.Write(step.Fill?.Flipped == true ? 1u : 0u);
                 writer.Write(step.Fill?.Precision ?? 0);

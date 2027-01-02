@@ -113,7 +113,7 @@ internal static class ModelInPlanTests
         Expect("'Start' reads the Point Set 'Stone', which this effect does not have.", Effect(From("Stone", "Bent"), ("Rock", Mesh())));
         Expect("'Start' cannot start from the Point Set 'Rock': a skeleton moves it. Draw the engine's model instead; an emitter can follow it.",
             Effect(drawn, ("Rock", Mesh(PointSetTable.SkeletalMeshKind))));
-        Expect("'Start' cannot start from the Point Set 'Rock': it is a spline and has no triangles. Use a Sweep or a Revolve.",
+        Expect("'Start' cannot start from the Point Set 'Rock': it is a spline and has no triangles. Use a Fill, a Sweep or a Revolve.",
             Effect(drawn, ("Rock", Node(PointSetTable.EngineSplineKind, "Path", Text("slot", "Path")))));
         Expect("'Start' cannot read the Point Set 'Rock': its points come from the game, and their number changes.",
             Effect(drawn, ("Rock", Node(PointSetTable.ExternalPointsKind, "Enemies", Text("slot", "Enemies")))));

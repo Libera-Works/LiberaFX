@@ -39,8 +39,12 @@ public static class ReferencedPointSets
         }
     }
 
-    /// <summary>#651: the lines of the Point Set <paramref name="name"/> of a document; null when it has none or only the game knows them.</summary>
-    internal static ProceduralCurve? CurveOf(GraphSnapshot document, string name) => Curves(new PointSets(document).Find(name)).Curve;
+    /// <summary>#651: the lines of Point Sets of a document; null for one that has none or whose lines only the game knows.</summary>
+    internal static ProceduralCurve?[] CurvesOf(GraphSnapshot document, IReadOnlyList<string> names)
+    {
+        var sets = new PointSets(document);
+        return [.. names.Select(name => Curves(sets.Find(name)).Curve)];
+    }
 
     private static (PictureLineBinding.Lines Found, ProceduralCurve? Curve) Curves(ReferencedResource set)
     {
