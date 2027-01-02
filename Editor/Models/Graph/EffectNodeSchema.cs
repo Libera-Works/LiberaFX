@@ -34,6 +34,10 @@ public static class EffectNodeSchema
     public static Link? Read(GraphNodeSnapshot node) =>
         node.Kind == GraphNodeKind.SpawnableGroup ? Parse(Value(node.Parameters)) : null;
 
+    /// <summary>Read, but null for a malformed link, so that a document with one opens (display code, as <see cref="TryParse"/>).</summary>
+    public static Link? TryRead(GraphNodeSnapshot node) =>
+        node.Kind == GraphNodeKind.SpawnableGroup ? TryParse(Value(node.Parameters)) : null;
+
     public static bool IsEffect(GraphNodeSnapshot node) => Read(node) is not null;
 
     public static Link? Parse(string? json)

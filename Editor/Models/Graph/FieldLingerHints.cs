@@ -27,7 +27,7 @@ internal static class FieldLingerHints
                     yield return (node.Id, node, size);
             }
             else if ((node.Kind == GraphNodeKind.GraphGroup || node.Kind == GraphNodeKind.SpawnableGroup) &&
-                     EffectNodeSchema.Read(node) is null && node.ChildGraph is { } child)
+                     EffectNodeSchema.TryRead(node) is null && node.ChildGraph is { } child)
                 foreach (var (_, field, size) in Of(child)) yield return (node.Id, field, size);
         }
     }

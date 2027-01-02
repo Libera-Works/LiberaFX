@@ -739,7 +739,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         // #184: Effect nodes whose file could not be found (only their pins are known; the effect cannot be built).
         foreach (var node in snapshot.Nodes)
         {
-            if (EffectNodeSchema.Read(node) is { IsExpanded: false } link && byId.TryGetValue(node.Id, out var effect))
+            if (EffectNodeSchema.TryRead(node) is { IsExpanded: false } link && byId.TryGetValue(node.Id, out var effect))
                 problems.Add(new GraphProblemViewModel(effect, LocalizationService.Shared.Get("Effect.MissingProblem", node.Name, link.Path)));
         }
         // #117: nodes that use a missing asset, and owners whose graphs hold such nodes.
