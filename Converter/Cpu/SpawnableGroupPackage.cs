@@ -276,6 +276,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         graph = LocalFieldLowering.Hoist(graph);
         graph = VariableLowering.Lower(graph); // #359, with the check of every variable of the document
         graph = RunsOnLowering.Lower(graph); // #562, while custom attributes have their names
+        CpuParticleSchema.RefuseGpuRenderers(graph); // what runs on the GPU is a GPU Particle now, and each Ribbon is still in its particle
         graph = ParticleAttributeLowering.Lower(graph); // #359, custom attributes of CPU particles from names to places
         // #290: global cards take the project's list and become one port per id. #369: cards inside groups and Effect nodes
         // get their ports at the root too; what leaves a Spawnable Group as a value is a route.

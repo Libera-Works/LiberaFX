@@ -166,6 +166,19 @@ public static class CpuParticleSchema
         ]);
     }
 
+    /// <summary>A renderer that draws only GPU particles is refused in a CPU particle, with the card to take instead. Asked in a conversion when the particles that run
+    /// on the GPU are GPU Particles and before a Ribbon leaves its particle; a file that has such a card opens as before.</summary>
+    public static void RefuseGpuRenderers(GraphSnapshot graph)
+    {
+        foreach (var node in graph.Nodes.Where(node => node.ChildGraph is not null))
+        {
+            if (IsContainer(node.Kind) && node.ChildGraph!.Nodes.FirstOrDefault(item => GraphNodeDefinition.Find(item.Kind)?.RendererTarget == "Gpu") is { } gpu)
+                throw new InvalidDataException($"'{gpu.Name}' in the CPU Particle '{node.Name}' draws only GPU particles. " + (RendererDrawings.Of(gpu.Kind) is { } drawing
+                    ? $"Take a {RendererDrawings.Card(drawing, gpu: false).Card(RendererCardContext.CpuParticle)!.Name} instead." : "Take a renderer for CPU particles instead."));
+            RefuseGpuRenderers(node.ChildGraph!);
+        }
+    }
+
     public static void ValidateContext(GraphSnapshot graph, GraphNodeKind? parent = null, bool insideSpawnable = false,
         GraphNodeKind? stageContext = null)
     {
@@ -177,9 +190,6 @@ public static class CpuParticleSchema
                 {
                     throw new InvalidDataException("CPU Particle containers cannot be nested inside another CPU Particle container or kernel.");
                 }
-                if (node.ChildGraph?.Nodes.FirstOrDefault(item => GraphNodeDefinition.Find(item.Kind)?.RendererTarget == "Gpu") is { } gpu)
-                    throw new InvalidDataException($"'{gpu.Name}' in the CPU Particle '{node.Name}' draws only GPU particles. " + (RendererDrawings.Of(gpu.Kind) is { } drawing
-                        ? $"Take a {RendererDrawings.Card(drawing, gpu: false).Card(RendererCardContext.CpuParticle)!.Name} instead." : "Take a renderer for CPU particles instead."));
                 var stages = node.ChildGraph?.Nodes.Where(item => IsStage(item.Kind)).ToArray() ?? [];
                 var childNodesById = node.ChildGraph!.Nodes.ToDictionary(item => item.Id);
                 var validContainerConnections = node.ChildGraph.Connections.All(edge =>

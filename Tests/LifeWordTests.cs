@@ -120,7 +120,7 @@ internal static class LifeWordTests
         Same("Nodes that stand for themselves", Standing(Standard), "CollideBox CollideField CollidePlane CollideSphere CpuParticleWorldField EmitFromShape PointSetCurveFollow");
         // A card of the Attribute Graph only is never in a stage: the line after this one asks for its Point Set.
         Same("Outputs that have a place", Placing(Standard.Where(kind => kind.Places.Usable.Any(place => place != NodePlace.Attribute))), "CpuParticleEmitterInput.matrix CpuParticleInputVector3 CpuParticleInputVector4 EmitterContext.matrix EmitterContext.previousMatrix");
-        Same("Point Sets in the world", Sets(Standard), "PointSetEvents PointSetExternalPoints PointSetParticles");
+        Same("Point Sets in the world", Sets(Standard.Where(kind => kind.Places.IsUsable(NodePlace.Attribute))), "PointSetEvents PointSetExternalPoints PointSetParticles");
 
         // The same for the nodes of a project.
         const string value = "{ \"id\": \"value\", \"name\": \"Value\" }", matrix = "{ \"id\": \"matrix\", \"name\": \"Matrix\" }";
@@ -135,7 +135,7 @@ internal static class LifeWordTests
         Same("Outputs of a project that have a place", Placing(nodes), "SpaceOutputs.moved SpaceOutputs.placed SpaceWorldOnly");
         Same("Point Sets of a project in the world", Sets(nodes), "SpaceOutputs SpaceWorldOnly");
         var wired = EmitterMatrixHintTests.InSpawn(EmitterMatrixHintTests.InSpawn(still, New(nodes.Single(node => node.TypeName == "SpaceUnlessWired"))), FinishFixtures.Node("MatrixCompose"));
-        wired = wired with { ChildGraph = wired.ChildGraph! with { Nodes = [.. wired.ChildGraph.Nodes.Select(stage => stage.ChildGraph?.Nodes.FirstOrDefault(node => node.Kind.Value.EndsWith("SpaceUnlessWired", StringComparison.Ordinal)) is not { } card ? stage
+        wired = wired with { ChildGraph = wired.ChildGraph! with { Nodes = [.. wired.ChildGraph.Nodes.Select(stage => stage.ChildGraph?.Nodes.FirstOrDefault(node => node.Kind == nodes.Single(kind => kind.TypeName == "SpaceUnlessWired").Kind) is not { } card ? stage
             : stage with { ChildGraph = stage.ChildGraph with { Connections = [.. stage.ChildGraph.Connections, new(stage.ChildGraph.Nodes.Single(node => node.Kind.Value == "MatrixCompose").Id, card.Id, "matrix", "value")] } })] } };
         if (Quiet(wired)) throw new InvalidOperationException("A matrix of its own takes the place of the Emitter Matrix.");
 

@@ -139,14 +139,23 @@ internal static class NodeAvailabilityTests
             var system = ValueLogicTests.Node("CpuParticle");
             var (child, card) = (CpuParticleSchema.CreateChild(system.Kind), FinishFixtures.Node(RendererDrawings.Card(drawing, gpu: true).TypeName));
             if (CpuParticleSchema.HasChild(card.Kind)) card = card with { ChildGraph = CpuParticleSchema.CreateChild(card.Kind) };
-            var said = "";
-            try { LiberaFx.Converter.Cpu.SpawnableGroupPackage.Compile(new([system with { ChildGraph = child with { Nodes = [.. child.Nodes, card] } }], [])); }
-            catch (InvalidDataException error) { said = error.Message; }
+            var document = new GraphSnapshot([system with { ChildGraph = child with { Nodes = [.. child.Nodes, card] } }], []);
+            string Said(GraphSnapshot graph)
+            {
+                try { LiberaFx.Converter.Cpu.SpawnableGroupPackage.Compile(graph); }
+                catch (InvalidDataException error) { return error.Message; }
+                return "";
+            }
+            var said = Said(document);
             var instead = RendererDrawings.Card(drawing, gpu: false).Card(RendererCardContext.CpuParticle)!.Name;
             Require(said == $"'{card.Name}' in the CPU Particle '{system.Name}' draws only GPU particles. Take a {instead} instead." &&
                 instead == $"CPU {char.ToUpperInvariant(drawing[0])}{drawing[1..]} Renderer",
                 $"A GPU renderer that draws {drawing} in a CPU particle: {said}");
-            CpuParticleSchema.ValidateContext(new([FinishFixtures.Node("GpuParticle") with { ChildGraph = new([card], []) }], []));
+            CpuParticleSchema.RefuseGpuRenderers(new([FinishFixtures.Node("GpuParticle") with { ChildGraph = new([card], []) }], []));
+            Require(Said(new([new(Guid.NewGuid(), GraphNodeKind.SpawnableGroup, "Inside", 0, 0, "Signal", GraphPortCategory.Signal, ChildGraph: document)], [])) == said, $"The same in a Spawnable Group: {drawing}.");
+            if (drawing == RendererDrawings.Ribbon) GraphValidator.ValidateDocument(document); // it opened before, and the author has to be able to change the card
+            var onGpu = document with { Nodes = [.. document.Nodes.Select(node => node with { Parameters = [new(RunsOnSetting.ParameterId, RunsOnSetting.ParameterType, System.Text.Json.JsonSerializer.SerializeToElement(RunsOnSetting.Gpu))] })] };
+            Require(!Said(onGpu).Contains("draws only GPU particles", StringComparison.Ordinal), $"A particle that runs on the GPU takes a GPU renderer: {drawing}.");
         }
         LiberaFx.Converter.Cpu.SpawnableGroupPackage.Compile(LiberaFx.Services.Assets.BundledSamples.Open("GpuRibbonDust")); // its Ribbon card runs on the GPU with its particle
         Require(GraphNodeDefinition.Core.All(item => (item.Roles.Draws is null) == !item.IsParticleRenderer), "A standard renderer does not say what it draws.");
