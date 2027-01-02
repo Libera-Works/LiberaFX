@@ -33,6 +33,7 @@ namespace LiberaFx.Unity
         private Mesh quad;
         private ComputeBuffer instanceBuffer, customBuffer, materialBuffer, rowsStandIn;
         private Vector4[] instances = Array.Empty<Vector4>(), custom = Array.Empty<Vector4>(), materialData = Array.Empty<Vector4>();
+        private Matrix4x4[] places; // of a material that does not read our rows
         private readonly float[] flipbook = new float[12];
         private bool disposed;
         // #300: the draw has material parameters and its material reads them; the CPU path's rows.
@@ -153,6 +154,7 @@ namespace LiberaFx.Unity
                 instance.sizeSlot = instance.renderGraph.Require("size", 2);
                 instance.colorSlot = instance.renderGraph.Require("color", 4);
                 instance.spriteMaterial = new LiberaFxSpriteMaterialInstance(definition.spriteMaterial, false, proceduralResources);
+                instance.spriteMaterial.TellUnread();
                 instance.readsParameters = definition.materialParameters != null;
                 LiberaFxMaterialParameters.WarnUnread(definition.materialParameters, new[] { instance.spriteMaterial.material }, "Sprite " + definition.nodeId);
                 instance.quad = CreateQuad();
@@ -309,6 +311,8 @@ namespace LiberaFx.Unity
             var stride = renderGraph.Stride;
             var instanceCount = checked(total * parts);
             Reserve(instanceCount);
+            var placed = !spriteMaterial.ReadsInstances;
+            if (placed) LiberaFxReusedArrays.Grow(ref places, instanceCount);
             ReserveMaterial(instanceCount, procedural);
             var minimum = new Vector3(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
             var maximum = new Vector3(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
@@ -358,6 +362,7 @@ namespace LiberaFx.Unity
                 instances[written4 + 1] = world.GetRow(1);
                 instances[written4 + 2] = world.GetRow(2);
                 instances[written4 + 3] = color;
+                if (placed) places[written4 / 4] = world;
                 if (readsParameters)
                 {
                     parameterRows.Set(written4 / 4, renderOutputs, row);
@@ -394,7 +399,8 @@ namespace LiberaFx.Unity
             bounds.SetMinMax(minimum - Vector3.one * extent, maximum + Vector3.one * extent);
             submission.layer = parent.gameObject.layer;
             submission.effectToWorld = effectToWorld;
-            submission.SetProceduralInstances(instanceCount, bounds);
+            if (placed) submission.SetPlacedInstances(places, instanceCount, bounds);
+            else submission.SetProceduralInstances(instanceCount, bounds);
             submission.enabled = slotDraw == null;
             if (slotDraw != null)
             {

@@ -48,7 +48,7 @@ namespace LiberaFx.Unity.Editor
                 .First(path => path.EndsWith("/Runtime/LiberaSprite.hlsl", StringComparison.Ordinal));
             // Lambert over the mesh's normal; the light's direction is a property, so any pipeline shows the same.
             File.WriteAllText(ShaderPath, @"Shader ""Hidden/LiberaFxCheck/Lit Sprite"" {
-Properties { _ToLight(""To the light"", Vector) = (0, 0, -1, 0) }
+Properties { [HideInInspector] _LiberaReadsSpriteInstances("""", Float) = 1 _ToLight(""To the light"", Vector) = (0, 0, -1, 0) }
 SubShader { Tags { ""RenderType""=""Opaque"" } Pass { Cull Off CGPROGRAM
 #pragma target 4.5
 #pragma vertex vert

@@ -29,9 +29,23 @@ namespace LiberaFx.Unity
     internal sealed class LiberaFxSpriteMaterialInstance : IDisposable
     {
         internal static readonly int InstancesId = Shader.PropertyToID("_LiberaSpriteInstances"),
-            CustomId = Shader.PropertyToID("_LiberaSpriteCustom");
+            CustomId = Shader.PropertyToID("_LiberaSpriteCustom"), ReadsInstancesId = Shader.PropertyToID("_LiberaReadsSpriteInstances");
         internal Material material { get; private set; }
         internal LiberaFxProceduralResource procedural { get; private set; }
+        /// <summary>Whether its shader takes each sprite's place from our rows (LiberaSprite.hlsl); it says so with a property, because Unity cannot
+        /// tell (Material.HasBuffer is false for every shader). The sprites of any other shader are drawn by their matrices, and share no draw.</summary>
+        internal bool ReadsInstances => procedural != null || material && material.HasProperty(ReadsInstancesId);
+
+        private static readonly HashSet<Shader> told = new HashSet<Shader>();
+
+        /// <summary>Once for each shader: its sprites lack what only our rows give them.</summary>
+        internal void TellUnread()
+        {
+            if (ReadsInstances || !material || !told.Add(material.shader)) return;
+            Debug.LogWarning("LIBERA FX: sprites with the shader '" + material.shader.name + "' do not show the colour and the flipbook of their particles, and " +
+                "effects do not share their draws, because the shader does not say that it reads them. If it includes LiberaSprite.hlsl, add this line to its Properties: " +
+                "[HideInInspector] _LiberaReadsSpriteInstances (\"\", Float) = 1", material);
+        }
 
         internal LiberaFxSpriteMaterialInstance(LiberaFxPreparedSpriteMaterial prepared, bool gpu,
             IReadOnlyDictionary<string, LiberaFxProceduralResource> proceduralResources)

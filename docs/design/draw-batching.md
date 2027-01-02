@@ -188,6 +188,18 @@ alone, as an instance too (who may join, above).
 Engine Material sprites with per-component material instances key on the instance's parent and parameter values, so
 two components with the same values batch; different values are different batches — never a silent visual change.
 
+An Engine Material that cannot draw a batch's instances draws itself. Core cannot know this; each engine asks it in one place:
+
+- **Unity** (`LiberaFxSpriteMaterialInstance.ReadsInstances`): the shader must read our rows (`LiberaSprite.hlsl`) and say so with the property
+  `_LiberaReadsSpriteInstances`. Unity itself cannot tell: `Material.HasBuffer` is false for every shader, and its own particle shaders are instanced
+  by a procedure too, with other rows. With a shader that does not say it, CPU and Direct Draw sprites get their places on the CPU and are drawn as
+  Unity's own instances (`SetPlacedInstances`): each is where it belongs, in the material's own look, without the particle's colour and flipbook. The log
+  says it once for each shader, with the line to add.
+- **Godot** (`PackageRenderRenderer::batchesCpuSprite`): the material must be a `ShaderMaterial`, because a batch draws with a copy of it.
+- **Unreal**: every material can, the instances carry their places.
+
+The shared question is `Tests/Engines/shared_engine_material.py`.
+
 ### What batches today (Unreal)
 
 | Draw | Batches |

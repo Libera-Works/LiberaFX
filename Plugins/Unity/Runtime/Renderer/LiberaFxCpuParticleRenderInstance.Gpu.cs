@@ -21,7 +21,7 @@ namespace LiberaFx.Unity
 
         private void CreateGpuSprites()
         {
-            if (definition.cpuSpriteGpu == null) return;
+            if (definition.cpuSpriteGpu == null || !spriteMaterial.ReadsInstances) return;
             // #285 stage 1: under a Render Texture target too. A sorted Procedural Material sprite there stays on the CPU
             // path: the slot draw reads particle values per instance (part-major), which sorted GPU instances are not in.
             if (slotDraw != null && spriteMaterial.procedural != null && definition.sortMode != 0) return;

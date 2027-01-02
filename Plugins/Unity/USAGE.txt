@@ -145,7 +145,8 @@ connected the Converter gives it a plain Procedural Material: the particle's
 colour, blended as alpha. An Engine Material's shader uses #pragma multi_compile_instancing and
 #pragma instancing_options procedural:LiberaSpriteSetup, includes
 LiberaSprite.hlsl after the pipeline include, and reads LiberaColor() /
-LiberaFlipbookSample(...). Custom-data channels 0-31 are reserved for the
+LiberaFlipbookSample(...). With the property _LiberaReadsSpriteInstances (Float)
+the sprites of several effects may share a draw. Custom-data channels 0-31 are reserved for the
 system: 0-3 the Render Graph colour, 4-19 the cell rects, blend, frame
 position/count, phase, age, normalized age, lifetime and random.
 Model renderers send the Render Graph colour as per-instance custom data

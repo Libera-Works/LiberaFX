@@ -395,6 +395,25 @@ namespace LiberaFx.Unity
             matrixAllowsInstancing = false;
             proceduralInstances = count;
             worldBounds = bounds;
+            places = null;
+        }
+
+        // For a shader that does not read our rows: each instance has its own matrix, as Unity's own instances.
+        private Matrix4x4[] places;
+        internal void SetPlacedInstances(Matrix4x4[] matrices, int count, Bounds bounds)
+        {
+            SetProceduralInstances(count, bounds);
+            places = matrices;
+        }
+
+        private static void DrawPlaced(RenderParams parameters, LiberaFxRenderSubmission submission)
+        {
+            var instanced = submission.material.shader.keywordSpace.FindKeyword("INSTANCING_ON").isValid;
+            for (var first = 0; first < submission.proceduralInstances; first += instanced ? MaxInstances : 1)
+                if (instanced)
+                    Graphics.RenderMeshInstanced(parameters, submission.mesh, submission.submesh, submission.places,
+                        Math.Min(MaxInstances, submission.proceduralInstances - first), first);
+                else Graphics.RenderMesh(parameters, submission.mesh, submission.submesh, submission.places[first]);
         }
 
         // The renderer's true box (its own measured box, Auto with padding, the Fixed box, or the Camera box at the
@@ -661,7 +680,8 @@ namespace LiberaFx.Unity
             Issued?.Invoke(submission, camera, bounds, material.renderQueue);
             if (submission.proceduralInstances > 0)
             {
-                if (scriptableRenderPipeline)
+                if (submission.places != null) DrawPlaced(CreateParameters(submission, camera, bounds, material), submission);
+                else if (scriptableRenderPipeline)
                     Graphics.RenderMeshPrimitives(CreateParameters(submission, camera, bounds, material), submission.mesh,
                         submission.submesh, submission.proceduralInstances);
                 else
@@ -695,7 +715,9 @@ namespace LiberaFx.Unity
         {
             var blended = draw.Blended(material);
             var pass = draw.Pass(material);
-            if (proceduralInstances > 0)
+            if (places != null)
+                for (var index = 0; index < proceduralInstances; ++index) commands.DrawMesh(mesh, places[index], blended, submesh, pass, properties);
+            else if (proceduralInstances > 0)
                 commands.DrawMeshInstancedProcedural(mesh, submesh, blended, pass, proceduralInstances, properties);
             else
                 commands.DrawMesh(mesh, matrix, blended, submesh, pass, properties);

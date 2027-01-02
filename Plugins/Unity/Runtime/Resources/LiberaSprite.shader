@@ -4,6 +4,7 @@ Shader "Libera/Sprite"
 {
     Properties
     {
+        [HideInInspector] _LiberaReadsSpriteInstances ("Sprites of several effects may share a draw (LiberaSprite.hlsl)", Float) = 1
         [HideInInspector] _UsePixelProgram ("Use pixel program", Integer) = 0
         [HideInInspector] _LiberaReadsLodFade ("The pixel program reads LOD Fade", Integer) = 0
         [HideInInspector] _StepCount ("Pixel program steps", Integer) = 0
