@@ -321,7 +321,7 @@ static void buildShape(const Step& step, Mesh& mesh)
     uvs.reserve(base.samples.size());
     for (const auto& sample : base.samples)
     {
-        uvs.push_back(model::baseUv(sample));
+        uvs.push_back(model::baseUv(step.shape, sample));
     }
     mesh.topology = base.topology;
     mesh.uvs = std::make_shared<const std::vector<Uv>>(std::move(uvs));

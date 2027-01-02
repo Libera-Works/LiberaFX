@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 500 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 502 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -67,7 +67,7 @@ title: 標準ノード図鑑
   - [Point Attributes (3)](#family-group-point-attributes)
   - [Point Set (19)](#family-group-point-sets)
   - [プレビュー (1)](#family-group-preview)
-  - [Procedural (96)](#family-group-procedural)
+  - [Procedural (98)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (15)](#family-group-topology)
 - [標準 Group モジュール (57)](#standard-modules)
@@ -4888,6 +4888,17 @@ title: 標準ノード図鑑
   - 中心 Y `centerY` (`float`): `0`
   - 中心 Z `centerZ` (`float`): `0`
 
+<span id="node-geometrykeeppart"></span>
+#### 選んだところを残す
+
+`GeometryKeepPart` — 選んだところの三角形だけを残し、ほかを消します。
+
+- **入力:** ジオメトリ `geometry`: `Geometry`
+- **出力:** ジオメトリ `value`: `Geometry`
+- **使える場所:** Procedural Model
+- **設定と既定値:**
+  - 選んだところ以外 `rest` (`bool`): `false`
+
 <span id="node-geometrymerge"></span>
 #### 結合
 
@@ -4938,6 +4949,27 @@ title: 標準ノード図鑑
   - 中心 X `centerX` (`float`): `0`
   - 中心 Y `centerY` (`float`): `0`
   - 中心 Z `centerZ` (`float`): `0`
+
+<span id="node-geometrypart"></span>
+#### 一部を選ぶ
+
+`GeometryPart` — 一部を選びます。この後のステップは、次の「一部を選ぶ」まで、選んだところだけを変えます。
+
+- **入力:** ジオメトリ `geometry`: `Geometry`
+- **出力:** ジオメトリ `value`: `Geometry`
+- **使える場所:** Procedural Model
+- **設定と既定値:**
+  - 選び方 `by` (`string`): `"box"`
+  - 中心 `center` (`vector3`): `[0, 0.5, 0]`
+  - サイズ `size` (`vector3`): `[10, 1, 10]`
+  - 方向 `direction` (`vector3`): `[0, 1, 0]`
+  - 角度 `angle` (`float`): `45`
+  - UV の始め `uvFrom` (`vector2`): `[0, 0]`
+  - UV の終わり `uvTo` (`vector2`): `[1, 0.5]`
+  - 最初の番号 `first` (`int`): `0`
+  - 選ぶ枚数 `run` (`int`): `1`
+  - 何枚ごとに `every` (`int`): `2`
+  - 選んだところ以外 `rest` (`bool`): `false`
 
 <span id="node-geometrypointset"></span>
 #### Point Set
@@ -5008,7 +5040,7 @@ title: 標準ノード図鑑
 <span id="node-geometryshape"></span>
 #### 基本形状
 
-`GeometryShape` — 基本メッシュの形状・分割数・サイズ・ピボットを設定します。平面（Plane）は X と Y の向きに立っています。床にするには、X 軸まわりに 90 度回します。均等な球と均等な半球は、点が均等に並び、同じ位置の点は 1 つだけです。使うのは U 分割数だけです。テクスチャは真上から見た向きで貼られます。
+`GeometryShape` — 基本メッシュの形状・分割数・サイズ・ピボットを設定します。平面（Plane）は X と Y の向きに立っています。床にするには、X 軸まわりに 90 度回します。均等な球と均等な半球は、点が均等に並び、同じ位置の点は 1 つだけです。使うのは U 分割数だけです。テクスチャは真上から見た向きで貼られます。角の丸い箱では、U 分割数が面の平らな部分、V 分割数が丸い辺の半分ずつの分割です。「管の半径」は角の半径で、いちばん短い辺に対する割合です（0.5 でいちばん丸くなります）。
 
 - **入力:** なし
 - **出力:** ジオメトリ `value`: `Geometry`

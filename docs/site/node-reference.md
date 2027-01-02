@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 500 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 502 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -67,7 +67,7 @@ This reference covers 500 built-in authoring definitions. Some typed variants ar
   - [Point Attributes (3)](#family-group-point-attributes)
   - [Point Sets (19)](#family-group-point-sets)
   - [Preview (1)](#family-group-preview)
-  - [Procedural (96)](#family-group-procedural)
+  - [Procedural (98)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (15)](#family-group-topology)
 - [Standard Group Modules (57)](#standard-modules)
@@ -4888,6 +4888,17 @@ Each line has attributes: Level (0 for the lines that came in), Width (1 there),
   - Center Y `centerY` (`float`): `0`
   - Center Z `centerZ` (`float`): `0`
 
+<span id="node-geometrykeeppart"></span>
+#### Keep Part
+
+`GeometryKeepPart` — Keeps the triangles of the selected part and removes the others.
+
+- **Inputs:** Geometry `geometry`: `Geometry`
+- **Outputs:** Geometry `value`: `Geometry`
+- **Usable in:** Procedural Model
+- **Settings and defaults:**
+  - The rest instead `rest` (`bool`): `false`
+
 <span id="node-geometrymerge"></span>
 #### Merge
 
@@ -4938,6 +4949,27 @@ Each line has attributes: Level (0 for the lines that came in), Width (1 there),
   - Center X `centerX` (`float`): `0`
   - Center Y `centerY` (`float`): `0`
   - Center Z `centerZ` (`float`): `0`
+
+<span id="node-geometrypart"></span>
+#### Part
+
+`GeometryPart` — Selects a part. The steps after it change only this part, up to the next Part.
+
+- **Inputs:** Geometry `geometry`: `Geometry`
+- **Outputs:** Geometry `value`: `Geometry`
+- **Usable in:** Procedural Model
+- **Settings and defaults:**
+  - Select by `by` (`string`): `"box"`
+  - Center `center` (`vector3`): `[0, 0.5, 0]`
+  - Size `size` (`vector3`): `[10, 1, 10]`
+  - Direction `direction` (`vector3`): `[0, 1, 0]`
+  - Angle `angle` (`float`): `45`
+  - UV from `uvFrom` (`vector2`): `[0, 0]`
+  - UV to `uvTo` (`vector2`): `[1, 0.5]`
+  - First `first` (`int`): `0`
+  - How many `run` (`int`): `1`
+  - Out of `every` (`int`): `2`
+  - The rest instead `rest` (`bool`): `false`
 
 <span id="node-geometrypointset"></span>
 #### Point Set
@@ -5008,7 +5040,7 @@ Each line has attributes: Level (0 for the lines that came in), Width (1 there),
 <span id="node-geometryshape"></span>
 #### Shape
 
-`GeometryShape` — Configure base mesh shape, segments, size, and pivot. A Plane stands upright (X and Y); for a floor, turn it 90 degrees about X. Even Sphere and Even Hemisphere spread their points evenly, each place once: only the U segments count. Their texture lies on them as seen from above.
+`GeometryShape` — Configure base mesh shape, segments, size, and pivot. A Plane stands upright (X and Y); for a floor, turn it 90 degrees about X. Even Sphere and Even Hemisphere spread their points evenly, each place once: only the U segments count. Their texture lies on them as seen from above. A Rounded Box has its U segments on the flat part of a side and its V segments on each half of a rounded edge; Tube radius is the radius of its edges, as a share of its shortest side (0.5 = as round as can be).
 
 - **Inputs:** None
 - **Outputs:** Geometry `value`: `Geometry`

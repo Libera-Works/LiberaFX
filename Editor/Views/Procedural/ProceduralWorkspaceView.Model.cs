@@ -283,7 +283,7 @@ public sealed partial class ProceduralWorkspaceView
         Number(parent, T("InnerRadius"), shape.InnerRadius, v => Edit(shape => shape with { InnerRadius = v }));
         Number(parent, T("Sweep"), shape.SweepDegrees, v => Edit(shape => shape with { SweepDegrees = v }));
         Number(parent, T("Turns"), shape.Turns, v => Edit(shape => shape with { Turns = v }));
-        Number(parent, T("TubeRadius"), shape.TubeRadius, v => Edit(shape => shape with { TubeRadius = v }));
+        Number(parent, T(ProceduralResourceSchema.ShapeNames[shape.Shape] == "RoundedBox" ? "CornerRadius" : "TubeRadius"), shape.TubeRadius, v => Edit(shape => shape with { TubeRadius = v }));
         Toggle(parent, "Capped", shape.Capped, b => Edit(shape => shape with { Capped = b }));
         Choice(parent, "Pivot", new[] { "Center", "Base", "Tip", "Origin", "Custom", "Start", "End", "Vertex" }.Select(n => T("Pivot." + n)),
             (int)shape.PivotMode, i => Edit(shape => shape with { PivotMode = (uint)i }));

@@ -6,8 +6,8 @@ is step G2, and the Core part of G3, of
 converter.
 
 **State.** Every procedural model in a package is a geometry plan: each Shape, modifier, Merge and Copy to Points node that
-reaches the result becomes one step, inputs first ([procedural-nodes.md](procedural-nodes.md) §6). Group, Keep and points
-given from outside are in Core and in the packet, but no node writes them yet. Tests:
+reaches the result becomes one step, inputs first ([procedural-nodes.md](procedural-nodes.md) §6). Geometry Part and Geometry
+Keep Part become Group and Keep: group 0 for a rule on points, group 1 for a rule on triangles. Tests:
 `liberafx_geometry_plan_tests`, `liberafx_geometry_plan_packet_tests`.
 
 Files: `Core/include/liberafx/engine/Procedural/LbGeometryPlan.h`, `Core/Source/Procedural/` (`GeometryPlan*`), `Core/tests/GeometryPlan*`,
@@ -21,7 +21,7 @@ A plan is a list of steps. Their number has no limit of its own (#356): a step k
 
 | Step | Inputs | What it does |
 | --- | --- | --- |
-| Shape | 0 | One of the 24 procedural shapes, with the same descriptor as a procedural model |
+| Shape | 0 | One of the 27 procedural shapes, with the same descriptor as a procedural model |
 | Modifier | 1 | One of the 13 modifiers, with the same record as a procedural model, on the whole mesh or on one group |
 | Merge | 1 to 8 | The inputs after one another. Nothing is welded between them. The pivot is the first input's |
 | Group | 1 | Writes one group by a rule |
@@ -301,6 +301,6 @@ The limits hold for every step, not only for the result. `predict` gives upper b
 
 ## What comes next
 
-The nodes that write Group and Keep, and callers that hand over points that move.
+Callers that hand over points that move.
 
 UV1 and colour have no column yet, because no step writes them: UV1 repeats UV0 and the colour is white, as in every shape.

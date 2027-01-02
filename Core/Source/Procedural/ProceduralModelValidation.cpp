@@ -50,9 +50,10 @@ auto validModifier(const LiberaProceduralModelModifier& m) -> bool
 auto shapeCounts(const LiberaProceduralModelDescriptor& d) -> MeshCounts
 {
     if (evenSphere(d.shape)) return evenSphereCounts(d);
-    const auto u = static_cast<std::uint64_t>(d.segmentsU);
-    const auto v = static_cast<std::uint64_t>(d.shape == LIBERA_SHAPE_BOX ? d.segmentsU : d.segmentsV);
-    const auto patches = d.shape == LIBERA_SHAPE_BOX ? 6u :
+    const auto box = boxSegments(d);
+    const auto u = static_cast<std::uint64_t>(box != 0 ? box : d.segmentsU);
+    const auto v = static_cast<std::uint64_t>(box != 0 ? box : d.segmentsV);
+    const auto patches = box != 0 ? 6u :
         d.shape == LIBERA_SHAPE_CROSS || d.shape == LIBERA_SHAPE_DOUBLE_HELIX ? 2u : 1u;
     auto out = MeshCounts{};
     out.vertices = (u + 1) * (v + 1) * patches;

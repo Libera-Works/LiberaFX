@@ -20,7 +20,7 @@
   ],
   "parameters": [
     {"id": "by", "name": "Select by", "displayNameKey": "Procedural.PartBy", "type": "string", "defaultValue": "box",
-      "editor": {"kind": "choices", "choices": [{"value": "box", "name": "Box", "displayNameKey": "Procedural.PartBy.Box"}, {"value": "direction", "name": "Direction", "displayNameKey": "Procedural.PartBy.Direction"}, {"value": "uv", "name": "UV", "displayNameKey": "Procedural.PartBy.Uv"}, {"value": "every", "name": "Every few triangles", "displayNameKey": "Procedural.PartBy.Every"}, {"value": "everything", "name": "Everything", "displayNameKey": "Procedural.PartBy.Everything"}]}},
+      "editor": {"kind": "choices", "choices": [{"value": "box", "name": "Box", "displayNameKey": "Procedural.PartBy.Box"}, {"value": "direction", "name": "Face direction", "displayNameKey": "Procedural.PartBy.Direction"}, {"value": "uv", "name": "UV", "displayNameKey": "Procedural.PartBy.Uv"}, {"value": "every", "name": "Every few triangles", "displayNameKey": "Procedural.PartBy.Every"}, {"value": "everything", "name": "Everything", "displayNameKey": "Procedural.PartBy.Everything"}]}},
     {"id": "center", "name": "Center", "displayNameKey": "Procedural.PartCenter", "type": "vector3", "defaultValue": [0, 0.5, 0], "enabledWhen": {"parameter": "by", "equals": "box"}},
     {"id": "size", "name": "Size", "displayNameKey": "Procedural.PartSize", "type": "vector3", "defaultValue": [10, 1, 10], "enabledWhen": {"parameter": "by", "equals": "box"}},
     {"id": "direction", "name": "Direction", "displayNameKey": "Procedural.PartDirection", "type": "vector3", "defaultValue": [0, 1, 0], "enabledWhen": {"parameter": "by", "equals": "direction"}},

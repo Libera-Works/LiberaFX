@@ -67,7 +67,7 @@ The editor's **Preview** pane lists every limit under **Statistics and limits â†
 | `repeated-picture` | real constraint | [Repeat](procedural.md#repeat-picture) in a Procedural Texture: 256 cells a side, 100,000 steps, 64 pictures |
 | `material-textures` | real constraint | 12 different textures in one [Procedural Material](procedural-resources.md); the same texture in two places counts once |
 | `picture-line-pieces` | real constraint | 4,096 lines from point to point in one [Distance to Lines](procedural-resources.md#lines) node |
-| `procedural-model-size` | real constraint | 65,536 vertices and 131,072 triangles in one [Procedural Model](procedural-resources.md#merge-and-copy-to-points), or 16,384 and 32,768 when it changes while playing, and 32 MiB of memory. The message names the node. The number of nodes has no limit of its own |
+| `procedural-model-size` | real constraint | 65,536 vertices and 131,072 triangles in one [Procedural Model](procedural-resources.md#merge-and-copy-to-points), or 16,384 and 32,768 when it changes while playing, and 32 MiB of memory. The message names the node. The number of nodes has no limit of its own. [What changes is made again in the same frame](procedural-resources.md#rebuild), however many models that are |
 | `procedural-resources` | temporary limit | 64 procedural resources per scope |
 | `composite-field-steps` | temporary limit | 9 Fields in one chain |
 | `render-config-size` | temporary limit | 4 MiB of render configuration per scope |

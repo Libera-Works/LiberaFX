@@ -115,7 +115,8 @@ namespace LiberaFx
         Knot = 23,
         EvenSphere = 24,
         EvenHemisphere = 25,
-        Count = 26,
+        RoundedBox = 26,
+        Count = 27,
     }
 
     public enum NativeProceduralModifierKind : int

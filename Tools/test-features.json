@@ -5127,7 +5127,7 @@
       },
       "smoke": {
         "dotnet": ["--geometry-plan-writer", "--fill-node", "--geometry-values"],
-        "ctest": ["liberafx_geometry_plan_tests", "liberafx_geometry_plan_packet_tests", "liberafx_geometry_plan_sweep_tests", "liberafx_geometry_plan_sweep_corner_tests", "liberafx_geometry_plan_revolve_tests", "liberafx_geometry_plan_point_set_tests", "liberafx_geometry_plan_normal_tests", "liberafx_geometry_plan_even_sphere_tests", "liberafx_geometry_plan_fill_tests", "liberafx_geometry_plan_rows_tests", "liberafx_surface_fill_tests"]
+        "ctest": ["liberafx_geometry_plan_tests", "liberafx_geometry_plan_packet_tests", "liberafx_geometry_plan_sweep_tests", "liberafx_geometry_plan_sweep_corner_tests", "liberafx_geometry_plan_revolve_tests", "liberafx_geometry_plan_point_set_tests", "liberafx_geometry_plan_normal_tests", "liberafx_geometry_plan_even_sphere_tests", "liberafx_geometry_plan_rounded_box_tests", "liberafx_geometry_plan_fill_tests", "liberafx_geometry_plan_rows_tests", "liberafx_surface_fill_tests"]
       }
     },
     {

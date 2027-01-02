@@ -166,7 +166,7 @@ public static class ProceduralResourceSchema
     };
     public static readonly string[] ShapeNames = ["Ribbon", "Slash", "Spiral", "Wave", "Ring", "Arc", "Disk", "Torus",
         "Cylinder", "Cone", "Flare", "Sphere", "Hemisphere", "Capsule", "Plane", "Box", "Cross", "Spike", "Leaf",
-        "Swirl", "FlameRing", "DoubleHelix", "Coil", "Knot", "EvenSphere", "EvenHemisphere"];
+        "Swirl", "FlameRing", "DoubleHelix", "Coil", "Knot", "EvenSphere", "EvenHemisphere", "RoundedBox"];
     public static readonly string[] ModifierNames = ["Twist", "Bend", "Taper", "Wave", "Swirl", "Noise", "Round",
         "Inflate", "Transform", "Mirror", "Array", "Subdivide", "Solidify"];
     /// <summary>What a node of a picture is called where a message names it: the name that its author gave it, or else that of its kind.</summary>

@@ -28,6 +28,42 @@ static auto tubePosition(const LiberaProceduralModelDescriptor& d, float u, floa
     return center + (side * liberafx::math::deterministic::cos(angle) + up * liberafx::math::deterministic::sin(angle)) * d.tubeRadius;
 }
 
+// One axis of a grid of a Rounded Box at `along`, 0 to 1 from side to side: where the flat part ends or is (`inner`, in units), and
+// the offset from there to the outer side in radii. The offsets are tangents of even angles, so the rows of an edge are even.
+struct RoundedAxis { float inner, offset; };
+
+static auto roundedRadius(const LiberaProceduralModelDescriptor& d) -> float
+{
+    // At 0 a whole row would lie on the edge, and at 0.5 the flat part would be one point: triangles without a size have no normal.
+    return std::min({d.size[0], d.size[1], d.size[2]}) * std::clamp(d.tubeRadius, .001f, .49f);
+}
+
+static auto roundedAxis(const LiberaProceduralModelDescriptor& d, float along, float size) -> RoundedAxis
+{
+    const auto corner = static_cast<float>(d.segmentsV), flat = static_cast<float>(d.segmentsU);
+    const auto row = along * (flat + 2 * corner);
+    const auto half = .5f * size - roundedRadius(d);
+    const auto offset = [&](float part)
+    {
+        if (part >= 1) return 1.0f; // the same number on all sides that meet there
+        const auto angle = .25f * kLbPi * part;
+        return liberafx::math::deterministic::sin(angle) / liberafx::math::deterministic::cos(angle);
+    };
+    if (row < corner) return {-half, -offset((corner - row) / corner)};
+    if (row > flat + corner) return {half, offset((row - flat - corner) / corner)};
+    return {half * (2 * (row - corner) / flat - 1), 0};
+}
+
+static auto roundedPosition(const LiberaProceduralModelDescriptor& d, const SourceSample& sample) -> Vec3
+{
+    const auto axis = sample.patch / 2;
+    const auto end = [&](std::uint32_t lane) { return roundedAxis(d, sample.patch % 2 == 0 ? 1.0f : 0.0f, d.size[lane]); };
+    const auto x = axis == 0 ? end(0) : roundedAxis(d, sample.u, d.size[0]);
+    const auto y = axis == 1 ? end(1) : roundedAxis(d, sample.v, d.size[1]);
+    const auto z = axis == 2 ? end(2) : roundedAxis(d, axis == 0 ? sample.u : sample.v, d.size[2]);
+    return Vec3{x.inner, y.inner, z.inner} + normalized({x.offset, y.offset, z.offset}) * roundedRadius(d);
+}
+
 static auto unscaledPosition(const LiberaProceduralModelDescriptor& d, float u, float v, std::uint32_t patch) -> Vec3
 {
     const auto t = 2 * kLbPi * u;
@@ -148,6 +184,7 @@ auto basePosition(const LiberaProceduralModelDescriptor& d, const SourceSample& 
 {
     constexpr auto capFlag = 0x10000000u;
     constexpr auto endFlag = 0x20000000u;
+    if (d.shape == LIBERA_SHAPE_ROUNDED_BOX) return roundedPosition(d, sample);
     auto p = Vec3{};
     if (evenSphere(d.shape))
     {
@@ -175,8 +212,19 @@ auto basePosition(const LiberaProceduralModelDescriptor& d, const SourceSample& 
     return {p.x * d.size[0], p.y * d.size[1], p.z * d.size[2]};
 }
 
-auto baseUv(const SourceSample& sample) -> std::array<float, 2>
+auto baseUv(const LiberaProceduralModelDescriptor& d, const SourceSample& sample) -> std::array<float, 2>
 {
+    if (d.shape == LIBERA_SHAPE_ROUNDED_BOX)
+    {
+        // Each side has the whole picture, as on a Box: a row lies where it was before the edge was rounded.
+        const auto at = [&](float along, float size)
+        {
+            const auto place = roundedAxis(d, along, size);
+            return size > 0 ? .5f + (place.inner + place.offset * roundedRadius(d)) / size : along;
+        };
+        const auto axis = sample.patch / 2;
+        return {at(sample.u, d.size[axis == 0 ? 2 : 0]), at(sample.v, d.size[axis == 1 ? 2 : 1])};
+    }
     if ((sample.patch & 0x10000000u) != 0)
     {
         return {.5f + .5f * sample.v * liberafx::math::deterministic::cos(2 * kLbPi * sample.u),

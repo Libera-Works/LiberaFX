@@ -407,13 +407,15 @@ as pin" (P1). Its graph has these nodes. All wires between them are of a new typ
 
 | Node | Inputs | Values |
 | --- | --- | --- |
-| **Shape** | None | What the first card has today: one of 24 shapes, segments, size, caps, pivot |
+| **Shape** | None | What the first card has today: one of 27 shapes, segments, size, caps, pivot |
 | **13 modifiers** (Twist to Solidify) | Geometry | As today. Each is its own node. Noise also shows its Octaves: without it, its Roughness does nothing |
 | **Merge** | Geometry 1 to 8; a new input appears when the last one is wired | None. The pivot is the first input's |
 | **Copy to Points** | Geometry, Points | Along normals, Scale from and to, Rotation from and to, Seed. Points from: *Geometry* or *Point Set* (then a name, and the Points input goes away) |
 | **Geometry Result** | Geometry | None |
 
-Groups (Group and Keep in Core) get no nodes in this version.
+**Geometry Part** and **Geometry Keep Part** (#192) are Group and Keep of Core. They have no group names, and the modifiers have
+no setting for a group: a Part selects, and the nodes after it in the same line change only that part, up to the next Part or a
+node that joins, copies or keeps. So a stack reads from top to bottom, and no name can be wrong. `GeometryPart.Selected` has the rule.
 
 **In the stack,** a model of one line looks as it does today. Nodes that do not reach the result stay in the graph and are
 shown in Nodes only. A Merge or a Copy to Points is a card that names the steps it
