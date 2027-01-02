@@ -114,12 +114,12 @@
         "placeOnTheSurface": {"x":0,"y":244,"title":"Place on the surface"},
         "surfaceAttributes": {"x":410,"y":244,"title":"Surface attributes"},
         "emitterInput": {"x":744,"y":90,"title":"Emitter input"},
-        "moveWithTheEmitter": {"x":1184,"y":138,"title":"Move with the emitter"},
-        "particleLifetime": {"x":1184,"y":760,"title":"Particle lifetime"},
-        "glowDiameter": {"x":1184,"y":486,"title":"Glow diameter"},
         "besideTheOther": {"x":744,"y":216,"title":"Beside the other"},
+        "moveWithTheEmitter": {"x":1184,"y":138,"title":"Move with the emitter"},
         "alongTheNormal": {"x":1184,"y":300,"title":"Along the Normal"},
-        "sparkColour": {"x":1184,"y":580,"title":"Spark colour"}
+        "sparkColour": {"x":1184,"y":580,"title":"Spark colour"},
+        "particleLifetime": {"x":1184,"y":760,"title":"Particle lifetime"},
+        "glowDiameter": {"x":1184,"y":486,"title":"Glow diameter"}
       },
       "ids": {
         "spawn": "233a0f5c-cfa7-5c4e-8528-e3c71150b307",
@@ -127,12 +127,12 @@
         "placeOnTheSurface": "8f12bed1-f4c2-5803-9adf-cbf14c506b73",
         "surfaceAttributes": "a0025e85-de24-5731-9d44-08b64927f675",
         "emitterInput": "759ca3f1-89a6-501b-a644-159eb809fcdc",
-        "moveWithTheEmitter": "9401355e-fdcd-5e88-a5cc-cf3f28648f81",
-        "particleLifetime": "023a230a-7f29-556c-99f5-bc47e7a60d7d",
-        "glowDiameter": "4b76aad2-4d6a-5735-bf4e-db3e2887edfa",
         "besideTheOther": "1f6742a1-4100-572b-9927-4891033dd285",
+        "moveWithTheEmitter": "9401355e-fdcd-5e88-a5cc-cf3f28648f81",
         "alongTheNormal": "9cae5072-44bb-50af-9656-c2974eb3f1a4",
-        "sparkColour": "ca7f2577-01ae-5153-99f7-b7cfcc92615c"
+        "sparkColour": "ca7f2577-01ae-5153-99f7-b7cfcc92615c",
+        "particleLifetime": "023a230a-7f29-556c-99f5-bc47e7a60d7d",
+        "glowDiameter": "4b76aad2-4d6a-5735-bf4e-db3e2887edfa"
       }
     },
     "Own Normal/update": {
@@ -300,12 +300,12 @@
         "placeOnTheSurface": {"x":0,"y":244,"title":"Place on the surface"},
         "surfaceAttributes": {"x":410,"y":244,"title":"Surface attributes"},
         "emitterInput": {"x":744,"y":90,"title":"Emitter input"},
-        "moveWithTheEmitter": {"x":1184,"y":138,"title":"Move with the emitter"},
-        "particleLifetime": {"x":1184,"y":760,"title":"Particle lifetime"},
-        "glowDiameter": {"x":1184,"y":486,"title":"Glow diameter"},
         "besideTheOther": {"x":744,"y":216,"title":"Beside the other"},
+        "moveWithTheEmitter": {"x":1184,"y":138,"title":"Move with the emitter"},
         "alongTheNormal": {"x":1184,"y":300,"title":"Along the Normal"},
-        "sparkColour": {"x":1184,"y":580,"title":"Spark colour"}
+        "sparkColour": {"x":1184,"y":580,"title":"Spark colour"},
+        "particleLifetime": {"x":1184,"y":760,"title":"Particle lifetime"},
+        "glowDiameter": {"x":1184,"y":486,"title":"Glow diameter"}
       },
       "ids": {
         "spawn": "43e69901-3424-5e55-9825-7d33a419ee83",
@@ -313,12 +313,12 @@
         "placeOnTheSurface": "c9e44edf-5257-5d09-b92d-30c05e48cfcf",
         "surfaceAttributes": "5f34bb9a-a00d-5e85-90ff-edfd56aca3b0",
         "emitterInput": "dfa1a2d0-54eb-5d4c-a093-e08b71d66516",
-        "moveWithTheEmitter": "a6b9692f-d2e7-57f6-9d14-1be68ba6aa19",
-        "particleLifetime": "7baa7b39-87e5-5bfc-b99c-9a02d3c55d42",
-        "glowDiameter": "00973ccd-b2a4-5153-b85f-555d64d1b81c",
         "besideTheOther": "43b1f104-b473-568e-ba55-2b2b5fd38b69",
+        "moveWithTheEmitter": "a6b9692f-d2e7-57f6-9d14-1be68ba6aa19",
         "alongTheNormal": "35f75361-a888-5fa5-a6d3-d41c314ede22",
-        "sparkColour": "be670c02-b321-5bc3-a8dd-81f9c4136423"
+        "sparkColour": "be670c02-b321-5bc3-a8dd-81f9c4136423",
+        "particleLifetime": "7baa7b39-87e5-5bfc-b99c-9a02d3c55d42",
+        "glowDiameter": "00973ccd-b2a4-5153-b85f-555d64d1b81c"
       }
     },
     "Written Normal/update": {
