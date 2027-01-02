@@ -314,8 +314,11 @@ bool FLiberaRenderTargetTest::RunTest(const FString&)
     TestProjectAsset(*this);
     auto* flat = MakeBackground(false);
     auto* pattern = MakeBackground(true);
-    // The backgrounds' shaders must be ready before the first capture (else the default material draws).
-    for (auto* material : {flat, pattern})
+    auto* unlit = MakeColored();
+    if (!TestNotNull(TEXT("An unlit material in the particle's colour"), unlit)) return false;
+    // All shaders must be there before the first capture: Unreal compiles those of a new material when something is first drawn with them, so
+    // that picture has the default material, or nothing in the slot, unless an earlier run left them in the cache.
+    for (auto* material : {flat, pattern, unlit})
     {
         material->ForceRecompileForRendering();
         auto* resource = material->GetMaterialResource(GMaxRHIShaderPlatform);
@@ -328,7 +331,7 @@ bool FLiberaRenderTargetTest::RunTest(const FString&)
             FPlatformProcess::Sleep(0.05f);
             resource = material->GetMaterialResource(GMaxRHIShaderPlatform);
         }
-        if (!TestTrue(TEXT("Background material compiles"), resource && resource->IsGameThreadShaderMapComplete() &&
+        if (!TestTrue(TEXT("The test's material compiles"), resource && resource->IsGameThreadShaderMapComplete() &&
                 resource->GetCompileErrors().IsEmpty()))
         {
             if (resource) AddInfo(FString::Join(resource->GetCompileErrors(), TEXT(" | ")));
@@ -337,9 +340,6 @@ bool FLiberaRenderTargetTest::RunTest(const FString&)
     }
     auto* plane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
     if (!TestNotNull(TEXT("Engine plane"), plane)) return false;
-
-    auto* unlit = MakeColored();
-    if (!TestNotNull(TEXT("An unlit material in the particle's colour"), unlit)) return false;
 
     const auto run = [&](const TCHAR* file, bool distortion, bool inUse = false, bool litModel = false) -> bool
     {
