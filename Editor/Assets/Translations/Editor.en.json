@@ -176,6 +176,8 @@
   "Template.Lightning": "Lightning strike",
   "Template.Rain": "Rain",
   "Template.Snow": "Snow",
+  "Template.FigureDots": "Figure from a formula (dots)",
+  "Template.FigureLines": "Figure from a formula (lines)",
   "Editor.Open": "_Open...",
   "Editor.Save": "_Save",
   "Editor.SaveAs": "Save _As...",

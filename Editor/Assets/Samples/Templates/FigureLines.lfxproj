@@ -1,0 +1,181 @@
+{
+  "format": 1,
+  "assetId": "d80666b0-b3bf-5680-b023-db5a24ccf8cf",
+  "graphs": {
+    "main": {
+      "code": [
+        "Line = material(resolution: 64, blend: 'additive', emission: 1, doubleSided: true)",
+        "Lines = particles(emitterMatrix: ownerMatrix, Material: Line, capacity: 1024)",
+        "ownerMatrix = ownerMatrix()"
+      ],
+      "layout": {
+        "Line": {"x":0,"y":138},
+        "Lines": {"x":330,"y":45},
+        "ownerMatrix": {"x":0,"y":0,"title":"Owner Matrix"}
+      },
+      "comments": [
+        {
+          "title": "A figure from a formula",
+          "x": 923,
+          "y": 0,
+          "values": {
+            "width": 680,
+            "height": 300,
+            "text": [
+              "Lines ▸ Update ▸ Figure holds the formula. Open it and change a line: the figure follows at once. Colours and sizes are its inputs, in the Inspector.",
+              "One line has 128 points: the number stands on the card Chain in Connect, and in Figure. For more lines, change Lines of Figure, and Burst and Capacity to Lines × 128. The width is on the Ribbon Renderer.",
+              "",
+              "Lines ▸ Update ▸ Figure に式があります。開いて行を書き換えると、図形がすぐに変わります。色と大きさは Figure の入力で、インスペクターで変えられます。",
+              "1 本の線には 128 個の点があります。この数は、Connect の中のカード Chain の「1本の線の点の数」と、Figure にあります。線を増やすには、Figure の Lines と、Burst と「パーティクル上限」（どちらも Lines × 128）を変えます。太さは Ribbon Renderer にあります。"
+            ]
+          }
+        }
+      ]
+    },
+    "Line": {
+      "code": [
+        "white = image.constant(red: 1, green: 1, blue: 1, alpha: 1)",
+        "image.result(color: white)"
+      ],
+      "layout": {
+        "white": {"x":0,"y":0,"title":"White"},
+        "result": {"x":330,"y":0}
+      }
+    },
+    "Lines": {
+      "code": [
+        "emission = emission()",
+        "spawn = particle.spawn()",
+        "update = particle.update()",
+        "Material : input Material",
+        "connect = particleConnectLayer()",
+        "ribbon = particle.ribbonRenderer(material: Material, topology: 'Lines', width: 0.012, loop: true)"
+      ],
+      "layout": {
+        "emission": {"x":0,"y":0,"title":"Emission"},
+        "spawn": {"x":0,"y":138,"title":"Spawn"},
+        "update": {"x":0,"y":414,"title":"Update"},
+        "Material": {"x":0,"y":276},
+        "connect": {"x":0,"y":552,"title":"Connect"},
+        "ribbon": {"x":330,"y":258,"title":"Ribbon Renderer"}
+      }
+    },
+    "Lines/emission": {
+      "code": [
+        "emissionStart = emissionStart()",
+        "on emissionStart {",
+        "  initialBurst = burst(value: 1024)",
+        "}",
+        "output `Spawn requests` = initialBurst"
+      ],
+      "layout": {
+        "emissionStart": {"x":0,"y":0,"title":"Emission Start"},
+        "initialBurst": {"x":330,"y":0,"title":"Burst"},
+        "Spawn requests": {"x":737,"y":0}
+      }
+    },
+    "Lines/spawn": {
+      "code": [
+        "spawn = particle.stageEvent()",
+        "on spawn {",
+        "  particle.write(color: `Not seen yet`, life: `Never dies`)",
+        "}",
+        "`Not seen yet` = color(value: (0, 0, 0, 0))",
+        "`Never dies` = 1000000000"
+      ],
+      "layout": {
+        "spawn": {"x":0,"y":0,"title":"Spawn"},
+        "write": {"x":330,"y":56},
+        "Not seen yet": {"x":0,"y":138},
+        "Never dies": {"x":0,"y":276}
+      }
+    },
+    "Lines/update": {
+      "code": [
+        "update = particle.stageEvent()",
+        "on update {",
+        "  particle.write(position: figure, color: figure.Colour)",
+        "}",
+        "figure = group()"
+      ],
+      "layout": {
+        "update": {"x":0,"y":0,"title":"Update"},
+        "write": {"x":407,"y":33},
+        "figure": {"x":0,"y":138,"title":"Figure"}
+      },
+      "comments": [
+        {
+          "title": "The formula",
+          "x": 797,
+          "y": 0,
+          "values": {"width":420,"height":320,"text":["Place and colour of each point, from its number and the time.","線の点の場所と色を、番号と時間から求めます。"]}
+        }
+      ]
+    },
+    "Lines/update/figure": {
+      "code": [
+        "// Each point works out its own place and colour here, again in every frame. Points with following numbers make a line.",
+        "// 各点が毎フレーム、自分の場所と色をここで計算します。番号の続く点が 1 本の線になります。",
+        "// 128 is also \"Points per line\" on the card Chain, and 8 * 128 points are born in Emission.",
+        "// 128 はカード Chain の「1本の線の点の数」と同じ数です。Emission では 8 * 128 個の点が生まれます。",
+        "`Points per line` : input Scalar = 128",
+        "Lines : input Scalar = 8",
+        "Petals : input Scalar = 5",
+        "Radius : input Scalar = 1",
+        "First : input Color = (0.2, 1.2, 2.5, 1)",
+        "Last : input Color = (2, 0.6, 2.5, 1)",
+        "",
+        "number = particle.id() - 1",
+        "line = floor(number / `Points per line`)",
+        "along = modulo(number, `Points per line`) / `Points per line`",
+        "",
+        "// Every line goes once round. Its distance goes in and out, once for each petal; the next line is a little further on.",
+        "// どの線も 1 周します。花びらの数だけ、中心からの距離が増減します。次の線は少しずれます。",
+        "angle = along * 6.28319",
+        "shift = line / Lines * 6.28319 + time() * 0.5",
+        "far = Radius * (0.7 + 0.3 * sin(angle * Petals + shift))",
+        "",
+        "// At the start the lines are drawn from one end to the other.",
+        "// 始まりは、線が端から順に描かれます。",
+        "light = saturate((time() * 0.7 - along) * 20)",
+        "mix = lerpVector4(colorToVector4(First), colorToVector4(Last), line / Lines)",
+        "",
+        "output Place = transformPoint(matrix: particle.emitterInput(), point: vector3(cos(angle) * far, sin(angle) * far, 0))",
+        "output Colour = vector4ToColor(mix * light)"
+      ],
+      "settings": {
+        "view": "code"
+      }
+    },
+    "Lines/connect": {
+      "code": [
+        "topologyGraph = particleTopologyLayer()"
+      ],
+      "layout": {
+        "topologyGraph": {"x":0,"y":0,"title":"Topology"}
+      }
+    },
+    "Lines/connect/topologyGraph": {
+      "code": [
+        "source = topology.source()",
+        "chain = topology.chain(points: source, pointsPerLine: 128)",
+        "topology.output(points: chain, name: 'Lines')"
+      ],
+      "layout": {
+        "source": {"x":0,"y":0,"title":"Points"},
+        "chain": {"x":330,"y":0,"title":"Chain"},
+        "output": {"x":660,"y":0}
+      }
+    },
+    "Lines/ribbon": {
+      "code": [
+        "renderParticle = render.particle()",
+        "render.output(position: renderParticle, size: renderParticle.size, color: renderParticle.color)"
+      ],
+      "layout": {
+        "renderParticle": {"x":0,"y":0,"title":"This particle"},
+        "output": {"x":330,"y":18}
+      }
+    }
+  }
+}

@@ -1,0 +1,164 @@
+{
+  "format": 1,
+  "assetId": "29bab9c6-6e82-52eb-8382-d3ffe459db5f",
+  "graphs": {
+    "main": {
+      "code": [
+        "Dot = material(resolution: 64, blend: 'additive', emission: 1, doubleSided: true)",
+        "Dots = particles(emitterMatrix: ownerMatrix, Material: Dot, capacity: 600)",
+        "ownerMatrix = ownerMatrix()"
+      ],
+      "layout": {
+        "Dot": {"x":0,"y":138},
+        "Dots": {"x":330,"y":45},
+        "ownerMatrix": {"x":0,"y":0,"title":"Owner Matrix"}
+      },
+      "comments": [
+        {
+          "title": "A figure from a formula",
+          "x": 923,
+          "y": 0,
+          "values": {
+            "width": 680,
+            "height": 300,
+            "text": [
+              "Dots ▸ Update ▸ Figure holds the formula. Open it and change a line: the figure follows at once. Colours and sizes are its inputs, in the Inspector.",
+              "For more dots, change three numbers: Burst in Emission, Capacity on the card Dots, and Count of Figure. The size of a dot is in Spawn.",
+              "",
+              "Dots ▸ Update ▸ Figure に式があります。開いて行を書き換えると、図形がすぐに変わります。色と大きさは Figure の入力で、インスペクターで変えられます。",
+              "点を増やすには、3 つの数を変えます。Emission の Burst、カード Dots の「パーティクル上限」、Figure の Count です。点の大きさは Spawn にあります。"
+            ]
+          }
+        }
+      ]
+    },
+    "Dot": {
+      "code": [
+        "far = image.radial(centerU: 0.5, centerV: 0.5, scale: 2)",
+        "near = image.invert(far)",
+        "soft = image.power(near, power: 3)",
+        "image.result(color: soft)"
+      ],
+      "layout": {
+        "far": {"x":0,"y":0,"title":"Far from the middle"},
+        "near": {"x":330,"y":0,"title":"Near the middle"},
+        "soft": {"x":660,"y":0,"title":"Soft edge"},
+        "result": {"x":990,"y":0}
+      }
+    },
+    "Dots": {
+      "code": [
+        "emission = emission()",
+        "spawn = particle.spawn()",
+        "update = particle.update()",
+        "Material : input Material",
+        "sprite = particle.spriteRenderer(material: Material)"
+      ],
+      "layout": {
+        "emission": {"x":0,"y":0,"title":"Emission"},
+        "spawn": {"x":0,"y":276,"title":"Spawn"},
+        "update": {"x":0,"y":414,"title":"Update"},
+        "Material": {"x":0,"y":138},
+        "sprite": {"x":330,"y":120,"title":"Sprite Renderer"}
+      }
+    },
+    "Dots/emission": {
+      "code": [
+        "emissionStart = emissionStart()",
+        "on emissionStart {",
+        "  initialBurst = burst(value: 600)",
+        "}",
+        "output `Spawn requests` = initialBurst"
+      ],
+      "layout": {
+        "emissionStart": {"x":0,"y":0,"title":"Emission Start"},
+        "initialBurst": {"x":330,"y":0,"title":"Burst"},
+        "Spawn requests": {"x":737,"y":0}
+      }
+    },
+    "Dots/spawn": {
+      "code": [
+        "spawn = particle.stageEvent()",
+        "on spawn {",
+        "  particle.write(color: `Not seen yet`, size: `Size of a dot`, life: `Never dies`)",
+        "}",
+        "`Not seen yet` = color(value: (0, 0, 0, 0))",
+        "`Never dies` = 1000000000",
+        "`Size of a dot` = (0.07, 0.07)"
+      ],
+      "layout": {
+        "spawn": {"x":0,"y":0,"title":"Spawn"},
+        "write": {"x":377,"y":130},
+        "Not seen yet": {"x":0,"y":138},
+        "Never dies": {"x":0,"y":464},
+        "Size of a dot": {"x":0,"y":276}
+      }
+    },
+    "Dots/update": {
+      "code": [
+        "update = particle.stageEvent()",
+        "on update {",
+        "  particle.write(position: figure, color: figure.Colour)",
+        "}",
+        "figure = group()"
+      ],
+      "layout": {
+        "update": {"x":0,"y":459,"title":"Update"},
+        "write": {"x":540,"y":0},
+        "figure": {"x":30,"y":120,"title":"Figure"}
+      },
+      "comments": [
+        {
+          "title": "The formula",
+          "x": 0,
+          "y": 0,
+          "values": {"text":["Place and colour of each dot, from its number and the time.","点の場所と色を、番号と時間から求めます。"],"width":420,"height":399}
+        }
+      ]
+    },
+    "Dots/update/figure": {
+      "code": [
+        "// Each dot works out its own place and colour here, again in every frame. Change a line and look.",
+        "// 各点が毎フレーム、自分の場所と色をここで計算します。行を書き換えて試してください。",
+        "Count : input Scalar = 600",
+        "Radius : input Scalar = 1",
+        "Inside : input Color = (6, 5, 2, 1)",
+        "Outside : input Color = (4, 0.6, 2, 1)",
+        "",
+        "// The number of this dot: 0, 1, 2 ... Count is as large as the burst in Emission.",
+        "// この点の番号。Count は Emission の Burst と同じ数にします。",
+        "number = particle.id() - 1",
+        "part = number / Count",
+        "",
+        "// Every dot turns on by the same angle, and stands a little further out.",
+        "// 点ごとに同じ角度だけ回り、少しずつ外へ離れます。",
+        "angle = number * 2.39996",
+        "far = Radius * sqrt(part)",
+        "",
+        "// A wave runs outwards. At the start the dots light up from the middle.",
+        "// 波が外へ進みます。始まりは、中心から順に光ります。",
+        "wave = 0.5 + 0.5 * sin(part * 20 - time() * 3)",
+        "light = saturate(time() * 2 - part * 3) * (0.3 + wave)",
+        "mix = lerpVector4(colorToVector4(Inside), colorToVector4(Outside), part)",
+        "",
+        "output Place = transformPoint(matrix: particle.emitterInput(), point: vector3(cos(angle) * far, sin(angle) * far, wave * 0.1))",
+        "output Colour = vector4ToColor(mix * light)"
+      ],
+      "settings": {
+        "view": "code"
+      }
+    },
+    "Dots/sprite": {
+      "code": [
+        "facing = render.facing()",
+        "renderParticle = render.particle()",
+        "render.output(position: renderParticle, right: facing, up: facing.up, size: renderParticle.size, color: renderParticle.color)"
+      ],
+      "layout": {
+        "facing": {"x":0,"y":348,"title":"Towards the camera"},
+        "renderParticle": {"x":0,"y":0,"title":"This particle"},
+        "output": {"x":460,"y":171}
+      }
+    }
+  }
+}

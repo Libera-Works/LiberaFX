@@ -176,6 +176,8 @@
   "Template.Lightning": "落雷",
   "Template.Rain": "雨",
   "Template.Snow": "雪",
+  "Template.FigureDots": "式で描く図形（点）",
+  "Template.FigureLines": "式で描く図形（線）",
   "Editor.Open": "開く(_O)...",
   "Editor.Save": "保存(_S)",
   "Editor.SaveAs": "名前を付けて保存(_A)...",
