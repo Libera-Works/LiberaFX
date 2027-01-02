@@ -40,6 +40,7 @@ WRITERS = [
     ['--topology-fixtures', 'topo'],
     ['--scene-depth-fixtures', 'sd'],
     ['--world-field-fixtures', 'wf'],
+    ['--preview-lines', 'lines'],
     ['--emitter-delta-fixtures', 'emitter-delta'],
     ['--gpu-modules-fixtures', 'gpu-modules'],
     ['--project-shader-fixtures', 'project-shader'],

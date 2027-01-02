@@ -1356,6 +1356,12 @@ internal static class Program
             DocumentationCaptureTests.Run();
             return;
         }
+        if (args is ["--preview-lines"] or ["--preview-lines", _])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.PreviewLineTests.Run(args.Length == 2 ? args[1] : null);
+            return;
+        }
         if (args is ["--preview-debug"] or ["--preview-debug", _])
         {
             InitializeIsolatedUi();
