@@ -71,7 +71,7 @@ auto SpawnableHost::takePointSetAssetsTurn() -> bool
     auto& host = *impl_;
     if (host.realElapsed < host.pointSetAssetsAt) return false;
     const auto lacks = !host.pointSetAssets([&](const auto& asset) { return host.lacks(asset); }).empty();
-    host.pointSetAssetsAt = lacks ? host.realElapsed + kLbPointSetAssetSeconds : std::numeric_limits<double>::infinity();
+    host.pointSetAssetsAt = lacks ? host.realElapsed + Impl::kLbPointSetAssetSeconds : std::numeric_limits<double>::infinity();
     return lacks;
 }
 
