@@ -114,7 +114,10 @@ internal static class CurveInputTests
             {
                 text.SelectedLanguage = text.Languages.Single(item => item.Id == language);
                 var (graph, _, curve) = Picture("ImageSin");
-                Require(curve.VisibleInputPorts.Single().Name == text.Get("Procedural.CurveInput"), "The pin on the card says 0 to 1.");
+                var pin = curve.VisibleInputPorts.Single();
+                // The names of nodes have a language of their own.
+                Require(pin.Name == text.GetNodeLabel("Procedural.CurveInput", "") && pin.Hint is { } hint && hint.Contains(text.GetNodeHint("Procedural.CurveInput", "0 to 1")!, StringComparison.Ordinal),
+                    $"The hint of the pin says 0 to 1: {pin.Name}, {pin.Hint}");
                 var window = new Window { Content = new ParameterEditorHost { DataContext = curve.InlineParameters.Single(row => row.Id == "curve") }, Width = 420, Height = 420, ShowActivated = false };
                 window.Show();
                 try
