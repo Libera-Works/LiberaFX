@@ -25,7 +25,7 @@ internal static partial class HostReadOutputTests
 
     // Nodes that cannot play alone in an Effect Graph: only particle stages read a Point Set, and a compiled Set of a
     // variable (#359) needs the number of the node that holds the value.
-    private static readonly HashSet<string> StageOnly = ["PointSetCount", "PointSetCurveSample", "PointSetInfo",
+    private static readonly HashSet<string> StageOnly = ["CpuParticleWorldFieldValues", "PointSetCount", "PointSetCurveSample", "PointSetInfo",
         "PointSetRead", "PointSetReadAttribute", "VariableRuntimeSet"];
 
     public static void Run()
