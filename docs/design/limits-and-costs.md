@@ -223,7 +223,8 @@ Godot) by a plain reference, and not to the plays. The rule is the same in the t
 | the model and the texture of a Vertex Animation | a texture of the project that shows a picture of the effect, and a material that reads one: it may be of somebody else |
 | in Unreal, a material with the values of a renderer | the material of a component that has its own assets: they may be of a level |
 
-It goes with the asset, and when the asset gets another package. The asset keeps what was built for the axes and units of its last
+It goes with the asset, and when the asset gets another package. Unity does not tell an asset that it is imported again, deleted or
+unloaded with its bundle (`AssetBundle.Unload(true)`), so the plugin looks itself: at one asset in a frame, and at all when an effect is read. The asset keeps what was built for the axes and units of its last
 play. There is no time limit and no count: an effect has as many of them as its graph has cards. The lists through which effects find
 what another one built hold nothing themselves.
 

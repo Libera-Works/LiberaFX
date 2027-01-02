@@ -115,6 +115,8 @@ namespace LiberaFx.Unity
             var place = bound ? 1 : 0;
             planProblem = null;
             if (ReferenceEquals(planBytes[place], bytes)) return;
+            LetGoOfUnloaded(holders.Count);
+            if (!holders.Contains(this)) holders.Add(this);
             if (!bound) LetGo(); // of another package
             var plan = IntPtr.Zero;
             fixed (byte* data = bytes)
@@ -187,8 +189,25 @@ namespace LiberaFx.Unity
             kept.Clear();
         }
 
+        // Unity calls no OnDisable for an asset that is imported again or deleted, nor for AssetBundle.Unload(true): these are the assets
+        // that hold something, asked one by one whether they are still there.
+        private static readonly System.Collections.Generic.List<LiberaFxEffectAsset> holders = new System.Collections.Generic.List<LiberaFxEffectAsset>();
+        private static int asked;
+        static LiberaFxEffectAsset() => LiberaGpuRetirement.Ending += () => { while (holders.Count != 0) holders[0].OnDisable(); };
+
+        /// <summary>Looks at so many of them: one in a frame of the game, all when an effect reads its package.</summary>
+        internal static void LetGoOfUnloaded(int count = 1)
+        {
+            for (; count > 0 && holders.Count != 0; --count)
+            {
+                asked = (asked + 1) % holders.Count;
+                if (!holders[asked]) holders[asked].OnDisable();
+            }
+        }
+
         private void OnDisable()
         {
+            holders.Remove(this);
             LetGo();
             ReleasePlan(0);
             ReleasePlan(1);

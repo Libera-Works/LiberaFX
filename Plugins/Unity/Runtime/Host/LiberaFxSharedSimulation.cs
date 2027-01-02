@@ -169,6 +169,7 @@ namespace LiberaFx.Unity
             // #153: automatic shrinking of grown pools (off unless the profile sets preparedPoolIdleTrimSeconds).
             if (preparedCache != 0) LiberaNative.libera_prepared_cache_update(preparedCache);
             LiberaGpuPool.Trim(); // #278: emptied GPU pool chunks go after their hold
+            LiberaFxEffectAsset.LetGoOfUnloaded();
             LiberaFxGlobals.Listen();
             // #562: the wind that effects left ages without them.
             var worldDelta = largestDelta >= 0 ? largestDelta : Time.deltaTime;

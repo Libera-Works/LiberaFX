@@ -28,6 +28,38 @@ namespace LiberaFx.Unity.Editor
             Resources.FindObjectsOfTypeAll<Mesh>().Cast<Object>().Concat(Resources.FindObjectsOfTypeAll<RenderTexture>())
                 .Where(item => string.IsNullOrEmpty(UnityEditor.AssetDatabase.GetAssetPath(item))).ToList();
 
+        // Unity calls nothing in an asset whose file is imported again. The next effect that is read must find it.
+        private static void ImportedAgain(string directory)
+        {
+            const string path = "Assets/LiberaFxAssetKeeps.lfxp";
+            LiberaFxEffectAsset Load(string name)
+            {
+                File.Copy(Path.Combine(directory, "procedural/" + name + ".lfxp"), path, true);
+                UnityEditor.AssetDatabase.ImportAsset(path, UnityEditor.ImportAssetOptions.ForceSynchronousImport | UnityEditor.ImportAssetOptions.ForceUpdate);
+                return UnityEditor.AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>(path);
+            }
+            void Play(LiberaFxEffectAsset asset)
+            {
+                var owner = new GameObject("Asset keeps");
+                owner.SetActive(false);
+                var effect = owner.AddComponent<LiberaFxEffect>();
+                Require(effect.ConfigureForSession(asset, null, true) == NativeResult.Ok, "Imported: configuration failed.");
+                owner.SetActive(true);
+                Require(effect.Play() == NativeResult.Ok, "Imported: it does not play: " + effect.LastError);
+                LiberaFxEditModeEffects.Destroy(owner);
+            }
+            try
+            {
+                var before = new HashSet<Object>(Made());
+                Play(Load("FixedModel"));
+                var made = Made().Where(item => !before.Contains(item)).ToList();
+                Require(made.Count > 0, "The imported effect has something to keep.");
+                Play(Load("EnergyBall"));
+                Require(made.All(item => !item), "What an asset kept is gone after its file was imported again.");
+            }
+            finally { UnityEditor.AssetDatabase.DeleteAsset(path); }
+        }
+
         private static void Verify(string directory)
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -68,6 +100,7 @@ namespace LiberaFx.Unity.Editor
                 Require(Left(last) == 0, name + ": something stays without the asset.");
             }
             Require(stayed >= 5, "The effects have something to keep.");
+            ImportedAgain(directory);
         }
 
         private static void Require(bool condition, string message)
