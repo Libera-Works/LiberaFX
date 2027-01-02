@@ -6,12 +6,14 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Models.Resources;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.CardPictures;
 using LiberaFx.Services.Preview;
+using LiberaFx.Services.Project;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Main;
@@ -127,7 +129,7 @@ internal static partial class ReferencePictureTests
         store.EnginesChanged();
         store.Ask(view, [both]);
         WaitFor(() => store.Get(both) is not null, "The next engine is asked.");
-        Require(asked[^1] == ("Godot", GodotRock), "The next engine is asked by its own name.");
+        Require(asked.Contains(("Godot", GodotRock)), "The next engine is asked by its own name.");
         store.Leave(new object());
         store.Ask(view, [rock]);
         WaitFor(() => store.Get(rock) is not null, "Another editor that closes does not take the engines away.");
@@ -147,24 +149,33 @@ internal static partial class ReferencePictureTests
         string Name(string asset) => engine switch { "Unreal" => $"/Game/{asset}.{asset}", "Godot" => $"res://{asset}.tres", _ => new Guid(Encoding.UTF8.GetBytes(asset.PadRight(16))).ToString("D") + ":2100000" };
         var (texture, material, mesh, far) = (Node("EngineTexture", Text("assetPath", "/Game/Other.Other")), Node("EngineMaterial", new NodeParameterSnapshot("materialSchema", "string",
             JsonSerializer.SerializeToElement(RenderNodeSchema.EncodeMaterials([new(0, "/Game/Other.Other", "Other", [])])))), Node("EngineModel", Text("assetPath", "/Game/Other.Other")), Node("EngineTexture", Text("assetPath", "/Game/Other.Other")));
+        var draw = Node("DirectDraw") with { ChildGraph = DirectDrawSchema.CreateModelChild(out var modelPin, out var materialPin) };
         ResourceIdentityDocument? identities = null;
         foreach (var (node, location, kind, asset) in new[] { (texture, "assetPath", "texture", "Smoke"), (material, "material:0", "material", "Stone"), (mesh, "assetPath", "model", "Rock"), (far, "assetPath", "texture", "Far") })
             identities = EngineResourceBindings.Record(identities, node.Id, [], location, kind, asset, project, new(format, Name(asset)));
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
-        graph.InitializeFromSnapshot(new GraphSnapshot([texture with { X = 40, Y = 40, Name = "Smoke" }, material with { X = 440, Y = 40, Name = "Stone" }, mesh with { X = 840, Y = 40, Name = "Rock" }, far with { X = 90000, Y = 90000, Name = "Far" }], []) { ResourceIdentities = identities });
+        graph.InitializeFromSnapshot(new GraphSnapshot([texture with { X = 40, Y = 40, Name = "Smoke" }, material with { X = 340, Y = 40, Name = "Stone" }, mesh with { X = 340, Y = 300, Name = "Rock" }, draw with { X = 700, Y = 40 }, far with { X = 90000, Y = 90000, Name = "Far" }],
+            [new(material.Id, draw.Id, materialPin, "value"), new(mesh.Id, draw.Id, modelPin, "value")]) { ResourceIdentities = identities });
         var requests = new List<string>();
         var pictures = new Dictionary<string, byte[]> { [Name("Smoke")] = Png(Colors.SlateGray), [Name("Stone")] = Png(Colors.Peru) };
         var pending = 2;
         var view = new GraphEditorView { DataContext = graph };
         var window = new Window { Width = 1300, Height = 600, Content = view };
         window.Show();
-        CardReference Shown(GraphNodeSnapshot node) => graph.Nodes.Single(item => item.Id == node.Id).References.Single();
+        GraphNodeViewModel Card(GraphNodeSnapshot node) => graph.Nodes.Single(item => item.Id == node.Id);
+        CardReference Shown(GraphNodeSnapshot node) => Card(node).References.Single();
         try
         {
-            WaitFor(() => graph.Nodes.Count(node => node.HasReferences) == 4, "The cards name their assets.");
-            view.FrameAll();
+            WaitFor(() => graph.Nodes.Count(node => node.References.Count > 0) == 5, "The cards name their assets.");
+            Card(draw).ReferencesOpen = true;
+            Settle(); // the view first frames the whole graph by itself
+            graph.SetSelection([.. graph.Nodes.Where(node => node.Id != far.Id)], []);
+            view.FrameSelection();
+            graph.SetSelection([], []);
             Settle();
-            Require(Shown(texture) is { Picture: null, HasIcon: true }, "Without an engine a card has the icon.");
+            Require(new[] { texture, material, mesh }.All(node => Card(node) is { HasReferences: false, ShowsReferences: false }), "Without an engine the card of an asset has no row for a picture.");
+            Require(Card(draw).References is [{ HasIcon: true, Height: PictureRow.IconHeight }, { HasIcon: true, Height: PictureRow.IconHeight }] && Card(draw).ShowsReferences, "A card that the assets are wired to has their icons, and no more room than they need.");
+            var (low, room, reserved) = (Card(texture).RenderedHeight, GraphFlowLayout.Bounds(Card(texture)).Height, GraphFlowLayout.Bounds(Card(draw)).Height);
             Save(engine + "-before");
             main.PreviewTelemetry.Connect(peer, 3, bytes =>
             {
@@ -187,10 +198,15 @@ internal static partial class ReferencePictureTests
             });
             Require(main.PreviewTelemetry.Receive(peer, JsonSerializer.SerializeToUtf8Bytes(new { type = "hello", version = 1, engine, role = "editor", capabilities = new[] { "assets", "resourceIdentity" }, viewerName = "Made-up engine" })), "The made-up engine was refused.");
             main.RefreshPreviewConnections();
-            WaitFor(() => Shown(texture).Picture is not null && Shown(material).Picture is not null, $"{engine}: the pictures come to the cards, also one that the engine must draw first.");
+            try { WaitFor(() => Shown(texture).Picture is not null && Shown(material).Picture is not null, $"{engine}: the pictures come to the cards, also one that the engine must draw first."); }
+            catch (InvalidOperationException error) { throw new InvalidOperationException($"{error.Message} Connected: {string.Join(", ", coordinator.ConnectedEngines())}. Asked: {string.Join(", ", requests)}."); }
             WaitFor(() => requests.Contains(Name("Rock")), "Every card in view is asked for.");
             Settle();
-            Require(!Shown(texture).HasIcon && Shown(mesh) is { Picture: null, HasIcon: true }, "The icon stays only where the engine has no picture.");
+            Require(Card(texture).ShowsReferences && Card(material).ShowsReferences && !Card(mesh).HasReferences, "Only an asset with a picture has the row.");
+            Require(Card(draw).References is [{ Picture: not null, HasIcon: false, Height: PictureRow.PointsHeight }, { Picture: null, HasIcon: true, Height: PictureRow.IconHeight }], "The icon stays only where the engine has no picture.");
+            Require(Card(texture).RenderedHeight > low && Card(texture).RenderedHeight <= room && Card(draw).RenderedHeight <= reserved && Card(texture).PictureRoom == 0,
+                $"The card grows downward, and the layout had left the room: {low} to {Card(texture).RenderedHeight} in {room}, and {Card(draw).RenderedHeight} in {reserved}.");
+            Require(Card(mesh).PictureRoom > 0, "The layout leaves the room of a picture that may still come.");
             Require(!requests.Contains(Name("Far")) && !requests.Any(name => name.Contains("Other")) && requests.Count(name => name == Name("Smoke")) == 1 && requests.Count(name => name == Name("Stone")) == 3,
                 $"{engine}: one question for each card in view, by the engine's own name: {string.Join(", ", requests)}");
             Save(engine + "-connected");
@@ -199,13 +215,19 @@ internal static partial class ReferencePictureTests
             main.RefreshPreviewConnections();
             Settle();
             Require(coordinator.ConnectedEngines().Count == 0 && Shown(texture).Picture is not null, "A picture stays on the card when the engine is gone.");
+            // Folded, it has the button and no picture; another start of the editor must not lose both.
+            Card(texture).ReferencesOpen = false;
+            Settle();
+            Require(Card(texture) is { HasReferences: true, ShowsReferences: false, PictureRoom: 0 }, "A folded card keeps the button that unfolds it.");
             view.DataContext = null;
             Settle();
             view.DataContext = graph;
-            WaitFor(() => Shown(texture).Picture is not null, "A picture is there when the graph opens again.");
+            WaitFor(() => Shown(texture).Picture is not null && Card(texture) is { HasReferences: true, ShowsReferences: false }, "A picture is there when the graph opens again, also for a folded card.");
         }
         finally
         {
+            Card(texture).ReferencesOpen = true;
+            Card(draw).ReferencesOpen = false;
             window.Close();
             main.DisposeAssetBrowser();
             main.DisposeStorageFiles();

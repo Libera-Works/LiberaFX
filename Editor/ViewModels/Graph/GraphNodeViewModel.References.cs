@@ -13,7 +13,7 @@ public sealed partial class GraphNodeViewModel
     internal GraphNodeSnapshot ValuesOnly => new(Id, BaseDefinition.Kind, Name, 0, 0, BaseDefinition.PortType, BaseDefinition.PortCategory, Parameters: Parameters);
 
     public IReadOnlyList<CardReference> References { get; private set; } = [];
-    public bool HasReferences => References.Count > 0;
+    public bool HasReferences => References.Any(item => !item.IsAwaited);
     public bool ShowsReferences => HasReferences && ReferencesOpen;
 
     /// <summary>Folded or open, for all cards that fold together (<see cref="PictureRow.FoldsWith"/>): a setting of the editor, not of the project.</summary>
@@ -21,6 +21,27 @@ public sealed partial class GraphNodeViewModel
     {
         get => NodePictureSettingsService.Shared.IsOpen(PictureRow.FoldsWith(BaseDefinition.Kind), _referencesOpenAtFirst);
         set => NodePictureSettingsService.Shared.SetOpen(PictureRow.FoldsWith(BaseDefinition.Kind), value);
+    }
+
+    /// <summary>#481: how much the card still grows when the pictures of an engine come. A layout leaves that room.</summary>
+    internal double PictureRoom
+    {
+        get
+        {
+            if (References.Count == 0 || !ReferencesOpen) return 0;
+            double Row(Func<CardReference, double> height) => References.Max(item => height(item) + (item.ShowsName ? PictureRow.NameHeight : 0)) + PictureRow.Gap + PictureRow.Bottom;
+            return Row(item => PictureRow.Height(item.Resource.Kind)) - (HasReferences ? Row(item => item.Height) : 0);
+        }
+    }
+
+    internal void ShowReference(CardReference reference, Avalonia.Media.IImage? picture, string text)
+    {
+        var had = HasReferences;
+        reference.Show(picture, text);
+        if (had == HasReferences) return;
+        OnPropertyChanged(nameof(HasReferences));
+        OnPropertyChanged(nameof(RenderedWidth));
+        ReferencesFolded();
     }
 
     internal void SetReferences(IReadOnlyList<ReferencedResource> shown, bool openAtFirst)

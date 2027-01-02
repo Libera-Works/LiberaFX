@@ -253,7 +253,7 @@ public partial class GraphEditorView : UserControl
     private void ZoomBy(double factor) =>
         SetZoom(_zoom * factor, new Point(GraphScrollViewer.Viewport.Width / 2, GraphScrollViewer.Viewport.Height / 2));
 
-    private void FrameSelection()
+    internal void FrameSelection()
     {
         if (DataContext is not GraphWorkspaceViewModel graph || graph.SelectionCount == 0) return;
         FrameNodes(graph.SelectedNodes);

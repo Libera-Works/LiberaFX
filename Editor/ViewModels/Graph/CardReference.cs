@@ -22,7 +22,9 @@ public sealed class CardReference(ReferencedResource resource, bool isOwn = fals
     public EditorIcon Icon => IconOf(Resource);
     /// <summary>A result may be transparent: it lies on a chequered ground. Points are light, on a dark one.</summary>
     public bool IsOnSquares => Resource.Kind == ReferencedKind.Procedural && _picture is not null;
-    public double Height => PictureRow.Height(Resource.Kind);
+    public double Height => Resource.Kind == ReferencedKind.Engine && _picture is null ? PictureRow.IconHeight : PictureRow.Height(Resource.Kind);
+    /// <summary>#481: the card's own asset, of which no engine has sent a picture: the card shows no row for it, as its values name the asset already.</summary>
+    internal bool IsAwaited => isOwn && Resource.Kind == ReferencedKind.Engine && _picture is null;
     public IImage? Picture => _picture;
     /// <summary>What stands in the place of the picture: why there is none.</summary>
     public string Text => _text;
@@ -54,6 +56,7 @@ public sealed class CardReference(ReferencedResource resource, bool isOwn = fals
         OnPropertyChanged(nameof(Picture));
         OnPropertyChanged(nameof(IsOnSquares));
         OnPropertyChanged(nameof(HasIcon));
+        OnPropertyChanged(nameof(Height));
         OnPropertyChanged(nameof(Text));
         OnPropertyChanged(nameof(Tip));
     }
