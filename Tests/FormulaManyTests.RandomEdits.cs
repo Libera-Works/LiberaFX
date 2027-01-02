@@ -35,7 +35,7 @@ internal static partial class FormulaManyTests
                     refused++;
                     name += " refused";
                 }
-                if (before != graph.History.CurrentNodeId || name == "select" || name.EndsWith("refused", StringComparison.Ordinal)) done[name] = done.GetValueOrDefault(name) + 1;
+                if (before != graph.History.CurrentNodeId || name is "select" or "the third fails" || name.EndsWith("refused", StringComparison.Ordinal)) done[name] = done.GetValueOrDefault(name) + 1;
                 problems += graph.TypeProblems.Count;
                 ReadsItsNodes(graph, $"seed {seed}, step {step} ({name})");
                 var anew = Anew(graph);
@@ -81,6 +81,21 @@ internal static partial class FormulaManyTests
             if (wires.Length > 0) graph.DisconnectConnection(wires[random.Next(wires.Length)]);
         }),
         ("two in one step", (graph, random) => graph.History.RunCompound("two", () => { Make(graph, random); graph.MoveNode(Node(graph, random), random.Next(2000), 50); })),
+        ("the third fails", (graph, random) =>
+        {
+            var before = graph.CreateSnapshot();
+            try
+            {
+                graph.History.RunCompound("three", () =>
+                {
+                    Make(graph, random);
+                    graph.MoveNode(Node(graph, random), random.Next(2000), 70);
+                    throw new InvalidOperationException("the third");
+                });
+            }
+            catch (InvalidOperationException error) when (error.Message == "the third") { }
+            if (!GraphSnapshot.ContentEquals(before, graph.CreateSnapshot())) throw new NotSupportedException("After a step that failed the document is another.");
+        }),
         ("whole document", (graph, _) =>
         {
             var before = graph.CreateSnapshot();
