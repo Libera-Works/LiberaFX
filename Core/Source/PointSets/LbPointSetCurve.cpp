@@ -250,6 +250,7 @@ auto PointSet::configureCurve(const CurveKnot* knots, std::uint32_t count, Curve
         morphWeights_.reset();
         weights_.reset();
         colors_.reset();
+        normals_.reset();
         user_.reset();
         strips_.reset();
         for (auto k = 0u; k < count; ++k) {
@@ -507,6 +508,7 @@ auto PointSet::configureCurves(const CurveKnot* knots, const std::uint32_t* coun
         morphWeights_.reset();
         weights_.reset();
         colors_.reset();
+        normals_.reset();
         user_.reset();
         strips_ = std::move(table);
         ++revision_;

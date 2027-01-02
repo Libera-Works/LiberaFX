@@ -283,6 +283,103 @@ void pointsStay() {
     give(2);
     LIBERAFX_CHECK(along.refresh(.3) == Result::Ok && along.sources[1]->set != before && !messages.next(text));
 }
+// #491 written Normals: points, blends of a triangle, weights, sorts, skins, morphs and the GPU block read them; the shape's own stay below.
+void writtenNormals() {
+    constexpr auto kLbNormal = static_cast<std::uint32_t>(Attribute::Normal);
+    auto tri = std::vector<LiberaProceduralModelVertex>(3);
+    for (auto& vertex : tri) vertex.normal[2] = 1;
+    tri[1].position[0] = 1;
+    tri[2].position[1] = 1;
+    const auto normal = [](const PointSet& set, const Location& at) {
+        auto lanes = std::array<double, 4>{};
+        LIBERAFX_CHECK(set.read(at, kLbNormal, lanes.data()) == Result::Ok);
+        return lanes;
+    };
+    const auto is = [](const std::array<double, 4>& lanes, double x, double y, double z) {
+        return std::abs(lanes[0] - x) < 1e-6 && std::abs(lanes[1] - y) < 1e-6 && std::abs(lanes[2] - z) < 1e-6;
+    };
+    const auto pointAt = [](std::uint32_t index) { return Location{0, Domain::Point, index, 0, 0}; };
+    const float written[9] = {1, 0, 0, 0, 1, 0, -1, 0, 0};
+    PointSet set;
+    LIBERAFX_CHECK(set.configure(view(tri, {0, 1, 2})) == Result::Ok && is(normal(set, pointAt(0)), 0, 0, 1));
+    const auto untouched = set;
+    LIBERAFX_CHECK(set.setNormals(written, 2) == Result::InvalidArgument && set.setNormals(nullptr, 3) == Result::InvalidArgument);
+    const float broken[9] = {std::numeric_limits<float>::quiet_NaN()};
+    LIBERAFX_CHECK(set.setNormals(broken, 3) == Result::NonFinite && set.shares(untouched));
+    LIBERAFX_CHECK(set.setNormals(written, 3) == Result::Ok && !set.shares(untouched) && set.geometry() == untouched.geometry());
+    LIBERAFX_CHECK(is(normal(untouched, pointAt(0)), 0, 0, 1)); // another set of the same geometry keeps its own
+    LIBERAFX_CHECK(is(normal(set, pointAt(0)), 1, 0, 0) && is(normal(set, pointAt(1)), 0, 1, 0));
+    const auto half = std::sqrt(.5);
+    LIBERAFX_CHECK(is(normal(set, {0, Domain::Primitive, 0, .5f, 0}), half, half, 0)); // blended and at length 1
+    LIBERAFX_CHECK(is(normal(set, {0, Domain::Primitive, 0, 0, .5f}), 0, 0, 1)); // the corners cancel: the face's own
+
+    // A Point Set Weight on Normal reads what was written.
+    auto weighted = set;
+    auto weighting = Weighting{};
+    weighting.attribute = kLbNormal;
+    weighting.low = weighting.high = .5f;
+    LIBERAFX_CHECK(weighted.weight(weighting) == Result::Ok && weighted.pickCount(Domain::Point) == 1);
+
+    // The points change places and take their Normals with them.
+    auto sorted = set;
+    auto order = SortOrder{};
+    order.key = 1;
+    order.axis = 0;
+    order.descending = true;
+    LIBERAFX_CHECK(sorted.sort(order) == Result::Ok && is(normal(sorted, pointAt(0)), 0, 1, 0) && is(normal(sorted, pointAt(1)), 1, 0, 0));
+
+    // A morph moves the shape's own Normal and leaves a written one; then the skin turns it, a quarter round Z: X to Y.
+    float deltas[18] = {};
+    for (auto point = 0; point < 3; ++point) { deltas[point * 6] = 2; deltas[point * 6 + 3] = 1; }
+    const float full = 1;
+    auto moved = untouched;
+    LIBERAFX_CHECK(moved.setMorphs(deltas, 1) == Result::Ok && moved.setMorphWeights(&full, 1) == Result::Ok);
+    LIBERAFX_CHECK(is(normal(moved, pointAt(0)), half, 0, half));
+    auto other = moved;
+    LIBERAFX_CHECK(moved.setNormals(written, 3) == Result::Ok && is(normal(moved, pointAt(1)), 0, 1, 0));
+    double place[4] = {};
+    LIBERAFX_CHECK(moved.read(pointAt(0), 0, place) == Result::Ok && place[0] == 2);
+    const std::uint16_t bones[12] = {};
+    const float weights[12] = {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0};
+    const float quarter[12] = {0, -1, 0, 5, 1, 0, 0, 0, 0, 0, 1, 0};
+    LIBERAFX_CHECK(moved.setSkin(bones, weights, 1) == Result::Ok);
+    LIBERAFX_CHECK(moved.setPose(quarter, 1) == Result::Ok);
+    LIBERAFX_CHECK(is(normal(moved, pointAt(0)), 0, 1, 0) && is(normal(moved, pointAt(1)), -1, 0, 0));
+    auto still = moved;
+    still.rest();
+    LIBERAFX_CHECK(is(normal(still, pointAt(0)), 1, 0, 0) && still.read(pointAt(0), 0, place) == Result::Ok && place[0] == 0);
+
+    // A new pose of the same mesh takes them over with the colours that the same rule made.
+    const float white[12] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
+    auto ruled = other;
+    LIBERAFX_CHECK(ruled.setColors(white, 3) == Result::Ok && ruled.setNormals(written, 3) == Result::Ok);
+    LIBERAFX_CHECK(other.shareColors(ruled) && is(normal(other, pointAt(0)), 1, 0, 0));
+
+    // The GPU block: the written Normals, and no part of the morph that would move them.
+    const auto words = [](const PointSet& packed, std::uint32_t& block) {
+        auto out = std::vector<std::uint32_t>{};
+        const PointSet* sets[] = {&packed};
+        block = packGpu(sets, 1, out);
+        return out;
+    };
+    auto block = std::uint32_t{};
+    const auto gpu = words(ruled, block);
+    const auto lane = [&](const std::vector<std::uint32_t>& out, std::uint32_t at) { float value; std::memcpy(&value, &out[block + at], 4); return value; };
+    for (auto index = 0u; index < 9; ++index) LIBERAFX_CHECK(lane(gpu, gpu[block + 1 + 3] + index) == written[index]);
+    LIBERAFX_CHECK(lane(gpu, gpu[block + 1 + 18]) == 2 && lane(gpu, gpu[block + 1 + 18] + 3) == 0);
+    auto plain = untouched;
+    LIBERAFX_CHECK(plain.setMorphs(deltas, 1) == Result::Ok);
+    const auto before = words(plain, block);
+    LIBERAFX_CHECK(before.size() == gpu.size() && lane(before, before[block + 1 + 18] + 3) == 1);
+
+    // A new mesh clears them, and so does a set that is used again. A curve takes its Normal from its frame.
+    LIBERAFX_CHECK(set.configure(view(tri, {0, 1, 2})) == Result::Ok && is(normal(set, pointAt(0)), 0, 0, 1));
+    CurveKnot knots[2] = {};
+    for (auto& knot : knots) { knot.up[1] = 1; knot.scale[0] = knot.scale[1] = knot.scale[2] = 1; }
+    knots[1].position[0] = 1;
+    LIBERAFX_CHECK(set.configureCurve(knots, 2, CurveType::CatmullRom, false) == Result::Ok);
+    LIBERAFX_CHECK(set.setNormals(written, set.count(Domain::Point)) == Result::InvalidArgument);
+}
 }
 
 int main() {
@@ -674,4 +771,5 @@ int main() {
         LIBERAFX_CHECK(third == 5);
         LIBERAFX_CHECK(user.configure(view(tri, {0, 1, 2})) == Result::Ok && !user.hasUserColumn(2)); // a new mesh clears them
     }
+    writtenNormals();
 }

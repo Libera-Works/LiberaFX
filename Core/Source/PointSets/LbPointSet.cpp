@@ -114,6 +114,7 @@ auto PointSet::configure(const LiberaProceduralModelView& view, bool lines) noex
         morphWeights_.reset();
         weights_.reset();
         colors_.reset();
+        normals_.reset();
         user_.reset();
         strips_.reset();
         chains_.reset();
@@ -171,6 +172,7 @@ void PointSet::reuse() noexcept {
     else geometry_ = empty;
     weights_.reset();
     colors_.reset();
+    normals_.reset();
     user_.reset();
     strips_.reset();
     chains_.reset();
@@ -356,8 +358,7 @@ auto PointSet::weight(const Weighting& weighting) noexcept -> Result {
             else if (bones)
                 for (auto lane = 0u; lane < 4; ++lane)
                     value += grouped[g.bones[i * 4 + lane]] ? g.weights[i * 4 + lane] : 0.0f;
-            else value = (colors_ && weighting.attribute == static_cast<std::uint32_t>(Attribute::Color) ? *colors_ : column->values)
-                [i * column->width + weighting.lane];
+            else value = values(weighting.attribute)[i * column->width + weighting.lane];
             if (!sections)
                 point[i] = weighting.high == weighting.low ? (value >= weighting.low ? 1.0 : 0.0)
                                                            : std::clamp((value - weighting.low) / (double(weighting.high) - weighting.low), 0.0, 1.0);
@@ -449,10 +450,28 @@ auto PointSet::setColors(const float* rgba, std::uint32_t count) noexcept -> Res
     } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
 }
 
+auto PointSet::setNormals(const float* xyz, std::uint32_t count) noexcept -> Result {
+    if (count != geometry_->points || (count && !xyz) || curve()) return Result::InvalidArgument;
+    if (!std::all_of(xyz, xyz + std::size_t{count} * 3, [](float value) { return std::isfinite(value); }))
+        return Result::NonFinite;
+    try {
+        normals_ = std::make_shared<const std::vector<float>>(xyz, xyz + std::size_t{count} * 3);
+        ++revision_;
+        return Result::Ok;
+    } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+}
+
+auto PointSet::values(std::uint32_t attribute) const noexcept -> const std::vector<float>& {
+    if (colors_ && attribute == static_cast<std::uint32_t>(Attribute::Color)) return *colors_;
+    if (normals_ && attribute == static_cast<std::uint32_t>(Attribute::Normal)) return *normals_;
+    return geometry_->columns[attribute].values;
+}
+
 auto PointSet::shareColors(const PointSet& other) noexcept -> bool {
     if (other.geometry_ != geometry_ || !other.colors_) return false;
     colors_ = other.colors_;
-    user_ = other.user_; // the same rule made both (#107)
+    normals_ = other.normals_;
+    user_ = other.user_; // the same rule made them all (#107)
     return true;
 }
 
@@ -596,10 +615,12 @@ auto PointSet::setPose(const float* matrices, std::uint32_t boneCount) noexcept 
 // One point's attribute, skinned when the set is (Position as a point, Normal and Tangent as directions).
 void PointSet::corner(std::uint32_t attribute, std::uint32_t point, double* value) const noexcept {
     const auto& column = geometry_->columns[attribute];
-    const auto& values = colors_ && attribute == static_cast<std::uint32_t>(Attribute::Color) ? *colors_ : column.values;
-    for (auto lane = 0u; lane < column.width; ++lane) value[lane] = values[std::size_t{point} * column.width + lane];
-    // Morphs first (rest space): Position and Normal move by sum(weight * delta).
-    if (geometry_->morphCount && morphWeights_ && attribute <= static_cast<std::uint32_t>(Attribute::Normal)) {
+    const auto& stored = values(attribute);
+    for (auto lane = 0u; lane < column.width; ++lane) value[lane] = stored[std::size_t{point} * column.width + lane];
+    // Morphs first (rest space): Position and the shape's own Normal move by sum(weight * delta).
+    const auto moves = attribute == static_cast<std::uint32_t>(Attribute::Position) ||
+        (attribute == static_cast<std::uint32_t>(Attribute::Normal) && !normals_);
+    if (geometry_->morphCount && morphWeights_ && moves) {
         const auto points = std::size_t{geometry_->points};
         for (auto morph = std::size_t{}; morph < geometry_->morphCount; ++morph) {
             const auto weight = (*morphWeights_)[morph];
@@ -797,8 +818,7 @@ void PointSet::appendGpu(std::vector<std::uint32_t>& out, std::uint32_t block, s
     header[1] = static_cast<std::uint32_t>(g.triangles.size());
     for (auto column = 0u; column < 6; ++column) {
         header[2 + column] = offset();
-        const auto& values = colors_ && column == static_cast<std::uint32_t>(Attribute::Color) ? *colors_ : g.columns[column].values;
-        for (const auto value : values) out.push_back(bits(value));
+        for (const auto value : values(column)) out.push_back(bits(value));
     }
     header[8] = offset();
     for (const auto& triangle : g.triangles) out.insert(out.end(), triangle.begin(), triangle.end());
@@ -840,7 +860,8 @@ void PointSet::appendGpu(std::vector<std::uint32_t>& out, std::uint32_t block, s
     }
     if (g.morphCount) {
         header[18] = offset();
-        for (const auto delta : g.morphs) out.push_back(bits(delta));
+        // #491: no morph moves a written Normal, so its lanes (3 to 5 of 6) are packed as zeros and the shader stays as it is.
+        for (auto lane = std::size_t{}; lane < g.morphs.size(); ++lane) out.push_back(normals_ && lane % 6 >= 3 ? 0u : bits(g.morphs[lane]));
         header[19] = g.morphCount;
         header[20] = offset();
         out.resize(out.size() + g.morphCount);

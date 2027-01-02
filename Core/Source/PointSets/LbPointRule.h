@@ -10,9 +10,10 @@
 
 // Point Attributes (#106, docs/design/point-sets-attributes.md): a per-point value graph compiled by the editor
 // into an "LFPA" binary — a table of host-computed inputs (index, count, fraction, U, V, Point Noise, #102 Point Texture lanes), an ordinary
-// Render Graph program ("LFRG") whose outputs are Color and the user columns (#107), then the user column table and the
-// texture table (#102, docs/design/morph-colors.md). The Render Graph evaluator runs it once per point
-// when a Point Set is built, reading Position, Normal and Color as a Render Particle's position, velocity and color.
+// Render Graph program ("LFRG") whose outputs are Color, Normal when something is connected to it (#491), and the user
+// columns (#107), then the user column table and the texture table (#102, docs/design/morph-colors.md). The Render Graph
+// evaluator runs it once per point when a Point Set is built, reading Position, Normal and Color as a Render Particle's
+// position, velocity and color.
 namespace liberafx::point_rule {
 
 struct Rule;
@@ -34,10 +35,12 @@ auto textureIdentities(const Rule& rule) -> std::vector<std::string>;
 
 // Runs the rule over count vertices and writes count RGBA colours, and, when user is not null, columnCount(rule) user
 // columns one after another, 4 floats a point each. False when the VM fails.
-// Engine Textures read the textures given to the last apply (none: zeros).
-auto run(Rule& rule, const float* vertices, std::uint32_t count, float* colors, float* user = nullptr) -> bool;
+// normals, when not null, gets 3 floats a point at length 1 (#491): the point's own one when the rule writes none or its result
+// has no direction. Engine Textures read the textures given to the last apply (none: zeros).
+auto run(Rule& rule, const float* vertices, std::uint32_t count, float* colors, float* user = nullptr, float* normals = nullptr) -> bool;
 
-// Runs the rule over a Point Set's points (rest values) and replaces its colours (PointSet::setColors). Engine Textures
+// Runs the rule over a Point Set's points (rest values) and replaces its colours (PointSet::setColors) and,
+// when the rule writes them, its Normals (PointSet::setNormals; InvalidArgument for a curve). Engine Textures
 // are looked up in `textures` (null or missing: zeros).
 auto apply(Rule& rule, point_set::PointSet& set, const Textures* textures = nullptr) -> Result;
 

@@ -98,6 +98,9 @@
   count, fraction) and **Point Noise** (`PointSetNoise`: `frequency`, `octaves` 1..8, `seed`; value 0..1) feed the
   Render Output's `color`. It replaces each point's Color; a Point Set Weight reads the new colours. The viewer shows
   them. Sample: `CpuPointAttributes`.
+- **Another direction** (#491): wire a Float3 into the Render Output's `normal` and every reader of the points gets it at length 1, so particles
+  that fly along the Normal go another way from the same shape. Not connected, zero or not finite: the point's own Normal. The drawn model,
+  Tangent and Binormal do not change; a skin turns it, morphs leave it; refused on a spline. Sample: `CpuPointNormals`.
 - **User attribute columns** (#107): set the Render Output's `pointAttributes` text (`"Glow:Float, Drift:Float3"`,
   types Float..Float4, max 16, not a built-in name); each adds a pin `attr_<Name>` to wire per point. Read on CPU
   particles with **Read Point Attribute** (`PointSetReadAttribute`: input `location`, params `attribute` = the name,

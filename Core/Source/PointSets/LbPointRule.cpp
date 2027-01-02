@@ -3,8 +3,10 @@
 #include "../Procedural/LbPixelInterpreter.h"
 #include "liberafx/engine/Renderer/LbRenderGraph.h"
 #include "liberafx/engine/Procedural/LbProceduralAdapter.h"
+#include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <optional>
 
 namespace liberafx::point_rule {
 namespace point_rule_detail {
@@ -59,6 +61,8 @@ struct Rule final {
     std::shared_ptr<const RenderGraphProgram> program;
     std::unique_ptr<RenderGraphEvaluator> evaluator;
     std::uint32_t colorOffset = 0;
+    // #491: where the rule writes Normal; none when nothing is connected to it.
+    std::optional<std::uint32_t> normalOffset;
 };
 
 auto load(const void* bytes, std::size_t size) -> std::shared_ptr<Rule>
@@ -146,6 +150,12 @@ auto load(const void* bytes, std::size_t size) -> std::shared_ptr<Rule>
     const auto color = program.find("color");
     if (color < 0 || program.output(static_cast<std::size_t>(color))->width != 4) return nullptr;
     rule->colorOffset = program.output(static_cast<std::size_t>(color))->offset;
+    if (const auto normal = program.find("normal"); normal >= 0)
+    {
+        const auto* output = program.output(static_cast<std::size_t>(normal));
+        if (output->width != 3) return nullptr;
+        rule->normalOffset = output->offset;
+    }
     if (RenderGraphEvaluator::create(rule->program, rule->evaluator) != Result::Ok) return nullptr;
     // Points are in effect space already: the draw matrix is the identity and sizes are not scaled.
     const double identity[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
@@ -212,10 +222,23 @@ private:
     double rgba_[MaximumTextures * 4][4]; // written before it is read
 };
 static_assert(MaximumTextures * 4 <= 32);
+
+// #491 the Normal that the rule gives, at length 1; the point's own one where the result has no direction.
+void writeNormal(const double* value, const float* own, float* out) noexcept
+{
+    std::copy_n(own, 3, out);
+    if (!std::isfinite(value[0]) || !std::isfinite(value[1]) || !std::isfinite(value[2])) return;
+    // The largest lane first, so that the square of a large value stays finite.
+    const auto largest = std::max({std::abs(value[0]), std::abs(value[1]), std::abs(value[2])});
+    if (largest < 1e-12) return;
+    const double lanes[3] = {value[0] / largest, value[1] / largest, value[2] / largest};
+    const auto length = std::sqrt(lanes[0] * lanes[0] + lanes[1] * lanes[1] + lanes[2] * lanes[2]);
+    for (auto lane = 0; lane < 3; ++lane) out[lane] = static_cast<float>(lanes[lane] / length);
+}
 } // namespace point_rule_detail
 using namespace point_rule_detail;
 
-auto run(Rule& rule, const float* vertices, std::uint32_t count, float* colors, float* user) -> bool
+auto run(Rule& rule, const float* vertices, std::uint32_t count, float* colors, float* user, float* normals) -> bool
 {
     if (count == 0) return true;
     if (!vertices || !colors) return false;
@@ -280,6 +303,12 @@ auto run(Rule& rule, const float* vertices, std::uint32_t count, float* colors, 
                 colors[index * 4 + lane] = std::isfinite(value[lane]) && std::abs(value[lane]) < 3.0e38
                     ? static_cast<float>(value[lane]) : own;
             }
+            if (normals)
+            {
+                const auto* own = vertices + index * kLbVertexFloats + 3;
+                if (rule.normalOffset) writeNormal(outputs.data() + index * stride + *rule.normalOffset, own, normals + index * 3);
+                else std::copy_n(own, 3, normals + index * 3);
+            }
             // User columns: 4 floats a point a column (unused lanes and non-finite results are 0).
             if (!user) continue;
             const auto* row = outputs.data() + index * stride;
@@ -311,22 +340,31 @@ auto apply(Rule& rule, point_set::PointSet& set, const Textures* textures) -> Re
     }
     const auto count = set.count(point_set::Domain::Point);
     if (count == 0) return Result::Ok;
+    // A curve makes its Normal from its frame at every place, so there is no column to write.
+    if (rule.normalOffset && set.curve()) return Result::InvalidArgument;
     try
     {
         std::vector<float> vertices(std::size_t{count} * kLbVertexFloats, 0.0f), colors(std::size_t{count} * 4);
         constexpr std::uint32_t offsets[] = {0, 3, 6, 10, 12, 14};
         double lanes[4];
+        // The pose and the morphs are added to what the rule writes, so it reads the points without them.
+        auto rest = set;
+        rest.rest();
         for (auto index = 0u; index < count; ++index)
             for (auto attribute = 0u; attribute < static_cast<std::uint32_t>(Attribute::BuiltInCount); ++attribute)
             {
-                if (set.read(point_set::Location{0, point_set::Domain::Point, index, 0, 0}, attribute, lanes) != Result::Ok) continue;
+                if (rest.read(point_set::Location{0, point_set::Domain::Point, index, 0, 0}, attribute, lanes) != Result::Ok) continue;
                 const auto width = set.width(attribute);
                 for (auto lane = 0u; lane < width; ++lane)
                     vertices[std::size_t{index} * kLbVertexFloats + offsets[attribute] + lane] = static_cast<float>(lanes[lane]);
             }
         std::vector<float> user(rule.columns.size() * std::size_t{count} * 4);
-        if (!run(rule, vertices.data(), count, colors.data(), user.empty() ? nullptr : user.data())) return Result::InvalidBinary;
+        std::vector<float> normals(rule.normalOffset ? std::size_t{count} * 3 : 0);
+        if (!run(rule, vertices.data(), count, colors.data(), user.empty() ? nullptr : user.data(), normals.empty() ? nullptr : normals.data()))
+            return Result::InvalidBinary;
         if (const auto status = set.setColors(colors.data(), count); status != Result::Ok) return status;
+        if (!normals.empty())
+            if (const auto status = set.setNormals(normals.data(), count); status != Result::Ok) return status;
         if (rule.columns.empty()) return Result::Ok;
         std::vector<std::vector<float>> columns(point_set::kLbMaxUserColumns);
         // #201: columns the set already has (a shared Point Set's attributes) stay unless the rule writes them.

@@ -103,7 +103,7 @@ public static class RenderGraphSchema
     private static string DefaultDescription(RenderGraphOutputDefinition output) =>
         output.Default.Lanes is { } lanes ? $" (unconnected: Render Particle {string.Join(", ", lanes)})" : output.Default.Particle is { } attribute
             ? $" (unconnected: Render Particle {attribute})"
-            : $" (unconnected: {string.Join(", ", output.Default.Value!)})";
+            : output.Optional ? " (unconnected: as without this input)" : $" (unconnected: {string.Join(", ", output.Default.Value!)})";
 
     /// <summary>
     /// The default graph of every new renderer, wired explicitly (nothing is implicit): the particle's

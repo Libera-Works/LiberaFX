@@ -7,11 +7,11 @@ namespace LiberaFx.Converter.Cpu;
 
 /// <summary>
 /// Compiles a Point Attributes card's value graph (#106) into the "LFPA" binary the runtime reads
-/// (Core/Source/Particles/LbCpuParticlePointRules.cpp). The graph runs once per point when its
+/// (Core/Source/PointSets/LbPointRule.cpp). The graph runs once per point when its
 /// Point Set is built. Point Set Point's Position, Normal and Color become Render Particle reads
 /// (position, velocity, color); Index, Count, Fraction, U, V, Point Noise and the four lanes of each
 /// Point Texture (#102, docs/design/morph-colors.md) are custom slots the runtime fills first. The rest
-/// compiles as a Render Graph (LFRG) whose output is Color, so the Render Graph evaluator runs it, as it
+/// compiles as a Render Graph (LFRG) whose outputs are Color and, when something is connected to it, Normal (#491), so the Render Graph evaluator runs it, as it
 /// does for a Custom Topology. After the user columns comes the texture table the Point Textures read.
 /// </summary>
 public static class PointAttributeCompilation
@@ -40,6 +40,11 @@ public static class PointAttributeCompilation
     private readonly record struct Slot(SlotKind Kind, byte Octaves, uint Seed, double Frequency);
     // A texture table entry: kind 0 procedural (PFX1 definition), 1 engine (UTF-8 asset identity).
     private readonly record struct TextureEntry(byte Kind, byte[] Bytes);
+
+    /// <summary>#491: whether something is connected to the card's Normal. Without it the rule has no such output, and the points keep theirs.</summary>
+    public static bool WritesNormal(GraphNodeSnapshot owner) => owner.ChildGraph is { } graph &&
+        graph.Nodes.FirstOrDefault(node => node.Kind.Value == RenderGraphSchema.OutputKind) is { } output &&
+        graph.Connections.Any(edge => edge.TargetNodeId == output.Id && edge.TargetPortId == "normal");
 
     // A card compiled on its own (the Point Set viewer's preview) numbers its columns from 0.
     public static byte[] Compile(GraphNodeSnapshot owner) => Compile(owner, PointAttributeColumns.Of(owner));
