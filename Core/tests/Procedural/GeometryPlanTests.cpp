@@ -519,7 +519,7 @@ static auto stepsRan(const Instance& instance) -> std::uint64_t
 // #356: the number of steps has no limit of its own; what they keep has one.
 static void manySteps()
 {
-    LIBERAFX_CHECK(sizeof(Step) == 1032); // GeometryBudget.StepBytes in the converter counts with it
+    LIBERAFX_CHECK(sizeof(Step) == 1096); // GeometryBudget.StepBytes in the converter counts with it
     // 300 steps. The first one that lives is beyond any mask of 64 bits, and a tiled Sweep beyond a number of 8 bits.
     auto steps = Steps{shape(LIBERA_SHAPE_CYLINDER)};
     while (steps.size() < 200)

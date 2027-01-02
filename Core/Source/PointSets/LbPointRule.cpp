@@ -21,7 +21,7 @@ constexpr std::uint32_t MaximumTextures = 4, MaximumIdentityBytes = 1024, Maximu
 enum class SlotKind : std::uint8_t { Index = 0, Count = 1, Fraction = 2, U = 3, V = 4, Noise = 5, Texture = 6, Column = 7, Outer = 8 };
 
 // A rule of rows runs in blocks of this size, as the evaluator does.
-constexpr std::uint32_t RowBlock = 32, MaximumRowColumns = 19, MaximumOuter = 128;
+constexpr std::uint32_t RowBlock = 32, RowValues = 16, MaximumOuter = 128;
 
 // Noise: octaves, seed, frequency. Texture (#102): octaves = lane (bits 0-1) | UV1 (bit 2) | clamp (bit 3), seed = the
 // texture's index in the rule's texture table, frequency 0. Column: octaves = lane, seed = the column (geometry_plan::Step::rowColumns).
@@ -83,36 +83,43 @@ static auto prepareRows(Rule& rule) -> bool
     }
     for (const auto& column : rule.columns)
     {
-        if (column.width != 1 || column.column >= geometry_plan::kLbRowUv0) // a row has the first user columns only
+        if (column.width != 1 || column.column >= RowValues)
         {
             return false;
         }
         rule.inputs.writes |= 1u << column.column;
     }
+    auto columns = std::vector<std::uint16_t>{};
     for (const auto& slot : rule.slots)
     {
         if (slot.kind == SlotKind::Column)
         {
-            rule.inputs.reads |= 1u << slot.seed;
+            columns.push_back(static_cast<std::uint16_t>(slot.seed));
         }
         else
         {
             rule.inputs.outer = std::max(rule.inputs.outer, slot.seed + 1);
         }
     }
+    std::sort(columns.begin(), columns.end());
+    columns.erase(std::unique(columns.begin(), columns.end()), columns.end());
+    if (columns.empty() || columns.size() > geometry_plan::kLbMaxRowColumns)
+    {
+        return false;
+    }
+    auto& reads = rule.inputs.reads;
+    reads.count = static_cast<std::uint32_t>(columns.size());
+    std::copy(columns.begin(), columns.end(), reads.columns);
     for (const auto& slot : rule.slots)
     {
-        auto place = std::uint32_t{};
-        for (auto column = 0u; slot.kind == SlotKind::Column && column < slot.seed; ++column)
-        {
-            place += (rule.inputs.reads >> column & 1u) * 4;
-        }
-        rule.places.push_back((slot.kind == SlotKind::Outer ? slot.seed * 4 : place) + slot.octaves);
+        const auto place = slot.kind == SlotKind::Outer ? slot.seed :
+            static_cast<std::uint32_t>(std::lower_bound(reads.begin(), reads.end(), slot.seed) - reads.begin());
+        rule.places.push_back(place * 4 + slot.octaves);
     }
     rule.particles.resize(RowBlock);
     rule.custom.resize(RowBlock * rule.slots.size());
     rule.outputs.resize(RowBlock * rule.program->stride());
-    return rule.inputs.reads != 0;
+    return true;
 }
 
 auto load(const void* bytes, std::size_t size, Reads reads) -> std::shared_ptr<Rule>
@@ -142,7 +149,8 @@ auto load(const void* bytes, std::size_t size, Reads reads) -> std::shared_ptr<R
         const auto valid = slot.kind == SlotKind::Noise
             ? octaves >= 1 && octaves <= 8 && slot.frequency > 0 && slot.frequency <= 1e6
             : slot.kind == SlotKind::Texture ? octaves < 16 && slot.seed < MaximumTextures && slot.frequency == 0
-            : slot.kind == SlotKind::Column ? octaves < 4 && slot.seed < MaximumRowColumns && slot.frequency == 0
+            : slot.kind == SlotKind::Column ? octaves < 4 && (slot.seed < point_set::kLbMaxUserColumns || (slot.seed >= geometry_plan::kLbRowUv0 && slot.seed <= geometry_plan::kLbRowColor)) &&
+                slot.frequency == 0
             : slot.kind == SlotKind::Outer ? octaves < 4 && slot.seed < MaximumOuter && slot.frequency == 0
             : octaves == 0 && slot.seed == 0 && slot.frequency == 0;
         if (!valid) return nullptr;
@@ -223,12 +231,8 @@ auto runRows(Rule& rule, const float* rows, std::uint32_t count, const float* ou
 {
     const auto slots = rule.slots.size();
     const auto stride = rule.program->stride();
-    auto width = std::size_t{};
-    for (auto reads = rule.inputs.reads; reads != 0; reads &= reads - 1)
-    {
-        width += 4;
-    }
-    std::fill_n(values, std::size_t{count} * 16, 0.0f);
+    const auto width = std::size_t{rule.inputs.reads.count} * 4;
+    std::fill_n(values, std::size_t{count} * RowValues, 0.0f);
     for (auto first = std::uint32_t{}; first < count; first += RowBlock)
     {
         const auto size = std::min(RowBlock, count - first);
@@ -249,7 +253,7 @@ auto runRows(Rule& rule, const float* rows, std::uint32_t count, const float* ou
             for (const auto& column : rule.columns)
             {
                 const auto value = rule.outputs[index * stride + column.offset];
-                values[(first + index) * 16 + column.column] = std::isfinite(value) && std::abs(value) < 3.0e38 ? static_cast<float>(value) : 0.0f;
+                values[(first + index) * RowValues + column.column] = std::isfinite(value) && std::abs(value) < 3.0e38 ? static_cast<float>(value) : 0.0f;
             }
         }
     }

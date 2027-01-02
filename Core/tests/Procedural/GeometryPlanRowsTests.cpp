@@ -135,7 +135,8 @@ static void sameAsAlone(const Steps& steps, std::uint32_t step, const Values& va
     for (auto part = 0u; part < kLbParts; ++part)
     {
         auto alone = steps;
-        alone[step].varies = alone[step].rowColumns = 0;
+        alone[step].varies = 0;
+        alone[step].rowColumns = {};
         for (auto value = 0u; value < 16; ++value)
         {
             alone[step].modifier.values[value] = (steps[step].varies >> value & 1u) != 0 ? values[part * 16 + value] : alone[step].modifier.values[value];
@@ -190,7 +191,7 @@ static void eachPart()
         const auto at = last ? 2u : 1u;
         steps[at].inputs[0] = at - 1;
         steps[at].varies = 1u << 4 | 1u << 6 | 1u << 12;
-        steps[at].rowColumns = 1u << 1;
+        steps[at].rowColumns = {1, {1}};
         auto values = valuesOf(steps[at]);
         for (auto part = 0u; part < kLbParts; ++part)
         {
@@ -208,7 +209,7 @@ static void eachPart()
         m.values[0] = .5f;
         m.values[1] = kind == LIBERA_MOD_TWIST ? 0.0f : 1.0f;
         steps[1].varies = 1;
-        steps[1].rowColumns = 1u << 1;
+        steps[1].rowColumns = {1, {1}};
         auto values = valuesOf(steps[1]);
         for (auto part = 0u; part < kLbParts; ++part)
         {
@@ -218,12 +219,40 @@ static void eachPart()
     }
 }
 
+// #356: an effect has as many attributes as it wants, and a value can read each of them. The last column there is, one just past the
+// sixteenth, and the three that every mesh has; the other columns of the effect are not in this mesh.
+static void farColumns()
+{
+    const auto near = squares();
+    auto columns = std::vector<std::vector<float>>(liberafx::point_set::kLbMaxUserColumns);
+    for (auto vertex = 0u; vertex < kLbParts * kLbCorners; ++vertex)
+    {
+        const auto part = static_cast<float>(vertex / kLbCorners);
+        columns[16].insert(columns[16].end(), {10 + part, 0, 0, 0});
+        columns.back().insert(columns.back().end(), {20 + part, 0, 0, part});
+    }
+    auto set = near;
+    LIBERAFX_CHECK(set.setUserColumns(columns) == Result::Ok);
+    auto steps = Steps{meshOf(set), transform(0)};
+    steps[1].varies = 1u << 1;
+    steps[1].rowColumns = {4, {16, liberafx::point_set::kLbMaxUserColumns - 1, kLbRowUv1, kLbRowColor}};
+    auto model = create(steps, set);
+    const auto rows = model.rows(1);
+    LIBERAFX_CHECK(rows.count == kLbParts && rows.columns == 4);
+    for (auto part = 0u; part < kLbParts; ++part)
+    {
+        const auto number = static_cast<float>(part);
+        const float expected[16]{10 + number, 0, 0, 0, 20 + number, 0, 0, number, number, 0, 0, 0, 1, 1, 1, 1};
+        LIBERAFX_CHECK(std::memcmp(rows.values + part * 16, expected, sizeof(expected)) == 0);
+    }
+}
+
 static void rowsAndWork()
 {
     const auto set = squares();
     auto steps = Steps{meshOf(set), transform(0)};
     steps[1].varies = 1u << 1;
-    steps[1].rowColumns = 1u << 1 | 1u << kLbRowUv1;
+    steps[1].rowColumns = {2, {1, kLbRowUv1}};
     auto model = create(steps, set);
     // One row for each square, not for each vertex: the number of the square and UV1.
     const auto rows = model.rows(1);
@@ -255,9 +284,9 @@ static void rowsAndWork()
     LIBERAFX_CHECK(evaluate(model, steps) != 0 && model.view().vertices[0].position[0] == 3 && model.view().vertices[11].position[1] == 6);
 
     // An attribute with a number for each vertex has a row for each, and one that the mesh does not have is 0.
-    steps[1].rowColumns = 1u << 3;
+    steps[1].rowColumns = {1, {3}};
     LIBERAFX_CHECK(create(steps, set).rows(1).count == kLbParts * kLbCorners);
-    steps[1].rowColumns = 1u << 9;
+    steps[1].rowColumns = {1, {9}};
     const auto none = create(steps, set);
     LIBERAFX_CHECK(none.rows(1).count == 1 && none.rows(1).values[0] == 0);
     steps[1].modifier.flags &= ~static_cast<std::uint32_t>(LIBERA_MOD_ENABLED);
@@ -286,7 +315,7 @@ static void copies()
     steps[2].copies.copyColumn = 5;
     steps[2].copies.centerColumn = 7;
     steps[3].varies = 1u << 1;
-    steps[3].rowColumns = 1u << 1 | 1u << 5 | 1u << 7;
+    steps[3].rowColumns = {3, {1, 5, 7}};
     auto model = create(steps, set);
     const auto rows = model.rows(3);
     const auto made = kLbParts * kLbCorners;
@@ -346,7 +375,7 @@ static void refusals()
     const auto set = squares();
     auto good = Steps{meshOf(set), transform(0)};
     good[1].varies = 1u << 4;
-    good[1].rowColumns = 1u << 1;
+    good[1].rowColumns = {1, {1}};
     const auto refuses = [&](auto change)
     {
         auto steps = good;
@@ -355,10 +384,15 @@ static void refusals()
         auto failure = Failure{};
         LIBERAFX_CHECK(predict(steps.data(), 2, {}, counts, &failure) != Result::Ok && failure.step == 1);
     };
-    refuses([](Step& step) { step.rowColumns = 0; });
+    refuses([](Step& step) { step.rowColumns = {}; });
     refuses([](Step& step) { step.varies = 0; });
     refuses([](Step& step) { step.varies = 1u << 15; });
-    refuses([](Step& step) { step.rowColumns = 1u << kLbRowColumns; });
+    refuses([](Step& step) { step.rowColumns = {1, {kLbRowColor + 1}}; });
+    refuses([](Step& step) { step.rowColumns = {1, {liberafx::point_set::kLbMaxUserColumns}}; }); // between the user columns and UV0
+    refuses([](Step& step) { step.rowColumns = {2, {3, 1}}; });
+    refuses([](Step& step) { step.rowColumns = {2, {1, 1}}; });
+    refuses([](Step& step) { step.rowColumns = {1, {1, 3}}; }); // more places than it says
+    refuses([](Step& step) { step.rowColumns.count = kLbMaxRowColumns + 1; });
     refuses([](Step& step) { step.modifier.flags &= ~static_cast<std::uint32_t>(LIBERA_MOD_ANIMATED); });
     for (const auto kind : {LIBERA_MOD_MIRROR, LIBERA_MOD_ARRAY, LIBERA_MOD_SUBDIVIDE, LIBERA_MOD_SOLIDIFY})
     {
@@ -454,7 +488,7 @@ static void curves()
             LIBERAFX_CHECK(step.sweep.strips == 3 && step.sweep.columns == 5 && (step.sweep.corners != 0) == (type == CurveType::Bezier));
             step.sweep.tile = tile;
             step.varies = 15;
-            step.rowColumns = 1u << 2;
+            step.rowColumns = {1, {2}};
             auto model = create(step, all);
             const auto rows = model.rows(0);
             LIBERAFX_CHECK(rows.count == 3 && rows.columns == 1 && rows.values[0] == 0 && rows.values[4] == 1 && rows.values[8] == 3);
@@ -505,20 +539,30 @@ static void curves()
             values[16] = std::numeric_limits<float>::infinity();
             LIBERAFX_CHECK(model.setRowValues(0, values.data(), 3) == Result::NonFinite);
         }
+        // By two attributes, one of them far behind the sixteenth.
+        parts.columns[1] = {300, false, {{7, 0, 0, 0}, {8, 0, 0, 0}, {0, 0, 0, 0}, {9, 0, 0, 0}}};
+        LIBERAFX_CHECK(all.setCurveParts(parts) == Result::Ok);
+        auto both = sweepOf(all);
+        both.varies = 1;
+        both.rowColumns = {2, {2, 300}};
+        const auto two = create(both, all);
+        const auto pairs = two.rows(0);
+        LIBERAFX_CHECK(pairs.count == 3 && pairs.columns == 2 && pairs.values[4] == 7 && pairs.values[8 + 4] == 8 && pairs.values[16] == 3 && pairs.values[16 + 4] == 9);
+
         // Only numbers that may change, only on curves that stay, and only by user columns.
         const auto refused = [&](auto change)
         {
             auto step = sweepOf(all);
             step.varies = 15;
-            step.rowColumns = 1u << 2;
+            step.rowColumns = {1, {2}};
             change(step);
             auto counts = Counts{};
             return predict(&step, 1, {}, counts) == Result::InvalidArgument;
         };
         LIBERAFX_CHECK(!refused([](Step&) {}));
         LIBERAFX_CHECK(refused([](Step& step) { step.sweep.animated = 1; }) && refused([](Step& step) { step.sweep.animated = 2; }));
-        LIBERAFX_CHECK(refused([](Step& step) { step.varies = 16; }) && refused([](Step& step) { step.rowColumns = 0; }));
-        LIBERAFX_CHECK(refused([](Step& step) { step.rowColumns = 1u << kLbRowUv0; }));
+        LIBERAFX_CHECK(refused([](Step& step) { step.varies = 16; }) && refused([](Step& step) { step.rowColumns = {}; }));
+        LIBERAFX_CHECK(refused([](Step& step) { step.rowColumns = {1, {kLbRowUv0}}; }));
         LIBERAFX_CHECK(refused([](Step& step) { step.sweep.path = SweepPath::Line; step.sweep.strips = 1; step.sweep.closed = step.sweep.corners = step.sweep.columns = 0; }));
     }
 }
@@ -527,6 +571,7 @@ static void curves()
 int main()
 {
     rows_tests::eachPart();
+    rows_tests::farColumns();
     rows_tests::rowsAndWork();
     rows_tests::copies();
     rows_tests::curves();

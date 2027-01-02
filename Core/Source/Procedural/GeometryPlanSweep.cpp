@@ -591,12 +591,8 @@ static void addCurveRows(const Step& step, const point_set::PointSet& path, cons
         double knot[12]{};
         path.curveControls(strip, 0, knot);
         auto row = std::vector<Rgba>{};
-        for (auto number = 0u; number < kLbRowUv0; ++number)
+        for (const auto number : step.rowColumns)
         {
-            if (!has(step.rowColumns, number))
-            {
-                continue;
-            }
             row.push_back({});
             for (const auto& column : path.curveParts()->columns)
             {

@@ -1,4 +1,5 @@
 #include "GeometryPlanInternal.h"
+#include <functional>
 
 namespace liberafx::geometry_plan {
 
@@ -23,6 +24,8 @@ static_assert(sizeof(MeshRule) == sizeof(MeshRule::slot) + sizeof(MeshRule::poin
     sizeof(MeshRule::columns) + sizeof(MeshRule::edges) + sizeof(MeshRule::boundary) + sizeof(MeshRule::places) +
     sizeof(MeshRule::fill) + sizeof(MeshRule::everyInnerLine) + sizeof(MeshRule::flip) + sizeof(MeshRule::precision) + sizeof(MeshRule::distance),
     "MeshRule has padding or a member that is not in this sum");
+static_assert(sizeof(RowColumns) == sizeof(RowColumns::count) + sizeof(RowColumns::columns) && kLbRowUv0 >= point_set::kLbMaxUserColumns,
+    "RowColumns has padding, or the number of a user column is that of another one");
 static_assert(sizeof(Step) == sizeof(Step::operation) + sizeof(Step::inputCount) + sizeof(Step::inputs) +
     sizeof(Step::group) + sizeof(Step::invertGroup) + sizeof(Step::shape) + sizeof(Step::modifier) + sizeof(Step::rule) +
     sizeof(Step::copies) + sizeof(Step::sweep) + sizeof(Step::mesh) + sizeof(Step::varies) + sizeof(Step::rowColumns),
@@ -80,6 +83,19 @@ auto takesCurve(const Step& step, bool moving) -> bool
 
 auto takesMesh(const Step& step) -> bool { return step.operation == Operation::PointSet; }
 
+// Each column once, rising, all before `end`, and nothing in the places that are not used.
+static auto validColumns(const RowColumns& columns, std::uint32_t end) -> bool
+{
+    if (columns.count == 0 || columns.count > kLbMaxRowColumns)
+    {
+        return false;
+    }
+    const auto known = [=](std::uint32_t column) { return column < end && (column < point_set::kLbMaxUserColumns || column >= kLbRowUv0); };
+    return std::all_of(columns.begin(), columns.end(), known) &&
+        std::adjacent_find(columns.begin(), columns.end(), std::greater_equal<>{}) == columns.end() &&
+        std::all_of(columns.end(), columns.columns + kLbMaxRowColumns, [](std::uint16_t rest) { return rest == 0; });
+}
+
 // Only a modifier that moves the points that are there can have other values from vertex to vertex, and a Sweep from curve to curve.
 static auto validRows(const Step& step) -> bool
 {
@@ -87,13 +103,16 @@ static auto validRows(const Step& step) -> bool
     const auto& sweep = step.sweep;
     if (step.operation == Operation::Sweep && step.varies != 0)
     {
-        return step.varies < 1u << 4 && step.rowColumns != 0 && step.rowColumns < 1u << kLbRowUv0 && takesCurve(step, false) &&
+        return step.varies < 1u << 4 && validColumns(step.rowColumns, kLbRowUv0) && takesCurve(step, false) &&
             sweep.section <= SweepSection::Strip && ((step.varies & 3u) == 0 || (sweep.animated & 1u) != 0) &&
             ((step.varies & 12u) == 0 || (sweep.animated & 2u) != 0);
     }
-    return (step.varies == 0) == (step.rowColumns == 0) &&
-        (step.varies == 0 || (step.varies < 1u << 15 && step.rowColumns < 1u << kLbRowColumns &&
-            (m.flags & LIBERA_MOD_ANIMATED) != 0 && (m.kind < LIBERA_MOD_MIRROR)));
+    if (step.varies == 0)
+    {
+        const auto none = RowColumns{};
+        return std::memcmp(&step.rowColumns, &none, sizeof(none)) == 0;
+    }
+    return step.varies < 1u << 15 && validColumns(step.rowColumns, kLbRowColor + 1) && (m.flags & LIBERA_MOD_ANIMATED) != 0 && m.kind < LIBERA_MOD_MIRROR;
 }
 
 auto validParameters(const Step& step) -> bool
@@ -449,7 +468,7 @@ static auto retainedBytes(const Layout& layout, const Step* steps, std::uint32_t
         }
         // The rows and the number of each vertex, and the instance's 16 values a row: at most as many as vertices.
         bytes += node.used && steps[node.step].varies != 0 ? c.vertices * (sizeof(std::uint32_t) + 16 * sizeof(float) +
-            columnCount(steps[node.step].rowColumns) * sizeof(Rgba)) : 0;
+            steps[node.step].rowColumns.count * sizeof(Rgba)) : 0;
         // A mesh belongs to the node that made it: its readers count it once too often at most.
         bytes += node.used && node.keepsMesh ? meshBytes(node, layout.rings != 0) : 0;
         bytes += node.used && steps[node.step].operation == Operation::Sweep ? sweepPathBytes(steps[node.step].sweep) : 0;

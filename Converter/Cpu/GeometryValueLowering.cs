@@ -12,7 +12,8 @@ namespace LiberaFx.Converter.Cpu;
 /// </summary>
 internal static class GeometryValueLowering
 {
-    private const int FirstUv0 = 16; // geometry_plan::kLbRowUv0, then UV1 and Color; before it the attributes that have a name
+    private const int FirstUv0 = 0x4000; // geometry_plan::kLbRowUv0, then UV1 and Color; before it the attributes that have a name
+    private const int MaximumColumns = 32; // geometry_plan::kLbMaxRowColumns
     private const int Values = 15; // those of a modifier: Step::varies
     private const int LastCard = 8; // Transform: the modifiers after it make new points
 
@@ -229,6 +230,8 @@ internal static class GeometryValueLowering
             inside.Add(Node(RenderGraphSchema.OutputKind, output, row.Name, 0, 0,
                 new NodeParameterSnapshot(RenderGraphSchema.RendererTypeParameter, "string", JsonSerializer.SerializeToElement(owner.TypeId.ToString("D"))),
                 new NodeParameterSnapshot(PointAttributeColumns.Parameter, "string", JsonSerializer.SerializeToElement(string.Join(", ", values.Keys.Order().Select(index => Name(index) + ":Float"))))));
+            if (lanes.Where(lane => !lane.Outer).Select(lane => lane.Number).Distinct().Count() is > MaximumColumns and var read)
+                throw Error(model, $"The values of '{row.Name}' read {read} attributes; the values of one card can read {MaximumColumns}.");
             return PointAttributeCompilation.CompileRows(Node(PointAttributeCompilation.OwnerKind, row.Id, row.Name, 0, 0) with { ChildGraph = new(inside, edges) }, lanes,
                 [.. Enumerable.Range(0, Values).Select(index => new PointAttributeColumns.Column(Name(index), 1))]);
         }
@@ -240,8 +243,7 @@ internal static class GeometryValueLowering
             if (PointAttributeReadSchema.IsNode(reader.Kind))
             {
                 reads.Add(PointAttributeReadSchema.Name(reader.Parameters));
-                var column = CpuParticleCompilation.AttributeOf(reader, table) - PointAttributeColumns.FirstColumn;
-                return column < FirstUv0 ? column : throw Error(reader, $"The values of '{row.Name}' can read the first {FirstUv0} attributes that the Point Sets of this graph have, and '{PointAttributeReadSchema.Name(reader.Parameters)}' comes after them. Remove attributes that nothing reads.");
+                return CpuParticleCompilation.AttributeOf(reader, table) - PointAttributeColumns.FirstColumn;
             }
             if (row.Sweep is not null)
                 throw Error(reader, $"'{reader.Name}' has no Location, so '{row.Name}' asks it for a value of each curve, and a curve has only named attributes. Use Read Point Attribute.");

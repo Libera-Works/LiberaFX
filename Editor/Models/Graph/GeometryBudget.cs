@@ -9,7 +9,7 @@ public static class GeometryBudget
 {
     /// <summary>LIBERA_PROCEDURAL_MAX_WORK_BYTES, and the least that the runtime keeps: two Steps of LbGeometryPlan.h a node, and for each
     /// vertex of a node that changes the position at the start and the one of now.</summary>
-    private const ulong MemoryBytes = 32 * 1024 * 1024, StepBytes = 2 * 1032, MovingVertexBytes = 2 * 12;
+    private const ulong MemoryBytes = 32 * 1024 * 1024, StepBytes = 2 * 1096, MovingVertexBytes = 2 * 12;
     private const int Mirror = 9, Array = 10, Subdivide = 11, Solidify = 12;
 
     /// <summary>Edges, boundary and places (vertices that a seam splits count once) are upper bounds.</summary>
