@@ -581,6 +581,7 @@ struct Memory final
     std::vector<double> capturedPoints; // effect space, xyz
     std::vector<double> capturedAt;
     std::vector<std::uint64_t> capturedOrder; // stable, increasing with capture order
+    std::vector<std::uint32_t> capturedColors; // #654 packColor: of the particle now, for the lines that are drawn through them
     std::array<double, 3> center{};          // effect space
     // Simulation Field: the velocity grid (xyz per cell, x fastest) and the time it was last stepped.
     std::vector<float> velocity;
@@ -780,6 +781,7 @@ struct BindScratch final
         double capturedAt = 0;
         const double *point = nullptr;
         Memory::Entry *entry = nullptr;
+        std::uint32_t color = 0xFFFFFFFFu;
     };
     std::vector<const SourceSet *> matched;
     std::vector<Present> present;
