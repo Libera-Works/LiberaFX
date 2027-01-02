@@ -25,6 +25,7 @@ public static class GeometryBudget
     {
         var counts = new Counts[rows.Count];
         var changes = Changing(rows, wired);
+        GeometryPart.Check(rows, changes);
         var bytes = 0ul;
         for (var index = 0; index < rows.Count; index++)
         {
@@ -53,8 +54,8 @@ public static class GeometryBudget
                     Limit(row, counts[index], changes[index]);
                 }
             Limit(row, counts[index], changes[index]);
-            // A disabled modifier and a Merge of one geometry hand on what they get.
-            var passes = row.Modifier is { } modifier ? !Enabled(modifier) : row.Copies is null && row.Inputs.Count == 1;
+            // A disabled modifier, a Part and a Merge of one geometry hand on what they get.
+            var passes = row.Modifier is { } modifier ? !Enabled(modifier) : row.Copies is null && !row.Keeps && row.Inputs.Count == 1;
             bytes += StepBytes + (changes[index] && !passes ? counts[index].Vertices * MovingVertexBytes : 0);
         }
         if (bytes > MemoryBytes)
@@ -77,7 +78,7 @@ public static class GeometryBudget
         return changes;
     }
 
-    private static bool Enabled(ProceduralModifier modifier) => (modifier.Flags & 1) != 0;
+    internal static bool Enabled(ProceduralModifier modifier) => (modifier.Flags & 1) != 0;
     private static bool Changes(ProceduralModifier modifier) => (modifier.Flags & 16) != 0 || (modifier.Kind is 3 or 5 && modifier.Values[3] != 0) ||
         (modifier.Kind == 0 && modifier.Values[1] != 0);
 

@@ -291,6 +291,7 @@ internal static class Program
         {
             InitializeIsolatedUi();
             LiberaFx.Tests.FillNodeTests.Run();
+            LiberaFx.Tests.GeometryPartTests.Run();
             return;
         }
         if (args is ["--geometry-values"])
