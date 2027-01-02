@@ -15,10 +15,10 @@ WAY = .25   # of the emitter in a sixtieth of a second, metres
 
 def long_frame(**turning) -> Scene:
     """The births of the long frame are those that 'after' has and 'before' has not; 'later' is one step on.
-    Those of 'still' were born before the emitter moved, or in the step in which its way began, a quarter of which lies before it: that quarter keeps
-    every frame clear of the edge of a step."""
+    Those of 'still' were born before the emitter moved, those that 'begun' has too in the step in which its way began. A quarter of a step lies
+    before the way, which keeps every frame clear of the edge of a step, so that step has three quarters of the speed."""
     return Scene('spread-births/stopped-births-fixed.lfxp', manual_root=True, interpolate=False, position=(1, 2, 3), cpu=('inherit',), gpu={'gpuInherit': 512},
-                 names='spread-births/stopped-births.txt').step().step(seconds=1 / 240).step(move=(WAY, 0, 0), **turning).read('still').step(11, move=(WAY, 0, 0), **turning).read('before') \
+                 names='spread-births/stopped-births.txt').step().step(seconds=1 / 240).read('still').step(move=(WAY, 0, 0), **turning).read('begun').step(11, move=(WAY, 0, 0), **turning).read('before') \
         .step(seconds=1, move=(WAY * 60, 0, 0), **{name: value * 60 if name == 'turn' else value for name, value in turning.items()}).read('after') \
         .step(move=(WAY, 0, 0), **turning).read('later')
 
@@ -38,13 +38,15 @@ def check(records: dict[str, Record]) -> None:
         before, after, later = (records[name][when].same_living('inherit', 'gpuInherit', f'{name}, {when}: ') for when in ('before', 'after', 'later'))
         born = sorted(after.keys() - before.keys())
         must(len(born) >= 38, f'{name}: {len(born)} births in the long frame, 4 steps of ten are 40')
-        still = records[name]['still'].same_living('inherit', 'gpuInherit', f'{name}, still: ')
+        still, begun = (records[name][when].same_living('inherit', 'gpuInherit', f'{name}, {when}: ') for when in ('still', 'begun'))
+        must(after.keys() & begun.keys() - still.keys(), f'{name}: no birth in the step in which the way began')
         for key in after.keys() - still.keys():
             speeds = [tuple((b - a) * 60 for a, b in zip(one.position, next_.position)) for one, next_ in zip(after[key], later[key])]
             must(distance(*speeds) < .02, f'{name}: particle {key} flies {speeds[0]} on the CPU and {speeds[1]} on the GPU')
             if name == 'long':
+                way = WAY * .75 if key in begun else WAY
                 for side, speed in zip(('CPU', 'GPU'), speeds):
-                    must(distance(speed, (WAY, 0, 0)) < .02, f'{name}: particle {key} of the {side}{", born in it," if key in born else ""} flies {speed}, its emitter {WAY} a step')
+                    must(distance(speed, (way, 0, 0)) < .02, f'{name}: particle {key} of the {side}{", born in it," if key in born else ""} flies {speed}, its emitter {way} a step')
         places = [after[key][1].position for key in born]
         ends, gap = distance(places[0], places[-1]), max(distance(a, b) for a, b in zip(places, places[1:]))
         must(name != 'long' or (ends > WAY * 60 * .9 and gap < WAY * 60 / 20), f'{name}: the births lie along {ends} m with a gap of {gap}')
