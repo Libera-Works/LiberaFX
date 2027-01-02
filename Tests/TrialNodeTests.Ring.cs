@@ -13,7 +13,6 @@ internal static partial class TrialNodeTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphCreate(byte[] bytes, ulong size, out IntPtr graph);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphDestroy(IntPtr graph);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphView(IntPtr graph, double[] cameraToWorld, double[] projection);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphEvaluate(IntPtr graph, byte[] particles, ulong count, IntPtr custom, ulong customStride, double[] output);
 
     private static readonly (string File, string Graph)[] RenderGraphs = [.. NodeContentTests.Places.Where(place => place.File.Contains("RenderGraph", StringComparison.Ordinal))];
 
@@ -53,9 +52,8 @@ internal static partial class TrialNodeTests
         try
         {
             Require(Export<GraphView>("libera_render_graph_set_view")(made, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, -10, 0, 0, 0, 1], [0, Math.PI / 2, 1, 0.1]) == 0, what + ": the camera.");
-            var (output, particle) = (new double[compiled.Stride], new byte[160]);
-            BitConverter.TryWriteBytes(particle.AsSpan(104), 1.0); // life
-            Require(Export<GraphEvaluate>("libera_render_graph_evaluate")(made, particle, 1, IntPtr.Zero, 0, output) == 0, what + ": the Render Graph runs.");
+            var output = new double[compiled.Stride];
+            Require(Export<GraphEvaluate>("libera_render_graph_evaluate")(made, RenderParticles.One(), 1, IntPtr.Zero, 0, output) == 0, what + ": the Render Graph runs.");
             var at = compiled.Outputs.Single(item => item.Id == "position").Offset;
             for (var lane = 0; lane < 3; lane++) Require(Near(output[at + lane], wanted[lane]), $"{what}, lane {lane}: the CPU's Render Graph gives {output[at + lane]}, not {wanted[lane]}.");
         }
