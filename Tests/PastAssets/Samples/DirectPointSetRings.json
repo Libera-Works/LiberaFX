@@ -2,7 +2,7 @@
   "asset": "DirectPointSetRings",
   "load": {
     "problems": [],
-    "nodes": 61,
+    "nodes": 65,
     "connections": 48,
     "historyEntries": 1
   },

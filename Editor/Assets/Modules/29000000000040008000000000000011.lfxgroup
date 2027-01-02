@@ -35,17 +35,17 @@
         "output Normal = boxNormal"
       ],
       "layout": {
-        "Size": {"x":1070,"y":444},
-        "particleSeed": {"x":0,"y":120,"title":"Particle Seed"},
+        "Size": {"x":1070,"y":480},
+        "particleSeed": {"x":0,"y":156,"title":"Particle Seed"},
         "randomX": {"x":330,"y":0,"title":"Random X"},
-        "randomY": {"x":330,"y":330,"title":"Random Y"},
-        "randomZ": {"x":330,"y":660,"title":"Random Z"},
-        "unitBoxV4": {"x":700,"y":306,"title":"Unit Box V4"},
-        "unitBox": {"x":1070,"y":306,"title":"Unit Box"},
-        "localPosition": {"x":1517,"y":363,"title":"Local Position"},
-        "boxNormal": {"x":1887,"y":294,"title":"Box Normal"},
-        "Position": {"x":1887,"y":432},
-        "Normal": {"x":2327,"y":294}
+        "randomY": {"x":330,"y":348,"title":"Random Y"},
+        "randomZ": {"x":330,"y":696,"title":"Random Z"},
+        "unitBoxV4": {"x":700,"y":342,"title":"Unit Box V4"},
+        "unitBox": {"x":1070,"y":342,"title":"Unit Box"},
+        "localPosition": {"x":1517,"y":399,"title":"Local Position"},
+        "boxNormal": {"x":1887,"y":330,"title":"Box Normal"},
+        "Position": {"x":1887,"y":468},
+        "Normal": {"x":2327,"y":330}
       },
       "ids": {
         "Size": "53102b03-4591-c17c-975e-a3d3073423f3",

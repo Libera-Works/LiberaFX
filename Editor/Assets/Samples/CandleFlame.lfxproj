@@ -325,23 +325,23 @@
         "spawnOutput": {"x":1687,"y":316,"title":"Spawn output"},
         "itsPlace": {"x":30,"y":378,"title":"Its place"},
         "emitterInput": {"x":30,"y":120,"title":"Emitter Input"},
-        "placeAtTheEmitter": {"x":497,"y":237,"title":"Place at the emitter"},
-        "initializeParticle": {"x":30,"y":1026,"title":"Initialize Particle"},
+        "placeAtTheEmitter": {"x":497,"y":246,"title":"Place at the emitter"},
+        "initializeParticle": {"x":30,"y":1044,"title":"Initialize Particle"},
         "anyPartOfTheNoise": {"x":1687,"y":648,"title":"Any part of the noise"},
-        "setMaterial": {"x":2057,"y":479,"title":"Tell the material"},
-        "Place at the emitter": {"x":937,"y":237,"title":"Named Reroute Declaration","uses":[{"x":1357,"y":258,"to":["spawnOutput.position"]}]},
-        "Initialize Particle": {"x":482,"y":912,"title":"Named Reroute Declaration","uses":[{"x":1357,"y":672,"to":["spawnOutput.life"]}]},
-        "Start size": {"x":482,"y":1050,"title":"Named Reroute Declaration","uses":[{"x":1357,"y":534,"to":["spawnOutput.size"]}]},
-        "Start color": {"x":482,"y":1188,"title":"Named Reroute Declaration","uses":[{"x":1357,"y":396,"to":["spawnOutput.color"]}]}
+        "setMaterial": {"x":2075,"y":488,"title":"Tell the material"},
+        "Place at the emitter": {"x":937,"y":246,"title":"Named Reroute Declaration","uses":[{"x":1357,"y":258,"to":["spawnOutput.position"]}]},
+        "Initialize Particle": {"x":482,"y":930,"title":"Named Reroute Declaration","uses":[{"x":1357,"y":672,"to":["spawnOutput.life"]}]},
+        "Start size": {"x":482,"y":1068,"title":"Named Reroute Declaration","uses":[{"x":1357,"y":534,"to":["spawnOutput.size"]}]},
+        "Start color": {"x":482,"y":1206,"title":"Named Reroute Declaration","uses":[{"x":1357,"y":396,"to":["spawnOutput.color"]}]}
       },
       "comments": [
         {
           "title": "Place",
           "x": 0,
           "y": 0,
-          "values": {"text":["The middle of the sprite: the wick is 1.5 cm above the owner.","スプライトの中心です。芯は、持ち主の 1.5 cm 上にあります。"],"width":1207,"height":732}
+          "values": {"text":["The middle of the sprite: the wick is 1.5 cm above the owner.","スプライトの中心です。芯は、持ち主の 1.5 cm 上にあります。"],"width":1207,"height":750}
         },
-        {"title":"Size, and how long","x":0,"y":792,"values":{"text":["It burns as long as the effect plays.","エフェクトを再生している間、燃え続けます。"],"width":752,"height":570}},
+        {"title":"Size, and how long","x":0,"y":810,"values":{"text":["It burns as long as the effect plays.","エフェクトを再生している間、燃え続けます。"],"width":752,"height":570}},
         {
           "title": "Its own noise",
           "x": 1327,
@@ -351,8 +351,8 @@
               "A random number for each particle of each copy. The material adds it to the place where it reads its noises.",
               "粒ごと、置いたエフェクトごとに違う乱数です。マテリアルは、ノイズを読む場所にこの数を足します。"
             ],
-            "width": 1040,
-            "height": 1002
+            "width": 1058,
+            "height": 1020
           }
         }
       ],
@@ -475,11 +475,11 @@
         ]
       },
       "layout": {
-        "Life Min": {"x":0,"y":1095},
-        "Life Max": {"x":0,"y":1233},
+        "Life Min": {"x":0,"y":1113},
+        "Life Max": {"x":0,"y":1251},
         "Size": {"x":1070,"y":0},
         "Size Random": {"x":0,"y":182},
-        "Color": {"x":0,"y":1386},
+        "Color": {"x":0,"y":1402},
         "Rotation Min (deg)": {"x":0,"y":668},
         "Rotation Max (deg)": {"x":0,"y":806},
         "Mass": {"x":0,"y":944},
@@ -487,16 +487,16 @@
         "randomLife": {"x":330,"y":1080,"title":"Random Life"},
         "sizeVariationLow": {"x":330,"y":129,"title":"Size Variation Low"},
         "sizeVariationHigh": {"x":330,"y":315,"title":"Size Variation High"},
-        "randomSizeScale": {"x":700,"y":138,"title":"Random Size Scale"},
+        "randomSizeScale": {"x":700,"y":120,"title":"Random Size Scale"},
         "startSize2": {"x":1070,"y":138,"title":"Start Size ×2"},
         "startSize": {"x":1447,"y":57,"title":"Start Size"},
-        "randomRotation": {"x":330,"y":599,"title":"Random Rotation"},
+        "randomRotation": {"x":330,"y":581,"title":"Random Rotation"},
         "rotationRad": {"x":700,"y":599,"title":"Rotation (rad)"},
         "safeMass": {"x":330,"y":894,"title":"Safe Mass"},
         "_1Mass": {"x":700,"y":846,"title":"1 / Mass"},
-        "Life": {"x":700,"y":1080},
+        "Life": {"x":700,"y":1098},
         "Size2": {"x":1817,"y":57,"title":"Size"},
-        "Color2": {"x":330,"y":1386,"title":"Color"},
+        "Color2": {"x":330,"y":1402,"title":"Color"},
         "Rotation": {"x":1070,"y":599},
         "Inverse Mass": {"x":1070,"y":846}
       },

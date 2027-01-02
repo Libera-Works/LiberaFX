@@ -91,8 +91,8 @@
       "comments": [
         {
           "title": "Sample guide",
-          "x": 0,
-          "y": -320,
+          "x": 4080,
+          "y": 0,
           "values": {
             "text": "Hit Flash: every two seconds a pulse asks the engine's post process for a warm flash, a radial blur of four metres around the effect with a sharp middle, chromatic aberration and a vignette. It fades from 10 m to 40 m away and when the effect leaves the view. Change the pulse curve or the scale nodes to retime the hit. The level needs a LIBERA Post Process Controller.",
             "width": 680,
@@ -229,16 +229,16 @@
         "initialTint = color(value: (1, 0.6, 0.2, 1))"
       ],
       "layout": {
-        "spawn": {"x":810,"y":0,"title":"Spawn"},
-        "write": {"x":1307,"y":363,"title":"Spawn output"},
-        "emitterInput": {"x":370,"y":126,"title":"Emitter input"},
-        "emitterPosition": {"x":810,"y":138,"title":"Emitter position"},
-        "deterministicRandomDirection": {"x":0,"y":384,"title":"Deterministic random direction"},
-        "sphereDirection": {"x":370,"y":384,"title":"Sphere direction"},
-        "outwardSpeed": {"x":810,"y":372,"title":"Outward speed"},
-        "particleLifetime": {"x":810,"y":884,"title":"Particle lifetime"},
-        "glowDiameter": {"x":810,"y":696,"title":"Glow diameter"},
-        "initialTint": {"x":810,"y":558,"title":"Initial tint"}
+        "spawn": {"x":832,"y":0,"title":"Spawn"},
+        "write": {"x":1329,"y":363,"title":"Spawn output"},
+        "emitterInput": {"x":392,"y":126,"title":"Emitter input"},
+        "emitterPosition": {"x":832,"y":138,"title":"Emitter position"},
+        "deterministicRandomDirection": {"x":0,"y":366,"title":"Deterministic random direction"},
+        "sphereDirection": {"x":392,"y":384,"title":"Sphere direction"},
+        "outwardSpeed": {"x":832,"y":372,"title":"Outward speed"},
+        "particleLifetime": {"x":832,"y":884,"title":"Particle lifetime"},
+        "glowDiameter": {"x":832,"y":696,"title":"Glow diameter"},
+        "initialTint": {"x":832,"y":558,"title":"Initial tint"}
       },
       "ids": {
         "spawn": "9133cc3d-8d4c-4fb6-9ac6-529248cca5ab",

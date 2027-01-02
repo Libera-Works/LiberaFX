@@ -12,12 +12,12 @@
         "attributeGraph = attributeLayer()"
       ],
       "layout": {
-        "Own Normal": {"x":719,"y":45},
-        "Written Normal": {"x":719,"y":245},
-        "Glow texture": {"x":0,"y":138},
-        "Glow material": {"x":356,"y":138},
-        "ownerMatrix": {"x":356,"y":0,"title":"Owner Matrix"},
-        "attributeGraph": {"x":0,"y":386,"title":"Attribute Graph"}
+        "Own Normal": {"x":719,"y":0},
+        "Written Normal": {"x":719,"y":248},
+        "Glow texture": {"x":0,"y":217},
+        "Glow material": {"x":356,"y":217},
+        "ownerMatrix": {"x":356,"y":79,"title":"Owner Matrix"},
+        "attributeGraph": {"x":0,"y":465,"title":"Attribute Graph"}
       },
       "comments": [
         {
@@ -109,17 +109,17 @@
         "glowDiameter = (0.04, 0.04)"
       ],
       "layout": {
-        "spawn": {"x":1184,"y":0,"title":"Spawn"},
-        "write": {"x":1651,"y":244,"title":"Spawn output"},
-        "placeOnTheSurface": {"x":0,"y":244,"title":"Place on the surface"},
-        "surfaceAttributes": {"x":410,"y":244,"title":"Surface attributes"},
-        "emitterInput": {"x":744,"y":90,"title":"Emitter input"},
-        "besideTheOther": {"x":744,"y":216,"title":"Beside the other"},
-        "moveWithTheEmitter": {"x":1184,"y":138,"title":"Move with the emitter"},
-        "alongTheNormal": {"x":1184,"y":300,"title":"Along the Normal"},
-        "sparkColour": {"x":1184,"y":580,"title":"Spark colour"},
-        "particleLifetime": {"x":1184,"y":760,"title":"Particle lifetime"},
-        "glowDiameter": {"x":1184,"y":486,"title":"Glow diameter"}
+        "spawn": {"x":1211,"y":0,"title":"Spawn"},
+        "write": {"x":1678,"y":315,"title":"Spawn output"},
+        "placeOnTheSurface": {"x":0,"y":260,"title":"Place on the surface"},
+        "surfaceAttributes": {"x":410,"y":260,"title":"Surface attributes"},
+        "emitterInput": {"x":744,"y":21,"title":"Emitter input"},
+        "besideTheOther": {"x":744,"y":279,"title":"Beside the other"},
+        "moveWithTheEmitter": {"x":1211,"y":138,"title":"Move with the emitter"},
+        "alongTheNormal": {"x":1211,"y":300,"title":"Along the Normal"},
+        "sparkColour": {"x":1211,"y":486,"title":"Spark colour"},
+        "particleLifetime": {"x":1211,"y":812,"title":"Particle lifetime"},
+        "glowDiameter": {"x":1211,"y":624,"title":"Glow diameter"}
       },
       "ids": {
         "spawn": "233a0f5c-cfa7-5c4e-8528-e3c71150b307",
@@ -295,17 +295,17 @@
         "glowDiameter = (0.04, 0.04)"
       ],
       "layout": {
-        "spawn": {"x":1184,"y":0,"title":"Spawn"},
-        "write": {"x":1651,"y":244,"title":"Spawn output"},
-        "placeOnTheSurface": {"x":0,"y":244,"title":"Place on the surface"},
-        "surfaceAttributes": {"x":410,"y":244,"title":"Surface attributes"},
-        "emitterInput": {"x":744,"y":90,"title":"Emitter input"},
-        "besideTheOther": {"x":744,"y":216,"title":"Beside the other"},
-        "moveWithTheEmitter": {"x":1184,"y":138,"title":"Move with the emitter"},
-        "alongTheNormal": {"x":1184,"y":300,"title":"Along the Normal"},
-        "sparkColour": {"x":1184,"y":580,"title":"Spark colour"},
-        "particleLifetime": {"x":1184,"y":760,"title":"Particle lifetime"},
-        "glowDiameter": {"x":1184,"y":486,"title":"Glow diameter"}
+        "spawn": {"x":1211,"y":0,"title":"Spawn"},
+        "write": {"x":1678,"y":315,"title":"Spawn output"},
+        "placeOnTheSurface": {"x":0,"y":260,"title":"Place on the surface"},
+        "surfaceAttributes": {"x":410,"y":260,"title":"Surface attributes"},
+        "emitterInput": {"x":744,"y":21,"title":"Emitter input"},
+        "besideTheOther": {"x":744,"y":279,"title":"Beside the other"},
+        "moveWithTheEmitter": {"x":1211,"y":138,"title":"Move with the emitter"},
+        "alongTheNormal": {"x":1211,"y":300,"title":"Along the Normal"},
+        "sparkColour": {"x":1211,"y":486,"title":"Spark colour"},
+        "particleLifetime": {"x":1211,"y":812,"title":"Particle lifetime"},
+        "glowDiameter": {"x":1211,"y":624,"title":"Glow diameter"}
       },
       "ids": {
         "spawn": "43e69901-3424-5e55-9825-7d33a419ee83",
@@ -459,11 +459,11 @@
         "output2 = pointSet.output(model: roundTheAxis, name: 'Written Normal')"
       ],
       "layout": {
-        "Left sphere": {"x":0,"y":0},
-        "output": {"x":766,"y":0,"title":"Own Normal"},
-        "Right sphere": {"x":0,"y":250},
-        "roundTheAxis": {"x":410,"y":250,"title":"Round the axis"},
-        "output2": {"x":766,"y":250,"title":"Written Normal"}
+        "Left sphere": {"x":0,"y":250},
+        "output": {"x":410,"y":250,"title":"Own Normal"},
+        "Right sphere": {"x":0,"y":0},
+        "roundTheAxis": {"x":410,"y":0,"title":"Round the axis"},
+        "output2": {"x":781,"y":0,"title":"Written Normal"}
       },
       "ids": {
         "Left sphere": "c4ee0f80-ba7d-55e8-aa45-7742d220b25f",
@@ -508,9 +508,9 @@
         "render.output(normal: roundTheUpAxis)"
       ],
       "layout": {
-        "thisPoint": {"x":0,"y":0,"title":"This point"},
-        "roundTheUpAxis": {"x":410,"y":0,"title":"Round the up axis"},
-        "output": {"x":780,"y":0,"title":"Render Output"}
+        "thisPoint": {"x":0,"y":72,"title":"This point"},
+        "roundTheUpAxis": {"x":330,"y":24,"title":"Round the up axis"},
+        "output": {"x":790,"y":0,"title":"Render Output"}
       },
       "ids": {
         "thisPoint": "c4860a0f-e929-50a4-b6e9-bce6cd9ecea7",

@@ -107,10 +107,10 @@
       ],
       "layout": {
         "spawn": {"x":330,"y":0,"title":"Spawn"},
-        "write": {"x":812,"y":396,"title":"Spawn output"},
+        "write": {"x":812,"y":399,"title":"Spawn output"},
         "anywhereInTheBox": {"x":330,"y":138,"title":"Anywhere in the box"},
         "fallVelocity": {"x":330,"y":420,"title":"Fall velocity"},
-        "particleSeed": {"x":0,"y":724,"title":"Particle seed"},
+        "particleSeed": {"x":0,"y":742,"title":"Particle seed"},
         "randomLife": {"x":330,"y":934,"title":"Random life"},
         "size": {"x":330,"y":746,"title":"Size"},
         "colour": {"x":330,"y":608,"title":"Colour"}

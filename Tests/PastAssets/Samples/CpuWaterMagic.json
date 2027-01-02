@@ -2,8 +2,8 @@
   "asset": "CpuWaterMagic",
   "load": {
     "problems": [],
-    "nodes": 579,
-    "connections": 706,
+    "nodes": 631,
+    "connections": 723,
     "historyEntries": 1
   },
   "compile": {

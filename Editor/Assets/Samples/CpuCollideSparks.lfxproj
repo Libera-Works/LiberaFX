@@ -318,7 +318,7 @@
         "write": {"x":1304,"y":333,"title":"Spawn output"},
         "whereTheyFlyOff": {"x":837,"y":138,"title":"Where they fly off"},
         "spread": {"x":370,"y":326,"title":"Spread"},
-        "randomDirection": {"x":0,"y":326,"title":"Random direction"},
+        "randomDirection": {"x":0,"y":308,"title":"Random direction"},
         "towardTheCrate": {"x":837,"y":326,"title":"Toward the crate"},
         "life": {"x":837,"y":838,"title":"Life"},
         "size": {"x":837,"y":650,"title":"Size"},

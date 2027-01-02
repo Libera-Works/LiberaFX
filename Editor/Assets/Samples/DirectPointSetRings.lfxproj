@@ -70,8 +70,8 @@
       "comments": [
         {
           "title": "Sample guide",
-          "x": 0,
-          "y": -320,
+          "x": 2474,
+          "y": 0,
           "values": {
             "text": [
               "DirectPointSetRings · Attribute Graph → Topology → Direct Ribbon, no particles",

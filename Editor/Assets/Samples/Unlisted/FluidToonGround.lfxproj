@@ -337,11 +337,11 @@
         "stepped = image.saturate(part)",
         "between = image.subtract(`Light color`, `Shadow color`)",
         "more = image.multiply(between, stepped)",
-        "`color` = image.add(`Shadow color`, more)",
+        "color = image.add(`Shadow color`, more)",
         "above = image.subtract(Density, `Cut out below`)",
         "cutEdge = image.divide(above, soft)",
         "drawn = image.saturate(cutEdge)",
-        "shown = image.alphaMask(color: `color`, mask: drawn)",
+        "shown = image.alphaMask(color: color, mask: drawn)",
         "output Color = shown",
         "output `Light steps` = stepped"
       ],

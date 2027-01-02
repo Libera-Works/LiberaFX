@@ -460,7 +460,7 @@
         "itsEvent": {"x":1070,"y":102,"title":"Its event"},
         "eventValues": {"x":1537,"y":138,"title":"Event values"},
         "outwardSpeed": {"x":1070,"y":402,"title":"Outward speed"},
-        "randomDirection": {"x":700,"y":402,"title":"Random direction"},
+        "randomDirection": {"x":700,"y":384,"title":"Random direction"},
         "outwardUp": {"x":1537,"y":366,"title":"Outward + up"},
         "life": {"x":1537,"y":878,"title":"Life"},
         "size": {"x":1537,"y":690,"title":"Size"},

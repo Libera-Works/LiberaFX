@@ -2,8 +2,8 @@
   "asset": "HitFlash",
   "load": {
     "problems": [],
-    "nodes": 74,
-    "connections": 67,
+    "nodes": 84,
+    "connections": 68,
     "historyEntries": 1
   },
   "compile": {

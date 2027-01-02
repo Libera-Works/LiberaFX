@@ -2,8 +2,8 @@
   "asset": "CpuToonSmoke",
   "load": {
     "problems": [],
-    "nodes": 479,
-    "connections": 553,
+    "nodes": 531,
+    "connections": 570,
     "historyEntries": 1
   },
   "compile": {

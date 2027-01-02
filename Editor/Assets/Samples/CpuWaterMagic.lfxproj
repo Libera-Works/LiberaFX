@@ -25,17 +25,17 @@
         "onStart = onStart()"
       ],
       "layout": {
-        "Bends the picture": {"x":330,"y":886},
-        "Water": {"x":330,"y":1148},
+        "Bends the picture": {"x":330,"y":904},
+        "Water": {"x":330,"y":1166},
         "middleOfTheSpell": {"x":330,"y":0,"title":"Middle of the spell"},
         "ownerMatrix": {"x":0,"y":0,"title":"Owner Matrix"},
         "anotherTurnAtEachPlay": {"x":330,"y":282,"title":"Another turn at each play"},
-        "Bands": {"x":797,"y":318},
-        "Splash": {"x":797,"y":614},
-        "Ball": {"x":330,"y":636},
-        "untilTheBurst": {"x":330,"y":1410,"title":"Until the burst"},
-        "outputSignal": {"x":797,"y":1238,"title":"WaterBurst"},
-        "onStart": {"x":0,"y":1410,"title":"On Start"}
+        "Bands": {"x":797,"y":334},
+        "Splash": {"x":797,"y":630},
+        "Ball": {"x":330,"y":654},
+        "untilTheBurst": {"x":330,"y":1428,"title":"Until the burst"},
+        "outputSignal": {"x":797,"y":1252,"title":"WaterBurst"},
+        "onStart": {"x":0,"y":1428,"title":"On Start"}
       },
       "comments": [
         {
@@ -1191,8 +1191,8 @@
       "comments": [
         {
           "title": "Size on the band",
-          "x": 0,
-          "y": -320,
+          "x": 7830,
+          "y": 0,
           "values": {
             "text": ["Bulges run along the band. The weight keeps the thickness when the balls stand closer than they need to.","ふくらみが帯を流れます。玉が詰まっても太さが変わらないよう、重みで調整します。"],
             "width": 680,
@@ -1501,7 +1501,7 @@
         "Reach": {"x":3442,"y":323,"title":"Named Reroute Declaration","uses":[{"x":5372,"y":306,"to":["tornOffAndHowLargeAsAColour.g"]}]}
       },
       "comments": [
-        {"title":"Band or ball","x":0,"y":-320,"values":{"text":["The first 212 are the bands, the rest the ball.","最初の 212 個は帯、残りは玉です。"],"width":680,"height":240}},
+        {"title":"Band or ball","x":6862,"y":0,"values":{"text":["The first 212 are the bands, the rest the ball.","最初の 212 個は帯、残りは玉です。"],"width":680,"height":240}},
         {"title":"Place","x":0,"y":0,"values":{"text":["On the band, or on a lobe of the ball in the middle.","帯の上か、真ん中の玉のこぶの上です。"],"width":2592,"height":1140}},
         {
           "title": "Reach and weight",
@@ -1886,8 +1886,8 @@
       "comments": [
         {
           "title": "Which thread",
-          "x": 0,
-          "y": -320,
+          "x": 7832,
+          "y": 0,
           "values": {
             "text": [
               "26 threads of 14 balls. Balls that go to the same bead become one drop. The last ball is what is left in the middle.",
@@ -2110,8 +2110,8 @@
       "comments": [
         {
           "title": "Time",
-          "x": 0,
-          "y": -320,
+          "x": 4450,
+          "y": 0,
           "values": {
             "text": ["Seconds since the burst. Each thread starts a little later than the last, and tears at its own time.","弾けてからの秒数。糸ごとに少しずつ遅れて出て、ちぎれる時間も違います。"],
             "width": 680,
@@ -3055,8 +3055,8 @@
       "comments": [
         {
           "title": "Size",
-          "x": 0,
-          "y": -320,
+          "x": 4650,
+          "y": 0,
           "values": {"text":["A thread at first, a drop at last. All balls of one drop share its weight.","初めは糸、終わりはしずく。同じしずくの玉は重みを分け合います。"],"width":680,"height":240}
         },
         {

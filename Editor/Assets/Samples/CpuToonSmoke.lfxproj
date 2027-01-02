@@ -22,16 +22,16 @@
         "ownerMatrix = ownerMatrix()"
       ],
       "layout": {
-        "drawingsASecond": {"x":0,"y":1004,"title":"Drawings a second"},
-        "burning": {"x":0,"y":1192,"title":"Burning"},
+        "drawingsASecond": {"x":0,"y":1022,"title":"Drawings a second"},
+        "burning": {"x":0,"y":1210,"title":"Burning"},
         "turnedAnotherWayAtEveryPlay": {"x":0,"y":512,"title":"Turned another way at every play"},
-        "Ball of fire": {"x":0,"y":1330},
+        "Ball of fire": {"x":0,"y":1348},
         "Lump": {"x":0,"y":0},
         "Tones of the smoke": {"x":0,"y":250},
-        "Smoke": {"x":410,"y":568},
-        "Fire": {"x":0,"y":1580},
-        "Fire2": {"x":410,"y":1023,"title":"Fire"},
-        "ownerMatrix": {"x":0,"y":866,"title":"Owner Matrix"}
+        "Smoke": {"x":410,"y":581},
+        "Fire": {"x":0,"y":1598},
+        "Fire2": {"x":410,"y":1036,"title":"Fire"},
+        "ownerMatrix": {"x":0,"y":884,"title":"Owner Matrix"}
       },
       "comments": [
         {
@@ -1298,34 +1298,34 @@
         "fireBurnsDown": {"x":3722,"y":414,"title":"Fire burns down"},
         "fireNow": {"x":4063,"y":302,"title":"Fire now"},
         "whereTheGapsAre": {"x":4063,"y":146,"title":"Where the gaps are"},
-        "Way": {"x":30,"y":444,"reroute":{"x":360,"y":630,"uses":[{"x":3722,"y":120,"to":["whereTheGapsAre.time"]}]}},
-        "sizeOnTheWay": {"x":752,"y":239,"title":"Size on the way"},
+        "Way": {"x":30,"y":459,"reroute":{"x":360,"y":648,"uses":[{"x":3722,"y":120,"to":["whereTheGapsAre.time"]}]}},
+        "sizeOnTheWay": {"x":752,"y":253,"title":"Size on the way"},
         "itsOwnPartByNumber": {"x":360,"y":120,"title":"Its own part, by number"},
         "Number": {"x":30,"y":138},
         "aLittleOfChance": {"x":360,"y":276,"title":"A little of chance"},
-        "largerOrSmaller": {"x":752,"y":395,"title":"Larger or smaller"},
-        "itsOwnSize": {"x":1122,"y":403,"title":"Its own size"},
-        "withTheSmoke": {"x":752,"y":557,"title":"With the smoke"},
-        "Opening": {"x":360,"y":768},
-        "itsFirstMoment": {"x":360,"y":906,"title":"Its first moment"},
-        "How long on its way": {"x":30,"y":924},
-        "comesIn": {"x":752,"y":791,"title":"Comes in"},
-        "grown": {"x":1122,"y":565,"title":"Grown"},
-        "grownSize": {"x":1492,"y":472,"title":"Grown size"},
+        "largerOrSmaller": {"x":752,"y":409,"title":"Larger or smaller"},
+        "itsOwnSize": {"x":1122,"y":416,"title":"Its own size"},
+        "withTheSmoke": {"x":752,"y":571,"title":"With the smoke"},
+        "Opening": {"x":360,"y":786},
+        "itsFirstMoment": {"x":360,"y":924,"title":"Its first moment"},
+        "How long on its way": {"x":30,"y":942},
+        "comesIn": {"x":752,"y":805,"title":"Comes in"},
+        "grown": {"x":1122,"y":578,"title":"Grown"},
+        "grownSize": {"x":1492,"y":485,"title":"Grown size"},
         "gapNow": {"x":4433,"y":167,"title":"Gap now"},
         "gap": {"x":4803,"y":167,"title":"Gap"},
         "gapAndThere": {"x":5173,"y":272,"title":"Gap and there"},
         "Has it come?": {"x":4803,"y":401},
-        "size": {"x":1862,"y":541,"title":"Size"},
-        "Size": {"x":2232,"y":541},
+        "size": {"x":1862,"y":554,"title":"Size"},
+        "Size": {"x":2232,"y":554},
         "Fire now": {"x":4433,"y":347},
-        "Gap and there": {"x":5543,"y":272,"title":"Named Reroute Declaration","uses":[{"x":1492,"y":634,"to":["size.b"]}]}
+        "Gap and there": {"x":5543,"y":272,"title":"Named Reroute Declaration","uses":[{"x":1492,"y":647,"to":["size.b"]}]}
       },
       "comments": [
         {
           "title": "Size",
-          "x": 0,
-          "y": -320,
+          "x": 5963,
+          "y": 0,
           "values": {"text":["By its place on the way. In the stem it leaves gaps, through which one sees the fire.","道の上の場所で決まります。柱では、火が見えるすき間を空けます。"],"width":680,"height":240}
         },
         {
@@ -1338,7 +1338,7 @@
           "title": "Its own size",
           "x": 0,
           "y": 0,
-          "values": {"text":["By its place on the way and its number, and it grows at first.","進んだ場所と番号で決まり、最初は大きくなっていきます。"],"width":2502,"height":1062}
+          "values": {"text":["By its place on the way and its number, and it grows at first.","進んだ場所と番号で決まり、最初は大きくなっていきます。"],"width":2502,"height":1080}
         }
       ],
       "ids": {
@@ -1650,7 +1650,7 @@
         "Part of the foot": {"x":709,"y":258}
       },
       "comments": [
-        {"title":"Place","x":0,"y":-320,"values":{"text":["How far out and how high, by its place on the way.","道の上の場所で、中央からの距離と高さが決まります。"],"width":680,"height":240}},
+        {"title":"Place","x":4877,"y":0,"values":{"text":["How far out and how high, by its place on the way.","道の上の場所で、中央からの距離と高さが決まります。"],"width":680,"height":240}},
         {"title":"How far outwards","x":0,"y":0,"values":{"text":["Foot, stem and cap each have their width.","足元、茎、かさに、それぞれの太さがあります。"],"width":2481,"height":954}},
         {"title":"How high","x":2601,"y":0,"values":{"text":["Never so low that it goes into the ground.","地面にめり込む高さにはなりません。"],"width":2126,"height":658}}
       ],
@@ -1917,8 +1917,8 @@
       "comments": [
         {
           "title": "The end",
-          "x": 0,
-          "y": -320,
+          "x": 4490,
+          "y": 0,
           "values": {
             "text": [
               "The inside tears first, the rim and the stem last. The shreds drift outward and a little up, and grow: nothing draws in. A lump that is over dies.",
@@ -2130,10 +2130,10 @@
       },
       "layout": {
         "itsOwnDirectionByNumber": {"x":400,"y":261,"title":"Its own direction, by number"},
-        "Number": {"x":30,"y":169},
-        "aLittleBeside": {"x":30,"y":307,"title":"A little beside"},
+        "Number": {"x":30,"y":157},
+        "aLittleBeside": {"x":30,"y":295,"title":"A little beside"},
         "turned": {"x":400,"y":417,"title":"Turned"},
-        "Turn": {"x":30,"y":661},
+        "Turn": {"x":30,"y":667},
         "direction": {"x":792,"y":327,"title":"Direction"},
         "directionX": {"x":1162,"y":171,"title":"Direction, X"},
         "directionZ": {"x":1162,"y":447,"title":"Direction, Z"},
@@ -2178,8 +2178,8 @@
       "comments": [
         {
           "title": "Place and roll",
-          "x": 0,
-          "y": -320,
+          "x": 6232,
+          "y": 0,
           "values": {
             "text": [
               "Out from the middle in its own direction. It rolls about the line across that direction: up inside, down outside.",
@@ -2194,7 +2194,7 @@
           "title": "Its direction",
           "x": 0,
           "y": 0,
-          "values": {"text":["By its number, a little beside, and turned with the smoke.","番号で決まる向きから少しずらし、煙と一緒に回します。"],"width":1802,"height":799}
+          "values": {"text":["By its number, a little beside, and turned with the smoke.","番号で決まる向きから少しずらし、煙と一緒に回します。"],"width":1802,"height":805}
         },
         {"title":"Its place","x":1922,"y":0,"values":{"text":["So far outwards and so high, in the world.","外への距離と高さから、ワールドの場所を決めます。"],"width":1830,"height":734}},
         {
@@ -2332,8 +2332,8 @@
       "comments": [
         {
           "title": "Way to the fire",
-          "x": 0,
-          "y": -320,
+          "x": 5300,
+          "y": 0,
           "values": {"text":["Which way the fire is, and how hot it is here.","火がどちらにあるか、ここがどれだけ熱いかです。"],"width":680,"height":240}
         },
         {
@@ -2497,8 +2497,8 @@
       "comments": [
         {
           "title": "What the material gets",
-          "x": 0,
-          "y": -320,
+          "x": 7859,
+          "y": 0,
           "values": {
             "text": [
               "Fire: the way to the fire and its heat. Lump: which side of the smoke it is on, how hard it still burns, how far it is eaten, and the edge of the light tone.",

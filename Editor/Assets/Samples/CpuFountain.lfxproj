@@ -103,16 +103,16 @@
         "initialTint = color(value: (0.35, 1.1, 2.4, 1))"
       ],
       "layout": {
-        "spawn": {"x":837,"y":0,"title":"Spawn"},
-        "write": {"x":1334,"y":363,"title":"Spawn output"},
-        "emitterInput": {"x":370,"y":126,"title":"Emitter input"},
-        "emitterPosition": {"x":837,"y":138,"title":"Emitter position"},
-        "deterministicRandomDirection": {"x":0,"y":384,"title":"Deterministic random direction"},
-        "spread": {"x":370,"y":384,"title":"Spread"},
-        "upwardVelocity": {"x":837,"y":372,"title":"Upward velocity"},
-        "particleLifetime": {"x":837,"y":884,"title":"Particle lifetime"},
-        "glowDiameter": {"x":837,"y":696,"title":"Glow diameter"},
-        "initialTint": {"x":837,"y":558,"title":"Initial tint"}
+        "spawn": {"x":859,"y":0,"title":"Spawn"},
+        "write": {"x":1356,"y":363,"title":"Spawn output"},
+        "emitterInput": {"x":392,"y":126,"title":"Emitter input"},
+        "emitterPosition": {"x":859,"y":138,"title":"Emitter position"},
+        "deterministicRandomDirection": {"x":0,"y":366,"title":"Deterministic random direction"},
+        "spread": {"x":392,"y":384,"title":"Spread"},
+        "upwardVelocity": {"x":859,"y":372,"title":"Upward velocity"},
+        "particleLifetime": {"x":859,"y":884,"title":"Particle lifetime"},
+        "glowDiameter": {"x":859,"y":696,"title":"Glow diameter"},
+        "initialTint": {"x":859,"y":558,"title":"Initial tint"}
       },
       "ids": {
         "spawn": "a481d3f8-f4d9-437d-a512-3d9d783b35f7",
