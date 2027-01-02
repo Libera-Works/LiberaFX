@@ -282,6 +282,14 @@ internal static class MatrixNodeTests
             new("order", enumType, JsonSerializer.SerializeToElement(99))] };
         try { _ = VfxProgram.Compile(new([invalid], [])); throw new Exception("Invalid Transform order accepted."); }
         catch (InvalidDataException) { }
+        // #648: a file can hold a value of another type or shape. It is an error that names the node and the value, and never the default in silence.
+        foreach (var (id, type, value) in new (string, string, object)[] { ("order", "int", 2), ("position", "vector4", new[] { 1d, 2, 3, 4 }), ("position", "vector3", new[] { 1d, 2 }) })
+        {
+            var message = "";
+            try { _ = VfxProgram.Compile(new([nodes[0] with { Parameters = [.. nodes[0].Parameters!.Where(item => item.Id != id), new(id, type, JsonSerializer.SerializeToElement(value))] }], [])); }
+            catch (InvalidDataException error) { message = error.Message; }
+            Require(message.Contains($"'{id}'", StringComparison.Ordinal), $"Transform with '{id}' as {type} is an error that names the value: {message}");
+        }
         var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
         var transform = workspace.CreateNode(new("Transform"));
         var editor = new NodeParameterEditorViewModel(workspace, transform,

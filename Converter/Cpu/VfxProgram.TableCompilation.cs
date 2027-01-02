@@ -104,6 +104,10 @@ public sealed partial class VfxProgram
     private static double[] OwnNumber(GraphNodeSnapshot node, GraphNodeDefinition definition, string id, VmType type, out byte flags)
     {
         var parameter = definition.Parameters.FirstOrDefault(item => item.Id == id);
+        // A file can hold a value with any type. The maths nodes take their default then; a matrix node and a choice at a limit say it.
+        if (parameter is not null && (VmNodes.HasMatrix(node.Kind) || SelectSchema.IsRuntime(node.Kind)) &&
+            node.Parameters?.FirstOrDefault(item => item.Id == id) is { } saved && saved.Type != parameter.Type)
+            throw new InvalidDataException($"Node '{node.Name}' has a value of the type '{saved.Type}' for '{id}', which takes '{parameter.Type}'.");
         var value = parameter is null ? definition.InputPorts?.FirstOrDefault(port => port.Id == id)?.DefaultValue
             : node.Parameters?.FirstOrDefault(item => item.Id == id && item.Type == parameter.Type)?.Value ?? parameter.DefaultValue;
         if (value is not { } number || parameter is not null && !NodeParameter.IsValidValue(parameter.Type, number) ||
