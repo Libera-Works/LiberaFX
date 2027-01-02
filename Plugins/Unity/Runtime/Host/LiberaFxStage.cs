@@ -179,7 +179,7 @@ namespace LiberaFx.Unity
             if (result == NativeResult.Ok)
                 for (var index = 0; index < count; ++index) items[index].result = list[index].result;
             if (count != 0) simulation?.AfterAdvance(this, result);
-            if (count != 0 && simulation) LiberaFxCpuSpriteBatches.Begin(count > 1); // #265: built once after all of them (End)
+            if (count != 0 && simulation) LiberaFxCpuSpriteBatches.Begin(); // #265: built once after all of them (End)
             try
             {
                 LiberaGpuPool.BeginScope(); // #278: each pool chunk steps once per kernel for all

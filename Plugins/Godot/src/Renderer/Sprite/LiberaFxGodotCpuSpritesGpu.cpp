@@ -120,7 +120,7 @@ auto PackageRenderRenderer::updateCpuSpriteOnGpu(SpawnableHost& host, const Spaw
         }
     }
     // #265: in the shared world's completion the draw joins its world's batch instead of drawing alone.
-    // A member alone in its key at the last flush (or new) draws itself and only enrols: a batch of one would cost
+    // A member without another one in its key draws itself and only enrols: a batch of one would cost
     // more than the plain draw (as #274's group of one).
     if (batchDrawsCpuSprite(draw, renderable))
         return submitCpuSpriteBatchMember(host, draw, renderable, sourceCount, effectToInstance, reachEstimate, frame, false);
@@ -252,9 +252,26 @@ auto PackageRenderRenderer::batchesCpuSprite(const CpuParticleDraw& draw, const 
         (renderable.fadeKey == 0 || renderable.cameraMask != 0);
 }
 
-auto PackageRenderRenderer::batchDrawsCpuSprite(const CpuParticleDraw& draw, const CpuParticleRenderInstance& renderable) const -> bool
+auto PackageRenderRenderer::batchDrawsCpuSprite(const CpuParticleDraw& draw, CpuParticleRenderInstance& renderable) const -> bool
 {
-    return renderable.batchMember && !renderable.batchMember->alone && batchesCpuSprite(draw, renderable);
+    if (!batchesCpuSprite(draw, renderable)) return false;
+    if (!renderable.batchMember)
+    {
+        renderable.batchMember = std::make_shared<cpu_sprite_batches::Member>();
+        describeBatchMember(draw, renderable);
+        cpu_sprite_batches::begins(*renderable.batchMember);
+    }
+    return !renderable.batchMember->alone;
+}
+
+void PackageRenderRenderer::describeBatchMember(const CpuParticleDraw& draw, CpuParticleRenderInstance& renderable) const
+{
+    auto& member = *renderable.batchMember;
+    if (root_)
+        if (const auto world = worldOf(*root_); world.is_valid()) member.scenario = world->get_scenario();
+    member.sprites = renderable.gpuSprites;
+    member.material = renderable.spriteMaterial;
+    member.sort = draw.sort;
 }
 
 auto PackageRenderRenderer::submitCpuSpriteBatchMember(SpawnableHost& host, const CpuParticleDraw& draw,
@@ -262,13 +279,9 @@ auto PackageRenderRenderer::submitCpuSpriteBatchMember(SpawnableHost& host, cons
     double reachEstimate, std::shared_ptr<gpu_detail::CpuSpriteGpuFrame> frame, bool alone) -> Result
 {
     auto* server = godot::RenderingServer::get_singleton();
-    if (!renderable.batchMember) renderable.batchMember = std::make_shared<cpu_sprite_batches::Member>();
+    describeBatchMember(draw, renderable);
     auto& member = *renderable.batchMember;
     member.owner = reinterpret_cast<std::uintptr_t>(this);
-    if (root_)
-        if (const auto world = worldOf(*root_); world.is_valid()) member.scenario = world->get_scenario();
-    member.sprites = renderable.gpuSprites;
-    member.material = renderable.spriteMaterial;
     member.sharedMaterial = renderable.materialShared;
     member.anchor = renderable.placed.origin;
     for (auto axis = 0; axis < 3; ++axis) member.translation[axis] = effectToInstance.origin[axis];
@@ -282,7 +295,6 @@ auto PackageRenderRenderer::submitCpuSpriteBatchMember(SpawnableHost& host, cons
         member.box = box;
     }
     member.camera = spriteCamera_;
-    member.sort = draw.sort;
     member.cameraMask = renderable.cameraMask;
     member.unitsPerMetre = coordinates_.unitsPerMetre > 0.0 && std::isfinite(coordinates_.unitsPerMetre) ? coordinates_.unitsPerMetre : 1.0;
     const auto quality = host.hostQuality();

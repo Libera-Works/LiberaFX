@@ -173,26 +173,21 @@ auto collecting() -> bool
     return registry().collecting != nullptr && enabled() && gpu_detail::cpuSpritesOnGpu();
 }
 
-Collect::Collect(const void* collected, bool batch) : world(collected), batching(batch)
+Collect::Collect(const void* collected) : world(collected)
 {
-    if (batching) registry().collecting = collected;
+    registry().collecting = collected;
 }
 
 Collect::~Collect()
 {
     registry().collecting = nullptr;
-    if (batching || dirty(world)) flush(world);
+    flush(world);
 }
 
 namespace {
 
-// What Core compares of a member, all but the material's parameter values (materialHash). A shader, a scenario and a chain are hashes
-// or numbers of 64 bits; Godot hashes a parameter's value and a view's name to 32 bits.
-auto describe(const Member& member) -> draw_batches::Member
+auto chainOf(const Member& member) -> std::uint64_t
 {
-    auto out = draw_batches::Member{};
-    out.draw = reinterpret_cast<std::uintptr_t>(&member);
-    out.serial = member.serial;
     auto hash = member.sprites ? member.sprites->chainHash() : 0;
     if (member.material.is_valid())
     {
@@ -201,8 +196,17 @@ auto describe(const Member& member) -> draw_batches::Member
         hash = mix(hash, static_cast<std::uint64_t>(member.material->get_render_priority() + 1024));
     }
     hash = mix(hash, member.scenario.get_id());
-    hash = mix(hash, static_cast<std::uint64_t>(static_cast<std::uint32_t>(member.sort.viewLayer)));
-    out.chain = hash;
+    return mix(hash, static_cast<std::uint64_t>(static_cast<std::uint32_t>(member.sort.viewLayer)));
+}
+
+// What Core compares of a member, all but the material's parameter values (materialHash). A shader, a scenario and a chain are hashes
+// or numbers of 64 bits; Godot hashes a parameter's value and a view's name to 32 bits.
+auto describe(const Member& member) -> draw_batches::Member
+{
+    auto out = draw_batches::Member{};
+    out.draw = reinterpret_cast<std::uintptr_t>(&member);
+    out.serial = member.serial;
+    out.chain = chainOf(member);
     out.view = mix(static_cast<std::uint64_t>(member.sort.view.hash()), member.cameraMask);
     out.order = member.sort.order, out.group = member.sort.group, out.priority = member.sort.priority;
     out.variant = (member.sort.framebuffer ? 1u : 0u) | (member.procedural ? 2u : 0u) | (member.extraCount << 2);
@@ -221,6 +225,12 @@ auto describe(const Member& member) -> draw_batches::Member
 }
 
 } // namespace
+
+void begins(Member& member)
+{
+    auto& state = registry();
+    member.alone = !state.collecting || !state.worlds[state.collecting].choice.joinsAtOnce(chainOf(member));
+}
 
 void submit(const std::shared_ptr<Member>& member)
 {
@@ -269,18 +279,10 @@ void flush(const void* worldKey)
         if (!member->visible || !member->shown || !member->frame || member->frame->count == 0 || !member->sprites) continue;
         live.push_back(std::move(member));
     }
-    // One drawing member has nothing to batch with: it draws itself, and nothing is asked (the common single
-    // effect pays only its enrolment).
-    if (live.size() < 2)
+    if (live.empty() && world.batches.empty())
     {
-        for (auto& member : live) member->alone = true;
-        if (live.empty() || live[0]->drew) // else it skipped its own draw this frame: a batch of one draws it, once
-        {
-            world.choice.clear();
-            world.batches.clear();
-            live.clear();
-            return;
-        }
+        world.choice.clear(); // the next draw of a chain that was there begins alone
+        return;
     }
     auto& described = world.described;
     described.clear();

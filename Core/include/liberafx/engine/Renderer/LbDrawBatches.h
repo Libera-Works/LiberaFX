@@ -90,6 +90,10 @@ public:
     // Marks the draws that agree with another one in everything but the material: only their material has to be read, which can be
     // slow in an engine. Returns how many. needed: count bytes, 0 or 1.
     auto needsMaterial(const Member* members, std::size_t count, std::uint8_t* needed) -> std::size_t;
+    // A draw begins, and the engine lets a draw without a partner draw itself: whether it leaves its first picture to a batch already, so
+    // that nothing of its own has to be made. What counts is draws, not effects: an instance of the same effect is a partner as good as
+    // another effect. Yes when group() saw a draw of this chain the last time, or another one has begun since. From then on lone() says it.
+    auto joinsAtOnce(std::uint64_t chain) -> bool;
     // The batches of this frame. What it returned before is gone. Without members it gives up every batch. False, and nothing has
     // happened: more than kLbMaxMembers.
     auto group(const Member* members, std::size_t count, const Options& options) -> bool;

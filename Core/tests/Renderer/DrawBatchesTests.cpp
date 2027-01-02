@@ -184,6 +184,33 @@ void aLoneDrawDrawsItself()
     LIBERAFX_CHECK(run.state.batches().empty() && run.state.hidden().size() == 1);
 }
 
+// #652: a hundred instances that begin in one frame: the first draws itself, as nobody was there, and the others are one batch.
+void drawsThatBegin()
+{
+    auto run = Run{};
+    run.options.loneDrawsItself = true;
+    auto members = std::vector<Member>{};
+    const auto begin = [&](double x, std::uint64_t chain) {
+        members.push_back(at(members.size() + 1, x, chain));
+        members.back().drew = !run.state.joinsAtOnce(chain);
+        return !members.back().drew;
+    };
+    for (auto index = 0; index < 100; ++index) LIBERAFX_CHECK(begin(index, 7) == (index != 0));
+    LIBERAFX_CHECK(!begin(0, 8)); // of another chain
+    run(members);
+    LIBERAFX_CHECK(run.state.batches().size() == 1 && run.state.batches()[0].count == 99 && run.state.lone()[0] == 0 && run.state.lone()[100] == 1);
+    for (auto index = std::size_t{}; index < members.size(); ++index) members[index].drew = run.state.lone()[index] != 0;
+    // One that begins while others live joins at once, and the batch goes on.
+    const auto id = run.state.batches()[0].id;
+    LIBERAFX_CHECK(begin(200, 7));
+    run(members);
+    LIBERAFX_CHECK(run.state.batches().size() == 1 && run.state.batches()[0].count == 101 && run.state.batches()[0].id == id);
+    // The last one of its chain has gone: the next one draws itself again.
+    members = {members[100]};
+    run(members);
+    LIBERAFX_CHECK(!run.state.joinsAtOnce(7) && run.state.joinsAtOnce(8));
+}
+
 // #300: a value that changes in every frame makes no new objects.
 void aMaterialThatChanges()
 {
@@ -383,6 +410,10 @@ void manyDraws()
         LIBERAFX_CHECK(libera_draw_batches_group(handle, &input, &output) == LIBERA_INVALID_ARGUMENT);
     }
     LIBERAFX_CHECK(libera_draw_batches_group(nullptr, nullptr, nullptr) == LIBERA_INVALID_HANDLE);
+    auto joins = std::uint8_t{2};
+    LIBERAFX_CHECK(libera_draw_batches_joins_at_once(handle, 99, &joins) == LIBERA_OK && joins == 0);
+    LIBERAFX_CHECK(libera_draw_batches_joins_at_once(handle, 99, &joins) == LIBERA_OK && joins == 1);
+    LIBERAFX_CHECK(libera_draw_batches_joins_at_once(handle, 99, nullptr) == LIBERA_INVALID_ARGUMENT);
     LIBERAFX_CHECK(libera_draw_batches_failed(handle, 1) == LIBERA_OK && libera_draw_batches_clear(handle) == LIBERA_OK);
     libera_draw_batches_destroy(handle);
 }
@@ -425,6 +456,7 @@ int main()
     offsetsAreInEffectSpace();
     aDrawThatLeaves();
     aLoneDrawDrawsItself();
+    drawsThatBegin();
     aMaterialThatChanges();
     sparesWait();
     badValues();

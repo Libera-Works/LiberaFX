@@ -516,6 +516,7 @@ class State:
     nodes: dict[str, list[float]]
     particles: int   # on the CPU, as the statistics count them
     drawn: int   # how much the CPU has given to the engine to draw; each engine counts in its own unit
+    draws: int   # of its CPU particles, now: a draw that several share is one
     unborn: int   # GPU particles that an event asked for and that had no room, as the statistics tell the game
     fluids: list[Fluid]
     points: list[int]   # with fluids=True: how often each system whose particles or cells World Fields collect has sent them to the CPU

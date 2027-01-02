@@ -80,6 +80,15 @@ LiberaResult LIBERA_INTEROP_CALL libera_draw_batches_need_material(LiberaDrawBat
     return LIBERA_OK;
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_draw_batches_joins_at_once(LiberaDrawBatchesHandle batches, uint64_t chain, uint8_t* outJoins)
+{
+    if (!batches) return LIBERA_INVALID_HANDLE;
+    if (!outJoins) return LIBERA_INVALID_ARGUMENT;
+    try { *outJoins = batches->state.joinsAtOnce(chain) ? 1 : 0; }
+    catch (const std::bad_alloc&) { return LIBERA_INSUFFICIENT_WORK; }
+    return LIBERA_OK;
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_draw_batches_group(LiberaDrawBatchesHandle batches, const LiberaDrawBatchInput* input,
     LiberaDrawBatchOutput* output)
 {

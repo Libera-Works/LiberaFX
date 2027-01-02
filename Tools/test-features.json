@@ -943,6 +943,7 @@
         "scope_draws": {},
         "placed_pictures": {},
         "how_many": {},
+        "many_instances": {},
         "many_signals": {},
         "waiting_launchers": {}
       },

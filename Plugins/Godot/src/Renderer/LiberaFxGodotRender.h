@@ -481,7 +481,8 @@ private:
     auto batchesCpuSprite(const CpuParticleDraw& draw, const CpuParticleRenderInstance& renderable) const -> bool;
     // Whether a batch draws it this frame: it batches and its key had company at the last flush (a member alone in its
     // key, or new, draws itself and only enrols, Member::alone).
-    auto batchDrawsCpuSprite(const CpuParticleDraw& draw, const CpuParticleRenderInstance& renderable) const -> bool;
+    auto batchDrawsCpuSprite(const CpuParticleDraw& draw, CpuParticleRenderInstance& renderable) const -> bool;
+    void describeBatchMember(const CpuParticleDraw& draw, CpuParticleRenderInstance& renderable) const;
     // Fills and submits the draw's member; alone: it draws itself this frame (only enrolled), else the batch draws it.
     auto submitCpuSpriteBatchMember(SpawnableHost& host, const CpuParticleDraw& draw, CpuParticleRenderInstance& renderable,
         std::size_t sourceCount, const godot::Transform3D& effectToInstance, double reachEstimate,

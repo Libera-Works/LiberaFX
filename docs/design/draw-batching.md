@@ -169,7 +169,12 @@ value, and what it cannot draw in a batch (Unity: more than 16 values of a mater
 makes a batch of one. It is decided with the one speed comparison before `main`; then one is the rule and the option goes. To switch it:
 the option of `group` (`Options::loneDrawsItself`, for C `LIBERA_DRAW_BATCHES_LONE_DRAWS_ITSELF`), given in `LiberaCpuSpriteBatches.cpp`
 (Unreal, off), `LiberaFxCpuSpriteBatches.cs` (Unity, `NativeDrawBatches.LoneDrawsItself`) and `LiberaFxGodotCpuSpriteBatches.cpp` (Godot).
-Unity and Godot also skip Core when fewer than two draws are there; for the comparison, that has to go too.
+
+**A draw that begins (#652).** What counts is draws, not effects: an instance of a Spawnable Group is a partner as good as another effect.
+Where a lone draw draws itself, a new one asks Core (`joinsAtOnce`, for C `libera_draw_batches_joins_at_once`): it goes into the batch with
+its first picture when another draw of its chain is there or has begun in the same frame. So a hundred instances that one Signal starts
+are one draw, and the chain of buffers that a draw of its own needs is made once and not a hundred times. Until 2027-01-02 Unity and Godot
+collected draws only while two or more *effects* played, and every new draw drew itself first.
 
 ## 6. Per engine
 

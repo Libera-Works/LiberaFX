@@ -9,17 +9,19 @@ namespace LiberaFx.Tests;
 /// for the Signal "others", at (0, 0, 3).
 /// many-draws.lfxp: On Start spawns one group <see cref="Instances"/> times at once; an instance has <see cref="Draws"/> CPU Particles of one sprite at (-2, 0, 0).
 /// many-decals.lfxp: <see cref="Decals"/> CPU particles at (-2, 0, 0), each a decal on the ground.
+/// many-instances.lfxp (#652): the Signal "place" spawns an instance of a group there, a square that covers what is below it. Its place is its color, and x the
+/// seconds that it lives: at (1, 0, 0) it is red and lives one second.
 /// many-signals.lfxp: the Signal "a" is answered with "told a", "b" with "told b".
 /// </summary>
 internal static class ManyGroupsFixture
 {
-    public const string GroupsFile = "many-groups.lfxp", DrawsFile = "many-draws.lfxp", DecalsFile = "many-decals.lfxp", SignalsFile = "many-signals.lfxp";
+    public const string GroupsFile = "many-groups.lfxp", DrawsFile = "many-draws.lfxp", DecalsFile = "many-decals.lfxp", SignalsFile = "many-signals.lfxp", InstancesFile = "many-instances.lfxp";
     public const int Groups = 600, Draws = 64, Instances = 70, Decals = 65_600;
     private const string Sprite = "CpuParticleSpriteDraw";
 
     public static void Write(string directory)
     {
-        foreach (var (file, graph) in new[] { (GroupsFile, ManyGroups()), (DrawsFile, ManyDraws()), (DecalsFile, ManyDecals()), (SignalsFile, ManySignals()) })
+        foreach (var (file, graph) in new[] { (GroupsFile, ManyGroups()), (DrawsFile, ManyDraws()), (DecalsFile, ManyDecals()), (SignalsFile, ManySignals()), (InstancesFile, ManyInstances()) })
             File.WriteAllBytes(Path.Combine(directory, file), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
     }
 
@@ -55,6 +57,41 @@ internal static class ManyGroupsFixture
             Parameters = [.. system.Parameters!.Where(item => item.Id != "capacity"), FinishFixtures.Parameter("capacity", "int", Decals)]
         };
         return new GraphSnapshot([system], []) { AutoDestroyWhenIdle = false }.Alike();
+    }
+
+    public static GraphSnapshot ManyInstances()
+    {
+        var square = ScopeDrawsFixture.Cpu("Square", Sprite, 0, 1, middle: 0);
+        var read = FinishFixtures.Node(InstanceMatrixLowering.KindName);
+        var (lanes, four, color) = (FinishFixtures.Node("BreakVector3"),
+            FinishFixtures.Node("ComposeVector4", FinishFixtures.Parameter("a", "float", 1d)), FinishFixtures.Node("Vector4ToColor"));
+        square = square with
+        {
+            ChildGraph = square.ChildGraph! with
+            {
+                Nodes = [.. square.ChildGraph.Nodes.Select(node => node.Kind.Value != "CpuParticleSpawn" ? node : node with { ChildGraph = Colored(node.ChildGraph!) })]
+            }
+        };
+        var group = FinishFixtures.Node("SpawnableGroup") with { Name = "One", ChildGraph = new([read, square], [new(read.Id, square.Id, "emitterMatrix", "value")]) };
+        var signal = FinishFixtures.Node("InputSignal", FinishFixtures.Parameter("name", "string", ScopeDrawsFixture.Signal),
+            FinishFixtures.Parameter("valueType", "enum:1e309707-1fa0-4d38-aed9-42d000000002", 7));
+        var at = FinishFixtures.Node("Transform");
+        return new GraphSnapshot([signal, at, group],
+        [
+            new(signal.Id, group.Id, "spawn", "then"), new(signal.Id, at.Id, "position", "value"), new(at.Id, group.Id, InstanceMatrixLowering.PortId, "value")
+        ]) { AutoDestroyWhenIdle = false }.Alike();
+
+        GraphSnapshot Colored(GraphSnapshot stage)
+        {
+            var born = stage.Nodes.Single(node => node.Kind.Value == "CpuParticleAttributesOutput");
+            var from = stage.Connections.Single(wire => wire.TargetNodeId == born.Id && wire.TargetPortId == "position");
+            return new([.. stage.Nodes, lanes, four, color],
+            [
+                .. stage.Connections.Where(wire => wire.TargetNodeId != born.Id || wire.TargetPortId is not ("color" or "life")),
+                new(from.SourceNodeId, lanes.Id, "a", from.SourcePortId), new(lanes.Id, four.Id, "r", "x"), new(lanes.Id, four.Id, "g", "y"),
+                new(lanes.Id, four.Id, "b", "z"), new(four.Id, color.Id, "a", "value"), new(color.Id, born.Id, "color"), new(lanes.Id, born.Id, "life", "x")
+            ]);
+        }
     }
 
     public static GraphSnapshot ManySignals()

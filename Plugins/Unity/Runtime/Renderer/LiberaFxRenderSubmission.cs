@@ -247,6 +247,14 @@ namespace LiberaFx.Unity
     {
         // RenderMeshInstanced can need both object-to-world and world-to-object.
         private const int MaxInstances = 511;
+        internal static int EnabledOf(LiberaFxRenderStatisticsCounter statistics)
+        {
+            var count = 0;
+            foreach (var submission in submissions)
+                if (submission.enabled && submission.statistics == statistics) ++count;
+            return count;
+        }
+
         private static readonly List<LiberaFxRenderSubmission> submissions =
             new List<LiberaFxRenderSubmission>();
         private static readonly List<LiberaFxRenderOrdering.Entry> ordered =

@@ -60,9 +60,9 @@ namespace LiberaFx.Unity
             internal bool registered;
             // In: it drew itself this frame (enrolled only: a flush counts it but no batch draws it).
             internal bool drew;
-            // Out (flush): its key had no other member at the last build (or it is new): it draws itself next frame (a
-            // batch of one costs more than the plain draw).
-            internal bool alone = true;
+            // Out (flush; Begins for a new one): its key has no other member, so it draws itself (a batch of one costs more than the
+            // plain draw).
+            internal bool alone;
             // Out (flush): drawn by a batch at the last build, and the world box it was drawn with.
             internal bool drawn;
             internal Bounds drawnBounds;
@@ -118,12 +118,7 @@ namespace LiberaFx.Unity
             Collecting = false;
         }
 
-        // batching false (one effect in the simulation: nothing to batch with): nothing joins, so it draws as with
-        // batching off and pays nothing for it; End only rebuilds (drops) a batch whose members left.
-        internal static void Begin(bool batching)
-        {
-            Collecting = Enabled && batching;
-        }
+        internal static void Begin() => Collecting = Enabled;
 
         internal static void End()
         {
@@ -164,6 +159,12 @@ namespace LiberaFx.Unity
 
         // The values of its material: slow to read. Unity's CRC has 32 bits, so two materials of one shader with other values are mixed
         // up once in 4 * 10^9 pairs of draws that agree in everything else.
+        static ulong Chain(Member member) => Mix(Mix(member.sprites.ChainKey,
+            (ulong)(uint)(member.material ? member.material.shader.GetHashCode() : 0)), (ulong)(uint)member.layer);
+
+        // A draw that is not a member yet, with its chain, material and layer: Core says whether it draws itself in its first frame.
+        internal static void Begins(Member member) => member.alone = !choice.JoinsAtOnce(Chain(member));
+
         static ulong MaterialKey(Member member) => member.fragment != null
             ? Mix(member.fragment.FragmentKey(), (ulong)(uint)member.material.GetHashCode()) : (ulong)(uint)member.material.ComputeCRC();
 
@@ -173,8 +174,7 @@ namespace LiberaFx.Unity
             to = default;
             to.draw = member.id != 0 ? member.id : member.id = ++lastId;
             to.serial = (ulong)member.serial;
-            var chain = Mix(member.sprites.ChainKey, (ulong)(uint)(member.material ? member.material.shader.GetHashCode() : 0));
-            to.chain = Mix(chain, (ulong)(uint)member.layer);
+            to.chain = Chain(member);
             to.view = ViewNumber(member.sort.renderView) << 32 |
                 (member.viewGroup >= 0 && member.viewCamera ? (uint)member.viewCamera.GetHashCode() : 0u); // #307
             to.order = member.sort.order;
@@ -232,22 +232,16 @@ namespace LiberaFx.Unity
         static unsafe void Flush()
         {
             dirty = false;
+            if (members.Count == 0 && batches.Count == 0)
+            {
+                choice.Clear(); // the next draw of a chain that was there begins alone
+                return;
+            }
             drawing.Clear();
             foreach (var member in members)
             {
                 member.drawn = false;
                 if (Draws(member)) drawing.Add(member);
-            }
-            // One drawing member has nothing to batch with: it draws itself and Core is not asked (a single effect
-            // pays only its enrolment). One that skipped its own draw this frame still gets a batch of one, once.
-            if (drawing.Count < 2)
-            {
-                if (drawing.Count == 1) drawing[0].alone = true;
-                if (drawing.Count == 0 || drawing[0].drew)
-                {
-                    DropAll();
-                    return;
-                }
             }
             var described = choice.Members(drawing.Count);
             for (var index = 0; index < drawing.Count; ++index) Describe(drawing[index], ref described[index]);

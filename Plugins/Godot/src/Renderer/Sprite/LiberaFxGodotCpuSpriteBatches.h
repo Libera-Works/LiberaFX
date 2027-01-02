@@ -64,7 +64,7 @@ struct Member final {
     bool shown = true;
     // In: it drew itself this frame (enrolled only: a flush counts it but no batch draws it).
     bool drew = false;
-    // Out (flush): its key had no other member at the last flush (or it is new): it draws itself next frame.
+    // Out (flush; begins() for a new one): its key has no other member, so it draws itself.
     bool alone = true;
     // Out (flush): drawn by a batch at the last flush, and the box it was drawn with (member's instance space).
     bool drawn = false;
@@ -77,16 +77,15 @@ struct Member final {
 auto collecting() -> bool;
 void setEnabled(bool enabled);
 auto enabled() -> bool;
-// batching false (one effect in the world: nothing to batch with): nothing joins, and only a batch whose members left
-// is rebuilt (dropped) at the end.
 struct Collect final {
-    Collect(const void* world, bool batching);
+    explicit Collect(const void* world);
     ~Collect();
     Collect(const Collect&) = delete;
     auto operator=(const Collect&) -> Collect& = delete;
     const void* world;
-    bool batching;
 };
+// A draw that is not a member yet, with its sprites, material, scenario and sort: Core says whether it draws itself in its first frame.
+void begins(Member& member);
 // Registers or refreshes member for the current collection. Main thread.
 void submit(const std::shared_ptr<Member>& member);
 // Marks member's batch to rebuild (its visibility changed outside a collection). Main thread.

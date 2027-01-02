@@ -179,7 +179,7 @@ namespace LiberaFx.Unity.Editor
                         Add(Environment.GetEnvironmentVariable("LIBERAFX_DRAW_BATCHING_FIXTURES"), BurstFixture, new Vector3(x, 0, 0), 0);
                     return;
                 }
-                if (frame == BurstsStart + 30 || frame == BurstsStart + 119)
+                if (frame == BurstsStart + 30 || frame == BurstsStart + 110) // the next ring comes after two seconds
                 {
                     LiberaFxCpuSpriteBatches.Counts(out var batches, out var members);
                     report += "bursts, frame " + (frame - BurstsStart) + ": batches=" + batches + " members=" + members + "\n";

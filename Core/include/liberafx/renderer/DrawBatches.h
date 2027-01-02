@@ -94,6 +94,10 @@ LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_draw_batches_destroy(LiberaDr
    filled in, so an engine that reads material values slowly calls this first. outCount may be NULL. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_draw_batches_need_material(LiberaDrawBatchesHandle batches,
     const LiberaDrawBatchInput* input, uint8_t needed[], uint32_t* outCount);
+/* A draw begins, and a draw without a partner draws itself (LONE_DRAWS_ITSELF): outJoins is 1 when it leaves its first picture to a batch
+   already, so that nothing of its own has to be made. The last group had a draw of this chain, or another one has begun since. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_draw_batches_joins_at_once(LiberaDrawBatchesHandle batches, uint64_t chain,
+    uint8_t* outJoins);
 /* The batches of this frame. A batch without draws is hidden and waits about 120 calls for its next use, while its owner draws; a
    call without members gives up every batch. INVALID_ARGUMENT, and nothing has happened: more than MAXIMUM_MEMBERS, or an unknown flag. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_draw_batches_group(LiberaDrawBatchesHandle batches,

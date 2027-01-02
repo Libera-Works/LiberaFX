@@ -217,8 +217,7 @@ int LiberaSharedEffectWorld::run(StageItem* items, std::size_t count, bool byFra
     }
     {
         // #265: the CPU sprites the effects draw join batches, built once after them (when collect ends).
-        // One effect has nothing to batch with: it draws as with batching off, and pays nothing for it.
-        const auto collect = cpu_sprite_batches::Collect{this, count > 1};
+        const auto collect = cpu_sprite_batches::Collect{this};
         // #278: the GPU systems that these effects step share their pools: one world scope records them
         // together (one dispatch per kernel and pool chunk) when it closes.
         gpu_runtime_detail::beginGpuWorldBatch();

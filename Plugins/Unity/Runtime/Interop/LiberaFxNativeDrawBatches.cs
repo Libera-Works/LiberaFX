@@ -48,6 +48,14 @@ namespace LiberaFx.Unity
             return (byte*)needed;
         }
 
+        /// <summary>Whether a draw that begins leaves its first picture to a batch already.</summary>
+        internal bool JoinsAtOnce(ulong chain)
+        {
+            Input(0, 0);
+            NativeInstance.Check(LiberaNative.libera_draw_batches_joins_at_once(handle, chain, out var joins));
+            return joins != 0;
+        }
+
         internal NativeDrawBatchOutput Group(int count, uint flags)
         {
             var input = Input(count, flags);

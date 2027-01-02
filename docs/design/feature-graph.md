@@ -24,7 +24,7 @@ To add a feature, add it to `Tools/test-features.json` with its files, dependenc
 run `python Tools/Write-FeatureGraph.py`.
 
 What the engines are asked is a table in each feature: a question is written once and every engine plays it, or it says why not
-([engine-tests.md](engine-tests.md)). 267 questions to the engines about 87 features: 143 written once for all, 124 by hand with a reason, 0 still to be shared; 44 time(s) an engine is not asked yet.
+([engine-tests.md](engine-tests.md)). 268 questions to the engines about 87 features: 144 written once for all, 124 by hand with a reason, 0 still to be shared; 44 time(s) an engine is not asked yet.
 
 ```mermaid
 flowchart LR
@@ -968,6 +968,7 @@ Opens files of earlier versions: one step for each version on the raw JSON, run 
 | `scope_draws` | the same test | the same test | the same test | [Tests/Engines/scope_draws.py](../../Tests/Engines/scope_draws.py) |
 | `placed_pictures` | the same test | the same test | the same test | [Tests/Engines/placed_pictures.py](../../Tests/Engines/placed_pictures.py) |
 | `how_many` | the same test | the same test | the same test | [Tests/Engines/how_many.py](../../Tests/Engines/how_many.py) |
+| `many_instances` | the same test | the same test | the same test | [Tests/Engines/many_instances.py](../../Tests/Engines/many_instances.py) |
 | `many_signals` | the same test | the same test | the same test | [Tests/Engines/many_signals.py](../../Tests/Engines/many_signals.py) |
 | `waiting_launchers` | the same test | the same test | the same test | [Tests/Engines/waiting_launchers.py](../../Tests/Engines/waiting_launchers.py) |
 

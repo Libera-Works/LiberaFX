@@ -99,6 +99,7 @@ struct DrawBatches::Impl final {
     std::vector<std::uint64_t> rests;
     std::vector<std::pair<std::uint64_t, std::size_t>> byKey; // sorted
     std::vector<std::pair<std::uint64_t, std::size_t>> byShape; // sorted: the batches that no group has by its key
+    std::vector<std::uint64_t> chains; // sorted, each once: of the draws in the last group() and of those that began since
     std::vector<std::uint64_t> owners; // sorted; made when a batch is left without a group
 
     auto draws(std::uint64_t owner, const Member* members) -> bool
@@ -330,6 +331,7 @@ auto DrawBatches::group(const Member* members, std::size_t count, const Options&
     impl.owners.clear();
     impl.lone.assign(count, 0);
     impl.entries.assign(count, {});
+    impl.chains.clear();
     for (auto index = std::size_t{}; index < count; ++index)
     {
         auto& entry = impl.entries[index];
@@ -338,7 +340,10 @@ auto DrawBatches::group(const Member* members, std::size_t count, const Options&
         entry.key = mix(entry.rest, members[index].material);
         entry.key = entry.key ? entry.key : 1;
         entry.serial = members[index].serial;
+        if (impl.chains.empty() || impl.chains.back() != members[index].chain) impl.chains.push_back(members[index].chain);
     }
+    std::sort(impl.chains.begin(), impl.chains.end());
+    impl.chains.erase(std::unique(impl.chains.begin(), impl.chains.end()), impl.chains.end());
     std::sort(impl.entries.begin(), impl.entries.end(), [](const Impl::Entry& a, const Impl::Entry& b) {
         return a.key != b.key ? a.key < b.key : Impl::earlier(a, b);
     });
@@ -347,6 +352,15 @@ auto DrawBatches::group(const Member* members, std::size_t count, const Options&
     for (auto& group : impl.groups) impl.write(members, group);
     impl.kept.erase(std::remove_if(impl.kept.begin(), impl.kept.end(), [](const Impl::Kept& batch) { return batch.id == 0; }), impl.kept.end());
     return true;
+}
+
+auto DrawBatches::joinsAtOnce(std::uint64_t chain) -> bool
+{
+    auto& chains = impl_->chains;
+    const auto place = std::lower_bound(chains.begin(), chains.end(), chain);
+    if (place != chains.end() && *place == chain) return true;
+    chains.insert(place, chain);
+    return false;
 }
 
 auto DrawBatches::batches() const noexcept -> const std::vector<Batch>& { return impl_->batches; }
@@ -372,6 +386,7 @@ void DrawBatches::clear() noexcept
     impl.lone.clear();
     impl.released.clear();
     impl.hidden.clear();
+    impl.chains.clear();
 }
 
 } // namespace liberafx::draw_batches

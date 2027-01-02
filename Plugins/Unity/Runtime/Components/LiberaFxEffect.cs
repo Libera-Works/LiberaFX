@@ -298,6 +298,8 @@ namespace LiberaFx.Unity
             return false;
         }
         public LiberaFxRenderStatistics RenderStatistics => renderStatistics.value;
+        /// <summary>Tests: how many draws it has now; the one of a batch counts for one of its effects.</summary>
+        internal int DrawsForDiagnostics => LiberaFxRenderSubmission.EnabledOf(renderStatistics);
         // #135 visibility skip: the switch, and per renderer card whether its render data was built or skipped
         // ("skipped (not visible)"), of CPU and GPU particles.
         public bool SkipUnseenDraws { get => skipUnseenDraws; set => skipUnseenDraws = value; }

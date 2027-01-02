@@ -104,7 +104,7 @@ func dead_particles(fixture: String, batched: bool) -> void:
 	for step in range(120):
 		players[0]._advance_together([players[1]], 1.0 / 60.0)
 		await process_frame
-		if step != 30 and step != 119:
+		if step != 30 and step != 110: # the next ring comes after two seconds
 			continue
 		var batching: Dictionary = players[0]._test_draw_batching()
 		print("OBS %s, step %d: %s batches, %s members" % [fixture, step, str(batching.batches), str(batching.members)])

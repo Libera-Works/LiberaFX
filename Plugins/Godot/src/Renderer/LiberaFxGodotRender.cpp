@@ -406,6 +406,8 @@ auto PackageRenderRenderer::renderStats() const -> godot::Dictionary
     auto mirroredMembers = std::uint64_t{};
     auto viewCopies = std::uint64_t{}; // #300: the draws made once more for another view, and those with a material of their own
     auto viewCopyMaterials = std::uint64_t{};
+    auto cpuDraws = std::uint64_t{}; // #652: those that draw now, without the ones that a batch draws
+    const auto drawsItself = [](const auto& renderable) { return renderable.activeCount && !(renderable.batchMember && renderable.batchMember->drawn); };
     const auto countCpuInstances = [&](const auto& renderables)
     {
         for (const auto& renderable : renderables)
@@ -414,11 +416,13 @@ auto PackageRenderRenderer::renderStats() const -> godot::Dictionary
             {
                 if (!copy) continue;
                 ++viewCopies;
+                if (drawsItself(*copy)) ++cpuDraws;
                 if (copy->drawMaterial != renderable.drawMaterial || copy->modelMesh != renderable.modelMesh) ++viewCopyMaterials;
             }
             if (renderable.instance.isValid())
             {
                 ++allocatedCpuInstances;
+                if (drawsItself(renderable)) ++cpuDraws;
             }
             if (renderable.multiMesh.isValid())
             {
@@ -474,6 +478,7 @@ auto PackageRenderRenderer::renderStats() const -> godot::Dictionary
     stats["cpu_particle_bytes_transferred"] = static_cast<std::int64_t>(cpuBytesTransferred_ + batches.bytes);
     stats["cpu_sprite_gpu_draws"] = static_cast<std::int64_t>(cpuSpriteGpuDraws_ + batches.draws); // #151 fix 2b
     // #265: the batches this renderer holds (one of their members' renderers counts each).
+    stats["cpu_draws"] = static_cast<std::int64_t>(cpuDraws + batches.draws);
     stats["cpu_sprite_batches"] = static_cast<std::int64_t>(batches.draws);
     stats["cpu_model_gpu_draws"] = static_cast<std::int64_t>(cpuModelGpuDraws_);   // #285 stage 2: MultiMesh route
     // #135: render data builds and skips of CPU particle draws (sprite, model, metaball, Direct Draw).

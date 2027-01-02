@@ -373,6 +373,7 @@ void fragment() { ALBEDO = LiberaOutput(Color.rgb); }"
 				player.set_process_internal(false)
 			"pause":
 				player.set_paused(step["on"])
+				player.set_process_internal(false) # going on turns it on, and the steps are made by hand
 			"timeScale":
 				result = player.set_time_scale(step["seconds"])
 			"interpolate":
@@ -516,7 +517,7 @@ func read(player: Variant, effect: Dictionary, only_ids: bool, found: Dictionary
 				gathers.append(int(field["grids"]))
 		simulated = player._test_fluid_times()
 	found["effects"].append({"drawn": int(stats.get("ribbon_vertices", 0)) + stats.get("cpu_metaballs", []).reduce(func(sum: int, ball: Dictionary) -> int: return sum + int(ball["vertices"]), 0), "fluids": fluids, "points": points, "gathers": gathers, "simulated": simulated, "ribbons": Marshalls.raw_to_base64(topology["vertices"].to_byte_array()) if topology.get("vertices") else "",
-		"joined": [int(topology.get("compute_updates", 0)), int(topology.get("cpu_updates", 0))], "particles": int(player.get_statistics().get("cpu_particles", 0)), "unborn": int(player.get_statistics().get("counters", {}).get("gpuEventSpawns", {}).get("value", 0)), "playing": player.is_playing(), "error": player.get_gpu_error(), "time": player.get_effect_time(), "blend": player.get_render_blend(),
+		"joined": [int(topology.get("compute_updates", 0)), int(topology.get("cpu_updates", 0))], "particles": int(player.get_statistics().get("cpu_particles", 0)), "draws": int(stats.get("cpu_draws", 0)), "unborn": int(player.get_statistics().get("counters", {}).get("gpuEventSpawns", {}).get("value", 0)), "playing": player.is_playing(), "error": player.get_gpu_error(), "time": player.get_effect_time(), "blend": player.get_render_blend(),
 		"together": int(stats.get("simulation_shared_frame_effects", 0)), "values": values, "nodes": nodes})
 	for group in effect["instances"]:
 		found["instances"][group["role"]] = instances(player, group["node"]).map(func(id: int) -> Dictionary:

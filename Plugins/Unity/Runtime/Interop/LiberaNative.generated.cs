@@ -4798,6 +4798,8 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_draw_batches_need_material(IntPtr batches, NativeDrawBatchInput* input, byte* needed, out uint outCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_draw_batches_joins_at_once(IntPtr batches, ulong chain, out byte outJoins);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_draw_batches_group(IntPtr batches, NativeDrawBatchInput* input, ref NativeDrawBatchOutput outOutput);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_draw_batches_failed(IntPtr batches, ulong id);

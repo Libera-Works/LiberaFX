@@ -45,7 +45,6 @@ namespace LiberaFx.Unity
         {
             var program = definition.cpuSpriteGpu;
             var instanceCount = checked(total * parts);
-            Reserve(procedural ? total * parts : 1, procedural);
             var view = LiberaGpuParticleRuntime.RenderView(cam, effectToWorld);
             LiberaGpuParticleRuntime.RenderProjection(cam, effectToWorld, gpuProjection);
             var quality = host.HostQuality;
@@ -84,6 +83,7 @@ namespace LiberaFx.Unity
                 member.customSlots = customSlots;
                 member.materialValues = materialValues;
                 member.procedural = procedural;
+                if (!member.registered) LiberaFxCpuSpriteBatches.Begins(member);
                 member.view = view;
                 member.drawMatrix = drawMatrix;
                 member.effectToWorld = effectToWorld;
@@ -111,6 +111,7 @@ namespace LiberaFx.Unity
                 }
             }
             else LiberaFxCpuSpriteBatches.Leave(batchMember);
+            Reserve(procedural ? total * parts : 1, procedural);
             gpuSprites.Draw(renderParticles, total, renderCustom, customSlots, view, time, gpuProjection,
                 drawMatrix, definition.drawScale, tier, scope, effectToWorld);
             if (measure) gpuSprites.Measure(total, positions, effectToWorld);

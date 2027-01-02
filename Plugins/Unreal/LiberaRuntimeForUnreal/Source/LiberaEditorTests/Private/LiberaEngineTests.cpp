@@ -1029,6 +1029,7 @@ struct FPlayer
             const auto *counter = statistics.Counters.FindByPredicate([](const auto &one) { return one.Id == TEXT("gpuEventSpawns"); });
             state->SetNumberField(TEXT("particles"), static_cast<double>(statistics.CpuParticles));
             state->SetNumberField(TEXT("unborn"), counter ? static_cast<double>(counter->Value) : -1);
+            state->SetNumberField(TEXT("draws"), batches);
             state->SetNumberField(TEXT("drawn"), static_cast<double>(submitted));
             state->SetArrayField(TEXT("fluids"), item.Playing() && item.wanted.GetBoolField(TEXT("fluids")) ? Fluids(*item.actor) : TArray<TSharedPtr<FJsonValue>>{});
             Received(*item.actor, item.Playing() && item.wanted.GetBoolField(TEXT("fluids")), *state);

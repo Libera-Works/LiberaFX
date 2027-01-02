@@ -3140,6 +3140,7 @@ static_assert(offsetof(LiberaDrawBatchOutput, hiddenCount) == (sizeof(void*) == 
 FUNCTION(libera_draw_batches_create, LiberaResult, LiberaDrawBatchesHandle*);
 FUNCTION(libera_draw_batches_destroy, void, LiberaDrawBatchesHandle);
 FUNCTION(libera_draw_batches_need_material, LiberaResult, LiberaDrawBatchesHandle, const LiberaDrawBatchInput*, uint8_t*, uint32_t*);
+FUNCTION(libera_draw_batches_joins_at_once, LiberaResult, LiberaDrawBatchesHandle, uint64_t, uint8_t*);
 FUNCTION(libera_draw_batches_group, LiberaResult, LiberaDrawBatchesHandle, const LiberaDrawBatchInput*, LiberaDrawBatchOutput*);
 FUNCTION(libera_draw_batches_failed, LiberaResult, LiberaDrawBatchesHandle, uint64_t);
 FUNCTION(libera_draw_batches_clear, LiberaResult, LiberaDrawBatchesHandle);
