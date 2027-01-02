@@ -2880,7 +2880,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticlemetaballrenderer"></span>
 #### CPU Metaball Renderer
 
-`CpuParticleMetaballRenderer` — 生存している CPU パーティクル（Direct Draw では 1 点）を Marching Cubes で滑らかな 3D メタボールメッシュとして描画します。Material ピンに エンジンマテリアル または Procedural Material を接続できます（未接続時は既定マテリアル）。パーティクルの色は頂点カラーとして表面で滑らかにブレンドされます。「影を落とす」をオンにすると、不透明（Opaque）かマスク（Masked）のマテリアルが影を落とします（最初はオフ）。
+`CpuParticleMetaballRenderer` — 生存している CPU パーティクル（Direct Draw では 1 点）を Marching Cubes で滑らかな 3D メタボールメッシュとして描画します。Material ピンに エンジンマテリアル または Procedural Material を接続できます（未接続なら、カメラを向いた所ほど明るい面）。パーティクルの色は頂点カラーとして表面で滑らかにブレンドされます。「影を落とす」をオンにすると、不透明（Opaque）かマスク（Masked）のマテリアルが影を落とします（最初はオフ）。
 
 - **入力:** Material `material`: `Material`
 - **出力:** なし
