@@ -19,7 +19,7 @@ internal static class NodeContentTests
     internal static string Nodes => Path.Combine(Folder, "ContentNodes");
     private static IReadOnlyList<GraphNodeDefinition>? _nodes;
 
-    private static GraphNodeDefinition Node(string name)
+    internal static GraphNodeDefinition Node(string name)
     {
         if (_nodes is null)
         {

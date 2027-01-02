@@ -55,6 +55,8 @@ internal static class ContentFoldTests
             OneCardAndTwo(place);
             NoPairMore(place);
         }
+        InAGroupOfAKernel();
+        NumbersOfAKernel();
         CopiesOfAnEffect();
         WithoutCore();
         Console.WriteLine("PASS the fixed part of a content is a number");
@@ -98,6 +100,33 @@ internal static class ContentFoldTests
         Require(without.Folded == 0 && with.Folded > 0 == Folds(place), $"{place}: {with.Folded} instructions became a number.");
         Require(with.Shared == without.Shared && with.Shared.Contains('>'), $"{place}: other values are calculated once than without the fold.");
         Require(!Folds(place) || with.Calculations.Count() < without.Calculations.Count(), $"{place}: {with.Calculations.Count()} instructions with the fold, {without.Calculations.Count()} without it.");
+    }
+
+    /// <summary>A Graph Group in a kernel is translated in a way of its own, and its nodes go into the kernel as text. The card inside is folded as in every other place.</summary>
+    private static void InAGroupOfAKernel()
+    {
+        var mix = NodeContentTests.Node("Mix");
+        GraphNodeSnapshot Of(string kind, params (string Id, string Type, object Value)[] values) => ValueLogicTests.Node(kind, values);
+        var (input, output, sum) = (Of("GroupInputFloat", ("value", "float", 0.25d)), Of("GroupOutputFloat"), Of("Add"));
+        var card = new GraphNodeSnapshot(Guid.NewGuid(), mix.Kind, "first", 0, 0, mix.PortType, mix.PortCategory, Parameters: [.. new[] { ("a", 1d), ("b", 3d), ("part", 0.5) }
+            .Select(item => new NodeParameterSnapshot(item.Item1, "float", System.Text.Json.JsonSerializer.SerializeToElement(item.Item2)))]);
+        var group = Of("GraphGroup") with { ChildGraph = new([input, output, sum, card], [new(input.Id, sum.Id, "a"), new(card.Id, sum.Id, "b", mix.OutputPorts?[0].Id), new(sum.Id, output.Id, null, GraphNodeDefinition.Find(sum.Kind)!.OutputPorts?[0].Id)]) };
+        var seen = Compiled(new([GpuKernelGroupTests.Particle((group, input, output), true)], []));
+        var own = seen.All.SelectMany(item => item.After.Instructions).Where(item => item.Node.Cards.Contains(card.Id.ToString("N"))).ToArray();
+        Require(own.Length > 0 && own.All(item => item.Is(IrFlags.Constant)) && own.Any(item => item.Words!.Contains(BitConverter.SingleToUInt32Bits(2))) && seen.Folded > 0,
+            $"A group in a kernel: {seen.Folded} instructions became a number, and {own.Count(item => !item.Is(IrFlags.Constant))} of {own.Length} of the card are left.");
+    }
+
+    /// <summary>A number of a card in a kernel, or in a Render Graph of the CPU, needs a new conversion: a folded one can never be old. In the Effect Graph it goes live, and nothing is folded.</summary>
+    private static void NumbersOfAKernel()
+    {
+        foreach (var place in NodeContentTests.Places)
+        {
+            var ids = new[] { "first" }.ToDictionary(name => name, NodeContentTests.Given);
+            GraphSnapshot With(string part) => NodeContentTests.Host(place, [$"first = ContentTests.Mix(a: 1, b: 3, part: {part})", "final = vector3(first, 1, 2)"], ids);
+            var live = LiberaFx.Services.Preview.PackageParameterDelta.TryCreatePayload(With("0.5"), With("0.25"), 1, out _);
+            Require(live == !Folds(place), $"{place}: a changed number {(live ? "goes live, though it is folded" : "needs a new conversion")}.");
+        }
     }
 
     /// <summary>Two copies of one effect have cards of other ids. They are still the same effect, or its body would be in the package twice.</summary>
