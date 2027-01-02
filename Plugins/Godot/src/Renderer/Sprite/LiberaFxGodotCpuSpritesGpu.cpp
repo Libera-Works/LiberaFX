@@ -246,8 +246,10 @@ auto PackageRenderRenderer::updateCpuSpriteOnGpu(SpawnableHost& host, const Spaw
 auto PackageRenderRenderer::batchesCpuSprite(const CpuParticleDraw& draw, const CpuParticleRenderInstance& renderable) const -> bool
 {
     // On top of Core's answer: models have no batches here yet (draw-batching.md §6), and the copy of a LOD Fade value that several
-    // cameras share is alone; one per camera batches (#303).
-    return draw.mayShareBatch && !draw.model && cpu_sprite_batches::collecting() && (renderable.fadeKey == 0 || renderable.cameraMask != 0);
+    // cameras share is alone; one per camera batches (#303). A batch has a copy of a ShaderMaterial: a sprite with another Engine
+    // Material (StandardMaterial3D) draws itself.
+    return draw.mayShareBatch && !draw.model && renderable.spriteMaterial.is_valid() && cpu_sprite_batches::collecting() &&
+        (renderable.fadeKey == 0 || renderable.cameraMask != 0);
 }
 
 auto PackageRenderRenderer::batchDrawsCpuSprite(const CpuParticleDraw& draw, const CpuParticleRenderInstance& renderable) const -> bool
