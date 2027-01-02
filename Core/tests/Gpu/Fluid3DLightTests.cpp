@@ -213,14 +213,14 @@ auto plan() -> void
     // A renderer without values, and the choice of its own light: the settings' light.
     scene.known = 0;
     LIBERAFX_CHECK(makeFluid3DLight(s, scene, out) && out.draw[1][0] == 1 && out.draw[2][0] == s.light.ambientR && out.grid[3][1] > 0.5f);
-    scene.known = kLbSceneAmbientKnown;
+    scene.known = liberafx::kLbSceneAmbientKnown;
     LIBERAFX_CHECK(makeFluid3DLight(s, scene, out) && out.draw[1][0] == 1 && out.draw[2][0] == 0.1f);
     scene.known = 3;
     s.light.source = 2;
     LIBERAFX_CHECK(makeFluid3DLight(s, scene, out) && out.draw[1][0] == 1);
     // Daylight in physical units and no light from all around: the own one grows with the sun, or the shadow were black.
     s.light.source = 1;
-    scene.known = kLbSceneSunKnown;
+    scene.known = liberafx::kLbSceneSunKnown;
     scene.sun[0] = 4;
     LIBERAFX_CHECK(makeFluid3DLight(s, scene, out) && out.draw[1][0] == 4 && std::abs(out.draw[2][0] - 4 * s.light.ambientR) < 1.e-5f);
     scene.sun[0] = 0.5f; // a weaker light than 1 leaves it as it is

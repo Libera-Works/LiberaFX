@@ -822,9 +822,9 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
             cursor += 16;
             left -= 16;
             // Then u16 count and, for each column of its points that the effect reads, u8 length, the name and u16 the user column.
-            auto named = std::uint32_t{};
-            if (!readU16(cursor, left, named)) return Result::InvalidBinary;
-            places.resize(named);
+            auto columnCount = std::uint32_t{};
+            if (!readU16(cursor, left, columnCount)) return Result::InvalidBinary;
+            places.resize(columnCount);
             for (auto& place : places) {
                 const auto length = left < 1 ? std::size_t{} : std::size_t{*cursor};
                 if (length == 0 || left < length + 1) return Result::InvalidBinary;
