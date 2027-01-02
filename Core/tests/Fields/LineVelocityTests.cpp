@@ -210,8 +210,9 @@ void crowded()
 {
     for (const auto segments : {4095u, 4096u, 4097u})
     {
+        const auto tags = wf::TagList{"trails"}; // the source points to it
         auto frame = wf::Frame{};
-        auto &source = frame.beginSource(1, 10, wf::TagList{"trails"});
+        auto &source = frame.beginSource(1, 10, tags);
         for (auto i = 0u; i <= segments; ++i)
         {
             source.points.insert(source.points.end(), {i % 2 * .5, i * 1e-5, 0});
@@ -219,7 +220,7 @@ void crowded()
         }
         auto definition = ribbon(false);
         definition.selfOnly = false;
-        definition.queryTags = wf::TagList{"trails"};
+        definition.queryTags = tags;
         definition.radius = 2;
         definition.maxSources = 5000;
         const auto *view = frame.bind(&frame, 1, {definition}, wf::kLbIdentity);
