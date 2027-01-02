@@ -72,9 +72,9 @@ internal static class ContainingSpawnableInspectorTests
                 !graph.History.Redo())
                 throw new InvalidOperationException("Containing Spawnable editing did not undo and redo.");
             AssertValue(graph, container.Id, ownerId, itemId, 3);
-            pane.Parameters.Single(item => item.Id != InstanceMatrixLowering.BindingParameterId).ResetCommand.Execute(null);
+            pane.Parameters.Single(IsOwn).ResetCommand.Execute(null);
             if (graph.ContainingSpawnable?.GroupOverrides is { Count: > 0 } ||
-                pane.Parameters.Single(item => item.Id != InstanceMatrixLowering.BindingParameterId).NumericValue != 1.5 || !graph.History.Undo())
+                pane.Parameters.Single(IsOwn).NumericValue != 1.5 || !graph.History.Undo())
                 throw new InvalidOperationException("Containing Spawnable reset did not restore the template default undoably.");
             AssertValue(graph, container.Id, ownerId, itemId, 3);
             var selectedStale = pane.Parameters.Single(IsOwn);
