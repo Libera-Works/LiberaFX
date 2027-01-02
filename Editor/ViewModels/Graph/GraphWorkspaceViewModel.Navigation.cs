@@ -283,33 +283,31 @@ public sealed partial class GraphWorkspaceViewModel
             SetConnectionStatus("Messages.MaxGraphDepth");
             return false;
         }
-        var selected = _selectedNodes.ToArray();
-        var ids = ExpandWithOwnedExpressions(selected.Select(node => node.Id));
-        if (Connections.Any(connection => ids.Contains(connection.Source.Id) != ids.Contains(connection.Target.Id)))
+        if (!CanCreateNode(GraphNodeKind.GraphGroup, out var refused))
         {
-            SetConnectionStatus("Messages.CannotGroupExternalConnections");
+            ReportStatus(refused ?? "");
             return false;
         }
-        var deleted = Nodes.Where(node => ids.Contains(node.Id)).ToArray();
-        var selection = CreateSelectionSnapshot();
-        var minX = selected.Min(node => node.X);
-        var minY = selected.Min(node => node.Y);
-        var child = selection with
+        var count = _selectedNodes.Count;
+        var ids = ExpandWithOwnedExpressions(_selectedNodes.Select(node => node.Id));
+        var before = CreateSnapshot();
+        try
         {
-            Nodes = selection.Nodes.Select(node => node with { X = node.X - minX + 80, Y = node.Y - minY + 80 }).ToArray()
-        };
-        try { ValidateSnapshot(child, new HashSet<Guid>(), _graphPath.Count + 1, GraphNodeKind.GraphGroup); }
-        catch (InvalidDataException ex)
+            var level = CreateCurrentSnapshot();
+            if (level.ExposedItems?.Any(item => item.Targets.Any(target => ids.Contains(target.NodeId))) == true)
+                throw new InvalidOperationException(LocalizationService.Shared.Get("Inline.DropExposed"));
+            var after = ReplaceGraph(before, _graphPath, 0, SelectedCards.Group(level, ids, CurrentOuterNames(), out var group));
+            ValidateSnapshot(after);
+            CpuParticleSchema.ValidateContext(after);
+            ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, LocalizationService.Shared.Get("Messages.History.GroupNodes")) { Canvas = [.. _graphPath] });
+            if (Nodes.FirstOrDefault(node => node.Id == group) is { } card) KeepSelected(card);
+        }
+        catch (Exception refusal) when (refusal is InvalidDataException or InvalidOperationException)
         {
-            ReportStatus(ex.Message);
+            ReportStatus(refusal.Message);
             return false;
         }
-        var definition = GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.GraphGroup);
-        var group = new GraphNodeViewModel(this, definition, definition.Name, minX, minY, childGraph: child);
-        var commands = deleted.Select(node => (IUndoableCommand)new DeleteGraphNodeCommand(this, node)).ToList();
-        commands.Add(new AddGraphNodeCommand(this, group, Nodes.Count - deleted.Length));
-        ExecuteEdit(new CompositeUndoableCommand(LocalizationService.Shared.Get("Messages.History.GroupNodes"), commands));
-        SetConnectionStatus("Messages.NodesGrouped", selected.Length);
+        SetConnectionStatus("Messages.NodesGrouped", count);
         return true;
     }
 

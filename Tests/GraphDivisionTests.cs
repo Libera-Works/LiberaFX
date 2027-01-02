@@ -17,7 +17,11 @@ internal static class GraphDivisionTests
         Signals();
         ByHand();
         ByTool();
-        Console.WriteLine("Dividing a graph: names, readers, Signals, loose cards, formulas, by hand, by the AI tool, refusals and Undo passed.");
+        IntoGroup();
+        IntoGroupByName();
+        IntoGroupRefused();
+        IntoGroupSameMeaning();
+        Console.WriteLine("Dividing a graph: names, readers, Signals, loose cards, formulas, by hand, by the AI tool, refusals and Undo passed; cards into a group: pins, names, refusals, Undo and the same values.");
     }
 
     // What every end of a graph is made of, written out, without the way the values take. Two graphs with the same text calculate the same.
@@ -158,6 +162,103 @@ internal static class GraphDivisionTests
         for (var count = graph.Nodes.Count + 1; count <= 16; count++)
             Require(Create().Contains("libera_graph_divide", StringComparison.Ordinal) == (count == 15), $"The hint comes at 15 cards, not at {count}.");
     }
+
+    // "Group selected nodes" with wires to the cards around: each value in or out is one pin.
+    private static void IntoGroup()
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        GraphNodeViewModel Make(string kind, string name, double x)
+        {
+            var node = graph.CreateNode(new(kind), x, 80);
+            node.Name = name;
+            return node;
+        }
+        var (speed, first, second, one, other) = (Make("Float", "Speed", 0), Make("Clamp", "First", 300), Make("Max", "Second", 600), Make("Clamp", "One", 900), Make("Clamp", "Other", 900));
+        void Wire(GraphNodeViewModel from, GraphNodeViewModel to, string pin) => Require(graph.TryConnectNodes(from, to, out var problem, targetPortId: pin), $"{from.Name} to {to.Name}: {problem}");
+        Wire(speed, first, "a"); Wire(speed, second, "b"); Wire(first, second, "a"); Wire(second, one, "a"); Wire(second, other, "a");
+        var before = graph.CreateSnapshot();
+        graph.SetSelection([first, second]);
+        Require(graph.GroupSelection(), "Cards with wires to others do not go into a group: " + graph.ConnectionStatus);
+        var group = graph.Nodes.Single(node => node.IsGraphGroup);
+        Require(graph.SelectedNode == group && group.Definition.InputPorts!.Select(pin => pin.Name).SequenceEqual(["Speed"]) && group.Definition.OutputPorts!.Select(pin => pin.Name).SequenceEqual(["Second"]),
+            "A value that two cards read, and one that two cards outside read, is one pin each, with the name of its card.");
+        var after = graph.CreateSnapshot();
+        Require(after.Connections.Count == 3 && after.Connections.Count(wire => wire.SourceNodeId == group.Id) == 2 && after.Nodes.Count == 4 && group.ChildGraph!.Nodes.Count == 4 && group.ChildGraph.Connections.Count == 4,
+            "The wires of the group.");
+        Require(!SnapshotLayout.Problems(group.ChildGraph.Nodes, group.ChildGraph.Connections).Any(), "The pins stand on the cards.");
+        Require(graph.History.Undo() && GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()) && graph.History.Redo() && GraphSnapshot.ContentEquals(after, graph.CreateSnapshot()), "Grouping is one undo step.");
+    }
+
+    // A name ends at the border of a group, so its value comes in, or goes out, by a pin with that name.
+    private static void IntoGroupByName()
+    {
+        GraphNodeSnapshot Named(string type, string name) => Card(type, name) with { Parameters = [new("name", "string", JsonSerializer.SerializeToElement(name))] };
+        var (source, give, take, inside, giveOut, takeOut, end) = (Card("Float", "A number"), Named("NamedRerouteDeclaration", "Speed"), Named("NamedRerouteUsage", "Speed"), Card("Add", "Sum"),
+            Named("NamedRerouteDeclaration", "Total"), Named("NamedRerouteUsage", "Total"), Card("Add", "End"));
+        var frame = Card("Comment", "Two sums");
+        GraphSnapshot graph = new([source, give, take, inside, giveOut, takeOut, end, frame],
+            [new(source.Id, give.Id, "value"), new(take.Id, inside.Id, "a"), new(take.Id, inside.Id, "b"), new(inside.Id, giveOut.Id, "value"), new(takeOut.Id, end.Id, "a")]);
+        var grouped = SelectedCards.Group(graph, [take.Id, inside.Id, giveOut.Id, frame.Id], null, out var id);
+        var card = grouped.Nodes.Single(node => node.Id == id);
+        string[] Pins(Func<GraphNodeKind, bool> side) => [.. card.ChildGraph!.Nodes.Where(node => side(node.Kind)).Select(node => node.Name)];
+        Require(card.Name == "Two sums" && Pins(GroupBoundarySchema.IsInput).SequenceEqual(["Speed"]) && Pins(GroupBoundarySchema.IsOutput).SequenceEqual(["Total"]), "The pins have the names of the values, and the group that of its frame.");
+        Require(!card.ChildGraph!.Nodes.Any(GraphDivision.IsNamed) && grouped.Connections.Any(wire => wire.SourceNodeId == id && wire.TargetNodeId == giveOut.Id) &&
+            grouped.Connections.Any(wire => wire.SourceNodeId == source.Id && wire.TargetNodeId == id), "No half of a name is left in the group.");
+    }
+
+    private static void IntoGroupRefused()
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var cards = Enumerable.Range(0, 3).Select(index => graph.CreateNode(GraphNodeKind.Add, index * 400, 80)).ToArray();
+        cards[1].Name = "In the middle";
+        for (var index = 1; index < cards.Length; index++) Require(graph.TryConnectNodes(cards[index - 1], cards[index], out _, "a"), "Fixture wiring failed.");
+        var before = graph.CreateSnapshot();
+        graph.SetSelection([cards[0], cards[2]]);
+        Require(!graph.GroupSelection() && graph.ConnectionStatus.Contains("'In the middle' stands between", StringComparison.Ordinal) && GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()),
+            "A group around a card that stays outside would need its own value: " + graph.ConnectionStatus);
+        // The same way, by a name.
+        GraphNodeSnapshot Named(string type) => Card(type, "Way") with { Parameters = [new("name", "string", JsonSerializer.SerializeToElement("Way"))] };
+        var (first, give, take, middle, last) = (Card("Add", "First"), Named("NamedRerouteDeclaration"), Named("NamedRerouteUsage"), Card("Add", "Middle"), Card("Add", "Last"));
+        GraphSnapshot named = new([first, give, take, middle, last], [new(first.Id, give.Id, "value"), new(take.Id, middle.Id, "a"), new(middle.Id, last.Id, "a")]);
+        try { SelectedCards.Group(named, [first.Id, last.Id], null, out _); throw new InvalidDataException("A circle by a name was made."); }
+        catch (InvalidOperationException) { }
+    }
+
+    // In a real effect: what a stage calculates goes into a group with its formulas, and the same is made of the same.
+    private static void IntoGroupSameMeaning()
+    {
+        using var stream = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", "CpuToonSmoke.lfxproj"));
+        var effect = Task.Run(() => ProjectDocumentReader.LoadAsync(stream)).GetAwaiter().GetResult().Graph;
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        graph.InitializeFromSnapshot(effect);
+        var smoke = effect.Nodes.Single(node => node.Name == "Smoke");
+        var stage = smoke.ChildGraph!.Nodes.Single(node => node.Name == "Update");
+        var inner = stage.ChildGraph!.Nodes.Single(node => node.Name == "Size");
+        graph.NavigateToNode([smoke.Id, stage.Id, inner.Id], Guid.Empty, false);
+        var frame = graph.Nodes.Single(node => node.IsComment && node.Name == "Its own size");
+        var held = SnapshotLayout.Frames(inner.ChildGraph!.Nodes, inner.ChildGraph.Connections);
+        graph.SetSelection([frame, .. graph.Nodes.Where(node => held.TryGetValue(node.Id, out var into) && into == frame.Id)]);
+        Require(graph.GroupSelection() && graph.SelectedNode?.Name == "Its own size", "The cards of a frame go into a group: " + graph.ConnectionStatus);
+        var after = graph.CreateSnapshot();
+        var level = after.Nodes.Single(node => node.Id == smoke.Id).ChildGraph!.Nodes.Single(node => node.Id == stage.Id).ChildGraph!.Nodes.Single(node => node.Id == inner.Id).ChildGraph!;
+        Require(level.Nodes.Count(node => node.Kind == GraphNodeKind.GraphGroup) == 1 && Meaning(Flat(level)) == Meaning(Flat(inner.ChildGraph)), "The group gives another value than its cards.");
+        Require(CodeTextTests.Compile(after).Count == CodeTextTests.Compile(effect).Count, "The effect with the group does not convert.");
+    }
+
+    // Groups taken away: a pin is a dot on the wire.
+    private static GraphSnapshot Flat(GraphSnapshot graph)
+    {
+        var (nodes, wires) = (new List<GraphNodeSnapshot>(), new List<GraphConnectionSnapshot>());
+        GraphNodeSnapshot Dot(GraphNodeSnapshot node) => GroupBoundarySchema.IsInput(node.Kind) || GroupBoundarySchema.IsOutput(node.Kind) ? node with { Kind = new("Reroute") } : node;
+        foreach (var node in graph.Nodes)
+            if (node.Kind == GraphNodeKind.GraphGroup) { nodes.AddRange(node.ChildGraph!.Nodes.Select(Dot)); wires.AddRange(node.ChildGraph.Connections); }
+            else nodes.Add(node);
+        Guid Pin(Guid card, string? port) => graph.Nodes.Single(node => node.Id == card) is { ChildGraph: { } child }
+            ? child.Nodes.Single(node => GroupBoundarySchema.InputPortId(node.Id) == port || GroupBoundarySchema.OutputPortId(node.Id) == port).Id : card;
+        wires.AddRange(graph.Connections.Select(wire => wire with { SourceNodeId = Pin(wire.SourceNodeId, wire.SourcePortId), TargetNodeId = Pin(wire.TargetNodeId, wire.TargetPortId) }));
+        return new(nodes, wires);
+    }
+
 
     private static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
 }

@@ -21,8 +21,8 @@ public sealed partial class GraphWorkspaceViewModel
         var isGroup = _selectedNodes is [{ IsGraphGroup: true, IsEffectNode: false, ChildGraph: not null }];
         var chosen = ExpandWithOwnedExpressions(_selectedNodes.Select(node => node.Id));
         // The new card would need its own value, by way of this one.
-        if (!isGroup && Between(level, chosen) is { } between) throw new InvalidOperationException(LocalizationService.Shared.Get("Code.CardBetween", between.Name));
-        var (card, inside, pins) = isGroup ? Group(level, level.Nodes.First(node => node.Id == _selectedNodes[0].Id)) : Gathered(level, chosen);
+        if (!isGroup && SelectedCards.Between(level, chosen) is { } between) throw new InvalidOperationException(LocalizationService.Shared.Get("Code.CardBetween", between.Name));
+        var (card, inside, pins) = isGroup ? Group(level, level.Nodes.First(node => node.Id == _selectedNodes[0].Id)) : SelectedCards.Gather(level, chosen, GraphPolymorphism.Resolve(level, CurrentOuterNames()), true);
 
         var written = CodeText.Write(inside);
         if (written.Text is not { } text)
@@ -43,8 +43,8 @@ public sealed partial class GraphWorkspaceViewModel
             var (from, to) = (gone.Contains(wire.SourceNodeId), gone.Contains(wire.TargetNodeId));
             if (from && to) continue;
             wires.Add(!from && !to ? wire
-                : to ? wire with { TargetNodeId = card.Id, TargetPortId = Pin(isGroup ? wire.TargetPortId : In(wire), GroupBoundarySchema.InputPortId, GroupBoundarySchema.IsInput) }
-                : wire with { SourceNodeId = card.Id, SourcePortId = Pin(isGroup ? wire.SourcePortId : Out(wire), GroupBoundarySchema.OutputPortId, GroupBoundarySchema.IsOutput) });
+                : to ? wire with { TargetNodeId = card.Id, TargetPortId = Pin(isGroup ? wire.TargetPortId : SelectedCards.In(wire), GroupBoundarySchema.InputPortId, GroupBoundarySchema.IsInput) }
+                : wire with { SourceNodeId = card.Id, SourcePortId = Pin(isGroup ? wire.SourcePortId : SelectedCards.Out(wire), GroupBoundarySchema.OutputPortId, GroupBoundarySchema.IsOutput) });
         }
         var made = card with { ChildGraph = read.Graph };
         ApplyLevel(level with
@@ -55,26 +55,6 @@ public sealed partial class GraphWorkspaceViewModel
         return Nodes.First(node => node.Id == card.Id);
     }
 
-    // A card that is not chosen, reads a chosen one and is read by a chosen one, also by way of others.
-    private static GraphNodeSnapshot? Between(GraphSnapshot level, HashSet<Guid> chosen)
-    {
-        HashSet<Guid> Reach(ILookup<Guid, Guid> next)
-        {
-            var found = new HashSet<Guid>();
-            var open = new Stack<Guid>(chosen);
-            while (open.TryPop(out var id))
-                foreach (var other in next[id])
-                    if (!chosen.Contains(other) && found.Add(other)) open.Push(other);
-            return found;
-        }
-        var behind = Reach(level.Connections.ToLookup(wire => wire.SourceNodeId, wire => wire.TargetNodeId));
-        behind.IntersectWith(Reach(level.Connections.ToLookup(wire => wire.TargetNodeId, wire => wire.SourceNodeId)));
-        return level.Nodes.FirstOrDefault(node => behind.Contains(node.Id));
-    }
-
-    private static string In(GraphConnectionSnapshot wire) => $"in {wire.SourceNodeId} {wire.SourcePortId}";
-    private static string Out(GraphConnectionSnapshot wire) => $"out {wire.SourceNodeId} {wire.SourcePortId}";
-
     private (GraphNodeSnapshot Card, GraphSnapshot Inside, Dictionary<string, Guid> Pins) Group(GraphSnapshot level, GraphNodeSnapshot card)
     {
         var inside = card.ChildGraph!;
@@ -83,67 +63,6 @@ public sealed partial class GraphWorkspaceViewModel
         var pins = inside.Nodes.Where(node => GroupBoundarySchema.IsInput(node.Kind)).ToDictionary(node => GroupBoundarySchema.InputPortId(node.Id), node => node.Id);
         foreach (var node in inside.Nodes.Where(node => GroupBoundarySchema.IsOutput(node.Kind))) pins[GroupBoundarySchema.OutputPortId(node.Id)] = node.Id;
         return (card, inside, pins);
-    }
-
-    private (GraphNodeSnapshot Card, GraphSnapshot Inside, Dictionary<string, Guid> Pins) Gathered(GraphSnapshot level, HashSet<Guid> ids)
-    {
-        var definition = GraphNodeDefinition.Find(GraphNodeKind.GraphGroup)!;
-        var byId = level.Nodes.ToDictionary(node => node.Id);
-        var types = GraphPolymorphism.Resolve(level, CurrentOuterNames());
-        var nodes = level.Nodes.Where(node => ids.Contains(node.Id)).ToList();
-        var taken = nodes.Select(node => node.Name).ToHashSet(StringComparer.Ordinal);
-        var wires = new List<GraphConnectionSnapshot>();
-        var pins = new Dictionary<string, Guid>(StringComparer.Ordinal);
-        string Free(string name)
-        {
-            name = name.Trim() is { Length: > 0 } said ? said.Replace('#', ' ') : "value";
-            var free = name;
-            for (var next = 2; !taken.Add(free); next++) free = $"{name} {next}";
-            return free;
-        }
-        // The name that the author gave; a card that has only the name of its type says less than the pin.
-        string Called(GraphNodeSnapshot node, string pin) => node.Name == GraphNodeDefinition.Find(node.Kind)?.Name ? pin : node.Name;
-        Guid PinOf(string key, bool isInput, GraphConnectionSnapshot wire, string name)
-        {
-            if (pins.TryGetValue(key, out var known)) return known;
-            var source = byId[wire.SourceNodeId];
-            var type = types[source.Id].GetOutputPortType(wire.SourcePortId) ?? source.PortType;
-            if (types[source.Id].GetOutputPortCategory(wire.SourcePortId) == GraphPortCategory.Signal) throw new InvalidOperationException(LocalizationService.Shared.Get("Code.SignalWire", source.Name));
-            if (GraphNodeDefinition.Core.FirstOrDefault(item => item.PortType == type && (isInput ? GroupBoundarySchema.IsInput(item.Kind) : GroupBoundarySchema.IsOutput(item.Kind))) is not { } pin) throw new InvalidOperationException(LocalizationService.Shared.Get("Code.NoSuchPin", source.Name, GraphNodeDefinition.DisplayPortType(type)));
-            var node = new GraphNodeSnapshot(Guid.NewGuid(), pin.Kind, Free(name), 0, 0, pin.PortType, pin.PortCategory);
-            nodes.Add(node);
-            pins.Add(key, node.Id);
-            return node.Id;
-        }
-        foreach (var wire in level.Connections)
-        {
-            var (from, to) = (ids.Contains(wire.SourceNodeId), ids.Contains(wire.TargetNodeId));
-            if (from && to) wires.Add(wire);
-            else if (to)
-            {
-                var target = types[wire.TargetNodeId];
-                var label = target.InputPorts?.FirstOrDefault(port => port.Id == wire.TargetPortId)?.Name ?? "value";
-                wires.Add(wire with { SourceNodeId = PinOf(In(wire), true, wire, Called(byId[wire.SourceNodeId], label)), SourcePortId = null });
-            }
-            else if (from)
-            {
-                var isNew = !pins.ContainsKey(Out(wire));
-                var source = byId[wire.SourceNodeId];
-                var called = Called(source, "result");
-                // A card that only the outside reads gives its name to the output, and stands in its line.
-                if (isNew && called == source.Name && !level.Connections.Any(other => other.SourceNodeId == source.Id && (ids.Contains(other.TargetNodeId) || other.SourcePortId != wire.SourcePortId)))
-                {
-                    nodes[nodes.FindIndex(node => node.Id == source.Id)] = source with { Name = GraphNodeDefinition.Find(source.Kind)!.Name };
-                    taken.Remove(called);
-                }
-                var output = PinOf(Out(wire), false, wire, called);
-                if (isNew) wires.Add(new(wire.SourceNodeId, output, null, wire.SourcePortId));
-            }
-        }
-        var selected = nodes.Where(node => byId.ContainsKey(node.Id) && node.ExpressionOwner is null).ToArray();
-        var card = new GraphNodeSnapshot(Guid.NewGuid(), GraphNodeKind.GraphGroup, LocalizationService.Shared.Get("Code.Name"), selected.Min(node => node.X), selected.Min(node => node.Y), definition.PortType, definition.PortCategory);
-        // What a card outside gave by name.word stays as the number that it is.
-        return (card, new([.. nodes.Select(node => node.ReadsParameter is { } read && !ids.Contains(read.NodeId) ? node with { ReadsParameter = null } : node)], wires), pins);
     }
 
     public bool CanTurnIntoCards(GraphNodeViewModel node) => CodePath(node) is { } path && !IsCodeLocked(path);
