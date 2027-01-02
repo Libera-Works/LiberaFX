@@ -37,7 +37,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_view_of_play(const char* scopeVie
 {
     auto scope = std::string_view{}, play = std::string_view{};
     if (!outPlay || !text(scopeView, scopeViewLength, scope) || !text(playView, playViewLength, play)) return LIBERA_INVALID_ARGUMENT;
-    *outPlay = !play.empty() && liberafx::render_views::ofPlay(scope, play).data() == play.data() ? 1u : 0u;
+    *outPlay = !play.empty() && liberafx::render_views::effective(scope) == liberafx::render_views::kLbGame ? 1u : 0u;
     return LIBERA_OK;
 }
 
