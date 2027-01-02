@@ -332,6 +332,66 @@ static void modelsOfPointSets()
     empty(limited, 0);
     LIBERAFX_CHECK(limited.takeMessage().find("takes too much memory") != std::string::npos);
 }
+// #651: a surface over the lines of a Point Set waits for them; lines that cannot be filled draw nothing and say why, once.
+static void surfaceOverLines()
+{
+    using namespace liberafx;
+    using namespace liberafx::procedural_adapter;
+    auto definition = Definition{};
+    definition.name = "Plate";
+    definition.pointSets = {{3, "Outline"}};
+    auto& step = definition.steps.emplace_back();
+    step.operation = geometry_plan::Operation::PointSet;
+    step.mesh.fill = 1;
+    step.mesh.precision = .002f;
+    LIBERAFX_CHECK(pointSetProblem(definition) == nullptr);
+    step.mesh.fill = 3; // a second set that is not listed, and then one
+    LIBERAFX_CHECK(pointSetProblem(definition) != nullptr);
+    definition.pointSets.push_back({5, "Hole"});
+    LIBERAFX_CHECK(pointSetProblem(definition) == nullptr);
+    definition.pointSets.pop_back();
+    step.mesh.fill = 1;
+    auto set = point_set::PointSet{};
+    const auto points = ReadPoints([&](std::uint32_t, point_set::PointSet& out)
+    {
+        out = set;
+        return set.count(point_set::Domain::Point) != 0;
+    });
+    auto dirty = false;
+    auto view = LiberaProceduralModelView{};
+    const auto lines = [&](const std::vector<std::array<float, 2>>& places)
+    {
+        auto knots = std::vector<point_set::CurveKnot>(places.size());
+        for (auto i = std::size_t{}; i < places.size(); ++i)
+        {
+            knots[i].position[0] = places[i][0];
+            knots[i].position[1] = places[i][1];
+            knots[i].up[2] = -1;
+        }
+        LIBERAFX_CHECK(set.configureCurve(knots.data(), static_cast<std::uint32_t>(knots.size()), point_set::CurveType::Bezier, true) == Result::Ok);
+    };
+    auto plate = Resource(definition);
+    LIBERAFX_CHECK(plate.initialize() == LIBERA_OK && plate.update({}, 0, dirty, points) == LIBERA_OK && !dirty);
+    lines({{0, 0}, {2, 0}, {2, 1}, {0, 1}});
+    LIBERAFX_CHECK(plate.update({}, .1, dirty, points) == LIBERA_OK && dirty && plate.view(view) == LIBERA_OK);
+    validGeometry(view);
+    LIBERAFX_CHECK(view.vertexCount == 4 && view.indexCount == 6 && view.vertices[0].normal[2] == -1 && plate.takeMessage().empty());
+    const auto message = [&]
+    {
+        auto bad = Resource(definition);
+        auto nothing = LiberaProceduralModelView{};
+        LIBERAFX_CHECK(bad.initialize() == LIBERA_OK && bad.update({}, 0, dirty, points) == LIBERA_OK && !dirty);
+        LIBERAFX_CHECK(bad.view(nothing) == LIBERA_OK && nothing.vertexCount == 0);
+        return bad.takeMessage();
+    };
+    lines({{0, 0}, {1, 0}, {2, 0}});
+    LIBERAFX_CHECK(message() == "The Procedural Model 'Plate' is not drawn: the lines of the Point Set 'Outline' enclose no surface.");
+    definition.steps[0].mesh.distance = .01f;
+    lines({{0, 0}, {5000, 0}, {0, 5000}});
+    LIBERAFX_CHECK(message().find("are too many to fill") != std::string::npos);
+    LIBERAFX_CHECK(set.configure(view) == Result::Ok);
+    LIBERAFX_CHECK(message().find("it is not a spline") != std::string::npos);
+}
 // #192: a Sweep along a spline Point Set waits for it in the same way, and takes over whether it is closed.
 static void sweepAlongAPointSet()
 {
@@ -533,7 +593,7 @@ static void modelBuffers()
 }
 int main()
 {
-    procedural_tests::shapesAndModifiers(); procedural_tests::modelResources(); procedural_tests::sweepAlongAPointSet();
+    procedural_tests::shapesAndModifiers(); procedural_tests::modelResources(); procedural_tests::sweepAlongAPointSet(); procedural_tests::surfaceOverLines();
     procedural_tests::shapesAndModifiers(); procedural_tests::modelResources(); procedural_tests::modelsOfPointSets(); procedural_tests::animationAndIsolation();
     procedural_tests::pivotsAndLimits(); procedural_tests::particleTextures();
     procedural_tests::solidifyClosesSeams(); procedural_tests::contentSharing(); procedural_tests::modelBuffers();

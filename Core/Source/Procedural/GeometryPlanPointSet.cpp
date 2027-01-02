@@ -86,7 +86,7 @@ auto validMesh(const MeshRule& rule) -> bool
     const auto plain = rule.everyInnerLine == 0 && rule.flip == 0 && rule.precision == 0 && rule.distance == 0;
     const auto lengths = rule.precision >= kLbMinimumFillLength && rule.precision <= model::kLbMaximumCoordinate &&
         (rule.distance == 0 || (rule.distance >= kLbMinimumFillLength && rule.distance <= model::kLbMaximumCoordinate));
-    return (rule.fill == 0 ? plain : rule.fill == 1 && rule.everyInnerLine <= 1 && rule.flip <= 1 && lengths) &&
+    return (rule.fill == 0 ? plain : rule.slot == 0 && rule.fill < 1u << kLbMaxGeometryPointSets && rule.everyInnerLine <= 1 && rule.flip <= 1 && lengths) &&
         rule.slot < kLbMaxGeometryPointSets && rule.columns <= kLbMaxGeometryColumns && (rule.points == 0) == (triangles == 0) &&
         (rule.points == 0) == (rule.places == 0) && (rule.points != 0 || rule.columns == 0) &&
         rule.places <= rule.points && rule.edges <= triangles * 3 && rule.boundary <= triangles * 3;

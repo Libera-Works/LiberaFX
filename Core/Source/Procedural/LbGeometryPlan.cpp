@@ -31,7 +31,7 @@ static auto givenBytes(const std::vector<GivenPoints>& all) -> std::uint64_t
     auto bytes = vectorBytes(all);
     for (const auto& given : all)
     {
-        bytes += vectorBytes(given.positions) + vectorBytes(given.normals) + vectorBytes(given.corners);
+        bytes += vectorBytes(given.positions) + vectorBytes(given.normals) + vectorBytes(given.corners); // the lines: fillBytes
     }
     return bytes;
 }
@@ -72,6 +72,19 @@ struct PointSets {
         return step.operation == Operation::Sweep ? step.sweep.slot : takesMesh(step) ? step.mesh.slot : step.copies.slot;
     }
     auto of(const Step& step) const -> const Points& { return sets[slotOf(step)]; }
+    // The lines of a Fill, or null where one of its sets has none. Returns how many.
+    auto linesOf(const MeshRule& rule, const point_set::PointSet* (&lines)[kLbMaxGeometryPointSets]) const -> std::uint32_t
+    {
+        auto found = 0u;
+        for (auto slot = 0u; slot < kLbMaxGeometryPointSets; ++slot)
+        {
+            if ((rule.fill >> slot & 1u) != 0)
+            {
+                lines[found++] = sets != nullptr && slot < count ? sets[slot].curve : nullptr;
+            }
+        }
+        return found;
+    }
 };
 
 // Whether the mesh is the one that the rule was described with.
@@ -81,16 +94,22 @@ static auto fits(const MeshRule& rule, const point_set::PointSet& mesh) -> bool
         mesh.count(point_set::Domain::Primitive) == rule.triangles;
 }
 
-static auto giveMesh(const MeshRule& rule, const Points& points, GivenPoints& given) -> Result
+static auto giveMesh(const Step& step, const PointSets& points, GivenPoints& given) -> Result
 {
+    const auto& rule = step.mesh;
     if (rule.fill == 0)
     {
-        given.mesh = std::make_shared<const point_set::PointSet>(*points.mesh);
+        given.mesh = std::make_shared<const point_set::PointSet>(*points.of(step).mesh);
         return Result::Ok;
     }
     auto notes = FillNotes{};
-    given.curve = std::make_shared<point_set::PointSet>(*points.curve);
-    const auto status = fillCurves(*points.curve, rule, given.mesh, notes);
+    const point_set::PointSet* lines[kLbMaxGeometryPointSets]{};
+    const auto count = points.linesOf(rule, lines);
+    for (auto i = 0u; i < count; ++i)
+    {
+        given.lines.push_back(*lines[i]);
+    }
+    const auto status = fillCurves(lines, count, rule, given.mesh, notes);
     return status != Result::Ok || fits(rule, *given.mesh) ? status : Result::InvalidArgument;
 }
 
@@ -107,10 +126,11 @@ static auto checkPoints(const Step* steps, std::uint32_t count, bool moving, con
         if (takesMesh(steps[i]) && !moving)
         {
             const auto& rule = steps[i].mesh;
-            const auto there = points.sets != nullptr && rule.slot < points.count && rule.points != 0;
-            const auto* mesh = there ? points.of(steps[i]).mesh : nullptr;
-            const auto* lines = there ? points.of(steps[i]).curve : nullptr;
-            if (rule.fill != 0 ? lines == nullptr || !lines->curve() : mesh == nullptr || mesh->curve() || !fits(rule, *mesh))
+            const auto* mesh = points.sets != nullptr && rule.slot < points.count ? points.of(steps[i]).mesh : nullptr;
+            const point_set::PointSet* lines[kLbMaxGeometryPointSets]{};
+            const auto lineSets = points.linesOf(rule, lines);
+            const auto curves = std::all_of(lines, lines + lineSets, [](const auto* set) { return set != nullptr && set->curve(); });
+            if (rule.points == 0 || (rule.fill != 0 ? !curves : mesh == nullptr || mesh->curve() || !fits(rule, *mesh)))
             {
                 failure = {Problem::Points, i};
                 return Result::InvalidArgument;
@@ -255,7 +275,7 @@ static auto build(const Step* steps, std::uint32_t count, const Limits& limits, 
         }
         if (takesMesh(step))
         {
-            const auto given = giveMesh(step.mesh, points.of(step), plan->given[i]);
+            const auto given = giveMesh(step, points, plan->given[i]);
             if (given != Result::Ok)
             {
                 failure = {given == Result::InsufficientWork ? Problem::Limit : Problem::Points, node.step};
@@ -340,8 +360,13 @@ static auto holdsPoints(const PlanData& plan, const PointSets& points) -> bool
         {
             return false;
         }
-        const auto lines = takesCurve(step, false) || (takesMesh(step) && step.mesh.fill != 0);
-        if (node.used && lines && plan.given[i].curve->geometry() != points.of(step).curve->geometry())
+        const point_set::PointSet* lines[kLbMaxGeometryPointSets]{};
+        const auto lineSets = takesMesh(step) ? points.linesOf(step.mesh, lines) : 0;
+        if (node.used && !sameLines(plan.given[i].lines, lines, lineSets))
+        {
+            return false;
+        }
+        if (node.used && takesCurve(step, false) && plan.given[i].curve->geometry() != points.of(step).curve->geometry())
         {
             return false;
         }

@@ -86,6 +86,18 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_po
     LiberaSpawnableHostHandle host, const char* identity, uint32_t width, uint32_t height, const uint8_t* rgba, uint32_t srgb);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_point_set_curve_preview(
     const float* knots, uint32_t count, uint32_t type, uint32_t closed, float samples[], uint32_t capacity, uint32_t* outFloats);
+/* #651 what a Fill makes of the lines of its curve sets together, for the editor. knots: 16 floats each; stripKnots and stripClosed: one a
+   line; setStrips and setTypes: the lines of each set and how they curve (0 Bezier, 1 Catmull-Rom).
+   distance 0: no points inside. outResult: what is wrong (LIBERA_FILL_*), lines that are joined by a straight edge, lines inside
+   the surface that make no hole, points, triangles. */
+#define LIBERA_FILL_OK 0u
+#define LIBERA_FILL_NOT_CURVES 1u
+#define LIBERA_FILL_NOT_FINITE 2u
+#define LIBERA_FILL_TOO_MANY 3u
+#define LIBERA_FILL_NO_SURFACE 4u
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_point_set_fill_preview(
+    const float* knots, uint32_t count, const uint32_t* stripKnots, const uint8_t* stripClosed, uint32_t strips,
+    const uint32_t* setStrips, const uint32_t* setTypes, uint32_t sets, uint32_t everyInnerLine, float precision, float distance, uint32_t outResult[5]);
 /* #106 Point Attributes preview (editor viewer; no host): runs an LFPA rule (the compiled per-point graph) over count
    Core vertices (18 floats each: position 3, normal 3, tangent 4, uv0 2, uv1 2, color 4) and writes count RGBA colours,
    as the runtime does when it builds the Point Set. */

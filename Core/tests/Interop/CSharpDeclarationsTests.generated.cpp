@@ -3045,6 +3045,7 @@ FUNCTION(libera_spawnable_host_point_set_message, LiberaResult, LiberaSpawnableH
 FUNCTION(libera_spawnable_host_point_set_texture_identities, LiberaResult, LiberaSpawnableHostHandle, char*, uint32_t, uint32_t*, uint32_t*);
 FUNCTION(libera_spawnable_host_set_point_set_texture, LiberaResult, LiberaSpawnableHostHandle, const char*, uint32_t, uint32_t, const uint8_t*, uint32_t);
 FUNCTION(libera_point_set_curve_preview, LiberaResult, const float*, uint32_t, uint32_t, uint32_t, float*, uint32_t, uint32_t*);
+FUNCTION(libera_point_set_fill_preview, LiberaResult, const float*, uint32_t, const uint32_t*, const uint8_t*, uint32_t, const uint32_t*, const uint32_t*, uint32_t, uint32_t, float, float, uint32_t*);
 FUNCTION(libera_point_set_attributes_preview, LiberaResult, const uint8_t*, uint32_t, const float*, uint32_t, float*);
 FUNCTION(libera_spawnable_host_point_set_skinned_mesh_identities, LiberaResult, LiberaSpawnableHostHandle, char*, uint32_t, uint32_t*, uint32_t*);
 FUNCTION(libera_spawnable_host_set_point_set_mesh_skin, LiberaResult, LiberaSpawnableHostHandle, const char*, const uint16_t*, const float*, uint32_t, uint32_t, const char*, uint32_t);

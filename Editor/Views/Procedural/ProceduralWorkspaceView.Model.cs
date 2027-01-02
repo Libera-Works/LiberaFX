@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia.Controls;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.PointSets;
 using LiberaFx.Services.Settings;
 using LiberaFx.Views.Controls;
 
@@ -36,7 +37,7 @@ public sealed partial class ProceduralWorkspaceView
         var row = _rows[index];
         if (row.Shape is { } shape) return ShapeSummary(shape);
         if (row.Sweep is { } sweep) return SweepSummary(sweep);
-        if (row.Mesh is { } mesh) return $"{PointSetName(mesh.PointSet)}\n{StageDescription("GeometryPointSetDesc")}";
+        if (row.Mesh is { } mesh) return $"{PointSetName(mesh.PointSet)}\n{StageDescription(DescriptionKey(KindKey(row)))}";
         var description = StageDescription(DescriptionKey(KindKey(row)));
         var reads = row.Inputs.Select(StepName).ToList();
         if (row.Copies?.PointSet is { } set) reads.Add(PointSetName(set));
@@ -96,15 +97,37 @@ public sealed partial class ProceduralWorkspaceView
         var current = _rows[index];
         if (current.Inputs.Count == 0)
         {
-            string[] sources = [ProceduralGeometryGraph.ShapeKind, ProceduralGeometryGraph.SweepKind, ProceduralGeometryGraph.MeshKind, ProceduralGeometryGraph.RevolveKind];
-            Choice(parent, "GeometrySource", [T("Shape"), T("Modifier.Sweep"), LocalizationService.Shared.Get("PointSet.PointSet"), T("Modifier.Revolve")], Array.IndexOf(sources, current.Kind.Value),
+            string[] sources = [ProceduralGeometryGraph.ShapeKind, ProceduralGeometryGraph.SweepKind, ProceduralGeometryGraph.MeshKind, ProceduralGeometryGraph.RevolveKind, ProceduralGeometryGraph.FillKind];
+            Choice(parent, "GeometrySource", [T("Shape"), T("Modifier.Sweep"), LocalizationService.Shared.Get("PointSet.PointSet"), T("Modifier.Revolve"), T("Modifier.Fill")], Array.IndexOf(sources, current.Kind.Value),
                 kind => Save(GeometryGraphEdits.SetSource(_node.ChildGraph!, current.Id, new(sources[kind]))));
         }
-        if (current.Mesh is { } mesh) PointSetChoice(parent, mesh.PointSet, set => EditRow(index, row => row with { Mesh = new(set) }));
+        if (current.Mesh is { } mesh) PointSetChoice(parent, mesh.PointSet, set => EditRow(index, row => row with { Mesh = row.Mesh! with { PointSet = set } }));
+        if (current.Mesh?.Fill is { } fill) FillInspector(parent, index, fill);
         if (current.Shape is not null) ShapeInspector(index);
         if (current.Sweep is { } sweep) SweepInspector(parent, index, sweep);
         if (current.Modifier is { } modifier) ModifierInspector(parent, index - 1, modifier);
         if (current.Copies is { } copies) CopiesInspector(parent, index, copies);
+    }
+
+    private void FillInspector(Panel parent, int index, GeometryFill fill)
+    {
+        void Edit(Func<GeometryFill, GeometryFill> edit) => EditRow(index, row => row with { Mesh = row.Mesh! with { Fill = edit(row.Mesh!.Fill!) } });
+        Choice(parent, "FillHoles", [.. GeometryFill.HoleRules.Select(rule => T("FillHoles." + Capital(rule)))], fill.EveryInnerLine ? 1 : 0, rule => Edit(x => x with { EveryInnerLine = rule == 1 }));
+        Number(parent, T("FillPrecision"), fill.Precision, v => Edit(x => x with { Precision = v }));
+        Toggle(parent, "FillInnerPoints", fill.InnerPoints, b => Edit(x => x with { InnerPoints = b }));
+        if (fill.InnerPoints) Number(parent, T("FillDistance"), fill.Distance, v => Edit(x => x with { Distance = v }));
+        Toggle(parent, "FillFlipped", fill.Flipped, b => Edit(x => x with { Flipped = b }));
+        ShowFillNote(parent, new(_rows[index].Id, _rows[index].Name, _rows[index].Mesh!.PointSet, fill));
+    }
+
+    // The same quiet line as on the card. Core fills the lines for it, so it comes a moment later.
+    private async void ShowFillNote(Panel parent, SurfaceFillNotes.Request request)
+    {
+        var line = new TextBlock { Name = "FillNote", TextWrapping = Avalonia.Media.TextWrapping.Wrap, IsVisible = false };
+        parent.Children.Add(line);
+        var document = _workspace.Document.CreateSnapshot();
+        line.Text = await Task.Run(() => SurfaceFillNotes.Of(document, request));
+        line.IsVisible = line.Text is { Length: > 0 };
     }
 
     private void CopiesInspector(Panel parent, int index, GeometryCopies copies)

@@ -4,7 +4,7 @@ using LiberaFx.Models.Graph;
 namespace LiberaFx.Converter.Cpu;
 
 /// <summary>
-/// #192 Copy to Points on a Point Set, Sweep along one, and a model that starts from one: resolves the name to the index in the table of the scope (the hidden "set"
+/// #192 Copy to Points on a Point Set, Sweep along one, a Fill (#651) of one, and a model that starts from one: resolves the name to the index in the table of the scope (the hidden "set"
 /// parameter) and refuses a set whose points move or change in number, because a model reads them once. Only a Sweep follows
 /// the spline of the game, whose sections stay as many (the hidden "follows").
 /// </summary>
@@ -48,6 +48,8 @@ internal static class GeometryPointSetBinding
             throw new InvalidDataException($"'{reader.Name}' cannot use the Point Set '{name}' as its {(reader.Kind.Value == ProceduralGeometryGraph.RevolveKind ? "profile" : "path")}: it is not a spline.");
         if (reader.Kind.Value == ProceduralGeometryGraph.MeshKind && WithoutTriangles(table.Sets[index]) is { } points)
             throw new InvalidDataException($"'{reader.Name}' cannot start from the Point Set '{name}': {points}.");
+        if (reader.Kind.Value == ProceduralGeometryGraph.FillKind && WithoutStillLines(table.Sets[index]) is { } lines)
+            throw new InvalidDataException($"'{reader.Name}' cannot fill the Point Set '{name}': {lines}.");
         if (Moves(table.Sets[index]) is { } reason)
             throw new InvalidDataException($"'{reader.Name}' cannot read the Point Set '{name}': {reason}.");
         return reader with
@@ -66,7 +68,13 @@ internal static class GeometryPointSetBinding
     // Null for a set that can have triangles; a skinned one gets its own reason below.
     private static string? WithoutTriangles(PointSetDefinition set) =>
         set.Skinned ? "a skeleton moves it. Draw the engine's model instead; an emitter can follow it"
-        : set.Curve is not null || set.CurveSlot is not null ? "it is a spline and has no triangles. Use a Sweep or a Revolve"
+        : set.Curve is not null || set.CurveSlot is not null ? "it is a spline and has no triangles. Use a Fill, a Sweep or a Revolve"
+        : null;
+
+    // Null for lines that stand still: a Procedural Spline, the curves of a Text. Lines that move could need another number of triangles.
+    private static string? WithoutStillLines(PointSetDefinition set) =>
+        set.CurveSlot is not null ? "it is a spline of the game, which can move. A Fill needs lines that stand still, as those of a Procedural Spline or a Text"
+        : set.Curve is null ? "it has no lines. Choose a Procedural Spline or a Text that gives Curves"
         : null;
 
     // Null for points that stand still and keep their number: a model, an engine mesh, a spline, baked points.

@@ -78,6 +78,8 @@ internal sealed record GeometryStep(GeometryOperation Operation, params uint[] I
     public GeometrySweepRule? Sweep { get; init; }
     /// <summary>PointSet: which of the Point Sets of the model has the triangles. Its counts are known when it is there.</summary>
     public uint MeshSlot { get; init; }
+    /// <summary>PointSet: the set has lines, and the mesh is the surface inside them.</summary>
+    public GeometryFill? Fill { get; init; }
 }
 
 /// <summary>
@@ -115,7 +117,7 @@ internal static class GeometryPlanWriter
                     RadiusCurve = [.. Samples(sweep.RadiusCurve).Select(value => sweep.RadiusScale(value))], TwistCurve = Samples(sweep.TwistCurve)
                 }
             };
-            if (row.Mesh is not null) return new GeometryStep(GeometryOperation.PointSet) { MeshSlot = Slot(row) };
+            if (row.Mesh is { } mesh) return new GeometryStep(GeometryOperation.PointSet) { MeshSlot = Slot(row), Fill = mesh.Fill };
             if (row.Copies is not { } copies) return new GeometryStep(GeometryOperation.Merge, inputs);
             return new GeometryStep(GeometryOperation.CopyToPoints, inputs)
             {
@@ -168,6 +170,11 @@ internal static class GeometryPlanWriter
             case GeometryOperation.PointSet:
                 writer.Write(step.MeshSlot);
                 for (var count = 0; count < 6; count++) writer.Write(0u); // points, triangles, columns, edges, boundary, places
+                writer.Write(step.Fill is null ? 0u : 1u);
+                writer.Write(step.Fill?.EveryInnerLine == true ? 1u : 0u);
+                writer.Write(step.Fill?.Flipped == true ? 1u : 0u);
+                writer.Write(step.Fill?.Precision ?? 0);
+                writer.Write(step.Fill?.RuleDistance ?? 0);
                 break;
         }
     }

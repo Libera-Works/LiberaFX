@@ -108,8 +108,8 @@ static auto expected() -> std::vector<Step>
     steps[8].inputs[0] = 5;
     steps[8].copies = {PointSource::Given, 3, 41, 1, 0, 1, 78, {.8f, 1.6f}, {4.1f, 4.2f, 4.3f}, {5.1f, 5.2f, 5.3f}};
     steps[9].operation = Operation::PointSet;
-    steps[9].mesh.slot = 6;
-    steps[9].mesh.fill = steps[9].mesh.everyInnerLine = steps[9].mesh.flip = 1;
+    steps[9].mesh.fill = 1u << 6 | 1u << 2;
+    steps[9].mesh.everyInnerLine = steps[9].mesh.flip = 1;
     steps[9].mesh.precision = .003f;
     steps[9].mesh.distance = .07f;
     steps[10].operation = Operation::Merge;
@@ -150,11 +150,13 @@ static void everyField()
     auto sets = std::array<Points, 7>{};
     sets[5].curve = &spline;
     sets[6].curve = &lines;
+    sets[2].curve = &lines;
     LIBERAFX_CHECK(Plan::create(steps.data(), 11, {}, plan, &failure, sets.data(), 7) == Result::InvalidArgument); // not described
     LIBERAFX_CHECK(failure.problem == Problem::Points && failure.step == 9);
     auto mesh = std::shared_ptr<const liberafx::point_set::PointSet>{};
     auto notes = FillNotes{};
-    LIBERAFX_CHECK(fillCurves(lines, steps[9].mesh, mesh, notes) == Result::Ok && describeMesh(*mesh, steps[9].mesh) == Result::Ok && steps[9].mesh.slot == 6);
+    const liberafx::point_set::PointSet* both[]{&lines, &lines};
+    LIBERAFX_CHECK(fillCurves(both, 2, steps[9].mesh, mesh, notes) == Result::Ok && describeMesh(*mesh, steps[9].mesh) == Result::Ok && steps[9].mesh.fill == 0x44);
     LIBERAFX_CHECK(Plan::create(steps.data(), 11, {}, plan, nullptr, sets.data(), 7) == Result::Ok && Instance::create(plan, instance) == Result::Ok);
 }
 
@@ -234,7 +236,9 @@ static void wrongSteps()
     {
         refused(changed(mesh + count, 5), Problem::Parameters);
     }
-    for (const auto flag : {7u, 8u, 9u}) // fill, everyInnerLine, flip
+    refused(changed(mesh, 1), Problem::Parameters);       // a slot beside the lines
+    refused(changed(mesh + 7, 256), Problem::Parameters); // a ninth set
+    for (const auto flag : {8u, 9u}) // everyInnerLine, flip
     {
         refused(changed(mesh + flag, 2), Problem::Parameters);
     }

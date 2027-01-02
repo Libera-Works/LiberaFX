@@ -97,7 +97,8 @@ struct GivenPoints {
     std::shared_ptr<point_set::PointSet> curve; // of a Sweep, instead
     std::vector<std::uint32_t> corners; // of a moving curve: the knots that have a ring, and the number of knots they belong to
     std::uint32_t knots = 0;
-    std::shared_ptr<const point_set::PointSet> mesh; // of a PointSet step, instead; a filled one has its lines in curve
+    std::shared_ptr<const point_set::PointSet> mesh; // of a PointSet step, instead; of a filled one also its lines
+    std::vector<point_set::PointSet> lines;
 };
 
 struct Buffers {
@@ -176,6 +177,7 @@ auto sourcePoints(Mapping mapping, std::uint32_t inputCount, const Mesh& mesh, s
 
 auto validMesh(const MeshRule& rule) -> bool;
 auto meshCounts(const MeshRule& rule) -> model::MeshCounts;
+auto sameLines(const std::vector<point_set::PointSet>& held, const point_set::PointSet* const* sets, std::uint32_t count) -> bool;
 auto fillBytes(const MeshRule& rule) -> std::uint64_t; // of the surface that a plan keeps; 0 for the mesh of somebody else
 auto buildPointSet(const MeshRule& rule, const point_set::PointSet& set, Mesh& mesh) -> Result;
 void runPointSet(const point_set::PointSet& set, std::vector<model::Vec3>& out);

@@ -1,4 +1,4 @@
-// #651 Fill: the lines of a curve set as the flat mesh of a PointSet step. The triangles come from SurfaceFill.
+// #651 Fill: the lines of one or more curve sets as the flat mesh of a PointSet step. The triangles come from SurfaceFill.
 #include "GeometryPlanInternal.h"
 #include "SurfaceFill.h"
 #include <mutex>
@@ -36,7 +36,7 @@ struct Plane {
 };
 
 struct Filled {
-    PointSet lines; // also keeps the address of their geometry from being used again
+    std::vector<PointSet> lines; // also keep the address of their geometry from being used again
     MeshRule rule;
     PointSet mesh;
     FillNotes notes;
@@ -291,7 +291,8 @@ static auto makeMesh(const Lines& lines, const MeshRule& rule, PointSet& mesh, F
 auto fillBytes(const MeshRule& rule) -> std::uint64_t
 {
     // A point has 18 floats; a triangle its corners and its area.
-    return rule.fill == 0 ? 0 : sizeof(Filled) + 1024 + std::uint64_t{rule.points} * 18 * sizeof(float) +
+    // Its sets are held here and by the plan.
+    return rule.fill == 0 ? 0 : sizeof(Filled) + 1024 + 2 * kLbMaxGeometryPointSets * sizeof(PointSet) + std::uint64_t{rule.points} * 18 * sizeof(float) +
         std::uint64_t{rule.triangles} * (3 * sizeof(std::uint32_t) + sizeof(double));
 }
 
@@ -304,13 +305,19 @@ static auto sameSettings(const MeshRule& a, const MeshRule& b) -> bool
 static auto fillMutex = std::mutex{};
 static auto liveFills = std::vector<std::weak_ptr<const Filled>>{};
 
-static auto findFill(const PointSet& lines, const MeshRule& rule) -> std::shared_ptr<const Filled>
+auto sameLines(const std::vector<PointSet>& held, const PointSet* const* sets, std::uint32_t count) -> bool
+{
+    return std::equal(held.begin(), held.end(), sets, sets + count,
+        [](const PointSet& a, const PointSet* b) { return a.geometry() == b->geometry(); });
+}
+
+static auto findFill(const PointSet* const* sets, std::uint32_t count, const MeshRule& rule) -> std::shared_ptr<const Filled>
 {
     auto found = std::shared_ptr<const Filled>{};
     const auto gone = [&](const std::weak_ptr<const Filled>& item)
     {
         const auto fill = item.lock();
-        if (fill && fill->lines.geometry() == lines.geometry() && sameSettings(fill->rule, rule))
+        if (fill && sameLines(fill->lines, sets, count) && sameSettings(fill->rule, rule))
         {
             found = fill;
         }
@@ -320,12 +327,14 @@ static auto findFill(const PointSet& lines, const MeshRule& rule) -> std::shared
     return found;
 }
 
-Result fillCurves(const PointSet& lines, const MeshRule& rule, std::shared_ptr<const PointSet>& mesh, FillNotes& notes) noexcept
+Result fillCurves(const PointSet* const* sets, std::uint32_t count, const MeshRule& rule, std::shared_ptr<const PointSet>& mesh,
+    FillNotes& notes) noexcept
 {
     notes = {};
-    if (!lines.curve() || rule.fill == 0 || !validMesh(rule))
+    const auto curves = std::all_of(sets, sets + count, [](const PointSet* set) { return set->curve(); });
+    if (!curves || count == 0 || rule.fill == 0 || !validMesh(rule))
     {
-        notes.problem = lines.curve() ? FillProblem::None : FillProblem::NotCurves;
+        notes.problem = curves ? FillProblem::None : FillProblem::NotCurves;
         return Result::InvalidArgument;
     }
     try
@@ -333,15 +342,18 @@ Result fillCurves(const PointSet& lines, const MeshRule& rule, std::shared_ptr<c
         auto fill = std::shared_ptr<const Filled>{};
         {
             const auto lock = std::lock_guard{fillMutex};
-            fill = findFill(lines, rule);
+            fill = findFill(sets, count, rule);
         }
         if (!fill)
         {
             auto made = std::make_shared<Filled>();
-            made->lines = lines;
             made->rule = rule;
             auto read = Lines{};
-            notes.problem = readLines(lines, rule, read, notes);
+            for (auto i = 0u; i < count && notes.problem == FillProblem::None; ++i)
+            {
+                made->lines.push_back(*sets[i]);
+                notes.problem = readLines(*sets[i], rule, read, notes);
+            }
             notes.problem = notes.problem == FillProblem::None ? makeMesh(read, rule, made->mesh, notes) : notes.problem;
             if (notes.problem != FillProblem::None)
             {
@@ -350,7 +362,7 @@ Result fillCurves(const PointSet& lines, const MeshRule& rule, std::shared_ptr<c
             }
             made->notes = notes;
             const auto lock = std::lock_guard{fillMutex};
-            fill = findFill(lines, rule); // another thread may have been faster
+            fill = findFill(sets, count, rule); // another thread may have been faster
             if (!fill)
             {
                 fill = std::move(made);

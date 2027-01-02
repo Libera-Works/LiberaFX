@@ -12,9 +12,11 @@ public sealed record GeometryCopies(bool Align, uint Seed, float ScaleFrom, floa
     public int PointSetIndex { get; init; } = -1;
 }
 
-/// <summary>The Point Set whose triangles a Point Set node starts from ("" while none is chosen).</summary>
+/// <summary>The Point Set whose triangles a Point Set node starts from, or whose lines a Fill node fills ("" while none is chosen).</summary>
 public sealed record GeometryMesh(string PointSet)
 {
+    /// <summary>What a Fill node sets, or null: the triangles of the set itself.</summary>
+    public GeometryFill? Fill { get; init; }
     /// <summary>Its index in the table of the scope, once the compiler has bound it (GeometryPointSetBinding).</summary>
     public int PointSetIndex { get; init; } = -1;
 }
@@ -48,11 +50,11 @@ public static class ProceduralGeometryGraph
     public const string ResultKind = "GeometryResult";
     /// <summary>The steps of a plan: kLbMaxGeometrySteps in LbGeometryPlan.h.</summary>
     public const int MaximumNodes = 64;
-    public const string ShapeKind = "GeometryShape", MergeKind = "GeometryMerge", CopyKind = "GeometryCopyToPoints", SweepKind = "GeometrySweep", RevolveKind = "GeometryRevolve", MeshKind = "GeometryPointSet";
+    public const string ShapeKind = "GeometryShape", MergeKind = "GeometryMerge", CopyKind = "GeometryCopyToPoints", SweepKind = "GeometrySweep", RevolveKind = "GeometryRevolve", MeshKind = "GeometryPointSet", FillKind = "GeometryFill";
     internal const string PointsPort = "points", PointsFrom = "pointsFrom", PointSet = "pointSet", PointSetIndex = "set", FromPointSet = "pointSet", Path = "path", Follows = "follows", PathCurves = "pathCurves", PathCorners = "pathCorners";
     /// <summary>The Point Sets one model can read: kLbMaxGeometryPointSets in LbGeometryPlan.h.</summary>
     public const int MaximumPointSets = 8;
-    private const string ShapeOperator = "Shape", MergeOperator = "Merge", CopyOperator = "CopyToPoints", SweepOperator = "Sweep", RevolveOperator = "Revolve", MeshOperator = "PointSet";
+    private const string ShapeOperator = "Shape", MergeOperator = "Merge", CopyOperator = "CopyToPoints", SweepOperator = "Sweep", RevolveOperator = "Revolve", MeshOperator = "PointSet", FillOperator = "Fill";
     internal const double ColumnWidth = 300, ShapeWidth = 400, RowHeight = 280;
     private static readonly Guid ShapeStage = new("89e9b18d-9ea2-48c0-bb26-a890000000fe"), ResultStage = new("89e9b18d-9ea2-48c0-bb26-a890000000ff");
     private static readonly string[] Pivots = ["Center", "Base", "Tip", "Origin", "Custom", "Start", "End", "Vertex"];
@@ -185,9 +187,16 @@ public static class ProceduralGeometryGraph
     {
         CopyKind => Says(node, PointsFrom),
         SweepKind or RevolveKind => Says(node, Path),
-        MeshKind => true,
+        MeshKind or FillKind => true,
         _ => false
     };
+
+    /// <summary>#651: what a Fill node sets, or null while one of its values is not usable.</summary>
+    internal static GeometryMesh? FillOf(GraphNodeSnapshot node)
+    {
+        try { return Row(node, []).Mesh; }
+        catch (InvalidDataException) { return null; } // the export names it
+    }
 
     private static bool Says(GraphNodeSnapshot node, string parameter) =>
         node.Parameters?.FirstOrDefault(value => value.Id == parameter)?.Value is { ValueKind: JsonValueKind.String } from && from.GetString() == FromPointSet;
@@ -258,7 +267,7 @@ public static class ProceduralGeometryGraph
             .. copies.PointSet is { } set ? new[] { Value(PointsFrom, "string", FromPointSet), Value(PointSet, "string", set) } : []
         ]
         : row.Sweep is { } sweep ? sweep.Revolves ? RevolveValues(sweep, row.Kind) : Values(sweep, row.Kind)
-        : row.Mesh is { } mesh ? [Value(PointSet, "string", mesh.PointSet)]
+        : row.Mesh is { } mesh ? [Value(PointSet, "string", mesh.PointSet), .. mesh.Fill?.Values() ?? []]
         : [];
 
     private static NodeParameterSnapshot[] RevolveValues(GeometrySweep sweep, GraphNodeKind kind) =>
@@ -290,7 +299,7 @@ public static class ProceduralGeometryGraph
         .. ProceduralGraph.ExposedValue(kind, sweep.Exposed) is { } exposed ? new[] { exposed } : []
     ];
 
-    private static NodeParameterSnapshot Value(string id, string type, object value) => new(id, type, JsonSerializer.SerializeToElement(value));
+    internal static NodeParameterSnapshot Value(string id, string type, object value) => new(id, type, JsonSerializer.SerializeToElement(value));
 
     /// <summary>The values of a Shape that somebody adds. A Shape saved without values is a square (its definition), so all are written.</summary>
     internal static NodeParameterSnapshot[] NewShapeValues() => Values(ShapeCards.Recipe(ShapeCards.First));
@@ -360,7 +369,8 @@ public static class ProceduralGeometryGraph
             case ShapeOperator: return row with { Shape = Shape(values) };
             case MergeOperator: return row;
             case CopyOperator: return row with { Copies = Copies(values) };
-            case MeshOperator: return row with { Mesh = new(values.Text(PointSet).Trim()) { PointSetIndex = (int)values.Number(PointSetIndex) } };
+            case MeshOperator: return row with { Mesh = Mesh(values) };
+            case FillOperator: return row with { Mesh = Mesh(values) with { Fill = Fill(values) } };
             case SweepOperator or RevolveOperator:
                 var sweep = Swept(values);
                 sweep.Validate(node.Name);
@@ -389,6 +399,22 @@ public static class ProceduralGeometryGraph
         Pivot = values.Vector("pivot"),
         PivotVertex = values.Count("pivotVertex")
     });
+
+    private static GeometryMesh Mesh(NodeValues values) => new(values.Text(PointSet).Trim()) { PointSetIndex = (int)values.Number(PointSetIndex) };
+
+    private static GeometryFill Fill(NodeValues values)
+    {
+        var fill = new GeometryFill
+        {
+            EveryInnerLine = values.Choice("holes", GeometryFill.HoleRules) == 1,
+            Precision = values.Number("precision"),
+            InnerPoints = values.Flag("innerPoints"),
+            Distance = values.Number("distance"),
+            Flipped = values.Flag("flipped")
+        };
+        fill.Validate(values.Node.Name);
+        return fill;
+    }
 
     private static GeometryCopies Copies(NodeValues values)
     {

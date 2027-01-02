@@ -557,6 +557,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
             RefreshInlineReadOnlyState();
             FollowCardDisplay();
             QueuePictureProblems();
+            if (_hasFills) QueueFillNotes(CreateCurrentSnapshot()); // the lines may be edited in another graph
             if (_drawnBoxes.Count > 0 || TextCapacityNeedsRefresh()) RefreshTypeDiagnostics(); // the box or Text may be edited in another graph
         };
         }
@@ -773,6 +774,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         // #413: GPU renderers that the preview saw drawing outside their Bounds.
         problems.AddRange(DrawnBoxProblems(snapshot, byId));
         QueuePictureProblems();
+        QueueFillNotes(snapshot);
 
         var byTarget = problems.ToLookup(problem => problem.Node);
         foreach (var node in Nodes.Where(n => GpuParticleEditorService.IsGpu(n.Definition.Kind)))
@@ -789,7 +791,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         byTarget = problems.ToLookup(problem => problem.Node);
         var gameCode = GameCodeNotes(snapshot, CurrentPlace).ToArray();
         var runsGameCode = gameCode.Where(item => item.Itself).Select(item => item.NodeId).ToHashSet();
-        var notes = CardNotes(snapshot).Concat(InterpolateNotes(snapshot)).Concat(gameCode.Select(item => (item.NodeId, item.Note))).GroupBy(item => item.NodeId, item => item.Note)
+        var notes = CardNotes(snapshot).Concat(InterpolateNotes(snapshot)).Concat(_fillNotes).Concat(gameCode.Select(item => (item.NodeId, item.Note))).GroupBy(item => item.NodeId, item => item.Note)
             .ToDictionary(item => item.Key, item => string.Join(Environment.NewLine, item));
         foreach (var node in Nodes)
         {
