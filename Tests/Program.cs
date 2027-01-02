@@ -865,6 +865,12 @@ internal static class Program
             LiberaFx.Tests.PackNodeFileTests.Run();
             return;
         }
+        if (args is ["--trial-nodes"]) // #648, step 9
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.TrialNodeTests.Run();
+            return;
+        }
         if (args is ["--node-content"] or ["--node-content", "time"]) // #648
         {
             InitializeIsolatedUi();

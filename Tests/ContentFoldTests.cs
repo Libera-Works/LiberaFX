@@ -45,7 +45,7 @@ internal static class ContentFoldTests
         return seen;
     }
 
-    /// <summary>A Render Graph of the CPU has a program of the CPU, whose numbers stay live, and the same as a kernel of the GPU, where the fixed part of a content is a number.</summary>
+    /// <summary>A Render Graph of the CPU has a program of the CPU, where nothing is folded, and the same as a kernel of the GPU, where the fixed part of a content is a number.</summary>
     internal static bool Folds((string File, string Graph) place) => !place.File.Contains("EffectGraph", StringComparison.Ordinal);
 
     public static void Run()

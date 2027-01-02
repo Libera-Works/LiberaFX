@@ -21,6 +21,7 @@ internal static class IrOwnerTests
         CpuIrWatch.JoinedNodesAreFound();
         CodeNodesOwnNothing();
         LinesOfAContentOwnThemselves();
+        NodesOfTheTrial();
         var samples = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples"), "*.lfxproj", SearchOption.AllDirectories);
         var watch = new Watch();
         var cpu = new CpuIrWatch();
@@ -106,6 +107,21 @@ internal static class IrOwnerTests
             Require(owned > 20 || name.Contains("Gpu", StringComparison.Ordinal), $"{name}: only {owned} of {lines.Length} lines have an instruction.");
         }
     }
+
+    /// <summary>#648, step 9: no instruction of a node of the trial is without an owner, and its lines are among the owners.</summary>
+    private static void NodesOfTheTrial() => TrialNodeTests.EachGraph((name, graph) =>
+    {
+        var lines = new Dictionary<Guid, NodeContent.Owner>();
+        NodeContent.Expand(graph, lines);
+        var watch = new OwnersSeen(new CpuIrWatch(), new Watch());
+        (VfxProgram.Watch, GpuIr.Watch) = (watch, watch);
+        try { EnginePackageExport.Compile(graph, "trial"); }
+        finally { (VfxProgram.Watch, GpuIr.Watch) = (null, null); }
+        Require(watch.Faults.Count == 0, $"{name}: " + string.Join("\n  ", watch.Faults));
+        foreach (var card in lines.GroupBy(line => line.Value.Card))
+            Require(card.Any(line => watch.Owners.Any(owner => owner.Contains(line.Key.ToString("D"), StringComparison.OrdinalIgnoreCase) || owner.Contains(line.Key.ToString("N"), StringComparison.OrdinalIgnoreCase))),
+                $"{name}: no line of '{card.First().Value.CardName}' owns an instruction.");
+    });
 
     /// <summary>The two watches, and the names of all owners.</summary>
     private sealed class OwnersSeen(CpuIrWatch cpu, Watch gpu) : ICpuIrWatch, IGpuIrWatch

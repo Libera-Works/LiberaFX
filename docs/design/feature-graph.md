@@ -942,11 +942,11 @@ The C# declarations of the C interface, generated from the C headers (#607), che
 
 - Depends on: `graph-model`, `effect-language`
 - Used by: nothing
-- Files: `Converter/Cpu/NodeContent.cs`, `Converter/Cpu/ContentReading.cs`, `Converter/Cpu/ContentCards.cs`, `Converter/Cpu/CoreValues.cs`, `Converter/Compiler/Language/ContentText.cs`, `Editor/Models/Graph/GraphNodeDefinition.Content.cs`, `Tests/NodeContentTests.cs`, `Tests/ContentFoldTests.cs`, `Tests/Fixtures/ContentNodes/**`, `docs/design/carina-grammar.md`
+- Files: `Converter/Cpu/NodeContent.cs`, `Converter/Cpu/ContentReading.cs`, `Converter/Cpu/ContentCards.cs`, `Converter/Cpu/CoreValues.cs`, `Converter/Compiler/Language/ContentText.cs`, `Editor/Models/Graph/GraphNodeDefinition.Content.cs`, `Tests/NodeContentTests.cs`, `Tests/ContentFoldTests.cs`, `Tests/Fixtures/ContentNodes/**`, `Tests/TrialNodeTests*.cs`, `Tests/Fixtures/TrialNodes/**`, `Tests/Fixtures/TrialPack/**`, `docs/design/carina-grammar.md`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--node-content` (smoke), `--ir-owners` |
+| Logic | .NET | `--node-content` (smoke), `--trial-nodes`, `--ir-owners` |
 
 #### File Conversion (`file-conversion`)
 

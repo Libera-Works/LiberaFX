@@ -6440,11 +6440,14 @@
         "Tests/NodeContentTests.cs",
         "Tests/ContentFoldTests.cs",
         "Tests/Fixtures/ContentNodes/**",
+        "Tests/TrialNodeTests*.cs",
+        "Tests/Fixtures/TrialNodes/**",
+        "Tests/Fixtures/TrialPack/**",
         "docs/design/carina-grammar.md"
       ],
       "dependsOn": ["graph-model", "effect-language"],
       "tests": {
-        "dotnet": ["--node-content", "--ir-owners"]
+        "dotnet": ["--node-content", "--trial-nodes", "--ir-owners"]
       },
       "smoke": {
         "dotnet": ["--node-content"]
