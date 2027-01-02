@@ -3,6 +3,8 @@
 // draws: a minimized game, a loading screen. Fixture: CpuFountain-100.lfxp (-LiberaThreadFixture=<dir>).
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "GPUSceneWriter.h"
+#include "Gpu/LiberaGpuEffectRuntime.h"
+#include "Render/LiberaGpuMetaballSurface.h"
 #include "LiberaNativeRenderRhiTestSupport.h"
 #include "LiberaTestSkip.h"
 #include "MaterialDomain.h"
@@ -116,6 +118,101 @@ bool FLiberaRemovedWritesTest::RunTest(const FString&)
         effect->Stop();
         TestEqual(*FString::Printf(TEXT("Round %d: stopped, nothing is left"), round), shown(), 0);
         effect->GetOwner()->Destroy();
+    }
+    return !HasAnyErrors();
+}
+
+// #553: the same for the surface of a GPU ribbon or metaball renderer, up to 24 MB: its scene proxy holds it, and the scene deletes a
+// removed proxy only when a view draws it. Fixture: gpu-metaball.lfxp (-LiberaMetaballFixtures=<dir>).
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaRemovedSurfacesTest, "Libera.Render.RemovedSurfaces",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaRemovedSurfacesTest::RunTest(const FString&)
+{
+    using namespace LiberaNativeRenderRhiTests;
+    FString directory;
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaMetaballFixtures="), directory))
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaMetaballFixtures"));
+    if (GUsingNullRHI) return LiberaTestSkip::Skip(*this, TEXT("rhi:real"), TEXT("GPU surfaces need a real RHI."));
+    TArray<uint8> bytes;
+    if (!TestTrue(TEXT("Read gpu-metaball.lfxp"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, TEXT("gpu-metaball.lfxp")))))
+        return false;
+    auto package = TStrongObjectPtr<ULiberaSpawnableAsset>(NewObject<ULiberaSpawnableAsset>());
+    if (!TestEqual(TEXT("Accept gpu-metaball.lfxp"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
+    auto* world = CreateWorld(*this, TEXT("LiberaRemovedSurfacesWorld"));
+    if (!world) return false;
+    ON_SCOPE_EXIT
+    {
+        DestroyWorld(world);
+        FlushRenderingCommands();
+    };
+    const auto newEffect = [&]
+    {
+        auto* actor = world->SpawnActor<AActor>();
+        auto* root = NewObject<USceneComponent>(actor);
+        actor->SetRootComponent(root);
+        root->RegisterComponent();
+        auto* effect = NewObject<ULiberaEffectComponent>(actor);
+        effect->bAutoPlay = false;
+        effect->Package = package.Get();
+        actor->AddInstanceComponent(effect);
+        effect->RegisterComponent();
+        return effect;
+    };
+    {
+        auto surface = MakeShared<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe>(world->Scene->GetFeatureLevel(), 300u).ToSharedPtr();
+        const auto held = TWeakPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe>(surface);
+        auto primitive = MakeUnique<FLiberaNativeRibbonPrimitive>();
+        if (!TestTrue(TEXT("Create the primitive"), primitive->Create(*newEffect()->GetPlay(), UMaterial::GetDefaultMaterial(MD_Surface),
+            FTransform::Identity, {}, MoveTemp(surface)))) return false;
+        FlushRenderingCommands();
+        TestTrue(TEXT("Not drawn: the primitive holds its surface"), held.IsValid());
+        primitive.Reset();
+        FlushRenderingCommands();
+        TestFalse(TEXT("Not drawn: a removed primitive holds no surface"), held.IsValid());
+    }
+
+    auto capture = CreateCapture(*world, FVector::ZeroVector, 400.0);
+    auto pixels = TArray<FColor>{};
+    const auto shown = [&]
+    {
+        if (!TestTrue(TEXT("Draw the world"), CapturePixels(*world, capture, pixels))) return 0;
+        LiberaTestFrame::End();
+        auto count = 0;
+        for (const auto& pixel : pixels) count += pixel.R + pixel.G + pixel.B > 30;
+        return count;
+    };
+    const auto tick = [&](ULiberaEffectComponent& effect)
+    {
+        effect.TickComponent(1.0f / 60, LEVELTICK_All, nullptr);
+        FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
+    };
+    // Effects that end in the frame of a write: after a second, and in their first frame, where the write waits for the steps of the
+    // batch and runs only when the surface is gone.
+    for (auto round = 0; round < 3; ++round)
+    {
+        auto* effect = newEffect();
+        if (!TestEqual(*FString::Printf(TEXT("Play: %s"), *effect->LastError), effect->Play(), ELiberaRuntimeResult::Ok)) return false;
+        for (auto frame = 0; frame < 60; ++frame)
+        {
+            tick(*effect);
+            LiberaTestFrame::End();
+            if (frame % 10 == 9) shown();
+            if (GShaderCompilingManager && GShaderCompilingManager->IsCompiling()) GShaderCompilingManager->FinishAllCompilation();
+        }
+        const auto before = shown();
+        TestTrue(*FString::Printf(TEXT("Round %d: the surface is there (%d pixels)"), round, before), before > 0);
+        auto* brief = newEffect();
+        TestEqual(TEXT("Play the brief one"), brief->Play(), ELiberaRuntimeResult::Ok);
+        FLiberaGpuEffectRuntime::BeginGpuBatch();
+        tick(*effect);
+        tick(*brief);
+        effect->Stop();
+        brief->Stop();
+        FLiberaGpuEffectRuntime::EndGpuBatch();
+        TestEqual(*FString::Printf(TEXT("Round %d: stopped, nothing is left"), round), shown(), 0);
+        effect->GetOwner()->Destroy();
+        brief->GetOwner()->Destroy();
     }
     return !HasAnyErrors();
 }

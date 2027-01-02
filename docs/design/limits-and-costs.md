@@ -226,6 +226,11 @@ snow globes in a world that no view draws:
 The rule: a primitive takes its last write back when it is removed (`FLiberaNativeInstancedMeshPrimitive::Remove` puts an empty write
 in its place). A world that is drawn in every frame did not grow. The question to the engine is `removed_writes`.
 
+The scene also deletes the proxy of a removed primitive only then. The proxy of a GPU ribbon or a metaball owns its surface on the graphics
+card: 24 MB for each fireworks effect that ended (22.5 MB of vertices, 1.5 MB of indices). It lets the surface go as soon as the
+scene hears of the removal (`DestroyRenderThreadResources`), and a write that comes later does nothing. Decal proxies are deleted at once.
+The proxy of a CPU model keeps the transforms and values of its instances in main memory until the next drawn frame.
+
 ### What stays while an effect is loaded (#647)
 
 The plays of an effect share what has to be built for it. An explosion that comes, goes and comes again a second later must not
