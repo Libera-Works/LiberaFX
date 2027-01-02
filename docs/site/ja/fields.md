@@ -296,6 +296,23 @@ CPU と GPU のパーティクルは同じ値を読みます。Local Field は�
 
 **World Topology** カードでは、World Field が集めたもの（たとえば Field が覚えたパーティクル）から点と線を作り、リボンレンダラーで描けます。Field が渡すのは、フレームの始まりのパーティクルです。そのため、速いパーティクルへの線は、1 フレーム前の場所で終わります。同じエフェクトの 1 つのシステムのパーティクルをつなぐときは、そのパーティクルの Topology Graph を使ってください。この線は遅れません。覚える Field から線を引く例は `AkiraField.lfxproj`、パーティクル自身から線を引く例は `FieldPlasmaBall.lfxproj` です。[Topology](particle-topology.md)を参照してください。
 
+### 1 つのエフェクトで、たくさんの軌跡を描く {#shared-trail}
+
+矢や火花や弾が別々のエフェクトから出ていても、1 つのエフェクトでまとめて軌跡を描けます。矢のエフェクトが先に消えても、軌跡は最後まで縮んで消えます。
+
+飛ぶ側のエフェクト：
+
+1. **Particle** カードを選び、**World Field に書き込む** をオンにして、タグを付けます（例：`Libera.Arrow`）。パーティクルは CPU で動かします。
+
+描く側のエフェクト。レベルに 1 つ置いて、動かさずに使います：
+
+1. **World Field** グラフに **Collect Libera Particles** を追加し、同じタグと **Field 名**（例：`Arrows`）を付けます。**入ったものを覚える** をオン、**忘れるまで（秒）** を 0 にし、**Radius** は矢が飛ぶ範囲の大きさにします。
+2. **World Topology** グラフで、**ソース**（`Arrows`）→ **トレイル** → **Topology Output**（`Trails`）とつなぎます。軌跡の長さは、トレイルの **長さ（秒）** で決まります。
+3. Effect Graph に、Rate と Burst が 0 の **Particle** カードを置きます（Field は CPU パーティクルと一緒に動くためです）。`Trails` を描く **Direct Ribbon Renderer** を入れた Direct Draw も置きます。
+4. Effect Graph の何もない所をクリックし、**アイドル時に自動終了** をオフにします。
+
+軌跡は、それぞれのパーティクルの色になります（0〜1 の範囲）。幅はリボンの設定で決まり、パーティクルの大きさは使いません。GPU で動くパーティクルも集められますが、数フレーム遅れ、色は白になります。だれも集めないエフェクトの負荷は増えません。
+
 ## サンプル
 
 - `FieldFluidCarry.lfxproj`：Fluid 3D の煙が `Libera.Smoke` として World Field に書き込みます。**Wind**（Collect Libera Fluids、自分も含む）がその流れを読み、CPU の砂ぼこりは Wind を力として受けるので、煙と一緒に昇って渦を巻きます。エンジンで再生してください。
