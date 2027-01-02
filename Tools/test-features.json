@@ -2961,7 +2961,7 @@
       "title": "World Field",
       "group": "fields",
       "summary": "World-wide Field: category nodes and tags merge every Libera source across actors; kinds, SDF shapes, writes/linger and particle reads.",
-      "paths": [
+      "paths": [ "Tests/GuideRecipeTests.cs",
         "Converter/Cpu/WorldFieldTable*.cs",
         "Editor/Services/Gpu/GpuWorldFieldBinding.cs",
         "Converter/Gpu/GpuWorldFields.cs",
