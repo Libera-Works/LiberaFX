@@ -39,6 +39,7 @@ auto longer = 1.0;
 struct Outcome final {
     std::vector<std::int64_t> quietest; // of each time
     std::uint64_t instances = 0;
+    std::uint64_t early = 0; // instances until the end of the second time, which every play reaches: how long it goes on then depends on the bytes
     std::size_t live = 0; // instances at the end
     bool ended = false, failed = false;
     auto grows() const -> bool
@@ -100,6 +101,7 @@ auto play(const SpawnablePackage& data, const std::uint8_t* group = nullptr, con
             if (frame > from) least = std::min(least, counting_allocator::liveBytes());
         }
         out.quietest.push_back(least);
+        if (out.quietest.size() == 2) out.early = out.instances;
         // The first two times tell enough of an effect that does not grow.
         if (out.quietest.size() > 1 && least < out.quietest[out.quietest.size() - 2] + kLbGrowth) break;
     }
@@ -109,7 +111,7 @@ auto play(const SpawnablePackage& data, const std::uint8_t* group = nullptr, con
 
 auto text(const Outcome& outcome) -> std::string
 {
-    auto line = std::to_string(outcome.instances) + " instances, " + std::to_string(outcome.live) + " live at the end, bytes";
+    auto line = std::to_string(outcome.instances) + " instances (" + std::to_string(outcome.early) + " in the first two times), " + std::to_string(outcome.live) + " live at the end, bytes";
     for (const auto bytes : outcome.quietest) line += ' ' + std::to_string(bytes);
     return line + (outcome.ended ? " (ends)" : outcome.failed ? " (cannot play here)" : "");
 }
@@ -117,10 +119,11 @@ auto text(const Outcome& outcome) -> std::string
 // Without fixtures: groups that start an instance twice a second, and the same with a list that forgets nothing.
 void smallPackages()
 {
-    struct Case final { const char* name; SpawnablePackage data; bool signals; };
+    // early: how many instances it starts in the first two times, the same with every compiler.
+    struct Case final { const char* name; SpawnablePackage data; bool signals; std::uint64_t early; };
     // In "delayed" the end of an instance starts the next one: with more Signals there would be more of them each time, for ever.
-    const Case cases[] = {{"listening", scope_life_packages::listening(), true}, {"delayed", scope_life_packages::listening(true), false},
-        {"launch", scope_life_packages::launch(), true}, {"nested", scope_life_packages::nested(), true}};
+    const Case cases[] = {{"listening", scope_life_packages::listening(), true, 240}, {"delayed", scope_life_packages::listening(true), false, 27},
+        {"launch", scope_life_packages::launch(), true, 473}, {"nested", scope_life_packages::nested(), true, 480}};
     const auto group = scoped_package_fixture::id(42);
     for (const auto& item : cases) {
         auto data = item.data;
@@ -128,11 +131,11 @@ void smallPackages()
         const auto* signal = item.signals ? group.data() : nullptr;
         const auto good = play(data, signal);
         std::printf("%s: %s\n", item.name, text(good).c_str());
-        LIBERAFX_CHECK(!good.failed && !good.ended && good.instances >= 40 && !good.grows());
+        LIBERAFX_CHECK(!good.failed && !good.ended && good.early == item.early && !good.grows());
         auto kept = std::vector<std::array<std::uint64_t, 4>>{};
         const auto keeps = play(data, signal, [&kept](std::uint64_t instance) { kept.push_back({instance}); });
         std::printf("  with a list of every instance: %s\n", text(keeps).c_str());
-        LIBERAFX_CHECK(keeps.grows());
+        LIBERAFX_CHECK(keeps.early == item.early && keeps.grows());
     }
     auto endless = scope_life_packages::listening();
     endless.autoDestroyWhenIdle = false;
