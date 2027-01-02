@@ -6,6 +6,7 @@
 #include "../../Source/Collision/LbSceneDepthCollide.h"
 #include "../TestCheck.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
+#include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 
 #include <cstdio>
 #include <limits>

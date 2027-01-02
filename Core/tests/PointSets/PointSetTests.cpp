@@ -332,7 +332,7 @@ void pointsStay() {
 }
 // #491 written Normals: points, blends of a triangle, weights, sorts, skins, morphs and the GPU block read them; the shape's own stay below.
 void writtenNormals() {
-    constexpr auto kLbNormal = static_cast<std::uint32_t>(Attribute::Normal);
+    static constexpr auto kLbNormal = static_cast<std::uint32_t>(Attribute::Normal);
     auto tri = std::vector<LiberaProceduralModelVertex>(3);
     for (auto& vertex : tri) vertex.normal[2] = 1;
     tri[1].position[0] = 1;
