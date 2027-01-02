@@ -1,7 +1,7 @@
 # Native test registration for the "point-sets" feature (Tools/test-features.json).
 # Included by Core/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Core/tests/cmake/README.txt.
 add_executable(liberafx_point_set_tests tests/PointSets/PointSetTests.cpp)
-target_link_libraries(liberafx_point_set_tests PRIVATE liberafx_runtime)
+target_link_libraries(liberafx_point_set_tests PRIVATE liberafx_runtime liberafx_native) # the library for libera_point_set_table_read
 add_test(NAME liberafx_point_set_tests COMMAND liberafx_point_set_tests)
 add_executable(liberafx_point_set_basis_tests tests/PointSets/PointSetBasisTests.cpp)
 target_link_libraries(liberafx_point_set_basis_tests PRIVATE liberafx_runtime)
