@@ -206,7 +206,8 @@ namespace LiberaFx.Unity.Editor
             UnityEngine.Object.DestroyImmediate(effect.gameObject);
         }
 
-        // A wall behind the effect, in the last picture of its rehearsal: dark where the effect with Cast Shadows stands in the light.
+        // A wall close behind the effect, in the last picture of its rehearsal: dark where the effect with Cast Shadows stands in the light. The
+        // ball is 0.11 m in radius (a particle's 0.25 m at the Iso Level 0.5), so the eye looks at 1 m of the wall: a texel is 6 cm there.
         static void Shadows(RenderPipelineAsset pipeline)
         {
             var before = GraphicsSettings.defaultRenderPipeline;
@@ -218,14 +219,20 @@ namespace LiberaFx.Unity.Editor
             try
             {
                 wall.layer = LiberaFxPrewarm.Layer;
-                wall.transform.SetPositionAndRotation(eye.transform.position + eye.transform.forward * 8, eye.transform.rotation);
+                wall.transform.SetPositionAndRotation(eye.transform.position + eye.transform.forward * 5.5f, eye.transform.rotation);
+                eye.fieldOfView = 10;
                 wall.transform.localScale = Vector3.one * 40;
                 foreach (var renderer in new[] { "direct-metaball", "cpu-metaball", "gpu-metaball" })
                 {
-                    var dark = Brightness(eye, "surface-" + renderer + "-opaque").Zip(Brightness(eye, "shadow-" + renderer + "-opaque"), (off, on) => off - on > .1f).Count(shade => shade);
-                    var name = (pipeline ? "URP" : "Built-in") + ", shadow of a " + renderer;
-                    report += name + ": " + dark + " of 256 texels\n";
-                    if (dark == 0) problems.Add(name + ": Prewarm does not draw it.");
+                    var off = Picture(eye, "surface-" + renderer + "-opaque");
+                    var on = Picture(eye, "shadow-" + renderer + "-opaque");
+                    var ball = on.Count(color => color.g > .2f && color.g > color.r * 2); // the wall is white
+                    var deepest = off.Zip(on, (without, with) => without.maxColorComponent - with.maxColorComponent).Max();
+                    var dark = off.Zip(on, (without, with) => without.maxColorComponent - with.maxColorComponent > .05f).Count(shade => shade);
+                    var name = (pipeline ? "URP" : "Built-in") + ", a " + renderer;
+                    report += name + ": " + ball + " of 256 texels, its shadow " + dark + ", at most " + deepest.ToString("F3") + " darker\n";
+                    if (ball == 0) problems.Add(name + ": Prewarm does not draw it.");
+                    if (dark == 0) problems.Add(name + ": Prewarm does not draw its shadow: the wall is at most " + deepest.ToString("F3") + " darker.");
                 }
             }
             finally
@@ -239,7 +246,7 @@ namespace LiberaFx.Unity.Editor
             }
         }
 
-        static float[] Brightness(Camera eye, string name)
+        static Color[] Picture(Camera eye, string name)
         {
             var effect = Owner(Load(Path.Combine(Environment.GetEnvironmentVariable("LIBERAFX_MATERIAL_PARAMETER_FIXTURES"), name + ".lfxp")));
             if (LiberaFxEffect.Rehearse(effect, eye) is { } problem) problems.Add(problem);
@@ -252,7 +259,7 @@ namespace LiberaFx.Unity.Editor
             pixels.ReadPixels(new Rect(0, 0, 16, 16), 0, 0);
             RenderTexture.active = active;
             RenderTexture.ReleaseTemporary(flat);
-            var result = pixels.GetPixels().Select(color => color.maxColorComponent).ToArray();
+            var result = pixels.GetPixels();
             UnityEngine.Object.DestroyImmediate(pixels);
             return result;
         }
