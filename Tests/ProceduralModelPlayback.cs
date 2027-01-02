@@ -30,7 +30,7 @@ internal static class ProceduralModelPlayback
             {
                 if (step < splines.Length)
                     Check(Export<SetCurve>("libera_spawnable_host_set_point_set_curve")(host, slot, 0, 0, 0, splines[step], (uint)splines[step].Length / 16));
-                var time = step == splines.Length - 1 && end is { } last ? last : step / 50.0;
+                var time = step == Math.Max(splines.Length, 1) - 1 && end is { } last ? last : step / 50.0;
                 Check(Export<Advance>("libera_spawnable_host_advance")(host, time, step == 0 ? 0 : time - (step - 1) / 50.0));
                 Check(Export<Update>("libera_procedural_adapter_update")(adapter, host, 0, time, out _));
             }

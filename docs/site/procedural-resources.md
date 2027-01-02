@@ -291,6 +291,23 @@ The lines come from Point Sets of the Attribute Graph: a **Procedural Spline**, 
 * **Particles from the faces:** put the model into the Attribute Graph with a Point Set Output of its own, and choose it in **Emit from Shape** with **Surface**. **Read Point Attribute** gives each
   particle its `Letter`, `Line`, `LetterPlace` and `LetterCenter`, so [One by One](one-by-one.md) can let the letters start one after the other.
 
+#### Each letter turns in after the one before {#letters-in-turn}
+
+1. Add **Geometry Transform** after Solidify. Turn on **Use custom modifier center**, and show **Rotate Y** and **Center X** as pins of the model.
+2. Beside the model add two **Read Point Attribute** cards and leave their **Location** empty: the name `Letter`, and `LetterCenter` with the type Float3. Name the second card `Middle`.
+3. Write two formulas on the pins of the model:
+
+   | Pin | Formula |
+   | --- | --- |
+   | Rotate Y | `(1 - clamp((time() - Letter * 0.1) / 0.4, 0, 1)) * 90` |
+   | Center X | `Middle.x` |
+
+Without a Location, Read Point Attribute reads **the vertex itself**. Each letter then has values of its own.
+
+* It works with every attribute that reaches the card: those of a [Point Attributes](point-sets.md) card too, such as the brightness of a picture. **Read Point Attributes** gives UV0, UV1 and Color in the same way.
+* Transform, Twist, Bend, Taper, Wave, Swirl, Noise, Round and Inflate take such values. Cards that make new points, as Solidify, do not, and the message names the card.
+* The cost goes with the number of **different** values: 26 letters are 26 calculations, however many vertices they have. An attribute that differs at every vertex costs one for each vertex.
+
 ## Turn a profile around an axis {#revolve}
 
 **Revolve** turns a line, the profile, around the up axis and makes one skin from it: a

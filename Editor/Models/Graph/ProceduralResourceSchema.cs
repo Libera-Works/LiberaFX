@@ -783,6 +783,13 @@ public static class ProceduralResourceSchema
             Add(modifier.Id, modifier.Values, $"{index + 1}. {label}",
                 j => ModelParameterName(modifier.Kind, j), (modifier.Flags & 2) != 0 ? 4 : 3, j => IsOuterPin(modifier, j));
         }
+        // Only the converter gives a model these.
+        for (var block = 0; block < (LiberaFx.Converter.Cpu.GeometryRules.Of(parameters)?.OuterBlocks ?? 0); block++)
+        {
+            var port = LiberaFx.Converter.Cpu.GeometryRules.OuterPort(block);
+            ports.Add(new(port, port, "FloatX4"));
+            values.Add(new NodeParameterDefinition(port, port, "vector4", JsonSerializer.SerializeToElement(new float[4])) { Hidden = true });
+        }
         foreach (var (op, index) in recipe.Operations.Select((op, i) => (op, i)))
         {
             var label = string.IsNullOrWhiteSpace(op.Name) ? PixelNames[op.Kind] : op.Name.Trim();

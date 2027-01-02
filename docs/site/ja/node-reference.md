@@ -3179,7 +3179,7 @@ title: 標準ノード図鑑
 <span id="node-pointsetreadattribute"></span>
 #### Read Point Attribute
 
-`PointSetReadAttribute` — Location にある Point Set の、自分で作った属性を名前で読みます。Point Attributes カードで属性を宣言し（描画出力 の「Point attributes」に、例えば Size:Float）、ここに同じ名前を入れて型を選びます。三角形の上では角の値を混ぜます。その属性を宣言していない Point Set では 0 になります。 共有名の属性では、Velocity・Rotation・Radius がゲームの軸と単位から変換され、ほかの名前は送られたまま届きます。Normal は Read Point Attributes で読みます。
+`PointSetReadAttribute` — Location にある Point Set の、自分で作った属性を名前で読みます。Point Attributes カードで属性を宣言し（描画出力 の「Point attributes」に、例えば Size:Float）、ここに同じ名前を入れて型を選びます。三角形の上では角の値を混ぜます。その属性を宣言していない Point Set では 0 になります。 共有名の属性では、Velocity・Rotation・Radius がゲームの軸と単位から変換され、ほかの名前は送られたまま届きます。Normal は Read Point Attributes で読みます。 Location をつながないと、頂点そのものの属性を読みます。Procedural Model のピンに入れる値に使え、言葉の文字を 1 つずつ、それぞれの中心で回せます。
 
 - **入力:** Location `location`: `Location`
 - **出力:** 値 `value`: `FloatX4`

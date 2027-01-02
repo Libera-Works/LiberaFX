@@ -341,7 +341,9 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                     CpuParticleCompilation.ConstraintTopologies(own).Count > 0))
                 pointSets[effect ?? Guid.Empty] = PointSetTable.Extract(own, derivedNumbers);
             // #534 Point Set nodes of the Effect Graph, the Spawnable Groups and the Emissions, while no step has bound an id of them.
-            var (lowered, read) = HostPointSetLowering.Lower(own, PointSets(effect));
+            // #539 Before that, what a geometry card takes from an attribute of its own vertices, which needs no Location.
+            var (cut, vertices) = GeometryValueLowering.Lower(own, PointSets(effect));
+            var (lowered, read) = HostPointSetLowering.Lower(cut, vertices);
             if (!ReferenceEquals(read, PointSets(effect))) pointSets[effect ?? Guid.Empty] = read;
             return lowered;
         });

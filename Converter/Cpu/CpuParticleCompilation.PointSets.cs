@@ -184,12 +184,8 @@ public static partial class CpuParticleCompilation
                     var location = edges.SingleOrDefault(edge => edge.TargetNodeId == node.Id && edge.TargetPortId == "location")
                         ?? throw new InvalidDataException($"'{node.Name}' needs a Location: connect a Point Set Sample or a Particle Stage Input Location.");
                     edges.Remove(location);
-                    var name = PointAttributeReadSchema.Name(node.Parameters);
-                    var attribute = table.ColumnAttribute(name, node.Name);
-                    var width = PointAttributeReadSchema.Width(node.Parameters);
-                    if (table.FindColumn(name) is { } column && column.Width != width)
-                        throw new InvalidDataException($"'{node.Name}' reads '{name}' as {PointAttributeColumns.Types[width - 1]}, but it is declared {column.Type}.");
-                    var kind = width switch
+                    var attribute = AttributeOf(node, table);
+                    var kind = PointAttributeReadSchema.Width(node.Parameters) switch
                     {
                         1 => "CpuParticlePointSetRuntimeRead1", 2 => "CpuParticlePointSetRuntimeRead2",
                         3 => "CpuParticlePointSetRuntimeRead3", _ => "CpuParticlePointSetRuntimeRead4"
@@ -250,6 +246,17 @@ public static partial class CpuParticleCompilation
     private static readonly Guid PointSetOwnerKey = Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5d01");
 
     // #534: the nodes of the host graphs are lowered before, so the table brings what they read.
+    /// <summary>The runtime attribute number that a Read Point Attribute names.</summary>
+    internal static int AttributeOf(GraphNodeSnapshot reader, PointSetTable table)
+    {
+        var name = PointAttributeReadSchema.Name(reader.Parameters);
+        var attribute = table.ColumnAttribute(name, reader.Name);
+        var width = PointAttributeReadSchema.Width(reader.Parameters);
+        if (table.FindColumn(name) is { } column && column.Width != width)
+            throw new InvalidDataException($"'{reader.Name}' reads '{name}' as {PointAttributeColumns.Types[width - 1]}, but it is declared {column.Type}.");
+        return attribute;
+    }
+
     private static HashSet<string> ReadColumns(GraphSnapshot scope, PointSetTable table)
     {
         var reads = Services.PointSets.PointSetLibraryColumns.Reads(scope);

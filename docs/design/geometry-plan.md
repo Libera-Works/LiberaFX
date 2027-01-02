@@ -224,6 +224,10 @@ A `ProceduralModel` in the render configuration has the packet as its `definitio
 ones. Each names the `step` it belongs to (a modifier marked as animated) and the `block` of four numbers it writes. The
 Point Set table has the packet after a length.
 
+Values of a modifier that come from attributes ([values from attributes](values-from-attributes.md)) follow the packet in the
+`definition` of a model: the words magic `LFGV`, version 1, number of blocks from outside and number of rules, then for each
+rule its step, its bytes and the rule (LFPA). Input rows after the last step give the blocks from outside. A Point Set has no rules.
+
 **A package from before this packet** holds its models as `PFX1` with kind 0. Core does not read them: reading the package
 gives `UnsupportedBinary`, and for a drawn model the message "this procedural model is from an older converter: export the
 effect again". `PFX1` stays the format of procedural textures and materials.

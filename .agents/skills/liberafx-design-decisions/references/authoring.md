@@ -45,6 +45,10 @@
   - The chain is Text (Curves), Fill, Solidify; no node or setting of its own (*why:* one way to make letters).
   - Neighbouring curves of a set can be a part with values for the whole part; a Fill fills each part alone and hands the values on (*why:* letters that overlap must not cut each other, and the next source with parts touches only its own card).
   - UV0 is the place in the whole text, UV1 the place in the letter. Only attributes that something reads go into the package.
+- **Values from attributes on the pins of geometry cards** (#539; user, 2027-01-02; `docs/design/values-from-attributes.md`): a Read Point Attribute without a Location reads the vertex itself, so the
+  cards that exist can move each letter, and every other attribute works the same way. No *Move Parts* card, and no particle for each letter (*why:* the letter is already an attribute; a second card for it is one too many).
+  - The converter cuts the calculation where the attribute comes in. The cut part runs once for each different row of the attributes, not for each vertex; a model that reads none is as before.
+  - Cards that make new points refuse such a value with their name.
 - **Solidify: Smooth below** (#651; coordinator, 2027-01-02): 30 degrees by default, for every mesh; the corners are chosen when the model is built (*why:* a round plate had a side of flat facets, and the index list must not change while playing).
 - **Twist has a Speed** (#192; user, 2026-12-20): degrees per second, 0 by default, a pin like the Speed of Wave. It adds the same turn at every place, so the twist travels along the axis and never gets tighter (*why:* a band whose edge-on places run along it, without turning the whole effect).
 - **Geometry graphs of a Procedural Model: the order** (#192; user, 2026-12-20; `docs/design/procedural-nodes.md` §8, P6): Merge and Copy to Points first, then Sweep, then Point Compute (*why:* the first two work with every shape of today, so they give the most new looks for the least work).

@@ -36,7 +36,8 @@ public static class PointAttributeCompilation
 
     // Values match SlotKind in Core/Source/PointSets/LbPointRule.cpp. Texture: Octaves = lane | UV1 << 2 | clamp << 3, Seed = the
     // texture's index in the table.
-    private enum SlotKind : byte { Index = 0, Count = 1, Fraction = 2, U = 3, V = 4, Noise = 5, Texture = 6 }
+    // Column and Outer, in the rules of geometry cards alone: Octaves = lane, Seed = the column or the block of values from outside.
+    private enum SlotKind : byte { Index = 0, Count = 1, Fraction = 2, U = 3, V = 4, Noise = 5, Texture = 6, Column = 7, Outer = 8 }
     private readonly record struct Slot(SlotKind Kind, byte Octaves, uint Seed, double Frequency);
     // A texture table entry: kind 0 procedural (PFX1 definition), 1 engine (UTF-8 asset identity).
     private readonly record struct TextureEntry(byte Kind, byte[] Bytes);
@@ -51,8 +52,19 @@ public static class PointAttributeCompilation
     public static byte[] Compile(GraphNodeSnapshot owner, IReadOnlyList<PointAttributeColumns.Column> scope)
     {
         var (rule, slots, textures) = Rewrite(owner);
+        return Write(rule, slots, textures, scope);
+    }
+
+    /// <summary>
+    /// The rule of a geometry card (GeometryValueLowering): its graph has its inputs as custom slots already, and runs for a row of attributes.
+    /// </summary>
+    internal static byte[] CompileRows(GraphNodeSnapshot owner, IReadOnlyList<GeometryValueLowering.Lane> lanes, IReadOnlyList<PointAttributeColumns.Column> scope) =>
+        Write(owner, [.. lanes.Select(lane => new Slot(lane.Outer ? SlotKind.Outer : SlotKind.Column, (byte)lane.Component, (uint)lane.Number, 0))], [], scope);
+
+    private static byte[] Write(GraphNodeSnapshot rule, IReadOnlyList<Slot> slots, IReadOnlyList<TextureEntry> textures, IReadOnlyList<PointAttributeColumns.Column> scope)
+    {
         var program = RenderGraphCompilation.Compile(rule);
-        var declared = PointAttributeColumns.Of(owner);
+        var declared = PointAttributeColumns.Of(rule);
         using var stream = new MemoryStream();
         using (var writer = new BinaryWriter(stream, Encoding.UTF8, true))
         {
