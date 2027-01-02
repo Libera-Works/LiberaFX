@@ -9,6 +9,7 @@
   "groupNameKey": "Editor.NodeGroup.GameIO",
   "group": "Game I/O",
   "order": 1200,
+  "sink": true,
   "portType": "Signal",
   "portCategory": "Signal",
   "places": {

@@ -6,6 +6,7 @@
   "name": "Internal condition of a Branch",
   "group": "Logic Runtime",
   "order": 1430,
+  "internal": true,
   "portType": "Int32",
   "portCategory": "Parameter",
   "places": { "default": "usable" },

@@ -1,7 +1,9 @@
 {
   "schemaVersion": 1, "typeId": "b0af61d2-29f6-4cc9-a71e-00000000000b",
   "namespace": "LiberaFx", "kind": "MatrixRuntimeDecomposeRotation", "name": "Internal Decompose Rotation",
-  "group": "Matrix Runtime", "order": 3630, "portType": "FloatX3", "portCategory": "Parameter",
+  "group": "Matrix Runtime", "order": 3630,
+  "internal": true,
+  "portType": "FloatX3", "portCategory": "Parameter",
   "runtime": { "kind": "custom", "abiVersion": 1, "execution": "parameter" },
   "inputPorts": [
     { "id": "row0", "name": "Row 0", "portType": "FloatX4", "defaultValue": [1,0,0,0] },

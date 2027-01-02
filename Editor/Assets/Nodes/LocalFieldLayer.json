@@ -7,6 +7,7 @@
   "displayNameKey": "Layers.LocalField",
   "group": "Layers",
   "order": 340,
+  "internal": true,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": { "effect": "usable", "spawnable": "usable" }

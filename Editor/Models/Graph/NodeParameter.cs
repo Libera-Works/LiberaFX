@@ -23,6 +23,10 @@ public sealed record NodeParameterDefinition(string Id, string Name, string Type
     public bool Advanced { get; init; }
     /// <summary>A "float" that means a whole number, such as a seed or a count: its box shows 3, not 3.0.</summary>
     public bool Whole { get; init; }
+    /// <summary>The help text of the value (node JSON "descriptionKey").</summary>
+    public string? DescriptionKey { get; init; }
+    /// <summary>The value is the name of a thing that this card makes (node JSON "gives", NodeRoles.Things). Null: it is no such name.</summary>
+    public string? Gives { get; init; }
     public NodeParameterEditorDefinition? Editor { get; init; }
     public NodeParameterCondition? EnabledWhen { get; init; }
 }

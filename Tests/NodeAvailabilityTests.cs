@@ -47,6 +47,7 @@ internal static class NodeAvailabilityTests
     public static void Run()
     {
         VerifyShippedDefinitionsLoad();
+        VerifyWords();
         VerifyFormat();
         VerifyDefinitionsAgreeWithTypes();
         var world = World.Create();
@@ -61,6 +62,51 @@ internal static class NodeAvailabilityTests
         Console.WriteLine("Node availability: places format, type rule, menus per place, paste red frame, compile errors, " +
                           "wire types, MCP catalog, GPU compiler agreement, generated docs and samples passed.");
     }
+
+    // #648: what the rest of the program asks a node stands in its file, and a word that the loader does not know is an error and not nothing.
+    private static void VerifyWords()
+    {
+        var folder = Directory.CreateTempSubdirectory("liberafx-words-").FullName;
+        try
+        {
+            string Load(string words, string output = "", string value = "")
+            {
+                File.WriteAllText(Path.Combine(folder, "Card.json"), $$"""
+                    { "schemaVersion": 1, "typeId": "{{Guid.NewGuid():D}}", "namespace": "Words", "kind": "Card{{Guid.NewGuid():N}}", "name": "Card", "group": "Words",
+                      "portType": "Float", "portCategory": "Parameter", {{words}}
+                      "inputPorts": [{ "id": "matrix", "name": "Matrix" }],
+                      "outputPorts": [{ "id": "value", "name": "Value"{{output}} }],
+                      "parameters": [{ "id": "follow", "name": "Follow", "type": "bool", "defaultValue": true{{value}} }] }
+                    """);
+                var loaded = GraphNodeDefinition.LoadDirectory(folder, out var warnings);
+                _loaded = loaded.SingleOrDefault();
+                return string.Join("; ", warnings);
+            }
+            void Refused(string expected, string words, string output = "", string value = "")
+            {
+                var said = Load(words, output, value);
+                Require(_loaded is null && said == "Card.json: " + expected, $"{words}{output}{value}: {said}");
+            }
+
+            Require(Load("\"draws\": null, \"space\": \"emitter\", \"spaceUnlessWired\": \"matrix\", \"births\": \"finite\", \"birthsWhen\": { \"parameter\": \"follow\", \"equals\": true }, \"size\": [10, 20],",
+                    ", \"passes\": [\"matrix\"], \"space\": \"world\"", ", \"gives\": \"pointSet\"") == "" &&
+                _loaded!.Roles is { Space: "emitter", SpaceUnlessWired: "matrix", Births: "finite", BirthsWhen.Parameter: "follow", Size: (10, 20), Draws: null } &&
+                _loaded.OutputPorts![0] is { Space: "world", Passes: ["matrix"] } && _loaded.Parameters[0].Gives == "pointSet" && _loaded.IsListed && !_loaded.IsInternalRuntime,
+                "The words of a node do not arrive.");
+            Require(Load("") == "" && ReferenceEquals(_loaded!.Roles, NodeRoles.None), "A node without words has a role.");
+            Refused("Unknown word 'birth'. Did you mean births?", "\"birth\": \"finite\",");
+            Refused("Unknown word 'pases' in outputPorts[0]. Did you mean passes?", "", ", \"pases\": []");
+            Refused("Unknown word 'nothingLikeIt' in parameters[0].", "", "", ", \"nothingLikeIt\": 1");
+            Refused("Unknown word 'equal' in birthsWhen. Did you mean equals?", "\"births\": \"finite\", \"birthsWhen\": { \"parameter\": \"follow\", \"equal\": true },");
+            Refused("\"births\" cannot be 'finit'. It is one of endless, onSignal, finite. Did you mean finite?", "\"births\": \"finit\",");
+            Refused("The node has no input 'matrx'. Did you mean matrix?", "", ", \"passes\": [\"matrx\"]");
+            Refused("The node has no value 'folow'.", "\"space\": \"effect\", \"spaceWhen\": { \"parameter\": \"folow\", \"equals\": true },");
+            Refused("Only a renderer \"draws\".", "\"draws\": \"sprite\",");
+            Refused("Only a standard node can be \"internal\" or a \"sink\".", "\"internal\": true,");
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+    private static GraphNodeDefinition? _loaded;
 
     private static void VerifyFormat()
     {

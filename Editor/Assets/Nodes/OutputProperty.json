@@ -8,6 +8,7 @@
   "groupNameKey": "Editor.NodeGroup.GameIO",
   "group": "Game I/O",
   "order": 1190,
+  "sink": true,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": { "effect": "usable", "spawnable": "usable" },

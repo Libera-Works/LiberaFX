@@ -6,6 +6,7 @@
   "name": "Internal Select of two (Scalar)",
   "group": "Logic Runtime",
   "order": 1370,
+  "internal": true,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": {

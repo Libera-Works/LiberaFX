@@ -6,6 +6,7 @@
   "name": "MathRuntimeFastSin",
   "group": "Math Runtime",
   "order": 3100,
+  "internal": true,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": {

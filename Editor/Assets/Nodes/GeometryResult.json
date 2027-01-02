@@ -8,6 +8,7 @@
   "descriptionKey": "Procedural.GeometryResultDesc",
   "group": "Procedural",
   "order": 5830,
+  "sink": true,
   "groupNameKey": "Procedural.Group",
   "portType": "Geometry",
   "portCategory": "Parameter",

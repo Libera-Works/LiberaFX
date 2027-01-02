@@ -1,1 +1,3 @@
-{"schemaVersion":1,"typeId":"1774de17-a97b-4e31-b200-000000000013","namespace":"LiberaFx","kind":"GroupOutputVector3","name":"Group Output (Vector3)","displayNameKey":"Editor.Node.GroupOutputVector3","group":"Group boundary", "order": 1010,"portType":"FloatX3","portCategory":"Parameter", "places": { "all": "usable", "topology": "unusable", "attribute": "unusable" },"outputPorts":[],"parameters":[{"id":"value","name":"Default","type":"vector3","defaultValue":[0,0,0]}]}
+{"schemaVersion":1,"typeId":"1774de17-a97b-4e31-b200-000000000013","namespace":"LiberaFx","kind":"GroupOutputVector3","name":"Group Output (Vector3)","displayNameKey":"Editor.Node.GroupOutputVector3","group":"Group boundary", "order": 1010,
+"sink": true,
+"portType":"FloatX3","portCategory":"Parameter", "places": { "all": "usable", "topology": "unusable", "attribute": "unusable" },"outputPorts":[],"parameters":[{"id":"value","name":"Default","type":"vector3","defaultValue":[0,0,0]}]}

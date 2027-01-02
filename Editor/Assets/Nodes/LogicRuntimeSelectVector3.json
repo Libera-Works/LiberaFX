@@ -6,6 +6,7 @@
   "name": "Internal Select of two (Vector3)",
   "group": "Logic Runtime",
   "order": 1390,
+  "internal": true,
   "portType": "FloatX3",
   "portCategory": "Parameter",
   "places": {

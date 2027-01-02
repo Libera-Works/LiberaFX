@@ -9,6 +9,7 @@
   "groupNameKey": "Editor.NodeGroup.Logic",
   "group": "Logic",
   "order": 1460,
+  "sink": true,
   "keywords": [
     "local variable",
     "declare",

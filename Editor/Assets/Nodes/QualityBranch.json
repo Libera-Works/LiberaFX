@@ -8,6 +8,7 @@
   "descriptionKey": "Lifecycle.QualityHelp",
   "group": "Logic",
   "order": 1310,
+  "listed": false,
   "groupNameKey": "Editor.NodeGroup.Logic",
   "portType": "Float",
   "portCategory": "Parameter",

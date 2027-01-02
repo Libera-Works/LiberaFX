@@ -6,6 +6,7 @@
   "name": "CpuParticlePointSetRuntimeRead4",
   "group": "CPU Particles",
   "order": 4720,
+  "internal": true,
   "portType": "FloatX4",
   "portCategory": "Parameter", "places": { "default": "usable", "field": "unusable", "localField": "unusable" },
   "inputPorts": [

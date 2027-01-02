@@ -10,6 +10,8 @@
   "groupNameKey": "Gpu.Group",
   "group": "GPU",
   "order": 30,
+  "listed": false,
+  "sink": true,
   "portType": "Float",
   "portCategory": "Parameter",
   "needs": ["gpuParticles"],

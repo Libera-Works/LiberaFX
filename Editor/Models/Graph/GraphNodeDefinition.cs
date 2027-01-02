@@ -1,7 +1,10 @@
+using System.Text.Json.Serialization.Metadata;
 using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using LiberaFx.Services.Gpu;
+
+using LiberaFx.Converter.Language;
 
 namespace LiberaFx.Models.Graph;
 
@@ -90,7 +93,7 @@ public sealed record GraphNodeDefinition(
     GraphPortCategory PortCategory,
     string Group)
 {
-    private static readonly JsonSerializerOptions SerializerOptions = new() { PropertyNameCaseInsensitive = true };
+    private static readonly JsonSerializerOptions SerializerOptions = new() { PropertyNameCaseInsensitive = true, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
     /// <summary>The definitions of one state of the registry, by their kinds and by all words that <see cref="TryFind"/> knows them by.</summary>
     private sealed class DefinitionIndex
     {
@@ -147,27 +150,12 @@ public sealed record GraphNodeDefinition(
     public static IReadOnlyList<string> LoadWarnings => Warnings;
     public string QualifiedName => $"{Namespace}.{TypeName}";
     public string TypeName { get; init; } = string.Empty;
-    public bool IsInternalRuntime => Namespace == "LiberaFx" &&
-        (TypeName.StartsWith("TemporalPrevious", StringComparison.Ordinal) ||
-         TypeName.StartsWith("MatrixRuntime", StringComparison.Ordinal) ||
-         TypeName.StartsWith("LifecycleRuntime", StringComparison.Ordinal) ||
-         TypeName.StartsWith("LogicRuntime", StringComparison.Ordinal) ||
-         TypeName.StartsWith("VariableRuntime", StringComparison.Ordinal) ||
-         TypeName.StartsWith(MathPrecision.FastPrefix, StringComparison.Ordinal) ||
-         TypeName is "RuntimeEffectAge" or "RealEffectAge" or "RealInstanceAge" or "RealDeltaTime" ||
-         TypeName is "FinishStateActive" or "FinishStateTime" or "FinishStateProgress" ||
-         TypeName is "CpuParticleNeighborScalar" or "CpuParticleNeighborVec3" or "CpuParticleNeighborBool" ||
-         TypeName is "CpuParticleCustomRead" or "CpuParticleCustomWrite" || // #359: numbered; authors place the cards that name an attribute
-         // #361: what Read Particle By ID becomes, one for each pin that is read.
-         TypeName is "CpuParticleReadByIdScalar" or "CpuParticleReadByIdVec2" or "CpuParticleReadByIdVec3" or "CpuParticleReadByIdColor" ||
-         TypeName is "CpuParticleReadByIdBool" or "CpuParticlePathScalar" or "CpuParticlePathBool" ||
-         TypeName is "CpuParticleWorldFieldScalar" or "CpuParticleWorldFieldVec3" or "CpuParticleWorldFieldColor" ||
-         TypeName is "CpuParticleWorldFieldScalarAt" or "CpuParticleWorldFieldVec3At" or "CpuParticleWorldFieldColorAt" ||
-         TypeName is PreviewMotionGraph.ContainerKind or GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind or GraphLayers.AttributeLayerKind or GraphLayers.ParticleConnectLayerKind or GraphLayers.ParticleTopologyLayerKind or GraphLayers.ParticleConstraintLayerKind or GraphLayers.LocalFieldLayerKind or GraphLayers.LocalTopologyLayerKind ||
-         TypeName.StartsWith("CpuParticlePointSetRuntime", StringComparison.Ordinal) ||
-         TypeName.StartsWith("CpuParticleLocationRuntime", StringComparison.Ordinal) ||
-         TypeName.StartsWith("CpuParticleEmitterRuntime", StringComparison.Ordinal) ||
-         TypeName.StartsWith("GameIoRuntime", StringComparison.Ordinal));
+    /// <summary>Only the converter makes it, and no list offers it (node JSON "internal").</summary>
+    public bool IsInternalRuntime { get; init; }
+    /// <summary>Lists for choosing a node have it (node JSON "listed"; false: another card takes its place).</summary>
+    public bool IsListed { get; init; } = true;
+    /// <summary>What the node is for the rest of the program, in words of its file (NodeRoles).</summary>
+    public NodeRoles Roles { get; init; } = NodeRoles.None;
     public string? DisplayNameKey { get; init; }
     /// <summary>#117: the definition file a project node type was loaded from (not part of the definition itself).</summary>
     [System.Text.Json.Serialization.JsonIgnore]
@@ -390,11 +378,11 @@ public sealed record GraphNodeDefinition(
         {
             try
             {
-                AddDefinition(file.Node, found, ids, names, isStandard: true);
+                AddStandard(file.Node);
             }
             catch (InvalidDataException ex) when (!file.IsCopy)
             {
-                AddDefinition(Copy(file.Name, ex), found, ids, names, isStandard: true);
+                Named(file.Name, () => AddStandard(Copy(file.Name, ex)));
             }
             places.Add((found[^1], file.Node.Order ?? int.MaxValue, file.Name));
         }
@@ -426,16 +414,63 @@ public sealed record GraphNodeDefinition(
             throw new InvalidDataException("Generated Enum node definitions conflict with the node catalog.");
         return Array.AsReadOnly(definitions);
 
+        bool AddStandard(NodeFile node)
+        {
+            AddDefinition(node, found, ids, names, isStandard: true);
+            return true;
+        }
+
         static NodeFile Copy(string name, Exception ex)
         {
             Trace.TraceWarning("Using embedded node definition for {0}: {1}", name, ex.Message);
             Warnings.Add($"{name}.json: {ex.Message} (using built-in definition)");
             using var stream = BuiltInAssets.Open("Nodes", name);
-            return ReadFile(stream);
+            return Named(name, () => ReadFile(stream));
+        }
+
+        // The copy is the last one: what is wrong with it stops the program, and the message says which file it is.
+        static T Named<T>(string name, Func<T> read)
+        {
+            try { return read(); }
+            catch (Exception ex) when (ex is JsonException or InvalidDataException) { throw new InvalidDataException($"{name}.json: {ex.Message}", ex); }
         }
     }
 
-    private static NodeFile ReadFile(Stream stream) => JsonSerializer.Deserialize<NodeFile>(stream, SerializerOptions) ?? throw new InvalidDataException("Invalid node definition.");
+    private static NodeFile ReadFile(Stream stream)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<NodeFile>(stream, SerializerOptions) ?? throw new InvalidDataException("Invalid node definition.");
+        }
+        catch (JsonException) when (stream.CanSeek)
+        {
+            stream.Position = 0;
+            using var document = JsonDocument.Parse(stream);
+            if (UnknownWord(document.RootElement, typeof(NodeFile), "") is { } unknown) throw new InvalidDataException(unknown);
+            throw;
+        }
+    }
+
+    /// <summary>The first word of a file that the loader does not know, where it stands, and the nearest one that it knows.</summary>
+    private static string? UnknownWord(JsonElement value, Type type, string path)
+    {
+        var known = SerializerOptions.GetTypeInfo(type);
+        if (known.Kind is JsonTypeInfoKind.Enumerable or JsonTypeInfoKind.Dictionary)
+        {
+            if (value.ValueKind == JsonValueKind.Array)
+                return value.EnumerateArray().Select((item, index) => UnknownWord(item, known.ElementType!, $"{path}[{index}]")).FirstOrDefault(found => found is not null);
+            return value.ValueKind == JsonValueKind.Object
+                ? value.EnumerateObject().Select(item => UnknownWord(item.Value, known.ElementType!, $"{path}.{item.Name}")).FirstOrDefault(found => found is not null) : null;
+        }
+        if (known.Kind != JsonTypeInfoKind.Object || value.ValueKind != JsonValueKind.Object) return null;
+        foreach (var item in value.EnumerateObject())
+        {
+            if (known.Properties.FirstOrDefault(property => property.Name.Equals(item.Name, StringComparison.OrdinalIgnoreCase)) is not { } property)
+                return $"Unknown word '{item.Name}'{(path.Length > 0 ? $" in {path.TrimStart('.')}" : "")}." + NearNames.Hint(item.Name, known.Properties.Select(one => JsonNamingPolicy.CamelCase.ConvertName(one.Name)));
+            if (UnknownWord(item.Value, property.PropertyType, $"{path}.{item.Name}") is { } inside) return inside;
+        }
+        return null;
+    }
 
     /// <summary>The file of a standard node. It may be changed, but it stays the same node: saved graphs and packages hold its id.</summary>
     private static NodeFile ReadStandard(string path, string name)
@@ -466,6 +501,8 @@ public sealed record GraphNodeDefinition(
         var qualifiedName = $"{node.Namespace}.{node.Kind}";
         if (ids.Contains(node.TypeId) || names.Contains(qualifiedName))
             throw new InvalidDataException("Duplicate node type UUID or qualified name.");
+        if (!isStandard && (node.Internal || node.Sink)) throw new InvalidDataException("Only a standard node can be \"internal\" or a \"sink\".");
+        if (node.Sink && node.OutputPorts is not { Count: 0 }) throw new InvalidDataException("A \"sink\" has the outputs [].");
         var parameters = new List<NodeParameterDefinition>();
         List<GraphInputPortDefinition>? inputs = null;
         if (node.InputPorts is not null)
@@ -519,22 +556,15 @@ public sealed record GraphNodeDefinition(
                 if (node.Runtime is not null && portCategory == GraphPortCategory.Signal && portType != "Signal")
                     throw new InvalidDataException("Signal output ports must use the Signal type.");
                 outputs.Add(new GraphOutputPortDefinition(port.Id!, port.Name, port.PortType, portCategory)
-                    { DisplayNameKey = port.DisplayNameKey, Hint = port.Hint, Advanced = port.Advanced, SingleValue = SingleValueRule.Parse(port.SingleValue, node.InputPorts?.Select(input => input?.Id)) });
+                    { DisplayNameKey = port.DisplayNameKey, Hint = port.Hint, Advanced = port.Advanced, SingleValue = SingleValueRule.Parse(port.SingleValue, node.InputPorts?.Select(input => input?.Id)),
+                      Passes = NodeRoles.Passes(port.Passes, inputs), Space = NodeRoles.Word("space", port.Space, NodeRoles.OutputSpaces) });
             }
             // Topology: a Custom Topology, whose rule graph uses the Render Graph contract machinery.
             // Attribute: Point Attributes (#106), whose value graph runs once per point of a Point Set.
             if (node.RendererTarget is not (null or "Cpu" or "Gpu" or "Both" or "Topology" or "Attribute" or "Preview"))
                 throw new InvalidDataException("RendererTarget must be Cpu, Gpu, Both, Topology, Attribute or Preview.");
-            if (outputs.Count == 0 && node.Runtime?.Execution != "signal" &&
-                node.RendererTarget is null &&
-                !(isStandard &&
-                  (GroupBoundarySchema.IsOutput(new GraphNodeKind(node.Kind!)) ||
-                   node.Kind is "GpuParticle" or "OutputProperty" or "OutputSignal" or "SpawnOutputSignal" or
-                       "InstanceOutputProperty" or "InstanceOutputSignal" or "DebugText" or "DebugModel" or
-                       "CpuParticle" or "CpuParticleSpawn" or "CpuParticleUpdate" or "CpuParticleSpriteDraw" or
-                       VariableSchema.DeclarationKind or "RenderOutput" or "ImageResult" or "GeometryResult" or "Fluid2D" or "Fluid3D" or GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind or GraphLayers.AttributeLayerKind or GraphLayers.LocalFieldLayerKind or "PointSetOutput" or
-                       "WorldFieldCollectParticles" or "WorldFieldPublishAttractor" or "WorldFieldCollectFields" or "WorldFieldSceneDepth" or "WorldFieldCollectExternal" or "WorldFieldCollectFluids" or "TopologyOutput")))
-                throw new InvalidDataException("Output port definitions must not be empty.");
+            if (outputs.Count == 0 && node.Runtime?.Execution != "signal" && node.RendererTarget is null && !node.Sink)
+                throw new InvalidDataException("Output port definitions must not be empty. A node that gives nothing says \"sink\": true.");
         }
         var parameterIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var parameter in node.Parameters ?? [])
@@ -577,7 +607,8 @@ public sealed record GraphNodeDefinition(
                 parameter.DefaultValue.Clone())
             {
                 Editor = editor, EnabledWhen = Condition(parameter.EnabledWhen), DisplayNameKey = parameter.DisplayNameKey, Hint = parameter.Hint,
-                Hidden = parameter.Hidden, Advanced = parameter.Advanced, Whole = parameter.Whole
+                Hidden = parameter.Hidden, Advanced = parameter.Advanced, Whole = parameter.Whole,
+                DescriptionKey = parameter.DescriptionKey, Gives = NodeRoles.Word("gives", parameter.Gives, NodeRoles.Things)
             });
         }
         List<DynamicPinGroupDefinition>? dynamicPins = null;
@@ -688,6 +719,9 @@ public sealed record GraphNodeDefinition(
         var definition = new GraphNodeDefinition(kind, node.TypeId, node.Namespace, node.Name, node.PortType, category, node.Group)
         {
             TypeName = node.Kind!,
+            IsInternalRuntime = node.Internal,
+            IsListed = node.Listed,
+            Roles = NodeRoles.Of(node, Condition(node.BirthsWhen), Condition(node.SpaceWhen), inputs, parameters),
             DisplayNameKey = node.DisplayNameKey,
             DescriptionKey = node.DescriptionKey,
             GroupNameKey = node.GroupNameKey,
@@ -758,7 +792,7 @@ public sealed record GraphNodeDefinition(
         !string.IsNullOrEmpty(value) && (char.IsLetter(value[0]) || value[0] == '_') &&
         value.Skip(1).All(ch => char.IsLetterOrDigit(ch) || ch == '_');
 
-    private sealed class NodeFile
+    internal sealed class NodeFile
     {
         public int SchemaVersion { get; set; }
         public Guid TypeId { get; set; }
@@ -771,6 +805,19 @@ public sealed record GraphNodeDefinition(
         public string? Group { get; set; }
         /// <summary>The place in the lists of the standard nodes, in steps of 10 so that one fits between.</summary>
         public int? Order { get; set; }
+        public bool Internal { get; set; }
+        public bool Sink { get; set; }
+        public bool Listed { get; set; } = true;
+        // What the node is: NodeRoles.
+        public string? Draws { get; set; }
+        public string? Collects { get; set; }
+        public string? From { get; set; }
+        public string? Births { get; set; }
+        public ParameterConditionFile? BirthsWhen { get; set; }
+        public string? Space { get; set; }
+        public ParameterConditionFile? SpaceWhen { get; set; }
+        public string? SpaceUnlessWired { get; set; }
+        public double[]? Size { get; set; }
         public List<string>? Keywords { get; set; }
         public string? RendererTarget { get; set; }
         public string? Renderer { get; set; }
@@ -793,14 +840,14 @@ public sealed record GraphNodeDefinition(
         public Dictionary<string, RendererCardFile?>? RendererCards { get; set; }
     }
 
-    private sealed class RendererCardFile
+    internal sealed class RendererCardFile
     {
         public string? Name { get; set; }
         public string? DisplayNameKey { get; set; }
         public List<string>? Targets { get; set; }
     }
 
-    private sealed class DynamicPinFile
+    internal sealed class DynamicPinFile
     {
         public string? ParameterId { get; set; }
         public string? Direction { get; set; }
@@ -813,7 +860,7 @@ public sealed record GraphNodeDefinition(
         public int? MaxCount { get; set; } = 32;
     }
 
-    private sealed class InputPortFile
+    internal sealed class InputPortFile
     {
         public string? Id { get; set; }
         public string? Name { get; set; }
@@ -829,7 +876,7 @@ public sealed record GraphNodeDefinition(
         public JsonElement DefaultValue { get; set; }
     }
 
-    private sealed class OutputPortFile
+    internal sealed class OutputPortFile
     {
         public string? Id { get; set; }
         public string? Name { get; set; }
@@ -839,18 +886,22 @@ public sealed record GraphNodeDefinition(
         public string? PortType { get; set; }
         public string? Category { get; set; }
         public JsonElement SingleValue { get; set; }
+        public List<string>? Passes { get; set; }
+        public string? Space { get; set; }
     }
 
-    private sealed class RuntimeFile
+    internal sealed class RuntimeFile
     {
         public string? Kind { get; set; }
         public int AbiVersion { get; set; }
         public string? Execution { get; set; }
     }
 
-    private sealed class NodeParameterFile
+    internal sealed class NodeParameterFile
     {
         public bool Whole { get; set; }
+        public string? DescriptionKey { get; set; }
+        public string? Gives { get; set; }
         public bool Hidden { get; set; }
         public bool Advanced { get; set; }
         public string? Id { get; set; }
@@ -872,7 +923,7 @@ public sealed record GraphNodeDefinition(
         return new(when.Parameter ?? "", (expected ? when.Expected : when.NotExpected).Clone(), Negate: !expected);
     }
 
-    private sealed class ParameterConditionFile
+    internal sealed class ParameterConditionFile
     {
         public string? Parameter { get; set; }
         [JsonPropertyName("equals")]
@@ -881,7 +932,7 @@ public sealed record GraphNodeDefinition(
         public JsonElement NotExpected { get; set; }
     }
 
-    private sealed class ParameterEditorFile
+    internal sealed class ParameterEditorFile
     {
         public List<NodeParameterChoice>? Choices { get; set; }
         public string? Kind { get; set; }
@@ -945,4 +996,8 @@ public sealed record GraphOutputPortDefinition(
     public string ToolTip => ParameterNames.Full(Name, Hint);
     /// <summary>When this output of an image node is one number in all four channels (node JSON "singleValue"); null: never.</summary>
     public SingleValueRule? SingleValue { get; init; }
+    /// <summary>The inputs whose Signal comes out here (node JSON "passes"). Empty: a Signal starts here.</summary>
+    public IReadOnlyList<string> Passes { get; init; } = [];
+    /// <summary>What a place or a matrix at this output follows (node JSON "space"): "world" or "emitter". Null: it says nothing.</summary>
+    public string? Space { get; init; }
 }

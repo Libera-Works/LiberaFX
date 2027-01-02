@@ -1,7 +1,9 @@
 {
   "schemaVersion": 1, "typeId": "b0af61d2-29f6-4cc9-a71e-000000000009",
   "namespace": "LiberaFx", "kind": "MatrixRuntimeInverseValid", "name": "Internal Inverse Valid",
-  "group": "Matrix Runtime", "order": 3610, "portType": "Float", "portCategory": "Parameter",
+  "group": "Matrix Runtime", "order": 3610,
+  "internal": true,
+  "portType": "Float", "portCategory": "Parameter",
   "runtime": { "kind": "custom", "abiVersion": 1, "execution": "parameter" },
   "inputPorts": [
     { "id": "row0", "name": "Row 0", "portType": "FloatX4", "defaultValue": [1,0,0,0] },
