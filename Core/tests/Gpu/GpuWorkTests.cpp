@@ -8,6 +8,7 @@
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 
 #include <array>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -602,6 +603,16 @@ int main()
         LIBERAFX_CHECK(list.dispatches[1].groups[0] == 2 && list.dispatches[3].groups[0] == 96 * 96 * 96 / 64 && list.dispatches[6].groups[2] == 1);
         LIBERAFX_CHECK(word(list, march, 1) == 12 && word(list, march, 2) == 7 && word(list, march, 7) == 9 && number(march, 8) == 0.5f);
         LIBERAFX_CHECK(word(list, march, 10) == 96 && word(list, march, 11) == 300 && number(march, 23) == 4);
+        LIBERAFX_CHECK(list.dispatches[1].kernel == 1 && list.dispatches[4].kernel == 4 && word(list, march, 24) == 0);
+        // #489: shapes have their own two kernels in the same seven steps. The core of an Iso Level of .5 is sqrt(1 - cbrt(.5)).
+        balls.shapeSlot = 9;
+        builder.reset();
+        work::addMetaballs(builder, balls, {0, 1, 2});
+        list = liberafx::test::checkedSlots(builder.view());
+        const std::uint32_t kernels[] = {0, 7, 2, 3, 8, 5, 6};
+        LIBERAFX_CHECK(list.dispatchCount == 7);
+        for (auto step = 0u; step < 7; ++step) LIBERAFX_CHECK(list.dispatches[step].kernel == kernels[step]);
+        LIBERAFX_CHECK(word(list, list.dispatches[4], 24) == 9 && std::abs(number(list.dispatches[4], 25) - 0.4542f) < 1e-4f);
         balls.count = 0;
         builder.reset();
         LIBERAFX_CHECK(work::addMetaballs(builder, balls, {0, 1, 2}).vertices == work::kLbUnbound && builder.view().dispatchCount == 0);

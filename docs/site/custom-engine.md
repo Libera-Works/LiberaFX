@@ -430,7 +430,7 @@ Draw each renderer kind with your engine's pipeline:
 | Sprite | One unit quad, instanced | Channels 0–3 are colour, followed by flipbook data (`cur/next/blend`); textures come through the material, never the renderer. |
 | Model | Instances of the engine mesh | Pass Render Graph colour and custom channels as per-instance custom data. |
 | Ribbon | Triangle strips | `libera_ribbon_generate` builds strips from points; `ribbon_adapter::HistoryScope` keeps per-instance history ([Ribbon geometry](engine-integration.md#ribbon-geometry-in-a-custom-host)). |
-| Metaball | A surface mesh | `libera_metaball_build`. Use `libera_metaball_memory_must_build` to skip unchanged balls, `libera_metaball_memory_build` and `libera_metaball_memory_read` for indexed shared-vertex meshes built on `libera_metaball_memory_set_threads`, and `libera_metaball_memory_same` to share a mesh across renderers. |
+| Metaball | A surface mesh | `libera_metaball_build`. `shapes` is null when the Render Graph has no output `shape`: all are balls. Else it has 14 floats for each ball, from that output of its row on. Use `libera_metaball_memory_must_build` to skip unchanged balls, `libera_metaball_memory_build` and `libera_metaball_memory_read` for indexed shared-vertex meshes built on `libera_metaball_memory_set_threads`, and `libera_metaball_memory_same` to share a mesh across renderers. |
 | Fluid, post process, render targets | Textures and full-screen passes | Optional; start without them. |
 
 - **Order and culling**: pass Core's draw order keys and per-view rules (`LbRenderViews.h`, `LbDrawVisibility.h`, [Draw order](draw-order.md)) to your engine's sorter and culler, and skip unseen draws with the visibility API.
@@ -571,7 +571,7 @@ Core orders passes inside one list automatically: fluids run first (so Point Set
 | `reduces`, `gathers` | `LiberaGpuWorkFieldReduce`, `LiberaGpuWorkFieldGather` | Coarse World Field cells and Particle Field grids from GPU particles |
 | `blends` | `LiberaGpuWorkBlend` | Fixed-step particle interpolation between the last two steps |
 | `graphs`, `sorts`, `instances`, `parameters` | `LiberaGpuWorkGraph`, `LiberaGpuWorkSort`, `LiberaGpuWorkInstances`, `LiberaGpuWorkParameters` | Per-camera Render Graph rows, particle draw order, sprite/model instance transforms and material parameters |
-| `metaballs` | `LiberaGpuWorkMetaballs` | Fused triangle surface and indirect draw arguments (`libera_metaball_tri_table`) |
+| `metaballs` | `LiberaGpuWorkMetaballs` | Fused triangle surface and indirect draw arguments (`libera_metaball_tri_table`). `shape`: slot 4 of the Render Graph, 0 when it is -1 |
 | `boxes`, `reaches` | `LiberaGpuWorkBox`, `LiberaGpuWorkReach` | Measured draw bounds (`libera_drawn_box_add`) and reach / longest World Offset read-backs |
 | `lights` | `LiberaGpuWorkLights` | Light Renderer fake lights from GPU particles appended after CPU fake lights (`libera_fake_light_rows`) |
 | `procedurals` | `LiberaGpuWorkProcedural` | A band of lines of a Procedural Texture; split long bakes into several bands, one call and one submission each, using `libera_procedural_pixel_bake_lines` |

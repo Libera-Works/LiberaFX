@@ -482,6 +482,13 @@ int main()
     LIBERAFX_CHECK(list.resources[boxes[0].words].clear == 1 && list.resources[boxes[0].words].count == 6 && list.resources[boxes[1].words].owner == 1);
     LIBERAFX_CHECK(list.dispatches[12].module == LIBERA_GPU_WORK_MODULE_REACH && list.dispatches[12].groups[0] == 7 && list.dispatches[13].groups[0] == 4);
     LIBERAFX_CHECK(list.bindings[list.dispatches[13].bindings + 2] == graphs[1].rows && list.resources[reach.words].count == 2);
+    LIBERAFX_CHECK(list.dispatches[4].kernel == 1 && list.dispatches[7].kernel == 4);
+    metaballs.shape = 9; // #489: boxes, capsules and rings
+    metaballs.outputStride = 23;
+    LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatches[4].kernel == 7 && list.dispatches[7].kernel == 8);
+    LIBERAFX_CHECK(word(list.dispatches[7], 24) == 9);
+    metaballs.shape = 0;
+    metaballs.outputStride = 9;
     reach.outputs = LIBERA_GPU_WORK_UNBOUND;
     LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 13);
     reach.outputs = LIBERA_GPU_WORK_ROWS_OF | 2u;

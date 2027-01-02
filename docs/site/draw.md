@@ -95,6 +95,8 @@ Particles that come close melt into one smooth body.
 
 **Use it for:** drops of water, slime, lava, mercury.
 
+**Shape** makes the particles boxes, capsules or rings, which melt into each other in the same way ([Render Graph](render-graph.md#metaball-shapes)).
+
 | Setting | Small | Large |
 | --- | --- | --- |
 | **Iso Level** | It is fat, and even distant particles melt together | It gets thin and falls apart into single balls |

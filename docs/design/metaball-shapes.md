@@ -43,7 +43,8 @@ A shape has the same field of its signed distance D (0 on its face, negative ins
     q = max(0, 1 - u^2)
 
 - A shape alone with weight 1 shows exactly its own face, for each Iso Level below 1. Size is what one sees, not the reach.
-- The field ends at D = melt. Two shapes start to melt when their faces are less than two Melt Widths apart.
+- The field ends at D = melt. Two shapes start to pull at each other when their faces are less than two Melt Widths apart. They become one body when the gap is
+  about half a Melt Width (0.56 of it between two flat faces at an Iso Level of 0.5).
 - For a ball it is the formula of today: face at `core * radius`, melt `(1 - core) * radius`. So balls and shapes add up in the same way, and a Sphere between
   other shapes looks as it does alone. It uses Radius and the formula of today, not Size.
 - Deep inside a shape the field is flat (`weight`). There is no surface there, so no normal is asked for.

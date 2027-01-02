@@ -2,6 +2,8 @@
 
 Status: design (2026-12-09). Implementation order: definition and editor → compiler and package → C++ Core → Shader SDK → Unreal → Godot → Unity.
 
+This page is about balls. Boxes, capsules and rings (#489) are in [metaball-shapes.md](metaball-shapes.md).
+
 ## 1. Goals
 
 - Add **CPU Metaball Renderer** (`CpuParticleMetaballRenderer`, also available as Direct Metaball Renderer in `directDraw`) and **GPU Metaball Renderer** (`GpuParticleMetaballRenderer`).

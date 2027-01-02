@@ -4662,13 +4662,14 @@
       "group": "render",
       "summary": "Metaball surface meshing of particles on CPU (native mesher) and GPU (compute marching).",
       "paths": [
-        "Core/Source/Renderer/Metaball/LbMetaballMesher.cpp",
+        "Core/Source/Renderer/Metaball/**",
         "Editor/Models/Graph/MetaballRenderer.cs",
         "Core/Source/Math/LbFloat4.h",
         "Core/Source/Interop/LbInteropMetaball.cpp",
         "Core/include/liberafx/engine/Renderer/LbMetaballMemory.h",
         "Core/include/liberafx/engine/Renderer/LbMetaballMesher.h",
         "Core/Shared/Shaders/GpuMetaball/**",
+        "Core/Shared/Shaders/GpuShared/Shapes.lsl",
         "Editor/Assets/Samples/Unlisted/GpuMetaball.lfxproj", "Editor/Assets/Samples/Unlisted/DirectMetaball.lfxproj",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuMetaballRenderer.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Render/LiberaGpuMetaballSurface.h",
@@ -4685,6 +4686,7 @@
         "Plugins/Unity/Runtime/Renderer/Metaball/LiberaFxMetaballMaterial.cs",
         "Plugins/Unity/Runtime/Resources/LiberaGpuMetaball*.compute",
         "Tests/MetaballRendererTests.cs",
+        "Tests/MetaballShapeTests.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaMetaballTests.cpp",
         "Plugins/Godot/Tests/metaball_smoke.gd",
         "Plugins/Unity/Editor/Tests/Renderer/Metaball/LiberaMetaballVerification.cs",
@@ -4697,6 +4699,7 @@
       },
       "questions": {
         "metaball": {},
+        "metaball_shapes": {},
         "metaball_saves_work": {
           "godot": ["metaball_smoke"],
           "unity": ["LiberaFx.Unity.Editor.LiberaMetaballVerification.Run"],

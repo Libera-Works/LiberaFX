@@ -2880,13 +2880,14 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticlemetaballrenderer"></span>
 #### CPU Metaball Renderer
 
-`CpuParticleMetaballRenderer` — Surfaces live CPU particles (or a Direct Draw point) as a smooth fused 3D metaball mesh via Marching Cubes. Wire an Engine Material or Procedural Material to Material, or leave unconnected for a plain surface that is lighter where it faces the camera. Particle colors blend smoothly across the surface as vertex colors. Cast Shadows makes an Opaque or Masked material cast shadows; it is off at first.
+`CpuParticleMetaballRenderer` — Surfaces live CPU particles (or a Direct Draw point) as a smooth fused 3D metaball mesh via Marching Cubes. Wire an Engine Material or Procedural Material to Material, or leave unconnected for a plain surface that is lighter where it faces the camera. Particle colors blend smoothly across the surface as vertex colors. Cast Shadows makes an Opaque or Masked material cast shadows; it is off at first. Shape makes every particle a Box, Capsule or Ring; connect the Shape output of the Render Graph (0 Sphere, 1 Box, 2 Capsule, 3 Ring) to choose for each particle, so that different shapes melt into each other. Size is the whole box around the shape in metres (a capsule stands along Y, a ring lies flat with Y as its thickness), the three axes turn it, and Melt Width is how far from its face it reaches for others (at least one Voxel Size). A Sphere uses Radius only.
 
 - **Inputs:** Material `material`: `Material`
 - **Outputs:** None
 - **Usable in:** particle level
 - **Needs from the engine:** CPU metaballs ([what each renderer can draw](engine-differences.md#renderers))
 - **Settings and defaults:**
+  - Shape `shape` (`string`): `"sphere"`
   - Iso Level `isoLevel` (`float`): `0.5`
   - Voxel Size `voxelSize` (`float`): `0.1`
   - Max Grid Resolution `maxGridResolution` (`int`): `48`
