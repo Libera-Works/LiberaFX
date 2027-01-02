@@ -5,6 +5,7 @@
 #include "RenderGraphUtils.h"
 #include "RHIStaticStates.h"
 #include "ShaderParameterStruct.h"
+#include "SystemTextures.h"
 
 namespace
 {
@@ -91,6 +92,10 @@ struct FLiberaGpuWorkBuffers
             if (!Writes[at]) Writes[at] = Graph.CreateUAV(Buffers[at]);
             return Writes[at];
         }
+        // A buffer that a list makes for a binding it has nothing for: no dispatch writes it, and a graph refuses to read such a one.
+        const auto& resource = List.resources[index];
+        if (!Reads[at] && !Writes[at] && resource.external == liberafx::gpu_work::kLbUnbound && resource.dataSize == 0)
+            return Graph.CreateSRV(GSystemTextures.GetDefaultStructuredBuffer(Graph, resource.stride));
         if (!Reads[at]) Reads[at] = Graph.CreateSRV(Buffers[at]);
         return Reads[at];
     }
