@@ -3,6 +3,7 @@
 #include "LiberaEffectComponent.h"
 #include "LiberaTestWorld.h"
 #include "LiberaEditorConnectionStatistics.h"
+#include "LiberaQualityContext.h"
 #include "LiberaSpawnableAsset.h"
 #include "Engine/World.h"
 #include "RenderingThread.h"
@@ -11,6 +12,8 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "liberafx/engine/Host/LbRuntimeProfile.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 
 // #196 (docs/design/signal-values.md): signals that carry a value per firing, through the public Blueprint facade.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaSignalValueTest,
@@ -23,6 +26,13 @@ bool FLiberaSignalValueTest::RunTest(const FString&)
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaSignalValueFixture="), fixture) || fixture.IsEmpty())
     {
         AddError(TEXT("Supply -LiberaSignalValueFixture=<compiler-produced SignalValueGameIo.lfxp>; its sibling .container identity is required."));
+        return false;
+    }
+    constexpr auto usual = uint64{liberafx::kLbDefaultValuedSignalFiringsPerFrame};
+    if (const auto limit = LiberaRuntimeProfileLimit(static_cast<int32>(liberafx::profile::Limit::SignalValuesPerFrame), usual); limit != usual)
+    {
+        AddError(FString::Printf(TEXT("The profile of this project (Config/LiberaFx.lfxprofile, or one that a game or a test has set) has signalValuesPerFrame = %llu. "
+            "This test needs the default, %llu: take the line out of the profile."), limit, usual));
         return false;
     }
     auto packageBytes = TArray<uint8>{};
