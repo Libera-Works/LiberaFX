@@ -719,6 +719,16 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         if (_graphPath.Count == 0)
             foreach (var (nodeId, key) in IdleEndHints.Of(snapshot with { AutoDestroyWhenIdle = AutoDestroyWhenIdle }))
                 if (byId.TryGetValue(nodeId, out var target)) problems.Add(new GraphProblemViewModel(target, LocalizationService.Shared.Get(key, target.Name)));
+        // Groups, here or deeper, whose instances stay with nothing in them. Only a note: the author may want it.
+        if (IdleEndHints.HasGroup(snapshot))
+            foreach (var (path, group) in IdleEndHints.StayEmpty(_document.CreateSnapshot()))
+            {
+                if (!path.Take(_graphPath.Count).SequenceEqual(_graphPath) || !byId.TryGetValue(path.ElementAtOrDefault(_graphPath.Count) is { } at && at != Guid.Empty ? at : group.Id, out var target)) continue;
+                if (path.Count == _graphPath.Count && problems.Any(problem => problem.Node == target && problem.Message == LocalizationService.Shared.Get("Root.GroupNeverEnds", target.Name))) continue;
+                var note = new GraphProblemViewModel(target, LocalizationService.Shared.Get(IdleEndHints.LeftEmptyKey, group.Name), () => NavigateToNode(path, group.Id));
+                problems.Add(note);
+                warnings.Add(note);
+            }
         // #419: what the warm-up of the effect, or one typed on a group, does not do.
         foreach (var (nodeId, key) in WarmupHints.Of(snapshot, WarmupTime))
             if (byId.TryGetValue(nodeId, out var target)) problems.Add(new GraphProblemViewModel(target, LocalizationService.Shared.Get(key, target.Name)));

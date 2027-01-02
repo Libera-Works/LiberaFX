@@ -1,3 +1,4 @@
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Gpu;
 
 namespace LiberaFx.Models.Graph;
@@ -106,6 +107,54 @@ internal static class IdleEndHints
         if (!works && signals.Length == 0 && root.Nodes.FirstOrDefault(node => node.Kind.Value is "OutputProperty" or "OutputSignal") is { } output)
             yield return (output.Id, "Root.OnlyValues");
     }
+
+    public const string LeftEmptyKey = "Root.GroupLeftEmpty";
+
+    /// <summary>A Spawnable Group whose instances stay for good with nothing in them, and the nodes that it is in.</summary>
+    public sealed record LeftEmpty(IReadOnlyList<Guid> ParentPath, GraphNodeSnapshot Group);
+
+    /// <summary>
+    /// The groups, at every level of the effect, that nothing in the graph can end and that are empty once their particles are gone: most
+    /// likely a forgotten Life Time. The runtime never ends an instance by itself. A group that goes on emitting, draws something, holds a
+    /// Field or listens to a Signal is meant to stay, and nothing is said about it. An Effect node is not asked: its own file is.
+    /// </summary>
+    public static IReadOnlyList<LeftEmpty> StayEmpty(GraphSnapshot root)
+    {
+        var found = new List<LeftEmpty>();
+        if (!Everything(root).Any(node => node.Kind.Value == "ForceEffect")) Visit(root, []);
+        return found;
+
+        void Visit(GraphSnapshot graph, Guid[] path)
+        {
+            if (ForcesItself(graph)) return; // it may take what is in it along
+            foreach (var node in graph.Nodes)
+            {
+                if (node.ChildGraph is not { } child || node.Kind != GraphNodeKind.GraphGroup && !IsOrdinary(node)) continue;
+                if (IsOrdinary(node) && IsLeftEmpty(child)) found.Add(new(path, node));
+                Visit(child, [.. path, node.Id]);
+            }
+        }
+    }
+
+    /// <summary>Whether there is a group to ask about at all, here or deeper.</summary>
+    public static bool HasGroup(GraphSnapshot graph) => Everything(graph).Any(IsOrdinary);
+
+    private static readonly HashSet<string> Listens = ["SpawnInputSignal", "InputSignal", "LoopClock", "OwnerDestroy", "OwnerDiscontinuity"];
+
+    private static bool IsOrdinary(GraphNodeSnapshot node) => node.Kind == GraphNodeKind.SpawnableGroup && EffectNodeSchema.Read(node) is null;
+
+    private static bool IsLeftEmpty(GraphSnapshot graph)
+    {
+        var nodes = Scope(graph).ToArray();
+        return nodes.All(node => node.Kind.Value != "LifeTime" && !Listens.Contains(node.Kind.Value) && !IsDrawn(node) && !WorldFieldTable.IsFieldKind(node.Kind.Value)) &&
+            !ForcesItself(graph) && nodes.Any(node => ParticleEmission.IsContainer(node.Kind) || node.Kind == GraphNodeKind.SpawnableGroup) &&
+            // A group inside that is left empty too is no reason to stay.
+            GoesOn(graph).All(item => item.Cause == Cause.Group && IsOrdinary(item.Node) && IsLeftEmpty(item.Node.ChildGraph!));
+    }
+
+    // Whether an instance of this graph can end itself. A Force Current in a group inside ends only that group.
+    private static bool ForcesItself(GraphSnapshot graph) => graph.Nodes.Any(node => node.Kind.Value is "ForceCurrent" or "ForceEffect" ||
+        node.Kind != GraphNodeKind.SpawnableGroup && node.ChildGraph is { } child && ForcesItself(child));
 
     // The nodes of one scope: its own and those of its Graph Groups.
     private static IEnumerable<GraphNodeSnapshot> Scope(GraphSnapshot graph) => graph.Nodes.SelectMany(node =>

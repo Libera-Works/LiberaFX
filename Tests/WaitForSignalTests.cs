@@ -51,6 +51,7 @@ internal static class WaitForSignalTests
         finally { Directory.Delete(folder, true); }
         LifeTimes(wrong, library);
         Hints(wrong);
+        LeftEmpty(wrong);
         if (wrong.Count != 0) throw new InvalidOperationException(string.Join("\n", wrong));
         Console.WriteLine("Waiting for a Signal passed.");
     }
@@ -139,6 +140,65 @@ internal static class WaitForSignalTests
             var found = string.Join(", ", IdleEndHints.Of(graph with { AutoDestroyWhenIdle = true }).Select(hint =>
                 $"{GraphNodeDefinition.Find(graph.Nodes.Single(node => node.Id == hint.NodeId).Kind)!.TypeName} {hint.TextKey}"));
             if (found != expected) wrong.Add($"hints, {name}: '{found}' and not '{expected}'");
+        }
+    }
+
+    // A group that nothing can end and that is empty after its burst has a note, on every level; a group that is meant to stay has none.
+    private static void LeftEmpty(List<string> wrong)
+    {
+        GraphNodeSnapshot Node(string type) => FinishFixtures.Node(type);
+        GraphNodeSnapshot Around(string name, params GraphNodeSnapshot[] nodes) => Named("SpawnableGroup", name) with { ChildGraph = new(nodes, []) };
+        GraphSnapshot Effect(params GraphNodeSnapshot[] nodes) => new(nodes, []) { AutoDestroyWhenIdle = false };
+        GraphSnapshot Forced(bool delayed)
+        {
+            var (hit, wait, force) = (Named("SpawnInputSignal", "Hit"), Node("Delay"), Node("ForceCurrent"));
+            var start = delayed ? Node("OnStart") : hit;
+            var forces = GraphNodeDefinition.Find(force.Kind)!.InputPorts![0].Id;
+            GraphConnectionSnapshot[] wires = delayed ? [new(start.Id, wait.Id, "signal", "then"), new(wait.Id, force.Id, forces, "then")] : [new(hit.Id, force.Id, forces, "then")];
+            return Effect(Around("sparks") with { ChildGraph = new(delayed ? [System(3, false), start, wait, force] : [System(3, false), hit, force], wires) });
+        }
+        var burst = Around("sparks", System(3, false));
+        Check("a burst alone", Effect(burst), "sparks");
+        Check("a burst with a Life Time", Effect(Around("sparks", System(3, false), Node("LifeTime"))), "");
+        Check("a Signal to Force Current", Forced(delayed: false), "");
+        Check("a Delay to Force Current", Forced(delayed: true), "");
+        Check("a Force Effect elsewhere", Effect(burst, Node("ForceEffect")), "");
+        Check("rain", Effect(Around("rain", System(0, false, rate: 30))), "");
+        Check("a Direct Draw", Effect(Around("model", System(3, false), Node("DirectDraw"))), "");
+        Check("a Field", Effect(Around("wind", System(3, false), new(Guid.NewGuid(), new("WorldFieldPublishAttractor"), "attractor", 0, 0, "Float", GraphPortCategory.Parameter))), "");
+        Check("waits for a Signal", Effect(Around("waits", System(3, false), Named("SpawnInputSignal", "Hit"))), "");
+        Check("one in the other", Effect(Around("outer", System(3, false), burst)), "outer, outer/sparks");
+        Check("a burst beside rain", Effect(Around("outer", System(0, false, rate: 30), burst)), "outer/sparks");
+        Check("in a Graph Group", Effect(Named("GraphGroup", "folder") with { ChildGraph = new([burst], []) }), "folder/sparks");
+        var file = Path.Combine(Directory.CreateTempSubdirectory("liberafx-empty-").FullName, "inner.lfxproj");
+        try
+        {
+            Write(file, Effect(burst));
+            Check("an Effect node", Effect(EffectNodeAssets.CreateNode(EffectNodeAssets.Load(file), null, null, 0, 0)), "");
+        }
+        finally { Directory.Delete(Path.GetDirectoryName(file)!, true); }
+
+        // The Problems list: on the card at each level, without a frame of an error, and one note when the switch says it already.
+        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+        workspace.InitializeFromSnapshot(Effect(Around("outer", System(0, false, rate: 30), burst)));
+        if (workspace.TypeProblems is not [{ Node: { Name: "outer", DiagnosticToolTip: null }, Message: var above }] || !above.StartsWith("sparks", StringComparison.Ordinal)) wrong.Add("left empty: the level above");
+        workspace.TypeProblems.FirstOrDefault()?.SelectCommand.Execute(null);
+        if (workspace.Nodes.All(node => node.Name != "sparks") || workspace.TypeProblems is not [{ Node.Name: "sparks" }]) wrong.Add("left empty: the level itself");
+        var start = Node("OnStart");
+        workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var silent = Around("silent", System(0, false));
+        workspace.InitializeFromSnapshot(new([start, silent], [new(start.Id, silent.Id, "spawn", "then")]) { AutoDestroyWhenIdle = true });
+        if (workspace.TypeProblems.Count(problem => problem.Node.Name == "silent") != 1) wrong.Add($"left empty: {workspace.TypeProblems.Count} notes for one group");
+
+        void Check(string name, GraphSnapshot graph, string expected)
+        {
+            var found = string.Join(", ", IdleEndHints.StayEmpty(graph).Select(item =>
+            {
+                var (names, level) = ("", graph);
+                foreach (var id in item.ParentPath) { var node = level.Nodes.Single(node => node.Id == id); names += node.Name + "/"; level = node.ChildGraph!; }
+                return names + item.Group.Name;
+            }));
+            if (found != expected) wrong.Add($"left empty, {name}: '{found}' and not '{expected}'");
         }
     }
 
