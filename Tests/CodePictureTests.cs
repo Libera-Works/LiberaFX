@@ -182,8 +182,11 @@ internal static class CodePictureTests
             graph.NavigateToNode([picture.Id], Guid.Empty, frameSelection: false);
             var inside = picture.ChildGraph!;
             var taken = inside.Nodes.Where(node => !ProceduralPixelGraph.IsResult(node.Kind) && node.Kind != GraphNodeKind.Comment).ToList();
+            // A name that is used stands behind the card that gives it, and goes into the text with it.
+            Guid? Given(Guid id) => inside.Nodes.Single(node => node.Id == id) is { Kind.Value: "NamedRerouteUsage" } usage
+                ? inside.Nodes.FirstOrDefault(node => node.Kind.Value == "NamedRerouteDeclaration" && LineNames.Parameter(node, "name") == LineNames.Parameter(usage, "name"))?.Id : null;
             foreach (var node in taken.ToArray())
-                if (CodeText.Write(new([node], [])).Text is null)
+                if (CodeText.Write(new([.. inside.Nodes.Where(item => item.Id == node.Id || item.Id == Given(node.Id))], [])).Text is null)
                 {
                     taken.Remove(node);
                     outside[node.Kind.Value] = outside.GetValueOrDefault(node.Kind.Value) + 1;
@@ -191,9 +194,6 @@ internal static class CodePictureTests
             if (taken.Count == 0) return;
             // The cards behind a card that stays outside are a text of their own: one card cannot stand before and behind another.
             var layers = new Dictionary<Guid, int>();
-            // A name that is used stands behind the card that gives it.
-            Guid? Given(Guid id) => inside.Nodes.Single(node => node.Id == id) is { Kind.Value: "NamedRerouteUsage" } usage
-                ? inside.Nodes.FirstOrDefault(node => node.Kind.Value == "NamedRerouteDeclaration" && LineNames.Parameter(node, "name") == LineNames.Parameter(usage, "name"))?.Id : null;
             int Layer(Guid id) => Given(id) is { } given ? Layer(given) : layers.TryGetValue(id, out var known) ? known : layers[id] = inside.Connections.Where(wire => wire.TargetNodeId == id)
                 .Select(wire => Layer(wire.SourceNodeId) + (taken.Any(node => node.Id == wire.SourceNodeId) ? 0 : 1)).DefaultIfEmpty(0).Max();
             try
