@@ -26,6 +26,7 @@ internal static class FirstStepsTests
             Menu(window);
             TheEmptyDocumentGivesItsPlace(main, window);
             LevelsOpenWhole(main, window);
+            Figures();
             Templates(main, window);
         }
         finally
@@ -101,6 +102,26 @@ internal static class FirstStepsTests
         var back = View(window).ViewArea;
         Require(Math.Abs(back.X - moved.X) < 2 && Math.Abs(back.Y - moved.Y) < 2 && Math.Abs(back.Width - moved.Width) < 2,
             $"A view that was moved must come back: {moved} became {back}.");
+    }
+
+    // The figures from a formula have as many points as their text counts, and every card that can be seen does something.
+    private static void Figures()
+    {
+        foreach (var (name, lines) in new[] { ("FigureDots", false), ("FigureLines", true) })
+        {
+            var graph = EffectTemplates.Create(name);
+            var nodes = All(graph).ToArray();
+            double Number(GraphNodeSnapshot node, string id) => node.Parameters!.Single(value => value.Id == id).Value.GetDouble();
+            double Input(string input) => Number(nodes.Single(node => node.Name == input && node.Kind.Value == "GroupInputFloat"), "value");
+            var counted = lines ? Input("Lines") * Input("Points per line") : Input("Count");
+            Require(Number(nodes.Single(node => node.Kind.Value == "CpuParticle"), "capacity") == counted &&
+                Number(nodes.Single(node => node.Kind.Value == "EmissionBurst"), "value") == counted, $"{name}: Burst, Capacity and the text must count the same points, {counted}.");
+            Require(!lines || Number(nodes.Single(node => node.Kind.Value == "TopologyChain"), "pointsPerLine") == Input("Points per line"), name + ": Chain and the text must cut the same lines.");
+            Require(nodes.Count(node => node.Kind.Value == "ProceduralMaterial") == 1, name + " needs one material.");
+            var text = nodes.Single(node => node.Name == "Figure");
+            var cards = nodes.Length - All(text.ChildGraph!).Count() - nodes.Count(node => node.Kind == GraphNodeKind.Comment);
+            Require(cards <= 30, $"{name} has {cards} cards beside its text.");
+        }
     }
 
     private static void Templates(MainViewModel main, Window window)
