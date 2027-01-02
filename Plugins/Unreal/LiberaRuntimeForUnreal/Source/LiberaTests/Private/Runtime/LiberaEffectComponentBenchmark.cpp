@@ -1,6 +1,9 @@
 #if WITH_DEV_AUTOMATION_TESTS
+#include "Components/SceneCaptureComponent2D.h"
 #include "Components/SceneComponent.h"
 #include "Engine/Engine.h"
+#include "Engine/SceneCapture2D.h"
+#include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/WorldSettings.h"
@@ -20,7 +23,8 @@
 #include "UObject/StrongObjectPtr.h"
 
 // docs/design/unreal-one-component.md: the ms of the game thread and of the render thread in the life of many effects: the very first one after
-// loading, many placed and started in one frame, settled, started again in one frame, and the frame in which they go, with the memory before and after. It uses the public component only, so the same file runs on a build from before. Reports only; needs a
+// loading, many placed and started in one frame, settled, started again in one frame, and the frame in which they go, with the memory before and after. A view
+// draws the world after the measured part of each frame: the scene lets go of its updates only then (#553), and a game draws too. It uses the public component only, so the same file runs on a build from before. Reports only; needs a
 // quiet machine (the measure lock). -LiberaTimings: the full counts (run-ue-tests.py --timings); without it a few effects, once.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaEffectComponentBenchmark, "Libera.Runtime.Benchmark.EffectComponents",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::PerfFilter)
@@ -54,6 +58,19 @@ bool FLiberaEffectComponentBenchmark::RunTest(const FString&)
     world->InitializeActorsForPlay(FURL());
     world->GetWorldSettings()->NotifyBeginPlay();
 
+    USceneCaptureComponent2D* view = nullptr;
+    if (!GUsingNullRHI)
+    {
+        auto* camera = world->SpawnActor<ASceneCapture2D>(FVector(0, -600, 0), FRotator(0, 90, 0));
+        auto* target = NewObject<UTextureRenderTarget2D>(camera);
+        target->InitCustomFormat(128, 128, PF_FloatRGBA, true);
+        target->UpdateResourceImmediate();
+        view = camera->GetCaptureComponent2D();
+        view->TextureTarget = target;
+        view->bCaptureEveryFrame = false;
+        view->bCaptureOnMovement = false;
+    }
+
     const auto timed = [](TFunctionRef<void()> work)
     {
         const auto start = FPlatformTime::Seconds();
@@ -77,6 +94,8 @@ bool FLiberaEffectComponentBenchmark::RunTest(const FString&)
             *busy = FPlatformTime::ToMilliseconds(FPlatformTime::Cycles() - began - (UE::Stats::FThreadIdleStats::Get().Waits - waits));
         });
         FlushRenderingCommands();
+        if (view) view->CaptureScene(); // not measured
+        LiberaTestFrame::End();
         return ms;
     };
     const auto say = [&](const TCHAR* what, TArray<double>& ms)
