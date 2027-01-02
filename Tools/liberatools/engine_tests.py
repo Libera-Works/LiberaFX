@@ -42,7 +42,7 @@ class Effect:
                  plays: bool = True, published: tuple = (), instances: dict[str, tuple[str, tuple]] | None = None,
                  textures: dict[str, tuple] | None = None, rows: str = 'top', mips: bool = False, painted: bool = False, spline: tuple = (), fluids: bool = False, topologies: tuple = (),
                  meshes: dict[str, str] | None = None, depth: bool = False, orthographic: bool = False, compute: bool | None = None,
-                 colored: tuple = (), glowing: tuple = (), halved: tuple = (), lit: tuple = (), particle: tuple = (), profile: str = '', when_finished: str = ''):
+                 colored: tuple = (), glowing: tuple = (), halved: tuple = (), lit: tuple = (), particle: tuple = (), same_name: bool = False, profile: str = '', when_finished: str = ''):
         """effect: below the fixtures, with a .txt of '<role> <node id>' lines beside it (names of the systems; not needed for GPU systems
         alone). cpu: the roles of the CPU systems that are read, or role -> cell(). gpu: role -> capacity of the GPU systems that are read;
         with 0, or one that several have, they are taken in the order of the engine. manual_root: the root does not end by itself. names:
@@ -57,7 +57,7 @@ class Effect:
         every read has the fluids that Fields read, and what else of the graphics card comes back to the CPU. meshes: identity in the effect -> 'cube',
         'cone' or 'plane', the shape of the engine, 1 m large, the cone with its tip up, the plane seen only from above; or 'painted': two strips of the ground, x from
         -.5 to -.1 with the vertex colour (.25, 0, 0, 1) and from .1 to .5 with (.5, .25, .75, 1). colored: the identities of Engine
-        Materials that get one of the engine without light, which shows its parameter Color. glowing: of those that get one for a decal, black and with a grey
+        Materials that get one of the engine without light, which shows its parameter Color. same_name: in Unity its property has that name too, and no mapping names it. glowing: of those that get one for a decal, black and with a grey
         light of its own. halved: of those that get one for a decal that shows only the left half of its picture. lit: of those that get a
         white one of the engine that light falls on and that throws shadows where it may. particle: of those that get a white one with the engine's own shader for particles (Unity alone has one). depth: the Scene Depth shows the plane z = 0, seen from z = 5 against z. orthographic: this view has no
         perspective and is 8 m wide, and a step .5 m high fills the quarter of it where x and y are above 2. compute: whether the
@@ -73,7 +73,7 @@ class Effect:
         self.painted = painted
         self.textures, self.rows, self.mips, self.spline, self.fluids, self.topologies = textures or {}, rows, mips, spline, fluids, list(topologies)
         self.colored, self.glowing, self.halved, self.lit, self.particle = list(colored), list(glowing), list(halved), list(lit), list(particle)
-        self.profile, self.when_finished = profile, when_finished
+        self.profile, self.when_finished, self.same_name = profile, when_finished, same_name
         self.orthographic = orthographic
         self.meshes, self.depth, self.compute = meshes or {}, depth, '' if compute is None else 'on' if compute else 'off'
 
@@ -89,7 +89,7 @@ class Effect:
                 'textures': [{'identity': identity, 'rows': self.rows, 'mips': self.mips, 'painted': self.painted, 'width': width, 'texels': [value for texel in texels for value in texel]}
                              for identity, (width, texels) in ((identity, given if len(given) == 2 else (2, given)) for identity, given in self.textures.items())],
                 'depth': self.depth, 'orthographic': self.orthographic, 'compute': self.compute,
-                'colored': self.colored, 'glowing': self.glowing, 'halved': self.halved, 'lit': self.lit, 'particle': self.particle,
+                'colored': self.colored, 'glowing': self.glowing, 'halved': self.halved, 'lit': self.lit, 'particle': self.particle, 'sameName': self.same_name,
                 'profile': self.profile, 'whenFinished': self.when_finished,
                 'meshes': [{'identity': identity, 'shape': shape} for identity, shape in self.meshes.items()],
                 'spline': _knots(self.spline),
