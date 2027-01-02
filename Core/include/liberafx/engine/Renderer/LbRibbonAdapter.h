@@ -73,7 +73,7 @@ class Geometry final {
     std::vector<float> variantNormals_, variantDirections_;
     // #341: rows of the last update; particleRows_ as read, pointValues_ per strip point, the rest scratch.
     MaterialRows material_;
-    std::vector<float> particleRows_, pointValues_, groups_;
+    std::vector<float> particleRows_, pointValues_, joinGroups_;
     std::vector<double> graphValues_; // #494: what the Render Graph reads of pointValues_, a row of customSlotCount per strip point
     std::vector<std::uint32_t> rings_;
     std::vector<LiberaSpriteVertex> quads_;
@@ -110,8 +110,8 @@ class Geometry final {
     auto readGroups(const ReadParticleGroups& read, std::uint32_t count) -> LiberaResult
     {
         if (!read) return LIBERA_INVALID_ARGUMENT;
-        const auto result = readRows(read, count, 1, groups_);
-        return result == LIBERA_OK ? libera_ribbon_topology_set_groups(topology_.get(), groups_.data(), count) : result;
+        const auto result = readRows(read, count, 1, joinGroups_);
+        return result == LIBERA_OK ? libera_ribbon_topology_set_groups(topology_.get(), joinGroups_.data(), count) : result;
     }
 
     // #479: a Point Set's points have no age, life or custom values, but each has a random value of its own, so a link of theirs has one.
