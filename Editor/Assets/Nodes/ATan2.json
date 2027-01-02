@@ -7,6 +7,7 @@
   "name": "ATan2",
   "descriptionKey": "ScalarMath.Help.ATan2",
   "group": "Math",
+  "order": 2640,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": {

@@ -25,12 +25,12 @@ public static class RenderNodeSchema
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     /// <summary>Holds a model asset with its material slots: Engine Model (for CPU / Direct Model renderers) and the GPU Model Renderer.</summary>
-    public static bool IsModelDraw(GraphNodeDefinition definition) => definition.TypeName is "EngineModel";
+    public static bool IsModelDraw(GraphNodeDefinition definition) => EngineCards.IsModel(definition.Kind);
 
     // #181: renderer cards (Ribbon, GPU Model...) hold no asset of their own: their material and model come through pins.
     public static bool IsRenderNode(GraphNodeDefinition definition) => IsModelDraw(definition) ||
         !definition.IsCpuRenderer && definition.RendererTarget != "Gpu" && definition.TypeName != "GpuParticle" && (definition.IsParticleRenderer ||
-        definition.TypeName is "EngineMaterial" or "EngineModel");
+        EngineCards.IsMaterial(definition.Kind));
 
     public static int MaterialAssociation(RenderMaterialParameter parameter) =>
         parameter.Association == 0 && parameter.Index == -1 ? 2 : parameter.Association;
@@ -222,7 +222,6 @@ public static class RenderNodeSchema
         var assetPath = storedPath?.Value ?? pathDefinition?.DefaultValue;
         if (assetPath?.ValueKind == JsonValueKind.String &&
             assetPath.Value.GetString() is { Length: > 0 } path &&
-            !(definition.TypeName == "CpuParticleSpriteDraw" && path is "builtin:white" or "builtin:radial-glow") &&
             !IsSafeAssetPath(path))
             throw new InvalidDataException("The render node asset path is invalid.");
         var schema = Read(definition, parameters);

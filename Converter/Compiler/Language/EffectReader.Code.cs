@@ -16,15 +16,17 @@ public static partial class EffectReader
 
         /// <summary>Reads only the first turn of each <c>sum 8 { … }</c>, to know the type of its value.</summary>
         public bool IsProbe { get; init; }
+        /// <summary>The node whose content the text is (#648); null for a Code node.</summary>
+        public ContentText? Content { get; init; }
         private static readonly IReadOnlyDictionary<string, string> NoTypes = new Dictionary<string, string>();
 
         // Null when the first turn has a mistake: then it is said once, and not for each turn.
-        private static IReadOnlyDictionary<string, string>? TurnTypes(IReadOnlyList<string> code, Guid card, bool picture)
+        private static IReadOnlyDictionary<string, string>? TurnTypes(IReadOnlyList<string> code, Guid card, bool picture, ContentText? content)
         {
             var probe = new EffectFile();
             if (picture) probe.Settings[CodeText.PictureKey] = true;
             probe.Graphs.Add(EffectFile.Main, new() { Code = [.. code] });
-            var read = new Reading(probe, new Dictionary<(string, int), (int, string)>(), false) { IsProbe = true }.RunCode(card, null);
+            var read = new Reading(probe, new Dictionary<(string, int), (int, string)>(), false) { IsProbe = true, Content = content }.RunCode(card, null);
             if (read.HasMistakes) return null;
             if (picture) return NoTypes; // every value has four channels there
             var types = GraphPolymorphism.Resolve(read.Graph);
@@ -52,8 +54,8 @@ public static partial class EffectReader
             var pins = ((path == EffectFile.Main ? file.Settings : text.Settings)[CodeText.PinsKey] as JsonArray)?.Select(Text).OfType<string>().ToArray() ?? [];
             // Somebody who repaired the text in the file has done with them.
             if (pins.Length > 0 && !ReadCode(string.Join('\n', text.Code), _cards[path], new Dictionary<string, Guid>(), null, IsInPicture(path)).HasMistakes) pins = [];
-            var types = IsProbe ? null : CodeTurns.Has(text.Code) ? TurnTypes(text.Code, _cards[path], IsInPicture(path)) : NoTypes;
-            var rows = CodeText.Rows(text.Code, line => Closed(path, line), types, pins, IsInPicture(path));
+            var types = IsProbe ? null : CodeTurns.Has(text.Code) ? TurnTypes(text.Code, _cards[path], IsInPicture(path), Content) : NoTypes;
+            var rows = CodeText.Rows(text.Code, line => Closed(path, line), types, pins, IsInPicture(path), Content);
             var graph = new GraphReading(this, path, new() { Code = text.Code, Ids = text.Ids, Rest = text.Rest }, IsInPicture(path) ? CodePictures.Owner : GraphNodeKind.GraphGroup, 0, rows).Run(places);
             return graph with { Code = string.Join('\n', text.Code) };
         }
@@ -128,7 +130,7 @@ public static partial class EffectReader
 
         private (GraphNodeDefinition? Definition, GraphNodeKind Kind) IdentifyCode(EffectLine line)
         {
-            if (IsPicture(owner) && line.Form == LineForm.Call && EffectCalls.Find(line.Word) is var called && (called is null || !ImageNodeCatalog.Has(called.Kind) && CodeText.Refusal(called) is null))
+            if (IsPicture(owner) && line.Form == LineForm.Call && EffectCalls.Find(line.Word) is var called && (called is null || !PictureTypes.Has(called.Kind) && CodeText.Refusal(called) is null))
                 throw LineParser.Error(line.WordColumn, CodePictures.NoCall(line.Word));
             if (line.Form == LineForm.Call && line.Word == EffectCalls.Unknown) throw LineParser.Error(line.WordColumn, $"There is no call '{line.Word}'.");
             (GraphNodeDefinition? Definition, GraphNodeKind Kind) found;
@@ -141,7 +143,7 @@ public static partial class EffectReader
             return found;
         }
 
-        private string NearLine(string name) => code is null ? "" : NearNames.Hint(name, _rows.Where(row => row.Part is null && !_kept.Contains(row) && !row.Name.Contains('#')).Select(row => row.Name));
+        private string NearLine(string name) => code is null ? "" : NearNames.Hint(name, _rows.Where(row => row.Part is null && !_kept.Contains(row) && !row.Name.Contains('#') && row.Line?.Form != LineForm.Output).Select(row => row.Name));
 
         /// <summary>Lines that read each other: the one that closes the circle is wrong.</summary>
         private void Circles()
@@ -196,7 +198,7 @@ public static partial class EffectReader
 
         private ExpressionOwner? OwnerInCode(Row row)
         {
-            if (row.Closed is not null || row.Part is not var (name, argument) || !_byName.TryGetValue(name, out var owner) || owner.Closed is not null) return null;
+            if (row.Closed is not null || row.Part is not var (name, argument) || !_byName.TryGetValue(name, out var owner) || owner.Closed is not null || argument >= owner.Line!.Arguments.Count) return null;
             try { return new(owner.Id, ResolveLineInput(owner.Pins, owner.Line!.Form, owner.Line.Arguments[argument], argument, allowPinIdNote: false, out _)); }
             catch (LineSyntaxException) { return null; }
         }

@@ -7,6 +7,7 @@
   "displayNameKey": "Procedural.Pixel.Max",
   "descriptionKey": "Procedural.PixelDesc.Max",
   "group": "Procedural",
+  "order": 5060,
   "groupNameKey": "Procedural.Group",
   "portType": "FloatX4",
   "portCategory": "Parameter",

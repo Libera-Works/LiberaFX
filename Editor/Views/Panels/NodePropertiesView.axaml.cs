@@ -158,7 +158,7 @@ public partial class NodePropertiesView : UserControl
         else if (ParticleAttributesHost.Content is not LiberaFx.Views.Graph.ParticleAttributesView shown || !shown.Shows(pane!.Graph, node!.Id))
             ParticleAttributesHost.Content = new LiberaFx.Views.Graph.ParticleAttributesView(pane!.Graph, node!.Id);
         ParticleAttributesHost.IsVisible = attributes;
-        var noise = node is not null && pane!.Graph.Nodes.Contains(node) && node.BaseDefinition.Kind.Value is NoiseCard.Kind or NoiseCard.CurlKind or TileCard.Kind;
+        var noise = node is not null && pane!.Graph.Nodes.Contains(node) && ProceduralPixelGraph.Operator(node.BaseDefinition.Kind) is { } picture && PictureCards.HasStretch(picture);
         NoiseToolsHost.Content = noise ? LiberaFx.Views.Procedural.NoiseCardTools.ForNode(pane!.Graph, node!) : null;
         NoiseToolsHost.IsVisible = noise;
         RefreshMaterialParameters();
@@ -194,7 +194,7 @@ public partial class NodePropertiesView : UserControl
         var pane = DataContext as NodePropertiesPaneViewModel;
         var node = pane?.InspectorNode;
         Control? content = null;
-        if (pane is not null && node is not null && node.Definition.TypeName == "EngineMaterial")
+        if (pane is not null && node is not null && EngineCards.IsMaterial(node.Definition.Kind))
             content = MaterialParametersView.ForInspector(LocalizationService.Shared.Get("MaterialParameters.MaterialNote"));
         else if (pane is not null && node is not null && node.Definition.Kind.Value == RenderGraphSchema.OutputKind)
         {

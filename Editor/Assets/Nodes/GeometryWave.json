@@ -7,6 +7,7 @@
   "displayNameKey": "Procedural.Modifier.Wave",
   "descriptionKey": "Procedural.ModifierDesc.Wave",
   "group": "Procedural",
+  "order": 5680,
   "groupNameKey": "Procedural.Group",
   "portType": "Geometry",
   "portCategory": "Parameter",

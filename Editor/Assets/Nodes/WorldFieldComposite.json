@@ -7,6 +7,8 @@
   "displayNameKey": "Editor.Node.WorldFieldComposite",
   "descriptionKey": "Field.Help.Composite",
   "group": "Field",
+  "order": 410,
+  "size": [0, 10],
   "groupNameKey": "Field.Group",
   "portType": "Float",
   "portCategory": "Parameter",
@@ -50,6 +52,7 @@
       "name": "Field name",
       "type": "string",
       "defaultValue": "Composite",
+      "gives": "field",
       "displayNameKey": "Field.Param.Name"
     },
     {

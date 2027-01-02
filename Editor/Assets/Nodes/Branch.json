@@ -8,6 +8,7 @@
   "descriptionKey": "ValueLogic.Description.Branch",
   "groupNameKey": "Editor.NodeGroup.Logic",
   "group": "Logic",
+  "order": 1450,
   "keywords": ["if", "condition", "gate", "quality branch", "分岐", "条件", "もし", "品質による分岐"],
   "portType": "Signal",
   "portCategory": "Signal",
@@ -17,8 +18,8 @@
     { "id": "condition", "name": "Condition", "displayNameKey": "ValueLogic.Port.Condition", "portType": "Bool", "category": "Parameter" }
   ],
   "outputPorts": [
-    { "id": "whenTrue", "name": "True", "displayNameKey": "ValueLogic.Port.True", "portType": "Signal", "category": "Signal" },
-    { "id": "whenFalse", "name": "False", "displayNameKey": "ValueLogic.Port.False", "portType": "Signal", "category": "Signal" }
+    { "id": "whenTrue", "passes": ["signal"], "name": "True", "displayNameKey": "ValueLogic.Port.True", "portType": "Signal", "category": "Signal" },
+    { "id": "whenFalse", "passes": ["signal"], "name": "False", "displayNameKey": "ValueLogic.Port.False", "portType": "Signal", "category": "Signal" }
   ],
   "parameters": [
     { "id": "condition", "name": "Condition", "displayNameKey": "ValueLogic.Port.Condition", "type": "bool", "defaultValue": true }

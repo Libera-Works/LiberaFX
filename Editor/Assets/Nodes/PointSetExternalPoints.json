@@ -7,6 +7,7 @@
   "displayNameKey": "PointSet.Node.ExternalPoints",
   "descriptionKey": "PointSet.Help.ExternalPoints",
   "group": "Point Sets",
+  "order": 200,
   "groupNameKey": "PointSet.Group",
   "keywords": ["bone", "socket", "skeleton", "joint", "attach", "hand", "ボーン", "骨", "ソケット", "スケルトン"],
   "portType": "Model",
@@ -14,7 +15,7 @@
   "places": { "attribute": "usable" },
   "outputPorts": [
     {
-      "id": "points",
+      "id": "points", "space": "world",
       "name": "Points",
       "portType": "Model",
       "category": "Parameter",

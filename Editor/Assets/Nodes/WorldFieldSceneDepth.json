@@ -7,6 +7,7 @@
   "displayNameKey": "Editor.Node.WorldFieldSceneDepth",
   "descriptionKey": "Field.Help.SceneDepth",
   "group": "Field",
+  "order": 390,
   "groupNameKey": "Field.Group",
   "portType": "Float",
   "portCategory": "Parameter",
@@ -18,6 +19,7 @@
       "name": "Field name",
       "type": "string",
       "defaultValue": "Scene",
+      "gives": "field",
       "displayNameKey": "Field.Param.Name"
     },
     {

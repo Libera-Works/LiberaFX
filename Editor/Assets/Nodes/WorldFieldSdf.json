@@ -7,6 +7,7 @@
   "displayNameKey": "Editor.Node.WorldFieldSdf",
   "descriptionKey": "Field.Help.Sdf",
   "group": "Field",
+  "order": 490,
   "groupNameKey": "Field.Group",
   "portType": "Float",
   "portCategory": "Parameter",
@@ -40,6 +41,7 @@
       "name": "Field name",
       "type": "string",
       "defaultValue": "Surface",
+      "gives": "field",
       "displayNameKey": "Field.Param.Name"
     },
     {

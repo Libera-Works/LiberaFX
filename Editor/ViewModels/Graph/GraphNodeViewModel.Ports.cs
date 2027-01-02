@@ -56,16 +56,6 @@ public sealed partial class GraphNodeViewModel
                     return port with { Name = $"{port.Name} = {name}", ToolTip = LocalizationService.Shared.Get("Inline.PinDefault", port.Name, name) };
                 }).ToArray();
             }
-            if (Definition.Kind.Value == "Transform")
-            {
-                return ports.Select(port => port.Id == "parent" ? port with
-                {
-                    Name = LocalizationService.Shared.Get("TransformOrder.Parent"),
-                    ToolTip = LocalizationService.Shared.Get("TransformOrder.ParentHelp")
-                } : port).ToArray();
-            }
-            if (IsPreviewDebugDraw) return ports.Select(port => (port, Key: port.Id == "matrix" ? "DebugDraw.Matrix" : "DebugDraw.Visible"))
-                .Select(item => item.port with { Name = LocalizationService.Shared.Get(item.Key), Hint = LocalizationService.Shared.GetHint(item.Key) }).ToArray();
             if (!ProceduralResourceSchema.IsMetadata(Definition.Kind)) return ports;
             var model = ProceduralResourceSchema.Name(Definition.Kind) == "ProceduralModel";
             var names = model ? ProceduralResourceSchema.ModelStageNames : ProceduralResourceSchema.PixelNames;
@@ -102,10 +92,6 @@ public sealed partial class GraphNodeViewModel
         get
         {
             var ports = Definition.OutputPorts ?? [];
-            if (BaseDefinition.Kind.Value is "EffectAge" or "InstanceAge")
-                return ports.Select(port => port with { Name = LocalizationService.Shared.Get(
-                    port.Id == "real" ? "Editor.Time.Real" : "Editor.Time.Scaled") }).ToArray();
-
             ports = ports.Any(port => port.DisplayNameKey is not null)
                 ? ports.Select(port => port with
                     { Name = LocalizationService.Shared.GetNodeLabel(port.DisplayNameKey, port.Name), Hint = LocalizationService.Shared.GetNodeHint(port.DisplayNameKey, port.Hint) }).ToArray()

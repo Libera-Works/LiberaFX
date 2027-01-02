@@ -5,6 +5,8 @@
   "kind": "LifecycleRuntimeRemaining",
   "name": "Lifecycle Runtime Remaining",
   "group": "Internal runtime",
+  "order": 1750,
+  "internal": true,
   "portType": "Float",
   "portCategory": "Parameter",
   "runtime": { "kind": "custom", "abiVersion": 1, "execution": "parameter" },

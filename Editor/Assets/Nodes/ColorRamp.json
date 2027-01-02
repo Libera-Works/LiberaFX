@@ -9,6 +9,7 @@
   "keywords": ["gradient", "グラデーション"],
   "groupNameKey": "Vectors.Group",
   "group": "Vectors",
+  "order": 3220,
   "portType": "Color",
   "portCategory": "Parameter",
   "places": { "default": "usable", "gpuRender": "usable" },

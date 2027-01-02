@@ -37,8 +37,7 @@ public sealed partial class ProceduralWorkspaceView
         PixelSource.Outputs(r.Operations[PixelSource.Row(source) - 1].Kind) is { Count: > 1 } outputs && outputs[PixelSource.Output(source)] is var output
             ? " · " + LocalizationService.Shared.GetOrDefault(output.DisplayNameKey, output.Name) : "";
 
-    private static bool IsCalculation(uint operation) => GraphNodeDefinition.Find(
-        new GraphNodeKind("Image" + ProceduralResourceSchema.PixelNames[operation]))?.IsCalculation == true;
+    private static bool IsCalculation(uint operation) => ProceduralPixelGraph.Definition(operation)?.IsCalculation == true;
 
     private int CardCount(ProceduralRecipe r) => StackOf(r).Count(cell => !cell.IsChip);
 

@@ -167,8 +167,7 @@ public static class PolymorphicMathTests
         Require(!graph.TryConnectNodes(legacyScalar, legacy, out _, "a") &&
                 graph.TryConnectNodes(legacyVector, legacy, out _, "a"),
             "Explicit legacy variants must keep strict input types.");
-        Require(VfxProgram.Compile(graph.CreateSnapshot()).TypedInstructions.Single(item => item.NodeId == legacy.Id)
-                    .Opcode == VfxOpcode.AddVector3,
+        Require(VfxProgram.Compile(graph.CreateSnapshot()).Table(legacy.Id).Op == VmOp.AddF3,
             "Legacy variant nodes must retain their exact backend opcode.");
     }
 

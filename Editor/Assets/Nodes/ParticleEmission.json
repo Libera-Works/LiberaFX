@@ -8,6 +8,7 @@
   "displayNameKey": "Emission.Node.ParticleEmission",
   "descriptionKey": "Emission.Help.Graph",
   "group": "Emission",
+  "order": 1520,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": { "particle": "usable" },

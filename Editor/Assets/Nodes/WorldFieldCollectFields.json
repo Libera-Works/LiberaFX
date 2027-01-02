@@ -7,6 +7,9 @@
   "displayNameKey": "Editor.Node.WorldFieldCollectFields",
   "descriptionKey": "Field.Help.CollectFields",
   "group": "Field",
+  "order": 380,
+  "collects": "fields",
+  "size": [0, 34],
   "groupNameKey": "Field.Group",
   "portType": "Float",
   "portCategory": "Parameter",
@@ -26,6 +29,7 @@
       "name": "Field name",
       "type": "string",
       "defaultValue": "World",
+      "gives": "field",
       "displayNameKey": "Field.Param.Name"
     },
     {

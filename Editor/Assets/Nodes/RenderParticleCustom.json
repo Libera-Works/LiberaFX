@@ -3,7 +3,7 @@
   "typeId": "4e7d6a10-5c1f-4b7e-9a10-000000000003",
   "namespace": "LiberaFx", "kind": "RenderParticleCustom", "name": "Render Particle Custom",
   "displayNameKey": "RenderGraph.Node.ParticleCustom", "descriptionKey": "RenderGraph.Help.ParticleCustom",
-  "group": "Render Graph", "groupNameKey": "RenderGraph.Group",
+  "group": "Render Graph", "order": 3410, "groupNameKey": "RenderGraph.Group",
   "portType": "Float", "portCategory": "Parameter",
   "places": { "cpuRender": "usable", "gpuRender": "usable", "gpuStage": "unusable" },
   "inputPorts": [],
@@ -13,7 +13,7 @@
   "parameters": [
     { "id": "slot", "name": "Slot", "displayNameKey": "RenderGraph.Parameter.Slot", "type": "int", "defaultValue": 0, "hidden": true },
     { "id": "attribute", "name": "Attribute", "displayNameKey": "RenderGraph.Parameter.Attribute", "type": "string", "defaultValue": "",
-      "editor": { "kind": "choices", "choices": [{ "value": "", "name": "Choose an attribute", "displayNameKey": "RenderGraph.Attribute.None" }] } },
+      "editor": { "kind": "attribute" } },
     { "id": "type", "name": "Type", "type": "string", "defaultValue": "Float", "hidden": true }
   ]
 }

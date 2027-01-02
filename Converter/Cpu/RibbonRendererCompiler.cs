@@ -304,7 +304,7 @@ public static class RibbonRendererCompiler
         // textures and parameter inputs) or a Procedural Material, which Lift gives to a card that has none (#647).
         var materialEdge = connections[node.Id].SingleOrDefault(edge => edge.TargetPortId == RendererInputs.MaterialPort);
         var engineMaterial = materialEdge is not null && nodes.TryGetValue(materialEdge.SourceNodeId, out var materialSource) &&
-            GraphNodeDefinition.Find(materialSource.Kind)?.TypeName == "EngineMaterial" ? materialSource : null;
+            EngineCards.IsMaterial(materialSource.Kind) ? materialSource : null;
         object[] materials = [];
         object[] textures = [];
         if (engineMaterial is not null)

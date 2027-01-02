@@ -45,7 +45,7 @@ public static class DirectDrawAuthoring
         var child = DirectDrawSchema.CreateChild();
         child = child with
         {
-            Nodes = child.Nodes.Select(node => CpuParticleSchema.Name(node.Kind) != "CpuParticleSpriteDraw" ? node
+            Nodes = child.Nodes.Select(node => !RendererDrawings.Is(node.Kind, RendererDrawings.Sprite) ? node
                 : ParticleSpriteAuthoring.WithSpriteData(node, animation, composition)).ToArray()
         };
         var draw = Node(DirectDrawSchema.KindName, name, x + 320, y, child: child);

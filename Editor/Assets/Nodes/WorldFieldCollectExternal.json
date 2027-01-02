@@ -7,6 +7,9 @@
   "displayNameKey": "Editor.Node.WorldFieldCollectExternal",
   "descriptionKey": "Field.Help.CollectExternal",
   "group": "Field",
+  "order": 400,
+  "collects": "game",
+  "size": [0, 34],
   "groupNameKey": "Field.Group",
   "portType": "Float",
   "portCategory": "Parameter",
@@ -30,6 +33,7 @@
       "name": "Field name",
       "type": "string",
       "defaultValue": "Shapes",
+      "gives": "field",
       "displayNameKey": "Field.Param.Name"
     },
     {

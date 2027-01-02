@@ -100,7 +100,7 @@ internal static class FireworksLifecycleTests
         var library = Environment.GetEnvironmentVariable("LIBERAFX_NATIVE_TEST_LIBRARY")
             ?? throw new InvalidOperationException("Actual Fireworks execution requires LIBERAFX_NATIVE_TEST_LIBRARY.");
         var unusedStart = GraphDefaults.CreateEffect();
-        Require(VfxProgram.Compile(unusedStart).Instructions.Count == 0,
+        Require(VfxProgram.Compile(unusedStart).TypedInstructions.Count == 0,
             "An unwired default OnStart must not force native preview or break standalone conversion.");
         var connectedStart = new GraphWorkspaceViewModel(new UndoRedoManager());
         connectedStart.InitializeFromSnapshot(unusedStart);

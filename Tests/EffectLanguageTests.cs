@@ -33,6 +33,7 @@ internal static class EffectLanguageTests
         EveryNode();
         WrittenByHand();
         Errors();
+        WordsOfTypes();
         NamedValue();
         NameOfItsOwnLine();
         Vectors();
@@ -159,6 +160,31 @@ internal static class EffectLanguageTests
         Require(printed.Graphs[EffectFile.Main].Ids.Count == 0, "An id that follows from its line is written.");
     }
 
+    private static void WordsOfTypes()
+    {
+        foreach (var word in Words.Types)
+        {
+            var (constant, type) = word switch
+            {
+                "scalar" or "int" => ("(-1)", word == "int" ? "int" : "float"), "bool" => ("true", "bool"), "string" => ("'a'", "string"), "color" => ("(1, 0.5, 0, 1)", "color"),
+                _ => ($"({string.Join(", ", Enumerable.Range(1, word[^1] - '0'))})", word)
+            };
+            // The pins of a node that is not there have no type, so only int and color have to say theirs.
+            string[] code = [$"{word} = 1.6", $"less = {word} - 1", $"more = {word} * 2", $"wave = sin({word})", $"wind = my.pack.Wind({word}, strength: {(word is "int" or "color" ? word + " " : "")}{(word == "scalar" ? "-1" : constant)})"];
+            var file = File(code);
+            var read = EffectReader.Read(file);
+            Require(!read.HasClosedLines && read.Graph.Nodes.Count == 5, $"Beside {word}: {string.Join("; ", read.Problems)}");
+            foreach (var line in code) Kept(file, read, line);
+
+            foreach (var line in new[] { $"a = {word} - 1", $"a = {word} -1", $"a = {word}-1" })
+                Require(LineParser.Parse(line) is { Form: LineForm.Infix, Word: "-", Arguments: [{ Value: WireOperand { Pin: null } wire }, { Value: LiteralOperand { Json: "1" } }] } && wire.Name == word, $"'{line}' is no calculation.");
+            Require(LineParser.Parse($"a = call({word}, {word}: {word} {constant})") is { Arguments: [{ Value: WireOperand }, { Pin: var pin, Value: LiteralOperand value }] } && pin == word && value.Type == type, $"{word} {constant} is no constant.");
+            foreach (var (line, form) in new[] { ($"{word} : input Scalar", LineForm.Input), ($"{word} : capture Scalar", LineForm.Capture), ($"output {word} = a", LineForm.Output), ($"signal {word} : Scalar", LineForm.Signal), ($"on {word} {{", LineForm.On) })
+                Require(LineParser.Parse(line).Form == form && Words.Name(word) == word, $"'{line}' is not read.");
+        }
+        Require(Words.Typed("scalar", "-1") == "scalar (-1)" && Words.Typed("scalar", "2") == "scalar 2", "A number is not written as it is read.");
+    }
+
     private static void Errors()
     {
         var wrongPlaces = new List<string>();
@@ -173,7 +199,8 @@ internal static class EffectLanguageTests
             ("wind", 1, "no line"), ("= 5", 1, "no line"), ("speed = 5", 1, "taken by line 1"), ("wind : input Nothing", 14, "'Nothing'"), ("wind : output Float", 8, "'input' or 'capture'"),
             ("wind = clamp(speed.q)", 14, "no output q"), ("wind = clamp(wind)", 14, "its own value"), ("wind = speed % 2", 14, "does not belong"), ("}", 1, "closes no"), ("on speed {", 4, "Signal"), ("on nobody {", 4, "'nobody'"),
             ("signal Hit : Nothing", 14, "'Nothing'"), ("wind = clamp(a: .Name)", 17, "no choice"), ("wind = clamp(a: @)", 14, "no value"), ("wind = ''", 8, "Only numbers"), ("wind = model()", 8, "'wind'"), ("output wind = 1", 15, "value of a line"),
-            ("wind = clamp(a: int 1)", 0, ""), ("\u0000", 1, "does not belong"), ("wind = clamp(a: 1,,)", 19, "missing"), ("wind = 1 1", 10, "expected")
+            ("wind = clamp(a: int 1)", 0, ""), ("\u0000", 1, "does not belong"), ("wind = clamp(a: 1,,)", 19, "missing"), ("wind = 1 1", 10, "expected"),
+            ("wind = scalar -1", 8, "There is no line 'scalar'. For a number write scalar (-1)."), ("wind = clamp(scalar - 1)", 21, "For a number write scalar (-1)."), ("wind = clamp(a: scalar (-1))", 0, "")
         })
         {
             var file = File("speed = 1.6", line, "after = max(speed, 2)");

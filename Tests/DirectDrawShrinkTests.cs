@@ -13,8 +13,8 @@ namespace LiberaFx.Tests;
 internal static class DirectDrawShrinkTests
 {
     private static readonly string[] Renderers =
-        ["CpuParticleSpriteDraw", "CpuParticleModelDraw", "CpuParticleMetaballRenderer", DecalRenderer.TypeName, RibbonRendererSchema.CpuKindName,
-            LightRenderer.TypeName, RadialBlurRenderer.TypeName];
+        ["CpuParticleSpriteDraw", "CpuParticleModelDraw", "CpuParticleMetaballRenderer", "CpuParticleDecalRenderer", RibbonRendererSchema.CpuKindName,
+            "CpuParticleLightRenderer", "CpuParticleRadialBlurRenderer"];
     private static readonly (string Name, double[] Keep)[] Matrices = [("gone", [0, 0, 0]), ("flat", [1, 0, 1])];
 
     internal static GraphSnapshot Graph()
@@ -49,7 +49,7 @@ internal static class DirectDrawShrinkTests
                 {
                     "CpuParticleSpriteDraw" => CpuParticleSchema.CreateChild(DirectDrawSchema.Kind),
                     "CpuParticleModelDraw" => DirectDrawSchema.CreateModelChild(out modelPin, out _),
-                    DecalRenderer.TypeName => DirectDrawSchema.CreateDecalChild(out _, out _),
+                    "CpuParticleDecalRenderer" => DirectDrawSchema.CreateDecalChild(out _, out _),
                     _ => new GraphSnapshot([RenderGraphSchema.WithDefault(Node(kind))], [])
                 };
                 var draw = Add(Node(DirectDrawSchema.KindName) with { Name = $"{kind} {Matrices[matrix].Name}", ChildGraph = child });

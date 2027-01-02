@@ -7,6 +7,7 @@
   "displayNameKey": "Procedural.Pixel.Time",
   "descriptionKey": "Procedural.PixelDesc.Time",
   "group": "Procedural",
+  "order": 4940,
   "groupNameKey": "Procedural.Group",
   "portType": "FloatX4",
   "portCategory": "Parameter",

@@ -11,11 +11,10 @@ namespace LiberaFx.Models.Graph;
 /// </summary>
 public static class DecalRenderer
 {
-    public const string TypeName = "CpuParticleDecalRenderer";
     /// <summary>Max angle (degrees): surfaces tilted further than this from the box's Y Axis get no decal; 180 = every surface.</summary>
     public const double DefaultMaxAngle = 180;
 
-    public static bool Is(GraphNodeKind kind) => GraphNodeDefinition.Find(kind)?.TypeName == TypeName;
+    public static bool Is(GraphNodeKind kind) => RendererDrawings.Is(kind, RendererDrawings.Decal, gpu: false);
 
     /// <summary>The Max angle of the card, CPU or GPU; throws when it is not allowed.</summary>
     public static double Read(GraphNodeSnapshot card)

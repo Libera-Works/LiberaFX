@@ -87,7 +87,7 @@ internal sealed class NoiseCardTools : StackPanel
     /// <summary>The tools of the card that is selected on the canvas; they follow its values.</summary>
     public static Control ForNode(GraphWorkspaceViewModel workspace, GraphNodeViewModel node)
     {
-        var tools = new NoiseCardTools(node.BaseDefinition.Kind.Value == NoiseCard.Kind && !workspace.IsReadOnly && !node.IsLocked
+        var tools = new NoiseCardTools(ProceduralPixelGraph.Operator(node.BaseDefinition.Kind) == ProceduralResourceSchema.NoiseKind && !workspace.IsReadOnly && !node.IsLocked
             ? preset => workspace.RunAuthoringAction(() => workspace.ApplyNoisePreset(node, preset)) : null);
         void Refresh()
         {

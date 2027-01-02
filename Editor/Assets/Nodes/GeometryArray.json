@@ -7,6 +7,7 @@
   "displayNameKey": "Procedural.Modifier.Array",
   "descriptionKey": "Procedural.ModifierDesc.Array",
   "group": "Procedural",
+  "order": 5750,
   "groupNameKey": "Procedural.Group",
   "portType": "Geometry",
   "portCategory": "Parameter",

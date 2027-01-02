@@ -101,12 +101,10 @@ public sealed partial class GraphWorkspaceViewModel
         GraphSnapshot Follow(GraphSnapshot graph, bool own) => graph with { Nodes = [.. graph.Nodes.Select(node => Read(node, own))] };
         GraphNodeSnapshot Read(GraphNodeSnapshot node, bool own)
         {
-            node = node with
+            node = NamedThings.Renamed(node, NamedThings.Field, New) with
             {
                 Name = own && IsFluid(node) && New(node.Name) is { } mine ? mine : node.Name,
-                ChildGraph = node.ChildGraph is { } child && !EffectNodeSchema.IsEffect(node) ? Follow(child, node.Id == container.Id) : node.ChildGraph,
-                Parameters = node.Parameters?.Select(value => value.Id is "field" or FluidPushes.Pin && value.Value.ValueKind == JsonValueKind.String &&
-                    New(value.Value.GetString()) is { } name ? value with { Value = JsonSerializer.SerializeToElement(name) } : value).ToArray()
+                ChildGraph = node.ChildGraph is { } child && !EffectNodeSchema.IsEffect(node) ? Follow(child, node.Id == container.Id) : node.ChildGraph
             };
             if (node.KindDomain != "GpuParticle") return node;
             var state = GpuParticleEditorService.ReadState(node);

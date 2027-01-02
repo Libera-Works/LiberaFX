@@ -51,7 +51,7 @@ Beside each line stands its value now. It is calculated with the values of the i
 
 - **Types of inputs:** `Scalar`, `Int`, `Bool`, `Vector2`, `Vector3`, `Vector4`, `Color` and `Matrix`.
 - **The order of the lines does not matter.** A line may use a name that stands further down. Two lines that need each other's value are a mistake.
-- **A name with spaces** stands in backticks: `` `Place in the letter` ``. Names may be in any language.
+- **A name with spaces** stands in backticks: `` `Place in the letter` ``. Names may be in any language. `color` or `scalar` is a name like any other: `scalar -1` takes one from that line. The number with its type is `scalar (-1)`.
 - **Your text stays as you wrote it,** with its spaces, empty lines and comments, in the file too.
 
 ## What you can calculate with {#calculate}

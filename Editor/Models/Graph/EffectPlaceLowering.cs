@@ -295,7 +295,7 @@ internal static class EffectPlaceLowering
             {
                 case "CpuParticle" or "GpuParticle" or "DirectDraw" or "Fluid2D" or "Fluid3D":
                     return port == "drawMatrix" ? World.Place : World.None;
-                case "DebugModel" or "DebugText":
+                case var kind when PreviewDebugDraw.IsDebugNode(new(kind)):
                     return port == "matrix" ? World.Place : World.None;
                 case "InstanceOutputProperty":
                     return port == "value" && GameIoSchema.HoldsWorldPosition(node) ? World.Place : World.None;
@@ -320,7 +320,7 @@ internal static class EffectPlaceLowering
                 case "CpuParticle" or "GpuParticle" when Wire("drawMatrix") is null:
                     _build.Wire(Matrix(inward: false), node.Id, "drawMatrix");
                     break;
-                case "DebugModel" or "DebugText" when Wire("matrix") is null:
+                case var kind when PreviewDebugDraw.IsDebugNode(new(kind)) && Wire("matrix") is null:
                     _build.Wire(Matrix(inward: false), node.Id, "matrix");
                     break;
                 case "DirectDraw" when node.ChildGraph is { } cards && cards.Nodes.Any(card => RibbonRendererSchema.Is(card.Kind) && TopologyLayer.Text(card, TopologyLayer.DrawParameter).Length > 0) &&

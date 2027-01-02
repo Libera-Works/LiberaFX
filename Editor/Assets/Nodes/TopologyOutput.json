@@ -7,6 +7,7 @@
   "displayNameKey": "Editor.Node.TopologyOutput",
   "descriptionKey": "Topology.Help.Output",
   "group": "Topology",
+  "order": 520,
   "groupNameKey": "Topology.Group",
   "portType": "TopologyOutput",
   "portCategory": "Parameter",
@@ -15,6 +16,6 @@
     { "id": "points", "name": "Points", "displayNameKey": "Topology.Points", "portType": "Topology" }
   ],
   "parameters": [
-    { "id": "name", "name": "Topology name", "displayNameKey": "Topology.Name", "type": "string", "defaultValue": "Trail" }
+    { "id": "name", "name": "Topology name", "displayNameKey": "Topology.Name", "type": "string", "defaultValue": "Trail", "gives": "topology" }
   ]
 }

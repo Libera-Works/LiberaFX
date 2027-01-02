@@ -195,8 +195,12 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     }
 
     public static SpawnableGroupPackage Compile(GraphSnapshot graph, bool includePreviewSignalKeys = false,
-        IRenderResourceBindingContext? resourceContext = null, VfxCompileOptions? options = null) =>
-        CompileCore(LiberaFx.Converter.Language.EffectForm.Of(graph), includePreviewSignalKeys, resourceContext, options); // #395: the same before and after it was saved
+        IRenderResourceBindingContext? resourceContext = null, VfxCompileOptions? options = null)
+    {
+        var owners = new Dictionary<Guid, NodeContent.Owner>();
+        try { return CompileCore(LiberaFx.Converter.Language.EffectForm.Of(graph), includePreviewSignalKeys, resourceContext, options, owners); } // #395: the same before and after it was saved
+        catch (InvalidDataException error) when (NodeContent.Said(error, owners) is { } said) { throw said; }
+    }
 
     private static void RefuseGroupWarmup(GraphSnapshot graph)
     {
@@ -210,7 +214,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     }
 
     private static SpawnableGroupPackage CompileCore(GraphSnapshot graph, bool includePreviewSignalKeys,
-        IRenderResourceBindingContext? resourceContext, VfxCompileOptions? options)
+        IRenderResourceBindingContext? resourceContext, VfxCompileOptions? options, Dictionary<Guid, NodeContent.Owner> owners)
     {
         // #270: the effect's F-Curve table defaults while its programs compile (a child scope keeps its root's).
         using var curveLut = CurveLutSettings.Use(graph.CurveLut ?? CurveLutSettings.Current);
@@ -259,6 +263,11 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         NodeAvailability.RequireUsable(graph);
         graph = EventBurstLowering.Lower(graph); // #347, before anything reads which Point Sets a graph names
         graph = ConstraintMatrixLowering.Lower(graph); // #461, before anything asks what reads the owner
+        if (NodeContent.Contains(graph)) // #648, before any step that knows a node by its name
+        {
+            graph = NodeContent.Expand(graph, owners);
+            NodeAvailability.RequireUsable(graph);
+        }
         graph = Services.Gpu.GpuKernelGroups.Expand(graph); // #360, the Graph Groups in the kernels of GPU Particles
         // #360, while a number in the graph is still a number. The own values of each use go in now: later steps replace or move their nodes.
         graph = GroupExposedItems.Materialize(FixedChoiceLowering.Lower(graph));
@@ -267,6 +276,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         graph = LocalFieldLowering.Hoist(graph);
         graph = VariableLowering.Lower(graph); // #359, with the check of every variable of the document
         graph = RunsOnLowering.Lower(graph); // #562, while custom attributes have their names
+        CpuParticleSchema.RefuseGpuRenderers(graph); // what runs on the GPU is a GPU Particle now, and each Ribbon is still in its particle
         graph = ParticleAttributeLowering.Lower(graph); // #359, custom attributes of CPU particles from names to places
         // #290: global cards take the project's list and become one port per id. #369: cards inside groups and Effect nodes
         // get their ports at the root too; what leaves a Spawnable Group as a value is a route.

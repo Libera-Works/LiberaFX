@@ -46,10 +46,6 @@ public static class PreviewProtocol
                 return false;
             if (oldNode.Curve is not null && !oldNode.Curve.Keys.SequenceEqual(node.Curve!.Keys))
             {
-                if (node.Kind != GraphNodeKind.FloatFCurve)
-                {
-                    return false;
-                }
                 curves.Add(new(path, node.Id, node.Curve));
             }
             // A procedural graph is compiled into the package's pixel program or geometry plan: its edits need a new package.

@@ -17,8 +17,8 @@
     { "id": "reset", "name": "Reset", "portType": "Signal", "category": "Signal" }
   ],
   "outputPorts": [
-    { "id": "pulse", "name": "Pulse", "portType": "Float", "category": "Parameter" },
-    { "id": "signal", "name": "Signal", "portType": "Signal", "category": "Signal" }
+    { "id": "pulse", "passes": ["a", "b"], "name": "Pulse", "portType": "Float", "category": "Parameter" },
+    { "id": "signal", "passes": ["a", "b"], "name": "Signal", "portType": "Signal", "category": "Signal" }
   ],
   "parameters": [
     {

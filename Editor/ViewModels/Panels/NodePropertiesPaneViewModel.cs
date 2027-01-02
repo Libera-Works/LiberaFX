@@ -768,7 +768,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
             if (GroupExposedItems.CurveChannels(item.Editor).Length != 0)
             {
                 if (item.Targets.Any(target => !child.Nodes.Any(node => node.Id == target.NodeId &&
-                        node.Kind == GraphNodeKind.FloatFCurve && node.Curve is not null)))
+                        node.Curve is not null)))
                     _unavailableExposedItems.Add(displayName);
                 continue;
             }

@@ -197,8 +197,8 @@ public static class ResourceIdentityExport
         {
             if (!nodes.TryGetValue((ResourceIdentityScope.Key(binding.InstancePath), binding.NodeId), out var node) ||
                 !RenderProgramBindings.IsRenderNode(node.Kind) && !PointSetMeshResolution.IsResourceNode(node.Kind) &&
-                GraphNodeDefinition.Find(node.Kind)?.TypeName is not ("EngineMaterial" or "EngineModel" or "EngineTexture") &&
-                !GpuParticleEditorService.IsGpu(node.Kind) && CpuParticleSchema.Name(node.Kind) != "CpuParticleSpriteDraw")
+                !EngineCards.Is(node.Kind) &&
+                !GpuParticleEditorService.IsGpu(node.Kind) && !RendererDrawings.Is(node.Kind, RendererDrawings.Sprite, gpu: false))
                 throw new InvalidDataException($"Resource mapping refers to a missing or unsupported render node {binding.NodeId}.");
         }
     }
@@ -248,8 +248,8 @@ public static class ResourceIdentityExport
         };
         static bool SupportsResourceBinding(GraphNodeKind kind) =>
             RenderProgramBindings.IsRenderNode(kind) ||
-            GraphNodeDefinition.Find(kind)?.TypeName is "EngineModel" or "EngineMaterial" or "EngineTexture" ||
-            CpuParticleSchema.Name(kind) == "CpuParticleSpriteDraw" ||
+            EngineCards.Is(kind) ||
+            RendererDrawings.Is(kind, RendererDrawings.Sprite, gpu: false) ||
             GpuParticleEditorService.IsGpu(kind) || PointSetMeshResolution.IsResourceNode(kind);
         var nodes = ScopedNodes(graph);
         foreach (var use in merged.Uses)

@@ -8,6 +8,7 @@
   "descriptionKey": "Vectors.Help.ComposeVector3",
   "groupNameKey": "Vectors.Group",
   "group": "Vectors",
+  "order": 2450,
   "portType": "FloatX3",
   "portCategory": "Parameter",
   "places": { "default": "usable", "gpuRender": "usable" },

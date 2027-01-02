@@ -2,34 +2,10 @@ using LiberaFx.Models.Graph;
 
 namespace LiberaFx.Converter.Cpu;
 
-public enum VfxOpcode : byte
-{
-    Scalar = 1, Time = 2, Add = 3, Subtract = 4, Multiply = 5, Divide = 6,
-    Vector2 = 7, Vector3 = 8, Vector4 = 9, Color = 10,
-    AddVector2 = 11, SubtractVector2 = 12, MultiplyVector2 = 13, DivideVector2 = 14,
-    AddVector3 = 15, SubtractVector3 = 16, MultiplyVector3 = 17, DivideVector3 = 18,
-    AddVector4 = 19, SubtractVector4 = 20, MultiplyVector4 = 21, DivideVector4 = 22,
-    ScalarToVector2 = 23, ScalarToVector3 = 24, ScalarToVector4 = 25,
-    BreakVector2 = 26, BreakVector3 = 27, BreakVector4 = 28,
-    Vector2ToVector3 = 29, Vector2ToVector4 = 30, Vector3ToVector2 = 31,
-    Vector3ToVector4 = 32, Vector4ToVector2 = 33, Vector4ToVector3 = 34,
-    MaskVector2 = 35, MaskVector3 = 36, MaskVector4 = 37,
-    ColorToVector4 = 38, Vector4ToColor = 39, FCurve = 42,
-    EnumValue = 43, EnumSelect = 44, BranchTime = 45, LogicalEventSignal = 47,
-    Int32 = 48, Int32Add = 49, Int32Subtract = 50, Int32Multiply = 51,
-    Int32Divide = 52, FloatToInt32 = 53, Int32ToFloat = 54,
-    CurrentPhase = 55, PhaseTime = 56,
-    // #144: a typed operation from the VM table (VfxTableInstruction); matrix nodes and their boundaries.
-    Table = 60
-}
-
-public readonly record struct VfxInstruction(
-    Guid NodeId, VfxOpcode Opcode, int InputA, int InputB, double DefaultA, double DefaultB);
-
-public readonly record struct VfxTypedInstruction(
-    Guid NodeId, VfxOpcode Opcode, int OutputWidth, int InputAWidth, int InputBWidth, byte TypeFlags,
-    int InputASourceComponent, int InputBSourceComponent, int InputA, int InputB,
-    double[] DefaultA, double[] DefaultB, int BranchGuardId = -1);
+/// <summary>A node of the program, in the order of its evaluation.</summary>
+/// <param name="Op">Its instruction; <see cref="VmOp.None"/> when its outputs only say where values stand.</param>
+/// <param name="Input">Of a curve: the node that gives the time, or -1. An operation of the table and a call have theirs in <see cref="VfxTableInstruction"/> and <see cref="VfxCustomInstruction"/>.</param>
+public readonly record struct VfxTypedInstruction(Guid NodeId, VmOp Op, int Input = -1, int InputPort = 0, int BranchGuardId = -1);
 
 public readonly record struct VfxNodeValueTypes(GraphValueType OutputType, GraphValueType[] InputTypes);
 
@@ -48,7 +24,7 @@ public readonly record struct VfxCustomInput(
     int SourceIndex, int SourceWidth, int SourceComponent, bool IsColor, double[] Defaults);
 
 public readonly record struct VfxCustomInstruction(
-    Guid NodeId, byte Opcode, int OutputWidth, bool OutputIsColor, Guid TypeId, int AbiVersion,
+    Guid NodeId, VmOp Op, int OutputWidth, bool OutputIsColor, Guid TypeId, int AbiVersion,
     int BranchCount, VfxCustomInput[] Inputs, int[] BranchTargets, int[][] BranchAdditionalTargets,
     VfxCustomOutput[]? Outputs = null);
 
@@ -56,23 +32,23 @@ public readonly record struct VfxCustomInstruction(
 public readonly record struct VfxCustomOutput(GraphValueType Type, bool IsColor);
 
 /// <summary>
-/// #144: one input slot of a typed table operation. <see cref="SourceIndex"/> is a node index (or -1 for the
+/// #144: one input of a typed table operation. <see cref="SourceIndex"/> is a node index (or -1 for the
 /// constant), <see cref="SourcePort"/> the source's numeric output index; <see cref="Defaults"/> fills the
-/// constant (PMAP slot <see cref="Slot"/>), as many lanes as the type has words.
+/// constant (PMAP slot <see cref="Slot"/>, -1 for an input that is always a wire), as many lanes as the type has words.
+/// <see cref="Flags"/> are those of the slot in the package: 1 a color, 4 an enum, 8 lanes by their numbers.
 /// </summary>
 public readonly record struct VfxTableInput(int Slot, VmType Type, int SourceIndex, int SourcePort, double[] Defaults,
-    bool IsInt32 = false);
+    byte Flags = 0);
 
 /// <summary>
 /// #144: one numeric output of a table node. An operation output is a field of the result at
 /// <see cref="Field"/> words. An alias (no operation) points at input <see cref="AliasInput"/> plus
 /// <see cref="Field"/> words, or at a constant (<see cref="Constant"/>).
 /// </summary>
-public readonly record struct VfxTableOutput(VmType Type, int Field, int AliasInput = -1, double[]? Constant = null);
+public readonly record struct VfxTableOutput(VmType Type, int Field, int AliasInput = -1, double[]? Constant = null, byte Flags = 0);
 
 /// <summary>#144: a node compiled to one VM table operation (<see cref="VmOp.None"/>: outputs are aliases only).</summary>
-public readonly record struct VfxTableInstruction(Guid NodeId, VmOp Op, VfxTableInput[] Inputs, VfxTableOutput[] Outputs,
-    bool Color = false);
+public readonly record struct VfxTableInstruction(Guid NodeId, VmOp Op, VfxTableInput[] Inputs, VfxTableOutput[] Outputs);
 
 // #270: a curve evaluates its Keys exactly, or, when Lut is set, reads that table (and Keys is empty).
 public readonly record struct VfxCurveInstruction(Guid NodeId, FCurveKey[] Keys, LiberaFx.Converter.Gpu.GpuCurveTable? Lut = null);
@@ -95,7 +71,6 @@ public sealed partial class VfxProgram
         public HashSet<int> DefaultExcludedValues { get; } = [];
         public bool IncludesDefault { get; set; }
     }
-    private readonly VfxInstruction[] _instructions;
     private readonly VfxTypedInstruction[] _typedInstructions;
     private readonly VfxCustomInstruction[] _customInstructions;
     private readonly VfxEnumValueInstruction[] _enumValueInstructions;
@@ -109,7 +84,6 @@ public sealed partial class VfxProgram
     private readonly GameIoPort[] _gameIoPorts;
     private HashSet<Guid> _readByHost = [];
 
-    public IReadOnlyList<VfxInstruction> Instructions { get; }
     public IReadOnlyList<VfxTypedInstruction> TypedInstructions { get; }
     public IReadOnlyList<VfxCustomInstruction> CustomInstructions { get; }
     public IReadOnlyList<VfxEnumValueInstruction> EnumValueInstructions { get; }
@@ -121,11 +95,10 @@ public sealed partial class VfxProgram
     public IReadOnlyList<VfxCurveInstruction> CurveInstructions { get; }
     public IReadOnlyList<VfxTableInstruction> TableInstructions { get; }
     public IReadOnlyList<GameIoPort> GameIoPorts { get; }
-    public int WorkSizeBytes => checked(_instructions.Length * 4 * sizeof(double) +
-        ((_customInstructions.Sum(item => item.BranchAdditionalTargets.Sum(targets => targets.Length)) + 1) / 2) * sizeof(double) +
-        _branchGuards.Length * 24);
 
-    private VfxProgram(VfxInstruction[] instructions, VfxTypedInstruction[] typedInstructions,
+    /// <summary>The operation that a node of the program is.</summary>
+    public VfxTableInstruction Table(Guid node) => _tableInstructions.Single(item => item.NodeId == node);
+    private VfxProgram(VfxTypedInstruction[] typedInstructions,
         VfxCustomInstruction[] customInstructions, VfxCurveInstruction[] curveInstructions,
         IReadOnlyList<GameIoPort>? gameIoPorts = null,
         VfxEnumValueInstruction[]? enumValueInstructions = null,
@@ -138,7 +111,6 @@ public sealed partial class VfxProgram
     {
         _tableInstructions = tableInstructions ?? [];
         TableInstructions = Array.AsReadOnly(_tableInstructions);
-        _instructions = instructions;
         _typedInstructions = typedInstructions;
         _customInstructions = customInstructions;
         _enumValueInstructions = enumValueInstructions ?? [];
@@ -149,7 +121,6 @@ public sealed partial class VfxProgram
         _valueTypes = valueTypes ?? [];
         _curveInstructions = curveInstructions;
         _gameIoPorts = gameIoPorts?.ToArray() ?? [];
-        Instructions = Array.AsReadOnly(instructions);
         TypedInstructions = Array.AsReadOnly(typedInstructions);
         CustomInstructions = Array.AsReadOnly(customInstructions);
         EnumValueInstructions = Array.AsReadOnly(_enumValueInstructions);

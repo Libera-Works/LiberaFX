@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "typeId": "648e0000-0000-4000-8000-000000000003",
+  "namespace": "ContentTests",
+  "kind": "Reads",
+  "name": "Reads",
+  "group": "Tests",
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "places": {
+    "default": "usable",
+    "gpuRender": "usable"
+  },
+  "inputPorts": [
+    {
+      "id": "turn",
+      "name": "Turn"
+    },
+    {
+      "id": "where",
+      "name": "Where",
+      "portType": "FloatX3"
+    }
+  ],
+  "parameters": [],
+  "content": [
+    "Turn  : input Scalar  = time * 2",
+    "Where : input Vector3 = vector3(Turn, 1, 2)",
+    "",
+    "output Value = lengthVector3(Where) + Turn"
+  ]
+}

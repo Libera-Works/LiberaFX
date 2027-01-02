@@ -2,7 +2,8 @@
 """Write the operation tables of every target from the one catalogue of Pyxis, Editor/Assets/Vm/Operations.json (docs/design/foundation-2.md, section 3.2):
 
 - Converter/Ir/IrOperations.generated.cs: the operations and types of Pyxis;
-- the CPU's VM (#144): Core/include/liberafx/engine/Vm/LbVmOperations.generated.h and Converter/Cpu/VmOperations.generated.cs;
+- the CPU's VM (#144): Core/include/liberafx/engine/Vm/LbVmOperations.generated.h and Converter/Cpu/VmOperations.generated.cs, with the nodes that are
+  an operation (#648, Tools/liberatools/vm_nodes.py);
 - the GPU's packets (#291, docs/design/shared-contracts.md): Core/include/liberafx/engine/Gpu/LbGpuInstructions.generated.h, Converter/Gpu/GpuInstructionOpcode.generated.cs and
   the names for the interpreters, Core/Shared/Shaders/GpuShared/GpuOperations.generated.lsl;
 - #318 the GPU operators of the built-in node pack, from Converter/Gpu.Nodes/operators.json and the numbers here: Converter/Gpu/GpuOperators.generated.cs
@@ -21,7 +22,7 @@ import pathlib
 import re
 import sys
 
-from liberatools import gpu_operators, operation_names, vela_calls, vm_catalogue
+from liberatools import gpu_operators, operation_names, vela_calls, vm_catalogue, vm_nodes
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "Editor" / "Assets" / "Vm" / "Operations.json"
@@ -29,6 +30,7 @@ TARGET = ROOT / "Core" / "include" / "liberafx" / "engine" / "Vm" / "LbVmOperati
 CSHARP_TARGET = ROOT / "Converter" / "Cpu" / "VmOperations.generated.cs"
 GPU_TARGET = ROOT / "Core" / "include" / "liberafx" / "engine" / "Gpu" / "LbGpuInstructions.generated.h"
 GPU_CSHARP_TARGET = ROOT / "Converter" / "Gpu" / "GpuInstructionOpcode.generated.cs"
+NODES = ROOT / "Editor" / "Assets" / "Nodes"
 GPU_OPERATORS = ROOT / "Converter" / "Gpu.Nodes" / "operators.json"
 GPU_OPERATORS_TARGET = ROOT / "Converter" / "Gpu" / "GpuOperators.generated.cs"
 VELA_TARGET = ROOT / "Converter" / "Gpu" / "GpuVelaCalls.generated.cs"
@@ -147,7 +149,7 @@ def ir_operation(entry) -> str:
     return f"new(IrOp.{entry['op']}, {entry['number']}, {ir_flags(entry['flags'])})"
 
 
-def render_csharp(catalogue) -> str:
+def render_csharp(catalogue, nodes) -> str:
     types, operations, system = catalogue.cpu_types(), catalogue.table, [entry["id"] for entry in catalogue.system]
     lines = [
         NOTE,
@@ -172,7 +174,7 @@ def render_csharp(catalogue) -> str:
               "public readonly record struct VmOperationInfo(string Id, string Operation, VmType[] Inputs, VmType[] Outputs,",
               "    int[] OutputOffsets, string[] OutputNames, int ResultWords, bool Batch);",
               "",
-              "public static class VmOperations",
+              "public static partial class VmOperations",
               "{",
               f"    public const ushort FirstSystemOp = {len(operations) + 1};",
               "    public static readonly int[] TypeWords = [0, " + ", ".join(str(words) for _, words, _ in types) + "];",
@@ -214,7 +216,7 @@ def render_csharp(catalogue) -> str:
               "",
               "    /// <summary>The type of Pyxis that a value of the VM has where nothing says more, by <see cref=\"VmType\"/>.</summary>",
               f"    internal static readonly IrType[] IrTypes = [IrType.None, {', '.join(f'IrType.{name}' for _, _, name in types)}];",
-              "}", ""]
+              "}", *vm_nodes.render_csharp(nodes), ""]
     return "\n".join(lines)
 
 
@@ -430,7 +432,7 @@ def render_pixel(catalogue) -> str:
     return "\n".join(lines)
 
 
-def render_pixel_csharp(catalogue) -> str:
+def render_pixel_csharp(catalogue, nodes) -> str:
     lines = [NOTE, "using LiberaFx.Converter.Ir;", "", "namespace LiberaFx.Converter.Cpu;", "",
              "/// <summary>What a step of a picture does (LbPixelOperations.generated.h). A number below 1000 is the GPU's instruction and means the same, on four lanes.</summary>",
              "internal enum PixelStepKind", "{"]
@@ -441,22 +443,17 @@ def render_pixel_csharp(catalogue) -> str:
     lines += ["}", "", "internal static class PixelOperations", "{", "    /// <summary>The operation of Pyxis that a step is.</summary>",
               "    public static IrOperation Of(PixelStepKind kind) => kind switch", "    {"]
     lines += [f"        PixelStepKind.{entry['id']} => {ir_operation(entry)}," for entry in catalogue.pictures]
-    lines += ["        _ => throw new System.ArgumentOutOfRangeException(nameof(kind))", "    };", "}", ""]
+    lines += ["        _ => throw new System.ArgumentOutOfRangeException(nameof(kind))", "    };", "",
+              "    /// <summary>#648: the nodes that are exactly one step (\"nodes\" in the catalogue): the name of the row in ProceduralResourceSchema.PixelNames, the step, and the number of the pin for each operand.</summary>",
+              "    public static readonly (string Row, PixelStepKind Step, int[] Inputs)[] Nodes =", "    ["]
+    lines += [f'        ("{node["row"]}", PixelStepKind.{node["step"]}, [{", ".join(map(str, node["operands"]))}]),' for node in nodes]
+    lines += ["    ];", "}", ""]
     return "\n".join(lines)
 
 
-def node_definitions() -> dict[str, dict]:
-    """LIBERA FX's node definitions by kind."""
-    nodes = [json.loads(path.read_text(encoding="utf-8-sig")) for path in sorted((ROOT / "Editor" / "Assets" / "Nodes").rglob("*.json"))]
-    return {node["kind"]: node for node in nodes if isinstance(node, dict) and node.get("namespace") == "LiberaFx"}
-
-
-def render_gpu_operators(catalogue) -> str:
-    try:
-        return gpu_operators.render_csharp(catalogue.gpu_numbers(), json.loads(GPU_OPERATORS.read_text(encoding="utf-8")), GPU_PACK,
-                                           node_definitions())
-    except gpu_operators.Problem as problem:
-        raise SystemExit(str(problem)) from None
+def render_gpu_operators(catalogue, definitions) -> str:
+    found = gpu_operators.operators(catalogue.gpu_numbers(), json.loads(GPU_OPERATORS.read_text(encoding="utf-8")))
+    return gpu_operators.render_csharp(found, GPU_PACK, vm_nodes.read(catalogue, definitions, "gpu", {item["id"]: item for item in found}))
 
 
 def code_lines(relative: str) -> list[str]:
@@ -527,7 +524,7 @@ def reads() -> list[str]:
     Opens no file: the local CI selects in a folder that has little more than Tools."""
     files = [SOURCE, GPU_OPERATORS, TARGET, CSHARP_TARGET, GPU_TARGET, GPU_CSHARP_TARGET, GPU_OPERATORS_TARGET, IR_TARGET, PIXEL_TARGET, PIXEL_CSHARP_TARGET,
              GPU_SHADER_TARGET, PIXEL_SHADER_TARGET, VELA_TARGET]
-    return ["Tools/Write-VmOperations.py", "Tools/liberatools/gpu_operators.py", "Tools/liberatools/vm_catalogue.py", "Tools/liberatools/vela_calls.py",
+    return ["Tools/Write-VmOperations.py", "Tools/liberatools/gpu_operators.py", "Tools/liberatools/vm_catalogue.py", "Tools/liberatools/vm_nodes.py", "Tools/liberatools/vela_calls.py",
             "Tools/liberatools/operation_names.py", "Core/Shared/Shaders/**/*.lsl", "Editor/Assets/Nodes/**/*.json",
             *(path.relative_to(ROOT).as_posix() for path in files), *GPU_INTERPRETERS, PIXEL_INTERPRETER, *CORE_PACKET_READERS]
 
@@ -535,11 +532,15 @@ def reads() -> list[str]:
 def main() -> int:
     try:
         catalogue = vm_catalogue.load(SOURCE)
-    except vm_catalogue.Problem as problem:
+        definitions = vm_nodes.definitions(NODES)
+        nodes = vm_nodes.read(catalogue, definitions)
+        operators = render_gpu_operators(catalogue, definitions)
+        picture_nodes = vm_nodes.read(catalogue, definitions, "picture")
+    except (vm_catalogue.Problem, gpu_operators.Problem) as problem:
         raise SystemExit(str(problem)) from None
-    outputs = [(TARGET, render(catalogue)), (CSHARP_TARGET, render_csharp(catalogue)), (GPU_TARGET, render_gpu(catalogue)), (GPU_CSHARP_TARGET, render_gpu_csharp(catalogue)),
-               (GPU_OPERATORS_TARGET, render_gpu_operators(catalogue)), (IR_TARGET, render_ir(catalogue)), (PIXEL_TARGET, render_pixel(catalogue)),
-               (PIXEL_CSHARP_TARGET, render_pixel_csharp(catalogue)), (VELA_TARGET, render_vela_calls(catalogue)),
+    outputs = [(TARGET, render(catalogue)), (CSHARP_TARGET, render_csharp(catalogue, nodes)), (GPU_TARGET, render_gpu(catalogue)), (GPU_CSHARP_TARGET, render_gpu_csharp(catalogue)),
+               (GPU_OPERATORS_TARGET, operators), (IR_TARGET, render_ir(catalogue)), (PIXEL_TARGET, render_pixel(catalogue)),
+               (PIXEL_CSHARP_TARGET, render_pixel_csharp(catalogue, picture_nodes)), (VELA_TARGET, render_vela_calls(catalogue)),
                (GPU_SHADER_TARGET, render_shader_names(catalogue.gpu, GPU_NAME, "pyxis", "op",
                 "// The operations of a GPU packet (LGPK): `op` of an instruction. The numbers stand in packages. A range (op >= .. && op <= ..) needs numbers without a gap.")),
                (PIXEL_SHADER_TARGET, render_shader_names([entry for entry in catalogue.pictures if not entry["atExport"]], PIXEL_NAME, "op", "number",

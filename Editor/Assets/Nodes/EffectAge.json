@@ -7,13 +7,14 @@
   "descriptionKey": "NodeHelp.EffectAge",
   "displayNameKey": "Editor.Node.EffectAge",
   "group": "Lifecycle",
+  "order": 1740,
   "groupNameKey": "Editor.NodeGroup.Lifecycle",
   "portType": "Float",
   "portCategory": "Parameter",
   "places": { "gpuRender": "usable", "gpuStage": "usable", "default": "usable", "previewMotion": "unusable" },
   "inputPorts": [],
   "outputPorts": [
-    { "id": "value", "name": "Scaled Time", "portType": "Float", "category": "Parameter" },
-    { "id": "real", "name": "Real Time", "portType": "Float", "category": "Parameter" }
+    { "id": "value", "name": "Scaled Time", "displayNameKey": "Editor.Time.Scaled", "portType": "Float", "category": "Parameter" },
+    { "id": "real", "name": "Real Time", "displayNameKey": "Editor.Time.Real", "portType": "Float", "category": "Parameter" }
   ]
 }

@@ -21,7 +21,7 @@ public static class PictureTypes
         string? Type(GraphOutputPortDefinition port) => port.SingleValue switch
         {
             // A Color Ramp of greys is a picture to colour something with, like any other.
-            { ByValues: true } when definition.Kind.Value != "ImageColorRamp" => OfValues(definition, node),
+            { ByValues: true } when definition.Parameters.All(parameter => parameter.Type != ColorKeysParameter.Type) => OfValues(definition, node),
             // An input without a wire has the number on the card, or else the UV.
             { Inputs: { Count: > 0 } inputs } => Widths[inputs.Max(id => Math.Max(0, Array.IndexOf(Widths,
                 wired(id) ?? (definition.Parameters.Any(parameter => parameter.Id == id) ? "Float" : "FloatX2"))))],
@@ -35,7 +35,7 @@ public static class PictureTypes
             { ValueKind: JsonValueKind.Number } value ? value : null;
         if (Value("parameterWidth") is { } width) return width.TryGetInt32(out var count) && count is >= 1 and <= 4 ? Widths[count - 1] : null;
         // A channel that is a pin of the card gets a number of its own while the effect plays.
-        if (definition.Kind.Value == "ImageConstant" && ProceduralGraph.HasExposed(node.Parameters)) return "FloatX4";
+        if (ProceduralGraph.HasExposed(node.Parameters)) return "FloatX4";
         var channels = ((string[])["red", "green", "blue", "alpha"]).Select(id => Value(id)?.GetDouble()).ToArray();
         return channels.Distinct().Count() == 1 && channels[0] is not null ? "Float" : "FloatX4"; // as often an offset or a size as a colour
     }
@@ -47,5 +47,8 @@ public static class PictureTypes
     public static bool Takes(string source, string target) => target != "FloatX3" || source is not ("Float" or "FloatX2" or "Int32" or "Bool") && !GraphEnumBranchSchema.IsEnumPort(source);
 
     /// <summary>The level has nodes of a picture: a graph on its own does not say where it stands.</summary>
-    public static bool IsPicture(IEnumerable<GraphNodeSnapshot> level) => level.Any(node => ImageNodeCatalog.Has(node.Kind));
+    public static bool IsPicture(IEnumerable<GraphNodeSnapshot> level) => level.Any(node => Has(node.Kind));
+
+    /// <summary>A node that stands in pictures only.</summary>
+    public static bool Has(GraphNodeKind kind) => GraphNodeDefinition.Find(kind)?.Places.IsPictureOnly == true;
 }

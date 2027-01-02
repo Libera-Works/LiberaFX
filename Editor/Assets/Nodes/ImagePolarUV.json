@@ -7,6 +7,7 @@
   "displayNameKey": "Procedural.Pixel.PolarUV",
   "descriptionKey": "Procedural.PixelDesc.PolarUV",
   "group": "Procedural",
+  "order": 5420,
   "groupNameKey": "Procedural.Group",
   "portType": "FloatX4",
   "portCategory": "Parameter",

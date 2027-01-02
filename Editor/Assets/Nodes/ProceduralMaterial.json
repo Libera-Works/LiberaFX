@@ -9,6 +9,8 @@
   "descriptionKey": "Procedural.Description.ProceduralMaterial",
   "groupNameKey": "Procedural.Group",
   "group": "Procedural",
+  "order": 730,
+  "size": [0, 14],
   "portType": "Material",
   "portCategory": "Parameter",
   "needs": ["proceduralMaterials"],

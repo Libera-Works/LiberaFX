@@ -30,28 +30,13 @@ public sealed record GpuRenderProgram(string Base64, int Stride, IReadOnlyList<G
 /// </summary>
 public static partial class GpuRenderGraph
 {
-    public const string SpriteRendererName = "GpuParticleSpriteRenderer";
-    public const string ModelRendererName = "GpuParticleModelRenderer";
-    public const string MetaballRendererName = "GpuParticleMetaballRenderer";
-    public const string DecalRendererName = "GpuParticleDecalRenderer";
-    public const string LightRendererName = LightRenderer.GpuTypeName;
     public const string FlowIdParameter = "flowId";
 
-    public static GraphNodeKind SpriteRendererKind => GraphNodeDefinition.All.Single(item =>
-        item.Namespace == "LiberaFx" && item.TypeName == SpriteRendererName).Kind;
-
-
-    public static GraphNodeKind ModelRendererKind => GraphNodeDefinition.All.Single(item =>
-        item.Namespace == "LiberaFx" && item.TypeName == ModelRendererName).Kind;
-
-    public static GraphNodeKind MetaballRendererKind => GraphNodeDefinition.All.Single(item =>
-        item.Namespace == "LiberaFx" && item.TypeName == MetaballRendererName).Kind;
-
-    public static GraphNodeKind DecalRendererKind => GraphNodeDefinition.All.Single(item =>
-        item.Namespace == "LiberaFx" && item.TypeName == DecalRendererName).Kind;
-
-    public static GraphNodeKind LightRendererKind => GraphNodeDefinition.All.Single(item =>
-        item.Namespace == "LiberaFx" && item.TypeName == LightRendererName).Kind;
+    public static GraphNodeKind SpriteRendererKind => RendererDrawings.Card(RendererDrawings.Sprite, gpu: true).Kind;
+    public static GraphNodeKind ModelRendererKind => RendererDrawings.Card(RendererDrawings.Model, gpu: true).Kind;
+    public static GraphNodeKind MetaballRendererKind => RendererDrawings.Card(RendererDrawings.Metaball, gpu: true).Kind;
+    public static GraphNodeKind DecalRendererKind => RendererDrawings.Card(RendererDrawings.Decal, gpu: true).Kind;
+    public static GraphNodeKind LightRendererKind => RendererDrawings.Card(RendererDrawings.Light, gpu: true).Kind;
 
     /// <summary>Renderer node kind for a render step, from its renderer type (Sprite, Model, Metaball, Decal or Light).</summary>
     public static GraphNodeKind RendererKind(GpuEditorState state, string flowId) =>
@@ -69,8 +54,7 @@ public static partial class GpuRenderGraph
 
     /// <summary>#302: a GPU renderer card of a project. It is none of the render step's own types, so nothing turns it into one.</summary>
     public static bool IsProjectRenderer(GraphNodeKind kind) =>
-        IsRenderer(kind) && kind != SpriteRendererKind && kind != ModelRendererKind && kind != MetaballRendererKind && kind != DecalRendererKind &&
-        kind != LightRendererKind;
+        IsRenderer(kind) && RendererDrawings.Of(kind) is null;
 
     /// <summary>#302: GPU particles have no way to a project's drawing code; its card must not be drawn as another kind.</summary>
     public static void RejectProjectRenderers(GraphSnapshot? child, Guid particle)

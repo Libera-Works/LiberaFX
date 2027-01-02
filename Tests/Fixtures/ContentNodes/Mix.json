@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "typeId": "648e0000-0000-4000-8000-000000000004",
+  "namespace": "ContentTests",
+  "kind": "Mix",
+  "name": "Mix",
+  "group": "Tests",
+  "portType": "Any",
+  "portCategory": "Parameter",
+  "places": {
+    "default": "usable",
+    "gpuRender": "usable"
+  },
+  "inputPorts": [
+    {
+      "id": "a",
+      "name": "A"
+    },
+    {
+      "id": "b",
+      "name": "B"
+    },
+    {
+      "id": "part",
+      "name": "Part",
+      "portType": "Float"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "a",
+      "name": "A",
+      "type": "float",
+      "defaultValue": 0.0
+    },
+    {
+      "id": "b",
+      "name": "B",
+      "type": "float",
+      "defaultValue": 1.0
+    },
+    {
+      "id": "part",
+      "name": "Part",
+      "type": "float",
+      "defaultValue": 0.5
+    }
+  ],
+  "content": [
+    "A    : input Any",
+    "B    : input Any",
+    "Part : input Scalar",
+    "",
+    "way = B - A",
+    "output Value = A + way * Part"
+  ]
+}

@@ -7,6 +7,8 @@
   "displayNameKey": "Editor.Node.WorldFieldGather",
   "descriptionKey": "Field.Help.Gather",
   "group": "Field",
+  "order": 480,
+  "size": [0, 22],
   "groupNameKey": "Field.Group",
   "portType": "Float",
   "portCategory": "Parameter",
@@ -30,6 +32,7 @@
       "name": "Field name",
       "type": "string",
       "defaultValue": "Crowd",
+      "gives": "field",
       "displayNameKey": "Field.Param.Name"
     },
     {
@@ -37,6 +40,7 @@
       "name": "Particle system",
       "type": "string",
       "defaultValue": "",
+      "editor": { "kind": "system", "typed": true },
       "displayNameKey": "Field.Param.GatherSystem"
     },
     {
@@ -51,6 +55,7 @@
       "name": "Attribute",
       "type": "string",
       "defaultValue": "",
+      "editor": { "kind": "attribute", "typed": true },
       "displayNameKey": "Field.Param.GatherAttribute",
       "enabledWhen": {
         "parameter": "channel",

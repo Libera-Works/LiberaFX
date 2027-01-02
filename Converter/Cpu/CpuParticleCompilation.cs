@@ -14,13 +14,6 @@ namespace LiberaFx.Converter.Cpu;
 /// <summary>Compiles normal CPU VM programs, not the GPU language. Stage UUIDs remain document state.</summary>
 public static partial class CpuParticleCompilation
 {
-    private static readonly Guid SpriteDrawTypeId = new("7c7e1000-2521-4bdb-b8a0-210000000004");
-    private static readonly Guid ModelDrawTypeId = new("7c7e1000-2521-4bdb-b8a0-210000000080");
-    private static readonly Guid MetaballDrawTypeId = new("7c7e1000-2521-4bdb-b8a0-210000000081");
-    private static readonly Guid DecalDrawTypeId = new("7c7e1000-2521-4bdb-b8a0-210000000082");
-    private static readonly Guid LightDrawTypeId = new("7c7e1000-2521-4bdb-b8a0-210000000083");
-    private static readonly Guid RadialBlurDrawTypeId = new("7c7e1000-2521-4bdb-b8a0-210000000085");
-
     private sealed record Io(byte Kind, int Width, Guid NodeId, Guid RootId, int Component);
     public static bool Contains(GraphSnapshot graph) => graph.Nodes.Any(node => CpuParticleSchema.IsContainer(node.Kind) ||
         node.ChildGraph is { } child && !CpuParticleSchema.HasChild(node.Kind) && Contains(child));

@@ -8,6 +8,7 @@
   "descriptionKey": "Camera.Help.Discontinuity",
   "groupNameKey": "Editor.NodeGroup.GameIO",
   "group": "Game I/O",
+  "order": 3500,
   "portType": "Signal",
   "portCategory": "Signal",
   "places": { "effect": "usable" },

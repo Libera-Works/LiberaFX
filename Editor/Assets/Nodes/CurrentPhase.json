@@ -7,6 +7,7 @@
   "displayNameKey": "Lifecycle.CurrentPhase",
   "descriptionKey": "Lifecycle.PhaseReadHelp",
   "group": "Lifecycle",
+  "order": 1250,
   "groupNameKey": "Editor.NodeGroup.Lifecycle",
   "portType": "enum:4a94e882-39e8-4efb-92c7-180000000030",
   "portCategory": "Parameter",

@@ -7,6 +7,7 @@
   "name": "DotVector2",
   "groupNameKey": "Vectors.Group",
   "group": "Vectors",
+  "order": 2770,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": { "default": "usable", "gpuRender": "usable" },

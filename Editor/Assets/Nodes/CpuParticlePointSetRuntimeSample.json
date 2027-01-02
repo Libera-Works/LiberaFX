@@ -5,6 +5,8 @@
   "kind": "CpuParticlePointSetRuntimeSample",
   "name": "CpuParticlePointSetRuntimeSample",
   "group": "CPU Particles",
+  "order": 4690,
+  "internal": true,
   "portType": "Location",
   "portCategory": "Parameter", "places": { "default": "usable", "field": "unusable", "localField": "unusable" },
   "inputPorts": [

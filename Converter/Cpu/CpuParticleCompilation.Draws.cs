@@ -52,8 +52,7 @@ public static partial class CpuParticleCompilation
                     if (ProjectRenderers.Problem(renderer, Gpu.ProjectNodePacks.Owner) is { } problem) throw ProjectError(draw, renderer, problem);
                     continue;
                 }
-                if (renderer is null || (renderer.TypeId != SpriteDrawTypeId && renderer.TypeId != ModelDrawTypeId && renderer.TypeId != MetaballDrawTypeId &&
-                                         renderer.TypeId != DecalDrawTypeId && renderer.TypeId != LightDrawTypeId && renderer.TypeId != RadialBlurDrawTypeId))
+                if (renderer?.Roles.Draws is null)
                 {
                     var type = renderer?.QualifiedName ?? draw.Kind.Value;
                     throw new InvalidDataException(
@@ -81,7 +80,7 @@ public static partial class CpuParticleCompilation
                 .Select(draw =>
         {
             var system = item.Node;
-            if (GraphNodeDefinition.Find(draw.Kind)!.TypeId == MetaballDrawTypeId)
+            if (RendererDrawings.Is(draw.Kind, RendererDrawings.Metaball))
             {
                 var (isoLevel, voxelSize, maxGridResolution) = MetaballRenderer.Read(draw, "CPU Metaball Renderer");
                 var metaballRows = flat.Connections.Any(e => e.TargetNodeId == system.Id && e.TargetPortId == "drawMatrix")
@@ -105,7 +104,7 @@ public static partial class CpuParticleCompilation
                     AttributeBindings = ParticleMaterialBindings.Read(draw.Parameters)
                 };
             }
-            if (GraphNodeDefinition.Find(draw.Kind)!.TypeId == DecalDrawTypeId)
+            if (RendererDrawings.Is(draw.Kind, RendererDrawings.Decal))
             {
                 // #171 a decal box at each particle, placed by the Render Graph and drawn by the engine's decals.
                 var maxAngle = DecalRenderer.Read(draw);
@@ -133,7 +132,7 @@ public static partial class CpuParticleCompilation
             if (GraphNodeDefinition.Find(draw.Kind) is { } own && ProjectRenderers.Is(own))
                 return ProjectDraw(system, draw, own, flat.Connections.Any(e => e.TargetNodeId == system.Id && e.TargetPortId == "drawMatrix"),
                     RendererMaterial(system, draw, flatNodes, flatIncoming, resources, item.Scope), resources, options);
-            if (GraphNodeDefinition.Find(draw.Kind)!.TypeId == LightDrawTypeId)
+            if (RendererDrawings.Is(draw.Kind, RendererDrawings.Light))
             {
                 // #150 a light at each particle; which of them are lights is Core's choice (LbLights.h).
                 var (lightType, maxLights) = LightRenderer.Read(draw);
@@ -148,7 +147,7 @@ public static partial class CpuParticleCompilation
                     Bounds = RendererBounds.Resolve(draw, gpu: false)
                 };
             }
-            if (GraphNodeDefinition.Find(draw.Kind)!.TypeId == RadialBlurDrawTypeId)
+            if (RendererDrawings.Is(draw.Kind, RendererDrawings.RadialBlur))
             {
                 // #556 a place of the radial blur at each particle; Core works them out for each camera (LbRadialBlurCards.h).
                 var blurRows = flat.Connections.Any(e => e.TargetNodeId == system.Id && e.TargetPortId == "drawMatrix")
@@ -162,7 +161,7 @@ public static partial class CpuParticleCompilation
                     Bounds = RendererBounds.Resolve(draw, gpu: false)
                 };
             }
-            if (GraphNodeDefinition.Find(draw.Kind)!.TypeId == ModelDrawTypeId)
+            if (RendererDrawings.Is(draw.Kind, RendererDrawings.Model))
             {
                 // A model at each particle: the model description of a model draw, placed by the Render Graph.
                 var modelScope = resources?.GetInstancePath(draw.Id, item.Scope) ?? item.Scope;
@@ -183,7 +182,7 @@ public static partial class CpuParticleCompilation
                 if (proceduralModel is not null && material.Engine is { } engine && ParticleModelPayload.NamesOtherSlots(engine))
                     throw new InvalidDataException($"Model renderer '{draw.Name}': a Procedural Model has one material slot (0), and its Engine Material names another one.");
                 object payload = proceduralModel is not null ? ParticleModelPayload.Procedural(draw.Id)
-                    : modelSource is not null && GraphNodeDefinition.Find(modelSource.Kind)?.TypeName == "EngineModel"
+                    : modelSource is not null && EngineCards.IsModel(modelSource.Kind)
                         ? ParticleModelPayload.Create(modelSource, resources,
                             // The Engine Model sits beside the particle node, in its parent graph's scope.
                             resources?.GetInstancePath(modelSource.Id, item.Scope.Take(item.Scope.Count - 1).ToArray())
@@ -420,7 +419,7 @@ public static partial class CpuParticleCompilation
         var outerMatEdge = flatIncoming[system.Id].FirstOrDefault(e => e.TargetPortId == outerPortId);
         var engineMaterialNode = outerMatEdge is not null &&
             flatNodes.TryGetValue(outerMatEdge.SourceNodeId, out var outerSrc) &&
-            GraphNodeDefinition.Find(outerSrc.Kind)?.TypeName == "EngineMaterial"
+            EngineCards.IsMaterial(outerSrc.Kind)
             ? outerSrc
             : null;
         var proceduralMaterial = ProceduralProgramBindings.Source(system, outerPortId, "ProceduralMaterial",

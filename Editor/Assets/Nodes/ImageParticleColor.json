@@ -7,6 +7,7 @@
   "displayNameKey": "Procedural.Pixel.ParticleColor",
   "descriptionKey": "Procedural.PixelDesc.ParticleColor",
   "group": "Procedural",
+  "order": 5220,
   "groupNameKey": "Procedural.Group",
   "portType": "FloatX4",
   "portCategory": "Parameter",

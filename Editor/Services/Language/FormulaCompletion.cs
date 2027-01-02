@@ -38,7 +38,7 @@ internal sealed class FormulaCompletion : ICompletionSource
         // The text says and, or, not, a > b and c ? a : b with signs of its own.
         (_graph, _wanted, _names, _can) = (graph, wanted, names, kind => GraphNodeDefinition.TryFind(kind.Value, out var found, graph.AvailableNodeDefinitions) && NodeAvailability.IsUsable(found!, graph.CurrentPlace));
         _calls = [.. GraphConversionRegistry.Offered(graph.AvailableNodeDefinitions)
-            .Where(definition => IsFunction(definition) && CodeText.Refusal(definition) is null && definition.TypeName is not ("And" or "Or" or "Not") && _can(definition.Kind) && (!_picture || ImageNodeCatalog.Has(definition.Kind)))
+            .Where(definition => IsFunction(definition) && CodeText.Refusal(definition) is null && definition.TypeName is not ("And" or "Or" or "Not") && _can(definition.Kind) && (!_picture || PictureTypes.Has(definition.Kind)))
             .Select(definition => (Said(definition), definition)).Where(item => item.Item1 is not null).Select(item => (item.Item1!, item.definition))];
     }
 

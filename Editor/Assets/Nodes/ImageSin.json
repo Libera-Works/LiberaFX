@@ -6,6 +6,7 @@
   "sharedNode": "Sin",
   "descriptionKey": "Procedural.PixelDesc.Sin",
   "group": "Procedural",
+  "order": 5500,
   "groupNameKey": "Procedural.Group",
   "portType": "FloatX4",
   "portCategory": "Parameter",

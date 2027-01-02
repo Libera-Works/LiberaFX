@@ -5,6 +5,8 @@
   "kind": "MathRuntimeFastCos",
   "name": "MathRuntimeFastCos",
   "group": "Math Runtime",
+  "order": 3110,
+  "internal": true,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": {

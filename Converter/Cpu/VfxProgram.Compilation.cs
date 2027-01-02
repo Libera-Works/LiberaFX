@@ -12,9 +12,18 @@ public sealed partial class VfxProgram
     public static VfxProgram Compile(GraphSnapshot graph, out byte[] renderConfiguration,
         IRenderResourceBindingContext? resourceContext = null, VfxCompileOptions? options = null)
     {
+        var owners = new Dictionary<Guid, NodeContent.Owner>();
+        try { return CompileAlone(graph, out renderConfiguration, resourceContext, options, owners); }
+        catch (InvalidDataException error) when (NodeContent.Said(error, owners) is { } said) { throw said; }
+    }
+
+    private static VfxProgram CompileAlone(GraphSnapshot graph, out byte[] renderConfiguration,
+        IRenderResourceBindingContext? resourceContext, VfxCompileOptions? options, Dictionary<Guid, NodeContent.Owner> owners)
+    {
         // #270: the effect's F-Curve table defaults while its programs compile (a child scope keeps its root's).
         using var curveLut = CurveLutSettings.Use(graph.CurveLut ?? CurveLutSettings.Current);
         graph = PreviewMotionGraph.Strip(graph); // #187: it moves the preview and is no part of the effect
+        graph = NodeContent.Expand(graph, owners); // #648, before any step that knows a node by its name
         graph = GroupExposedItems.Materialize(FixedChoiceLowering.Lower(graph)); // the values of each use, while their nodes are there
         graph = RibbonRendererCompiler.BindDrawMatrices(DirectDrawSchema.Lower(GraphLayers.StripLayers(TopologyLayer.Lower(OwnerMatrixLowering.Lower(CameraFollowLowering.Lower(InnerGameIoLowering.Lift(graph)))))));
         ValidateForCompilation(graph);
@@ -116,7 +125,7 @@ public sealed partial class VfxProgram
                 !GpuParticleEditorService.IsGpu(node.Kind) &&
                 !RibbonRendererCompiler.IsMetadata(node.Kind) &&
                 !ProceduralResourceSchema.IsMetadata(node.Kind) &&
-                GraphNodeDefinition.Find(node.Kind)?.TypeName is not ("EngineMaterial" or "EngineModel" or "EngineTexture" or "VertexAnimation") &&
+                !EngineCards.Is(node.Kind) && !VertexAnimationPins.Is(node.Kind) &&
                 !RenderProgramBindings.IsRenderNode(node.Kind))
             .ToArray();
         if (nodes.Length > MaxInstructions) throw new InvalidDataException("Too many runtime nodes.");

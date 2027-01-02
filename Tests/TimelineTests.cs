@@ -208,8 +208,8 @@ internal static class TimelineTests
 
         var snapshot = graph.CreateSnapshot();
         var program = DrawJson.Program(snapshot);
-        var colorInstruction = program.TypedInstructions.Single(item => item.NodeId == color.Id);
-        if (colorInstruction.Opcode != VfxOpcode.Vector3ToVector4)
+        var colorInstruction = program.Table(color.Id);
+        if (colorInstruction.Op != VmOp.ExtendF3F4)
             throw new InvalidOperationException("The Unreal render fixture did not compile the FCurve value path.");
         Directory.CreateDirectory(directory);
         File.WriteAllBytes(Path.Combine(directory, "program.lfxp"), EffectBinary.Compile(snapshot));

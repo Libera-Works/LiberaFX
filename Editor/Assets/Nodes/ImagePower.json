@@ -7,6 +7,7 @@
   "displayNameKey": "Procedural.Pixel.Power",
   "descriptionKey": "Procedural.PixelDesc.Power",
   "group": "Procedural",
+  "order": 5080,
   "groupNameKey": "Procedural.Group",
   "portType": "FloatX4",
   "portCategory": "Parameter",

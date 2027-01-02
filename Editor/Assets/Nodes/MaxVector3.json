@@ -6,6 +6,7 @@
   "descriptionKey": "NodeHelp.Max.Vector",
   "name": "MaxVector3",
   "group": "Vectors",
+  "order": 2920,
   "portType": "FloatX3",
   "portCategory": "Parameter",
   "places": { "default": "usable", "gpuRender": "usable" },

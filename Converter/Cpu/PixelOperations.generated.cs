@@ -203,4 +203,22 @@ internal static class PixelOperations
         PixelStepKind.LastPicture => new(IrOp.LastPicture, 1062, IrFlags.ReadsOutside),
         _ => throw new System.ArgumentOutOfRangeException(nameof(kind))
     };
+
+    /// <summary>#648: the nodes that are exactly one step ("nodes" in the catalogue): the name of the row in ProceduralResourceSchema.PixelNames, the step, and the number of the pin for each operand.</summary>
+    public static readonly (string Row, PixelStepKind Step, int[] Inputs)[] Nodes =
+    [
+        ("Add", PixelStepKind.Add, [0, 1]),
+        ("Subtract", PixelStepKind.Subtract, [0, 1]),
+        ("Multiply", PixelStepKind.Multiply, [0, 1]),
+        ("Sin", PixelStepKind.Sin, [0]),
+        ("Cos", PixelStepKind.Cos, [0]),
+        ("Min", PixelStepKind.Min, [0, 1]),
+        ("Max", PixelStepKind.Max, [0, 1]),
+        ("ComposeVector4", PixelStepKind.Compose, [0, 1, 2, 3]),
+        ("Abs", PixelStepKind.Abs, [0]),
+        ("Fraction", PixelStepKind.Frac, [0]),
+        ("Saturate", PixelStepKind.Saturate, [0]),
+        ("Time", PixelStepKind.Time, []),
+        ("AlphaMask", PixelStepKind.AlphaMask, [0, 1]),
+    ];
 }

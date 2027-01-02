@@ -8,6 +8,8 @@
   "descriptionKey": "VertexAnimation.Help",
   "groupNameKey": "Assets.Rendering",
   "group": "Rendering",
+  "order": 300,
+  "size": [0, 108],
   "portType": "Model",
   "portCategory": "Parameter",
   "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable", "field": "unusable", "localField": "unusable" },

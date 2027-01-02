@@ -7,6 +7,7 @@
   "displayNameKey": "PointSet.Node.Topology",
   "descriptionKey": "PointSet.Help.Topology",
   "group": "Point Sets",
+  "order": 140,
   "groupNameKey": "PointSet.Group",
   "portType": "Model",
   "portCategory": "Parameter",
@@ -26,7 +27,8 @@
       "name": "Topology",
       "displayNameKey": "PointSet.Topology",
       "type": "string",
-      "defaultValue": ""
+      "defaultValue": "",
+      "editor": { "kind": "topology", "typed": true }
     }
   ]
 }

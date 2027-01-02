@@ -2,7 +2,7 @@
   "schemaVersion": 1, "typeId": "9bd7a620-c8e1-4f35-a962-000000000005",
   "namespace": "LiberaFx", "kind": "QuaternionInverse", "name": "Quaternion Inverse",
   "displayNameKey": "QuaternionRandom.Node.QuaternionInverse", "descriptionKey": "QuaternionRandom.Help.QuaternionInverse",
-  "group": "Quaternion", "groupNameKey": "QuaternionRandom.Group.Quaternion", "portType": "FloatX4", "portCategory": "Parameter",
+  "group": "Quaternion", "order": 3770, "groupNameKey": "QuaternionRandom.Group.Quaternion", "portType": "FloatX4", "portCategory": "Parameter",
   "places": { "default": "usable", "gpuRender": "usable" },
   "runtime": { "kind": "custom", "abiVersion": 1, "execution": "parameter" },
   "inputPorts": [{ "id": "q", "call": "quaternion", "name": "Quaternion XYZW" }], "outputPorts": [{ "id": "value", "name": "Quaternion XYZW" }],

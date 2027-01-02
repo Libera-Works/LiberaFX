@@ -3,7 +3,7 @@
   "typeId": "b0af61d2-29f6-4cc9-a71e-000000000108",
   "namespace": "LiberaFx", "kind": "DecomposeTransform", "name": "Decompose Transform",
   "descriptionKey": "NodeHelp.DecomposeTransform",
-  "displayNameKey": "Matrix.Node.Decompose", "group": "Matrices", "groupNameKey": "Matrix.Group",
+  "displayNameKey": "Matrix.Node.Decompose", "group": "Matrices", "order": 3300, "groupNameKey": "Matrix.Group",
   "portType": "FloatX3", "portCategory": "Parameter",
   "places": { "default": "usable", "gpuRender": "usable" },
   "inputPorts": [{ "id": "matrix", "name": "Matrix", "portType": "Matrix" }],

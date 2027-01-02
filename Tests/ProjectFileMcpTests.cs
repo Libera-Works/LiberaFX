@@ -188,7 +188,7 @@ internal static class ProjectFileMcpTests
                 using var comparisonTypes = await CallGraph("list_node_types", new { query = "Compare" });
                 var compareKind = comparisonTypes.RootElement.EnumerateArray()
                     .Single(row => row.GetProperty("typeName").GetString() == "Compare").GetProperty("kind").GetString()!;
-                Require(Guid.TryParse(compareKind, out _), "The Compare regression requires a UUID-based kind.");
+                Require(compareKind == "Compare", "The kind of a standard node is its name (#648).");
                 using var compare = await CallGraph("create_node", new { kind = compareKind });
                 var compareId = compare.RootElement.GetProperty("id").GetGuid();
                 using var renamed = await CallGraph("rename_node", new { nodeId = compareId, name = "Custom label" });

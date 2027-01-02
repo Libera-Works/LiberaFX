@@ -6,6 +6,7 @@
   "descriptionKey": "NodeHelp.Length",
   "name": "LengthVector3",
   "group": "Vectors",
+  "order": 2790,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": { "default": "usable", "gpuRender": "usable" },

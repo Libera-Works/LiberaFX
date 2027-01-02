@@ -6,6 +6,7 @@
   "descriptionKey": "NodeHelp.Round",
   "name": "Round",
   "group": "Math",
+  "order": 2540,
   "portType": "Float",
   "portCategory": "Parameter",
   "places": { "default": "usable", "gpuRender": "usable" },

@@ -7,6 +7,9 @@
   "displayNameKey": "PointSet.Node.EmitFromShape",
   "descriptionKey": "PointSet.Help.EmitFromShape",
   "group": "Emitters",
+  "order": 4680,
+  "space": "emitter",
+  "spaceWhen": {"parameter": "followEmitter", "equals": true},
   "groupNameKey": "Editor.NodeGroup.Emitters",
   "portType": "FloatX3",
   "portCategory": "Parameter",
@@ -21,7 +24,7 @@
   ],
   "parameters": [
     { "id": "pointSet", "name": "Shape", "displayNameKey": "PointSet.EmitShape", "type": "string", "defaultValue": "",
-      "editor": { "kind": "choices", "choices": [ { "value": "", "name": "(none)", "displayNameKey": "PointSet.None" } ] } },
+      "editor": { "kind": "pointSet" } },
     { "id": "pick", "name": "Pick", "displayNameKey": "PointSet.Domain", "type": "string", "defaultValue": "surface",
       "editor": { "kind": "choices", "choices": [
         { "value": "points", "name": "Points", "displayNameKey": "PointSet.Pick.Points" },

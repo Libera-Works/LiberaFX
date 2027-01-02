@@ -29,8 +29,8 @@ internal static class PackageParameterDelta
         payload = null;
         try
         {
-            previous = GroupExposedItems.Materialize(FixedChoiceLowering.Lower(Gpu.GpuKernelGroups.Expand(previous))); // #360: another choice is another program
-            current = GroupExposedItems.Materialize(FixedChoiceLowering.Lower(Gpu.GpuKernelGroups.Expand(current)));
+            previous = GroupExposedItems.Materialize(FixedChoiceLowering.Lower(Gpu.GpuKernelGroups.Expand(NodeContent.Expand(previous)))); // #360: another choice is another program
+            current = GroupExposedItems.Materialize(FixedChoiceLowering.Lower(Gpu.GpuKernelGroups.Expand(NodeContent.Expand(current))));
         }
         catch (InvalidDataException)
         {
@@ -106,7 +106,7 @@ internal static class PackageParameterDelta
         foreach (var change in curves)
         {
             var node = FindNode(current, change.GraphPath, change.NodeId, out var containerId);
-            if (node is null || node.Kind != GraphNodeKind.FloatFCurve)
+            if (node?.Curve is null)
             {
                 return false;
             }
@@ -244,9 +244,8 @@ internal static class PackageParameterDelta
 
         if (parameterId.StartsWith("editor.", StringComparison.Ordinal) ||
             type is "gpuState" or "proceduralState" or "spriteData" or "string" or NodeParameter.BakedDataType ||
-            definition.Kind.Value is "CpuParticle" or "GpuParticle" or "EngineModel" or "DirectDraw" or
-                RibbonRendererSchema.CpuKindName or RibbonRendererSchema.GpuKindName or "CpuParticleSpriteDraw" or "ProceduralMaterial" or "ProceduralTexture" or
-                "ProceduralModel")
+            definition.Kind.Value is "CpuParticle" or "GpuParticle" or "DirectDraw" or "ProceduralMaterial" or "ProceduralTexture" or "ProceduralModel" ||
+            EngineCards.IsModel(definition.Kind) || RibbonRendererSchema.Is(definition.Kind) || RendererDrawings.Is(definition.Kind, RendererDrawings.Sprite, gpu: false))
             return false;
 
         var parameterPorts = definition.SlotInputs

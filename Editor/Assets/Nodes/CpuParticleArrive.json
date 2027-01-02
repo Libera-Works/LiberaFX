@@ -7,6 +7,7 @@
   "name": "Arrive",
   "displayNameKey": "Goal.Node.Arrive",
   "group": "CPU Particles",
+  "order": 4890,
   "groupNameKey": "Editor.NodeGroup.CpuParticles",
   "portType": "FloatX3",
   "portCategory": "Parameter",

@@ -107,12 +107,12 @@ internal static class LogicalSignalTests
 
         var provider = new ActiveGraphProvider(workspace);
         var nodeTypesTask = LiberaFxMcpTools.ListNodeTypes(provider, summaryOnly: false,
-            kinds: [GraphLogicalSchema.CompareTypeId.ToString("D"), SignalToNumberDefinition.Kind.Value]);
+            kinds: [GraphLogicalSchema.CompareKind, SignalToNumberDefinition.Kind.Value]);
         Dispatcher.UIThread.RunJobs();
         var nodeTypes = nodeTypesTask.GetAwaiter().GetResult();
-        Require(nodeTypes.Contains(GraphLogicalSchema.CompareTypeId.ToString("D"), StringComparison.Ordinal) &&
+        Require(nodeTypes.Contains(GraphLogicalSchema.CompareKind, StringComparison.Ordinal) &&
             nodeTypes.Contains(GraphLogicalSchema.EventOutput, StringComparison.Ordinal) &&
-            nodeTypes.Contains(GraphLogicalSchema.SignalToNumberTypeId.ToString("D"), StringComparison.Ordinal),
+            nodeTypes.Contains(GraphLogicalSchema.SignalToNumberKind, StringComparison.Ordinal),
             "MCP node catalog did not expose logical types and named outputs.");
         var createTask = LiberaFxMcpTools.CreateNode(provider, SignalToNumberDefinition.Kind.Value);
         Dispatcher.UIThread.RunJobs();

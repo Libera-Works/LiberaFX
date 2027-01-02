@@ -63,7 +63,7 @@ public static partial class ParticleSpriteAuthoring
     // A CPU Particle or a Direct Draw: both hold renderer cards whose Material pins are the node's pins.
     private static bool HoldsRenderers(GraphNodeKind kind) => CpuParticleSchema.IsContainer(kind) || DirectDrawSchema.IsNode(kind);
 
-    private static bool IsSpriteDraw(GraphNodeKind kind) => CpuParticleSchema.Name(kind) == "CpuParticleSpriteDraw";
+    private static bool IsSpriteDraw(GraphNodeKind kind) => RendererDrawings.Is(kind, RendererDrawings.Sprite, gpu: false);
 
     private static GraphNodeSnapshot? SpriteDraw(GraphSnapshot? child) =>
         child?.Nodes.FirstOrDefault(n => IsSpriteDraw(n.Kind) && n.Parameters?.Any(p => p.Id is "spriteData" or "compositionData" &&
@@ -79,7 +79,7 @@ public static partial class ParticleSpriteAuthoring
         if (material is null) return "";
         if (graph.Connections.FirstOrDefault(edge => edge.Target == material && EngineTextureWiring.IsEngineTexture(edge.Source.Definition.Kind))?.Source is { } picture)
             return Text(picture.Parameters?.FirstOrDefault(p => p.Id == EngineTextureWiring.Location)?.Value);
-        if (material.Definition.TypeName != "EngineMaterial" ||
+        if (!EngineCards.IsMaterial(material.Definition.Kind) ||
             RenderNodeSchema.Read(material.Definition, material.Parameters).FirstOrDefault(p => p.Kind == "texture") is not { } texture) return "";
         return Text(material.Parameters?.FirstOrDefault(p => p.Id == texture.Id)?.Value ?? texture.Value);
         static string Text(JsonElement? value) => value is { ValueKind: JsonValueKind.String } text ? text.GetString() ?? "" : "";
@@ -149,7 +149,7 @@ public static partial class ParticleSpriteAuthoring
                 graph.ReplaceLevel(before, level with { Nodes = nodes, Connections = connections }, HostTexts.Get("History.ParticleSprite", "Edit particle sprite"));
                 return graph.GetNode(target.Id);
             }
-            if (definition?.TypeName != "EngineMaterial")
+            if (definition is null || !EngineCards.IsMaterial(definition.Kind))
                 throw new InvalidOperationException("The particle's material is neither an Engine Material nor a Procedural Material.");
             var texture = RenderNodeSchema.Read(definition, source.Parameters).FirstOrDefault(p => p.Kind == "texture")
                 ?? throw new InvalidOperationException("The particle's Engine Material has no texture parameter for the sprite.");

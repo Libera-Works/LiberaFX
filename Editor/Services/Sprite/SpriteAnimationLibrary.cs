@@ -139,7 +139,7 @@ public static class SpriteAnimationLibrary
     public static Func<Guid, SpriteAnimationAsset?> Loader(IEnumerable<string> directories) =>
         LibraryAssetStore<SpriteAnimationAsset>.Loader(directories, Store, "Sprite Animation");
 
-    private static bool IsCpuSprite(GraphNodeKind kind) => CpuParticleSchema.Name(kind) == "CpuParticleSpriteDraw";
+    private static bool IsCpuSprite(GraphNodeKind kind) => RendererDrawings.Is(kind, RendererDrawings.Sprite, gpu: false);
 
     private static bool HasGpuState(GraphNodeSnapshot node) =>
         node.Parameters?.Any(p => p.Id == GpuParticleEditorService.ParameterId) == true;

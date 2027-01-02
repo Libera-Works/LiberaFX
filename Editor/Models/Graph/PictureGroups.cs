@@ -32,7 +32,7 @@ public static class PictureGroups
     /// </summary>
     public static bool IsPicture(NodePlace place) => place is NodePlace.ProceduralTexture or NodePlace.ProceduralMaterial;
     /// <summary>The same where only the nodes say that this is the graph of a picture: the text form reads a group by itself.</summary>
-    public static bool IsPicture(IEnumerable<GraphNodeSnapshot> level) => level.Any(node => ImageNodeCatalog.Has(node.Kind));
+    public static bool IsPicture(IEnumerable<GraphNodeSnapshot> level) => PictureTypes.IsPicture(level);
     internal static bool Takes(string source, string target) => (IsPictureValue(source) || source == "Bool" || GraphEnumBranchSchema.IsEnumPort(source)) && IsPictureValue(target) && PictureTypes.Takes(source, target);
     private static bool IsPictureValue(string type) => type is "Float" or "Int32" or "FloatX2" or "FloatX3" or "FloatX4" or "Color";
 

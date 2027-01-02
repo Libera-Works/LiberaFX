@@ -55,7 +55,7 @@ public sealed partial class GraphWorkspaceViewModel
         // A number beside a sign is a node of its own in a picture, and nobody calls it a calculation.
         bool Runs(NodePlace place) => NodeAvailability.Problems(code, place, []).All(problem => problem.Plays);
         return (code.Nodes.Count(node => !GroupBoundarySchema.IsInput(node.Kind) && !GroupBoundarySchema.IsOutput(node.Kind) && !EffectReader.IsClosed(node.Kind) &&
-            node.Kind != NamedValues.Declaration && node.Kind.Value != "ImageConstant" && node.ReadsParameter is null), Runs(NodePlace.CpuUpdate), Runs(NodePlace.GpuUpdate));
+            node.Kind != NamedValues.Declaration && GraphNodeDefinition.Find(node.Kind) is not { IsCalculation: true, InputPorts.Count: 0 } && node.ReadsParameter is null), Runs(NodePlace.CpuUpdate), Runs(NodePlace.GpuUpdate));
     }
 
     internal NodePlace CodePlaceOf(IReadOnlyList<Guid> path) => NodeAvailability.PlaceOf(_document._rootSnapshot, path);

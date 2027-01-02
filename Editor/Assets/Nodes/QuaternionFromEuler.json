@@ -2,7 +2,7 @@
   "schemaVersion": 1, "typeId": "9bd7a620-c8e1-4f35-a962-000000000007",
   "namespace": "LiberaFx", "kind": "QuaternionFromEuler", "name": "Quaternion From Euler",
   "displayNameKey": "QuaternionRandom.Node.QuaternionFromEuler", "descriptionKey": "QuaternionRandom.Help.QuaternionFromEuler",
-  "group": "Quaternion", "groupNameKey": "QuaternionRandom.Group.Quaternion", "portType": "FloatX4", "portCategory": "Parameter",
+  "group": "Quaternion", "order": 3790, "groupNameKey": "QuaternionRandom.Group.Quaternion", "portType": "FloatX4", "portCategory": "Parameter",
   "places": { "default": "usable", "gpuRender": "usable" },
   "runtime": { "kind": "custom", "abiVersion": 1, "execution": "parameter" },
   "inputPorts": [{ "id": "euler", "name": "Roll Pitch Yaw (degrees)", "portType": "FloatX3" }],

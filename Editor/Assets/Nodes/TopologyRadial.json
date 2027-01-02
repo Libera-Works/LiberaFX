@@ -7,6 +7,7 @@
   "displayNameKey": "Editor.Node.TopologyRadial",
   "descriptionKey": "Topology.Help.Radial",
   "group": "Topology",
+  "order": 550,
   "groupNameKey": "Topology.Group",
   "portType": "Topology",
   "portCategory": "Parameter",

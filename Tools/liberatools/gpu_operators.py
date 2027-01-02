@@ -11,7 +11,7 @@ TYPES = {"Float": 1, "Int": 1, "UInt": 1, "Bool": 1, "Float2": 2, "Float3": 3, "
 IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 IDENTIFIER = re.compile(r"[A-Za-z][A-Za-z0-9]*")
 INSTRUCTION_OPERANDS = 4  # a, b, c, d of an LGPK instruction
-OPERATOR_KEYS = {"id", "displayName", "dslName", "typePolicy", "inputs", "minInputs", "maxInputs", "growsTo", "outputs", "renderGraph", "renderNodes", "comment"}
+OPERATOR_KEYS = {"id", "displayName", "dslName", "typePolicy", "inputs", "minInputs", "maxInputs", "growsTo", "outputs", "renderGraph", "comment"}
 INPUT_KEYS = {"id", "type", "default", "optional", "min", "max"}
 
 
@@ -62,17 +62,6 @@ def read_output(entry, where: str) -> dict:
     return entry
 
 
-def read_render_node(entry, where: str) -> dict:
-    """A node of a GPU Render Graph that is this one operator: its kind, or { node, inputs } when the operator's inputs
-    are not the node's input ports in their order."""
-    entry = {"node": entry} if isinstance(entry, str) else entry
-    check_keys(entry, {"node", "inputs"}, where)
-    require(is_identifier(entry.get("node")), f"{where}: no valid node")
-    ports = entry.get("inputs")
-    require(ports is None or isinstance(ports, list) and all(map(is_identifier, ports)), f"{where}: inputs are the ids of input ports")
-    return {"id": entry["node"], "inputs": ports}
-
-
 def read_list(entry, name: str, read, where: str) -> list[dict]:
     items = entry.get(name, [])
     require(isinstance(items, list), f"{where}: {name} is a list")
@@ -102,11 +91,10 @@ def read_operator(entry) -> dict:
         require(isinstance(entry.get(name, "-"), str) and entry.get(name, "-"), f"{where}: {name} is a text")
     render_graph = entry.get("renderGraph", False)
     require(isinstance(render_graph, bool), f"{where}: renderGraph is true or false")
-    require(render_graph or not entry.get("renderNodes"), f"{where}: renderNodes need renderGraph")
     return {"id": entry["id"], "displayName": entry.get("displayName", entry["id"]),
             "dslName": entry.get("dslName", entry["id"].lower()), "typePolicy": entry["typePolicy"], "inputs": inputs,
             "minInputs": low, "maxInputs": high, "grows": grows is not None, "outputs": read_list(entry, "outputs", read_output, where),
-            "renderGraph": render_graph, "renderNodes": read_list(entry, "renderNodes", read_render_node, where),
+            "renderGraph": render_graph,
             "comment": entry.get("comment", "")}
 
 
@@ -143,23 +131,6 @@ def operators(gpu: dict, pack: dict) -> list[dict]:
     return found
 
 
-def render_nodes(found: list[dict], definitions: dict[str, dict]) -> list[tuple[str, str, list[str]]]:
-    """Node kind, operator and input ports of every render node, checked against the node definitions (by kind)."""
-    result = []
-    for item in found:
-        for entry in item["renderNodes"]:
-            where = f"operators.json, {item['id']}, renderNodes, {entry['id']}"
-            node = definitions.get(entry["id"])
-            require(node is not None, f"{where}: Editor/Assets/Nodes has no such node")
-            ports = [port["id"] for port in node.get("inputPorts", [])]
-            inputs = ports if entry["inputs"] is None else entry["inputs"]
-            require(set(inputs) <= set(ports), f"{where}: the node's input ports are {', '.join(ports)}")
-            require(item["minInputs"] <= len(inputs) <= item["maxInputs"], f"{where}: {len(inputs)} inputs do not fit the operator")
-            require(entry["id"] not in [kind for kind, _, _ in result], f"{where}: the node has two operators")
-            result.append((entry["id"], item["id"], inputs))
-    return result
-
-
 def text(value: str) -> str:
     return json.dumps(value, ensure_ascii=False)
 
@@ -185,8 +156,8 @@ def render_outputs(item: dict) -> str:
     return ", ".join(f'new("{output["id"]}", GpuType.{output["type"]})' for output in item["outputs"])
 
 
-def render_csharp(gpu: dict, pack: dict, pack_id: str, definitions: dict[str, dict]) -> str:
-    found = operators(gpu, pack)
+def render_csharp(found: list[dict], pack_id: str, nodes: list[dict]) -> str:
+    """`found` is what `operators` gives, `nodes` what vm_nodes.read gives for the GPU."""
     lines = [
         "// Generated from Converter/Gpu.Nodes/operators.json and Editor/Assets/Vm/Operations.json by Tools/Write-VmOperations.py. DO NOT EDIT.",
         "namespace LiberaFx.Converter.Gpu;",
@@ -225,7 +196,7 @@ def render_csharp(gpu: dict, pack: dict, pack_id: str, definitions: dict[str, di
               "    /// <summary>The nodes of a GPU Render Graph that are one operator: kind, operator, the input ports it takes.</summary>",
               "    public static (string Node, GpuOp Op, string[] Inputs)[] RenderNodes() =>",
               "    ["]
-    for kind, name, inputs in render_nodes(found, definitions):
-        lines.append(f'        ("{kind}", GpuOp.{name}, [{", ".join(map(text, inputs))}]),')
+    for item in found:
+        lines += [f'        ("{node["kind"]}", GpuOp.{item["id"]}, [{", ".join(text(pin) for pin, _ in node["operands"])}]),' for node in nodes if node["op"] == item["id"]]
     lines += ["    ];", "}", ""]
     return "\n".join(lines)

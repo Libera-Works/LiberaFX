@@ -69,7 +69,7 @@ public sealed partial class ProceduralWorkspaceView
             chosen => Pixel(slot, x => x with { Mode = chosen }));
     }
 
-    private static GraphNodeDefinition ImageNode(uint kind) => GraphNodeDefinition.Find(new GraphNodeKind("Image" + ProceduralResourceSchema.PixelNames[kind]))!;
+    private static GraphNodeDefinition ImageNode(uint kind) => ProceduralPixelGraph.Definition(kind)!;
 
     private static string PixelInputKey(uint kind, int input) => ImageNode(kind).InputPorts![input].DisplayNameKey!["Procedural.".Length..];
 }

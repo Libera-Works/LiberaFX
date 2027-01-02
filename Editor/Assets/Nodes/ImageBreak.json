@@ -8,6 +8,7 @@
   "descriptionKey": "Procedural.PixelDesc.Break",
   "keywords": ["Split"],
   "group": "Procedural",
+  "order": 5570,
   "groupNameKey": "Procedural.Group",
   "portType": "FloatX4",
   "portCategory": "Parameter",

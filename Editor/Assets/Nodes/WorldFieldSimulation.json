@@ -7,6 +7,7 @@
   "displayNameKey": "Editor.Node.WorldFieldSimulation",
   "descriptionKey": "Field.Help.Simulation",
   "group": "Field",
+  "order": 460,
   "groupNameKey": "Field.Group",
   "portType": "Float",
   "portCategory": "Parameter",
@@ -39,6 +40,7 @@
       "name": "Field name",
       "type": "string",
       "defaultValue": "Wind",
+      "gives": "field",
       "displayNameKey": "Field.Param.Name"
     },
     {
