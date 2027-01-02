@@ -105,7 +105,7 @@ public sealed record GpuTopologyDraw(Guid NodeId, string Rule, int TrailPoints, 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<object>? Inputs { get; init; }
     // Neighbour rules (spatial, shortestPath, propagation) and the Filter length; zero elsewhere.
-    // Passes: Propagation's passes, or Shortest Path's relaxation passes per step on the GPU.
+    // Passes: Propagation's. Core decides those of Shortest Path (#650).
     public double Radius { get; init; }
     /// <summary>#479 Surface Edges: the Point Set (its index in the scope) whose edges join the particles.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

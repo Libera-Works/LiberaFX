@@ -9,7 +9,7 @@
 //
 // Per simulation step (after the interpreter): Trail updates the per-slot history;
 // the neighbour rules run Neighbors (each particle's nearest list), then Seed and
-// Relax x passes (Shortest Path) or Relax x passes (Propagation); Build packs the strips' points and segments with atomics, Args writes the draw
+// Relax x passes (Shortest Path, Propagation); Count and Build pack the strips' points and segments, Args writes the draw
 // arguments, which are copied into an indirect-args buffer. Per view: one indirect
 // draw after the billboards. The CPU reads nothing back.
 

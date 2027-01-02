@@ -461,12 +461,12 @@ void gpuCutStripsStayOpen()
         c.Counters.assign(16, 0);
         c.Drawn = c.Particles;
         g = &c;
-        for (auto thread = 0u; thread < c.Capacity; ++thread) BuildMain(uint3{thread, 0, 0});
+        countAndBuild();
         g = nullptr;
         LIBERAFX_CHECK(c.Counters[0] == expected.points && c.Counters[1] == expected.segments);
         for (auto point = 0u; point < expected.points; ++point)
             LIBERAFX_CHECK((asuint(c.Points[point * 3 + 2].z) >> 31 != 0) == expected.closed);
-        LIBERAFX_CHECK(std::count(c.Segments.begin(), c.Segments.begin() + expected.segments, 0xffffffffu) == static_cast<std::ptrdiff_t>(expected.dropped));
+        LIBERAFX_CHECK(std::count_if(c.Segments.begin(), c.Segments.begin() + expected.segments, [](auto first) { return first >= 0x80000000u; }) == static_cast<std::ptrdiff_t>(expected.dropped));
     }
 }
 
@@ -515,7 +515,7 @@ void gpuBuildParity()
             c.Counters.assign(16, 0);
             c.Drawn = c.Particles; // #277: no step between
             g = &c;
-            for (auto thread = 0u; thread < c.Capacity; ++thread) BuildMain(uint3{thread, 0, 0});
+            countAndBuild();
             g = nullptr;
             const auto stored = loop ? count + 1 : count;
             LIBERAFX_CHECK(c.Counters[0] == stored && c.Counters[1] == stored - 1);
@@ -550,6 +550,13 @@ void gpuParticleValues()
         c.Drawn = c.Particles; // #277: no step between
         g = &c;
         for (auto thread = 0u; thread < c.Capacity; ++thread) kernel(uint3{thread, 0, 0});
+        g = nullptr;
+    };
+    const auto build = [](Context& c)
+    {
+        c.Drawn = c.Particles;
+        g = &c;
+        countAndBuild();
         g = nullptr;
     };
     const auto same = [](float4 a, float4 b) { return near(a.x, b.x) && near(a.y, b.y) && near(a.z, b.z) && near(a.w, b.w); };
@@ -599,7 +606,7 @@ void gpuParticleValues()
         place(c, 1, float3(1, 0, 0), 3, 2);
         place(c, 2, float3(1, 1, 0), 2, 3);
         clear(c, 3); // room for three rows, to see that fewer stay inside theirs
-        run(c, BuildMain);
+        build(c);
         LIBERAFX_CHECK(c.Counters[0] == 4 && c.Counters[1] == 3);
         for (auto point = 0u; point < 4; ++point)
         {
@@ -632,7 +639,7 @@ void gpuParticleValues()
     place(c, 5, float3(2.25f, 0, 0), 3, 30);
     run(c, TrailMain);
     clear(c, 2);
-    run(c, BuildMain);
+    build(c);
     LIBERAFX_CHECK(c.Counters[0] == 4);
     const auto base = c.PointCapacity * 3;
     const auto seed = random(105);

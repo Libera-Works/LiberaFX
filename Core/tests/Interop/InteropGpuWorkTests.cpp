@@ -614,17 +614,17 @@ int main()
     inputs.topologies = &topology;
     inputs.topologyRenders = &evaluated;
     inputs.topologySurfaces = &surface;
-    LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 2 + 4 + 3 + 1);
+    LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 3 + 4 + 3 + 1);
     const auto real = [&](const LiberaGpuWorkDispatch& dispatch, std::uint32_t index) {
         auto value = 0.0f;
         std::memcpy(&value, list.data + dispatch.constants + index * 4, 4);
         return value;
     };
-    LIBERAFX_CHECK(list.dispatches[0].module == LIBERA_GPU_WORK_MODULE_TOPOLOGY && list.dispatches[1].kernel == 4 && real(list.dispatches[1], 14) == 3);
-    LIBERAFX_CHECK(list.dispatches[2].module == LIBERA_GPU_WORK_MODULE_TOPOLOGY_INTERPOLATE && word(list.dispatches[2], 1) == 2000);
-    LIBERAFX_CHECK(list.dispatches[6].module == LIBERA_GPU_WORK_MODULE_TOPOLOGY_RENDER && real(list.dispatches[6], 10) == 5 && word(list.dispatches[6], 27) == 2 &&
-        list.resources[list.bindings[list.dispatches[6].bindings + 2]].external == 20 && list.resources[list.bindings[list.dispatches[6].bindings + 3]].count == 12000);
-    LIBERAFX_CHECK(list.dispatches[9].module == LIBERA_GPU_WORK_MODULE_TOPOLOGY_SURFACE && real(list.dispatches[9], 12) == 9 && list.resources[surface.vertices].count == 1200);
+    LIBERAFX_CHECK(list.dispatches[0].module == LIBERA_GPU_WORK_MODULE_TOPOLOGY && list.dispatches[2].kernel == LIBERA_TOPOLOGY_KERNEL_BUILD && real(list.dispatches[2], 14) == 3);
+    LIBERAFX_CHECK(list.dispatches[3].module == LIBERA_GPU_WORK_MODULE_TOPOLOGY_INTERPOLATE && word(list.dispatches[3], 1) == 2000);
+    LIBERAFX_CHECK(list.dispatches[7].module == LIBERA_GPU_WORK_MODULE_TOPOLOGY_RENDER && real(list.dispatches[7], 10) == 5 && word(list.dispatches[7], 27) == 2 &&
+        list.resources[list.bindings[list.dispatches[7].bindings + 2]].external == 20 && list.resources[list.bindings[list.dispatches[7].bindings + 3]].count == 12000);
+    LIBERAFX_CHECK(list.dispatches[10].module == LIBERA_GPU_WORK_MODULE_TOPOLOGY_SURFACE && real(list.dispatches[10], 12) == 9 && list.resources[surface.vertices].count == 1200);
     // #225: the particle's attributes that its points hold.
     const std::uint32_t lanes[] = {9, 13};
     topology.valueRows = 2;
@@ -652,7 +652,7 @@ int main()
     LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
     inputs.topologyCount = 0;
 
-    // The strips between CPU particles: every kernel gets all of its nine buffers, also the ones that a plugin does not name.
+    // The strips between CPU particles: every kernel gets all of its buffers, also the ones that a plugin does not name.
     {
         const LiberaTopologyComputeDispatch dispatches[] = {{LIBERA_TOPOLOGY_KERNEL_TRAIL, 5, 1}, {LIBERA_TOPOLOGY_KERNEL_BUILD, 6, 2}};
         auto frame = LiberaTopologyComputeFrame{};
@@ -672,6 +672,7 @@ int main()
         const std::uint32_t expected[] = {30, 32, 33, 34, 35, 36, 31, 30};
         for (auto slot = 0; slot < 8; ++slot) LIBERAFX_CHECK(list.resources[slots[slot]].external == expected[slot]);
         LIBERAFX_CHECK(slots[8] < list.resourceCount && list.resources[slots[8]].external == LIBERA_GPU_WORK_UNBOUND && list.resources[slots[8]].owner == 3);
+        LIBERAFX_CHECK(list.resources[slots[9]].clear == 1 && list.resources[slots[9]].count == 130 + 2 * 9); // #634: Places is the list's own
         frame.version = 0;
         LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
         frame.version = LIBERA_TOPOLOGY_COMPUTE_VERSION;

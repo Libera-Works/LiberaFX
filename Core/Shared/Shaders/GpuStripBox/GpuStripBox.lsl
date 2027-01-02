@@ -15,7 +15,7 @@ void MeasureMain(uint3 id)
 {
     if (id.x >= min(LIBERA_LOAD(Counters, 1u), LIBERA_CONST(SegmentCapacity))) return;
     uint a = LIBERA_LOAD(Segments, id.x);
-    if (a == 0xffffffffu) return; // a segment the Filter dropped
+    if (a >= 2147483648u) return; // a segment the Filter dropped
     float4 pointA = LIBERA_LOAD(Points, a * 3u);
     float4 pointB = LIBERA_LOAD(Points, (a + 1u) * 3u);
     float3 from = float3(LiberaStripBoxAxis(0u, pointA.xyz), LiberaStripBoxAxis(1u, pointA.xyz), LiberaStripBoxAxis(2u, pointA.xyz));

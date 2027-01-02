@@ -137,7 +137,7 @@ public static class GpuConstraintLinks
             Surface = route.Surface,
             Radius = route.Radius, MaxNeighbors = route.MaxNeighbors, MaxDistance = route.MaxDistance, Metric = route.Metric,
             Falloff = route.Falloff, Aggregate = route.Aggregate,
-            Passes = route.Rule == "shortestPath" ? TopologyLayer.GpuShortestPathPasses : route.Passes,
+            Passes = route.Passes,
             BlendWeight = route.BlendWeight, IncludeSelf = route.IncludeSelf,
             Custom = route.GpuProgram,
             PublishOnly = true,

@@ -404,6 +404,24 @@ struct TopologyBuffers {
 // and tint when the ribbon reads them in every frame (TopologyDraw::look). It points into the description.
 LIBERA_RUNTIME_CORE_API auto topologyInput(const gpu_payload::TopologyDraw& from, std::uint32_t capacity) noexcept -> TopologyInput;
 LIBERA_RUNTIME_CORE_API auto topologySizes(const TopologyInput& input) noexcept -> TopologySizes;
+// #634: the words of what Count hands to Build (GpuStripPlaces.lsl), for so many slots. They start as zeros.
+constexpr auto stripPlaceWords(std::uint32_t capacity) noexcept -> std::uint32_t
+{
+    auto words = capacity > 1 ? capacity : 1u;
+    for (auto entries = capacity; entries > 16;)
+    {
+        entries = (entries + 15) / 16;
+        words += 2 * entries;
+    }
+    return words;
+}
+// #650: Shortest Path on GPU particles follows a way for at most so many links; what is further away is not joined. A pass is a link,
+// and the passes after the last change do nothing. TopologyInput::passes is for Neighbor Propagation alone.
+inline constexpr std::uint32_t kLbMostPathLinks = 128;
+constexpr auto shortestPathPasses(std::uint32_t capacity) noexcept -> std::uint32_t
+{
+    return capacity <= 2 ? 1 : capacity <= kLbMostPathLinks ? capacity - 1 : kLbMostPathLinks;
+}
 // The registers a particle that the rule graph needs; 0: no rule graph, or one that needs too much memory and does not run.
 LIBERA_RUNTIME_CORE_API auto customTopologyRegisters(const TopologyInput& input) noexcept -> std::uint32_t;
 // The draw arguments are then in words 4 to 7 of the counters that are drawn.

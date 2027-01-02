@@ -243,7 +243,7 @@ int main() {
         std::memcpy(&built[index].extra[2], &first, 4);
         std::memcpy(&built[index].extra[3], &last, 4);
     }
-    const std::uint32_t segments[8] = {0, 1, kLbDroppedSegment, 3, 4, 7, 0, 0};
+    const std::uint32_t segments[8] = {0, 1, kLbDroppedSegment | 2, 3, 4, 7, 0, 0};
     publishTopology(built.data(), 5, segments, 4, 8, 8, 8, region);
     LIBERAFX_CHECK(region.size() == regionWords(8, 8) && region[0] == 5 && region[1] == 3 && region[4] == 8 && region[5] == kLbKindTopology);
     LIBERAFX_CHECK(near(real(region[2]), 1 + 2 + 3)); // total length of the kept segments

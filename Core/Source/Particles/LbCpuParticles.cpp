@@ -240,6 +240,28 @@ void CpuParticleWorld::Impl::tellTooLargeToLinger()
     }
 }
 
+void CpuParticleWorld::Impl::tellCrowdedFields(const std::vector<world_field::Binding>& bindings)
+{
+    for (auto row = std::uint32_t{}; row < bindings.size() && row < worldFields.size(); ++row)
+    {
+        if (!worldFields[row].gpu || std::find(toldCrowded.begin(), toldCrowded.end(), row) != toldCrowded.end()) continue;
+        const auto segments = world_field::crowdedSegments(bindings[row]);
+        if (segments == 0) continue;
+        toldCrowded.push_back(row);
+        messages->add(world_field::crowdedText(worldFields[row], segments));
+    }
+}
+
+void CpuParticleWorld::Impl::tellLeftOutPoints(const std::vector<world_field::Binding>& bindings)
+{
+    for (auto row = std::uint32_t{}; row < bindings.size() && row < worldFields.size(); ++row)
+    {
+        if (bindings[row].leftOut == 0 || std::find(toldLeftOut.begin(), toldLeftOut.end(), row) != toldLeftOut.end()) continue;
+        toldLeftOut.push_back(row);
+        messages->add(world_field::leftOutText(worldFields[row], bindings[row].leftOut));
+    }
+}
+
 // Owner thread: resolve this world's Field definitions against the frame and
 // let every system sample them during the next advance. A null frame unbinds.
 // Bindings resolve once in effect world; each system samples them through its own Draw Matrix (#92).
@@ -264,10 +286,12 @@ void CpuParticleWorld::bindWorldFields(world_field::Frame* frame, world_field::E
             for (const auto& binding : *view->bindings)
                 if (binding.truncated)
                     ++(binding.kind == world_field::Kind::Gather ? impl_->particleFieldTruncations : impl_->fieldTruncations);
+        if (view && view->bindings && impl_->messages) impl_->tellLeftOutPoints(*view->bindings);
         if (impl_->gpuFields)
         {
             world_field::pack(*view, impl_->gpuFieldPack);
             impl_->rebuildGpuData();
+            if (impl_->messages) impl_->tellCrowdedFields(*view->bindings);
         }
     }
     if (view && impl_->ownPointSets)

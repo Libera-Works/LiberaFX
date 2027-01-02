@@ -99,6 +99,8 @@ public:
     // segments; exceeding it returns Result::InstructionBudgetExceeded without a result.
     auto query(const double* position, const ProximitySettings& settings,
         std::size_t segmentBudget, ProximityResult& out) const noexcept -> Result;
+    // #559: the most members that a query with the cell size as its radius meets anywhere, or 0 when that is not above the budget.
+    [[nodiscard]] auto mostInReach(std::size_t segmentBudget) const noexcept -> std::size_t;
     [[nodiscard]] auto segmentCount() const noexcept -> std::size_t { return _segments.size(); }
     // The index as words at the end of `words` (for upload to the GPU, world-layers.md W6-1), in this order from the
     // given offsets on: 8 floats per segment (a.xyz, startLength, b.xyz, 0), the grid's cell ranges, its members. And

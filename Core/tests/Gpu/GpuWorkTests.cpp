@@ -412,13 +412,12 @@ int main()
         LIBERAFX_CHECK(number(dispatch, 24) == 0.25f);
     }
     {
-        // Strips. Shortest Path with 3 passes: Neighbors, Seed, 3 x Relax with the pass in the rule, Build, Args.
+        // Strips. Shortest Path: Neighbors, Seed, a Relax for each link that a way can have (#650) with the pass in the rule, Count, Build, Args.
         auto strip = work::TopologyInput{};
         strip.capacity = 100;
         strip.builtCapacity = 200;
         strip.rule = 4;
         strip.metric = 1;
-        strip.passes = 3;
         strip.includeSelf = 1;
         strip.links = 2;
         strip.maxNeighbors = 5;
@@ -440,20 +439,28 @@ int main()
         builder.reset();
         work::addTopology(builder, strip, joins);
         list = liberafx::test::checkedSlots(builder.view());
-        LIBERAFX_CHECK(kernels(topology) == "1233345" && list.dispatchCount == 7);
+        LIBERAFX_CHECK(kernels(topology) == "12" + std::string(99, '3') + "456" && list.dispatchCount == 104);
+        LIBERAFX_CHECK(work::shortestPathPasses(1) == 1 && work::shortestPathPasses(5000) == work::kLbMostPathLinks);
         {
             // #225: no lanes: their list is one word of zero.
             const auto* bound = list.bindings + list.dispatches[0].bindings;
             LIBERAFX_CHECK(list.resources[bound[8]].external == work::kLbUnbound && list.resources[bound[8]].count == 1);
         }
-        LIBERAFX_CHECK(word(list, list.dispatches[0], 1) == (4u | 1u << 8 | 1u << 14 | 1u << 15 | 3u << 16));
-        LIBERAFX_CHECK(word(list, list.dispatches[4], 1) == (4u | 1u << 8 | 1u << 14 | 1u << 15 | 3u << 16 | 2u << 24));
-        LIBERAFX_CHECK(list.dispatches[5].groups[0] == 2 && list.dispatches[6].groups[0] == 1 && list.dispatches[5].constantsSize == 128);
+        LIBERAFX_CHECK(word(list, list.dispatches[0], 1) == (4u | 1u << 8 | 1u << 14 | 1u << 15));
+        LIBERAFX_CHECK(word(list, list.dispatches[4], 1) == (4u | 1u << 8 | 1u << 14 | 1u << 15 | 2u << 16));
+        LIBERAFX_CHECK(list.dispatches[102].groups[0] == 2 && list.dispatches[103].groups[0] == 1 && list.dispatches[102].constantsSize == 128);
+        {
+            // #634: Count hands Build what each slot builds: the same buffer, of zeros before; 100 slots, then 7 pairs above them.
+            const auto placesOf = [&](std::uint32_t at) { return list.bindings[list.dispatches[at].bindings + 9]; };
+            LIBERAFX_CHECK(placesOf(101) == placesOf(102) && list.resources[placesOf(101)].clear == 1);
+            LIBERAFX_CHECK(list.resources[placesOf(101)].count == 114 && list.resources[placesOf(101)].stride == 4);
+            LIBERAFX_CHECK(work::stripPlaceWords(16) == 16 && work::stripPlaceWords(17) == 21 && work::stripPlaceWords(65536) == 65536 + 2 * (4096 + 256 + 16));
+        }
         LIBERAFX_CHECK(word(list, list.dispatches[5], 2) == 5 && word(list, list.dispatches[5], 3) == 200 && word(list, list.dispatches[5], 5) == (1u | 256u | 2u << 9));
         LIBERAFX_CHECK(number(list.dispatches[5], 8) == 1.5f && number(list.dispatches[5], 27) == 9 && number(list.dispatches[5], 28) == 0.5f);
         LIBERAFX_CHECK(external(list.dispatches[5], 0) == 0 && external(list.dispatches[5], 1) == 3 && external(list.dispatches[5], 6) == 2 && external(list.dispatches[5], 7) == 1);
         auto sizes = work::topologySizes(strip);
-        LIBERAFX_CHECK(sizes.history == 1800 && sizes.meta == 100 && sizes.points == 1000 && sizes.segments == 200 && sizes.counters == 116 && sizes.starts == 0 && sizes.ranks == 0);
+        LIBERAFX_CHECK(sizes.history == 1800 && sizes.meta == 100 && sizes.points == 1000 && sizes.segments == 200 && sizes.counters == 216 && sizes.starts == 0 && sizes.ranks == 0);
         {
             // A word a lane, whole rows.
             const std::uint32_t lanes[] = {9, 14 | 2 << 16, 12, 13, 12};
@@ -475,12 +482,13 @@ int main()
         builder.reset();
         work::addTopology(builder, strip, joins);
         list = liberafx::test::checkedSlots(builder.view());
-        LIBERAFX_CHECK(kernels(topology) == "12333");
+        LIBERAFX_CHECK(kernels(topology) == "12" + std::string(99, '3'));
+        LIBERAFX_CHECK(list.bindings[list.dispatches[0].bindings + 9] == work::kLbUnbound);
         strip.stage = work::TopologyStage::Frame;
         builder.reset();
         work::addTopology(builder, strip, joins);
         list = liberafx::test::checkedSlots(builder.view());
-        LIBERAFX_CHECK(kernels(topology) == "45");
+        LIBERAFX_CHECK(kernels(topology) == "456");
         // Trail with Interpolate: the drawn set is made of the built one, and has the arguments.
         strip.stage = work::TopologyStage::All;
         strip.rule = 1;
@@ -494,12 +502,12 @@ int main()
         builder.reset();
         work::addTopology(builder, strip, drawn);
         list = liberafx::test::checkedSlots(builder.view());
-        LIBERAFX_CHECK(kernels(topology) == "04" && kernels(interpolate) == "0123" && list.dispatchCount == 6);
-        LIBERAFX_CHECK(list.dispatches[2].groups[0] == 1 && list.dispatches[3].groups[0] == 4 && word(list, list.dispatches[3], 1) == 800);
-        LIBERAFX_CHECK(external(list.dispatches[3], 0) == 5 && external(list.dispatches[3], 5) == 10 && external(list.dispatches[3], 6) == 11);
+        LIBERAFX_CHECK(kernels(topology) == "045" && kernels(interpolate) == "0123" && list.dispatchCount == 7);
+        LIBERAFX_CHECK(list.dispatches[3].groups[0] == 1 && list.dispatches[4].groups[0] == 4 && word(list, list.dispatches[4], 1) == 800);
+        LIBERAFX_CHECK(external(list.dispatches[4], 0) == 5 && external(list.dispatches[4], 5) == 10 && external(list.dispatches[4], 6) == 11);
         sizes = work::topologySizes(strip);
         LIBERAFX_CHECK(sizes.history == 3500 && sizes.counters == 8 && sizes.drawnPoints == 4000 && sizes.drawnSegments == 800 && sizes.starts == 200);
-        // A rule graph: Rank, Evaluate and Build of its own, then Args. A frame reads the step's ranks and has no registers.
+        // A rule graph: Rank, Evaluate, Count and Build of its own, then Args. A frame reads the step's ranks and has no registers.
         std::uint8_t packet[64] = {};
         packet[16] = 3; // registers
         const float inputs[8] = {0, 0, 0, 0, 0, 0, 0, 6};
@@ -512,7 +520,7 @@ int main()
         builder.reset();
         work::addTopology(builder, strip, ranked);
         list = liberafx::test::checkedSlots(builder.view());
-        LIBERAFX_CHECK(kernels(custom) == "012" && kernels(topology) == "5" && external(list.dispatches[0], 3) == 12);
+        LIBERAFX_CHECK(kernels(custom) == "0123" && kernels(topology) == "6" && external(list.dispatches[0], 3) == 12);
         LIBERAFX_CHECK(list.resources[list.bindings[list.dispatches[0].bindings + 2]].count == 300 && list.resources[list.bindings[list.dispatches[0].bindings + 1]].count == 4);
         LIBERAFX_CHECK(word(list, list.dispatches[0], 3) == 6 && word(list, list.dispatches[0], 7) == (1u | 2u | 2u << 2) && word(list, list.dispatches[0], 9) == 2);
         LIBERAFX_CHECK(number(list.dispatches[0], 24 + 7) == 6 && number(list.dispatches[0], 24 + 128 + 11) == 11);
@@ -522,13 +530,13 @@ int main()
         builder.reset();
         work::addTopology(builder, strip, ranked);
         list = liberafx::test::checkedSlots(builder.view());
-        LIBERAFX_CHECK(kernels(custom) == "2" && list.bindings[list.dispatches[0].bindings + 2] == work::kLbUnbound);
+        LIBERAFX_CHECK(kernels(custom) == "23" && list.bindings[list.dispatches[0].bindings + 2] == work::kLbUnbound);
         builder.reset();
         work::addTopology(builder, strip, joins); // no step has run yet
         list = liberafx::test::checkedSlots(builder.view());
-        LIBERAFX_CHECK(kernels(custom).empty() && kernels(topology) == "5");
+        LIBERAFX_CHECK(kernels(custom).empty() && kernels(topology) == "6");
         // A CPU ribbon's frame: its own dispatches and rules.
-        const LiberaTopologyComputeDispatch steps[] = {{1, 77, 1, 0}, {3, 78, 2, 0}, {4, 79, 1, 0}};
+        const LiberaTopologyComputeDispatch steps[] = {{1, 77, 1, 0}, {3, 78, 2, 0}, {5, 79, 1, 0}};
         auto ribbon = LiberaTopologyComputeFrame{};
         ribbon.constants.capacity = 65;
         ribbon.constants.time = 2.5f;
@@ -537,7 +545,7 @@ int main()
         builder.reset();
         work::addTopologyFrame(builder, ribbon, {0, 0, 1, 2, 3, 4, 5, 6});
         list = liberafx::test::checkedSlots(builder.view());
-        LIBERAFX_CHECK(kernels(topology) == "1334" && word(list, list.dispatches[2], 1) == 78 && list.dispatches[2].groups[0] == 2 && number(list.dispatches[3], 8) == 2.5f);
+        LIBERAFX_CHECK(kernels(topology) == "1335" && word(list, list.dispatches[2], 1) == 78 && list.dispatches[2].groups[0] == 2 && number(list.dispatches[3], 8) == 2.5f);
     }
     {
         // A ribbon for one camera: its Render Graph on a copy of the points, then triangles.

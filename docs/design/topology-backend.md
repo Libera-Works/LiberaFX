@@ -50,14 +50,18 @@ How Core keeps that promise:
    restarts). Build adds the strip's emitted length to U in UV mode 4 (Tile (World)), wrapped by the repeat length
    (`Uv.y == 0`); the compute path asks for the raw value instead (`uvMode 4, uv = {1, 1}`) and Core reads it back as
    the strip's origin, so `generate_points` sets `uvOrigin` like the CPU path.
-5. **Strip order is canonical.** The Build kernel allocates strips with atomics, so their order on the GPU is not
-   fixed. With rule bit 15 ("identify") set, Build writes each point's source slot into the point's spare lane (as a
-   float value, exact below 2^24: raw slot bits would be denormals, which D3D11 shader compilers may flush); Core
-   sorts the strips the way the CPU emits them: Chain / Sequential / Radial by the first slot, Trail by particle id,
+5. **Strip order is canonical.** On the GPU the strips stand in the order of the slots that build them, whatever thread
+   comes first (#634): Count notes how many points and strips each slot makes and adds them up in a tree (`Places`,
+   `GpuStripPlaces.lsl`, 16 entries a node), and Build takes the sum of all slots before its own. A pair belongs to the lower
+   slot when both list it; the strips of Custom Topology stand by birth rank. The CPU's order is another one for some rules, so Core
+   sorts: with rule bit 15 ("identify") set, Build writes each point's source slot into the point's spare lane (as a
+   float value, exact below 2^24: raw slot bits would be denormals, which D3D11 shader compilers may flush), and Core
+   puts the strips in the order in which the CPU emits them: Chain / Sequential / Radial by the first slot, Trail by particle id,
    Spatial / Propagation by (lower slot, higher slot), Shortest Path by the head's slot.
 6. **Shortest Path converges.** Relax runs n-1 times (n live particles), enough for any path, so the reach equals the
-   CPU's Dijkstra distance. Only the last pass records the farthest distance (rule passes field 2, relax pass 0 for
-   every dispatch but the last, which has relax pass 1). Propagation runs its Passes (1..4) as on the CPU.
+   CPU's Dijkstra distance. A pass reads the distances of the pass before and writes another set (#650), so pass k knows every
+   path of up to k links and nothing else, in any order of the threads. A pass after one that changed nothing returns at once.
+   GPU particles get at most 128 passes (`gpu_work::kLbMostPathLinks`): what is further away is not joined. Propagation runs its Passes (1..4) as on the CPU.
 
 7. **Surface Edges (#479) has no history and no search.** The edges come from the triangles of a Point Set
    (`SurfaceEdges` in `LbPointSet.h`): each once, corners at the same place of rest counted as one, stored for each corner
@@ -150,6 +154,8 @@ The adapter keeps the last reason and counts updates per backend (`libera_ribbon
   with the CPU path for Chain (with Max Segment and long strips), Sequential, Radial, Trail (Min Distance, deaths,
   slot reuse, same time twice, time going back, Max Length with and without Min Distance, world U), Spatial, Shortest Path (both metrics, falloff, Max Distance),
   Propagation (every aggregate, Include Self) and the Filter, Subdivisions and taper; plus the fallbacks.
+- `liberafx_topology_order_tests` (ctest): plays the kernels of every rule, and the links of a Custom Topology, with the
+  threads in other orders; the strips and their places must be the same, and Shortest Path must link a long line (#634, #650).
 - `liberafx_interop_topology_backend_tests` (ctest): three players of `topo/rules.lfxp` through the C ABI
   (Parent, ComputeOnly with the emulated kernels, ComputeOnly without an executor) draw the same geometry for 120
   frames; the statuses and an invalid backend value are checked.

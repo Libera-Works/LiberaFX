@@ -400,7 +400,7 @@ void hardTrails()
                     if (slot == 7 && step % 3 == 2) p.size[0] = nan;
                     liberafx::gpu::writeGpuParticle(particles.data(), slot, p, layout);
                 }
-                const LiberaTopologyComputeDispatch dispatches[] = {{LIBERA_TOPOLOGY_KERNEL_TRAIL, 1, 1, 0}, {LIBERA_TOPOLOGY_KERNEL_BUILD, 1, 1, 0}};
+                const LiberaTopologyComputeDispatch dispatches[] = {{LIBERA_TOPOLOGY_KERNEL_TRAIL, 1, 1, 0}, {LIBERA_TOPOLOGY_KERNEL_COUNT, 1, 1, 0}, {LIBERA_TOPOLOGY_KERNEL_BUILD, 1, 1, 0}};
                 auto frame = LiberaTopologyComputeFrame{};
                 frame.structSize = sizeof frame;
                 frame.version = LIBERA_TOPOLOGY_COMPUTE_VERSION;
@@ -426,7 +426,7 @@ void hardTrails()
                 frame.segmentCount = k.segmentCapacity;
                 frame.counterCount = 8;
                 frame.keepState = step > 0;
-                frame.dispatchCount = 2;
+                frame.dispatchCount = 3;
                 frame.dispatches = dispatches;
                 auto readback = LiberaTopologyComputeReadback{};
                 check(emulator.execute(frame, readback) == LIBERA_OK, "hard trail runs");

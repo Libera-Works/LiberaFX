@@ -505,8 +505,6 @@ public static partial class TopologyLayer
 
     /// <summary>GPU neighbour rules search every particle slot: their systems hold at most this many particles.</summary>
     public const int GpuNeighbourMaxCapacity = 8192;
-    /// <summary>Shortest Path relaxation passes per simulation step on the GPU.</summary>
-    public const int GpuShortestPathPasses = 32;
 
     private const int LIBERA_TOPOLOGY_MAX = 65536;
 

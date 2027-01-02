@@ -13,6 +13,7 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuTopologyParameters, )
     SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaGpuTopologyPointRows)
     SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuTopologyDrawn)
     SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuTopologyPointValues)
+    SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuTopologyPlaces)
     SHADER_PARAMETER(uint32, LiberaGpuTopologyCapacity)
     SHADER_PARAMETER(uint32, LiberaGpuTopologyRule)
     SHADER_PARAMETER(uint32, LiberaGpuTopologyTrailPoints)
@@ -33,7 +34,7 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuTopologyParameters, )
     SHADER_PARAMETER(FVector4f, LiberaGpuTopologyTint)
     SHADER_PARAMETER(FVector4f, LiberaGpuTopologyCenter)
     SHADER_PARAMETER(FVector4f, LiberaGpuTopologyNeighbors)
-    SHADER_PARAMETER(uint32, L315972b1LayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
+    SHADER_PARAMETER(uint32, L0d0fc807LayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
 END_SHADER_PARAMETER_STRUCT()
 
 LIBERA_GPU_STAGE_PASS(FLiberaGpuTopologyStage, FLiberaGpuTopologyParameters)
@@ -42,6 +43,7 @@ LIBERA_GPU_WORK_KERNEL(LiberaGpuTopology, Trail, "/LiberaGpu/Private/LiberaGpuTo
 LIBERA_GPU_WORK_KERNEL(LiberaGpuTopology, Neighbors, "/LiberaGpu/Private/LiberaGpuTopologyBuild.usf")
 LIBERA_GPU_WORK_KERNEL(LiberaGpuTopology, Seed, "/LiberaGpu/Private/LiberaGpuTopologyBuild.usf")
 LIBERA_GPU_WORK_KERNEL(LiberaGpuTopology, Relax, "/LiberaGpu/Private/LiberaGpuTopologyBuild.usf")
+LIBERA_GPU_WORK_KERNEL(LiberaGpuTopology, Count, "/LiberaGpu/Private/LiberaGpuTopologyBuild.usf")
 LIBERA_GPU_WORK_KERNEL(LiberaGpuTopology, Build, "/LiberaGpu/Private/LiberaGpuTopologyBuild.usf")
 LIBERA_GPU_WORK_KERNEL(LiberaGpuTopology, Args, "/LiberaGpu/Private/LiberaGpuTopologyBuild.usf")
 
@@ -64,6 +66,7 @@ const FLiberaGpuModule& LiberaGpuTopologyModule()
             {STRUCT_OFFSET(FParameters, LiberaGpuTopologyPointRows), false, TEXT("LiberaGpu.Topology.PointRows")},
             {STRUCT_OFFSET(FParameters, LiberaGpuTopologyDrawn), false, TEXT("LiberaGpu.Topology.Drawn")},
             {STRUCT_OFFSET(FParameters, LiberaGpuTopologyPointValues), false, TEXT("LiberaGpu.Topology.PointValues")},
+            {STRUCT_OFFSET(FParameters, LiberaGpuTopologyPlaces), true, TEXT("LiberaGpu.Topology.Places")},
         };
         made.Copies = {
             {STRUCT_OFFSET(FParameters, LiberaGpuTopologyCapacity), 0, 4},
@@ -93,6 +96,7 @@ const FLiberaGpuModule& LiberaGpuTopologyModule()
             {&FLiberaGpuTopologyNeighborsWorkCS::GetStaticType(), TEXT("LiberaGpu.Topology.Neighbors")},
             {&FLiberaGpuTopologySeedWorkCS::GetStaticType(), TEXT("LiberaGpu.Topology.Seed")},
             {&FLiberaGpuTopologyRelaxWorkCS::GetStaticType(), TEXT("LiberaGpu.Topology.Relax")},
+            {&FLiberaGpuTopologyCountWorkCS::GetStaticType(), TEXT("LiberaGpu.Topology.Count")},
             {&FLiberaGpuTopologyBuildWorkCS::GetStaticType(), TEXT("LiberaGpu.Topology.Build")},
             {&FLiberaGpuTopologyArgsWorkCS::GetStaticType(), TEXT("LiberaGpu.Topology.Args")},
         };

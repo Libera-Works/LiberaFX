@@ -954,11 +954,15 @@ struct CpuParticleWorld::Impl final {
     Result measureLineVelocities(cpu_particle_detail::PointSetSource& source, double time);
     // The rows of the Fields that were too large to linger this frame, and of those that were told of.
     std::vector<std::uint32_t> tooLargeToLinger, toldTooLarge;
+    std::vector<std::uint32_t> toldCrowded; // #559: the same, for the ones with too many ribbon segments for GPU particles
+    std::vector<std::uint32_t> toldLeftOut; // #559: the same, for the ones that left points out
     const bool* emitterJumped = nullptr;          // #437: the host's (useEmitterJump)
     const bool* emitterRested = nullptr;          // the host's, too: it jumped while the effect stood still
     const std::uint64_t* hostStep = nullptr;      // #624: the same
     PointSetMessages* messages = nullptr;         // the host's, for what the Fields tell their author
     void tellTooLargeToLinger();
+    void tellLeftOutPoints(const std::vector<world_field::Binding>& bindings);
+    void tellCrowdedFields(const std::vector<world_field::Binding>& bindings);
     bool budgetStopped = false; // #233: every system stopped by the effect world's budget
     bool hasPointSets = false;
     bool gpuFields = false;

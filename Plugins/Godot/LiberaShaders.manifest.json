@@ -2247,9 +2247,14 @@
           "slot": 9
         },
         {
+          "name": "Places",
+          "engineName": "_Places",
+          "slot": 10
+        },
+        {
           "name": "Parameters",
           "engineName": "Parameters",
-          "slot": 10
+          "slot": 11
         },
         {
           "name": "Capacity",
@@ -2709,6 +2714,11 @@
           "name": "PointValues",
           "engineName": "_PointValues",
           "slot": 8
+        },
+        {
+          "name": "Places",
+          "engineName": "_Places",
+          "slot": 9
         },
         {
           "name": "Capacity",

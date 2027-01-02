@@ -101,6 +101,56 @@ public static partial class TopologyLayerTests
         }) with { FixedStepRate = FixedStepFixtures.OwnerFollowRate };
     }
 
+    /// <summary>ribbon-order.lfxp (#634, #650): 100 GPU particles in a row, 0.05 m apart, each half transparent in a colour of its own, drawn by a
+    /// Shortest Path that reaches only the next one, and by a Spatial whose wide strips lie over each other.</summary>
+    internal static GraphSnapshot RibbonOrder()
+    {
+        NodeParameterSnapshot Number(string id, double value) => new(id, "float", JsonSerializer.SerializeToElement(value));
+        const string system = "ribbons";
+        (string Name, GraphNodeSnapshot Rule, double Width)[] rules =
+        [
+            ("Path", Node(TopologyLayer.ShortestPathKind, Number("radius", .07)), 1),
+            ("Near", Node(TopologyLayer.SpatialKind, Number("radius", .4), Number("maxNeighbors", 6)), 6)
+        ];
+        var cards = rules.Select(rule =>
+        {
+            var card = Node(RibbonRendererCompiler.GpuTypeId, Text(TopologyLayer.DrawParameter, rule.Name), Number("width", rule.Width),
+                Text(RendererBounds.ModeParameterId, RendererBounds.Fixed));
+            return card with { ChildGraph = RibbonRendererCompiler.DefaultRenderGraph(card) };
+        });
+        var state = new GpuEditorState
+        {
+            Program = GpuSamples.CreateEmitter(128) with
+            {
+                Id = system, InitialBurst = 0, SpawnRate = 0,
+                Kernels = [GpuDsl.Compile("""
+                    @Position = float3(particleId * 0.05 - 2.5, 1, 0);
+                    @Velocity = float3(0, 0, 0);
+                    @Lifetime = 1000;
+                    @Size = float2(0.1, 0.1);
+                    @Color = float4(random(@Seed, 1u), random(@Seed, 2u), random(@Seed, 3u), 0.5);
+                    """, "spawn", KernelStage.Spawn), GpuDsl.Compile("@Position += @Velocity * dt;", "update", KernelStage.Update)]
+            },
+            RendererSettings = new() { ["renderStep"] = new(SizeScale: 1) }
+        };
+        var root = new GraphBuilder();
+        var ribbons = root.AddChild("GpuParticle", system, new GraphSnapshot([ParticleEmission.Create(Guid.NewGuid(), 0, 100), .. cards], []),
+            (GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)));
+        root.SetParameter(ribbons, TopologyLayer.ProducerParameter, "string", system);
+        var nodes = new List<GraphNodeSnapshot>();
+        var edges = new List<GraphConnectionSnapshot>();
+        foreach (var (name, rule, _) in rules)
+        {
+            var source = Node(TopologyLayer.SourceKind, Text(TopologyLayer.SourceParameter, system));
+            var output = Node(TopologyLayer.OutputKind, Text(TopologyLayer.OutputParameter, name));
+            nodes.AddRange([source, rule, output]);
+            edges.AddRange([new(source.Id, rule.Id, TopologyLayer.DrawPort), new(rule.Id, output.Id, TopologyLayer.DrawPort)]);
+        }
+        var graph = GraphLayers.Ensure(root.Graph, GraphLayer.Topology, out var layer);
+        graph = graph with { Nodes = graph.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = new GraphSnapshot(nodes, edges) } : node).ToArray() };
+        return RibbonTestGraphs.Direct(graph with { AutoDestroyWhenIdle = false });
+    }
+
     /// <summary>
     /// fixed-step-ribbon.lfxp and fixed-step-ribbon.txt: "ribbons ID", "reader ID" and one "draw RULE" per topology draw of
     /// the ribbons' program, in its order ("draw published" for the one that is only the Point Set).
@@ -114,6 +164,9 @@ public static partial class TopologyLayerTests
         File.WriteAllLines(Path.Combine(directory, "fixed-step-ribbon.txt"),
             new[] { "ribbons", "reader" }.Select(name => $"{name} {graph.Nodes.Single(node => node.Name == name).Id:D}")
                 .Concat(draws.Select(draw => "draw " + draw)));
+        var order = RibbonOrder();
+        File.WriteAllBytes(Path.Combine(directory, "ribbon-order.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(order)));
+        File.WriteAllLines(Path.Combine(directory, "ribbon-order.txt"), [$"ribbons {order.Nodes.Single(node => node.Name == "ribbons").Id:D}"]);
     }
 
     /// <summary>

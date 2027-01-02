@@ -391,8 +391,7 @@ void GatherMain(uint3 id)
     uint segments = min(LIBERA_LOAD(TopologyCounters, 1u), LIBERA_CONST(SegmentCapacity));
     if (s >= segments) return;
     uint first = LIBERA_LOAD(TopologySegments, s);
-    if (first == 0xffffffffu) return;
-    first = first & 2147483647u;
+    if (first >= 2147483648u) return; // dropped by the Filter
     if (first + 1u >= LIBERA_CONST(PointCapacity)) return;
     float sa = LIBERA_LOAD(TopologyPoints, first * 3u + 2u).y;
     float sb = LIBERA_LOAD(TopologyPoints, (first + 1u) * 3u + 2u).y;

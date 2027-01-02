@@ -4,17 +4,23 @@
 // a LiberaTopologyComputeFrame like an engine: one thread at a time, every group of 64, buffers kept per topology.
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
+#include "liberafx/engine/Gpu/LbGpuWork.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <limits>
+#include <numeric>
 #include <type_traits>
 #include <vector>
 
 namespace lfx_topology_lsl {
 using uint = std::uint32_t;
 using std::abs;
+struct uint2 {
+    uint x, y;
+    uint2(uint a, uint b) : x(a), y(b) {}
+};
 struct uint3 {
     uint x, y, z;
 };
@@ -117,7 +123,7 @@ inline LiberaParticle loadParticle(const void* buffer, uint index, uint layout)
         std::vector<LiberaParticle> Particles, Drawn;                                                       \
         std::vector<float4> History, Points, PointRows;                                                     \
         std::vector<uint4> Meta;                                                                            \
-        std::vector<uint> Segments, Counters, PointValues;                                                  \
+        std::vector<uint> Segments, Counters, PointValues, Places;                                          \
         std::vector<uint4> Named; /* a row of named attributes for each particle, behind the fixed rows */  \
         uint Capacity = 0, Rule = 0, TrailPoints = 0, PointCapacity = 0, SegmentCapacity = 0;               \
         uint Planes = 1, UvMode = 0, Reset = 0;                                                             \
@@ -132,15 +138,9 @@ inline LiberaParticle loadParticle(const void* buffer, uint index, uint layout)
 #define LIBERA_SPLAT4(v) float4((v), (v), (v), (v))
 #define LIBERA_CONST(name) (g->name)
 #define LIBERA_ATOMIC_ADD(resource, index, value) lfx_topology_lsl::atomicAdd(g->resource.at(index), (value))
-#define LIBERA_ATOMIC_COMPARE_EXCHANGE(resource, index, compare, value)                                     \
-    lfx_topology_lsl::atomicCompareExchange(g->resource.at(index), (compare), (value))
+#define LIBERA_ATOMIC_MAX(resource, index, value) lfx_topology_lsl::atomicMax(g->resource.at(index), (value))
 inline uint atomicAdd(uint& target, uint value) { const auto old = target; target += value; return old; }
-inline uint atomicCompareExchange(uint& target, uint compare, uint value)
-{
-    const auto old = target;
-    if (old == compare) target = value;
-    return old;
-}
+inline uint atomicMax(uint& target, uint value) { const auto old = target; target = std::max(target, value); return old; }
 #define out // out parameters: only functions the kernels do not call have them
 #include "../../Shared/Shaders/GpuShared/Random.lsl"
 #include "../../Shared/Shaders/GpuShared/LinkRandom.lsl"
@@ -169,10 +169,22 @@ inline uint loadPointValues(uint index);
 #undef LIBERA_STORE
 #define LIBERA_LOAD(resource, index) (g->resource.at(index))
 #define LIBERA_STORE(resource, index, value) (g->resource.at(index) = (value))
+LIBERA_DECLARATIONS
+#undef LIBERA_DECLARATIONS
+#define LIBERA_DECLARATIONS // the places come before the kernels, and need the context
+#include "../../Shared/Shaders/GpuShared/GpuStripPlaces.lsl"
 #include "../../Shared/Shaders/GpuTopology/GpuTopology.lsl"
 inline float4& pointsAt(uint index) { return g->Points.at(index); }
 inline uint4 loadNamed(uint particle) { return g->Named.at(particle); }
 inline uint loadPointValues(uint index) { return g->PointValues.at(index); }
+// The strips of the context in `g`, as an engine builds them: Places is zeros before.
+inline void countAndBuild()
+{
+    const auto threads = std::max<uint>(1, (g->Capacity + 63) / 64) * 64;
+    g->Places.assign(liberafx::gpu_work::stripPlaceWords(g->Capacity), 0);
+    for (auto t = 0u; t < threads; ++t) CountMain(uint3{t, 0, 0});
+    for (auto t = 0u; t < threads; ++t) BuildMain(uint3{t, 0, 0});
+}
 #undef out
 #undef LIBERA_DECLARATIONS
 #undef LIBERA_KERNELS
@@ -183,16 +195,17 @@ inline uint loadPointValues(uint index) { return g->PointValues.at(index); }
 #undef LIBERA_LOAD
 #undef LIBERA_STORE
 #undef LIBERA_ATOMIC_ADD
-#undef LIBERA_ATOMIC_COMPARE_EXCHANGE
+#undef LIBERA_ATOMIC_MAX
 }
 
 // An engine's executor in C++: keeps History / Meta between frames (keepState), zeroes Counters, runs the dispatches
-// and "reads back" Counters and Points. `reverse` runs the threads of every dispatch from the last to the first, so
-// the atomically allocated strips come out in another order (Core must sort them).
+// and "reads back" Counters and Points. `reverse` runs the threads of every dispatch from the last to the first, which
+// must change nothing (TopologyOrderTests.cpp).
 struct TopologyComputeEmulator final {
     lfx_topology_lsl::Context context;
     std::vector<float> points;
     bool reverse = false;
+    std::uint32_t shuffle = 0; // #634: not 0: the threads of every dispatch run in an order of their own, made from this number
     bool poison = false; // #301: new History and Points hold NaN, as memory nobody wrote may: whatever reads it shows
     int frames = 0;
 
@@ -218,8 +231,41 @@ struct TopologyComputeEmulator final {
         g = &context;
         context.Rule = buildRule;
         context.Counters[0] = context.Counters[1] = 0;
-        const auto threads = std::max<uint>(1, (context.Capacity + 63) / 64) * 64;
-        for (auto t = 0u; t < threads; ++t) BuildMain(uint3{t, 0, 0});
+        countAndBuild();
+    }
+
+    // One kernel over the slots of `context`, the threads in the order that reverse and shuffle say.
+    auto dispatch(std::uint32_t kernel, std::uint32_t rule) -> bool
+    {
+        using namespace lfx_topology_lsl;
+        g = &context;
+        context.Rule = rule;
+        auto order = std::vector<uint>(std::max<uint>(1, (context.Capacity + 63) / 64) * 64);
+        std::iota(order.begin(), order.end(), 0u);
+        if (reverse) std::reverse(order.begin(), order.end());
+        if (shuffle)
+        {
+            for (auto left = order.size(); left > 1; --left)
+            {
+                random_ = random_ * 6364136223846793005ull + 2ull * shuffle + 1;
+                std::swap(order[left - 1], order[static_cast<std::size_t>((random_ >> 33) % left)]);
+            }
+        }
+        for (const auto t : order)
+        {
+            const auto id = uint3{t, 0, 0};
+            switch (kernel)
+            {
+            case LIBERA_TOPOLOGY_KERNEL_TRAIL: TrailMain(id); break;
+            case LIBERA_TOPOLOGY_KERNEL_NEIGHBORS: NeighborsMain(id); break;
+            case LIBERA_TOPOLOGY_KERNEL_SEED: SeedMain(id); break;
+            case LIBERA_TOPOLOGY_KERNEL_RELAX: RelaxMain(id); break;
+            case LIBERA_TOPOLOGY_KERNEL_COUNT: CountMain(id); break;
+            case LIBERA_TOPOLOGY_KERNEL_BUILD: BuildMain(id); break;
+            default: return false;
+            }
+        }
+        return true;
     }
 
     LiberaResult execute(const LiberaTopologyComputeFrame& frame, LiberaTopologyComputeReadback& readback)
@@ -248,30 +294,14 @@ struct TopologyComputeEmulator final {
         c.Points.assign(frame.pointCount, fresh);
         c.Segments.assign(frame.segmentCount, 0);
         c.Counters.assign(frame.counterCount, 0);
+        c.Places.assign(liberafx::gpu_work::stripPlaceWords(c.Capacity), 0);
         c.PointRows = {float4(frame.pointRows[0], frame.pointRows[1], frame.pointRows[2], frame.pointRows[3]),
             float4(frame.pointRows[4], frame.pointRows[5], frame.pointRows[6], frame.pointRows[7]),
             float4(frame.pointRows[8], frame.pointRows[9], frame.pointRows[10], frame.pointRows[11])};
         g = &c;
-        const auto threads = std::max<uint>(1, (k.capacity + 63) / 64) * 64;
         for (auto d = 0u; d < frame.dispatchCount; ++d)
-        {
-            const auto& entry = frame.dispatches[d];
-            c.Rule = entry.rule;
-            for (auto repeat = 0u; repeat < entry.repeat; ++repeat)
-                for (auto t = 0u; t < threads; ++t)
-                {
-                    const auto id = uint3{reverse ? threads - 1 - t : t, 0, 0};
-                    switch (entry.kernel)
-                    {
-                    case LIBERA_TOPOLOGY_KERNEL_TRAIL: TrailMain(id); break;
-                    case LIBERA_TOPOLOGY_KERNEL_NEIGHBORS: NeighborsMain(id); break;
-                    case LIBERA_TOPOLOGY_KERNEL_SEED: SeedMain(id); break;
-                    case LIBERA_TOPOLOGY_KERNEL_RELAX: RelaxMain(id); break;
-                    case LIBERA_TOPOLOGY_KERNEL_BUILD: BuildMain(id); break;
-                    default: return LIBERA_INVALID_ARGUMENT;
-                    }
-                }
-        }
+            for (auto repeat = 0u; repeat < frame.dispatches[d].repeat; ++repeat)
+                if (!dispatch(frame.dispatches[d].kernel, frame.dispatches[d].rule)) return LIBERA_INVALID_ARGUMENT;
         const auto used = std::min<uint>(c.Counters[0], k.pointCapacity);
         points.resize(static_cast<std::size_t>(used) * 12);
         for (auto index = 0u; index < used * 3; ++index)
@@ -284,4 +314,7 @@ struct TopologyComputeEmulator final {
         readback.pointFloats = points.size();
         return LIBERA_OK;
     }
+
+private:
+    std::uint64_t random_ = 0x634;
 };

@@ -193,7 +193,7 @@ void programs()
         for (const auto module : {Module::ModelInstances, Module::ParticleSort, Module::InstanceParameters, Module::RenderGraphBatch, Module::Reach, Module::Metaball,
                  Module::Constraint, Module::FieldGather, Module::PointSetInstall, Module::TopologyInterpolate, Module::Fluid3D, Module::Procedural, Module::DrawBox})
             LIBERAFX_CHECK(!list.has(module));
-        LIBERAFX_CHECK(list.of(Module::Particles) == 1u && list.of(Module::Topology) == (1u | 1u << 4 | 1u << 5)); // Simulate; Trail, Build and Args
+        LIBERAFX_CHECK(list.of(Module::Particles) == 1u && list.of(Module::Topology) == (1u | 1u << 4 | 1u << 5 | 1u << 6)); // Simulate; Trail, Count, Build and Args
         LIBERAFX_CHECK(list.has(Module::ParticleBlend) == blends);
     };
     check(host::effectPrograms(host::EffectPlan(data), {}), false);

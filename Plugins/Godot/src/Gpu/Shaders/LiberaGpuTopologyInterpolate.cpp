@@ -59,7 +59,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // #409: the Topology Graph's Interpolate on the GPU (docs/design/line-interpolation.md): puts points between the points
 // GpuTopology (or GpuTopologyCustom) built and writes a second set of points, segments and counters in the same layout, so
 // everything after it reads that set. The CPU twin is LbRibbonInterpolate.cpp. Begin starts the set, Place gives every
-// strip its place in it (the strips lie close together), Fill writes the points and the
+// strip its place in it (the strips lie close together, in the order of the built ones), Fill writes the points and the
 // segments, Sides the spare side directions (#301).
 // A link the Filter dropped stays dropped, its added points lie on its first point and no curve looks over it.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
@@ -69,7 +69,7 @@ layout(set=0,binding=1,std430) readonly buffer BuiltSegmentsBlock { uint _BuiltS
 layout(set=0,binding=2,std430) readonly buffer BuiltCountersBlock { uint _BuiltCounters[]; };
 layout(set=0,binding=3,std430) buffer PointsBlock { vec4 _Points[]; };
 layout(set=0,binding=4,std430) writeonly buffer SegmentsBlock { uint _Segments[]; };
-layout(set=0,binding=5,std430) buffer CountersBlock { uint _Counters[]; };
+layout(set=0,binding=5,std430) writeonly buffer CountersBlock { uint _Counters[]; };
 layout(set=0,binding=6,std430) buffer StartsBlock { uint _Starts[]; };
 layout(push_constant,std430) uniform Parameters
 {
@@ -570,12 +570,13 @@ void LiberaInterpolateStore(uint i, uint first, uint last, bool closed, uint sta
 }
 
 
-// The new set's counters: no points yet, every built segment in Pieces, and the draw's arguments (as GpuTopology's Args).
+// The new set's counters: every built segment in Pieces, a point more a strip, and the draw's arguments (as GpuTopology's Args).
 void BeginMain(uvec3 id)
 {
     if (id.x != 0u) return;
-    uint segments = min(_BuiltCounters[1u], pc.BuiltCapacity) * pc.Pieces;
-    _Counters[0u]=0u;
+    uint built = min(_BuiltCounters[1u], pc.BuiltCapacity);
+    uint segments = built * pc.Pieces;
+    _Counters[0u]=segments + LiberaInterpolateBuilt() - built;
     _Counters[1u]=segments;
     _Counters[2u]=0u;
     _Counters[3u]=0u;
@@ -585,17 +586,18 @@ void BeginMain(uvec3 id)
     _Counters[7u]=0u;
 }
 
-// A strip's first point reserves the strip's new points and notes where they start.
+// One thread for a built segment: a strip's first one notes where the strip's new points start. A strip has a segment less than
+// points, so the strips before it are as many as the number of its first point is larger than that of its first segment.
 void PlaceMain(uvec3 id)
 {
-    uint i = id.x;
+    uint segment = id.x;
+    if (segment >= min(_BuiltCounters[1u], pc.BuiltCapacity)) return;
+    uint i = _BuiltSegments[segment] & 2147483647u;
     uint first;
     uint last;
     bool closed;
     if (!LiberaInterpolateStrip(i, first, last, closed) || first != i) return;
-    uint count = (last - first) * pc.Pieces + 1u;
-    uint start = atomicAdd(_Counters[0u],count);
-    _Starts[i]=start + count > pc.PointCapacity ? 0xffffffffu : start;
+    _Starts[i]=segment * pc.Pieces + i - segment;
 }
 
 // One thread for a built point and for the built segment of the same number.
@@ -610,22 +612,16 @@ void FillMain(uvec3 id)
     {
         uint start = _Starts[first];
         uint steps = i == last ? 1u : pieces;
-        if (start != 0xffffffffu)
-        {
-            for (uint step = 0u; step < steps; ++step)
-                LiberaInterpolateStore(i, first, last, closed, start, step);
-        }
+        for (uint step = 0u; step < steps; ++step)
+            LiberaInterpolateStore(i, first, last, closed, start, step);
     }
     if (i >= min(_BuiltCounters[1u], pc.BuiltCapacity)) return;
     uint a = _BuiltSegments[i];
-    uint from = 0xffffffffu;
-    if (a != 0xffffffffu && LiberaInterpolateStrip(a, first, last, closed))
-    {
-        uint start = _Starts[first];
-        if (start != 0xffffffffu) from = start + (a - first) * pieces;
-    }
+    uint from = 2147483648u; // bit 31: dropped
+    if (LiberaInterpolateStrip(a & 2147483647u, first, last, closed))
+        from = (a & 2147483648u) | (_Starts[first] + ((a & 2147483647u) - first) * pieces);
     for (uint piece = 0u; piece < pieces; ++piece)
-        _Segments[i * pieces + piece]=from == 0xffffffffu ? 0xffffffffu : from + piece;
+        _Segments[i * pieces + piece]=from + piece;
 }
 
 // One thread for a new strip (the one of the built strip's first point).
@@ -637,7 +633,6 @@ void SidesMain(uvec3 id)
     bool closed;
     if (!LiberaInterpolateStrip(i, first, last, closed) || first != i) return;
     uint start = _Starts[i];
-    if (start == 0xffffffffu) return;
     LiberaRibbonStoreSpares(start, start + (last - first) * pc.Pieces, closed, pc.Curve == 0u ? pc.Pieces : 1u);
 }
 void main()
@@ -704,7 +699,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // #409: the Topology Graph's Interpolate on the GPU (docs/design/line-interpolation.md): puts points between the points
 // GpuTopology (or GpuTopologyCustom) built and writes a second set of points, segments and counters in the same layout, so
 // everything after it reads that set. The CPU twin is LbRibbonInterpolate.cpp. Begin starts the set, Place gives every
-// strip its place in it (the strips lie close together), Fill writes the points and the
+// strip its place in it (the strips lie close together, in the order of the built ones), Fill writes the points and the
 // segments, Sides the spare side directions (#301).
 // A link the Filter dropped stays dropped, its added points lie on its first point and no curve looks over it.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
@@ -714,7 +709,7 @@ layout(set=0,binding=1,std430) readonly buffer BuiltSegmentsBlock { uint _BuiltS
 layout(set=0,binding=2,std430) readonly buffer BuiltCountersBlock { uint _BuiltCounters[]; };
 layout(set=0,binding=3,std430) buffer PointsBlock { vec4 _Points[]; };
 layout(set=0,binding=4,std430) writeonly buffer SegmentsBlock { uint _Segments[]; };
-layout(set=0,binding=5,std430) buffer CountersBlock { uint _Counters[]; };
+layout(set=0,binding=5,std430) writeonly buffer CountersBlock { uint _Counters[]; };
 layout(set=0,binding=6,std430) buffer StartsBlock { uint _Starts[]; };
 layout(push_constant,std430) uniform Parameters
 {
@@ -1215,12 +1210,13 @@ void LiberaInterpolateStore(uint i, uint first, uint last, bool closed, uint sta
 }
 
 
-// The new set's counters: no points yet, every built segment in Pieces, and the draw's arguments (as GpuTopology's Args).
+// The new set's counters: every built segment in Pieces, a point more a strip, and the draw's arguments (as GpuTopology's Args).
 void BeginMain(uvec3 id)
 {
     if (id.x != 0u) return;
-    uint segments = min(_BuiltCounters[1u], pc.BuiltCapacity) * pc.Pieces;
-    _Counters[0u]=0u;
+    uint built = min(_BuiltCounters[1u], pc.BuiltCapacity);
+    uint segments = built * pc.Pieces;
+    _Counters[0u]=segments + LiberaInterpolateBuilt() - built;
     _Counters[1u]=segments;
     _Counters[2u]=0u;
     _Counters[3u]=0u;
@@ -1230,17 +1226,18 @@ void BeginMain(uvec3 id)
     _Counters[7u]=0u;
 }
 
-// A strip's first point reserves the strip's new points and notes where they start.
+// One thread for a built segment: a strip's first one notes where the strip's new points start. A strip has a segment less than
+// points, so the strips before it are as many as the number of its first point is larger than that of its first segment.
 void PlaceMain(uvec3 id)
 {
-    uint i = id.x;
+    uint segment = id.x;
+    if (segment >= min(_BuiltCounters[1u], pc.BuiltCapacity)) return;
+    uint i = _BuiltSegments[segment] & 2147483647u;
     uint first;
     uint last;
     bool closed;
     if (!LiberaInterpolateStrip(i, first, last, closed) || first != i) return;
-    uint count = (last - first) * pc.Pieces + 1u;
-    uint start = atomicAdd(_Counters[0u],count);
-    _Starts[i]=start + count > pc.PointCapacity ? 0xffffffffu : start;
+    _Starts[i]=segment * pc.Pieces + i - segment;
 }
 
 // One thread for a built point and for the built segment of the same number.
@@ -1255,22 +1252,16 @@ void FillMain(uvec3 id)
     {
         uint start = _Starts[first];
         uint steps = i == last ? 1u : pieces;
-        if (start != 0xffffffffu)
-        {
-            for (uint step = 0u; step < steps; ++step)
-                LiberaInterpolateStore(i, first, last, closed, start, step);
-        }
+        for (uint step = 0u; step < steps; ++step)
+            LiberaInterpolateStore(i, first, last, closed, start, step);
     }
     if (i >= min(_BuiltCounters[1u], pc.BuiltCapacity)) return;
     uint a = _BuiltSegments[i];
-    uint from = 0xffffffffu;
-    if (a != 0xffffffffu && LiberaInterpolateStrip(a, first, last, closed))
-    {
-        uint start = _Starts[first];
-        if (start != 0xffffffffu) from = start + (a - first) * pieces;
-    }
+    uint from = 2147483648u; // bit 31: dropped
+    if (LiberaInterpolateStrip(a & 2147483647u, first, last, closed))
+        from = (a & 2147483648u) | (_Starts[first] + ((a & 2147483647u) - first) * pieces);
     for (uint piece = 0u; piece < pieces; ++piece)
-        _Segments[i * pieces + piece]=from == 0xffffffffu ? 0xffffffffu : from + piece;
+        _Segments[i * pieces + piece]=from + piece;
 }
 
 // One thread for a new strip (the one of the built strip's first point).
@@ -1282,7 +1273,6 @@ void SidesMain(uvec3 id)
     bool closed;
     if (!LiberaInterpolateStrip(i, first, last, closed) || first != i) return;
     uint start = _Starts[i];
-    if (start == 0xffffffffu) return;
     LiberaRibbonStoreSpares(start, start + (last - first) * pc.Pieces, closed, pc.Curve == 0u ? pc.Pieces : 1u);
 }
 void main()
@@ -1349,7 +1339,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // #409: the Topology Graph's Interpolate on the GPU (docs/design/line-interpolation.md): puts points between the points
 // GpuTopology (or GpuTopologyCustom) built and writes a second set of points, segments and counters in the same layout, so
 // everything after it reads that set. The CPU twin is LbRibbonInterpolate.cpp. Begin starts the set, Place gives every
-// strip its place in it (the strips lie close together), Fill writes the points and the
+// strip its place in it (the strips lie close together, in the order of the built ones), Fill writes the points and the
 // segments, Sides the spare side directions (#301).
 // A link the Filter dropped stays dropped, its added points lie on its first point and no curve looks over it.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
@@ -1359,7 +1349,7 @@ layout(set=0,binding=1,std430) readonly buffer BuiltSegmentsBlock { uint _BuiltS
 layout(set=0,binding=2,std430) readonly buffer BuiltCountersBlock { uint _BuiltCounters[]; };
 layout(set=0,binding=3,std430) buffer PointsBlock { vec4 _Points[]; };
 layout(set=0,binding=4,std430) writeonly buffer SegmentsBlock { uint _Segments[]; };
-layout(set=0,binding=5,std430) buffer CountersBlock { uint _Counters[]; };
+layout(set=0,binding=5,std430) writeonly buffer CountersBlock { uint _Counters[]; };
 layout(set=0,binding=6,std430) buffer StartsBlock { uint _Starts[]; };
 layout(push_constant,std430) uniform Parameters
 {
@@ -1860,12 +1850,13 @@ void LiberaInterpolateStore(uint i, uint first, uint last, bool closed, uint sta
 }
 
 
-// The new set's counters: no points yet, every built segment in Pieces, and the draw's arguments (as GpuTopology's Args).
+// The new set's counters: every built segment in Pieces, a point more a strip, and the draw's arguments (as GpuTopology's Args).
 void BeginMain(uvec3 id)
 {
     if (id.x != 0u) return;
-    uint segments = min(_BuiltCounters[1u], pc.BuiltCapacity) * pc.Pieces;
-    _Counters[0u]=0u;
+    uint built = min(_BuiltCounters[1u], pc.BuiltCapacity);
+    uint segments = built * pc.Pieces;
+    _Counters[0u]=segments + LiberaInterpolateBuilt() - built;
     _Counters[1u]=segments;
     _Counters[2u]=0u;
     _Counters[3u]=0u;
@@ -1875,17 +1866,18 @@ void BeginMain(uvec3 id)
     _Counters[7u]=0u;
 }
 
-// A strip's first point reserves the strip's new points and notes where they start.
+// One thread for a built segment: a strip's first one notes where the strip's new points start. A strip has a segment less than
+// points, so the strips before it are as many as the number of its first point is larger than that of its first segment.
 void PlaceMain(uvec3 id)
 {
-    uint i = id.x;
+    uint segment = id.x;
+    if (segment >= min(_BuiltCounters[1u], pc.BuiltCapacity)) return;
+    uint i = _BuiltSegments[segment] & 2147483647u;
     uint first;
     uint last;
     bool closed;
     if (!LiberaInterpolateStrip(i, first, last, closed) || first != i) return;
-    uint count = (last - first) * pc.Pieces + 1u;
-    uint start = atomicAdd(_Counters[0u],count);
-    _Starts[i]=start + count > pc.PointCapacity ? 0xffffffffu : start;
+    _Starts[i]=segment * pc.Pieces + i - segment;
 }
 
 // One thread for a built point and for the built segment of the same number.
@@ -1900,22 +1892,16 @@ void FillMain(uvec3 id)
     {
         uint start = _Starts[first];
         uint steps = i == last ? 1u : pieces;
-        if (start != 0xffffffffu)
-        {
-            for (uint step = 0u; step < steps; ++step)
-                LiberaInterpolateStore(i, first, last, closed, start, step);
-        }
+        for (uint step = 0u; step < steps; ++step)
+            LiberaInterpolateStore(i, first, last, closed, start, step);
     }
     if (i >= min(_BuiltCounters[1u], pc.BuiltCapacity)) return;
     uint a = _BuiltSegments[i];
-    uint from = 0xffffffffu;
-    if (a != 0xffffffffu && LiberaInterpolateStrip(a, first, last, closed))
-    {
-        uint start = _Starts[first];
-        if (start != 0xffffffffu) from = start + (a - first) * pieces;
-    }
+    uint from = 2147483648u; // bit 31: dropped
+    if (LiberaInterpolateStrip(a & 2147483647u, first, last, closed))
+        from = (a & 2147483648u) | (_Starts[first] + ((a & 2147483647u) - first) * pieces);
     for (uint piece = 0u; piece < pieces; ++piece)
-        _Segments[i * pieces + piece]=from == 0xffffffffu ? 0xffffffffu : from + piece;
+        _Segments[i * pieces + piece]=from + piece;
 }
 
 // One thread for a new strip (the one of the built strip's first point).
@@ -1927,7 +1913,6 @@ void SidesMain(uvec3 id)
     bool closed;
     if (!LiberaInterpolateStrip(i, first, last, closed) || first != i) return;
     uint start = _Starts[i];
-    if (start == 0xffffffffu) return;
     LiberaRibbonStoreSpares(start, start + (last - first) * pc.Pieces, closed, pc.Curve == 0u ? pc.Pieces : 1u);
 }
 void main()
@@ -1994,7 +1979,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // #409: the Topology Graph's Interpolate on the GPU (docs/design/line-interpolation.md): puts points between the points
 // GpuTopology (or GpuTopologyCustom) built and writes a second set of points, segments and counters in the same layout, so
 // everything after it reads that set. The CPU twin is LbRibbonInterpolate.cpp. Begin starts the set, Place gives every
-// strip its place in it (the strips lie close together), Fill writes the points and the
+// strip its place in it (the strips lie close together, in the order of the built ones), Fill writes the points and the
 // segments, Sides the spare side directions (#301).
 // A link the Filter dropped stays dropped, its added points lie on its first point and no curve looks over it.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
@@ -2004,7 +1989,7 @@ layout(set=0,binding=1,std430) readonly buffer BuiltSegmentsBlock { uint _BuiltS
 layout(set=0,binding=2,std430) readonly buffer BuiltCountersBlock { uint _BuiltCounters[]; };
 layout(set=0,binding=3,std430) buffer PointsBlock { vec4 _Points[]; };
 layout(set=0,binding=4,std430) writeonly buffer SegmentsBlock { uint _Segments[]; };
-layout(set=0,binding=5,std430) buffer CountersBlock { uint _Counters[]; };
+layout(set=0,binding=5,std430) writeonly buffer CountersBlock { uint _Counters[]; };
 layout(set=0,binding=6,std430) buffer StartsBlock { uint _Starts[]; };
 layout(push_constant,std430) uniform Parameters
 {
@@ -2505,12 +2490,13 @@ void LiberaInterpolateStore(uint i, uint first, uint last, bool closed, uint sta
 }
 
 
-// The new set's counters: no points yet, every built segment in Pieces, and the draw's arguments (as GpuTopology's Args).
+// The new set's counters: every built segment in Pieces, a point more a strip, and the draw's arguments (as GpuTopology's Args).
 void BeginMain(uvec3 id)
 {
     if (id.x != 0u) return;
-    uint segments = min(_BuiltCounters[1u], pc.BuiltCapacity) * pc.Pieces;
-    _Counters[0u]=0u;
+    uint built = min(_BuiltCounters[1u], pc.BuiltCapacity);
+    uint segments = built * pc.Pieces;
+    _Counters[0u]=segments + LiberaInterpolateBuilt() - built;
     _Counters[1u]=segments;
     _Counters[2u]=0u;
     _Counters[3u]=0u;
@@ -2520,17 +2506,18 @@ void BeginMain(uvec3 id)
     _Counters[7u]=0u;
 }
 
-// A strip's first point reserves the strip's new points and notes where they start.
+// One thread for a built segment: a strip's first one notes where the strip's new points start. A strip has a segment less than
+// points, so the strips before it are as many as the number of its first point is larger than that of its first segment.
 void PlaceMain(uvec3 id)
 {
-    uint i = id.x;
+    uint segment = id.x;
+    if (segment >= min(_BuiltCounters[1u], pc.BuiltCapacity)) return;
+    uint i = _BuiltSegments[segment] & 2147483647u;
     uint first;
     uint last;
     bool closed;
     if (!LiberaInterpolateStrip(i, first, last, closed) || first != i) return;
-    uint count = (last - first) * pc.Pieces + 1u;
-    uint start = atomicAdd(_Counters[0u],count);
-    _Starts[i]=start + count > pc.PointCapacity ? 0xffffffffu : start;
+    _Starts[i]=segment * pc.Pieces + i - segment;
 }
 
 // One thread for a built point and for the built segment of the same number.
@@ -2545,22 +2532,16 @@ void FillMain(uvec3 id)
     {
         uint start = _Starts[first];
         uint steps = i == last ? 1u : pieces;
-        if (start != 0xffffffffu)
-        {
-            for (uint step = 0u; step < steps; ++step)
-                LiberaInterpolateStore(i, first, last, closed, start, step);
-        }
+        for (uint step = 0u; step < steps; ++step)
+            LiberaInterpolateStore(i, first, last, closed, start, step);
     }
     if (i >= min(_BuiltCounters[1u], pc.BuiltCapacity)) return;
     uint a = _BuiltSegments[i];
-    uint from = 0xffffffffu;
-    if (a != 0xffffffffu && LiberaInterpolateStrip(a, first, last, closed))
-    {
-        uint start = _Starts[first];
-        if (start != 0xffffffffu) from = start + (a - first) * pieces;
-    }
+    uint from = 2147483648u; // bit 31: dropped
+    if (LiberaInterpolateStrip(a & 2147483647u, first, last, closed))
+        from = (a & 2147483648u) | (_Starts[first] + ((a & 2147483647u) - first) * pieces);
     for (uint piece = 0u; piece < pieces; ++piece)
-        _Segments[i * pieces + piece]=from == 0xffffffffu ? 0xffffffffu : from + piece;
+        _Segments[i * pieces + piece]=from + piece;
 }
 
 // One thread for a new strip (the one of the built strip's first point).
@@ -2572,7 +2553,6 @@ void SidesMain(uvec3 id)
     bool closed;
     if (!LiberaInterpolateStrip(i, first, last, closed) || first != i) return;
     uint start = _Starts[i];
-    if (start == 0xffffffffu) return;
     LiberaRibbonStoreSpares(start, start + (last - first) * pc.Pieces, closed, pc.Curve == 0u ? pc.Pieces : 1u);
 }
 void main()

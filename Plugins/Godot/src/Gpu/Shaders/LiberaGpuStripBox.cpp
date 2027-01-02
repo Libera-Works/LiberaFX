@@ -120,7 +120,7 @@ void MeasureMain(uvec3 id)
 {
     if (id.x >= min(_Counters[1u], pc.SegmentCapacity)) return;
     uint a = _Segments[id.x];
-    if (a == 0xffffffffu) return; // a segment the Filter dropped
+    if (a >= 2147483648u) return; // a segment the Filter dropped
     vec4 pointA = _Points[a * 3u];
     vec4 pointB = _Points[(a + 1u) * 3u];
     vec3 from = vec3(LiberaStripBoxAxis(0u, pointA.xyz), LiberaStripBoxAxis(1u, pointA.xyz), LiberaStripBoxAxis(2u, pointA.xyz));

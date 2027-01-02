@@ -4,7 +4,8 @@
 namespace liberafx::gpu::shaders {
 extern const char* const kLbGpuTopologyCustomRank;
 extern const char* const kLbGpuTopologyCustomEvaluate;
+extern const char* const kLbGpuTopologyCustomCount;
 extern const char* const kLbGpuTopologyCustomBuild;
 // The place of each resource in the module.
-enum class GpuTopologyCustomSlot : unsigned { Particles, Instructions, Registers, Ranks, Outputs, Points, Segments, Counters, Drawn, PointValues };
+enum class GpuTopologyCustomSlot : unsigned { Particles, Instructions, Registers, Ranks, Outputs, Points, Segments, Counters, Drawn, PointValues, Places };
 }

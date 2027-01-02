@@ -205,6 +205,81 @@ void fields()
     LIBERAFX_CHECK(asFloat(words[ends + 1]) == 1 && asFloat(words[ends + 5]) == 3 && asFloat(words[ends + 10]) == 7 && asFloat(words[ends + 14]) == 7);
 }
 
+// #559: too many segments in reach of one place. A fan of lines through one point: every segment is in one cell.
+void crowded()
+{
+    for (const auto segments : {4095u, 4096u, 4097u})
+    {
+        const auto tags = wf::TagList{"trails"}; // the source points to it
+        auto frame = wf::Frame{};
+        auto &source = frame.beginSource(1, 10, tags);
+        for (auto i = 0u; i <= segments; ++i)
+        {
+            source.points.insert(source.points.end(), {i % 2 * .5, i * 1e-5, 0});
+            source.ids.push_back(i + 1);
+        }
+        auto definition = ribbon(false);
+        definition.selfOnly = false;
+        definition.queryTags = tags;
+        definition.radius = 2;
+        definition.maxSources = 5000;
+        const auto *view = frame.bind(&frame, 1, {definition}, wf::kLbIdentity);
+        const double at[3] = {.25, 0, 0};
+        const auto over = segments > wf::kLbMostSegmentsInReach;
+        LIBERAFX_CHECK(wf::sample(*view, 0, at).overBudget == over && (wf::sample(*view, 0, at).inside == 0) == over);
+        const auto told = wf::crowdedSegments((*view->bindings)[0]);
+        LIBERAFX_CHECK(told == (over ? segments : 0u));
+        const auto text = wf::crowdedText(definition, 4097);
+        LIBERAFX_CHECK(text.find("the tag trails and Radius 2 has 4097") != std::string::npos && text.find("at most 4096") != std::string::npos);
+        LIBERAFX_CHECK(wf::crowdedText(ribbon(false), 4097).find("_libera") == std::string::npos);
+    }
+}
+
+// #559: what the Fields leave out of two sources of 3 and 4 points, with a maximum of 5, 6 and 7, and what the author reads.
+void leftOut()
+{
+    const auto tags = wf::TagList{"trails"};
+    auto frame = wf::Frame{};
+    bool collected[2]{};
+    for (auto index = 0u; index < 2; ++index)
+    {
+        auto &source = frame.beginSource(1, 10 + index, tags, &collected[index]);
+        for (auto i = 0u; i < 3 + index; ++i)
+        {
+            source.points.insert(source.points.end(), {double(i), double(index), 0});
+            source.ids.push_back(i + 1);
+        }
+        source.colors.assign(source.ids.size(), 0);
+    }
+    auto definitions = std::vector<wf::Definition>{};
+    for (const auto shape : {wf::Shape::Ribbon, wf::Shape::Points})
+        for (const auto most : {2u, 5u, 6u, 7u})
+        {
+            auto definition = ribbon(false);
+            definition.selfOnly = false;
+            definition.queryTags = tags;
+            definition.shape = shape;
+            definition.maxSources = most;
+            definitions.push_back(definition);
+        }
+    const auto *view = frame.bind(&frame, 1, definitions, wf::kLbIdentity);
+    for (auto index = std::size_t{0}; index < definitions.size(); ++index)
+    {
+        const auto &binding = (*view->bindings)[index];
+        LIBERAFX_CHECK(binding.leftOut == 7 - definitions[index].maxSources && binding.truncated == (binding.leftOut != 0));
+    }
+    // A source that a Points Field did not come to is not marked by the count.
+    collected[0] = collected[1] = false;
+    frame.bind(&frame, 1, {definitions[4]}, wf::kLbIdentity);
+    LIBERAFX_CHECK(collected[0] && !collected[1]);
+    const auto text = wf::leftOutText(definitions[1], 2);
+    LIBERAFX_CHECK(text.find("the tag trails and Radius 1 takes at most 5 points, and left 2 out") != std::string::npos &&
+        text.find("Raise Max particles") != std::string::npos);
+    const auto derived = wf::leftOutText(ribbon(false), 24);
+    LIBERAFX_CHECK(derived.find("_libera") == std::string::npos && derived.find("with Radius 1 takes at most 4096 points") != std::string::npos &&
+        derived.find("Trail") != std::string::npos);
+}
+
 // Lines without a reader of their velocity: what one more frame of the Field allocates, and what the Field holds.
 struct Cost final
 {
@@ -260,6 +335,8 @@ int main()
     jumps();
     trailKeeps();
     fields();
+    crowded();
+    leftOut();
     costsNothing();
     return 0;
 }

@@ -15,7 +15,7 @@
   "source": "GpuPointSetTopology.lsl",
   "resources": [
     // GpuTopology's buffers: 3 float4 a point (position + width, color, (u, normal, first, last as bits)),
-    // segment start indices (0xffffffff dropped), counters (0 points, 1 segments).
+    // segment start indices (bit 31: dropped), counters (0 points, 1 segments).
     { "name": "Points", "kind": "buffer", "type": "float4" },
     { "name": "Segments", "kind": "buffer", "type": "uint" },
     { "name": "Counters", "kind": "buffer", "type": "uint" },

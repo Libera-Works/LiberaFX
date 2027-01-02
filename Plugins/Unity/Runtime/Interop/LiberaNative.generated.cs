@@ -3116,7 +3116,8 @@ namespace LiberaFx
         internal const int LIBERA_TOPOLOGY_KERNEL_NEIGHBORS = 1;
         internal const int LIBERA_TOPOLOGY_KERNEL_SEED = 2;
         internal const int LIBERA_TOPOLOGY_KERNEL_RELAX = 3;
-        internal const int LIBERA_TOPOLOGY_KERNEL_BUILD = 4;
+        internal const int LIBERA_TOPOLOGY_KERNEL_COUNT = 4;
+        internal const int LIBERA_TOPOLOGY_KERNEL_BUILD = 5;
         internal const int LIBERA_TOPOLOGY_COMPUTE_THREADS = 64;
         internal const int LIBERA_TOPOLOGY_COMPUTE_VERSION = 1;
 

@@ -7,7 +7,7 @@
   "version": 4,
   "prefix": "LiberaGpuTopology",
   "source": "GpuTopology.lsl",
-  "imports": [ "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/Random.lsl", "../GpuShared/LinkRandom.lsl", "../GpuShared/RibbonMaterialValues.lsl", "../GpuShared/RibbonParticleRows.lsl", "../GpuShared/RibbonPointValues.lsl", "../GpuShared/GpuRibbonUv.lsl", "../GpuTopologyStrip/GpuTopologyStrip.lsl", "../GpuShared/GpuRibbonSpare.lsl" ],
+  "imports": [ "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/Random.lsl", "../GpuShared/LinkRandom.lsl", "../GpuShared/RibbonMaterialValues.lsl", "../GpuShared/RibbonParticleRows.lsl", "../GpuShared/RibbonPointValues.lsl", "../GpuShared/GpuRibbonUv.lsl", "../GpuTopologyStrip/GpuTopologyStrip.lsl", "../GpuShared/GpuRibbonSpare.lsl", "../GpuShared/GpuStripPlaces.lsl" ],
   "resources": [
     { "name": "Particles", "kind": "buffer", "type": "LiberaParticle", "rows": true, "layout": "ParticleLayout" },
     // Trail history: per slot TrailPoints entries of 3 float4 (position + time, color, (width, emitted, 0, 0)).
@@ -23,9 +23,9 @@
     // Rule bit 15 (#88, a CPU particle topology read back) it holds the point's source slot instead (as a float value).
     // #341: behind the PointCapacity points, ValueRows float4 per point (GpuShared/RibbonMaterialValues.lsl).
     { "name": "Points", "kind": "rwBuffer", "type": "float4" },
-    // Per segment: the point it starts at (the next point ends it).
+    // Per segment: the point it starts at (the next point ends it). Bit 31: the Filter dropped it.
     { "name": "Segments", "kind": "rwBuffer", "type": "uint" },
-    // 0 points, 1 segments; 4..7 the draw arguments (vertices, 1, 0, 0) written by Args.
+    // 0 points, 1 segments; 4..7 the draw arguments (vertices, 1, 0, 0) written by Args. Shortest Path: GpuTopology.lsl.
     { "name": "Counters", "kind": "rwBuffer", "type": "uint" },
     // #92: 3 float4, rows 0..2 of simulation space -> effect world (the producer's Draw Matrix, times the
     // Ribbon Draw's own Draw Matrix when connected). Topologies are built, kept (Trail history) and drawn
@@ -36,8 +36,10 @@
     // Particles again. Only Build reads it; links, order, neighbours and Trail history come from Particles.
     { "name": "Drawn", "kind": "buffer", "type": "LiberaParticle", "rows": true, "layout": "ParticleLayout" },
     // #225: which attributes of the particle a point's value rows hold (GpuShared/RibbonPointValues.lsl).
-    // Bindings: 9 storage buffers (Unreal and Unity: 4 SRVs and 5 UAVs, of 64 and 8).
-    { "name": "PointValues", "kind": "buffer", "type": "uint" }
+    { "name": "PointValues", "kind": "buffer", "type": "uint" },
+    // #634: what each slot builds, from Count to Build; zeros before Count (GpuShared/GpuStripPlaces.lsl).
+    // Bindings: 10 storage buffers (Unreal and Unity: 4 SRVs and 6 UAVs, of 64 and 8).
+    { "name": "Places", "kind": "rwBuffer", "type": "uint" }
   ],
   "constants": [
     { "name": "Capacity", "type": "uint" },
@@ -74,6 +76,7 @@
     { "name": "Neighbors", "threads": [64, 1, 1] },
     { "name": "Seed", "threads": [64, 1, 1] },
     { "name": "Relax", "threads": [64, 1, 1] },
+    { "name": "Count", "threads": [64, 1, 1] },
     { "name": "Build", "threads": [64, 1, 1] },
     { "name": "Args", "threads": [1, 1, 1] }
   ],

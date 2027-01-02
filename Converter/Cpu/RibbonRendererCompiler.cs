@@ -565,7 +565,7 @@ public static class RibbonRendererCompiler
             Surface = route.Surface,
             Radius = route.Radius, MaxNeighbors = route.MaxNeighbors, MaxDistance = route.MaxDistance, Metric = route.Metric,
             Falloff = route.Falloff, Aggregate = route.Aggregate,
-            Passes = route.Rule == "shortestPath" ? TopologyLayer.GpuShortestPathPasses : route.Passes,
+            Passes = route.Passes,
             BlendWeight = route.BlendWeight, IncludeSelf = route.IncludeSelf, FilterLength = route.FilterLength,
             MaxLength = route.MaxLength, Curve = route.Curve,
             Custom = route.GpuProgram,

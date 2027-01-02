@@ -30,7 +30,7 @@ the JSON. The `--limits` test checks that the native registry (C ABI) matches th
 | Slot | Id | Counted by |
 | --- | --- | --- |
 | 0-2 | cpuSpawns, cpuEvents, cpuSignals | CPU Particle worlds (#109 drops), kept for ended scopes |
-| 3 | fieldTruncations | `bindWorldFields` when a Field leaves sources out (Max Sources) |
+| 3 | fieldTruncations | `bindWorldFields` when a Field leaves sources out (Max Sources); for particles and lines the author is told once how many (#559) |
 | 4 | particleFieldTruncations | `bindWorldFields` for a Particle Field gather beyond 65536 points |
 | 5 | fluidDrops | engine glue: fluids the pool cap refused (`addEngineCount`) |
 | 6 | visibilitySkips | engine glue: render data builds skipped as not visible (#135) |

@@ -695,8 +695,7 @@ void GatherMain(uvec3 id)
     uint segments = min(_TopologyCounters[1u], pc.SegmentCapacity);
     if (s >= segments) return;
     uint first = _TopologySegments[s];
-    if (first == 0xffffffffu) return;
-    first = first & 2147483647u;
+    if (first >= 2147483648u) return; // dropped by the Filter
     if (first + 1u >= pc.PointCapacity) return;
     float sa = _TopologyPoints[first * 3u + 2u].y;
     float sb = _TopologyPoints[(first + 1u) * 3u + 2u].y;
@@ -1497,8 +1496,7 @@ void GatherMain(uvec3 id)
     uint segments = min(_TopologyCounters[1u], pc.SegmentCapacity);
     if (s >= segments) return;
     uint first = _TopologySegments[s];
-    if (first == 0xffffffffu) return;
-    first = first & 2147483647u;
+    if (first >= 2147483648u) return; // dropped by the Filter
     if (first + 1u >= pc.PointCapacity) return;
     float sa = _TopologyPoints[first * 3u + 2u].y;
     float sb = _TopologyPoints[(first + 1u) * 3u + 2u].y;
@@ -2299,8 +2297,7 @@ void GatherMain(uvec3 id)
     uint segments = min(_TopologyCounters[1u], pc.SegmentCapacity);
     if (s >= segments) return;
     uint first = _TopologySegments[s];
-    if (first == 0xffffffffu) return;
-    first = first & 2147483647u;
+    if (first >= 2147483648u) return; // dropped by the Filter
     if (first + 1u >= pc.PointCapacity) return;
     float sa = _TopologyPoints[first * 3u + 2u].y;
     float sb = _TopologyPoints[(first + 1u) * 3u + 2u].y;
@@ -3101,8 +3098,7 @@ void GatherMain(uvec3 id)
     uint segments = min(_TopologyCounters[1u], pc.SegmentCapacity);
     if (s >= segments) return;
     uint first = _TopologySegments[s];
-    if (first == 0xffffffffu) return;
-    first = first & 2147483647u;
+    if (first >= 2147483648u) return; // dropped by the Filter
     if (first + 1u >= pc.PointCapacity) return;
     float sa = _TopologyPoints[first * 3u + 2u].y;
     float sb = _TopologyPoints[(first + 1u) * 3u + 2u].y;
@@ -3903,8 +3899,7 @@ void GatherMain(uvec3 id)
     uint segments = min(_TopologyCounters[1u], pc.SegmentCapacity);
     if (s >= segments) return;
     uint first = _TopologySegments[s];
-    if (first == 0xffffffffu) return;
-    first = first & 2147483647u;
+    if (first >= 2147483648u) return; // dropped by the Filter
     if (first + 1u >= pc.PointCapacity) return;
     float sa = _TopologyPoints[first * 3u + 2u].y;
     float sb = _TopologyPoints[(first + 1u) * 3u + 2u].y;
@@ -4705,8 +4700,7 @@ void GatherMain(uvec3 id)
     uint segments = min(_TopologyCounters[1u], pc.SegmentCapacity);
     if (s >= segments) return;
     uint first = _TopologySegments[s];
-    if (first == 0xffffffffu) return;
-    first = first & 2147483647u;
+    if (first >= 2147483648u) return; // dropped by the Filter
     if (first + 1u >= pc.PointCapacity) return;
     float sa = _TopologyPoints[first * 3u + 2u].y;
     float sb = _TopologyPoints[(first + 1u) * 3u + 2u].y;

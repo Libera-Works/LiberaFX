@@ -1,14 +1,14 @@
 {
   // Custom Topology on GPU particles (custom-topology-plan). Rank orders the live particles by
   // birth, Evaluate runs the rule graph (a Render-stage register packet of the shared interpreter)
-  // once per particle, and Build turns each Link To into a two-point strip in the gpu-topology
+  // once per particle, and Count and Build turn each Link To into a two-point strip in the gpu-topology
   // Points / Segments / Counters buffers, which GpuTopology's Args and GpuTopologyDraw then use.
   "schemaVersion": 1,
   "id": "gpu-topology-custom",
   "version": 4,
   "prefix": "LiberaGpuTopologyCustom",
   "source": "GpuTopologyCustom.lsl",
-  "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/RibbonMaterialValues.lsl", "../GpuShared/RibbonParticleRows.lsl", "../GpuShared/VmFormulas.generated.lsl", "../GpuShared/GradientNoise.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/RibbonPointValues.lsl", "../GpuShared/GpuOperations.generated.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../GpuShared/GpuRibbonUv.lsl" ],
+  "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/RibbonMaterialValues.lsl", "../GpuShared/RibbonParticleRows.lsl", "../GpuShared/VmFormulas.generated.lsl", "../GpuShared/GradientNoise.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/RibbonPointValues.lsl", "../GpuShared/GpuOperations.generated.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../GpuShared/GpuRibbonUv.lsl", "../GpuShared/GpuStripPlaces.lsl" ],
   "resources": [
     { "name": "Particles", "kind": "buffer", "type": "LiberaParticle", "rows": true, "layout": "ParticleLayout" },
     { "name": "Instructions", "kind": "buffer", "type": "uint4" },
@@ -22,10 +22,12 @@
     { "name": "Segments", "kind": "rwBuffer", "type": "uint" },
     { "name": "Counters", "kind": "rwBuffer", "type": "uint" },
     // #277: as gpu-topology's Drawn: the particles the built points show. Only Build reads it; Rank, Evaluate and the link
-    // come from Particles. Declared: 10 storage buffers (Unreal and Unity: 4 SRVs and 6 UAVs, of 64 and 8); Build uses 8.
+    // come from Particles. Declared: 11 storage buffers (Unreal and Unity: 4 SRVs and 7 UAVs, of 64 and 8); Build uses 8.
     { "name": "Drawn", "kind": "buffer", "type": "LiberaParticle", "rows": true, "layout": "ParticleLayout" },
     // #225: as gpu-topology's.
-    { "name": "PointValues", "kind": "buffer", "type": "uint" }
+    { "name": "PointValues", "kind": "buffer", "type": "uint" },
+    // #634: as gpu-topology's, but an entry is a birth rank, so the strips stand in the order of the CPU's.
+    { "name": "Places", "kind": "rwBuffer", "type": "uint" }
   ],
   "constants": [
     { "name": "Capacity", "type": "uint" },
@@ -55,6 +57,7 @@
   "kernels": [
     { "name": "Rank", "threads": [64, 1, 1] },
     { "name": "Evaluate", "threads": [64, 1, 1] },
+    { "name": "Count", "threads": [64, 1, 1] },
     { "name": "Build", "threads": [64, 1, 1] }
   ],
   "profiles": {

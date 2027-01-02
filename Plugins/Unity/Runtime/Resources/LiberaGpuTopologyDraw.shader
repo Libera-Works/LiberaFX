@@ -434,7 +434,7 @@ LiberaTopologyCorner LiberaTopologyCornerAt(uint vertexId, float3 translation)
     LiberaTopologyStripCorner(vertexId, max(_Planes, 1u), segment, plane, end, right);
     if (segment >= min(_Counters[1u], _SegmentCapacity)) return v;
     uint a = _Segments[segment];
-    if (a == 0xffffffffu) return v; // a segment the Filter dropped
+    if (a >= 2147483648u) return v; // a segment the Filter dropped
     uint i = a + end; // the corner's point
     float4 strip = _Points[i * 3u + 2u];
     uint first = LiberaTopologyStripFirst(strip);

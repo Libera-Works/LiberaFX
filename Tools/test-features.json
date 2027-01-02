@@ -2235,6 +2235,7 @@
       "questions": {
         "fixed_step": {},
         "fixed_step_ribbon": {},
+        "ribbon_order": {},
         "hidden_owner": {},
         "owner_follow": {},
         "owner_frames": {
@@ -3030,6 +3031,7 @@
         "engine_fields": {},
         "scene_change": {},
         "line_velocity": {},
+        "crowded_field": {},
         "scoped_force": {
           "unity": ["LiberaFx.Unity.Editor.LiberaFxScopedForceVerification.RunBatch", "LiberaFx.Unity.Editor.LiberaFxAuthoredRuntimeVerification.RunBatch"],
           "byHand": "it uses the calls that a game makes, in the language of each engine",
@@ -4627,7 +4629,7 @@
         "topology_compute": {}
       },
       "smoke": {
-        "ctest": ["liberafx_topology_compute_parity_tests", "liberafx_interop_topology_backend_tests"]
+        "ctest": ["liberafx_topology_compute_parity_tests", "liberafx_topology_order_tests", "liberafx_interop_topology_backend_tests"]
       }
     },
     {

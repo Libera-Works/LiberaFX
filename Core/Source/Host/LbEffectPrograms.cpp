@@ -26,13 +26,13 @@ void addPointSet(EffectPrograms& out, const gpu_payload::PointSetPublish& set)
 void addTopology(EffectPrograms& out, const gpu_payload::TopologyDraw& draw, const EffectProgramOptions& options)
 {
     using gpu_payload::TopologyRule;
-    enum : std::uint32_t { Trail, Neighbors, Seed, Relax, Build, Args };
+    enum : std::uint32_t { Trail, Neighbors, Seed, Relax, Count, Build, Args }; // as GpuTopology.shader.json has them
     const auto rule = draw.rule;
     auto kernels = rule == TopologyRule::Trail ? bit(Trail) : 0u;
     if (rule == TopologyRule::Spatial || rule == TopologyRule::ShortestPath || rule == TopologyRule::Propagation) kernels |= bit(Neighbors);
     if (rule == TopologyRule::ShortestPath) kernels |= bit(Seed) | bit(Relax);
     if (rule == TopologyRule::Propagation) kernels |= bit(Relax);
-    if (rule != TopologyRule::Custom) kernels |= bit(Build);
+    if (rule != TopologyRule::Custom) kernels |= bit(Count) | bit(Build);
     if (draw.subdivisions <= 1) kernels |= bit(Args);
     out.add(Module::Topology, kernels);
     if (draw.custom) out.add(Module::TopologyCustom);
