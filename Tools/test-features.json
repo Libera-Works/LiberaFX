@@ -2675,6 +2675,7 @@
       "questions": {
         "one_profile": {},
         "budget_cameras": {},
+        "budget_gpu": {},
         "profile_tier": {},
         "prepared_pool": {},
         "budget": {

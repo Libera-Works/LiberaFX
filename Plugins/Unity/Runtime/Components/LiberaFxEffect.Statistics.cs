@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
 using Unity.Profiling;
 using UnityEngine;
 
@@ -33,8 +32,24 @@ namespace LiberaFx.Unity
             host != null && LiberaNative.libera_spawnable_host_topology_backend(host.RuntimeHandle, out var backend) == NativeResult.Ok &&
             backend == 1 ? LiberaFxTopologyBackend.ComputeOnly : LiberaFxTopologyBackend.Parent;
 
+        // The GPU particle slots of everything that plays; what borrows its particles has none of its own.
+        private ulong GpuSlots()
+        {
+            static ulong Of(LiberaFxRenderScope scope)
+            {
+                var slots = 0ul;
+                for (var index = 0; scope != null && index < scope.GpuForDiagnostics.Count; ++index)
+                    if (!scope.GpuForDiagnostics[index].Borrows) slots += (ulong)scope.GpuForDiagnostics[index].Capacity;
+                return slots;
+            }
+            var all = Of(rootRenderScope);
+            foreach (var scope in instanceScopes) all += Of(scope);
+            return all;
+        }
+
         private unsafe void ReportStatistics(NativeSpawnableHost current)
         {
+            current.ReportEngineStatistics(new NativeEngineStatistics { gpuCapacity = GpuSlots() }); // the quality budget counts it (#233)
             drawVisibility.Totals(out _, out var skipped, out _);
             if (skipped < reportedVisibilitySkips) reportedVisibilitySkips = 0;
             current.AddEngineCount(StatisticsInterop.VisibilitySkips, skipped - reportedVisibilitySkips);
@@ -207,7 +222,7 @@ namespace LiberaFx.Unity
                     CpuParticles = statistics.cpuParticles,
                     CpuCapacity = statistics.cpuCapacity,
                     CpuBytes = statistics.cpuBytes,
-                    GpuCapacity = GpuParticles().Where(gpu => !gpu.Borrows).Aggregate(0ul, (slots, gpu) => slots + (ulong)gpu.Capacity),
+                    GpuCapacity = GpuSlots(),
                     Instances = statistics.instances,
                     RenderBytes = statistics.renderBytes,
                     Unmerged = apart,

@@ -24,7 +24,7 @@ To add a feature, add it to `Tools/test-features.json` with its files, dependenc
 run `python Tools/Write-FeatureGraph.py`.
 
 What the engines are asked is a table in each feature: a question is written once and every engine plays it, or it says why not
-([engine-tests.md](engine-tests.md)). 264 questions to the engines about 86 features: 140 written once for all, 124 by hand with a reason, 0 still to be shared; 44 time(s) an engine is not asked yet.
+([engine-tests.md](engine-tests.md)). 265 questions to the engines about 86 features: 141 written once for all, 124 by hand with a reason, 0 still to be shared; 44 time(s) an engine is not asked yet.
 
 ```mermaid
 flowchart LR
@@ -1465,6 +1465,7 @@ Also asks: `lod_views`, `scope_draws`
 | --- | --- | --- | --- | --- |
 | `one_profile` | the same test | the same test | the same test | [Tests/Engines/one_profile.py](../../Tests/Engines/one_profile.py) |
 | `budget_cameras` | the same test | the same test | the same test | [Tests/Engines/budget_cameras.py](../../Tests/Engines/budget_cameras.py) |
+| `budget_gpu` | the same test | the same test | the same test | [Tests/Engines/budget_gpu.py](../../Tests/Engines/budget_gpu.py) |
 | `profile_tier` | the same test | the same test | the same test | [Tests/Engines/profile_tier.py](../../Tests/Engines/profile_tier.py) |
 | `prepared_pool` | the same test | the same test | the same test | [Tests/Engines/prepared_pool.py](../../Tests/Engines/prepared_pool.py) |
 | `budget` (smoke) | `budget_smoke` | `LiberaBudgetVerification.Run` | `Libera.Runtime.Budget` | by hand: it uses the calls that a game makes, in the language of each engine |
