@@ -470,6 +470,13 @@ namespace LiberaFx.Unity
 
         readonly LiberaGpuKeptBuffers reachWork = new LiberaGpuKeptBuffers(); // the two words
         const int ReachBytes = 4;
+        /// <summary>#388: the next play measures its own reach; an answer that is still on its way is of the last one.</summary>
+        internal void ForgetReach()
+        {
+            ++generation;
+            latest = previous = -1;
+        }
+
         int WorldOffsetSlot => Parameters?.WorldOffsetSlot ?? -1; // no material reads it: nothing moves
         /// <summary>Tests (#307): the chains run (Draw and DrawBatch) and the bytes asked back since the start, all draws.</summary>
         internal static long Chains, ReadBackBytes;

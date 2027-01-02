@@ -180,6 +180,31 @@ namespace LiberaFx.Unity
             }
         }
 
+        /// <summary>#388: a card of sprites that shows nothing of this play in the next one. Not with a copy of a project's material: the game can
+        /// have changed the original meanwhile, and the next play shows it as it is then. Models, metaballs, decals and lights are made again.</summary>
+        internal bool CanRest => !disposed && parent && submission != null && string.IsNullOrEmpty(definition.sort.slot) &&
+            (!definition.spriteMaterial.engineMaterial || ReferenceEquals(spriteMaterial.material, definition.spriteMaterial.engineMaterial));
+
+        /// <summary>The play is over. The buffers stay, for PlayAgain.</summary>
+        internal void Rest()
+        {
+            ForgetPostponed();
+            LiberaFxCpuSpriteBatches.Leave(batchMember);
+            foreach (var copy in viewCopies) copy.Dispose();
+            viewCopies.Clear();
+            submission.Rest();
+            gpuSprites?.ForgetReach();
+            viewGroup = -1;
+            drawnOnGpu = false;
+            Drawn = 0;
+        }
+
+        internal void PlayAgain()
+        {
+            if (batchMember != null) batchMember.alone = true;
+            submission.Configure(quad.Mesh, spriteMaterial.material, 0, parent.gameObject.layer, statistics);
+        }
+
         void UpdateCore(NativeInstance.NativeSpawnableHostBase host, byte[] containerId, ulong instanceId)
         {
             if (disposed || !parent)

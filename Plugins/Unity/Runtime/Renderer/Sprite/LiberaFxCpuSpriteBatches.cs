@@ -99,7 +99,6 @@ namespace LiberaFx.Unity
         static readonly Dictionary<ulong, Batch> batches = new Dictionary<ulong, Batch>(); // by Core's number
         static readonly List<Member> drawing = new List<Member>(), chosen = new List<Member>();
         // The numbers of the names of Render Views (Core compares numbers).
-        static readonly Dictionary<string, ulong> viewNumbers = new Dictionary<string, ulong>(StringComparer.Ordinal);
         static readonly List<ulong> failed = new List<ulong>();
         static ulong lastId;
         static long serial;
@@ -150,13 +149,6 @@ namespace LiberaFx.Unity
             return text;
         }
 
-        static ulong ViewNumber(string view)
-        {
-            view ??= "";
-            if (!viewNumbers.TryGetValue(view, out var number)) viewNumbers.Add(view, number = (ulong)viewNumbers.Count);
-            return number;
-        }
-
         // The values of its material: slow to read. Unity's CRC has 32 bits, so two materials of one shader with other values are mixed
         // up once in 4 * 10^9 pairs of draws that agree in everything else.
         static ulong Chain(Member member) => Mix(Mix(member.sprites.ChainKey,
@@ -175,8 +167,7 @@ namespace LiberaFx.Unity
             to.draw = member.id != 0 ? member.id : member.id = ++lastId;
             to.serial = (ulong)member.serial;
             to.chain = Chain(member);
-            to.view = ViewNumber(member.sort.renderView) << 32 |
-                (member.viewGroup >= 0 && member.viewCamera ? (uint)member.viewCamera.GetHashCode() : 0u); // #307
+            to.view = Mix(member.sort.renderView.Id, member.viewGroup >= 0 && member.viewCamera ? (uint)member.viewCamera.GetHashCode() : 0u); // #307
             to.order = member.sort.order;
             to.group = member.sort.group;
             to.priority = (int)member.sort.globalOrder;

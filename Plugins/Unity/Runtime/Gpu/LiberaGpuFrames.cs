@@ -53,15 +53,17 @@ namespace LiberaFx.Unity
     {
         readonly Dictionary<ulong, LiberaGpuSystem> systems = new Dictionary<ulong, LiberaGpuSystem>();
         LiberaGpuSystem[] inFrame = Array.Empty<LiberaGpuSystem>();
-        readonly IntPtr handle;
+        IntPtr handle; // made for the first system
         ulong users;
         bool disposed;
 
-        internal LiberaGpuFrames() => NativeInstance.Check(LiberaNative.libera_gpu_frames_create(out handle));
+        /// <summary>It has had no system: the next play can have it.</summary>
+        internal bool Unused => handle == IntPtr.Zero;
 
         /// <summary>Before the system makes a buffer. Null: the instance is over already. kind: LIBERA_GPU_SYSTEM_*.</summary>
         internal LiberaGpuSystem Add(in LiberaGpuSourceScope scope, NativeGpuPayload payload, uint kind, uint index, UnityEngine.Object effect)
         {
+            if (handle == IntPtr.Zero) NativeInstance.Check(LiberaNative.libera_gpu_frames_create(out handle));
             var input = new NativeGpuSystemInput
             {
                 structSize = (uint)sizeof(NativeGpuSystemInput), kind = kind, payload = payload.Handle, index = index,
@@ -121,7 +123,7 @@ namespace LiberaFx.Unity
         {
             if (disposed) return;
             disposed = true;
-            LiberaNative.libera_gpu_frames_release(handle);
+            if (handle != IntPtr.Zero) LiberaNative.libera_gpu_frames_release(handle);
         }
     }
 }

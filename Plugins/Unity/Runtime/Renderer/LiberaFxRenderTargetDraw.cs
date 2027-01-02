@@ -37,7 +37,7 @@ namespace LiberaFx.Unity
         // The renderer's blend override (target.blend), or null for the slot's blend.
         internal readonly LiberaFxRenderTargetBlend? blend;
         // #128: the scope's Render View; the draw records only for cameras that draw it.
-        readonly string renderView;
+        readonly LiberaFxName renderView;
         // #254: the renderer's quality / LOD entry; the draw records only for cameras whose band includes it.
         readonly LiberaFxDrawSort lodSort;
         readonly long sequence;

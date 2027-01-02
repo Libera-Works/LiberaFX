@@ -29,10 +29,10 @@ namespace LiberaFx.Unity
         /// Cameras draw it when they carry the name (LiberaFxRenderViews); a name Unity cannot draw falls back to Game
         /// and is logged once.
         /// </summary>
-        internal static string ReadRenderView(string name)
+        internal static LiberaFxName ReadRenderView(string name)
         {
             if (string.IsNullOrEmpty(name)) return LiberaFxRenderViewFilter.Game;
-            if (LiberaFxRenderViewFilter.Valid(name)) return name;
+            if (LiberaFxRenderViewFilter.Valid(name)) return LiberaFxSharedNameList.Name(name);
             lock (ReportedRenderViews)
                 if (ReportedRenderViews.Add(name))
                     Debug.LogWarning($"LiberaFX: Render View '{name}' is not a valid name; the scope draws into Game.");
@@ -40,7 +40,7 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>#128: the Render View of the scope this renderer belongs to (set after Read).</summary>
-        internal string renderView = LiberaFxRenderViewFilter.Game;
+        internal LiberaFxName renderView = LiberaFxRenderViewFilter.Game;
 
         /// <summary>#146/#185: the scope's quality / LOD table and this renderer's entry in it (-1 = every tier and band).</summary>
         internal LiberaFxLodLevels lod;
@@ -58,7 +58,7 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>This sort with the scope's Render View.</summary>
-        internal LiberaFxDrawSort InView(string view)
+        internal LiberaFxDrawSort InView(LiberaFxName view)
         {
             if (!ReferenceEquals(this, None)) renderView = LiberaFxRenderViewFilter.Effective(view);
             return this;
@@ -144,7 +144,7 @@ namespace LiberaFx.Unity
         /// each other each has its own), else the Game view camera the effect publishes, else Camera.main, else the owner. A scope in
         /// another Render View (#128) follows the camera that draws that view.
         /// </summary>
-        internal static Vector3 ViewPosition(Transform owner, Camera drawing, string renderView = LiberaFxRenderViewFilter.Game)
+        internal static Vector3 ViewPosition(Transform owner, Camera drawing, LiberaFxName renderView = default)
         {
             if (LiberaFxRenderViewFilter.Effective(renderView) != LiberaFxRenderViewFilter.Game)
             {

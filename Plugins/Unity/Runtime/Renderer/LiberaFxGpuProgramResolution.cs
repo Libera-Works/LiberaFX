@@ -10,7 +10,7 @@ namespace LiberaFx.Unity
     // texture bindings, the identity strings resolved into Unity assets and the project's render target slots.
     internal sealed partial class LiberaFxUnityBindingLookup
     {
-        private unsafe LiberaFxPreparedGpuProgram ResolveGpuProgram(NativeGpuPayload payload, uint index, uint place, string renderView)
+        private unsafe LiberaFxPreparedGpuProgram ResolveGpuProgram(NativeGpuPayload payload, uint index, uint place, LiberaFxName renderView)
         {
             var info = payload.Program(index);
             var nodeId = NativeDescriptions.Guid(info.nodeId);
@@ -247,7 +247,7 @@ namespace LiberaFx.Unity
 
         // A Ribbon renderer of the program's particles (GpuProgramDelivery.topologyDraws), built and drawn on the GPU.
         private static unsafe LiberaGpuTopologyDrawPayload TopologyDraw(NativeGpuPayload payload, uint program, uint index,
-            string renderView, LiberaFxLodLevels levels)
+            LiberaFxName renderView, LiberaFxLodLevels levels)
         {
             var info = payload.Topology(program, index);
             var draw = new LiberaGpuTopologyDrawPayload

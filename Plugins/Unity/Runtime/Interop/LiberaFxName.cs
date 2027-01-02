@@ -23,6 +23,12 @@ namespace LiberaFx.Unity
             Id = string.IsNullOrEmpty(text) ? 0 : Number(text);
         }
 
+        internal LiberaFxName(string text, ulong id)
+        {
+            this.text = text;
+            Id = id;
+        }
+
         public bool Equals(LiberaFxName other) => Id == other.Id;
         public override bool Equals(object other) => other is LiberaFxName name && Equals(name);
         public override int GetHashCode() => Id.GetHashCode();
@@ -71,6 +77,9 @@ namespace LiberaFx.Unity
 
         /// <summary>The tags of a World Field.</summary>
         internal LiberaFxSharedNameList ReadTags(IReadOnlyList<string> tags) => Read(tags, most: 64);
+
+        /// <summary>A registered name with its number, for what keeps it: see Number.</summary>
+        internal static LiberaFxName Name(string text) => new LiberaFxName(text, Number(text));
 
         /// <summary>Registers a name; 0 for no text, and for one that Core refuses. Takes a lock: not for every frame.</summary>
         internal static unsafe ulong Number(string text)

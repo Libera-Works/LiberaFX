@@ -18,7 +18,7 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>#128: the root scope's Render View; what it asks for reaches only cameras that draw it.</summary>
-        internal string RootRenderView => rootRenderScope?.RenderView ?? LiberaFxRenderViewFilter.Game;
+        internal LiberaFxName RootRenderView => rootRenderScope?.RenderView ?? LiberaFxRenderViewFilter.Game;
 
         // #526: the package gives values for the engine's post process: Output Properties PostProcess.<module>.<parameter>.
         internal const string ScreenValuePrefix = "PostProcess.";

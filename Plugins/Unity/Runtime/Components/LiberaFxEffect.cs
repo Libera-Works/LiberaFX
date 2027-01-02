@@ -417,7 +417,7 @@ namespace LiberaFx.Unity
 
         private void OnEnable()
         {
-            LiberaFxRenderViewFilter.RegisterMapper(this, true); // #128: mapped cameras draw their views
+            MapCameras(true); // #128: mapped cameras draw their views
             switchedOffByEnd = false;
             if (playOnEnable) Play();
         }
@@ -677,7 +677,7 @@ namespace LiberaFx.Unity
             // are loaded here; a loaded library asset registers itself). An unbound slot is named and the effect waits
             // (Loading); one that cannot be loaded is an empty Point Set (#581); one that does not fit is a failure.
             uint slots;
-            try { slots = LiberaFxPackage.ReadInfo(packageBytes).SoftLibraryCount; }
+            try { slots = LiberaFxPackage.SoftLibraryCount(packageBytes); }
             catch (InvalidOperationException error) { return FailPlayback(NativeResult.InvalidBinary, package.name + ": " + error.Message); }
             if (slots != 0)
             {
@@ -704,7 +704,7 @@ namespace LiberaFx.Unity
                 NativeInstance.Check(candidate.SetCoordinateBasis(coordinateBasis));
                 if (playSeed is { } chosen) NativeInstance.Check(candidate.SetSeed(chosen)); // #213: before the first advance
                 if (playTrulyRandom is { } drawn) NativeInstance.Check(candidate.SetTrulyRandomSeed(drawn));
-                NativeInstance.Check(LiberaFxGameTags.SetTags(candidate, gameTags)); // #289
+                if (gameTags is { Length: > 0 }) NativeInstance.Check(LiberaFxGameTags.SetTags(candidate, gameTags)); // #289
                 ApplyInitialProperties(candidate); // #424
                 ApplyRenderInterpolation(candidate); // #250
                 NativeInstance.Check(candidate.InstanceSeed(out var rootSeed));
@@ -724,6 +724,7 @@ namespace LiberaFx.Unity
                 // component are not its own, and those of a component can be of a level.
                 prepared = overridden || slots != 0 || engineBindings ? ReadDraws(candidate, packageBytes, overridden)
                     : package.PreparedDraws(candidate, packageBytes, coordinateBasis, name);
+                if (!ReferenceEquals(restingOf, prepared)) DropRestingScopes();
                 LiberaFxGraphics.WarnOfEmptyValues(candidate, package, this);
                 LiberaFxGraphics.WarnOfPipeline();
 
@@ -740,8 +741,8 @@ namespace LiberaFx.Unity
                 LastError = null;
                 TellOfDraws();
                 CountMissingRenderers(candidate, prepared.root);
-                gpuFrames = new LiberaGpuFrames();
-                rootRenderScope = LiberaFxRenderScope.CreatePending(transform, prepared.root,
+                gpuFrames ??= new LiberaGpuFrames();
+                rootRenderScope = PlayAgain(prepared.root, 0, 0, 0, candidate) ?? LiberaFxRenderScope.CreatePending(transform, prepared.root,
                     true, null, 0, 0, rootSeed, suppressPreviewDebugDraw,
                     renderStatistics, coordinateBasis, host: candidate, frames: gpuFrames, asset: playedPackage)
                     ?? throw new InvalidOperationException("The effect is gone.");
@@ -790,7 +791,7 @@ namespace LiberaFx.Unity
 
         private void OnDisable()
         {
-            LiberaFxRenderViewFilter.RegisterMapper(this, false);
+            MapCameras(false);
             ReleasePlayer(); // a failed effect stays Failed
         }
 
@@ -804,13 +805,14 @@ namespace LiberaFx.Unity
         internal void ReleaseInEditMode()
         {
             LiberaFxEditor.Current?.ReleasedInEditMode(this);
-            LiberaFxRenderViewFilter.RegisterMapper(this, false);
+            MapCameras(false);
             ReleaseEverything();
         }
 
         private void ReleaseEverything()
         {
             ReleasePlayer();
+            DropRestingScopes();
             drawVisibility.Dispose();
             ownWorld?.Dispose();
             ownWorld = null;

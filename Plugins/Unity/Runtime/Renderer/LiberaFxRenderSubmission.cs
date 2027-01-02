@@ -375,6 +375,20 @@ namespace LiberaFx.Unity
             }
         }
 
+        /// <summary>#388: nothing is drawn until the next Configure, which starts as a new submission does.</summary>
+        internal void Rest()
+        {
+            enabled = seen = false;
+            postponed = null;
+            viewGroup = -1;
+            proceduralInstances = 0;
+            if (!registered) return;
+            registered = false;
+            submissions.Remove(this);
+            statistics?.Unregister();
+            if (submissions.Count == 0) RemoveCallbacks();
+        }
+
         internal void SetMatrix(Matrix4x4 value)
         {
             matrix = value;
@@ -773,19 +787,9 @@ namespace LiberaFx.Unity
                 return;
             }
             disposed = true;
-            enabled = false;
+            Rest();
             slotDraw?.Dispose();
             slotDraw = null;
-            if (registered)
-            {
-                registered = false;
-                submissions.Remove(this);
-                statistics?.Unregister();
-                if (submissions.Count == 0)
-                {
-                    RemoveCallbacks();
-                }
-            }
             mesh = null;
             expandedFrom = null;
             material = null;

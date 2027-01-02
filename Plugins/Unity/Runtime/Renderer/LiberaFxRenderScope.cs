@@ -41,12 +41,12 @@ namespace LiberaFx.Unity
     {
         private readonly bool rootScope;
         private readonly byte[] containerId;
-        private readonly ulong instanceId;
+        private ulong instanceId;
         // Local Field: the spawning parent instance (0 = the root) and how to find a live scope by template and instance.
         private ulong parentInstanceId;
         private string[] parentScopes;
         /// <summary>#128: the Render View this scope draws into.</summary>
-        internal string RenderView { get; private set; } = LiberaFxRenderViewFilter.Game;
+        internal LiberaFxName RenderView { get; private set; } = LiberaFxRenderViewFilter.Game;
         private Func<string, ulong, LiberaFxRenderScope> findScope;
         internal byte[] ContainerIdBytes => containerId;
         internal ulong InstanceId => instanceId;
@@ -59,7 +59,7 @@ namespace LiberaFx.Unity
             skipUnseenDraws = skip;
         }
         private uint[] worldFieldWords;
-        private readonly double startTime;
+        private double startTime;
         private readonly Transform owner;
         private readonly List<LiberaFxRibbonRenderer> ribbons =
             new List<LiberaFxRibbonRenderer>();
@@ -99,6 +99,48 @@ namespace LiberaFx.Unity
         internal IEnumerable<ILiberaFxDrawInspection> DrawNodes =>
             cpuParticleRenderers.Where(renderer => renderer.Model != null).Select(renderer => (ILiberaFxDrawInspection)renderer.Model);
 
+        /// <summary>What it was made of.</summary>
+        internal LiberaFxPreparedScope Definition { get; private set; }
+        private bool hasObject;
+
+        /// <summary>#388: the play is over, and the scope stays for the next of the same definition (PlayAgain). False: it has something that
+        /// belongs to one play, and must be disposed: GPU particles, fluids, ribbons, debug draws, a procedural resource whose values change, or a
+        /// card that says no (LiberaFxCpuParticleRenderInstance.CanRest).</summary>
+        internal bool Rest()
+        {
+            if (disposed || !IsWhole || gpuPrograms.Count + gpuSystems.Count + fluidPrograms.Count + volumePrograms.Count + ribbons.Count + debugDraws.Count != 0)
+                return false;
+            foreach (var producer in proceduralResources.Values) if (!producer.IsConstant) return false;
+            foreach (var card in cpuParticleRenderers) if (!card.CanRest) return false;
+            if (scopeObject) scopeObject.SetActive(false);
+            foreach (var card in cpuParticleRenderers) card.Rest();
+            memory.Dispose();
+            visibility = null;
+            return true;
+        }
+
+        // The game can have destroyed the object under the effect's own.
+        private bool IsWhole => owner && !hasObject == !scopeObject;
+
+        /// <summary>After Rest, in the place of CreatePending; Initialize follows. False: dispose it and make a new one.</summary>
+        internal bool PlayAgain(ulong instance, double time, ulong parentInstance, NativeSpawnableHost host)
+        {
+            if (!IsWhole) return false;
+            foreach (var card in cpuParticleRenderers) if (!card.CanRest) return false;
+            (instanceId, startTime, parentInstanceId, previousLocalTime) = (instance, time, parentInstance, -1);
+            skipUnseenDraws = true;
+            memory.UseFor(host);
+            foreach (var producer in proceduralResources.Values) memory.Take(producer.MemoryBytes, producer.number);
+            if (scopeObject)
+            {
+                scopeObject.layer = owner.gameObject.layer;
+                scopeObject.transform.localPosition = Vector3.zero;
+                scopeObject.transform.SetAsLastSibling(); // OrderForDiagnostics
+            }
+            foreach (var card in cpuParticleRenderers) card.PlayAgain();
+            return true;
+        }
+
         private LiberaFxRenderScope(Transform owner, bool isRoot, byte[] id, ulong instance, double time,
             LiberaFxRenderStatisticsCounter statistics)
         {
@@ -121,7 +163,7 @@ namespace LiberaFx.Unity
                 instanceId, startTime, statistics)
             {
                 parentInstanceId = parentInstanceId, parentScopes = prepared.parentScopes, findScope = findScope,
-                RenderView = LiberaFxRenderViewFilter.Effective(prepared.renderView)
+                RenderView = LiberaFxRenderViewFilter.Effective(prepared.renderView), Definition = prepared
             };
             var sources = new LiberaGpuSourceScope(host, isRoot ? null : containerId, instanceId);
             scope.memory = new LiberaEffectMemoryShares(host, statistics?.owner);
@@ -137,6 +179,7 @@ namespace LiberaFx.Unity
                     scope.scopeObject = new GameObject(isRoot
                         ? "Libera FX Root GPU Scope"
                         : "Libera FX Spawnable GPU " + prepared.templateId + " #" + instanceId);
+                    scope.hasObject = true;
                     scope.scopeObject.layer = owner.gameObject.layer;
                     // Parented only for lifetime, layer and visibility (hiding the owner hides the effect). Its
                     // transform places nothing: every draw maps effect world with the coordinate basis alone. #262: a
