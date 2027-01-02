@@ -13,7 +13,8 @@ namespace LiberaFx.Unity
     {
         internal LiberaFxPreparedScope root;
         internal readonly Dictionary<LiberaFxTemplateKey, LiberaFxPreparedScope> templates = new Dictionary<LiberaFxTemplateKey, LiberaFxPreparedScope>();
-        internal string[] unmerged, missingRenderers; // of all scopes, each once (#300, #302)
+        internal string[] unmerged; // of all scopes, each once (#300)
+        internal readonly List<LiberaFxProjectDraw> projectDraws = new List<LiberaFxProjectDraw>(); // #302: of all scopes, one of each name
         internal LiberaFxNodePackUse[] nodePacks; // #327
         private List<(string mesh, uint slot)> plainSlots; // #647: LiberaFxUnityBindingLookup.plainSlots
         private readonly LiberaFxSpriteQuad quad = new LiberaFxSpriteQuad();
@@ -60,12 +61,11 @@ namespace LiberaFx.Unity
                 prepared.procedural?.Open(host);
             }
             var reasons = new List<string>();
-            var renderers = new List<string>();
             var packs = new List<LiberaFxNodePackUse>();
             foreach (var scope in Scopes())
             {
                 foreach (var reason in scope.unmerged) if (!reasons.Contains(reason)) reasons.Add(reason);
-                foreach (var name in scope.missingRenderers) if (!renderers.Contains(name)) renderers.Add(name);
+                foreach (var draw in scope.projectDraws) if (!projectDraws.Exists(item => item.name == draw.name)) projectDraws.Add(draw);
                 foreach (var particle in scope.cpuParticles) particle.quad = quad;
                 foreach (var gpu in scope.gpuPrograms)
                 {
@@ -75,7 +75,6 @@ namespace LiberaFx.Unity
                 }
             }
             unmerged = reasons.ToArray();
-            missingRenderers = renderers.ToArray();
             nodePacks = packs.ToArray();
             plainSlots = bindings.plainSlots;
         }

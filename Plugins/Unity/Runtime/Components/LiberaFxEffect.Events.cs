@@ -144,6 +144,7 @@ namespace LiberaFx.Unity
                 }
             }
             finally { frames.Give(frame); }
+            LiberaFxProjectRenderer.CallWaiting(); // #302: after every scope, as it may end this effect or another
         }
 
         // The play cannot begin or go on. The Error event comes with the frame, and then the end.

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="LiberaRenderer" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		Your own drawing code for a renderer card of the project.
+	</brief_description>
+	<description>
+		Derive from it and give the class to [method LiberaRenderers.register]. Each draw of each playing instance gets an object of its own. The methods are called on the main thread, after the effects of a frame have read their particles, so they may stop or free any effect.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="_begin" qualifiers="virtual">
+			<return type="void" />
+			<param index="0" name="setup" type="LiberaRendererSetup" />
+			<description>
+				Once, before the first [method _draw]. Make your nodes here, under [method LiberaRendererSetup.get_parent].
+			</description>
+		</method>
+		<method name="_draw" qualifiers="virtual">
+			<return type="void" />
+			<param index="0" name="frame" type="LiberaRendererFrame" />
+			<description>
+				Once a frame while the effect plays. With no particles, or while nothing may be seen, [method LiberaRendererFrame.get_count] is 0: hide everything.
+			</description>
+		</method>
+		<method name="_end" qualifiers="virtual">
+			<return type="void" />
+			<description>
+				Once, when the instance ends or the renderer is registered again. Nodes under the parent are freed for you, and may be gone already.
+			</description>
+		</method>
+	</methods>
+</class>

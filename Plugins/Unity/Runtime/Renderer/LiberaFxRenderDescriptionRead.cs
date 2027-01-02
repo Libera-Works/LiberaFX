@@ -122,12 +122,12 @@ namespace LiberaFx.Unity
         private LiberaFxLodLevels scopeLevels;
 
         private unsafe void ReadRender(byte[] bytes, Func<NativeRenderDescription> describe, LiberaFxGeneratedRenderTexturePayload[] generated, bool gpuParticles,
-            out LiberaFxName renderView, out LiberaFxPreparedCpuParticleRenderer[] cpuParticles, out string[] unmerged, out string[] missingRenderers, out List<LiberaFxRenderNodePayload> nodes)
+            out LiberaFxName renderView, out LiberaFxPreparedCpuParticleRenderer[] cpuParticles, out string[] unmerged, out LiberaFxProjectDraw[] projectDraws, out List<LiberaFxRenderNodePayload> nodes)
         {
             renderView = LiberaFxRenderViewFilter.Game;
             cpuParticles = Array.Empty<LiberaFxPreparedCpuParticleRenderer>();
             unmerged = Array.Empty<string>();
-            missingRenderers = Array.Empty<string>();
+            projectDraws = Array.Empty<LiberaFxProjectDraw>();
             nodes = new List<LiberaFxRenderNodePayload>();
             scopeLevels = null;
             if (bytes == null || bytes.Length == 0) return;
@@ -139,7 +139,6 @@ namespace LiberaFx.Unity
             scopeLevels = description.Levels();
             var particles = new List<LiberaFxPreparedCpuParticleRenderer>();
             var reasons = new List<string>();
-            var missing = new List<string>();
             for (var index = 0u; index < description.Info.drawCount; ++index)
             {
                 var draw = Describe(description, index, renderView, scopeLevels);
@@ -171,8 +170,10 @@ namespace LiberaFx.Unity
                         break;
                     case LiberaNative.LIBERA_DRAW_DEBUG_TEXT:
                     case LiberaNative.LIBERA_DRAW_DEBUG_MODEL: nodes.Add(DebugNode(description, draw)); break;
-                    // #302: nothing registers a project's renderer in Unity yet, so its draw is left out, counted and named.
-                    case LiberaNative.LIBERA_DRAW_PROJECT: missing.Add(description.DrawString(index, LiberaNative.LIBERA_DRAW_STRING_RENDERER)); break;
+                    case LiberaNative.LIBERA_DRAW_PROJECT:
+                        particles.Add(ProjectRenderer(draw, description));
+                        kept = true;
+                        break;
                     case LiberaNative.LIBERA_DRAW_RADIAL_BLUR: break; // #556: its places come from Core with those of the Output Properties
                     case LiberaNative.LIBERA_DRAW_LIGHT:
                         particles.Add(CpuLight(draw, description));
@@ -183,7 +184,7 @@ namespace LiberaFx.Unity
             }
             cpuParticles = particles.ToArray();
             unmerged = reasons.ToArray();
-            missingRenderers = missing.ToArray();
+            projectDraws = particles.Where(renderer => renderer.project != null).Select(renderer => renderer.project).ToArray();
             if (!kept) description.Dispose();
         }
 
@@ -295,7 +296,26 @@ namespace LiberaFx.Unity
                 systemId = NativeDescriptions.Guid(info.systemNodeId),
                 systemIdBytes = NativeDescriptions.Bytes(info.systemNodeId),
                 drawScale = 1f, sort = draw.sort, viewDependent = info.viewDependent,
-                lightDescription = description, lightDraw = draw.index, engineLights = info.lightType != 0
+                description = description, descriptionDraw = draw.index, engineLights = info.lightType != 0
+            };
+        }
+
+        // #302: Core reads the particles itself here too. Without the code that draws it, it does nothing but look for that.
+        private unsafe LiberaFxPreparedCpuParticleRenderer ProjectRenderer(DescribedDraw draw, NativeRenderDescription description)
+        {
+            var info = draw.info;
+            var name = description.DrawString(draw.index, LiberaNative.LIBERA_DRAW_STRING_RENDERER);
+            return new LiberaFxPreparedCpuParticleRenderer
+            {
+                nodeId = draw.nodeId,
+                nodeIdBytes = NativeDescriptions.Bytes(info.nodeId),
+                systemId = NativeDescriptions.Guid(info.systemNodeId),
+                systemIdBytes = NativeDescriptions.Bytes(info.systemNodeId),
+                drawScale = 1f, sort = draw.sort, viewDependent = info.viewDependent,
+                description = description, descriptionDraw = draw.index,
+                project = new LiberaFxProjectDraw { name = name, typeId = Guid.Parse(NativeDescriptions.Guid(info.rendererType)) },
+                metaballMaterial = draw.materials.Length == 0 ? null : ResolveMetaballMaterial(draw.nodeId, null,
+                    draw.materials, draw.textures, draw.inputs, null, "Renderer '" + name + "' " + draw.nodeId)
             };
         }
 

@@ -15,6 +15,7 @@ title: エンジンごとの違い
 | Engine Material で読む[モデルの中の位置](material-parameters.md#model-space)：CPU パーティクルと Direct Draw | ✓\* | △ | ✓\* |
 | [GPU パーティクルの Constraint](gpu-particles.md#gpu-constraints) | ✓ | △ | △ |
 | プロジェクトの[シェーダー関数を使うノード](node-packs.md#own-shader-nodes) | ✗\* | ✓ | ✓ |
+| [自分のレンダラー](project-renderers.md)：プロジェクトのコードで描く | ✗\* | ✓ | ✓ |
 | [エフェクトの統計](limits-and-costs.md#read-the-numbers-in-an-engine)：GPU スロット、インスタンス、頂点、流体の取りこぼし | △\* | △\* | ? |
 | [描画ビュー](render-graph.md#render-view)：各スコープは、そのビューを描くカメラにだけ描かれる | △ | △ | △ |
 | [広いワールド](large-worlds.md)：ワールド原点から遠い場所での、倍精度・カメラ相対の描画 | ✓ | △ | △ |

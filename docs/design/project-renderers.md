@@ -1,6 +1,6 @@
 # Renderers of a project (#302)
 
-Status: **2026-12-23: R1 and R2 of §8 are built, R3 to R5 are not; of R6 the C example and the guide are there (2027-01-02), the sample card is not; the choices of §9 are made.** A project adds a renderer *card* with a JSON file.
+Status: **2027-01-02: R1, R2, R4 and R5 of §8 are written (R4 and R5 not run in an engine yet), R3 is not; of R6 the C example and the guide are there, the sample card is not; the choices of §9 are made.** A project adds a renderer *card* with a JSON file.
 This note takes such a card through the converter and Core to the project's own drawing code.
 
 ## 1. Decided by the user (2026-12-23)
@@ -117,33 +117,68 @@ Additions to the C ABI (`Draw.h`, `Sprite.h`):
 
 ## 6. Registration in the engines
 
-The same three calls everywhere, on the main thread. One object lives as long as one draw of one scope instance.
+**What a project writes** is one class with three methods, and one line that registers it. The shape is the same in the three engines.
 
-| Call | When |
+```csharp
+sealed class Rings : ILiberaRenderer                                        // Unity
+{
+    Transform[] items;
+    public void Begin(LiberaRendererSetup setup) => items = Make(setup.Parent, setup.Material, setup.Int("rings", 3));
+    public void Draw(LiberaRendererFrame frame)
+    {
+        var places = frame.Count > 0 ? frame.Column<Vector3>("position") : default;
+        for (var index = 0; index < items.Length; ++index)
+        {
+            items[index].gameObject.SetActive(index < frame.Count);
+            if (index < frame.Count) items[index].localPosition = places[index];
+        }
+    }
+    public void End() { }                                                   // what is under setup.Parent goes by itself
+    [RuntimeInitializeOnLoadMethod] static void Register() =>
+        LiberaRenderers.Register("studio.renderers.fx/Rings", "30200000-…", () => new Rings());
+}
+```
+
+```gdscript
+extends LiberaRenderer                                                      # Godot
+func _begin(setup): items = make(setup.get_parent(), setup.get_material(), setup.get_value("rings", 3))
+func _draw(frame): show(items, frame.get_column("position"))
+func _end(): pass
+# once, in an autoload:  LiberaRenderers.register("studio.renderers.fx/Rings", "30200000-…", Rings.new)
+```
+
+```cpp
+class FRings final : public ILiberaRenderer { void Begin(const FLiberaRendererSetup&); void Draw(const FLiberaRendererFrame&); void End(); }; // Unreal
+FLiberaRenderers::Register(TEXT("studio.renderers.fx/Rings"), TypeId, [] { return MakeUnique<FRings>(); });   // StartupModule
+```
+
+| Who | What |
 |---|---|
-| begin (setup) | the scope instance starts: values, material, textures, layer or parent, draw order |
-| draw (frame) | once a frame. `count` is 0 when nothing may be seen: no particles, hidden, or the LOD band is off |
-| end | the instance ended, or the renderer was unregistered |
+| **Core** (`RendererFrame`) | reads the living particles, runs the Render Graph, sorts, converts axes and units, measures the box. The same numbers in every engine |
+| **The plugin** | the list of names; one object for each draw of each scope instance; the card's values, its Engine Material with its textures and inputs set, a parent that stands at the instance's origin, the Global Order; hides (`Count` 0), ends, and keeps an error of the code from the effect |
+| **The project must not have to** | find its effect, convert places, units or the owner's scale, sort, follow LOD and hiding, free what is under the parent, or know of packages, scopes and worlds |
 
-- **Unreal**: `FLiberaRenderers::Register(Name, TypeId, Factory)` from a module's `StartupModule`; the factory makes an
-  `ILiberaRenderer`. Columns are `TConstArrayView<float>`, with `FVector3f` views.
-- **Unity**: `LiberaRenderers.Register(name, typeId, () => new Shockwave())`; `ILiberaRenderer` with `Begin`, `Draw`, `End`. Columns
-  are `NativeArray<T>` views on Core's memory, so a frame makes no garbage. Registered in `[RuntimeInitializeOnLoadMethod]`, and in
-  `[InitializeOnLoadMethod]` for the preview outside Play mode.
-- **Godot**: `LiberaRenderers.register(name, type_id, factory)` with a `Callable` that returns a `LiberaRenderer` (RefCounted, virtual
-  `_begin`, `_draw`, `_end`). Columns are packed arrays by name. GDScript and C++ use the same class.
+**Unreal needs** what is in this table, and nothing of Core: `LbUnrealRendererFrame.cpp` is built already. `LiberaSpawnableRenderProject.cpp` leaves the draw
+out today; its draws need an object each, beside the CPU lights (`LiberaSpawnableRenderCpuLights.cpp`), which already fill a `RendererFrameView`. Its parent is a
+scene component of the effect's.
 
 Rules for all engines:
 
+- **When the code is called.** On the main thread, after the effects of a frame have read their particles and not while one of them is at it. So the code may
+  stop, restart or destroy any effect, also its own, and register or unregister. What it uses lives until the call has returned. `End` comes
+  at once when the instance ends, in Godot before the frame is over; it only frees what the object made.
+- **`Draw`** comes once a frame. `Count` is 0 when nothing may be seen: no particles, hidden, or the LOD band is off.
+- **The arrays** are good until `Draw` returns. In the Unity Editor later use throws; Godot's packed arrays are copies, made for the columns that are asked for.
 - **The camera.** The frame is made once, for the scope's camera, as for decals (camera-views.md): the project's code creates engine
   objects that every camera draws. The card shows the decals' note when its graph reads the camera.
 - **Visibility.** LIBERA FX does not know what the code draws, so it never skips the frame because nothing was seen (as for decals).
-- **An error in the code** (a C# exception, `begin` answering false) is logged once with the renderer's name. That draw stops; the effect plays on.
-- **Registering later** works: draws of kind `project` without a renderer look again when the list changed. That costs those draws one
-  comparison a frame, and other draws nothing.
-- **Inside `draw`** a renderer may unregister itself or destroy its effect. The object then lives until the call has returned.
-- **Reloads** (Unity domain reload, Godot script reload, Unreal live coding) and the preview outside Play mode: R3 to R5 each write here
-  what happens to running effects.
+- **An error in the code.** A C# exception is logged once with the renderer's name. Its draws stop until the renderer is registered
+  again; the effect plays on. `End` follows an error in `Draw`, but not one in `Begin`. An error of a Godot script is in Godot's log
+  already, and the calls go on.
+- **Registering later, again or not any more.** Draws look again when the list has changed: one comparison a frame for those draws, nothing for others.
+  The last registration of a name wins: running draws end their object and begin one of the new kind. So a reload of the code is
+  a second registration. Unity's domain reload forgets the list and the effects together; without it the list stays when Play mode starts.
+  For the preview outside Play mode a Unity project registers in `[InitializeOnLoadMethod]`, and a Godot one in a `@tool` script.
 
 ## 7. Without a registration
 
@@ -165,8 +200,8 @@ Each leaves all three engines working.
 | **R1** (built) | Core reads `project`; `RendererFrame`; C ABI. All three engines know the kind, leave the draw out, warn and count | ctest: read, broken packages, frame against the decal's numbers; one engine test each with a written package |
 | **R2** (built) | JSON field, converter for CPU and Direct Draw, errors of §3, editor note, MCP | .NET: package content, every error, unchanged bytes for all samples |
 | **R3** | Unreal registration, example module beside `LiberaProjectNodes` | automation: calls, columns, late registration, end, unregistering and destroying inside `draw` |
-| **R4** | Unity registration | the same, plus no garbage per frame |
-| **R5** | Godot registration | the same from GDScript |
+| **R4** (written) | Unity registration | the same, plus no garbage per frame |
+| **R5** (written) | Godot registration | the same from GDScript |
 | **R6** | C example (`MinimalAdapter`), sample card, docs EN and JA, parity matrix | `liberafx_minimal_adapter`, fixtures |
 
 R3 to R5 are independent of each other. After R2 an effect with such a card already plays everywhere, without that draw.

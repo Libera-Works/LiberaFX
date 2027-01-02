@@ -12,7 +12,7 @@ namespace LiberaFx.Unity
         private readonly LiberaFxFakeLights.Set set; // null: the card asks for engine lights
         private readonly LiberaFxEngineLights engine;
         private readonly float unitsPerMetre;
-        private readonly double[] camera = new double[16], projection = new double[4];
+        private readonly LiberaFxHostView camera = new LiberaFxHostView();
         private LiberaFxLightCard card;
 
         internal LiberaFxCpuLightRenderer(Transform parent, LiberaFxPreparedCpuParticleRenderer definition, float metresPerUnit)
@@ -32,23 +32,11 @@ namespace LiberaFx.Unity
             if (card == null || !parent) throw new ObjectDisposedException(nameof(LiberaFxCpuLightRenderer));
             // One list for every camera, made while some camera's band draws it (docs/design/light-renderer.md section 4).
             var visible = LiberaFxLodViews.DrawnAnywhere(definition.sort, parent);
-            var scope = new NativeAdapterScope { kind = containerId == null ? 0u : 1u, instance = containerId == null ? 0 : instanceId };
-            for (var index = 0; containerId != null && index < 16; ++index) scope.container[index] = containerId[index];
+            var scope = NativeRibbonAdapter.Scope(containerId == null, containerId, instanceId);
             var view = new NativeRendererView { structSize = (uint)sizeof(NativeRendererView) };
-            var seen = false;
-            if (visible && definition.viewDependent != 0)
-            {
-                LiberaFxLodViews.WarnDecalCameras(definition.viewDependent, definition.sort, parent); // #285: one camera, as a decal
-                var from = LiberaFxRenderViewFilter.EffectCamera(definition.sort.renderView, parent, definition.viewDependent, once: true);
-                seen = from && LiberaGpuParticleRuntime.HostProjection(from, projection);
-                if (seen)
-                {
-                    var matrix = Matrix4x4.TRS(from.transform.position, from.transform.rotation, Vector3.one);
-                    for (var lane = 0; lane < 16; ++lane) camera[lane] = matrix[lane / 4, lane % 4];
-                }
-            }
+            var seen = visible && camera.Read(definition, parent);
             NativeLightCardOutput output;
-            fixed (double* place = camera, shape = projection)
+            fixed (double* place = camera.matrix, shape = camera.projection)
             {
                 view.camera = place;
                 view.projection = shape;

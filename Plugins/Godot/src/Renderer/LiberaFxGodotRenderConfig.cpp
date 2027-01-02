@@ -85,7 +85,7 @@ auto PackageRenderRenderer::readDraws(const host::EffectPlan& plan, std::size_t 
     const MeshBindings& meshBindings, const TextureBindings& textureBindings,
     const MaterialBindings& materialBindings, std::vector<Draw>& out, std::vector<CpuParticleDraw>& cpuParticles,
     const std::vector<GeneratedGpuDrawTexture>* generated, godot::String& renderView,
-    godot::PackedStringArray& unmerged, MissingRenderers& missing, godot::String& problem) -> Result
+    godot::PackedStringArray& unmerged, godot::String& problem) -> Result
 {
     out.clear();
     cpuParticles.clear();
@@ -116,7 +116,8 @@ auto PackageRenderRenderer::readDraws(const host::EffectPlan& plan, std::size_t 
             draws.back().sort.levels = {levels, described.target.levels};
         }
         else if (described.kind == draw::Kind::Sprite || described.kind == draw::Kind::Model ||
-            described.kind == draw::Kind::Metaball || described.kind == draw::Kind::Decal || described.kind == draw::Kind::Light)
+            described.kind == draw::Kind::Metaball || described.kind == draw::Kind::Decal || described.kind == draw::Kind::Light ||
+            (described.kind == draw::Kind::Project && described.project))
         {
             particles.emplace_back();
             auto& particle = particles.back();
@@ -126,6 +127,8 @@ auto PackageRenderRenderer::readDraws(const host::EffectPlan& plan, std::size_t 
                 ? readCpuModel(described, meshBindings, textureBindings, materialBindings, generated, particle)
                 : described.kind == draw::Kind::Light
                 ? readCpuLight(described, particle)
+                : described.kind == draw::Kind::Project
+                ? readCpuProject(described, textureBindings, materialBindings, particle)
                 : described.kind == draw::Kind::Decal
                 ? readCpuDecal(described, textureBindings, materialBindings, generated, particle)
                 : readCpuMetaball(described, textureBindings, materialBindings, generated, particle);
@@ -156,13 +159,6 @@ auto PackageRenderRenderer::readDraws(const host::EffectPlan& plan, std::size_t 
             particle.sort.levels = {levels, described.target.levels};
             particle.sort.decal = particle.decal;
             particle.mayShareBatch = draw::mayShareBatch(description, static_cast<std::size_t>(&described - description.draws.data()), gpuParticles);
-        }
-        // #302 a project's own renderer: nothing registers one in Godot yet, so its draw is left out, counted and named.
-        else if (described.kind == draw::Kind::Project && described.project)
-        {
-            const auto name = text(described.project->name);
-            if (!missing.names.has(name)) missing.names.append(name);
-            ++missing.draws;
         }
         // Debug draws are preview-only and described only on request: Godot playbacks keep none.
         else if (described.kind != draw::Kind::DebugText && described.kind != draw::Kind::DebugModel)

@@ -21,6 +21,7 @@
 #include "LiberaFxGodotSceneDepth.h"
 #include "LiberaFxGodotPostProcess.h"
 #include "LiberaFxGodotFakeLights.h"
+#include "../Renderer/Project/LiberaFxGodotProjectDraws.h"
 #include "LiberaFxGodotFluid3D.h"
 #include "LiberaFxGodotCpuSpriteBatches.h"
 #include "LiberaFxGodotFluidPool.h"
@@ -252,6 +253,7 @@ int LiberaSharedEffectWorld::run(StageItem* items, std::size_t count, bool byFra
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
     completeSpan.reset();
 #endif
+    project_renderers::Card::callWaiting(); // #302: the project's code may free an effect, and this world too
     globals->tellEvents(); // this world may be gone after it
     return first;
 }
@@ -308,6 +310,7 @@ void initialize(godot::ModuleInitializationLevel level)
         registerSceneDepthClasses();
         registerPostProcessClasses();
         fake_lights::registerClasses(); // #150
+        project_renderers::registerClasses(); // #302
         registerDevelopmentClasses();
         registerLibraryClasses(); // #215/#244 soft Point Set libraries (.lfxpts)
         // #88: Project Settings > Libera Fx > Runtime > Topology Backend (read when an effect starts playing).
@@ -343,6 +346,8 @@ void uninitialize(godot::ModuleInitializationLevel level)
     // Cached built-in shaders must go while the RenderingServer still exists (not at DLL unload).
     if (level == godot::MODULE_INITIALIZATION_LEVEL_SCENE) {
         LiberaFxViewPlace::shutdown();
+        project_renderers::Card::release();
+        project_renderers::release();
         material_parameters::release();
         water_extent::release();
         decal_box::release();

@@ -17,6 +17,7 @@ project uses. What depends on the renderer is in
 | [The model's own space](material-parameters.md#model-space) in an Engine Material: CPU particles and Direct Draw | ✓\* | △ | ✓\* |
 | [GPU particle Constraints](gpu-particles.md#gpu-constraints) | ✓ | △ | △ |
 | [A node with a shader function](node-packs.md#own-shader-nodes) of the project | ✗\* | ✓ | ✓ |
+| [A renderer of your own](project-renderers.md): drawing code of the project | ✗\* | ✓ | ✓ |
 | [Effect statistics](limits-and-costs.md#read-the-numbers-in-an-engine): GPU slots, instances, vertices, fluid drops | △\* | △\* | ? |
 | [Render views](render-graph.md#render-view): each scope draws only into the cameras that draw its view | △ | △ | △ |
 | [Large worlds](large-worlds.md): drawing far from the world origin, camera-relative in double | ✓ | △ | △ |

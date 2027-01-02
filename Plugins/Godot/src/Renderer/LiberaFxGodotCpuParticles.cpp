@@ -177,6 +177,11 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
             if (const auto result = updateCpuLights(host, scope, draw, renderable, node); result != Result::Ok) return result;
             continue;
         }
+        if (draw.project)
+        {
+            if (const auto result = updateCpuProject(host, scope, draw, renderable, node); result != Result::Ok) return result;
+            continue;
+        }
         if (draw.decal)
         {
             // #254 (quality-lod.md §8.1.5): no camera's band draws the decals: nothing is built and none is shown.

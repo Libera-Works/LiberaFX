@@ -75,6 +75,7 @@ void PackageRenderRenderer::synchronizeCpuScope(godot::Node3D& scope,
     for (auto* pointer : all)
     {
         auto& renderable = *pointer;
+        if (renderable.project.card) continue; // #302: what it draws are nodes under the scope
         if (renderable.lights)
         {
             showCpuLights(renderable, scope, enabled, exiting); // #150

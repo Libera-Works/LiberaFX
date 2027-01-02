@@ -47,6 +47,8 @@ namespace LiberaFx.Unity
         private LiberaFxCpuDecalRenderer decalRenderer;
         // #150 a Light Renderer gives its particles to the cameras' fake lights or to point lights instead.
         private LiberaFxCpuLightRenderer lightRenderer;
+        // #302 a renderer of the project: its own code draws the particles.
+        private LiberaFxProjectRenderer projectRenderer;
         // Render Graph inputs and outputs for every live particle (grown on demand).
         private LiberaFxRenderGraph renderGraph;
         private int positionSlot, rightSlot, upSlot, sizeSlot, colorSlot;
@@ -96,8 +98,8 @@ namespace LiberaFx.Unity
         internal LiberaFxCpuMetaballRenderer Metaball => metaballRenderer;
         // A CPU Model Renderer (null for sprites and metaballs).
         internal LiberaFxCpuModelRenderer Model => modelRenderer;
-        // A CPU Decal Renderer or a Light Renderer: not drawn per camera, it follows LOD itself (LiberaFxLodViews.DrawnAnywhere).
-        internal bool IsDecal => decalRenderer != null || lightRenderer != null;
+        // A CPU Decal Renderer, a Light Renderer or one of the project: not drawn per camera, it follows LOD itself (LiberaFxLodViews.DrawnAnywhere).
+        internal bool IsDecal => decalRenderer != null || lightRenderer != null || projectRenderer != null;
         internal LiberaFxCpuLightRenderer Light => lightRenderer;
         // #285: before Builds: a material that reads LOD Fade keeps its card drawing through a transition window.
         internal void MarkLodFade()
@@ -137,7 +139,12 @@ namespace LiberaFx.Unity
                     instance.decalRenderer = new LiberaFxCpuDecalRenderer(parent, definition, proceduralResources, resolveGenerated);
                     return instance;
                 }
-                if (definition.lightDescription != null)
+                if (definition.project != null)
+                {
+                    instance.projectRenderer = new LiberaFxProjectRenderer(parent, definition);
+                    return instance;
+                }
+                if (definition.description != null)
                 {
                     instance.lightRenderer = new LiberaFxCpuLightRenderer(parent, definition, metresPerUnit);
                     return instance;
@@ -233,6 +240,11 @@ namespace LiberaFx.Unity
             if (lightRenderer != null)
             {
                 lightRenderer.Update(host, containerId, instanceId);
+                return;
+            }
+            if (projectRenderer != null)
+            {
+                projectRenderer.Update(host, containerId, instanceId);
                 return;
             }
             var result = host.CpuParticleCount(containerId, instanceId, definition.systemIdBytes, out var count);
@@ -548,6 +560,8 @@ namespace LiberaFx.Unity
             decalRenderer?.Dispose();
             decalRenderer = null;
             lightRenderer?.Dispose();
+            projectRenderer?.Dispose();
+            projectRenderer = null;
             lightRenderer = null;
             if (submission != null) submission.Dispose();
             submission = null;

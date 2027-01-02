@@ -316,6 +316,11 @@
         }
       ]
     },
+        {
+          "path": "project-renderers.html",
+          "en": "Your own renderer",
+          "ja": "自分のレンダラー"
+        },
     {
       "en": "Use in a game",
       "ja": "ゲームに組み込む",

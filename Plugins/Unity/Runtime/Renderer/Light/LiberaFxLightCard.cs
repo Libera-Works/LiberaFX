@@ -16,7 +16,7 @@ namespace LiberaFx.Unity
         internal LiberaFxLightCard(LiberaFxPreparedCpuParticleRenderer definition, Transform owner)
         {
             play = Play(owner);
-            NativeInstance.Check(LiberaNative.libera_light_card_create(definition.lightDescription.Handle, definition.lightDraw, out card));
+            NativeInstance.Check(LiberaNative.libera_light_card_create(definition.description.Handle, definition.descriptionDraw, out card));
             GC.KeepAlive(definition);
         }
 

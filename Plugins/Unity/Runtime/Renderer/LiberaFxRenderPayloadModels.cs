@@ -155,8 +155,8 @@ namespace LiberaFx.Unity
         public LiberaFxPreparedCpuParticleRenderer[] cpuParticles;
         // #300: Core's reasons why a renderer of this scope keeps a material per effect (statistics).
         public string[] unmerged = Array.Empty<string>();
-        // #302: the renderer of each draw that is left out because nobody registered it.
-        public string[] missingRenderers = Array.Empty<string>();
+        // #302: its draws that the project's own code draws.
+        internal LiberaFxProjectDraw[] projectDraws = Array.Empty<LiberaFxProjectDraw>();
         public LiberaFxPreparedGpuProgram[] gpuPrograms;
         public LiberaFxPreparedFluidProgram[] fluidPrograms;
         internal LiberaFxPreparedFluid3DProgram[] fluid3DPrograms;
@@ -218,11 +218,12 @@ namespace LiberaFx.Unity
         // #171 a CPU Decal Renderer (its Engine Material is metaballMaterial.engineMaterial) and its Max angle.
         public bool decal;
         public double decalMaxAngle = 180;
-        // #150 a Light Renderer: Core's description of the scope and the draw's index in it (null: not one). Kept, so that an
-        // instance reads no JSON.
-        internal NativeRenderDescription lightDescription;
-        public uint lightDraw;
-        public bool engineLights; // its Light type; else fake lights
+        // #150 a Light Renderer or #302 one of the project: Core's description of the scope and the draw's index in it (null:
+        // another one). Kept, so that an instance reads no JSON.
+        internal NativeRenderDescription description;
+        internal uint descriptionDraw;
+        public bool engineLights; // a Light Renderer's Light type; else fake lights
+        internal LiberaFxProjectDraw project; // null: not one of the project; its Engine Material is metaballMaterial
         // Draw order and bounds (#130, #133).
         public LiberaFxDrawSort sort = LiberaFxDrawSort.None;
     }

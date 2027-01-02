@@ -100,33 +100,29 @@ auto PackageRenderRenderer::create(const host::EffectPlan& plan,
         return Result::Ok;
     }
     const auto draws = std::make_shared<Draws>();
-    auto rootMissing = MissingRenderers{draws->missingRenderers};
     const auto level = featureLevel(package); // #391
     auto result = readDraws(plan, 0, level, meshBindings,
         textureBindings, materialBindings, draws->root,
-        draws->rootCpuParticles, gpu ? &gpu->drawBindings({}) : nullptr, draws->rootRenderView, draws->unmerged, rootMissing, error); // #128
+        draws->rootCpuParticles, gpu ? &gpu->drawBindings({}) : nullptr, draws->rootRenderView, draws->unmerged, error); // #128
     if (result != Result::Ok) {
         return result;
     }
     leaveOut(draws->root, {});
     leaveOut(draws->rootCpuParticles, {});
-    draws->rootMissingRenderers = rootMissing.draws;
     draws->templates.reserve(package.templates.size());
     auto scope = std::size_t{};
     for (const auto& item : package.templates) {
         auto definition = TemplateDraws{};
         definition.containerId = item.containerId;
         auto view = godot::String{};
-        auto missing = MissingRenderers{draws->missingRenderers};
         result = readDraws(plan, ++scope, level, meshBindings, textureBindings,
             materialBindings, definition.draws, definition.cpuParticles,
-            gpu ? &gpu->drawBindings(item.containerId) : nullptr, view, draws->unmerged, missing, error);
+            gpu ? &gpu->drawBindings(item.containerId) : nullptr, view, draws->unmerged, error);
         if (result != Result::Ok) {
             return result;
         }
         leaveOut(definition.draws, item.containerId);
         leaveOut(definition.cpuParticles, item.containerId);
-        definition.missingRenderers = missing.draws;
         draws->templates.push_back(std::move(definition));
     }
     candidate->draws_ = draws;
@@ -140,19 +136,40 @@ PackageRenderRenderer::~PackageRenderRenderer()
     clear();
 }
 
+// #302: the draws that nobody draws, and into each one of every renderer's name.
+auto PackageRenderRenderer::missingDraws(const std::vector<CpuParticleDraw>& draws, std::vector<const draw::ProjectRenderer*>* each) -> std::uint32_t
+{
+    auto count = std::uint32_t{};
+    for (const auto& draw : draws)
+    {
+        if (!draw.project || project_renderers::find(*draw.project->project)) continue;
+        ++count;
+        const auto& renderer = *draw.project->project;
+        if (each && std::none_of(each->begin(), each->end(), [&](const auto* known) { return known->name == renderer.name; })) each->push_back(&renderer);
+    }
+    return count;
+}
+
+auto PackageRenderRenderer::missingRenderers() const -> godot::PackedStringArray
+{
+    auto each = std::vector<const draw::ProjectRenderer*>{};
+    static_cast<void>(missingDraws(draws_->rootCpuParticles, &each));
+    for (const auto& item : draws_->templates) static_cast<void>(missingDraws(item.cpuParticles, &each));
+    auto names = godot::PackedStringArray{};
+    for (const auto* renderer : each) names.append(godot::String::utf8(renderer->name.c_str()));
+    return names;
+}
+
 void PackageRenderRenderer::reportMissingRenderers(SpawnableHost& host, const godot::String& effect) const
 {
-    if (draws_->missingRenderers.is_empty()) return;
-    if (draws_->rootMissingRenderers != 0)
-        static_cast<void>(host.addEngineCount(StatisticsCounter::RendererMissing, draws_->rootMissingRenderers));
+    auto each = std::vector<const draw::ProjectRenderer*>{};
+    if (const auto root = missingDraws(draws_->rootCpuParticles, &each); root != 0) static_cast<void>(host.addEngineCount(StatisticsCounter::RendererMissing, root));
+    for (const auto& item : draws_->templates) static_cast<void>(missingDraws(item.cpuParticles, &each));
     // Main thread, one run of the game. No Godot type: a static one would be freed after the engine has gone.
     static auto warned = std::unordered_set<std::string>{};
-    for (const auto& name : draws_->missingRenderers)
-    {
-        if (!warned.insert(name.utf8().get_data()).second) continue;
-        godot::UtilityFunctions::push_warning("LIBERA FX: Effect '", effect, "': no renderer '", name,
-            "' is registered, so its draw is left out.");
-    }
+    for (const auto* renderer : each)
+        if (warned.insert(renderer->name).second)
+            godot::UtilityFunctions::push_warning("LIBERA FX: Effect '", effect, "': ", project_renderers::missing(*renderer));
 }
 
 void PackageRenderRenderer::reportPlainSlots(SpawnableHost& host) const
@@ -588,8 +605,8 @@ auto PackageRenderRenderer::updateInput(SpawnableHost& host, const Input& input,
 
 auto PackageRenderRenderer::missingRenderers(const std::uint8_t containerId[16]) const -> std::uint32_t
 {
-    const auto* definition = draws_->missingRenderers.is_empty() ? nullptr : findTemplate(containerId);
-    return definition ? definition->missingRenderers : 0;
+    const auto* definition = findTemplate(containerId);
+    return definition ? missingDraws(definition->cpuParticles) : 0;
 }
 
 auto PackageRenderRenderer::handleEvent(const SpawnableHostEvent& event, PackageGpuRenderer* gpu,
