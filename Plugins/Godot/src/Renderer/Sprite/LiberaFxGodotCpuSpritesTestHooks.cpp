@@ -13,7 +13,7 @@ auto PackageRenderRenderer::testCpuSpriteParity(SpawnableHost& host, godot::Dict
 {
     auto index = std::size_t{};
     while (index < rootCpuRenderables_.size() && !(rootCpuRenderables_[index].gpuSprites &&
-            rootCpuParticles_[index].model == model && cpuSpriteOnGpu(rootCpuParticles_[index], rootCpuRenderables_[index])))
+            draws_->rootCpuParticles[index].model == model && cpuSpriteOnGpu(draws_->rootCpuParticles[index], rootCpuRenderables_[index])))
         ++index;
     out["eligible"] = index < rootCpuRenderables_.size();
     if (index == rootCpuRenderables_.size() || !root_) return Result::NotReady;
@@ -21,7 +21,7 @@ auto PackageRenderRenderer::testCpuSpriteParity(SpawnableHost& host, godot::Dict
     const auto previous = gpu_detail::cpuSpritesOnGpu();
     // The same particles twice: the CPU path, then the GPU path.
     gpu_detail::setCpuSpritesOnGpu(false);
-    auto result = updateCpuParticles(host, {}, rootCpuParticles_, rootCpuRenderables_, *root_);
+    auto result = updateCpuParticles(host, {}, draws_->rootCpuParticles, rootCpuRenderables_, *root_);
     const auto cpuPlaced = renderable.placed;
     // A model's mirrored members are in the mirrored MultiMesh's array, after the plain ones here.
     const auto plain = renderable.activeCount;
@@ -35,7 +35,7 @@ auto PackageRenderRenderer::testCpuSpriteParity(SpawnableHost& host, godot::Dict
     auto reach = 0.0, reachReference = 0.0;
     // #310: with the downloads of the frames before finished, the GPU draw below measures its own instances.
     if (renderable.gpuSprites) renderable.gpuSprites->readReach({}, reach, reachReference);
-    if (result == Result::Ok) result = updateCpuParticles(host, {}, rootCpuParticles_, rootCpuRenderables_, *root_);
+    if (result == Result::Ok) result = updateCpuParticles(host, {}, draws_->rootCpuParticles, rootCpuRenderables_, *root_);
     gpu_detail::setCpuSpritesOnGpu(previous);
     if (result != Result::Ok) return result;
     const auto parts = renderable.gpuSprites ? renderable.gpuSprites->parts() : 1u;

@@ -409,7 +409,7 @@ auto PackageRenderRenderer::metaballStats() const -> godot::Array
         out.push_back(entry);
     };
     for (auto index = std::size_t{}; index < rootCpuRenderables_.size(); ++index)
-        add(rootCpuRenderables_[index], root_, index < rootCpuParticles_.size() ? &rootCpuParticles_[index] : nullptr);
+        add(rootCpuRenderables_[index], root_, index < draws_->rootCpuParticles.size() ? &draws_->rootCpuParticles[index] : nullptr);
     for (const auto& child : children_)
         for (const auto& renderable : child.cpuRenderables) add(renderable, child.node, nullptr);
     return out;

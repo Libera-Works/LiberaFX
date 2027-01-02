@@ -81,6 +81,8 @@ struct Sprites final {
 
 // Whether the project defines a slot of this name (case-sensitive, as the editor's names).
 auto slotDefined(const std::string& name) -> bool;
+// Another number whenever the definitions are others.
+auto slotRevision() -> std::uint64_t;
 // The slot's index in the project's list (its layer bit, #132), or -1; its definition when defined.
 auto slotIndex(const std::string& name) -> int;
 auto slotDefinition(const std::string& name, SlotDefinition& out) -> bool;

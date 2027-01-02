@@ -6,12 +6,10 @@
 #include "LiberaFxGodotThreads.h"
 #include "LiberaFxGodotRenderViews.h"
 #include "LiberaFxGodotViewPlace.h"
-#include "../Renderer/LiberaFxGodotDrawOrder.h"
 #include "LiberaFxGodotPostProcess.h"
 #include "LiberaFxGodotRenderTarget.h"
 #include "LiberaFxGodotFluidPool.h"
 #include "../Gpu/LiberaFxGodotGpuMaterialParameters.h"
-#include "../Gpu/LiberaFxGodotProjectShader.h"
 #include "../Renderer/LiberaFxGodotMaterialParameters.h"
 #include "../Renderer/LiberaFxGodotSharedMaterials.h"
 #include "../Renderer/Sprite/LiberaFxGodotCpuSpriteBatches.h"
@@ -242,31 +240,9 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
     if (result != Result::Ok) return refused(result, result == Result::UnsupportedBinary
         ? "The effect was exported by another version of LIBERA FX. Export it again" : result == Result::InvalidBinary
         ? "The effect cannot be made from its package. If another version of LIBERA FX exported it, export it again" : "The effect cannot be made from its package");
-    auto views = std::optional<draw_order::ScopedViews>{};
-    views.emplace(placeView_); // #125
-    result = PackageGpuRenderer::create(*plan, *host, textureBindings_, candidate->gpu, gpuError_,
-        [this](const draw::Model& model, godot::Ref<godot::Mesh>& mesh, godot::Ref<godot::Material>& material, std::vector<GpuModelInput>& inputs) {
-            return PackageRenderRenderer::prepareModelMesh(model, meshBindings_, textureBindings_, materialBindings_, mesh,
-                material, inputs);
-        },
-        [this](const sprites::MaterialSource& renderer, sprites::MaterialChoice& choice) {
-            return PackageRenderRenderer::prepareSpriteMaterial(renderer, textureBindings_, materialBindings_, choice);
-        }, String(get_name()).utf8().get_data());
-    if (result == Result::Ok) {
-        result = PackageRenderRenderer::create(*plan, meshBindings_, textureBindings_, materialBindings_,
-            candidate->renderer, gpuError_, candidate->gpu.get());
-    }
-    if (result != Result::Ok)
-    {
-        const auto missing = host::missingEngineAssets(package, [this](host::EngineAssetKind kind, std::string_view path) {
-            return hasResourceBinding(kind, std::string(path)); });
-        if (!missing.empty()) gpuError_ = String::utf8(missing.c_str());
-        return refused(result, "What the effect draws cannot be prepared");
-    }
-    if (candidate->gpu)
-        for (const auto& pack : candidate->gpu->nodePacks()) project_shader::note(pack, get_name()); // #326
-    const auto viewLayers = views->layers;
-    views.reset();
+    auto viewLayers = std::uint32_t{};
+    result = prepareDraws(plan, *host, *candidate, viewLayers);
+    if (result != Result::Ok) return refused(result, "What the effect draws cannot be prepared");
     warnOfEmptyValues(*host, package_.is_valid() ? package_->get_path() : String{}, get_name());
     if (result == Result::Ok) result = host->setCoordinateBasis(coordinateBasis_);
     if (result == Result::Ok) result = reportRenderer(*host, package_.is_valid() ? package_->get_path() : String{}, get_name());

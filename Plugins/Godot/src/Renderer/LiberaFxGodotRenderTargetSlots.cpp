@@ -32,6 +32,7 @@ struct State final {
     bool loaded = false;
     bool autoCreate = true;
     std::vector<SlotDefinition> definitions;
+    std::uint64_t revision = 0; // of the definitions
     std::map<std::string, Binding> bindings;
     std::uint64_t lastKey = 0;
     std::map<std::uint64_t, std::shared_ptr<const Sprites>> sprites;
@@ -104,6 +105,7 @@ void useSlots(std::vector<SlotDefinition>&& slots)
     std::lock_guard<std::mutex> lock(value.mutex);
     value.loaded = true;
     value.definitions = std::move(slots);
+    ++value.revision;
     // The format of an automatic texture is its slot's.
     for (auto binding = value.bindings.begin(); binding != value.bindings.end();)
         binding = !binding->second.automatic && find(value, binding->first) ? std::next(binding) : value.bindings.erase(binding);
@@ -120,6 +122,13 @@ auto slotDefined(const std::string& name) -> bool
     std::lock_guard<std::mutex> lock(value.mutex);
     ensureLoaded(value);
     return find(value, name) != nullptr;
+}
+
+auto slotRevision() -> std::uint64_t
+{
+    auto& value = state();
+    std::lock_guard<std::mutex> lock(value.mutex);
+    return value.revision;
 }
 
 auto slotIndex(const std::string& name) -> int
