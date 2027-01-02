@@ -47,5 +47,9 @@ add_test(NAME liberafx_fluid3d_source_tests COMMAND liberafx_fluid3d_source_test
 add_executable(liberafx_gpu_work_fluid_tests tests/Gpu/GpuWorkFluidTests.cpp)
 target_link_libraries(liberafx_gpu_work_fluid_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_gpu_work_fluid_tests COMMAND liberafx_gpu_work_fluid_tests)
+# #622 the limit for the work of all fluids in a picture.
+add_executable(liberafx_fluid_budget_tests tests/Gpu/FluidBudgetTests.cpp)
+target_link_libraries(liberafx_fluid_budget_tests PRIVATE liberafx_runtime)
+add_test(NAME liberafx_fluid_budget_tests COMMAND liberafx_fluid_budget_tests)
 # #255: these read compiler fixtures (native-fixture-ctest).
 liberafx_fixture_tests(liberafx_fluid3d_contract_fixture_tests)

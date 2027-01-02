@@ -266,6 +266,10 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_add_en
    LIBERA_STATISTICS_FLUID_DROPS; libera_spawnable_host_point_set_message has the text, once. depth: 0 for a Fluid 2D. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fluid_left_out(
     LiberaSpawnableHostHandle host, uint32_t width, uint32_t height, uint32_t depth, uint64_t cap);
+/* A fluid of this effect waited for room on the graphics card, or lost time there (libera_fluid2d_pace, libera_fluid3d_pace): libera_spawnable_host_point_set_message
+   has the text, once. depth: 0 for a Fluid 2D. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fluid_held_back(
+    LiberaSpawnableHostHandle host, uint32_t width, uint32_t height, uint32_t depth);
 
 /* The limit registry. Strings are static (valid for the life of the library). */
 LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_limit_count(void);

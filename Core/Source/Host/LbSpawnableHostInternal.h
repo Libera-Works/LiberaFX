@@ -619,7 +619,7 @@ struct SpawnableHost::Impl final {
   std::uint64_t stepNumber = 0; // #624: of the step that runs, from 1 (useEmitterJump)
   std::vector<shared_points::Read> sharedPointReads; // #201: what the package reads, gathered once by initialize
   PointSetMessages pointSetMessages; // #192
-  bool toldFluidLeftOut = false;
+  bool toldFluidLeftOut = false, toldFluidHeldBack = false;
   ValueNotePlace rootNotePlace{&packageData, &pointSetMessages, nullptr, nullptr}; // #581
   std::unique_ptr<NamedIo> gameIo;
   EffectLifecycleStorage lifecycleStorage; // stays with a pooled host, so that playing again allocates nothing

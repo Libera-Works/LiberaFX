@@ -73,8 +73,8 @@ public:
     void GpuCapacity(uint64& capacity, uint64& bytes) const;
     // #399: children of GPU Event Points that were not born since playback began (more in one step than the capacity).
     uint64 GpuEventSpawnDrops() const;
-    // Tells the host which fluids the cap of the fluid pool left out since the last call.
-    void ReportFluidsLeftOut(liberafx::SpawnableHost& host) const;
+    // Tells the host which fluids the cap of the fluid pool left out since the last call, and which waited for the graphics card (#622).
+    void ReportFluids(liberafx::SpawnableHost& host) const;
     void ClearPreviewDebugDraw();
 
 private:

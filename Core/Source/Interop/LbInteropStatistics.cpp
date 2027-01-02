@@ -202,6 +202,17 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fluid_left_out(
   });
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fluid_held_back(
+    LiberaSpawnableHostHandle host, uint32_t width, uint32_t height, uint32_t depth) {
+  return guardedSpawnable(host, [&]() -> LiberaResult {
+    auto native = findSpawnableHost(host);
+    if (!native) return LIBERA_INVALID_HANDLE;
+    using namespace liberafx::gpu;
+    native->fluidHeldBack(depth != 0 ? FluidGridKey{FluidGridKind::Fluid3D, width, height, depth} : FluidGridKey{FluidGridKind::Fluid2D, width, height, 1});
+    return LIBERA_OK;
+  });
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_instance_limit_report(
     LiberaSpawnableHostHandle host, uint32_t memory, LiberaInstanceLimitReport* out) {
   if (!out || memory > 1) return LIBERA_INVALID_ARGUMENT;

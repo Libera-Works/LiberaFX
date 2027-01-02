@@ -300,6 +300,8 @@ Each playing fluid owns its grids, about 144 bytes per cell: 9 MiB for a 256 × 
 
 **Maximum step** and **substeps** limit the work per frame. If a frame takes too long, the extra time is dropped (and reported) instead of piling up. Water takes longer steps first, so it keeps its speed at 30 frames per second with the settings of the presets. **Pressure iterations** affect smoke, water and fire. **Vorticity** adds swirl; 0 turns it off.
 
+All fluids of the game together also have a limit, so that a slow graphics card always answers in time: otherwise the system would reset the card, and the game would end. When many large fluids play at once, or the game moves an effect on by many steps at once, some fluids wait for a picture and then run slower than the effect. The log says it once for each effect. Use smaller grids, fewer **Pressure iterations** or fewer **Maximum substeps** then.
+
 ## Solver steps (advanced)
 
 **Solver steps (advanced)** at the bottom of a Fluid 2D's Flow is for advanced tuning; the model, source, force and grid settings cover normal smoke, fire and water effects. If you modify it, choose **Use built-in plan** to restore the default simulation.

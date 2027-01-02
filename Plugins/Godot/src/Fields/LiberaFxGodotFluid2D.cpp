@@ -596,6 +596,8 @@ auto PackageFluid2DRenderer::advance(SpawnableHost& host, double elapsed, double
         if (stopped) {
             continue;
         }
+        if (state->resources.simulation->heldBack.exchange(false)) host.fluidHeldBack(liberafx::gpu::fluidGridKey(state->program.settings));
+        state->resources.frame = gpu_detail::fluidGridFrame();
         const auto localTime = std::max(0.0, elapsed - state->program.startTime);
         const auto localDelta = std::min(delta, localTime);
         if (localDelta <= 0) {
@@ -627,7 +629,6 @@ auto PackageFluid2DRenderer::advance(SpawnableHost& host, double elapsed, double
             return error(detail, "Cannot read the World Fields of a fluid", fields);
         }
         state->resources.worldFieldWords = static_cast<std::uint32_t>(bytes.size() / 4);
-        state->resources.frame = gpu_detail::fluidGridFrame();
         if (state->resources.fluidField) {
             state->resources.fluidField->frame.store(state->resources.frame);
         }

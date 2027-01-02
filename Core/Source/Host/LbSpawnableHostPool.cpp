@@ -229,7 +229,7 @@ Result SpawnableHost::resetForPoolReuse() noexcept
     host.time=-1; host.rootScope={}; host.frameDelta=0;
     host.realElapsed=host.effectElapsed=host.realFrameDelta=0; host.realTicks=host.effectTicks=0; host.timeScale=host.tickScale=1; host.scaledRealTicks=host.scaledEffectTicks=0; host.fixedInputTicks=host.fixedPendingTicks=host.fixedDroppedTicks=0; host.fixedInputDelta=0; host.fixedStarted=false; host.warmedTicks=0; host.warmSteps=false; host.clearFixedSteps();
     host.renderInterpolation=kLbRenderInterpolationDefault; // #250: the next user starts from the default
-    host.signalValueLimit=host.options.valuedSignalFiringsPerFrame; host.toldFluidLeftOut=false;
+    host.signalValueLimit=host.options.valuedSignalFiringsPerFrame; host.toldFluidLeftOut=host.toldFluidHeldBack=false;
     host.coordinateBasis={}; host.quality={}; host.qualityPublished=false; host.retiredDrops={}; host.resetStatistics();
     host.nextToken=host.nextScopeTag=1; host.currentOwnerTag=0;
     host.activeCpuParticles=nullptr;

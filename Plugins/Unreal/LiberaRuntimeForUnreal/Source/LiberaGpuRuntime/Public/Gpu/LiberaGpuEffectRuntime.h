@@ -157,6 +157,8 @@ public:
     bool IsFluid3D() const;
     // True once when the cap of the fluid pool refused the grids of this fluid, a frame or two late.
     bool TakeFluidLeftOut(liberafx::gpu::FluidGridKey& fluid) const;
+    // The same when it waited for room on the graphics card (#622).
+    bool TakeFluidHeldBack(liberafx::gpu::FluidGridKey& fluid) const;
     const liberafx::gpu::Fluid3DSettings* GetFluid3DSettings() const; // null: this is no Fluid 3D
 
     // Effect coordinate basis used by Render Graphs: the view is converted into effect space and

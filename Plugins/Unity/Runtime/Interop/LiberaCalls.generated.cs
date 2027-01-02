@@ -1280,6 +1280,11 @@ namespace LiberaFx.Unity
         {
             return LiberaNative.libera_spawnable_host_fluid_left_out(Host, width, height, depth, cap);
         }
+
+        internal NativeResult FluidHeldBack(uint width, uint height, uint depth)
+        {
+            return LiberaNative.libera_spawnable_host_fluid_held_back(Host, width, height, depth);
+        }
     }
 
     internal sealed unsafe partial class NativeGpuPayload

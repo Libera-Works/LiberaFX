@@ -3202,6 +3202,10 @@
         "Tests/FluidInspectorRoutingTests.cs",
         "Tests/ResourcePlanAuthoringTests.cs",
         "Core/Source/Gpu/LbGpuWorkFluid2D.cpp",
+        "Core/Source/Gpu/LbFluidBudget.cpp",
+        "Core/include/liberafx/engine/Gpu/LbFluidBudget.h",
+        "Core/tests/Gpu/FluidBudgetTests.cpp",
+        "docs/design/fluid-budget.md",
         "Core/include/liberafx/engine/Gpu/LbGpuWorkFluids.h",
         "Core/Source/Gpu/Fluid2DReference.cmake",
         "Core/Source/Gpu/LbFluid2DReference.h",
@@ -3289,6 +3293,10 @@
         "Tests/Fluid3DTests.cs",
         "Core/Source/Gpu/LbGpuWorkFluids.cpp",
         "Core/include/liberafx/engine/Gpu/LbGpuWorkFluids.h",
+        "Core/Source/Gpu/LbFluidBudget.cpp",
+        "Core/include/liberafx/engine/Gpu/LbFluidBudget.h",
+        "Core/tests/Gpu/FluidBudgetTests.cpp",
+        "docs/design/fluid-budget.md",
         "Core/tests/Gpu/Fluid3DLight*",
         "Tests/WorldFieldTests.LargeFrame.cs",
         "Editor/Assets/Nodes/Fluid3D.json"
@@ -3300,6 +3308,7 @@
         "ctest": ["liberafx_fluid3d_events_tests"]
       },
       "questions": {
+        "fluid_budget": {},
         "fluid_3d_drawn": {},
         "fluid_3d_views": {},
         "fluid_3d_compositor": {

@@ -22,6 +22,8 @@ struct Fluid3DWork {
     std::uint32_t sprayed = 0;       // the records hold points
     double time = 0;                 // of the simulation, seconds
     double discarded = 0;            // time that was longer than the steps of a frame may take, in all
+    double owed = 0;                 // seconds that wait for room on the graphics card (LbFluidBudget.h)
+    std::uint64_t ticket = 0;        // its place among those that wait
 };
 
 // One Point Set that takes the spray of the water. records: external, gpu::fluid3DEventPoints records of a particle.
@@ -86,6 +88,8 @@ struct Fluid2DWork {
     std::uint32_t served = 0; // a Flow Map: the readers (kLbFluidReadByCpu, kLbFluidReadByGpu) that have its grid
     double time = 0;          // of the simulation, seconds
     double discarded = 0;     // time that was longer than the steps of a frame may take, in all
+    double owed = 0;          // seconds that wait for room on the graphics card (LbFluidBudget.h)
+    std::uint64_t ticket = 0; // its place among those that wait
 };
 
 // Buffers and textures are external, by index; kLbUnbound: there is none.

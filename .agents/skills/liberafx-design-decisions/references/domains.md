@@ -80,6 +80,9 @@ The general rules for domains (one job each, connected only through explicit dat
 - **The source of a fluid has a speed, in 2D as in 3D** (#565; coordinator, 2027-01-02, by recommendation: `docs/design/fluid-sources.md`). The switch **Sets the
   speed** off means that it only pours. A push is a force of its own, **Push at the source** (`SourcePush`), which acts inside the source while it is on. Old files
   are not converted.
+- **All fluids of a process share one limit of work for a picture** (#622; worker by recommendation, 2027-01-02: `docs/design/fluid-budget.md`): 2^29 cells times passes, in Core.
+  A fluid without room waits and keeps its time, who waits longest comes first, and the effect says it once. *Why:* a card that does not answer for two seconds
+  is reset, and the game ends. GPU particles are not in it: a step of them cannot wait without moving births.
 - **The water of a fluid moves only as amounts through the sides of its cells** (#484, #498; coordinator, 2026-12-26, by recommendation: `docs/design/fluid-water.md`).
   Nothing fills or empties a cell by itself; only a source adds water, and a source that never stops fills the box. There is no setting for sharpness.
   A new kernel for water keeps the sum to the last bit on the CPU, and `FluidWaterAmount` checks it in the three engines.

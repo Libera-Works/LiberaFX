@@ -21,9 +21,19 @@ namespace LiberaFx.Unity
             for (var step = 0u; step <= last; ++step)
             {
                 foreach (var fluid in fluidPrograms)
-                    if (fluid.StepOrder == step && !fluid.Stopped) fluid.Step(delta);
+                    if (fluid.StepOrder == step && !fluid.Stopped)
+                    {
+                        fluid.Step(delta);
+                        if (fluid.HeldBack) memory.HeldBack(fluid.GridKey);
+                        fluid.HeldBack = false;
+                    }
                 foreach (var volume in volumePrograms)
-                    if (volume.StepOrder == step && !volume.Stopped) volume.Step(delta);
+                    if (volume.StepOrder == step && !volume.Stopped)
+                    {
+                        volume.Step(delta);
+                        if (volume.HeldBack) memory.HeldBack(volume.GridKey);
+                        volume.HeldBack = false;
+                    }
             }
             InstallSpray();
         }

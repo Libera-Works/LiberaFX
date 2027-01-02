@@ -2,6 +2,7 @@
 #include "LiberaGpuState.h"
 #include "LiberaGpuWork.h"
 #include "Render/LiberaRenderViewTokens.h"
+#include "liberafx/engine/Gpu/LbFluidBudget.h"
 
 FRHITexture* FLiberaGpuRenderTexture::GetTexture() const
 {
@@ -162,8 +163,17 @@ void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, doubl
     graph.Execute();
 }
 
-void FLiberaGpuState::StepFluid(FRHICommandListImmediate& commandList, double delta, TConstArrayView<uint32> worldFields)
+void FLiberaGpuState::StepFluid(FRHICommandListImmediate& commandList, double delta, TConstArrayView<uint32> worldFields, uint64 picture)
 {
+    // #622: the limit for the work of all fluids in a picture is Core's. One without grids gives the card no work.
+    const auto pace = [&](auto& work, const auto& settings, std::atomic<bool>& held)
+    {
+        const auto paced = liberafx::gpu_work::paceFluid(work, settings, delta, picture);
+        if (paced.held) held = true;
+        delta = paced.delta;
+    };
+    if (Volume && !Volume->bDropped) pace(Volume->Work, Volume->Settings, Volume->bHeldBack);
+    else if (!Volume && !bFluidDropped) pace(FluidWork, FluidSettings, bFluidHeldBack);
     if (Volume) Volume->Dispatch(commandList, delta, worldFields, Sources.IsEmpty() ? nullptr : Sources[0].get(), *ProfileName, FluidField.Get());
     else DispatchFluid(commandList, delta, worldFields);
 }
@@ -175,6 +185,6 @@ void FLiberaGpuState::Dispatch(FRHICommandListImmediate& commandList, const FLib
         DispatchParticles(commandList, step, ParticleResources);
         return;
     }
-    StepFluid(commandList, step.Step->values.deltaTime, step.Words());
+    StepFluid(commandList, step.Step->values.deltaTime, step.Words(), step.Picture);
     ++StepsRecorded;
 }

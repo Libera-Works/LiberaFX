@@ -21,6 +21,7 @@ struct FLiberaGpuStep
     const LiberaGpuFrame* Frame = nullptr;
     const LiberaGpuFrameStep* Step = nullptr;
     const TSharedPtr<FLiberaGpuState, ESPMode::ThreadSafe>* States = nullptr; // by LiberaGpuFrame::systems
+    uint64 Picture = 0; // the frame of the engine for which it runs
 
     TConstArrayView<uint32> Words() const { return {Frame->words + Step->worldFields, int32(Step->worldFieldWords)}; }
     float* Mappings() const { return Frame->mappings + Step->mappings; } // kLbGpuFieldMappingRowCount rows
@@ -269,6 +270,7 @@ struct LIBERAGPURUNTIME_API FLiberaGpuState : FLiberaGpuPixelMaterial
     // The pool cap refused the grid: the fluid does not run (counted once, never retried).
     bool bFluidDropped = false;
     std::atomic<bool> bFluidLeftOut{false}; // the cap did it; the game thread takes it for Core
+    std::atomic<bool> bFluidHeldBack{false}; // #622: it waited for room on the graphics card; as above
     // Effect space in Unreal world for pushing Fields.
     FMatrix44f FluidEffectToHost = FMatrix44f::Identity;
     // Tests: the pushing Field rows and word count of the last fluid step.
@@ -283,7 +285,7 @@ struct LIBERAGPURUNTIME_API FLiberaGpuState : FLiberaGpuPixelMaterial
     // The next step of the fluid clears its grids and begins at time 0 (#391).
     void RestartFluid(FRHICommandListImmediate& commands);
     // A step of a Fluid 2D or 3D. 0 seconds: its textures and its water are there before anybody samples them.
-    void StepFluid(FRHICommandListImmediate& commandList, double delta, TConstArrayView<uint32> worldFields);
+    void StepFluid(FRHICommandListImmediate& commandList, double delta, TConstArrayView<uint32> worldFields, uint64 picture = 0); // 0: for a delta of 0
 
     void Dispatch(FRHICommandListImmediate& commandList, const FLiberaGpuStep& step);
     // Its quality tier stops it (#231): no particle, event or Point Set is left, and a fluid begins anew with its next step. Buffers,

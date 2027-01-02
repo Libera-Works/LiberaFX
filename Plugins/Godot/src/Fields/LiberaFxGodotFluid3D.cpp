@@ -367,6 +367,7 @@ auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double
             continue;
         }
         state->stopped = false;
+        if (state->resources.simulation->heldBack.exchange(false)) host.fluidHeldBack(liberafx::gpu::fluidGridKey(state->program.settings));
         const auto localTime = std::max(0.0, elapsed - state->program.startTime);
         const auto stepped = std::min(delta, localTime);
         const auto lit = state->light.cells[0] != 0;
