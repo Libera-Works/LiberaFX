@@ -443,9 +443,6 @@ public sealed partial class PreviewAssetStore(PreviewTelemetryStore telemetry)
         { return false; }
     }
 
-    // An engine can draw one sequence of a fluid (#400) without the pictures of a whole effect.
-    private bool DrawsPictures(Guid peer) => Supports(peer, PicturesCapability) || Supports(peer, PictureSequenceCapability);
-
     public JsonElement? RenderStatus(Guid? clientId = null)
     {
         var peer = SelectPeer(clientId);
