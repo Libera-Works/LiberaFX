@@ -20,7 +20,9 @@ internal sealed record ContentLine(GraphNodeSnapshot Node, int Place, IReadOnlyL
 internal sealed class ContentReading
 {
     private const int MostKept = 64, MostChoices = 1024;
-    private static readonly ConditionalWeakTable<GraphNodeDefinition, ConcurrentDictionary<string, ContentReading>> Kept = [];
+    // A reading belongs to the definitions of its moment, which are another list as soon as one comes: a name in the text can be another node then, or be one at last.
+    private static readonly ConditionalWeakTable<IReadOnlyList<GraphNodeDefinition>, ConditionalWeakTable<GraphNodeDefinition, ConcurrentDictionary<string, ContentReading>>> Sets = [];
+    private static ConditionalWeakTable<GraphNodeDefinition, ConcurrentDictionary<string, ContentReading>> Kept => Sets.GetOrCreateValue(GraphNodeDefinition.All);
 
     public IReadOnlyList<ContentLine> Lines { get; private init; } = [];
     /// <summary>What each output gives, by its id.</summary>
@@ -42,7 +44,9 @@ internal sealed class ContentReading
         if (kept.TryGetValue(key.ToString(), out var known)) return known;
         // A setting can be any text. What is not kept is read again and is the same.
         if (kept.Count >= MostKept) kept.Clear();
-        return kept[key.ToString()] = Make(node, settings, width);
+        var made = Make(node, settings, width);
+        // A mistake may say how a node pack is now, which changes without a new definition.
+        return made.Problem is null ? kept[key.ToString()] = made : made;
     }
 
     private static ContentReading Make(GraphNodeDefinition node, IReadOnlyDictionary<string, JsonElement> settings, string width)

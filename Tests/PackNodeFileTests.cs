@@ -32,6 +32,7 @@ internal static class PackNodeFileTests
             PackOfToday();
             SameAsAStandardNode();
             GoesWithThePack();
+            InsideAnother();
             TheCommandLine();
             Twice();
             Mistakes();
@@ -76,13 +77,14 @@ internal static class PackNodeFileTests
     }
 
     /// <summary>The nodes of the packs, as the editor and the converter load them after the definitions of the node folder.</summary>
-    private static IReadOnlyList<GraphNodeDefinition> Load(Project project, out IReadOnlyList<string> problems)
+    private static IReadOnlyList<GraphNodeDefinition> Load(Project project, out IReadOnlyList<string> problems, bool all = false)
     {
         var written = GraphNodeDefinition.LoadDirectory(project.Nodes, out var warnings);
         Require(warnings.Count == 0, string.Join("\n", warnings));
         ProjectNodePacks.Use([project.Nodes], "studio");
         Require(ProjectNodePacks.Found is [{ Error: null }], "The pack is refused: " + ProjectNodePacks.Found.SingleOrDefault()?.Error);
-        return PackNodes.Load(written, out problems);
+        var made = PackNodes.Load(written, out problems);
+        return all ? [.. written, .. made] : made;
     }
 
     private static GraphNodeDefinition One(Project project)
@@ -184,19 +186,60 @@ internal static class PackNodeFileTests
         Require(changed == 1, "A changed node file is not seen as a change of its pack.");
     }
 
+    /// <summary>A node in the project's own folder whose content uses the pack's Mix in line 5, without its part.</summary>
+    private static string Wrapped(Project project) => project.Write("Wrap", folder: project.Nodes, space: "Around." + Path.GetFileName(Path.GetDirectoryName(project.Nodes)!), change: node =>
+        node["content"] = new JsonArray("A    : input Any", "B    : input Any", "Part : input Scalar", "", $"half = {project.Pack}.Mix(a: A, b: B)", "output Value = half * Part"));
+
+    /// <summary>
+    /// The card is of a node that stays, and its content uses one of the pack. In one session, as in the editor: off and on again, off at the start and then on, and a change in the
+    /// file of the inner node.
+    /// </summary>
+    private static void InsideAnother()
+    {
+        foreach (var on in new[] { true, false })
+        {
+            var project = Made();
+            var file = project.Write("Mix");
+            Wrapped(project);
+            if (!on) project.Save(project.Pack);
+            var profiles = new TeamProfilesService(Path.Combine(_root, $"inside{on}.json"));
+            Require(profiles.Save(profiles.Active.Id, "Pack nodes", "", project.Nodes) && profiles.SetProjectSettingsFile(profiles.Active.Id, project.Settings), profiles.Status);
+            using var catalog = new NodeDefinitionCatalog(profiles);
+            var effect = Effect(catalog.AvailableDefinitions.Single(item => item.TypeName == "Wrap"));
+            void Switch(bool use) { Require(profiles.SaveNodePack(profiles.Active.Id, project.Pack, use), profiles.Status); catalog.Refresh(); }
+            void Refused() => Says(Refusal(() => SpawnableGroupPackage.Compile(effect)), "Wrap, line 5 of its content", project.Pack, "switched off in the project settings");
+
+            if (!on) { Refused(); Switch(true); }
+            var before = NodeContentTests.Package(effect);
+            Switch(false);
+            Refused();
+            Switch(true);
+            Require(NodeContentTests.Package(effect).AsSpan().SequenceEqual(before), "With the pack again the package is another one.");
+
+            // A definition that was loaded stays as it is until the program ends, for a card of the node and inside a content alike. The editor names the file and says to start again.
+            File.WriteAllText(file, File.ReadAllText(file).Replace("\"defaultValue\":0.5", "\"defaultValue\":0.75", StringComparison.Ordinal));
+            Require(File.ReadAllText(file).Contains("0.75", StringComparison.Ordinal), "The file has another default.");
+            catalog.Refresh();
+            Says(catalog.Warnings, file, "restart");
+            Require(NodeContentTests.Package(effect).AsSpan().SequenceEqual(before), "The content has another default than a card of the same node.");
+        }
+    }
+
     /// <summary>The converter takes the node with --nodes, and names the pack where it is missing or off.</summary>
     private static void TheCommandLine()
     {
         var project = Made();
         project.Write("Mix");
         var input = Directory.CreateDirectory(Path.Combine(_root, "effects")).FullName;
-        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
-        workspace.InitializeFromSnapshot(Effect(One(project)));
-        using (var saved = new MemoryStream())
+        void Save(GraphSnapshot graph)
         {
+            var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+            workspace.InitializeFromSnapshot(graph);
+            using var saved = new MemoryStream();
             new ProjectFileService().SaveAsync(saved, workspace).GetAwaiter().GetResult();
             File.WriteAllBytes(Path.Combine(input, "Own.lfxproj"), saved.ToArray());
         }
+        Save(Effect(One(project)));
         string Converted(int exit, params string[] more)
         {
             var output = Path.Combine(_root, $"out{++_count}");
@@ -217,6 +260,15 @@ internal static class PackNodeFileTests
         project.Save(project.Pack);
         var off = Converted(1, all);
         Require(off.Contains($"'{project.Pack}', which is switched off", StringComparison.Ordinal), "The pack is off: " + off);
+        // A content of the project that uses the node says it at its card.
+        project.Save();
+        Wrapped(project);
+        input = Directory.CreateDirectory(Path.Combine(_root, "wrapped")).FullName;
+        Save(Effect(Load(project, out _, all: true).Single(item => item.TypeName == "Wrap")));
+        Converted(0, all);
+        project.Save(project.Pack);
+        Says(Converted(1, all), "Wrap, line 5 of its content", project.Pack, "switched off in the project settings");
+
         project.Save();
         var wrong = project.Write("Broken", change: node => node["contnet"] = 1);
         var refused = Converted(1, all);

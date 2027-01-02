@@ -78,6 +78,8 @@ public static class NodeContent
                 var open = inside.GetValueOrDefault(node.Id) ?? [];
                 var owner = open.Count > 0 ? owners[node.Id] : null;
                 if (open.Contains(definition)) throw At(owner!, NeedEachOther(open, definition));
+                // The cards of the author were looked at before (UnknownNodes.RequireNone).
+                if (owner is not null && definition.NodePack is not null && PackNodes.Unlinked(definition) is { } gone) throw At(owner, gone);
                 var card = new Card(node, definition, path, owner, owners);
                 if (types is not null) card.Widen(now, types);
                 var made = card.Put(edges);

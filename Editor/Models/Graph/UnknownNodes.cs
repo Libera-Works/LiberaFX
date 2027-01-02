@@ -53,9 +53,11 @@ public static class UnknownNodes
     }
 
     /// <summary>What is wrong with the node pack that a missing node is of (its type is &lt;owner&gt;.nodes.&lt;area&gt;.&lt;operator&gt;); null for any other node.</summary>
-    public static string? PackProblem(GraphNodeKind kind)
+    public static string? PackProblem(GraphNodeKind kind) => IsUnknown(kind) ? PackProblem(kind.Value) : null;
+
+    internal static string? PackProblem(string name)
     {
-        if (kind.Value.Split('.') is not [_, "nodes", _, _] words || !IsUnknown(kind)) return null;
+        if (name.Split('.') is not [_, "nodes", _, _] words) return null;
         return GpuOperatorNames.TryParse($"{string.Join('.', words[..^1])}/{words[^1]}", out _, out var problem) ? null : problem;
     }
 

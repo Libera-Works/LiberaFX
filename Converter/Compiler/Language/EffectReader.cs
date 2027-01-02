@@ -1005,7 +1005,7 @@ public static partial class EffectReader
             // Saved graphs find a node by other words too, and those would make this line a node that it does not say.
             if (GraphNodeDefinition.TryFind(line.Word, out var near) && !UnknownNodes.IsUnknown(near!))
                 throw LineParser.Error(line.WordColumn, $"There is no call '{line.Word}'. This node is called {EffectCalls.Name(near!.Kind)}.");
-            if (!allowUnknown) throw LineParser.Error(line.WordColumn, $"There is no call '{line.Word}'.");
+            if (!allowUnknown) throw LineParser.Error(line.WordColumn, $"There is no call '{line.Word}'.{(UnknownNodes.PackProblem(line.Word) is { } pack ? " " + pack : "")}");
             return (null, kind);
         }
         if (!allowUnknown) throw LineParser.Error(line.WordColumn, $"There is no call '{line.Word}'.");
