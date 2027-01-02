@@ -15,7 +15,7 @@ public static class MetaballRenderer
     /// <summary>The outputs of a shape. Core needs all of them, in this order, after the others.</summary>
     public static readonly IReadOnlyList<string> ShapeOutputs = [ShapeParameter, "size", "melt", "xAxis", "yAxis", "zAxis"];
 
-    public static bool Is(GraphNodeKind kind) => GraphNodeDefinition.Find(kind)?.TypeName is "CpuParticleMetaballRenderer" or "GpuParticleMetaballRenderer";
+    public static bool Is(GraphNodeKind kind) => RendererDrawings.Is(kind, RendererDrawings.Metaball);
 
     private static int Shape(GraphNodeSnapshot card)
     {

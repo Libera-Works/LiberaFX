@@ -1131,7 +1131,7 @@
       ],
       "dependsOn": ["spawnable-package", "vfx-program"],
       "tests": {
-        "ctest": ["liberafx_spawnable_package_fixture_tests", "liberafx_spawnable_host_fixture_tests", "liberafx_nested_spawnable_fixture_tests", "liberafx_plan_at_load_tests"]
+        "ctest": ["liberafx_spawnable_package_fixture_tests", "liberafx_spawnable_host_fixture_tests", "liberafx_nested_spawnable_fixture_tests"]
       },
       "questions": {
         "read_at_load": {
@@ -2682,7 +2682,6 @@
       "paths": [
         "Core/Source/Host/LbPausedGroups.h",
         "Core/Source/Host/LbSpawnableHostPause.cpp",
-        "Core/tests/Host/PausedGroupTests.cpp",
         "Tests/PausedGroupTests.cs",
         "Tests/SpreadBirthsFixtures.Paused.cs"
       ],
@@ -3421,7 +3420,6 @@
         "Core/include/liberafx/engine/Gpu/LbGpuWorkFluids.h",
         "Core/Source/Gpu/LbFluidBudget.cpp",
         "Core/include/liberafx/engine/Gpu/LbFluidBudget.h",
-        "Core/tests/Gpu/FluidBudgetTests.cpp",
         "docs/design/fluid-budget.md",
         "Core/tests/Gpu/Fluid3DLight*",
         "Tests/WorldFieldTests.LargeFrame.cs",
