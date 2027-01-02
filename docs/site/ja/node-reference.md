@@ -4640,7 +4640,7 @@ title: 標準ノード図鑑
 <span id="node-pointsetgrid"></span>
 #### Point Grid
 
-`PointSetGrid` — 点を列・行・段に並べた格子です。原点が中心で、となりの点との距離は「間隔」（メートル）です。「床」では行が +Z へ進み、段は上へ重なります。「壁」では行が上から下へ進み、段は +Z を向いて見る人から遠ざかる方へ重なります。番号は行に沿って進み、次の行、次の段へと続きます。Read Point Attribute で、粒ごとの Column（列）、Row（行）、Layer（段）が 0 からの番号で読めます。UV0 は、行に沿って 0 から 1、最初の行から最後の行へ 0 から 1 です。点は 65,536 個までです。点 1 つに粒 1 つを出すには、Point Set Count をバーストにつなぎます。例：Point Grid（14 列、10 行）→ Point Set Output「Cloth」。Spawn で Point Set Sample「Cloth」の Index に Particle ID をつなぐと、粒ごとの位置になります。
+`PointSetGrid` — 点を列・行・段に並べた格子です。原点が中心で、となりの点との距離は「間隔」（メートル）です。「床」では行が +Z へ進み、段は上へ重なります。「壁」では行が上から下へ進み、段は +Z を向いて見る人から遠ざかる方へ重なります。番号は行に沿って進み、次の行、次の段へと続きます。Read Point Attribute で、粒ごとの Column（列）、Row（行）、Layer（段）が 0 からの番号で読めます。UV0 は、行に沿って 0 から 1、最初の行から最後の行へ 0 から 1 です。点は 65,536 個までです。点 1 つに粒 1 つを出すには、Point Set Count をバーストにつなぎます。例：Point Grid（14 列、10 行）→ Point Set Output「Cloth」。Spawn で Point Set Sample「Cloth」の Index にパーティクル ID をつなぐと、粒ごとの位置になります。
 
 - **入力:** 定義上の既定ピン: `Model`
 - **出力:** 点 `points`: `Model`
