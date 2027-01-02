@@ -3016,6 +3016,7 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | dotnet | `--save-samples` | fixture writer (samples as the editor saves them) |
 | dotnet | `--relayout-samples` | fixture writer (places of the cards in samples and modules) |
 | dotnet | `--card-sizes` | tool (one quarter of the card size check, which --authoring-batch runs whole) |
+| dotnet | `--solidify-meshes` | tool (writes the meshes that Solidify makes, to look at) |
 | dotnet | `--show-graph` | tool (draws one graph in the editor view) |
 | dotnet | `--past-assets-update` | rewrites Tests/PastAssets expectations (intentional changes only) |
 | dotnet | `--text-default-fixture` | fixture writer (the letters of a new Text card) |

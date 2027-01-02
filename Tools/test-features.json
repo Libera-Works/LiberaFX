@@ -7200,6 +7200,7 @@
     {"kind": "dotnet", "name": "--save-samples", "reason": "fixture writer (samples as the editor saves them)"},
     {"kind": "dotnet", "name": "--relayout-samples", "reason": "fixture writer (places of the cards in samples and modules)"},
     {"kind": "dotnet", "name": "--card-sizes", "reason": "tool (one quarter of the card size check, which --authoring-batch runs whole)"},
+    {"kind": "dotnet", "name": "--solidify-meshes", "reason": "tool (writes the meshes that Solidify makes, to look at)"},
     {"kind": "dotnet", "name": "--show-graph", "reason": "tool (draws one graph in the editor view)"},
     {"kind": "dotnet", "name": "--past-assets-update", "reason": "rewrites Tests/PastAssets expectations (intentional changes only)"},
     {"kind": "dotnet", "name": "--text-default-fixture", "reason": "fixture writer (the letters of a new Text card)"},
