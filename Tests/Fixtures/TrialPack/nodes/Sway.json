@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "typeId": "648e0000-0000-4000-8000-000000000902",
+  "namespace": "studio.nodes.trial",
+  "kind": "Sway",
+  "name": "Sway",
+  "group": "Trial",
+  "portType": "FloatX3",
+  "portCategory": "Parameter",
+  "places": {
+    "cpuStage": "usable",
+    "gpuStage": "usable"
+  },
+  "inputPorts": [
+    {
+      "id": "width",
+      "name": "Width"
+    },
+    {
+      "id": "speed",
+      "name": "Speed",
+      "portType": "Float"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "width",
+      "name": "Width",
+      "type": "vector3",
+      "defaultValue": [
+        0.5,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "speed",
+      "name": "Speed",
+      "type": "float",
+      "defaultValue": 1
+    }
+  ],
+  "content": [
+    "Width : input Vector3",
+    "Speed : input Scalar",
+    "",
+    "self  = particle.read()",
+    "// A number of the particle's own, and another one for each card.",
+    "phase = randomScalar(max: 6.2831853)",
+    "turn  = self.age * Speed * 6.2831853 + phase",
+    "output Value = self.home + Width * sin(turn)"
+  ]
+}
