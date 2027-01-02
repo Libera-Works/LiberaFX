@@ -435,7 +435,7 @@ auto PackageRenderRenderer::renderStats() const -> godot::Dictionary
     auto viewCopies = std::uint64_t{}; // #300: the draws made once more for another view, and those with a material of their own
     auto viewCopyMaterials = std::uint64_t{};
     auto cpuDraws = std::uint64_t{}; // #652: those that draw now, without the ones that a batch draws
-    const auto drawsItself = [](const auto& renderable) { return renderable.activeCount && !(renderable.batchMember && renderable.batchMember->drawn); };
+    const auto drawsItself = [](const auto& renderable) { return renderable.activeCount + renderable.mirrorCount > 0 && !(renderable.batchMember && renderable.batchMember->drawn); };
     const auto countCpuInstances = [&](const auto& renderables)
     {
         for (const auto& renderable : renderables)
