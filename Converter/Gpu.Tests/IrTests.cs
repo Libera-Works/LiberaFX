@@ -25,6 +25,7 @@ internal static class IrTests
     public static void Run()
     {
         Passes();
+        NumbersOfOneCard();
         States();
         Refusals();
     }
@@ -35,7 +36,7 @@ internal static class IrTests
     {
         var after = maker.Program.Copy();
         foreach (var pass in passes) pass(after);
-        var faults = IrAccount.Compare(maker.Program, after);
+        var faults = IrAccount.Compare(maker.Program, after, foldsAcrossCards: true);
         Check(faults.Count == 0, "A right pass is accepted: " + string.Join("; ", faults));
         return after;
     }
@@ -72,6 +73,55 @@ internal static class IrTests
             program => Check(IrPasses.PassOn(program, item => item.Inputs[1].Value.Words is [0] ? item.Inputs[0].Value : null), "An instruction went"), IrPasses.ShareEqual, IrPasses.RemoveUnread);
         Check(Text(one) == "six x a w w2" && one.Instructions[0].SharedBy.Single().Id == "product" && IrAccount.States(same.Nodes, [(same.Program, one)]).Single(item => item.Key.Id == "offset").Value == IrNodeState.Place,
             "What passes a value on is a place, and a calculated constant equals a written one: " + Text(one));
+    }
+
+    // #648: two cards with a content, a card without one, and what may become a number.
+    private static void NumbersOfOneCard()
+    {
+        static uint[]? Calculate(IrInstruction item) => item.Operation == Multiply ? [item.Inputs[0].Value.Words![0] * item.Inputs[1].Value.Words![0]] : null;
+        static void Fold(IrProgram program) => IrPasses.FoldConstants(program, Constant, Calculate, withinCard: true);
+        static Maker Cards(Maker maker, params (string Card, string Lines)[] cards)
+        {
+            foreach (var (card, lines) in cards)
+                foreach (var node in maker.Nodes.Where(node => lines.Split(' ').Contains(node.Id))) node.Cards = [card];
+            return maker;
+        }
+        void Is(string expected, string what, Maker maker, params Action<IrProgram>[] passes)
+        {
+            var after = maker.Program.Copy();
+            foreach (var pass in passes) pass(after);
+            var faults = IrAccount.Compare(maker.Program, after);
+            Check(faults.Count == 0 && Text(after) == expected, $"{what}: [{Text(after)}], not [{expected}]. {string.Join("; ", faults)}");
+        }
+
+        Maker Chain() => new Maker().Make("two", Constant, word: 2).Make("three", Constant, word: 3).Make("six", Multiply, "two three").Make("five", Constant, word: 5).Make("thirty", Multiply, "six five").Make("w", Store, "thirty");
+        Is("thirty w", "The same calculation in the content of one card is one number", Cards(Chain(), ("a", "two three six five thirty")), Fold, IrPasses.RemoveUnread);
+        Is("six five thirty w", "A card reads the number of another card, and keeps its own instruction", Cards(Chain(), ("a", "two three six"), ("b", "five thirty")), Fold, IrPasses.RemoveUnread);
+        Is("two three six five thirty w", "Two cards without a content, with fixed numbers", Chain(), Fold, IrPasses.RemoveUnread);
+        Is("two three six five thirty w", "One of its numbers comes from a card without a content", Cards(Chain(), ("a", "three six five thirty")), Fold, IrPasses.RemoveUnread);
+
+        // A number that is calculated here makes no two instructions equal that were not: the equal ones are found first.
+        Maker Late() => Cards(new Maker().Make("x", Read).Make("two", Constant, word: 2).Make("three", Constant, word: 3).Make("product", Multiply, "two three").Make("six", Constant, word: 6)
+            .Make("a", Multiply, "x product").Make("b", Multiply, "x six").Make("w", Store, "a").Make("w2", Store, "b"), ("a", "two three product"));
+        Is("x product six a b w w2", "No pair more is shared", Late(), IrPasses.ShareEqual, Fold, IrPasses.RemoveUnread);
+
+        // The same numbers in two cards are there once. Each card alone would have the same product.
+        foreach (var (first, second, text) in new[] { ("a", "b", "six w"), ("a", "", "two three six w") })
+        {
+            var maker = Cards(new Maker().Make("two", Constant, word: 2).Make("three", Constant, word: 3).Make("six", Multiply, "two three").Make("w", Store, "six"), (first, "two three six"));
+            foreach (var name in new[] { "two", "three", "six" }) maker.Program.AddTwin(maker.By[name], new("further " + name) { Cards = second.Length == 0 ? [] : [second] });
+            Is(text, second.Length == 0 ? "A card without a content calculates the same, so the instruction stays" : "Two cards calculate the same from numbers that both have", maker, IrPasses.ShareTwins, IrPasses.ShareEqual, Fold, IrPasses.RemoveUnread);
+        }
+
+        // The account finds a pass that takes a number of another card.
+        foreach (var maker in new[] { Chain(), Cards(Chain(), ("a", "two three six"), ("b", "five thirty")) })
+        {
+            var after = maker.Program.Copy();
+            IrPasses.FoldConstants(after, Constant, Calculate);
+            Check(IrAccount.Compare(maker.Program, after).Any(fault => fault.StartsWith("thirty:", StringComparison.Ordinal) && fault.Contains("its own card", StringComparison.Ordinal)), "Must be refused: a number of another card");
+            IrPasses.RemoveUnread(after);
+            Check(IrAccount.Compare(maker.Program, after).Count > 0 && IrAccount.Compare(maker.Program, after, foldsAcrossCards: true).Count == 0, "Also when what it read is gone, and only a picture may do it");
+        }
     }
 
     private static void States()

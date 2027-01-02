@@ -1,8 +1,9 @@
 namespace LiberaFx.Converter.Ir;
 
 /// <summary>
-/// The passes that every target shares (#395). Each works on the data flow and the flags of the operations. None joins the work of two
-/// nodes, none changes the order, and <see cref="IrAccount"/> proves it.
+/// The passes that every target shares (#395). Each works on the data flow and the flags of the operations. None makes one calculation out of the different ones of two
+/// nodes, none changes the order, and <see cref="IrAccount"/> proves it. An equal value of two nodes is calculated once. Which passes a target runs, and why not the others:
+/// docs/design/effect-ir.md, section 2.3.
 /// </summary>
 public static class IrPasses
 {
@@ -38,14 +39,25 @@ public static class IrPasses
     /// Replaces an instruction whose inputs are all constants by its value. <paramref name="calculate"/> gives the words of the target's constant, or
     /// null where the target cannot tell the exact bits: then the instruction stays.
     /// </summary>
-    public static void FoldConstants(IrProgram program, IrOperation constant, Func<IrInstruction, uint[]?> calculate)
+    /// <param name="withinCard">Only the lines of a card's own content, from numbers of that card (<see cref="IsOfOneCard"/>): every other instruction stays as its node has it.</param>
+    public static void FoldConstants(IrProgram program, IrOperation constant, Func<IrInstruction, uint[]?> calculate, bool withinCard = false)
     {
         foreach (var item in program.Instructions)
         {
             if (item.Is(IrFlags.Constant | IrFlags.Lane | IrFlags.HasEffect | IrFlags.ReadsOutside | IrFlags.ReadsParticle) ||
-                item.Inputs.Count == 0 || !item.Inputs.All(input => input.Value.Is(IrFlags.Constant)) || calculate(item) is not { } words) continue;
+                item.Inputs.Count == 0 || !item.Inputs.All(input => input.Value.Is(IrFlags.Constant)) || withinCard && !IsOfOneCard(item.Owners, item.Inputs.Select(input => input.Value.Owners)) || calculate(item) is not { } words) continue;
             program.Fold(item, constant, words);
         }
+    }
+
+    /// <summary>
+    /// Whether an instruction and all that it reads belong to one card with a content. Where equal values of several cards are calculated once, it has to be so for each of them:
+    /// then each card alone would have the same number.
+    /// </summary>
+    internal static bool IsOfOneCard(IEnumerable<IrNode> owners, IEnumerable<IEnumerable<IrNode>> inputs)
+    {
+        var read = inputs.Select(nodes => nodes.SelectMany(node => node.Cards).ToHashSet(StringComparer.Ordinal)).ToArray();
+        return owners.All(owner => owner.Cards.Count > 0 && owner.Cards.All(card => card.Length > 0 && read.All(cards => cards.Contains(card))));
     }
 
     /// <summary>

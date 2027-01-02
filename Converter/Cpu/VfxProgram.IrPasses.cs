@@ -65,7 +65,7 @@ public sealed partial class VfxProgram
         ProgramIr Run(bool optimize)
         {
             var made = Lower(options, optimize);
-            RunIrPasses(made.Program, optimize);
+            RunIrPasses(made, options, optimize);
             return made;
         }
         var plain = Run(false);
@@ -106,14 +106,23 @@ public sealed partial class VfxProgram
 
     /// <summary>
     /// The shared passes (docs/design/effect-ir.md, section 2.3). Words of another value (Break) are always read where they stand. The rest runs only where no
-    /// game sets a parameter by node: an equal value is calculated once, and what nobody reads goes.
+    /// game sets a parameter by node: an equal value is calculated once, the fixed part of a card's own content is a number (#648), and what nobody reads goes. The equal ones come
+    /// first: a number that is calculated here makes no two instructions equal that were not.
     /// </summary>
-    private static void RunIrPasses(IrProgram program, bool optimize)
+    private static void RunIrPasses(ProgramIr ir, VfxEncodeOptions options, bool optimize)
     {
+        var program = ir.Program;
         IrPasses.ReadLanes(program);
-        // LIBERAFX_IR_PASSES (measurement only): how many of the two passes run, in order. Unset runs both.
+        // LIBERAFX_IR_PASSES (measurement only): 0 none, 1 the equal values, 2 or unset all.
         var passes = !optimize ? 0 : int.TryParse(Environment.GetEnvironmentVariable("LIBERAFX_IR_PASSES"), out var limit) ? limit : int.MaxValue;
         if (passes >= 1) IrPasses.ShareEqual(program);
-        if (passes >= 2) IrPasses.RemoveUnread(program);
+        if (passes < 2) return;
+        if (options.Cards is { Count: > 0 } cards)
+        {
+            foreach (var (node, card) in cards)
+                if (ir.IndexById.TryGetValue(node, out var index)) ir.Rows[index].Node.Cards = [card];
+            IrPasses.FoldConstants(program, IrCatalogue.Cpu.Constant, CoreValues.Cpu, withinCard: true);
+        }
+        IrPasses.RemoveUnread(program);
     }
 }

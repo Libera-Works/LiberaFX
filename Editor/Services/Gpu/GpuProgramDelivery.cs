@@ -499,7 +499,9 @@ public static class GpuProgramDeliveryService
     }
     public static IReadOnlyList<GpuProgramDelivery> Create(GraphSnapshot graph, long programSequence)
     {
-        graph = PlainMaterials.Lower(GpuKernelGroups.Expand(NodeContent.Expand(graph)));
+        var owners = new Dictionary<Guid, NodeContent.Owner>();
+        graph = NodeContent.Expand(graph, owners);
+        graph = PlainMaterials.Lower(GpuKernelGroups.Expand(ContentCards.Mark(graph, owners))); // the same kernels as in a package
         if (Containers(graph).Any(n => ParticleEmission.Stage(n.ChildGraph) is not null && !ParticleEmission.TryStaticDefaults(n.ChildGraph, out _, out _)))
             throw new InvalidDataException("Emission graphs require whole-effect package delivery; shader-only export cannot execute the host emission graph.");
         if (GroupBoundaryLowering.Lower(graph).Connections.Any(edge =>

@@ -7,7 +7,8 @@ namespace LiberaFx.Converter.Ir;
 public static class IrAccount
 {
     /// <summary>What is wrong between a program before and after its passes; empty when every instruction still does what its own node said, and none is forgotten.</summary>
-    public static IReadOnlyList<string> Compare(IrProgram before, IrProgram after)
+    /// <param name="foldsAcrossCards">A picture: there a number may come from any node. Everywhere else a calculated number comes from one card (<see cref="IrPasses.IsOfOneCard"/>).</param>
+    public static IReadOnlyList<string> Compare(IrProgram before, IrProgram after, bool foldsAcrossCards = false)
     {
         var faults = new List<string>();
         var old = before.Instructions.ToDictionary(item => item.Id);
@@ -86,6 +87,28 @@ public static class IrAccount
         foreach (var item in after.Instructions.Where(item => old.ContainsKey(item.Id)))
             if (!item.SharedBy.ToHashSet().SetEquals(shared.GetValueOrDefault(item.Id, []).Where(node => node != item.Node)))
                 Fault(item, "names further nodes that are not those that calculate the same");
+        if (foldsAcrossCards) return faults;
+
+        // The instruction that stands for a value, through equal ones and lanes.
+        IrInstruction Stands(IrInstruction value)
+        {
+            for (var steps = 0; steps <= old.Count; steps++)
+            {
+                if (!after.Fates.TryGetValue(value.Id, out var fate) || !old.TryGetValue(value.Id, out var gone)) break;
+                if (fate is { Why: IrNodeState.Shared or IrNodeState.Place, By: { } by }) value = by;
+                else if (fate.Why == IrNodeState.Place && gone.Is(IrFlags.Lane)) value = gone.Inputs[0].Value;
+                else break;
+            }
+            return value;
+        }
+        IEnumerable<IrNode> Owners(IrInstruction value)
+        {
+            var stands = Stands(value);
+            return shared.GetValueOrDefault(stands.Id, []).Prepend(stands.Node);
+        }
+        foreach (var was in before.Instructions.Where(item => after.Folded.ContainsKey(item.Id)))
+            if (!IrPasses.IsOfOneCard(Owners(was), was.Inputs.Select(input => Owners(input.Value))))
+                Fault(was, "became a number, but not from numbers of its own card alone");
         return faults;
     }
 

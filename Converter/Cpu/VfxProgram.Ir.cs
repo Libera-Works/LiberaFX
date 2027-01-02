@@ -54,7 +54,8 @@ public sealed partial class VfxProgram
         public List<byte[]> TypeRecords { get; } = typeRecords;
         public Dictionary<Guid, int> IndexById { get; } = indexById;
 
-        public bool HasCode(NodeRow row) => row.Call is { } call && !Program.Fates.ContainsKey(call.Id);
+        /// <summary>A value that is known has no code either: it stands in the constant pool.</summary>
+        public bool HasCode(NodeRow row) => row.Call is { } call && !call.Is(IrFlags.Constant) && !Program.Fates.ContainsKey(call.Id);
     }
 
     /// <summary>A node that reads an attribute of its own particle: within one evaluation every read of an attribute sees the same particle, because Signal commands

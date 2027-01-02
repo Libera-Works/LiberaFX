@@ -195,7 +195,7 @@ internal static class IrOwnerTests
 
         void IPixelIrWatch.Compiled(IReadOnlyCollection<IrNode> nodes, IrProgram before, IrProgram after, IReadOnlyList<(IrInstruction Made, PixelStep Written)> steps)
         {
-            var faults = IrAccount.Compare(before, after).ToList();
+            var faults = IrAccount.Compare(before, after, foldsAcrossCards: true).ToList();
             faults.AddRange(before.Instructions.Concat(after.Instructions).Select(item => (item, Fault: IrCatalogue.Fault(item, inputTypes: false, resultType: false))).Where(pair => pair.Fault is not null)
                 .Select(pair => $"{pair.item.Node}: against the catalogue: {pair.Fault}"));
             var there = after.Instructions.ToHashSet();

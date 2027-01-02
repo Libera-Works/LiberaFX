@@ -13,8 +13,9 @@ namespace LiberaFx.Converter.Cpu;
 /// distribution builds, never for live preview or debugging, which read every node's own value.
 /// </summary>
 /// <param name="HostNodes">The nodes whose value the host writes before each evaluation, and what it writes there.</param>
+/// <param name="Cards">#648: the nodes that are lines of a content, each with its card (<see cref="ContentCards"/>). With <see cref="Optimize"/> the fixed part of a content is a number.</param>
 public sealed record VfxEncodeOptions(bool ShareValues = false, IReadOnlySet<Guid>? PinnedNodes = null, bool Optimize = false,
-    IReadOnlyDictionary<Guid, IrUse>? HostNodes = null)
+    IReadOnlyDictionary<Guid, IrUse>? HostNodes = null, IReadOnlyDictionary<Guid, string>? Cards = null)
 {
     public static VfxEncodeOptions Default { get; } = new();
 }
@@ -44,7 +45,7 @@ public sealed partial class VfxProgram
     {
         var ir = Lower(options, fixedNumbers: options.Optimize);
         var before = Watch is null ? null : ir.Program.Copy();
-        RunIrPasses(ir.Program, options.Optimize);
+        RunIrPasses(ir, options, options.Optimize);
         var bytes = WriteIr(ir, options);
         if (before is not null) Watch?.Encoded(this, new([.. ir.Rows.Select(row => row.Node)], before, ir.Program), bytes);
         IrListing.Listener?.Invoke(new("CPU", "", ir.Program, new CpuIrNames(ir)));
@@ -61,8 +62,8 @@ public sealed partial class VfxProgram
     private sealed class Places
     {
         private readonly ProgramIr _ir;
-        // For a node whose value nobody reads: a zero for each output.
-        private readonly Dictionary<IrInstruction, Constant[]> _zeros = [];
+        // For a node whose value nobody reads: a zero for each output. For one whose value is known: that value.
+        private readonly Dictionary<IrInstruction, Constant[]> _numbers = [];
         // An output that is a number, of a node that another one stands for.
         private readonly Dictionary<Constant, Constant> _same = [];
 
@@ -73,6 +74,12 @@ public sealed partial class VfxProgram
             {
                 if (row.Call is not { } call || ir.HasCode(row)) continue;
                 row.Constants.Clear(); // the numbers of a node go with its instruction
+                if (call.Is(IrFlags.Constant))
+                {
+                    _numbers.Add(call, [.. row.Outputs.Select(output => Folded(call, output))]);
+                    row.Constants.AddRange(_numbers[call]);
+                    continue;
+                }
                 // The one that stands for an equal node can be unread as well: then nobody reads either of them.
                 var stands = call;
                 while (ir.Program.Fates.TryGetValue(stands.Id, out var fate) && fate.By is { } by) stands = by;
@@ -81,7 +88,7 @@ public sealed partial class VfxProgram
                     var zeros = row.Outputs.Select(output => output.Place.Value is { Source: Constant read } value && !ir.Program.Fates.ContainsKey(value.Id) ? read
                         : new Constant { Type = output.Type, Values = new double[VmOperations.TypeWords[(int)output.Type]] }).ToArray();
                     row.Constants.AddRange(zeros);
-                    _zeros.Add(call, zeros);
+                    _numbers.Add(call, zeros);
                     continue;
                 }
                 for (var port = 0; port < row.Outputs.Count; port++)
@@ -89,22 +96,29 @@ public sealed partial class VfxProgram
             }
         }
 
-        public Place Of(NodeRow row, int port) => row.Call is { } call && _zeros.TryGetValue(call, out var zeros) ? new(null, zeros[port], 0) : Of(row.Outputs[port].Place);
+        public Place Of(NodeRow row, int port) => row.Call is { } call && _numbers.TryGetValue(call, out var numbers) ? new(null, numbers[port], 0) : Of(row.Outputs[port].Place);
 
         /// <summary>What an instruction reads. Its own numbers stay its own, though an equal one may stand for them in the IR.</summary>
         public Place Input(NodeRow row, int input) => row.Numbers[input] is { } own ? new(null, own, 0) : Of(row.Call!.Inputs[input]);
+
+        // The words of a calculated number, without its flags. A float is exact as a double.
+        private static Constant Folded(IrInstruction call, Output output) => new()
+        {
+            Type = output.Type,
+            Values = [.. call.Words.AsSpan(1 + output.Place.Lane, VmOperations.TypeWords[(int)output.Type]).ToArray().Select(word => output.Type == VmType.Int32 ? unchecked((int)word) : (double)BitConverter.UInt32BitsToSingle(word))]
+        };
 
         private Place Of(IrOperand operand)
         {
             while (true)
             {
                 if (operand.Value.Source is Constant number) return new(null, _same.GetValueOrDefault(number, number), operand.Lane);
-                if (!_ir.Program.Fates.TryGetValue(operand.Value.Id, out var fate)) return new((NodeRow)operand.Value.Source!, null, operand.Lane);
+                if (!_ir.Program.Fates.TryGetValue(operand.Value.Id, out var fate) && !operand.Value.Is(IrFlags.Constant)) return new((NodeRow)operand.Value.Source!, null, operand.Lane);
                 if (fate.Why == IrNodeState.Place) { operand = IrPasses.LaneOf(operand.Value, operand.Lane); continue; }
                 if (fate.Why == IrNodeState.Shared) { operand = operand with { Value = fate.By! }; continue; }
                 var gone = (NodeRow)operand.Value.Source!;
                 var port = gone.Outputs.FindLastIndex(output => output.Place.Value == operand.Value && output.Place.Lane <= operand.Lane);
-                return new(null, _zeros[operand.Value][port], operand.Lane - gone.Outputs[port].Place.Lane);
+                return new(null, _numbers[operand.Value][port], operand.Lane - gone.Outputs[port].Place.Lane);
             }
         }
     }
@@ -138,7 +152,7 @@ public sealed partial class VfxProgram
             var reader = item.Source as NodeRow;
             foreach (var input in item.Inputs)
             {
-                if (input.Value.Source is not NodeRow owner) continue;
+                if (input.Value.Source is not NodeRow owner || input.Value.Is(IrFlags.Constant)) continue;
                 if (reader is not { Kind: 0 }) pinned[owner.Index] = true;
                 if (reader is not null) lastUse[owner.Index] = reader.Index;
             }
@@ -342,7 +356,7 @@ public sealed partial class VfxProgram
                 (row.Kind != 0 || VmOperations.Table[(int)row.Call!.Operation.Number].Outputs.All(type => type != VmType.Int32));
             var passes = result[index] || waits && !hasCode;
             // A node that another one stands for reads that one.
-            var gone = !hasCode && row.Call is { } call ? ir.Program.Fates[call.Id] : default(IrFate?);
+            var gone = !hasCode && row.Call is { } call ? ir.Program.Fates.GetValueOrDefault(call.Id) : default(IrFate?);
             var sources = gone is { } fate ? fate.By is { } by ? [((NodeRow)by.Source!).Index] : [] : row.Reads;
             for (var source = 0; source < sources.Count; source++)
             {
