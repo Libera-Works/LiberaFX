@@ -112,7 +112,9 @@
   "Fluid3D.PublishHint": "このノードにタグを付けると World Field に公開されます。そのタグを集める Collect Libera Particles には、密度の高い粗いセル（Field 読み戻しセル）ごとに 1 点が、数フレーム遅れて見えます。",
   "Fluid3D.AddSpray": "しぶきを追加",
   "Fluid3D.AddSpray.Tip": "この水が飛ばすしぶきを追加します。Attribute Graph に [[PointSet.Node.Events]]、Effect Graph に GPU Particle ができます。どちらも後から変えられます。",
-  "Fluid3D.AddSpray.InGroup": "この水は Spawnable Group の中にあります。グループの中の水はまだしぶきを飛ばせません。Fluid 3D をグループの外に移してください。",
-  "Fluid3D.AddSpray.NoName": "先に、この Fluid 3D に名前を付けてください（前後に空白のないもの）。しぶきは名前で水を見つけます。",
-  "Fluid3D.AddSpray.SameName": "同じ名前の水がほかにあります。先にどちらかの名前を変えてください。しぶきは名前で水を見つけます。"
+  "Fluid3D.AddFoam": "泡を追加",
+  "Fluid3D.AddFoam.Tip": "この水がかき混ぜられる所に浮かび、水と一緒に流れる泡を追加します。Attribute Graph に [[PointSet.Node.Events]]、Effect Graph に GPU Particle ができます。どちらも後から変えられます。",
+  "Fluid3D.AddSpray.InGroup": "この水は Spawnable Group の中にあります。グループの中の水には、まだしぶきも泡も付けられません。Fluid 3D をグループの外に移してください。",
+  "Fluid3D.AddSpray.NoName": "先に、この Fluid 3D に名前を付けてください（前後に空白のないもの）。しぶきと泡は名前で水を見つけます。",
+  "Fluid3D.AddSpray.SameName": "同じ名前の水がほかにあります。先にどちらかの名前を変えてください。しぶきと泡は名前で水を見つけます。"
 }

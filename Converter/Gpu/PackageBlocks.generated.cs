@@ -561,12 +561,13 @@ public static class PackageBlocks
             new("factor", PackageFieldType.U32, 8),
             new("dims", PackageFieldType.U32, 12) { Lanes = 3 },
         ]),
-        new("GpuSurfaceEvents", 16,
+        new("GpuSurfaceEvents", 20,
         [
             new("set", PackageFieldType.U32, 0),
             new("points", PackageFieldType.U32, 4),
             new("amount", PackageFieldType.F32, 8),
             new("fromSpeed", PackageFieldType.F32, 12),
+            new("foam", PackageFieldType.Bool, 16) { Absent = "false" },
         ]),
         new("GpuTag", 4,
         [

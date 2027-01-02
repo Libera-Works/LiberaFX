@@ -490,10 +490,11 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkFluid3DState {
     double discarded;                  /* time that was longer than the steps of a frame may take, in all */
 } LiberaGpuWorkFluid3DState;
 
-/* A Point Set that takes the spray of the water (#399). records: external, a particle for each block of cells. */
+/* A Point Set that takes the spray (foam 0) or the foam (1) of the water (#399). records: external, a particle for each block of cells. */
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkFluid3DSpray {
     uint32_t set;
     float amount, fromSpeed;
+    uint32_t foam;
     uint32_t records;
 } LiberaGpuWorkFluid3DSpray;
 

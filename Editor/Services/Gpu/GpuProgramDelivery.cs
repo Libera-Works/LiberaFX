@@ -278,8 +278,12 @@ public sealed record GpuFluid3DProgram(Guid NodeId, Fluid3DSettings Settings)
     public IReadOnlyList<GpuFluidSurfaceEvents>? SurfaceEvents { get; init; }
 }
 /// <summary>#399 (docs/design/fluid-spray.md): a Point Set that the water's surface fills on the GPU: its index in the scope's table,
-/// the most points of a frame, Amount and From speed.</summary>
-public sealed record GpuFluidSurfaceEvents(int Set, int Points, double Amount, double FromSpeed);
+/// the most points of a frame, Amount and From speed; Foam in place of spray.</summary>
+public sealed record GpuFluidSurfaceEvents(int Set, int Points, double Amount, double FromSpeed)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Foam { get; init; }
+}
 public sealed record GpuExecutablePayload(int Version, IReadOnlyList<GpuExecutableProgram> Programs)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

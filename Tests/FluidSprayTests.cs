@@ -10,7 +10,7 @@ using LiberaFx.Services.Assets;
 
 namespace LiberaFx.Tests;
 
-// #399 spray (docs/design/fluid-spray.md): Event Points of a Fluid 3D's water, from the card to the package that Core loads, and
+// #399 spray and foam (docs/design/fluid-spray.md): Event Points of a Fluid 3D's water, from the card to the package that Core loads, and
 // the graphs that are refused. The points themselves: Core/tests/Gpu/Fluid3DEventsTests.cpp and the engines' checks.
 internal static class FluidSprayTests
 {
@@ -29,6 +29,15 @@ internal static class FluidSprayTests
         Require((int)events["set"]! == index && (int)events["points"]! == 8 * 8 * 8 && (double)events["amount"]! == 5000 && (double)events["fromSpeed"]! == 1.25,
             "The water publishes one point for each block: " + events);
         Require(programs.ToJsonString().Contains($"\"eventSpawn\":{{\"set\":{index},\"perEvent\":2}}", StringComparison.Ordinal), "Two drops for each point.");
+        Require(events["foam"] is null, "Spray writes no key for foam: " + events);
+        // The foam of the same water: the same point and the same reader, and one key more.
+        var foam = TestGraphs.FluidSpray(foam: true);
+        Require(PointSetTable.Extract(foam).Sets[index] is { Events: PointSetTable.SprayEvents, Spray: { Foam: true, FromSpeed: .3 } }, "The card gives foam of the water.");
+        var foamPackage = SpawnableGroupPackage.Compile(foam);
+        var made = JsonNode.Parse(foamPackage.RootGpuPrograms)!["fluid3DPrograms"]![0]!["surfaceEvents"]!.AsArray().Single()!;
+        Require((bool?)made["foam"] == true && (double)made["fromSpeed"]! == .3, "The package says foam: " + made);
+        Require(Load(SpawnableGroupPackageBinary.Serialize(foamPackage)).Length == 0, "Foam needs no message.");
+        Expect(() => Compile(Card(foam, "system", "")), "whose foam");
         // Every engine makes it, so Core has nothing to say.
         Require(Load(SpawnableGroupPackageBinary.Serialize(package)).Length == 0, "Spray needs no message.");
 
@@ -65,7 +74,7 @@ internal static class FluidSprayTests
                 : item with { Parameters = TestGraphs.WritingToWorldField(item.Parameters, ["Libera.Spray"]) }).ToArray() }
         }).ToArray() };
         Expect(() => Compile(tagged), "only GPU particles can read it");
-        Console.WriteLine("Fluid spray: card, package, Core load, Local Field and the refused graphs passed.");
+        Console.WriteLine("Fluid spray and foam: card, package, Core load, Local Field and the refused graphs passed.");
     }
 
     public static void WriteFixture(string directory)
@@ -73,6 +82,7 @@ internal static class FluidSprayTests
         foreach (var (name, graph) in new[]
         {
             ("fluid-spray", TestGraphs.FluidSpray()), ("fluid-spray-still", TestGraphs.FluidSpray(pour: false)),
+            ("fluid-spray-foam", TestGraphs.FluidSpray(foam: true)), ("fluid-spray-foam-still", TestGraphs.FluidSpray(pour: false, foam: true)),
             ("fluid-spray-full", TestGraphs.FluidSpray(capacity: 1)), // no room for the second drop of a point: the statistics say so
             ("fluid-spray-stop", OffOnLow(TestGraphs.FluidSpray()))
         })

@@ -21,7 +21,7 @@ auto makeFluid3DEvents(const Fluid3DSettings& settings, const Fluid3DEvents& eve
     auto placed = Fluid3DConstants{};
     const auto thrown = setFluid3DDomainToEffect(placed, domainToEffect) ? events.amount * seconds : 0.0;
     constants.rule = {static_cast<float>(thrown),
-        kLbFluid3DEventReach * std::min({settings.domainWidth, settings.domainHeight, settings.domainDepth}), 0, 0};
+        kLbFluid3DEventReach * std::min({settings.domainWidth, settings.domainHeight, settings.domainDepth}), static_cast<float>(events.foam), 0};
     out = constants;
     return true;
 }

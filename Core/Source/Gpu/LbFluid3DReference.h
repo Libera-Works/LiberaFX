@@ -292,7 +292,7 @@ struct Simulation final
 };
 } // namespace liberafx::gpu_reference::fluid3d_simulation
 
-// #399: the points that the surface of a simulation throws in a frame: the shader's text again, with Core's constants.
+// #399: the points that the surface of a simulation throws in a frame, as spray or as foam: the shader's text again, with Core's constants.
 namespace liberafx::gpu_reference::fluid3d_events
 {
 struct Buffers final

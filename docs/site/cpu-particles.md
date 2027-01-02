@@ -203,6 +203,7 @@ Most layers need the same few steps. They are standard modules (locked Graph Gro
 | Update | **Point Attraction Force** | Pulls toward Point by Strength (m/s²), fading to zero at Radius when Radius is above 0 |
 | Update | **Kill in Sphere** / **Kill in Box** | Sets Life to 0 inside the volume (outside with Invert 1), so the particle is removed |
 | Update | **End in Water** | Sets Life to 0 when the particle is in the water of a Fluid 3D: wire the **Density** of a World Field that reads the water; see [Spray of water](point-sets.md#spray-of-water) |
+| Update | **Stay on Water** | Lets a particle float: it goes with the water of a Fluid 3D, and up or down to its surface; wire the **Velocity** and the **Density** of a World Field that reads the water; see [Foam of water](point-sets.md#foam-of-water) |
 | Emission | **Spawn per Unit Distance** | Per Metre particles for each metre the emitter moves (at most Max Rate per second); add its Emitted Total into Spawn requests |
 | Render Graph | **Camera Offset** | Moves the drawn Position toward the camera; see [Render Graph](render-graph.md) |
 | Update | **Keep Height** | Takes the vertical part out of the velocity, for smoke that stays low; put it after the forces |

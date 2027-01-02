@@ -3383,14 +3383,14 @@
     },
     {
       "id": "fluid-spray",
-      "title": "Spray of water",
+      "title": "Spray and foam of water",
       "group": "fields",
-      "summary": "Event Points from the surface of a Fluid 3D's water: GPU particles start where it moves fast; Add spray makes them by a right click (#399, experimental).",
+      "summary": "Event Points from the surface of a Fluid 3D's water: GPU particles start where it moves fast; Add spray and Add foam make them by a right click (#399, experimental).",
       "paths": [
         "Core/Shared/Shaders/Fluid3DSurfaceEvents/**",
         "Core/Source/Fields/LbFluid3DEvents.cpp",
         "Core/include/liberafx/engine/Fields/LbFluid3DEvents.h",
-        "Editor/Services/Gpu/WaterSpray.cs", "Editor/Assets/Samples/Unlisted/Fluid3DSpray.lfxproj",
+        "Editor/Services/Gpu/WaterSpray.cs", "Editor/Assets/Modules/39900000000040008000000000000001.lfxgroup", "Editor/Assets/Samples/Unlisted/Fluid3DSpray.lfxproj",
         "Editor/Services/Mcp/SprayMcpTools.cs",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Spray.cs",
         "Editor/Views/Graph/SprayMenu.cs",

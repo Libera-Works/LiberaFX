@@ -85,6 +85,8 @@
 - Spray of water (#399): `libera_add_spray` with the node id of a Fluid 3D with water (outside Spawnable Groups) adds
   Event Points (`events` = spray) and a GPU Particle whose drops end in the water by the module **End in Water**.
   Change Amount and From speed on the Event Points; sample `Fluid3DSpray`.
+  `foam: true` adds foam in its place (`events` = foam, From speed 0.3): patches that lie on the water by the module
+  **Stay on Water**. Call the tool twice for both.
 
 ## Bake
 

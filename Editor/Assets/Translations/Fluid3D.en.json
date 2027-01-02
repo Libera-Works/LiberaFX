@@ -112,7 +112,9 @@
   "Fluid3D.PublishHint": "Give this node tags to publish it to World Fields: Collect Libera Particles with those tags sees one point per dense coarse cell (Field readback cell), a few frames late.",
   "Fluid3D.AddSpray": "Add spray",
   "Fluid3D.AddSpray.Tip": "Adds drops that this water throws: [[PointSet.Node.Events]] in the Attribute Graph and a GPU Particle in the Effect Graph. You can change both.",
-  "Fluid3D.AddSpray.InGroup": "This water is in a Spawnable Group. Water in a group throws no spray yet: move the Fluid 3D out of the group.",
-  "Fluid3D.AddSpray.NoName": "Give this Fluid 3D a name without spaces around it first. The spray finds the water by its name.",
-  "Fluid3D.AddSpray.SameName": "Another water has the same name. Rename one of them first. The spray finds the water by its name."
+  "Fluid3D.AddFoam": "Add foam",
+  "Fluid3D.AddFoam.Tip": "Adds foam that lies on this water where it is churned, and goes with it: [[PointSet.Node.Events]] in the Attribute Graph and a GPU Particle in the Effect Graph. You can change both.",
+  "Fluid3D.AddSpray.InGroup": "This water is in a Spawnable Group. Water in a group makes no spray and no foam yet: move the Fluid 3D out of the group.",
+  "Fluid3D.AddSpray.NoName": "Give this Fluid 3D a name without spaces around it first. Spray and foam find the water by its name.",
+  "Fluid3D.AddSpray.SameName": "Another water has the same name. Rename one of them first. Spray and foam find the water by its name."
 }

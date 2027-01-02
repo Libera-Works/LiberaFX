@@ -140,7 +140,7 @@ A Fluid 3D simulates a box of cells and draws it as a volume.
 
 Changing model loads its preset at the current grid; force nodes are kept. Set the grid (8 to 256 cells per side; 64³ by default) and the domain box in metres. Start with a small grid such as 64³; larger grids such as 128³ exceed the per-scope GPU memory limit. The source has a normalized position in the box, a radius in metres, an amount and a velocity. Without a Draw Matrix the box spans `[0, size]` on each axis from the world origin (Y up).
 
-Water is a grid simulation: it carries no drops smaller than a cell. For drops, right-click the fluid's card and choose **Add spray**; see [Spray of water](point-sets.md#spray-of-water). For top-down shallow water, a Fluid 2D is cheaper.
+Water is a grid simulation: it carries no drops smaller than a cell. For drops, right-click the fluid's card and choose **Add spray**; see [Spray of water](point-sets.md#spray-of-water). **Add foam** makes foam that lies on it; see [Foam of water](point-sets.md#foam-of-water). For top-down shallow water, a Fluid 2D is cheaper.
 
 The box is closed on all sides, and the amount of water only grows while the source pours. A source that never stops fills the box. Set **Source stops after** to keep the level where you want it.
 

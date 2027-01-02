@@ -1659,17 +1659,20 @@ struct GpuSurfaceEventsRecord final
     std::uint32_t points;
     float amount;
     float fromSpeed;
+    std::uint32_t foam;
 };
-static_assert(sizeof(GpuSurfaceEventsRecord) == 16 && alignof(GpuSurfaceEventsRecord) == 4 && std::is_trivially_copyable_v<GpuSurfaceEventsRecord>);
+static_assert(sizeof(GpuSurfaceEventsRecord) == 20 && alignof(GpuSurfaceEventsRecord) == 4 && std::is_trivially_copyable_v<GpuSurfaceEventsRecord>);
 static_assert(offsetof(GpuSurfaceEventsRecord, set) == 0);
 static_assert(offsetof(GpuSurfaceEventsRecord, points) == 4);
 static_assert(offsetof(GpuSurfaceEventsRecord, amount) == 8);
 static_assert(offsetof(GpuSurfaceEventsRecord, fromSpeed) == 12);
+static_assert(offsetof(GpuSurfaceEventsRecord, foam) == 16);
 inline constexpr FieldInfo kLbGpuSurfaceEventsFields[] = {
     {"set", FieldType::U32, false, 1u, 0u, 0u, 0u},
     {"points", FieldType::U32, false, 1u, 4u, 0u, 0u},
     {"amount", FieldType::F32, false, 1u, 8u, 0u, 0u},
     {"fromSpeed", FieldType::F32, false, 1u, 12u, 0u, 0u},
+    {"foam", FieldType::Bool, false, 1u, 16u, 0u, 0u},
 };
 
 // A tag.
@@ -1784,7 +1787,7 @@ inline constexpr RecordInfo kLbGpuBlockRecords[] = {
     {"GpuFluidLight", 88u, 0u, 22u, kLbGpuFluidLightFields},
     {"GpuForce", 88u, 0u, 13u, kLbGpuForceFields},
     {"GpuFluidGrid", 24u, 0u, 3u, kLbGpuFluidGridFields},
-    {"GpuSurfaceEvents", 16u, 0u, 4u, kLbGpuSurfaceEventsFields},
+    {"GpuSurfaceEvents", 20u, 0u, 5u, kLbGpuSurfaceEventsFields},
     {"GpuTag", 4u, 0u, 1u, kLbGpuTagFields},
     {"GpuGeneratedDrawBinding", 44u, 0u, 5u, kLbGpuGeneratedDrawBindingFields},
     {"GpuAncestorProducer", 36u, 0u, 3u, kLbGpuAncestorProducerFields},

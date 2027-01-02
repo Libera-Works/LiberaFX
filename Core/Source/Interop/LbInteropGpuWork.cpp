@@ -103,6 +103,7 @@ static_assert(sizeof(LiberaGpuWorkFluid3DSpray) == sizeof(work::Fluid3DSpray) &&
     offsetof(LiberaGpuWorkFluid3DSpray, set) == offsetof(work::Fluid3DSpray, events) + offsetof(liberafx::gpu::Fluid3DEvents, set) &&
     offsetof(LiberaGpuWorkFluid3DSpray, amount) == offsetof(work::Fluid3DSpray, events) + offsetof(liberafx::gpu::Fluid3DEvents, amount) &&
     offsetof(LiberaGpuWorkFluid3DSpray, fromSpeed) == offsetof(work::Fluid3DSpray, events) + offsetof(liberafx::gpu::Fluid3DEvents, fromSpeed) &&
+    offsetof(LiberaGpuWorkFluid3DSpray, foam) == offsetof(work::Fluid3DSpray, events) + offsetof(liberafx::gpu::Fluid3DEvents, foam) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkFluid3DSpray, work::Fluid3DSpray, records));
 static_assert(sizeof(LiberaGpuWorkFluid2DState) == sizeof(work::Fluid2DWork) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkFluid2DState, work::Fluid2DWork, started) &&

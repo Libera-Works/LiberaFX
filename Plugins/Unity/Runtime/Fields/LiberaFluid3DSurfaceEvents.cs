@@ -4,11 +4,12 @@ using UnityEngine;
 namespace LiberaFx.Unity
 {
     // A Point Set that the water of a Fluid 3D fills (#399), read and checked by Core (libera_gpu_payload_fluid3d_events).
-    // amount: points a second from a square metre at full strength; fromSpeed: m/s.
+    // amount: points a second from a square metre at full strength; fromSpeed: m/s; foam: 1, or 0 for drops.
     internal sealed class LiberaFluid3DEventsPayload
     {
         internal LiberaGpuPointSetPublishPayload publish;
         internal float amount, fromSpeed;
+        internal uint foam;
     }
 
     /// <summary>
@@ -39,7 +40,7 @@ namespace LiberaFx.Unity
         /// <summary>For the list that is asked for now.</summary>
         internal NativeGpuWorkFluid3DSpray Give() => new NativeGpuWorkFluid3DSpray
         {
-            set = payload.publish.set, amount = payload.amount, fromSpeed = payload.fromSpeed, records = LiberaGpuWork.Give(Records)
+            set = payload.publish.set, amount = payload.amount, fromSpeed = payload.fromSpeed, foam = payload.foam, records = LiberaGpuWork.Give(Records)
         };
 
         public void Dispose()

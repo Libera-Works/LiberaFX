@@ -841,5 +841,19 @@
       { "itemId": "a4172534-8d07-7143-d809-783b0eebb434", "nameKey": "Modules.ToonShading.Parameter.ShadowColor", "descriptionKey": "Modules.ToonShading.Parameter.ShadowColor.Description" },
       { "itemId": "254772ac-57f6-056a-a0cf-dbd9c437512b", "nameKey": "Modules.ToonShading.Parameter.LightColor", "descriptionKey": "Modules.ToonShading.Parameter.LightColor.Description" }
     ]
+  },
+  {
+    "id": "39900000-0000-4000-8000-000000000001",
+    "nameKey": "Modules.StayOnWater.Name",
+    "descriptionKey": "Modules.StayOnWater.Description",
+    "categoryKey": "Modules.Category.Motion",
+    "phaseKey": "Modules.Phase.UpdateStep",
+    "unitsKey": "Modules.Units.StayOnWater",
+    "inputsKey": "Modules.Inputs.StayOnWater",
+    "outputsKey": "Modules.Outputs.StayOnWater",
+    "stateKey": "Modules.State.Stateless",
+    "backendKey": "Modules.Backend.GenericPortable",
+    "keywords": ["water", "fluid", "foam", "float", "surface", "水", "泡", "浮かぶ", "水面", "流体"],
+    "parameters": []
   }
 ]

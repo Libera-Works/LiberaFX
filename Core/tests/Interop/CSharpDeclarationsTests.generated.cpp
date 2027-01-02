@@ -2523,11 +2523,12 @@ static_assert(offsetof(LiberaGpuWorkFluid3DState, sprayed) == 8, "LiberaGpuWorkF
 static_assert(offsetof(LiberaGpuWorkFluid3DState, filled) == 12, "LiberaGpuWorkFluid3DState.filled");
 static_assert(offsetof(LiberaGpuWorkFluid3DState, time) == 16, "LiberaGpuWorkFluid3DState.time");
 static_assert(offsetof(LiberaGpuWorkFluid3DState, discarded) == 24, "LiberaGpuWorkFluid3DState.discarded");
-static_assert(sizeof(LiberaGpuWorkFluid3DSpray) == 16, "LiberaGpuWorkFluid3DSpray");
+static_assert(sizeof(LiberaGpuWorkFluid3DSpray) == 20, "LiberaGpuWorkFluid3DSpray");
 static_assert(offsetof(LiberaGpuWorkFluid3DSpray, set) == 0, "LiberaGpuWorkFluid3DSpray.set");
 static_assert(offsetof(LiberaGpuWorkFluid3DSpray, amount) == 4, "LiberaGpuWorkFluid3DSpray.amount");
 static_assert(offsetof(LiberaGpuWorkFluid3DSpray, fromSpeed) == 8, "LiberaGpuWorkFluid3DSpray.fromSpeed");
-static_assert(offsetof(LiberaGpuWorkFluid3DSpray, records) == 12, "LiberaGpuWorkFluid3DSpray.records");
+static_assert(offsetof(LiberaGpuWorkFluid3DSpray, foam) == 12, "LiberaGpuWorkFluid3DSpray.foam");
+static_assert(offsetof(LiberaGpuWorkFluid3DSpray, records) == 16, "LiberaGpuWorkFluid3DSpray.records");
 static_assert(sizeof(LiberaGpuWorkFluid3D) == (sizeof(void*) == 8 ? 224 : 208), "LiberaGpuWorkFluid3D");
 static_assert(offsetof(LiberaGpuWorkFluid3D, structSize) == 0, "LiberaGpuWorkFluid3D.structSize");
 static_assert(offsetof(LiberaGpuWorkFluid3D, owner) == 4, "LiberaGpuWorkFluid3D.owner");
@@ -3105,7 +3106,7 @@ static_assert(offsetof(LiberaGpuPointSetPublish, regionWords) == 24, "LiberaGpuP
 static_assert(offsetof(LiberaGpuPointSetPublish, scratchWords) == 28, "LiberaGpuPointSetPublish.scratchWords");
 static_assert(offsetof(LiberaGpuPointSetPublish, events) == 32, "LiberaGpuPointSetPublish.events");
 FUNCTION(libera_gpu_payload_point_set_publish, LiberaResult, LiberaGpuPayloadHandle, uint32_t, uint32_t, LiberaGpuPointSetPublish*);
-FUNCTION(libera_gpu_payload_fluid3d_events, LiberaResult, LiberaGpuPayloadHandle, uint32_t, uint32_t, LiberaGpuPointSetPublish*, float*, float*);
+FUNCTION(libera_gpu_payload_fluid3d_events, LiberaResult, LiberaGpuPayloadHandle, uint32_t, uint32_t, LiberaGpuPointSetPublish*, float*, float*, uint32_t*);
 static_assert(sizeof(LiberaDrawBatchMember) == 264, "LiberaDrawBatchMember");
 static_assert(offsetof(LiberaDrawBatchMember, draw) == 0, "LiberaDrawBatchMember.draw");
 static_assert(offsetof(LiberaDrawBatchMember, serial) == 8, "LiberaDrawBatchMember.serial");

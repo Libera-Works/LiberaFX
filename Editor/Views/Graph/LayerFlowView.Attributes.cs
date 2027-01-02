@@ -88,7 +88,8 @@ public sealed partial class LayerFlowView
                 lines.Add(text.Get("Layers.Card.Events", Parameter(model, "system"), text.Get((PointSetTable.EffectiveValue(model, "events").GetString() ?? "death") switch
                 {
                     "emitted" => "PointSet.Events.Emitted", "all" => "PointSet.Events.All",
-                    PointSetTable.BrokenEventsValue => "PointSet.Events.Broken", PointSetTable.SprayEventsValue => "PointSet.Events.Spray", _ => "PointSet.Events.Death"
+                    PointSetTable.BrokenEventsValue => "PointSet.Events.Broken", PointSetTable.SprayEventsValue => "PointSet.Events.Spray",
+                    PointSetTable.FoamEventsValue => "PointSet.Events.Foam", _ => "PointSet.Events.Death"
                 })));
                 break;
             case PointSetTable.TopologyKind:

@@ -75,7 +75,7 @@ void fluid3DAsCore(LiberaGpuWorkHandle work)
     native.forces[1].inputA = 1;
     auto settings = settingsOf<LiberaFluid3DSettings>(native);
     auto state = LiberaGpuWorkFluid3DState{};
-    const LiberaGpuWorkFluid3DSpray sprays[2] = {{2, 5000, 1.25f, 9}, {3, 5000, 0, 10}}; // the second: From speed 0, which nobody can use
+    const LiberaGpuWorkFluid3DSpray sprays[2] = {{2, 5000, 1.25f, 1, 9}, {3, 5000, 0, 0, 10}}; // the second: From speed 0, which nobody can use
     auto fluid = LiberaGpuWorkFluid3D{};
     fluid.structSize = sizeof fluid;
     fluid.settings = &settings;
@@ -114,7 +114,7 @@ void fluid3DAsCore(LiberaGpuWorkHandle work)
         auto constants = gpu::Fluid3DEventConstants{};
         LIBERAFX_CHECK(spray.module == LIBERA_GPU_WORK_MODULE_FLUID3D_SURFACE_EVENTS && spray.constantsSize == sizeof constants);
         std::memcpy(&constants, list.data + spray.constants, sizeof constants);
-        LIBERAFX_CHECK(std::memcmp(&constants, columns.data(), sizeof columns) == 0 && (constants.rule[0] > 0) == throws);
+        LIBERAFX_CHECK(std::memcmp(&constants, columns.data(), sizeof columns) == 0 && (constants.rule[0] > 0) == throws && constants.rule[2] == 1);
         LIBERAFX_CHECK(constants.cells[0] == native.width && constants.cells[1] == native.height && constants.cells[2] == native.depth);
         const auto blocks = gpu::fluid3DEventBlocks(native);
         for (auto axis = 0u; axis < 3; ++axis) LIBERAFX_CHECK(spray.groups[axis] == (blocks[axis] + 3) / 4 && blocks[axis] > 0);
@@ -794,7 +794,7 @@ int main()
         std::memset(settings.reserved0, 0, sizeof settings.reserved0); // padding in Core
         LIBERAFX_CHECK(libera_fluid3d_validate(&settings) == LIBERA_OK);
         auto state = LiberaGpuWorkFluid3DState{};
-        const auto spray = LiberaGpuWorkFluid3DSpray{3, 5000, 1.25f, 9};
+        const auto spray = LiberaGpuWorkFluid3DSpray{3, 5000, 1.25f, 0, 9};
         auto fluid = LiberaGpuWorkFluid3D{};
         fluid.structSize = sizeof fluid;
         fluid.owner = 4;

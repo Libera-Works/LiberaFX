@@ -573,7 +573,8 @@
             {"name": "set", "type": "u32"},
             {"name": "points", "type": "u32"},
             {"name": "amount", "type": "f32"},
-            {"name": "fromSpeed", "type": "f32"}
+            {"name": "fromSpeed", "type": "f32"},
+            {"name": "foam", "type": "bool", "absent": false}
           ]},
         {"name": "GpuTag", "about": "A tag.", "value": "tag",
           "fields": [

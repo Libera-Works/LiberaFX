@@ -218,7 +218,7 @@ auto settings3D(const BlockReader& in, const blocks::GpuFluid3DSettingsRecord& v
     return true;
 }
 
-// surfaceEvents: { set, points, amount, fromSpeed } for each Point Set that the water fills (#399).
+// surfaceEvents: { set, points, amount, fromSpeed, foam } for each Point Set that the water fills (#399).
 auto surfaceEvents(const BlockReader& in, blocks::Rows<blocks::GpuSurfaceEventsRecord> rows, const std::string& where, const gpu::Fluid3DSettings& settings,
     std::vector<SurfaceEvents>& out) -> bool
 {
@@ -234,6 +234,7 @@ auto surfaceEvents(const BlockReader& in, blocks::Rows<blocks::GpuSurfaceEventsR
         auto row = SurfaceEvents{};
         row.events.amount = item.amount;
         row.events.fromSpeed = item.fromSpeed;
+        row.events.foam = item.foam != 0 ? 1 : 0;
         row.events.set = row.publish.set = item.set;
         if (!gpu::validFluid3DEvents(settings, row.events)) return in.fail(at, "needs water, and an amount and a fromSpeed within their limits");
         if (item.points != gpu::fluid3DEventPoints(settings)) return in.fail(at, "a water gives one point for each block of 4 x 4 x 4 cells");

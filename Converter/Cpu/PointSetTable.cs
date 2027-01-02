@@ -71,9 +71,12 @@ public sealed record PointSetDefinition(string Name, byte[] ProceduralModel, str
 }
 
 /// <summary>#399 the points that a water's surface throws (docs/design/fluid-spray.md): points a second from a square metre
-/// at full strength, and the speed (m/s) it starts at. The numbers' limits are Core's (LbFluid3DEvents.h).</summary>
-public sealed record PointSetSpray(double Amount, double FromSpeed)
+/// at full strength, and the speed (m/s) it starts at. Foam: where the water is churned, in place of the drops it throws. The numbers' limits
+/// are Core's (LbFluid3DEvents.h).</summary>
+public sealed record PointSetSpray(double Amount, double FromSpeed, bool Foam = false)
 {
+    /// <summary>In a message: the spray or the foam.</summary>
+    public string What => Foam ? "foam" : "spray";
     public const double MaximumAmount = 1_000_000, MinimumSpeed = 0.01, MaximumSpeed = 1000;
 }
 
@@ -539,14 +542,15 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
                 var events = model.Kind.Value == EventsKind ? EventKinds(model, name) : (byte)0;
                 if (events == SprayEvents)
                 {
-                    if (system.Length == 0) throw new InvalidDataException($"Point Set '{name}': choose the Fluid 3D whose spray its Event Points holds.");
+                    var foam = EffectiveValue(model, "events").GetString() == FoamEventsValue;
+                    if (system.Length == 0) throw new InvalidDataException($"Point Set '{name}': choose the Fluid 3D whose {(foam ? "foam" : "spray")} its Event Points holds.");
                     double Number(string id, double least, double most) => Effective(model, id) is { ValueKind: System.Text.Json.JsonValueKind.Number } number &&
                         number.GetDouble() is var value && value >= least && value <= most ? value
                         : throw new InvalidDataException($"Point Set '{name}': {(id == "amount" ? "Amount" : "From speed")} of its Event Points must be from {least} to {most}.");
                     sets.Add(new PointSetDefinition(name, [], system)
                     {
                         Tags = tags, Weighting = weighting, Events = events, Spray = new(Number("amount", 0, PointSetSpray.MaximumAmount),
-                            Number("fromSpeed", PointSetSpray.MinimumSpeed, PointSetSpray.MaximumSpeed))
+                            Number("fromSpeed", PointSetSpray.MinimumSpeed, PointSetSpray.MaximumSpeed), foam)
                     });
                     continue;
                 }
@@ -692,7 +696,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
         {
             sets[index] = sets[index] with { CpuRead = LiberaFx.Services.Gpu.GpuPointSetSources.CpuReads(root, sets, index) };
             if (sets[index] is { Spray: not null, CpuRead: true } spray)
-                throw new InvalidDataException($"Point Set '{spray.Name}' holds the spray of '{spray.ParticleSystem}': only GPU particles can read it. A CPU particle, a World Field tag, a topology or a CPU Emission reads it now.");
+                throw new InvalidDataException($"Point Set '{spray.Name}' holds the {spray.Spray.What} of '{spray.ParticleSystem}': only GPU particles can read it. A CPU particle, a World Field tag, a topology or a CPU Emission reads it now.");
         }
         return new PointSetTable(sets) { Columns = columns };
 
@@ -833,7 +837,9 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
     public const byte BrokenEvents = 4;
     // #399 the water of a Fluid 3D is the source, not particles.
     public const byte SprayEvents = 8;
-    public const string SprayEventsValue = "spray";
+    public const string SprayEventsValue = "spray", FoamEventsValue = "foam";
+    /// <summary>Whether the value of Events names what a water makes: its spray or its foam.</summary>
+    public static bool OfWater(string? events) => events is SprayEventsValue or FoamEventsValue;
     public const string BrokenEventsValue = "broken", PointAColumn = "PointA", PointBColumn = "PointB";
 
     /// <summary>Whether the runtime needs to know where this effect's Point Sets stand: a tagged one is a source of Fields,
@@ -896,9 +902,9 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
     private static string? EventName(GraphNodeSnapshot node, byte events) => (events & 2) != 0 &&
         EffectiveValue(node, EventNames.Parameter) is { ValueKind: System.Text.Json.JsonValueKind.String } name && name.GetString()!.Trim() is { Length: > 0 } text ? text : null;
 
-    /// <summary>#347: Particle Points, and Event Points of particles: their points have the particles' Velocity. Broken links have none, and spray has its speed in UV1.</summary>
+    /// <summary>#347: Particle Points, and Event Points of particles: their points have the particles' Velocity. Broken links have none, and spray and foam have their speed in UV1.</summary>
     public static bool HasVelocity(GraphNodeSnapshot node) => node.Kind.Value == ParticlesKind ||
-        node.Kind.Value == EventsKind && EffectiveValue(node, "events").GetString() is not (BrokenEventsValue or SprayEventsValue);
+        node.Kind.Value == EventsKind && EffectiveValue(node, "events").GetString() is not (BrokenEventsValue or SprayEventsValue or FoamEventsValue);
 
     // #152 Event Points: the Events choice as the runtime's kind mask (1 deaths, 2 Emit Event; 4 broken links).
     public static byte EventKinds(GraphNodeSnapshot node, string name) => (EffectiveValue(node, "events").GetString() ?? "death") switch
@@ -907,7 +913,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
         "emitted" => 2,
         "all" => 3,
         BrokenEventsValue => BrokenEvents,
-        SprayEventsValue => SprayEvents,
+        SprayEventsValue or FoamEventsValue => SprayEvents,
         var other => throw new InvalidDataException($"Point Set '{name}': unknown Events '{other}'.")
     };
 }

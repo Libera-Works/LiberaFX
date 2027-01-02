@@ -1846,7 +1846,7 @@ namespace LiberaFx
     {
         internal uint set;
         internal float amount, fromSpeed;
-        internal uint records;
+        internal uint foam, records;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -4797,7 +4797,7 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_gpu_payload_point_set_publish(IntPtr payload, uint program, uint index, ref NativeGpuPointSetPublish outPublish);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_gpu_payload_fluid3d_events(IntPtr payload, uint fluid, uint index, ref NativeGpuPointSetPublish outPublish, out float outAmount, out float outFromSpeed);
+        internal static extern NativeResult libera_gpu_payload_fluid3d_events(IntPtr payload, uint fluid, uint index, ref NativeGpuPointSetPublish outPublish, out float outAmount, out float outFromSpeed, out uint outFoam);
 
         // liberafx/renderer/DrawBatches.h
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

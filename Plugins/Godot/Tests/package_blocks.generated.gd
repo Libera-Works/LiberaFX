@@ -54,7 +54,7 @@ const LFGE := {
 		"GpuFluidLight": [42, {"source": 0, "detail": 4, "directionX": 8, "directionY": 12, "directionZ": 16, "colorR": 20, "colorG": 24, "colorB": 28, "strength": 32, "ambientR": 36, "ambientG": 40, "ambientB": 44, "shadowStrength": 48, "shadowR": 52, "shadowG": 56, "shadowB": 60, "through": 64, "smokeR": 68, "smokeG": 72, "smokeB": 76, "fireStrength": 80, "fireReach": 84}],
 		"GpuForce": [43, {"id": 0, "inputA": 16, "inputB": 32, "kind": 48, "x": 52, "y": 56, "z": 60, "strength": 64, "frequency": 68, "seed": 72, "octaves": 76, "roughness": 80, "animationSpeed": 84}],
 		"GpuFluidGrid": [44, {"tags": 0, "factor": 8, "dims": 12}],
-		"GpuSurfaceEvents": [45, {"set": 0, "points": 4, "amount": 8, "fromSpeed": 12}],
+		"GpuSurfaceEvents": [45, {"set": 0, "points": 4, "amount": 8, "fromSpeed": 12, "foam": 16}],
 		"GpuTag": [46, {"tag": 0}],
 		"GpuGeneratedDrawBinding": [47, {"nodeId": 0, "producerNodeId": 16, "slot": 32, "name": 36, "outputId": 40}],
 		"GpuAncestorProducer": [48, {"nodeId": 0, "containerId": 16, "kind": 32}],

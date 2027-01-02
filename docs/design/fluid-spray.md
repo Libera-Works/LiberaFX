@@ -1,6 +1,6 @@
 # Spray and foam on fluid water (#399)
 
-Status: steps 1 and 2 of section 7 work in every engine (2026-12-26): spray, *Add spray*, *End in water*, the sample. Foam is not built. Section 8 was decided by recommendation and in part shown to the user on 2026-12-23, no objection. It follows the lit smoke (#349).
+Status: steps 1 and 2 of section 7 work in every engine (2026-12-26): spray, *Add spray*, *End in water*, the sample. Foam is written (2027-01-02): the strength, *Add foam*, *Stay on Water*; no engine has run it yet, its look is not tried, and the times of section 7.4 are not measured. Section 8 was decided by recommendation and in part shown to the user on 2026-12-23, no objection. It follows the lit smoke (#349).
 
 The water of a Fluid 3D lives in a grid, so nothing smaller than a cell leaves the surface. Spray and foam are ordinary GPU
 particles that are born where the surface moves strongly. The water itself does not change.
@@ -31,7 +31,7 @@ So one thing is missing: a list of the places. What comes after it exists.
 **Event Points** (`event-points.md`) are the points where something happened in the last frame. GPU systems already make them on the
 GPU, and GPU particles already make K children for each, without the CPU (`gpu-event-spawn.md`). The water becomes one more source:
 
-- *Events* offers **Spray of water** (later also **Foam**). With it the *Particle system* list shows the scope's Fluid 3D cards
+- *Events* offers **Spray of water** and **Foam of water**. With it the *Particle system* list shows the scope's Fluid 3D cards
   with water, as *Broken links* shows Point Sets with a Constraint, and **Amount** and **From speed** can be set.
 - Only GPU particles read it. A CPU reader, a World Field tag and a topology are refused with a sentence that says so.
 - Everything behind it stays: Point Set Count x K in Emission, Point Set Sample in Spawn, Field and Topology readers.
@@ -48,7 +48,7 @@ nobody reads has nothing to switch off.
 | UV1 | (difference of the speeds in m/s, how far above the threshold, 0 to 1: 1 is reached at twice *From speed*) |
 | Color | The water's colour |
 
-The start velocity is Normal x UV1.x. Nothing new for a reader: it is the same record a particle leaves.
+The start velocity is Normal x UV1.x. Nothing new for a reader: it is the same record a particle leaves. For foam, Normal x UV1.x is the velocity of the water.
 
 ## 4. On the GPU
 
@@ -67,8 +67,10 @@ One new kernel in a shader module of its own (`Fluid3DSurfaceEvents`), so that t
      nothing at the ring where a steady jet goes on through the surface: there the water differs across the way, not along it. The
      reach is a length: with a fixed number of cells a finer grid found almost nothing.
      The direction is up, against the box's gravity, plus a quarter of the surface's direction.
-   - **Foam**: how much the water turns and how much the velocity differs from cell to cell just below the surface: there air is
-     pulled in.
+   - **Foam**: the same differences, but the root of their mean square over the six directions in place of the largest: water that is churned
+     on many sides pulls air in, and a hit on one side throws a drop. A direction without water counts as no difference. Only a cell
+     with air above it counts, because foam lies, and it gets no more for a crest. The idea of before, the turning of the water from cell to
+     cell, depends on the size of a cell; the reach of the spray is a length, and one more rule would be one more thing to explain.
 4. The block writes at most **one** point: with the chance Amount x the sum of (strength x surface) of its cells x the time of the
    frame's steps. Which of its cells it is, is drawn by strength: taking the strongest one would pile the points up in one place. So
    the number does not depend on the frame rate as long as the chance is below 1. The random numbers come from the block, the
@@ -120,8 +122,9 @@ Both are texts for the GPU kernels, as the standard modules are (`gpu-standard-m
   fluid's *Volume density* (for water this is the fraction) and ends above 0.5. It is not tested in its first two steps, because
   it starts on the surface.
 - **Foam** takes the water's velocity, and a small correction holds it on the surface: up while the fraction is above 0.5, down while it
-  is below, by at most one cell in a step. It fades with its age. The points near the surface are half in the water; flat
-  sprites that look at the camera hide that.
+  is below, with at most *Hold Speed* (0.5 m/s). That is the module *Stay on Water*. The patches lie flat on the water, few and large, because every
+  layer over another makes the water whiter. Round holes open in a patch with its age (a cell noise, cut by the age), until only
+  threads are left. A patch does not turn with a slope of the surface: that needs the surface's direction from the field, and has to be seen first.
 
 **Drops in the hollow of a jet.** The volume of the water writes no depth, so particles behind its surface were drawn over it. In the steady
 state most points are born in the hollow that the jet keeps open, below the pool's surface. If those drops are not made at all, a
@@ -149,7 +152,7 @@ One limit of today stays: a GPU particle reads the fields of one Fluid 3D.
 2. **Unity and Unreal** (done), the dropped children in the statistics (done), *Add spray* (done; also the MCP tool `libera_add_spray`), the module *End in water*
    (done; it takes the *Density* of the World Field as a pin, because a module cannot name a fluid), the sample `Fluid3DSpray` (done; it is
    what *Add spray* makes).
-3. **Foam**: the second strength, the module *Stay on water*, *Add foam*, the sample with both.
+3. **Foam**: the second strength, the module *Stay on Water*, *Add foam* (written; `foam` of `libera_add_spray`). Open: the sample with both, after the look was tried.
 4. The times on the GPU, the limits page, docs EN and JA.
 
 What the design only supposed, and what step 1 does:
@@ -158,10 +161,8 @@ What the design only supposed, and what step 1 does:
 - Several steps in a frame: only the last one is looked at, with the time of all of them.
 - The points are in effect space, with the water's Draw Matrix in them, like the particles of a system. A Draw Matrix of the
   drops moves them away from the water, as it does for every reader of Event Points.
-- **Foam does not change the package.** A water's entry is `surfaceEvents: { set, points, amount, fromSpeed }`. Foam becomes one more
-  key of it (which strength; without it: spray), with its own Point Set, the same count of points and the same publisher. The kernel's
-  constants have two free numbers (`Rule.zw`), and the card has its Events value. So packages of today keep their meaning, and foam can
-  come after the release without a new format.
+- **Foam is one key more in the package.** A water's entry is `surfaceEvents: { set, points, amount, fromSpeed, foam }`. Without `foam` it is
+  spray. It has its own Point Set, the same count of points, the same kernel (`Rule.z`) and the same publisher.
 - A fluid inside a Spawnable Group gives no spray yet: the Point Sets belong to the effect, and the water has to stand in the same scope.
   The compiler refuses it.
 

@@ -103,7 +103,7 @@ flowchart LR
     fluid_2d["Fluid 2D"]
     fluid_3d["Fluid 3D"]
     fluid_pictures["Written pictures"]
-    fluid_spray["Spray of water"]
+    fluid_spray["Spray and foam of water"]
     fluid_grid_pool["Fluid grid pool and prewarm"]
     fluid_field["Fluid Field"]
     scene_depth["Scene Depth Collision"]
@@ -1707,13 +1707,13 @@ Writes a fluid (drawn alone by the connected engine, #400) or a Procedural Textu
 | `written_picture` | `written_picture_smoke` | `LiberaWrittenPictureVerification.Run` | **not asked yet**: an import binds a texture whose path has a space and Japanese letters | by hand: each engine's own importer and assets |
 | `fluid_pictures` (smoke) | `fluid_pictures_smoke` | no such feature: preview pictures are made in Godot only | no such feature: preview pictures are made in Godot only | by hand: each engine's own editor window |
 
-#### Spray of water (`fluid-spray`)
+#### Spray and foam of water (`fluid-spray`)
 
-Event Points from the surface of a Fluid 3D's water: GPU particles start where it moves fast; Add spray makes them by a right click (#399, experimental).
+Event Points from the surface of a Fluid 3D's water: GPU particles start where it moves fast; Add spray and Add foam make them by a right click (#399, experimental).
 
 - Depends on: `fluid-3d`, `gpu-event-spawn`
 - Used by: nothing
-- Files: `Core/Shared/Shaders/Fluid3DSurfaceEvents/**`, `Core/Source/Fields/LbFluid3DEvents.cpp`, `Core/include/liberafx/engine/Fields/LbFluid3DEvents.h`, `Editor/Services/Gpu/WaterSpray.cs`, `Editor/Assets/Samples/Unlisted/Fluid3DSpray.lfxproj`, `Editor/Services/Mcp/SprayMcpTools.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.Spray.cs`, `Editor/Views/Graph/SprayMenu.cs`, `Tests/WaterSprayTests.cs`, `Tests/TestGraphs.FluidSpray.cs`, `Plugins/Godot/src/Fields/LiberaFluid3DSurfaceEventsShader.*`, `Plugins/Godot/src/Fields/LiberaFxGodotFluid3DEvents.*`, `Plugins/Unity/Runtime/Fields/LiberaFluid3DSurfaceEvents.cs`, `Plugins/Unity/Runtime/Resources/LiberaFluid3DSurfaceEvents.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaFluid3DSurfaceEvents.usf`, `Tests/FluidSprayTests.cs`, `docs/design/fluid-spray.md`, `Core/tests/cmake/fluid-spray.cmake`, `Core/tests/Gpu/Fluid3DEventsTests.cpp`
+- Files: `Core/Shared/Shaders/Fluid3DSurfaceEvents/**`, `Core/Source/Fields/LbFluid3DEvents.cpp`, `Core/include/liberafx/engine/Fields/LbFluid3DEvents.h`, `Editor/Services/Gpu/WaterSpray.cs`, `Editor/Assets/Modules/39900000000040008000000000000001.lfxgroup`, `Editor/Assets/Samples/Unlisted/Fluid3DSpray.lfxproj`, `Editor/Services/Mcp/SprayMcpTools.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.Spray.cs`, `Editor/Views/Graph/SprayMenu.cs`, `Tests/WaterSprayTests.cs`, `Tests/TestGraphs.FluidSpray.cs`, `Plugins/Godot/src/Fields/LiberaFluid3DSurfaceEventsShader.*`, `Plugins/Godot/src/Fields/LiberaFxGodotFluid3DEvents.*`, `Plugins/Unity/Runtime/Fields/LiberaFluid3DSurfaceEvents.cs`, `Plugins/Unity/Runtime/Resources/LiberaFluid3DSurfaceEvents.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaFluid3DSurfaceEvents.usf`, `Tests/FluidSprayTests.cs`, `docs/design/fluid-spray.md`, `Core/tests/cmake/fluid-spray.cmake`, `Core/tests/Gpu/Fluid3DEventsTests.cpp`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |

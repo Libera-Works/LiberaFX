@@ -2,7 +2,7 @@
 
 Water pours into a pool, 0.6 m deep, in a box of 2 m. Each point makes two Drops, which keep the place and the velocity of their birth. Still water
 throws nothing, a second play throws the same to the bit, and what has no room is counted. Water that is off on Low throws nothing, and begins
-anew when it is on again."""
+anew when it is on again. The foam of the same water is born on it and goes with it: not thrown up, as a drop is."""
 import math
 
 from liberatools.engine_tests import Effect, Record, Scene, must
@@ -20,6 +20,7 @@ def play(name: str) -> Scene:
 
 
 SCENES = {'still': play('fluid-spray-still'), 'pour': play('fluid-spray'), 'again': play('fluid-spray'), 'full': play('fluid-spray-full'),
+          'foam': play('fluid-spray-foam'), 'calm': play('fluid-spray-foam-still'),
           'off': Scene(effect('fluid-spray-stop', plays=False)).tier(2).play().step(90, rendered=True).read('on')
           .tier(0).step(30, rendered=True).read('off').tier(2).step(90, rendered=True).read('on again')}
 
@@ -39,5 +40,10 @@ def check(records: dict[str, Record]) -> None:
     must(still.effects[0].unborn == 0 and pour.effects[0].unborn == 0, 'with room for all, nothing is counted')
     dropped, counted = full.births['Drops'].dropped, full.effects[0].unborn
     must(dropped > 20 and 0 < counted <= dropped, f'the statistics count what had no room: {counted} of {dropped}')
+    foam, calm = records['foam']['end'], records['calm']['end']
+    patches = foam.gpu['Drops']
+    must(calm.births['Drops'].events == 0, f'still water has no foam: {calm.births}')
+    must(foam.births['Drops'].events > 20 and all(-1e-4 < one.position[1] < 1 for one in patches.values()), f'foam lies where the water is churned: {foam.births}')
+    must(any(one.velocity[1] <= 0 for one in patches.values()), 'foam goes with the water, which falls in some places; a drop is always thrown up')
     on, off, later = (records['off'][when].births['Drops'].events for when in ('on', 'off', 'on again'))
     must(on > 20 and off == on and later > off, f'water that is off throws nothing: {on}, {off}, {later} points')

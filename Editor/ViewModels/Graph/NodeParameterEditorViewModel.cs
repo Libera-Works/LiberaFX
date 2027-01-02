@@ -198,7 +198,7 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
         return [new NodeParameterChoice("", LocalizationService.Shared.Get("PointSet.None")), .. names.Select(name => new NodeParameterChoice(name, "▲ " + name))];
     }
 
-    // Event Points' source: a particle system, for Broken links (#193) also a Point Set with Constrain Points, for Spray (#399) a water.
+    // Event Points' source: a particle system, for Broken links (#193) also a Point Set with Constrain Points, for spray and foam (#399) a water.
     private bool IsEventSourceChoice => _exposed is null && _node.Definition.TypeName == "PointSetEvents" && Id == "system";
 
     private IReadOnlyList<NodeParameterChoice> EventSourceChoices()

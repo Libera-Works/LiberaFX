@@ -969,6 +969,11 @@ void fluidRules()
         require(payload.fluids3D[0].settings.filledBy == -1 && payload.fluids3D[0].settings.fillAmount == 1 && payload.fluids3D[0].settings.still == 0);
         rejects(volume("Smoke", "", R"(,"filledBy":256)"), "filledBy");
         rejects(volume("Water", "", R"(,"filledBy":4)"), "only smoke");
+        // #399: the spray and the foam of one water.
+        const auto wet = read(volume("Water", "", R"(,"surfaceEvents":[{"set":1,"points":64,"amount":5000,"fromSpeed":1.25},{"set":2,"points":64,"amount":3000,"fromSpeed":0.5,"foam":true}])"), payload, &error);
+        if (wet != Result::Ok) std::fprintf(stderr, "%s\n", error.message.c_str());
+        require(wet == Result::Ok && payload.fluids3D[0].surfaceEvents.size() == 2);
+        require(payload.fluids3D[0].surfaceEvents[0].events.foam == 0 && payload.fluids3D[0].surfaceEvents[1].events.foam == 1);
         rejects(volume("Smoke", R"(,"still":true)", R"(,"fieldGrid":{"tags":["Fluid"],"factor":1,"dims":[16,16,16]})"), "no Field");
     }
     // Generated draw bindings need a Fluid 2D of the scope and a target in the render configuration.

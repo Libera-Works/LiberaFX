@@ -274,9 +274,9 @@ namespace LiberaFx.Unity
             var events = new LiberaFluid3DEventsPayload[count];
             for (var index = 0u; index < count; ++index)
             {
-                var publish = payload.Fluid3DEvents(fluid, index, out var amount, out var fromSpeed);
+                var publish = payload.Fluid3DEvents(fluid, index, out var amount, out var fromSpeed, out var foam);
                 events[index] = new LiberaFluid3DEventsPayload
-                    { publish = LiberaGpuPointSetPublishPayload.FromCore(publish, 0), amount = amount, fromSpeed = fromSpeed };
+                    { publish = LiberaGpuPointSetPublishPayload.FromCore(publish, 0), amount = amount, fromSpeed = fromSpeed, foam = foam };
             }
             return events;
         }

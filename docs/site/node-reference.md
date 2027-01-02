@@ -70,7 +70,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
   - [Procedural (95)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (15)](#family-group-topology)
-- [Standard Group Modules (56)](#standard-modules)
+- [Standard Group Modules (57)](#standard-modules)
 
 <span id="category-control"></span>
 ## Flow and lifecycle
@@ -4539,7 +4539,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 <span id="node-pointsetevents"></span>
 #### Event Points
 
-`PointSetEvents` — The particles of a CPU or GPU particle system that had an event in the last frame, as a Point Set with no triangles (the same attributes as Particle Points, taken at the moment of the event). Events: Deaths (Life ran out, or the graph set Life to 0) and Emit Event (the Emit Event node in Spawn or Update). Event name: only the Emit Events of that name, or (any). Broken links: one point for each link that a Constraint broke (Break Stretch above 1), from a CPU or GPU particle system or from a Point Set with Constrain Points: Position = the middle of the link, Normal = its direction, UV0 = (how far it was stretched, random), UV1.x = its rest length, PointA and PointB = its two ends (spawn number of a particle, index of a point). Spray of water: the places where the surface of a Fluid 3D's water meets water of another speed, by more than From speed. Position = on the surface, Normal = the direction in which a drop leaves (up, and a little away from the water), UV1 = (the difference of the speeds in m/s, how far above From speed, 0 to 1), Color = the water's. Amount = points a second from a square metre at full strength, which is reached at twice From speed. Only GPU particles read it. Readers see the events of the previous frame, those of a water in the same frame. At most 4096 events a system or Point Set each frame; the rest are dropped and counted. To spawn K particles per event, wire Point Set Count (Events so far) × K into the Emission card's Requested total, and read each event's values in Spawn with Point Set Sample (Pick Vertex, Index = Floor(Spawn Index ÷ K)). In a GPU particle system's Emission the same wiring spawns the K particles on the GPU, without the CPU (K a whole number from 1 to 1024). Example: Event Points "Burst" of the launch rockets' deaths → each dead rocket becomes 40 sparks.
+`PointSetEvents` — The particles of a CPU or GPU particle system that had an event in the last frame, as a Point Set with no triangles (the same attributes as Particle Points, taken at the moment of the event). Events: Deaths (Life ran out, or the graph set Life to 0) and Emit Event (the Emit Event node in Spawn or Update). Event name: only the Emit Events of that name, or (any). Broken links: one point for each link that a Constraint broke (Break Stretch above 1), from a CPU or GPU particle system or from a Point Set with Constrain Points: Position = the middle of the link, Normal = its direction, UV0 = (how far it was stretched, random), UV1.x = its rest length, PointA and PointB = its two ends (spawn number of a particle, index of a point). Spray of water: the places where the surface of a Fluid 3D's water meets water of another speed, by more than From speed. Position = on the surface, Normal = the direction in which a drop leaves (up, and a little away from the water), UV1 = (the difference of the speeds in m/s, how far above From speed, 0 to 1), Color = the water's. Foam of water: the places where the surface is churned on many sides. Position = on the surface, Normal × UV1.x = the velocity of the water there. Amount = points a second from a square metre at full strength, which is reached at twice From speed. Only GPU particles read it. Readers see the events of the previous frame, those of a water in the same frame. At most 4096 events a system or Point Set each frame; the rest are dropped and counted. To spawn K particles per event, wire Point Set Count (Events so far) × K into the Emission card's Requested total, and read each event's values in Spawn with Point Set Sample (Pick Vertex, Index = Floor(Spawn Index ÷ K)). In a GPU particle system's Emission the same wiring spawns the K particles on the GPU, without the CPU (K a whole number from 1 to 1024). Example: Event Points "Burst" of the launch rockets' deaths → each dead rocket becomes 40 sparks.
 
 - **Inputs:** Implicit definition port: `Model`
 - **Outputs:** Points `points`: `Model`
@@ -6976,3 +6976,14 @@ Flat tones of light and shadow, and a clean cut, for toon smoke. One node for a 
 - **Cut out below:** Where the Density is lower, nothing is drawn.
 - **Shadow color:** The darkest tone. Its alpha is the opacity.
 - **Light color:** The brightest tone. Its alpha is the opacity.
+
+### Stay on Water
+
+Lets a particle float: it goes with the water of a Fluid 3D, and up or down to its surface. Wire the Velocity and the Density of a World Field that reads the water at the particle's Position. Add the Velocity of this module × the step to the Position.
+
+- **Inputs:** Water Velocity, Density, Hold Speed.
+- **Outputs:** Velocity (Vector3).
+- **Phase:** Update step (caller invoked)
+- **Units:** Velocities in m/s. Density 0 to 1 (1 = all water, 0.5 = the surface). Hold Speed: how fast it goes to the surface.
+- **State:** Stateless. No hidden particle state, scheduler, or random seed.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
