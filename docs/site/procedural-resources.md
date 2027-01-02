@@ -730,6 +730,29 @@ You changed the texture? Right-click the card and choose **Write pictures again*
 
 The local preview evaluates the resource recipe without an engine connection. Linked external stage inputs use preview defaults; inspect the status below the image. Use the target engine to confirm material shading, transparency, lighting and the complete effect.
 
+## Where a texture cannot be calculated {#no-picture}
+
+Godot's Compatibility renderer and Unreal's Mobile renderer below Shader Model 5 cannot calculate a picture while the game runs. There a
+Procedural Texture plays from [the file that the import makes](engine-integration.md#texture-assets). A texture that moves or has a wired pin has no file.
+
+**The effect plays without that picture.** A material that reads the texture gets black, fully transparent, in its place. What you see depends on what the material does with it:
+
+| The texture gives | You see |
+| --- | --- |
+| The opacity, or all the light of an Additive material | Nothing of this draw |
+| A part that is added, such as streaks on a glow | The rest, without the streaks |
+| The colour of an opaque surface | A black surface |
+
+Everything else in the effect plays as always. The log says it once for each card, with the card's name:
+
+```text
+LIBERA FX: Campfire: the Procedural Texture 'Flame noise' is left out: this renderer cannot make a picture while the game runs. …
+```
+
+To see the picture there too, give the texture no time and no connected inputs, and import the effect again. Move it in the material instead: a
+[noise that only scrolls](#bake-what-does-not-change) looks the same that way. If the draw is not worth showing without its picture,
+switch it off for that renderer in [Quality and LOD](quality-lod.md).
+
 ## Limits and resource behavior
 
 A model can have 63 modifiers (64 nodes with its shape). Static model output is bounded at

@@ -192,10 +192,10 @@ internal static class NotDrawnRuleTests
             Dispatcher.UIThread.RunJobs();
         }
         var owner = graph.GetNode(group.Id).NotDrawn;
-        Require(owner is { Inside: { Count: 1 } inside } && !inside.Stops.IsZero, "a texture that moves does not show through its group.");
+        Require(owner is { Inside: { Count: 1 } inside } && inside.Stops.IsZero, "a texture that moves does not show through its group.");
         graph.EnterScopeGraph([group.Id]);
         var text = LiberaFx.Services.Settings.LocalizationService.Shared;
-        Require(graph.GetNode(texture.Id).NotDrawn?.Text is { } said && said.Contains(text.Get("EngineThen.effectDoesNotStart"), StringComparison.Ordinal) &&
+        Require(graph.GetNode(texture.Id).NotDrawn?.Text is { } said && said.Contains(text.Get("EngineThen.leftOut"), StringComparison.Ordinal) &&
             said.Contains(text.Get("EngineWhy.movingTexture"), StringComparison.Ordinal), "the texture does not say what happens and what to do.");
         TargetRenderers.Current = [];
     }
