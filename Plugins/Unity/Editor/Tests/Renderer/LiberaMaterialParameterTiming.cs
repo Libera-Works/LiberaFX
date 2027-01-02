@@ -30,8 +30,7 @@ namespace LiberaFx.Unity.Editor
         private static System.Diagnostics.Stopwatch clock;
         private static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "material-parameter-timing.txt");
         private static string Fixtures => Environment.GetEnvironmentVariable("LIBERAFX_MATERIAL_PARAMETER_FIXTURES");
-        private static string Root => AssetDatabase.FindAssets("LiberaGpuModel").Select(AssetDatabase.GUIDToAssetPath)
-            .First(path => path.EndsWith("/Runtime/LiberaGpuModel.hlsl", StringComparison.Ordinal)).Replace("/LiberaGpuModel.hlsl", "");
+        private static string Root => LiberaMaterialParameterVerification.PluginRoot;
         private static bool Passes => File.Exists(Path.GetFullPath(Root + "/LiberaParams/Parameters.hlsl"));
 
         static LiberaMaterialParameterTiming() => EditorApplication.playModeStateChanged += Changed;
@@ -53,11 +52,12 @@ namespace LiberaFx.Unity.Editor
 
         private static string ShaderText(string kind, bool parameters)
         {
-            var instances = kind == "sprite" ? ("LiberaSprite.hlsl", "LiberaSpriteSetup") : kind == "gpu-model" ? ("LiberaGpuModel.hlsl", "LiberaGpuModelSetup") : default;
-            return "Shader \"Hidden/LiberaFxTiming/" + (parameters ? "parameters-" : "plain-") + kind + "\" { SubShader { Pass { Cull Off CGPROGRAM\n" +
+            var (_, properties, pragmas, include) = LiberaMaterialParameterVerification.ShaderKinds(false)
+                .First(item => item.name == (kind == "sprite" ? "Sprite" : kind == "gpu-model" ? "Instances" : "Mesh"));
+            return "Shader \"Hidden/LiberaFxTiming/" + (parameters ? "parameters-" : "plain-") + kind + "\" { Properties { " + properties + " } SubShader { Pass { Cull Off CGPROGRAM\n" +
                 "#pragma target 4.5\n#pragma vertex vert\n#pragma fragment frag\n" +
-                (instances.Item1 == null ? "" : "#pragma multi_compile_instancing\n#pragma instancing_options procedural:" + instances.Item2 + "\n") +
-                "#include \"UnityCG.cginc\"\n" + (instances.Item1 == null ? "" : "#include \"" + Root + "/" + instances.Item1 + "\"\n") +
+                pragmas +
+                "#include \"UnityCG.cginc\"\n" + include +
                 (parameters ? "#include \"" + Folder + "/studio.hlsl\"\n" : "") +
                 "struct appdata { float4 vertex : POSITION; float4 liberaRow : TEXCOORD6; UNITY_VERTEX_INPUT_INSTANCE_ID };\n" +
                 "struct v2f { float4 position : SV_POSITION; nointerpolation float4 glow : TEXCOORD0; };\n" +

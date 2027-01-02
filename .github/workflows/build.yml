@@ -61,6 +61,8 @@ jobs:
         run: python3 Tools/Test-JsonReaders.py
       - name: No thread_local of Core or a plugin has a destructor
         run: python3 Tools/Test-ThreadLocals.py
+      - name: Every sprite shader that LIBERA FX shows or writes for Unity has the property it looks for
+        run: python3 Tools/Test-SpriteShaders.py
       - name: No English sentence in the code of the editor goes to the user without a translation
         run: python3 Tools/Test-UntranslatedTexts.py
       - name: The runtime of a plugin names nothing of the editor, the live game or the tests (#574)
