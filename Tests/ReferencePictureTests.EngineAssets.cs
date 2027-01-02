@@ -164,6 +164,8 @@ internal static partial class ReferencePictureTests
         window.Show();
         GraphNodeViewModel Card(GraphNodeSnapshot node) => graph.Nodes.Single(item => item.Id == node.Id);
         CardReference Shown(GraphNodeSnapshot node) => Card(node).References.Single();
+        ReferencePictureView Drawn(CardReference item) => view.GetVisualDescendants().OfType<ReferencePictureView>().Single(shown => shown.DataContext == item);
+        IEnumerable<Border> Boxes(ReferencePictureView shown) => shown.GetVisualDescendants().OfType<Border>().Where(border => border.IsEffectivelyVisible && border.Background is not null);
         try
         {
             WaitFor(() => graph.Nodes.Count(node => node.References.Count > 0) == 5, "The cards name their assets.");
@@ -174,7 +176,8 @@ internal static partial class ReferencePictureTests
             graph.SetSelection([], []);
             Settle();
             Require(new[] { texture, material, mesh }.All(node => Card(node) is { HasReferences: false, ShowsReferences: false }), "Without an engine the card of an asset has no row for a picture.");
-            Require(Card(draw).References is [{ HasIcon: true, Height: PictureRow.IconHeight }, { HasIcon: true, Height: PictureRow.IconHeight }] && Card(draw).ShowsReferences, "A card that the assets are wired to has their icons, and no more room than they need.");
+            Require(Card(draw).References is [{ IsLine: true, HasBox: false }, { IsLine: true, HasBox: false }] && Card(draw).ShowsReferences, "A card that the assets are wired to names each in one line, without a box.");
+            Require(Card(draw).References.All(item => Drawn(item) is { Bounds.Height: > 10 and < PictureRow.NameHeight + 1 } line && !Boxes(line).Any()), "A line is as high as its text: " + string.Join(", ", Card(draw).References.Select(item => $"{Drawn(item).Bounds.Height}, {Boxes(Drawn(item)).Count()} boxes")));
             var (low, room, reserved) = (Card(texture).RenderedHeight, GraphFlowLayout.Bounds(Card(texture)).Height, GraphFlowLayout.Bounds(Card(draw)).Height);
             Save(engine + "-before");
             main.PreviewTelemetry.Connect(peer, 3, bytes =>
@@ -203,7 +206,8 @@ internal static partial class ReferencePictureTests
             WaitFor(() => requests.Contains(Name("Rock")), "Every card in view is asked for.");
             Settle();
             Require(Card(texture).ShowsReferences && Card(material).ShowsReferences && !Card(mesh).HasReferences, "Only an asset with a picture has the row.");
-            Require(Card(draw).References is [{ Picture: not null, HasIcon: false, Height: PictureRow.PointsHeight }, { Picture: null, HasIcon: true, Height: PictureRow.IconHeight }], "The icon stays only where the engine has no picture.");
+            Require(Card(draw).References is [{ Picture: not null, IsLine: false }, { Picture: null, IsLine: true }], "The line stays only where the engine has no picture.");
+            Require(Boxes(Drawn(Card(draw).References[0])).Count() == 1 && !Boxes(Drawn(Card(draw).References[1])).Any(), "The box comes with the picture, and only there.");
             Require(Card(texture).RenderedHeight > low && Card(texture).RenderedHeight <= room && Card(draw).RenderedHeight <= reserved && Card(texture).PictureRoom == 0,
                 $"The card grows downward, and the layout had left the room: {low} to {Card(texture).RenderedHeight} in {room}, and {Card(draw).RenderedHeight} in {reserved}.");
             Require(Card(mesh).PictureRoom > 0, "The layout leaves the room of a picture that may still come.");

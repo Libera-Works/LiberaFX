@@ -60,12 +60,12 @@ draws none itself. The request is the one of the asset browser, `asset_thumbnail
 - **Pictures that the engine must draw first.** Unity and Godot do that in the background. They answer `"pending": true`, and the
   editor asks again, 4 times a second for 5 seconds. The asset browser and `libera_asset_thumbnail` use the same path. Before, Unity
   gave the icon of the asset's type the first time, and Godot a grey square for everything but a texture. An engine without a picture
-  answers with an error, and the card keeps its icon.
+  answers with an error, and the card stays as it is without a picture.
 - **On which cards.** Engine Texture, Material and Model show their own asset, open at first. Without a picture such a card has no row
   for it and is as high as its values need. When the picture comes, the card grows downward. An automatic layout leaves that room from
   the start (`PictureRoom`, and `PictureRow.Height` in a layout without the view), so that no card lies under it then.
-  Cards that they are wired to show the asset folded, as with Procedural results; opened, an asset without a picture is a low box with
-  its icon. A Point Set's Engine Mesh shows its points when the engine sent them, else the picture.
+  Cards that they are wired to show the asset folded, as with Procedural results; opened, an asset without a picture is one
+  line, a small icon and the name, and the box comes with the picture. A Point Set's Engine Mesh shows its points when the engine sent them, else the picture.
 
 ## Engine Texture
 
