@@ -40,7 +40,9 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time)
     {
         const auto pause = ReadPause(*instance); // #515
         if (pause.can) instance->Started = pause.start;
-        if (instance->Procedural)
+        const auto proceduralRests = pause.picture != 0 && pause.picture == instance->ProceduralPicture;
+        instance->ProceduralPicture = pause.picture;
+        if (instance->Procedural && !proceduralRests)
         {
             TRACE_CPUPROFILER_EVENT_SCOPE(Libera_Procedural_Update);
             auto error = FString{};
@@ -73,6 +75,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time)
         for (auto planeIndex = 0; planeIndex < instance->Ribbons.Num(); ++planeIndex)
         {
             auto& plane = instance->Ribbons[planeIndex];
+            if (pause.picture != 0 && pause.picture == plane->Picture) continue; // #515
             // Ribbon geometry is in effect world (its Draw Matrix, if any, is applied natively): the
             // effect basis maps it to host world, without the owner actor's transform.
             const auto transform = FTransform(Owner.EffectToWorldMatrix()); // #144 stage 5: relative to O
@@ -146,6 +149,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time)
                     return true;
                 }, error))
                 return error.IsEmpty() ? false : Fail(error);
+            plane->Picture = seen && !off ? pause.picture : 0;
         }
         if (instance->Debug)
         {
@@ -191,9 +195,8 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time)
                 batch.Picture = 0;
                 continue;
             }
-            // #515: its scope stands still: what was built last is what is drawn. Another camera or its LOD Fade may need another build.
-            if (pause.picture != 0 && pause.picture == batch.Picture && system.ViewDependent == 0 && batch.FadeVariants.IsEmpty() &&
-                (system.Light || system.bDecal || !MaterialReadsLodFade(*instance, system.Placement.LodEntry, system, system.ModelDraw)))
+            // #515: its scope stands still: what was built last is what is drawn.
+            if (pause.picture != 0 && pause.picture == batch.Picture)
                 continue;
             batch.Picture = pause.picture;
             if (system.Light)

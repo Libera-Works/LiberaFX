@@ -211,6 +211,7 @@ struct Scope
     Id container{};
     std::uint64_t instance = 0;
     double started = 0;
+    std::uint64_t picture = 0; // #515: ScopePause::picture that its resources were made for, or 0
     bool visible = true;
     std::vector<EffectMemoryShare> memory; // of its resources; one that several scopes share counts once (#394)
 };
@@ -493,6 +494,10 @@ auto ProceduralPackageRenderer::update(SpawnableHost& host, double time) -> Resu
         {
             return host.pointSet(hostScope, index, set) == Result::Ok;
         };
+        const auto pause = host.scopePause(hostScope); // #515
+        if (pause.can) scope->started = pause.start;
+        if (pause.picture != 0 && pause.picture == scope->picture) continue;
+        scope->picture = pause.picture;
         const auto localTime = std::max(0.0, time - scope->started);
         for (auto phase = 0u; phase < 3; ++phase)
         {

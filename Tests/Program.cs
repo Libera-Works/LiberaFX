@@ -2040,6 +2040,11 @@ internal static class Program
             LiberaFx.Tests.InstanceMatrixUiTests.Run();
             return;
         }
+        if (args is ["--paused-groups"])
+        {
+            LiberaFx.Tests.PausedGroupTests.Run();
+            return;
+        }
         if (args is ["--instance-matrix"])
         {
             LiberaFx.Tests.InstanceMatrixTests.Run();

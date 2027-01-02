@@ -61,6 +61,7 @@ namespace LiberaFx.Unity
         private uint[] worldFieldWords;
         private double startTime; // moves on while a Paused pin holds the scope (#515)
         private bool canPause;
+        private ulong proceduralPicture; // of its procedural resources, as LiberaFxCpuParticleRenderInstance.Picture
         private readonly Transform owner;
         private readonly List<LiberaFxRibbonRenderer> ribbons =
             new List<LiberaFxRibbonRenderer>();
@@ -373,12 +374,15 @@ namespace LiberaFx.Unity
                     scopeObject.transform.position != anchor)
                     scopeObject.transform.position = anchor;
             }
-            foreach (var producer in proceduralOrder) producer.Update(host, rootScope, containerId, instanceId, localTime);
+            if (picture == 0 || picture != proceduralPicture)
+                foreach (var producer in proceduralOrder) producer.Update(host, rootScope, containerId, instanceId, localTime);
+            proceduralPicture = picture;
             foreach (var plane in ribbons)
             {
+                if (picture != 0 && picture == plane.Picture) continue;
                 // #254 / #487: listed with the other cards: "off (quality/LOD)" while no camera draws it, skipped while none sees it.
                 var ribbonKey = LiberaFxDrawVisibility.Key(plane.NodeIdBytes, rootScope ? null : containerId, instanceId, 8u);
-                plane.Update(host, rootScope, containerId, instanceId, localTime, visibility, ribbonKey);
+                plane.Picture = plane.Update(host, rootScope, containerId, instanceId, localTime, visibility, ribbonKey) ? picture : 0;
             }
             foreach (var cpuParticleRenderer in cpuParticleRenderers)
             {
@@ -404,7 +408,7 @@ namespace LiberaFx.Unity
                     cpuParticleRenderer.Picture = 0;
                     continue;
                 }
-                if (picture != 0 && picture == cpuParticleRenderer.Picture && !cpuParticleRenderer.DependsOnView)
+                if (picture != 0 && picture == cpuParticleRenderer.Picture)
                 {
                     cpuParticleRenderer.Drawn = drawn; // #515: what it drew last is what it draws
                     continue;

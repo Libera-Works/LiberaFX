@@ -2510,9 +2510,9 @@ title: 標準ノード図鑑
 <span id="node-spawnablegroup"></span>
 #### Spawnable Group
 
-`SpawnableGroup` — ダブルクリックして生成されるインスタンスを編集します。Then は Spawn 時に即座に発火し、Destroy は自然終了時のみ発火します。
+`SpawnableGroup` — ダブルクリックして生成されるインスタンスを編集します。Then は Spawn 時に即座に発火し、Destroy は自然終了時のみ発火します。一時停止 がオンの間、インスタンスは止まります。時間が止まり、計算もされず、止まったときの絵のまま表示されます。
 
-- **入力:** Spawn `spawn`: `Signal`, インスタンスの行列 `instanceMatrix`: `Matrix`
+- **入力:** Spawn `spawn`: `Signal`, インスタンスの行列 `instanceMatrix`: `Matrix`, 一時停止 `paused`: `Bool`
 - **出力:** Then (immediate) `then`: `Signal`, Destroy (natural) `destroy`: `Signal`
 - **使える場所:** Effect Graph、Spawnable Group
 - **設定と既定値:**

@@ -561,6 +561,8 @@ struct FInstance
         TUniquePtr<FLiberaNativeRibbonPrimitive> SurfacePrimitive; // after Surface: removed from the scene first
     };
     TMap<int32, TArray<FGpuFadeVariant>> GpuFadeVariants;
+    TMap<int32, uint64> GpuPictures; // #515: ScopePause::picture that an entry was written for, or 0
+    uint64 ProceduralPicture = 0;    // the same of its procedural resources
     TSet<int32> GpuPerView; // #285: the entries whose variants are one per view (LiberaDrawViews)
     // #175 GPU Decal Renderers, by Definition->GpuModels entry: the decals placed from the read-back rows.
     TMap<int32, TUniquePtr<FLiberaDecalPool>> GpuDecals;

@@ -283,7 +283,6 @@ auto PackageRenderRenderer::updateValues(SpawnableHost& host, double effectTime)
         stillPicture_ = pause.picture;
         result = updateCpuParticles(host, scope, definition->cpuParticles,
             child.cpuRenderables, *child.node);
-        stillPicture_ = 0;
         if (result != Result::Ok)
         {
             return result;
@@ -300,6 +299,7 @@ auto PackageRenderRenderer::updateValues(SpawnableHost& host, double effectTime)
         result = updateScope(host, definition->draws, child.renderables, &child,
             localTime, child.ribbonHistory, child.ribbonHidden,
             child.visibleBeforeRibbonFailure);
+        stillPicture_ = 0;
         if (result != Result::Ok) {
             return result;
         }

@@ -2608,6 +2608,37 @@
       }
     },
     {
+      "id": "paused-groups",
+      "title": "Paused of a Spawnable Group",
+      "group": "particles",
+      "summary": "#515 (docs/design/effect-node.md): the Bool pin Paused of Spawnable Groups and Effect nodes. The package names the value (header flag 4194304); Core holds the instances and all that they own, moves their start on with the clock, makes up no births, and tells the engines which picture still holds (ScopePause).",
+      "paths": [
+        "Core/Source/Host/LbPausedGroups.h",
+        "Core/Source/Host/LbSpawnableHostPause.cpp",
+        "Core/tests/Host/PausedGroupTests.cpp",
+        "Tests/PausedGroupTests.cs",
+        "Tests/SpreadBirthsFixtures.Paused.cs"
+      ],
+      "dependsOn": [
+        "spawnable-package",
+        "spread-births",
+        "effect-node"
+      ],
+      "tests": {
+        "dotnet": [
+          "--paused-groups"
+        ]
+      },
+      "smoke": {
+        "dotnet": [
+          "--paused-groups"
+        ],
+        "ctest": [
+          "liberafx_paused_group_tests"
+        ]
+      }
+    },
+    {
       "id": "instance-matrix",
       "title": "Instance Matrix (per-instance anchor)",
       "group": "particles",
@@ -2961,7 +2992,7 @@
       "title": "World Field",
       "group": "fields",
       "summary": "World-wide Field: category nodes and tags merge every Libera source across actors; kinds, SDF shapes, writes/linger and particle reads.",
-      "paths": [
+      "paths": [ "Tests/GuideRecipeTests.cs",
         "Converter/Cpu/WorldFieldTable*.cs",
         "Editor/Services/Gpu/GpuWorldFieldBinding.cs",
         "Converter/Gpu/GpuWorldFields.cs",
