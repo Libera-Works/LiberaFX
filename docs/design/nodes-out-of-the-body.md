@@ -386,6 +386,7 @@ Each lands alone and is green by itself. This is the one place for the order of 
 
 - **Proof B:** `Tools/Compare-ConverterPackages.py <before> <after>`: every package of all samples and past assets has the same bytes.
 - **Proof I**, for content only (7.1): the same instructions for each node (operation, operands, owner) in any order, the same values, and B for every effect without the node.
+  The tool is `Tools/Compare-ConverterInstructions.py <before> <after> [<effect> …]`. Nodes that share an equal value are compared together, as the order decides which stands first.
 - Every step also runs `--ir-owners` and the tests of what it touches, and lowers the limit (step 1).
 - The samples do not prove all: none of them used Even Directions, Remap, Burst per Event or Repeats. Fixtures for these stand in `Tests/Fixtures/Nodes` and `Tests/Fixtures/Pyxis`. Before another node moves, a fixture with each of its settings, with and without wires, in
   each of its places, is made with the old code.
@@ -402,7 +403,7 @@ Each lands alone and is green by itself. This is the one place for the order of 
 | 4c | Size of a card, and the screens without a role. **Done** | 3 | `--card-sizes`, B | 34 | 200 |
 | 4d | births, passes, space. Last, as they decide hints and when an effect ends. **Done** | 4a | B, a test for each word | 29 | 250 |
 | 5a | **Content in a definition**: settings and enums, the choice, defaults that read, `Any`, limits, the owner table, the live preview, the grammar on one page. No node uses it yet. **Done** | 3 | B | 8 | 1,250 |
-| 5b | The tool that compares instructions in any order | – | finds a planted change | 2 | 250 |
+| 5b | The tool that compares instructions in any order. **Done** | – | finds a planted change | 2 | 250 |
 | 5c | **One list of passes**: fold and pass on for particles and the GPU, as pictures have it; the lines of contents in the Effect Graph | – | I | 6 | 480 |
 | 6a | **Content moves**, one node in each landing. The three of the trial first: Two Points, Even Directions, Remap. Then Camera Anchor, Facing, Camera Wrap, Sample Curve, clocks, Burst per Event | 5a, 5b, 5c | I | 19 with 6b | 1,170 |
 | 6b | **Written once for both targets**: Spring, Arrive, Collide with Fields, logic, Scalability | 6a begun | I | | 900 |
