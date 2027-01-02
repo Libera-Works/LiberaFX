@@ -101,7 +101,7 @@ struct PackageFluid3DRenderer::Impl {
             if (!state->memory) return fail(detail, String::utf8(why.c_str()), Result::InsufficientWork);
         }
         state->program = program;
-        state->program.settings.instanceSeed = program.instanceId == 0 ? host.instanceSeed() : program.instanceSeed;
+        state->program.settings.instanceSeed = program.instanceId == 0 ? host->instanceSeed() : program.instanceSeed;
         const auto result = bridge->allocate(state->program.settings, program.described, state->resources, detail);
         if (result == fluid3d::kLbDroppedByPool)
         {

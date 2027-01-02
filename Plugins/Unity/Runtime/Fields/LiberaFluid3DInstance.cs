@@ -223,10 +223,11 @@ namespace LiberaFx.Unity
             if (settings.still == 0) return false;
             var native = settings.Native();
             offered = shape;
+            uint needs;
             var rows = stackalloc float[16];
             NativeGpuWork.Matrix(rows, domainToEffect);
             fixed (uint* from = words)
-                NativeDescriptions.Require(LiberaNative.libera_gpu_work_fluid3d_needs_step(&native, from, (uint)count, rows, ref offered, out var needs),
+                NativeDescriptions.Require(LiberaNative.libera_gpu_work_fluid3d_needs_step(&native, from, (uint)count, rows, ref offered, out needs),
                     "libera_gpu_work_fluid3d_needs_step");
             return needs == 0;
         }
