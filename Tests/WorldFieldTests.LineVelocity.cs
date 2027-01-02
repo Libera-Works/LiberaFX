@@ -114,15 +114,17 @@ internal static partial class WorldFieldTests
 
     // What every engine plays (Tests/Engines/line_velocity.py): two heads pass two heaps of still GPU dust at 3 and 6 m/s, 1.2 and 2.4 m up. The
     // dust reads Carry, so the heap of the fast line ends further away.
-    // crowded (#559): 24 slow heads that lay 256 points each, and a Close that reaches all of them: more segments than GPU particles read.
+    // crowded (#559): Close reads a stream of 4200 particles as one ribbon and reaches all of it: more segments than GPU particles read.
     internal static GraphSnapshot LineCarry(bool crowded = false)
     {
         var speed = Kind(WorldFieldTable.LineVelocityKind, "Speed", ("topology", LineTopology));
-        var close = Kind("WorldFieldDerived", "Close", ("source", 1d), ("topology", LineTopology), ("radius", crowded ? 40d : 1d));
+        var close = crowded
+            ? WithFlag(Field("WorldFieldCollectParticles", "Close", ["Libera.Stream"], ("radius", 40d), ("shape", 1d), ("maxSources", 10000d)), excludeSelf: false)
+            : Kind("WorldFieldDerived", "Close", ("source", 1d), ("topology", LineTopology));
         var carry = Kind("WorldFieldComposite", "Carry", ("operation", 1d));
         var fields = Fields([speed, close, carry], Wire(speed, carry, "a"), Wire(close, carry, "b"));
-        var heads = crowded ? TrailHeads("Heads", LineTopology, 24, [-3, 0, 0], [0, 1.2, 0], [.1, 0, 0], fasterById: true, [0, 0, 0])
-            : TrailHeads("Heads", LineTopology, 2, [-3, 0, 0], [0, 1.2, 0], [3, 0, 0], fasterById: true, [0, 0, 0], maxAge: .5);
+        var heads = TrailHeads("Heads", LineTopology, 2, [-3, 0, 0], [0, 1.2, 0], [3, 0, 0], fasterById: true, [0, 0, 0], maxAge: .5);
+        if (crowded) fields = fields with { Nodes = [.. fields.Nodes, Stream(4200)] };
         var spawn = GpuDsl.Compile("""
             let place = float3(random(@Seed, 1u), random(@Seed, 2u), random(@Seed, 3u)) - float3(0.5, 0.5, 0.5);
             @Position = place * 0.3 + float3(0, select(lessthan(random(@Seed, 4u), 0.5), 1.2, 2.4), 0);
@@ -147,6 +149,25 @@ internal static partial class WorldFieldTests
             Parameters: [new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))],
             ChildGraph: new GraphSnapshot([ParticleEmission.Create(id, 0, 600)], [])));
         return OwnerPlaced(fields with { Nodes = [.. fields.Nodes, heads, dust], AutoDestroyWhenIdle = false });
+    }
+
+    // `count` still particles in a row, 1 cm apart, tagged Libera.Stream.
+    private static GraphNodeSnapshot Stream(int count)
+    {
+        var stream = System("Stream", (_, output, nodes, edges) =>
+        {
+            var id = Node("CpuParticleId");
+            var row = Node("ScalarToVector3");
+            var place = Node("MultiplyVector3", Parameter("b", "vector3", new[] { .01d, 0, 0 }));
+            var life = Node("Float", Parameter("value", "float", 1000d));
+            nodes.AddRange([id, row, place, life]);
+            edges.RemoveAll(edge => edge.TargetNodeId == output.Id && edge.TargetPortId == "life");
+            edges.AddRange([new(id.Id, row.Id, "a", "value"), new(row.Id, place.Id, "a"), new(place.Id, output.Id, "position"), new(life.Id, output.Id, "life")]);
+        }, (_, _, _, _) => { }, count);
+        return stream with
+        {
+            Parameters = GraphLayers.WithTags([.. stream.Parameters!.Where(item => item.Id != "capacity"), Parameter("capacity", "int", count)], ["Libera.Stream"])
+        };
     }
 
     // The middle of LineCarry's two heaps after 3 s, moved by the rule of its GPU kernel with the Field read on the CPU.

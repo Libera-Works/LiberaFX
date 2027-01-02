@@ -62,19 +62,18 @@ void crowded(const std::string &path)
     SpawnableHost *host = nullptr;
     LIBERAFX_CHECK(pool->acquire(lease, host) == Result::Ok);
     auto told = 0, first = 0;
-    for (auto frame = 0; frame < 300; ++frame)
+    for (auto frame = 0; frame < 30; ++frame)
     {
         LIBERAFX_CHECK(host->advance(frame / 60.0, frame != 0 ? 1 / 60.0 : 0) == Result::Ok);
         for (auto text = std::string{}; host->nextPointSetMessage(text);)
         {
-            std::printf("frame %d: %s\n", frame, text.c_str());
+            std::fprintf(stderr, "frame %d: %s\n", frame, text.c_str());
             if (text.find("ribbon segments in reach") == std::string::npos) continue;
             ++told;
             first = frame;
         }
     }
-    // 24 lines that get a point a frame: 4096 segments after 171 frames.
-    LIBERAFX_CHECK(told == 1 && first > 160 && first < 190);
+    LIBERAFX_CHECK(told == 1 && first < 3); // the stream is born in the first step
     LIBERAFX_CHECK(pool->release(lease) == Result::Ok);
 }
 } // namespace
