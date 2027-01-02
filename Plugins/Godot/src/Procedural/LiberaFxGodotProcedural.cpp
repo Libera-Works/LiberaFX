@@ -35,6 +35,7 @@ struct ResourceDefinition
     std::vector<std::string> textures; // the Procedural Texture in each slot of the material, or an empty id
     struct Fluid final { std::size_t slot = 0; draw::Id producer{}; draw::TextureOutput output{}; };
     std::vector<Fluid> fluids; // #488: the slots that show a fluid
+    std::uint32_t normalMaps = 0; // #423: a bit for each slot that the program reads as a normal map
     Ref<Texture2D> file; // #357: the asset that shows a constant texture, or null; of an Engine Texture (#647) always there
     std::shared_ptr<const vertex_animation::Animation> animation; // #351
 };
@@ -74,6 +75,7 @@ static auto prepare(const host::EffectPlan& plan, std::size_t scope, std::uint32
         item.identity = resource.identity;
         item.bytes = draw::countedBytes(resource);
         item.file = findFile(resource, bindings);
+        item.normalMaps = resource.normalMaps;
         if (resource.kind == draw::ProceduralKind::EngineTexture && item.file.is_null())
         {
             UtilityFunctions::push_error(String("LIBERA FX: the texture '") + String::utf8(resource.path.c_str()) + "' of a Procedural Material is not in this project.");
@@ -567,6 +569,7 @@ struct PixelNames final
     godot::StringName pixelSurface{"pixel_surface"};
     godot::StringName liberaMetresPerUnit{"libera_metres_per_unit"};
     godot::StringName pictureSlots{"libera_picture_slots"};
+    godot::StringName numberSlots{"libera_number_slots"};
     godot::StringName fog{"libera_fog"};
     godot::StringName fogHeight{"libera_fog_height"};
     std::deque<godot::StringName> textures; // a new one leaves the others where they are
@@ -623,15 +626,27 @@ auto ProceduralPackageRenderer::bindMaterial(const std::uint8_t* container, std:
         // #162: Depth / Camera Fade read host-unit depths; the shader turns them into metres with the effect's basis.
         material->set_shader_parameter(names.liberaMetresPerUnit,
             impl_->basis.unitsPerMetre > 0.0 ? 1.0 / impl_->basis.unitsPerMetre : 1.0);
-        auto pictures = 0;
+        auto pictures = 0, numbers = 0;
+        const auto normalMaps = scope->definition->resources.at(resourceId).normalMaps;
+        auto* server = godot::RenderingServer::get_singleton();
         for (auto slot = 0u; slot < resource.retainedDependencies.size(); ++slot)
         {
-            if (resource.retainedDependencies[slot] && resource.retainedDependencies[slot]->enginePicture) pictures |= 1 << slot;
             const auto texture = resource.retainedDependencies[slot] ?
                 resource.retainedDependencies[slot]->texture() : godot::Ref<godot::Texture2D>(impl_->white);
+            if (resource.retainedDependencies[slot] && resource.retainedDependencies[slot]->enginePicture)
+            {
+                // #423: source_color reads the sRGB twin of a format that has one. Compatibility has none and no number to take back.
+                if ((normalMaps >> slot & 1u) == 0) pictures |= 1 << slot;
+                else if (server && texture.is_valid())
+                {
+                    const auto twin = server->texture_get_rd_texture(texture->get_rid(), true);
+                    if (twin.is_valid() && twin != server->texture_get_rd_texture(texture->get_rid())) numbers |= 1 << slot;
+                }
+            }
             material->set_shader_parameter(names.texture(slot), texture);
         }
         material->set_shader_parameter(names.pictureSlots, pictures);
+        material->set_shader_parameter(names.numberSlots, numbers);
         for (const auto& fluid : scope->definition->resources.at(resourceId).fluids)
         {
             auto picture = impl_->fluidPicture ? impl_->fluidPicture(fluid.producer, target, instance, fluid.output) : godot::Ref<godot::Texture2D>{};

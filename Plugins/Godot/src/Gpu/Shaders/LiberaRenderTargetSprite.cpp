@@ -1569,12 +1569,29 @@ float ParticleMaterialLane(ParticleMaterialValues particle, uint channel, uint k
     if(channel<8u) return particle.color[channel-4u];
     return LIBERA_PARTICLE_CUSTOM_READ(particle,channel-8u,kind);
 }
+// How many texels the texture of a slot has (#423).
+vec2 PixelTextureSize(uint slot)
+{
+    if(slot==0u) return vec2(textureSize(_Texture_0,0));
+    if(slot==1u) return vec2(textureSize(_Texture_1,0));
+)LFX"
+R"LFX(    if(slot==2u) return vec2(textureSize(_Texture_2,0));
+    if(slot==3u) return vec2(textureSize(_Texture_3,0));
+    if(slot==4u) return vec2(textureSize(_Texture_4,0));
+    if(slot==5u) return vec2(textureSize(_Texture_5,0));
+    if(slot==6u) return vec2(textureSize(_Texture_6,0));
+    if(slot==7u) return vec2(textureSize(_Texture_7,0));
+    if(slot==8u) return vec2(textureSize(_Texture_8,0));
+    if(slot==9u) return vec2(textureSize(_Texture_9,0));
+    if(slot==10u) return vec2(textureSize(_Texture_10,0));
+    if(slot==11u) return vec2(textureSize(_Texture_11,0));
+    return vec2(1.0,1.0);
+}
 // The texture of a material's slot (#356). One place calls it, so the shader holds each texture once.
 vec4 PixelTexture(uint slot, vec2 uv, vec4 slope)
 {
     if(slot==0u) return textureGrad(_Texture_0,uv,slope.xy,slope.zw);
-)LFX"
-R"LFX(    if(slot==1u) return textureGrad(_Texture_1,uv,slope.xy,slope.zw);
+    if(slot==1u) return textureGrad(_Texture_1,uv,slope.xy,slope.zw);
     if(slot==2u) return textureGrad(_Texture_2,uv,slope.xy,slope.zw);
     if(slot==3u) return textureGrad(_Texture_3,uv,slope.xy,slope.zw);
     if(slot==4u) return textureGrad(_Texture_4,uv,slope.xy,slope.zw);
@@ -1796,7 +1813,8 @@ float PixelCurveAt(float position, vec4 range, vec4 levels, uint firstConstant)
     q = q < last ? q : last;
     uint steps = uint(q);
     uint index = min(steps / 256u, uint(levels.x) - 2u);
-    float fraction = float(steps - index * 256u);
+)LFX"
+R"LFX(    float fraction = float(steps - index * 256u);
     uint first = firstConstant + uint(levels.y);
     vec4 row = PixelRow(first + index / 4u);
     float low = PixelLane(row, index % 4u);
@@ -1817,8 +1835,7 @@ vec4 PixelCurve(vec4 a, uint table, uint firstConstant)
     vec4 result = vec4(0.0, 0.0, 0.0, 0.0);
     float value = 0.0;
     float previous = 0.0;
-)LFX"
-R"LFX(    for (uint lane = 0u; lane < 4u; ++lane)
+    for (uint lane = 0u; lane < 4u; ++lane)
     {
         float position = PixelLane(a, lane);
         // A pattern has one number in all lanes: read its levels once.
@@ -1997,6 +2014,31 @@ vec4 PixelLines(vec2 uv, uint table, bool isRound)
 }
 #endif
 
+// ---- Pictures of the project (#423): how a material reads one is in the program, beside the slot (EngineTextureWiring.Reading).
+#ifndef LIBERA_NORMAL_TEXEL
+#define LIBERA_NORMAL_TEXEL(value) vec2((value).x, (value).y)
+#endif
+// The place from which no mipmap in use takes a texel of the other side: half a texel of the coarser one away from the edge. So the
+// samplers of the engines can all repeat.
+vec2 PixelStopAtEdge(vec2 place, vec2 size, vec4 slope)
+{
+    if (size.x <= 0.0 || size.y <= 0.0) return vec2(saturate(place.x), saturate(place.y)); // nobody knows it
+    float change = max(abs(slope.x * size.x) + abs(slope.y * size.y), abs(slope.z * size.x) + abs(slope.w * size.y));
+    float coarse = 1.0;
+    for (uint level = 0u; level < 15u; ++level)
+        if (coarse < change) coarse *= 2.0;
+    vec2 edge = vec2(0.5 / max(floor(size.x / coarse), 1.0), 0.5 / max(floor(size.y / coarse), 1.0));
+    return vec2(clamp(place.x, edge.x, 1.0 - edge.x), clamp(place.y, edge.y, 1.0 - edge.y));
+}
+// The texel of a normal map as the Normal Map operation gives it: 0 to 1, red towards U = 1, green towards V = 1, so down. Two numbers are
+// enough, and the formats for normal maps keep no more. No direction is a white picture, which stands for a missing one: straight.
+vec4 PixelNormalTexel(vec2 texel, bool greenUp)
+{
+    vec2 across = vec2(texel.x * 2.0 - 1.0, texel.y * 2.0 - 1.0);
+    if (greenUp) across.y = -across.y;
+    if (dot(across, across) > 1.5) across = vec2(0.0, 0.0);
+    return vec4(across.x * 0.5 + 0.5, across.y * 0.5 + 0.5, sqrt(max(1.0 - dot(across, across), 0.0)) * 0.5 + 0.5, 1.0);
+}
 // ---- The program
 // Every operation with a number of its own; firstConstant + table is the first row of its table.
 vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, vec4 b, vec4 c, vec4 d,
@@ -2036,7 +2078,8 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
         vec2 grid = max(floor(c.xy), vec2(1.0, 1.0));
         float cells = grid.x * grid.y;
         float frame = floor(b.x) + c.w;
-        float cell = c.z >= 0.5 ? frame - floor(frame / cells) * cells : clamp(frame, 0.0, cells - 1.0);
+)LFX"
+R"LFX(        float cell = c.z >= 0.5 ? frame - floor(frame / cells) * cells : clamp(frame, 0.0, cells - 1.0);
         float row = floor(cell / grid.x);
         v = vec4((a.x + cell - row * grid.x) / grid.x, (a.y + row) / grid.y, a.z, a.w);
         break;
@@ -2080,8 +2123,7 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
             lanes.z < 0.0 ? v.z : PixelLane(c, uint(max(lanes.z, 0.0))), lanes.w < 0.0 ? v.w : PixelLane(d, uint(max(lanes.w, 0.0))));
         break;
     }
-)LFX"
-R"LFX(    case LIBERA_STEP_PARTICLE:
+    case LIBERA_STEP_PARTICLE:
     {
         if (variant == 0u) v = particle.standard;
         else if (variant == 1u) v = particle.color;
@@ -2132,8 +2174,19 @@ R"LFX(    case LIBERA_STEP_PARTICLE:
     {
         uint slot = uint(max(b.x, 0.0)); // PixelTexture knows how many there are
         // #647: a picture with mipmaps is read as fine as the pixels of the surface are. A cell covers a part of its picture.
-        v = PixelTexture(slot, place, op == LIBERA_STEP_SPRITE_FLIPBOOK ? ParticleSpriteCellSlope(slope, particle.spriteCurrent) : slope);
-        if (blend > 0.0) v = mix(v, PixelTexture(slot, nextPlace, ParticleSpriteCellSlope(slope, particle.spriteNext)), blend);
+        uint reading = uint(max(b.y, 0.0)); // 1 stops at the edge, 2 is a normal map, 4 with green up
+        bool cells = op == LIBERA_STEP_SPRITE_FLIPBOOK;
+        vec4 placeSlope = cells ? ParticleSpriteCellSlope(slope, particle.spriteCurrent) : slope;
+        vec4 nextSlope = cells ? ParticleSpriteCellSlope(slope, particle.spriteNext) : slope;
+        if ((reading & 1u) != 0u)
+        {
+            vec2 size = PixelTextureSize(slot);
+            place = PixelStopAtEdge(place, size, placeSlope);
+            nextPlace = PixelStopAtEdge(nextPlace, size, nextSlope);
+        }
+        v = PixelTexture(slot, place, placeSlope);
+        if (blend > 0.0) v = mix(v, PixelTexture(slot, nextPlace, nextSlope), blend);
+        if ((reading & 2u) != 0u) v = PixelNormalTexel(LIBERA_NORMAL_TEXEL(v), (reading & 4u) != 0u);
     }
     return v;
 }
@@ -2227,7 +2280,8 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
 #define LIBERA_IMPORT_SURFACE
 // What a Procedural Material's Blend does with a pixel's opacity (docs/design/opaque-masked.md), one rule for every engine.
 // surface: procedural_adapter::surfaceValue (LbProceduralAdapter.h): -2 Alpha or Additive, -1 Opaque, else a masked
-// material's cutoff. Portable Libera shader source: see docs/design/shader-sdk.md.
+)LFX"
+R"LFX(// material's cutoff. Portable Libera shader source: see docs/design/shader-sdk.md.
 // Whether a masked material leaves the pixel out: it draws where the opacity is the cutoff or more.
 bool LiberaSurfaceCut(float opacity, float surface) { return surface >= 0.0 && !(opacity >= surface); }
 // What is blended: an opaque material, and what a masked one keeps, covers all of the pixel.
@@ -2287,8 +2341,7 @@ vec4 SpritePixelMain(SpriteVaryings varyings)
     if (varyings.valid != 1u) ;
     if ((pc.Info.w & 1u) != 0u)
     {
-)LFX"
-R"LFX(        // The slot sits in the world: a fragment behind the scene depth is discarded.
+        // The slot sits in the world: a fragment behind the scene depth is discarded.
         vec4 map = pc.DepthMap;
         float sceneDepth = textureLod(_SceneDepth,varyings.position.xy * map.xy + map.zw,float(0)).x;
         if ((varyings.position.z - sceneDepth) * pc.Options.z < 0.0) ;
@@ -3933,12 +3986,29 @@ float ParticleMaterialLane(ParticleMaterialValues particle, uint channel, uint k
     if(channel<8u) return particle.color[channel-4u];
     return LIBERA_PARTICLE_CUSTOM_READ(particle,channel-8u,kind);
 }
+// How many texels the texture of a slot has (#423).
+vec2 PixelTextureSize(uint slot)
+{
+    if(slot==0u) return vec2(textureSize(_Texture_0,0));
+    if(slot==1u) return vec2(textureSize(_Texture_1,0));
+)LFX"
+R"LFX(    if(slot==2u) return vec2(textureSize(_Texture_2,0));
+    if(slot==3u) return vec2(textureSize(_Texture_3,0));
+    if(slot==4u) return vec2(textureSize(_Texture_4,0));
+    if(slot==5u) return vec2(textureSize(_Texture_5,0));
+    if(slot==6u) return vec2(textureSize(_Texture_6,0));
+    if(slot==7u) return vec2(textureSize(_Texture_7,0));
+    if(slot==8u) return vec2(textureSize(_Texture_8,0));
+    if(slot==9u) return vec2(textureSize(_Texture_9,0));
+    if(slot==10u) return vec2(textureSize(_Texture_10,0));
+    if(slot==11u) return vec2(textureSize(_Texture_11,0));
+    return vec2(1.0,1.0);
+}
 // The texture of a material's slot (#356). One place calls it, so the shader holds each texture once.
 vec4 PixelTexture(uint slot, vec2 uv, vec4 slope)
 {
     if(slot==0u) return textureGrad(_Texture_0,uv,slope.xy,slope.zw);
-)LFX"
-R"LFX(    if(slot==1u) return textureGrad(_Texture_1,uv,slope.xy,slope.zw);
+    if(slot==1u) return textureGrad(_Texture_1,uv,slope.xy,slope.zw);
     if(slot==2u) return textureGrad(_Texture_2,uv,slope.xy,slope.zw);
     if(slot==3u) return textureGrad(_Texture_3,uv,slope.xy,slope.zw);
     if(slot==4u) return textureGrad(_Texture_4,uv,slope.xy,slope.zw);
@@ -4160,7 +4230,8 @@ float PixelCurveAt(float position, vec4 range, vec4 levels, uint firstConstant)
     q = q < last ? q : last;
     uint steps = uint(q);
     uint index = min(steps / 256u, uint(levels.x) - 2u);
-    float fraction = float(steps - index * 256u);
+)LFX"
+R"LFX(    float fraction = float(steps - index * 256u);
     uint first = firstConstant + uint(levels.y);
     vec4 row = PixelRow(first + index / 4u);
     float low = PixelLane(row, index % 4u);
@@ -4181,8 +4252,7 @@ vec4 PixelCurve(vec4 a, uint table, uint firstConstant)
     vec4 result = vec4(0.0, 0.0, 0.0, 0.0);
     float value = 0.0;
     float previous = 0.0;
-)LFX"
-R"LFX(    for (uint lane = 0u; lane < 4u; ++lane)
+    for (uint lane = 0u; lane < 4u; ++lane)
     {
         float position = PixelLane(a, lane);
         // A pattern has one number in all lanes: read its levels once.
@@ -4361,6 +4431,31 @@ vec4 PixelLines(vec2 uv, uint table, bool isRound)
 }
 #endif
 
+// ---- Pictures of the project (#423): how a material reads one is in the program, beside the slot (EngineTextureWiring.Reading).
+#ifndef LIBERA_NORMAL_TEXEL
+#define LIBERA_NORMAL_TEXEL(value) vec2((value).x, (value).y)
+#endif
+// The place from which no mipmap in use takes a texel of the other side: half a texel of the coarser one away from the edge. So the
+// samplers of the engines can all repeat.
+vec2 PixelStopAtEdge(vec2 place, vec2 size, vec4 slope)
+{
+    if (size.x <= 0.0 || size.y <= 0.0) return vec2(saturate(place.x), saturate(place.y)); // nobody knows it
+    float change = max(abs(slope.x * size.x) + abs(slope.y * size.y), abs(slope.z * size.x) + abs(slope.w * size.y));
+    float coarse = 1.0;
+    for (uint level = 0u; level < 15u; ++level)
+        if (coarse < change) coarse *= 2.0;
+    vec2 edge = vec2(0.5 / max(floor(size.x / coarse), 1.0), 0.5 / max(floor(size.y / coarse), 1.0));
+    return vec2(clamp(place.x, edge.x, 1.0 - edge.x), clamp(place.y, edge.y, 1.0 - edge.y));
+}
+// The texel of a normal map as the Normal Map operation gives it: 0 to 1, red towards U = 1, green towards V = 1, so down. Two numbers are
+// enough, and the formats for normal maps keep no more. No direction is a white picture, which stands for a missing one: straight.
+vec4 PixelNormalTexel(vec2 texel, bool greenUp)
+{
+    vec2 across = vec2(texel.x * 2.0 - 1.0, texel.y * 2.0 - 1.0);
+    if (greenUp) across.y = -across.y;
+    if (dot(across, across) > 1.5) across = vec2(0.0, 0.0);
+    return vec4(across.x * 0.5 + 0.5, across.y * 0.5 + 0.5, sqrt(max(1.0 - dot(across, across), 0.0)) * 0.5 + 0.5, 1.0);
+}
 // ---- The program
 // Every operation with a number of its own; firstConstant + table is the first row of its table.
 vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, vec4 b, vec4 c, vec4 d,
@@ -4400,7 +4495,8 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
         vec2 grid = max(floor(c.xy), vec2(1.0, 1.0));
         float cells = grid.x * grid.y;
         float frame = floor(b.x) + c.w;
-        float cell = c.z >= 0.5 ? frame - floor(frame / cells) * cells : clamp(frame, 0.0, cells - 1.0);
+)LFX"
+R"LFX(        float cell = c.z >= 0.5 ? frame - floor(frame / cells) * cells : clamp(frame, 0.0, cells - 1.0);
         float row = floor(cell / grid.x);
         v = vec4((a.x + cell - row * grid.x) / grid.x, (a.y + row) / grid.y, a.z, a.w);
         break;
@@ -4444,8 +4540,7 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
             lanes.z < 0.0 ? v.z : PixelLane(c, uint(max(lanes.z, 0.0))), lanes.w < 0.0 ? v.w : PixelLane(d, uint(max(lanes.w, 0.0))));
         break;
     }
-)LFX"
-R"LFX(    case LIBERA_STEP_PARTICLE:
+    case LIBERA_STEP_PARTICLE:
     {
         if (variant == 0u) v = particle.standard;
         else if (variant == 1u) v = particle.color;
@@ -4496,8 +4591,19 @@ R"LFX(    case LIBERA_STEP_PARTICLE:
     {
         uint slot = uint(max(b.x, 0.0)); // PixelTexture knows how many there are
         // #647: a picture with mipmaps is read as fine as the pixels of the surface are. A cell covers a part of its picture.
-        v = PixelTexture(slot, place, op == LIBERA_STEP_SPRITE_FLIPBOOK ? ParticleSpriteCellSlope(slope, particle.spriteCurrent) : slope);
-        if (blend > 0.0) v = mix(v, PixelTexture(slot, nextPlace, ParticleSpriteCellSlope(slope, particle.spriteNext)), blend);
+        uint reading = uint(max(b.y, 0.0)); // 1 stops at the edge, 2 is a normal map, 4 with green up
+        bool cells = op == LIBERA_STEP_SPRITE_FLIPBOOK;
+        vec4 placeSlope = cells ? ParticleSpriteCellSlope(slope, particle.spriteCurrent) : slope;
+        vec4 nextSlope = cells ? ParticleSpriteCellSlope(slope, particle.spriteNext) : slope;
+        if ((reading & 1u) != 0u)
+        {
+            vec2 size = PixelTextureSize(slot);
+            place = PixelStopAtEdge(place, size, placeSlope);
+            nextPlace = PixelStopAtEdge(nextPlace, size, nextSlope);
+        }
+        v = PixelTexture(slot, place, placeSlope);
+        if (blend > 0.0) v = mix(v, PixelTexture(slot, nextPlace, nextSlope), blend);
+        if ((reading & 2u) != 0u) v = PixelNormalTexel(LIBERA_NORMAL_TEXEL(v), (reading & 4u) != 0u);
     }
     return v;
 }
@@ -4591,7 +4697,8 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
 #define LIBERA_IMPORT_SURFACE
 // What a Procedural Material's Blend does with a pixel's opacity (docs/design/opaque-masked.md), one rule for every engine.
 // surface: procedural_adapter::surfaceValue (LbProceduralAdapter.h): -2 Alpha or Additive, -1 Opaque, else a masked
-// material's cutoff. Portable Libera shader source: see docs/design/shader-sdk.md.
+)LFX"
+R"LFX(// material's cutoff. Portable Libera shader source: see docs/design/shader-sdk.md.
 // Whether a masked material leaves the pixel out: it draws where the opacity is the cutoff or more.
 bool LiberaSurfaceCut(float opacity, float surface) { return surface >= 0.0 && !(opacity >= surface); }
 // What is blended: an opaque material, and what a masked one keeps, covers all of the pixel.
@@ -4651,8 +4758,7 @@ vec4 SpritePixelMain(SpriteVaryings varyings)
     if (varyings.valid != 1u) discard;
     if ((pc.Info.w & 1u) != 0u)
     {
-)LFX"
-R"LFX(        // The slot sits in the world: a fragment behind the scene depth is discarded.
+        // The slot sits in the world: a fragment behind the scene depth is discarded.
         vec4 map = pc.DepthMap;
         float sceneDepth = textureLod(_SceneDepth,varyings.position.xy * map.xy + map.zw,float(0)).x;
         if ((varyings.position.z - sceneDepth) * pc.Options.z < 0.0) discard;

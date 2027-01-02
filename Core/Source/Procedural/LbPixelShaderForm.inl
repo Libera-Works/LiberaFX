@@ -54,6 +54,7 @@ inline auto samplePicture(PixelContext& context, uint slot, float2 uv) -> float4
     }
 // The caller has the textures, so there can be more of them than an engine binds: an editor shows such a material too.
 #define LIBERA_INSERT_pixelTexture                                                                                     \
+    inline float2 PixelTextureSize(uint, PixelContext&) { return {}; }                                                 \
     inline float4 PixelTexture(uint slot, float2 uv, float4, PixelContext& context) { return samplePicture(context, slot, uv); }
 // No sprite data here: a cell is the whole texture (sprite-materials.md).
 #define LIBERA_INSERT_spriteCell                                                                                       \

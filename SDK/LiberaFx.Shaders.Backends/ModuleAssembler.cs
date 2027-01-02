@@ -15,6 +15,7 @@ internal abstract class ShaderDialect
     public abstract string Store(ShaderModule module, ShaderResource resource, string coord, string value);
     public abstract string SampleLevel(ShaderModule module, ShaderResource resource, string uv, string lod);
     public abstract string SampleGrad(ShaderModule module, ShaderResource resource, string uv, string acrossX, string acrossY);
+    public abstract string TextureSize(ShaderModule module, ShaderResource resource);
     public abstract string Splat4(string value);
     public abstract string Unroll { get; }
     public abstract string Loop { get; }
@@ -83,6 +84,8 @@ internal sealed class ShaderUsage
     public HashSet<string> RowsRead { get; } = new(StringComparer.Ordinal);
     public HashSet<string> RowsWritten { get; } = new(StringComparer.Ordinal);
     public HashSet<string> Counted { get; } = new(StringComparer.Ordinal);
+    // Textures with LIBERA_TEXTURE_SIZE, for the HLSL helper.
+    public HashSet<string> Measured { get; } = new(StringComparer.Ordinal);
     public HashSet<string> Atomic { get; } = new(StringComparer.Ordinal);
     // Resources that use LIBERA_ATOMIC_MIN/MAX; only these get the HLSL min/max helpers, so other outputs stay unchanged.
     public HashSet<string> AtomicMinMax { get; } = new(StringComparer.Ordinal);
@@ -182,6 +185,16 @@ internal static class ModuleAssembler
             return !compute && options.Gradients.TryGetValue(resource.Name, out var template)
                 ? PortableSource.Format(template, [arguments[1], arguments[2], arguments[3]])
                 : dialect.SampleGrad(module, resource, arguments[1], arguments[2], arguments[3]);
+        });
+        source = PortableSource.ExpandCalls(source, PortableSource.TextureSize, arguments =>
+        {
+            Require(arguments.Count == 1, PortableSource.TextureSize, module);
+            var resource = module.Resource(arguments[0]);
+            if (resource.Kind is not ShaderResourceKind.Texture2D)
+                throw new InvalidDataException($"Shader module '{module.Id}': {PortableSource.TextureSize} needs a texture2D, not '{resource.Name}'.");
+            if (!compute && options.Sizes.TryGetValue(resource.Name, out var template)) return template;
+            usage.Measured.Add(resource.Name);
+            return dialect.TextureSize(module, resource);
         });
         source = PortableSource.ExpandCalls(source, PortableSource.Count, arguments =>
         {

@@ -9,6 +9,7 @@ internal sealed class HlslDialect(Func<ShaderModule, string, string> name, bool 
 {
     // Unreal uploads matrices for row vectors (v * M); Unity for column vectors (M * v).
     public override string Transform(string matrix, string vector) => rowVectors ? $"mul({vector},{matrix})" : $"mul({matrix},{vector})";
+    public override string TextureSize(ShaderModule module, ShaderResource resource) => $"LiberaTextureSize_{ResourceName(module, resource)}()";
     public override string Count(ShaderModule module, ShaderResource resource) => $"LiberaCount_{ResourceName(module, resource)}()";
     // InterlockedAdd is a statement with an out parameter; a helper makes it an expression like GLSL's atomicAdd.
     public override string AtomicAdd(ShaderModule module, ShaderResource resource, string index, string value) =>
@@ -68,6 +69,8 @@ internal sealed class HlslDialect(Func<ShaderModule, string, string> name, bool 
             var engine = ResourceName(module, resource);
             output.Append($"uint LiberaCount_{engine}() {{ uint count, stride; {engine}.GetDimensions(count, stride); return count{RowsDivisor(module, resource)}; }}\n");
         }
+        foreach (var engine in module.Resources.Where(item => usage.Measured.Contains(item.Name)).Select(item => ResourceName(module, item)))
+            output.Append($"float2 LiberaTextureSize_{engine}() {{ uint width, height; {engine}.GetDimensions(width, height); return float2(width, height); }}\n");
         foreach (var resource in module.Resources.Where(item => usage.Atomic.Contains(item.Name)))
         {
             var engine = ResourceName(module, resource);
@@ -150,6 +153,7 @@ internal sealed class GlslDialect(bool material, bool include = false) : ShaderD
         $"textureGrad({ResourceName(module, resource)},{uv},{acrossX},{acrossY})";
     public override string Splat4(string value) => $"vec4({value})";
     public override string Transform(string matrix, string vector) => $"({matrix}*{vector})";
+    public override string TextureSize(ShaderModule module, ShaderResource resource) => $"vec2(textureSize({ResourceName(module, resource)},0))";
     public override string Count(ShaderModule module, ShaderResource resource) => $"uint({ResourceName(module, resource)}.length()){RowsDivisor(module, resource)}";
     public override string AtomicAdd(ShaderModule module, ShaderResource resource, string index, string value) =>
         $"atomicAdd({ResourceName(module, resource)}[{index}],{value})";

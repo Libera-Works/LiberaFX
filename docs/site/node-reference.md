@@ -3001,13 +3001,15 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 <span id="node-enginetexture"></span>
 #### Engine Texture
 
-`EngineTexture` — An engine texture asset (one per target engine). Wire it into a texture parameter pin of an Engine Material or a renderer material, or into a texture pin of a Procedural Material.
+`EngineTexture` — An engine texture asset (one per target engine). Wire it into a texture parameter pin of an Engine Material or a renderer material, or into a texture pin of a Procedural Material. On a Procedural Material, Edge says what is beyond the picture (Stop keeps the colour of the edge), and Read as makes a direction of a normal map.
 
 - **Inputs:** None
 - **Outputs:** Texture `value`: `Texture`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 - **Settings and defaults:**
   - Texture `assetPath` (`string`): `""`
+  - Edge `edge` (`string`): `"repeat"`
+  - Read as `readAs` (`string`): `"color"`
 
 <span id="node-vertexanimation"></span>
 #### Vertex Animation

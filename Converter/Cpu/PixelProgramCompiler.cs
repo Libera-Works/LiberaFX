@@ -489,7 +489,7 @@ internal sealed class PixelProgramCompiler
                 result = Step(PixelStepKind.OutputChannels, whole, whole, whole, result, Table(node, [[0, 1, 2, 3], [0, 0, 0, 0]]));
                 break;
             }
-            case PictureKind.TextureSample: result = Step(PixelStepKind.TextureSample, In(0), Row(V(0))); break;
+            case PictureKind.TextureSample: result = Step(PixelStepKind.TextureSample, In(0), Row(V(0), EngineTextureWiring.Reading(node.Values))); break;
             case PictureKind.NormalMap:
             {
                 var heights = new IrInstruction[4];
@@ -523,7 +523,7 @@ internal sealed class PixelProgramCompiler
             case PictureKind.Compose2: result = Step(PixelStepKind.Compose, In(0), In(1), Splat(0), Splat(0)); break;
             case PictureKind.Compose3: result = Step(PixelStepKind.Compose, In(0), In(1), In(2), Splat(0)); break;
             case PictureKind.Compose4: result = Step(PixelStepKind.Compose, In(0), In(1), In(2), In(3)); break;
-            case PictureKind.SpriteFlipbook: result = Step(PixelStepKind.SpriteFlipbook, In(0), Row(V(0))); break;
+            case PictureKind.SpriteFlipbook: result = Step(PixelStepKind.SpriteFlipbook, In(0), Row(V(0), EngineTextureWiring.Reading(node.Values))); break;
             case PictureKind.SpriteFlipbookUv:
             {
                 IrInstruction Cell(int cell) => Step(PixelStepKind.SpriteFlipbookUv, In(0), variant: cell);

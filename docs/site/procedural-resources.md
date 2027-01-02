@@ -53,7 +53,17 @@ This editor capture shows how to select a step and edit its settings. It shows t
 A texture pin also takes an **Engine Texture**, a picture that you made in another program and
 imported into your engine. Choose it once for each target engine
 ([Engine resources per engine](production-workflow.md#engine-resources)). The engine loads it with its
-own import settings: colours marked as sRGB arrive as linear light, and mipmaps are used. At the edge the picture repeats.
+own import settings: colours marked as sRGB arrive as linear light, and mipmaps are used.
+Two choices on the **Engine Texture** say how a Procedural Material reads it, the same in each engine:
+
+* **Edge**: **Repeat** starts the picture again at its edge. **Stop** keeps the colour of the edge. Choose **Stop** for a picture
+  that you put up once: then no colour of the opposite side shows at its edge.
+* **Read as**: **Colour**, or **Normal map**. A normal map gives the same direction as the operation **Normal Map**, so you
+  connect it to **Normal**. Choose **green down** or **green up**, as the program that made the picture wrote it. If bumps look
+  like dents in light from above, choose the other one. In Unity and in Unreal, import the picture as a normal map.
+
+An Engine Material reads its textures with the engine's own settings, so it refuses an Engine Texture with another choice than
+**Repeat** and **Colour**.
 The preview of LIBERA FX has no picture of your engine, and shows white in its place.
 
 No imported engine mesh or image is required for these generated resources.

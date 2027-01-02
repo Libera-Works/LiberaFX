@@ -13,6 +13,7 @@ namespace LiberaFx.Tests;
 //   light-direct-sprite-bright.lfxp               four times that light
 //   light-direct-{sprite,ribbon,metaball}-default.lfxp  no material: the light is the Render Graph's Color. The metaball is lit
 //   light-direct-sprite-texture.lfxp              an Engine Texture on a Procedural Material (#647): LightTexture, and half of white as Color
+//   light-direct-sprite-texture-{stop,small,normal,normal-up}.lfxp   the same (#423) with T_Light, T_Small and T_Normal: the first two stop at their edge, the others are a normal map, with green down or up
 internal static partial class MaterialParameterFixtures
 {
     private static readonly float[] Light = [1, 0.36f, 0.03f];
@@ -30,9 +31,14 @@ internal static partial class MaterialParameterFixtures
         foreach (var renderer in new[] { "direct-sprite", "direct-ribbon", "direct-metaball" })
             Save(renderer + "-default", Colored(Surface(renderer, ""), Light, material: null));
         var picture = LiberaFx.Services.Sprite.ParticleSpriteAuthoring.Picture(LightTexture, "alpha", 0, 0);
+        GraphNodeSnapshot Chosen(string asset, string choice, string value) => picture.Texture with
+            { Parameters = [Parameter(EngineTextureWiring.Location, "string", "/Game/LiberaTests/" + asset), Parameter(choice, "string", value)] };
         var textured = Colored(Surface("direct-sprite", ""), [0.5f, 0.5f, 0.5f], picture.Material);
         var shown = textured.Nodes.Single(node => node.Kind == picture.Material.Kind);
-        Save("direct-sprite-texture", textured with { Nodes = [.. textured.Nodes, picture.Texture], Connections = [.. textured.Connections, picture.Wire with { TargetNodeId = shown.Id }] });
+        foreach (var (name, texture) in new[] { ("", picture.Texture), ("-stop", Chosen("T_Light", EngineTextureWiring.Edge, EngineTextureWiring.Stop)),
+            ("-small", Chosen("T_Small", EngineTextureWiring.Edge, EngineTextureWiring.Stop)), ("-normal", Chosen("T_Normal", EngineTextureWiring.ReadAs, EngineTextureWiring.NormalMap)),
+            ("-normal-up", Chosen("T_Normal", EngineTextureWiring.ReadAs, EngineTextureWiring.NormalMapGreenUp)) })
+            Save("direct-sprite-texture" + name, textured with { Nodes = [.. textured.Nodes, texture], Connections = [.. textured.Connections, picture.Wire with { TargetNodeId = shown.Id }] });
     }
 
     // The Direct Draw with this Color from its Render Graph, and with the material in place of its own; null: with none.

@@ -48,6 +48,18 @@ int LiberaProceduralResultInput;
 uint LiberaProceduralResolution;
 float LiberaProceduralLocalTime;
 uint LiberaProceduralFirstLine;
+float2 LiberaTextureSize_LiberaProceduralTexture_0() { uint width, height; LiberaProceduralTexture_0.GetDimensions(width, height); return float2(width, height); }
+float2 LiberaTextureSize_LiberaProceduralTexture_1() { uint width, height; LiberaProceduralTexture_1.GetDimensions(width, height); return float2(width, height); }
+float2 LiberaTextureSize_LiberaProceduralTexture_2() { uint width, height; LiberaProceduralTexture_2.GetDimensions(width, height); return float2(width, height); }
+float2 LiberaTextureSize_LiberaProceduralTexture_3() { uint width, height; LiberaProceduralTexture_3.GetDimensions(width, height); return float2(width, height); }
+float2 LiberaTextureSize_LiberaProceduralTexture_4() { uint width, height; LiberaProceduralTexture_4.GetDimensions(width, height); return float2(width, height); }
+float2 LiberaTextureSize_LiberaProceduralTexture_5() { uint width, height; LiberaProceduralTexture_5.GetDimensions(width, height); return float2(width, height); }
+float2 LiberaTextureSize_LiberaProceduralTexture_6() { uint width, height; LiberaProceduralTexture_6.GetDimensions(width, height); return float2(width, height); }
+float2 LiberaTextureSize_LiberaProceduralTexture_7() { uint width, height; LiberaProceduralTexture_7.GetDimensions(width, height); return float2(width, height); }
+float2 LiberaTextureSize_LiberaProceduralTexture_8() { uint width, height; LiberaProceduralTexture_8.GetDimensions(width, height); return float2(width, height); }
+float2 LiberaTextureSize_LiberaProceduralTexture_9() { uint width, height; LiberaProceduralTexture_9.GetDimensions(width, height); return float2(width, height); }
+float2 LiberaTextureSize_LiberaProceduralTexture_10() { uint width, height; LiberaProceduralTexture_10.GetDimensions(width, height); return float2(width, height); }
+float2 LiberaTextureSize_LiberaProceduralTexture_11() { uint width, height; LiberaProceduralTexture_11.GetDimensions(width, height); return float2(width, height); }
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
@@ -1467,6 +1479,23 @@ float ParticleMaterialLane(ParticleMaterialValues particle, uint channel, uint k
     if(channel<8u) return particle.color[channel-4u];
     return LIBERA_PARTICLE_CUSTOM_READ(particle,channel-8u,kind);
 }
+// How many texels the texture of a slot has (#423).
+float2 PixelTextureSize(uint slot)
+{
+    if(slot==0u) return LiberaTextureSize_LiberaProceduralTexture_0();
+    if(slot==1u) return LiberaTextureSize_LiberaProceduralTexture_1();
+    if(slot==2u) return LiberaTextureSize_LiberaProceduralTexture_2();
+    if(slot==3u) return LiberaTextureSize_LiberaProceduralTexture_3();
+    if(slot==4u) return LiberaTextureSize_LiberaProceduralTexture_4();
+    if(slot==5u) return LiberaTextureSize_LiberaProceduralTexture_5();
+    if(slot==6u) return LiberaTextureSize_LiberaProceduralTexture_6();
+    if(slot==7u) return LiberaTextureSize_LiberaProceduralTexture_7();
+    if(slot==8u) return LiberaTextureSize_LiberaProceduralTexture_8();
+    if(slot==9u) return LiberaTextureSize_LiberaProceduralTexture_9();
+    if(slot==10u) return LiberaTextureSize_LiberaProceduralTexture_10();
+    if(slot==11u) return LiberaTextureSize_LiberaProceduralTexture_11();
+    return float2(1.0,1.0);
+}
 // The texture of a material's slot (#356). One place calls it, so the shader holds each texture once.
 float4 PixelTexture(uint slot, float2 uv, float4 slope)
 {
@@ -1893,6 +1922,31 @@ float4 PixelLines(float2 uv, uint table, bool isRound)
 }
 #endif
 
+// ---- Pictures of the project (#423): how a material reads one is in the program, beside the slot (EngineTextureWiring.Reading).
+#ifndef LIBERA_NORMAL_TEXEL
+#define LIBERA_NORMAL_TEXEL(value) float2((value).x, (value).y)
+#endif
+// The place from which no mipmap in use takes a texel of the other side: half a texel of the coarser one away from the edge. So the
+// samplers of the engines can all repeat.
+float2 PixelStopAtEdge(float2 place, float2 size, float4 slope)
+{
+    if (size.x <= 0.0 || size.y <= 0.0) return float2(saturate(place.x), saturate(place.y)); // nobody knows it
+    float change = max(abs(slope.x * size.x) + abs(slope.y * size.y), abs(slope.z * size.x) + abs(slope.w * size.y));
+    float coarse = 1.0;
+    [loop] for (uint level = 0u; level < 15u; ++level)
+        if (coarse < change) coarse *= 2.0;
+    float2 edge = float2(0.5 / max(floor(size.x / coarse), 1.0), 0.5 / max(floor(size.y / coarse), 1.0));
+    return float2(clamp(place.x, edge.x, 1.0 - edge.x), clamp(place.y, edge.y, 1.0 - edge.y));
+}
+// The texel of a normal map as the Normal Map operation gives it: 0 to 1, red towards U = 1, green towards V = 1, so down. Two numbers are
+// enough, and the formats for normal maps keep no more. No direction is a white picture, which stands for a missing one: straight.
+float4 PixelNormalTexel(float2 texel, bool greenUp)
+{
+    float2 across = float2(texel.x * 2.0 - 1.0, texel.y * 2.0 - 1.0);
+    if (greenUp) across.y = -across.y;
+    if (dot(across, across) > 1.5) across = float2(0.0, 0.0);
+    return float4(across.x * 0.5 + 0.5, across.y * 0.5 + 0.5, sqrt(max(1.0 - dot(across, across), 0.0)) * 0.5 + 0.5, 1.0);
+}
 // ---- The program
 // Every operation with a number of its own; firstConstant + table is the first row of its table.
 float4 PixelImage(uint op, uint variant, uint table, uint firstConstant, float4 a, float4 b, float4 c, float4 d,
@@ -2027,8 +2081,19 @@ float4 PixelImage(uint op, uint variant, uint table, uint firstConstant, float4 
     {
         uint slot = uint(max(b.x, 0.0)); // PixelTexture knows how many there are
         // #647: a picture with mipmaps is read as fine as the pixels of the surface are. A cell covers a part of its picture.
-        v = PixelTexture(slot, place, op == LIBERA_STEP_SPRITE_FLIPBOOK ? ParticleSpriteCellSlope(slope, particle.spriteCurrent) : slope);
-        if (blend > 0.0) v = lerp(v, PixelTexture(slot, nextPlace, ParticleSpriteCellSlope(slope, particle.spriteNext)), blend);
+        uint reading = uint(max(b.y, 0.0)); // 1 stops at the edge, 2 is a normal map, 4 with green up
+        bool cells = op == LIBERA_STEP_SPRITE_FLIPBOOK;
+        float4 placeSlope = cells ? ParticleSpriteCellSlope(slope, particle.spriteCurrent) : slope;
+        float4 nextSlope = cells ? ParticleSpriteCellSlope(slope, particle.spriteNext) : slope;
+        if ((reading & 1u) != 0u)
+        {
+            float2 size = PixelTextureSize(slot);
+            place = PixelStopAtEdge(place, size, placeSlope);
+            nextPlace = PixelStopAtEdge(nextPlace, size, nextSlope);
+        }
+        v = PixelTexture(slot, place, placeSlope);
+        if (blend > 0.0) v = lerp(v, PixelTexture(slot, nextPlace, nextSlope), blend);
+        if ((reading & 2u) != 0u) v = PixelNormalTexel(LIBERA_NORMAL_TEXEL(v), (reading & 4u) != 0u);
     }
     return v;
 }

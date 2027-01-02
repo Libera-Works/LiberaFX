@@ -149,6 +149,21 @@ auto engineTexture(const BlockReader& in, const blocks::DrawProceduralRecord& it
     return true;
 }
 
+// #423: a bit for each texture slot that the program of a material reads as a normal map.
+auto normalMaps(const procedural_adapter::Definition& definition) -> std::uint32_t
+{
+    auto slots = 0u;
+    for (auto step = std::size_t{}; step < definition.pixel.stepCount; ++step)
+    {
+        const auto* first = definition.rows.data() + step * procedural::kPixelStepRows * 4;
+        if (first[0] != static_cast<float>(procedural::PixelOperation::TextureSample) &&
+            first[0] != static_cast<float>(procedural::PixelOperation::SpriteFlipbook)) continue;
+        const auto* how = definition.rows.data() + (definition.pixel.stepCount * procedural::kPixelStepRows + static_cast<std::size_t>(-1 - first[3])) * 4;
+        if ((static_cast<std::uint32_t>(how[1]) & 2u) != 0) slots |= 1u << static_cast<std::uint32_t>(how[0]);
+    }
+    return slots;
+}
+
 auto resource(const BlockReader& in, const blocks::DrawProceduralRecord& item, const std::string& where, ProceduralResource& out) -> bool
 {
     static_assert(static_cast<int>(blocks::DrawProceduralKind::VertexAnimation) == static_cast<int>(ProceduralKind::VertexAnimation));
@@ -195,6 +210,7 @@ auto resource(const BlockReader& in, const blocks::DrawProceduralRecord& item, c
             : texture.output == blocks::DrawTextureOutput::FieldOutput ? TextureOutput::FluidField : TextureOutput::ProceduralTexture;
         definition.textureMask |= 1u << slot;
     }
+    if (out.kind == ProceduralKind::Material) out.normalMaps = normalMaps(definition);
     // A texture's RGBA16F pixels; a material has only its program (#341: it runs in the pixels of what it is on).
     out.retainedBytes = out.kind == ProceduralKind::Model ? definition.counts.retainedBytes
         : textureBytes(out) + definition.rows.size() * sizeof(float) + 16384;

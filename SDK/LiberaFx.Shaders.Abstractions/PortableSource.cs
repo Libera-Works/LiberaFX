@@ -17,6 +17,7 @@ public static partial class PortableSource
     public const string Layout = "LIBERA_LAYOUT";           // LIBERA_LAYOUT(Resource of rows): its layout word
     public const string SampleLevel = "LIBERA_SAMPLE_LEVEL"; // LIBERA_SAMPLE_LEVEL(Resource, uv, lod)
     public const string SampleGrad = "LIBERA_SAMPLE_GRAD";  // LIBERA_SAMPLE_GRAD(Resource, uv, uvAcrossX, uvAcrossY): the mipmap of a step to the next pixel
+    public const string TextureSize = "LIBERA_TEXTURE_SIZE"; // LIBERA_TEXTURE_SIZE(Texture2DResource) -> float2, texels of its largest mipmap
     public const string Const = "LIBERA_CONST";             // LIBERA_CONST(Constant)
     public const string Splat4 = "LIBERA_SPLAT4";           // LIBERA_SPLAT4(scalar) -> float4
     public const string Transform = "LIBERA_TRANSFORM";     // LIBERA_TRANSFORM(MatrixConstant, float4 v): the matrix applied to column vector v

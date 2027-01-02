@@ -109,7 +109,7 @@ HLSL の書き方を基本に、GLSL / gdshader と共通に書ける範囲に�
 |---|---|---|
 | `float2..4`、`int2..4`、`uint2..4` | そのまま | `vec*`、`ivec*`、`uvec*` |
 | `lerp`、`frac`、`asuint`、`asfloat`、`saturate` | そのまま | `mix`、`fract`、`floatBitsToUint`、`uintBitsToFloat`、関数で定義 |
-| リソースの読み書き | `LIBERA_LOAD(Name, i)`、`LIBERA_STORE(Name, c, v)`、`LIBERA_SAMPLE_LEVEL(Name, uv, lod)`、`LIBERA_SAMPLE_GRAD(Name, uv, dx, dy)` | プロファイルとバックエンドが展開する |
+| リソースの読み書き | `LIBERA_LOAD(Name, i)`、`LIBERA_STORE(Name, c, v)`、`LIBERA_SAMPLE_LEVEL(Name, uv, lod)`、`LIBERA_SAMPLE_GRAD(Name, uv, dx, dy)`、`LIBERA_TEXTURE_SIZE(Name)` | プロファイルとバックエンドが展開する |
 | 定数 | `LIBERA_CONST(Name)` | Unreal は接頭辞付き、Unity は `_Name`、Godot は `pc.Name`（material では uniform） |
 | スカラーを 4 成分に | `LIBERA_SPLAT4(x)` | HLSL は暗黙に広げるが GLSL は広げないため |
 | リソースを使う関数 | 引数の最後に `LIBERA_CONTEXT_PARAMS`、呼び出しに `LIBERA_CONTEXT_ARGS` | `compute` では空、`material` では引数の並びになる |

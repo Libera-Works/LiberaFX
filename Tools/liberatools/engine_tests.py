@@ -40,7 +40,7 @@ class Effect:
                  cpu: tuple | dict[str, str] = (), names: str = '', interpolate: bool | None = None, values: tuple = (),
                  nodes: dict[str, str] | None = None, turn: float = 0, about: tuple = (0, 1, 0), scale: tuple = (1, 1, 1),
                  plays: bool = True, published: tuple = (), instances: dict[str, tuple[str, tuple]] | None = None,
-                 textures: dict[str, tuple] | None = None, rows: str = 'top', mips: bool = False, painted: bool = False, spline: tuple = (), fluids: bool = False, topologies: tuple = (),
+                 textures: dict[str, tuple] | None = None, rows: str = 'top', mips: bool = False, painted: bool = False, numbers: bool = False, spline: tuple = (), fluids: bool = False, topologies: tuple = (),
                  meshes: dict[str, str] | None = None, depth: bool = False, orthographic: bool = False, compute: bool | None = None,
                  colored: tuple = (), glowing: tuple = (), halved: tuple = (), lit: tuple = (), profile: str = '', when_finished: str = ''):
         """effect: below the fixtures, with a .txt of '<role> <node id>' lines beside it (names of the systems; not needed for GPU systems
@@ -51,7 +51,8 @@ class Effect:
         about, scale: how the owner stands at first. plays: False: Scene.play starts it. published: the roles of the GPU systems whose published
         points every read has. instances: role -> (a file with the 16 bytes of a Spawnable Group, the Properties that every read has of its instances).
         textures: identity in the effect -> four colours (r, g, b, a) of a picture of 2 x 2 texels, or (texels in a row, all colours); the first row on top, or with rows='v0'
-        where V is 0 in the engine (docs/site/engine-differences.md, Point Texture). mips: they have smaller copies, as an imported picture does. painted: the engine draws them into render textures, and these
+        where V is 0 in the engine (docs/site/engine-differences.md, Point Texture). mips: they have smaller copies, as an imported picture does. numbers: they are no colours but numbers of 8 bits, such as
+        those of a normal map. painted: the engine draws them into render textures, and these
         are given. spline: the points of a
         closed Bezier curve of the engine on the owner, each (point, the handle that leaves it); the other handle points the other way (Scene.spline). fluids:
         every read has the fluids that Fields read, and what else of the graphics card comes back to the CPU. meshes: identity in the effect -> 'cube',
@@ -70,7 +71,7 @@ class Effect:
         self.interpolate, self.values, self.nodes = interpolate, list(values), nodes or {}
         self.turn, self.about, self.scale = turn, list(about), list(scale)
         self.plays, self.published, self.instances = plays, list(published), instances or {}
-        self.painted = painted
+        self.painted, self.numbers = painted, numbers
         self.textures, self.rows, self.mips, self.spline, self.fluids, self.topologies = textures or {}, rows, mips, spline, fluids, list(topologies)
         self.colored, self.glowing, self.halved, self.lit = list(colored), list(glowing), list(halved), list(lit)
         self.profile, self.when_finished = profile, when_finished
@@ -86,7 +87,7 @@ class Effect:
             raise ValueError(f'no effect {fixtures / self.effect}')
         return {'effect': self.effect, 'manualRoot': self.manual_root, 'position': self.position, 'values': self.values,
                 'plays': self.plays, 'published': self.published, 'fluids': self.fluids, 'topologies': self.topologies,
-                'textures': [{'identity': identity, 'rows': self.rows, 'mips': self.mips, 'painted': self.painted, 'width': width, 'texels': [value for texel in texels for value in texel]}
+                'textures': [{'identity': identity, 'rows': self.rows, 'mips': self.mips, 'painted': self.painted, 'numbers': self.numbers, 'width': width, 'texels': [value for texel in texels for value in texel]}
                              for identity, (width, texels) in ((identity, given if len(given) == 2 else (2, given)) for identity, given in self.textures.items())],
                 'depth': self.depth, 'orthographic': self.orthographic, 'compute': self.compute,
                 'colored': self.colored, 'glowing': self.glowing, 'halved': self.halved, 'lit': self.lit,

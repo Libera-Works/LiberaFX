@@ -133,11 +133,11 @@ func play(scene: Dictionary, fixtures: String, record: Dictionary) -> String:
 		for texture in effect["textures"]:
 			var texels: Array = texture["texels"]
 			var width := int(texture["width"])
-			var image := Image.create_empty(width, texels.size() / 4 / width, false, Image.FORMAT_RGBAF)
+			var image := Image.create_empty(width, texels.size() / 4 / width, false, Image.FORMAT_RGBA8 if texture["numbers"] else Image.FORMAT_RGBAF)
 			for index in texels.size() / 4:
 				var texel := Color(texels[index * 4], texels[index * 4 + 1], texels[index * 4 + 2], texels[index * 4 + 3])
 				# Compatibility takes the numbers of every texture for sRGB, also of one with floats
-				image.set_pixel(index % width, index / width, texel.linear_to_srgb() if RenderingServer.get_current_rendering_method() == "gl_compatibility" else texel)
+				image.set_pixel(index % width, index / width, texel.linear_to_srgb() if not texture["numbers"] and RenderingServer.get_current_rendering_method() == "gl_compatibility" else texel)
 			if texture["mips"]:
 				image.generate_mipmaps()
 			var picture: Texture2D = ImageTexture.create_from_image(image)

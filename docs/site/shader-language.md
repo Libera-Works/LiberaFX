@@ -121,6 +121,7 @@ Each profile (`"compute"`, `"material"`, `"raster"`) can specify:
   - `inserts`: backend-specific `LIBERA_INSERT(name)` overrides (written in the backend's native language; not checked by the portable validator).
   - `loads` / `samples`: non-compute `{0}` (and `{1}` for samples) format templates overriding `LIBERA_LOAD` / `LIBERA_SAMPLE_LEVEL`.
   - `gradients`: the same for `LIBERA_SAMPLE_GRAD`, with `{1}` the UV, `{2}` and `{3}` its changes.
+  - `sizes`: what stands for `LIBERA_TEXTURE_SIZE` of a resource.
   - `constants`: non-compute expression replacements for `LIBERA_CONST` and `LIBERA_TRANSFORM` matrices.
   - `imports`: backend-specific `.lsl` files spliced into the module.
 - `outputs.<id>`:
@@ -202,6 +203,7 @@ Write `.lsl` using the HLSL-style subset shared with GLSL and Godot shading lang
 | `LIBERA_LAYOUT(Buffer)` | The layout word (`uint`) of a buffer with `rows`. |
 | `LIBERA_SAMPLE_LEVEL(Resource, uv, lod)` | `Resource.SampleLevel(Sampler, uv, lod)` in HLSL; `textureLod(Resource, uv, float(lod))` in GLSL. |
 | `LIBERA_SAMPLE_GRAD(Resource, uv, acrossX, acrossY)` | Samples with mipmaps, for how fast the UV changes from pixel to pixel: `Resource.SampleGrad(Sampler, uv, acrossX, acrossY)` in HLSL; `textureGrad(Resource, uv, acrossX, acrossY)` in GLSL. |
+| `LIBERA_TEXTURE_SIZE(Resource)` | Texels of the largest mipmap of a `texture2D`, as a `float2`: `GetDimensions` through a helper in HLSL, `textureSize` in GLSL. |
 | `LIBERA_CONST(Name)` | Expands to the backend constant expression (Unreal `<Prefix><Name>`, Unity `_<Name>`, Godot `pc.<Name>` or `_<Name>`). |
 | `LIBERA_COUNT(Buffer)` | Element count (`uint`) via `GetDimensions` helper in HLSL or `uint(<buffer>.length())` in GLSL. |
 | `LIBERA_SPLAT4(scalar)` | `((float4)(scalar))` in HLSL; `vec4(scalar)` in GLSL. |
