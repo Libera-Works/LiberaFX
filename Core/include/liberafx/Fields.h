@@ -290,8 +290,9 @@ typedef struct LiberaBoxLights {
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_box_lights_create(LiberaBoxLightsHandle* outLights);
 LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_box_lights_destroy(LiberaBoxLightsHandle lights);
 /* Once per frame, one thread at a time. world: that of the cards; 0 gives none. boxToWorld: 4 x 4, row-major, column vectors, your world.
-   size: of the box in its metres. time: seconds; the same time twice changes no choice. */
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_box_lights_update(LiberaBoxLightsHandle lights, uint64_t world,
+   without: the play (LiberaLightCardInput) whose lights are left out, 0: none; give that of a fluid whose plan has embers, as its fire
+   lights it already. size: of the box in its metres. time: seconds; the same time twice changes no choice. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_box_lights_update(LiberaBoxLightsHandle lights, uint64_t world, uint64_t without,
     const double boxToWorld[16], const float size[3], double time, LiberaBoxLights* outLights);
 
 /* What a lit fluid needs for a frame: the light grid (an RGBA16F 3D texture, shader module fluid-3d-light, or

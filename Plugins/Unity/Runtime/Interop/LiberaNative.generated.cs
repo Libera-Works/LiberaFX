@@ -2435,7 +2435,7 @@ namespace LiberaFx
         internal double unitsPerMetre;
         internal NativeRendererView* view;
         internal NativeLightRows* rows;
-        internal ulong ticket, world;
+        internal ulong ticket, world, play;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -3942,7 +3942,7 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern void libera_box_lights_destroy(IntPtr lights);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_box_lights_update(IntPtr lights, ulong world, double* boxToWorld, float* size, double time, out NativeBoxLights outLights);
+        internal static extern NativeResult libera_box_lights_update(IntPtr lights, ulong world, ulong without, double* boxToWorld, float* size, double time, out NativeBoxLights outLights);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_fluid3d_light(NativeFluid3DSettings* settings, NativeFluid3DSceneLight* scene, NativeBoxLights* lights, double* boxToWorld, ref NativeFluid3DLightPlan inOutPlan);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

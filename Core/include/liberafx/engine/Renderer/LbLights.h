@@ -148,7 +148,7 @@ public:
     auto operator=(const CardLights&) -> CardLights& = delete;
     auto wanted(std::uint64_t world) const noexcept -> bool;
     // tint, strength, position and radius are read. Does nothing while nobody reads that world.
-    void publish(std::uint64_t world, const std::vector<Light>& lights);
+    void publish(std::uint64_t world, std::uint64_t play, const std::vector<Light>& lights);
     void withdraw() noexcept;
 
 private:
@@ -169,6 +169,7 @@ struct LightCardInput final {
     const LightRows* rows = nullptr;
     std::uint64_t ticket = 0;
     std::uint64_t world = 0;         // LbWorldLights.h: the smoke of this world may take the lights; 0: none
+    std::uint64_t play = 0;          // a number for the effect that plays: a fire leaves out the lights of its own; 0: not known
 };
 
 class LIBERA_RUNTIME_CORE_API LightCard final {

@@ -25,8 +25,9 @@ public:
     auto operator=(const BoxLightSelection&) -> BoxLightSelection& = delete;
 
     // boxToWorld: 4 x 4, row-major, column vectors, host units. size: of the box in its metres. time: seconds, as for LightSelection.
+    // without: the play whose lights are left out (gpu::fluid3DLeavesOut); 0: none.
     // The first call for a world asks its cards for their lights, so they come a frame later. A flat box has no lights.
-    auto update(std::uint64_t world, const double* boxToWorld, const std::array<float, 3>& size, double time) -> const BoxLights&;
+    auto update(std::uint64_t world, std::uint64_t without, const double* boxToWorld, const std::array<float, 3>& size, double time) -> const BoxLights&;
     // Reads no world any more.
     void clear() noexcept;
     auto lights() const noexcept -> const BoxLights& { return lights_; }

@@ -416,7 +416,7 @@ bool FLiberaGpuEffectRuntime::SetFluid3D(const liberafx::gpu::Fluid3DSettings& s
 }
 
 bool FLiberaGpuEffectRuntime::SetFluid3DPresentation(const FMatrix44f& domainToHost, const FMatrix44f& effectToHost, bool visible,
-    const liberafx::gpu::Fluid3DSceneLight* light, uint64 lightWorld)
+    const liberafx::gpu::Fluid3DSceneLight* light, uint64 lightWorld, uint64 lightPlay)
 {
     check(IsInGameThread());
     if (!Fluid3DConfiguration || !LiberaFluid3DTransformsValid(domainToHost, effectToHost))
@@ -435,7 +435,7 @@ bool FLiberaGpuEffectRuntime::SetFluid3DPresentation(const FMatrix44f& domainToH
     {
         if (!chosen) chosen = MakeUnique<liberafx::draw::BoxLightSelection>();
         const auto box = FMatrix44d(domainToHost); // column vectors, as Core has them
-        chosen->update(lightWorld, &box.M[0][0], {settings.domainWidth, settings.domainHeight, settings.domainDepth}, FApp::GetCurrentTime());
+        chosen->update(lightWorld, liberafx::gpu::fluid3DLeavesOut(settings, lightPlay), &box.M[0][0], {settings.domainWidth, settings.domainHeight, settings.domainDepth}, FApp::GetCurrentTime());
     }
     const auto effectLights = chosen ? chosen->lights() : liberafx::draw::BoxLights{};
     if (State && State->Volume)

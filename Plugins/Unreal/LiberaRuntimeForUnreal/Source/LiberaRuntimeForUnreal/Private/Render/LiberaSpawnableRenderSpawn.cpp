@@ -124,7 +124,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
             !gpu->SetFluidReads(PartOf(volume.From, from.field), from.fieldSource ? PartOf(volume.From, *from.fieldSource) : nullptr,
                 PartOf(volume.From, from.surfaceEvents), static_cast<uint32>(seed)) ||
             !gpu->SetFluid3DPresentation(connected ? drawTransform : ownerMatrix, ownerMatrix, visible,
-                LiberaFluidSceneLight(Owner, from.settings).GetPtrOrNull(), LiberaLightWorld(Owner)) || !gpu->Play())
+                LiberaFluidSceneLight(Owner, from.settings).GetPtrOrNull(), LiberaLightWorld(Owner), LiberaLightPlay(Owner)) || !gpu->Play())
             return Fail(TEXT("GPU Fluid 3D instance creation failed: ") + gpu->LastError);
         return JoinHost(*instance, *gpu, uint32(&volume - instance->Definition->Fluid3DPrograms.GetData()));
     };

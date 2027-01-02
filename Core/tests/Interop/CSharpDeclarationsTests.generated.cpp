@@ -1296,7 +1296,7 @@ static_assert(offsetof(LiberaBoxLights, places) == 4, "LiberaBoxLights.places");
 static_assert(offsetof(LiberaBoxLights, colors) == 68, "LiberaBoxLights.colors");
 FUNCTION(libera_box_lights_create, LiberaResult, LiberaBoxLightsHandle*);
 FUNCTION(libera_box_lights_destroy, void, LiberaBoxLightsHandle);
-FUNCTION(libera_box_lights_update, LiberaResult, LiberaBoxLightsHandle, uint64_t, const double*, const float*, double, LiberaBoxLights*);
+FUNCTION(libera_box_lights_update, LiberaResult, LiberaBoxLightsHandle, uint64_t, uint64_t, const double*, const float*, double, LiberaBoxLights*);
 static_assert(sizeof(LiberaFluid3DLightPlan) == 348, "LiberaFluid3DLightPlan");
 static_assert(offsetof(LiberaFluid3DLightPlan, structSize) == 0, "LiberaFluid3DLightPlan.structSize");
 static_assert(offsetof(LiberaFluid3DLightPlan, version) == 4, "LiberaFluid3DLightPlan.version");
@@ -3301,7 +3301,7 @@ static_assert(offsetof(LiberaLightRows, values) == 32, "LiberaLightRows.values")
 static_assert(offsetof(LiberaLightRows, toWorld) == 40, "LiberaLightRows.toWorld");
 static_assert(offsetof(LiberaLightRows, unitsPerMetre) == 136, "LiberaLightRows.unitsPerMetre");
 static_assert(offsetof(LiberaLightRows, time) == 144, "LiberaLightRows.time");
-static_assert(sizeof(LiberaLightCardInput) == (sizeof(void*) == 8 ? 56 : 48), "LiberaLightCardInput");
+static_assert(sizeof(LiberaLightCardInput) == (sizeof(void*) == 8 ? 64 : 56), "LiberaLightCardInput");
 static_assert(offsetof(LiberaLightCardInput, structSize) == 0, "LiberaLightCardInput.structSize");
 static_assert(offsetof(LiberaLightCardInput, visible) == 4, "LiberaLightCardInput.visible");
 static_assert(offsetof(LiberaLightCardInput, noFake) == 8, "LiberaLightCardInput.noFake");
@@ -3310,6 +3310,7 @@ static_assert(offsetof(LiberaLightCardInput, view) == 24, "LiberaLightCardInput.
 static_assert(offsetof(LiberaLightCardInput, rows) == (sizeof(void*) == 8 ? 32 : 28), "LiberaLightCardInput.rows");
 static_assert(offsetof(LiberaLightCardInput, ticket) == (sizeof(void*) == 8 ? 40 : 32), "LiberaLightCardInput.ticket");
 static_assert(offsetof(LiberaLightCardInput, world) == (sizeof(void*) == 8 ? 48 : 40), "LiberaLightCardInput.world");
+static_assert(offsetof(LiberaLightCardInput, play) == (sizeof(void*) == 8 ? 56 : 48), "LiberaLightCardInput.play");
 static_assert(sizeof(LiberaLightCardOutput) == 40, "LiberaLightCardOutput");
 static_assert(offsetof(LiberaLightCardOutput, structSize) == 0, "LiberaLightCardOutput.structSize");
 static_assert(offsetof(LiberaLightCardOutput, mode) == 4, "LiberaLightCardOutput.mode");

@@ -11,15 +11,25 @@ namespace LiberaFx.Unity
     {
         static readonly IntPtr cannotDraw = Marshal.StringToHGlobalAnsi("this graphics card cannot draw them.");
         IntPtr card;
+        readonly ulong play;
 
-        internal LiberaFxLightCard(LiberaFxPreparedCpuParticleRenderer definition)
+        internal LiberaFxLightCard(LiberaFxPreparedCpuParticleRenderer definition, Transform owner)
         {
+            play = Play(owner);
             NativeInstance.Check(LiberaNative.libera_light_card_create(definition.lightDescription.Handle, definition.lightDraw, out card));
             GC.KeepAlive(definition);
         }
 
-        internal LiberaFxLightCard(bool engineLights, uint maximum) =>
+        internal LiberaFxLightCard(bool engineLights, uint maximum, Transform owner)
+        {
+            play = Play(owner);
             NativeInstance.Check(LiberaNative.libera_light_card_create_gpu(engineLights ? 1u : 0u, maximum, out card));
+        }
+
+        // The number of the effect that plays the object; 0: none.
+        internal static ulong Play(Transform owner) => Play(owner ? owner.GetComponentInParent<LiberaFxEffect>(true) : null);
+
+        internal static ulong Play(LiberaFxEffect effect) => effect ? (uint)System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(effect) : 0ul;
 
         // What shares lights with the object: all scenes of the game, or one preview scene.
         internal static ulong World(GameObject owner)
@@ -38,7 +48,7 @@ namespace LiberaFx.Unity
             var input = new NativeLightCardInput
             {
                 structSize = (uint)sizeof(NativeLightCardInput), visible = visible ? 1u : 0u, noFake = canFake ? null : (byte*)cannotDraw,
-                unitsPerMetre = unitsPerMetre, view = view, rows = rows, ticket = ticket, world = world
+                unitsPerMetre = unitsPerMetre, view = view, rows = rows, ticket = ticket, world = world, play = play
             };
             var output = new NativeLightCardOutput { structSize = (uint)sizeof(NativeLightCardOutput) };
             NativeInstance.Check(LiberaNative.libera_light_card_update(card, host, scope, &input, ref output));

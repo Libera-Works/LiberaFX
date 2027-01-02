@@ -12,7 +12,7 @@ namespace liberafx::draw {
 namespace world_lights_detail {
 struct Source final
 {
-    std::uint64_t card = 0;
+    std::uint64_t card = 0, play = 0;
     std::vector<Light> lights;
 };
 
@@ -119,7 +119,7 @@ void CardLights::withdraw() noexcept
     state_->world = 0;
 }
 
-void CardLights::publish(std::uint64_t world, const std::vector<Light>& lights)
+void CardLights::publish(std::uint64_t world, std::uint64_t play, const std::vector<Light>& lights)
 {
     if (state_->world != world) withdraw();
     auto& all = *state_->all;
@@ -129,7 +129,8 @@ void CardLights::publish(std::uint64_t world, const std::vector<Light>& lights)
     if (found == all.worlds.end()) return;
     auto& sources = found->second.sources;
     auto own = std::find_if(sources.begin(), sources.end(), [&](const Source& item) { return item.card == state_->card; });
-    if (own == sources.end()) own = sources.insert(own, Source{state_->card, {}});
+    if (own == sources.end()) own = sources.insert(own, Source{state_->card, play, {}});
+    own->play = play;
     own->lights = lights;
     state_->world = world;
 }
@@ -154,7 +155,8 @@ void BoxLightSelection::clear() noexcept
     lights_ = {};
 }
 
-auto BoxLightSelection::update(std::uint64_t world, const double* boxToWorld, const std::array<float, 3>& size, double time) -> const BoxLights&
+auto BoxLightSelection::update(std::uint64_t world, std::uint64_t without, const double* boxToWorld, const std::array<float, 3>& size, double time)
+    -> const BoxLights&
 {
     auto& s = *state_;
     if (world != s.world)
@@ -185,6 +187,8 @@ auto BoxLightSelection::update(std::uint64_t world, const double* boxToWorld, co
     {
         const auto guard = std::lock_guard(s.all->mutex);
         for (const auto& source : s.all->worlds[world].sources)
+        {
+            if (without != 0 && source.play == without) continue;
             for (const auto& light : source.lights)
             {
                 auto at = std::array<double, 3>{};
@@ -209,6 +213,7 @@ auto BoxLightSelection::update(std::uint64_t world, const double* boxToWorld, co
                 s.radii.push_back(static_cast<float>(radius));
                 s.scores.push_back(score);
             }
+        }
     }
     s.brightness.assign(s.ids.size(), 1.0f);
     s.selection.update({s.ids.size(), s.ids.data(), s.positions.data(), s.colors.data(), s.brightness.data(), s.radii.data(), {}, s.scores.data()}, time);

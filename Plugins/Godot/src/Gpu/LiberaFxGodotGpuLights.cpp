@@ -79,6 +79,7 @@ auto placeGpuLights(Emitter& emitter, Node3D& root, bool visible) -> Result
     input.noFake = fake_lights::unsupported();
     input.unitsPerMetre = unitsPerMetreOf(emitter);
     input.world = lightWorldOf(root);
+    input.play = lightPlayOf(root);
     auto rows = draw::LightRows{};
     if (takeRows(state, state.taken, &input.ticket) && emitter.renderStride != 0 && root.is_inside_tree())
     {

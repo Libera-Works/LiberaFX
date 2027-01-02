@@ -344,7 +344,7 @@ auto LightCard::update(SpawnableHost& host, const SpawnableScope& scope, const L
         if (mode_ == LightMode::None) return Result::Ok;
         const auto result = frame_->update(host, scope, input.view, mode_ == LightMode::Fake);
         take(frame_->lights(), input.unitsPerMetre, lights_);
-        world_.publish(input.world, lights_);
+        world_.publish(input.world, input.play, lights_);
         return result;
     }
     catch (...)
@@ -371,7 +371,7 @@ auto LightCard::update(const LightCardInput& input) noexcept -> Result
             rows_->update(*input.rows, fake);
             take(rows_->lights(), input.rows->unitsPerMetre, lights);
         }
-        world_.publish(input.world, lights);
+        world_.publish(input.world, input.play, lights);
         ++ticket_;
         return Result::Ok;
     }

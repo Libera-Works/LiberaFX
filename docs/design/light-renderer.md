@@ -483,8 +483,8 @@ An engine's real lights do not reach our smoke, because we draw it ourselves. It
   the diagonal of a grid cell there, because a light can sit exactly on a cell's centre.
 - If an engine cannot have the list ready in the same frame, one frame late is acceptable for smoke.
 - Point lights throw no shadows in the smoke, and it glows evenly around them: the grid stores no direction.
-- Burning fluid already lights its own smoke. With a light card at the same place the smoke is lit twice. The author decides, with the
-  setting `effectLights` of the fluid.
+- Burning fluid already lights its own smoke. So it leaves out the light cards of its own play and takes those
+  of other effects (`fluid3DLeavesOut`).
 - Fake lights of GPU particles are read back for the smoke, a few frames late, and only while a lit fluid in the world takes its lights.
 
 ## 9. Cost

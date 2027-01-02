@@ -13,6 +13,7 @@ bool FLiberaLightCard::Input(const FLiberaEffectPlay& owner, liberafx::draw::Lig
     out.noFake = LiberaFakeLights::Unsupported(world->Scene->GetShaderPlatform(), world->GetFeatureLevel());
     out.unitsPerMetre = owner.EffectCoordinateBasis().unitsPerMetre;
     out.world = LiberaLightWorld(owner);
+    out.play = LiberaLightPlay(owner);
     return true;
 }
 

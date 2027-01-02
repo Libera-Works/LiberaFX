@@ -56,6 +56,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaLightCardInput {
     uint64_t ticket;                /* the ticket with which you asked for them */
     uint64_t world;                 /* a number of yours for what shares lights (a scene, a level): a lit Fluid 3D in it takes its lights
                                        from the cards with the same number. 0: none */
+    uint64_t play;                  /* a number of yours for the effect that plays (libera_box_lights_update); 0: not known */
 } LiberaLightCardInput;
 
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaLightCardOutput {

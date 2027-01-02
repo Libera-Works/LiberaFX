@@ -12,3 +12,5 @@ LIBERARUNTIMEFORUNREAL_API TOptional<liberafx::gpu::Fluid3DSceneLight> LiberaFlu
 TOptional<liberafx::gpu::Fluid3DSceneLight> LiberaFluidSceneLight(const FLiberaEffectPlay& owner, const FLiberaGpuEffectRuntime& fluid);
 // The number of the effect's world, under which Light Renderers and lit fluids find each other (LbWorldLights.h); 0: it has none.
 uint64 LiberaLightWorld(const FLiberaEffectPlay& owner);
+// The number of the play: a fire leaves out the Light Renderers of its own.
+uint64 LiberaLightPlay(const FLiberaEffectPlay& owner);

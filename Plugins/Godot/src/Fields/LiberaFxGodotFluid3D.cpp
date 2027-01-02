@@ -159,7 +159,8 @@ struct PackageFluid3DRenderer::Impl {
         if (node && liberafx::gpu::fluid3DWantsEffectLights(settings))
         {
             if (!state.lights) state.lights = std::make_unique<draw::BoxLightSelection>();
-            lights = &state.lights->update(lightWorldOf(*node), box, {settings.domainWidth, settings.domainHeight, settings.domainDepth}, time);
+            const auto without = liberafx::gpu::fluid3DLeavesOut(settings, owner); // the player, as lightPlayOf
+            lights = &state.lights->update(lightWorldOf(*node), without, box, {settings.domainWidth, settings.domainHeight, settings.domainDepth}, time);
         }
         liberafx::gpu::updateFluid3DLight(settings, scene, box, state.light, lights);
     }

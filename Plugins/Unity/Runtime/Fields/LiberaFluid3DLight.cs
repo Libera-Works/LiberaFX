@@ -67,7 +67,7 @@ namespace LiberaFx.Unity
             {
                 var size = stackalloc float[] { native.domainWidth, native.domainHeight, native.domainDepth };
                 NativeDescriptions.Require(LiberaNative.libera_box_lights_update(effectLights, LiberaFxLightCard.World(owner ? owner.gameObject : null),
-                    box, size, Time.realtimeSinceStartupAsDouble, out near), "libera_box_lights_update");
+                    plan.embers != 0 ? LiberaFxLightCard.Play(effect) : 0, box, size, Time.realtimeSinceStartupAsDouble, out near), "libera_box_lights_update");
             }
             NativeDescriptions.Require(LiberaNative.libera_fluid3d_light(&native, &scene, &near, box, ref plan), "libera_fluid3d_light");
         }

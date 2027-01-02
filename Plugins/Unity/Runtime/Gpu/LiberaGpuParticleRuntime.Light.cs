@@ -26,7 +26,7 @@ namespace LiberaFx.Unity
             if (!IsConfigured || !gpuProgram.IsLight || !gpuProgram.HasRenderGraph) throw new InvalidOperationException("Configure a GPU light program first.");
             ReleaseLight();
             lightStale = true;
-            lightCard = new LiberaFxLightCard(gpuProgram.EngineLights, gpuProgram.LightMaximum);
+            lightCard = new LiberaFxLightCard(gpuProgram.EngineLights, gpuProgram.LightMaximum, gameObject.transform);
             engineLights = new LiberaFxEngineLights(transform, nodeId);
             lightReadback = new LiberaGpuRowsReadback(program.capacity * gpuProgram.renderStride);
             if (!gpuProgram.EngineLights) fakeLights = LiberaFxFakeLights.Add(this, sort);

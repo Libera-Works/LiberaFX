@@ -19,7 +19,7 @@ namespace LiberaFx.Unity
         {
             this.parent = parent;
             this.definition = definition;
-            card = new LiberaFxLightCard(definition);
+            card = new LiberaFxLightCard(definition, parent);
             unitsPerMetre = 1f / metresPerUnit;
             engine = new LiberaFxEngineLights(parent, definition.nodeId);
             if (!definition.engineLights) set = LiberaFxFakeLights.Add(parent, definition.sort, unitsPerMetre);

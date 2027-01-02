@@ -23,4 +23,11 @@ inline auto lightWorldOf(const godot::Node& node) -> std::uint64_t
     return world.is_valid() ? static_cast<std::uint64_t>(world->get_scenario().get_id()) : 0;
 }
 
+// The number of the effect that plays: its player, under which the renderer's root node lies. 0: none.
+inline auto lightPlayOf(const godot::Node& root) -> std::uint64_t
+{
+    const auto* player = root.get_parent();
+    return player ? static_cast<std::uint64_t>(player->get_instance_id()) : 0;
+}
+
 } // namespace liberafx::godot_adapter

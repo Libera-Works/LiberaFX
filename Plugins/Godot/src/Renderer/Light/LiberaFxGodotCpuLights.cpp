@@ -64,6 +64,7 @@ auto PackageRenderRenderer::updateCpuLights(SpawnableHost& host, const Spawnable
     input.unitsPerMetre = unit;
     input.view = seen;
     input.world = lightWorldOf(node);
+    input.play = root_ ? lightPlayOf(*root_) : 0;
     if (const auto result = renderable.lights->update(host, scope, input); result != Result::Ok) return result;
     if (const auto* notice = renderable.lights->notice()) godot::UtilityFunctions::push_warning(notice);
     const auto place = renderable.lights->place();

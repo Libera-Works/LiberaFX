@@ -49,6 +49,12 @@ inline auto fluid3DWantsSceneLight(const Fluid3DSettings& s) noexcept -> bool { 
 // Whether the engine asks for the lights of Light Renderers (draw::BoxLightSelection); one that does not costs nothing.
 inline auto fluid3DWantsEffectLights(const Fluid3DSettings& s) noexcept -> bool { return fluid3DLit(s) && s.light.effectLights != 0; }
 
+// Whether the fire of this fluid lights its smoke by itself.
+inline auto fluid3DLightsItself(const Fluid3DSettings& s) noexcept -> bool { return fluid3DLit(s) && s.model == 1 && s.light.fireStrength > 0; }
+
+// For draw::BoxLightSelection: a fire leaves out the Light Renderers of its own play, which stand for the same light; else 0, nothing.
+inline auto fluid3DLeavesOut(const Fluid3DSettings& s, std::uint64_t play) noexcept -> std::uint64_t { return fluid3DLightsItself(s) ? play : 0; }
+
 // Fine: the smallest whole divisor from 2 up that keeps 64 cells an axis and 32,768 in all. Coarse: twice that divisor.
 inline auto fluid3DLightCells(const Fluid3DSettings& s) noexcept -> std::array<std::uint32_t, 3>
 {
@@ -100,7 +106,7 @@ inline auto makeFluid3DLight(const Fluid3DSettings& s, const Fluid3DSceneLight& 
     auto plan = Fluid3DLightPlan{};
     const auto cells = fluid3DLightCells(s);
     for (auto k = 0; k < 3; ++k) plan.cells[k] = cells[k];
-    plan.embers = s.model == 1 && light.fireStrength > 0 ? 1u : 0u;
+    plan.embers = fluid3DLightsItself(s) ? 1u : 0u;
     const auto reach = light.fireReach * std::min({s.domainWidth, s.domainHeight, s.domainDepth});
     plan.grid[0] = {static_cast<float>(s.width), static_cast<float>(s.height), static_cast<float>(s.depth), 0};
     plan.grid[1] = {s.domainWidth, s.domainHeight, s.domainDepth, s.absorption};

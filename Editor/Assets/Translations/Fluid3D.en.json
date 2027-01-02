@@ -87,7 +87,7 @@
   "Fluid3D.LightShadowStrength.Hint": "0 to 4",
   "Fluid3D.LightMore": "More about the light",
   "Fluid3D.LightEffects": "Light Renderers light it too",
-  "Fluid3D.LightEffectsHint": "The four lights that reach the box best, without shadows",
+  "Fluid3D.LightEffectsHint": "The four lights that reach the box best, without shadows. Fire takes only those of other effects",
   "Fluid3D.LightThrough": "Glow of the edges against the light",
   "Fluid3D.LightThrough.Hint": "0 to 1",
   "Fluid3D.LightFireStrength": "Fire lights the smoke",

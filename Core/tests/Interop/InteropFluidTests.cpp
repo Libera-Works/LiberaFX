@@ -94,13 +94,14 @@ void fluid3d()
     auto reach = LiberaBoxLights{9};
     const float boxSize[3] = {1, 1, 1};
     require(libera_box_lights_create(nullptr) == LIBERA_INVALID_ARGUMENT && libera_box_lights_create(&boxLights) == LIBERA_OK && boxLights);
-    require(libera_box_lights_update(nullptr, 1, box, boxSize, 0, &reach) == LIBERA_INVALID_HANDLE && reach.count == 0);
-    require(libera_box_lights_update(boxLights, 1, nullptr, boxSize, 0, &reach) == LIBERA_INVALID_ARGUMENT);
-    require(libera_box_lights_update(boxLights, 1, box, boxSize, 0, &reach) == LIBERA_OK && reach.count == 0);
+    require(libera_box_lights_update(nullptr, 1, 0, box, boxSize, 0, &reach) == LIBERA_INVALID_HANDLE && reach.count == 0);
+    require(libera_box_lights_update(boxLights, 1, 0, nullptr, boxSize, 0, &reach) == LIBERA_INVALID_ARGUMENT);
+    require(libera_box_lights_update(boxLights, 1, 0, box, boxSize, 0, &reach) == LIBERA_OK && reach.count == 0);
     auto lightCard = LiberaLightCardHandle{};
     require(libera_light_card_create_gpu(0, 1, &lightCard) == LIBERA_OK);
     auto cardInput = LiberaLightCardInput{sizeof(LiberaLightCardInput), 1, nullptr, 1};
     cardInput.world = 1;
+    cardInput.play = 5;
     auto cardOutput = LiberaLightCardOutput{sizeof(LiberaLightCardOutput)};
     require(libera_light_card_update(lightCard, 0, nullptr, &cardInput, &cardOutput) == LIBERA_OK && cardOutput.mode == LIBERA_LIGHTS_FAKE && cardOutput.ticket != 0);
     const float rowValues[9]{5, 6.5f, 7, 1, 0.5f, 0, 1, 2, 3}; // 0 0 0.5 in the box
@@ -108,7 +109,9 @@ void fluid3d()
     cardInput.rows = &lightRows;
     cardInput.ticket = cardOutput.ticket;
     require(libera_light_card_update(lightCard, 0, nullptr, &cardInput, &cardOutput) == LIBERA_OK && cardOutput.count == 0);
-    require(libera_box_lights_update(boxLights, 1, box, boxSize, 0, &reach) == LIBERA_OK && reach.count == 1);
+    require(libera_box_lights_update(boxLights, 1, 0, box, boxSize, 0, &reach) == LIBERA_OK && reach.count == 1);
+    auto others = reach;
+    require(libera_box_lights_update(boxLights, 1, 5, box, boxSize, 0, &others) == LIBERA_OK && others.count == 0);
     require(reach.places[0][2] == 0.5f && reach.places[0][3] == 3 && reach.colors[0][0] == 2 && reach.colors[0][1] == 1);
     require(libera_fluid3d_light(&settings, &sceneLight, &reach, box, &light) == LIBERA_OK && light.lights == 0); // the setting is off
     settings.light.effectLights = 1;

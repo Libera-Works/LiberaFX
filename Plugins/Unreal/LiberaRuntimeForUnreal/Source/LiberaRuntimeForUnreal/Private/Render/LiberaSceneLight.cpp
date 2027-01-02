@@ -86,3 +86,8 @@ uint64 LiberaLightWorld(const FLiberaEffectPlay& owner)
     const auto* world = owner.GetWorld();
     return world ? uint64{world->GetUniqueID()} + 1 : 0;
 }
+
+uint64 LiberaLightPlay(const FLiberaEffectPlay& owner)
+{
+    return static_cast<uint64>(reinterpret_cast<UPTRINT>(&owner));
+}

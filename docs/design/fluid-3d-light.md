@@ -193,6 +193,6 @@ Godot 4.8（Forward+、付属サンプル 2 つ、30 枚の連番。Mobile も�
 
 光は 1 フレーム遅れることがある。GPU パーティクルの光は、読み戻しの分だけ数フレーム遅れる。拡大した流体では、体積の 3 乗根を 1 つの倍率として使う。
 
-**設定**: **Light Renderer の光も当てる**（`light.effectLights`、最初はオン）。「光のくわしい設定」の中にある。火が自分の煙を照らすエフェクトに、同じ場所の Light Renderer もあると、煙は 2 回照らされる。そのときはここを切る。
+**設定**: **Light Renderer の光も当てる**（`light.effectLights`、最初はオン）。「光のくわしい設定」の中にある。火が自分の煙を照らす流体（燃料 / 温度で、火の光が 0 より大きい）は、同じ再生の Light Renderer の光を受けず、ほかのエフェクトの光だけを受ける（`fluid3DLeavesOut`）。同じ光で 2 回照らされて、今あるエフェクトがひとりでに明るくなるのを防ぐため。カードは自分の再生の番号（`play`。Unreal は `FLiberaEffectPlay`、Unity は `LiberaFxEffect`、Godot はプレイヤーのノード）を光と一緒に置く。比べるのは光の一覧ごとに 1 回だけ。火の光を 0 にすると、同じエフェクトの Light Renderer の光も当たる。
 
 **テスト**: `liberafx_world_lights_tests`（一覧、選び方、入れ替わり、読み戻し）、`liberafx_fluid3d_light_tests` の `points`（シェーダーを C++ として動かし、式と比べる）、`liberafx_gpu_work_fluid_tests`、`liberafx_interop_fluid_tests`、エンジンは `Tests/Engines/fluid_3d_light.py`。

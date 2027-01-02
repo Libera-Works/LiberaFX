@@ -112,6 +112,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_light_card_update(LiberaLightCardHandle 
     if (!input || input->structSize < sizeof(LiberaLightCardInput) || input->visible > 1 || !(input->unitsPerMetre > 0)) return LIBERA_INVALID_ARGUMENT;
     auto from = liberafx::draw::LightCardInput{input->visible != 0, input->noFake, input->unitsPerMetre};
     from.world = input->world;
+    from.play = input->play;
     if (card->gpu)
     {
         auto rows = liberafx::draw::LightRows{};
@@ -160,8 +161,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_box_lights_create(LiberaBoxLightsHandle*
 
 void LIBERA_INTEROP_CALL libera_box_lights_destroy(LiberaBoxLightsHandle lights) { delete lights; }
 
-LiberaResult LIBERA_INTEROP_CALL libera_box_lights_update(LiberaBoxLightsHandle lights, uint64_t world, const double boxToWorld[16], const float size[3],
-    double time, LiberaBoxLights* outLights)
+LiberaResult LIBERA_INTEROP_CALL libera_box_lights_update(LiberaBoxLightsHandle lights, uint64_t world, uint64_t without, const double boxToWorld[16],
+    const float size[3], double time, LiberaBoxLights* outLights)
 {
     static_assert(sizeof(LiberaBoxLights) == sizeof(liberafx::draw::BoxLights) && offsetof(LiberaBoxLights, colors) == offsetof(liberafx::draw::BoxLights, colors));
     if (!outLights) return LIBERA_INVALID_ARGUMENT;
@@ -170,7 +171,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_box_lights_update(LiberaBoxLightsHandle 
     if (!boxToWorld || !size) return LIBERA_INVALID_ARGUMENT;
     try
     {
-        const auto& found = lights->selection.update(world, boxToWorld, {size[0], size[1], size[2]}, time);
+        const auto& found = lights->selection.update(world, without, boxToWorld, {size[0], size[1], size[2]}, time);
         std::memcpy(outLights, &found, sizeof(found));
         return LIBERA_OK;
     }
