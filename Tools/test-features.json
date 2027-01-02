@@ -5363,6 +5363,7 @@
         "model_vertex_color": {},
         "cast_shadows": {},
         "shade_on_effects": {},
+        "metaball_lit": {},
         "fog": {},
         "material_on_model": {
           "godot": ["engine_model_smoke"],

@@ -275,6 +275,7 @@ private:
         godot::Ref<godot::ArrayMesh> metaballMesh;
         liberafx::metaball::SurfaceMemory metaballMemory; // #492: what metaballMesh was built from
         std::int64_t metaballBuilds = 0;
+        bool metaballMirrored = false; // metaballMesh is kMirror times the surface in the draw space
         // A sprite under a Render Texture target: its entry in the slot registry (#131).
         std::unique_ptr<render_targets::Handle> renderTarget;
         // A model, metaball or Engine Material sprite under a Render Texture target: its layer (#132).
