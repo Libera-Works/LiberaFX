@@ -45,16 +45,10 @@ The goal is one place. It is four, in two layers; none is a node, a view or a pl
 **Why not one:** a curve set was made for one spline and had no place for a value of a whole curve. That was the gap, and not the letters. The next source with parts (an SVG file, one part a
 shape) touches only its own card. Two lists in the converter also named only baked points as a source of attributes; they now ask the set.
 
-## Solid letters that move one by one: open
+## Solid letters that move one by one
 
-Births can wait for their letter, as above. **A drawn model cannot yet move letter by letter:** every modifier moves the whole mesh or a group. Two ways:
-
-| | How | Cost |
-| --- | --- | --- |
-| **A. A modifier *Move Parts*** (recommended) | Takes the attribute that says the part (`Letter`) and its middle (`LetterCenter`), a move, a turn and a scale, and *Progress*, *Delay* and *Ease* as in One by One. Core moves the vertices | one modifier in Core and its node. All engines and all renderers have it at once. Time decides all, so it can run backwards |
-| B. A particle for each letter, which draws only its part of the model | letters get Fields and physics | the renderer of each engine, on CPU and GPU, must learn to draw a part of a mesh |
-
-A is what a title needs and fits the rule of one place. B is another feature, for letters that fall and bounce. Both read what this page adds, so neither has to wait for the other.
+The cards that exist take a value that differs from letter to letter: [values from attributes](values-from-attributes.md) (user, 2027-01-02). A second card for what `Letter` already says would be
+one too many.
 
 ## Tests
 
