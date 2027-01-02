@@ -57,6 +57,7 @@ Notes the next release must carry (#562, one Particle card, and #581; remove thi
 - **Collisions with the scene depth work under orthographic cameras** (#627), for CPU and GPU particles in Unreal, Unity and Godot. Before, particles met the ground of another place in the picture. In a custom engine, negate `p00` and `p11` of `LiberaSceneDepthImage` for such a camera; nothing else of the C ABI has changed.
 - A project with a line that cannot be read opens again: the line is a closed card, as it was meant (broken since batch 17).
 - **An Enum Select gives the output that its wire comes from** (#648). A case or the default that is wired from an output other than the first one of a node, such as Y of Break Vector 3, gave the first output (X). Export such effects again.
+- **The file of a project's own node is read strictly** (#648): a word in it that LIBERA FX does not know, or a value that cannot be, is an error that names the file and the nearest word. Before, it was ignored without a message. Such a file can now also say what the node is for the rest of the program: `births`, `passes` and `space`. The hints of the editor and the end of an effect then count with it.
 
 ### GitHub prerelease body template
 
