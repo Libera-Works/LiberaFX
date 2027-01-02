@@ -22,7 +22,6 @@ title: エンジンごとの違い
 | [View Place](view-place.md)：画面上の四角い場所に映すエフェクト（UI・2D ゲーム用） | ✗\* | ✗\* | ✓ |
 | [流体を絵に書き出す](mcp-guide.md)：流体カードの **絵に書き出す…**、`libera_write_pictures` | ✗\* | ✗\* | ✓ |
 | [Quality and LOD](quality-lod.md)：カメラごとに自分のLOD帯で描画 | △ | △ | △ |
-| 不透明・マスクのモデルのパーティクルの動き（テンポラルアンチエイリアスとモーションブラー用） | ? | ✗\* | △\* |
 <!-- engine-table:end -->
 
 ✓ 動く · △ 制限付きで動く（[補足](#notes)を参照） · ✗ ない · ? 組み込み済みだが未確認 · \* プラグインのコードで確認しただけで、専用のテストはない
@@ -142,7 +141,6 @@ title: エンジンごとの違い
   ままなので、ビュー用のカメラにも映ります。映したくないときは、そのレイヤーをカメラのカリングマスクから外してください。
   Game 以外のビューは 4 つまでです。5 つ目は警告を出して Game に描きます。
 * **広いワールド（Unity・Godot）：** エフェクトはどこでも同じ結果を計算し、原点も倍精度で足しますが、その後エンジンは単精度のワールド座標で描画します（Unity は常に、Godot は標準ビルドで）。1,000 km 先では約 6 cm 刻みで、そこに置いたエンジン自身の物体と同じ精度です。Unreal は倍精度でカメラ相対に描画します。Unity の Fluid 3D のボリュームと Scene Depth、Godot の Fluid 3D のレイマーチは、変換を float で組み立てます。
-* **モデルのパーティクルの動き：** エンジンは、モデルが前のフレームでどこにあったかを知る必要があります。分からないと、速く動くモデルの後ろに薄い跡が残ります。Unreal には、不透明・マスクのモデルのパーティクルすべてについて渡します。モデルの中の動き（頂点アニメーションや World Position Offset）は含みません。Godot に渡るのは、CPU の経路で描く CPU パーティクルの分だけで、消える粒がなく、並べ替えもしない間だけ正しい値です。Unity には渡していません。テンポラルアンチエイリアスもモーションブラーも使わなければ、違いはありません。
 * **流体（Unreal）：** Fluid 2D の面と Fluid 3D のボリュームは、シーンとそのモーションブラーの後、ブルーム・露出・トーンマッピングの前に描きます。ポストプロセスを切ったビューと、Unreal のモバイルレンダラーが Shader Model 5 で動く場合（未確認）は、できあがった絵の上に描くので、露出・ブルーム・トーンカーブはかかりません。Shader Model 5 未満では流体は描かれません。マテリアルのない GPU リボンも同じ決まりです。[露出の打ち消し](fluid.md#exposure-compensation)で露出の影響を取り除けます（絵が変わるのは Unreal と、Unity の URP の Post Exposure です）。マテリアルについては[露出の打ち消し](procedural-resources.md#exposure-compensation)を参照してください。2D の面はシーンの物体の後ろに隠れず、ほかの半透明物とも並べ替えられません。Unity と Godot は 2D の面をシーンのメッシュとして描きます。3D のボリュームは、どのエンジンでも物体の後ろに隠れません。
 * **モバイルレンダラー（Unreal）：** Shader Model 5 未満では GPU パーティクルと流体、流体のテクスチャを映す描画を出さず、エフェクトのほかの部分は再生します。流体の `FieldOutput` だけを読む Procedural Material は残り、動かない空気を読みます。ゲームはエフェクトごとに一度だけ警告します。Render Target、歪み、Scene Depth も、そこでは働きません。ファイルのない Procedural Texture を使うエフェクトは始まりません。エディタのモバイルレンダラーのプレビューでも同じです。プレビューを切り替えると、再生中のエフェクトは最初から始まります。確認は Windows のコンピューターで行っています。スマートフォンにはまだ対応していません（Unreal でもスマートフォンで試したことはありません）。
 * **Compatibility レンダラー（Godot）：** Forward+ か Mobile を使ってください。Compatibility では GPU パーティクルと流体、流体のテクスチャを映す描画を出さず、Scene Depth も取り込めませんが、エフェクトのほかの部分は再生します。流体の `FieldOutput` だけを読む Procedural Material は残り、動かない空気を読みます。ヘッドレス実行については[グラフィックスなしの実行](engine-integration.md#no-graphics)を参照してください。プロジェクトが Compatibility のときは、そうした部分のあるエフェクトをインポートすると、その部分の名前を挙げて警告します。Android・iOS・Web の書き出し設定だけが Compatibility のときも同じです（Android・iOS・Web にはまだ対応していません）。ゲーム中も、再生したときに警告し、そのコンピューターが Compatibility に切り替わったときはそれも伝えます。ファイルのない Procedural Texture を使うエフェクトは始まりません。一覧は [Compatibility レンダラーで再生できるもの](godot-compatibility.md) にあります。ComputeOnly の [Topology バックエンド](engine-integration.md#topology-backend) でも、そこでは CPU パーティクルの Topology を CPU で作ります（線は同じです）。

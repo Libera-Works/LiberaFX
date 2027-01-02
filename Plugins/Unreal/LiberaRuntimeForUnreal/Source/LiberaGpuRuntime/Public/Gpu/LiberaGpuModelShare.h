@@ -8,8 +8,6 @@
 
 #include <atomic>
 
-class FLiberaGpuModelPlaces;
-
 class LIBERAGPURUNTIME_API FLiberaGpuMirrorWatch
 {
 public:
@@ -32,7 +30,4 @@ struct FLiberaGpuModelShare
     enum class EShows : uint32 { All = 0, Upright = 1, Mirrored = 2 };
     EShows Shows = EShows::All;
     TSharedPtr<FLiberaGpuMirrorWatch, ESPMode::ThreadSafe> Watch; // with All; null: nobody asks
-    // #573: the primitive's models have a velocity (one of its materials is opaque or masked), and the frame of this write.
-    TSharedPtr<FLiberaGpuModelPlaces, ESPMode::ThreadSafe> Places;
-    uint64 Frame = 0;
 };

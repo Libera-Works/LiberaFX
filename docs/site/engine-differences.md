@@ -24,7 +24,6 @@ project uses. What depends on the renderer is in
 | [View Place](view-place.md): effects in a rectangle of the screen, for UI and 2D games | ✗\* | ✗\* | ✓ |
 | [A fluid written as pictures](mcp-guide.md): **Write pictures…** on a fluid card, `libera_write_pictures` | ✗\* | ✗\* | ✓ |
 | [Quality and LOD](quality-lod.md): each camera draws its own LOD band | △ | △ | △ |
-| Movement of opaque and masked model particles for temporal anti-aliasing and motion blur | ? | ✗\* | △\* |
 <!-- engine-table:end -->
 
 ✓ works · △ works with a limit (see the [notes](#notes)) · ✗ not there · ? built,
@@ -227,13 +226,6 @@ table, look there.
   builds): about 6 cm steps at 1,000 km, like the engine's own objects there.
   Unreal draws camera-relative in double. Fluid 3D volumes and Scene Depth in
   Unity, and the Fluid 3D raymarch in Godot, compose their transforms in float.
-* **Movement of model particles:** the engine needs to know where a model was in
-  the frame before, or a fast model leaves a faint trail. Unreal gets it for every
-  opaque or masked model particle; a movement inside the model (Vertex Animation,
-  World Position Offset) is not included. Godot gets it for CPU particles that its
-  CPU path draws, and it is right as long as none of them dies and they are not
-  sorted. Unity gets none. Without temporal anti-aliasing and motion blur there
-  is no difference.
 * **Fluids, Unreal:** the Fluid 2D surface and the Fluid 3D volume are drawn
   after the scene and its motion blur, before bloom, exposure and tone mapping.
   In views without post processing, and where Unreal's mobile renderer runs with
