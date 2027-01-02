@@ -37,7 +37,7 @@ public static partial class ConstraintTests
         {
             var first = Node("Float", ("value", "float", 0d));
             var linkTo = Node(RenderGraphSchema.OutputKind, (RenderGraphSchema.RendererTypeParameter, "string", GraphNodeDefinition.Find(TopologyLayer.CustomKind)!.TypeId.ToString("D")));
-            var rule = Node(TopologyLayer.CustomKind.Value) with { ChildGraph = new([first, linkTo], [new(first.Id, linkTo.Id, "linkTo", "value")]) };
+            var rule = Node(TopologyLayer.CustomKind.Value) with { ChildGraph = new([first, linkTo], [new(first.Id, linkTo.Id, "linkTo")]) };
             var named = Node(TopologyLayer.OutputKind.Value, (TopologyLayer.OutputParameter, "string", TetherTopology));
             var source = graph.Nodes.Single(node => node.Kind == TopologyLayer.SourceKind);
             return new([.. graph.Nodes, rule, named],
