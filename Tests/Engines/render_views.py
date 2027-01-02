@@ -9,8 +9,8 @@ FRONT = {'eye': (0, 0, -10), 'at': (0, 0, 0), 'up': (0, 1, 0), 'size': 160}
 GAME, MINIMAP = 'draw-order/render-view-game.lfxp', 'draw-order/render-view-minimap.lfxp'
 SCENES = {name: Scene(Effect(GAME, shows_to=game), Effect(MINIMAP, shows_to=minimap), view=View(5, **FRONT), beside=View(5, **FRONT, shows='Minimap'), also=LIMITED)
           .step(6, rendered=True).picture('drawn') for name, (game, minimap) in {'both': ('', ''), 'chosen': ('Minimap', 'Left')}.items()}
-FLUIDS = {'samples/FluidSmoke.lfxp': {'metres': 6, 'eye': (0, 2, -10), 'at': (0, 0, 0)}, 'samples/Fluid3DSmoke.lfxp': {'metres': 5, 'eye': (.6, 2, -8), 'at': (.6, .8, .6)}}
-SCENES |= {name: Scene(name, shows_to='Minimap', view=View(**at, up=(0, 1, 0), size=200), beside=View(**at, up=(0, 1, 0), size=200, shows='Minimap'))
+FLUIDS = {'FluidSmoke': {'metres': 6, 'eye': (0, 2, -10), 'at': (0, 0, 0)}, 'Fluid3DSmoke': {'metres': 5, 'eye': (.6, 2, -8), 'at': (.6, .8, .6)}}
+SCENES |= {name: Scene(f'samples/{name}.lfxp', shows_to='Minimap', view=View(**at, up=(0, 1, 0), size=200), beside=View(**at, up=(0, 1, 0), size=200, shows='Minimap'))
            .step(60, seconds=1 / 30, rendered=True).picture('drawn') for name, at in FLUIDS.items()}
 
 
