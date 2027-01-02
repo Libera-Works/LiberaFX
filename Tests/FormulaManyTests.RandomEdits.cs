@@ -67,7 +67,12 @@ internal static partial class FormulaManyTests
         ("move", (graph, random) => graph.MoveNode(Node(graph, random), random.Next(2000), random.Next(2000))),
         ("lock", (graph, random) => { var node = Node(graph, random); graph.SetNodeLocked(node, !node.IsLocked); }),
         ("delete", (graph, random) => graph.DeleteNodes([Node(graph, random)])),
-        ("cut wire", (graph, random) => { if (graph.Connections.Count > 0) graph.DisconnectConnection(graph.Connections[random.Next(graph.Connections.Count)]); }),
+        ("cut wire", (graph, random) =>
+        {
+            // Those that somebody sees.
+            var wires = graph.Connections.Where(wire => !wire.Source.IsExpressionNode && !wire.Target.IsExpressionNode && wire.Target.ConstantKind is null).ToArray();
+            if (wires.Length > 0) graph.DisconnectConnection(wires[random.Next(wires.Length)]);
+        }),
         ("two in one step", (graph, random) => graph.History.RunCompound("two", () => { Make(graph, random); graph.MoveNode(Node(graph, random), random.Next(2000), 50); })),
         ("whole document", (graph, _) =>
         {
@@ -151,6 +156,7 @@ internal static partial class FormulaManyTests
         return
         [
             .. graph.Nodes.Select(node => $"{node.Name} {node.Id} {node.Definition.Kind.Value} {node.Definition.PortType} in {Ports(node.Definition.InputPorts)} out {Ports(node.Definition.OutputPorts)} says '{node.DiagnosticText}' note '{node.CardNote}' " +
+                $"pins {string.Join(",", node.VisibleInputPorts.Select(port => port.Id))} > {string.Join(",", node.VisibleOutputPorts.Select(port => port.Id))} values {string.Join(",", node.InlineParameters.Select(row => $"{row.Id}={row.ValueText} {row.HasConnection} {row.IsInUse} {row.IsFormula} {row.FormulaText}"))} rows {node.VisibleInlineParameters.Count} at {node.X} {node.Y} wide {node.RenderedWidth} " +
                 $"game {node.RunsGameCode} drawn {node.IsNotDrawn} {node.HasNotDrawnMark} {node.NotDrawnText} of {node.ExpressionOwner}"),
             .. graph.TypeProblems.Select(problem => $"{problem.Node.Id}: {problem.Message}")
         ];

@@ -523,6 +523,7 @@ public sealed partial class GraphWorkspaceViewModel
         RefreshSignalOrder();
         RefreshExpressionInputWires();
         RefreshTypeDiagnostics();
+        RaiseFormulaNames(); // the rows were made before their graph was open
     }
 
     private void TellEffectSettings()
@@ -559,6 +560,7 @@ public sealed partial class GraphWorkspaceViewModel
         var shown = Nodes.ToDictionary(node => node.Id);
         var same = GraphSharing.ById(GraphSharing.Share(new GraphSnapshot(snapshot.Nodes, []),
             new GraphSnapshot([.. snapshot.Nodes.Where(item => shown.ContainsKey(item.Id)).Select(item => SnapshotOf(shown[item.Id]))], [])));
+        var edited = new List<(GraphNodeViewModel Card, GraphNodeSnapshot Of)>();
         foreach (var specification in snapshot.Nodes)
         {
             var definition = GraphNodeDefinition.Find(specification.Kind)
@@ -566,6 +568,14 @@ public sealed partial class GraphWorkspaceViewModel
             if (ReferenceEquals(same.GetValueOrDefault(specification.Id), specification) && ReferenceEquals(shown[specification.Id].BaseDefinition, definition))
             {
                 nodesById.Add(specification.Id, shown[specification.Id]);
+                continue;
+            }
+            // Its card has another place, name or value: it is set there, as the edit itself did.
+            if (shown.TryGetValue(specification.Id, out var card) && ReferenceEquals(card.BaseDefinition, definition) && !card.IsComment && same.GetValueOrDefault(specification.Id) is { } before &&
+                before with { X = specification.X, Y = specification.Y, Name = specification.Name, Parameters = specification.Parameters } == specification)
+            {
+                edited.Add((card, specification));
+                nodesById.Add(specification.Id, card);
                 continue;
             }
             var node = new GraphNodeViewModel(
@@ -605,10 +615,24 @@ public sealed partial class GraphWorkspaceViewModel
         var fewChanges = nodes.Intersect(Nodes).Any() &&
             Nodes.Except(nodes).Count() + nodes.Except(Nodes).Count() + changedWires.Length <= 24;
 
+        // While the cards that are selected stay, the Inspector does too: it follows them as it follows a pinned one.
+        var keepsSelection = SelectedNode is not null && SelectedConnections.Count == 0 && SelectedNodes.All(node => ReferenceEquals(nodesById.GetValueOrDefault(node.Id), node));
+
         _restoringGraph = true;
         try
         {
-        SelectNode(null);
+        if (!keepsSelection) SelectNode(null);
+        _edits++; // all of it is one edit, and the look comes at its end
+        try
+        {
+            foreach (var (card, of) in edited)
+            {
+                card.SetPosition(of.X, of.Y);
+                card.SetNameValue(of.Name);
+                card.SetParametersValue(of.Parameters);
+            }
+        }
+        finally { _edits--; }
         if (fewChanges)
         {
             Connections.Become([.. Connections.Intersect(connections)]);
@@ -626,7 +650,8 @@ public sealed partial class GraphWorkspaceViewModel
             Connections.ReplaceAll(connections);
         }
 
-        SetSelection(selectedIds.Where(nodesById.ContainsKey).Select(id => nodesById[id]));
+        foreach (var (card, _) in edited) card.RefreshAdvancedPresentation(); // a wire can show a pin
+        if (!keepsSelection) SetSelection(selectedIds.Where(nodesById.ContainsKey).Select(id => nodesById[id]));
         ForgetPendingWire();
         }
         finally { _restoringGraph = false; }

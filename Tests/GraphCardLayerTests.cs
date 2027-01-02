@@ -131,8 +131,8 @@ internal static class GraphCardLayerTests
         var changed = JsonSerializer.Serialize(test.Graph.CreateSnapshot());
         test.Graph.History.Undo();
         test.Pump();
-        Require(JsonSerializer.Serialize(test.Graph.CreateSnapshot()) == written && test.Graph.GetNode(id) != number, "Undo must bring the number back.");
-        Require(cards.Count(card => !test.Shown().Contains(card)) == 1 && test.Shown().Length == cards.Count, "Undo must make the card of the changed node only.");
+        Require(JsonSerializer.Serialize(test.Graph.CreateSnapshot()) == written, "Undo must bring the number back.");
+        Require(test.Graph.GetNode(id) == number && test.Shown().ToHashSet().SetEquals(cards), "Undo of a number must make no card, also not that of the changed node (#641).");
         Require(test.Graph.Connections.All(wire => test.Graph.Nodes.Contains(wire.Source) && test.Graph.Nodes.Contains(wire.Target)), "The wires must lead to the cards that are shown.");
         var numbers = test.Cards.MadeCards;
         test.Graph.CreateNode(GraphNodeKind.Float, 500, 600);

@@ -187,6 +187,12 @@ internal static partial class FormulaManyTests
             var opened = Work.Now - start;
             open.Row(1, "b").ValueText = "2"; // the first edit
             var value = open.Of(() => open.Row(2, "b").ValueText = "3");
+            // The rows of its card stay, also with the undo, which sets the value back in the same card.
+            var (card, rows) = (open.Card(2), open.Card(2).CardInputs);
+            open.Row(2, "b").ValueText = "4";
+            open.Graph.History.Undo();
+            if (!ReferenceEquals(card, open.Card(2)) || !ReferenceEquals(rows, card.CardInputs) || double.Parse(open.Row(2, "b").ValueText) != 3)
+                throw new InvalidOperationException($"A value and its undo make the card or its rows again: the same card {ReferenceEquals(card, open.Card(2))}, the same rows {ReferenceEquals(rows, card.CardInputs)}, value {open.Row(2, "b").ValueText}.");
             var tried = LineNames.Tried;
             var formula = open.Of(() => open.Row(1, "a").TypeFormula(-1, "cos(time) + 2", 13));
             return (value, formula, opened, LineNames.Tried - tried);

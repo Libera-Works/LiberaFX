@@ -30,12 +30,30 @@ public sealed partial class GraphNodeViewModel
         Definition.InputPorts is { Count: >= LeastFoldedInputs } && VisibleInputPorts.Count(port => !IsInUse(port)) >= LeastFoldedInputs;
 
     /// <summary>The rows of the card: <see cref="GraphInputPortItem"/>, and at the end <see cref="GraphFoldedInputs"/> while some are folded.</summary>
+    private readonly KeptRows<object> _cardInputs = new();
+    private readonly KeptRows<GraphOutputPortDefinition> _cardOutputs = new();
+    private readonly KeptRows<NodeParameterEditorViewModel> _cardValues = new(), _cardAdvancedValues = new();
+
+    /// <summary>The same list as long as its rows are the same: a new one makes the card build all of them again, about a hundred controls for one changed number (#641).</summary>
+    private sealed class KeptRows<T>
+    {
+        private IReadOnlyList<T> _rows = [];
+        private (object, object)? _language; // a row can have the same pin and another name for it
+
+        public IReadOnlyList<T> Keep(IReadOnlyList<T> rows)
+        {
+            (object, object) language = (LocalizationService.Shared.SelectedLanguage, LocalizationService.Shared.SelectedNodeLanguage);
+            if (language != _language || !rows.SequenceEqual(_rows)) (_rows, _language) = (rows, language);
+            return _rows;
+        }
+    }
+
     public IReadOnlyList<object> CardInputs
     {
         get
         {
             var items = VisibleInputPortItems;
-            if (!AreInputsFolded || _offersFoldedInputs) return items;
+            if (!AreInputsFolded || _offersFoldedInputs) return _cardInputs.Keep(items);
             var rows = new List<object>();
             string? header = null;
             var folded = 0;
@@ -54,7 +72,7 @@ public sealed partial class GraphNodeViewModel
                 header = null;
             }
             if (folded > 0) rows.Add(new GraphFoldedInputs(folded));
-            return rows;
+            return _cardInputs.Keep(rows);
         }
     }
 

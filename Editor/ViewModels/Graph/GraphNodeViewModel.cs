@@ -439,9 +439,9 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     public bool HasExpandableParameters => HasParameters && !HasConstantEditor;
     public IReadOnlyList<NodeParameterEditorViewModel> InlineParameters { get; private set; }
     public IReadOnlyList<NodeParameterEditorViewModel> VisibleInlineParameters =>
-        InlineParameters.Where(parameter => parameter.IsInUse && (!parameter.IsAdvanced || IsAdvancedExpanded || parameter.HasConnection)).ToArray();
+        _cardValues.Keep(InlineParameters.Where(parameter => parameter.IsInUse && (!parameter.IsAdvanced || IsAdvancedExpanded || parameter.HasConnection)).ToArray());
     public IReadOnlyList<NodeParameterEditorViewModel> ConnectedAdvancedInlineParameters =>
-        InlineParameters.Where(parameter => parameter.IsAdvanced && parameter.HasConnection).ToArray();
+        _cardAdvancedValues.Keep(InlineParameters.Where(parameter => parameter.IsAdvanced && parameter.HasConnection).ToArray());
     public bool ShowConnectedAdvancedInlineParameters =>
         !IsDetailsExpanded && !HasConstantEditor && ConnectedAdvancedInlineParameters.Count > 0;
     private double InputPortOffset(string? id)
@@ -569,9 +569,9 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         return items;
     }
 
-    public IReadOnlyList<GraphOutputPortDefinition> VisibleOutputPorts => OutputPorts.Where(port =>
+    public IReadOnlyList<GraphOutputPortDefinition> VisibleOutputPorts => _cardOutputs.Keep(OutputPorts.Where(port =>
         (IsAdvancedExpanded || !Definition.IsAdvancedOutput(port.Id)) && !IsOffOnGpu(port.Category) ||
-        _workspace.Connections.Any(connection => connection.Source == this && connection.SourcePortId == port.Id)).ToArray();
+        _workspace.Connections.Any(connection => connection.Source == this && connection.SourcePortId == port.Id)).ToArray());
 
     public string AdvancedSummary
     {
