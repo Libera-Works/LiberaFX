@@ -177,6 +177,9 @@ public static class CpuParticleSchema
                 {
                     throw new InvalidDataException("CPU Particle containers cannot be nested inside another CPU Particle container or kernel.");
                 }
+                if (node.ChildGraph?.Nodes.FirstOrDefault(item => GraphNodeDefinition.Find(item.Kind)?.RendererTarget == "Gpu") is { } gpu)
+                    throw new InvalidDataException($"'{gpu.Name}' in the CPU Particle '{node.Name}' draws only GPU particles. " + (RendererDrawings.Of(gpu.Kind) is { } drawing
+                        ? $"Take a {RendererDrawings.Card(drawing, gpu: false).Card(RendererCardContext.CpuParticle)!.Name} instead." : "Take a renderer for CPU particles instead."));
                 var stages = node.ChildGraph?.Nodes.Where(item => IsStage(item.Kind)).ToArray() ?? [];
                 var childNodesById = node.ChildGraph!.Nodes.ToDictionary(item => item.Id);
                 var validContainerConnections = node.ChildGraph.Connections.All(edge =>
