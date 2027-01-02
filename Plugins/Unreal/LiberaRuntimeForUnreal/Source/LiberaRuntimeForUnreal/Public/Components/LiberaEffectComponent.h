@@ -239,9 +239,10 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Libera FX|Playback")
     TObjectPtr<UCameraComponent> EffectCameraOverride;
 
-    /** The light on the smoke and fire of this effect's Fluid 3D (#349). Empty: the level's brightest directional light. */
+    /** The light that the Scene Light card of this effect reads (#529), and that shines on the smoke and fire of its Fluid 3D. Empty:
+        the level's brightest directional light. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Rendering")
-    TObjectPtr<ADirectionalLight> FluidLight;
+    TObjectPtr<ADirectionalLight> SceneLight;
 
     /** #94: a view moving farther than this (metres) in one frame reports Cut (besides the player camera's own cuts). */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Camera Views", meta = (ClampMin = "0"))

@@ -1,7 +1,7 @@
 #pragma once
 
 // #139 the per-frame rules every adapter shared by copy (docs/design/custom-engine-core.md, camera-views.md,
-// sort-order.md): camera views (__LFX_CAMERA*), the Owner Matrix, owner discontinuities (__LFX_DISCONTINUITY*), the
+// sort-order.md): camera views (__LFX_CAMERA*), the light of the scene (__LFX_LIGHT_*), the Owner Matrix, owner discontinuities (__LFX_DISCONTINUITY*), the
 // QueueRejected retry and the GPU emission window. The adapter samples its engine (cameras, owner transform, parent
 // identity) and Core decides what the package sees. One FrameInputs per playing effect, used on its owner thread.
 //
@@ -9,6 +9,7 @@
 // host axes and host units, unscaled for cameras. Core converts them with the host's CoordinateBasis.
 
 #include "liberafx/engine/Host/LbRuntimeResult.h"
+#include "liberafx/engine/Host/LbSceneLight.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "liberafx/engine/Math/LbSharedName.h"
 
@@ -70,6 +71,8 @@ struct FrameInputPorts final {
     std::uint32_t kind = kLbNoPort;
     std::uint32_t previous = kLbNoPort;
     std::uint32_t next = kLbNoPort;
+    std::uint32_t lightDirection = kLbNoPort; // #529, 3 wide
+    std::uint32_t lightColor = kLbNoPort;     // #529, 3 wide
     bool owner = false; // an Owner Matrix port, or post process values measured from the owner
 
     LIBERA_RUNTIME_CORE_API static auto of(const SpawnablePackage& package) -> FrameInputPorts;
@@ -85,6 +88,8 @@ public:
     static auto needsGameCamera(const SpawnableHost& host) -> bool;
     // The package reads the owner transform (an Owner Matrix port, or post process values measured from it).
     static auto needsOwner(const SpawnableHost& host) -> bool;
+    // #529: the package reads the light of the scene. False: the adapter need not look for it.
+    static auto needsLight(const SpawnableHost& host) -> bool;
 
     FrameInputSettings settings;
 
@@ -101,6 +106,9 @@ public:
     // The owner's world transform (scale kept) and the identity of what it is attached to, which changes too when that one is
     // attached to something else (#647): a weapon that goes from the hand to the back takes its effect along.
     void setOwner(const HostTransform& transform, std::uint64_t parentIdentity);
+    // #529: the scene's main light, `towards` in host axes, in every frame in which needsLight says so. Without it, and when the scene has
+    // none or it is not known: Color 0 0 0 and Direction 0 1 0 (straight up), the same in every engine.
+    void setLight(const SceneLight& light);
     // The game reported a discontinuity (kind >= 0; negative values are clamped to 0): the owner jumped from where
     // it was last frame to where setOwner puts it this frame.
     void reportDiscontinuity(std::int32_t kind);
@@ -138,6 +146,7 @@ private:
     auto view(NameId name) -> View&;
 
     std::vector<View> views_;
+    SceneLight light_{};
     HostTransform owner_{};
     std::uint64_t parent_ = 0;
     bool hasOwner_ = false;

@@ -38,7 +38,7 @@ static_assert(offsetof(LiberaFluid3DSettings, pushedBy) - 4 == offsetof(gpu::Flu
 static_assert(offsetof(LiberaFluid3DSettings, light) - 4 == offsetof(gpu::Fluid3DSettings, light));
 static_assert(sizeof(LiberaFluid3DLight) == sizeof(gpu::Fluid3DLight));
 static_assert(offsetof(LiberaFluid3DLight, through) == offsetof(gpu::Fluid3DLight, through));
-static_assert(sizeof(LiberaFluid3DSceneLight) == sizeof(gpu::Fluid3DSceneLight));
+static_assert(sizeof(LiberaSceneLight) == sizeof(liberafx::SceneLight));
 static_assert(offsetof(LiberaFluid3DLightPlan, version) == 4);
 static_assert(sizeof(LiberaFluid3DLightPlan) == sizeof(gpu::Fluid3DLightPlan) + 4);
 static_assert(offsetof(LiberaFluid3DLightPlan, draw) - 4 == offsetof(gpu::Fluid3DLightPlan, draw));
@@ -124,12 +124,12 @@ LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_nodes(const LiberaFluid3DSetting
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_light(const LiberaFluid3DSettings* settings,
-    const LiberaFluid3DSceneLight* scene, const double boxToWorld[16], LiberaFluid3DLightPlan* plan)
+    const LiberaSceneLight* scene, const double boxToWorld[16], LiberaFluid3DLightPlan* plan)
 {
     auto s = gpu::Fluid3DSettings{};
     if (!scene || !boxToWorld || !plan || plan->structSize < sizeof(LiberaFluid3DLightPlan) || !read(settings, s) || !gpu::validFluid3DSettings(s))
         return LIBERA_INVALID_ARGUMENT;
-    auto from = gpu::Fluid3DSceneLight{};
+    auto from = liberafx::SceneLight{};
     std::memcpy(&from, scene, sizeof(from));
     auto kept = gpu::Fluid3DLightPlan{};
     std::memcpy(&kept, &plan->version, sizeof(kept));

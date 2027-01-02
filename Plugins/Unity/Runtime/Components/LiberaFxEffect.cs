@@ -38,10 +38,10 @@ namespace LiberaFx.Unity
                 coordinateBasis = value;
             }
         }
-        [SerializeField, Tooltip("#349: the light on the smoke and fire of this effect's Fluid 3D. Empty: the scene's main directional light.")]
-        private Light fluidLight;
-        /// <summary>#349: the light on the smoke and fire of this effect's Fluid 3D; null: the scene's main directional light.</summary>
-        public Light FluidLight { get => fluidLight; set => fluidLight = value; }
+        [SerializeField, Tooltip("The light that the Scene Light card of this effect reads, and that shines on the smoke and fire of its Fluid 3D. Empty: the scene's main directional light.")]
+        private Light sceneLight;
+        /// <summary>#529, #349: the light that the Scene Light card reads and that shines on a Fluid 3D; null: the scene's main directional light.</summary>
+        public Light SceneLight { get => sceneLight; set => sceneLight = value; }
         // #109: an optional platform profile (.lfxprofile as a TextAsset); its limits replace the values below.
         [SerializeField] private TextAsset runtimeProfile;
         // #376: the safety limits of a Spawnable Group; 0 = the runtime's own limit.

@@ -4,6 +4,7 @@
 /* LIBERA FX C interface: Fields: world fields, external shapes, field queries, particle fields and fluids. */
 
 #include "liberafx/Base.h"
+#include "liberafx/GameIo.h"
 #include "liberafx/Math.h"
 #include "liberafx/Particles.h"
 #include "liberafx/Gpu.h"
@@ -266,13 +267,6 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_validate(cons
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_nodes(const LiberaFluid3DSettings* settings,
     LiberaFluid3DNodes* outNodes);
 
-/* The light of the engine's scene for one fluid. Colours are linear: what a white matte surface that faces the light shows. */
-typedef struct LiberaFluid3DSceneLight {
-    uint32_t known;   /* 1 towards and sun, 2 ambient, 3 both; what is not known comes from the fluid's own light */
-    float towards[3]; /* to the light, along the world's axes (any length) */
-    float sun[3];     /* 0 0 0: the scene has no directional light */
-    float ambient[3]; /* the light from all around */
-} LiberaFluid3DSceneLight;
 /* What a lit fluid needs for a frame: the light grid (an RGBA16F 3D texture, shader module fluid-3d-light) and the constants. */
 typedef struct LiberaFluid3DLightPlan {
     uint32_t structSize;
@@ -286,7 +280,7 @@ typedef struct LiberaFluid3DLightPlan {
    call all of it is 0 but structSize. boxToWorld: 4 x 4, row-major, column vectors. A fluid that is not lit (light off, or water)
    gives a plan of zeros; after LIBERA_INVALID_ARGUMENT (a value that is no number, a flat box) the plan is as before. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_light(const LiberaFluid3DSettings* settings,
-    const LiberaFluid3DSceneLight* scene, const double boxToWorld[16], LiberaFluid3DLightPlan* inOutPlan);
+    const LiberaSceneLight* scene, const double boxToWorld[16], LiberaFluid3DLightPlan* inOutPlan);
 
 /* The draw of a Fluid 3D for one camera (LbFluid3DDraw.h). Host positions may be relative to any point, the same one for the box and the eye. */
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaFluid3DDrawView {

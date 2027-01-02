@@ -10,6 +10,7 @@
 #include "LiberaFxGodotPostProcess.h"
 #include "LiberaFxGodotRenderTarget.h"
 #include "LiberaFxGodotFluidPool.h"
+#include "../Fields/LiberaFxGodotSceneLight.h"
 #include "../Gpu/LiberaFxGodotGpuMaterialParameters.h"
 #include "../Gpu/LiberaFxGodotProjectShader.h"
 #include "../Renderer/LiberaFxGodotMaterialParameters.h"
@@ -709,6 +710,8 @@ Result LiberaFxEffect::updateCurrentCamera(SpawnableHost& host) const
     // #128: a camera an effect maps to a view draws that view (its cull mask gets the view's layer).
     for (const auto& [id, view] : cameraViews_)
         render_views::map(view.name, godot::Object::cast_to<Camera3D>(get_node_or_null(view.camera)));
+    if (host::FrameInputs::needsLight(host) && is_inside_tree()) // #529
+        if (auto* viewport = get_viewport()) frameInputs_.setLight(fluid3d::sceneLight(const_cast<LiberaFxEffect&>(*this), *viewport));
     followBones();
     frameInputs_.setOwner(hostTransform(ownerHostTransform()), ownerParentIdentity());
     auto result = frameInputs_.publish(host);

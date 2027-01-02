@@ -19,6 +19,7 @@ namespace LiberaFx.Unity
         private int frameInputsFrame = -1;
         // #394: the Game view's camera is looked for only when the package or a Camera bounds box (TryGetGameViewPosition) needs it.
         private bool gameCameraNeeded, gameViewAsked;
+        private bool lightNeeded; // #529
         private Camera[] viewCameras = Array.Empty<Camera>();
 
         [field: SerializeField]
@@ -71,6 +72,7 @@ namespace LiberaFx.Unity
             NativeInstance.Check(NativeFrameInputs.CameraViews(current, out var views));
             frameInputViews.Read(views);
             NativeInstance.Check(NativeFrameInputs.NeedsGameCamera(current, out gameCameraNeeded));
+            NativeInstance.Check(NativeFrameInputs.NeedsLight(current, out lightNeeded));
         }
 
         /// <summary>#128: every camera this effect maps to a view (SetCameraView), which draws it.</summary>
@@ -166,6 +168,7 @@ namespace LiberaFx.Unity
                     var view = frameInputViews.Numbers[index];
                     if (result == NativeResult.Ok && view != 0 && view != NativeFrameInputs.GameView) result = SampleView(view);
                 }
+                if (result == NativeResult.Ok && lightNeeded) result = frameInputs.SetLight(LiberaSceneLight.Read(sceneLight));
                 if (result == NativeResult.Ok) result = SampleOwner();
                 if (result != NativeResult.Ok) return result;
             }

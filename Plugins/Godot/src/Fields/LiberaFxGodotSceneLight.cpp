@@ -21,11 +21,11 @@
 namespace liberafx::godot_adapter::fluid3d {
 namespace {
 using namespace godot;
-using liberafx::gpu::Fluid3DSceneLight;
+using liberafx::SceneLight;
 
 struct WorldLight final {
     std::uint64_t world = 0, frame = 0;
-    Fluid3DSceneLight value{};
+    SceneLight value{};
 };
 
 struct Lights final {
@@ -80,7 +80,7 @@ auto shines(const Light3D& light, float* out) -> bool
     return brightness(out) > 0;
 }
 
-auto use(const Light3D& light, Fluid3DSceneLight& out) -> bool
+auto use(const Light3D& light, SceneLight& out) -> bool
 {
     float colour[3];
     if (!shines(light, colour)) return false;
@@ -123,18 +123,18 @@ auto ambient(const Ref<Environment>& environment, float* out) -> bool
     return true;
 }
 
-auto find(Viewport& viewport, const Ref<World3D>& world) -> Fluid3DSceneLight
+auto find(Viewport& viewport, const Ref<World3D>& world) -> SceneLight
 {
     auto& value = lights();
-    auto result = Fluid3DSceneLight{};
+    auto result = SceneLight{};
     if (bool(ProjectSettings::get_singleton()->get_setting("rendering/lights_and_shadows/use_physical_light_units")))
     {
         if (!value.reportedUnits)
-            UtilityFunctions::print("LIBERA FX: with physical light units a Fluid 3D is lit by its own light; the scene's light cannot be read.");
+            UtilityFunctions::print("LIBERA FX: with physical light units the scene's light cannot be read. A Fluid 3D is lit by its own light, and a Scene Light card gives black.");
         value.reportedUnits = true;
         return result;
     }
-    result.known = liberafx::gpu::kLbFluid3DSunKnown;
+    result.known = liberafx::kLbSceneSunKnown;
     auto strongest = 0.0f;
     for (auto node = value.nodes.begin(); node != value.nodes.end();)
     {
@@ -150,7 +150,7 @@ auto find(Viewport& viewport, const Ref<World3D>& world) -> Fluid3DSceneLight
         strongest = brightness(candidate.sun);
         result = candidate;
     }
-    if (ambient(scene_environment::of(viewport, world), result.ambient)) result.known |= liberafx::gpu::kLbFluid3DAmbientKnown;
+    if (ambient(scene_environment::of(viewport, world), result.ambient)) result.known |= liberafx::kLbSceneAmbientKnown;
     else if (!value.reportedSky)
     {
         value.reportedSky = true;
@@ -160,7 +160,7 @@ auto find(Viewport& viewport, const Ref<World3D>& world) -> Fluid3DSceneLight
 }
 } // namespace
 
-auto sceneLight(Node& owner, Viewport& viewport) -> Fluid3DSceneLight
+auto sceneLight(Node& owner, Viewport& viewport) -> SceneLight
 {
     const auto world = viewport.find_world_3d();
     if (world.is_null() || !owner.is_inside_tree()) return {};
@@ -182,8 +182,8 @@ auto sceneLight(Node& owner, Viewport& viewport) -> Fluid3DSceneLight
         known->frame = frame;
     }
     auto result = known->value;
-    if (!(result.known & liberafx::gpu::kLbFluid3DSunKnown)) return result;
-    const auto path = NodePath(owner.get("fluid_light"));
+    if (!(result.known & liberafx::kLbSceneSunKnown)) return result;
+    const auto path = NodePath(owner.get("scene_light"));
     if (path.is_empty()) return result;
     auto* chosen = Object::cast_to<Light3D>(owner.get_node_or_null(path));
     if (!chosen || !chosen->is_class("DirectionalLight3D")) return result;

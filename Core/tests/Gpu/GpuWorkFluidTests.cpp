@@ -354,7 +354,7 @@ void light()
     {
         if (!fire) s.light.fireStrength = 0;
         auto plan = gpu::Fluid3DLightPlan{};
-        LIBERAFX_CHECK(gpu::updateFluid3DLight(s, gpu::Fluid3DSceneLight{}, box, plan) && (plan.embers != 0) == fire);
+        LIBERAFX_CHECK(gpu::updateFluid3DLight(s, liberafx::SceneLight{}, box, plan) && (plan.embers != 0) == fire);
         for (const auto unwritten : {25u, none})
         {
             auto textures = work::Fluid3DLightTextures{};

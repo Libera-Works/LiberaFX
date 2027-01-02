@@ -184,6 +184,15 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaCameraSample {
     double projection[4]; /* mode 0 perspective / 1 orthographic, vertical FOV (radians) or height, aspect, near */
 } LiberaCameraSample;
 
+/* The main light of the engine's scene, for the Scene Light card (#529) and for a lit Fluid 3D (libera_fluid3d_light). Colours are
+   linear: what a white matte surface that faces the light shows. */
+typedef struct LiberaSceneLight {
+    uint32_t known;   /* 1 towards and sun, 2 ambient, 3 both; what is not known comes from the fluid's own light */
+    float towards[3]; /* to the light, along the world's axes (any length) */
+    float sun[3];     /* 0 0 0: the scene has no directional light */
+    float ambient[3]; /* the light from all around (a fluid only) */
+} LiberaSceneLight;
+
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_create(LiberaFrameInputsHandle* out);
 LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_frame_inputs_destroy(LiberaFrameInputsHandle inputs);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_set_settings(
@@ -199,6 +208,10 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_set_came
     LiberaFrameInputsHandle inputs, uint64_t view, const LiberaCameraSample* sample);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_set_owner(
     LiberaFrameInputsHandle inputs, const double transform[16], uint64_t parentIdentity);
+/* #529: the scene's main light, in every frame in which libera_frame_inputs_needs_light says so. Without it, and without a light in the
+   scene, the card shows Color 0 0 0 and Direction 0 1 0. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_set_light(
+    LiberaFrameInputsHandle inputs, const LiberaSceneLight* light);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_report_discontinuity(
     LiberaFrameInputsHandle inputs, int32_t kind);
 /* The same with the owner's transforms before and after the jump given. */
@@ -221,6 +234,9 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_camera_v
 /* *outNeeded = 1 when the Game view's camera changes something in host's package: it reads the camera, or its cuts through an
    owner discontinuity. 0: libera_frame_inputs_set_camera need not be called for it. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_needs_game_camera(
+    LiberaSpawnableHostHandle host, uint32_t* outNeeded);
+/* *outNeeded = 1 when host's package reads the light of the scene (#529). 0: do not look for it. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_needs_light(
     LiberaSpawnableHostHandle host, uint32_t* outNeeded);
 /* What this frame decided: *outCut for view, and whether a discontinuity (and which kind) was published. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_state(LiberaFrameInputsHandle inputs,

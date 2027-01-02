@@ -152,7 +152,7 @@ auto draw(const std::filesystem::path& file, int threads, float turn = 0) -> voi
 }
 
 // A low sun from the right, a little towards the viewer, and a weak blue sky.
-auto scene(bool fire) -> liberafx::gpu::Fluid3DSceneLight
+auto scene(bool fire) -> liberafx::SceneLight
 {
     if (fire) return {3, {0.85f, 0.5f, -0.25f}, {1.5f, 1.38f, 1.2f}, {0.18f, 0.22f, 0.30f}};
     return {3, {0.85f, 0.5f, -0.25f}, {1.05f, 0.98f, 0.88f}, {0.07f, 0.09f, 0.13f}};

@@ -164,7 +164,7 @@ Smoke and fire can take the light of the scene: the side towards the light is br
 
 **Shadow colour** is what is left where no light arrives: black for the darkest shadow, a dark blue for a soft one. **Shadow strength** makes the smoke more or less transparent for light. The start values are meant to look right without changes; the rest is folded away under **More about the light**.
 
-The main light is the brightest directional light; Unity takes the **Sun Source** of its Lighting settings first. To use another one, name it on the player in the engine: **Fluid Light** (Unreal: Libera Effect component, Unity and Godot: LiberaFxEffect). Where the renderer does not tell its light, the smoke uses the values of its own light and the log says so once. Point lights do not light the smoke yet. Water keeps its own look.
+The main light is the brightest directional light; Unity takes the **Sun Source** of its Lighting settings first. To use another one, name it on the player in the engine: **Scene Light** (Unreal: Libera Effect component, Unity and Godot: LiberaFxEffect). Where the renderer does not tell its light, the smoke uses the values of its own light and the log says so once. Point lights do not light the smoke yet. Water keeps its own look.
 
 What the engines tell about their light differs:
 

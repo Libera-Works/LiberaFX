@@ -5,6 +5,7 @@
 // the box stands; the numbers, and whether the grid must be made again, are answered here.
 
 #include "liberafx/engine/Fields/LbFluid3D.h"
+#include "liberafx/engine/Host/LbSceneLight.h"
 
 #include <algorithm>
 #include <array>
@@ -12,15 +13,6 @@
 #include <cstdint>
 
 namespace liberafx::gpu {
-
-// The light of the engine's scene, once per frame. Colours are linear: what a white matte surface that faces the light shows.
-inline constexpr std::uint32_t kLbFluid3DSunKnown = 1, kLbFluid3DAmbientKnown = 2;
-struct Fluid3DSceneLight {
-    std::uint32_t known = 0;         // kLbFluid3DSunKnown | kLbFluid3DAmbientKnown; what is not known comes from the fluid's own light
-    float towards[3] = {0, 1, 0};    // to the light, any length: along the world's axes for updateFluid3DLight, the box's for makeFluid3DLight
-    float sun[3] = {0, 0, 0};        // 0 0 0: the scene has no directional light
-    float ambient[3] = {0, 0, 0};    // the light from all around
-};
 
 struct Fluid3DLightPlan {
     std::uint32_t version = 0;          // of the grid: another number when it must be made again; 0: never given out
@@ -60,7 +52,7 @@ inline auto fluid3DLightBytes(const Fluid3DSettings& s) noexcept -> std::uint64_
     return std::uint64_t{8} * c[0] * c[1] * c[2] * (s.model == 1 && s.light.fireStrength > 0 ? 2 : 1);
 }
 
-inline auto makeFluid3DLight(const Fluid3DSettings& s, const Fluid3DSceneLight& scene, Fluid3DLightPlan& out) noexcept -> bool
+inline auto makeFluid3DLight(const Fluid3DSettings& s, const SceneLight& scene, Fluid3DLightPlan& out) noexcept -> bool
 {
     if (!validFluid3DSettings(s) || !fluid3DLit(s)) return false;
     const auto& light = s.light;
@@ -72,11 +64,11 @@ inline auto makeFluid3DLight(const Fluid3DSettings& s, const Fluid3DSceneLight& 
     // The fluid's own light from all around stands next to a light of brightness 1. Next to a brighter light of the scene
     // (daylight in physical units) it grows with it, or the shadow would be black.
     const auto brightest = std::max({scene.sun[0], scene.sun[1], scene.sun[2]});
-    const auto around = known & kLbFluid3DSunKnown && brightest > 1 ? brightest : 1.0f;
+    const auto around = known & kLbSceneSunKnown && brightest > 1 ? brightest : 1.0f;
     for (auto k = 0; k < 3; ++k)
     {
-        if (!(known & kLbFluid3DSunKnown)) from.towards[k] = own[k], from.sun[k] = ownSun[k] * light.strength;
-        if (!(known & kLbFluid3DAmbientKnown)) from.ambient[k] = ownAmbient[k] * around;
+        if (!(known & kLbSceneSunKnown)) from.towards[k] = own[k], from.sun[k] = ownSun[k] * light.strength;
+        if (!(known & kLbSceneAmbientKnown)) from.ambient[k] = ownAmbient[k] * around;
     }
     for (auto k = 0; k < 3; ++k)
     {
@@ -113,7 +105,7 @@ inline auto makeFluid3DLight(const Fluid3DSettings& s, const Fluid3DSceneLight& 
 // The light of a fluid for this frame; `plan` is the fluid's own and holds what the last call answered. A grid stays good while
 // plan.version is the one it was made from and the smoke has not moved. boxToWorld: 4 x 4, row-major, column vectors.
 // False: this fluid is not lit (an empty plan), or a value is no number or the box is flat (the plan stays as it was).
-inline auto updateFluid3DLight(const Fluid3DSettings& s, const Fluid3DSceneLight& scene, const double* boxToWorld, Fluid3DLightPlan& plan) noexcept -> bool
+inline auto updateFluid3DLight(const Fluid3DSettings& s, const SceneLight& scene, const double* boxToWorld, Fluid3DLightPlan& plan) noexcept -> bool
 {
     if (!fluid3DLit(s))
     {
@@ -121,7 +113,7 @@ inline auto updateFluid3DLight(const Fluid3DSettings& s, const Fluid3DSceneLight
         return false;
     }
     auto from = scene;
-    if (s.light.source == 1 && scene.known & kLbFluid3DSunKnown)
+    if (s.light.source == 1 && scene.known & kLbSceneSunKnown)
     {
         const auto* m = boxToWorld;
         const auto cofactor = [&](int row, int column) {

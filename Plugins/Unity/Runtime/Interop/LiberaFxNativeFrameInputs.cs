@@ -76,6 +76,9 @@ namespace LiberaFx.Unity
             fixed (double* values = lanes) return LiberaNative.libera_frame_inputs_set_owner(handle, values, parentIdentity);
         }
 
+        /// <summary>#529: the scene's main light, along the world's axes.</summary>
+        public NativeResult SetLight(NativeSceneLight light) => LiberaNative.libera_frame_inputs_set_light(handle, &light);
+
         public NativeResult ReportJump(int kind) => LiberaNative.libera_frame_inputs_report_discontinuity(handle, kind);
 
         public NativeResult ReportJump(UnityEngine.Matrix4x4 previous, UnityEngine.Matrix4x4 next, int kind)
@@ -108,6 +111,14 @@ namespace LiberaFx.Unity
         public static NativeResult NeedsGameCamera(NativeInstance.NativeSpawnableHostBase host, out bool needed)
         {
             var result = LiberaNative.libera_frame_inputs_needs_game_camera(host.RuntimeHandle, out var value);
+            needed = value != 0;
+            return result;
+        }
+
+        /// <summary>The package reads the light of the scene (#529): else nobody looks for it.</summary>
+        public static NativeResult NeedsLight(NativeInstance.NativeSpawnableHostBase host, out bool needed)
+        {
+            var result = LiberaNative.libera_frame_inputs_needs_light(host.RuntimeHandle, out var value);
             needed = value != 0;
             return result;
         }

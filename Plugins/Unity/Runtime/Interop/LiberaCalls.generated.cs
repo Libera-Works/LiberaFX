@@ -396,187 +396,6 @@ namespace LiberaFx.Unity
             return LiberaNative.libera_spawnable_host_set_budget_priority(Host, priority, overridePriority);
         }
 
-        internal NativeResult ScopedCpuParticleRead(byte[] containerId, ulong instanceId, byte[] systemId, uint first, NativeCpuParticleSnapshot[] snapshots, NativeCpuParticleTiming[] timings, uint capacity, out uint written)
-        {
-            written = default;
-            if (containerId != null && containerId.Length != 16 || systemId != null && systemId.Length != 16) return NativeResult.InvalidArgument;
-            fixed (byte* containerIdAt = containerId)
-            fixed (byte* systemIdAt = systemId)
-            fixed (NativeCpuParticleSnapshot* snapshotsAt = snapshots)
-            fixed (NativeCpuParticleTiming* timingsAt = timings)
-                return LiberaNative.libera_spawnable_host_scoped_cpu_particle_read(Host, containerIdAt, instanceId, systemIdAt, first, snapshotsAt, timingsAt, capacity, out written);
-        }
-
-        internal NativeResult CpuParticleCount(byte[] systemId, out uint count)
-        {
-            count = default;
-            if (systemId != null && systemId.Length != 16) return NativeResult.InvalidArgument;
-            fixed (byte* systemIdAt = systemId)
-                return LiberaNative.libera_spawnable_host_cpu_particle_count(Host, systemIdAt, out count);
-        }
-
-        internal NativeResult CpuParticleAt(byte[] systemId, uint index, out NativeCpuParticleSnapshot value)
-        {
-            value = default;
-            if (systemId != null && systemId.Length != 16) return NativeResult.InvalidArgument;
-            fixed (byte* systemIdAt = systemId)
-                return LiberaNative.libera_spawnable_host_cpu_particle_at(Host, systemIdAt, index, out value);
-        }
-
-        internal NativeResult ScopedCpuParticleTiming(byte[] containerId, ulong instanceId, byte[] systemId, uint index, out double age, out double life)
-        {
-            age = default;
-            life = default;
-            if (containerId != null && containerId.Length != 16 || systemId != null && systemId.Length != 16) return NativeResult.InvalidArgument;
-            fixed (byte* containerIdAt = containerId)
-            fixed (byte* systemIdAt = systemId)
-                return LiberaNative.libera_spawnable_host_scoped_cpu_particle_timing(Host, containerIdAt, instanceId, systemIdAt, index, out age, out life);
-        }
-
-        internal NativeResult ScopedCpuParticleCount(byte[] containerId, ulong instanceId, byte[] systemId, out uint count)
-        {
-            count = default;
-            if (containerId != null && containerId.Length != 16 || systemId != null && systemId.Length != 16) return NativeResult.InvalidArgument;
-            fixed (byte* containerIdAt = containerId)
-            fixed (byte* systemIdAt = systemId)
-                return LiberaNative.libera_spawnable_host_scoped_cpu_particle_count(Host, containerIdAt, instanceId, systemIdAt, out count);
-        }
-
-        internal NativeResult ScopedCpuParticleAt(byte[] containerId, ulong instanceId, byte[] systemId, uint index, out NativeCpuParticleSnapshot value)
-        {
-            value = default;
-            if (containerId != null && containerId.Length != 16 || systemId != null && systemId.Length != 16) return NativeResult.InvalidArgument;
-            fixed (byte* containerIdAt = containerId)
-            fixed (byte* systemIdAt = systemId)
-                return LiberaNative.libera_spawnable_host_scoped_cpu_particle_at(Host, containerIdAt, instanceId, systemIdAt, index, out value);
-        }
-
-        internal NativeResult CpuParticleDrops(out ulong spawns, out ulong events, out ulong signals)
-        {
-            return LiberaNative.libera_spawnable_host_cpu_particle_drops(Host, out spawns, out events, out signals);
-        }
-
-        internal NativeResult SetGpuFieldSourceById(uint source, ulong[] tags, uint tagCount, double[] points, ulong[] ids, uint count)
-        {
-            fixed (ulong* tagsAt = tags)
-            fixed (double* pointsAt = points)
-            fixed (ulong* idsAt = ids)
-                return LiberaNative.libera_spawnable_host_set_gpu_field_source_by_id(Host, source, tagsAt, tagCount, pointsAt, idsAt, count);
-        }
-
-        internal NativeResult SetFluidFieldSourceById(uint source, ulong[] tags, uint tagCount, double[] domainToEffect, double[] boxMin, double[] boxSize, uint[] dims, float[] cells)
-        {
-            fixed (ulong* tagsAt = tags)
-            fixed (double* domainToEffectAt = domainToEffect)
-            fixed (double* boxMinAt = boxMin)
-            fixed (double* boxSizeAt = boxSize)
-            fixed (uint* dimsAt = dims)
-            fixed (float* cellsAt = cells)
-                return LiberaNative.libera_spawnable_host_set_fluid_field_source_by_id(Host, source, tagsAt, tagCount, domainToEffectAt, boxMinAt, boxSizeAt, dimsAt, cellsAt);
-        }
-
-        internal NativeResult WorldFieldSample(uint field, double[] positions, ulong count, double[] values)
-        {
-            fixed (double* positionsAt = positions)
-            fixed (double* valuesAt = values)
-                return LiberaNative.libera_spawnable_host_world_field_sample(Host, field, positionsAt, count, valuesAt);
-        }
-
-        internal NativeResult WorldFieldGrid(uint field, uint* outDims, float[] values, ulong capacity, out double cell, out ulong count)
-        {
-            fixed (float* valuesAt = values)
-                return LiberaNative.libera_spawnable_host_world_field_grid(Host, field, outDims, out cell, valuesAt, capacity, out count);
-        }
-
-        internal NativeResult CpuFieldRead(byte[] containerId, ulong instanceId, uint field, uint first, NativeCpuParticleSnapshot[] values, uint capacity, out uint written)
-        {
-            written = default;
-            if (containerId != null && containerId.Length != 16) return NativeResult.InvalidArgument;
-            fixed (byte* containerIdAt = containerId)
-            fixed (NativeCpuParticleSnapshot* valuesAt = values)
-                return LiberaNative.libera_spawnable_host_cpu_field_read(Host, containerIdAt, instanceId, field, first, valuesAt, capacity, out written);
-        }
-
-        internal NativeResult WorldFieldGpuData(byte[] containerId, ulong instanceId, int step, uint[] values, uint capacity, out uint words)
-        {
-            words = default;
-            if (containerId != null && containerId.Length != 16) return NativeResult.InvalidArgument;
-            fixed (byte* containerIdAt = containerId)
-            fixed (uint* valuesAt = values)
-                return LiberaNative.libera_spawnable_host_world_field_gpu_data(Host, containerIdAt, instanceId, step, valuesAt, capacity, out words);
-        }
-
-        internal NativeResult SurfaceRows(byte[] containerId, ulong instanceId, uint set, ulong known, float[] values, uint capacity, out ulong revision, out uint points, out uint count)
-        {
-            revision = default;
-            points = default;
-            count = default;
-            if (containerId != null && containerId.Length != 16) return NativeResult.InvalidArgument;
-            fixed (byte* containerIdAt = containerId)
-            fixed (float* valuesAt = values)
-                return LiberaNative.libera_spawnable_host_surface_rows(Host, containerIdAt, instanceId, set, known, valuesAt, capacity, out revision, out points, out count);
-        }
-
-        internal NativeResult SetGpuFieldSource(uint source, byte** tags, uint tagCount, double[] points, ulong[] ids, uint count)
-        {
-            fixed (double* pointsAt = points)
-            fixed (ulong* idsAt = ids)
-                return LiberaNative.libera_spawnable_host_set_gpu_field_source(Host, source, tags, tagCount, pointsAt, idsAt, count);
-        }
-
-        internal NativeResult GpuFieldSourceCollected(uint source, out uint collected)
-        {
-            return LiberaNative.libera_spawnable_host_gpu_field_source_collected(Host, source, out collected);
-        }
-
-        internal NativeResult SetFluidFieldSource(uint source, byte** tags, uint tagCount, double[] domainToEffect, double[] boxMin, double[] boxSize, uint[] dims, float[] cells)
-        {
-            fixed (double* domainToEffectAt = domainToEffect)
-            fixed (double* boxMinAt = boxMin)
-            fixed (double* boxSizeAt = boxSize)
-            fixed (uint* dimsAt = dims)
-            fixed (float* cellsAt = cells)
-                return LiberaNative.libera_spawnable_host_set_fluid_field_source(Host, source, tags, tagCount, domainToEffectAt, boxMinAt, boxSizeAt, dimsAt, cellsAt);
-        }
-
-        internal NativeResult FluidFieldSourceReaders(uint source, out uint readers)
-        {
-            return LiberaNative.libera_spawnable_host_fluid_field_source_readers(Host, source, out readers);
-        }
-
-        internal NativeResult SetParticleFieldSource(uint source, uint field, uint[] dims, uint[] cells)
-        {
-            fixed (uint* dimsAt = dims)
-            fixed (uint* cellsAt = cells)
-                return LiberaNative.libera_spawnable_host_set_particle_field_source(Host, source, field, dimsAt, cellsAt);
-        }
-
-        internal NativeResult ParticleFieldSourceCollected(uint source, out uint collected)
-        {
-            return LiberaNative.libera_spawnable_host_particle_field_source_collected(Host, source, out collected);
-        }
-
-        internal NativeResult SetGpuFieldSourceDrawMatrix(uint source, double[] values)
-        {
-            if (values != null && values.Length != 16) return NativeResult.InvalidArgument;
-            fixed (double* valuesAt = values)
-                return LiberaNative.libera_spawnable_host_set_gpu_field_source_draw_matrix(Host, source, valuesAt);
-        }
-
-        internal NativeResult SetFieldSourceScope(uint kind, uint source, byte[] containerId, ulong instanceId)
-        {
-            if (containerId != null && containerId.Length != 16) return NativeResult.InvalidArgument;
-            fixed (byte* containerIdAt = containerId)
-                return LiberaNative.libera_spawnable_host_set_field_source_scope(Host, kind, source, containerIdAt, instanceId);
-        }
-
-        internal NativeResult FieldOrigin(byte[] containerId, ulong instanceId, double* outOrigin)
-        {
-            if (containerId != null && containerId.Length != 16) return NativeResult.InvalidArgument;
-            fixed (byte* containerIdAt = containerId)
-                return LiberaNative.libera_spawnable_host_field_origin(Host, containerIdAt, instanceId, outOrigin);
-        }
-
         internal NativeResult SetSignalValuesPerFrame(uint limit)
         {
             return LiberaNative.libera_spawnable_host_set_signal_values_per_frame(Host, limit);
@@ -883,6 +702,187 @@ namespace LiberaFx.Unity
         internal NativeResult StopWithSignalById(ulong signalId, out uint outcome)
         {
             return LiberaNative.libera_spawnable_host_stop_with_signal_by_id(Host, signalId, out outcome);
+        }
+
+        internal NativeResult ScopedCpuParticleRead(byte[] containerId, ulong instanceId, byte[] systemId, uint first, NativeCpuParticleSnapshot[] snapshots, NativeCpuParticleTiming[] timings, uint capacity, out uint written)
+        {
+            written = default;
+            if (containerId != null && containerId.Length != 16 || systemId != null && systemId.Length != 16) return NativeResult.InvalidArgument;
+            fixed (byte* containerIdAt = containerId)
+            fixed (byte* systemIdAt = systemId)
+            fixed (NativeCpuParticleSnapshot* snapshotsAt = snapshots)
+            fixed (NativeCpuParticleTiming* timingsAt = timings)
+                return LiberaNative.libera_spawnable_host_scoped_cpu_particle_read(Host, containerIdAt, instanceId, systemIdAt, first, snapshotsAt, timingsAt, capacity, out written);
+        }
+
+        internal NativeResult CpuParticleCount(byte[] systemId, out uint count)
+        {
+            count = default;
+            if (systemId != null && systemId.Length != 16) return NativeResult.InvalidArgument;
+            fixed (byte* systemIdAt = systemId)
+                return LiberaNative.libera_spawnable_host_cpu_particle_count(Host, systemIdAt, out count);
+        }
+
+        internal NativeResult CpuParticleAt(byte[] systemId, uint index, out NativeCpuParticleSnapshot value)
+        {
+            value = default;
+            if (systemId != null && systemId.Length != 16) return NativeResult.InvalidArgument;
+            fixed (byte* systemIdAt = systemId)
+                return LiberaNative.libera_spawnable_host_cpu_particle_at(Host, systemIdAt, index, out value);
+        }
+
+        internal NativeResult ScopedCpuParticleTiming(byte[] containerId, ulong instanceId, byte[] systemId, uint index, out double age, out double life)
+        {
+            age = default;
+            life = default;
+            if (containerId != null && containerId.Length != 16 || systemId != null && systemId.Length != 16) return NativeResult.InvalidArgument;
+            fixed (byte* containerIdAt = containerId)
+            fixed (byte* systemIdAt = systemId)
+                return LiberaNative.libera_spawnable_host_scoped_cpu_particle_timing(Host, containerIdAt, instanceId, systemIdAt, index, out age, out life);
+        }
+
+        internal NativeResult ScopedCpuParticleCount(byte[] containerId, ulong instanceId, byte[] systemId, out uint count)
+        {
+            count = default;
+            if (containerId != null && containerId.Length != 16 || systemId != null && systemId.Length != 16) return NativeResult.InvalidArgument;
+            fixed (byte* containerIdAt = containerId)
+            fixed (byte* systemIdAt = systemId)
+                return LiberaNative.libera_spawnable_host_scoped_cpu_particle_count(Host, containerIdAt, instanceId, systemIdAt, out count);
+        }
+
+        internal NativeResult ScopedCpuParticleAt(byte[] containerId, ulong instanceId, byte[] systemId, uint index, out NativeCpuParticleSnapshot value)
+        {
+            value = default;
+            if (containerId != null && containerId.Length != 16 || systemId != null && systemId.Length != 16) return NativeResult.InvalidArgument;
+            fixed (byte* containerIdAt = containerId)
+            fixed (byte* systemIdAt = systemId)
+                return LiberaNative.libera_spawnable_host_scoped_cpu_particle_at(Host, containerIdAt, instanceId, systemIdAt, index, out value);
+        }
+
+        internal NativeResult CpuParticleDrops(out ulong spawns, out ulong events, out ulong signals)
+        {
+            return LiberaNative.libera_spawnable_host_cpu_particle_drops(Host, out spawns, out events, out signals);
+        }
+
+        internal NativeResult SetGpuFieldSourceById(uint source, ulong[] tags, uint tagCount, double[] points, ulong[] ids, uint count)
+        {
+            fixed (ulong* tagsAt = tags)
+            fixed (double* pointsAt = points)
+            fixed (ulong* idsAt = ids)
+                return LiberaNative.libera_spawnable_host_set_gpu_field_source_by_id(Host, source, tagsAt, tagCount, pointsAt, idsAt, count);
+        }
+
+        internal NativeResult SetFluidFieldSourceById(uint source, ulong[] tags, uint tagCount, double[] domainToEffect, double[] boxMin, double[] boxSize, uint[] dims, float[] cells)
+        {
+            fixed (ulong* tagsAt = tags)
+            fixed (double* domainToEffectAt = domainToEffect)
+            fixed (double* boxMinAt = boxMin)
+            fixed (double* boxSizeAt = boxSize)
+            fixed (uint* dimsAt = dims)
+            fixed (float* cellsAt = cells)
+                return LiberaNative.libera_spawnable_host_set_fluid_field_source_by_id(Host, source, tagsAt, tagCount, domainToEffectAt, boxMinAt, boxSizeAt, dimsAt, cellsAt);
+        }
+
+        internal NativeResult WorldFieldSample(uint field, double[] positions, ulong count, double[] values)
+        {
+            fixed (double* positionsAt = positions)
+            fixed (double* valuesAt = values)
+                return LiberaNative.libera_spawnable_host_world_field_sample(Host, field, positionsAt, count, valuesAt);
+        }
+
+        internal NativeResult WorldFieldGrid(uint field, uint* outDims, float[] values, ulong capacity, out double cell, out ulong count)
+        {
+            fixed (float* valuesAt = values)
+                return LiberaNative.libera_spawnable_host_world_field_grid(Host, field, outDims, out cell, valuesAt, capacity, out count);
+        }
+
+        internal NativeResult CpuFieldRead(byte[] containerId, ulong instanceId, uint field, uint first, NativeCpuParticleSnapshot[] values, uint capacity, out uint written)
+        {
+            written = default;
+            if (containerId != null && containerId.Length != 16) return NativeResult.InvalidArgument;
+            fixed (byte* containerIdAt = containerId)
+            fixed (NativeCpuParticleSnapshot* valuesAt = values)
+                return LiberaNative.libera_spawnable_host_cpu_field_read(Host, containerIdAt, instanceId, field, first, valuesAt, capacity, out written);
+        }
+
+        internal NativeResult WorldFieldGpuData(byte[] containerId, ulong instanceId, int step, uint[] values, uint capacity, out uint words)
+        {
+            words = default;
+            if (containerId != null && containerId.Length != 16) return NativeResult.InvalidArgument;
+            fixed (byte* containerIdAt = containerId)
+            fixed (uint* valuesAt = values)
+                return LiberaNative.libera_spawnable_host_world_field_gpu_data(Host, containerIdAt, instanceId, step, valuesAt, capacity, out words);
+        }
+
+        internal NativeResult SurfaceRows(byte[] containerId, ulong instanceId, uint set, ulong known, float[] values, uint capacity, out ulong revision, out uint points, out uint count)
+        {
+            revision = default;
+            points = default;
+            count = default;
+            if (containerId != null && containerId.Length != 16) return NativeResult.InvalidArgument;
+            fixed (byte* containerIdAt = containerId)
+            fixed (float* valuesAt = values)
+                return LiberaNative.libera_spawnable_host_surface_rows(Host, containerIdAt, instanceId, set, known, valuesAt, capacity, out revision, out points, out count);
+        }
+
+        internal NativeResult SetGpuFieldSource(uint source, byte** tags, uint tagCount, double[] points, ulong[] ids, uint count)
+        {
+            fixed (double* pointsAt = points)
+            fixed (ulong* idsAt = ids)
+                return LiberaNative.libera_spawnable_host_set_gpu_field_source(Host, source, tags, tagCount, pointsAt, idsAt, count);
+        }
+
+        internal NativeResult GpuFieldSourceCollected(uint source, out uint collected)
+        {
+            return LiberaNative.libera_spawnable_host_gpu_field_source_collected(Host, source, out collected);
+        }
+
+        internal NativeResult SetFluidFieldSource(uint source, byte** tags, uint tagCount, double[] domainToEffect, double[] boxMin, double[] boxSize, uint[] dims, float[] cells)
+        {
+            fixed (double* domainToEffectAt = domainToEffect)
+            fixed (double* boxMinAt = boxMin)
+            fixed (double* boxSizeAt = boxSize)
+            fixed (uint* dimsAt = dims)
+            fixed (float* cellsAt = cells)
+                return LiberaNative.libera_spawnable_host_set_fluid_field_source(Host, source, tags, tagCount, domainToEffectAt, boxMinAt, boxSizeAt, dimsAt, cellsAt);
+        }
+
+        internal NativeResult FluidFieldSourceReaders(uint source, out uint readers)
+        {
+            return LiberaNative.libera_spawnable_host_fluid_field_source_readers(Host, source, out readers);
+        }
+
+        internal NativeResult SetParticleFieldSource(uint source, uint field, uint[] dims, uint[] cells)
+        {
+            fixed (uint* dimsAt = dims)
+            fixed (uint* cellsAt = cells)
+                return LiberaNative.libera_spawnable_host_set_particle_field_source(Host, source, field, dimsAt, cellsAt);
+        }
+
+        internal NativeResult ParticleFieldSourceCollected(uint source, out uint collected)
+        {
+            return LiberaNative.libera_spawnable_host_particle_field_source_collected(Host, source, out collected);
+        }
+
+        internal NativeResult SetGpuFieldSourceDrawMatrix(uint source, double[] values)
+        {
+            if (values != null && values.Length != 16) return NativeResult.InvalidArgument;
+            fixed (double* valuesAt = values)
+                return LiberaNative.libera_spawnable_host_set_gpu_field_source_draw_matrix(Host, source, valuesAt);
+        }
+
+        internal NativeResult SetFieldSourceScope(uint kind, uint source, byte[] containerId, ulong instanceId)
+        {
+            if (containerId != null && containerId.Length != 16) return NativeResult.InvalidArgument;
+            fixed (byte* containerIdAt = containerId)
+                return LiberaNative.libera_spawnable_host_set_field_source_scope(Host, kind, source, containerIdAt, instanceId);
+        }
+
+        internal NativeResult FieldOrigin(byte[] containerId, ulong instanceId, double* outOrigin)
+        {
+            if (containerId != null && containerId.Length != 16) return NativeResult.InvalidArgument;
+            fixed (byte* containerIdAt = containerId)
+                return LiberaNative.libera_spawnable_host_field_origin(Host, containerIdAt, instanceId, outOrigin);
         }
 
         internal NativeResult SetGlobalIo(ulong globals)

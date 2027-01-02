@@ -39,6 +39,13 @@ int main(int argc, char** argv)
     require(libera_frame_inputs_needs_game_camera(host, &needed) == LIBERA_OK && needed == 1);
     require(libera_frame_inputs_needs_game_camera(host, nullptr) == LIBERA_INVALID_ARGUMENT);
     require(libera_frame_inputs_needs_game_camera(0, &needed) != LIBERA_OK && needed == 0);
+    // #529: this package has no Scene Light card, so a light is taken and changes nothing.
+    require(libera_frame_inputs_needs_light(host, &needed) == LIBERA_OK && needed == 0);
+    require(libera_frame_inputs_needs_light(host, nullptr) == LIBERA_INVALID_ARGUMENT);
+    const auto light = LiberaSceneLight{1, {0, 1, 0}, {1, 1, 1}, {0, 0, 0}};
+    require(libera_frame_inputs_set_light(inputs, &light) == LIBERA_OK);
+    require(libera_frame_inputs_set_light(inputs, nullptr) == LIBERA_INVALID_ARGUMENT);
+    require(libera_frame_inputs_set_light(nullptr, &light) == LIBERA_INVALID_HANDLE);
     const double owner[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     auto frame = [&](double cameraX) {
         auto sample = LiberaCameraSample{};

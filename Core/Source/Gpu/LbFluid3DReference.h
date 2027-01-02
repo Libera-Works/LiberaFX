@@ -129,7 +129,7 @@ inline auto makeLightGrid(int x, int y, int z, int threads) -> void
 inline auto row(const std::array<float, 4>& v) -> float4 { return {v[0], v[1], v[2], v[3]}; }
 
 // The light grid and the lit draw's constants for these settings, as an engine makes them. False: this fluid is not lit.
-inline auto light(const liberafx::gpu::Fluid3DSettings& settings, const liberafx::gpu::Fluid3DSceneLight& scene, int threads) -> bool
+inline auto light(const liberafx::gpu::Fluid3DSettings& settings, const liberafx::SceneLight& scene, int threads) -> bool
 {
     auto plan = liberafx::gpu::Fluid3DLightPlan{};
     bound.lit = liberafx::gpu::makeFluid3DLight(settings, scene, plan);

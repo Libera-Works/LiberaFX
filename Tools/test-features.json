@@ -51,6 +51,7 @@
       "Core/include/liberafx/engine/Renderer/LbDrawPlacement.h",
       "Core/Source/Host/LbFrameInputs.cpp",
       "Core/include/liberafx/engine/Host/LbFrameInputs.h",
+      "Core/include/liberafx/engine/Host/LbSceneLight.h",
       "Core/Source/Interop/LbInteropDrawDescription*",
       "Core/include/liberafx/Renderer.h",
       "Core/include/liberafx/renderer/Draw.h",

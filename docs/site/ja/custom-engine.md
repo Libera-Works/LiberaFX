@@ -280,7 +280,7 @@ C ABI では `libera_spawnable_host_create(bytes, size, maxActivePerTemplate, me
 リファレンス実装と同じ次の順番を毎フレーム守ってください。
 
 1. 進める前に **入力を渡す**：
-   - 持ち主の行列・カメラ・不連続は **`FrameInputs`**（`liberafx/engine/Host/LbFrameInputs.h`、C ABI `libera_frame_inputs_*`）で渡します。`beginFrame` を呼び、`cameraViews` が要求するカメラと持ち主の変換（親の識別子つき）を渡して `publish` します。カメラカット（エンジン通知または `cameraCutDistance` 超え）、テレポート、付け替え、ゲームからの不連続通知は Core が判定して `__LFX_CAMERA*` と `__LFX_DISCONTINUITY*` に書き込み、Owner Matrix もパッケージが読むときだけ書きます。エフェクトはメートル・X 右・Y 上・Z 前で作られているため、エンジンの符号付き軸と単位を一度 `setCoordinateBasis` で伝えます（[座標と単位](engine-integration.md#coordinates-and-units)）。
+   - 持ち主の行列・カメラ・不連続は **`FrameInputs`**（`liberafx/engine/Host/LbFrameInputs.h`、C ABI `libera_frame_inputs_*`）で渡します。`beginFrame` を呼び、`cameraViews` が要求するカメラと持ち主の変換（親の識別子つき）を渡して `publish` します。`needsLight` が真のときは、シーンのメインのライト（自分の軸でのライトへの向きと、線形の色）も、その前に `setLight` で渡します。ライトがなければ、エフェクトは黒を読みます。カメラカット（エンジン通知または `cameraCutDistance` 超え）、テレポート、付け替え、ゲームからの不連続通知は Core が判定して `__LFX_CAMERA*` と `__LFX_DISCONTINUITY*` に書き込み、Owner Matrix もパッケージが読むときだけ書きます。エフェクトはメートル・X 右・Y 上・Z 前で作られているため、エンジンの符号付き軸と単位を一度 `setCoordinateBasis` で伝えます（[座標と単位](engine-integration.md#coordinates-and-units)）。
    - スキンのポーズ、モーフの重み、スプライン、ゲームの点（[エンジンのデータ](#engine-data)）。
    - 品質ティアとタイムスケール（`setHostQuality`、`setTimeScale`）。
    - 使用中のレンダラー：初回 advance の前に 1 回、切り替わったときにもう一度、`setRenderer(id)`（`libera_spawnable_host_set_renderer`）へエンジン定義の `id` を渡します。Core が Feature Level に変換してオフの機能を止めます。知らない `id` のときは何も止めず、`rendererWarning()`（`libera_spawnable_host_copy_renderer_warning`）をエフェクトごとに 1 回ログへ出します。ライブプレビューの hello でも同じ `id` を `renderer` として送ります。
