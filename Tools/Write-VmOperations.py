@@ -2,7 +2,8 @@
 """Write the operation tables of every target from the one catalogue of Pyxis, Editor/Assets/Vm/Operations.json (docs/design/foundation-2.md, section 3.2):
 
 - Converter/Ir/IrOperations.generated.cs: the operations and types of Pyxis;
-- the CPU's VM (#144): Core/include/liberafx/engine/Vm/LbVmOperations.generated.h and Converter/Cpu/VmOperations.generated.cs;
+- the CPU's VM (#144): Core/include/liberafx/engine/Vm/LbVmOperations.generated.h and Converter/Cpu/VmOperations.generated.cs, with the nodes that are
+  an operation (#648, Tools/liberatools/vm_nodes.py);
 - the GPU's packets (#291, docs/design/shared-contracts.md): Core/include/liberafx/engine/Gpu/LbGpuInstructions.generated.h, Converter/Gpu/GpuInstructionOpcode.generated.cs and
   the names for the interpreters, Core/Shared/Shaders/GpuShared/GpuOperations.generated.lsl;
 - #318 the GPU operators of the built-in node pack, from Converter/Gpu.Nodes/operators.json and the numbers here: Converter/Gpu/GpuOperators.generated.cs
@@ -21,7 +22,7 @@ import pathlib
 import re
 import sys
 
-from liberatools import gpu_operators, operation_names, vela_calls, vm_catalogue
+from liberatools import gpu_operators, operation_names, vela_calls, vm_catalogue, vm_nodes
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "Editor" / "Assets" / "Vm" / "Operations.json"
@@ -29,6 +30,7 @@ TARGET = ROOT / "Core" / "include" / "liberafx" / "engine" / "Vm" / "LbVmOperati
 CSHARP_TARGET = ROOT / "Converter" / "Cpu" / "VmOperations.generated.cs"
 GPU_TARGET = ROOT / "Core" / "include" / "liberafx" / "engine" / "Gpu" / "LbGpuInstructions.generated.h"
 GPU_CSHARP_TARGET = ROOT / "Converter" / "Gpu" / "GpuInstructionOpcode.generated.cs"
+NODES = ROOT / "Editor" / "Assets" / "Nodes"
 GPU_OPERATORS = ROOT / "Converter" / "Gpu.Nodes" / "operators.json"
 GPU_OPERATORS_TARGET = ROOT / "Converter" / "Gpu" / "GpuOperators.generated.cs"
 VELA_TARGET = ROOT / "Converter" / "Gpu" / "GpuVelaCalls.generated.cs"
@@ -147,7 +149,7 @@ def ir_operation(entry) -> str:
     return f"new(IrOp.{entry['op']}, {entry['number']}, {ir_flags(entry['flags'])})"
 
 
-def render_csharp(catalogue) -> str:
+def render_csharp(catalogue, nodes) -> str:
     types, operations, system = catalogue.cpu_types(), catalogue.table, [entry["id"] for entry in catalogue.system]
     lines = [
         NOTE,
@@ -214,7 +216,7 @@ def render_csharp(catalogue) -> str:
               "",
               "    /// <summary>The type of Pyxis that a value of the VM has where nothing says more, by <see cref=\"VmType\"/>.</summary>",
               f"    internal static readonly IrType[] IrTypes = [IrType.None, {', '.join(f'IrType.{name}' for _, _, name in types)}];",
-              "}", ""]
+              "}", *vm_nodes.render_csharp(nodes), ""]
     return "\n".join(lines)
 
 
@@ -527,7 +529,7 @@ def reads() -> list[str]:
     Opens no file: the local CI selects in a folder that has little more than Tools."""
     files = [SOURCE, GPU_OPERATORS, TARGET, CSHARP_TARGET, GPU_TARGET, GPU_CSHARP_TARGET, GPU_OPERATORS_TARGET, IR_TARGET, PIXEL_TARGET, PIXEL_CSHARP_TARGET,
              GPU_SHADER_TARGET, PIXEL_SHADER_TARGET, VELA_TARGET]
-    return ["Tools/Write-VmOperations.py", "Tools/liberatools/gpu_operators.py", "Tools/liberatools/vm_catalogue.py", "Tools/liberatools/vela_calls.py",
+    return ["Tools/Write-VmOperations.py", "Tools/liberatools/gpu_operators.py", "Tools/liberatools/vm_catalogue.py", "Tools/liberatools/vm_nodes.py", "Tools/liberatools/vela_calls.py",
             "Tools/liberatools/operation_names.py", "Core/Shared/Shaders/**/*.lsl", "Editor/Assets/Nodes/**/*.json",
             *(path.relative_to(ROOT).as_posix() for path in files), *GPU_INTERPRETERS, PIXEL_INTERPRETER, *CORE_PACKET_READERS]
 
@@ -535,9 +537,10 @@ def reads() -> list[str]:
 def main() -> int:
     try:
         catalogue = vm_catalogue.load(SOURCE)
+        nodes = vm_nodes.read(catalogue, vm_nodes.definitions(NODES))
     except vm_catalogue.Problem as problem:
         raise SystemExit(str(problem)) from None
-    outputs = [(TARGET, render(catalogue)), (CSHARP_TARGET, render_csharp(catalogue)), (GPU_TARGET, render_gpu(catalogue)), (GPU_CSHARP_TARGET, render_gpu_csharp(catalogue)),
+    outputs = [(TARGET, render(catalogue)), (CSHARP_TARGET, render_csharp(catalogue, nodes)), (GPU_TARGET, render_gpu(catalogue)), (GPU_CSHARP_TARGET, render_gpu_csharp(catalogue)),
                (GPU_OPERATORS_TARGET, render_gpu_operators(catalogue)), (IR_TARGET, render_ir(catalogue)), (PIXEL_TARGET, render_pixel(catalogue)),
                (PIXEL_CSHARP_TARGET, render_pixel_csharp(catalogue)), (VELA_TARGET, render_vela_calls(catalogue)),
                (GPU_SHADER_TARGET, render_shader_names(catalogue.gpu, GPU_NAME, "pyxis", "op",

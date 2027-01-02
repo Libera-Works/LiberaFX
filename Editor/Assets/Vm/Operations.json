@@ -6,6 +6,7 @@
     "inputs and result: 'name: type'; '?' behind a name: may be missing; '...': any number of them. A type is one of 'types', or one of 'families': any type of it. Where an input names a family, a Float may stand for a wider value: it counts for each lane.",
     "flags: what the passes of the converter know about it (Converter/Ir/IrOperation.cs, IrFlags); without one, the inputs and settings alone decide the value. The flags of a target come on top.",
     "cpu (docs/design/vm-typed-values.md, bytecode.md): 'forms' are 'number Name: inputs -> results', one for each combination of types, each an instruction of the VM's table; several results are 'name: type' and lie in one record in their order. 'group' is the name of the operation in the table where it is another one than the id ([..] behind one form: of this form). 'number' and 'operands' are an instruction outside of the table; these follow the table. 'as': written as that instruction.",
+    "nodes (#648): the nodes that are this operation: those of the operation itself count for every target that reads 'nodes' and has the operation, those of a target come on top. An entry is the name of a standard node, or 'node' with 'inputs': its pins or values in the order of the operands. Without 'inputs' these are its pins in their order, or its 'value' when it has no pins. Which form it is follows from the types; nobody writes it. A node is there once for each target. 'uses', for a call: 'reads X', 'writes X', 'uniform x', 'reads others'. A node with a 'runtime' is a call by its own file, and stands here only when there are uses to say. Tools/liberatools/vm_nodes.py checks all this against Editor/Assets/Nodes.",
     "gpu (docs/design/shared-contracts.md): 'name' is the name in packets and packs where it is not the id. The rest of an operator is in Converter/Gpu.Nodes/operators.json, by that name; 'operator': false is none of its own; 'inPackets': false is one that the packet encoder takes out.",
     "gpu, 'vela': 'what it gives: the call' of the function of Vela that calculates it (Tools/liberatools/vela_calls.py). A shader written from the program calls it, and the interpreter calls the same one. {float4 a}: the input a as a float4, a Float in each lane where the result is a vector, else 0 in the lanes that it does not have; {aux}, {integer}, {immediate} and {type}: the settings. A call that gives a float stands once for each lane of a vector. Of several lines the first one counts that gives the type and loses nothing of an input, else the first that has enough lanes. Without it, only the interpreter runs the operation.",
     "picture (docs/design/procedural-nodes.md): a step of a procedural texture or material, on four lanes. A number below 1000 is the GPU's and means the same. In the comments a, b, c and d are the inputs, t the rows of the table, in reading order, L the limit after each step.",
@@ -63,12 +64,17 @@
       "gpu": {"number": 0, "inPackets": false, "comment": "The packet encoder moves every constant into the constant pool (operands with the constant bit), so no packet carries this instruction."},
       "picture": {"place": true} },
     {"id": "ReadAttribute", "inputs": "slot?: Float", "result": "Values", "flags": ["readsParticle"],
-      "cpu": {"as": "CallParameter"},
+      "cpu": {"nodes": [
+        {"node": "CpuParticlePosition", "uses": ["reads Position"]}, {"node": "CpuParticleVelocity", "uses": ["reads Velocity"]},
+        {"node": "CpuParticleColor", "uses": ["reads Color"]}, {"node": "CpuParticleSize", "uses": ["reads Size"]}, {"node": "CpuParticleLife", "uses": ["reads Lifetime"]},
+        {"node": "CpuParticleAge", "uses": ["reads Age"]}, {"node": "CpuParticleId", "uses": ["reads Id"]}, {"node": "CpuParticleSeed", "uses": ["reads Seed"]},
+        {"node": "CpuParticleCustomRead", "uses": ["reads Custom"]}, {"node": "CpuParticleStepDelta", "uses": ["uniform deltaTime"]} ], "as": "CallParameter"},
       "gpu": {"number": 1, "vela": "bits: LiberaGpuAttribute(p, {aux}, at, {type})"} },
     {"id": "ReadUniform", "result": "Values", "flags": ["readsOutside"],
       "gpu": {"number": 2, "vela": "bits: LiberaGpuParticleUniform({aux}, {integer}, p, at, sim, deltaTime, birth, bornNow, part)"} },
     {"id": "Add", "inputs": "a: Numbers, b: Numbers", "result": "Numbers", "flags": ["laneByLane"],
-      "cpu": {"forms": [
+      "nodes": ["Add", "AddVector2", "AddVector3", "AddVector4"],
+      "cpu": {"nodes": ["Int32Add"], "forms": [
         "1 AddF1: Float, Float -> Float",
         "2 AddF2: Float2, Float2 -> Float2",
         "3 AddF3: Float3, Float3 -> Float3",
@@ -77,7 +83,8 @@
       "gpu": {"number": 3, "vela": ["int: {int a} + {int b}", "uint: {uint a} + {uint b}", "float: LiberaFormulaAdd({float a}, {float b})", "float4: LiberaGpuAdd({float4 a}, {float4 b})"]},
       "picture": {"number": 3, "flags": ["passesOn"]} },
     {"id": "Subtract", "inputs": "a: Numbers, b: Numbers", "result": "Numbers", "flags": ["laneByLane"],
-      "cpu": {"forms": [
+      "nodes": ["Subtract", "SubtractVector2", "SubtractVector3", "SubtractVector4"],
+      "cpu": {"nodes": ["Int32Subtract"], "forms": [
         "6 SubtractF1: Float, Float -> Float",
         "7 SubtractF2: Float2, Float2 -> Float2",
         "8 SubtractF3: Float3, Float3 -> Float3",
@@ -86,7 +93,8 @@
       "gpu": {"number": 4, "name": "Sub", "vela": ["int: {int a} - {int b}", "uint: {uint a} - {uint b}", "float: LiberaFormulaSub({float a}, {float b})", "float4: LiberaGpuSub({float4 a}, {float4 b})"]},
       "picture": {"number": 4, "flags": ["passesOn"]} },
     {"id": "Multiply", "inputs": "a: Numbers, b: Numbers", "result": "Numbers", "flags": ["laneByLane"],
-      "cpu": {"forms": [
+      "nodes": ["Multiply", "MultiplyVector2", "MultiplyVector3", "MultiplyVector4"],
+      "cpu": {"nodes": ["Int32Multiply"], "forms": [
         "11 MultiplyF1: Float, Float -> Float",
         "12 MultiplyF2: Float2, Float2 -> Float2",
         "13 MultiplyF3: Float3, Float3 -> Float3",
@@ -98,7 +106,8 @@
       "gpu": {"number": 5, "name": "Mul", "vela": ["int: {int a} * {int b}", "uint: {uint a} * {uint b}", "float: LiberaFormulaMul({float a}, {float b})", "float4: LiberaGpuMul({float4 a}, {float4 b})"]},
       "picture": {"number": 5, "flags": ["passesOn"]} },
     {"id": "Divide", "inputs": "a: Numbers, b: Numbers", "result": "Numbers", "flags": ["laneByLane"],
-      "cpu": {"forms": [
+      "nodes": ["Divide", "DivideVector2", "DivideVector3", "DivideVector4"],
+      "cpu": {"nodes": ["Int32Divide"], "forms": [
         "19 DivideF1: Float, Float -> Float",
         "20 DivideF2: Float2, Float2 -> Float2",
         "21 DivideF3: Float3, Float3 -> Float3",
@@ -138,7 +147,7 @@
     {"id": "Random", "inputs": "seed: UInt, sampleIndex?: UInt, stream?: UInt", "result": "Float",
       "gpu": {"number": 16, "vela": "float: LiberaRandomUnit({whole a}, {whole b}, {uint c})"} },
     {"id": "Component", "inputs": "value: Any", "result": "Any", "flags": ["lane"],
-      "cpu": {"place": true},
+      "cpu": {"nodes": ["BreakVector2", "BreakVector3", "BreakVector4"], "place": true},
       "gpu": {"number": 17} },
     {"id": "WriteAttribute", "inputs": "value: Values", "flags": ["hasEffect", "noValue"],
       "gpu": {"number": 18, "operator": false, "vela": "none: LiberaGpuStoreAttribute(p, {aux}, {bits a}, at, {type})"} },
@@ -229,7 +238,7 @@
     {"id": "PointSetCount", "result": "Float", "flags": ["readsOutside"],
       "gpu": {"number": 59, "vela": "float: LiberaPointSetCount({aux}, {integer})"} },
     {"id": "DecomposeTransform", "inputs": "matrix: Any, row1?: Float4, row2?: Float4, row3?: Float4", "result": "Values",
-      "cpu": {"forms": [
+      "cpu": {"nodes": ["DecomposeTransform"], "forms": [
         "43 DecomposeM34: Matrix3x4 -> position: Float3, rotation: Float3, scale: Float3, valid: Bool",
         "44 DecomposeM44: Matrix -> position: Float3, rotation: Float3, scale: Float3, valid: Bool" ] },
       "gpu": {"number": 66, "comment": "#182: a, b, c, d = the four Float4 rows of a matrix; Aux = output (0 position, 1 rotation degrees, 2 scale, 3 valid, 4 quaternion), in the CPU Decompose Transform's port order.", "vela": "float4: LiberaGpuDecompose({float4 a}, {float4 b}, {float4 c}, {float4 d}, {aux})"} },
@@ -266,34 +275,34 @@
     {"id": "RandomInteger", "inputs": "seed: UInt, sampleIndex: UInt, range: Float2, stream?: UInt", "result": "Float",
       "gpu": {"number": 90, "vela": "float: float(LiberaRandomInteger({whole a}, {whole b}, {uint d}, LiberaGpuWholeInt({float2 c}.x), LiberaGpuWholeInt({float2 c}.y)))"} },
     {"id": "MatrixMultiply", "inputs": "a: Matrices, b: Matrices", "result": "Matrices",
-      "cpu": {"forms": [
+      "cpu": {"nodes": ["MatrixMultiply"], "forms": [
         "27 MatrixMultiplyM33: Matrix3x3, Matrix3x3 -> Matrix3x3",
         "28 MatrixMultiplyM34: Matrix3x4, Matrix3x4 -> Matrix3x4",
         "29 MatrixMultiplyM44: Matrix, Matrix -> Matrix" ] } },
     {"id": "TransformPoint", "inputs": "matrix: Matrices, point: Float3", "result": "Float3",
-      "cpu": {"forms": [
+      "cpu": {"nodes": ["TransformPoint"], "forms": [
         "30 TransformM33: Matrix3x3, Float3 -> Float3",
         "31 TransformPointM34: Matrix3x4, Float3 -> value: Float3, w: Float",
         "32 TransformPointM44: Matrix, Float3 -> value: Float3, w: Float",
         "100 TransformPointM33: Matrix3x3, Float3 -> value: Float3, w: Float [TransformPoint3x3]" ] } },
     {"id": "TransformDirection", "inputs": "matrix: Matrices, direction: Float3", "result": "Float3",
-      "cpu": {"forms": [
+      "cpu": {"nodes": ["TransformDirection"], "forms": [
         "33 TransformDirectionM34: Matrix3x4, Float3 -> value: Float3, w: Float",
         "34 TransformDirectionM44: Matrix, Float3 -> value: Float3, w: Float",
         "101 TransformDirectionM33: Matrix3x3, Float3 -> value: Float3, w: Float [TransformPoint3x3]" ] } },
     {"id": "MatrixInverse", "inputs": "matrix: Matrices", "result": "Matrices",
-      "cpu": {"forms": [
+      "cpu": {"nodes": ["MatrixInverse"], "forms": [
         "35 InverseM33: Matrix3x3 -> value: Matrix3x3, valid: Bool",
         "36 InverseM34: Matrix3x4 -> value: Matrix3x4, valid: Bool",
         "37 InverseM44: Matrix -> value: Matrix, valid: Bool" ] } },
     {"id": "MatrixConvert", "inputs": "matrix: Matrices", "result": "Matrices",
-      "cpu": {"forms": [
+      "cpu": {"nodes": ["ToMatrix4x4", "ToMatrix3x4", "ToMatrix3x3"], "forms": [
         "38 ToMatrix4x4M34: Matrix3x4 -> Matrix",
         "39 ToMatrix3x4M33: Matrix3x3 -> Matrix3x4",
         "40 ToMatrix3x3M34: Matrix3x4 -> Matrix3x3",
         "41 ToMatrix3x4M44: Matrix -> value: Matrix3x4, valid: Bool" ] } },
     {"id": "ComposeTransform", "inputs": "position: Float3, rotation: Float3, scale: Float3, order: Int", "result": "Matrix3x4",
-      "cpu": {"group": "Transform", "forms": ["42 ComposeTransform: Float3, Float3, Float3, Int -> Matrix3x4"]} },
+      "cpu": {"nodes": [{"node": "Transform", "inputs": ["position", "rotation", "scale", "order"]}], "group": "Transform", "forms": ["42 ComposeTransform: Float3, Float3, Float3, Int -> Matrix3x4"]} },
     {"id": "QuaternionNormalize", "inputs": "value: Quaternion", "result": "Quaternion",
       "cpu": {"group": "Quaternion", "forms": ["45 QuaternionNormalize: Quaternion -> Quaternion"]} },
     {"id": "QuaternionConjugate", "inputs": "value: Quaternion", "result": "Quaternion",
@@ -313,7 +322,7 @@
     {"id": "QuaternionRotateVector", "inputs": "quaternion: Quaternion, vector: Float3", "result": "Float3",
       "cpu": {"group": "Quaternion", "forms": ["53 QuaternionRotateVector: Quaternion, Float3 -> Float3"]} },
     {"id": "QuaternionToMatrix", "inputs": "value: Quaternion", "result": "Matrix3x3",
-      "cpu": {"group": "Quaternion", "forms": ["54 QuaternionToMatrix: Quaternion -> Matrix3x3"]} },
+      "cpu": {"nodes": ["QuaternionToMatrix"], "group": "Quaternion", "forms": ["54 QuaternionToMatrix: Quaternion -> Matrix3x3"]} },
     {"id": "Tan", "inputs": "value: Float", "result": "Float",
       "cpu": {"group": "Function", "forms": ["57 Tan: Float -> Float"]} },
     {"id": "Asin", "inputs": "value: Float", "result": "Float",
@@ -335,7 +344,11 @@
     {"id": "Hypot", "inputs": "a: Float, b: Float", "result": "Float",
       "cpu": {"group": "Function", "forms": ["70 Hypot: Float, Float -> Float"]} },
     {"id": "Move", "inputs": "value: Any", "result": "Any",
-      "cpu": {"forms": [
+      "cpu": {"nodes": [
+        "Float", "Bool", "Int32", "FloatX2", "FloatX3", "FloatX4", "Color", {"node": "SpawnInputFloat", "inputs": ["value"]}, {"node": "SpawnInputBool", "inputs": ["value"]},
+        {"node": "SpawnInputVector2", "inputs": ["value"]}, {"node": "SpawnInputVector3", "inputs": ["value"]}, {"node": "SpawnInputVector4", "inputs": ["value"]},
+        {"node": "SpawnInputColor", "inputs": ["value"]}, {"node": "BoolToFloat", "inputs": ["value"]}, {"node": "LogicRuntimeBool", "inputs": ["value"]}, "ColorToVector4",
+        "Vector4ToColor", "MatrixRuntimeBoundary" ], "forms": [
         "71 MoveF1: Float -> Float",
         "72 MoveF2: Float2 -> Float2",
         "73 MoveF3: Float3 -> Float3",
@@ -345,12 +358,14 @@
         "77 MoveM34: Matrix3x4 -> Matrix3x4",
         "78 MoveM44: Matrix -> Matrix" ] } },
     {"id": "Broadcast", "inputs": "value: Float", "result": "Vectors",
-      "cpu": {"forms": [
+      "cpu": {"nodes": ["ScalarToVector2", "ScalarToVector3", "ScalarToVector4"], "forms": [
         "79 BroadcastF2: Float -> Float2",
         "80 BroadcastF3: Float -> Float3",
         "81 BroadcastF4: Float -> Float4" ] } },
     {"id": "Resize", "inputs": "value: Vectors, rest?: Float", "result": "Vectors",
-      "cpu": {"forms": [
+      "cpu": {"nodes": [
+        "Vector3ToVector2", "Vector4ToVector2", "Vector4ToVector3", {"node": "Vector2ToVector3", "inputs": ["a", "fill"]}, {"node": "Vector2ToVector4", "inputs": ["a", "fill"]},
+        {"node": "Vector3ToVector4", "inputs": ["a", "fill"]} ], "forms": [
         "82 ExtendF2F3: Float2, Float -> Float3",
         "83 ExtendF2F4: Float2, Float -> Float4",
         "84 ExtendF3F4: Float3, Float -> Float4",
@@ -358,28 +373,30 @@
         "86 TruncateF4F2: Float4 -> Float2",
         "87 TruncateF4F3: Float4 -> Float3" ] } },
     {"id": "Mask", "inputs": "value: Float4, mask: Vectors", "result": "Vectors",
-      "cpu": {"forms": [
+      "cpu": {"nodes": [
+        {"node": "MaskVector2", "inputs": ["a", "channels"]}, {"node": "MaskVector3", "inputs": ["a", "channels"]}, {"node": "MaskVector4", "inputs": ["a", "channels"]} ], "forms": [
         "88 MaskF2: Float4, Float2 -> Float2",
         "89 MaskF3: Float4, Float3 -> Float3",
         "90 MaskF4: Float4, Float4 -> Float4" ] } },
     {"id": "FloatToInt32", "inputs": "value: Float", "result": "Int",
-      "cpu": {"group": "Convert", "forms": ["91 FloatToInt32: Float -> Int"]} },
+      "cpu": {"nodes": ["FloatToInt32"], "group": "Convert", "forms": ["91 FloatToInt32: Float -> Int"]} },
     {"id": "Int32ToFloat", "inputs": "value: Int", "result": "Float",
-      "cpu": {"group": "Convert", "forms": ["92 Int32ToFloat: Int -> Float"]} },
+      "cpu": {"nodes": ["Int32ToFloat"], "group": "Convert", "forms": ["92 Int32ToFloat: Int -> Float"]} },
     {"id": "MatrixCompose", "inputs": "x: Float4, y: Float4, z: Float4, w?: Float4", "result": "Matrices",
-      "cpu": {"forms": [
+      "cpu": {"nodes": ["MatrixCompose"], "forms": [
         "93 ComposeMatrixM33: Float4, Float4, Float4 -> Matrix3x3",
         "94 ComposeMatrixM34: Float4, Float4, Float4 -> Matrix3x4",
         "95 ComposeMatrixM44: Float4, Float4, Float4, Float4 -> Matrix" ] } },
     {"id": "MatrixRows", "inputs": "matrix: Matrices", "result": "Float4",
-      "cpu": {"forms": ["96 MatrixRowsM33: Matrix3x3 -> row0: Float4, row1: Float4, row2: Float4, row3: Float4"]} },
+      "cpu": {"nodes": ["MatrixBreak"], "forms": ["96 MatrixRowsM33: Matrix3x3 -> row0: Float4, row1: Float4, row2: Float4, row3: Float4"]} },
     {"id": "MatrixAxes", "inputs": "matrix: Matrices", "result": "Float3",
-      "cpu": {"forms": [
+      "cpu": {"nodes": ["MatrixAxes"], "forms": [
         "97 MatrixAxesM33: Matrix3x3 -> xAxis: Float3, yAxis: Float3, zAxis: Float3, translation: Float3",
         "98 MatrixAxesM34: Matrix3x4 -> xAxis: Float3, yAxis: Float3, zAxis: Float3, translation: Float3",
         "99 MatrixAxesM44: Matrix -> xAxis: Float3, yAxis: Float3, zAxis: Float3, translation: Float3" ] } },
     {"id": "SelectAtLimit", "inputs": "number: Float, limit: Float, below: Any, reached: Any", "result": "Any",
-      "cpu": {"group": "Select", "forms": [
+      "cpu": {"nodes": [
+        "LogicRuntimeSelectFloat", "LogicRuntimeSelectVector2", "LogicRuntimeSelectVector3", "LogicRuntimeSelectVector4", "LogicRuntimeSelectColor", "LogicRuntimeSelectMatrix" ], "group": "Select", "forms": [
         "109 SelectF1: Float, Float, Float, Float -> Float",
         "110 SelectF2: Float, Float, Float2, Float2 -> Float2",
         "111 SelectF3: Float, Float, Float3, Float3 -> Float3",
@@ -388,22 +405,31 @@
         "114 SelectM34: Float, Float, Matrix3x4, Matrix3x4 -> Matrix3x4",
         "115 SelectM44: Float, Float, Matrix, Matrix -> Matrix" ] } },
     {"id": "Time", "result": "Float", "flags": ["readsOutside"],
-      "cpu": {"number": 116, "operands": "dst"},
+      "cpu": {"nodes": ["Time"], "number": 116, "operands": "dst"},
       "picture": {"number": 1025, "comment": "seconds"} },
     {"id": "PhaseTime", "result": "Float",
-      "cpu": {"number": 117, "operands": "dst", "flags": ["hasEffect"]} },
+      "cpu": {"nodes": ["PhaseTime"], "number": 117, "operands": "dst", "flags": ["hasEffect"]} },
     {"id": "CurrentPhase", "result": "Int",
-      "cpu": {"number": 118, "operands": "dst", "flags": ["hasEffect"]} },
+      "cpu": {"nodes": ["CurrentPhase"], "number": 118, "operands": "dst", "flags": ["hasEffect"]} },
     {"id": "BranchTime", "result": "Float",
       "cpu": {"number": 119, "operands": "dst, guard", "flags": ["hasEffect"]} },
     {"id": "Curve", "inputs": "time?: Float", "result": "Float",
-      "cpu": {"number": 120, "operands": "dst, time, node, firstKey, keyCount, table", "flags": ["hasEffect"]} },
+      "cpu": {"nodes": ["FloatFCurve"], "number": 120, "operands": "dst, time, node, firstKey, keyCount, table", "flags": ["hasEffect"]} },
     {"id": "EnumSelect", "result": "Any",
       "cpu": {"number": 121, "operands": "dst, node", "flags": ["hasEffect"]} },
     {"id": "CallParameter", "inputs": "inputs...: Any", "result": "Any",
-      "cpu": {"number": 122, "operands": "node, type, dst, inputs...", "flags": ["hasEffect"]} },
+      "cpu": {"nodes": [
+        {"node": "CpuParticleSpawnIndex", "uses": ["uniform spawnIndex"]}, {"node": "CpuParticleReadByIdScalar", "uses": ["reads others"]},
+        {"node": "CpuParticleReadByIdVec2", "uses": ["reads others"]}, {"node": "CpuParticleReadByIdVec3", "uses": ["reads others"]},
+        {"node": "CpuParticleReadByIdColor", "uses": ["reads others"]}, {"node": "CpuParticleReadByIdBool", "uses": ["reads others"]},
+        {"node": "CpuParticleNeighborScalar", "uses": ["reads others"]}, {"node": "CpuParticleNeighborBool", "uses": ["reads others"]} ], "number": 122, "operands": "node, type, dst, inputs...", "flags": ["hasEffect"]} },
     {"id": "CallSignal", "inputs": "inputs...: Any",
-      "cpu": {"number": 123, "operands": "node, type, inputs...", "flags": ["hasEffect"]} },
+      "cpu": {"nodes": [
+        {"node": "CpuParticleSetPosition", "uses": ["writes Position"]}, {"node": "CpuParticleSetVelocity", "uses": ["writes Velocity"]},
+        {"node": "CpuParticleSetColor", "uses": ["writes Color"]}, {"node": "CpuParticleSetSize", "uses": ["writes Size"]},
+        {"node": "CpuParticleSetLife", "uses": ["writes Lifetime"]}, {"node": "CpuParticleSetAge", "uses": ["writes Age"]},
+        {"node": "CpuParticleCustomWrite", "uses": ["writes Custom"]},
+        {"node": "CpuParticleMove", "uses": ["reads Position", "reads Velocity", "uniform deltaTime", "writes Position", "writes Velocity"]} ], "number": 123, "operands": "node, type, inputs...", "flags": ["hasEffect"]} },
     {"id": "Logical", "inputs": "inputs...: Any", "result": "Any",
       "cpu": {"number": 124, "operands": "node, type, dst, inputs...", "flags": ["hasEffect"]} },
     {"id": "Parameter", "result": "Any", "flags": ["readsOutside"], "comment": "A number of a node that the host may set, or that an output names: it equals no other.",

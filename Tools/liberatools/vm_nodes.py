@@ -1,0 +1,178 @@
+"""#648: which nodes an operation of Editor/Assets/Vm/Operations.json is (its "nodes"), read and checked against the definitions in Editor/Assets/Nodes.
+
+`read` gives the nodes of one target with what its instruction reads. Every mistake names the file, the entry and the nearest known name. Used by Tools/Write-VmOperations.py."""
+import difflib
+import json
+
+from .vm_catalogue import Problem
+
+ENTRY_KEYS = {"node", "inputs", "uses"}
+SPACE = "LiberaFx"
+# What an entry says in "uses": the word, and its name in Converter/Ir (IrUseKind), before the name of what is read or written.
+USES = {"reads": "ReadsAttribute", "writes": "WritesAttribute", "uniform": "Uniform"}
+OTHERS = ("reads others", "ReadsOthers")
+# The type of the CPU's VM of a pin, and of a value.
+PINS = {"Float": "Float", "Bool": "Float", "Int32": "Int32", "FloatX2": "Float2", "FloatX3": "Float3", "FloatX4": "Float4", "Color": "Float4",
+        "Matrix3x3": "Matrix3x3", "Matrix3x4": "Matrix3x4", "Matrix4x4": "Matrix4x4"}
+VALUES = {"float": "Float", "bool": "Float", "int": "Int32", "vector2": "Float2", "vector3": "Float3", "vector4": "Float4", "color": "Float4"}
+MATRICES = ("Matrix3x3", "Matrix3x4", "Matrix4x4")
+ANY_MATRIX = "Matrix"  # a pin that takes each of them
+LANES = "lanes"        # a text that chooses a lane for each lane of the result
+
+
+def nearest(name: str, known) -> str:
+    """'. The nearest known name is X', or nothing when there is nothing to choose from."""
+    found = difflib.get_close_matches(str(name), sorted(known), 1, 0)
+    return f". The nearest known name is '{found[0]}'" if found else ""
+
+
+def definitions(folder) -> dict:
+    """The standard nodes by their names."""
+    found = {}
+    for path in sorted(folder.glob("*.json")):
+        node = json.loads(path.read_text(encoding="utf-8-sig"))
+        if node.get("namespace") == SPACE:
+            found[node["kind"]] = node
+    return found
+
+
+def _numeric(ports) -> list[dict]:
+    return [port for port in ports or [] if port.get("category", "Parameter") == "Parameter"]
+
+
+class _Node:
+    """One entry of the list, with the pins and values of its definition."""
+
+    def __init__(self, where: str, entry, known: dict):
+        self.where = where
+        alone = isinstance(entry, str)
+        self.require(alone or isinstance(entry, dict) and isinstance(entry.get("node"), str), "an entry is the name of a node, or an object with 'node'")
+        self.entry = {"node": entry} if alone else entry
+        self.name = self.entry["node"]
+        self.where = f"{where}, '{self.name}'"
+        for key in self.entry.keys() - ENTRY_KEYS:
+            self.require(False, f"unknown word '{key}'{nearest(key, ENTRY_KEYS)}")
+        self.require(self.name in known, f"there is no such standard node{nearest(self.name, known)}")
+        self.node = known[self.name]
+        self.pins = {port["id"]: port for port in _numeric(self.node.get("inputPorts"))}
+        self.values = {value["id"]: value for value in self.node.get("parameters", [])}
+        self.runtime = (self.node.get("runtime") or {}).get("execution")
+        self.operands = self._operands()
+        self.uses = [self._use(text) for text in self._texts("uses")]
+
+    def require(self, condition, message: str) -> None:
+        if not condition:
+            raise Problem(f"Operations.json: {self.where}: {message}")
+
+    def _texts(self, key: str) -> list[str]:
+        found = self.entry.get(key, [])
+        self.require(isinstance(found, list) and all(isinstance(item, str) for item in found) and (found or key not in self.entry), f"'{key}' is a list of texts")
+        self.require(len(set(found)) == len(found), f"'{key}' names something twice")
+        return found
+
+    def _operands(self) -> list[tuple]:
+        """For each operand: its pin ('' is the pin without a name, None is no pin), its value or None, its type."""
+        names = self._texts("inputs") or list(self.pins) or [name for name in ("value",) if name in self.values]
+        known = self.pins.keys() | self.values.keys()
+        found = []
+        for name in names:
+            self.require(name in known, f"it has no pin and no value '{name}'{nearest(name, known)}")
+            pin, value = name if name in self.pins else None, name if name in self.values else None
+            if pin is None:  # the wire of a value: the pin without a name, or the one pin that is no operand itself
+                if self.node.get("inputPorts") is None:
+                    pin = "" if len(names) == 1 else None
+                elif len(self.pins) == 1 and not self.pins.keys() & set(names):
+                    pin = next(iter(self.pins))
+            found.append((pin, value, self._type(name)))
+        return found
+
+    def _type(self, name: str) -> str:
+        if name in self.pins:
+            return self._pin_type(self.pins[name].get("portType") or self.node["portType"])
+        kind = self.values[name]["type"]
+        return LANES if kind == "string" else "Int32" if kind.startswith("enum:") else VALUES.get(kind, kind)
+
+    @staticmethod
+    def _pin_type(port: str) -> str:
+        return PINS.get(port, "Int32" if port.startswith("enum:") else port)
+
+    def results(self) -> list[str]:
+        ports = self.node.get("outputPorts")
+        return [self._pin_type(port.get("portType") or self.node["portType"]) for port in _numeric(ports)] if ports is not None else [self._pin_type(self.node["portType"])]
+
+    def _use(self, text: str) -> tuple:
+        if text == OTHERS[0]:
+            return OTHERS[1], None
+        word, _, name = text.partition(" ")
+        self.require(word in USES and name.isidentifier(), f"'{text}' in 'uses' is not '{OTHERS[0]}', and not one of {', '.join(USES)} with a name")
+        return USES[word], name
+
+    def forms(self, all_forms: list[dict]) -> list[str]:
+        """The instructions of the table that fit the types; a pin for any matrix leaves one for each type of matrix."""
+        types, results = [operand[2] for operand in self.operands], self.results()
+        needed = {len(form["cpuInputs"]) for form in all_forms}
+        self.require(len(types) in needed, f"it gives {len(types)} operands, and the operation takes {' or '.join(map(str, sorted(needed)))}")
+
+        def same(given: str, wanted: str) -> bool:
+            return given in (wanted, LANES) or given == ANY_MATRIX and wanted in MATRICES
+
+        def fits(form: dict) -> bool:
+            # A matrix with fewer rows takes fewer operands; no other form may leave one out.
+            fewer = len(form["cpuInputs"]) < len(types) and ANY_MATRIX in results
+            return (fewer or len(form["cpuInputs"]) == len(types)) and all(map(same, types, form["cpuInputs"])) and bool(results) and same(results[0], form["cpuOutputs"][0])
+
+        found = [form for form in all_forms if fits(form)]
+        self.require(found, f"no form of the operation takes ({', '.join(types)}) and gives {results[0] if results else 'nothing'}")
+        self.require(len(found) == 1 or ANY_MATRIX in types + results, f"more than one form fits: {', '.join(form['id'] for form in found)}")
+        return [form["id"] for form in found]
+
+
+def read(catalogue, known: dict, target: str = "cpu") -> list[dict]:
+    """The nodes of a target in the order of the catalogue: kind, type id, operation, operands, the names of its instructions, uses."""
+    found, owner = [], {}
+    for entry in catalogue.operations:
+        here = entry.get(target, {})
+        for part, where in ((entry.get("nodes", []) if target in entry else [], entry["id"]), (here.get("nodes", []), f"{entry['id']}, {target}")):
+            if not isinstance(part, list):
+                raise Problem(f"Operations.json: {where}: 'nodes' is a list")
+            for item in part:
+                node = _Node(f"{where}, nodes", item, known)
+                node.require(node.name not in owner, f"the node is there twice: it is '{owner.get(node.name)}' already")
+                owner[node.name] = entry["id"]
+                found.append({"kind": node.name, "typeId": node.node["typeId"], "op": entry["id"], "uses": node.uses, **_cpu(node, entry, here, catalogue)})
+    return found
+
+
+def _cpu(node: _Node, entry: dict, cpu: dict, catalogue) -> dict:
+    call = cpu.get("as") or entry["id"]
+    if call in ("CallParameter", "CallSignal"):
+        execution = {"CallParameter": "parameter", "CallSignal": "signal"}[call]
+        node.require(node.runtime == execution, f"a call needs a node whose 'runtime' has the execution '{execution}'")
+        node.require(node.uses and "inputs" not in node.entry, "a node with a 'runtime' is a call by its own file; here stand only its 'uses'")
+        return {"operands": [], "forms": [call]}
+    node.require(node.runtime is None, "a node with a 'runtime' is a call, and no operation of the table")
+    node.require(not node.uses, "only a call has 'uses'")
+    if "forms" in cpu:
+        forms = node.forms([form for form in catalogue.table if form["op"] == entry["id"]])
+    else:
+        declared = catalogue.inputs(entry)
+        least, most = sum(not mark for _, mark, _ in declared), len(declared)
+        node.require(least <= len(node.operands) <= most, f"it gives {len(node.operands)} operands, and the operation takes {least if least == most else f'{least} to {most}'}")
+        node.require("number" in cpu or cpu.get("place"), "the CPU has no instruction for this operation")
+        forms = [entry["id"]] if "number" in cpu else []
+    return {"operands": [operand[:2] for operand in node.operands], "forms": forms}
+
+
+def render_csharp(nodes: list[dict]) -> list[str]:
+    """The class VmNodes of Converter/Cpu/VmOperations.generated.cs."""
+    def text(value) -> str:
+        return "null" if value is None else f'"{value}"'
+
+    lines = ["", "/// <summary>#648: the nodes that are an operation of the CPU, by their kinds (\"nodes\" in the catalogue).</summary>", "internal static partial class VmNodes", "{",
+             "    private static readonly VmNode[] All =", "    ["]
+    for node in nodes:
+        operands = ", ".join(f"new({text(pin)}, {text(value)})" for pin, value in node["operands"])
+        forms = ", ".join(f"VmOp.{form}" for form in node["forms"])
+        uses = ", ".join(f"new(IrUseKind.{kind}{'' if name is None else f', {text(name)}'})" for kind, name in node["uses"])
+        lines.append(f'        new("{node["kind"]}", new("{node["typeId"]}"), IrOp.{node["op"]}, [{operands}], [{forms}], [{uses}]),')
+    return [*lines, "    ];", "}"]

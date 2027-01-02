@@ -17,7 +17,8 @@
     {
       "id": "number",
       "name": "Number",
-      "portType": "Float"
+      "portType": "Float",
+      "defaultValue": 0
     },
     {
       "id": "limit",
