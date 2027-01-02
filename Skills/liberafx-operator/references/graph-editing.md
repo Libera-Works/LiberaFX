@@ -63,8 +63,11 @@ rows).
 - Name every node for its value ("Row size", "Time in the show"), not for its operation ("Multiply 3"). A value that
   another block uses goes there under this name.
 - Repeat a node that only reads (Particle Attributes, Emitter) in each block.
-- Build a large graph in one plan: connections reach only nodes of the same plan. The GPU particle graph has no Named
-  Reroutes; use comments and short wires there.
+- Build a large graph in one plan: connections reach only nodes of the same plan. GPU particle graphs take blocks too.
+- A graph that is there already and has grown large: `libera_graph_divide` with `blocks` (`title`, `text`, `nodeIds`).
+  It draws the frames, carries values by Named Reroutes, repeats the nodes that only read and arranges all; the effect
+  stays the same, in one undo step. Without `blocks` it divides by the comment frames that the graph has. Topology and
+  Attribute graphs cannot be divided.
 
 ## Layout
 

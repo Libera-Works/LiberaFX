@@ -95,6 +95,7 @@ public partial class GraphEditorView : UserControl
                     NewGraphGroupMenu.IsVisible = graph.CanCreateNode(GraphNodeKind.GraphGroup, out string? _);
                     NewSpawnableGroupMenu.IsVisible = true;
                     AddRerouteMenu.IsVisible = _contextMenuConnection is not null || graph.SelectedConnections.Count > 0;
+                    DivideGraphMenu.IsVisible = graph.CanDivideByFrames;
                     BeginViewportPan(e, MouseButton.Right,
                         ShortcutService.Shared.GraphPanButton is "Right" or "Right + Middle");
                 }

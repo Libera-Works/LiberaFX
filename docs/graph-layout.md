@@ -27,6 +27,10 @@ the blocks whose values they use, and from top to bottom in the given order. A
 value that another block uses goes there by a Named Reroute; a Signal keeps its
 wire. It is one Undo step. A plan of 40 nodes or more without blocks is refused.
 
+A graph that exists already is divided by the same rule (`GraphDivision`): `libera_graph_divide`
+with the blocks and their `nodeIds`, or **Divide by the frames** in the editor, which takes the
+comment frames that are drawn.
+
 In the editor, Arrange moves a comment frame and the nodes in it as one.
 
 ## Existing nodes

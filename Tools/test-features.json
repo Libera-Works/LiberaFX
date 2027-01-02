@@ -6360,6 +6360,9 @@
         "Editor/Views/Controls/LazyPart.cs",
         "Editor/Views/Controls/LazyParts.cs",
         "Editor/Services/Project/GraphPlanBlocks.cs",
+        "Editor/Services/Project/GraphDivision.cs",
+        "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Blocks.cs",
+        "Tests/GraphDivisionTests.cs",
         "Editor/Services/Project/GraphFlowLayout.cs",
         "Editor/Services/Project/SnapshotLayout.cs",
         "Editor/Services/Assets/NodeFavoritesService.cs",
@@ -6383,7 +6386,7 @@
       "dependsOn": ["graph-model"],
       "ui": ["--graph-ux", "--graph-cards", "--folded-inputs", "--effect-card", "--graph-reroute", "--first-steps"],
       "tests": {
-        "dotnet": ["--graph-ux", "--graph-cards", "--folded-inputs", "--effect-card", "--hidden-graphs", "--graph-reroute", "--first-steps", "--connection-rule", "--authoring-batch", "--mcp-authoring-transitions", "--asset-render", "--editor-checks"]
+        "dotnet": ["--graph-ux", "--graph-cards", "--folded-inputs", "--effect-card", "--hidden-graphs", "--graph-reroute", "--graph-division", "--first-steps", "--connection-rule", "--authoring-batch", "--mcp-authoring-transitions", "--asset-render", "--editor-checks"]
       },
       "smoke": {
         "dotnet": ["--graph-reroute"]

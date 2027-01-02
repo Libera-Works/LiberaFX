@@ -197,6 +197,8 @@
   "Editor.Frame": "選択項目を画面に収める",
   "Editor.Group": "選択したノードを Group 化",
   "Editor.AddNode": "ノードを追加(_A)...",
+  "Editor.DivideGraph": "枠で分ける(_R)",
+  "Editor.DivideGraphTip": "コメントの枠が、それぞれグラフの部分になります。枠から枠への値は、長い線ではなく名前で渡り、カードは並べ直されます。計算の結果は変わりません。",
   "Editor.AddComment": "コメントを追加(_C)",
   "Editor.NewGraphGroup": "グラフノードを追加",
   "Editor.NewSpawnableGroup": "Spawnable Group を作成",

@@ -197,6 +197,8 @@
   "Editor.Frame": "Frame selected",
   "Editor.Group": "Group selected nodes",
   "Editor.AddNode": "_Add node...",
+  "Editor.DivideGraph": "Divide by the f_rames",
+  "Editor.DivideGraphTip": "Each comment frame becomes a part of the graph: values go from frame to frame by name instead of by a long wire, and the cards are placed anew. What the graph calculates stays the same.",
   "Editor.AddComment": "Add _comment",
   "Editor.NewGraphGroup": "New Graph",
   "Editor.NewSpawnableGroup": "New Spawnable Group",

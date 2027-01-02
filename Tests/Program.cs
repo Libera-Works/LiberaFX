@@ -1406,6 +1406,12 @@ internal static class Program
             FoldedInputsTests.Run();
             return;
         }
+        if (args is ["--graph-division"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.GraphDivisionTests.Run();
+            return;
+        }
         if (args is ["--graph-reroute"])
         {
             InitializeIsolatedUi();
@@ -1416,6 +1422,7 @@ internal static class Program
         {
             InitializeIsolatedUi();
             GraphFlowLayoutTests.Run();
+            LiberaFx.Tests.GraphDivisionTests.Run();
             AppUpdateServiceTests.Run();
             ChatGraphReferenceTests.Run();
             return;

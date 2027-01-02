@@ -142,6 +142,12 @@ public partial class GraphEditorView : UserControl
         });
     }
 
+    // #358: the frames that are drawn become the parts of the graph.
+    private void OnDivideGraphClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is GraphWorkspaceViewModel graph) graph.RunAuthoringAction(() => graph.DivideIntoBlocks());
+    }
+
     private void OnAddGraphGroupClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not GraphWorkspaceViewModel graph) return;
