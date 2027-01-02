@@ -4585,6 +4585,7 @@
       },
       "questions": {
         "ribbon_width": {},
+        "ribbon_groups": {},
         "ribbon_growth": {},
         "ribbon_drawn": {}
       },

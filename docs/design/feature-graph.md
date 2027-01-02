@@ -24,7 +24,7 @@ To add a feature, add it to `Tools/test-features.json` with its files, dependenc
 run `python Tools/Write-FeatureGraph.py`.
 
 What the engines are asked is a table in each feature: a question is written once and every engine plays it, or it says why not
-([engine-tests.md](engine-tests.md)). 266 questions to the engines about 86 features: 142 written once for all, 124 by hand with a reason, 0 still to be shared; 44 time(s) an engine is not asked yet.
+([engine-tests.md](engine-tests.md)). 267 questions to the engines about 86 features: 143 written once for all, 124 by hand with a reason, 0 still to be shared; 44 time(s) an engine is not asked yet.
 
 ```mermaid
 flowchart LR
@@ -2137,6 +2137,7 @@ CPU / GPU / Direct Ribbon Renderer cards drawing point lists, histories and topo
 | Asked in the engines | Godot | Unity | Unreal | Written |
 | --- | --- | --- | --- | --- |
 | `ribbon_width` | the same test | the same test | the same test | [Tests/Engines/ribbon_width.py](../../Tests/Engines/ribbon_width.py) |
+| `ribbon_groups` | the same test | the same test | the same test | [Tests/Engines/ribbon_groups.py](../../Tests/Engines/ribbon_groups.py) |
 | `ribbon_growth` | the same test | the same test | the same test | [Tests/Engines/ribbon_growth.py](../../Tests/Engines/ribbon_growth.py) |
 | `ribbon_drawn` | the same test | the same test | the same test | [Tests/Engines/ribbon_drawn.py](../../Tests/Engines/ribbon_drawn.py) |
 

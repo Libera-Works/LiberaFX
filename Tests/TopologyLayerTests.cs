@@ -26,6 +26,7 @@ public static partial class TopologyLayerTests
         VerifyParticleRibbonRenderer();
         VerifyParticleTopologyGraph();
         VerifyInterpolate();
+        VerifyGroups();
         TopologyDrawMatrixTests.Run();
         Console.WriteLine("Topology: ◆ names, lowering, errors, wired Point Lists, save/load, Add Node, particle Trail/Chain, GPU particle topologies and particle Topology Graphs passed.");
     }
@@ -711,6 +712,9 @@ public static partial class TopologyLayerTests
             File.AppendAllText(Path.Combine(directory, "gpu-ribbon-width.txt"),
                 $"{name} {graph.Nodes.Single(node => GraphLayers.IsParticle(node.Kind)).Id:D}" + Environment.NewLine);
         }
+        // #524 (Tests/Engines/ribbon_groups.py): which neighbours a Spatial joins.
+        foreach (var (name, graph) in MaterialParameterFixtures.RibbonGroups())
+            File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
         // Each particle rule of its own system in one effect (the native test of the topology backends).
         File.WriteAllBytes(Path.Combine(directory, "rules.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(LiberaFx.Tests.RouteFixtures.TopologyRibbons())));
         // W4 (Tests/Engines/field_tethers.py): the FieldTethers sample, and the same effect without its Ribbon renderer.
