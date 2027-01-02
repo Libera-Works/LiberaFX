@@ -105,7 +105,8 @@ the GPU's stages call the same function (`GpuStageLowering.cs:34`). So the conte
 
 ```text
 Goal   : setting
-Target : input Vector3 = Goal == .home ? particle.home : particle.target
+self   = particle.read()
+Target : input Vector3 = Goal == .home ? self.home : self.target
 ```
 
 Only `GoalReadsHome` (`:84`) changes: it looks for a read of `home`, not for the card Spring, so the content has to be in place before it. Then Spring and Arrive are written once. What `GpuGoal` does for kernels written as text stays
@@ -271,7 +272,7 @@ same places, settings and outputs, put in place by the same step.
 | The node shall work in every engine, and on the CPU | a shader function works in Godot and Unity only, and needs a C++ twin for the CPU | **falls away**. Random and a noise seed from an input, refused on the CPU today, are nodes that it has |
 | A loop with a fixed number of turns | DLL | **falls away** for `sum`, `average`, `min`, `max`. They are decided, not built ([code-node.md](code-node.md), 2.2). A turn that reads the turn before it is not in them |
 | Speed: one call in place of several instructions of the interpreter | shader function | **falls away** once the shader of an effect is written from Pyxis (P8; no product uses it yet) |
-| A memory of its own; any number of inputs | not possible in a pack | the place of birth is `particle.home`, a phase is a Random by the particle's seed; other memory is an attribute, which the author sees. Any number of inputs: stays a DLL |
+| A memory of its own; any number of inputs | not possible in a pack | the place of birth is `home` of `particle.read()`, a phase is a Random by the particle's seed; other memory is an attribute, which the author sees. Any number of inputs: stays a DLL |
 | **A loop that ends when something is reached in play; a turn that reads the turn before; an `if` that saves time** | shader function only | **stays open.** A fixed number of turns with a Select at the end gives the value, not the time saved. Neither VM has a jump |
 | Whole-number maths of bits, a texture read by a particle, another engine feature | not possible in a shader function either: it gets numbers and gives a number | a new **operation of the catalogue**, made by LIBERA FX |
 | The game's own code on the CPU; a surface of one engine; a new kind of renderer or simulation | C++; the engine's material; Vela | stays. This last one is what Vela is for |
@@ -432,12 +433,12 @@ Each lands alone and is green by itself. This is the one place for the order of 
 | **7b** | The same for the GPU: `renderNodes` of the built-in operators is gone. In packs the word stays until 8a. **Done** | 7a | B | 9 | 650 |
 | **7c** | The same for the nodes of a picture that are exactly one step of their pins (13). `pixelOperator` and `geometryOperator` stay: they name the row of a recipe, not an operation, and already stand in one place, the node's file; the catalogue has no operations of models. A node with values, a condition or a second step stays in `PixelProgramCompiler.Make`. A new node still adds its name to `PixelNames`, whose order is the number of the row. **Done** | 7b | B | 8 | 150 |
 | 7d | Lists of operators in the body (`GpuLifetimeBound`, `NodePackCpu`, `GpuDsl`) become fields of an operator | 7b | B | 13 | 400 |
-| **8a, first part** | **Node files in the folder of a pack** (`nodes/*.json`), with `content` and the words, as a standard node has them. Written; its suites have not run yet | 5a | `--pack-node-files`, tests of packs, B | 9 | 110 |
+| **8a, first part** | **Node files in the folder of a pack** (`nodes/*.json`), with `content` and the words, as a standard node has them. Written; its suites have not run yet | 5a | `--pack-node-files`, tests of packs, B | 12 | 110 |
 | 8a, the rest | **First: a changed node file is seen in the open editor without a restart (7.2)**, because who writes a node wants to see the change at once. Then: the second language of formulas goes, and `upgrade` converts; an input `Any` only from Vector2 on | the first part | tests of packs, B | 18 | 950, of it 250 for the first point |
 | 8b | `Editor/Assets/Nodes` gets the file of a pack, if it costs nothing | 8a, 7b | B | 4 | 200 |
 | 8c | A handler for a graph: Repeats, Event of Particle, the writing of Follow Curve, the inside of a solid | 8a | B | 8 | 500 |
 | 8d | Names that others see go from `layout` to the code; the fluids' settings go to the card; the test without `layout` (6.1) | – | B, `upgrade` | 5 | 300 |
-| **9** | **The trial at the end** (section 8) | the others | 1 file for each addition | 6 | 300 |
+| **9** | **The trial at the end** (section 8). Four of five written, 1 file each; their suites have not run yet | the others | `--trial-nodes`, `--ir-owners` | 1 for each | 300 |
 
 **In this version (decided by the coordinator, 2027-01-02):** 1 to 5c, 7a to 7c, of 6a the nodes that the trial has proven, and 9. A pack's own row of a Field, a Point Set or a topology is **not** in this version: a pack may combine the ones that Core plays. The others
 keep their place in the order. *Later:* content in pictures (piece 7 of the Code node), Render Graphs as Vela and the heads, "once for each step".
@@ -470,19 +471,32 @@ Not in this version, and not written. Counted by reading: about 250 lines in 12 
 
 ## 8. The trial at the end
 
-Five things that did not exist are added. Counted as in #648: without tests, translations and pages. "After" is guessed.
+Things that did not exist are added. Counted as in #648: without tests, translations and pages. **Four are written, as fixtures of the tests (`Tests/Fixtures/TrialNodes`, `Tests/Fixtures/TrialPack`, `Tests/TrialNodeTests*.cs`): the tool has no node
+more. They build, and `--trial-nodes` has not run yet, so nothing here is proven.**
 
-| | Added | Files after | Which | Today (#648) |
+| | Added | Files | Which | Today (#648) |
 | --- | --- | --- | --- | --- |
-| 1 | A calculation of any width, such as "distance to a line" | **1** | its definition | 7 (Even Directions) |
-| 2 | **A force with a memory of its birth and a random phase**, such as "sway around the place of birth", in a **user's** pack, for CPU and GPU | **1** | its definition: `particle.home` and a Random | not possible in a pack |
-| 3 | A timing of Burst, such as "each repeat has fewer particles" | **2** | the definition and the C# of Repeats | 13 |
-| 4 | **One node that works for particles and in a picture**, such as "ring around a middle" | **1** | its definition, with both places | not possible |
-| 5 | A setting of a renderer that its Render Graph calculates, such as "lean into the wind" | **1** | the definition of the renderer | not counted |
+| 1 | A calculation of any width: **Soft Limit**, a value that never reaches its limit | **1** | its definition | 7 (Even Directions) |
+| 2 | **A move with a memory of its birth and a random phase: Sway**, around the place of birth, in a **user's** pack, for CPU and GPU | **1** | its definition, in the pack's folder: `home` of the particle and a Random | not possible in a pack |
+| 3 | A timing of Burst, "each repeat has fewer particles" | **3, not built** | the definition, `BurstTiming.cs`, `EmissionTimingLowering.cs` | 13 |
+| 4 | **One node for particles and for Render Graphs: Ring**, the nearest point of a ring around a middle | **1** | its definition | not possible |
+| 5 | What a renderer's Render Graph calculates: **Lean**, the axes lean with the wind, **as a card in that graph** | **1** | its definition | not counted |
 
-**2 is the proof that a user's pack can do what a standard node does.** For 1, 2 and 4 is also tested: particles and cards differ in their random numbers; a number in the box changes live where section 3.2 says so; a division by zero names
-the card; `--ir-owners`; both targets give the same values. 4 needs content in pictures, which comes later; until then it is shown for particles only, and the trial says so. What the engine has to *do*, such as a blend mode, stays dearer:
-the definition, the contract, Core, and the plugins ([foundation-2.md](foundation-2.md)). **None may need Vela.** Wobble is written as content, and plays in all three engines and on the CPU.
+**2 is the proof that a user's pack can do what a standard node does.** The tests look at this: the values of the formula on the CPU, and the same values from the same stages as GPU kernels; particles and cards differ in their random numbers; a number
+in the box changes live where section 3.2 says so; a division by zero names the card; `--ir-owners`. A Render Graph of the GPU is converted; its values are those of the same card in a kernel, by Core's operations, and no graphics card runs in the tests.
+
+**What the trial changed in the plan:**
+
+- **1 was "distance to a line".** Length and Dot have no form for a plain number, so that calculation has no width 1, and an input `Any` takes every width. "`Any` from Vector2 on" stays a wish, with the rest of step 8a.
+- **3 is not 2 files but 3 today, and waits.** The definition has the new number. `BurstTiming.cs` has to know it, because a Burst refuses a value that it does not know (`GraphLogicalSchema.cs:90`). `EmissionTimingLowering.cs` has to play it. And there it is no
+  small change: repeats are Delays that double a train of Signals (`:50-78`), and a Signal carries no number of its repeat, so no repeat can know that it is the third. Step 8c, a handler for a graph, takes the C# out of the middle, and the number of
+  the repeat is needed in any case.
+- **4 has no picture yet.** That needs content in pictures, which comes later. Then the file gets one place more.
+- **5 is a card, and no setting on the renderer itself.** That stays open: a definition with a render graph takes no content (`GraphNodeDefinition.Content.cs:53`), an output of a renderer starts with a fixed value or an attribute of the particle, and with no calculation (`RenderGraphContract.cs:118`,
+  `RenderGraphCompilation.cs:294-309`), and the graph that a new renderer starts with is written in C# (`RenderGraphSchema.cs:140-151`).
+- **One fault of the tool was found, by reading:** a wrong value in a line of a content was told without its card, unless the line had the card's id. `EffectFailure.Locate` asks for the card now. That is no file of a node: it is once for all of them.
+
+What the engine has to *do*, such as a blend mode, stays dearer: the definition, the contract, Core, and the plugins ([foundation-2.md](foundation-2.md)). **None may need Vela, and none of the four does.** Still to do: Wobble, the example of a shader function, as content, for all three engines and the CPU.
 
 ## 9. Decided by the user on 2027-01-01
 
