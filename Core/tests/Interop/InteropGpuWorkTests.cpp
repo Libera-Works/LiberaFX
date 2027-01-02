@@ -487,6 +487,29 @@ int main()
     reach.outputs = LIBERA_GPU_WORK_ROWS_OF | 2u;
     LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
     inputs.reachCount = 0;
+    LiberaGpuWorkMirrored models[2] = {};
+    for (auto& item : models)
+    {
+        item.structSize = sizeof item;
+        item.instances = 5;
+        item.mirrored = LIBERA_GPU_WORK_UNBOUND;
+        item.count = 400;
+        item.turn = 9; // does not look
+        item.firstRow = 1;
+    }
+    models[1].owner = 1;
+    models[1].mirrored = 6;
+    inputs.mirroredCount = 2;
+    inputs.mirrored = models;
+    LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 13 && models[0].seen == LIBERA_GPU_WORK_UNBOUND);
+    LIBERAFX_CHECK(list.dispatches[12].module == LIBERA_GPU_WORK_MODULE_MIRRORED_MODELS && list.dispatches[12].kernel == 1 && list.dispatches[12].groups[0] == 7);
+    LIBERAFX_CHECK(list.resources[models[1].seen].owner == 1 && list.resources[models[1].seen].clear == 1);
+    inputs.reserved = 1;
+    LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
+    inputs.reserved = 0;
+    models[0].structSize = 0;
+    LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
+    inputs.mirroredCount = 0;
     boxes[1].structSize = 0;
     LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
     inputs.boxCount = 0;

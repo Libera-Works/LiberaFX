@@ -1671,6 +1671,14 @@ namespace LiberaFx
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeGpuWorkMirrored
+    {
+        internal uint structSize, owner, instances, mirrored, count, turn;
+        internal float firstRow;
+        internal uint seen;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeGpuWorkPointSet
     {
         internal uint structSize, owner, particles, points, segments, counters, region, scratch, slots, pointCapacity, primitiveCapacity;
@@ -1955,6 +1963,8 @@ namespace LiberaFx
         internal uint fluid3DLightCount, proceduralCount;
         internal NativeGpuWorkFluid3DLight* fluid3DLights;
         internal NativeGpuWorkProcedural* procedurals;
+        internal uint mirroredCount, reserved;
+        internal NativeGpuWorkMirrored* mirrored;
     }
 
     // liberafx/GpuFrame.h
@@ -3148,6 +3158,7 @@ namespace LiberaFx
         internal const int LIBERA_GPU_WORK_MODULE_REACH = 21;
         internal const int LIBERA_GPU_WORK_MODULE_PARTICLES = 22;
         internal const int LIBERA_GPU_WORK_MODULE_FAKE_LIGHT_ROWS = 24;
+        internal const int LIBERA_GPU_WORK_MODULE_MIRRORED_MODELS = 25;
         internal const int LIBERA_GPU_WORK_MODULE_FLUID3D = 32;
         internal const int LIBERA_GPU_WORK_MODULE_FLUID3D_SURFACE_EVENTS = 33;
         internal const int LIBERA_GPU_WORK_MODULE_FLUID3D_VOLUME_TEXTURE = 34;

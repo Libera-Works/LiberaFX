@@ -65,6 +65,7 @@ auto fluid3DLightModule() -> const GpuWorkModule&;
 auto proceduralModule() -> const GpuWorkModule&;
 auto fluidModule() -> const GpuWorkModule&;
 auto gpuLiveModule() -> const GpuWorkModule&;
+auto gpuMirroredModule() -> const GpuWorkModule&;
 
 // The compute programs of one module, shared by every player and owned by sharedCompute: never free them here.
 struct GpuWorkPrograms {

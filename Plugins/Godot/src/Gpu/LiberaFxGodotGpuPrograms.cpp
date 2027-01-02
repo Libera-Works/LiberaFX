@@ -47,6 +47,7 @@ auto PackageGpuRenderer::Impl::createPrograms(const host::EffectPrograms& uses, 
     };
     make(graphPrograms, Module::RenderGraph);
     make(modelPrograms, Module::ModelInstances);
+    make(mirrorPrograms, Module::MirroredModels); // #631
     make(spritePrograms, Module::SpriteInstances); // quad instances, and their channels' copy into a texture (sprite-materials.md)
     if (result == Result::Ok && uses.has(Module::SpriteInstances) &&
         !program(kLbSpriteChannelsSource, "LiberaFX GPU sprite channel shader", channelShader, channelPipeline))

@@ -2219,6 +2219,15 @@ static_assert(offsetof(LiberaGpuWorkReach, boxMax) == 48, "LiberaGpuWorkReach.bo
 static_assert(offsetof(LiberaGpuWorkReach, meshCentre) == 60, "LiberaGpuWorkReach.meshCentre");
 static_assert(offsetof(LiberaGpuWorkReach, meshExtent) == 72, "LiberaGpuWorkReach.meshExtent");
 static_assert(offsetof(LiberaGpuWorkReach, words) == 84, "LiberaGpuWorkReach.words");
+static_assert(sizeof(LiberaGpuWorkMirrored) == 32, "LiberaGpuWorkMirrored");
+static_assert(offsetof(LiberaGpuWorkMirrored, structSize) == 0, "LiberaGpuWorkMirrored.structSize");
+static_assert(offsetof(LiberaGpuWorkMirrored, owner) == 4, "LiberaGpuWorkMirrored.owner");
+static_assert(offsetof(LiberaGpuWorkMirrored, instances) == 8, "LiberaGpuWorkMirrored.instances");
+static_assert(offsetof(LiberaGpuWorkMirrored, mirrored) == 12, "LiberaGpuWorkMirrored.mirrored");
+static_assert(offsetof(LiberaGpuWorkMirrored, count) == 16, "LiberaGpuWorkMirrored.count");
+static_assert(offsetof(LiberaGpuWorkMirrored, turn) == 20, "LiberaGpuWorkMirrored.turn");
+static_assert(offsetof(LiberaGpuWorkMirrored, firstRow) == 24, "LiberaGpuWorkMirrored.firstRow");
+static_assert(offsetof(LiberaGpuWorkMirrored, seen) == 28, "LiberaGpuWorkMirrored.seen");
 static_assert(sizeof(LiberaGpuWorkPointSet) == (sizeof(void*) == 8 ? 64 : 60), "LiberaGpuWorkPointSet");
 static_assert(offsetof(LiberaGpuWorkPointSet, structSize) == 0, "LiberaGpuWorkPointSet.structSize");
 static_assert(offsetof(LiberaGpuWorkPointSet, owner) == 4, "LiberaGpuWorkPointSet.owner");
@@ -2606,7 +2615,7 @@ static_assert(offsetof(LiberaGpuWorkProcedural, lines) == 24, "LiberaGpuWorkProc
 static_assert(offsetof(LiberaGpuWorkProcedural, rows) == 28, "LiberaGpuWorkProcedural.rows");
 static_assert(offsetof(LiberaGpuWorkProcedural, output) == 32, "LiberaGpuWorkProcedural.output");
 static_assert(offsetof(LiberaGpuWorkProcedural, textures) == 36, "LiberaGpuWorkProcedural.textures");
-static_assert(sizeof(LiberaGpuWorkInputs) == (sizeof(void*) == 8 ? 312 : 204), "LiberaGpuWorkInputs");
+static_assert(sizeof(LiberaGpuWorkInputs) == (sizeof(void*) == 8 ? 328 : 216), "LiberaGpuWorkInputs");
 static_assert(offsetof(LiberaGpuWorkInputs, structSize) == 0, "LiberaGpuWorkInputs.structSize");
 static_assert(offsetof(LiberaGpuWorkInputs, sortCount) == 4, "LiberaGpuWorkInputs.sortCount");
 static_assert(offsetof(LiberaGpuWorkInputs, sorts) == 8, "LiberaGpuWorkInputs.sorts");
@@ -2658,6 +2667,9 @@ static_assert(offsetof(LiberaGpuWorkInputs, fluid3DLightCount) == (sizeof(void*)
 static_assert(offsetof(LiberaGpuWorkInputs, proceduralCount) == (sizeof(void*) == 8 ? 292 : 192), "LiberaGpuWorkInputs.proceduralCount");
 static_assert(offsetof(LiberaGpuWorkInputs, fluid3DLights) == (sizeof(void*) == 8 ? 296 : 196), "LiberaGpuWorkInputs.fluid3DLights");
 static_assert(offsetof(LiberaGpuWorkInputs, procedurals) == (sizeof(void*) == 8 ? 304 : 200), "LiberaGpuWorkInputs.procedurals");
+static_assert(offsetof(LiberaGpuWorkInputs, mirroredCount) == (sizeof(void*) == 8 ? 312 : 204), "LiberaGpuWorkInputs.mirroredCount");
+static_assert(offsetof(LiberaGpuWorkInputs, reserved) == (sizeof(void*) == 8 ? 316 : 208), "LiberaGpuWorkInputs.reserved");
+static_assert(offsetof(LiberaGpuWorkInputs, mirrored) == (sizeof(void*) == 8 ? 320 : 212), "LiberaGpuWorkInputs.mirrored");
 FUNCTION(libera_gpu_work_topology_sizes, LiberaResult, const LiberaGpuWorkTopology*, LiberaGpuWorkTopologySizes*);
 FUNCTION(libera_gpu_work_fluid2d_needs_step, LiberaResult, const LiberaFluid2DSettings*, LiberaGpuWorkFluid2DState*, uint32_t, uint32_t, uint32_t*);
 FUNCTION(libera_gpu_work_create, LiberaResult, LiberaGpuWorkHandle*);

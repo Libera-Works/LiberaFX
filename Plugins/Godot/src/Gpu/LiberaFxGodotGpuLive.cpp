@@ -163,7 +163,12 @@ void publishInstanceCount(Emitter& emitter)
             server->multimesh_set_mesh(drawn->get_rid(), mesh->get_rid());
         };
         renew(resources.multiMesh);
-        for (auto& variant : resources.viewVariants) renew(variant.multiMesh);
+        renew(resources.mirror.multiMesh);
+        for (auto& variant : resources.viewVariants)
+        {
+            renew(variant.multiMesh);
+            renew(variant.mirror.multiMesh);
+        }
     }
     live.meshId = id;
     live.meshRevision = revision;
@@ -209,14 +214,18 @@ void dispatchInstances(RenderingDevice& device, std::int64_t list, const GpuLive
 
 auto recordLiveCommands(RenderingDevice& device, Emitter& emitter) -> bool
 {
-    auto& resources = emitter.particleResources();
-    if (!resources.live.enabled || resources.multiMesh.is_null()) return true;
+    return recordLiveCommands(device, emitter.particleResources().live, emitter.particleResources().multiMesh);
+}
+
+auto recordLiveCommands(RenderingDevice& device, const GpuLiveResources& live, const Ref<MultiMesh>& multiMesh) -> bool
+{
+    if (!live.enabled || multiMesh.is_null()) return true;
     auto* server = RenderingServer::get_singleton();
-    const auto commands = server ? server->multimesh_get_command_buffer_rd_rid(resources.multiMesh->get_rid()) : RID{};
+    const auto commands = server ? server->multimesh_get_command_buffer_rd_rid(multiMesh->get_rid()) : RID{};
     if (!commands.is_valid()) return true; // no mesh yet: nothing is drawn
     // One command of 5 words per surface; word 1 is the instance count.
-    for (auto surface = 0u; surface < resources.live.surfaces; ++surface)
-        if (device.buffer_copy(resources.live.counts, commands, kLbLiveInstances, surface * 20 + 4, 4) != OK) return false;
+    for (auto surface = 0u; surface < live.surfaces; ++surface)
+        if (device.buffer_copy(live.counts, commands, kLbLiveInstances, surface * 20 + 4, 4) != OK) return false;
     return true;
 }
 

@@ -28,7 +28,7 @@ enum class Module : std::uint32_t { ParticleSort = 0, InstanceParameters = 1, Sp
     PointSetParticles = 6, PointSetTopology = 7, PointSetInstall = 8,
     DrawBox = 9, StripBox = 10, Constraint = 11, FieldReduce = 12, FieldGather = 13,
     Topology = 14, TopologyCustom = 15, TopologyInterpolate = 16, TopologyRender = 17, TopologySurface = 18, Metaball = 19, ParticleBlend = 20, Reach = 21, Particles = 22, LiveInstances = 23,
-    FakeLightRows = 24,
+    FakeLightRows = 24, MirroredModels = 25,
     Fluid3D = 32, Fluid3DSurfaceEvents = 33, Fluid3DVolumeTexture = 34, Fluid2D = 35, Fluid3DLight = 36,
     Procedural = 37 };
 
@@ -204,6 +204,24 @@ LIBERA_RUNTIME_CORE_API auto addSpriteInstances(Builder& builder, const Instance
     const IndirectGroups& indirect = {}) -> SpriteResources;
 LIBERA_RUNTIME_CORE_API void addModelInstances(Builder& builder, const InstancesInput& input, const InstanceBuffers& buffers,
     const IndirectGroups& indirect = {});
+
+// ---- The models that mirror their mesh (#631; GpuMirroredModels.lsl) ----
+// An engine draws the instances of a draw with one front side. Only the GPU knows which models are mirrored: until the first one is seen the list
+// looks for it now and then, and the engine reads the answer back. From then on they are moved to a second draw with the other front side.
+
+struct MirroredModelsInput {
+    std::uint32_t structSize = sizeof(MirroredModelsInput);
+    std::uint32_t instances = 0;
+    std::uint32_t split = 0;                  // 1: move them; 0: look whether there are any
+    float firstRow = 1;                       // -1: the second draw stands in a space that is mirrored along its x axis
+    std::uint32_t turn = 0;                   // looking: counts the lists of this draw from 0 on; most of them do not look
+};
+inline constexpr std::uint32_t kLbMirrorLookTurns = 8; // after the first ones, one list of so many looks
+
+// After everything that reads the instances of both draws. instances and mirrored: external buffers, four float4 each; mirrored only with split,
+// zeros at first. Returns one word, 1 when a model is mirrored, or kLbUnbound when this list does not look.
+LIBERA_RUNTIME_CORE_API auto addMirroredModels(Builder& builder, const MirroredModelsInput& input, std::uint32_t instances, std::uint32_t mirrored,
+    const IndirectGroups& indirect = {}) -> std::uint32_t;
 
 // ---- Only the live instances of a draw (#295; GpuLiveInstances.lsl) ----
 // For an engine that draws one instance for each slot otherwise and can take the number of instances from a buffer. The counts are the

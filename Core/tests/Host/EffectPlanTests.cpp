@@ -190,7 +190,7 @@ void programs()
     const auto check = [](const host::EffectPrograms& list, bool blends) {
         for (const auto module : {Module::RenderGraph, Module::SpriteInstances, Module::LiveInstances, Module::TopologySurface, Module::FieldReduce, Module::Fluid2D})
             LIBERAFX_CHECK(list.has(module));
-        for (const auto module : {Module::ModelInstances, Module::ParticleSort, Module::InstanceParameters, Module::RenderGraphBatch, Module::Reach, Module::Metaball,
+        for (const auto module : {Module::ModelInstances, Module::MirroredModels, Module::ParticleSort, Module::InstanceParameters, Module::RenderGraphBatch, Module::Reach, Module::Metaball,
                  Module::Constraint, Module::FieldGather, Module::PointSetInstall, Module::TopologyInterpolate, Module::Fluid3D, Module::Procedural, Module::DrawBox})
             LIBERAFX_CHECK(!list.has(module));
         LIBERAFX_CHECK(list.of(Module::Particles) == 1u && list.of(Module::Topology) == (1u | 1u << 4 | 1u << 5)); // Simulate; Trail, Build and Args

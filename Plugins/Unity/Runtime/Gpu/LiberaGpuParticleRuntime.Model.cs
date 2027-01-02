@@ -51,6 +51,7 @@ namespace LiberaFx.Unity
                     inputs = engine.inputs, materialParameterPropertyNames = engine.materialParameterPropertyNames
                 });
                 proceduralModelDraw = true;
+                modelProducer = producer;
                 proceduralModelIndexCount = producer.mesh.GetIndexCount(0);
                 return;
             }
@@ -89,6 +90,7 @@ namespace LiberaFx.Unity
             }
             if (modelId == null) return;
             proceduralModelDraw = true;
+            modelProducer = producer;
             proceduralModelIndexCount = mesh.GetIndexCount(0);
         }
 
@@ -138,6 +140,7 @@ namespace LiberaFx.Unity
             if (!IsConfigured || !gpuProgram.IsModel) throw new InvalidOperationException("Configure a GPU model program first.");
             if (model?.mesh == null || model.materials == null || model.materials.Length == 0)
                 throw new ArgumentException("A GPU model renderer needs a Unity Mesh and its materials.");
+            LiberaGpuModules.Mirrored.Load(); // #631
             LiberaGpuModules.Model.Load(); // here, not in the first frame that draws
             ReleaseModel();
             var subMeshes = Math.Min(model.mesh.subMeshCount, model.materials.Length);
@@ -208,8 +211,14 @@ namespace LiberaFx.Unity
                 : new Bounds(emitterPosition, boundsSize);
             for (var slot = 0; slot < modelMaterials.Length; ++slot)
             {
+                modelProperties[slot].SetBuffer(ModelDrawInstancesId, modelInstances);
                 LiberaFxLodFade.Apply(modelProperties[slot], modelMaterials[slot], camera, drawSort, transform); // #285
-                Graphics.DrawMeshInstancedIndirect(modelMesh, slot, drawSort.Prioritized(modelMaterials[slot]),
+                Draw(modelMesh);
+                if (!mirroredMesh) continue;
+                modelProperties[slot].SetBuffer(ModelDrawInstancesId, mirroredInstances);
+                Draw(mirroredMesh);
+
+                void Draw(Mesh mesh) => Graphics.DrawMeshInstancedIndirect(mesh, slot, drawSort.Prioritized(modelMaterials[slot]),
                     SortedBounds(drawSort, bounds, camera, modelMaterials[slot]), modelArgs,
                     slot * 5 * sizeof(uint), modelProperties[slot], ShadowMode, true, gameObject.layer, camera);
             }
@@ -222,8 +231,16 @@ namespace LiberaFx.Unity
         {
             if (ModelIsEmpty) return;
             for (var slot = 0; slot < modelMaterials.Length; ++slot)
-                commands.DrawMeshInstancedIndirect(modelMesh, slot, draw.Blended(modelMaterials[slot]), draw.Pass(modelMaterials[slot]),
+            {
+                modelProperties[slot].SetBuffer(ModelDrawInstancesId, modelInstances);
+                Record(modelMesh);
+                if (!mirroredMesh) continue;
+                modelProperties[slot].SetBuffer(ModelDrawInstancesId, mirroredInstances);
+                Record(mirroredMesh);
+
+                void Record(Mesh mesh) => commands.DrawMeshInstancedIndirect(mesh, slot, draw.Blended(modelMaterials[slot]), draw.Pass(modelMaterials[slot]),
                     modelArgs, slot * 5 * sizeof(uint), modelProperties[slot]);
+            }
             ModelDrawCount++;
         }
 
@@ -250,6 +267,7 @@ namespace LiberaFx.Unity
             item.SetRows(0, effectToWorld);
             item.SetRows(3, basisInverse);
             AddParameters(1);
+            LookForMirrored(); // #631
             state.MarkSubmitted();
         }
 
@@ -257,6 +275,7 @@ namespace LiberaFx.Unity
         void FinishModel()
         {
             MeasureParticles(modelInstances, program.capacity, modelMesh, modelMovement?.bounds); // #413
+            SplitMirrored(); // #631
             if (parameterRows != null)
                 foreach (var block in modelProperties) parameterRows.Bind(block);
         }
@@ -277,6 +296,7 @@ namespace LiberaFx.Unity
             modelInstances?.Release();
             modelArgs?.Release();
             modelInstances = modelArgs = null;
+            ReleaseMirrored();
             parameterRows?.Dispose();
             parameterRows = null;
             foreach (var material in ownedModelMaterials ?? Array.Empty<Material>())

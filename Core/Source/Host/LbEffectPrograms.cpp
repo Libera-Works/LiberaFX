@@ -63,7 +63,7 @@ void addProgram(EffectPrograms& out, const gpu_payload::Program& program, bool f
         switch (renderer.kind)
         {
         case gpu_payload::RendererKind::Sprite: out.add(Module::SpriteInstances); out.add(Module::LiveInstances); break;
-        case gpu_payload::RendererKind::Model: out.add(Module::ModelInstances); out.add(Module::LiveInstances); break;
+        case gpu_payload::RendererKind::Model: out.add(Module::ModelInstances); out.add(Module::LiveInstances); out.add(Module::MirroredModels); break;
         case gpu_payload::RendererKind::Metaball: out.add(Module::Metaball); break;
         case gpu_payload::RendererKind::Decal: break; // the engine reads its rows
         case gpu_payload::RendererKind::Light:
@@ -127,6 +127,7 @@ void addDraws(EffectPrograms& out, const draw::RenderDescription& description, c
         // A graph without a Position output draws alone.
         if (options.batches && !model && draw.gpuRenderGraph->program->slots[0] >= 0) out.add(Module::RenderGraphBatch);
         out.add(model ? Module::ModelInstances : Module::SpriteInstances);
+        if (model) out.add(Module::MirroredModels, bit(1)); // Split
         if (draw.sortMode != ParticleSortMode::None) out.add(Module::ParticleSort);
         addParameters(out, draw.materialParameters);
         out.add(Module::Reach, bit(0) | (draw.materialParameters.port(draw::kLbWorldOffsetChannel) >= 0 ? bit(1) : 0u));

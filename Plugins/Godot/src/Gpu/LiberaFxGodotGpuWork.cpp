@@ -62,6 +62,7 @@ auto moduleOf(std::uint32_t module) -> const GpuWorkModule*
         add(gpu_work::Module::Fluid3DLight, fluid3DLightModule());
         add(gpu_work::Module::Procedural, proceduralModule());
         add(gpu_work::Module::LiveInstances, gpuLiveModule());
+        add(gpu_work::Module::MirroredModels, gpuMirroredModule());
         return known;
     }();
     return module < modules.size() ? modules[module] : nullptr;

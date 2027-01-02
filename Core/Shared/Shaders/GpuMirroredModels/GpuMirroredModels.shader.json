@@ -1,0 +1,37 @@
+{
+  // #631 Unity and Godot: an engine draws all instances of a draw with one front side, so the models that mirror their mesh (a negative
+  // determinant) get a draw of their own. This looks whether there are any, and then moves them over. Unreal does the same where it writes its scene.
+  "schemaVersion": 1,
+  "id": "gpu-mirrored-models",
+  "version": 1,
+  "prefix": "LiberaGpuMirrored",
+  "source": "GpuMirroredModels.lsl",
+  "imports": [ "../GpuShared/InstanceLayout.generated.lsl" ],
+  "resources": [
+    // 4 per instance, as gpu-model-instances writes them: rows 0-2 (affine, translation in w), colour.
+    { "name": "Instances", "kind": "rwBuffer", "type": "float4" },
+    // The same for the second draw. Look does not use it.
+    { "name": "Mirrored", "kind": "rwBuffer", "type": "float4" },
+    // One word, 0 before the dispatch: 1 when an instance mirrors its mesh.
+    { "name": "Seen", "kind": "rwBuffer", "type": "uint" }
+  ],
+  "constants": [
+    { "name": "InstanceCount", "type": "uint" },
+    // Row 0 of a moved instance times this: -1 where the second draw stands in a mirrored space (Godot).
+    { "name": "FirstRow", "type": "float" }
+  ],
+  "kernels": [
+    { "name": "Look", "threads": [64, 1, 1] },
+    { "name": "Split", "threads": [64, 1, 1] }
+  ],
+  "profiles": {
+    "compute": {
+      "outputs": {
+        "unity": { "path": "Runtime/Resources/LiberaGpuMirroredModels.compute",
+          "modulePath": "Runtime/Gpu/Modules/LiberaGpuMirroredModelsModule.generated.cs" },
+        "godot": { "path": "src/Gpu/Shaders/LiberaGpuMirroredModels.h",
+          "modulePath": "src/Gpu/Modules/LiberaGpuMirroredModelsModule.generated.cpp", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuMirroredModels" }
+      }
+    }
+  }
+}

@@ -37,6 +37,7 @@ enum {
     LIBERA_GPU_WORK_MODULE_TOPOLOGY_RENDER = 17, LIBERA_GPU_WORK_MODULE_TOPOLOGY_SURFACE = 18,
     LIBERA_GPU_WORK_MODULE_METABALL = 19, LIBERA_GPU_WORK_MODULE_PARTICLE_BLEND = 20, LIBERA_GPU_WORK_MODULE_REACH = 21,
     LIBERA_GPU_WORK_MODULE_PARTICLES = 22, LIBERA_GPU_WORK_MODULE_FAKE_LIGHT_ROWS = 24,
+    LIBERA_GPU_WORK_MODULE_MIRRORED_MODELS = 25,
     /* The fluids. */
     LIBERA_GPU_WORK_MODULE_FLUID3D = 32, LIBERA_GPU_WORK_MODULE_FLUID3D_SURFACE_EVENTS = 33, LIBERA_GPU_WORK_MODULE_FLUID3D_VOLUME_TEXTURE = 34,
     LIBERA_GPU_WORK_MODULE_FLUID2D = 35, LIBERA_GPU_WORK_MODULE_FLUID3D_LIGHT = 36,
@@ -228,6 +229,20 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkReach {
     uint32_t words;                    /* out: two words to read back. The first is 0 when nothing was drawn, else the bits of the reach + 1; the
                                           second has the bits of the longest offset. UNBOUND: count is 0 */
 } LiberaGpuWorkReach;
+
+/* The models of a draw that mirror their mesh (#631). All instances of a draw have one front side, and only the GPU knows which ones are mirrored:
+   until the first one is seen a list looks for it, and then they are moved to a second draw with the other front side. They come after all boxes and
+   reaches, which want every instance. */
+typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkMirrored {
+    uint32_t structSize;
+    uint32_t owner;
+    uint32_t instances;                /* external: four float4 each */
+    uint32_t mirrored;                 /* external: as many for the second draw, zeros at first; UNBOUND: only look */
+    uint32_t count;                    /* instances */
+    uint32_t turn;                     /* looking: counts the lists of this draw from 0 on; most of them do not look */
+    float firstRow;                    /* 1, or -1 when the second draw stands in a space that is mirrored along its x axis */
+    uint32_t seen;                     /* out: one word to read back, 1 when a model is mirrored; UNBOUND: this list does not look */
+} LiberaGpuWorkMirrored;
 
 /* A Point Set source of the GPU (#140): the particles, or the points and segments of a topology, written into the source's region. region and
    scratch are zeros at first, live as long as the source and have LiberaGpuPointSetPublish.regionWords and scratchWords. */
@@ -648,6 +663,8 @@ typedef struct LiberaGpuWorkInputs {
     uint32_t fluid3DLightCount, proceduralCount;
     const LiberaGpuWorkFluid3DLight* fluid3DLights; /* these two last */
     const LiberaGpuWorkProcedural* procedurals;
+    uint32_t mirroredCount, reserved;  /* reserved: 0 */
+    LiberaGpuWorkMirrored* mirrored;
 } LiberaGpuWorkInputs;
 
 /* Of the record only what decides the sizes is read: no buffers and no values of the step. */

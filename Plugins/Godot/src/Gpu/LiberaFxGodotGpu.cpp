@@ -632,6 +632,8 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             }
             if (impl_->drawBoxes && drawnStep && !recordDrawBox(device, *impl_->drawBoxes, emitter, error)) // #413
                 return fail(error, "Could not measure the GPU instances", Result::NotReady);
+            if (!recordMirror(device, impl_->mirrorPrograms, emitter)) // #631, after the box of all instances
+                return fail(error, "Could not move the mirrored GPU models", Result::NotReady);
             // #285 the further cameras of a draw that reads the camera, or whose material sees other LOD Fades.
             if (!impl_->recordViewVariants(device, emitter))
                 return fail(error, "Could not write the GPU instances of a further camera", Result::NotReady);

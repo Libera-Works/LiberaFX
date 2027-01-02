@@ -84,7 +84,7 @@ void CpuSpriteGpu::submit(const RID& multiMesh, std::shared_ptr<const CpuSpriteG
 
 auto CpuSpriteGpu::mirrored() const -> bool
 {
-    return !state_->mirrorRead || state_->mirrored;
+    return !state_->mirror->answered || state_->mirror->seen;
 }
 
 auto CpuSpriteGpu::parts() const -> std::uint32_t
