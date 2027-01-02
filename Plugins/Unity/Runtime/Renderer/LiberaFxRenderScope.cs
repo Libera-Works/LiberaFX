@@ -246,7 +246,7 @@ namespace LiberaFx.Unity
                         runtime.ConfigureMetaball(gpu.metaballMaterial, gpu.metaballIsoLevel, gpu.metaballVoxelSize,
                             gpu.metaballMaxGridResolution, scope.proceduralResources, Resolve);
                     // #175 a GPU Decal Renderer: URP decals from the read-back Render Graph rows.
-                    else if (gpu.decal) runtime.ConfigureDecal(gpu.decalMaterial, scope.proceduralResources, Resolve);
+                    else if (gpu.decal) runtime.ConfigureDecal(gpu.decalMaterial, gpu.sort, scope.proceduralResources, Resolve);
                     // #150 a GPU Light Renderer: fake lights straight from its rows, or engine lights from the read-back rows.
                     else if (gpu.program.IsLight) runtime.ConfigureLight(gpu.nodeId, gpu.sort);
                     // A sprite's material (sprite-materials.md): a Procedural or an Engine Material.

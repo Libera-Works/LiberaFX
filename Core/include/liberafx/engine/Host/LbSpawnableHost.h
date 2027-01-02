@@ -613,6 +613,12 @@ public:
     // The engine's fluid pool had no room for a fluid of this effect under its cap (bytes; fluidMemoryMiB of the profile), so it does not run. Counts
     // it (fluidDrops), and nextPointSetMessage says it, the first one of this playback only. Owner thread.
     void fluidLeftOut(const gpu::FluidGridKey& fluid, std::uint64_t cap);
+    // #647: the mesh that the engine gives for a model has no material in this slot, and the effect gives none. The engine draws the slot
+    // with a plain look of its own and never refuses the effect; nextPointSetMessage says it. Owner thread.
+    void modelWithoutMaterial(std::string_view mesh, std::uint32_t slot);
+    // #546: this mesh of the game has more decals than the renderer of the engine draws on one mesh (most), so some of this effect's are missing.
+    // nextPointSetMessage says it, the first mesh of this playback only. Owner thread.
+    void decalsLeftOut(std::string_view mesh, std::uint32_t most);
     // #110 Bake: the root effect's Simulation Field grid (see CpuParticleWorld::fieldGrid).
     // #110 Bake (Flow Map): samples the root effect's World Field `field` at effect-space positions after the last
     // advance (standalone hosts; NotReady inside an EffectWorld or before the first advance).

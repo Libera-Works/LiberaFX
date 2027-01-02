@@ -13,7 +13,7 @@ namespace LiberaFx.Unity
     // copy of its material that all decals of that colour share (#300, LiberaFxDecalColors; a white decal draws with the
     // material itself), in its _LiberaDecalColor property: the plain decal of LIBERA FX (Resources/LiberaDecal.shadergraph) has one,
     // an Engine Material may (engine-differences.md).
-    // Max angle is its angle fade. URP is reached by reflection: the package does not reference
+    // #647: a projector has no sort order of its own either, so a card that is not at 0 draws with copies that carry its order. Max angle is its angle fade. URP is reached by reflection: the package does not reference
     // it, and without URP (the built-in pipeline) decals draw nothing and log once.
     internal sealed class LiberaFxDecalProjectors : IDisposable
     {
@@ -32,15 +32,15 @@ namespace LiberaFx.Unity
         internal static int MaterialUpdates { get; private set; } // tests: how often a copy was written again
         // Without an Engine Material: the shared material with the plain decal's graph, whose Angle Fade is on.
         private Material defaultMaterial;
-        private LiberaFxDecalColors colors; // null: the material takes no colour
+        private LiberaFxDecalColors colors; // null: every decal draws with the material itself
         private readonly List<Component> projectors = new List<Component>();
         // What a frame writes, per projector: a delegate allocates nothing, PropertyInfo.SetValue does at each call (#388).
         private readonly List<(Action<Vector3> size, Action<float> fade)> setters = new List<(Action<Vector3>, Action<float>)>();
         private readonly List<bool> mirrored = new List<bool>(); // per projector: it shows its picture mirrored
-        // Per projector: the coloured copy it draws with (null while white), its colour, and whether the copy is that colour
+        // Per projector: the copy it draws with (null: the material itself), its colour, and whether the copy is that colour
         // or the nearest one (LiberaFxDecalColors.Limit).
         private readonly List<LiberaFxDecalColors.Entry> tinted = new List<LiberaFxDecalColors.Entry>();
-        private readonly List<Color> tints = new List<Color>();
+        private readonly List<Color?> tints = new List<Color?>();
         private readonly List<bool> nearest = new List<bool>();
         private readonly PropertyInfo materialProperty, sizeProperty, pivotProperty, fadeProperty, startAngleProperty, endAngleProperty, uvScaleProperty, uvBiasProperty;
         private NativeDecalBox[] boxes = Array.Empty<NativeDecalBox>();
@@ -48,7 +48,7 @@ namespace LiberaFx.Unity
         private bool disposed;
 
         // material: the card's Engine Material (owned and disposed by these projectors), or null for the plain decal.
-        internal LiberaFxDecalProjectors(Transform parent, string nodeId, LiberaFxMetaballMaterialInstance material, double maxAngle)
+        internal LiberaFxDecalProjectors(Transform parent, string nodeId, LiberaFxMetaballMaterialInstance material, double maxAngle, int order)
         {
             this.parent = parent;
             this.nodeId = nodeId;
@@ -77,7 +77,7 @@ namespace LiberaFx.Unity
                 endAngleProperty = ProjectorType.GetProperty("endAngleFade");
                 uvScaleProperty = ProjectorType.GetProperty("uvScale");
                 uvBiasProperty = ProjectorType.GetProperty("uvBias");
-                colors = LiberaFxDecalColors.Open(SourceMaterial);
+                colors = LiberaFxDecalColors.Open(SourceMaterial, order);
             }
             else if (!warned)
             {
@@ -137,7 +137,7 @@ namespace LiberaFx.Unity
             var (size, fade) = setters[shown];
             size?.Invoke(new Vector3(width.magnitude, length.magnitude, depth.magnitude));
             fade?.Invoke(Mathf.Clamp01(alpha));
-            Tint(shown, projector, color);
+            Tint(shown, projector, colors?.Of(color));
             projector.gameObject.layer = parent.gameObject.layer; // the effect may have another one now
             projector.gameObject.SetActive(true);
             ++shown;
@@ -152,7 +152,7 @@ namespace LiberaFx.Unity
             for (var index = shown; index < projectors.Count; ++index)
             {
                 if (projectors[index] && projectors[index].gameObject.activeSelf) projectors[index].gameObject.SetActive(false);
-                Tint(index, projectors[index], Color.white); // its colour is free for another decal
+                Tint(index, projectors[index], null); // its colour is free for another decal
             }
             ActiveDecals = shown;
             NearestColors = 0;
@@ -210,21 +210,20 @@ namespace LiberaFx.Unity
 
         private Material SourceMaterial => valued ? valued : material != null ? material.material : defaultMaterial;
 
-        private void Tint(int index, Component projector, Color color)
+        // color: of the copy, null for the material itself.
+        private void Tint(int index, Component projector, Color? color)
         {
-            var rgb = new Color(color.r, color.g, color.b, 1);
-            if (tints[index] == rgb && !nearest[index]) return; // one in the nearest colour asks again each frame
-            tints[index] = rgb;
+            if (tints[index] == color && !nearest[index]) return; // one in the nearest colour asks again each frame
+            tints[index] = color;
             if (colors == null || materialProperty == null) return;
             var before = tinted[index];
             var exact = true;
-            var white = rgb == Color.white;
             // Released first, so that a colour only this decal had is free for its next one.
             colors.Release(before);
-            tinted[index] = white ? null : colors.Acquire(rgb, out exact);
+            tinted[index] = color.HasValue ? colors.Acquire(color.Value, out exact) : null;
             nearest[index] = !exact;
             if (tinted[index] == before || !projector) return;
-            materialProperty.SetValue(projector, white ? SourceMaterial : tinted[index].material);
+            materialProperty.SetValue(projector, color.HasValue ? tinted[index].material : SourceMaterial);
         }
 
         internal static HideFlags ProjectorHideFlags(bool playing) =>
@@ -252,7 +251,7 @@ namespace LiberaFx.Unity
                 projectors.Add(projector);
                 setters.Add((Setter<Vector3>(sizeProperty, projector), Setter<float>(fadeProperty, projector)));
                 tinted.Add(null);
-                tints.Add(Color.white);
+                tints.Add(null);
                 nearest.Add(false);
                 mirrored.Add(false);
             }

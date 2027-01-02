@@ -638,6 +638,7 @@ struct FLiberaSpawnableRenderState::FImpl
     TArray<FString> NotDrawn;
     TArray<FString> Unmerged; // #300: Core's draw::Draw::unmerged of every scope (statistics)
     TArray<FString> MissingRenderers; // #302: the project renderers of every scope that nobody registered
+    TArray<TPair<std::string, uint32>> PlainSlots; // #647: the slots of models without a material
 
     bool ValidateGpuScope(const FInstance& instance, bool registered = true);
 

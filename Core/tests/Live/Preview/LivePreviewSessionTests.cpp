@@ -157,7 +157,6 @@ auto settings(std::uint32_t flags = 0) -> LiberaLivePreviewSettings
     out.previewCapability = "testPackagePreview";
     out.capabilities = capabilities;
     out.capabilityCount = 2;
-    out.maximumMessage = 64 * 1024;
     out.viewerName = "A \"quoted\"\nname";
     return out;
 }
@@ -430,7 +429,15 @@ void rules()
         LIBERAFX_CHECK(preview.engine.status().problem == LIBERA_LIVE_PREVIEW_BAD_MESSAGE);
     };
     ends({'{', '}'}, true, LIBERA_INVALID_ARGUMENT);
-    ends(std::vector<std::uint8_t>(64 * 1024 + 1), false, LIBERA_INVALID_ARGUMENT);
+    ends(std::vector<std::uint8_t>(LIBERA_LIVE_PREVIEW_MAXIMUM_MESSAGE + 1), false, LIBERA_INVALID_ARGUMENT);
+    // #647: every engine takes a package of more than 16 MiB; nobody but the library has a size.
+    {
+        auto large = Preview{};
+        large.connect();
+        LIBERAFX_CHECK(large.engine.receive(frame(1, 1, 0, std::string(20u << 20, 'x'))) == LIBERA_OK);
+        large.engine.tick();
+        LIBERAFX_CHECK(large.engine.status().state == LIBERA_LIVE_PREVIEW_CONNECTED);
+    }
     ends({1, 2, 3}, false, LIBERA_OK);
     ends({}, false, LIBERA_OK);
     ends(frame(1, 1, 0, "bytes", -1), false, LIBERA_OK);
@@ -657,9 +664,6 @@ void arguments()
     LIBERAFX_CHECK(libera_live_preview_create(nullptr, &callbacks, &handle) == LIBERA_INVALID_ARGUMENT);
     LIBERAFX_CHECK(libera_live_preview_create(&values, nullptr, &handle) == LIBERA_INVALID_ARGUMENT);
     values.previewCapability = "a&b=1";
-    LIBERAFX_CHECK(libera_live_preview_create(&values, &callbacks, &handle) == LIBERA_INVALID_ARGUMENT);
-    values = settings();
-    values.maximumMessage = 1;
     LIBERAFX_CHECK(libera_live_preview_create(&values, &callbacks, &handle) == LIBERA_INVALID_ARGUMENT);
     // Without packages: a connection for questions only.
     values = settings();

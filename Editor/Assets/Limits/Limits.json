@@ -406,6 +406,16 @@
       "fix": "Use a library asset for large baked Point Sets, or split the effect."
     },
     {
+      "id": "live-preview-size",
+      "class": "constraint",
+      "title": "Live preview size",
+      "value": "128 MiB per effect",
+      "count": 128,
+      "behavior": "compileError",
+      "description": "The live preview sends an effect of at most 128 MiB to an engine. It is the same in every engine.",
+      "fix": "Use a library asset for large baked Point Sets, or export the effect and import it in the engine."
+    },
+    {
       "id": "gpu-particle-counts",
       "class": "guard",
       "title": "GPU particle live count",

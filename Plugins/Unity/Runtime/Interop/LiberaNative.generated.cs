@@ -4885,6 +4885,8 @@ namespace LiberaFx
         // liberafx/renderer/Decal.h
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_decal_boxes(NativeDecalRows* rows, NativeDecalBox* outBoxes, out uint outCount);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern int libera_decal_sort_order(int globalOrder, uint order);
 
         // liberafx/Statistics.h
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
@@ -4923,6 +4925,8 @@ namespace LiberaFx
         internal static extern NativeResult libera_spawnable_host_add_engine_count(ulong host, uint counter, ulong count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_fluid_left_out(ulong host, uint width, uint height, uint depth, ulong cap);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_spawnable_host_model_without_material(ulong host, byte* mesh, uint slot);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern uint libera_limit_count();
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

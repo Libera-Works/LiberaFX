@@ -294,7 +294,10 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
         if (const auto held = package_.is_valid() ? Ref<LiberaFxHeldPlan>(package_->get("plan")) : Ref<LiberaFxHeldPlan>{}; held.is_valid() && held->plan == plan)
             candidate->renderer->setKept(held->kept);
         result = candidate->renderer->attach(*this, coordinateBasis_, *host, String(get_name()).utf8().get_data(), gpuError_);
-        if (result == Result::Ok) candidate->renderer->reportMissingRenderers(*host, get_name()); // #302
+        if (result == Result::Ok) {
+            candidate->renderer->reportMissingRenderers(*host, get_name()); // #302
+            candidate->renderer->reportPlainSlots(*host);
+        }
     }
     if (result == Result::Ok && candidate->gpu) {
         result = candidate->gpu->attach(*this, gpuError_);

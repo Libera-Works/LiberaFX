@@ -127,6 +127,7 @@ Limits in this version:
   (blending, depth and sides stay the material's) and takes over the shader,
   properties and keywords of the original every frame.
 - Opaque draws ignore the order.
+- Decals follow the order too, but without the distance from the camera: [Decals on top of each other](decal-renderer.md#order).
 
 The particles inside one CPU Sprite or Model renderer are ordered by that
 renderer's **Sort particles** setting ([Draw smoke back to front](cpu-particles.md#sort-particles)).

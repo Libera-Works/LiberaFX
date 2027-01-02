@@ -12,6 +12,14 @@ namespace LiberaFx.Unity
     // Render node resolution: materials, mapped material properties and assets of one draw.
     internal sealed partial class LiberaFxUnityBindingLookup
     {
+        private readonly List<(string mesh, uint slot)> plainSlots = new List<(string mesh, uint slot)>(); // #647: of the models, without a material
+
+        /// <summary>Core has the sentence about them for the log.</summary>
+        internal void TellPlainSlots(NativeSpawnableHost host)
+        {
+            foreach (var (mesh, slot) in plainSlots) host.Core.ModelWithoutMaterial(mesh, slot);
+        }
+
         // A particle model (requireTint false) colours through _LiberaCustomData, not a tint property.
         private LiberaFxPreparedRenderNode ResolveRenderNode(LiberaFxRenderNodePayload node) => ResolveRenderNode(node, true);
 
@@ -147,8 +155,11 @@ namespace LiberaFx.Unity
             for (var slot = 0; slot < requiredSlots; ++slot)
             {
                 if (!resolvedMaterials[slot])
-                    throw new InvalidOperationException("Render node '" + node.nodeId +
-                        "' has no Unity Material bound for slot " + slot + ".");
+                {
+                    resolvedMaterials[slot] = LiberaFxSharedMaterials.PlainModel;
+                    tintPropertyNames[slot] = "_Color";
+                    plainSlots.Add((node.assetPath, (uint)slot));
+                }
                 if (requireTint && string.IsNullOrWhiteSpace(tintPropertyNames[slot]) ||
                     requireTint &&
                     !resolvedMaterials[slot].HasProperty(tintPropertyNames[slot]))

@@ -669,7 +669,7 @@ func bring_profile(player: Variant, text: String) -> void:
 func bind_mesh(player: LiberaFxEffect, wanted: Dictionary) -> bool:
 	if wanted["shape"] == "painted":
 		return player.set_mesh_binding(wanted["identity"], painted()) == 0
-	var shape: PrimitiveMesh = {"cube": BoxMesh, "cone": CylinderMesh, "plane": PlaneMesh}[wanted["shape"]].new()
+	var shape: PrimitiveMesh = {"cube": BoxMesh, "cone": CylinderMesh, "plane": PlaneMesh, "bare": BoxMesh}[wanted["shape"]].new()
 	if shape is CylinderMesh:
 		shape.top_radius = 0.0
 		shape.height = 1.0
@@ -677,7 +677,8 @@ func bind_mesh(player: LiberaFxEffect, wanted: Dictionary) -> bool:
 		shape.size = Vector2.ONE
 	var white := StandardMaterial3D.new()
 	white.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED   # a model that is flat has no normals for a light
-	shape.material = white
+	if wanted["shape"] != "bare":
+		shape.material = white
 	return player.set_mesh_binding(wanted["identity"], shape) == 0
 
 

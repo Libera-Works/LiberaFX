@@ -14,7 +14,6 @@ namespace LiberaFx.Services.Preview;
 // and JSON of the bindings, and the package. The engines read all of it with one part of Core (LbLivePreviewSession).
 internal sealed class PackagePreviewSender(string signalControl = "godot_preview_signals", bool withBindings = false)
 {
-    private const int MaxPayloadBytes = 16 * 1024 * 1024 - CompiledPreviewProtocol.HeaderSize;
     private static readonly JsonSerializerOptions BindingsJson = new(JsonSerializerDefaults.Web);
     private const int MaxSignalRequests = 32;
     private PreviewPublication? _good;
@@ -105,8 +104,7 @@ internal sealed class PackagePreviewSender(string signalControl = "godot_preview
             if (engine is not null) package = package.WithRendererLevels(engine); // #391: the preview shows what the engine's export does
             var bytes = SpawnableGroupPackageBinary.Serialize(package);
             if (withBindings) bytes = WithBindings(bytes, resources);
-            if (bytes.Length > MaxPayloadBytes)
-                throw new InvalidDataException("The preview package exceeds the 16 MiB packet limit.");
+            if (TooLarge(bytes.Length) is { } reason) throw new InvalidDataException(reason);
             return CompiledPreviewProtocol.CreatePayload(publication, CompiledPreviewKind.Program, bytes, 0);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException and not StackOverflowException and not OperationCanceledException)
@@ -130,6 +128,11 @@ internal sealed class PackagePreviewSender(string signalControl = "godot_preview
         else if (message.Kind == CompiledPreviewKind.CompileError) _failed = message.Publication;
         else _failed = null;
     }
+
+    /// <summary>Why a package of this size cannot be shown, or null. Every engine takes the same size (#647).</summary>
+    internal static string? TooLarge(long byteCount) => byteCount <= CompiledPreviewProtocol.MaxProgramBytes ? null
+        : $"The effect has {(byteCount + (1 << 20) - 1) >> 20} MiB; the live preview shows at most {CompiledPreviewProtocol.MaxProgramBytes >> 20} MiB." +
+            LimitRegistry.Cite("live-preview-size");
 
     private static byte[] WithBindings(byte[] package, ResourceIdentityRenderContext? resources)
     {

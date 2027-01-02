@@ -238,6 +238,7 @@ auto FLiberaEffectPlay::CreateHost() -> ELiberaRuntimeResult
             return Refuse(ELiberaRuntimeResult::UnsupportedBinary);
     }
     RenderState->CountMissingRenderers(FGuid{}, *starting); // #302
+    RenderState->ReportPlainSlots(*starting);
     JoinGlobals(*starting);
     Effect().CheckSignalBindings();
 

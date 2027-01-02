@@ -59,8 +59,12 @@ enum {
     LIBERA_LIVE_PREVIEW_THIS_COMPUTER_ONLY = 2u
 };
 
+/* The longest message of the editor in bytes: a package of 128 MiB (the limit live-preview-size) and its header. The engine's
+   socket must take one of this size; the library refuses a longer one and ends the connection. */
+enum { LIBERA_LIVE_PREVIEW_MAXIMUM_MESSAGE = 128 * 1024 * 1024 + 48 };
+
 /* Texts are UTF-8 with a NUL and are copied. */
-typedef struct LIBERA_INTEROP_ALIGN(8) LiberaLivePreviewSettings {
+typedef struct LiberaLivePreviewSettings {
     uint32_t structSize;
     uint32_t flags;                   /* LIBERA_LIVE_PREVIEW_NEEDS_CERTIFICATE, _THIS_COMPUTER_ONLY */
     const char* engine;               /* the name in the hello: "Unreal" */
@@ -70,7 +74,6 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaLivePreviewSettings {
     const char* const* capabilities;  /* what else it can do: "values", "statistics", "assets" ... */
     uint32_t capabilityCount;
     uint32_t reserved;
-    uint64_t maximumMessage;          /* bytes, at least 64 KiB; a longer one ends the connection */
     const char* role;                 /* NULL: "editor"; "runtime" for a development build of the game */
     /* The next five may be NULL: left out of the hello. */
     const char* viewerName;

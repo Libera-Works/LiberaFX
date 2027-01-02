@@ -132,7 +132,7 @@ internal static class VisualCheckFixtures
     }
 
     // One white decal of a GPU particle at the origin, size metres large, leaning forward by lean degrees.
-    private static GraphSnapshot GpuDecal(double[] size, double maxAngle, out Guid particle, double lean = 0, double light = 1)
+    internal static GraphSnapshot GpuDecal(double[] size, double maxAngle, out Guid particle, double lean = 0, double light = 1)
     {
         var (sine, cosine) = Math.SinCos(lean * Math.PI / 180);
         var graph = ParticleEmission.Complete(GpuDecalRowFixture.Create());

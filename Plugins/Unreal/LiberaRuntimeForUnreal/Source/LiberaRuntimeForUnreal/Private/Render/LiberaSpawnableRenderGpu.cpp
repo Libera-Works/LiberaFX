@@ -551,7 +551,7 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnGpuModels(FInstance& instance)
             auto* actor = Owner.GetOwner();
             auto* material = actor ? MakeDecalMaterial(model.Sprite) : nullptr;
             if (!material) return Fail(TEXT("Could not create a GPU decal material."));
-            instance.GpuDecals.Add(instance.GpuModels.Num(), MakeUnique<FLiberaDecalPool>(*actor));
+            instance.GpuDecals.Add(instance.GpuModels.Num(), MakeUnique<FLiberaDecalPool>(*actor, model.Placement.DecalOrder()));
             instance.GpuModels.Emplace();
             instance.GpuModelMaterials.Add({TStrongObjectPtr<UMaterialInterface>(material)});
             instance.GpuSpriteMaterials.Emplace();

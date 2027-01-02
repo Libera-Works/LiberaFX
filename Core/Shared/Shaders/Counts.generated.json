@@ -1,4 +1,5 @@
 {
   "effect-gpu-memory": 512,
-  "material-textures": 12
+  "material-textures": 12,
+  "live-preview-size": 128
 }

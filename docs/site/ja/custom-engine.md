@@ -99,7 +99,7 @@ Core の公開面は 2 つあります。
 | `renderer/Metaball.h` | メタボールのメッシュ |
 | `renderer/VertexAnimation.h` | テクスチャで動くモデルのファイルとフレーム |
 | `renderer/Ribbon.h` | リボン（`libera_ribbon_*`、`libera_ribbon_adapter_*` が描画記述とホストから帯を生成。`viewDependent` が 0 でないときは `libera_ribbon_adapter_build_view` で追加カメラ 15 台まで再生成。見えないリボンは `libera_ribbon_adapter_set_build_mesh` で省略し `libera_ribbon_adapter_build_pending` で必要時に生成。法線は `libera_ribbon_adapter_set_surface_normals` と `libera_ribbon_adapter_surface_normals`。`libera_ribbon_adapter_camera`、`libera_ribbon_adapter_decide_strip`、`libera_ribbon_adapter_write_strip` で自分のバッファへ直接出力）と Topology 沿いのリボン（`libera_ribbon_topology_*`、`LiberaTopologyComputeExecutor`） |
-| `renderer/Decal.h` | CPU または GPU Particle の Render Graph 行から作るデカールの箱（`libera_decal_boxes`）。箱ごとにエンジンのデカールを配置 |
+| `renderer/Decal.h` | CPU または GPU Particle の Render Graph 行から作るデカールの箱（`libera_decal_boxes`）。箱ごとにエンジンのデカールを配置。どれが上になるかは `libera_decal_sort_order` |
 | `renderer/Project.h` | プロジェクト独自の Renderer：`LIBERA_DRAW_PROJECT` 描画の 1 フレーム分をエンジンの軸・単位の配列で受け取る（`libera_renderer_frame_*`）ほか、名前による登録（`libera_renderers_register`、`libera_renderers_find`） |
 | `Gpu.h` | GPU ペイロード、バッチ、GPU Particle レイアウト（`libera_gpu_particle_storage_bytes`）、純粋な GPU 演算 |
 | `GpuWork.h` | 1 フレーム分の GPU の仕事を 1 本のリストにする API：実行部分向けのリソース、ディスパッチ、定数、繰り返し、読み戻し（Render Graph、ソート、スプライトとモデルのインスタンス、マテリアルパラメーター、メタボール、固定ステップ補間、描画バウンズと到達範囲、Point Set ソース、Constraint、Field ソース、GPU および CPU-compute リボン Topology、Fluid 2D / 3D ステップとライトグリッド、フェイクライト、Procedural Texture の帯ベイク） |

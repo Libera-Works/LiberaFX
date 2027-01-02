@@ -541,6 +541,13 @@ struct FPlayer
                 effect.AssetBindings.Add({identity, Painted(effect)});
                 continue;
             }
+            if (shape == TEXT("bare"))
+            {
+                auto *bare = DuplicateObject(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")), &effect);
+                for (auto &slot : bare->GetStaticMaterials()) slot.MaterialInterface = nullptr;
+                effect.AssetBindings.Add({identity, bare});
+                continue;
+            }
             const auto path = shape == TEXT("plane") ? TEXT("/Engine/BasicShapes/Plane.Plane") : shape == TEXT("cone") ? TEXT("/Engine/BasicShapes/Cone.Cone") : TEXT("/Engine/BasicShapes/Cube.Cube");
             if (identity != path) effect.AssetBindings.Add({identity, LoadObject<UStaticMesh>(nullptr, path)});
         }

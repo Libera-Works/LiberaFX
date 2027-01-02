@@ -259,8 +259,8 @@ namespace LiberaFx.Unity.Editor
 
         static LiberaFxUnityRenderAssetBinding Bound(Shape wanted) => new LiberaFxUnityRenderAssetBinding
         {
-            assetIdentity = wanted.identity, defaultMaterials = new[] { new Material(Shader.Find("Libera/GPU Model Unlit")) },
-            mesh = wanted.shape.EndsWith("cube") ? UnityEngine.Object.Instantiate(Resources.GetBuiltinResource<Mesh>("Cube.fbx")) : wanted.shape == "plane" ? Plane() : wanted.shape == "painted" ? Painted() : Cone(),
+            assetIdentity = wanted.identity, defaultMaterials = wanted.shape == "bare" ? Array.Empty<Material>() : new[] { new Material(Shader.Find("Libera/GPU Model Unlit")) },
+            mesh = wanted.shape.EndsWith("cube") || wanted.shape == "bare" ? UnityEngine.Object.Instantiate(Resources.GetBuiltinResource<Mesh>("Cube.fbx")) : wanted.shape == "plane" ? Plane() : wanted.shape == "painted" ? Painted() : Cone(),
         };
 
         // The model is white without a light, as its default material here.

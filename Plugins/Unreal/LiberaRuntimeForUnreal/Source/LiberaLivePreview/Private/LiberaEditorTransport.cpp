@@ -156,7 +156,6 @@ bool FLiberaEditorTransportValidationTest::RunTest(const FString& Parameters)
 	settings.structSize = sizeof(settings);
 	settings.engine = "Unreal";
 	settings.previewCapability = "unrealPackagePreview";
-	settings.maximumMessage = FLiberaEditorTransport::MaximumMessage;
 	auto preview = LiberaLivePreviewHandle{};
 	if (!TestEqual(TEXT("The library starts"), int32(libera_live_preview_create(&settings, &engine, &preview)), int32(LIBERA_OK))) return false;
 

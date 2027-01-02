@@ -31,7 +31,7 @@ namespace LiberaFx.Unity
                     renderGraph.Require("zAxis", 3), renderGraph.Require("size", 3), renderGraph.Require("color", 4) };
                 var material = definition.metaballMaterial?.engineMaterial
                     ? new LiberaFxMetaballMaterialInstance(definition.metaballMaterial, proceduralResources, resolveGenerated) : null;
-                projectors = new LiberaFxDecalProjectors(parent, definition.nodeId, material, definition.decalMaxAngle);
+                projectors = new LiberaFxDecalProjectors(parent, definition.nodeId, material, definition.decalMaxAngle, definition.sort.DecalOrder);
             }
             catch
             {

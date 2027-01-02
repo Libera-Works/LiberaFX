@@ -5,6 +5,7 @@
 // the decal's normal fade. Its textures come from the Engine Material (a BaseMaterial3D's albedo, normal and
 // emission textures and its albedo color); without one it projects its whole box in the decal colour (#282).
 #include "LiberaFxGodotDecalBox.h"
+#include "LiberaFxGodotDecalLimit.h"
 #include "LiberaFxGodotRenderDetail.h"
 #include "LiberaFxGodotRenderViews.h"
 #include "LiberaFxGodotWorld.h"
@@ -179,6 +180,7 @@ auto PackageRenderRenderer::placeCpuDecals(SpawnableHost& host, const CpuParticl
         server->decal_set_fade(decal.get(), 0, 0); // no fade towards the box's top and bottom
         server->instance_set_base(instance.get(), decal.get());
         server->instance_set_scenario(instance.get(), scenario);
+        draw_order::applyInstance(instance.get(), draw.sort, host.coordinateBasis().unitsPerMetre); // #647: its order and its Render View
         server->instance_set_visible(instance.get(), false);
         renderable.decals.push_back(std::move(decal));
         renderable.decalInstances.push_back(std::move(instance));
@@ -186,6 +188,8 @@ auto PackageRenderRenderer::placeCpuDecals(SpawnableHost& host, const CpuParticl
     }
     const auto& slots = draw.renderSlots;
     auto shown = std::size_t{};
+    auto counted = std::vector<godot::Transform3D>{};
+    const auto counts = decal_limit::isTurn(renderable.decalsCounted);
     for (auto index = std::size_t{}; index < count; ++index)
     {
         const auto* row = renderable.renderOutputs.data() + index * stride;
@@ -198,8 +202,9 @@ auto PackageRenderRenderer::placeCpuDecals(SpawnableHost& host, const CpuParticl
         const auto& instance = renderable.decalInstances[shown];
         decal_box::setColor(*server, decal.get(), color, renderable.decalTint);
         server->instance_set_scenario(instance.get(), scenario);
-        decal_box::place(*server, decal.get(), instance.get(), renderable.decalSizes[shown],
-            placement.instance * godot::Transform3D(placed.basis, placed.origin + placement.shift));
+        const auto inWorld = placement.instance * godot::Transform3D(placed.basis, placed.origin + placement.shift);
+        decal_box::place(*server, decal.get(), instance.get(), renderable.decalSizes[shown], inWorld);
+        if (counts) counted.push_back(inWorld);
         if (draw.sort.levels.table) // #146/#185 LOD view layers (Godot culls decals by the camera's cull mask)
         {
             const auto quality = host.hostQuality();
@@ -210,6 +215,7 @@ auto PackageRenderRenderer::placeCpuDecals(SpawnableHost& host, const CpuParticl
         ++shown;
     }
     renderable.activeCount = static_cast<std::uint32_t>(shown);
+    if (counts) decal_limit::count(host, node, counted.data(), counted.size());
     return Result::Ok;
 }
 

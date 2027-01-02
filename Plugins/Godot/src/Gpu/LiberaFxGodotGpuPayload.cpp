@@ -197,6 +197,7 @@ auto emitter(const payload::Program& program, std::size_t place, const Textures&
             out.target, error); read != Result::Ok)
         return read;
     out.sort = draw_order::fromCore(renderer.target, view);
+    out.sort.decal = out.decal;
     out.bounds = box(renderer.bounds, view);
     out.sizeScale = static_cast<float>(renderer.sizeScale);
     out.castShadows = renderer.castShadows;

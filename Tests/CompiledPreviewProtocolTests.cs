@@ -78,6 +78,7 @@ internal static class CompiledPreviewProtocolTests
         {
         }
         VerifyEditorSendKeepsPlaybackSequence();
+        VerifyPackageSize();
         VerifyLoopAfterChangedValue();
     }
 
@@ -122,6 +123,16 @@ internal static class CompiledPreviewProtocolTests
             Require(next.Kind == CompiledPreviewKind.Playback && U64(next.Bytes, 16) == 3,
                 name + ": the next Playback must build on the last Playback.");
         }
+    }
+
+    // #647: 16 MiB was the limit of two engines; now every engine takes what Core's library takes.
+    private static void VerifyPackageSize()
+    {
+        Require(PackagePreviewSender.TooLarge(17 * 1024 * 1024) is null &&
+            PackagePreviewSender.TooLarge(CompiledPreviewProtocol.MaxProgramBytes) is null, "a package up to the limit is sent.");
+        Require(PackagePreviewSender.TooLarge(CompiledPreviewProtocol.MaxProgramBytes + 1L) is { } reason &&
+            reason.Contains("129 MiB") && reason.Contains("128 MiB") && reason.Contains("live-preview-size"),
+            "a larger package says its size and names the limit.");
     }
 
     // #138: the engines start over with the last package when the time goes back, so after a value was changed they need a new one.
