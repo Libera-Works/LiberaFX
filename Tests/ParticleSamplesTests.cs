@@ -72,6 +72,7 @@ internal static class ParticleSamplesTests
     // #503: what does not end by itself stands where its owner stands, and goes with it.
     private static void RequireAtOwner(string name, GraphSnapshot graph)
     {
+        graph = RerouteLowering.Lower(graph);   // the matrix may come by name
         bool FromOwner(Guid id) => graph.Nodes.Any(node => node.Id == id && OwnerMatrixLowering.IsNode(node.Kind)) ||
             graph.Connections.Any(edge => edge.TargetNodeId == id && FromOwner(edge.SourceNodeId));
         foreach (var draw in graph.Nodes.Where(node => DirectDrawSchema.IsNode(node.Kind)))
