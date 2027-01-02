@@ -1253,8 +1253,7 @@
       "engineErrors": [
         {"text": "not enough room in the RESOURCES descriptor heap", "reason": "#617: the smoke fills a small heap on purpose."},
         {"text": "Condition \"!driver_uniform_set\" is true", "reason": "#617, what follows from it."},
-        {"text": "Parameter \"us\" is null", "reason": "#617, what follows from it."},
-        {"text": "LIBERA FX: some effects are not drawn", "reason": "#617: the message that the smoke asks for."}
+        {"text": "Parameter \"us\" is null", "reason": "#617, what follows from it."}
       ],
       "files": [
         {
