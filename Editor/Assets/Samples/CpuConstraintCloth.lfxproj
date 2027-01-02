@@ -7,13 +7,15 @@
         "Cloth = particles(emitterMatrix: ownerMatrix, Material: `Glow material`, capacity: 140, burst: 140, rate: 0)",
         "`Glow texture` = texture()",
         "`Glow material` = material(texture0: `Glow texture`, blend: 'additive')",
-        "ownerMatrix = ownerMatrix()"
+        "ownerMatrix = ownerMatrix()",
+        "attributeGraph = attributeLayer()"
       ],
       "layout": {
         "Cloth": {"x":719,"y":45},
         "Glow texture": {"x":0,"y":138},
         "Glow material": {"x":356,"y":138},
-        "ownerMatrix": {"x":356,"y":0,"title":"Owner Matrix"}
+        "ownerMatrix": {"x":356,"y":0,"title":"Owner Matrix"},
+        "attributeGraph": {"x":0,"y":386,"title":"Attribute Graph"}
       },
       "comments": [
         {
@@ -23,8 +25,8 @@
           "values": {
             "text": [
               "CpuConstraintCloth · Topology (Custom) → Constraint Solver → CPU particles",
-              "140 particles are born as a 14 × 10 sheet hanging in the XY plane. Spawn pins the top row (InvMass = min(row, 1)). Update adds gravity and a gusting wind along Z, both scaled by InvMass. The particle's Topology Graph builds the links with Custom Topologies: ◆ Cloth links merges 'the next particle in the row' with 'the particle below', and ◆ Cloth bend does the same two particles away. The Constraint Solver (2 substeps × 16 iterations) takes them as Stretch and Bend links, so the sheet billows like a flag. A CPU Ribbon Renderer draws ◆ Cloth links too, as the threads. Preview: 60 FPS, frames 0–600.",
-              "14 × 10 の 140 粒が XY 平面に垂れた布として生まれます。Spawn で一番上の行を固定します（InvMass = min(行, 1)）。Update は重力と Z 方向の突風を加え、どちらにも InvMass を掛けます。パーティクルの Topology Graph が Custom Topology でつながりを作ります。◆ Cloth links は「行の次の粒」と「下の粒」を Merge し、◆ Cloth bend は 2 つ先どうしを同じようにつなぎます。Constraint Solver（2 サブステップ × 16 反復）はそれを Stretch と Bend のつながりに使うので、布は旗のようにはためきます。CPU Ribbon Renderer が、同じ ◆ Cloth links を布の糸として描きます。"
+              "140 particles are born as a 14 × 10 sheet hanging in the XY plane: the Point Grid of the Attribute Graph, as the Point Set \"Cloth\". Spawn gives each particle its point and pins the top row (InvMass = min(row, 1)). Update adds gravity and a gusting wind along Z, both scaled by InvMass. The particle's Topology Graph builds the links with Custom Topologies: ◆ Cloth links merges 'the next particle in the row' with 'the particle below', and ◆ Cloth bend does the same two particles away. The Constraint Solver (2 substeps × 16 iterations) takes them as Stretch and Bend links, so the sheet billows like a flag. A CPU Ribbon Renderer draws ◆ Cloth links too, as the threads. Preview: 60 FPS, frames 0–600.",
+              "14 × 10 の 140 粒が XY 平面に垂れた布として生まれます。並びは Attribute Graph の Point Grid で、Point Set「Cloth」です。Spawn で粒に自分の点を渡し、一番上の行を固定します（InvMass = min(行, 1)）。Update は重力と Z 方向の突風を加え、どちらにも InvMass を掛けます。パーティクルの Topology Graph が Custom Topology でつながりを作ります。◆ Cloth links は「行の次の粒」と「下の粒」を Merge し、◆ Cloth bend は 2 つ先どうしを同じようにつなぎます。Constraint Solver（2 サブステップ × 16 反復）はそれを Stretch と Bend のつながりに使うので、布は旗のようにはためきます。CPU Ribbon Renderer が、同じ ◆ Cloth links を布の糸として描きます。"
             ],
             "width": 680,
             "height": 220
@@ -35,7 +37,8 @@
         "Cloth": "ed9a4a88-8e5d-49e0-bec5-aa29e608cc4f",
         "Glow texture": "dbeaba80-5736-4603-91ef-916c71bc601a",
         "Glow material": "1ecf034a-482b-4423-ab22-1fe4cf0b72a4",
-        "ownerMatrix": "a8a2177a-0173-0495-5386-3d856ed9eb7c"
+        "ownerMatrix": "a8a2177a-0173-0495-5386-3d856ed9eb7c",
+        "attributeGraph": "179bfa85-d62d-58b4-b149-191b5ae21f51"
       }
     },
     "Cloth": {
@@ -102,59 +105,44 @@
         "on spawn {",
         "  particle.write(position: moveWithTheEmitter, color: tint, size: glowDiameter, life: particleLifetime, invMass: pinTheTopRowInvMass)",
         "}",
+        "itsPoint = pointSet.sample(index: spawnIndexID1, pointSet: 'Cloth', domain: 'vertex')",
+        "place = pointSet.read(location: itsPoint)",
+        "belowTheEmitter = place - (0, 0.54, 0)",
+        "row = pointSet.readAttribute(location: itsPoint, attribute: 'Row', type: 'Float')",
         "spawnIndexID1 = particleID.id - 1",
-        "place = vector4(centred, down, 0)",
-        "column = modulo(spawnIndexID1, 14)",
-        "indexColumn = spawnIndexID1 - column",
-        "row = indexColumn / 14",
-        "across = column * 0.12",
-        "centred = across - 0.78",
-        "down = row * -0.12",
         "pinTheTopRowInvMass = min(row, 1)",
-        "placeXYZ = vector4ToVector3(place)",
         "emitterInput = particle.emitterInput()",
-        "moveWithTheEmitter = transformPoint(matrix: emitterInput, point: placeXYZ)",
+        "moveWithTheEmitter = transformPoint(matrix: emitterInput, point: belowTheEmitter)",
         "particleLifetime = 600",
         "glowDiameter = (0.05, 0.05)",
         "tint = color(value: (0.35, 0.75, 1, 1))"
       ],
-      "data": {
-        "place": {"held":{"r":{"type":"float","value":0},"g":{"type":"float","value":0}}}
-      },
       "layout": {
-        "spawn": {"x":2880,"y":0,"title":"Spawn"},
-        "particleID": {"x":0,"y":319,"title":"Particle ID"},
-        "write": {"x":3320,"y":288,"title":"Spawn output"},
-        "spawnIndexID1": {"x":330,"y":505,"title":"Spawn index (ID − 1)"},
-        "place": {"x":2180,"y":279,"title":"Place"},
-        "column": {"x":700,"y":410,"title":"Column"},
-        "indexColumn": {"x":1070,"y":599,"title":"Index − column"},
-        "row": {"x":1440,"y":599,"title":"Row"},
-        "across": {"x":1440,"y":198,"title":"Across"},
-        "centred": {"x":1810,"y":198,"title":"Centred"},
-        "down": {"x":1810,"y":384,"title":"Down"},
-        "pinTheTopRowInvMass": {"x":2880,"y":814,"title":"Pin the top row (InvMass)"},
-        "placeXYZ": {"x":2550,"y":279,"title":"Place (XYZ)"},
-        "emitterInput": {"x":2550,"y":21,"title":"Emitter input"},
-        "moveWithTheEmitter": {"x":2880,"y":138,"title":"Move with the emitter"},
-        "particleLifetime": {"x":2880,"y":626,"title":"Particle lifetime"},
-        "glowDiameter": {"x":2880,"y":438,"title":"Glow diameter"},
-        "tint": {"x":2880,"y":300,"title":"Tint"}
+        "spawn": {"x":1770,"y":0,"title":"Spawn"},
+        "particleID": {"x":0,"y":360,"title":"Particle ID"},
+        "write": {"x":2210,"y":288,"title":"Spawn output"},
+        "itsPoint": {"x":700,"y":528,"title":"Its point"},
+        "place": {"x":1070,"y":261,"title":"Place in the grid"},
+        "belowTheEmitter": {"x":1400,"y":279,"title":"The top row at the emitter"},
+        "row": {"x":1400,"y":814,"title":"Row"},
+        "spawnIndexID1": {"x":330,"y":546,"title":"Spawn index (ID − 1)"},
+        "pinTheTopRowInvMass": {"x":1770,"y":814,"title":"Pin the top row (InvMass)"},
+        "emitterInput": {"x":1400,"y":21,"title":"Emitter input"},
+        "moveWithTheEmitter": {"x":1770,"y":138,"title":"Move with the emitter"},
+        "particleLifetime": {"x":1770,"y":626,"title":"Particle lifetime"},
+        "glowDiameter": {"x":1770,"y":438,"title":"Glow diameter"},
+        "tint": {"x":1770,"y":300,"title":"Tint"}
       },
       "ids": {
         "spawn": "82fe2716-19de-416f-a634-02c2f9b734a0",
         "particleID": "6f2dee37-763b-404e-bd5a-598feb9693c9",
         "write": "e668b75f-9575-46d9-ac8a-3a8f25b4aec5",
+        "itsPoint": "cc366ccd-f839-5eee-bf6e-adbf3cae5efc",
+        "place": "6fbf5b91-b192-5f4b-966c-4d0a6085a1c2",
+        "belowTheEmitter": "6f826784-8644-598b-bebb-19fd5ee30d78",
+        "row": "94eac99d-248b-5374-8f1f-6f2fab694d88",
         "spawnIndexID1": "fb9fe46a-62e7-41f0-9ca0-243b0abcd187",
-        "place": "67106197-fbfe-471f-8597-6457de8d5a20",
-        "column": "dba642f6-68dd-4a95-9b29-8b288d85b8bb",
-        "indexColumn": "327241bb-189d-4c60-87e5-0c4d0ad8d55d",
-        "row": "ee2fc33f-1b19-4c42-a664-eb6029314fb5",
-        "across": "0a97f5b6-3376-416d-b3dc-bd4139e06292",
-        "centred": "e61a37a6-c639-4d16-b542-b1d7058f2418",
-        "down": "46654bd3-1599-4b1c-8902-83f6500a4a85",
         "pinTheTopRowInvMass": "059d7c12-5593-41d5-af10-cd60b53b0408",
-        "placeXYZ": "9ecc74f8-cd40-4ec1-81a4-ba4d91912946",
         "emitterInput": "d466d2db-ac97-4493-a435-91b5f57cec99",
         "moveWithTheEmitter": "b029be7d-7ba6-41ea-8291-0b58c24b27ef",
         "particleLifetime": "31b269a3-8406-47e4-99ad-4feb0058d016",
@@ -456,6 +444,20 @@
       "ids": {
         "imageTextureSample": "364285b7-c09d-87b9-5427-41e0e66a7476",
         "result": "7a802bf1-0880-1315-a1f2-5f79900c9deb"
+      }
+    },
+    "attributeGraph": {
+      "code": [
+        "grid = pointSet.grid(columns: 14, rows: 10, spacing: 0.12, stands: 'wall')",
+        "pointSet.output(model: grid, name: 'Cloth')"
+      ],
+      "layout": {
+        "grid": {"x":0,"y":0,"title":"Point Grid"},
+        "output": {"x":330,"y":0,"title":"Cloth"}
+      },
+      "ids": {
+        "grid": "6789050f-bea8-561b-bc4a-926cf752af98",
+        "output": "5e1d17c8-0003-524d-b541-12ec55252513"
       }
     }
   },

@@ -10,17 +10,19 @@
         "`Ball material` = material(resolution: 256, blend: 'additive', emission: 1, doubleSided: true)",
         "ball = directDraw(drawMatrix: ballPlacement, `Particle Input Model`: `Ball model`, `Particle Input Material`: `Ball material`)",
         "ballPlacement = transform(position: (0, 0.5, 0))",
-        "ownerMatrix = ownerMatrix()"
+        "ownerMatrix = ownerMatrix()",
+        "attributeGraph = attributeLayer()"
       ],
       "layout": {
         "Cloth": {"x":853,"y":45},
         "Glow texture": {"x":0,"y":138},
         "Glow material": {"x":467,"y":138},
-        "Ball model": {"x":0,"y":742},
-        "Ball material": {"x":0,"y":992},
-        "ball": {"x":467,"y":707,"title":"Ball"},
-        "ballPlacement": {"x":0,"y":460,"title":"Ball placement"},
-        "ownerMatrix": {"x":467,"y":0,"title":"Owner Matrix"}
+        "Ball model": {"x":0,"y":729},
+        "Ball material": {"x":0,"y":979},
+        "ball": {"x":467,"y":697,"title":"Ball"},
+        "ballPlacement": {"x":0,"y":447,"title":"Ball placement"},
+        "ownerMatrix": {"x":467,"y":0,"title":"Owner Matrix"},
+        "attributeGraph": {"x":0,"y":1241,"title":"Attribute Graph"}
       },
       "comments": [
         {
@@ -30,8 +32,8 @@
           "values": {
             "text": [
               "CpuConstraintClothOnBall · Constraint Shape → Constraint Solver → CPU particles (#193)",
-              "784 particles are born as a level 28 × 28 sheet, 1.1 m up, and no point is pinned. In the particle's Constraint graph, two Constraint Shape cards stand above Cloth solver: Ball (Sphere) and Floor (Plane). The solver holds every linked particle out of both in each iteration, so the cloth lies on the ball, folds and rests on the floor. Collide radius keeps it 2 cm off the shapes, and Collide friction stops it from sliding away. The cards hold constants of the world: play the effect at the origin, where the Direct Draw Ball shows the ball as a glow. To move the ball, change both. Preview: 60 FPS, frames 0–300.",
-              "784 個の粒が高さ 1.1 m に 28 × 28 の水平な布として生まれます。固定した点はありません。パーティクルの Constraint グラフでは、Cloth solver の上に Constraint Shape のカードを 2 枚置いています。Ball（球）と Floor（平面）です。Solver は反復のたびに、つながった粒をどちらの形からも外へ出すので、布は球にかぶさり、ひだを作って床に着きます。Collide radius で形から 2 cm 離し、Collide friction で滑り落ちないようにしています。カードの値はワールドの定数なので、エフェクトは原点で再生してください。Direct Draw の Ball がその場所に光る球を描きます。球を動かすときは両方を変えてください。"
+              "784 particles are born as a level 28 × 28 sheet, 1.1 m up: the Point Grid of the Attribute Graph, as the Point Set \"Cloth\". No particle is pinned. In the particle's Constraint graph, two Constraint Shape cards stand above Cloth solver: Ball (Sphere) and Floor (Plane). The solver holds every linked particle out of both in each iteration, so the cloth lies on the ball, folds and rests on the floor. Collide radius keeps it 2 cm off the shapes, and Collide friction stops it from sliding away. The cards hold constants of the world: play the effect at the origin, where the Direct Draw Ball shows the ball as a glow. To move the ball, change both. Preview: 60 FPS, frames 0–300.",
+              "784 個の粒が高さ 1.1 m に 28 × 28 の水平な布として生まれます。並びは Attribute Graph の Point Grid で、Point Set「Cloth」です。固定した点はありません。パーティクルの Constraint グラフでは、Cloth solver の上に Constraint Shape のカードを 2 枚置いています。Ball（球）と Floor（平面）です。Solver は反復のたびに、つながった粒をどちらの形からも外へ出すので、布は球にかぶさり、ひだを作って床に着きます。Collide radius で形から 2 cm 離し、Collide friction で滑り落ちないようにしています。カードの値はワールドの定数なので、エフェクトは原点で再生してください。Direct Draw の Ball がその場所に光る球を描きます。球を動かすときは両方を変えてください。"
             ],
             "width": 680,
             "height": 220
@@ -46,7 +48,8 @@
         "Ball material": "09d67d95-f8a5-48c7-8d6b-dfd575d7c316",
         "ball": "b578bc13-4d95-4329-917b-fb4b5af2a263",
         "ballPlacement": "a5da638e-c4d7-42e2-8e0c-9177087a0d03",
-        "ownerMatrix": "501fc24f-e4cb-ec9c-cbdc-56c6de07cadc"
+        "ownerMatrix": "501fc24f-e4cb-ec9c-cbdc-56c6de07cadc",
+        "attributeGraph": "9dbdb74e-fe32-5d66-9e12-8c0c7b281223"
       }
     },
     "Cloth": {
@@ -113,47 +116,38 @@
         "on spawn {",
         "  particle.write(position: moveWithTheEmitter, color: tint, size: glowDiameter, life: particleLifetime)",
         "}",
+        "itsPoint = pointSet.sample(index: spawnIndexID1, pointSet: 'Cloth', domain: 'vertex')",
+        "place = pointSet.read(location: itsPoint)",
+        "aboveTheBall = place + (0, 1.125, 0)",
         "spawnIndexID1 = particleID.id - 1",
-        "column = modulo(spawnIndexID1, 28)",
-        "indexColumn = spawnIndexID1 - column",
-        "row = indexColumn / 28",
-        "across = mad(column, 0.0625, -0.84375)",
-        "along = mad(row, 0.0625, -0.84375)",
-        "place = vector3(across, 1.125, along)",
         "emitterInput = particle.emitterInput()",
-        "moveWithTheEmitter = transformPoint(matrix: emitterInput, point: place)",
+        "moveWithTheEmitter = transformPoint(matrix: emitterInput, point: aboveTheBall)",
         "particleLifetime = 600",
         "glowDiameter = (0.03, 0.03)",
         "tint = color(value: (0.35, 0.75, 1, 1))"
       ],
       "layout": {
-        "spawn": {"x":2550,"y":0,"title":"Spawn"},
-        "particleID": {"x":0,"y":194,"title":"Particle ID"},
-        "write": {"x":2990,"y":220,"title":"Spawn output"},
-        "spawnIndexID1": {"x":330,"y":380,"title":"Spawn index (ID − 1)"},
-        "column": {"x":700,"y":327,"title":"Column"},
-        "indexColumn": {"x":1070,"y":432,"title":"Index − column"},
-        "row": {"x":1440,"y":432,"title":"Row"},
-        "across": {"x":1810,"y":198,"title":"Across"},
-        "along": {"x":1810,"y":432,"title":"Along"},
-        "place": {"x":2180,"y":279,"title":"Place"},
-        "emitterInput": {"x":2180,"y":21,"title":"Emitter input"},
-        "moveWithTheEmitter": {"x":2550,"y":138,"title":"Move with the emitter"},
-        "particleLifetime": {"x":2550,"y":626,"title":"Particle lifetime"},
-        "glowDiameter": {"x":2550,"y":438,"title":"Glow diameter"},
-        "tint": {"x":2550,"y":300,"title":"Tint"}
+        "spawn": {"x":1770,"y":0,"title":"Spawn"},
+        "particleID": {"x":0,"y":93,"title":"Particle ID"},
+        "write": {"x":2210,"y":220,"title":"Spawn output"},
+        "itsPoint": {"x":700,"y":261,"title":"Its point"},
+        "place": {"x":1070,"y":261,"title":"Place in the grid"},
+        "aboveTheBall": {"x":1400,"y":279,"title":"Above the ball"},
+        "spawnIndexID1": {"x":330,"y":279,"title":"Spawn index (ID − 1)"},
+        "emitterInput": {"x":1400,"y":21,"title":"Emitter input"},
+        "moveWithTheEmitter": {"x":1770,"y":138,"title":"Move with the emitter"},
+        "particleLifetime": {"x":1770,"y":626,"title":"Particle lifetime"},
+        "glowDiameter": {"x":1770,"y":438,"title":"Glow diameter"},
+        "tint": {"x":1770,"y":300,"title":"Tint"}
       },
       "ids": {
         "spawn": "682daa7d-bbd2-402d-863d-843fdb9f8759",
         "particleID": "634fb663-a195-4000-99f3-77257ad07ea1",
         "write": "b701f8e5-58fa-4c0a-ac1f-bd92ed0c09ab",
+        "itsPoint": "2761f745-9f00-5cb6-b852-3f3e6be56434",
+        "place": "516f429c-f5b2-5ca5-ba28-33c2b0dd0ffc",
+        "aboveTheBall": "e79d7161-d419-54f4-af88-396b73ffbc37",
         "spawnIndexID1": "ab3e591c-892b-40f8-9240-a2d9a55a3bd2",
-        "column": "45a38922-86f2-4cc5-9df5-41b9acd43ece",
-        "indexColumn": "dca23f8b-47b7-4da6-b66c-4c4aa3688227",
-        "row": "67e38dc9-d1a4-46c8-8397-2e45e7b592cd",
-        "across": "9a0aaa25-339f-49da-ab06-9f2438e9bea9",
-        "along": "8bb06327-64d6-4202-aa88-6230cdf3bb26",
-        "place": "7c045795-5356-4906-9301-a5ad904d4d93",
         "emitterInput": "2cba4aef-15f4-43d4-acdf-515f66f0a47c",
         "moveWithTheEmitter": "6beb10bb-f026-42db-9310-1f2179fb264c",
         "particleLifetime": "bc676350-70aa-47b3-bdd2-a728cf0b6a38",
@@ -496,6 +490,20 @@
         "output": "1a3c60c3-87fe-4d37-be88-72d1f644fe87",
         "renderContext": "21491ee2-85d2-4e58-8b5b-86c3f75b7490",
         "orientAxes": "8166cd77-8eba-4a79-a053-6be99add463d"
+      }
+    },
+    "attributeGraph": {
+      "code": [
+        "grid = pointSet.grid(columns: 28, rows: 28, spacing: 0.0625)",
+        "pointSet.output(model: grid, name: 'Cloth')"
+      ],
+      "layout": {
+        "grid": {"x":0,"y":0,"title":"Point Grid"},
+        "output": {"x":330,"y":0,"title":"Cloth"}
+      },
+      "ids": {
+        "grid": "26aea0dd-f144-5283-b3d3-bc6987d8312e",
+        "output": "8ca103d7-570c-5a5b-9c39-401c2eb008c9"
       }
     }
   },

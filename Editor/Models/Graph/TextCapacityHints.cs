@@ -7,8 +7,8 @@ using LiberaFx.Services.PointSets;
 namespace LiberaFx.Models.Graph;
 
 /// <summary>
-/// #504: what the Problems list says when a particle system places one particle per point of a Text Point Set whose point count is
-/// larger than the system's Capacity. Points past Capacity are never born, leaving part of the text missing.
+/// #504: what the Problems list says when a particle system places one particle per point of a Text or a Point Grid whose point count is
+/// larger than the system's Capacity. Points past Capacity are never born, leaving a part of it missing.
 /// </summary>
 internal static class TextCapacityHints
 {
@@ -17,10 +17,10 @@ internal static class TextCapacityHints
     /// <param name="Path">Nodes from the root down to the particle system.</param>
     public sealed record Found(IReadOnlyList<Guid> Path, string Particle, string PointSet, int PointCount, long Capacity);
 
-    /// <summary>Whether the Attribute Graph holds any Text node (directly or via a Point Set library link).</summary>
-    public static bool HasText(GraphSnapshot root) =>
+    /// <summary>Whether the Attribute Graph holds a Text or a Point Grid (directly or via a Point Set library link).</summary>
+    public static bool HasCountedPoints(GraphSnapshot root) =>
         GraphLayers.Find(root, GraphLayer.Attribute)?.ChildGraph is { } graph &&
-        graph.Nodes.Any(node => TextPointSource.IsText(node) || PointSetLibrary.IsLibrary(node));
+        graph.Nodes.Any(node => TextPointSource.IsText(node) || GridPointSource.IsGrid(node) || PointSetLibrary.IsLibrary(node));
 
     /// <summary>Whether a graph or any group inside it contains a particle system.</summary>
     public static bool HasParticles(GraphSnapshot graph) => graph.Nodes.Any(node =>
@@ -105,6 +105,7 @@ internal static class TextCapacityHints
             var wire = incoming[current.Id].FirstOrDefault(edge => edge.TargetPortId == expectedPort);
             if (wire is null || !byId.TryGetValue(wire.SourceNodeId, out var source)) return null;
 
+            if (GridPointSource.IsGrid(source)) return incoming[source.Id].Any() ? null : GridPointSource.PointCount(source);
             if (TextPointSource.IsText(source))
             {
                 // A runtime/game-fed Text input (if connected) has an unknown point count at edit time.

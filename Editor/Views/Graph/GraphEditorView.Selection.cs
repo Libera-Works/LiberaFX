@@ -210,6 +210,7 @@ public partial class GraphEditorView : UserControl
         NewGraphGroupMenu.IsVisible = hitNode is null && graph.CanCreateNode(GraphNodeKind.GraphGroup, out string? _);
         NewSpawnableGroupMenu.IsVisible = hitNode is null;
         AddRerouteMenu.IsVisible = _contextMenuConnection is not null || graph.SelectedConnections.Count > 0;
+        DivideGraphMenu.IsVisible = graph.CanDivideByFrames;
         PopulateAddNodeMenu(graph);
         var convertible = hitNode; // #359
         var conversion = convertible is null ? null : graph.VariableConversion(convertible);

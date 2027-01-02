@@ -72,6 +72,13 @@
   graph. The dot has the wires because splitting one value to several nodes is what a reroute is for; the area around it is
   larger than it looks and shows on hover, so moving stays easy. Ctrl and a click on the dot selects. Wires of one output
   that are selected together share one reroute. A Signal still has one destination (*use Sequence*).
+- **The frames that a person draws divide a graph** (#358, 2027-01-02, by recommendation): *Divide by the frames* makes names
+  of the wires between comment frames and repeats the readers. No tool guesses the parts, and there is no dialog. One rule
+  for the editor, the plans and `libera_graph_divide`: `GraphDivision`. A sample of 25 to 39 nodes gets blocks when it has several
+  tasks; one task (a location module, one formula) stays whole.
+- **A grid of points is a source card** (*Point Grid*, #358, 2027-01-02, by recommendation), not arithmetic on the Particle ID, and not a
+  mode of the Procedural Model, which makes faces.
+- **A pull to the left from a reroute without an input** is a wire to its input (#358, 2027-01-02).
 - **A large sample graph is divided into blocks** (user, 2026-12-21, #358): a comment frame with a title and one line of what it
   does, in English and Japanese; a value that another block uses goes there by a Named Reroute, never by a long wire; nodes
   that only read the particle are repeated in each block. In code: `g.Block(title, text)`. The blocks stand in the order in which the effect shows them, from top to bottom (user). The arrangement does the rest, and

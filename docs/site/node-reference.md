@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 499 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 500 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -65,7 +65,7 @@ This reference covers 499 built-in authoring definitions. Some typed variants ar
   - [Flow (3)](#family-group-flow)
   - [Noise (4)](#family-group-noise)
   - [Point Attributes (3)](#family-group-point-attributes)
-  - [Point Sets (18)](#family-group-point-sets)
+  - [Point Sets (19)](#family-group-point-sets)
   - [Preview (1)](#family-group-preview)
   - [Procedural (96)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
@@ -4630,6 +4630,22 @@ Each line has attributes: Level (0 for the lines that came in), Width (1 there),
   - Count (spread) `count` (`int`): `10000`
   - Seed (spread) `seed` (`int`): `0`
   - Read when it is saved `readOnSave` (`bool`): `false`
+
+<span id="node-pointsetgrid"></span>
+#### Point Grid
+
+`PointSetGrid` — Points in columns, rows and layers around the origin, with Spacing metres between neighbours. On the Floor the rows go along +Z and the layers up; on a Wall the rows go down from the top and the layers away from a reader who looks along +Z. The index counts along a row, then row by row, then layer by layer. Read Point Attribute gives each particle its Column, Row and Layer, counted from 0; UV0 goes from 0 to 1 along a row and from the first row to the last. At most 65,536 points. For one particle for each point, connect Point Set Count to the burst. Example: Point Grid (14 columns, 10 rows) → Point Set Output "Cloth"; in Spawn, Point Set Sample "Cloth" with the Particle ID as its Index gives each particle its place.
+
+- **Inputs:** Implicit definition port: `Model`
+- **Outputs:** Points `points`: `Model`
+- **Usable in:** Attribute
+- **Also found by:** `rows`, `columns`, `array`, `lattice`, `格子`, `グリッド`, `整列`, `列`, `行`
+- **Settings and defaults:**
+  - Columns `columns` (`int`): `10`
+  - Rows `rows` (`int`): `10`
+  - Layers `layers` (`int`): `1`
+  - Spacing `spacing` (`float`): `0.2`
+  - Lies on `stands` (`string`): `"floor"`
 
 <span id="node-pointsetjoinlines"></span>
 #### Join Lines

@@ -96,6 +96,7 @@ public partial class GraphNodeView : UserControl
             (Math.Abs(position.X - _connectionStart.X) >= 5 ||
              Math.Abs(position.Y - _connectionStart.Y) >= 5))
         {
+            if (position.X < _connectionStart.X && PullFromRerouteInput(source, canvas, e)) return;
             _connectionMoved = true;
         }
 

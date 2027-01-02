@@ -105,7 +105,8 @@ public static class BakedPointSources
         new Services.PointSets.Files.PointFileCard(),
         TextPointSource.Instance,
         BranchPointSource.Instance,
-        JoinedLines.Instance
+        JoinedLines.Instance,
+        GridPointSource.Instance
     ];
 
     /// <summary>The lines of a card that another card takes, as <see cref="PointSetTable.Alone"/> gives it.</summary>

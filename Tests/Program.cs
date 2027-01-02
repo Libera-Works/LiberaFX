@@ -1086,6 +1086,11 @@ internal static class Program
             LiberaFx.Tests.TextPointTests.Run(args.Length > 1 ? args[1] : null);
             return;
         }
+        if (args is ["--point-grid"])
+        {
+            LiberaFx.Tests.PointGridTests.Run();
+            return;
+        }
         if (args is ["--text-default-fixture", var textNodeFile])
         {
             InitializeIsolatedUi();
@@ -1450,6 +1455,12 @@ internal static class Program
             FoldedInputsTests.Run();
             return;
         }
+        if (args is ["--graph-division"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.GraphDivisionTests.Run();
+            return;
+        }
         if (args is ["--graph-reroute"])
         {
             InitializeIsolatedUi();
@@ -1460,6 +1471,7 @@ internal static class Program
         {
             InitializeIsolatedUi();
             GraphFlowLayoutTests.Run();
+            LiberaFx.Tests.GraphDivisionTests.Run();
             AppUpdateServiceTests.Run();
             ChatGraphReferenceTests.Run();
             return;

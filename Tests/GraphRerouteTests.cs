@@ -94,6 +94,25 @@ internal static class GraphRerouteTests
                 Require(reroute.IsSelected && graph.Connections.Count == 3 && graph.ConnectionPreviewPoint is null, "A click on the dot must select the reroute.");
                 Drag(middle, middle, KeyModifiers.Control);
                 Require(!reroute.IsSelected, "Ctrl and a click on the dot must toggle the selection.");
+
+                // #358: with a wire into it a pull to the left is still one from the output; without one it goes to the input.
+                Control OutputPin() => view.GetVisualDescendants().OfType<GraphNodeView>().Single(card => card.DataContext == graph.Nodes.Single(node => node.Id == source.Id))
+                    .GetVisualDescendants().OfType<Control>().First(pin => pin.Tag is GraphOutputPortDefinition or "OutputPort" && pin.IsEffectivelyVisible);
+                Point Output() { var pin = OutputPin(); return At(pin, new(pin.Bounds.Width / 2, pin.Bounds.Height / 2)); }
+                var into = graph.Connections.Single(edge => edge.Target.IsReroute);
+                Drag(At(Body(), new(12, 12)), Output());
+                Require(graph.Connections.Contains(into) && graph.Connections.Count == 3, "A reroute with a wire into it must keep it when the dot is pulled to the left.");
+                graph.CancelConnection();
+                view.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.Popup>().Single(popup => popup.Name == "NodeSearchPopup").IsOpen = false;
+                Pump();
+                graph.DisconnectConnection(into);
+                Pump();
+                var open = graph.History.CurrentNodeId;
+                Drag(At(Body(), new(12, 12)), Output());
+                Require(graph.Connections.Count(edge => edge.Source.Id == source.Id && edge.Target.IsReroute) == 1 && graph.Connections.Count == 3,
+                    $"Pulling the dot of an open reroute to the left must wire its input at {zoom:P0} zoom.");
+                Require(graph.PendingInputNode is null && graph.PendingOutputNode is null && graph.ConnectionPreviewPoint is null, "No wire may be left in the hand.");
+                Require(graph.History.Undo() && graph.History.CurrentNodeId == open && graph.Connections.Count == 2, "The wire into the reroute must be one undo step.");
             }
             finally { window.Close(); }
         }

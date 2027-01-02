@@ -31,7 +31,7 @@ public sealed partial class GraphWorkspaceViewModel
         if (plan.Blocks is { Count: > 0 })
         {
             plan = GraphPlanBlocks.Expand(plan, AvailableNodeDefinitions.ToArray(),
-                Nodes.Where(node => node.IsNamedRerouteDeclaration).Select(node => GetNamedRerouteName(node) ?? ""),
+                Nodes.Where(node => node.IsNamedRerouteDeclaration || node.IsNamedRerouteUsage).Select(node => GetNamedRerouteName(node) ?? ""),
                 Nodes.Count == 0 ? 80 : Nodes.Max(node => GraphFlowLayout.Bounds(node).Bottom) + 80);
         }
 

@@ -32,58 +32,32 @@ internal static class GraphPlanBlocks
         var known = definitions.ToDictionary(definition => definition.Kind);
         if (plan.Nodes.FirstOrDefault(node => !known.ContainsKey(node.Kind)) is { } unknown)
             throw new ArgumentException($"Unsupported node kind '{unknown.Kind}'.");
-        var specs = plan.Nodes.ToList();
-        var byKey = specs.ToDictionary(node => node.Key, StringComparer.Ordinal);
-        var wires = new List<LiberaGraphConnectionSpec>();
-        var names = usedNames.ToHashSet(StringComparer.Ordinal);
-        var declared = new Dictionary<(string, string?), string>();
-        var used = new Dictionary<(string, string?, string), string>();
-        var number = 0;
-        foreach (var wire in plan.Connections)
-        {
-            // A wire that is wrong stays as it is: the plan reports it. A Signal goes by wire, also from block to block.
-            if (wire is null || !byKey.TryGetValue(wire.SourceKey ?? "", out var source) || !byKey.TryGetValue(wire.TargetKey ?? "", out var target) ||
-                source.Block == target.Block || known[source.Kind].GetOutputPortCategory(wire.SourcePortId) == GraphPortCategory.Signal ||
-                !known.ContainsKey(Kind("NamedRerouteDeclaration")))
-            {
-                wires.Add(wire!);
-                continue;
-            }
-            var value = (source.Key, wire.SourcePortId);
-            if (!declared.TryGetValue(value, out var name))
-            {
-                name = source.Name;
-                if (names.Contains(name) && wire.SourcePortId is { } port) name = $"{source.Name} ({port})";
-                for (var next = 2; names.Contains(name); next++) name = $"{source.Name} {next}";
-                names.Add(name);
-                declared[value] = name;
-                wires.Add(new(source.Key, Add("NamedRerouteDeclaration", name, source.Block!), "in", wire.SourcePortId));
-            }
-            if (!used.TryGetValue((source.Key, wire.SourcePortId, target.Block!), out var usage))
-                used[(source.Key, wire.SourcePortId, target.Block!)] = usage = Add("NamedRerouteUsage", name, target.Block!);
-            wires.Add(new(usage, target.Key, wire.TargetPortId, "out"));
-        }
         // The frames are behind their nodes, and in the order of the blocks.
-        specs.InsertRange(0, blocks.Select(block => new LiberaGraphNodeSpec(FrameKey(block.Key), GraphNodeKind.Comment, block.Title, 0, 0,
-            [new("text", "string", JsonSerializer.SerializeToElement(block.Text ?? ""))])));
-
+        var specs = blocks.Select(block => new LiberaGraphNodeSpec(FrameKey(block.Key), GraphNodeKind.Comment, block.Title, 0, 0,
+            [new("text", "string", JsonSerializer.SerializeToElement(block.Text ?? ""))])).Concat(plan.Nodes).ToList();
         var ids = specs.ToDictionary(spec => spec.Key, _ => Guid.NewGuid(), StringComparer.Ordinal);
         var nodes = specs.Select(spec => new GraphNodeSnapshot(ids[spec.Key], spec.Kind, spec.Name, 0, 0, known[spec.Kind].PortType,
             known[spec.Kind].PortCategory, ChildGraph: spec.ChildGraph, Parameters: spec.Parameters, IsPolymorphic: spec.IsPolymorphic)).ToArray();
-        var edges = wires.Where(wire => wire is not null && ids.ContainsKey(wire.SourceKey ?? "") && ids.ContainsKey(wire.TargetKey ?? "") && wire.SourceKey != wire.TargetKey)
-            .Select(wire => new GraphConnectionSnapshot(ids[wire.SourceKey], ids[wire.TargetKey], wire.TargetPortId, wire.SourcePortId)).ToArray();
-        var placed = SnapshotLayout.Arrange(nodes, edges, specs.Where(spec => spec.Block is not null).ToDictionary(spec => ids[spec.Key], spec => ids[FrameKey(spec.Block!)]))
-            .ToDictionary(node => node.Id);
-        return new([.. specs.Select(spec => placed[ids[spec.Key]] is var node ? spec with { X = node.X + 80, Y = node.Y + top, Parameters = node.Parameters } : spec)], wires);
+        // A wire that is wrong stays as it is: the plan reports it.
+        bool Possible(LiberaGraphConnectionSpec? wire) => wire is not null && ids.ContainsKey(wire.SourceKey ?? "") && ids.ContainsKey(wire.TargetKey ?? "") && wire.SourceKey != wire.TargetKey;
+        var edges = plan.Connections.Where(Possible).Select(wire => new GraphConnectionSnapshot(ids[wire.SourceKey], ids[wire.TargetKey], wire.TargetPortId, wire.SourcePortId)).ToArray();
+        var frames = plan.Nodes.ToDictionary(spec => ids[spec.Key], spec => ids[FrameKey(spec.Block!)]);
+        // Each node keeps the key of the plan, so the cards that only read are not repeated here.
+        var divided = known.ContainsKey(new("NamedRerouteDeclaration"))
+            ? GraphDivision.Divide(new(nodes, edges), frames, usedNames, false, out _)
+            : new GraphSnapshot(SnapshotLayout.Arrange(nodes, edges, frames), edges);
 
-        string Add(string type, string name, string block)
+        var byId = specs.ToDictionary(spec => ids[spec.Key]);
+        var keys = ids.ToDictionary(pair => pair.Value, pair => pair.Key);
+        foreach (var node in divided.Nodes.Where(node => !keys.ContainsKey(node.Id)))
         {
-            var key = $"\nnamed {number++}";
-            specs.Add(new(key, Kind(type), known[Kind(type)].Name, 0, 0, [new("name", "string", JsonSerializer.SerializeToElement(name))], Block: block));
-            return key;
+            keys[node.Id] = $"\nnamed {keys.Count}";
+            byId[node.Id] = new(keys[node.Id], node.Kind, node.Name, 0, 0);
         }
+        return new([.. divided.Nodes.Select(node => byId[node.Id] with { X = node.X + 80, Y = node.Y + top, Parameters = node.Parameters })],
+            [.. divided.Connections.Select(wire => new LiberaGraphConnectionSpec(keys[wire.SourceNodeId], keys[wire.TargetNodeId], wire.TargetPortId, wire.SourcePortId)),
+                .. plan.Connections.Where(wire => !Possible(wire))]);
     }
 
     private static string FrameKey(string block) => "\nblock " + block;
-    private static GraphNodeKind Kind(string type) => new(type);
 }

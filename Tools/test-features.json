@@ -2290,6 +2290,25 @@
       "tests": { "dotnet": ["--branches", "--join-lines", "--geometry-values"] }
     },
     {
+      "id": "point-grid",
+      "title": "Point Grid",
+      "group": "geometry",
+      "summary": "#358: points in columns, rows and layers as a Point Set source, and the samples that start from it.",
+      "paths": [
+        "Converter/Cpu/GridPointSource.cs",
+        "Editor/Assets/Nodes/PointSetGrid.json",
+        "Editor/Assets/Samples/CpuConstraintCloth.lfxproj",
+        "Editor/Assets/Samples/CpuConstraintClothOnBall.lfxproj",
+        "Editor/Assets/Samples/GpuDecalLights.lfxproj",
+        "Tests/PointGridTests.cs"
+      ],
+      "dependsOn": ["point-sets"],
+      "smoke": { "dotnet": ["--point-grid"] },
+      "tests": {
+        "dotnet": ["--point-grid", "--text-capacity-hints", "--particle-samples", "--emit-shapes", "--constraints"]
+      }
+    },
+    {
       "id": "text-points",
       "title": "Text as points",
       "group": "geometry",
@@ -6464,6 +6483,9 @@
         "Editor/Views/Controls/LazyPart.cs",
         "Editor/Views/Controls/LazyParts.cs",
         "Editor/Services/Project/GraphPlanBlocks.cs",
+        "Editor/Services/Project/GraphDivision.cs",
+        "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Blocks.cs",
+        "Tests/GraphDivisionTests.cs",
         "Editor/Services/Project/GraphFlowLayout.cs",
         "Editor/Services/Project/SnapshotLayout.cs",
         "Editor/Services/Assets/NodeFavoritesService.cs",
@@ -6487,7 +6509,7 @@
       "dependsOn": ["graph-model"],
       "ui": ["--graph-ux", "--graph-cards", "--folded-inputs", "--effect-card", "--graph-reroute", "--first-steps"],
       "tests": {
-        "dotnet": ["--graph-ux", "--graph-cards", "--folded-inputs", "--effect-card", "--hidden-graphs", "--graph-reroute", "--first-steps", "--connection-rule", "--authoring-batch", "--mcp-authoring-transitions", "--asset-render", "--editor-checks"]
+        "dotnet": ["--graph-ux", "--graph-cards", "--folded-inputs", "--effect-card", "--hidden-graphs", "--graph-reroute", "--graph-division", "--first-steps", "--connection-rule", "--authoring-batch", "--mcp-authoring-transitions", "--asset-render", "--editor-checks"]
       },
       "smoke": {
         "dotnet": ["--graph-reroute"]

@@ -61,6 +61,11 @@
   `Level`, `Width`, `Begin`, `Span`, `Variant`, `Random` (Read Point Attribute, no wire on `location`). Skin: a Sweep along the set with
   `radius` = `Width * 0.05`, `end` = `(Grow - Begin) / Span`; one of the variants: `- abs(Variant - Chosen) * 1000` on `end`. In a picture:
   Distance to Lines from the Point Set. Lines are made at export. A model with such pins has 16,384 vertices at most: few `segments` and `sides`.
+- Points in rows and columns (#358): **Point Grid** (`PointSetGrid`) as the Point Set's source, for a cloth, a floor of
+  lights, a wall or a block. Never make a grid from Particle ID with divide, floor and modulo. `columns`, `rows`,
+  `layers`, `spacing` in metres, `stands` floor|wall; centred on the origin, at most 65,536 points, no triangles. Point
+  index = column, then row, then layer, and particle i takes point i: Point Set Sample on vertices with Births before
+  (Particle ID - 1). Read Point Attribute gives `Column`, `Row`, `Layer` (Float, from 0).
 - Words of particles (#116): a **Text** node (`PointSetText`) as the Point Set's source in the Attribute Graph; start
   from `CpuTextBurst`. Set `text`, `font` (a family name, a font file, "" = the editor's Inter), `secondFont` (for the
   letters that the first one lacks) and `weight` like any parameter: the card takes the letters from the font at once,
