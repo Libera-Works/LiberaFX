@@ -124,7 +124,7 @@ auto StateSignals::collect() noexcept -> Result
                 leave(entry, reason);
                 continue;
             }
-            tell(entry, entry.hidden, entry.host->displayHidden() || host.play.ownerHidden, StateSignalType::Hidden, StateSignalType::Shown);
+            tell(entry, entry.hidden, host.gameHidden || entry.host->budgetHidden() || host.play.ownerHidden, StateSignalType::Hidden, StateSignalType::Shown);
             tell(entry, entry.paused, host.gameFrozen || host.play.paused, StateSignalType::Paused, StateSignalType::Resumed);
             auto& gone = host.play.gone;
             if (gone.empty()) continue;

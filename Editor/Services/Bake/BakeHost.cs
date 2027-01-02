@@ -17,19 +17,29 @@ internal sealed class BakeHost : IDisposable
     public int Advance(ulong host, double time, double delta)
     {
         var advance = Export<AdvanceHost>("libera_spawnable_host_advance");
-        var result = advance(host, time, delta);
+        return Told(host, () => advance(host, time, delta));
+    }
+    private int Rest(ulong host)
+    {
+        var advance = Export<AdvanceHostBy>("libera_spawnable_host_advance_by");
+        return Told(host, () => advance(host, 0));
+    }
+    private int Told(ulong host, Func<int> advance)
+    {
+        var result = advance();
         if (result != 6 /* QueueRejected: events wait to be read (#376); a bake has no use for them */) return result;
         var notices = Export<NextEvent>("libera_spawnable_host_next_event");
         var signals = Export<NextEvent>("libera_spawnable_host_next_game_io_event");
         var item = new byte[512]; // larger than either event
         while (notices(host, item, out var has) == 0 && has != 0) { }
         while (signals(host, item, out var has) == 0 && has != 0) { }
-        return advance(host, time, delta);
+        return advance();
     }
     /// <summary>Runs from time 0 to <paramref name="seconds"/> at 1/<paramref name="stepsPerSecond"/> s steps.</summary>
     public void RunTo(ulong host, double seconds, int stepsPerSecond = 60)
     {
         Check(Advance(host, 0, 0), "start");
+        Check(Rest(host), "warm-up"); // #630: an engine spreads a heavy Effect Warmup over frames; a bake counts none of them
         var steps = (int)Math.Round(seconds * stepsPerSecond);
         for (var step = 1; step <= steps; step++)
             Check(Advance(host, step / (double)stepsPerSecond, 1.0 / stepsPerSecond), "step");
@@ -80,6 +90,7 @@ internal sealed class BakeHost : IDisposable
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int NextEvent(ulong host, byte[] item, out uint has);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int CreateHost(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int AdvanceHost(ulong host, double time, double delta);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int AdvanceHostBy(ulong host, double seconds);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ReleaseHost(ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int FreezeSet(ulong host, uint index, float[]? points, ulong capacity, out ulong floats, uint[]? indices, ulong indexCapacity, out ulong count, out uint primitive);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SampleField(ulong host, uint field, double[] positions, ulong count, double[] output);

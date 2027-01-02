@@ -242,7 +242,6 @@ int LiberaSharedEffectWorld::run(StageItem* items, std::size_t count, bool byFra
                 continue;
             }
             effect->record_shared_frame(count, world_->stats());
-            effect->apply_budget_visibility(item.host->displayHidden()); // #233, #289
             if (const auto drawn = effect->drawFrame(); drawn != 0) refuse(*effect, drawn);
         }
         const auto batch = static_cast<int>(gpu_runtime_detail::endGpuWorldBatch());

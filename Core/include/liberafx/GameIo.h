@@ -301,7 +301,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_fr
 enum {
     LIBERA_GAME_STATE_HIDDEN = 1,         /* by the game */
     LIBERA_GAME_STATE_FROZEN = 2,
-    LIBERA_GAME_STATE_DISPLAY_HIDDEN = 4, /* by the game or the budget: build and draw nothing */
+    LIBERA_GAME_STATE_DISPLAY_HIDDEN = 4, /* by the game, the budget or an Effect Warmup that goes on: build and draw nothing */
     LIBERA_GAME_STATE_STOPPED = 8,        /* Stop, or a Stop that killed it: release its engine resources */
     LIBERA_GAME_STATE_ENDING = 16,        /* nothing new is emitted; what is alive finishes */
     LIBERA_GAME_STATE_FINISHED = 32       /* ended by itself or by Finish; its last values stay readable */

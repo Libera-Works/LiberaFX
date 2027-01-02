@@ -53,7 +53,7 @@ void frame(SpawnableHost& host, gpu::GpuFrames& frames, const LiberaGpuFrameInpu
 
 // ---- As the engines did it ----
 
-struct Counts final { int effects = 0, frames = 0, steps = 0, births = 0, words = 0, jumps = 0, spreads = 0, topologies = 0, fluids = 0, children = 0, events = 0, blends = 0, sources = 0, pushed2D = 0, pushed3D = 0, hidden = 0; };
+struct Counts final { int effects = 0, frames = 0, steps = 0, births = 0, words = 0, jumps = 0, spreads = 0, topologies = 0, fluids = 0, children = 0, events = 0, blends = 0, sources = 0, pushed2D = 0, pushed3D = 0, hidden = 0, rests = 0; };
 
 class Engine final
 {
@@ -199,6 +199,7 @@ struct Play final
     std::vector<Engine> systems;
     std::uint64_t user = 0, serial = 0;
     int number = 0;
+    bool rested = false; // the owner went on during a Warmup of several advances (#630): the first step after it comes after a rest
     std::string name;
     std::vector<SpawnableScope> brief; // instances whose end must be among the same events
 
@@ -348,7 +349,14 @@ void compare(Play& play, const LiberaGpuFrame& frame, Counts& counts)
             }
         }
 
-        const auto expected = engine.frame(host);
+        auto expected = engine.frame(host);
+        if (play.rested && engine.program && !expected.empty())
+        {
+            const auto spawn = expected.front().rows.begin() + gpu::kLbGpuSpawnDeltaRow * 4; // none for Spawn
+            std::copy(kLbIdentity, kLbIdentity + 16, spawn);
+            std::fill_n(spawn + 16, 4, 0.0f);
+            ++counts.rests;
+        }
         auto next = std::size_t{};
         for (auto index = 0u; index < frame.stepCount; ++index)
         {
@@ -383,7 +391,13 @@ void compare(Play& play, const LiberaGpuFrame& frame, Counts& counts)
             LIBERAFX_CHECK(step.constraintTotal == want.born.constraintTotal);
             LIBERAFX_CHECK(std::memcmp(values.emitterRows, want.emitter.data(), sizeof values.emitterRows) == 0);
             LIBERAFX_CHECK(values.fieldMappings == frame.mappings + step.mappings && std::uint64_t{step.mappings} + 160 <= frame.mappingCount);
-            LIBERAFX_CHECK(std::memcmp(values.fieldMappings, want.rows.data(), want.rows.size() * 4) == 0);
+            if (std::memcmp(values.fieldMappings, want.rows.data(), want.rows.size() * 4) != 0)
+            {
+                for (auto value = std::size_t{}; value < want.rows.size(); ++value)
+                    if (values.fieldMappings[value] != want.rows[value])
+                        std::fprintf(stderr, "%s, advance %d, step %zu of %zu, row %zu.%zu: %g, not %g\n", play.name.c_str(), play.number, next, expected.size(), value / 4, value % 4, values.fieldMappings[value], want.rows[value]);
+                LIBERAFX_CHECK(!"the rows of the step");
+            }
             LIBERAFX_CHECK(values.eventSpawn == (engine.program->eventSpawn ? 1u : 0u));
             counts.births += static_cast<int>(want.born.count);
             counts.events += values.takeEvents != 0;
@@ -442,7 +456,9 @@ void everyEffect(const std::filesystem::path& directory)
             const auto size = number >= 12 && number < 15 ? 0.0 : 1.0; // scaled to nothing for three frames, which hides it: the steps go on
             double owner[16] = {size, 0, 0, number * 0.1, 0, size, 0, number > 20 ? 50.0 : 0.0, 0, 0, size, 0, 0, 0, 0, 1};
             (void)play.host->setOwnerMatrix(owner, 16);
+            const auto hidden = play.host->displayHidden();
             if (!play.advance(24)) break;
+            play.rested = hidden && !play.host->displayHidden();
             play.events();
             if (play.host->rootFinished()) break;
             frame(*play.host, play.frames, input(), [&](const LiberaGpuFrame& made) { compare(play, made, counts); });
@@ -454,7 +470,7 @@ void everyEffect(const std::filesystem::path& directory)
         counts.jumps, counts.spreads, counts.topologies, counts.children, counts.events, counts.blends, counts.sources, counts.pushed2D, counts.pushed3D,
         counts.hidden);
     LIBERAFX_CHECK(counts.effects > 100 && counts.steps > 1000 && counts.births > 1000 && counts.words > 0 && counts.jumps > 0 && counts.spreads > 0 &&
-        counts.topologies > 0 && counts.fluids > 0 && counts.children > 0 && counts.events > 0 && counts.blends > 0 && counts.pushed2D > 0 && counts.pushed3D > 0 && counts.hidden > 0);
+        counts.topologies > 0 && counts.rests > 0 && counts.fluids > 0 && counts.children > 0 && counts.events > 0 && counts.blends > 0 && counts.pushed2D > 0 && counts.pushed3D > 0 && counts.hidden > 0);
 }
 
 // A 2D fluid that a World Field pushes gets the words of its scope, as many as the host has and with their values. One that none pushes gets
@@ -682,6 +698,173 @@ void droppedTime(const std::filesystem::path& directory)
         });
     }
     LIBERAFX_CHECK(seen == 2 * 4); // two GPU systems
+}
+
+// #630: a heavy Effect Warmup in parts gives the GPU the steps of one that runs at once, and then the same frames.
+struct WarmStep final
+{
+    std::uint64_t user = 0;
+    LiberaGpuWorkStepValues values{};
+    std::vector<std::uint32_t> words;
+    std::vector<float> rows;
+};
+
+void warmPlay(Play& play, const std::filesystem::path& file, double seconds, std::uint32_t fixedRate, std::uint64_t work)
+{
+    LIBERAFX_CHECK(open(file, play));
+    auto package = play.plan->package();
+    package.warmupTime = seconds;
+    package.warmupRate = 60;
+    package.fixedStepRate = static_cast<std::uint16_t>(fixedRate);
+    package.fixedStepMaxSteps = fixedRate ? 4 : 0;
+    auto options = SpawnableHostOptions{};
+    options.warmupWorkPerAdvance = work;
+    LIBERAFX_CHECK(SpawnableHost::create(std::move(package), options, play.host) == Result::Ok);
+    play.quality(3);
+    const double owner[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    (void)play.host->setOwnerMatrix(owner, 16);
+}
+
+void take(Play& play, std::vector<WarmStep>& out)
+{
+    frame(*play.host, play.frames, input(), [&](const LiberaGpuFrame& made) {
+        for (auto index = 0u; index < made.stepCount; ++index)
+        {
+            const auto& step = made.steps[index];
+            out.push_back({made.systems[step.system].user, step.values, {made.words + step.worldFields, made.words + step.worldFields + step.worldFieldWords}, {}});
+            if (const auto* rows = std::exchange(out.back().values.fieldMappings, nullptr)) out.back().rows.assign(rows, rows + gpu::kLbGpuFieldMappingRowCount * 4);
+        }
+    });
+}
+
+auto warmedInParts(const std::filesystem::path& file, double seconds, std::uint32_t fixedRate, std::uint64_t work, NameId signal = {}) -> int
+{
+    auto whole = Play{}, parts = Play{};
+    warmPlay(whole, file, seconds, fixedRate, 0);
+    warmPlay(parts, file, seconds, fixedRate, work);
+    auto once = std::vector<WarmStep>{}, pieces = once;
+    LIBERAFX_CHECK(whole.advance(60) && !whole.host->displayHidden());
+    whole.events();
+    take(whole, once);
+    if (signal != NameId{}) LIBERAFX_CHECK(whole.host->fireGameSignal(signal) == Result::Ok);
+    auto frames = 0;
+    for (auto hidden = true; hidden; ++frames)
+    {
+        LIBERAFX_CHECK(frames < 400 && parts.advance(60));
+        hidden = parts.host->displayHidden();
+        LIBERAFX_CHECK(std::abs(parts.host->timeSnapshot().realTime - frames / 60.0) < 1e-9);
+        LIBERAFX_CHECK(!parts.host->budgetHidden() && !parts.host->hidden());
+        parts.events();
+        take(parts, pieces);
+        if (signal != NameId{} && frames == 0) LIBERAFX_CHECK(hidden && parts.host->fireGameSignal(signal) == Result::Ok);
+    }
+    const auto same = [&](const char* when, bool any) {
+        // The systems of a round do not wait for each other, and one that begins meanwhile has its place later: by system.
+        for (auto* steps : {&once, &pieces}) std::stable_sort(steps->begin(), steps->end(), [](const auto& left, const auto& right) { return left.user < right.user; });
+        auto equal = once.size() == pieces.size() && once.empty() != any;
+        for (auto index = std::size_t{}; equal && index < once.size(); ++index)
+            equal = once[index].user == pieces[index].user && once[index].words == pieces[index].words && once[index].rows == pieces[index].rows && std::memcmp(&once[index].values, &pieces[index].values, sizeof once[index].values) == 0;
+        if (!equal) std::fprintf(stderr, "%s, %s: %zu steps at once, %zu in %d parts\n", file.filename().string().c_str(), when, once.size(), pieces.size(), frames);
+        LIBERAFX_CHECK(equal);
+        once.clear();
+        pieces.clear();
+    };
+    same("the Warmup", true);
+    for (auto number = 0; number < 30; ++number)
+    {
+        LIBERAFX_CHECK(whole.advance(60) && parts.advance(60) && !parts.host->displayHidden());
+        LIBERAFX_CHECK(whole.host->timeSnapshot().effectTime == parts.host->timeSnapshot().effectTime);
+        whole.events();
+        parts.events();
+        take(whole, once);
+        take(parts, pieces);
+        same("a frame after it", !once.empty()); // with a fixed step some frames have none
+    }
+    return frames;
+}
+
+void warmups(const std::filesystem::path& directory)
+{
+    const auto fountain = directory / "effect-node/warmup-gpu.lfxp", moving = directory / "emitter-delta/emitter-delta.lfxp";
+    for (const auto rate : {0u, 30u})
+    {
+        LIBERAFX_CHECK(warmedInParts(fountain, 3.5, rate, kLbWarmupWork) == 1); // an ordinary one stays in one frame
+        LIBERAFX_CHECK(warmedInParts(fountain, 3.5, rate, 1) > 100);
+        const auto some = warmedInParts(fountain, 3.5, rate, 400'000);
+        LIBERAFX_CHECK(some > 1 && some < 100);
+    }
+    // 1,200 steps, the most that there can be. Tests/Engines/effect_nodes.py plays it too and knows the number (PARTS).
+    const auto longest = directory / "effect-node/warmup-gpu-long.lfxp";
+    auto read = Play{};
+    LIBERAFX_CHECK(open(longest, read));
+    auto work = std::uint64_t{}, programs = work;
+    for (auto scope = std::uint32_t{}; scope <= read.plan->package().templates.size(); ++scope)
+    {
+        auto payload = std::shared_ptr<const ScopePayload>{};
+        if (read.plan->gpu(scope, 0, payload) != Result::Ok) continue;
+        for (const auto& program : payload->programs) work += program.capacity + kLbWarmupProgramWork, ++programs;
+    }
+    LIBERAFX_CHECK(programs > 1);
+    const auto each = kLbWarmupWork / work; // the steps of one advance
+    const auto took = warmedInParts(longest, 20, 0, kLbWarmupWork);
+    std::printf("warmup-gpu-long.lfxp: %d advances, %llu steps in each\n", took, static_cast<unsigned long long>(each));
+    LIBERAFX_CHECK(static_cast<std::uint64_t>(took) == (1200 + each - 1) / each);
+    // A Signal that the game sends right after Play comes when it is warm.
+    auto sent = 0;
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(directory))
+    {
+        if (entry.path().extension() != ".lfxp") continue;
+        auto play = Play{};
+        if (!open(entry.path(), play)) continue;
+        auto payload = std::shared_ptr<const ScopePayload>{};
+        if (play.plan->gpu(0, 0, payload) != Result::Ok || payload->programs.empty() || !payload->fluids2D.empty() || !payload->fluids3D.empty()) continue;
+        const auto& ports = play.plan->package().gameIoPorts;
+        const auto port = std::find_if(ports.begin(), ports.end(), [](const auto& each) { return each.kind == static_cast<std::uint8_t>(NamedIoKind::InputSignal); });
+        if (port == ports.end()) continue;
+        auto probe = Play{};
+        warmPlay(probe, entry.path(), 0.5, 0, 0);
+        if (!probe.advance(60) || probe.host->rootFinished() || probe.host->fireGameSignal(NameId(port->name.c_str())) != Result::Ok) continue;
+        LIBERAFX_CHECK(warmedInParts(entry.path(), 0.5, 0, 1, NameId(port->name.c_str())) > 10);
+        ++sent;
+    }
+    std::printf("%d effects got a Signal before they were warm\n", sent);
+    LIBERAFX_CHECK(sent > 0);
+    // The owner goes on meanwhile: the Warmup is that of the place of the start, and the first frame that is seen is at the place of now.
+    auto play = Play{};
+    warmPlay(play, moving, 1, 0, 1);
+    auto shown = false;
+    for (auto number = 0; number < 90 && !shown; ++number)
+    {
+        const double owner[16] = {1, 0, 0, number * 0.5, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+        (void)play.host->setOwnerMatrix(owner, 16);
+        LIBERAFX_CHECK(play.advance(60));
+        play.events();
+        shown = !play.host->displayHidden();
+        frame(*play.host, play.frames, input(), [&](const LiberaGpuFrame& made) {
+            LIBERAFX_CHECK(made.stepCount != 0);
+            const auto* delta = made.steps[0].values.fieldMappings + gpu::kLbGpuEmitterDeltaRow * 4;
+            const auto way = std::abs(delta[16]) + std::abs(delta[17]) + std::abs(delta[18]);
+            LIBERAFX_CHECK(shown ? way > 20 && delta[19] == 1 : way == 0); // the births have none of it
+        });
+    }
+    LIBERAFX_CHECK(shown);
+    // An Advance By is the game's own time: all that is left of the Warmup, and then its seconds.
+    for (const auto rate : {0u, 30u})
+    {
+        auto by = Play{};
+        warmPlay(by, fountain, 3.5, rate, 1);
+        LIBERAFX_CHECK(by.advance(60) && by.host->displayHidden() && by.host->advanceBy(0.5) == Result::Ok && !by.host->displayHidden());
+        const auto clock = by.host->timeSnapshot();
+        LIBERAFX_CHECK(std::abs(clock.realTime - 0.5) < 1e-9 && std::abs(clock.effectTime - 4) < 1e-6);
+        LIBERAFX_CHECK(by.host->fixedStepInfo().stepsLastAdvance == (rate ? 104u + 15u : 209u + 1u));
+        LIBERAFX_CHECK(by.host->advance(0.75, 0.25) == Result::Ok && std::abs(by.host->timeSnapshot().realTime - 0.75) < 1e-9);
+    }
+    // The game ends it before it is warm.
+    auto ended = Play{};
+    warmPlay(ended, fountain, 3.5, 0, 1);
+    LIBERAFX_CHECK(ended.advance(60) && ended.advance(60) && ended.host->displayHidden() && ended.host->stop() == Result::Ok);
+    (void)ended.host->advance(2 / 60.0, 1 / 60.0);
+    LIBERAFX_CHECK(!ended.host->displayHidden());
 }
 
 // ---- A payload made by hand ----
@@ -1268,6 +1451,7 @@ int main(int count, char** arguments)
         movedWhileStopped(directory);
         restedMeanwhile(directory);
         droppedTime(directory);
+        warmups(directory);
         fluidWords(directory);
         memory(&directory);
         everyEffect(directory);

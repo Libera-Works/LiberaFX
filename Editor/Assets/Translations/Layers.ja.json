@@ -460,7 +460,7 @@
   "Warmup.GroupTitle": "Spawnable Warmup",
   "Warmup.Time": "時間（秒）",
   "Warmup.Fps": "計算の細かさ（FPS）",
-  "Warmup.EffectHelp": "この時間だけ先に再生した状態でエフェクトが始まります。すべてのステップを最初のフレームで実行します（最大 1200）。[[FixedStep.Title]] があるときは、そのステップを使います。GPU パーティクルと流体は対象になりません。",
+  "Warmup.EffectHelp": "この時間だけ先に再生した状態でエフェクトが始まります。ステップは最大 1200 で、ふつうは最初のフレームで実行します。GPU パーティクルが多いときは最初の数フレームに分け、終わってから表示します。[[FixedStep.Title]] があるときは、そのステップを使います。流体は対象になりません。",
   "Warmup.GroupHelp": "Group の Warmup を実行するものはありません。0 にするか、エフェクト全体の Effect Warmup を使ってください。",
   "Root.WaitsHelp": "「アイドル時に自動終了」がオフです。何も生きていなくてもエフェクトは残り、ゲームが止めるまで（Finish か Stop）Signal を受け取り続けます。変えるには、ルートの Effect Graph の何もないところをクリックし、インスペクターのエフェクトの寿命カードを使います。",
   "Root.AttributeToWorld": "World Field と World Topology が Point Set を読みます（タグ付きの Point Set Output、名前を指定したソースや Derived Field）。",

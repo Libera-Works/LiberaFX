@@ -51,7 +51,7 @@ internal static class WarmupTests
     }
 
     // For the engines: a bundled effect as it is, and with an Effect Warmup of 3.5 s (210 steps); then on the GPU, a fountain and a
-    // group whose particles begin in the warm-up (#562).
+    // group whose particles begin in the warm-up (#562), and the same with the most steps that there can be.
     internal static void WriteFixtures(string directory)
     {
         var graph = (EffectNodeAssets.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", "ReferenceSmoke.lfxproj")).Root with
@@ -63,7 +63,8 @@ internal static class WarmupTests
         var gpu = ManyRenderersFixture.OnGpu((Graph([.. fountain.Nodes, start, wait, late], [.. fountain.Connections,
             new(start.Id, wait.Id, "signal", "then"), new(wait.Id, late.Id, "spawn", "then")]) with { AutoDestroyWhenIdle = false }).Alike());
         foreach (var (name, effect) in new[] { ("warmup-none", graph), ("warmup", graph with { WarmupTime = 3.5, WarmupFps = 60 }),
-                     ("warmup-gpu-none", gpu), ("warmup-gpu", gpu with { WarmupTime = 3.5, WarmupFps = 60 }) })
+                     ("warmup-gpu-none", gpu), ("warmup-gpu", gpu with { WarmupTime = 3.5, WarmupFps = 60 }),
+                     ("warmup-gpu-long", gpu with { WarmupTime = 20, WarmupFps = 60 }) }) // #630: more than one advance takes
             File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(effect)));
     }
 

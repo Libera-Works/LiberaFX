@@ -57,10 +57,10 @@ public sealed partial class EditorNativeHostSession
     }
 
     // One frame through the world (the host is its only member); the frame's own result like the host's advance.
-    private int AdvanceThroughWorld(double time, double delta)
+    private int AdvanceThroughWorld(double time, double delta, bool allSteps)
     {
         var frames = _worldFrames;
-        frames[0] = new WorldFrame { Host = _handle, Time = time, Delta = delta };
+        frames[0] = new WorldFrame { Host = _handle, Time = time, Delta = delta, Flags = allSteps ? 1u : 0u };
         var result = Fn<AdvanceWorld>("libera_effect_world_advance")(_world, frames, 1, delta);
         return result != 0 ? result : frames[0].Result;
     }
@@ -113,7 +113,7 @@ public sealed partial class EditorNativeHostSession
         public ulong Host;
         public double Time, Delta;
         public int Result;
-        public uint Reserved;
+        public uint Flags; // LIBERA_FRAME_*
     }
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]

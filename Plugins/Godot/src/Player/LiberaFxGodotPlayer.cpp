@@ -424,6 +424,7 @@ int LiberaFxEffect::drawFrame()
 {
     if (!playback_ || !playing()) return code(Result::Ok); // a scope of it could not be drawn: it has failed already
     auto& host = *playing();
+    apply_budget_visibility(host.displayHidden()); // #233, #289; #630: also in the first frame, inside Play
     const auto clock = host.timeSnapshot();
     const auto placed = render_views::ScopedPlaceCamera{LiberaFxViewPlace::cameraWith(*this)}; // #125
     auto& renderer = *playback_->renderer;

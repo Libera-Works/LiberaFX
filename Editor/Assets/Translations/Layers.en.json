@@ -460,7 +460,7 @@
   "Warmup.GroupTitle": "Spawnable Warmup",
   "Warmup.Time": "Warmup time (s)",
   "Warmup.Fps": "Subdivisions (FPS)",
-  "Warmup.EffectHelp": "The effect starts as if it had already played for this time. All steps run in its first frame, at most 1200. With a [[FixedStep.Title]], its steps are used. GPU particles and fluids are not warmed up.",
+  "Warmup.EffectHelp": "The effect starts as if it had already played for this time. It takes at most 1200 steps, normally in the first frame; with many GPU particles in the first few frames, and the effect is shown after them. With a [[FixedStep.Title]], its steps are used. Fluids are not warmed up.",
   "Warmup.GroupHelp": "Nothing runs a Warmup of a group. Set it to 0, or use the Effect Warmup of the whole effect.",
   "Root.WaitsHelp": "End automatically when idle is off: the effect stays, even with nothing alive, and keeps taking signals until the game stops it (Finish or Stop). Change it in the inspector: click empty space in the root Effect Graph, Effect lifetime card.",
   "Root.AttributeToWorld": "World Field and World Topology read Point Sets (a tagged Point Set Output, a Source or a Derived Field naming it).",

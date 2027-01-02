@@ -103,7 +103,7 @@ auto SpawnableHost::setHidden(bool hidden) noexcept -> Result
     return Result::Ok;
 }
 auto SpawnableHost::hidden() const noexcept -> bool { return impl_->gameHidden; }
-auto SpawnableHost::displayHidden() const noexcept -> bool { return impl_->gameHidden || budgetHidden(); }
+auto SpawnableHost::displayHidden() const noexcept -> bool { return impl_->gameHidden || budgetHidden() || impl_->warmupHides; }
 
 auto SpawnableHost::setFrozen(bool frozen) noexcept -> Result
 {

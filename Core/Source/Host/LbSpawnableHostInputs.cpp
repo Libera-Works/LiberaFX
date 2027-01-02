@@ -437,9 +437,9 @@ auto SpawnableHost::timeSnapshot() const noexcept -> EffectTimeSnapshot {
   // from); effect time and delta are the simulation's.
   // #419: the engine's time, without the warm-up that ran before it.
   if (impl_->packageData.fixedStepRate != 0 && impl_->fixedStarted)
-    return {ticks::secondsFromTicks(impl_->fixedInputTicks - impl_->warmedTicks), impl_->rootScope.age, impl_->fixedInputDelta, impl_->frameDelta,
+    return {ticks::secondsFromTicks(impl_->engineTicks(impl_->fixedInputTicks)), impl_->rootScope.age, impl_->fixedInputDelta, impl_->frameDelta,
         impl_->timeScale};
-  const auto real = impl_->warmedTicks ? ticks::secondsFromTicks(impl_->realTicks - impl_->warmedTicks) : impl_->realElapsed;
+  const auto real = impl_->warmedTicks ? ticks::secondsFromTicks(impl_->engineTicks(impl_->realTicks)) : impl_->realElapsed;
   return {real, impl_->rootScope.age, impl_->realFrameDelta, impl_->frameDelta, impl_->timeScale};
 }
 auto SpawnableHost::fixedStepInfo() const noexcept -> FixedStepInfo {
@@ -540,6 +540,14 @@ auto SpawnableHost::fireGameSignalImpl(NameId name, const double *values,
   const auto byName = port == kLbByName;
   if (byName) {
     if (const auto checked = host.gameIo->checkSignal(name, values, width); checked != Result::Ok) return checked;
+  }
+  if (host.warmupGoesOn) { // #630
+    if (host.warmupSignals.size() >= host.options.eventCapacity || (values && width > 16)) return Result::QueueRejected;
+    auto waiting = Impl::WaitingSignal{name, {}, values ? width : 0, port};
+    if (values) std::copy_n(values, width, waiting.values.begin());
+    try { host.warmupSignals.push_back(waiting); }
+    catch (const std::bad_alloc &) { return Result::InsufficientWork; }
+    return Result::Ok;
   }
   // The last Signal waits for room in the event queue: this one would take its value away.
   if (host.pendingPump && host.gameIo->signalsPending()) return Result::QueueRejected;

@@ -71,7 +71,7 @@ auto SpawnableHost::gpuStep(const SpawnableScope &scope, std::uint32_t step, Gpu
   const auto &ran = impl_->fixedSteps[step];
   out.time = ran.time;
   out.wayShare = ran.wayShare;
-  out.fluids = !impl_->warmSteps || step + 1 == impl_->fixedSteps.size();
+  out.fluids = !impl_->warmSteps || (step + 1 == impl_->fixedSteps.size() && !impl_->warmupGoesOn);
   auto start = 0.0;
   if (scope.kind == SpawnableScopeKind::Instance) {
     const auto state = impl_->findTemplate(scope.containerId);

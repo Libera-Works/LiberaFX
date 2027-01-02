@@ -241,7 +241,7 @@ public sealed record GraphConnectionSnapshot(
     Guid SourceNodeId, Guid TargetNodeId, string? TargetPortId = null, string? SourcePortId = null);
 
 /// <summary>
-/// #419: the Effect Warmup. The effect's first frame runs so many seconds in steps, in Core, so it shows at a time t what it
+/// #419: the Effect Warmup. The effect starts with so many seconds in steps, in Core, so it shows at a time t what it
 /// shows at t + the warm-up without one. A step is 1/fps s, or the effect's fixed step when it has one.
 /// </summary>
 public static class WarmupSettings
@@ -250,7 +250,7 @@ public static class WarmupSettings
     public const int MinFps = 1;
     public const int MaxFps = 240;
     public const double MaxTimeSeconds = 600.0;
-    /// <summary>All of them run in one frame. Matches kLbWarmupMaxSteps in LbSpawnablePackage.h.</summary>
+    /// <summary>Matches kLbWarmupMaxSteps in LbSpawnablePackage.h.</summary>
     public const int MaxSteps = 1200;
 
     public static void Validate(double timeSeconds, int fps)
@@ -271,7 +271,7 @@ public static class WarmupSettings
         Validate(timeSeconds, fps);
         if (Steps(timeSeconds, fps, fixedStepRate) is var steps && steps > MaxSteps)
             throw new InvalidDataException(FormattableString.Invariant(
-                $"The Effect Warmup of {timeSeconds:0.###} s takes {steps} steps in the first frame. At most {MaxSteps} are allowed: {(double)MaxSteps / Rate(fps, fixedStepRate):0.##} s at {Rate(fps, fixedStepRate)} steps per second."));
+                $"The Effect Warmup of {timeSeconds:0.###} s takes {steps} steps at the start. At most {MaxSteps} are allowed: {(double)MaxSteps / Rate(fps, fixedStepRate):0.##} s at {Rate(fps, fixedStepRate)} steps per second."));
     }
 
     public static string FormatSummary(double timeSeconds, int fps, int fixedStepRate) => Services.Settings.HostTexts.Get("Warmup.Summary", "{0} steps · dt = {1} ms",
