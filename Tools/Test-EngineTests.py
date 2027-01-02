@@ -30,7 +30,7 @@ def particle(key: int, x: float) -> list[float]:
 
 def main() -> int:
     test = Test('t', 'q?', {'one': Scene('a/a.lfxp', cpu=('a',), gpu={'b': 0}).step(2, move=(1, 0, 0)).read('end')}, two_live, {'unreal': 'no such node'})
-    right = {'error': '', 'reads': {'end': {'effects': [{'playing': True, 'error': '', 'time': 0, 'blend': 1, 'together': 1, 'values': {}, 'nodes': {}, 'drawn': 0, 'unborn': 0, 'particles': 0, 'fluids': [], 'points': [], 'gathers': [], 'simulated': [], 'ribbons': '', 'joined': [0, 0]}], 'shared': {}, 'dangling': [], 'heard': [], 'signals': [], 'published': {}, 'instances': {}, 'topologies': {}, 'blended': {}, 'felt': {}, 'pushes': 0, 'births': {}, 'cpu': {'a': [particle(1, 0), particle(2, 5)]}, 'gpu': {'b': [particle(1, 0), particle(2, 5)]}}}, 'frames': {}}
+    right = {'error': '', 'reads': {'end': {'effects': [{'playing': True, 'error': '', 'time': 0, 'blend': 1, 'together': 1, 'values': {}, 'nodes': {}, 'drawn': 0, 'draws': 0, 'unborn': 0, 'particles': 0, 'fluids': [], 'points': [], 'gathers': [], 'simulated': [], 'ribbons': '', 'joined': [0, 0]}], 'shared': {}, 'dangling': [], 'heard': [], 'signals': [], 'published': {}, 'instances': {}, 'topologies': {}, 'blended': {}, 'felt': {}, 'pushes': 0, 'births': {}, 'cpu': {'a': [particle(1, 0), particle(2, 5)]}, 'gpu': {'b': [particle(1, 0), particle(2, 5)]}}}, 'frames': {}}
     with tempfile.TemporaryDirectory() as folder:
         def judged(record: dict | str | None, column: str = 'godot.mobile') -> tuple[str, str]:
             place = Path(folder) / column
