@@ -146,6 +146,9 @@ python Tools/Check-Release.py check --version 2026.12.1 --revision <full commit>
 python Tools/Check-Release.py draft --version 2026.12.1 --revision <full commit> --assets C:\Release\assets
 ```
 
+The samples inside one engine plugin may have 8 MiB unpacked (#287): everybody who takes the plugin gets them, and most put it into
+their own repository. `check` names the largest file when there is more, and `Tools/Test-CheckRelease.py` looks at the samples in the repository.
+
 ## Third-party notices
 
 LIBERA FX itself is MIT licensed (`LICENSE`). The third-party software a
