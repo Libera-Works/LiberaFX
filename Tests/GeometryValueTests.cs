@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Converter.Language;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Bake;
 using LiberaFx.Services.PointSets;
 
 namespace LiberaFx.Tests;
@@ -16,9 +17,11 @@ internal static class GeometryValueTests
     {
         EachLetterAfterTheOther();
         EachCopyAfterTheOther();
+        ManyAttributes();
+        OneCardReadsThirtyTwo();
         WhatIsInThePackage();
         Refusals();
-        Console.WriteLine("Values from attributes passed: letters and copies that turn in one after the other, the cut in the package, and what is refused.");
+        Console.WriteLine("Values from attributes passed: letters and copies that turn in one after the other, attributes behind many others, the cut in the package, and what is refused.");
     }
 
     /// <summary>A word with thickness whose letters turn in one after the other, as the guide has it: three cards and two formulas.</summary>
@@ -156,6 +159,44 @@ internal static class GeometryValueTests
         // Nobody reads them: the card says so, and the package has the two -1 that it always has.
         var rule = GeometryPlanWriter.Steps(ProceduralGeometryGraph.Rows(ProceduralResourceSchema.ReadEffective(Copies())), _ => 0).Single(step => step.Copies is not null).Copies!;
         Require(rule is { CopyColumn: -1, CenterColumn: -1 } && GeometryCopyAttributes.Read(Effect(false, true)).Count == 0 && GeometryCopyAttributes.Read(Effect(true, true)).Count == 2, "Only what is read is written.");
+    }
+
+    /// <summary>The effect with baked points before all others, which have so many attributes of their own.</summary>
+    private static GraphSnapshot Behind(GraphSnapshot graph, int others)
+    {
+        var output = Node(PointSetTable.OutputKind, "Many", Value("name", "string", "Many"));
+        output = output with
+        {
+            Parameters = PointSetBaker.FrozenParameters(output, BakeFile.WritePoints([0, 0, 0], [0, 0, 0], new byte[32], new float[12], BakeFile.Primitive.Points, [],
+                [.. Enumerable.Range(0, others).Select(index => new BakeFile.PointColumn($"Other{index}", 1, [index]))]))
+        };
+        return graph with { Nodes = [.. graph.Nodes.Select(node => node.Kind == GraphLayers.AttributeKind ? node with { ChildGraph = node.ChildGraph! with { Nodes = [output, .. node.ChildGraph!.Nodes] } } : node)] };
+    }
+
+    /// <summary>#356: a value reads each attribute of an effect, also one that has many others before it.</summary>
+    private static void ManyAttributes()
+    {
+        var word = Word(Turn, Middle);
+        var behind = Behind(word, 300);
+        Require(PointSetTable.Extract(behind).ColumnAttribute("Letter", "test") >= PointAttributeColumns.FirstColumn + 300, "Letter comes after the 300 others.");
+        foreach (var time in new[] { .1, .35 })
+            Require(Mesh(behind, time).Vertices.Zip(Mesh(word, time).Vertices).All(pair => pair.First.SequenceEqual(pair.Second)), $"At {time} s the letters stand where they do without the 300 others.");
+    }
+
+    private static void OneCardReadsThirtyTwo()
+    {
+        GraphSnapshot Sum(int count)
+        {
+            var graph = Behind(Word(null, null), count);
+            var drawn = graph.Nodes.Single(node => ProceduralGraph.IsModel(node.Kind));
+            var readers = Enumerable.Range(0, count).Select(index => Node(PointAttributeReadSchema.Kind, $"R{index}", Value("attribute", "string", $"Other{index}"))).ToArray();
+            graph = graph with { Nodes = [.. graph.Nodes, .. readers] };
+            var made = ExpressionNodes.ToNodes(graph, drawn.Id, ProceduralResourceSchema.ScalarPort(drawn.ChildGraph!.Nodes.Single(node => node.Name == "Each letter").Id, 4),
+                string.Join(" + ", readers.Select(reader => reader.Name)), null, readers.ToDictionary(reader => reader.Id, reader => reader.Name));
+            return graph with { Nodes = [.. graph.Nodes, .. made.Nodes], Connections = [.. graph.Connections, .. made.Wires] };
+        }
+        SpawnableGroupPackage.Compile(Sum(32));
+        Expect("'Each letter' read 33 attributes", "one card can read 32", Sum(33));
     }
 
     private static void WhatIsInThePackage()

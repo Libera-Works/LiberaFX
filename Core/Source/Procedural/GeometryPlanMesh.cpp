@@ -436,22 +436,17 @@ void RowNumbers::add(std::vector<Rgba>& row)
     mesh_.rowOf.push_back(number);
 }
 
-void buildRows(const Mesh& input, std::uint32_t columns, Mesh& mesh)
+void buildRows(const Mesh& input, const RowColumns& columns, Mesh& mesh)
 {
     const auto vertices = input.topology->vertexCount;
-    const auto width = columnCount(columns);
     auto numbers = RowNumbers{mesh};
-    auto row = std::vector<Rgba>(width);
+    auto row = std::vector<Rgba>(columns.count);
     mesh.rowOf.reserve(vertices);
     for (auto i = 0u; i < vertices; ++i)
     {
         auto next = row.begin();
-        for (auto column = 0u; column < kLbRowColumns; ++column)
+        for (const auto column : columns)
         {
-            if (!has(columns, column))
-            {
-                continue;
-            }
             const auto& own = input.columns;
             auto value = Rgba{};
             if (column == kLbRowColor)

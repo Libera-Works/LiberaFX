@@ -29,10 +29,11 @@ attribute that differs at every vertex, as `LetterPlace`, costs one run a vertex
 | Once a curve | **Sweep** along the curves of a Point Set (#657): Radius, Twist, Start and End, one row for each curve. [Branches](branches.md) has the details |
 | Not | Array, Mirror, Subdivide, Solidify, Revolve, and a Sweep along one path of its own or a spline that moves: the number of points or the rings depend on them. The message names the card |
 | Attributes | every named one that reaches the card: `Letter`, `Copy` and `CopyCenter` after a [Copy to Points](geometry-plan.md#copy-to-points), those of a Point Attributes card (a picture's brightness), of a file, of the game; and **Read Point Set** with UV0, UV1 and Color |
+| How many | the effect can have as many as it wants, and a value reads each of them; the values of one card read at most 32 different ones together |
 | Not | Position and Normal, which the cards before can move. |
 | Extent | Bend and the others still measure the whole mesh. Only their values differ |
 | Also not | a condition (`Letter > 2 ? a : b`): the graph of Point Attributes has none either |
 | Places | the graph where the model stands. In the Attribute Graph a model with wires stays refused |
 
 **Where it is.** Converter: one pass, `GeometryValueLowering`. Package: the rules follow the steps in the model's definition (`LFGV`), and values from outside use the rows of pins after the last step.
-Core: `LbVertexRules` (runs the rules), and in the plan `Step::varies`, `Instance::rows` and `Instance::setRowValues`. No node, setting, editor or plugin code.
+Core: `LbVertexRules` (runs the rules), and in the plan `Step::varies`, `Step::rowColumns` (the numbers of the attributes that the values of the step read; their order is that of a row), `Instance::rows` and `Instance::setRowValues`. No node, setting, editor or plugin code.

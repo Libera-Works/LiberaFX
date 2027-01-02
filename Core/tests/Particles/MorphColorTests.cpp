@@ -4,6 +4,7 @@
 #include "liberafx/LiberaFX.h"
 #include "../TestCheck.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -236,33 +237,47 @@ void sharedPicture(const std::filesystem::path& directory) {
     }
 }
 
-// #539 and #356: an effect has thousands of columns, but a rule of rows gives values of a card, a bit each, and has 16 places a row. A damaged
-// rule that names a later one is refused; it wrote outside the memory of the values.
+// #539 and #356: an effect has thousands of columns, and a rule of rows reads each of them, but it gives values of a card, a bit each, and has 16
+// places for them. A damaged rule that gives a later one is refused; it wrote outside the memory of the values.
 void rowColumns(const std::filesystem::path& directory) {
     const auto bytes = readFile(directory / "logo-ring.lfpa");
     constexpr auto first = std::size_t{8}, slotBytes = std::size_t{16};
     auto length = std::uint32_t{};
     LIBERAFX_CHECK(bytes.size() > first + 4 * slotBytes + 4 && bytes[6] == 4);
     std::memcpy(&length, &bytes[first + 4 * slotBytes], 4);
-    // Its program with four lanes of column 0 as inputs, one column that it writes, and no texture.
-    const auto load = [&](std::uint32_t column) {
+    // Its program with four lanes as inputs, each of a column, one column that it writes, and no texture.
+    using Read = std::array<std::uint32_t, 4>;
+    const auto load = [&](std::uint32_t column, Read read = {}) {
         auto rule = std::vector<std::uint8_t>(bytes.begin(), bytes.begin() + static_cast<std::ptrdiff_t>(first + 4 * slotBytes + 4 + length));
         for (auto slot = std::size_t{}; slot < 4; ++slot) {
             auto* at = &rule[first + slot * slotBytes];
             std::fill_n(at, slotBytes, std::uint8_t{0});
             at[0] = 7;
             at[1] = static_cast<std::uint8_t>(slot);
+            at[4] = static_cast<std::uint8_t>(read[slot]);
+            at[5] = static_cast<std::uint8_t>(read[slot] >> 8);
         }
         rule.insert(rule.end(), {1, 0, static_cast<std::uint8_t>(column), static_cast<std::uint8_t>(column >> 8), 1, 0, 0, 0, 0, 0});
         return point_rule::load(rule.data(), rule.size(), point_rule::Reads::Rows);
     };
     const auto last = load(15);
-    LIBERAFX_CHECK(last && point_rule::rowInputs(*last).writes == 1u << 15 && point_rule::rowInputs(*last).reads == 1u);
+    LIBERAFX_CHECK(last && point_rule::rowInputs(*last).writes == 1u << 15 && point_rule::rowInputs(*last).reads.count == 1);
     const float row[4] = {.25f, .5f, .75f, 1};
     float values[17] = {};
     values[16] = 7;
     LIBERAFX_CHECK(point_rule::runRows(*last, row, 1, nullptr, values) && values[14] == 0 && values[16] == 7);
     for (const auto column : {16u, 31u, 32u, 47u, 16382u}) LIBERAFX_CHECK(!load(column));
+
+    // The places of a row are in the order of the columns: with each lane taken from another one the result is that of one column.
+    const auto far = load(0, {geometry_plan::kLbRowColor, 16382, 16, geometry_plan::kLbRowUv0});
+    LIBERAFX_CHECK(far != nullptr);
+    const auto reads = point_rule::rowInputs(*far).reads;
+    const std::uint16_t order[] = {16, 16382, geometry_plan::kLbRowUv0, geometry_plan::kLbRowColor};
+    LIBERAFX_CHECK(reads.count == 4 && std::equal(reads.begin(), reads.end(), order));
+    const float wide[16] = {9, 9, .75f, 9, 9, .5f, 9, 9, 9, 9, 9, 1, .25f, 9, 9, 9};
+    float one[16] = {}, four[16] = {};
+    LIBERAFX_CHECK(point_rule::runRows(*load(0), row, 1, nullptr, one) && point_rule::runRows(*far, wide, 1, nullptr, four) && one[0] == four[0] && one[0] != 0);
+    for (const auto column : {16383u, geometry_plan::kLbRowColor + 1}) LIBERAFX_CHECK(!load(0, {column, 0, 0, 0}));
 }
 
 // #491: a rule that writes Normal: length 1, the point's own where the result has no direction, and the rest pose of a skinned set.

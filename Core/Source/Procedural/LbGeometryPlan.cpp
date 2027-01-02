@@ -447,7 +447,7 @@ static auto instanceBytes(const InstanceData& data) -> std::uint64_t
 
 static auto rowCount(const PlanData& plan, std::size_t node) -> std::uint32_t
 {
-    return static_cast<std::uint32_t>(plan.meshes[node].rows.size() / columnCount(plan.steps[plan.layout.nodes[node].step].rowColumns));
+    return static_cast<std::uint32_t>(plan.meshes[node].rows.size() / plan.steps[plan.layout.nodes[node].step].rowColumns.count);
 }
 
 static void allocateInstance(InstanceData& data)
@@ -840,7 +840,7 @@ Rows Instance::rows(std::uint32_t step) const noexcept
     }
     const auto& plan = *data_->plan;
     const auto index = static_cast<std::size_t>(node);
-    return {plan.meshes[index].rows.data()->data(), rowCount(plan, index), columnCount(plan.steps[step].rowColumns)};
+    return {plan.meshes[index].rows.data()->data(), rowCount(plan, index), plan.steps[step].rowColumns.count};
 }
 
 Result Instance::setRowValues(std::uint32_t step, const float* values, std::uint32_t count) noexcept

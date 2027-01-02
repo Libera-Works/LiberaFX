@@ -157,6 +157,16 @@ struct Points {
     const point_set::PointSet* mesh = nullptr;
 };
 
+// The columns of a mesh that the values of one step read, rising: a user column by its number, and after all of these the three that every
+// mesh has. Any column can be one of them; the list belongs to the step, as steps are compared as bytes. Unused places are 0.
+inline constexpr std::uint32_t kLbRowUv0 = 0x4000, kLbRowUv1 = 0x4001, kLbRowColor = 0x4002, kLbMaxRowColumns = 32;
+struct RowColumns {
+    std::uint32_t count = 0;
+    std::uint16_t columns[kLbMaxRowColumns]{};
+    auto begin() const noexcept -> const std::uint16_t* { return columns; }
+    auto end() const noexcept -> const std::uint16_t* { return columns + count; }
+};
+
 // The steps are in order: an input is the index of an earlier step, and the last step is the result. Steps the result
 // does not need are checked but never run. Members an operation does not use stay at their defaults.
 struct Step {
@@ -173,13 +183,13 @@ struct Step {
     SweepRule sweep{};
     MeshRule mesh{};
     // A Modifier whose values differ from vertex to vertex (docs/design/values-from-attributes.md): bit v: modifier.values[v] does, and
-    // the columns of its input that decide it: bit 0 to 15 a user column, then kLbRowUv0, kLbRowUv1 and kLbRowColor. 0: none.
+    // the columns of its input that decide it. Both empty: none.
     // Or a Sweep along curves that stay, whose values differ from curve to curve: bit v: sweep.values[v] does, by the user columns of its
     // curves' parts.
-    std::uint32_t varies = 0, rowColumns = 0;
+    std::uint32_t varies = 0;
+    RowColumns rowColumns;
 };
-inline constexpr std::uint32_t kLbRowUv0 = 16, kLbRowUv1 = 17, kLbRowColor = 18, kLbRowColumns = 19;
-// The different rows that the columns of Step::rowColumns have: `columns` * 4 floats a row, the lowest bit first.
+// The different rows that the columns of Step::rowColumns have: `columns` * 4 floats a row, in their order.
 struct Rows {
     const float* values = nullptr;
     std::uint32_t count = 0, columns = 0;

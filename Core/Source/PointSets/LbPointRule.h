@@ -1,6 +1,7 @@
 #pragma once
 
 #include "liberafx/engine/PointSets/LbPointSet.h"
+#include "liberafx/engine/Procedural/LbGeometryPlan.h"
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -30,13 +31,14 @@ enum class Reads : std::uint8_t { Points, Rows };
 // Parses and validates an LFPA binary. Returns null when it is invalid, or has inputs of the other kind.
 auto load(const void* bytes, std::size_t size, Reads reads = Reads::Points) -> std::shared_ptr<Rule>;
 
-// A rule of rows: the columns it writes and the ones it reads, a bit each, and how many values of four lanes it needs from outside.
+// A rule of rows: the values it gives, a bit each, the columns it reads, and how many values of four lanes it needs from outside.
 struct RowInputs {
-    std::uint32_t writes = 0, reads = 0, outer = 0;
+    std::uint32_t writes = 0, outer = 0;
+    geometry_plan::RowColumns reads;
 };
 auto rowInputs(const Rule& rule) noexcept -> RowInputs;
 
-// Runs it once for each row. A row has four floats for each column of RowInputs::reads, the lowest bit first; `values` gets 16
+// Runs it once for each row. A row has four floats for each column of RowInputs::reads, in their order; `values` gets 16
 // floats a row: lane 0 of each column that the rule writes, 0 for a result that is not a number, and 0 for the others.
 // `outer` has four floats for each value from outside. Takes no memory. False when the VM fails.
 auto runRows(Rule& rule, const float* rows, std::uint32_t count, const float* outer, float* values) noexcept -> bool;

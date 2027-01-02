@@ -197,7 +197,7 @@ void runPointSet(const point_set::PointSet& set, std::vector<model::Vec3>& out);
 // The columns of a node from those of its inputs, whose meshes it has built already.
 void buildColumns(const PlanData& plan, const Node& node, const Step& step, Mesh& mesh);
 auto columnsBytes(const MeshColumns& columns) -> std::uint64_t;
-void buildRows(const Mesh& input, std::uint32_t columns, Mesh& mesh);
+void buildRows(const Mesh& input, const RowColumns& columns, Mesh& mesh);
 // Numbers the different rows, each by the first element that has it: Mesh::rows, and Mesh::rowOf for one element after another.
 class RowNumbers {
 public:
@@ -208,15 +208,6 @@ private:
     Mesh& mesh_;
     std::unordered_multimap<std::uint64_t, std::uint32_t> known_;
 };
-inline auto columnCount(std::uint32_t mask) -> std::uint32_t
-{
-    auto count = 0u;
-    for (; mask != 0; mask &= mask - 1)
-    {
-        ++count;
-    }
-    return count;
-}
 
 struct Run {
     const PlanData& plan;
