@@ -118,7 +118,7 @@ namespace LiberaFx.Unity
             {
                 var topology = topologies[index];
                 if (topology.Links == 0 || topology.Constraint != constraint || !topology.Built || topology.PointsBuffer == null) continue;
-                LiberaGpuWork.AddLinks(topology.PointsBuffer, topology.SegmentsBuffer, topology.CountersBuffer, topology.SegmentCapacity, topology.Links == 2);
+                LiberaGpuWork.AddLinks(topology.PointsBuffer, topology.SegmentsBuffer, topology.CountersBuffer, topology.SegmentCapacity, topology.Links - 1);
             }
             LiberaGpuWork.Run();
         }

@@ -163,6 +163,7 @@ auto copied(const gpu_payload::Constraints& from, const gpu_payload::Program& pr
     out.breakStretch = from.breakStretch;
     out.collideRadius = from.collideRadius;
     out.collideFriction = from.collideFriction;
+    out.tetherLength = from.tetherLength;
     for (const auto& set : program.pointSetPublishes)
         if (set.events == gpu_point_set::kLbEventLinks) out.breakEvents = program.capacity * 2;
     return out;

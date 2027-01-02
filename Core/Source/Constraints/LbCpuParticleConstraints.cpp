@@ -24,7 +24,7 @@ inline auto finiteSettings(const ConstraintSettings& s) noexcept -> bool
     return std::isfinite(s.collideRadius) && s.collideRadius >= 0 && s.collideFriction >= 0 && s.collideFriction <= 1 && s.iterations >= 1 && s.iterations <= 32 && s.substeps >= 1 && s.substeps <= 8 &&
         std::isfinite(s.compliance) && s.compliance >= 0 && std::isfinite(s.bendCompliance) && s.bendCompliance >= 0 &&
         std::isfinite(s.damping) && s.damping >= 0 && s.damping <= 1 && std::isfinite(s.breakStretch) &&
-        (s.breakStretch == 0 || s.breakStretch > 1);
+        (s.breakStretch == 0 || s.breakStretch > 1) && std::isfinite(s.tetherLength) && s.tetherLength > 0;
 }
 
 }
@@ -86,7 +86,7 @@ void ConstraintCore::reserve(std::size_t points, std::size_t links)
     shapes.reserve(kLbMaxConstraintShapes);
 }
 
-void ConstraintCore::setLinks(const std::array<std::uint64_t, 2>* pairs, std::size_t pairCount, bool bend) noexcept
+void ConstraintCore::setLinks(const std::array<std::uint64_t, 2>* pairs, std::size_t pairCount, ConstraintLinkKind kind) noexcept
 {
     for (auto index = std::size_t{}; index < pairCount; ++index)
     {
@@ -97,7 +97,7 @@ void ConstraintCore::setLinks(const std::array<std::uint64_t, 2>* pairs, std::si
             ignored += pairCount - index;
             return;
         }
-        incoming.push_back({std::min(a, b), std::max(a, b), static_cast<std::uint8_t>(bend ? 1 : 0)});
+        incoming.push_back({std::min(a, b), std::max(a, b), kind});
     }
 }
 
@@ -134,9 +134,9 @@ void ConstraintCore::step(double dt) noexcept
         const auto found = std::lower_bound(ids.begin(), ids.end(), std::pair<std::uint64_t, std::uint32_t>{id, 0});
         return found != ids.end() && found->first == id ? static_cast<std::int64_t>(found->second) : -1;
     };
-    // This step's links, sorted; one link a pair (a Stretch link wins over a Bend link of the same pair).
+    // This step's links, sorted; one link a pair (of the same pair a Stretch link wins over a Bend link, and that one over a Tether).
     std::sort(incoming.begin(), incoming.end(), [](const ConstraintLink& x, const ConstraintLink& y) {
-        return x.key() != y.key() ? x.key() < y.key() : x.bend < y.bend;
+        return x.key() != y.key() ? x.key() < y.key() : x.kind < y.kind;
     });
     incoming.erase(std::unique(incoming.begin(), incoming.end(),
         [](const ConstraintLink& x, const ConstraintLink& y) { return x.key() == y.key(); }), incoming.end());
@@ -156,7 +156,7 @@ void ConstraintCore::step(double dt) noexcept
             if (old->broken && alive(old->a, old->b)) keep(*old);
             ++old;
         }
-        auto item = ConstraintLinkState{next.a, next.b, kUncaptured, next.bend, 0};
+        auto item = ConstraintLinkState{next.a, next.b, kUncaptured, next.kind, 0};
         if (old != state.end() && std::pair{old->a, old->b} == next.key())
         {
             item.rest = old->rest;
@@ -170,6 +170,10 @@ void ConstraintCore::step(double dt) noexcept
     std::swap(state, merged);
     // Capture rest lengths (the distance where the points stand before the solve), then count each point's live links (kMaxLinksPerPoint;
     // the links past it are left out, in id-pair order, and counted).
+    // A tether counts only for the points that it can pull: the root of a thousand tethers, which does not move, has room for them.
+    const auto holds = [&](const ConstraintLinkState& item, std::size_t p) noexcept {
+        return item.kind != ConstraintLinkKind::Tether || weight[p] > 0;
+    };
     std::fill(first.begin(), first.end(), 0u);
     for (auto& item : state)
     {
@@ -185,14 +189,14 @@ void ConstraintCore::step(double dt) noexcept
             if (!std::isfinite(captured)) continue;
             item.rest = captured;
         }
-        if (first[a + 1] >= kMaxLinksPerPoint || first[b + 1] >= kMaxLinksPerPoint)
+        if ((holds(item, a) && first[a + 1] >= kMaxLinksPerPoint) || (holds(item, b) && first[b + 1] >= kMaxLinksPerPoint))
         {
             item.rest = -item.rest - 2; // left out this step (decoded below)
             ++ignored;
             continue;
         }
-        ++first[a + 1];
-        ++first[b + 1];
+        if (holds(item, a)) ++first[a + 1];
+        if (holds(item, b)) ++first[b + 1];
     }
     for (auto p = std::size_t{}; p < count; ++p) first[p + 1] += first[p];
     const auto entries = static_cast<std::size_t>(first[count]);
@@ -218,13 +222,15 @@ void ConstraintCore::step(double dt) noexcept
             continue;
         }
         const auto a = static_cast<std::size_t>(find(item.a)), b = static_cast<std::size_t>(find(item.b));
-        const auto ca = static_cast<std::size_t>(write[0][a]), cb = static_cast<std::size_t>(write[0][b]);
-        other[ca] = static_cast<std::uint32_t>(b);
-        link[ca] = static_cast<std::uint32_t>(index);
-        other[cb] = static_cast<std::uint32_t>(a);
-        link[cb] = static_cast<std::uint32_t>(index);
-        write[0][a] += 1;
-        write[0][b] += 1;
+        const auto enter = [&](std::size_t p, std::size_t partner) noexcept {
+            if (!holds(item, p)) return;
+            const auto at = static_cast<std::size_t>(write[0][p]);
+            other[at] = static_cast<std::uint32_t>(partner);
+            link[at] = static_cast<std::uint32_t>(index);
+            write[0][p] += 1;
+        };
+        enter(a, b);
+        enter(b, a);
     }
     for (auto p = std::size_t{}; p < count; ++p)
         for (auto axis = 0u; axis < 3; ++axis)
@@ -284,6 +290,19 @@ void ConstraintCore::step(double dt) noexcept
                     const double d[3] = {xi[0] - read[0][j], xi[1] - read[1][j], xi[2] - read[2][j]};
                     const auto length = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
                     const auto rest = item.rest * .5 * (restScale[p] + restScale[j]);
+                    auto& multiplier = lambda[entry];
+                    const auto move = [&](const auto& linkStep) noexcept {
+                        multiplier += linkStep.w;
+                        sum[0] += linkStep.x;
+                        sum[1] += linkStep.y;
+                        sum[2] += linkStep.z;
+                    };
+                    if (item.kind == ConstraintLinkKind::Tether)
+                    {
+                        move(constraint_formula::LiberaConstraintTetherStep<double>(
+                            {d[0], d[1], d[2]}, length, rest * settings.tetherLength, wi, weight[j], relaxation, multiplier));
+                        continue;
+                    }
                     // Both ends read the same positions, so both see the break in the same pass.
                     if (settings.breakStretch > 0 && length > rest * settings.breakStretch)
                     {
@@ -294,14 +313,9 @@ void ConstraintCore::step(double dt) noexcept
                     }
                     // XPBD: dlambda = (-C - alpha~ lambda) / (w_i + w_j + alpha~), dx_i = w_i dlambda grad C_i. Both
                     // ends compute the same dlambda, so each keeps its own copy of the link's lambda.
-                    const auto alpha = item.bend ? bendAlpha : stretchAlpha;
-                    auto& multiplier = lambda[entry];
-                    const auto linkStep = constraint_formula::LiberaConstraintLinkStep<double>(
-                        {d[0], d[1], d[2]}, length, rest, wi, weight[j], alpha, relaxation, multiplier);
-                    multiplier += linkStep.w;
-                    sum[0] += linkStep.x;
-                    sum[1] += linkStep.y;
-                    sum[2] += linkStep.z;
+                    const auto alpha = item.kind == ConstraintLinkKind::Bend ? bendAlpha : stretchAlpha;
+                    move(constraint_formula::LiberaConstraintLinkStep<double>(
+                        {d[0], d[1], d[2]}, length, rest, wi, weight[j], alpha, relaxation, multiplier));
                 }
                 auto finite = true;
                 double next[3];
@@ -344,7 +358,7 @@ void ConstraintCore::step(double dt) noexcept
         for (auto entry = static_cast<std::size_t>(first[p]); entry < first[p + 1]; ++entry)
         {
             const auto& item = state[link[entry]];
-            if (item.broken || !(item.rest > 0)) continue;
+            if (item.broken || !(item.rest > 0) || item.kind == ConstraintLinkKind::Tether) continue;
             const auto j = static_cast<std::size_t>(other[entry]);
             const auto x = read[0][p] - read[0][j], y = read[1][p] - read[1][j], z = read[2][p] - read[2][j];
             const auto stretch = std::abs(std::sqrt(x * x + y * y + z * z) / (item.rest * .5 * (restScale[p] + restScale[j])) - 1);
@@ -439,7 +453,7 @@ bool ConstraintSolver::read(const std::uint8_t* cursor, std::size_t left)
         return true;
     };
     constexpr auto kLbMostSets = std::uint32_t{64}; // merged branches of one ◆ (CpuParticleCompilation.MaximumConstraintBranches)
-    constexpr auto kLbLeastCardBytes = std::size_t{80}; // 6 u32, 6 f64, and the counts of its topologies and shapes
+    constexpr auto kLbLeastCardBytes = std::size_t{96}; // 8 u32, 7 f64, and the counts of its topologies and shapes
     auto flag = std::uint8_t{};
     auto count = std::uint32_t{};
     if (!take(flag) || flag > 1 || !take(count) || count == 0 || count > left / kLbLeastCardBytes) return false;
@@ -450,13 +464,15 @@ bool ConstraintSolver::read(const std::uint8_t* cursor, std::size_t left)
         auto& s = card.core.settings;
         auto sets = std::uint32_t{};
         if (!take(card.stretchSource) || !take(card.stretchCount) || !take(card.bendSource) || !take(card.bendCount) ||
+            !take(card.tetherSource) || !take(card.tetherCount) ||
             !take(s.iterations) || !take(s.substeps) || !take(s.compliance) || !take(s.bendCompliance) || !take(s.damping) ||
-            !take(s.breakStretch) || !take(s.collideRadius) || !take(s.collideFriction) || !take(sets) || sets > left / 4) return false;
+            !take(s.breakStretch) || !take(s.collideRadius) || !take(s.collideFriction) || !take(s.tetherLength) || !take(sets) || sets > left / 4) return false;
         card.topologies.resize(sets);
         for (auto& set : card.topologies)
             if (!take(set)) return false;
         if (card.stretchCount == 0 || card.stretchCount > kLbMostSets || card.bendCount > kLbMostSets ||
-            (card.bendCount == 0) != (card.bendSource == ParticleConstraint::kNoSource) ||
+            (card.bendCount == 0) != (card.bendSource == ParticleConstraint::kNoSource) || card.tetherCount > kLbMostSets ||
+            (card.tetherCount == 0) != (card.tetherSource == ParticleConstraint::kNoSource) ||
             !constraint_solver_detail::finiteSettings(s) || !readConstraintShapes(cursor, left, card.core.shapes)) return false;
     }
     return left == 0;
@@ -481,7 +497,8 @@ auto ConstraintSolver::bind(ParticleStorage& storage, std::uint32_t customCount,
     };
     for (const auto& card : cards)
     {
-        if (!links(card.stretchSource, card.stretchCount) || !links(card.bendSource, card.bendCount)) return Result::InvalidBinary;
+        if (!links(card.stretchSource, card.stretchCount) || !links(card.bendSource, card.bendCount) ||
+            !links(card.tetherSource, card.tetherCount)) return Result::InvalidBinary;
         for (const auto set : card.topologies)
         {
             if (!links(set, 1)) return Result::InvalidBinary;
@@ -580,16 +597,17 @@ auto ConstraintSolver::solve(std::size_t card, ParticleStorage& storage, std::si
     auto& position = storage.position;
     auto& custom = storage.custom;
     core.clearLinks();
-    const auto add = [&](std::uint32_t source, std::uint32_t sets, bool bend) noexcept {
+    const auto add = [&](std::uint32_t source, std::uint32_t sets, ConstraintLinkKind kind) noexcept {
         for (auto set = std::size_t{source}; library && set < std::size_t{source} + sets && set < library->sources.size(); ++set)
         {
             if (!library->sources[set]->topology) continue;
             const auto& links = library->sources[set]->topology->links;
-            core.setLinks(links.data(), links.size(), bend);
+            core.setLinks(links.data(), links.size(), kind);
         }
     };
-    add(constraint.stretchSource, constraint.stretchCount, false);
-    add(constraint.bendSource, constraint.bendCount, true);
+    add(constraint.stretchSource, constraint.stretchCount, ConstraintLinkKind::Stretch);
+    add(constraint.bendSource, constraint.bendCount, ConstraintLinkKind::Bend);
+    add(constraint.tetherSource, constraint.tetherCount, ConstraintLinkKind::Tether);
     auto count = std::size_t{};
     for (auto slot = std::size_t{}; slot < capacity; ++slot)
         if (storage.active[slot]) order[count++] = static_cast<std::uint32_t>(slot);

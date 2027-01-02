@@ -70,16 +70,32 @@ A Constraint always runs, once a step, after every particle has finished Update.
 | --- | --- |
 | **Stretch links** | The ◆ whose links keep their length, from a Topology above this Constraint. |
 | **Bend links** | Optional second ◆, solved with Bend Compliance (for example links two apart), so the shape resists folding. |
+| **Tether links** | Optional ◆ whose points only may not go too far apart. See [Tethers](#tethers). |
 | **Iterations** (1–32) | How many times each substep corrects the links. More iterations bring the links closer to the stiffness Compliance asks for. |
 | **Substeps** (1–8) | Splits the step into smaller ones, so fast motion and long ropes hold better. The solver runs Substeps × Iterations passes. |
 | **Compliance** | Stiffness: 0 keeps the links at their length, larger values let them stretch like elastic, the same amount at any Iterations, Substeps or frame rate. |
 | **Bend Compliance** | The same for Bend links (default 0.001). |
+| **Tether Length** | How far a tether lets its points go apart: 1 (default) is the distance at which the topology joined them, 1.1 is 10 % more. Give more than 1 when the rope is not laid out straight. |
 | **Damping** (0–1) | Slows the motion every step. A little (0.01) calms jitter. |
 | **Break Stretch** | 0 never breaks. Above 1, a link breaks when it stretches past that ratio of its rest length (1.5 = 50 % longer). A broken link stays broken while both particles live. A Ribbon of the same ◆ [tears there](#torn-ribbon), and [Event Points](point-sets.md#broken-links) can read where links broke. |
 | **Collide radius** | How far the points keep from every [Constraint Shape](#constraint-shapes), in metres: half the thickness of a rope. Default 0. |
 | **Collide friction** (0–1) | The share of its sliding a point that rests on a shape loses each step, the same at any Iterations and Substeps. 0 slides freely, 1 holds. |
 
 **Particle Stage Input → Tension** gives, in the next Update, how far the particle's links were stretched (the largest `|length / rest − 1|`, 0 at rest), for example to colour a stretched rope.
+
+### Tethers: a long rope that does not stretch {#tethers}
+
+Each link corrects only its two ends, so the pull of a long rope needs many iterations to reach the end. A **tether** joins a point directly with the one it hangs from. It does nothing while the two are near enough, and pulls the point back when it goes too far.
+
+1. In the same Topology card, add a **Custom Topology** with **Link To** = 0 (a Float with 0) and a **Topology Output** with a name of its own. It joins every particle of one rope with the first. For a cloth that hangs from its top row, use `Link To = Index mod width`.
+2. Choose this ◆ for **Tether links**.
+
+A rope of 32 particles with 4 iterations reached 159 % of its length; with tethers it was 100 %.
+
+* A pinned point (`InvMass` 0) can hold any number of tethers. A point that can move counts each one as a link ([Limits](#limits)).
+* A tether never breaks, and it is not part of **Tension**.
+* When two points are joined by a Stretch link and a tether, the Stretch link counts.
+* When a link of the rope breaks, the tethers still hold the loose part near the first point. Do not use them together with Break Stretch.
 
 ### The order in Connect {#connect}
 
@@ -105,7 +121,7 @@ Use a second Constraint for something that holds the result of the first one: `T
 
 Put **Constrain Points** between a Point Set's source and its **Point Set Output** in the Attribute Graph. The Constraint then owns the points: every frame it moves them by **Gravity** and the Force of a **Field**, corrects them along the links of its ◆ topologies, and publishes the constrained points under the Point Set's name. The Topology, Direct Draw, particles and every other reader see the constrained points.
 
-- **Stretch links** / **Bend links** pick ◆ topologies whose **Source** is this Point Set, for example Topology Source (the set) → **Point Order** (closed) → Topology Output.
+- **Stretch links** / **Bend links** / **Tether links** pick ◆ topologies whose **Source** is this Point Set, for example Topology Source (the set) → **Point Order** (closed) → Topology Output.
 - Point Attributes columns it reads and writes, when the Point Attributes card declares them as Float: **InvMass** (0 pins the point to where the source puts it, default 1), **RestScale** (scales the rest length of the point's links, default 1; a negative value counts as 0) and **Tension** (written by the Constraint).
 - **Field** picks a ◇ Field of the effect (a wind, for example). Its Force is read where each point is at the start of the frame, multiplied by **Field Strength** (default 1) and added to Gravity. Pinned points do not move. A fluid of the effect works too, by its name: its flow then pushes the points like a wind. The Constraint runs on the CPU, so it reads the fluid 2 to 3 frames late.
 - The other settings are the Constraint Solver's, and [Constraint Shapes](#constraint-shapes) go into the same chain.

@@ -279,6 +279,7 @@ struct GpuConstraintRecord final
     float breakStretch;
     float collideRadius;
     float collideFriction;
+    float tetherLength;
     Rows<GpuConstraintShapeRecord> shapes;
     std::uint32_t idOffset;
     std::uint32_t prevOffset;
@@ -288,7 +289,7 @@ struct GpuConstraintRecord final
     std::int32_t restScaleOffset;
     std::int32_t tensionOffset;
 };
-static_assert(sizeof(GpuConstraintRecord) == 68 && alignof(GpuConstraintRecord) == 4 && std::is_trivially_copyable_v<GpuConstraintRecord>);
+static_assert(sizeof(GpuConstraintRecord) == 72 && alignof(GpuConstraintRecord) == 4 && std::is_trivially_copyable_v<GpuConstraintRecord>);
 static_assert(offsetof(GpuConstraintRecord, iterations) == 0);
 static_assert(offsetof(GpuConstraintRecord, substeps) == 4);
 static_assert(offsetof(GpuConstraintRecord, compliance) == 8);
@@ -297,14 +298,15 @@ static_assert(offsetof(GpuConstraintRecord, damping) == 16);
 static_assert(offsetof(GpuConstraintRecord, breakStretch) == 20);
 static_assert(offsetof(GpuConstraintRecord, collideRadius) == 24);
 static_assert(offsetof(GpuConstraintRecord, collideFriction) == 28);
-static_assert(offsetof(GpuConstraintRecord, shapes) == 32);
-static_assert(offsetof(GpuConstraintRecord, idOffset) == 40);
-static_assert(offsetof(GpuConstraintRecord, prevOffset) == 44);
-static_assert(offsetof(GpuConstraintRecord, linkOffset) == 48);
-static_assert(offsetof(GpuConstraintRecord, restOffset) == 52);
-static_assert(offsetof(GpuConstraintRecord, invMassOffset) == 56);
-static_assert(offsetof(GpuConstraintRecord, restScaleOffset) == 60);
-static_assert(offsetof(GpuConstraintRecord, tensionOffset) == 64);
+static_assert(offsetof(GpuConstraintRecord, tetherLength) == 32);
+static_assert(offsetof(GpuConstraintRecord, shapes) == 36);
+static_assert(offsetof(GpuConstraintRecord, idOffset) == 44);
+static_assert(offsetof(GpuConstraintRecord, prevOffset) == 48);
+static_assert(offsetof(GpuConstraintRecord, linkOffset) == 52);
+static_assert(offsetof(GpuConstraintRecord, restOffset) == 56);
+static_assert(offsetof(GpuConstraintRecord, invMassOffset) == 60);
+static_assert(offsetof(GpuConstraintRecord, restScaleOffset) == 64);
+static_assert(offsetof(GpuConstraintRecord, tensionOffset) == 68);
 inline constexpr FieldInfo kLbGpuConstraintFields[] = {
     {"iterations", FieldType::U32, false, 1u, 0u, 0u, 0u},
     {"substeps", FieldType::U32, false, 1u, 4u, 0u, 0u},
@@ -314,14 +316,15 @@ inline constexpr FieldInfo kLbGpuConstraintFields[] = {
     {"breakStretch", FieldType::F32, false, 1u, 20u, 0u, 0u},
     {"collideRadius", FieldType::F32, false, 1u, 24u, 0u, 0u},
     {"collideFriction", FieldType::F32, false, 1u, 28u, 0u, 0u},
-    {"shapes", FieldType::Rows, false, 1u, 32u, 8u, 8u},
-    {"idOffset", FieldType::U32, false, 1u, 40u, 0u, 0u},
-    {"prevOffset", FieldType::U32, false, 1u, 44u, 0u, 0u},
-    {"linkOffset", FieldType::U32, false, 1u, 48u, 0u, 0u},
-    {"restOffset", FieldType::U32, false, 1u, 52u, 0u, 0u},
-    {"invMassOffset", FieldType::U32, false, 1u, 56u, 0u, 0u},
-    {"restScaleOffset", FieldType::I32, false, 1u, 60u, 0u, 0u},
-    {"tensionOffset", FieldType::I32, false, 1u, 64u, 0u, 0u},
+    {"tetherLength", FieldType::F32, false, 1u, 32u, 0u, 0u},
+    {"shapes", FieldType::Rows, false, 1u, 36u, 8u, 8u},
+    {"idOffset", FieldType::U32, false, 1u, 44u, 0u, 0u},
+    {"prevOffset", FieldType::U32, false, 1u, 48u, 0u, 0u},
+    {"linkOffset", FieldType::U32, false, 1u, 52u, 0u, 0u},
+    {"restOffset", FieldType::U32, false, 1u, 56u, 0u, 0u},
+    {"invMassOffset", FieldType::U32, false, 1u, 60u, 0u, 0u},
+    {"restScaleOffset", FieldType::I32, false, 1u, 64u, 0u, 0u},
+    {"tensionOffset", FieldType::I32, false, 1u, 68u, 0u, 0u},
 };
 
 // Center and kind, then the size and 0.
@@ -1661,7 +1664,7 @@ inline constexpr RecordInfo kLbGpuBlockRecords[] = {
     {"GpuKernel", 32u, 0u, 5u, kLbGpuKernelFields},
     {"GpuKernelInfo", 12u, 0u, 3u, kLbGpuKernelInfoFields},
     {"GpuFlowStep", 12u, 0u, 3u, kLbGpuFlowStepFields},
-    {"GpuConstraint", 68u, 0u, 16u, kLbGpuConstraintFields},
+    {"GpuConstraint", 72u, 0u, 17u, kLbGpuConstraintFields},
     {"GpuConstraintShape", 32u, 0u, 1u, kLbGpuConstraintShapeFields},
     {"GpuRenderer", 176u, 0u, 25u, kLbGpuRendererFields},
     {"GpuTopologyDraw", 400u, 0u, 54u, kLbGpuTopologyDrawFields},

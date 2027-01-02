@@ -54,6 +54,17 @@ float3 LiberaConstraintFriction(float3 start, float3 x, float3 carried, float3 n
     return x - (slide - normal * part) * share;
 }
 
+float4 LiberaConstraintTetherStep(float3 d, float len, float most, float wi, float wj, float relaxation, float multiplier)
+{
+    if (!(len > 0.0)) return float4(0.0, 0.0, 0.0, 0.0);
+    float weight = wi + wj;
+    if (!(weight > 0.0)) return float4(0.0, 0.0, 0.0, 0.0);
+    float next = min(multiplier + relaxation * (most - len) / weight, 0.0);
+    float delta = next - multiplier;
+    if (!isfinite(delta)) return float4(0.0, 0.0, 0.0, 0.0);
+    return float4((wi * delta) * d / len, delta);
+}
+
 float4 LiberaConstraintLinkStep(float3 d, float len, float rest, float wi, float wj, float alpha, float relaxation, float multiplier)
 {
     if (!(len > 0.0)) return float4(0.0, 0.0, 0.0, 0.0);

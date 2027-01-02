@@ -437,7 +437,7 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkTopologySurface {
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkLinks {
     uint32_t points, segments, counters; /* external */
     uint32_t segmentCapacity, pointCapacity;
-    uint32_t bend;                     /* 1: Bend links, 0: Stretch links */
+    uint32_t kind;                     /* 0: Stretch links, 1: Bend links, 2: Tethers */
 } LiberaGpuWorkLinks;
 
 enum { LIBERA_GPU_WORK_CONSTRAINT_BEGIN = 0, LIBERA_GPU_WORK_CONSTRAINT_LINKS = 1, LIBERA_GPU_WORK_CONSTRAINT_SOLVE = 2 };
@@ -460,12 +460,12 @@ typedef struct LiberaGpuWorkConstraint {
     uint32_t iterations, substeps;
     uint32_t idOffset, prevOffset, restOffset, invMassOffset, linkOffset, restScaleOffset, tensionOffset;
     uint32_t shapeCount;
-    float compliance, bendCompliance, damping, breakStretch, collideRadius, collideFriction;
+    float compliance, bendCompliance, damping, breakStretch, collideRadius, collideFriction, tetherLength;
     uint32_t topologyCount;            /* Links */
-    uint32_t particleLayout;           /* as in LiberaGpuWorkSort */
+    uint32_t particleLayout, unused;   /* particleLayout as in LiberaGpuWorkSort */
     const LiberaGpuWorkLinks* topologies;
     LiberaGpuPayloadHandle payload;    /* not NULL: Core reads this Constraint of the program in the payload. breakEvents, everything from iterations to
-                                          collideFriction are then not read */
+                                          tetherLength are then not read */
     uint32_t program, reserved;
 } LiberaGpuWorkConstraint;
 

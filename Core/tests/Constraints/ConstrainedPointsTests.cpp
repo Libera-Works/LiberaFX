@@ -534,7 +534,7 @@ void runFriction()
                     core.end[1][point] = -0.01;
                 }
             }
-            core.setLinks(&link, 1, false);
+            core.setLinks(&link, 1, liberafx::cpu_particle_detail::ConstraintLinkKind::Stretch);
             core.step(step == 0 ? 0 : 1.0 / 60);
         }
         return core.read[0][0];
@@ -560,7 +560,7 @@ auto moveShape(ConstraintShape shape, const world_field::Matrix& to, const std::
     core.shapes = {shape};
     LIBERAFX_CHECK(core.resize(2));
     const auto link = std::array<std::uint64_t, 2>{1, 2};
-    core.setLinks(&link, 1, false);
+    core.setLinks(&link, 1, liberafx::cpu_particle_detail::ConstraintLinkKind::Stretch);
     for (auto point = 0u; point < 2; ++point)
     {
         core.ids[point] = {point + 1, point};
@@ -741,7 +741,7 @@ void runBreakList(std::uint32_t pairs)
                 for (auto axis = 0u; axis < 3; ++axis) core.start[axis][point] = core.end[axis][point] = at[axis];
             }
             const auto link = std::array<std::uint64_t, 2>{b, a};
-            core.setLinks(&link, 1, false);
+            core.setLinks(&link, 1, liberafx::cpu_particle_detail::ConstraintLinkKind::Stretch);
         }
         core.step(dt);
     };

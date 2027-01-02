@@ -90,6 +90,8 @@ struct ConstraintSettings final {
     double compliance = 0, bendCompliance = 0.001, damping = 0.01, breakStretch = 0;
     // For all its shapes: how far a point's surface is from its middle (metres), and the share of its sliding it loses a step.
     double collideRadius = 0, collideFriction = 0;
+    // The most a tether lets its points go apart, as a share of the distance at which its topology joined them.
+    double tetherLength = 1;
 };
 // #151: what a block emits and publishes, in slot order, kept until the caller records it in the interpreter's order.
 struct BatchEvents final {

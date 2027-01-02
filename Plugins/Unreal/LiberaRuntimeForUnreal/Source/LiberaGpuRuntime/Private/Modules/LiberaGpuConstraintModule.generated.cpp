@@ -40,10 +40,10 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuConstraintParameters, )
     SHADER_PARAMETER(uint32, LiberaGpuConstraintFirstNew)
     SHADER_PARAMETER(uint32, LiberaGpuConstraintFurther)
     SHADER_PARAMETER(uint32, LiberaGpuConstraintParticleLayout)
-    SHADER_PARAMETER(uint32, LiberaGpuConstraintReserved1)
+    SHADER_PARAMETER(float, LiberaGpuConstraintTetherLength)
     SHADER_PARAMETER(uint32, LiberaGpuConstraintReserved2)
     SHADER_PARAMETER(uint32, LiberaGpuConstraintReserved3)
-    SHADER_PARAMETER(uint32, Laead8bb0LayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
+    SHADER_PARAMETER(uint32, La1cf2a20LayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
 END_SHADER_PARAMETER_STRUCT()
 
 LIBERA_GPU_STAGE_PASS(FLiberaGpuConstraintStage, FLiberaGpuConstraintParameters)
@@ -103,7 +103,7 @@ const FLiberaGpuModule& LiberaGpuConstraintModule()
             {STRUCT_OFFSET(FParameters, LiberaGpuConstraintFirstNew), 104, 4},
             {STRUCT_OFFSET(FParameters, LiberaGpuConstraintFurther), 108, 4},
             {STRUCT_OFFSET(FParameters, LiberaGpuConstraintParticleLayout), 112, 4},
-            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintReserved1), 116, 4},
+            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintTetherLength), 116, 4},
             {STRUCT_OFFSET(FParameters, LiberaGpuConstraintReserved2), 120, 4},
             {STRUCT_OFFSET(FParameters, LiberaGpuConstraintReserved3), 124, 4},
         };

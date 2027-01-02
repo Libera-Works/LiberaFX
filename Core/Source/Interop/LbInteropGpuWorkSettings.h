@@ -81,6 +81,7 @@ inline auto constraintSettings(const LiberaGpuWorkConstraint& item) -> liberafx:
     settings.breakStretch = item.breakStretch;
     settings.collideRadius = item.collideRadius;
     settings.collideFriction = item.collideFriction;
+    settings.tetherLength = item.tetherLength;
     return settings;
 }
 

@@ -70,7 +70,7 @@ public sealed record RootFlow(
                 if (card is null) continue;
                 var constraint = new RootConstraint(card.Id, name, source?.Kind.Value == PointSetTable.ExternalPointsKind && PointSetTable.IsShared(source));
                 constraints.Add(constraint);
-                constraintLinks.Add((constraint, [Text(card, "stretchTopology"), Text(card, "bendTopology")], Text(card, "field")));
+                constraintLinks.Add((constraint, [.. ParticleConnect.LinkParameters.Select(id => Text(card, id))], Text(card, "field")));
             }
         var setNames = pointSets.Select(set => set.Name).ToHashSet(StringComparer.Ordinal);
 

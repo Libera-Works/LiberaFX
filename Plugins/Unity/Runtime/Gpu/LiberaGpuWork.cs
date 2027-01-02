@@ -422,12 +422,12 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>The segments of a built topology as links of the Constraint asked for last.</summary>
-        internal static void AddLinks(GraphicsBuffer points, GraphicsBuffer segments, GraphicsBuffer counters, uint capacity, bool bend)
+        internal static void AddLinks(GraphicsBuffer points, GraphicsBuffer segments, GraphicsBuffer counters, uint capacity, uint kind)
         {
             Next(ref links, ref linkCount) = new NativeGpuWorkLinks
             {
                 points = Give(points), segments = Give(segments), counters = Give(counters), segmentCapacity = capacity, pointCapacity = capacity,
-                bend = bend ? 1u : 0u
+                kind = kind
             };
             ++constraints[constraintCount - 1].topologyCount;
         }

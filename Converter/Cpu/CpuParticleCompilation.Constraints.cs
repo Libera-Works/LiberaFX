@@ -5,7 +5,7 @@ namespace LiberaFx.Converter.Cpu;
 
 // Constraint domain (#108, #193, #469; docs/design/constraint-domain.md). The Constraint cards of a particle's stage Connect
 // become a list in its package record: the settings of each solver, its shapes and its links. The links come from the ◆
-// topologies it picks (Stretch, and optionally Bend) from the Topology cards above it, built by hidden Topology Points sets
+// topologies it picks (Stretch, and optionally Bend and Tether) from the Topology cards above it, built by hidden Topology Points sets
 // of the scope's Point Set table (ConstraintTopologies); the record names those sets by index. The per-particle state takes
 // five custom channels after every other channel: PrevPosition 3, InvMass 1, Tension 1. A system that uses RestScale has one
 // more, just before them.
@@ -115,8 +115,8 @@ public static partial class CpuParticleCompilation
         IsConstraintSolver(node) ? ParameterText(node, "stretchTopology", "").Trim() is { Length: > 0 } name ? name : null
             : node.ChildGraph is { } child ? SolverTopology(child) : null).FirstOrDefault(name => name is not null);
 
-    private readonly record struct ConstraintSetup(string Stretch, string Bend, int Iterations, int Substeps,
-        double Compliance, double BendCompliance, double Damping, double BreakStretch, double CollideRadius, double CollideFriction);
+    private readonly record struct ConstraintSetup(string Stretch, string Bend, string Tether, int Iterations, int Substeps,
+        double Compliance, double BendCompliance, double Damping, double BreakStretch, double CollideRadius, double CollideFriction, double TetherLength);
 
     private static ConstraintSetup ConstraintSettings(GraphNodeSnapshot solver)
     {
@@ -141,6 +141,11 @@ public static partial class CpuParticleCompilation
             throw new InvalidDataException("Constraint Solver needs its links: pick a ◆ topology of this particle under Stretch links. Build one in a Topology card above it, for example Source → Chain → Topology Output.");
         var bend = ParameterText(solver, "bendTopology", "").Trim();
         if (bend == stretch) throw new InvalidDataException($"Constraint Solver: ◆ {stretch} is picked as both Stretch and Bend links. Pick a different topology for Bend, or none.");
+        var tether = ParameterText(solver, "tetherTopology", "").Trim();
+        if (tether.Length > 0 && (tether == stretch || tether == bend))
+            throw new InvalidDataException($"Constraint Solver: ◆ {tether} is picked as Tether links and as {(tether == stretch ? "Stretch" : "Bend")} links. Pick a different topology for Tether, or none.");
+        var tetherLength = Real("tetherLength", "Tether Length");
+        if (tetherLength == 0) throw new InvalidDataException("Constraint Solver Tether Length must be above 0.");
         var damping = Real("damping", "Damping");
         if (damping > 1) throw new InvalidDataException("Constraint Solver Damping must be from 0 to 1.");
         var breakStretch = Real("breakStretch", "Break Stretch");
@@ -148,10 +153,10 @@ public static partial class CpuParticleCompilation
             throw new InvalidDataException("Constraint Solver Break Stretch is 0 (never break) or above 1 (the stretch ratio that breaks a link).");
         var friction = Real("collideFriction", "Collide friction");
         if (friction > 1) throw new InvalidDataException("Constraint Solver Collide friction must be from 0 to 1.");
-        return new(stretch, bend,
+        return new(stretch, bend, tether,
             Whole("iterations", 1, MaximumConstraintIterations, "Iterations"), Whole("substeps", 1, MaximumConstraintSubsteps, "Substeps"),
             Real("compliance", "Compliance"), Real("bendCompliance", "Bend Compliance"), damping, breakStretch,
-            Real("collideRadius", "Collide radius"), friction);
+            Real("collideRadius", "Collide radius"), friction, tetherLength);
     }
 
     // One Constraint of the package: its solver, its shapes, and the ◆ of the Topology cards that run just before it.
@@ -168,9 +173,9 @@ public static partial class CpuParticleCompilation
                 throw new InvalidDataException($"'{moved.Name}' in the Connect of '{system.Name}': its Matrix pin does nothing on a GPU particle. CPU particles and Point Sets can move a shape. Remove the wire, or use a CPU particle.");
         return PlanConstraints(system).Select(item => (new LiberaFx.Converter.Gpu.GpuConstraintSettings
         {
-            StretchTopology = item.Setup.Stretch, BendTopology = item.Setup.Bend, Iterations = item.Setup.Iterations, Substeps = item.Setup.Substeps,
+            StretchTopology = item.Setup.Stretch, BendTopology = item.Setup.Bend, TetherTopology = item.Setup.Tether, Iterations = item.Setup.Iterations, Substeps = item.Setup.Substeps,
             Compliance = item.Setup.Compliance, BendCompliance = item.Setup.BendCompliance, Damping = item.Setup.Damping,
-            BreakStretch = item.Setup.BreakStretch, CollideRadius = item.Setup.CollideRadius, CollideFriction = item.Setup.CollideFriction,
+            BreakStretch = item.Setup.BreakStretch, CollideRadius = item.Setup.CollideRadius, CollideFriction = item.Setup.CollideFriction, TetherLength = item.Setup.TetherLength,
             Shapes = PointSetConstraintCompilation.ShapeSettings(item.Shapes, item.ShapeOwner)
         }, item.Before)).ToArray();
     }
@@ -245,14 +250,17 @@ public static partial class CpuParticleCompilation
             var setup = constraint.Setup;
             var stretch = ConstraintSource(setup.Stretch, "Stretch", system, table, used);
             var bend = setup.Bend.Length == 0 ? (First: -1, Count: 0) : ConstraintSource(setup.Bend, "Bend", system, table, used);
+            var tether = setup.Tether.Length == 0 ? (First: -1, Count: 0) : ConstraintSource(setup.Tether, "Tether", system, table, used);
             var topologies = constraint.Before.Select(name => ConstraintSource(name, "", system, table, used)).ToArray();
             writer.Write((uint)stretch.First);
             writer.Write((uint)stretch.Count);
             writer.Write(unchecked((uint)bend.First));
             writer.Write((uint)bend.Count);
+            writer.Write(unchecked((uint)tether.First));
+            writer.Write((uint)tether.Count);
             writer.Write((uint)setup.Iterations);
             writer.Write((uint)setup.Substeps);
-            foreach (var value in new[] { setup.Compliance, setup.BendCompliance, setup.Damping, setup.BreakStretch, setup.CollideRadius, setup.CollideFriction })
+            foreach (var value in new[] { setup.Compliance, setup.BendCompliance, setup.Damping, setup.BreakStretch, setup.CollideRadius, setup.CollideFriction, setup.TetherLength })
                 writer.Write(value);
             writer.Write((uint)topologies.Sum(item => item.Count));
             foreach (var (first, count) in topologies)

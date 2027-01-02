@@ -222,7 +222,8 @@ What stays separate:
 **Open (steps 2 and 3):**
 
 1. The generator and the formulas of today: built, see above.
-2. **Tether** (a greatest distance only) is the link's step with two more rules: it does nothing while the length is at most the rest length, and its sum of
+2. **Tether** (a greatest distance only; built 2027-01-02, `LiberaConstraintTetherStep`): the link word has two bits for the kind. A point that does not move has no
+   entry for its tethers, so a root holds any number of them. It is the link's step with two more rules: it does nothing while the length is at most the rest length, and its sum of
    multipliers never pushes. A few lines, once. What costs more is not a formula: a third kind of link where the GPU's link word has one bit for "bend" today, the
    setting on the node, the package, the help in two languages, a sample, and the tests in three engines.
 3. Angle constraints need new formulas over three points, so more lines, and the gathering of a second neighbour on the GPU. Shape matching is an algorithm over a

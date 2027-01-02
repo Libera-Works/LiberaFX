@@ -1132,8 +1132,8 @@
           "slot": -1
         },
         {
-          "name": "Reserved1",
-          "engineName": "_Reserved1",
+          "name": "TetherLength",
+          "engineName": "_TetherLength",
           "slot": -1
         },
         {

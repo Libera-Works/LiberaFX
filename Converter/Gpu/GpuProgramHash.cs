@@ -35,7 +35,7 @@ internal static class GpuProgramHash
         {
             writer.Write(item.Iterations);
             writer.Write(item.Substeps);
-            foreach (var number in new[] { item.Compliance, item.BendCompliance, item.Damping, item.BreakStretch, item.CollideRadius, item.CollideFriction }) writer.Write((float)number);
+            foreach (var number in new[] { item.Compliance, item.BendCompliance, item.Damping, item.BreakStretch, item.CollideRadius, item.CollideFriction, item.TetherLength }) writer.Write((float)number);
             writer.Write(item.Shapes.Length);
             foreach (var number in item.Shapes.SelectMany(shape => shape)) writer.Write((float)number);
             foreach (var word in new[] { item.IdOffset, item.PrevOffset, item.LinkOffset, item.RestOffset, item.InvMassOffset, item.RestScaleOffset, item.TensionOffset }) writer.Write(word);

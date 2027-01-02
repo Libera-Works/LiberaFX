@@ -15,7 +15,9 @@ struct ConstraintConstants {
     float deltaTime, substepTime, compliance, bendCompliance, damping, breakStretch, relaxation;
     std::uint32_t shapeCount;
     float collideRadius, collideFriction;
-    std::uint32_t breakEvents, firstNew, further, particleLayout, reserved[3];
+    std::uint32_t breakEvents, firstNew, further, particleLayout;
+    float tetherLength;
+    std::uint32_t reserved[2];
 };
 static_assert(sizeof(ConstraintConstants) == 128 && offsetof(ConstraintConstants, deltaTime) == 60);
 
@@ -37,7 +39,7 @@ struct ConstraintPasses {
             settings.substeps, 0, 0, 0, 0, 0, settings.compliance, settings.bendCompliance, settings.damping, settings.breakStretch,
             1.5f, // GpuConstraints.Relaxation
             settings.shapeCount, settings.collideRadius, settings.collideFriction, input.breakEvents,
-            input.spawnTotal - input.spawnCount + 1u, input.constraint, input.particleLayout, {}};
+            input.spawnTotal - input.spawnCount + 1u, input.constraint, input.particleLayout, settings.tetherLength, {}};
         threads = input.capacity;
     }
 
@@ -92,7 +94,7 @@ void addConstraintLinks(Builder& builder, const ConstraintSettings& settings, co
         builder.bindings.insert(builder.bindings.end(), passes.bound, passes.bound + 7);
         const std::uint32_t externals[3] = {gather.points, gather.segments, gather.counters};
         for (auto slot = 0u; slot < 3; ++slot) builder.bindings[topology + 3 + slot] = given(builder, externals[slot], Module::Constraint, 3 + slot);
-        passes.constants.linkClass = gather.bend;
+        passes.constants.linkClass = gather.kind;
         passes.constants.segmentCapacity = gather.segmentCapacity;
         passes.constants.pointCapacity = gather.pointCapacity;
         passes.add(GatherKernel, topology, gather.segmentCapacity);
@@ -143,6 +145,7 @@ auto constraintSettings(const gpu_payload::Constraints& from) noexcept -> Constr
     out.breakStretch = from.breakStretch;
     out.collideRadius = from.collideRadius;
     out.collideFriction = from.collideFriction;
+    out.tetherLength = from.tetherLength;
     return out;
 }
 

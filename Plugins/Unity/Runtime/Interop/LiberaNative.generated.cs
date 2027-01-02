@@ -548,7 +548,7 @@ namespace LiberaFx
     internal unsafe partial struct NativeGpuConstraints
     {
         internal uint structSize, iterations, substeps;
-        internal float compliance, bendCompliance, damping, breakStretch, collideRadius, collideFriction;
+        internal float compliance, bendCompliance, damping, breakStretch, collideRadius, collideFriction, tetherLength;
         internal uint shapeCount;
         internal fixed float shapes[64];
         internal uint idOffset, prevOffset, linkOffset, restOffset, invMassOffset, restScaleOffset, tensionOffset;
@@ -1816,7 +1816,7 @@ namespace LiberaFx
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeGpuWorkLinks
     {
-        internal uint points, segments, counters, segmentCapacity, pointCapacity, bend;
+        internal uint points, segments, counters, segmentCapacity, pointCapacity, kind;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -1827,8 +1827,8 @@ namespace LiberaFx
         internal float deltaTime;
         internal uint iterations, substeps, idOffset, prevOffset, restOffset, invMassOffset, linkOffset, restScaleOffset, tensionOffset;
         internal uint shapeCount;
-        internal float compliance, bendCompliance, damping, breakStretch, collideRadius, collideFriction;
-        internal uint topologyCount, particleLayout;
+        internal float compliance, bendCompliance, damping, breakStretch, collideRadius, collideFriction, tetherLength;
+        internal uint topologyCount, particleLayout, unused;
         internal NativeGpuWorkLinks* topologies;
         internal IntPtr payload;
         internal uint program, reserved;
@@ -2836,6 +2836,7 @@ namespace LiberaFx
         internal const int LIBERA_GPU_TOPOLOGY_INCLUDE_SELF = 1;
         internal const int LIBERA_GPU_TOPOLOGY_CAMERA_FACING = 2;
         internal const int LIBERA_GPU_TOPOLOGY_CROSS_RIBBON = 4;
+        internal const int LIBERA_GPU_TOPOLOGY_LINKS_TETHER = 8;
         internal const int LIBERA_GPU_TOPOLOGY_HAS_CUSTOM = 16;
         internal const int LIBERA_GPU_TOPOLOGY_CUSTOM_WRAP = 32;
         internal const int LIBERA_GPU_TOPOLOGY_HAS_RENDER_GRAPH = 64;

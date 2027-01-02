@@ -101,7 +101,7 @@ public static partial class TopologyLayer
                 else if (node.Kind.Value == "PointSetTopology") Check(node.Name, Text(node, "topology"), tree);
                 else if (Converter.Cpu.WorldFieldTable.ReadsLines(node.Kind.Value) && Converter.Cpu.WorldFieldTable.LineSource(node) == 1) Check(node.Name, Text(node, "topology"), scope);
                 else if (node.Kind.Value == "CpuParticleConstraintSolver")
-                    foreach (var id in new[] { "stretchTopology", "bendTopology" }) Check(node.Name, Text(node, id), tree);
+                    foreach (var id in ParticleConnect.LinkParameters) Check(node.Name, Text(node, id), tree);
                 if (node.Kind == SourceKind && (container == GraphLayers.LocalTopologyKind || container == GraphLayers.TopologyKind) &&
                     fieldOwners.TryGetValue(Text(node, SourceParameter), out var fieldOwner) && !scope.SelfAndAncestors().Any(item => item.Id == fieldOwner.Id))
                     throw new InvalidDataException(

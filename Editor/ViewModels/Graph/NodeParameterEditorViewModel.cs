@@ -138,7 +138,7 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
 
     // A Ribbon renderer's topology or a Constraint Solver's links (#193): none, or one of the document's ◆ topologies.
     private bool IsTopologyChoice => _exposed is null && (RibbonRendererSchema.Is(_node.Definition.Kind) && Id == TopologyLayer.DrawParameter ||
-        _node.Definition.TypeName is "CpuParticleConstraintSolver" or "PointSetConstrain" && Id is "stretchTopology" or "bendTopology");
+        _node.Definition.TypeName is "CpuParticleConstraintSolver" or "PointSetConstrain" && ParticleConnect.LinkParameters.Contains(Id));
 
     // The Field that pushes a Constrain Points card's points (#193) or a fluid (#455), or fills one (#528): none, or one its graph can read.
     private bool IsFieldChoice => _exposed is null && (_node.Definition.TypeName is "PointSetConstrain" or "CollideField" && Id == "field" ||

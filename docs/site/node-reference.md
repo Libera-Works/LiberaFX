@@ -3310,7 +3310,7 @@ This reference covers 502 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticleconstraintsolver"></span>
 #### Constraint Solver
 
-`CpuParticleConstraintSolver` — Holds particles together as ropes, chains, rubber bands and cloth. It is the last card of a Constraint in the particle's Connect, the stage after Update; when every particle has run Update, it pulls linked particles back to the distance at which the topology joined them. It does not make links itself: Stretch links picks a ◆ of a Topology card above this Constraint (for example Source → Chain → Topology Output), and every pair of particles that topology joins is a link. Bend links (optional) picks a second topology whose links are softer (Bend Compliance), for example Custom Topology with Link To = Index + 2, so the shape resists folding. The topology joins the particles in the same step, so a newborn particle is linked from its birth. InvMass (Particle Stage Output, advanced; on a GPU particle the attribute of that name) scales how much a particle moves: 0 (or a negative or non-finite value) pins it, so it only follows its own Update. RestScale (the same card, advanced, default 1) scales the rest length of the particle's links, the mean of both ends: below 1 tightens them, and a negative value counts as 0. Only particles with a live link are corrected and damped; the others keep their Update motion. Compliance sets the stiffness (0 is rigid, larger values stretch); Iterations and Substeps make the links reach it and cost more. Damping slows the motion each step. Break Stretch above 1 breaks a link when it stretches past that ratio; it stays broken while both particles live. Constraint Shape cards above it (Plane, Sphere or Box, at most 8) hold linked particles inside the same iterations, so a link cannot pull them through; Collide radius keeps them that far from every shape, and Collide friction (0 to 1) slows their sliding on one. Tension (Particle Stage Input, advanced) reads how far each particle's most stretched link is from its rest length (0.1 = 10%). A particle can have several Constraints; they run from top to bottom and the lower one wins. A lower Constraint without a floor can push a particle through the floor of an upper one: give both the same Constraint Shape. InvMass and RestScale are written in Spawn or Update.
+`CpuParticleConstraintSolver` — Holds particles together as ropes, chains, rubber bands and cloth. It is the last card of a Constraint in the particle's Connect, the stage after Update; when every particle has run Update, it pulls linked particles back to the distance at which the topology joined them. It does not make links itself: Stretch links picks a ◆ of a Topology card above this Constraint (for example Source → Chain → Topology Output), and every pair of particles that topology joins is a link. Bend links (optional) picks a second topology whose links are softer (Bend Compliance), for example Custom Topology with Link To = Index + 2, so the shape resists folding. Tether links (optional) picks a topology whose particles only may not go apart: each pair stays within Tether Length times the distance at which it was joined, and comes as near as it likes. Join every particle with the pinned one that it hangs from (Custom Topology with Link To = 0 for one rope), and a long rope or a cloth does not get longer although it has few Iterations. A pinned particle can hold any number of tethers; they never break and give no Tension. The topology joins the particles in the same step, so a newborn particle is linked from its birth. InvMass (Particle Stage Output, advanced; on a GPU particle the attribute of that name) scales how much a particle moves: 0 (or a negative or non-finite value) pins it, so it only follows its own Update. RestScale (the same card, advanced, default 1) scales the rest length of the particle's links, the mean of both ends: below 1 tightens them, and a negative value counts as 0. Only particles with a live link are corrected and damped; the others keep their Update motion. Compliance sets the stiffness (0 is rigid, larger values stretch); Iterations and Substeps make the links reach it and cost more. Damping slows the motion each step. Break Stretch above 1 breaks a link when it stretches past that ratio; it stays broken while both particles live. Constraint Shape cards above it (Plane, Sphere or Box, at most 8) hold linked particles inside the same iterations, so a link cannot pull them through; Collide radius keeps them that far from every shape, and Collide friction (0 to 1) slows their sliding on one. Tension (Particle Stage Input, advanced) reads how far each particle's most stretched link is from its rest length (0.1 = 10%). A particle can have several Constraints; they run from top to bottom and the lower one wins. A lower Constraint without a floor can push a particle through the floor of an upper one: give both the same Constraint Shape. InvMass and RestScale are written in Spawn or Update.
 
 - **Inputs:** Shapes `shapes`: `Constraint`
 - **Outputs:** Implicit definition port: `ConstraintSolver`
@@ -3318,11 +3318,13 @@ This reference covers 502 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Stretch links `stretchTopology` (`string`): `""`
   - Bend links `bendTopology` (`string`): `""`
+  - Tether links `tetherTopology` (`string`): `""`
   - Iterations `iterations` (`int`): `8`
   - Substeps `substeps` (`int`): `1`
   - Compliance `compliance` (`float`): `0`
   - Bend Compliance `bendCompliance` (`float`): `0.001`
   - Damping `damping` (`float`): `0.01`
+  - Tether Length `tetherLength` (`float`): `1`
   - Break Stretch `breakStretch` (`float`): `0`
   - Collide radius `collideRadius` (`float`): `0`
   - Collide friction `collideFriction` (`float`): `0`
@@ -4532,11 +4534,13 @@ Each line has attributes: Level (0 for the lines that came in), Width (1 there),
   - Gravity `gravity` (`vector3`): `[0, -9.81, 0]`
   - Field `field` (`string`): `""`
   - Field Strength `fieldStrength` (`float`): `1`
+  - Tether links `tetherTopology` (`string`): `""`
   - Iterations `iterations` (`int`): `8`
   - Substeps `substeps` (`int`): `1`
   - Compliance `compliance` (`float`): `0`
   - Bend Compliance `bendCompliance` (`float`): `0.001`
   - Damping `damping` (`float`): `0.01`
+  - Tether Length `tetherLength` (`float`): `1`
   - Break Stretch `breakStretch` (`float`): `0`
   - Collide radius `collideRadius` (`float`): `0`
   - Collide friction `collideFriction` (`float`): `0`

@@ -144,7 +144,7 @@ auto recordConstraintLinks(RenderingDevice& device, std::int64_t& list, const Gp
         if (!feeds(draws[draw])) continue;
         const auto& topology = topologies[draw];
         const auto first = static_cast<std::uint32_t>(7 + buffers.size());
-        gathers.push_back({first, first + 1, first + 2, topology.pointCapacity, topology.pointCapacity, draws[draw].links == 2 ? 1u : 0u});
+        gathers.push_back({first, first + 1, first + 2, topology.pointCapacity, topology.pointCapacity, draws[draw].links - 1});
         buffers.insert(buffers.end(), {topology.points, topology.segments, topology.counters});
     }
     const auto pass = Pass(program, index, resources, step);

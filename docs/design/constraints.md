@@ -105,7 +105,7 @@ Notes:
 1. Topology-supplied links (Custom Topology "Link To", Nearest) using the identity contract above; Ribbon renderer of constraint links.
 2. Pin to Home / Target (#99) with compliance; attachment to a Point Set location (#103).
 3. Collision: SDF (#111), Scene Depth, planes; self-separation via the shared neighbour search.
-4. Shape matching (soft bodies), angle constraints, tether (max distance only).
+4. Shape matching (soft bodies), angle constraints. (Tethers are built, #174: one-vm-source.md.)
 5. Signals: a link broke, a constraint reached rest.
 6. Budget: iterations and substeps from Scalability (#109).
 

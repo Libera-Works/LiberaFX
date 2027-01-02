@@ -48,7 +48,7 @@ static_assert(sizeof(LiberaGpuWorkLinks) == sizeof(work::ConstraintGather) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkLinks, work::ConstraintGather, points) && LIBERA_SAME_FIELD(LiberaGpuWorkLinks, work::ConstraintGather, segments) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkLinks, work::ConstraintGather, counters) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkLinks, work::ConstraintGather, segmentCapacity) &&
-    LIBERA_SAME_FIELD(LiberaGpuWorkLinks, work::ConstraintGather, pointCapacity) && LIBERA_SAME_FIELD(LiberaGpuWorkLinks, work::ConstraintGather, bend));
+    LIBERA_SAME_FIELD(LiberaGpuWorkLinks, work::ConstraintGather, pointCapacity) && LIBERA_SAME_FIELD(LiberaGpuWorkLinks, work::ConstraintGather, kind));
 static_assert(sizeof(LiberaGpuWorkStepBuffers) == sizeof(work::ParticleStepBuffers) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkStepBuffers, work::ParticleStepBuffers, particles) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkStepBuffers, work::ParticleStepBuffers, registers) &&

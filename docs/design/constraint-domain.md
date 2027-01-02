@@ -33,11 +33,11 @@ links (Topology does), add forces (Update and Field do), or draw (renderers do).
 | Input | From | Meaning | When missing or empty |
 | --- | --- | --- | --- |
 | **Points** | the point source of the linked topology: a CPU / GPU particle system, a Point Set (Attribute graph), a shared Point Set (#201), the points a Field remembers | which points move | no source → the Constraint does nothing |
-| **Links** | one or more **◆ topology names** (Topology domain), each with a class: **Stretch** or **Bend** (its own compliance) | which points must keep their distance | no link → the point keeps the position its source gave it |
+| **Links** | one or more **◆ topology names** (Topology domain), each with a class: **Stretch**, **Bend** (its own compliance) or **Tether** (a greatest distance only; #174) | which points must keep their distance | no link → the point keeps the position its source gave it |
 | **InvMass** | Attribute `InvMass` (Float) of the points; particles write it in Spawn as before | 0 or less (or not finite) pins the point; otherwise its weight | 1 for every point |
 | **Rest length** | Attribute `RestScale` (optional, Float) | multiplies the captured rest length (1 = as captured); lets a ring shrink or a rope tighten; a negative value counts as 0 | 1 |
 | **Acceleration** | an explicit vector input (a constant, or a Field's value at the point read through a Field pin) — **only for points the Constraint owns** (§4) | the motion of owned points between steps | 0 (owned points only move by the links and their pinned anchors) |
-| **Settings** | the Constraint's own constants | Iterations 1–32, Substeps 1–8, Compliance, Bend Compliance, Damping 0–1, Break Stretch (0 off, > 1) | stage 1 defaults |
+| **Settings** | the Constraint's own constants | Iterations 1–32, Substeps 1–8, Compliance, Bend Compliance, Damping 0–1, Break Stretch (0 off, > 1), Tether Length (above 0) | stage 1 defaults |
 
 ### Gives
 

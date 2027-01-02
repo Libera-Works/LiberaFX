@@ -1,6 +1,6 @@
 // Constraint domain (#108, #193; docs/design/constraint-domain.md). XPBD distance links
 // between points named by stable id, solved Jacobi-style on the owner side. The links come from Topology (setLinks:
-// the id pairs a topology rule joined, Stretch or Bend), never from the solver itself. Per-link state (the rest length
+// the id pairs a topology rule joined, Stretch, Bend or Tether), never from the solver itself. Per-link state (the rest length
 // captured the first step both ends are alive, broken) is a table sorted by id pair; a link the topology no longer
 // gives is forgotten, a broken one stays broken while both ends live. Storage is reserved up front; a step does not
 // allocate. ConstraintCore knows nothing of particles: the particle solver and the Constrain Points card both use it.
@@ -41,15 +41,19 @@ struct ConstraintShape final {
 // Matrix, f64 center x, y, z, f64 size x, y, z, and with a Matrix the 16-byte ids of its rows. False when they are invalid.
 // May throw std::bad_alloc.
 bool readConstraintShapes(const std::uint8_t*& cursor, std::size_t& left, std::vector<ConstraintShape>& shapes);
+// What a link does: hold its length (Stretch), hold it softly (Bend), or hold its points no farther apart (Tether, #174). One of
+// a pair wins: the lowest. GpuConstraint.lsl has the same numbers.
+enum class ConstraintLinkKind : std::uint8_t { Stretch, Bend, Tether };
 struct ConstraintLink final {
     std::uint64_t a = 0, b = 0; // a < b
-    std::uint8_t bend = 0;
+    ConstraintLinkKind kind = ConstraintLinkKind::Stretch;
     auto key() const noexcept { return std::pair<std::uint64_t, std::uint64_t>{a, b}; }
 };
 struct ConstraintLinkState final {
     std::uint64_t a = 0, b = 0;
     double rest = -1; // kUncaptured until both ends are alive
-    std::uint8_t bend = 0, broken = 0;
+    ConstraintLinkKind kind = ConstraintLinkKind::Stretch;
+    std::uint8_t broken = 0;
 };
 // A link that broke in the last step: the ids (a < b), the two points, and the link as the pass that broke it saw it: its
 // middle, the unit direction from a to b, its rest length (RestScale applied) and how far it was stretched (as Tension).
@@ -96,7 +100,7 @@ struct ConstraintCore final {
     void reserve(std::size_t points, std::size_t links);
     // Replaces this step's links: `count` pairs (any order, either id first; duplicates and self-links dropped).
     // Past kMaxLinks the rest are ignored (counted).
-    void setLinks(const std::array<std::uint64_t, 2>* pairs, std::size_t pairCount, bool bend) noexcept;
+    void setLinks(const std::array<std::uint64_t, 2>* pairs, std::size_t pairCount, ConstraintLinkKind kind) noexcept;
     void clearLinks() noexcept { incoming.clear(); }
     // Forgets every link's state (rest length, broken): the points' ids start over.
     void restart() noexcept
@@ -121,8 +125,9 @@ struct ConstraintCore final {
 // Topology Points entries for the ◆ topologies the Constraints link with, one a merged branch.
 struct ParticleConstraint final {
     static constexpr std::uint32_t kNoSource = UINT32_MAX;
-    // The entries it links with, consecutive ones: Stretch and Bend.
+    // The entries it links with, consecutive ones: Stretch, Bend and Tether.
     std::uint32_t stretchSource = kNoSource, bendSource = kNoSource, stretchCount = 0, bendCount = 0;
+    std::uint32_t tetherSource = kNoSource, tetherCount = 0;
     // The entries of the Topology cards between the Constraint above and this one: they run just before it.
     std::vector<std::uint32_t> topologies;
     ConstraintCore core; // its settings and shapes, and the links it keeps
@@ -141,8 +146,8 @@ struct ConstraintSolver final {
     std::vector<std::uint32_t> startSlots;
 
     // The package's record: u8 `scaled`, u32 count, then for each Constraint u32 stretch source, stretch count, bend source
-    // (UINT32_MAX none), bend count, iterations and substeps, f64 compliance, bend compliance, damping, break stretch,
-    // collide radius and friction, u32 count and the topologies, and the shapes (readConstraintShapes).
+    // (UINT32_MAX none), bend count, tether source (UINT32_MAX none), tether count, iterations and substeps, f64 compliance, bend compliance, damping, break stretch,
+    // collide radius and friction, tether length, u32 count and the topologies, and the shapes (readConstraintShapes).
     bool read(const std::uint8_t* cursor, std::size_t left);
     // May throw std::bad_alloc; called only while creating the system.
     void reserve(std::size_t capacity);
@@ -169,7 +174,7 @@ struct ConstraintSolver final {
 // the source. LbCpuParticleConstrainedPoints.cpp.
 struct ConstrainedPoints final {
     ConstraintCore core;
-    std::uint32_t stretchSource = 0, stretchCount = 0, bendSource = UINT32_MAX, bendCount = 0;
+    std::uint32_t stretchSource = 0, stretchCount = 0, bendSource = UINT32_MAX, bendCount = 0, tetherSource = UINT32_MAX, tetherCount = 0;
     double gravity[3] = {};
     // Field: the row of the scope's Field table whose Force, times fieldStrength, is added to Gravity (-1 none).
     std::int32_t field = -1;

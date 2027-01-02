@@ -95,7 +95,7 @@ void AddLiberaGpuConstraintLinkPasses(FRDGBuilder& graph, const std::vector<libe
         for (const auto& buffer : {topology.Points, topology.Segments, topology.Counters}) work.Given.Add({graph.RegisterExternalBuffer(buffer), nullptr});
         // The build's capacities, never an RDG/pool size (which rounds up).
         gathers.Add({first, first + 1, first + 2, topology.Segments->Desc.NumElements, topology.Points->Desc.NumElements / 3,
-            topology.Draw->links == 2 ? 1u : 0u});
+            topology.Draw->links - 1});
     }
     auto& builder = ConstraintBuilder();
     liberafx::gpu_work::addConstraintLinks(builder, work.Settings, work.Step, work.Buffers, gathers.GetData(), uint32(gathers.Num()));

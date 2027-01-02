@@ -31,6 +31,7 @@ public static partial class ConstraintTests
         VerifyRuntime();
         VerifyBrokenLinks();
         VerifyLinksOfGroups();
+        VerifyTethers();
         VerifyShapeMatrix();
         Console.WriteLine("Constraint Solver checks passed.");
     }
