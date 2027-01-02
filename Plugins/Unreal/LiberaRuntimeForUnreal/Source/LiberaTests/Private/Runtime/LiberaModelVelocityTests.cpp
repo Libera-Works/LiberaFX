@@ -34,6 +34,7 @@
 #include "PrimitiveSceneDesc.h"
 #include "PrimitiveSceneProxy.h"
 #include "RenderingThread.h"
+#include "SceneInterface.h"
 #include "ShaderCompiler.h"
 #include "TextureResource.h"
 #include "UObject/Package.h"
@@ -86,7 +87,7 @@ UMaterial* ShowVelocity()
     material->BlendableLocation = BL_ReplacingTonemapper;
     auto* show = NewObject<UMaterialExpressionCustom>(material);
     show->OutputType = CMOT_Float3;
-    show->Code = TEXT("return float3(saturate(0.5 + Velocity.xy * 32), Depth.x < 10000 ? 1 : 0);");
+    show->Code = TEXT("return float3(0.5 + Velocity.xy * 32, Depth.x < 10000 ? 1 : 0);");
     show->Inputs.SetNum(2);
     for (const auto& [index, name, id] : {TTuple<int32, const TCHAR*, ESceneTextureId>{0, TEXT("Velocity"), PPI_Velocity}, {1, TEXT("Depth"), PPI_SceneDepth}})
     {
@@ -242,7 +243,10 @@ void Check(FAutomationTestBase& test, const FString& directory, const TCHAR* fil
     const auto step = [&](float seconds, double aside, bool picture)
     {
         ++GFrameCounter;
+        // As the engine's loop does for every scene: only so the place of the cube becomes its place before.
+        ENQUEUE_RENDER_COMMAND(LiberaStartFrame)([scene = world->Scene](FRHICommandListImmediate&) { scene->StartFrame(); });
         world->TimeSeconds += seconds;
+        world->RealTimeSeconds += kLbStep; // a view whose real time stands at 0 forgets where its camera was
         height += 100.0 * seconds;
         cube->SetActorLocation(FVector(0, across(kLbColumns - 1), height));
         camera->AddWorldOffset(FVector(0, aside, 0));
@@ -283,9 +287,9 @@ void Check(FAutomationTestBase& test, const FString& directory, const TCHAR* fil
     const auto onGpu = velocity && !(cvar && FCString::Strcmp(cvar, TEXT("Libera.CpuModels.Gpu")) == 0);
     test.TestEqual(*(name + TEXT(": tables while pictures use the velocity")), Tables() > 0, onGpu);
     const auto moving = read(TEXT("rising"));
-    // The cube is the ruler: without a velocity of its own nothing here is proven.
-    if (!test.TestTrue(*(name + TEXT(": the engine's cube has a velocity")), moving.Last().Covered > 400 && FMath::Abs(moving.Last().Value.Y - 0.5) > 0.06 &&
-        FMath::Abs(moving.Last().Value.X - 0.5) < 0.01)) return;
+    // The cube is the ruler: without the velocity of its movement nothing here is proven. A velocity of 2 is the whole picture.
+    const auto risen = FVector2D(0.5, 0.5 + 32 * 2 * 100 * kLbStep / kLbWidth);
+    if (!test.TestTrue(*(name + TEXT(": the engine's cube has the velocity of its movement")), moving.Last().Covered > 400 && moving.Last().Value.Equals(risen, 0.01))) return;
     all(moving, TEXT("rising"), velocity);
     if (!velocity) return;
     for (auto frame = 0; frame < 3; ++frame) step(kLbStep, 1, true);
