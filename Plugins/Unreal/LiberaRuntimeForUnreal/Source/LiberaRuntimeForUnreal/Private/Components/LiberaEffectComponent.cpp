@@ -228,6 +228,7 @@ auto ULiberaEffectComponent::Stop(FLiberaNameRef SignalName) -> ELiberaRuntimeRe
         if (result != ELiberaRuntimeResult::Ok) return LastResult = result;
         if (Package && PackagePlayback && PackagePlayback->GetState() != ELiberaEffectState::Idle)
             return LastResult = ELiberaRuntimeResult::Ok; // it got the Signal and ends itself
+        if (PackagePlayback && PackagePlayback->GetState() == ELiberaEffectState::Idle) PackagePlayback->LetGoOfAssets();
     }
     SetComponentTickEnabled(false);
     return LastResult = ELiberaRuntimeResult::Ok;
