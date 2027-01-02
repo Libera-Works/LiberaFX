@@ -1662,6 +1662,7 @@ internal static class Program
                 throw new ArgumentException("Use isolated absolute data/fixture paths for runtime Enum checks.");
             AppBuilder.Configure<App>().UsePlatformDetect().SetupWithoutStarting();
             LiberaFx.Tests.RuntimeEnumBranchTests.Run(args.Length == 2 ? args[1] : null);
+            LiberaFx.Tests.EnumSelectOutputTests.Run();
             LiberaFx.Tests.EnumCatalogTests.Run();
             return;
         }

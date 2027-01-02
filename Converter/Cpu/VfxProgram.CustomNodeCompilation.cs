@@ -14,9 +14,9 @@ public sealed partial class VfxProgram
         IReadOnlyDictionary<Guid, string>? matrixTypes = null)
     {
         matrixTypes ??= new Dictionary<Guid, string>();
+        (nodes, var connections) = EnumSelectOutputs.Lower(nodes, graphConnections(graph, nodes).ToArray(), definitions);
         if (nodes.Length > MaxInstructions) throw new InvalidDataException("Too many runtime nodes.");
         var byId = nodes.ToDictionary(node => node.Id);
-        var connections = graphConnections(graph, nodes).ToArray();
         var incoming = connections.ToLookup(connection => connection.TargetNodeId);
         var outgoing = connections.ToLookup(connection => connection.SourceNodeId);
         var precedence = new Dictionary<Guid, HashSet<Guid>>();
