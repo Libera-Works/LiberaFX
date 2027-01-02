@@ -111,7 +111,16 @@ float4 frag(v2f i) : SV_Target { return float4(i.glow.rgb * i.glow.w, 1); }
 ```
 
 For sprites and GPU models, include `LiberaSprite.hlsl` or `LiberaGpuModel.hlsl`
-before it, as in [Engine integration](engine-integration.md). For LIBERA FX's
+before it, as in [Engine integration](engine-integration.md).
+
+**A sprite shader needs one more line**, in its Properties. Without it the
+sprites have no color, flipbook or parameters, and the log names the shader:
+
+```hlsl
+Properties { [HideInInspector] _LiberaReadsSpriteInstances("", Float) = 1 }
+```
+
+For LIBERA FX's
 own names, include `Runtime/LiberaParams/Parameters.hlsl` and write
 `LIBERA_PARAMETER(libera, ParticleTime, v.liberaRow)`. CPU models use the mesh's
 UV channel 6 for this. To read a model's `libera.params/Color` in an effect

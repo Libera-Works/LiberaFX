@@ -4296,7 +4296,7 @@
         "Plugins/Godot/src/Gpu/Shaders/LiberaGpuSpriteInstances.*",
         "Plugins/Godot/shaders/**",
         "Plugins/Unity/Runtime/LiberaParticleSprite.hlsl",
-        "Plugins/Unity/Runtime/LiberaSprite.hlsl",
+        "Plugins/Unity/Runtime/LiberaSprite.hlsl", "Tools/Test-SpriteShaders.py",
         "Plugins/Unity/Runtime/LiberaSpriteMaterial.hlsl",
         "Plugins/Unity/Runtime/Renderer/Sprite/LiberaFxSpriteMaterial.cs",
         "Plugins/Unity/Runtime/Renderer/Sprite/LiberaFxParticleSpriteAnimation.cs",

@@ -8,9 +8,10 @@
 //   #include "UnityCG.cginc"            (URP: Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl)
 //   #include "LiberaSprite.hlsl"        (after the pipeline include)
 //
-// and, so that the sprites of several effects may share a draw, the property
+// and this line in its Properties. Without it LIBERA FX cannot know that the shader reads the rows below, and draws plain sprites:
+// no particle colour, no flipbook and no material parameters.
 //
-//   [HideInInspector] _LiberaReadsSpriteInstances ("", Float) = 1
+//   [HideInInspector] _LiberaReadsSpriteInstances("", Float) = 1
 //
 // and UNITY_SETUP_INSTANCE_ID(v) in the vertex function before using the object transform (and in the
 // fragment function, with UNITY_VERTEX_INPUT_INSTANCE_ID passed on, to read the helpers there).
