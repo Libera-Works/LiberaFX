@@ -129,6 +129,63 @@ So small groups need about 1 KB, and the groups of the samples about 1.5 KB: tho
 slot itself (552 bytes), the other half are values, node states and event masks. Values share no memory: two of them in one place would
 make the debugger and the "unchanged" tests of #297 read the wrong one. 4 MiB hold 2,730 instances of the samples' median group.
 
+#### Where these bytes are, field by field (#384, 2027-01-02)
+
+Added up from the declarations (x64, MSVC); `GeneratorSlot` in `LbGeneratorPoolInternal.h`, `Instance` in `LbVfxRuntime.h`. The slot has 568 bytes
+today, 16 more than in the measurement above (two pointers of #581), and takes 576 in both cases, since each part starts on a cache line.
+
+| The slot | Bytes | |
+| --- | --- | --- |
+| Its place, number, owner, start, Life Time, Seed | 48 | |
+| Where its values and constants are | 16 | |
+| Its state: nine flags, two results, three times | 48 | with 7 + 6 bytes of padding |
+| Lists: Signals that wait at a Delay, the live inputs last applied | 48 | two vectors, empty in most instances |
+| Its pool, for the Signal observer | 8 | the same in the whole group |
+| The `Instance`, and whether there is one | 400 | next table |
+
+| The `Instance` | Bytes | |
+| --- | --- | --- |
+| Program, values, constants, notes, extras | 40 | program and notes are the same in the whole group |
+| Times of this update (age, effect, frame; the same in real time; offset) | 56 | |
+| The same times for the next update | 40 | so that an update that is refused changes nothing |
+| Current Phase, two times | 16 | |
+| Quality and Finish State | 40 | a copy of what the host has, written for each instance and step |
+| Point Set counts and library | 32 | pointers and sizes; only graphs that read a Point Set |
+| Signals that wait at a Delay | 32 | pointer, room, count, and the vector of the slot above |
+| The Signal queue: first, count | 16 | |
+| Serial numbers: generation, states, evaluations, updates | 40 | |
+| Flags, results, failed node, Seeds | 32 | with 4 bytes of padding |
+| Counters of the pool for forces and Delays | 16 | the same in the whole group |
+| Signal observer, note of a Select | 24 | the observer is the same in the whole group |
+| The owner's phase | 8 | particle stages only |
+
+| Beside the slot (`Program::load`), in this order | Bytes |
+| --- | --- |
+| Values | 4 a word |
+| State of each node | what its descriptor says |
+| Signal queue | 8 a place |
+| What a Signal carries, in groups with a Signal Capture only | **1,032 a place of the queue** |
+| Branch clocks | 24 a branch |
+| Event masks | 8 a Signal node |
+| Changed since the last update | 1 a node |
+| Constants of its own, in groups that do not share them | 8 a component |
+
+**What could leave.** Bytes come back in steps of 64 only, so one field alone gives nothing.
+
+| | Saves | What it costs |
+| --- | --- | --- |
+| What Signals carry, and the queue: one for each thread, as the working columns are | 1,040 a place of the queue in groups with a Signal Capture, 8 in the others | by the code the queue is empty between two steps, except after an error or while a debugger has paused the instance: that one needs its own |
+| What is the same in the group behind one pointer (notes, observer, pool, counters) | 40 | one more read for each Signal |
+| Quality and Finish State: a pointer to the host's | 32 | nothing in a step; the host must keep the snapshot until the next one |
+| The list at a Delay once, not as vector and as pointer, room and count | 24 | one more read for each Delay |
+| Point Set counts and library behind one pointer | 24 | one more read for each Point Set node |
+| Counts of 8 bytes that fit in 4 | about 20 | nothing |
+| The times for the next update | 40 | a refused update would have to put the old ones back |
+
+All but the first and the last together bring the slot from 576 to 448 bytes, and the samples' median group from 1,536 to 1,408. That does not
+reach 1 KB either: the other half are values and states, and those stay. Nothing of it is built: none of it is known to cost no time before it is
+measured. Recommended: the first row, because it is the only large one, and the rest only when somebody changes these structs anyway.
+
 **Not in the group's memory limit:** its CPU particles (next section). Their size follows the particles that live, so an
 effect would lose instances in the middle of playing, depending on how many particles there are; a slot has the same size
 from the start. Only the number of instances bounds them, and the statistics show their bytes.
