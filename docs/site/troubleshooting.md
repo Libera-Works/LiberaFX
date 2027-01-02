@@ -160,6 +160,7 @@ node's name, position and the parameters that match; wires follow ports with
 the same id or name, and the wires that find no port are listed (you can also ask AI Chat or an MCP client to replace it).
 
 A node from a node pack that is not installed, or that does not have that node, shows the same mark in Spawn, Update, Render Graphs and Effect Graphs. Its settings and wires are kept in the same way, and **Export VFX** stops and names the card, the node and the pack.
+When its line has values without the names of their pins, as in `mix(1, speed)`, the card says "Line that cannot be read" and names the pack as the reason. The line is right: do not change it. Install the pack or switch it on, and open the file again.
 
 [![The Update of a Particle that runs on the GPU, with a node whose node pack is not installed](images/editor/gpu-missing-operator-en.png)](images/editor/gpu-missing-operator-en.png)
 

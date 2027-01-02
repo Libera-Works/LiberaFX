@@ -44,6 +44,8 @@ public static partial class EffectReader
     /// <summary>The kind of a closed line. Unknown nodes of one kind share their pins, so each text has a kind of its own.</summary>
     public const string ClosedPrefix = "UnreadLine:";
     internal const string ClosedText = "text", ClosedData = "data", ClosedReason = "reason";
+    /// <summary>The kind of the node, when it is one of a node pack that cannot be used: the pack is what is wrong then, and not the line.</summary>
+    internal const string ClosedPack = "pack";
     /// <summary>For a closed line in an 'on' that no Signal reaches, and for a closed 'on': how many lines stand in it.</summary>
     internal const string ClosedInside = "inside", ClosedLines = "lines";
     private const string Unread = "unread";
@@ -380,6 +382,7 @@ public static partial class EffectReader
         public GraphSnapshot? Child { get; set; }
         public JsonObject Data { get; set; } = [];
         public string? Closed { get; set; }
+        public string? Pack { get; set; }
         /// <summary>The <c>on</c> it stands in, and the line before it there.</summary>
         public (Row On, Row? Before)? Trigger { get; set; }
         /// <summary>An 'on' whose Signal is not there. Its lines are nodes that nothing starts.</summary>
@@ -410,6 +413,9 @@ public static partial class EffectReader
         private void Close(Row row, int column, string message)
         {
             if (row.Closed is not null) return;
+            // #648: without the definition nobody knows which pin a value without a name is for. So the pack comes before everything that seems wrong in the line.
+            if (row.Definition is null && row.Line is { Form: LineForm.Call } line && (row.Kind.Value is { Length: > 0 } kind ? kind : line.Word) is var missing && UnknownNodes.PackProblem(missing) is { } pack)
+                (row.Pack, column, message) = (missing, line.WordColumn, pack);
             _changed = true;
             row.Closed = message;
             // In the turns behind the first one a mistake is said once, with its turn.
@@ -753,6 +759,7 @@ public static partial class EffectReader
                     .Concat(_wires.Where(wire => wire.SourceNodeId == row.Id).Select(wire => "out " + wire.SourcePortId)).Distinct().Order(StringComparer.Ordinal);
                 row.Kind = new(ClosedPrefix + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(row.Raw + "\n" + string.Join('\n', ports)))[..16]));
                 row.Node = row.Node with { Kind = row.Kind, Parameters = [.. row.Node.Parameters!, new(ClosedReason, "Json", JsonSerializer.SerializeToElement(row.Closed))] };
+                if (row.Pack is not null) row.Node = row.Node with { Parameters = [.. row.Node.Parameters!, new(ClosedPack, "Json", JsonSerializer.SerializeToElement(row.Pack))] };
                 if (row.Inside > 0) row.Node = row.Node with { Parameters = [.. row.Node.Parameters!, new(ClosedLines, "int", JsonSerializer.SerializeToElement(row.Inside))] };
                 if (row.Trigger is not null && _places.All(place => place.Row != row)) row.Node = row.Node with { Parameters = [.. row.Node.Parameters!, new(ClosedInside, "bool", Element("true"))] };
             }
