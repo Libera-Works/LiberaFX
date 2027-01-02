@@ -588,7 +588,7 @@ same project translated everything again.
   before it is deleted. `shared_programs_smoke` ends one user of each kind while another goes on.
 - Not covered: the three programs with a vertex and a fragment stage (the drawn Fluid 3D volume, render target sprites, the
   layer composite and its depth), which `sharedCompute` does not make.
-`LiberaFxProceduralCacheVerification.RunSharedShader` checks that later textures make no ComputeShader object and keep
+`LiberaFxProceduralCacheVerification`, a part of `LiberaFxAssetKeepsVerification`, checks that later textures make no ComputeShader object and keep
 their own pixels, and the Slash, Shockwave and Beam captures are identical to before. Under the measuring lock, the frame
 in which 1000 ElementHits launchers take their first hit is 60 ms before and 59.5 ms after in the editor's play mode:
 unlike Godot, a Unity clone of a compiled ComputeShader cost little there. The gain is no per-texture shader object, and no

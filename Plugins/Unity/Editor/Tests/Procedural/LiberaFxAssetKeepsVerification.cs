@@ -10,14 +10,20 @@ namespace LiberaFx.Unity.Editor
 {
     /// <summary>
     /// An effect that comes, goes and comes again: the models and pictures that its plays share are still there when none of them is left, and
-    /// go with the effect's asset or with its package. LIBERAFX_RUNTIME_FIXTURES: the folder of the fixtures. Exits the Editor (0 = pass).
+    /// go with the effect's asset or with its package. Then what effects that play at one time share
+    /// (LiberaFxProceduralCacheVerification). LIBERAFX_RUNTIME_FIXTURES: the folder of the fixtures. Exits the Editor (0 = pass).
     /// </summary>
     public static class LiberaFxAssetKeepsVerification
     {
         public static void Run()
         {
             Exception failure = null;
-            try { Verify(Environment.GetEnvironmentVariable("LIBERAFX_RUNTIME_FIXTURES")); }
+            try
+            {
+                var fixtures = Environment.GetEnvironmentVariable("LIBERAFX_RUNTIME_FIXTURES");
+                Verify(fixtures);
+                LiberaFxProceduralCacheVerification.Run(Path.Combine(fixtures, "procedural"));
+            }
             catch (Exception error) { failure = error; }
             if (failure != null) Debug.LogError("Asset keeps what is shared FAILED: " + failure);
             else Debug.Log("PASS: what the plays of an effect share stays while its asset is loaded");
