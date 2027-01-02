@@ -71,14 +71,14 @@ namespace LiberaFx.Unity
             var parts = Math.Max(1, animation?.partCount ?? 1);
             var instanceCount = checked(program.capacity * parts);
             var next = new ComputeBuffer(data.Length, 16, ComputeBufferType.Structured);
-            Mesh nextQuad = null;
+            LiberaFxSpriteQuad nextQuad = null;
             ComputeBuffer nextArgs = null, nextInstances = null;
             try
             {
                 next.SetData(data);
                 nextQuad = CreateQuad();
                 nextArgs = new ComputeBuffer(1, 5 * sizeof(uint), ComputeBufferType.IndirectArguments);
-                nextArgs.SetData(new uint[] { nextQuad.GetIndexCount(0), (uint)instanceCount, nextQuad.GetIndexStart(0), nextQuad.GetBaseVertex(0), 0 });
+                nextArgs.SetData(new uint[] { nextQuad.Mesh.GetIndexCount(0), (uint)instanceCount, nextQuad.Mesh.GetIndexStart(0), nextQuad.Mesh.GetBaseVertex(0), 0 });
                 if (!gpuProgram.IsModel)
                 {
                     LiberaGpuModules.Sprite.Load(); // here, not in the first frame that draws
@@ -91,7 +91,7 @@ namespace LiberaFx.Unity
                 next.Release();
                 nextArgs?.Release();
                 nextInstances?.Release();
-                if (nextQuad != null) DestroyOwnedObject(nextQuad);
+                nextQuad?.Dispose();
                 throw;
             }
             resources.ReplacePresentation(new LiberaGpuParticleResources.Presentation(nextArgs, next, nextQuad));

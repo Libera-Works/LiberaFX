@@ -146,7 +146,7 @@ namespace LiberaFx.Unity
                 created.Add(buffer);
                 return buffer;
             }
-            Mesh nextQuad = null;
+            LiberaFxSpriteQuad nextQuad = null;
             LiberaGpuParticleResources nextResources;
             ComputeBuffer[] nextInstructions;
             ComputeBuffer nextRegisters, nextRenderInstructions = null;
@@ -173,7 +173,7 @@ namespace LiberaFx.Unity
                 }
                 nextQuad = CreateQuad();
                 var args = Buffer(1, 5 * sizeof(uint), ComputeBufferType.IndirectArguments);
-                args.SetData(new uint[] { nextQuad.GetIndexCount(0), (uint)capacity, nextQuad.GetIndexStart(0), nextQuad.GetBaseVertex(0), 0 });
+                args.SetData(new uint[] { nextQuad.Mesh.GetIndexCount(0), (uint)capacity, nextQuad.Mesh.GetIndexStart(0), nextQuad.Mesh.GetBaseVertex(0), 0 });
                 nextInstructions = new ComputeBuffer[2];
                 for (var stage = 0; stage < 2 && lent == null; ++stage)
                 {
@@ -205,7 +205,7 @@ namespace LiberaFx.Unity
                 if (poolSlot != null) LiberaGpuPool.Free(poolSlot);
                 foreach (var buffer in created) buffer.Release();
                 nextConstraints?.Dispose();
-                if (nextQuad != null) DestroyOwnedObject(nextQuad);
+                nextQuad?.Dispose();
                 throw;
             }
             Release();
@@ -341,7 +341,9 @@ namespace LiberaFx.Unity
             return result;
         }
 
-        static Mesh CreateQuad() => LiberaFxCpuParticleRenderInstance.CreateQuad();
+        /// <summary>The quad of the effect's sprites, set before Configure; null: this runtime makes its own.</summary>
+        internal LiberaFxSpriteQuad Quad { private get; set; }
+        LiberaFxSpriteQuad CreateQuad() => Quad?.Lease() ?? new LiberaFxSpriteQuad();
 
         public void Step(float deltaTime, uint spawnStart, uint spawnCount, Vector3 emitterPosition, Camera camera = null)
         {
@@ -795,6 +797,5 @@ namespace LiberaFx.Unity
             spawnableStepMode = false;
             DrawCount = 0;
         }
-        static void DestroyOwnedObject(UnityEngine.Object o) { if (Application.isPlaying) UnityEngine.Object.Destroy(o); else UnityEngine.Object.DestroyImmediate(o); }
     }
 }

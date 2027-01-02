@@ -30,7 +30,7 @@ namespace LiberaFx.Unity
         // scene (LiberaFxRenderTargetSprites); an Engine Material sprite there draws its submission into the slot with its
         // own shader (the submission's sort carries the slot, LiberaFxRenderTargetMeshDraw).
         private LiberaFxRenderTargetSprites slotDraw;
-        private Mesh quad;
+        private LiberaFxSpriteQuad quad;
         private ComputeBuffer instanceBuffer, customBuffer, materialBuffer, rowsStandIn;
         private Vector4[] instances = Array.Empty<Vector4>(), custom = Array.Empty<Vector4>(), materialData = Array.Empty<Vector4>();
         private readonly float[] flipbook = new float[12];
@@ -155,7 +155,7 @@ namespace LiberaFx.Unity
                 instance.spriteMaterial = new LiberaFxSpriteMaterialInstance(definition.spriteMaterial, false, proceduralResources);
                 instance.readsParameters = definition.materialParameters != null;
                 LiberaFxMaterialParameters.WarnUnread(definition.materialParameters, new[] { instance.spriteMaterial.material }, "Sprite " + definition.nodeId);
-                instance.quad = CreateQuad();
+                instance.quad = definition.quad?.Lease() ?? new LiberaFxSpriteQuad();
                 var prepared = definition.spriteMaterial;
                 instance.propertyState = new LiberaFxDrawPropertyState(
                     1 + prepared.texturePropertyIds.Length + prepared.parameterPropertyIds.Length);
@@ -164,7 +164,7 @@ namespace LiberaFx.Unity
                 instance.submission.owner = parent;
                 instance.submission.sort = definition.sort;
                 instance.submission.useMeshRendererLighting = prepared.engineMaterial;
-                instance.submission.Configure(instance.quad, instance.spriteMaterial.material, 0,
+                instance.submission.Configure(instance.quad.Mesh, instance.spriteMaterial.material, 0,
                     parent.gameObject.layer, statistics);
                 if (!string.IsNullOrEmpty(definition.sort.slot) && !definition.spriteMaterial.engineMaterial)
                     instance.slotDraw = new LiberaFxRenderTargetSprites(definition.sort, parent, instance.spriteMaterial.procedural, false);
@@ -176,19 +176,6 @@ namespace LiberaFx.Unity
                 instance.Dispose();
                 throw;
             }
-        }
-
-        // The built-in unit quad of every sprite: corners at +-0.5 in x/y, uv (0,0) bottom left. Its front is the side that
-        // shows the picture unmirrored: -z in Unity, as Unity's own quad (#342; a one-sided material culled it before).
-        internal static Mesh CreateQuad()
-        {
-            var mesh = new Mesh { name = "Libera FX sprite quad", hideFlags = HideFlags.DontSave };
-            mesh.vertices = new[] { new Vector3(-.5f, -.5f), new Vector3(.5f, -.5f), new Vector3(.5f, .5f), new Vector3(-.5f, .5f) };
-            mesh.uv = new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1) };
-            mesh.normals = new[] { Vector3.back, Vector3.back, Vector3.back, Vector3.back };
-            mesh.triangles = new[] { 0, 2, 1, 0, 3, 2 };
-            mesh.UploadMeshData(false);
-            return mesh;
         }
 
         void UpdateCore(NativeInstance.NativeSpawnableHostBase host, byte[] containerId, ulong instanceId)
@@ -542,7 +529,8 @@ namespace LiberaFx.Unity
             instanceBuffer = customBuffer = materialBuffer = rowsStandIn = null;
             spriteMaterial?.Dispose();
             spriteMaterial = null;
-            if (quad) DestroyOwned(quad);
+            quad?.Dispose();
+            quad = null;
             if (extraTexture) DestroyOwned(extraTexture);
         }
 

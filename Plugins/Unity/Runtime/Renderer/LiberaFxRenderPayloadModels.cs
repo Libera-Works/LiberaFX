@@ -103,6 +103,7 @@ namespace LiberaFx.Unity
     internal sealed class LiberaFxPreparedGpuProgram
     {
         public ParticleSpriteAnimation spriteAnimation;
+        internal LiberaFxSpriteQuad quad; // of the effect (LiberaFxPreparedDraws); null: each runtime has its own
         public string nodeId;
         public bool draws, borrows; // #562: false: only simulated, with its ribbons; true: draws the particles of the entry in front
         public string rendererId; // #413: the flow id of its sprite, model or other renderer
@@ -187,6 +188,7 @@ namespace LiberaFx.Unity
     {
         public uint[] materialCustomSlots;
         public ParticleSpriteAnimation spriteAnimation;
+        internal LiberaFxSpriteQuad quad; // a sprite's, of the effect (LiberaFxPreparedDraws); null: each instance has its own
         public byte[][] drawRows;
         public string nodeId;
         public byte[] nodeIdBytes;

@@ -123,7 +123,11 @@ namespace LiberaFx.Unity
             var place = bound ? 1 : 0;
             planProblem = null;
             if (ReferenceEquals(planBytes[place], bytes)) return;
-            if (!bound) LetGo(); // of another package
+            if (!bound) // another package
+            {
+                LetGo();
+                LetGoOfDraws();
+            }
             var plan = IntPtr.Zero;
             NativeResult result;
             fixed (byte* data = bytes)
@@ -200,6 +204,7 @@ namespace LiberaFx.Unity
         private void OnDisable()
         {
             LetGo();
+            LetGoOfDraws();
             ReleasePlan(0);
             ReleasePlan(1);
         }
@@ -209,6 +214,7 @@ namespace LiberaFx.Unity
             ReleasePlan(0);
             ReleasePlan(1);
             LetGo();
+            LetGoOfDraws();
             packageBytes = bytes;
             importChecked = false;
             told.Clear();
