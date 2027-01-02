@@ -24,7 +24,7 @@ To add a feature, add it to `Tools/test-features.json` with its files, dependenc
 run `python Tools/Write-FeatureGraph.py`.
 
 What the engines are asked is a table in each feature: a question is written once and every engine plays it, or it says why not
-([engine-tests.md](engine-tests.md)). 264 questions to the engines about 86 features: 140 written once for all, 124 by hand with a reason, 0 still to be shared; 44 time(s) an engine is not asked yet.
+([engine-tests.md](engine-tests.md)). 266 questions to the engines about 86 features: 142 written once for all, 124 by hand with a reason, 0 still to be shared; 44 time(s) an engine is not asked yet.
 
 ```mermaid
 flowchart LR
@@ -1350,6 +1350,7 @@ Play runs Core's start step: the t = 0 burst is born at Play on CPU and GPU in e
 | --- | --- | --- | --- | --- |
 | `fixed_step` (smoke) | the same test | the same test | the same test | [Tests/Engines/fixed_step.py](../../Tests/Engines/fixed_step.py) |
 | `fixed_step_ribbon` | the same test | the same test | the same test | [Tests/Engines/fixed_step_ribbon.py](../../Tests/Engines/fixed_step_ribbon.py) |
+| `ribbon_order` | the same test | the same test | the same test | [Tests/Engines/ribbon_order.py](../../Tests/Engines/ribbon_order.py) |
 | `hidden_owner` | the same test | the same test | the same test | [Tests/Engines/hidden_owner.py](../../Tests/Engines/hidden_owner.py) |
 | `owner_follow` | the same test | the same test | the same test | [Tests/Engines/owner_follow.py](../../Tests/Engines/owner_follow.py) |
 | `owner_frames` | **not asked yet**: how many frames an effect lies behind an owner that the engine moves | **not asked yet**: how many frames an effect lies behind an owner that the engine moves | `Libera.Runtime.OwnerFrames` | by hand: runs in the engine's own threads and frame |
@@ -1558,6 +1559,7 @@ World-wide Field: category nodes and tags merge every Libera source across actor
 | `engine_fields` | the same test | the same test | the same test | [Tests/Engines/engine_fields.py](../../Tests/Engines/engine_fields.py) |
 | `scene_change` | the same test | the same test | the same test | [Tests/Engines/scene_change.py](../../Tests/Engines/scene_change.py) |
 | `line_velocity` | the same test | the same test | the same test | [Tests/Engines/line_velocity.py](../../Tests/Engines/line_velocity.py) |
+| `crowded_field` | the same test | the same test | the same test | [Tests/Engines/crowded_field.py](../../Tests/Engines/crowded_field.py) |
 | `scoped_force` | **not asked yet**: a force inside a group | `LiberaFxScopedForceVerification.RunBatch`, `LiberaFxAuthoredRuntimeVerification.RunBatch` | **not asked yet**: a force inside a group | by hand: it uses the calls that a game makes, in the language of each engine |
 | `field_tethers` | the same test | the same test | the same test | [Tests/Engines/field_tethers.py](../../Tests/Engines/field_tethers.py) |
 
@@ -1976,11 +1978,11 @@ Runtime choice (Parent / ComputeOnly) of where CPU particle topologies are built
 
 - Depends on: `topology`, `ribbon`
 - Used by: nothing
-- Files: `Core/include/liberafx/renderer/Procedural.h`, `Core/include/liberafx/renderer/Ribbon.h`, `docs/design/topology-backend.md`, `Core/Source/Renderer/Ribbon/LbRibbonTopologyCompute.cpp`, `Core/Source/Renderer/Ribbon/LbRibbonTopologyInternal.h`, `Core/Source/Interop/LbInteropAdapters.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuTopologyCompute.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Gpu/LiberaGpuTopologyCompute.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Components/LiberaTopologySettings.h`, `Plugins/Godot/src/Renderer/Ribbon/LiberaFxGodotTopologyCompute.*`, `Plugins/Unity/Runtime/Renderer/Ribbon/LiberaFxTopologyCompute.cs`, `Core/tests/Topology/TopologyComputeEmulator.h`, `Core/tests/cmake/topology-backend.cmake`, `Core/tests/Topology/TopologyComputeParityTests.cpp`, `Core/tests/Interop/InteropTopologyBackendTests.cpp`, `Core/tests/Interop/InteropAdaptersTests.cpp`
+- Files: `Core/include/liberafx/renderer/Procedural.h`, `Core/include/liberafx/renderer/Ribbon.h`, `docs/design/topology-backend.md`, `Core/Source/Renderer/Ribbon/LbRibbonTopologyCompute.cpp`, `Core/Source/Renderer/Ribbon/LbRibbonTopologyInternal.h`, `Core/Source/Interop/LbInteropAdapters.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuTopologyCompute.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Gpu/LiberaGpuTopologyCompute.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Components/LiberaTopologySettings.h`, `Plugins/Godot/src/Renderer/Ribbon/LiberaFxGodotTopologyCompute.*`, `Plugins/Unity/Runtime/Renderer/Ribbon/LiberaFxTopologyCompute.cs`, `Core/tests/Topology/TopologyComputeEmulator.h`, `Core/tests/cmake/topology-backend.cmake`, `Core/tests/Topology/TopologyComputeParityTests.cpp`, `Core/tests/Topology/TopologyOrderTests.cpp`, `Core/tests/Interop/InteropTopologyBackendTests.cpp`, `Core/tests/Interop/InteropAdaptersTests.cpp`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Native | ctest | `liberafx_topology_compute_parity_tests` (smoke), `liberafx_interop_topology_backend_tests` (smoke), `liberafx_interop_adapters_tests` |
+| Native | ctest | `liberafx_topology_compute_parity_tests` (smoke), `liberafx_topology_order_tests`, `liberafx_interop_topology_backend_tests` (smoke), `liberafx_interop_adapters_tests` |
 
 | Asked in the engines | Godot | Unity | Unreal | Written |
 | --- | --- | --- | --- | --- |

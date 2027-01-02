@@ -240,6 +240,18 @@ void CpuParticleWorld::Impl::tellTooLargeToLinger()
     }
 }
 
+void CpuParticleWorld::Impl::tellCrowdedFields(const std::vector<world_field::Binding>& bindings)
+{
+    for (auto row = std::uint32_t{}; row < bindings.size() && row < worldFields.size(); ++row)
+    {
+        if (!worldFields[row].gpu || std::find(toldCrowded.begin(), toldCrowded.end(), row) != toldCrowded.end()) continue;
+        const auto segments = world_field::crowdedSegments(bindings[row]);
+        if (segments == 0) continue;
+        toldCrowded.push_back(row);
+        messages->add(world_field::crowdedText(worldFields[row], segments));
+    }
+}
+
 // Owner thread: resolve this world's Field definitions against the frame and
 // let every system sample them during the next advance. A null frame unbinds.
 // Bindings resolve once in effect world; each system samples them through its own Draw Matrix (#92).
@@ -268,6 +280,7 @@ void CpuParticleWorld::bindWorldFields(world_field::Frame* frame, world_field::E
         {
             world_field::pack(*view, impl_->gpuFieldPack);
             impl_->rebuildGpuData();
+            if (impl_->messages) impl_->tellCrowdedFields(*view->bindings);
         }
     }
     if (view && impl_->ownPointSets)

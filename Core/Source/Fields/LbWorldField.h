@@ -589,6 +589,14 @@ struct Memory final
     void clear() noexcept;
 };
 
+// Ribbon shape: a place with more segments than this in reach reads as outside (WorldField.lsl has the same number), so that
+// one dense ribbon does not stall the frame. The CPU tells it where it samples (Sample::overBudget). The GPU cannot tell, so
+// what it reads is looked at when it is packed (#559): the segments in reach of the densest place when they are too many,
+// else 0. Whether a particle is there is not known.
+inline constexpr std::size_t kLbMostSegmentsInReach = 4096;
+auto crowdedSegments(const Binding &binding) noexcept -> std::size_t;
+auto crowdedText(const Definition &definition, std::size_t segments) -> std::string;
+
 // A consumer's view: its bindings (one per definition, same order) and the
 // effect-to-world matrix used to move particle positions into world space.
 struct View final

@@ -205,6 +205,35 @@ void fields()
     LIBERAFX_CHECK(asFloat(words[ends + 1]) == 1 && asFloat(words[ends + 5]) == 3 && asFloat(words[ends + 10]) == 7 && asFloat(words[ends + 14]) == 7);
 }
 
+// #559: too many segments in reach of one place. A fan of lines through one point: every segment is in one cell.
+void crowded()
+{
+    for (const auto segments : {4095u, 4096u, 4097u})
+    {
+        auto frame = wf::Frame{};
+        auto &source = frame.beginSource(1, 10, wf::TagList{"trails"});
+        for (auto i = 0u; i <= segments; ++i)
+        {
+            source.points.insert(source.points.end(), {i % 2 * .5, i * 1e-5, 0});
+            source.ids.push_back(i + 1);
+        }
+        auto definition = ribbon(false);
+        definition.selfOnly = false;
+        definition.queryTags = wf::TagList{"trails"};
+        definition.radius = 2;
+        definition.maxSources = 5000;
+        const auto *view = frame.bind(&frame, 1, {definition}, wf::kLbIdentity);
+        const double at[3] = {.25, 0, 0};
+        const auto over = segments > wf::kLbMostSegmentsInReach;
+        LIBERAFX_CHECK(wf::sample(*view, 0, at).overBudget == over && (wf::sample(*view, 0, at).inside == 0) == over);
+        const auto told = wf::crowdedSegments((*view->bindings)[0]);
+        LIBERAFX_CHECK(told == (over ? segments : 0u));
+        const auto text = wf::crowdedText(definition, 4097);
+        LIBERAFX_CHECK(text.find("the tag trails and Radius 2 has 4097") != std::string::npos && text.find("at most 4096") != std::string::npos);
+        LIBERAFX_CHECK(wf::crowdedText(ribbon(false), 4097).find("_libera") == std::string::npos);
+    }
+}
+
 // Lines without a reader of their velocity: what one more frame of the Field allocates, and what the Field holds.
 struct Cost final
 {
@@ -260,6 +289,7 @@ int main()
     jumps();
     trailKeeps();
     fields();
+    crowded();
     costsNothing();
     return 0;
 }

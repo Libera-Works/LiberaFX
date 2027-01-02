@@ -12,6 +12,8 @@
 #include <cstring>
 #include <limits>
 #include <new>
+#include <sstream>
+#include <string_view>
 #include <type_traits>
 
 namespace liberafx::world_field
@@ -476,6 +478,29 @@ static bool collects(const Definition &definition, const SourceSet &source, Effe
     if (!queryMatches(definition.mode, definition.queryTags, *source.tags)) return false;
     if (source.collected) *source.collected = true;
     return true;
+}
+
+auto crowdedSegments(const Binding &binding) noexcept -> std::size_t
+{
+    return binding.kind == Kind::CollectParticles && binding.shape == Shape::Ribbon ? binding.polyline.mostInReach(kLbMostSegmentsInReach) : 0;
+}
+
+auto crowdedText(const Definition &definition, std::size_t segments) -> std::string
+{
+    auto text = std::ostringstream{};
+    text << "The World Field that reads ribbons with";
+    auto named = false;
+    for (std::size_t index = 0; index < definition.queryTags.size(); ++index)
+    {
+        const auto *tag = sharedText(definition.queryTags[index]);
+        if (!tag || std::string_view(tag).substr(0, 8) == "_libera.") continue; // the converter's own, for a Derived Field
+        text << (named ? ", " : " the tag ") << tag;
+        named = true;
+    }
+    text << (named ? " and Radius " : " Radius ") << definition.radius << " has " << segments
+         << " ribbon segments in reach of one place, and GPU particles read at most " << kLbMostSegmentsInReach
+         << ". The effect plays on: that Field does nothing there. Make Radius smaller, or let the ribbons have fewer points.";
+    return text.str();
 }
 
 const View *Frame::bind(const void *consumer, EffectId instance, const std::vector<Definition> &definitions, const Matrix &world,
@@ -1004,8 +1029,7 @@ static Sample sampleField(const View &view, std::size_t definition, const double
         settings.radius = binding.radius;
         auto proximity = field::ProximityResult{};
         // Bounded work per particle: a dense ribbon fails loudly instead of stalling the frame.
-        constexpr std::size_t kSegmentBudget = 4096;
-        const auto queried = binding.polyline.query(p, settings, kSegmentBudget, proximity);
+        const auto queried = binding.polyline.query(p, settings, kLbMostSegmentsInReach, proximity);
         if (queried != Result::Ok) result.overBudget = true;
         else if (proximity.inside)
         {

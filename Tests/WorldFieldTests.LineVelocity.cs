@@ -114,13 +114,15 @@ internal static partial class WorldFieldTests
 
     // What every engine plays (Tests/Engines/line_velocity.py): two heads pass two heaps of still GPU dust at 3 and 6 m/s, 1.2 and 2.4 m up. The
     // dust reads Carry, so the heap of the fast line ends further away.
-    internal static GraphSnapshot LineCarry()
+    // crowded (#559): 24 slow heads that lay 256 points each, and a Close that reaches all of them: more segments than GPU particles read.
+    internal static GraphSnapshot LineCarry(bool crowded = false)
     {
         var speed = Kind(WorldFieldTable.LineVelocityKind, "Speed", ("topology", LineTopology));
-        var close = Kind("WorldFieldDerived", "Close", ("source", 1d), ("topology", LineTopology));
+        var close = Kind("WorldFieldDerived", "Close", ("source", 1d), ("topology", LineTopology), ("radius", crowded ? 40d : 1d));
         var carry = Kind("WorldFieldComposite", "Carry", ("operation", 1d));
         var fields = Fields([speed, close, carry], Wire(speed, carry, "a"), Wire(close, carry, "b"));
-        var heads = TrailHeads("Heads", LineTopology, 2, [-3, 0, 0], [0, 1.2, 0], [3, 0, 0], fasterById: true, [0, 0, 0], maxAge: .5);
+        var heads = crowded ? TrailHeads("Heads", LineTopology, 24, [-3, 0, 0], [0, 1.2, 0], [.1, 0, 0], fasterById: true, [0, 0, 0])
+            : TrailHeads("Heads", LineTopology, 2, [-3, 0, 0], [0, 1.2, 0], [3, 0, 0], fasterById: true, [0, 0, 0], maxAge: .5);
         var spawn = GpuDsl.Compile("""
             let place = float3(random(@Seed, 1u), random(@Seed, 2u), random(@Seed, 3u)) - float3(0.5, 0.5, 0.5);
             @Position = place * 0.3 + float3(0, select(lessthan(random(@Seed, 4u), 0.5), 1.2, 2.4), 0);

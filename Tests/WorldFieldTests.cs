@@ -365,7 +365,9 @@ internal static partial class WorldFieldTests
         foreach (var velocity in new[] { false, true })
             File.WriteAllBytes(Path.Combine(directory, velocity ? "line-velocity.lfxp" : "line-derived.lfxp"),
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(LineReader(velocity))));
-        File.WriteAllBytes(Path.Combine(directory, "line-carry.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(LineCarry())));
+        foreach (var crowded in new[] { false, true })
+            File.WriteAllBytes(Path.Combine(directory, crowded ? "line-crowded.lfxp" : "line-carry.lfxp"),
+                SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(LineCarry(crowded))));
         // W6-3 (Tests/Engines/gpu_field_readback.py): a plain Crystal and a GPU-only effect tagged Ki.Spark whose
         // particles stay at its origin; the Crystal collects them through GPU readback.
         var crystal = OwnerPlaced(Staying(Crystal()));
