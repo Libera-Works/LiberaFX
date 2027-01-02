@@ -33,11 +33,16 @@ public static partial class GpuRenderGraph
             add("CpuParticleArrive", Arrive);
             add("CpuParticleWorldField", t =>
             {
+                if (t.ReadPorts.Count == 0) return;
+                var inputs = new List<string> { t.Source("position") is null ? t.Builder.Attribute("Position", GpuType.Float3) : t.Input("position", GpuType.Float3) };
+                // #521: an Enabled that is on costs nothing; the operator asks the opposite, so that an input that is not there is no skip.
+                if (t.Source("enabled") is not null) inputs.Add(t.Emit(GpuType.Bool, GpuOp.LessThan, t.Input("enabled", GpuType.Float), t.Scalar(0.5)));
+                else if (t.Default("enabled", 1)[0] == 0) inputs.Add(t.Builder.Constant(GpuType.Bool, 1));
                 foreach (var port in t.ReadPorts)
                 {
                     var selector = GpuWorldFields.Outputs[port.Length == 0 ? "influence" : port];
-                    t.Output(t.Builder.Raw(new() { Op = GpuOp.WorldField, Type = GpuWorldFields.Type(selector), Inputs = [t.Source("position") is null ? t.Builder.Attribute("Position", GpuType.Float3) : t.Input("position", GpuType.Float3)],
-                        Resource = Text(t, "field"), ComponentIndex = selector }), port);
+                    t.Output(t.Builder.Raw(new() { Op = GpuOp.WorldField, Type = GpuWorldFields.Type(selector), Inputs = [.. inputs], Resource = Text(t, "field"), ComponentIndex = selector,
+                        Search = t.Node.Id.ToString("N") }), port);
                 }
             });
             add("PointSetCount", t => t.Output(Count(t, Set(t), Text(t, "domain", "vertex") == "vertex" ? 0 : 1)));

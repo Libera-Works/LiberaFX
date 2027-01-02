@@ -72,9 +72,10 @@ enum class LbGpuInstruction : std::uint32_t {
     EaseSpeeds = 88,
     Mad = 89,
     RandomInteger = 90,
+    WorldFieldOutput = 91,
 };
 
-inline constexpr std::uint32_t kLbGpuInstructionLimit = 91;
+inline constexpr std::uint32_t kLbGpuInstructionLimit = 92;
 
 // #294: the pack these operators belong to by name, the first number of other packs, and this table's hash.
 inline constexpr char kLbGpuBuiltInPack[] = "libera.nodes.gpu";
@@ -90,7 +91,7 @@ struct LbGpuInstructionInfo final {
     const char* cpu; // empty when there is no CPU twin
 };
 
-inline constexpr LbGpuInstructionInfo kLbGpuInstructions[65] = {
+inline constexpr LbGpuInstructionInfo kLbGpuInstructions[66] = {
     {LbGpuInstruction::Constant, "Constant", ""},
     {LbGpuInstruction::ReadAttribute, "ReadAttribute", ""},
     {LbGpuInstruction::ReadUniform, "ReadUniform", ""},
@@ -156,6 +157,7 @@ inline constexpr LbGpuInstructionInfo kLbGpuInstructions[65] = {
     {LbGpuInstruction::EaseSpeeds, "EaseSpeeds", ""},
     {LbGpuInstruction::Mad, "Mad", ""},
     {LbGpuInstruction::RandomInteger, "RandomInteger", ""},
+    {LbGpuInstruction::WorldFieldOutput, "WorldFieldOutput", ""},
 };
 
 // The instructions of a Spawn or Update packet, without those of project packs.
@@ -226,6 +228,7 @@ constexpr auto gpuInstructionInKernel(std::uint32_t op) noexcept -> bool
     case LbGpuInstruction::EaseSpeeds:
     case LbGpuInstruction::Mad:
     case LbGpuInstruction::RandomInteger:
+    case LbGpuInstruction::WorldFieldOutput:
         return true;
     default:
         return false;

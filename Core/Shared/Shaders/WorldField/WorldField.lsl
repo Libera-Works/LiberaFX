@@ -788,17 +788,30 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
     return result;
 }
 
-// One output of Field `field` at an effect-space position. selector: 0 influence,
-// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
-// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
-float4 LiberaWorldFieldRead(uint field, uint selector, float3 effectPosition LIBERA_CONTEXT_PARAMS)
+// Whether the table has Field `field`. Offsets come from the trusted native packer; only the header is checked.
+bool LiberaWorldFieldKnown(uint field LIBERA_CONTEXT_PARAMS)
 {
-    float4 zero = float4(0.0, 0.0, 0.0, 0.0);
-    // Offsets come from the trusted native packer; only the header is checked here.
-    if (LIBERA_CONST(WorldFieldWordCount) < 32u || LiberaWorldFieldWord(0u LIBERA_CONTEXT_ARGS) != 0x3146574Cu ||
-        field >= (LiberaWorldFieldWord(1u LIBERA_CONTEXT_ARGS) & 0xFFFFu)) return zero;
+    return LIBERA_CONST(WorldFieldWordCount) >= 32u && LiberaWorldFieldWord(0u LIBERA_CONTEXT_ARGS) == 0x3146574Cu &&
+        field < (LiberaWorldFieldWord(1u LIBERA_CONTEXT_ARGS) & 0xFFFFu);
+}
+
+// What a reader gets that does not want the Field (#521): as with nothing near (world_field::nothingNear), and no search runs.
+LiberaWorldFieldSample LiberaWorldFieldNothingNear(uint field, float3 effectPosition LIBERA_CONTEXT_PARAMS)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field LIBERA_CONTEXT_ARGS)) return s;
+    uint d = 32u + field * 24u;
+    if (LiberaWorldFieldWord(d LIBERA_CONTEXT_ARGS) == 5u) d = 32u + LiberaWorldFieldWord(d + 6u LIBERA_CONTEXT_ARGS) * 24u; // the first Field of a Composite
+    s.distance = LiberaWorldFieldFloat(d + 3u LIBERA_CONTEXT_ARGS);
+    s.nearest = LiberaWorldFieldPoint(2u, effectPosition LIBERA_CONTEXT_ARGS);
+    return s;
+}
+
+// Everything that Field `field` has at an effect-space position; LiberaWorldFieldOutput takes the outputs from it.
+LiberaWorldFieldSample LiberaWorldFieldSearch(uint field, float3 effectPosition LIBERA_CONTEXT_PARAMS)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field LIBERA_CONTEXT_ARGS)) return s;
     float3 p = LiberaWorldFieldPoint(2u, effectPosition LIBERA_CONTEXT_ARGS);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
@@ -821,7 +834,6 @@ float4 LiberaWorldFieldRead(uint field, uint selector, float3 effectPosition LIB
     float share = abs(2.0 * phase - 1.0); // the weight of the second reading of a Carry
     float gain = 1.0 / sqrt(share * share + (1.0 - share) * (1.0 - share));
     float3 flow = float3(0.0, 0.0, 0.0);
-    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
     LiberaWorldFieldSample early = s;
     float t = 0.0;
     LIBERA_LOOP for (uint e = 0u; e < count; ++e)
@@ -877,7 +889,18 @@ float4 LiberaWorldFieldRead(uint field, uint selector, float3 effectPosition LIB
             s = LiberaWorldFieldCombine(onto, r, op, t);
         }
     }
+    return s;
+}
 
+// One output of what LiberaWorldFieldSearch found in the same Field. selector: 0 influence,
+// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
+// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
+// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
+float4 LiberaWorldFieldOutput(uint field, uint selector, LiberaWorldFieldSample s LIBERA_CONTEXT_PARAMS)
+{
+    float4 zero = float4(0.0, 0.0, 0.0, 0.0);
+    if (!LiberaWorldFieldKnown(field LIBERA_CONTEXT_ARGS)) return zero;
     if (selector == 0u) return float4(s.influence, 0.0, 0.0, 0.0);
     if (selector == 1u) return float4(s.inside, 0.0, 0.0, 0.0);
     if (selector == 2u) return float4(s.distance, 0.0, 0.0, 0.0);
@@ -897,4 +920,10 @@ float4 LiberaWorldFieldRead(uint field, uint selector, float3 effectPosition LIB
     if (selector == 31u) return float4(s.density, 0.0, 0.0, 0.0);
     if (selector == 32u) return float4(s.temperature, 0.0, 0.0, 0.0);
     return zero;
+}
+
+// One output of Field `field` at an effect-space position.
+float4 LiberaWorldFieldRead(uint field, uint selector, float3 effectPosition LIBERA_CONTEXT_PARAMS)
+{
+    return LiberaWorldFieldOutput(field, selector, LiberaWorldFieldSearch(field, effectPosition LIBERA_CONTEXT_ARGS) LIBERA_CONTEXT_ARGS);
 }

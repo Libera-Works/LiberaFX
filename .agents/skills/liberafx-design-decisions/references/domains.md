@@ -72,6 +72,9 @@ The general rules for domains (one job each, connected only through explicit dat
 ## Pins of Field, Topology and Constraint cards (#455, 2026-12-24)
 
 - **The numbers of a Field are real inputs** (2027-01-01, `docs/design/field-inputs.md`): box, wire, name, Game Input and formula, live during play by the same rules in the three engines. Value nodes without Signals stand in the Field graphs; a value of the Effect Graph comes in by Named Reroute. The scope that owns a Field reads its numbers once per capture; the one state of a Field (begun, over, pushed, grown, moved) is `world_field::Play`. Fixed with a message: what sets memory (grid size, cell, maximum counts), bake settings, baked shapes, the Offset of a Particle Field, and Scene Depth Thickness until #561 makes it live. Cards show pins of wired numbers only, with their names.
+- **A World Field card searches once** (#520, #521, #523; worker, 2027-01-02, by recommendation: `docs/design/field-kinds.md` section 11). All outputs of one node come from one search, on the CPU
+  and on the GPU; two nodes are two searches, even with the same Field and place. **Enabled** off: no search, every output as with nothing near, Distance = the Radius of the Field
+  (of a Composite its first one's).
 - **One wire carries everything**: the card that receives it chooses what it uses (velocity, density, temperature of a fluid). So a card normally keeps one output pin.
 - **More outputs only where things really part** (points that meet a condition, points that do not), each with a name; no fixed number, and none added by the user.
 - **Inputs grow only on cards that gather** (Merge, Composite): a new input with each wire.

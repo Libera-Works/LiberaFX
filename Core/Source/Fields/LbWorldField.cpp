@@ -1156,4 +1156,15 @@ Sample sample(const View &view, std::size_t definition, const double effectPosit
 {
     return sampleField(view, definition, effectPosition, needs, nullptr);
 }
+
+Sample nothingNear(const View &view, std::size_t definition, const double effectPosition[3]) noexcept
+{
+    auto result = Sample{};
+    for (auto k = 0; k < 3; ++k) result.nearest[k] = effectPosition[k];
+    if (!view.bindings || definition >= view.bindings->size()) return result;
+    const auto &binding = (*view.bindings)[definition];
+    if (binding.kind != Kind::Composite) result.distance = binding.radius;
+    else if (binding.first < view.bindings->size()) result.distance = (*view.bindings)[binding.first].radius;
+    return result;
+}
 } // namespace liberafx::world_field

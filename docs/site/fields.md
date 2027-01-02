@@ -215,7 +215,14 @@ The smoke plays on the CPU: up to about 1,500 particles.
 
 ## Read a field in particles
 
-In a **Particle** card (CPU or GPU), add **World Field** to Spawn or Update and choose the field (wire its **Position** pin to sample somewhere other than the particle's current position). Its outputs:
+In a **Particle** card (CPU or GPU), add **World Field** to Spawn or Update and choose the field. Its inputs:
+
+| Input | Meaning |
+|---|---|
+| **Position** | Reads the Field at this place instead of at the particle. |
+| **Enabled** | While it is off, the particle does not search the Field, so it costs almost nothing. The outputs are those of a place with nothing near: Influence, Force and the others are 0, and Distance is the Field's Radius. |
+
+A World Field node searches its Field once, however many outputs you wire. To read several outputs of one Field at one place, use one node. Its outputs:
 
 | Output | Meaning |
 |---|---|
@@ -229,7 +236,7 @@ In a **Particle** card (CPU or GPU), add **World Field** to Spawn or Update and 
 | **Along**, **Tangent** | With a ribbon-shaped field: 0 to 1 along the ribbon, and its direction. |
 | **Captured**, **Time Since Captured**, **Capture Order** | With a field that remembers: whether the nearest particle was captured, how long ago, and its place in the order (0 first). |
 
-**World Field (Scalar)** and **World Field (Vector3)** read one output as a single value. GPU particles read the same outputs through **World Field**, and a Field can push a Fluid 2D or Fluid 3D (**Pushed by**); see [Particles on the GPU](gpu-particles.md), [Fluid](fluid.md#push-the-fluid-with-world-fields-wind).
+A Field can push a Fluid 2D or Fluid 3D (**Pushed by**); see [Particles on the GPU](gpu-particles.md), [Fluid](fluid.md#push-the-fluid-with-world-fields-wind).
 
 ## Surfaces: SDF Field
 

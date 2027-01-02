@@ -739,10 +739,12 @@ auto SystemProgram::buildTables(const CustomNodeDescriptor* registry, std::size_
     add(0x70, 1, false, {1, 1}, false);
     add(0x72, 3, false, {1, 1}, false);
     add(0x75, 4, false, {1, 1}, true);
-    // #562 The same three at a place that the graph gives {selector, field, position}.
-    add(0x77, 1, false, {1, 1, 3}, false);
-    add(0x78, 3, false, {1, 1, 3}, false);
-    add(0x79, 4, false, {1, 1, 3}, true);
+    // #523 Several values of one search {bits of the outputs, field, position, enabled} -> four numbers, three Vector3, a colour.
+    // 0x77-0x79 were one value at a place that the graph gives. They stay unused: a program that has one is UnknownCustomNode.
+    add(0x7A, 1, false, {1, 1, 3, 1}, false);
+    descriptors.back().outputCount = 8;
+    for (auto output = 0u; output < 8; ++output) descriptors.back().outputTypes[output] = output < 4 ? 1 : output < 7 ? 3 : 4;
+    descriptors.back().outputIsColor[7] = 1;
     // #175 Collide Scene Depth {position, velocity, radius, bounce, friction, thickness} -> position, velocity, hit.
     add(0x76, 3, false, {3, 3, 1, 1, 1, 1}, false);
     descriptors.back().outputCount = 3;
@@ -827,8 +829,7 @@ auto SystemProgram::buildTables(const CustomNodeDescriptor* registry, std::size_
                     }
                     traits.usesPath = true;
                 }
-                if (callback->operation == 0x70 || callback->operation == 0x72 || callback->operation == 0x75 ||
-                    (callback->operation >= 0x77 && callback->operation <= 0x79))
+                if (callback->operation == 0x70 || callback->operation == 0x72 || callback->operation == 0x75 || callback->operation == 0x7A)
                 {
                     traits.usesWorldField = true;
                     fieldRows.push_back(fieldRow(stage.program, static_cast<std::uint32_t>(node)));

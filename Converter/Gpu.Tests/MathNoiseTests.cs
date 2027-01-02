@@ -67,6 +67,7 @@ internal static partial class Program
             Check(LiberaFx.Converter.Gpu.GpuOperationRegistry.TypesMatch(LiberaFx.Converter.Gpu.GpuOp.ReadAttributeById, LiberaFx.Converter.Gpu.GpuType.Float4, [LiberaFx.Converter.Gpu.GpuType.Float]),
                 "Read By ID gets its result type from the selected attribute.");
             Check(LiberaFx.Converter.Gpu.GpuOperationRegistry.TypesMatch(LiberaFx.Converter.Gpu.GpuOp.WorldField, LiberaFx.Converter.Gpu.GpuType.Float3, [LiberaFx.Converter.Gpu.GpuType.Float3]) &&
+                LiberaFx.Converter.Gpu.GpuOperationRegistry.TypesMatch(LiberaFx.Converter.Gpu.GpuOp.WorldField, LiberaFx.Converter.Gpu.GpuType.Float3, [LiberaFx.Converter.Gpu.GpuType.Float3, LiberaFx.Converter.Gpu.GpuType.Bool]) &&
                 !LiberaFx.Converter.Gpu.GpuOperationRegistry.TryInferType(LiberaFx.Converter.Gpu.GpuOp.WorldField, [LiberaFx.Converter.Gpu.GpuType.Float3], out _),
                 "World Field gets its result type from the selected output.");
             Check(!LiberaFx.Converter.Gpu.GpuOperationRegistry.TryInferType(LiberaFx.Converter.Gpu.GpuOp.Lerp,

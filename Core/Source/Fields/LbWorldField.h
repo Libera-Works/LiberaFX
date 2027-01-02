@@ -694,6 +694,10 @@ enum Needs : std::uint32_t
 // forces are returned in the same effect space.
 Sample sample(const View &view, std::size_t definition, const double effectPosition[3], std::uint32_t needs = NeedAll) noexcept;
 
+// #521: what a reader gets that does not want the Field: as with nothing near, and no search runs. The distance is the Field's radius (of a
+// Composite its first Field's), the nearest point the place itself, and the rest is 0. The shaders' LiberaWorldFieldNothingNear does the same.
+Sample nothingNear(const View &view, std::size_t definition, const double effectPosition[3]) noexcept;
+
 // The world's shared wind grid (§4.6 "lingering wind"): published Fields with
 // Linger write their push into coarse cells; a cell keeps it and fades with the
 // writer's linger time, spreading to its neighbours. Kept across frames by the

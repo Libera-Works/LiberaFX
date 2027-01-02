@@ -38,7 +38,7 @@ INTERNAL_PREFIXES = ("MatrixRuntime", "LifecycleRuntime", "LogicRuntime", "MathR
 INTERNAL_KINDS = {"FinishStateActive", "FinishStateTime", "FinishStateProgress", "RuntimeEffectAge", "RealEffectAge", "RealInstanceAge", "RealDeltaTime",
                   "CpuParticleNeighborScalar", "CpuParticleNeighborVec3", "CpuParticleNeighborBool",
                   "CpuParticleReadByIdScalar", "CpuParticleReadByIdVec2", "CpuParticleReadByIdVec3", "CpuParticleReadByIdColor",
-                  "CpuParticleWorldFieldScalarAt", "CpuParticleWorldFieldVec3At", "CpuParticleWorldFieldColorAt",
+                  "CpuParticleWorldFieldValues",
                   # What a Particle card with Runs on = GPU becomes when it is compiled.
                   "GpuParticle", "GpuParticleSpriteRenderer", "GpuParticleModelRenderer", "GpuParticleMetaballRenderer", "GpuParticleRibbonRenderer",
                   "GpuParticleDecalRenderer", "GpuParticleLightRenderer",

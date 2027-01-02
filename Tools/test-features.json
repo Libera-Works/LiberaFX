@@ -2993,7 +2993,7 @@
       "group": "fields",
       "summary": "World-wide Field: category nodes and tags merge every Libera source across actors; kinds, SDF shapes, writes/linger and particle reads.",
       "paths": [
-        "Converter/Cpu/WorldFieldTable*.cs",
+        "Converter/Cpu/WorldFieldTable*.cs", "Converter/Cpu/CpuParticleCompilation.WorldField.cs",
         "Editor/Services/Gpu/GpuWorldFieldBinding.cs",
         "Converter/Gpu/GpuWorldFields.cs",
         "Converter/Gpu/Fields/**",
@@ -3058,11 +3058,12 @@
       ],
       "dependsOn": ["runtime-host", "vfx-program", "shader-sdk"],
       "tests": {
-        "dotnet": ["--world-fields"]
+        "dotnet": ["--world-fields", "--world-field-searches"]
       },
       "alsoAsks": ["collide_field"],
       "questions": {
         "world_field": {},
+        "field_reads": {},
         "field_push": {},
         "field_numbers": {},
         "field_receiver": {},

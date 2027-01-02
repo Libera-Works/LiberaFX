@@ -7,7 +7,7 @@ internal static class IrTests
     private static readonly IrOperation Constant = new(IrOp.None, 0, IrFlags.Constant), Lane = new(IrOp.None, 1, IrFlags.Lane), Read = new(IrOp.None, 2, IrFlags.ReadsParticle),
         Multiply = new(IrOp.None, 3, IrFlags.LaneByLane), Add = new(IrOp.None, 4, IrFlags.LaneByLane), MultiplyAdd = new(IrOp.None, 5, IrFlags.LaneByLane), Divide = new(IrOp.None, 6, IrFlags.LaneByLane),
         Signal = new(IrOp.None, 7, IrFlags.HasEffect), Store = new(IrOp.None, 8, IrFlags.HasEffect | IrFlags.NoValue), Event = new(IrOp.None, 9, IrFlags.HasEffect | IrFlags.Idempotent),
-        Offset = new(IrOp.None, 10, IrFlags.LaneByLane | IrFlags.PassesOn);
+        Offset = new(IrOp.None, 10, IrFlags.LaneByLane | IrFlags.PassesOn), Search = new(IrOp.None, 11, IrFlags.ReadsOutside), Follower = new(IrOp.None, 12, IrFlags.ReadsOutside | IrFlags.Follows);
 
     private sealed class Maker
     {
@@ -51,6 +51,12 @@ internal static class IrTests
         var shared = After(equal, IrPasses.ShareEqual);
         Check(Text(shared) == "x zero minus_zero a c signal signal 2 event late w w 2 w 3 w 4", "Equal by bits, reads in one region, no effect but an idempotent one: " + Text(shared));
         Check(shared.Instructions[3].SharedBy.Single().Id == "b" && shared.Instructions[9].Inputs[0].Value == shared.Instructions[3], "The one that stays names the other node and gets its readers");
+
+        // #523: what follows a search takes what that one left, so an equal search goes only when all that follow it are at the first one.
+        Maker Searches(uint last) => new Maker().Make("place", Constant).Make("s", Search, "place").Make("s1", Follower, "s", 1).Make("other", Search, "place", 7).Make("t", Search, "place").Make("t1", Follower, "t", last)
+            .Make("w", Store, "s").Make("w1", Store, "s1").Make("w2", Store, "other").Make("w3", Store, "t").Make("w4", Store, "t1");
+        Check(Text(After(Searches(1), IrPasses.ShareEqual)) == "place s s1 other w w1 w2 w3 w4", "An equal search goes with all its outputs: " + Text(After(Searches(1), IrPasses.ShareEqual)));
+        Check(Text(After(Searches(2), IrPasses.ShareEqual)) == "place s s1 other t t1 w w1 w2 w3 w4", "An equal search with an output that the first one has not stays");
 
         var lanes = new Maker().Make("v", Read, type: Vector).Make("y", Lane, "v", 1).Make("n", Constant, type: Vector).Make("nx", Lane, "n").Make("sum", Add, "y nx").Make("w", Store, "sum");
         var direct = After(lanes, IrPasses.ReadLanes);

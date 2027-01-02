@@ -1372,6 +1372,7 @@ vec4 LiberaRibbonPointLanes(LiberaParticle p, uint source, uint group)
 #define LIBERA_OP_EASE_SPEEDS 88u
 #define LIBERA_OP_MULTIPLY_THEN_ADD 89u
 #define LIBERA_OP_RANDOM_INTEGER 90u
+#define LIBERA_OP_WORLD_FIELD_OUTPUT 91u
 #endif
 
 #ifndef LIBERA_IMPORT_GPUINTERPRETERCORE
@@ -3414,6 +3415,7 @@ vec4 LiberaRibbonPointLanes(LiberaParticle p, uint source, uint group)
 #define LIBERA_OP_EASE_SPEEDS 88u
 #define LIBERA_OP_MULTIPLY_THEN_ADD 89u
 #define LIBERA_OP_RANDOM_INTEGER 90u
+#define LIBERA_OP_WORLD_FIELD_OUTPUT 91u
 #endif
 
 #ifndef LIBERA_IMPORT_GPUINTERPRETERCORE
@@ -5456,6 +5458,7 @@ vec4 LiberaRibbonPointLanes(LiberaParticle p, uint source, uint group)
 #define LIBERA_OP_EASE_SPEEDS 88u
 #define LIBERA_OP_MULTIPLY_THEN_ADD 89u
 #define LIBERA_OP_RANDOM_INTEGER 90u
+#define LIBERA_OP_WORLD_FIELD_OUTPUT 91u
 #endif
 
 #ifndef LIBERA_IMPORT_GPUINTERPRETERCORE
@@ -7498,6 +7501,7 @@ vec4 LiberaRibbonPointLanes(LiberaParticle p, uint source, uint group)
 #define LIBERA_OP_EASE_SPEEDS 88u
 #define LIBERA_OP_MULTIPLY_THEN_ADD 89u
 #define LIBERA_OP_RANDOM_INTEGER 90u
+#define LIBERA_OP_WORLD_FIELD_OUTPUT 91u
 #endif
 
 #ifndef LIBERA_IMPORT_GPUINTERPRETERCORE

@@ -43,7 +43,7 @@ public sealed record RootFlow(
     private static readonly HashSet<string> FieldReaders = new(StringComparer.Ordinal)
     {
         "CpuParticleWorldField", "CpuParticleWorldFieldColor", "CpuParticleWorldFieldScalar", "CpuParticleWorldFieldVec3",
-        "CpuParticleWorldFieldColorAt", "CpuParticleWorldFieldScalarAt", "CpuParticleWorldFieldVec3At", "CollideField"
+        "CpuParticleWorldFieldValues", "CollideField"
     };
 
     public static RootFlow Build(GraphSnapshot root)

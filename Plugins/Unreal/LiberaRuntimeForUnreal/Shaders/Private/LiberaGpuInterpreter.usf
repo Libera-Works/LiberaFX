@@ -1258,6 +1258,7 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uint4 bits)
 #define LIBERA_OP_EASE_SPEEDS 88u
 #define LIBERA_OP_MULTIPLY_THEN_ADD 89u
 #define LIBERA_OP_RANDOM_INTEGER 90u
+#define LIBERA_OP_WORLD_FIELD_OUTPUT 91u
 #endif
 
 #ifndef LIBERA_IMPORT_GPUINTERPRETERCORE
@@ -2409,17 +2410,30 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
     return result;
 }
 
-// One output of Field `field` at an effect-space position. selector: 0 influence,
-// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
-// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
-float4 LiberaWorldFieldRead(uint field, uint selector, float3 effectPosition)
+// Whether the table has Field `field`. Offsets come from the trusted native packer; only the header is checked.
+bool LiberaWorldFieldKnown(uint field)
 {
-    float4 zero = float4(0.0, 0.0, 0.0, 0.0);
-    // Offsets come from the trusted native packer; only the header is checked here.
-    if (LiberaGpuWorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= (LiberaWorldFieldWord(1u) & 0xFFFFu)) return zero;
+    return LiberaGpuWorldFieldWordCount >= 32u && LiberaWorldFieldWord(0u) == 0x3146574Cu &&
+        field < (LiberaWorldFieldWord(1u) & 0xFFFFu);
+}
+
+// What a reader gets that does not want the Field (#521): as with nothing near (world_field::nothingNear), and no search runs.
+LiberaWorldFieldSample LiberaWorldFieldNothingNear(uint field, float3 effectPosition)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field)) return s;
+    uint d = 32u + field * 24u;
+    if (LiberaWorldFieldWord(d) == 5u) d = 32u + LiberaWorldFieldWord(d + 6u) * 24u; // the first Field of a Composite
+    s.distance = LiberaWorldFieldFloat(d + 3u);
+    s.nearest = LiberaWorldFieldPoint(2u, effectPosition);
+    return s;
+}
+
+// Everything that Field `field` has at an effect-space position; LiberaWorldFieldOutput takes the outputs from it.
+LiberaWorldFieldSample LiberaWorldFieldSearch(uint field, float3 effectPosition)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field)) return s;
     float3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
@@ -2442,7 +2456,6 @@ float4 LiberaWorldFieldRead(uint field, uint selector, float3 effectPosition)
     float share = abs(2.0 * phase - 1.0); // the weight of the second reading of a Carry
     float gain = 1.0 / sqrt(share * share + (1.0 - share) * (1.0 - share));
     float3 flow = float3(0.0, 0.0, 0.0);
-    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
     LiberaWorldFieldSample early = s;
     float t = 0.0;
     [loop] for (uint e = 0u; e < count; ++e)
@@ -2498,7 +2511,18 @@ float4 LiberaWorldFieldRead(uint field, uint selector, float3 effectPosition)
             s = LiberaWorldFieldCombine(onto, r, op, t);
         }
     }
+    return s;
+}
 
+// One output of what LiberaWorldFieldSearch found in the same Field. selector: 0 influence,
+// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
+// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
+// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
+float4 LiberaWorldFieldOutput(uint field, uint selector, LiberaWorldFieldSample s)
+{
+    float4 zero = float4(0.0, 0.0, 0.0, 0.0);
+    if (!LiberaWorldFieldKnown(field)) return zero;
     if (selector == 0u) return float4(s.influence, 0.0, 0.0, 0.0);
     if (selector == 1u) return float4(s.inside, 0.0, 0.0, 0.0);
     if (selector == 2u) return float4(s.distance, 0.0, 0.0, 0.0);
@@ -2518,6 +2542,12 @@ float4 LiberaWorldFieldRead(uint field, uint selector, float3 effectPosition)
     if (selector == 31u) return float4(s.density, 0.0, 0.0, 0.0);
     if (selector == 32u) return float4(s.temperature, 0.0, 0.0, 0.0);
     return zero;
+}
+
+// One output of Field `field` at an effect-space position.
+float4 LiberaWorldFieldRead(uint field, uint selector, float3 effectPosition)
+{
+    return LiberaWorldFieldOutput(field, selector, LiberaWorldFieldSearch(field, effectPosition));
 }
 #endif
 
@@ -3155,13 +3185,14 @@ float3 LiberaGpuScenePoint(uint aux, float4 projection, float2 texel, float2 uv)
     return float3(ndc.x * spread / abs(projection.x), ndc.y * spread / abs(projection.y), depth);
 }
 
-LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, float3 effectPosition)
+LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, float3 effectPosition, bool skip)
 {
     LiberaSceneHit hit;
     hit.surface = effectPosition;
     hit.normal = float3(0.0, 0.0, 0.0);
     hit.distance = 1e6;
     hit.valid = false;
+    if (skip) return hit; // #521: the reader does not want it
     uint row = mapBase + aux * 4u;
     float4 position = float4(effectPosition, 1.0);
     float3 view = float3(dot(LiberaGpuFieldMappings[row], position), dot(LiberaGpuFieldMappings[row + 1u], position),
@@ -3199,9 +3230,9 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, float3 effectPosition
 }
 
 // Op 55: integer.x = 1 inside, 2 distance, 4 normal, 7 surface point; immediate.x = thickness.
-uint4 LiberaGpuSceneDepthRead(uint mapBase, uint aux, uint selector, float thickness, float3 effectPosition)
+uint4 LiberaGpuSceneDepthRead(uint mapBase, uint aux, uint selector, float thickness, float3 effectPosition, bool skip)
 {
-    LiberaSceneHit hit = LiberaGpuSceneDepth(mapBase, aux, effectPosition);
+    LiberaSceneHit hit = LiberaGpuSceneDepth(mapBase, aux, effectPosition, skip);
     if (selector == 1u) return asuint(float4(hit.valid && hit.distance < 0.0 && hit.distance > -thickness ? 1.0 : 0.0, 0.0, 0.0, 0.0));
     if (selector == 2u) return asuint(float4(hit.distance, 0.0, 0.0, 0.0));
     if (selector == 4u) return asuint(float4(hit.normal, 0.0));
@@ -3212,7 +3243,7 @@ uint4 LiberaGpuSceneDepthRead(uint mapBase, uint aux, uint selector, float thick
 // stepTime: the seconds that the particle has moved before this look (0 in Spawn).
 uint4 LiberaGpuSceneCollide(uint mapBase, uint aux, uint selector, float thickness, float3 position, float3 velocity, float3 settings, float stepTime)
 {
-    LiberaSceneHit hit = LiberaGpuSceneDepth(mapBase, aux, position);
+    LiberaSceneHit hit = LiberaGpuSceneDepth(mapBase, aux, position, false);
     float radius = max(settings.x, 0.0);
     // #175: contact and push-out along the surface normal (the plane through the surface point), as the CPU
     // Collide Scene Depth: a resting particle keeps its place along the surface.
@@ -3524,6 +3555,15 @@ float LiberaGpuEmitEvent(uint i, LiberaParticle p, float condition, uint name)
     return 0.0;
 }
 
+// World Field (#82 W6-1): one output of a Field at an effect-space position. #523: found keeps everything that the search gave, and the
+// other outputs of the same node take theirs from it (LiberaWorldFieldOutput). #521: with skip, no search runs.
+float4 LiberaGpuFieldRead(uint field, uint selector, float3 position, bool skip, inout LiberaWorldFieldSample found)
+{
+    if (skip) found = LiberaWorldFieldNothingNear(field, position);
+    else found = LiberaWorldFieldSearch(field, position);
+    return LiberaWorldFieldOutput(field, selector, found);
+}
+
 // i: the thread (its register words); at = ParticleBase + i its particle in Particles (#278 pools);
 // sim.local its index in its own ring.
 void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
@@ -3588,6 +3628,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
         if (LiberaGpuInstructions[3u].x == 1u)
             LiberaParticleSetAge(p, LiberaParticleGetAge(p) + (LiberaGpuIsFinite(deltaTime) ? max(deltaTime, 0.0) : 0.0));
     }
+    LiberaWorldFieldSample found = LiberaWorldFieldEmptySample(); // what the last search of a World Field gave
     // BEGIN Program: a shader written from a program has its statements here (Converter/Gpu/GpuVela.cs).
     [loop] for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
     {
@@ -3607,9 +3648,10 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
         else if (op == LIBERA_OP_READ_ATTRIBUTE) result = LiberaGpuAttribute(p, aux, at, type);
         else if (op == LIBERA_OP_READ_UNIFORM) result = LiberaGpuParticleUniform(aux, integer, p, at, sim, deltaTime, birth, bornNow, part);
         else if (op == LIBERA_OP_WRITE_ATTRIBUTE) LiberaGpuStoreAttribute(p, aux, a, at, type);
-        // World Field (#82 W6-1): aux = Field index, integer.x = output selector; positions in effect space.
-        else if (op == LIBERA_OP_WORLD_FIELD) result = asuint(LiberaWorldFieldRead(aux, integer, asfloat(a).xyz));
-        else if (op == LIBERA_OP_SCENE_DEPTH) result = LiberaGpuSceneDepthRead(sim.mapBase, aux, integer, asfloat(d).x, asfloat(a).xyz);
+        // World Field: aux = Field index, integer = output selector.
+        else if (op == LIBERA_OP_WORLD_FIELD) result = asuint(LiberaGpuFieldRead(aux, integer, asfloat(a).xyz, b.x != 0u, found));
+        else if (op == LIBERA_OP_WORLD_FIELD_OUTPUT) result = asuint(LiberaWorldFieldOutput(aux, integer, found));
+        else if (op == LIBERA_OP_SCENE_DEPTH) result = LiberaGpuSceneDepthRead(sim.mapBase, aux, integer, asfloat(d).x, asfloat(a).xyz, b.x != 0u);
         else if (op == LIBERA_OP_SCENE_COLLIDE) result = LiberaGpuSceneCollide(sim.mapBase, aux, integer, asfloat(d).x, asfloat(a).xyz, asfloat(b).xyz, asfloat(c).xyz, LiberaGpuMovedTime(deltaTime));
         // Point Sets: aux = set, integer.x = domain or attribute, immediate.x = random stream.
         else if (op == LIBERA_OP_POINT_SET_SAMPLE) result = asuint(LiberaGpuPointSetPlace(aux, integer, asfloat(a).x, asfloat(b).x, asfloat(d).x, p, sim));

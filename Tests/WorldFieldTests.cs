@@ -365,6 +365,9 @@ internal static partial class WorldFieldTests
         var crate = CollideModel(out falling);
         File.WriteAllBytes(Path.Combine(directory, "collide-model.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(crate)));
         File.WriteAllText(Path.Combine(directory, "collide-model.txt"), $"{falling:D}" + Environment.NewLine);
+        var reads = FieldReads(out var resting);
+        File.WriteAllBytes(Path.Combine(directory, "field-reads.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(reads)));
+        File.WriteAllText(Path.Combine(directory, "field-reads.txt"), $"{resting:D}" + Environment.NewLine);
         // #350 (liberafx_line_velocity_cost_tests): the same lines read by a Derived Field and by a Line Velocity Field.
         foreach (var velocity in new[] { false, true })
             File.WriteAllBytes(Path.Combine(directory, velocity ? "line-velocity.lfxp" : "line-derived.lfxp"),
@@ -513,6 +516,13 @@ internal static partial class WorldFieldTests
         var read = kernel.Nodes.Single(node => node.Op == GpuOp.WorldField);
         Require(read.Resource == "Pull" && read.ComponentIndex == 10 && read.Type == GpuType.Float3, "worldField parses a Field and an output.");
         Require(GpuDsl.Emit(kernel).Text.Contains("worldField(\"Pull:force\", ", StringComparison.Ordinal), "worldField prints back.");
+        // #521: a third argument skips the search, and the text keeps it.
+        var skipped = GpuDsl.Compile("@Velocity = worldField(\"Pull:force\", @Position, @Age > 1.0);", "update", KernelStage.Update);
+        Require(skipped.Nodes.Single(node => node.Op == GpuOp.WorldField).Inputs.Count == 2 && GpuDsl.Emit(skipped).Text is var text &&
+            GpuDsl.Emit(GpuDsl.Compile(text, "update", KernelStage.Update)).Text == text && GpuCompiler.Validate(new GpuEditorState().Program with { Kernels = [skipped], WorldFields = ["Pull"] }).All(item => item.Code != "Type"),
+            "worldField takes a Bool that skips the read, and prints it back.");
+        try { GpuDsl.Compile("@Velocity = worldField(\"Pull:force\", @Position, 1.0);", "update", KernelStage.Update); throw new InvalidOperationException("A number is no Bool."); }
+        catch (GpuValidationException error) when (error.Diagnostics.Any(d => d.Message.Contains("must be a Bool", StringComparison.Ordinal))) { }
         var influence = GpuDsl.Compile("@Rotation = worldField(\"Ki\", @Position);", "update", KernelStage.Update)
             .Nodes.Single(node => node.Op == GpuOp.WorldField);
         Require(influence.ComponentIndex == 0 && influence.Type == GpuType.Float, "A bare Field name reads its influence.");

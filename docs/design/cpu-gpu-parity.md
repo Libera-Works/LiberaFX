@@ -265,7 +265,8 @@ Steps a to f are done; g and h follow later.
   program (the hints of life, idle end, length, World Fields and Point Sets) reads `RunsOnLowering.InEditor`, which never throws.
 - **Old files:** the conversion to the new form (#564) turns a GPU Particle and its kernels into the card and its two stages. What it cannot turn stays as a sealed
   card. The bundled samples are converted.
-- **World Field has a pin for a position** on both, and without a wire it reads at the particle. **Collide Field** works on both.
+- **World Field has a pin for a position** on both, and without a wire it reads at the particle. Its pin **Enabled** switches the search off for each particle, and all outputs
+  of one node come from one search (#521, #523, [field-kinds.md](field-kinds.md)). **Collide Field** works on both.
 - **Node packs** give one node for both; what a pack has for one side only is refused with its reason.
 - **MCP:** `gpu_create_particle` makes the card; its stages are edited with the `libera_graph` tools. `gpu_read_program`, `gpu_compile` and the exports show the program made
   of it. `gpu_apply_plan` and `gpu_open_workspace` are for fluids.

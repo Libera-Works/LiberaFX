@@ -224,7 +224,14 @@ Force も同じ決まりです。Velocity を持つ Field は、Line Velocity、
 
 ## パーティクルで Field を読む
 
-**Particle** カード（CPU でも GPU でも可）の生成・更新ステージに **World Field** を置き、Field を選びます（粒の現在位置以外で読むときは **位置** ピンをつなぎます）。出力は次のとおりです。
+**Particle** カード（CPU でも GPU でも可）の生成・更新ステージに **World Field** を置き、Field を選びます。入力は次のとおりです。
+
+| 入力 | 意味 |
+|---|---|
+| **位置** | 粒の位置ではなく、この場所で Field を読みます。 |
+| **有効** | オフの間、粒は Field を探さないので、負荷はほとんどかかりません。出力は「近くに何もない場所」の値になります。Influence や Force などは 0、Distance は Field の Radius です。 |
+
+World Field ノードは、出力をいくつつないでも、Field を 1 回だけ探します。同じ Field の同じ場所から複数の出力を読むときは、1 つのノードにまとめてください。出力は次のとおりです。
 
 | 出力 | 意味 |
 |---|---|
@@ -238,7 +245,7 @@ Force も同じ決まりです。Velocity を持つ Field は、Line Velocity、
 | **Along**・**Tangent** | リボン形の Field で、リボンに沿った 0〜1 の位置とその向き。 |
 | **Captured**・**Time Since Captured**・**Capture Order** | 覚える Field で、一番近いパーティクルが捕まったか、何秒前か、何番目か（0 が最初）。 |
 
-**World Field (Scalar)** と **World Field (Vector3)** は、出力を 1 つだけ値として読みます。GPU パーティクルも **World Field** ノードで同じ出力を読めます。Fluid 2D と Fluid 3D は、Field で押せます（**Pushed by**）。[Particles on the GPU](gpu-particles.md)・[Fluid](fluid.md#push-the-fluid-with-world-fields-wind) を参照してください。
+Fluid 2D と Fluid 3D は、Field で押せます（**Pushed by**）。[Particles on the GPU](gpu-particles.md)・[Fluid](fluid.md#push-the-fluid-with-world-fields-wind) を参照してください。
 
 <span id="surfaces-sdf-field"></span>
 

@@ -417,6 +417,7 @@ struct System::ParticleOps final
     static auto pathPosition(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
     static auto collideSceneDepth(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
     static auto worldField(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
+    static auto worldFieldValues(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
     static auto neighbors(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
     static auto deltaEmitterMatrixRow(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
     static auto deltaEmitterPosition(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
@@ -484,65 +485,113 @@ auto System::ParticleOps::collideSceneDepth(System& system, const Callback& cont
     return Result::Ok;
 }
 
-auto System::ParticleOps::worldField(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+// World Field (#82 W2): the values that a reader can take, four lanes of kLbFieldValues at most, all in effect space:
+// 0 influence, 1 inside, 2 distance, 3 count, 4-6 direction xyz, 7-9 nearest point xyz, 10-12 force xyz, 13 along (Ribbon shape),
+// 14-16 tangent xyz (Ribbon shape); with memory (W4, Points shape) 17 captured, 18 time since captured, 19 capture order.
+// External shapes (W7a): 20-22 velocity of the nearest shape. #103: 23-26 the nearest point's carried colour (Points shape).
+// #100: 27-30 the nearest external shape's channels. #455: 31 density, 32 temperature.
+struct FieldValue final {
+    std::uint8_t first, width; // the lanes of one output
+    std::uint32_t needs;       // #292: only the parts that somebody reads are computed
+};
+// In the order of the bits of 0x7A (Converter/Cpu/CpuParticleCompilation.WorldField.cs, WorldFieldOutputs).
+constexpr FieldValue kLbFieldValues[] = {
+    {0, 1, world_field::NeedInfluence}, {1, 1, world_field::NeedInside}, {2, 1, world_field::NeedDistance}, {3, 1, world_field::NeedCount},
+    {13, 1, world_field::NeedAlong}, {17, 1, world_field::NeedCapture}, {18, 1, world_field::NeedCapture}, {19, 1, world_field::NeedCapture},
+    {31, 1, world_field::NeedDensity}, {32, 1, world_field::NeedTemperature},
+    {4, 3, world_field::NeedDirection}, {7, 3, world_field::NeedNearest}, {10, 3, world_field::NeedForce}, {14, 3, world_field::NeedTangent},
+    {20, 3, world_field::NeedVelocity}, {23, 4, world_field::NeedColor}, {27, 4, world_field::NeedChannels}};
+constexpr auto kLbFieldValueCount = static_cast<std::uint32_t>(std::size(kLbFieldValues));
+constexpr auto kLbFieldOwnPlace = 1u << kLbFieldValueCount; // the graph gives the place (#562)
+
+// One search of a Field at a place, or none (#521, wanted): then the values are those of a place with nothing near.
+static auto readField(const System& system, std::size_t index, const double position[3], std::uint32_t needs, bool wanted,
+                      CustomNodeInvocation& call, double (&values)[33]) noexcept -> Result
 {
-    auto& particleData = system.particleData;
-    const auto operation = context.operation;
-    (void)particleData; (void)operation; (void)particle;
-    // World Field (#82 W2): selector, Field index (inputs four lanes apart).
-    // 0 influence, 1 inside, 2 distance, 3 count, 4-6 direction xyz,
-    // 7-9 nearest point xyz, 10-12 force xyz, 13 along (Ribbon shape),
-    // 14-16 tangent xyz (Ribbon shape), all in effect space; with memory
-    // (W4, Points shape) 17 captured, 18 time since captured, 19 capture order.
-    // External shapes (W7a): 20-22 velocity of the nearest shape.
-    // 0x72 (Vector3) takes the first of three: 4, 7, 10, 14 or 20.
-    // #103: 23-26 the nearest point's carried colour (Points shape); 0x75 (Color) reads 23.
-    // #100: 27-30 the nearest external shape's channels; 0x75 reads 27 too. #455: 31 density, 32 temperature.
-    // #562: 0x77, 0x78 and 0x79 are 0x70, 0x72 and 0x75 at the place of the third input.
-    const auto width = operation == 0x75 || operation == 0x79 ? 4 : operation == 0x72 || operation == 0x78 ? 3 : 1;
-    for (auto lane = 0; lane < width; ++lane) call.outputs[lane] = 0.0;
-    const auto selector = call.inputs[0];
-    const auto field = call.inputs[4];
-    if (!std::isfinite(selector) || std::floor(selector) != selector || selector < 0 || selector > 32 ||
-        !std::isfinite(field) || std::floor(field) != field || field < 0 || !system.worldFields ||
-        field >= static_cast<double>(system.worldFields->size()) ||
-        (width == 3 && selector != 4 && selector != 7 && selector != 10 && selector != 14 && selector != 20) ||
-        (width == 4 && selector != 23 && selector != 27) || (width == 1 && selector > 19 && selector < 31))
-    {
-        return Result::InvalidArgument;
-    }
-    const auto* const place = operation >= 0x77 ? call.inputs + 8 : nullptr;
-    if (place && !(std::isfinite(place[0]) && std::isfinite(place[1]) && std::isfinite(place[2]))) return Result::InvalidArgument;
-    const double position[3] = {place ? place[0] : particleData.position[0][particle], place ? place[1] : particleData.position[1][particle],
-        place ? place[2] : particleData.position[2][particle]};
-    const auto index = static_cast<std::size_t>(field);
-    // Unbound (a host advanced outside an EffectWorld): nothing collected.
-    // #292: only the parts this selector reads are computed.
-    namespace wf = liberafx::world_field;
-    static constexpr std::uint32_t kNeeds[33] = {wf::NeedInfluence, wf::NeedInside, wf::NeedDistance, wf::NeedCount,
-        wf::NeedDirection, wf::NeedDirection, wf::NeedDirection, wf::NeedNearest, wf::NeedNearest, wf::NeedNearest,
-        wf::NeedForce, wf::NeedForce, wf::NeedForce, wf::NeedAlong, wf::NeedTangent, wf::NeedTangent, wf::NeedTangent,
-        wf::NeedCapture, wf::NeedCapture, wf::NeedCapture, wf::NeedVelocity, wf::NeedVelocity, wf::NeedVelocity,
-        wf::NeedColor, wf::NeedColor, wf::NeedColor, wf::NeedColor,
-        wf::NeedChannels, wf::NeedChannels, wf::NeedChannels, wf::NeedChannels, wf::NeedDensity,
-        wf::NeedTemperature};
     const auto* worldView = system.fieldSpace->worldView;
-    const auto sample = worldView
-        ? wf::sample(*worldView, index, position, kNeeds[static_cast<int>(selector)])
-        : liberafx::world_field::Sample{};
-    const auto done = sample.overBudget ? Result::ValueReplaced : Result::Ok; // #581
-    if (sample.overBudget) call.note = &value_notes::kLbCrowdedField;
-    const double values[33] = {sample.influence, sample.inside,
-        worldView ? sample.distance : (*system.worldFields)[index].radius, sample.count,
-        sample.direction[0], sample.direction[1], sample.direction[2],
-        worldView ? sample.nearest[0] : position[0], worldView ? sample.nearest[1] : position[1],
-        worldView ? sample.nearest[2] : position[2],
+    auto sample = world_field::Sample{};
+    if (worldView) sample = wanted ? world_field::sample(*worldView, index, position, needs) : world_field::nothingNear(*worldView, index, position);
+    else
+    {
+        // Unbound (a host advanced outside an EffectWorld): nothing collected.
+        sample.distance = (*system.worldFields)[index].radius;
+        std::copy_n(position, 3, sample.nearest);
+    }
+    const double read[33] = {sample.influence, sample.inside, sample.distance, sample.count,
+        sample.direction[0], sample.direction[1], sample.direction[2], sample.nearest[0], sample.nearest[1], sample.nearest[2],
         sample.force[0], sample.force[1], sample.force[2], sample.along,
         sample.tangent[0], sample.tangent[1], sample.tangent[2], sample.captured, sample.sinceCaptured,
         sample.captureOrder, sample.velocity[0], sample.velocity[1], sample.velocity[2],
         sample.color[0], sample.color[1], sample.color[2], sample.color[3],
         sample.channels[0], sample.channels[1], sample.channels[2], sample.channels[3], sample.density, sample.temperature};
-    for (auto lane = 0; lane < width; ++lane) call.outputs[lane] = values[static_cast<int>(selector) + lane];
+    std::copy_n(read, 33, values);
+    if (!sample.overBudget) return Result::Ok;
+    call.note = &value_notes::kLbCrowdedField;
+    return Result::ValueReplaced; // #581
+}
+
+// The row of the Field table that the second input names, or none.
+static auto fieldIndex(const System& system, const CustomNodeInvocation& call, std::size_t& index) noexcept -> bool
+{
+    const auto field = call.inputs[4];
+    if (!std::isfinite(field) || std::floor(field) != field || field < 0 || !system.worldFields ||
+        field >= static_cast<double>(system.worldFields->size())) return false;
+    index = static_cast<std::size_t>(field);
+    return true;
+}
+
+auto System::ParticleOps::worldField(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+{
+    // One output at the particle: its first lane, Field index (inputs four lanes apart). 0x70 a number, 0x72 a Vector3, 0x75 four lanes.
+    const auto& particleData = system.particleData;
+    const auto width = context.operation == 0x75 ? 4 : context.operation == 0x72 ? 3 : 1;
+    for (auto lane = 0; lane < width; ++lane) call.outputs[lane] = 0.0;
+    const auto first = call.inputs[0];
+    const auto* const value = std::find_if(std::begin(kLbFieldValues), std::end(kLbFieldValues),
+        [&](const FieldValue& item) { return width == 1 ? first >= item.first && first < item.first + item.width : first == item.first && item.width == width; });
+    auto index = std::size_t{};
+    if (value == std::end(kLbFieldValues) || std::floor(first) != first || !fieldIndex(system, call, index)) return Result::InvalidArgument;
+    const double position[3] = {particleData.position[0][particle], particleData.position[1][particle], particleData.position[2][particle]};
+    double values[33];
+    const auto done = readField(system, index, position, value->needs, true, call, values);
+    for (auto lane = 0; lane < width; ++lane) call.outputs[lane] = values[static_cast<int>(first) + lane];
+    return done;
+}
+
+auto System::ParticleOps::worldFieldValues(System& system, const Callback&, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
+{
+    // #523 {bits of the outputs, Field index, position, enabled} -> four numbers, three Vector3 and four lanes: one search for all of them.
+    // The outputs of each width fill the pins of that width in the order of their bits; the other pins are 0.
+    constexpr std::uint32_t kFirstPin[5] = {0, 0, 0, 4, 7}, kPins[5] = {0, 4, 0, 3, 1}; // by width
+    for (const auto width : {1u, 3u, 4u})
+        for (auto pin = 0u; pin < kPins[width]; ++pin) std::fill_n(call.outputs + call.outputSlots[kFirstPin[width] + pin].offset, width, 0.0f);
+    const auto wantedBits = call.inputs[0];
+    auto index = std::size_t{};
+    if (!(wantedBits >= 1 && wantedBits < 2.0 * kLbFieldOwnPlace) || std::floor(wantedBits) != wantedBits || !fieldIndex(system, call, index))
+        return Result::InvalidArgument;
+    const auto bits = static_cast<std::uint32_t>(wantedBits);
+    const auto& particleData = system.particleData;
+    double position[3] = {particleData.position[0][particle], particleData.position[1][particle], particleData.position[2][particle]};
+    if ((bits & kLbFieldOwnPlace) != 0)
+        for (auto axis = 0u; axis < 3; ++axis)
+        {
+            position[axis] = call.inputs[8 + axis];
+            if (!std::isfinite(position[axis])) return Result::InvalidArgument;
+        }
+    auto needs = 0u;
+    for (auto n = 0u; n < kLbFieldValueCount; ++n)
+        if ((bits >> n & 1u) != 0) needs |= kLbFieldValues[n].needs;
+    double values[33];
+    const auto done = readField(system, index, position, needs, call.inputs[12] != 0, call, values);
+    std::uint32_t used[5]{}; // the pins taken, by width
+    for (auto n = 0u; n < kLbFieldValueCount; ++n)
+    {
+        if ((bits >> n & 1u) == 0) continue;
+        const auto& value = kLbFieldValues[n];
+        if (used[value.width] == kPins[value.width]) return Result::InvalidArgument;
+        const auto& slot = call.outputSlots[kFirstPin[value.width] + used[value.width]++];
+        for (auto lane = 0u; lane < value.width; ++lane) call.outputs[slot.offset + lane] = values[value.first + lane];
+    }
     return done;
 }
 
@@ -929,7 +978,8 @@ auto System::particleOperation(std::uint32_t operation) noexcept -> ParticleOper
 {
     if (operation == 0x6B || operation == 0x6C) return &ParticleOps::pathPosition;
     if (operation == 0x76) return &ParticleOps::collideSceneDepth;
-    if (operation == 0x70 || operation == 0x72 || operation == 0x75 || (operation >= 0x77 && operation <= 0x79)) return &ParticleOps::worldField;
+    if (operation == 0x70 || operation == 0x72 || operation == 0x75) return &ParticleOps::worldField;
+    if (operation == 0x7A) return &ParticleOps::worldFieldValues;
     if (operation >= 0x67 && operation <= 0x69) return &ParticleOps::neighbors;
     if (operation >= 0x5c && operation <= 0x5f) return &ParticleOps::deltaEmitterMatrixRow;
     if (operation == 0x60) return &ParticleOps::deltaEmitterPosition;

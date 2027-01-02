@@ -417,6 +417,10 @@ public static class GpuDsl
             return New(new() { Op = GpuOp.Compose, Type = VectorType(indices.Length), Inputs = values.Select(v => v.Id).ToList() }, span);
         }
         private static GpuType VectorType(int count) => count switch { 1 => GpuType.Float, 2 => GpuType.Float2, 3 => GpuType.Float3, 4 => GpuType.Float4, _ => throw new InvalidOperationException() };
+        /// <summary>#521: the Bool with which an operator reads nothing.</summary>
+        private string Skip(DslExpression expression, string name) => Expression(expression) is { Type: GpuType.Bool } skip ? skip.Id
+            : throw Error($"The last input of {name} says whether to skip the read, so it must be a Bool.", expression.Span, id);
+
         private GpuNode Expression(DslExpression e)
         {
             if (e?.Span is null) throw Error("Null AST expression/span.", new(0, 0), id);
@@ -481,13 +485,13 @@ public static class GpuDsl
                     : throw Error($"There is no variable '{c.Parameter}' in this kernel. Add: variable \"{c.Parameter}\" = 0.0;", c.Span, id);
             if (c.Name == "worldField")
             {
-                // W6-1: worldField("Field:output", position) reads a Field of the effect's Field Graph.
-                if (c.Arguments.Count != 1 || c.Parameter is null || !GpuWorldFields.TryParse(c.Parameter, out var fieldName, out var selector))
-                    throw Error("worldField needs \"Field:output\" (influence, inside, distance, count, direction, nearest, force, along, tangent, captured, sinceCaptured, captureOrder, velocity, density, temperature, color or channels) and one position.", c.Span, id);
+                // W6-1: worldField("Field:output", position[, skip]) reads a Field of the effect's Field Graph. #521: with skip there is nothing near.
+                if (c.Arguments.Count is not (1 or 2) || c.Parameter is null || !GpuWorldFields.TryParse(c.Parameter, out var fieldName, out var selector))
+                    throw Error("worldField needs \"Field:output\" (influence, inside, distance, count, direction, nearest, force, along, tangent, captured, sinceCaptured, captureOrder, velocity, density, temperature, color or channels), one position and, if wanted, a Bool that skips the read.", c.Span, id);
                 var position = Expression(c.Arguments[0]);
                 if (position.Type != GpuType.Float3)
                     throw Error("worldField positions must be Float3 simulation-space positions.", c.Span, id, position.Id);
-                return New(new() { Op = GpuOp.WorldField, Type = GpuWorldFields.Type(selector), Inputs = [position.Id], Resource = fieldName, ComponentIndex = selector }, c.Span);
+                return New(new() { Op = GpuOp.WorldField, Type = GpuWorldFields.Type(selector), Inputs = [position.Id, .. c.Arguments.Skip(1).Select(skip => Skip(skip, "worldField"))], Resource = fieldName, ComponentIndex = selector }, c.Span);
             }
             if (c.Name is "pointSetSample" or "pointSetCount")
             {
@@ -539,19 +543,19 @@ public static class GpuDsl
             }
             if (c.Name is "sceneDepth" or "collide")
             {
-                // W7c: sceneDepth("Field:output", position) / collide("Field:output", position, velocity, settings).
+                // W7c: sceneDepth("Field:output", position[, skip]) / collide("Field:output", position, velocity, settings).
                 var sceneOp = c.Name == "sceneDepth" ? GpuOp.SceneDepth : GpuOp.SceneCollide;
                 var arity = sceneOp == GpuOp.SceneDepth ? 1 : 3;
                 double? depthRadius = null;
                 var depthText = sceneOp == GpuOp.SceneCollide ? GpuCollideRadius.TakeSuffix(c.Parameter ?? "", out depthRadius) : c.Parameter ?? "";
-                if (c.Arguments.Count != arity || c.Parameter is null || !GpuSceneDepth.TryParse(sceneOp, depthText, out var depthField, out var depthSelector))
+                if (c.Arguments.Count != arity && !(sceneOp == GpuOp.SceneDepth && c.Arguments.Count == 2) || c.Parameter is null || !GpuSceneDepth.TryParse(sceneOp, depthText, out var depthField, out var depthSelector))
                     throw Error(sceneOp == GpuOp.SceneDepth
-                        ? "sceneDepth needs \"Field:output\" (inside, distance, direction or nearest) and one position."
+                        ? "sceneDepth needs \"Field:output\" (inside, distance, direction or nearest), one position and, if wanted, a Bool that skips the read."
                         : "collide needs \"Field:output[:size factor]\" (position, velocity or hit), a position, a velocity and (radius, bounce, friction).", c.Span, id);
-                var arguments = c.Arguments.Select(Expression).ToArray();
+                var arguments = c.Arguments.Take(arity).Select(Expression).ToArray();
                 if (arguments.Any(argument => argument.Type != GpuType.Float3))
                     throw Error($"{c.Name} inputs must be Float3.", c.Span, id, arguments[0].Id);
-                return New(new() { Op = sceneOp, Type = GpuSceneDepth.Type(sceneOp, depthSelector), Inputs = arguments.Select(argument => argument.Id).ToList(),
+                return New(new() { Op = sceneOp, Type = GpuSceneDepth.Type(sceneOp, depthSelector), Inputs = [.. arguments.Select(argument => argument.Id), .. c.Arguments.Skip(arity).Select(skip => Skip(skip, c.Name))],
                     Resource = depthField, ComponentIndex = depthSelector, RadiusFromSize = depthRadius }, c.Span);
             }
             if (c.Name == "collideShape")
@@ -736,7 +740,7 @@ public static class GpuDsl
                 GpuOp.ReadAttribute => $"@{n.Attribute}",
                 GpuOp.ReadVariable => $"read(\"{EscapeString(n.Attribute!)}\")",
                 GpuOp.ReadUniform => $"param(\"{n.Uniform}\")",
-                GpuOp.WorldField => $"worldField(\"{EscapeString(GpuWorldFields.Format(n.Resource!, n.ComponentIndex!.Value))}\", {args[0]})",
+                GpuOp.WorldField => $"worldField(\"{EscapeString(GpuWorldFields.Format(n.Resource!, n.ComponentIndex!.Value))}\", {string.Join(", ", args)})",
                 GpuOp.SceneDepth or GpuOp.SceneCollide => $"{GpuOperationRegistry.Operations[n.Op].DslName}(\"{EscapeString(GpuSceneDepth.Format(n.Op, n.Resource!, n.ComponentIndex!.Value) + GpuCollideRadius.Suffix(n.RadiusFromSize))}\", {string.Join(", ", args)})",
                 GpuOp.PointSetSample => $"pointSetSample(\"{EscapeString(n.Resource!)}:{GpuPointSets.Domains[n.ComponentIndex!.Value]}{(n.Value.Count == 1 ? ":" + n.Value[0].ToString(System.Globalization.CultureInfo.InvariantCulture) : "")}\", {string.Join(", ", args)})",
                 GpuOp.PointSetRead when n.Resource is not null => $"pointSetRead(\"{EscapeString(n.Resource)}:{GpuPointSets.UserTypeNames[GpuPointSets.UserWidth(n.Type) - 1]}\", {args[0]})",

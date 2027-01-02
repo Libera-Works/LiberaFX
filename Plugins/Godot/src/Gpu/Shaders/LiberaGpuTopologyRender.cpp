@@ -1295,6 +1295,7 @@ R"LFX(#define LIBERA_OP_READ_ATTRIBUTE 1u
 #define LIBERA_OP_EASE_SPEEDS 88u
 #define LIBERA_OP_MULTIPLY_THEN_ADD 89u
 #define LIBERA_OP_RANDOM_INTEGER 90u
+#define LIBERA_OP_WORLD_FIELD_OUTPUT 91u
 #endif
 
 #ifndef LIBERA_IMPORT_GPUINTERPRETERCORE
@@ -1502,9 +1503,9 @@ vec4 LiberaGpuWithLane(vec4 v, uint lane, float value)
     return vec4(lane == 0u ? value : v.x, lane == 1u ? value : v.y, lane == 2u ? value : v.z, lane == 3u ? value : v.w);
 }
 
-// Every operation that only reads its operands (no particle, globals, outputs or textures).
 )LFX"
-R"LFX(// Returns false for the operations the importing kernel handles itself.
+R"LFX(// Every operation that only reads its operands (no particle, globals, outputs or textures).
+// Returns false for the operations the importing kernel handles itself.
 // first = (op | type << 16, destination, a, b), second = (c, d, aux, integer): the operand words.
 bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     uvec4 a, uvec4 b, uvec4 c, uvec4 d, inout uvec4 result)
@@ -1724,9 +1725,9 @@ bool LiberaTopologyStripParallel(vec3 tangent, vec3 reference)
 }
 
 // #301: the spare direction at a point with the unit tangent, after a point with the unit tangent before and the spare
-// direction carried: where the strip came from, made perpendicular to its direction here; without a turn, the carried
 )LFX"
-R"LFX(// one (so a straight run keeps the turn before it). 0 when neither gives one. side = spare x reference then has the sign
+R"LFX(// direction carried: where the strip came from, made perpendicular to its direction here; without a turn, the carried
+// one (so a straight run keeps the turn before it). 0 when neither gives one. side = spare x reference then has the sign
 // of the neighbour's own side (its tangent x reference) for any reference parallel to the tangent.
 vec3 LiberaTopologyStripSpareStep(vec3 carried, vec3 before, vec3 tangent)
 {
@@ -1959,9 +1960,9 @@ void LiberaRibbonSpareStore(uint i, vec3 spare)
     _Points[i * 3u + 2u]=vec4(strip.x, asfloat(LiberaTopologyStripPackSpare(spare)), strip.z, strip.w);
 }
 
-// Walks the strip [first, last] on one thread. A straight run takes the turn before it; one that starts the strip has
 )LFX"
-R"LFX(// none and takes the first turn after it. A strip with no turn at all stores 0 (the draw's fixed axis, the same along it).
+R"LFX(// Walks the strip [first, last] on one thread. A straight run takes the turn before it; one that starts the strip has
+// none and takes the first turn after it. A strip with no turn at all stores 0 (the draw's fixed axis, the same along it).
 // #409: a Catmull-Rom strip swings before a turn, so its walk goes over the built points only, curvePieces apart (1: every
 // point), and the points added between two of them mix theirs.
 void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePieces)
@@ -2227,9 +2228,9 @@ void FrameMain(uvec3 id)
         vec3 normal = vec3(_Outputs[base + 9u], _Outputs[base + 10u], _Outputs[base + 11u]);
         vec3 given = vec3(0.0, 0.0, 0.0);
         if (pc.OutputStride >= 15u)
-            given = vec3(_Outputs[base + 12u], _Outputs[base + 13u], _Outputs[base + 14u]);
 )LFX"
-R"LFX(        if (!LiberaGpuIsFinite(vec4(position, width)) || !LiberaGpuIsFinite(color) || !LiberaGpuIsFinite(vec4(normal, 0.0)) ||
+R"LFX(            given = vec3(_Outputs[base + 12u], _Outputs[base + 13u], _Outputs[base + 14u]);
+        if (!LiberaGpuIsFinite(vec4(position, width)) || !LiberaGpuIsFinite(color) || !LiberaGpuIsFinite(vec4(normal, 0.0)) ||
             !LiberaGpuIsFinite(vec4(given, 0.0)) || width < 0.0)
         {
             previousSide = vec3(0.0, 0.0, 0.0);
@@ -3576,6 +3577,7 @@ R"LFX(#define LIBERA_OP_READ_ATTRIBUTE 1u
 #define LIBERA_OP_EASE_SPEEDS 88u
 #define LIBERA_OP_MULTIPLY_THEN_ADD 89u
 #define LIBERA_OP_RANDOM_INTEGER 90u
+#define LIBERA_OP_WORLD_FIELD_OUTPUT 91u
 #endif
 
 #ifndef LIBERA_IMPORT_GPUINTERPRETERCORE
@@ -3783,9 +3785,9 @@ vec4 LiberaGpuWithLane(vec4 v, uint lane, float value)
     return vec4(lane == 0u ? value : v.x, lane == 1u ? value : v.y, lane == 2u ? value : v.z, lane == 3u ? value : v.w);
 }
 
-// Every operation that only reads its operands (no particle, globals, outputs or textures).
 )LFX"
-R"LFX(// Returns false for the operations the importing kernel handles itself.
+R"LFX(// Every operation that only reads its operands (no particle, globals, outputs or textures).
+// Returns false for the operations the importing kernel handles itself.
 // first = (op | type << 16, destination, a, b), second = (c, d, aux, integer): the operand words.
 bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     uvec4 a, uvec4 b, uvec4 c, uvec4 d, inout uvec4 result)
@@ -4005,9 +4007,9 @@ bool LiberaTopologyStripParallel(vec3 tangent, vec3 reference)
 }
 
 // #301: the spare direction at a point with the unit tangent, after a point with the unit tangent before and the spare
-// direction carried: where the strip came from, made perpendicular to its direction here; without a turn, the carried
 )LFX"
-R"LFX(// one (so a straight run keeps the turn before it). 0 when neither gives one. side = spare x reference then has the sign
+R"LFX(// direction carried: where the strip came from, made perpendicular to its direction here; without a turn, the carried
+// one (so a straight run keeps the turn before it). 0 when neither gives one. side = spare x reference then has the sign
 // of the neighbour's own side (its tangent x reference) for any reference parallel to the tangent.
 vec3 LiberaTopologyStripSpareStep(vec3 carried, vec3 before, vec3 tangent)
 {
@@ -4240,9 +4242,9 @@ void LiberaRibbonSpareStore(uint i, vec3 spare)
     _Points[i * 3u + 2u]=vec4(strip.x, asfloat(LiberaTopologyStripPackSpare(spare)), strip.z, strip.w);
 }
 
-// Walks the strip [first, last] on one thread. A straight run takes the turn before it; one that starts the strip has
 )LFX"
-R"LFX(// none and takes the first turn after it. A strip with no turn at all stores 0 (the draw's fixed axis, the same along it).
+R"LFX(// Walks the strip [first, last] on one thread. A straight run takes the turn before it; one that starts the strip has
+// none and takes the first turn after it. A strip with no turn at all stores 0 (the draw's fixed axis, the same along it).
 // #409: a Catmull-Rom strip swings before a turn, so its walk goes over the built points only, curvePieces apart (1: every
 // point), and the points added between two of them mix theirs.
 void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePieces)
@@ -4508,9 +4510,9 @@ void FrameMain(uvec3 id)
         vec3 normal = vec3(_Outputs[base + 9u], _Outputs[base + 10u], _Outputs[base + 11u]);
         vec3 given = vec3(0.0, 0.0, 0.0);
         if (pc.OutputStride >= 15u)
-            given = vec3(_Outputs[base + 12u], _Outputs[base + 13u], _Outputs[base + 14u]);
 )LFX"
-R"LFX(        if (!LiberaGpuIsFinite(vec4(position, width)) || !LiberaGpuIsFinite(color) || !LiberaGpuIsFinite(vec4(normal, 0.0)) ||
+R"LFX(            given = vec3(_Outputs[base + 12u], _Outputs[base + 13u], _Outputs[base + 14u]);
+        if (!LiberaGpuIsFinite(vec4(position, width)) || !LiberaGpuIsFinite(color) || !LiberaGpuIsFinite(vec4(normal, 0.0)) ||
             !LiberaGpuIsFinite(vec4(given, 0.0)) || width < 0.0)
         {
             previousSide = vec3(0.0, 0.0, 0.0);
@@ -5857,6 +5859,7 @@ R"LFX(#define LIBERA_OP_READ_ATTRIBUTE 1u
 #define LIBERA_OP_EASE_SPEEDS 88u
 #define LIBERA_OP_MULTIPLY_THEN_ADD 89u
 #define LIBERA_OP_RANDOM_INTEGER 90u
+#define LIBERA_OP_WORLD_FIELD_OUTPUT 91u
 #endif
 
 #ifndef LIBERA_IMPORT_GPUINTERPRETERCORE
@@ -6064,9 +6067,9 @@ vec4 LiberaGpuWithLane(vec4 v, uint lane, float value)
     return vec4(lane == 0u ? value : v.x, lane == 1u ? value : v.y, lane == 2u ? value : v.z, lane == 3u ? value : v.w);
 }
 
-// Every operation that only reads its operands (no particle, globals, outputs or textures).
 )LFX"
-R"LFX(// Returns false for the operations the importing kernel handles itself.
+R"LFX(// Every operation that only reads its operands (no particle, globals, outputs or textures).
+// Returns false for the operations the importing kernel handles itself.
 // first = (op | type << 16, destination, a, b), second = (c, d, aux, integer): the operand words.
 bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     uvec4 a, uvec4 b, uvec4 c, uvec4 d, inout uvec4 result)
@@ -6286,9 +6289,9 @@ bool LiberaTopologyStripParallel(vec3 tangent, vec3 reference)
 }
 
 // #301: the spare direction at a point with the unit tangent, after a point with the unit tangent before and the spare
-// direction carried: where the strip came from, made perpendicular to its direction here; without a turn, the carried
 )LFX"
-R"LFX(// one (so a straight run keeps the turn before it). 0 when neither gives one. side = spare x reference then has the sign
+R"LFX(// direction carried: where the strip came from, made perpendicular to its direction here; without a turn, the carried
+// one (so a straight run keeps the turn before it). 0 when neither gives one. side = spare x reference then has the sign
 // of the neighbour's own side (its tangent x reference) for any reference parallel to the tangent.
 vec3 LiberaTopologyStripSpareStep(vec3 carried, vec3 before, vec3 tangent)
 {
@@ -6521,9 +6524,9 @@ void LiberaRibbonSpareStore(uint i, vec3 spare)
     _Points[i * 3u + 2u]=vec4(strip.x, asfloat(LiberaTopologyStripPackSpare(spare)), strip.z, strip.w);
 }
 
-// Walks the strip [first, last] on one thread. A straight run takes the turn before it; one that starts the strip has
 )LFX"
-R"LFX(// none and takes the first turn after it. A strip with no turn at all stores 0 (the draw's fixed axis, the same along it).
+R"LFX(// Walks the strip [first, last] on one thread. A straight run takes the turn before it; one that starts the strip has
+// none and takes the first turn after it. A strip with no turn at all stores 0 (the draw's fixed axis, the same along it).
 // #409: a Catmull-Rom strip swings before a turn, so its walk goes over the built points only, curvePieces apart (1: every
 // point), and the points added between two of them mix theirs.
 void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePieces)
@@ -6789,9 +6792,9 @@ void FrameMain(uvec3 id)
         vec3 normal = vec3(_Outputs[base + 9u], _Outputs[base + 10u], _Outputs[base + 11u]);
         vec3 given = vec3(0.0, 0.0, 0.0);
         if (pc.OutputStride >= 15u)
-            given = vec3(_Outputs[base + 12u], _Outputs[base + 13u], _Outputs[base + 14u]);
 )LFX"
-R"LFX(        if (!LiberaGpuIsFinite(vec4(position, width)) || !LiberaGpuIsFinite(color) || !LiberaGpuIsFinite(vec4(normal, 0.0)) ||
+R"LFX(            given = vec3(_Outputs[base + 12u], _Outputs[base + 13u], _Outputs[base + 14u]);
+        if (!LiberaGpuIsFinite(vec4(position, width)) || !LiberaGpuIsFinite(color) || !LiberaGpuIsFinite(vec4(normal, 0.0)) ||
             !LiberaGpuIsFinite(vec4(given, 0.0)) || width < 0.0)
         {
             previousSide = vec3(0.0, 0.0, 0.0);

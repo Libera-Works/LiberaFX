@@ -66,7 +66,7 @@ internal static class VelaPrograms
     private const string Matrix = "emitterMatrix";
 
     /// <summary>What reads something beside its particle, or tells others about it: <see cref="Readers"/> has them.</summary>
-    private static readonly IrOp[] Reading = [IrOp.PointSetCount, IrOp.PointSetRead, IrOp.PointSetSample, IrOp.WorldField, IrOp.SceneDepth, IrOp.SceneCollide, IrOp.EmitEvent, IrOp.ReadAttributeById, IrOp.ReadParticleFound];
+    private static readonly IrOp[] Reading = [IrOp.PointSetCount, IrOp.PointSetRead, IrOp.PointSetSample, IrOp.WorldField, IrOp.WorldFieldOutput, IrOp.SceneDepth, IrOp.SceneCollide, IrOp.EmitEvent, IrOp.ReadAttributeById, IrOp.ReadParticleFound];
 
     public static string InputName(GpuType type, int index) => $"in{type}{index}";
 
@@ -116,6 +116,11 @@ internal static class VelaPrograms
         foreach (var (name, output) in GpuWorldFields.Outputs)
             ofFields.Add(Operations($"field-{name}", [.. fields.Select(field => ($"{name}{field}", Node(GpuOp.WorldField, GpuWorldFields.Type(output), output, field), new[] { GpuType.Float3 }))],
                 program => program with { WorldFields = [.. fields] }));
+
+        // #521, #523: outputs of one node from one search, which the particle decides on, and a node behind it that always searches.
+        ofFields.Add(Operations("field-once", [.. new[] { "on", "off" }.SelectMany(way => GpuWorldFields.Outputs.Where(output => output.Value is 0 or 2 or 10 || way == "off" && output.Value is 7 or 27).Select(output =>
+                ($"{way}{output.Key}", Node(GpuOp.WorldField, GpuWorldFields.Type(output.Value), output.Value, fields[0]) with { Search = way }, way == "off" ? new[] { GpuType.Float3, GpuType.Bool } : [GpuType.Float3])))],
+            program => program with { WorldFields = [.. fields] }));
 
         foreach (var (set, pick, curve) in from set in sets from pick in Enumerable.Range(0, 5) from curve in new[] { false, true } where (!curve || pick > 1) && (set == "set0" || pick < 2) select (set, pick, curve))
         {
