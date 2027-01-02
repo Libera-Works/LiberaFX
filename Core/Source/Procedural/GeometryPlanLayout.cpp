@@ -10,7 +10,8 @@ static_assert(sizeof(GroupRule) == sizeof(GroupRule::domain) + sizeof(GroupRule:
     sizeof(GroupRule::run), "GroupRule has padding or a member that is not in this sum");
 static_assert(sizeof(CopyRule) == sizeof(CopyRule::source) + sizeof(CopyRule::slot) + sizeof(CopyRule::count) +
     sizeof(CopyRule::moving) + sizeof(CopyRule::align) + sizeof(CopyRule::animated) + sizeof(CopyRule::seed) +
-    sizeof(CopyRule::scale) + sizeof(CopyRule::rotationFrom) + sizeof(CopyRule::rotationTo),
+    sizeof(CopyRule::scale) + sizeof(CopyRule::rotationFrom) + sizeof(CopyRule::rotationTo) + sizeof(CopyRule::copyColumn) +
+    sizeof(CopyRule::centerColumn),
     "CopyRule has padding or a member that is not in this sum");
 static_assert(sizeof(SweepRule) == sizeof(SweepRule::path) + sizeof(SweepRule::section) + sizeof(SweepRule::segments) +
     sizeof(SweepRule::sides) + sizeof(SweepRule::capped) + sizeof(SweepRule::tile) + sizeof(SweepRule::animated) +
@@ -56,7 +57,9 @@ static auto validRule(const GroupRule& rule) -> bool
 static auto validCopies(const CopyRule& rule) -> bool
 {
     const auto given = rule.source == PointSource::Given;
-    return rule.source <= PointSource::Given && rule.moving <= 1 && rule.align <= 1 && rule.animated <= 1 &&
+    const auto last = std::max(rule.copyColumn, rule.centerColumn);
+    return std::min(rule.copyColumn, rule.centerColumn) >= -1 && last < static_cast<std::int32_t>(kLbMaxGeometryColumns) &&
+        (last < 0 || rule.copyColumn != rule.centerColumn) && (rule.moving == 0 || rule.centerColumn < 0) && rule.source <= PointSource::Given && rule.moving <= 1 && rule.align <= 1 && rule.animated <= 1 &&
         (given ? rule.slot < kLbMaxGeometryPointSets && rule.count <= LIBERA_PROCEDURAL_MAX_VERTICES &&
                 (rule.count != 0 || rule.moving == 0) :
             rule.slot == 0 && rule.count == 0 && rule.moving == 0) &&
@@ -170,6 +173,12 @@ static auto usesPivot(const LiberaProceduralModelModifier& m) -> bool
 
 // Everything the first `inputCount` inputs, whose meshes the node takes over, decide about it; its own step adds to it
 // after this.
+// What the columns of a mesh take for a vertex at most.
+static auto bytesOfColumns(std::uint32_t user) -> std::uint32_t
+{
+    return static_cast<std::uint32_t>(sizeof(Uv) + sizeof(Rgba) + sizeof(model::Vec3) + user * sizeof(Rgba));
+}
+
 static auto joinInputs(const std::vector<Node>& nodes, std::uint32_t inputCount, Node& node) -> Problem
 {
     for (auto i = 0u; i < inputCount; ++i)
@@ -268,6 +277,10 @@ static void describeCopies(const Step& step, const std::vector<Node>& nodes, Nod
         node.changesPivot = points.changesPivot;
     }
     node.counts = model::copiedCounts(node.counts, node.points);
+    if (const auto last = std::max(rule.copyColumn, rule.centerColumn); last >= 0)
+    {
+        node.columnBytes = std::max(node.columnBytes, bytesOfColumns(static_cast<std::uint32_t>(last) + 1));
+    }
 }
 
 static auto describe(const Step& step, const std::vector<Node>& nodes, Node& node) -> Problem
@@ -300,7 +313,7 @@ static auto describe(const Step& step, const std::vector<Node>& nodes, Node& nod
         node.counts = meshCounts(step.mesh);
         node.pivotShape = static_cast<std::uint32_t>(nodes.size());
         node.writesPositions = true;
-        node.columnBytes = static_cast<std::uint32_t>(sizeof(Uv) + sizeof(Rgba) + sizeof(model::Vec3) + step.mesh.columns * sizeof(Rgba));
+        node.columnBytes = bytesOfColumns(step.mesh.columns);
         return Problem::None;
     case Operation::Modifier:
         if ((node.groups & bit) != bit)

@@ -15,9 +15,10 @@ internal static class GeometryValueTests
     public static void Run()
     {
         EachLetterAfterTheOther();
+        EachCopyAfterTheOther();
         WhatIsInThePackage();
         Refusals();
-        Console.WriteLine("Values from attributes passed: letters that turn in one after the other, the cut in the package, and what is refused.");
+        Console.WriteLine("Values from attributes passed: letters and copies that turn in one after the other, the cut in the package, and what is refused.");
     }
 
     /// <summary>A word with thickness whose letters turn in one after the other, as the guide has it: three cards and two formulas.</summary>
@@ -85,6 +86,76 @@ internal static class GeometryValueTests
         // A value that no time and no other value changes is there as well.
         var (stairs, _) = Mesh(Word("Letter * 10", Middle), 0);
         Require(stairs.Zip(still).Any(pair => Math.Abs(pair.First[2] - pair.Second[2]) > .01), "A value from an attribute alone moves the letters.");
+    }
+
+    /// <summary>A small box on each corner of a plane. With <paramref name="move"/>, a Transform after it that turns by 90 degrees about Y and around a centre.</summary>
+    internal static GraphNodeSnapshot Copies(GraphNodeSnapshot? move = null)
+    {
+        var box = Node(ProceduralGeometryGraph.ShapeKind, "Box", Value("shape", "string", "Box"), Value("segmentsU", "int", 1), Value("segmentsV", "int", 1), Value("size", "vector3", new[] { .2f, .2f, .2f }));
+        var (copy, result) = (Node(ProceduralGeometryGraph.CopyKind, "Copies"), Node(ProceduralGeometryGraph.ResultKind, "Result"));
+        var plane = Corners();
+        GraphConnectionSnapshot[] wires = [new(box.Id, copy.Id, "geometry", "value"), new(plane.Id, copy.Id, "points", "value"), new((move ?? copy).Id, result.Id, "geometry", "value")];
+        return Node("ProceduralModel", "Boxes") with
+        {
+            ChildGraph = move is null ? new([box, plane, copy, result], wires) : new([box, plane, copy, move, result], [.. wires, new(copy.Id, move.Id, "geometry", "value")])
+        };
+    }
+
+    private static GraphNodeSnapshot Corners() =>
+        Node(ProceduralGeometryGraph.ShapeKind, "Plane", Value("shape", "string", "Plane"), Value("segmentsU", "int", 1), Value("segmentsV", "int", 1), Value("size", "vector3", new[] { 4f, 4f, 4f }));
+
+    /// <summary>The places that the copies stand on.</summary>
+    internal static float[][] Places()
+    {
+        var (plane, result) = (Corners(), Node(ProceduralGeometryGraph.ResultKind, "Result"));
+        var model = Node("ProceduralModel", "Plane") with { ChildGraph = new([plane, result], [new(plane.Id, result.Id, "geometry", "value")]) };
+        return [.. Mesh(ModelInPlanTests.Effect(model), 0).Vertices.Select(vertex => vertex[..3]).DistinctBy(place => (place[0], place[1], place[2]))];
+    }
+
+    private static void EachCopyAfterTheOther()
+    {
+        var places = Places();
+        Require(places.Length == 4, "A plane of one square has four corners.");
+        GraphSnapshot Effect(bool turned, bool layer)
+        {
+            var move = Node("GeometryTransform", "Each copy", Value("customPivot", "bool", true), Value("exposed", "string", "rotateY,centerX,centerZ"));
+            var graph = ModelInPlanTests.Effect(Copies(move));
+            // An effect without an Attribute Graph has no Point Set at all.
+            if (!layer) graph = graph with { Nodes = [.. graph.Nodes.Where(node => node.Kind != GraphLayers.AttributeKind)] };
+            if (!turned) return graph;
+            var drawn = graph.Nodes.Single(node => ProceduralGraph.IsModel(node.Kind)).Id;
+            var copy = Node(PointAttributeReadSchema.Kind, "Copy", Value("attribute", "string", "Copy"));
+            var center = Node(PointAttributeReadSchema.Kind, "Middle", Value("attribute", "string", "CopyCenter"), Value("type", "string", "Float3"));
+            graph = graph with { Nodes = [.. graph.Nodes, copy, center] };
+            foreach (var (value, text) in new[] { (4, "Copy * 30"), (12, "Middle.x"), (14, "Middle.z") })
+            {
+                var made = ExpressionNodes.ToNodes(graph, drawn, ProceduralResourceSchema.ScalarPort(move.Id, value), text, null, new Dictionary<Guid, string> { [copy.Id] = "Copy", [center.Id] = "Middle" });
+                graph = graph with { Nodes = [.. graph.Nodes, .. made.Nodes], Connections = [.. graph.Connections, .. made.Wires] };
+            }
+            return graph;
+        }
+        var (still, _) = Mesh(Effect(false, true), 0);
+        var size = still.Length / places.Length;
+        // The copies follow the places in some order; each stands still at its own.
+        var centers = still.Chunk(size).Select(copy => places.MinBy(place => copy.Max(vertex => Math.Abs(vertex[0] - place[0]) + Math.Abs(vertex[2] - place[2])))!).ToArray();
+        Require(centers.Distinct().Count() == places.Length, "Each corner has its copy.");
+        foreach (var layer in new[] { true, false })
+        {
+            var (turned, _) = Mesh(Effect(true, layer), 0);
+            Require(turned.Length == still.Length, "The same vertices.");
+            for (var vertex = 0; vertex < still.Length; vertex++)
+            {
+                var copy = vertex / size;
+                var (x, z) = (still[vertex][0] - centers[copy][0], still[vertex][2] - centers[copy][2]);
+                var (sine, cosine) = Math.SinCos(copy * 30 * Math.PI / 180);
+                var (tx, tz) = (turned[vertex][0] - centers[copy][0], turned[vertex][2] - centers[copy][2]);
+                Require(Math.Abs(turned[vertex][1] - still[vertex][1]) < 1e-4 && Math.Abs(x * cosine + z * sine - tx) < 1e-4 && Math.Abs(z * cosine - x * sine - tz) < 1e-4,
+                    $"Copy {copy}, vertex {vertex}: it turns by {copy * 30} degrees about its own place.");
+            }
+        }
+        // Nobody reads them: the card says so, and the package has the two -1 that it always has.
+        var rule = GeometryPlanWriter.Steps(ProceduralGeometryGraph.Rows(ProceduralResourceSchema.ReadEffective(Copies())), _ => 0).Single(step => step.Copies is not null).Copies!;
+        Require(rule is { CopyColumn: -1, CenterColumn: -1 } && GeometryCopyAttributes.Read(Effect(false, true)).Count == 0 && GeometryCopyAttributes.Read(Effect(true, true)).Count == 2, "Only what is read is written.");
     }
 
     private static void WhatIsInThePackage()

@@ -264,6 +264,83 @@ static void rowsAndWork()
     LIBERAFX_CHECK(create(steps, set).rows(1).count == 0);
 }
 
+// Three squares on the four corners of a plane: each copy has a number and the place it stands on.
+static void copies()
+{
+    const auto set = squares();
+    auto steps = Steps{meshOf(set), Step{}, Step{}, transform(2)};
+    steps[1].operation = Operation::Shape;
+    auto& points = steps[1].shape;
+    points.version = LIBERA_PROCEDURAL_VERSION;
+    points.shape = LIBERA_SHAPE_PLANE;
+    points.segmentsU = points.segmentsV = 1;
+    points.size[0] = points.size[1] = points.size[2] = 8;
+    points.sweepDegrees = 360;
+    points.turns = 1;
+    points.tubeRadius = .1f;
+    steps[2].operation = Operation::CopyToPoints;
+    steps[2].inputCount = 2;
+    steps[2].inputs[0] = 0;
+    steps[2].inputs[1] = 1;
+    steps[2].copies.align = 0;
+    steps[2].copies.copyColumn = 5;
+    steps[2].copies.centerColumn = 7;
+    steps[3].varies = 1u << 1;
+    steps[3].rowColumns = 1u << 1 | 1u << 5 | 1u << 7;
+    auto model = create(steps, set);
+    const auto rows = model.rows(3);
+    const auto made = kLbParts * kLbCorners;
+    const auto count = model.view().vertexCount / made;
+    LIBERAFX_CHECK(count == 4 && rows.count == count * kLbParts && rows.columns == 3); // the squares of a copy keep their numbers
+    const auto places = create({steps[1]}, set);
+    for (auto copy = 0u; copy < count; ++copy)
+    {
+        const auto* center = model.userColumn(7) + std::size_t{copy} * made * 4;
+        const auto corners = places.view();
+        LIBERAFX_CHECK(std::any_of(corners.vertices, corners.vertices + corners.vertexCount,
+            [&](const LiberaProceduralModelVertex& corner) { return std::memcmp(corner.position, center, 3 * sizeof(float)) == 0; }));
+        for (auto vertex = copy * made; vertex < (copy + 1) * made; ++vertex)
+        {
+            LIBERAFX_CHECK(model.userColumn(5)[vertex * 4] == static_cast<float>(copy) && std::equal(center, center + 4, model.userColumn(7) + vertex * 4));
+            LIBERAFX_CHECK(model.userColumn(1)[vertex * 4] == static_cast<float>(vertex % made / kLbCorners));
+        }
+    }
+    // The second copy goes up alone.
+    evaluate(model, steps);
+    const auto still = std::vector<LiberaProceduralModelVertex>(model.view().vertices, model.view().vertices + model.view().vertexCount);
+    auto values = Values(std::size_t{rows.count} * 16);
+    for (auto row = 0u; row < rows.count; ++row)
+    {
+        std::copy_n(steps[3].modifier.values, 16, values.begin() + row * 16);
+        values[row * 16 + 1] = rows.values[row * 12 + 4] == 1 ? 3.0f : 0.0f;
+    }
+    LIBERAFX_CHECK(model.setRowValues(3, values.data(), rows.count) == Result::Ok && evaluate(model, steps) != 0);
+    for (auto vertex = 0u; vertex < model.view().vertexCount; ++vertex)
+    {
+        LIBERAFX_CHECK(model.view().vertices[vertex].position[1] == still[vertex].position[1] + (vertex / made == 1 ? 3.0f : 0.0f));
+    }
+
+    // Copies of a shape, which has no attributes, through a thickness and a Merge with a mesh that has others.
+    auto plain = Steps{steps[1], steps[1], steps[2], modifier(LIBERA_MOD_SOLIDIFY, 2), meshOf(set), Step{}};
+    plain[3].modifier.flags = LIBERA_MOD_ENABLED;
+    plain[3].modifier.values[0] = .2f;
+    plain[5].operation = Operation::Merge;
+    plain[5].inputCount = 2;
+    plain[5].inputs[0] = 3;
+    plain[5].inputs[1] = 4;
+    const auto merged = create(plain, set);
+    LIBERAFX_CHECK(merged.userColumns().size() == 8 && merged.userColumn(5)[0] == 0 && merged.userColumn(5)[(merged.view().vertexCount - 1) * 4] == 0);
+    LIBERAFX_CHECK(merged.userColumn(1)[0] == 0 && merged.userColumn(1)[(merged.view().vertexCount - 1) * 4] == kLbParts - 1);
+
+    // Nobody reads them: nothing is stored.
+    plain.resize(3);
+    plain[2].copies.copyColumn = plain[2].copies.centerColumn = -1;
+    const auto unread = create(plain, set);
+    LIBERAFX_CHECK(unread.userColumns().empty());
+    plain[2].copies.copyColumn = 5;
+    LIBERAFX_CHECK(create(plain, set).statistics().planBytes >= unread.statistics().planBytes + unread.view().vertexCount * 16);
+}
+
 static void refusals()
 {
     const auto set = squares();
@@ -306,6 +383,7 @@ int main()
 {
     rows_tests::eachPart();
     rows_tests::rowsAndWork();
+    rows_tests::copies();
     rows_tests::refusals();
     std::cout << "geometry plan rows tests passed" << std::endl;
     return 0;

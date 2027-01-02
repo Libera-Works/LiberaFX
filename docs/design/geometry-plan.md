@@ -80,6 +80,11 @@ pivot is on the point.
 - The pivot of the result is the pivot of the points' mesh. With given points it is the pivot of the copied mesh.
 - Groups of the copied mesh come along. Groups of the points do not.
 - To copy to a part of a mesh, put a Keep before it.
+- **Attributes.** Every vertex of a copy can have `Copy`, the number of its point from 0 on, and `CopyCenter`, the place of the
+  point as the mesh was built. A later card that moves the copies does not change `CopyCenter`, as with `LetterCenter`. They
+  take two user columns (`copyColumn`, `centerColumn`) and 16 bytes a vertex each, and only when something in the effect
+  reads them. The attributes of the copied mesh come along, so a word that is copied keeps its `Letter`; of two Copy to Points
+  after one another the last one gives the number. Points that move have no `CopyCenter`.
 
 **The number of points is fixed when the plan is created.** For given points the step says it (`count`), and any other number
 is refused (`Points`). Given points are of two kinds:
@@ -210,7 +215,7 @@ A package carries the steps as an LFGP packet: 32-bit little-endian words, at mo
 | + Group | the 18 words of `GroupRule` |
 | + Sweep | the 150 words of `SweepRule`. A curve from outside is not in the packet, and `closed` is 0 there. `strips` is not in it: the runtime finds it with the set |
 | + Point Set | the 12 words of `MeshRule`: the slot, then six zeros, because its counts are known when the set is there. Then five words that are 0 but for a [Fill](fill.md): a bit for each slot with lines (the slot before is 0), every inner line, flip, precision, distance |
-| + Copy to Points | the 15 words of `CopyRule`. Given points are not in the packet |
+| + Copy to Points | the 17 words of `CopyRule`; the last two are -1 when nothing reads the attributes. Given points are not in the packet |
 
 The order of the fields is in two places: `GeometryPlanWriter.cs` writes it and `GeometryPlanPacket.cpp` reads it. The
 generator for the GPU particle record (#291) cannot hold it, because that one describes fixed rows of 16 bytes and a

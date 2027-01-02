@@ -99,7 +99,7 @@ static auto readStep(Words& words, std::uint32_t index, Step& step) -> Problem
     else if (step.operation == Operation::CopyToPoints)
     {
         auto& c = step.copies;
-        words.all(c.source, c.slot, c.count, c.moving, c.align, c.animated, c.seed, c.scale, c.rotationFrom, c.rotationTo);
+        words.all(c.source, c.slot, c.count, c.moving, c.align, c.animated, c.seed, c.scale, c.rotationFrom, c.rotationTo, c.copyColumn, c.centerColumn);
     }
     else if (step.operation == Operation::Sweep)
     {

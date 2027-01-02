@@ -191,8 +191,9 @@ static void mapColumns(Mapping mapping, const Mesh& input, const Step& step, Mes
         to.normals = moves ? nullptr : from.normals;
         return;
     }
-    to.uv1 = mappedUvs(mapping, *from.uv1, mesh);
-    to.colors = mappedValues(mapping, *from.colors, mesh, middleColor);
+    // Copies of a shape have a number and nothing else.
+    to.uv1 = from.uv1 ? mappedUvs(mapping, *from.uv1, mesh) : nullptr;
+    to.colors = from.colors ? mappedValues(mapping, *from.colors, mesh, middleColor) : nullptr;
     to.normals = moves || !from.normals ? nullptr : mappedValues(mapping, *from.normals, mesh, middleNormal);
     for (const auto& column : from.user)
     {
@@ -265,6 +266,37 @@ void buildColumns(const PlanData& plan, const Node& node, const Step& step, Mesh
         return;
     }
     mapColumns(node.mapping, plan.meshes[node.inputs[0]], step, mesh);
+}
+
+// CopyRule::copyColumn and centerColumn: the vertices of a copy are together.
+static void writeCopies(const PlanData& plan, std::uint32_t index, const CopyRule& rule, Mesh& mesh)
+{
+    const auto& node = plan.layout.nodes[index];
+    const auto given = rule.source == PointSource::Given;
+    const auto count = given ? rule.count : static_cast<std::uint32_t>(mesh.points.size());
+    const auto vertices = plan.meshes[node.inputs[0]].topology->vertexCount;
+    const auto write = [&](std::int32_t column, auto valueOf)
+    {
+        if (column < 0)
+        {
+            return;
+        }
+        auto values = std::vector<Rgba>{};
+        values.reserve(std::size_t{count} * vertices);
+        for (auto copy = 0u; copy < count; ++copy)
+        {
+            values.insert(values.end(), vertices, valueOf(copy));
+        }
+        auto& user = mesh.columns.user;
+        user.resize(std::max(user.size(), static_cast<std::size_t>(column) + 1));
+        user[static_cast<std::size_t>(column)] = std::make_shared<const std::vector<Rgba>>(std::move(values));
+    };
+    write(rule.copyColumn, [](std::uint32_t copy) { return Rgba{static_cast<float>(copy), 0, 0, 0}; });
+    write(rule.centerColumn, [&](std::uint32_t copy)
+    {
+        const auto& place = given ? plan.given[index].positions[copy] : plan.values[node.inputs[1]].positions[mesh.points[copy]];
+        return Rgba{place.x, place.y, place.z, 0};
+    });
 }
 
 // Mesh::repeats in the same way. The sides of a Shell have a texture of their own.
@@ -494,6 +526,10 @@ auto buildMesh(const PlanData& plan, std::uint32_t index, const Step& step, Scra
     mesh.repeats = input.repeats ? mappedRepeats(node.mapping, *input.repeats, mesh) : nullptr;
     mesh.rings = input.rings ? mappedUvs(node.mapping, *input.rings, mesh) : nullptr;
     buildColumns(plan, node, step, mesh);
+    if (step.operation == Operation::CopyToPoints)
+    {
+        writeCopies(plan, index, step.copies, mesh);
+    }
     return Result::Ok;
 }
 

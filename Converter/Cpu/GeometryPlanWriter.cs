@@ -37,6 +37,9 @@ internal sealed record GeometryCopyRule
     public float[] Scale { get; init; } = [1, 1];
     public float[] RotationFrom { get; init; } = [0, 0, 0];
     public float[] RotationTo { get; init; } = [0, 0, 0];
+    /// <summary>The user columns that get the number of each copy and the place of its point, or -1.</summary>
+    public int CopyColumn { get; init; } = -1;
+    public int CenterColumn { get; init; } = -1;
 }
 
 /// <summary>How a Sweep step makes its skin; the numbers are those of SweepRule in LbGeometryPlan.h.</summary>
@@ -130,7 +133,8 @@ internal static class GeometryPlanWriter
                 // A count of 0: as many as the Point Set has when the runtime hands its points over.
                 Copies = new GeometryCopyRule { Source = copies.PointSet is null ? 0u : 1u,
                     Slot = Slot(row), Align = copies.Align, Seed = copies.Seed, Scale = [copies.ScaleFrom, copies.ScaleTo],
-                    RotationFrom = copies.RotationFrom, RotationTo = copies.RotationTo }
+                    RotationFrom = copies.RotationFrom, RotationTo = copies.RotationTo,
+                    CopyColumn = copies.CopyColumn, CenterColumn = copies.CenterColumn }
             };
         })];
     }
@@ -219,6 +223,7 @@ internal static class GeometryPlanWriter
         writer.Write(rule.Moving ? 1u : 0u); writer.Write(rule.Align ? 1u : 0u); writer.Write(rule.Animated ? 1u : 0u);
         writer.Write(rule.Seed);
         Write(writer, rule.Scale, 2); Write(writer, rule.RotationFrom, 3); Write(writer, rule.RotationTo, 3);
+        writer.Write(rule.CopyColumn); writer.Write(rule.CenterColumn);
     }
 
     private static void Write(BinaryWriter writer, GeometrySweepRule rule)

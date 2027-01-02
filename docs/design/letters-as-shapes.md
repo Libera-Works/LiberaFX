@@ -24,7 +24,7 @@ Text (Points: Curves) -> Point Set 'Word' -> Fill -> Solidify -> any modifier ->
 | Attributes | none | `Letter`, `Line`, `LetterPlace`, `LetterCenter`, with the names and values that the points of the same text have |
 
 - **The attributes go through the whole model** (front, back and sides, copies, new points), because a geometry plan carries named columns already. A particle that is born on a face
-  reads `Letter` with *Read Point Attribute* and waits for its turn with *One by One*: the same graph as for points.
+  reads `Letter` with *Read Point Attribute* (the Point Set of a model takes the attributes of its vertices over) and waits for its turn with *One by One*: the same graph as for points.
 - The knots of the curves have them too, so a particle that runs along an outline knows its letter.
 - Only attributes that something reads go into the package, as for points: 16 bytes a letter, not a point.
 - `Outline` and `Along` stay attributes of points. On a face they have no meaning, and along a curve there are Curve and U.

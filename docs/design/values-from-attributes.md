@@ -27,8 +27,8 @@ attribute that differs at every vertex, as `LetterPlace`, costs one run a vertex
 | --- | --- |
 | Cards | Transform, Twist, Bend, Taper, Wave, Swirl, Noise, Round, Inflate: every value that can be a pin, also the center |
 | Not | Array, Mirror, Subdivide, Solidify, Sweep, Revolve: the number of points or the rings depend on them. The message names the card |
-| Attributes | every named one that reaches the card: `Letter`, those of a Point Attributes card (a picture's brightness), of a file, of the game; and **Read Point Set** with UV0, UV1 and Color |
-| Not | Position and Normal, which the cards before can move. The number of a copy is no attribute yet: Copy to Points would have to write one |
+| Attributes | every named one that reaches the card: `Letter`, `Copy` and `CopyCenter` after a [Copy to Points](geometry-plan.md#copy-to-points), those of a Point Attributes card (a picture's brightness), of a file, of the game; and **Read Point Set** with UV0, UV1 and Color |
+| Not | Position and Normal, which the cards before can move. |
 | Extent | Bend and the others still measure the whole mesh. Only their values differ |
 | Also not | a condition (`Letter > 2 ? a : b`): the graph of Point Attributes has none either |
 | Places | the graph where the model stands. In the Attribute Graph a model with wires stays refused |

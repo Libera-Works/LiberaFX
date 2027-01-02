@@ -945,6 +945,20 @@ const float* Instance::userColumn(std::uint32_t column) const noexcept
     return columns != nullptr && column < columns->user.size() && columns->user[column] ? columns->user[column]->data()->data() : nullptr;
 }
 
+auto Instance::userColumns() const -> std::vector<std::vector<float>>
+{
+    auto out = std::vector<std::vector<float>>{};
+    for (auto column = 0u; column < kLbMaxGeometryColumns; ++column)
+    {
+        if (const auto* values = userColumn(column))
+        {
+            out.resize(column + 1);
+            out[column].assign(values, values + std::size_t{view().vertexCount} * 4);
+        }
+    }
+    return out;
+}
+
 Statistics Instance::statistics() const noexcept
 {
     return data_ ? data_->statistics : Statistics{};

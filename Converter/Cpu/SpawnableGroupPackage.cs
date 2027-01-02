@@ -338,7 +338,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         graph = EffectNodeSchema.EachEffect(graph, (own, effect) =>
         {
             if (!pointSets.ContainsKey(effect ?? Guid.Empty) && (GraphLayers.Find(own, GraphLayer.Attribute) is not null || WorldFieldTable.DerivedTopologies(own).Count > 0 ||
-                    CpuParticleCompilation.ConstraintTopologies(own).Count > 0))
+                    CpuParticleCompilation.ConstraintTopologies(own).Count > 0 || GeometryCopyAttributes.Read(own).Count > 0))
                 pointSets[effect ?? Guid.Empty] = PointSetTable.Extract(own, derivedNumbers);
             // #534 Point Set nodes of the Effect Graph, the Spawnable Groups and the Emissions, while no step has bound an id of them.
             // #539 Before that, what a geometry card takes from an attribute of its own vertices, which needs no Location.

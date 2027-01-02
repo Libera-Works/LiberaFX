@@ -106,7 +106,7 @@ static auto expected() -> std::vector<Step>
     steps[8].operation = Operation::CopyToPoints;
     steps[8].inputCount = 1;
     steps[8].inputs[0] = 5;
-    steps[8].copies = {PointSource::Given, 3, 41, 1, 0, 1, 78, {.8f, 1.6f}, {4.1f, 4.2f, 4.3f}, {5.1f, 5.2f, 5.3f}};
+    steps[8].copies = {PointSource::Given, 3, 41, 1, 0, 1, 78, {.8f, 1.6f}, {4.1f, 4.2f, 4.3f}, {5.1f, 5.2f, 5.3f}, 9, -1};
     steps[9].operation = Operation::PointSet;
     steps[9].mesh.fill = 1u << 6 | 1u << 2;
     steps[9].mesh.everyInnerLine = steps[9].mesh.flip = 1;
@@ -225,9 +225,9 @@ static void cutAndWrongHeaders()
 static void wrongSteps()
 {
     const auto group = std::size_t{28}, modifier = group + 23; // words: the header 4, the shape 24, the Group step 23
-    const auto copies = fixture().size() - 22 - 15;            // before the PointSet step (16) and the last Merge (6)
+    const auto copies = fixture().size() - 22 - 17;            // before the PointSet step (16) and the last Merge (6)
     const auto mesh = fixture().size() - 6 - 12;               // the numbers of the PointSet step
-    const auto tiled = fixture().size() - 22 - 20 - 150, sweep = tiled - 4 - 150; // the numbers of the two Sweep steps
+    const auto tiled = fixture().size() - 22 - 22 - 150, sweep = tiled - 4 - 150; // the numbers of the two Sweep steps
     for (const auto field : {0u, 1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u, 9u})
     {
         refused(changed(sweep + field, 0xffffffffu), Problem::Parameters);
@@ -270,6 +270,10 @@ static void wrongSteps()
     refused(changed(copies + 1, 8), Problem::Parameters);
     refused(changed(copies + 2, 0), Problem::Parameters);
     refused(changed(copies + 2, 0xffffffffu), Problem::Parameters);
+    refused(changed(copies + 15, 16), Problem::Parameters); // a column for the number of the copy that no mesh has
+    refused(changed(copies + 15, 0xfffffffeu), Problem::Parameters);
+    refused(changed(copies + 16, 9), Problem::Parameters); // both in one column
+    refused(changed(copies + 16, 3), Problem::Parameters); // points that move have no place to write
     for (const auto flag : {3u, 4u, 5u})
     {
         refused(changed(copies + flag, 2), Problem::Parameters);

@@ -29,6 +29,8 @@
       "enabledWhen": {"parameter": "pointsFrom", "equals": "pointSet"},
       "editor": {"kind": "choices", "choices": [{"value": "", "name": "(none)", "displayNameKey": "PointSet.None"}]}},
     {"id": "set", "name": "Set index", "type": "float", "whole": true, "defaultValue": -1, "hidden": true},
+    {"id": "copyColumn", "name": "Column of Copy", "type": "float", "whole": true, "defaultValue": -1, "hidden": true},
+    {"id": "centerColumn", "name": "Column of CopyCenter", "type": "float", "whole": true, "defaultValue": -1, "hidden": true},
     {"id": "align", "name": "Stand along normals", "displayNameKey": "Procedural.CopyAlign", "type": "bool", "defaultValue": true},
     {"id": "scaleFrom", "name": "Scale from", "displayNameKey": "Procedural.CopyScaleFrom", "type": "float", "defaultValue": 1},
     {"id": "scaleTo", "name": "Scale to", "displayNameKey": "Procedural.CopyScaleTo", "type": "float", "defaultValue": 1},

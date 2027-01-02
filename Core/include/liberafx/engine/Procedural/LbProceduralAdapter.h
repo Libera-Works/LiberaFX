@@ -388,6 +388,8 @@ public:
         }
         return output.vertices != nullptr ? LIBERA_OK : LIBERA_INVALID_HANDLE;
     }
+    // For the attributes of the vertices of view().
+    auto model() const -> const geometry_plan::Instance& { return model_; }
     // The program's rows with the values of the last update, four floats each.
     auto rows() const -> const std::vector<float>& { return definition_.rows; }
     // Without the steps of a model that has no inputs: its plan holds them.

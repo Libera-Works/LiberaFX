@@ -119,7 +119,7 @@ internal static class GeometryValueLowering
                 for (var lane = 0; lane < 4 && block * 4 + lane < outer.Count; lane++) wires.Add(Scalar(outer[block * 4 + lane], id, Lanes[lane]));
                 wires.Add(new(id, model.Id, GeometryRules.OuterPort(block), "value"));
             }
-            return model with { Parameters = [.. model.Parameters ?? [], new GeometryRules(blocks, rules).Saved()] };
+            return GeometryCopyAttributes.Bind(model, table.Columns) with { Parameters = [.. model.Parameters ?? [], new GeometryRules(blocks, rules).Saved()] };
         }
 
         // A component of a value, as a wire of one number. The same split serves all its components.

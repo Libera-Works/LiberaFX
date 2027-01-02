@@ -107,18 +107,31 @@ internal static partial class PointSetCompilationTests
             damaged[start + at] = (byte)value;
             Require(Export<Create>("libera_spawnable_host_create")(damaged, (ulong)damaged.Length, 32, 64 * 1024 * 1024, 4096, 10000, out _) != 0, $"Byte {at} of the parts as {value} is refused.");
         }
-        Check(Export<Create>("libera_spawnable_host_create")(package, (ulong)package.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
-        var memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
-        try
-        {
-            Check(Export<Advance>("libera_spawnable_host_advance")(host, 0, 0));
-            var born = Positions(host, graph.Nodes.Single(node => node.Kind.Value == "CpuParticle").Id, Export<Count>("libera_spawnable_host_cpu_particle_count"),
-                Export<Particle>("libera_spawnable_host_cpu_particle_at"), memory);
-            var middles = Of("LetterCenter").Values.Chunk(4).ToArray();
-            var hit = born.Select(p => Array.FindIndex(middles, middle => Math.Abs(middle[0] - p.X) < 1e-3 && Math.Abs(middle[1] - p.Y) < 1e-3 && Math.Abs(p.Z) < 1e-3)).ToArray();
-            Require(born.Length == 256 && hit.Distinct().Order().SequenceEqual([0, 1, 2, 3, 4, 5]), $"Particles that are born on a face know the middle of their letter: {string.Join(", ", hit.Distinct().Order())}.");
-        }
-        finally { Marshal.FreeHGlobal(memory); Check(Export<Release>("libera_spawnable_host_release")(host)); }
+        var middles = Of("LetterCenter").Values.Chunk(4).ToArray();
+        var hit = Born(graph, package).Select(p => Array.FindIndex(middles, middle => Math.Abs(middle[0] - p.X) < 1e-3 && Math.Abs(middle[1] - p.Y) < 1e-3 && Math.Abs(p.Z) < 1e-3)).ToArray();
+        Require(hit.Length == 256 && hit.Distinct().Order().SequenceEqual([0, 1, 2, 3, 4, 5]), $"Particles that are born on a face know the middle of their letter: {string.Join(", ", hit.Distinct().Order())}.");
+
+        // The same with copies: no Point Set has CopyCenter, the model gives it.
+        var copies = GeometryValueTests.Copies();
+        layer = layer with { ChildGraph = new([copies, mesh], [Wire(copies, mesh)]) };
+        var sample = MeshSurfaceFixture.Create();
+        graph = ReadPlace(sample with { Nodes = [.. sample.Nodes.Select(node => node.Kind == GraphLayers.AttributeKind ? layer : node)] }, "CopyCenter");
+        var centers = GeometryValueTests.Places();
+        hit = Born(graph, SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph))).Select(p => Array.FindIndex(centers, at => Math.Abs(at[0] - p.X) < 1e-3 && Math.Abs(at[1] - p.Y) < 1e-3 && Math.Abs(at[2] - p.Z) < 1e-3)).ToArray();
+        Require(hit.Length == 256 && hit.All(copy => copy >= 0) && hit.Distinct().Count() == centers.Length, $"Particles that are born on a copy know where it stands: {string.Join(", ", hit.Distinct().Order())}.");
         Console.WriteLine("Letters as shapes: six letters with their attributes, as faces, as closed solids, and as the birth place of particles passed.");
+
+        (double X, double Y, double Z)[] Born(GraphSnapshot effect, byte[] bytes)
+        {
+            Check(Export<Create>("libera_spawnable_host_create")(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
+            var memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
+            try
+            {
+                Check(Export<Advance>("libera_spawnable_host_advance")(host, 0, 0));
+                return [.. Positions(host, effect.Nodes.Single(node => node.Kind.Value == "CpuParticle").Id, Export<Count>("libera_spawnable_host_cpu_particle_count"),
+                    Export<Particle>("libera_spawnable_host_cpu_particle_at"), memory).Select(p => ((double)p.X, (double)p.Y, (double)p.Z))];
+            }
+            finally { Marshal.FreeHGlobal(memory); Check(Export<Release>("libera_spawnable_host_release")(host)); }
+        }
     }
 }

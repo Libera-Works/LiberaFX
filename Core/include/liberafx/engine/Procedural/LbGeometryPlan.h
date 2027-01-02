@@ -78,6 +78,9 @@ struct CopyRule {
     std::uint32_t seed = 0;
     float scale[2]{1, 1};               // not negative
     float rotationFrom[3]{}, rotationTo[3]{}; // degrees
+    // The user columns that get the number of the copy and the place of its point as the mesh was built, or -1. They hide a
+    // column of the input with that number. Points that move have no place to write.
+    std::int32_t copyColumn = -1, centerColumn = -1;
 };
 
 enum class SweepPath : std::uint32_t {
@@ -303,6 +306,8 @@ public:
     // four floats a vertex of a user column (null: the result does not have it).
     const std::uint32_t* sections() const noexcept;
     const float* userColumn(std::uint32_t column) const noexcept;
+    // All of them, for a Point Set made from view().
+    auto userColumns() const -> std::vector<std::vector<float>>;
     Statistics statistics() const noexcept;
     // A step with `varies`: its rows, in an order that never changes (none for a step that is off or not used), and 16 values of its
     // modifier for each row, of which those of `varies` count. The next evaluate uses them; until they are set, and where the count

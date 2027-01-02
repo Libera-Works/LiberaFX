@@ -883,6 +883,13 @@ auto PointSetLibrary::orderReaders() -> bool {
     return true;
 }
 
+// The set of a model that was built: its vertices, and the attributes they have from the Point Sets and the Copy to Points in it.
+static auto takeModel(point_set::PointSet& set, const geometry_plan::Instance& model) -> Result {
+    if (const auto status = set.configure(model.view()); status != Result::Ok) return status;
+    auto columns = model.userColumns();
+    return columns.empty() ? Result::Ok : set.setUserColumns(std::move(columns));
+}
+
 // The model is built when its sets have points, and again when one of them is replaced. Without them, and when it cannot be
 // built with them, its set is empty, as an engine mesh that is not there yet.
 auto PointSetLibrary::refreshReader(PointSetSource& source, double time) -> Result {
@@ -913,7 +920,7 @@ auto PointSetLibrary::refreshReader(PointSetSource& source, double time) -> Resu
     auto view = LiberaProceduralModelView{};
     if (const auto status = source.reader->view(view); status != LIBERA_OK) return static_cast<Result>(status);
     auto snapshot = std::make_shared<point_set::PointSet>();
-    auto status = snapshot->configure(view);
+    auto status = takeModel(*snapshot, source.reader->model());
     if (status == Result::Ok) status = source.adopt(std::move(snapshot), textures());
     if (status == Result::Ok) ++revision;
     return status;
@@ -1034,7 +1041,7 @@ auto PointSetLibrary::refreshModel(PointSetSource& source, double time) -> Resul
     } else {
         // A shared set is read by other effects too, for as long as they like.
         auto snapshot = source.sharedKey.empty() ? source.spare.take() : std::make_shared<point_set::PointSet>();
-        auto result = snapshot->configure(view);
+        auto result = takeModel(*snapshot, source.model);
         if (result == Result::Ok) result = source.adopt(std::move(snapshot), textures());
         if (result != Result::Ok) return result;
         if (!source.sharedKey.empty()) storeSharedSet(source.sharedKey, source.set);
