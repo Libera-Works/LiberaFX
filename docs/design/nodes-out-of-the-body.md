@@ -44,7 +44,7 @@ length of the files. Each file has one class, by the larger files that were read
 | **Operators of the GPU and their handlers** | 31 | 470 | a handler stays; a list of operators in the body becomes a field of the operator (step 7) |
 
 1,288 of the places in the last six rows name one of the compiler's own cards (section 3.3). Without those, and without an operator in the file of its own handler, **3,605 places in 254 files** are left: that is what the limit of step 1 counts.
-After step 5a the limit is 2,523 places in 209 files; after 7a 2,432 in 208; after 7b 2,423 in 208.
+After step 5a the limit is 2,523 places in 209 files; after 7a 2,432 in 208; after 7b 2,423 in 208; after 4d 2,400 in 208.
 No role fits 92 places in 33 files: steps that place maths nodes, the card of a curve (ask "has a curve"), pictures by `"Image" + name` (ask for the operator), the preview's text.
 
 ### 1.1 The roles
@@ -400,7 +400,7 @@ Each lands alone and is green by itself. This is the one place for the order of 
 | 4a | Role: names a thing. **Done** | 3 | B | 47 | 350 |
 | 4b | Roles: renderer, from, collects. **Done** | 3 | B | 33 | 220 |
 | 4c | Size of a card, and the screens without a role. **Done** | 3 | `--card-sizes`, B | 34 | 200 |
-| 4d | births, passes, space. Last, as they decide hints and when an effect ends | 4a | B, a test for each word | 29 | 250 |
+| 4d | births, passes, space. Last, as they decide hints and when an effect ends. **Done** | 4a | B, a test for each word | 29 | 250 |
 | 5a | **Content in a definition**: settings and enums, the choice, defaults that read, `Any`, limits, the owner table, the live preview, the grammar on one page. No node uses it yet. **Done** | 3 | B | 8 | 1,250 |
 | 5b | The tool that compares instructions in any order | – | finds a planted change | 2 | 250 |
 | 5c | **One list of passes**: fold and pass on for particles and the GPU, as pictures have it; the lines of contents in the Effect Graph | – | I | 6 | 480 |
