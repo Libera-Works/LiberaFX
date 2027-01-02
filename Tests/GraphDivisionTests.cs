@@ -185,7 +185,7 @@ internal static class GraphDivisionTests
         var after = graph.CreateSnapshot();
         Require(after.Connections.Count == 3 && after.Connections.Count(wire => wire.SourceNodeId == group.Id) == 2 && after.Nodes.Count == 4 && group.ChildGraph!.Nodes.Count == 4 && group.ChildGraph.Connections.Count == 4,
             "The wires of the group.");
-        Require(!SnapshotLayout.Problems(group.ChildGraph.Nodes, group.ChildGraph.Connections).Any(), "The pins stand on the cards.");
+        Require(!SnapshotLayout.Problems(group.ChildGraph!.Nodes, group.ChildGraph.Connections).Any(), "The pins stand on the cards.");
         Require(graph.History.Undo() && GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()) && graph.History.Redo() && GraphSnapshot.ContentEquals(after, graph.CreateSnapshot()), "Grouping is one undo step.");
     }
 
