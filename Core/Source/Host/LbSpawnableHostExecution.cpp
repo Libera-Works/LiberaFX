@@ -650,7 +650,7 @@ auto SpawnableHost::Impl::publishNaturalDestroy(TemplateState &state,
           return Result::InsufficientWork;
         }
         const auto token = nextToken++;
-        const auto due = at + values[0];
+        const auto due = ticks::add(at, ticks::snapDuration(values[0])); // on the grid, as every Delay
         result = lifecycle->schedule(due, token);
         if (result != Result::Ok) {
           return result;
