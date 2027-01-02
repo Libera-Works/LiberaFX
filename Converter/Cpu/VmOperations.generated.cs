@@ -634,6 +634,7 @@ internal static partial class VmNodes
         new("CpuParticleReadByIdColor", new("7c7e1000-2521-4bdb-b8a0-21000000001d"), IrOp.CallParameter, [], [VmOp.CallParameter], [new(IrUseKind.ReadsOthers)]),
         new("CpuParticleReadByIdBool", new("7c7e1000-2521-4bdb-b8a0-21000000006a"), IrOp.CallParameter, [], [VmOp.CallParameter], [new(IrUseKind.ReadsOthers)]),
         new("CpuParticleNeighborScalar", new("7c7e1000-2521-4bdb-b8a0-210000000067"), IrOp.CallParameter, [], [VmOp.CallParameter], [new(IrUseKind.ReadsOthers)]),
+        new("CpuParticleNeighborVec3", new("7c7e1000-2521-4bdb-b8a0-210000000068"), IrOp.CallParameter, [], [VmOp.CallParameter], [new(IrUseKind.ReadsOthers)]),
         new("CpuParticleNeighborBool", new("7c7e1000-2521-4bdb-b8a0-210000000069"), IrOp.CallParameter, [], [VmOp.CallParameter], [new(IrUseKind.ReadsOthers)]),
         new("CpuParticleSetPosition", new("7c7e1000-2521-4bdb-b8a0-210000000020"), IrOp.CallSignal, [], [VmOp.CallSignal], [new(IrUseKind.WritesAttribute, "Position")]),
         new("CpuParticleSetVelocity", new("7c7e1000-2521-4bdb-b8a0-210000000021"), IrOp.CallSignal, [], [VmOp.CallSignal], [new(IrUseKind.WritesAttribute, "Velocity")]),

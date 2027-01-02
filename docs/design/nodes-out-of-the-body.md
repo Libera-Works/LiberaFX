@@ -44,7 +44,7 @@ length of the files. Each file has one class, by the larger files that were read
 | **Operators of the GPU and their handlers** | 31 | 470 | a handler stays; a list of operators in the body becomes a field of the operator (step 7) |
 
 1,288 of the places in the last six rows name one of the compiler's own cards (section 3.3). Without those, and without an operator in the file of its own handler, **3,605 places in 254 files** are left: that is what the limit of step 1 counts.
-After step 4b the limit is 2,598 places in 229 files; after 7a 2,507 in 228.
+After step 5a the limit is 2,523 places in 209 files; after 7a 2,432 in 208.
 No role fits 92 places in 33 files: steps that place maths nodes, the card of a curve (ask "has a curve"), pictures by `"Image" + name` (ask for the operator), the preview's text.
 
 ### 1.1 The roles

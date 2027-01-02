@@ -46,6 +46,10 @@ class Nodes(unittest.TestCase):
                            **{f"LogicRuntimeSelect{name}": ["number", "limit", "below", "reached"] for name in ("Float", "Vector2", "Vector3", "Vector4", "Color", "Matrix")}}.items():
             self.assertEqual([pin for pin, _ in found[node]["operands"]], pins, node)
 
+    def test_a_node_that_reads_other_particles_says_so(self):
+        names = {name for name, node in self.nodes.items() if node.get("runtime") and name.startswith(("CpuParticleNeighbor", "CpuParticleReadById"))}
+        self.assertEqual(names, {name for name, node in self.read().items() if ("ReadsOthers", None) in node["uses"]})
+
     def test_a_value_finds_its_wire(self):
         found = self.read()
         self.assertEqual([found[name]["operands"] for name in ("Float", "BoolToFloat", "SpawnInputFloat", "MaskVector2")],
@@ -84,9 +88,9 @@ class Nodes(unittest.TestCase):
 
         end = 1000  # one more entry
         refuse("CallParameter", end, "MatrixRuntimeBoundaryX", "no such standard node")
-        refuse("CallParameter", end, {"node": "CpuParticleNeighborVec3"}, "here stand only its 'uses'")
-        refuse("CallParameter", end, {"node": "CpuParticleNeighborVec3", "uses": ["sees others"]}, "'sees others' in 'uses'")
-        refuse("CallSignal", end, {"node": "CpuParticleNeighborVec3", "uses": ["reads others"]}, "has the execution 'signal'")
+        refuse("CallParameter", end, {"node": "Sin"}, "here stand only its 'uses'")
+        refuse("CallParameter", end, {"node": "Sin", "uses": ["sees others"]}, "'sees others' in 'uses'")
+        refuse("CallSignal", end, {"node": "Sin", "uses": ["reads others"]}, "has the execution 'signal'")
         refuse("Move", end, "Abs", "a node with a 'runtime' is a call")
         refuse("Move", 0, {"node": "Float", "uses": ["reads others"]}, "only a call has 'uses'")
 

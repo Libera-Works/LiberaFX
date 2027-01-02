@@ -422,7 +422,7 @@
         {"node": "CpuParticleSpawnIndex", "uses": ["uniform spawnIndex"]}, {"node": "CpuParticleReadByIdScalar", "uses": ["reads others"]},
         {"node": "CpuParticleReadByIdVec2", "uses": ["reads others"]}, {"node": "CpuParticleReadByIdVec3", "uses": ["reads others"]},
         {"node": "CpuParticleReadByIdColor", "uses": ["reads others"]}, {"node": "CpuParticleReadByIdBool", "uses": ["reads others"]},
-        {"node": "CpuParticleNeighborScalar", "uses": ["reads others"]}, {"node": "CpuParticleNeighborBool", "uses": ["reads others"]} ], "number": 122, "operands": "node, type, dst, inputs...", "flags": ["hasEffect"]} },
+        {"node": "CpuParticleNeighborScalar", "uses": ["reads others"]}, {"node": "CpuParticleNeighborVec3", "uses": ["reads others"]}, {"node": "CpuParticleNeighborBool", "uses": ["reads others"]} ], "number": 122, "operands": "node, type, dst, inputs...", "flags": ["hasEffect"]} },
     {"id": "CallSignal", "inputs": "inputs...: Any",
       "cpu": {"nodes": [
         {"node": "CpuParticleSetPosition", "uses": ["writes Position"]}, {"node": "CpuParticleSetVelocity", "uses": ["writes Velocity"]},

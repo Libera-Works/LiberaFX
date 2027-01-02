@@ -206,6 +206,14 @@ internal static class ValueLogicTests
             throw new InvalidOperationException("Compare's Condition is a Bool: a number input takes it only through Bool to Scalar.");
         }
         catch (InvalidDataException) { }
+        // #648: a pin without a number of its own needs its wire, also the one of a node that only the compiler makes.
+        foreach (var kind in new[] { "BreakVector3", "ScalarToVector3", "MaskVector2", "Vector2ToVector3", "FloatToInt32", "LogicRuntimeSelectFloat", "LogicRuntimeSelectMatrix" })
+        {
+            var message = "";
+            try { VfxProgram.Compile(new([Node(kind)], [])); }
+            catch (InvalidDataException error) { message = error.Message; }
+            Require(message.Contains("requires an input connection", StringComparison.Ordinal), $"{kind} without its wire is an error: {message}");
+        }
     }
 
     private static void VerifyKernelRules()
