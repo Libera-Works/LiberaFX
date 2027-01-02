@@ -465,7 +465,7 @@ auto SpawnableHost::Impl::initialize() -> Result {
   {
     return result;
   }
-  setSeeds(packageData.seed, packageData.seed); // #213, #416
+  setSeeds(packageData.seed, {packageData.seed, packageData.seed}); // #213, #416
   attachWorld(*cpuParticles);
   gatherSharedPointReads();
   auto cpuSignalCount = std::size_t{};
