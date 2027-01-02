@@ -119,6 +119,8 @@ Four nodes in a Procedural Material give smoke in flat tones, for example ground
 
 **Cut out below** decides how much of the thin smoke goes. A larger **Source amount** makes denser smoke; raise the cut until the thin smoke is gone. **Color** of the fluid has no effect here; the two colors of Toon Shading do.
 
+The sample `FluidToonGround` shows all of it: a ring of smoke that a drain draws inwards, flat on the ground. Ask AI Chat to add it.
+
 ## Exposure compensation {#exposure-compensation}
 
 In Unreal, and in Unity with URP, the fluid's own plane and volume get darker and brighter with the camera's exposure, like everything else in the scene. **Exposure compensation** takes that out again:
