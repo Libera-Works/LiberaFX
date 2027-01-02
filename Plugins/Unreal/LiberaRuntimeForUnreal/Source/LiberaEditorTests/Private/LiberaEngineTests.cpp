@@ -206,6 +206,7 @@ struct FPlayer
         {
             return scene.GetArrayField(TEXT("steps")).ContainsByPredicate([&](const TSharedPtr<FJsonValue> &step) { return step->AsObject()->GetStringField(TEXT("what")) == what; });
         };
+        if (has(TEXT("prepare"))) CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS); // the scene before has let its effects go: their pools go now
         const auto physics = has(TEXT("body"));
         solid = has(TEXT("box"));
         auto init = UWorld::InitializationValues()

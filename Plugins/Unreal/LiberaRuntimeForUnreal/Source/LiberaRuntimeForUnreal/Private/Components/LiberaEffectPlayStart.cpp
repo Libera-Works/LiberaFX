@@ -77,6 +77,12 @@ auto FLiberaEffectPlay::PlayWithoutPackage() -> ELiberaRuntimeResult
     return Effect().LastResult = ToLiberaResult(Player->play(needsHost));
 }
 
+void FLiberaEffectPlay::LetGoOfAssets()
+{
+    Package = nullptr;
+    AssetBindings.Reset();
+}
+
 // #416 (docs/design/game-seed.md §4): the order of the Play calls decides who gets which seed, not how long each one loads.
 void FLiberaEffectPlay::ChooseSeed()
 {
