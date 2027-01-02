@@ -55,7 +55,7 @@ internal static class CopiedMaterialTests
                 ("as made", item => item), ("material copied", Copied), ("effect copied", Pasted),
                 ("effect placed", item => GroupCompilationResolver.Clone(item, Guid.NewGuid(), out _))
             })
-                try { Check(change(graph)); }
+                try { Check(change(graph), name.EndsWith("-ribbon", StringComparison.Ordinal)); }
                 catch (Exception error) { failures.Add($"{name}, {way}: {error.Message}"); }
         Require(failures.Count == 0, string.Join(Environment.NewLine, failures));
 
@@ -76,12 +76,13 @@ internal static class CopiedMaterialTests
         catch (InvalidDataException error) { return error.Message; }
     }
 
-    private static void Check(GraphSnapshot graph)
+    // ribbon: the particles have a sprite card without a material too, which gets the plain one (PlainMaterials), white and without a particle value.
+    private static void Check(GraphSnapshot graph, bool ribbon)
     {
         var package = SpawnableGroupPackage.Compile(graph);
         var drawn = Named(package).Where(resource => (string)resource["kind"]! == "ProceduralMaterial").ToArray();
-        Require(drawn.Length == 1, $"{drawn.Length} materials are drawn, not 1");
-        var values = PixelProgramCompilerTests.ParticleParam(Convert.FromBase64String((string)drawn[0]["definition"]!));
+        Require(drawn.Length == (ribbon ? 2 : 1), $"{drawn.Length} materials are drawn, not {(ribbon ? 2 : 1)}");
+        var values = drawn.SelectMany(material => PixelProgramCompilerTests.ParticleParams(Convert.FromBase64String((string)material["definition"]!))).Single();
         Require(values[3] == 1 && values[4] >= 8, $"the material does not read the linked value ({string.Join(" ", values)})");
     }
 

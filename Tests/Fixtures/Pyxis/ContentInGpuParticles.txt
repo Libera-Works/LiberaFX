@@ -1,3 +1,7 @@
+Picture: 2 instructions
+  v0 = Constant Float4 (1, 1, 1, 1)                                     ; (a31d4e34)
+  PictureResult v0                                                      ; (picture)
+
 CPU GpuCurl100k/emission: 24 instructions
   v0 = Parameter Float 12500                                            ; GpuCurl100k/emission/emitterRate
   v1 = CallParameter Float EmitterRate v0                               ; GpuCurl100k/emission/emitterRate

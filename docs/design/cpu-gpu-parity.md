@@ -301,10 +301,10 @@ worth having, and the project format would have to change after the RC. So d sho
 | Values of the emitter and the step | 5 | 14 | 1 | 0 | 1 |
 | Types of a custom attribute | 5 | 0 | 3 | 0 | 1 |
 | Renderer cards | 6 | 0 | 1 | 0 | 0 |
-| Settings, pins and Render Outputs of the cards that both have | 138 | 4 | 0 | 0 | 6 |
+| Settings, pins and Render Outputs of the cards that both have | 137 | 4 | 0 | 0 | 6 |
 | Settings and pins of the particle card | 9 | 11 | 0 | 1 | 2 |
 | Standard modules | 72 | 0 | 0 | 0 | 1 |
-| **Together** | 640 | 66 | 13 | 11 | 27 |
+| **Together** | 639 | 66 | 13 | 11 | 27 |
 
 ### Item 4: What a kernel has, in modules too
 
