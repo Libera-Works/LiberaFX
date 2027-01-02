@@ -5,7 +5,9 @@ from liberatools.engine_tests import Record, Scene, View, must
 WITHOUT = {'unity.builtin': 'Unity draws decals in the Universal Render Pipeline only',
            'godot.mobile': 'Godot Mobile draws the decals of a mesh in the order in which they reached it, and knows no other'}
 LAST = {'stack-red': (1, 0, 0), 'stack-green': (0, 1, 0), 'global': (1, 0, 0), 'gpu-red': (1, 0, 0), 'gpu-white': (1, 1, 1)}
-SCENES = {name: Scene(f'draw-order/decal-{name}.lfxp', view=View(4, ground=True)).step(30, rendered=True).picture('end') for name in LAST}
+# Unity's Universal Render Pipeline sorts by the order that it read for the picture before, so the first picture is not asked.
+SCENES = {name: Scene(f'draw-order/decal-{name}.lfxp', view=View(4, ground=True)).step(30, rendered=True).picture('first').step(rendered=True).picture('end')
+          for name in LAST}
 
 
 def check(records: dict[str, Record]) -> None:
