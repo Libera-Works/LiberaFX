@@ -75,14 +75,15 @@ internal static class SampleFiles
         {
             var isModule = Path.GetExtension(file) == LiberaFx.Services.Assets.GroupAssetLibrary.FileExtension;
             if (!isModule && Path.GetExtension(file) != ProjectFileService.FileExtension) continue;
-            using var stream = new MemoryStream(File.ReadAllBytes(file));
+            var written = File.ReadAllBytes(file);
+            using var stream = new MemoryStream(written);
             var graphs = 0;
             if (isModule)
             {
                 var asset = LiberaFx.Services.Assets.GroupAssetLibrary.ReadAsset(stream);
                 var arranged = Visit(asset.Graph);
                 Check(asset.Graph, arranged);
-                if (graphs > 0) File.WriteAllBytes(file, LiberaFx.Services.Assets.GroupAssetLibrary.SerializeAsset(asset with { Graph = arranged }));
+                if (graphs > 0) Write(LiberaFx.Services.Assets.GroupAssetLibrary.SerializeAsset(asset with { Graph = arranged }));
             }
             else
             {
@@ -90,7 +91,13 @@ internal static class SampleFiles
                 var arranged = Visit(project.Graph);
                 Check(project.Graph, arranged);
                 if (project.Conversion?.Result.Changed == true) graphs++; // an old card is saved as today's one
-                if (graphs > 0) File.WriteAllBytes(file, ProjectDocumentWriter.Project(arranged, project.History?.Pack(), project.Dependencies, out _));
+                if (graphs > 0) Write(ProjectDocumentWriter.Project(arranged, project.History?.Pack(), project.Dependencies, out _));
+            }
+            // A graph written as code has no places in its file: its cards are placed at every reading, and nothing is to be saved.
+            void Write(byte[] bytes)
+            {
+                if (bytes.AsSpan().SequenceEqual(written)) graphs = 0;
+                else File.WriteAllBytes(file, bytes);
             }
             void Check(GraphSnapshot before, GraphSnapshot after)
             {
