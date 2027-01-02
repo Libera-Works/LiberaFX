@@ -200,6 +200,7 @@ class LiberaFxHeldPlan final : public godot::RefCounted {
     GDCLASS(LiberaFxHeldPlan, godot::RefCounted)
 
 public:
+    std::shared_ptr<const void> atLoad; // EffectPlans::readAtLoad: all that is held until the first play
     std::shared_ptr<const liberafx::host::EffectPlan> plan;
     std::shared_ptr<liberafx::host::PreparedPools> pools; // what prewarm prepared
     std::shared_ptr<KeptResources> kept = std::make_shared<KeptResources>();
@@ -315,6 +316,7 @@ public:
     int play_package(const PackedByteArray& packageBytes);
     // Every engine asset the package names, in every scope and renderer (LiberaFxGodotPackageDependencies.cpp); for liberafx_resource_adapter.gd.
     static godot::PackedStringArray _package_resources(const PackedByteArray& packageBytes);
+    static Ref<godot::RefCounted> _read_at_load(const PackedByteArray& packageBytes); // #589: for the package resource
     static String _package_problem(const PackedByteArray& packageBytes); // #647: empty when the project may import it
 
     int advance(double delta);
@@ -394,6 +396,7 @@ public:
     // #257: the span times (SpanTimes, ms summed over the frames since the last call) as process, world, complete,
     // render and frames; reading resets them.
     Dictionary _test_span_times();
+    static std::int64_t _test_package_readings(); // of this process so far
     void _test_clear_prepared_pools(); // a test starts from nothing; effects that play keep their hosts
     godot::PackedStringArray _test_configuration_warnings() const { return _get_configuration_warnings(); }
     // #192: the vertices of each Procedural Model that plays, as they are drawn (PackedVector3Array, the mesh's space).

@@ -29,6 +29,19 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGameApiTest, "Libera.Runtime.GameApi",
 
 namespace LiberaGameApiTest
 {
+// #589: what a game does when it has loaded the asset. Before any play of it.
+static void ReadsAtLoad(FGameScene& scene, ULiberaSpawnableAsset* asset)
+{
+    const auto readings = liberafx::packageReadings();
+    asset->ReadAtLoad();
+    for (auto wait = 0; wait < 5000 && liberafx::packageReadings() == readings; ++wait) FPlatformProcess::Sleep(0.001f);
+    scene.Check(liberafx::packageReadings() == readings + 1, TEXT("The package is read when its asset is loaded"));
+    scene.Place(asset);
+    if (!scene.Play()) return;
+    scene.Step(3);
+    scene.Check(liberafx::packageReadings() == readings + 1, TEXT("The first start reads nothing"));
+}
+
 static void PlayAndPause(FGameScene& scene, ULiberaSpawnableAsset* asset)
 {
     scene.Place(asset);
@@ -481,6 +494,7 @@ bool FLiberaGameApiTest::RunTest(const FString&)
     auto* rockets = scene.Read(FPaths::Combine(finish, TEXT("finish-cpu-rockets.lfxp")));
     auto* launch = scene.Read(FPaths::Combine(finish, TEXT("finish-launch.lfxp")));
     if (!asset || !rockets || !launch) return false;
+    ReadsAtLoad(scene, asset);
     PlayAndPause(scene, asset);
     StartStep(scene, asset);
     if (auto* over = scene.Read(FPaths::Combine(FPaths::GetPath(gameIo), TEXT("StartSignalOver.lfxp")))) OverAtOnce(scene, over);

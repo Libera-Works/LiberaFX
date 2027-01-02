@@ -20,7 +20,7 @@ namespace LiberaFx.Unity
         static int workerCount = Math.Min(7, Math.Max(0, Environment.ProcessorCount - 1));
         static ulong handle;
         static Thread[] threads = Array.Empty<Thread>();
-        static bool hooked;
+        static bool hooked, played;
 
         /// <summary>
         /// Worker threads besides the caller (default: processor count - 1, at most 7; 0 = one thread). Set it before
@@ -33,12 +33,26 @@ namespace LiberaFx.Unity
             {
                 if (value < 0 || value > MaximumWorkers)
                     throw new ArgumentOutOfRangeException(nameof(value), $"0..{MaximumWorkers}");
-                workerCount = value;
+                lock (Gate)
+                {
+                    if (value != workerCount && !played) Shutdown(); // so far they only read what was loaded: the next use starts as many as asked
+                    workerCount = value;
+                }
             }
         }
 
         /// <summary>The native WorkerThreads handle, started on first use; 0 with no workers (one thread).</summary>
         internal static ulong Handle
+        {
+            get
+            {
+                played = true;
+                return ForLoading;
+            }
+        }
+
+        /// <summary>The same for what is read while the game loads, before it may have set WorkerCount.</summary>
+        internal static ulong ForLoading
         {
             get
             {
@@ -75,6 +89,7 @@ namespace LiberaFx.Unity
                 foreach (var thread in threads) thread.Join();
                 LiberaNative.libera_worker_threads_release(handle);
                 handle = 0;
+                played = false;
                 threads = Array.Empty<Thread>();
             }
         }

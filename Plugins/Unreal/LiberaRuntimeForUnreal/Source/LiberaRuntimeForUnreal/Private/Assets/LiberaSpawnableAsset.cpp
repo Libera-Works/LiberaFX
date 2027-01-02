@@ -11,6 +11,10 @@
 #include "Materials/MaterialInstanceDynamic.h"
 
 #include "LiberaNativeState.h"
+#include "Misc/App.h"
+#include "Render/LiberaGraphics.h"
+#include "Transport/LiberaNativeNodesInternal.h"
+#include "Transport/LiberaTaskScheduler.h"
 #include "Gpu/LiberaGpuEffect.h"
 #if WITH_EDITOR
 #include "Cooker/CookEvents.h"
@@ -47,6 +51,19 @@ void ULiberaSpawnableAsset::HoldPlans(std::shared_ptr<const liberafx::host::Effe
     BoundPools = liberafx::host::PreparedPools::of(bound);
     OwnPlan = std::move(own);
     BoundPlan = std::move(bound);
+    AtLoad.reset(); // after them: the same plan stays
+}
+
+void ULiberaSpawnableAsset::ReadAtLoad()
+{
+    check(IsInGameThread());
+    const auto registry = LiberaNativeNodeSnapshot();
+    const auto nodes = registry->ProjectDescriptors();
+    const auto name = std::string(TCHAR_TO_UTF8(*GetName()));
+    const auto pictures = !LiberaWithoutGraphics();
+    const auto renderer = pictures ? LiberaRendererId(nullptr) : std::string();
+    AtLoad = liberafx::host::processEffectPlans().readAtLoad(PackageBytes.GetData(), static_cast<std::size_t>(PackageBytes.Num()),
+        {name, true, pictures, true, renderer, nodes.GetData(), static_cast<std::size_t>(nodes.Num())}, FLiberaTaskScheduler::GetGameThreads());
 }
 
 std::shared_ptr<const liberafx::host::EffectPlan> ULiberaSpawnableAsset::PlayedPlan() const
@@ -266,6 +283,10 @@ void ULiberaSpawnableAsset::PostLoad()
 #if WITH_EDITORONLY_DATA
     if (!AssetImportData) AssetImportData = NewObject<UAssetImportData>(this, TEXT("AssetImportData"));
 #endif
-    // #203 stage C: the dependency table at load (resource overrides load with the asset, so they count).
-    if (!PackageBytes.IsEmpty() && !IsTemplate() && IsInGameThread()) (void)LiberaReportPackageDependencies(*this);
+    if (PackageBytes.IsEmpty() || IsTemplate() || !IsInGameThread()) return;
+    if (FApp::IsGame() && !IsRunningCommandlet()) ReadAtLoad();
+#if !NO_LOGGING
+    // #203 stage C: the dependency table at load (resource overrides load with the asset, so they count). It is for the log alone.
+    (void)LiberaReportPackageDependencies(*this);
+#endif
 }

@@ -184,6 +184,7 @@ void LiberaFxEffect::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("set_package", "package"), &LiberaFxEffect::set_package);
     godot::ClassDB::bind_method(godot::D_METHOD("get_package"), &LiberaFxEffect::get_package);
     godot::ClassDB::bind_static_method("LiberaFxEffect", godot::D_METHOD("_package_resources", "package_bytes"), &LiberaFxEffect::_package_resources);
+    godot::ClassDB::bind_static_method("LiberaFxEffect", godot::D_METHOD("_read_at_load", "package_bytes"), &LiberaFxEffect::_read_at_load);
     godot::ClassDB::bind_static_method("LiberaFxEffect", godot::D_METHOD("_package_problem", "package_bytes"), &LiberaFxEffect::_package_problem);
     ADD_PROPERTY(godot::PropertyInfo(godot::Variant::OBJECT, "package", godot::PROPERTY_HINT_RESOURCE_TYPE, "LiberaFxPackage"),
         "set_package", "get_package");
@@ -340,6 +341,7 @@ void LiberaFxEffect::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("_test_read_cpu_particles", "system_id"),
         &LiberaFxEffect::_test_read_cpu_particles);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_span_times"), &LiberaFxEffect::_test_span_times);
+    godot::ClassDB::bind_static_method("LiberaFxEffect", godot::D_METHOD("_test_package_readings"), &LiberaFxEffect::_test_package_readings);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_clear_prepared_pools"), &LiberaFxEffect::_test_clear_prepared_pools);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_configuration_warnings"), &LiberaFxEffect::_test_configuration_warnings);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_read_model_vertices"), &LiberaFxEffect::_test_read_model_vertices);

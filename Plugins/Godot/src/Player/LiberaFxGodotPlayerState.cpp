@@ -299,6 +299,18 @@ Result LiberaFxEffect::packageBytes(PackedByteArray& out)
     return Result::InvalidArgument;
 }
 
+Ref<godot::RefCounted> LiberaFxEffect::_read_at_load(const PackedByteArray& packageBytes)
+{
+    auto held = Ref<LiberaFxHeldPlan>{};
+    held.instantiate();
+    const auto nodes = host::projectNodes();
+    const auto pictures = !withoutPicture();
+    // A thread that loads resources has no other to give the work to: it reads here.
+    held->atLoad = host::processEffectPlans().readAtLoad(packageBytes.ptr(), static_cast<std::size_t>(packageBytes.size()),
+        {{}, true, pictures, false, pictures ? std::string_view(rendererId()) : std::string_view{}, nodes.descriptors, nodes.count}, godotThreads());
+    return held;
+}
+
 void LiberaFxEffect::holdPlan(const std::shared_ptr<const liberafx::host::EffectPlan>& plan) const
 {
     if (!package_.is_valid()) return;

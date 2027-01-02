@@ -102,6 +102,43 @@ namespace LiberaFx.Unity
             return null;
         }
 
+        /// <summary>#589: the plan with a library in each slot (null: an empty Point Set); all of them are registered. slot is the one at fault.</summary>
+        internal static unsafe NativeResult BindPlan(IntPtr own, LiberaFxLibraryAsset[] libraries, out IntPtr plan, out int slot)
+        {
+            var given = stackalloc NativeBoundLibrary[libraries.Length];
+            var pins = new GCHandle[libraries.Length];
+            try
+            {
+                for (var index = 0; index < libraries.Length; ++index)
+                {
+                    given[index] = default;
+                    if (!libraries[index]) continue;
+                    var file = libraries[index].LibraryBytes;
+                    pins[index] = GCHandle.Alloc(file, GCHandleType.Pinned);
+                    given[index].bytes = (byte*)pins[index].AddrOfPinnedObject();
+                    given[index].byteCount = (ulong)file.LongLength;
+                    for (var at = 0; at < 16; ++at) given[index].key[at] = libraries[index].ContentKey[at];
+                }
+                var result = LiberaNative.libera_effect_plan_bind(own, given, (uint)libraries.Length, out plan, out var fault);
+                slot = (int)fault;
+                return result;
+            }
+            finally
+            {
+                foreach (var pin in pins)
+                    if (pin.IsAllocated) pin.Free();
+            }
+        }
+
+        /// <summary>The package that a plan plays.</summary>
+        internal static unsafe byte[] PlanBytes(IntPtr plan)
+        {
+            LiberaNative.libera_effect_plan_copy_bytes(plan, null, 0, out var count);
+            var bytes = new byte[count];
+            fixed (byte* destination = bytes) LiberaNative.libera_effect_plan_copy_bytes(plan, destination, count, out _);
+            return bytes;
+        }
+
         private static string ColumnType(byte width) => width switch { 1 => "Float", 2 => "Float2", 3 => "Float3", _ => "Float4" };
 
         /// <summary>#244: the files of a .lfxbundle (the effect first); null when the bytes are not a valid bundle.</summary>

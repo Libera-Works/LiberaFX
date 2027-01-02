@@ -159,7 +159,8 @@ engine loads it with the effect; nothing to do in the engines. No soft option.
   columns the effect reads (CPU Point Set Read outputs and Read Point Attribute names, GPU `pointSetRead`, in the same
   column encoding). Slot i is the i-th soft
   entry. Core `bindLibrary` / C ABI `libera_package_bind_library` rewrites the package so slot i names the content key
-  of a given file (same length; the result is verified by loading it).
+  of a given file (same length; the result is verified by loading it). That is for imports and tools. A start binds all slots at once to the plan that
+  the asset holds (`EffectPlans::bind`, `libera_effect_plan_bind`, #589; `thread-provider.md` §8a).
 - **Binding checks shape, not identity.** A file fits a slot when its output name and point kind match and it gives
   every column the slot lists with the same width; extra columns are fine (`libraryFits`, `LIBERA_LIBRARY_FITS /
   OTHER_OUTPUT / OTHER_POINT_KIND / NOT_A_LIBRARY / OTHER_ATTRIBUTES`; for OTHER_ATTRIBUTES the bind call returns the
@@ -178,7 +179,7 @@ engine loads it with the effect; nothing to do in the engines. No soft option.
 - **Missing libraries are named.** An unbound slot is reported at import and at Play with the library's name, id and
   output (`'Rocks' (8c1e…) output 'Surface'`); the effect returns NOT_READY until it is bound and loaded.
 - **A bound library that cannot be loaded** (deleted, not in the build) is not waited for (#581). The engine binds its slot
-  to nothing (`libera_package_bind_library` with a null library): the package then names a key that Core always has, an
+  to nothing (`libera_package_bind_library` with a null library, in a start `BoundLibrary` without bytes): the package then names a key that Core always has, an
   empty Point Set. The effect plays without those points, and one warning names the library. Unreal knows it when the
   streamable manager has ended without the asset, Unity when a set reference gives no asset. Godot loads the libraries
   with the package, so there a slot is bound and loaded, or it has none and waits.

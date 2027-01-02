@@ -62,6 +62,10 @@ func run() -> void:
 	if not check(loaded.get("soft_libraries")[0] != null and loaded.get("soft_libraries")[0].is_registered() and not bound.is_empty(),
 			"The library loads with the effect and binds: " + str(loaded.get("bind_error"))):
 		return
+	# #589: the next start finds what the first one bound.
+	var first_bound: RefCounted = loaded.get("bound")
+	if not check(loaded.call("bound_package_bytes") == bound and loaded.get("bound") == first_bound, "The next start binds nothing"):
+		return
 	# Reimport: the same file is reused (one file checked); a newer revision updates it.
 	var stamp := FileAccess.get_modified_time(path)
 	Libraries.extract_bundle("res://effects/smoke.lfxbundle", bundle, folder)

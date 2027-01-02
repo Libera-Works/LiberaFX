@@ -22,6 +22,7 @@
 #include "UObject/Linker.h"
 #include "UObject/Package.h"
 #include "UObject/StrongObjectPtr.h"
+#include "liberafx/engine/Host/LbEffectPlan.h"
 #include "liberafx/engine/Package/LbLibraries.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include "RHIGlobals.h"
@@ -70,14 +71,16 @@ bool FLiberaLibraryBundleTest::RunTest(const FString&)
     TestTrue(FString::Printf(TEXT("The library is in the library folder (%s)"), *library->GetPathName()),
              library->GetOutermost()->GetName().StartsWith(libraries + TEXT("/Shapes_Sphere_")));
     TestTrue(TEXT("The library is registered"), library->IsRegistered());
-    TArray<uint8> bound;
+    auto own = std::shared_ptr<const liberafx::host::EffectPlan>{}, bound = own, again = own;
     TArray<FSoftObjectPath> pending;
     FString error;
-    auto package = liberafx::SpawnablePackage{};
-    TestEqual(TEXT("Read package"), liberafx::loadSpawnablePackage(first->GetPackageBytes().GetData(), first->GetPackageBytes().Num(), package),
-              liberafx::Result::Ok);
-    TestEqual(TEXT("The bound package plays"), LiberaBindSoftLibraries(*first, first->GetPackageBytes(), package, bound, pending, error),
-              ELiberaRuntimeResult::Ok);
+    if (!TestEqual(TEXT("Read package"), liberafx::host::processEffectPlans().getImported(first->GetPackageBytes().GetData(), first->GetPackageBytes().Num(), own),
+              liberafx::Result::Ok)) return false;
+    TestEqual(TEXT("The bound package plays"), LiberaBindSoftLibraries(*first, own, bound, pending, error), ELiberaRuntimeResult::Ok);
+    // #589: the next start finds it, while somebody holds it.
+    const auto readings = liberafx::packageReadings();
+    TestEqual(TEXT("It plays again"), LiberaBindSoftLibraries(*first, own, again, pending, error), ELiberaRuntimeResult::Ok);
+    TestTrue(TEXT("and nothing is read for it"), again == bound && liberafx::packageReadings() == readings);
     // A second effect from the same bundle reuses the library asset (one file is checked, nothing is searched).
     auto* second = makeEffect(TEXT("Smoke"));
     TestTrue(TEXT("Import the bundle again"), ULiberaBundleFactory::ImportBundle(*second, bundle, TEXT("smoke.lfxbundle"), effects, libraries));
@@ -109,11 +112,9 @@ bool FLiberaLibraryBundleTest::RunTest(const FString&)
     TestEqual(TEXT("Small library"), smallLibrary->SetLibraryBytes(small), ELiberaRuntimeResult::Ok);
     TestEqual(TEXT("Curve library"), curveLibrary->SetLibraryBytes(curve), ELiberaRuntimeResult::Ok);
     TestTrue(FString::Printf(TEXT("A library of the same output binds (%s)"), *error), second->SetSoftLibrary(0, smallLibrary, error));
-    TestEqual(TEXT("Swapped, it plays"), LiberaBindSoftLibraries(*second, second->GetPackageBytes(), package, bound, pending, error),
-              ELiberaRuntimeResult::Ok);
-    auto rebound = liberafx::SpawnablePackage{};
-    TestTrue(TEXT("Swapped, it reads the other library"), liberafx::loadSpawnablePackage(bound.GetData(), bound.Num(), rebound) == liberafx::Result::Ok &&
-                                                          rebound.softLibraries[0].key != package.softLibraries[0].key && liberafx::missingLibraries(rebound) == 0);
+    TestEqual(TEXT("Swapped, it plays"), LiberaBindSoftLibraries(*second, own, bound, pending, error), ELiberaRuntimeResult::Ok);
+    TestTrue(TEXT("Swapped, it reads the other library"), bound && bound->package().softLibraries[0].key != own->package().softLibraries[0].key &&
+                                                          liberafx::missingLibraries(bound->package()) == 0);
     TestFalse(TEXT("A curve does not fit a points slot"), second->SetSoftLibrary(0, curveLibrary, error));
     TestTrue(FString::Printf(TEXT("The refusal says why (%s)"), *error), error.Contains(TEXT("a curve")) && error.Contains(TEXT("'Shapes' (")));
     TestTrue(TEXT("The refused library is not bound"), second->SoftLibraries[0].Get() == smallLibrary);
@@ -131,8 +132,7 @@ bool FLiberaLibraryBundleTest::RunTest(const FString&)
     TestTrue(TEXT("Rebind the small library"), second->SetSoftLibrary(0, smallLibrary, error));
     // Unbound: NotReady, the message names the library and its id.
     TestTrue(TEXT("Unbind"), second->SetSoftLibrary(0, nullptr, error));
-    TestEqual(TEXT("Unbound, it waits"), LiberaBindSoftLibraries(*second, second->GetPackageBytes(), package, bound, pending, error),
-              ELiberaRuntimeResult::NotReady);
+    TestEqual(TEXT("Unbound, it waits"), LiberaBindSoftLibraries(*second, own, bound, pending, error), ELiberaRuntimeResult::NotReady);
     TestTrue(FString::Printf(TEXT("The wait names the library (%s)"), *error), error.Contains(TEXT("'Shapes' (")) && error.Contains(TEXT("Soft Libraries[0]")));
     // Scale: many effects bound to one library asset; one registration serves them all.
     constexpr auto effectCount = 256;
@@ -141,15 +141,14 @@ bool FLiberaLibraryBundleTest::RunTest(const FString&)
     {
         auto* effect = NewObject<ULiberaSpawnableAsset>();
         if (effect->SetPackageBytes(first->GetPackageBytes()) != ELiberaRuntimeResult::Ok || !effect->SetSoftLibrary(0, library, error)) continue;
-        played += LiberaBindSoftLibraries(*effect, effect->GetPackageBytes(), package, bound, pending, error) == ELiberaRuntimeResult::Ok &&
-                  liberafx::loadSpawnablePackage(bound.GetData(), bound.Num(), rebound) == liberafx::Result::Ok &&
-                  liberafx::missingLibraries(rebound) == 0 ? 1 : 0;
+        played += LiberaBindSoftLibraries(*effect, own, bound, pending, error) == ELiberaRuntimeResult::Ok &&
+                  liberafx::missingLibraries(bound->package()) == 0 ? 1 : 0;
     }
     TestEqual(TEXT("Every effect binds the shared library"), played, effectCount);
     std::array<std::uint8_t, 16> key{};
     TestTrue(TEXT("Register once more"), liberafx::registerLibraryFile(library->GetLibraryBytes().GetData(), library->GetLibraryBytes().Num(), key));
     TestTrue(TEXT("Unregister that"), liberafx::unregisterLibrary(key));
-    TestEqual(TEXT("Still registered by the asset alone"), liberafx::missingLibraries(rebound), 0u);
+    TestEqual(TEXT("Still registered by the asset alone"), bound ? liberafx::missingLibraries(bound->package()) : 1u, 0u);
     for (auto* asset : {first, second, third, tangent})
     {
         asset->ClearFlags(RF_Public | RF_Standalone);

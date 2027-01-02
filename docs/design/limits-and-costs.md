@@ -248,6 +248,10 @@ The pools of prepared playbacks (`host::PreparedPools`) belong to the asset in t
 limit, only `preparedPoolMemoryMiB`. They outlive a level, and go when Play ends in the editor (Unreal: `EndPlayMapDelegate`, Unity: `Application.quitting`; in Godot the game is a
 process of its own). The worlds of a process share them: statistics count all, and a trim frees idle hosts only. The questions are `prepared_pool` and, for a level that goes, `Libera.Runtime.AssetKeepsWhatIsShared`.
 
+**What is loaded and never played** has its plan too, since an effect is read when it is loaded (#589). Not measured yet: the memory of a
+game with 500 effects loaded and 20 of them played. If it is much, the plan of an effect that has not played for long may go, and come back
+by the same path, a read on a thread (`EffectPlans::readAtLoad`).
+
 It goes with the asset, and when the asset gets another package. Unity does not tell an asset that it is imported again, deleted or
 unloaded with its bundle (`AssetBundle.Unload(true)`), so the plugin looks itself: at one asset in a frame, and at all when an effect is read. The asset keeps what was built for the axes and units of its last
 play. There is no time limit and no count: an effect has as many of them as its graph has cards. The lists through which effects find

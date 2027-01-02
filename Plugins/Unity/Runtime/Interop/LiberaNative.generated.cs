@@ -721,6 +721,14 @@ namespace LiberaFx
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeBoundLibrary
+    {
+        internal byte* bytes;
+        internal ulong byteCount;
+        internal fixed byte key[16];
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeSpawnableHostOptions
     {
         internal uint structSize, maxActivePerTemplate;
@@ -3773,6 +3781,10 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern void libera_effect_plan_release(IntPtr plan);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_effect_plan_bind(IntPtr plan, NativeBoundLibrary* libraries, uint count, out IntPtr outPlan, out uint outSlot);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_effect_plan_copy_bytes(IntPtr plan, byte* destination, ulong capacity, out ulong outByteCount);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_effect_plan_read_ahead(IntPtr plan, uint featureLevel, uint includePreview);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_vertex_animation(ulong host, byte* key, out IntPtr outAnimation);
@@ -3812,6 +3824,10 @@ namespace LiberaFx
         internal static extern NativeResult libera_worker_threads_release(ulong threads);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_prepared_cache_set_threads(ulong cache, NativeThreads* threads);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_effect_read_at_load(byte* bytes, ulong byteCount, byte* name, uint imported, uint pictures, uint includePreview, byte* renderer, NativeThreads* threads, out IntPtr outHandle);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern void libera_effect_at_load_release(IntPtr handle);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_pool_create_ex(byte* bytes, ulong byteCount, NativeSpawnableHostPoolOptions* options, NativeThreads* threads, out ulong outPool);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

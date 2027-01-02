@@ -1,6 +1,7 @@
 #pragma once
 
 #include "liberafx/engine/Gpu/LbGpuPayload.h"
+#include "liberafx/engine/Host/LbThreads.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 #include <array>
@@ -15,7 +16,7 @@
 // A start reads the package, its render configurations and its GPU programs. For a large effect that is most of the
 // time of a start, and each start read the same ones again. An EffectPlan is a loaded package with
 // what was read from it; nothing of it changes, and every host and every engine component of the effect shares it.
-namespace liberafx { class SpawnableHost; class CpuParticleProgram; struct CustomNodeDescriptor; }
+namespace liberafx { class SpawnableHost; class CpuParticleProgram; struct CustomNodeDescriptor; struct BoundLibrary; }
 
 namespace liberafx::host
 {
@@ -26,6 +27,7 @@ class LIBERA_RUNTIME_CORE_API EffectPlan final
     std::unique_ptr<Impl> impl_;
     friend class ::liberafx::SpawnableHost;
     friend class PreparedPools; // knows them weakly
+    friend class EffectPlans;   // the plans with its libraries, weakly
     std::shared_ptr<const void> hostFacts() const; // SpawnableHost's own part
 
 public:
@@ -57,6 +59,20 @@ public:
     // Reads all of it for every scope now, while a game loads, so that the first start finds them. What cannot be read is left to the
     // start, which says why.
     void readAhead(std::uint32_t featureLevel, bool includePreview) const noexcept;
+    // The same for the CPU particles: a prepared host has asked for them already, a plain one asks at its start.
+    void readParticlesAhead(const CustomNodeDescriptor *registry, std::size_t registryCount) const noexcept;
+};
+
+// What the first start of an effect will ask for (EffectPlans::readAtLoad).
+struct PlanAtLoad final
+{
+    std::string_view name{};       // of the effect
+    bool imported = false;         // the engine's import has checked the bytes (getImported)
+    bool pictures = true;          // false: this run draws nothing
+    bool preview = true;           // the draws with those of the editor's preview, as the engine's start asks for them
+    std::string_view renderer{};   // in use, for the Feature Level; empty: level 0
+    const CustomNodeDescriptor *registry = nullptr; // the project's nodes
+    std::size_t registryCount = 0;
 };
 
 // Finds the plan of an effect that somebody uses, by the bytes of its package: a package that changed has other bytes and so
@@ -73,11 +89,26 @@ public:
     EffectPlans(const EffectPlans &) = delete;
     EffectPlans &operator=(const EffectPlans &) = delete;
     // The plan of these bytes; loads the package when nobody uses one. The result of loadSpawnablePackage. Packages load side by
-    // side; when two threads load the same one, both get the plan of the first.
+    // side; a thread that asks for one that another is loading waits for it.
     Result get(const std::uint8_t *bytes, std::size_t count, std::shared_ptr<const EffectPlan> &out, const PackageReading &reading = {}) noexcept;
     // The same with loadImportedPackage: only for an engine's asset whose import has checked these bytes. get finds its plan, too: the same bytes are
     // as good from there.
     Result getImported(const std::uint8_t *bytes, std::size_t count, std::shared_ptr<const EffectPlan> &out, const PackageReading &reading = {}) noexcept;
+    // #589: an engine calls this when it loads the asset of an effect, so that no start reads it. A thread of the game reads the plan and what a
+    // start asks of it; without one that takes the work, it is done now. Keep the result with the asset: it holds the plan, and the effect
+    // needs no other call. Let it go with the asset or when its bytes change, at any time: nobody waits, and a reading that has not begun is
+    // left out. A start that comes before the reading has ended waits for the rest of it. What cannot be read is left to the start,
+    // which says why. An effect with soft libraries has its package read only: what it plays is known when they are bound. Any thread; the
+    // bytes and what settings points to are copied. Null: no memory.
+    std::shared_ptr<const void> readAtLoad(const std::uint8_t *bytes, std::size_t count, const PlanAtLoad &settings, const Threads &threads) noexcept;
+    // What an effect with soft libraries plays: own, a plan of these, with libraries[i] in slot i (docs/design/shared-libraries.md §5.3). The same
+    // libraries give the plan that somebody still holds, without reading or hashing anything. Hold own beside it. An effect without slots is own.
+    // InvalidArgument: a library does not fit its slot, or count is not that of the slots. NotReady: a library is not registered. slot (when
+    // given) is the one at fault; libraryFits says why.
+    Result bind(const std::shared_ptr<const EffectPlan> &own, const BoundLibrary *libraries, std::size_t count, std::shared_ptr<const EffectPlan> &out,
+                std::size_t *slot = nullptr) noexcept;
+    // The package of a plan in use, for an interface that plays bytes; empty for a plan of others.
+    std::vector<std::uint8_t> bytes(const EffectPlan &plan) const;
     std::size_t size() const noexcept; // plans in use
     // ExecutionDebugProtocol::programIdentity of the bytes of a plan in use, made when a debugger asks; 0 for a plan of others.
     std::uint64_t programIdentity(const EffectPlan &plan) const noexcept;

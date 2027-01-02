@@ -45,7 +45,12 @@ namespace LiberaFx.Unity.Editor
                 var libraryPath = AssetDatabase.GetAssetPath(library);
                 Require(libraryPath.StartsWith(Root + "/Core/Shapes.Sphere.") && libraryPath.EndsWith(".lfxpts"), "The library is in the library folder: " + libraryPath);
                 Require(library.IsRegistered, "The library registers.");
-                Require(fire.BindSoftLibraries(fire.PackageBytes, out var error) != null, "The bound effect plays: " + error);
+                var played = fire.BindSoftLibraries(fire.PackageBytes, out var error);
+                Require(played != null, "The bound effect plays: " + error);
+                // #589: the next start finds it.
+                var readings = LiberaNative.libera_package_readings();
+                Require(ReferenceEquals(fire.BindSoftLibraries(fire.PackageBytes, out error), played) && LiberaNative.libera_package_readings() == readings,
+                    "The next start of a bound effect reads nothing: " + error);
                 // A second effect from the same bundle reuses the library file.
                 var stamp = File.GetLastWriteTimeUtc(libraryPath);
                 File.Copy(Path.Combine(directory, "gpu-point-set-library-soft.lfxbundle"), Root + "/Effects/Smoke.lfxbundle");

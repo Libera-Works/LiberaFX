@@ -357,12 +357,27 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_plan_hold(
     const uint8_t* bytes, uint64_t byteCount, LiberaEffectPlanHandle* outPlan);
 /* The same for the bytes of an asset that your importer has checked (libera_package_may_be_imported) and that you have kept since. It leaves out the
    check of each embedded library against its key, which takes most of the time of a large package. Any other bytes (a live preview, a file of the
-   game, a package you bound a library to) belong into libera_effect_plan_hold. A play of the same bytes finds the plan.
+   game, a package of libera_package_bind_library) belong into libera_effect_plan_hold. A play of the same bytes finds the plan.
    name (UTF-8, NULL: none): of the effect, for the message. text (NULL: none) takes the reason when the package is refused because another effect has
    other data for the same library; outBytes the length of the whole text. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_plan_hold_imported(
     const uint8_t* bytes, uint64_t byteCount, const char* name, LiberaEffectPlanHandle* outPlan, char* text, uint32_t capacity, uint32_t* outBytes);
 LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_effect_plan_release(LiberaEffectPlanHandle plan);
+/* #589: the plan of the effect with its soft libraries: libraries[i] in slot i, count as many as the package has slots (libera_package_read_info).
+   Each is a .lfxpts file that you registered, with the key that libera_library_register gave; bytes NULL: an empty Point Set, for a library that
+   your engine cannot load. The same libraries give the plan that somebody still holds, and nothing is read or hashed: hold it beside plan.
+   Play the bytes of libera_effect_plan_copy_bytes. LIBERA_INVALID_ARGUMENT: a library does not fit its slot; LIBERA_NOT_READY: one is not registered.
+   outSlot (NULL: none) is that slot; libera_package_bind_library says why. */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaBoundLibrary {
+    const uint8_t* bytes;
+    uint64_t byteCount;
+    uint8_t key[16];
+} LiberaBoundLibrary;
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_plan_bind(
+    LiberaEffectPlanHandle plan, const LiberaBoundLibrary* libraries, uint32_t count, LiberaEffectPlanHandle* outPlan, uint32_t* outSlot);
+/* The package of a plan. destination NULL asks for the length alone; LIBERA_INVALID_ARGUMENT when capacity is less. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_plan_copy_bytes(
+    LiberaEffectPlanHandle plan, uint8_t destination[], uint64_t capacity, uint64_t* outByteCount);
 /* Reads the draws (with or without those of the editor's preview) and the GPU programs now, while the game loads, so that the first
    start finds them. What cannot be read is left to the start, which says why. Any thread. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_plan_read_ahead(
@@ -504,6 +519,17 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaThreads {
 /* #259: the threads pools of this cache prepared from now on use (NULL = none: everything on the owner thread). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_set_threads(LiberaPreparedCacheHandle cache,
     const LiberaThreads* threads);
+/* #589: call this when your engine loads the asset of an effect, so that no start reads it. One of your threads reads the plan (libera_effect_plan_hold)
+   and all that a start asks of it; with threads NULL, or none that takes a job, it is done now. Keep the handle with the asset and release it when the
+   asset goes or its bytes change, at any time: nothing waits, and a reading that has not begun is left out. A start that comes before the reading has
+   ended waits for the rest of it. What cannot be read is left to the start, which says why. The bytes are copied.
+   name (UTF-8, NULL: none): of the effect. imported: 1 for bytes that libera_effect_plan_hold_imported takes. pictures: 0 when this run draws
+   nothing. includePreview: the draws with those of the editor's preview. renderer: in use, for the Feature Level (NULL: level 0). */
+typedef struct LiberaEffectAtLoad* LiberaEffectAtLoadHandle;
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_read_at_load(
+    const uint8_t* bytes, uint64_t byteCount, const char* name, uint32_t imported, uint32_t pictures, uint32_t includePreview, const char* renderer,
+    const LiberaThreads* threads, LiberaEffectAtLoadHandle* outHandle);
+LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_effect_at_load_release(LiberaEffectAtLoadHandle handle);
 /* #259: libera_spawnable_host_pool_create (LiberaFX.h) with the game's threads (NULL = none). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_pool_create_ex(const uint8_t* bytes,
     uint64_t byteCount, const LiberaSpawnableHostPoolOptions* options, const LiberaThreads* threads,

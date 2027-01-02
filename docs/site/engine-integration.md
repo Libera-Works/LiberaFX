@@ -497,9 +497,12 @@ drawn far to near; particles with a Sort Mode are sorted together. Today this co
 
 | Engine | Prepare during loading | Configure before preparation |
 | --- | --- | --- |
-| Unity | Assigned scene effects prepare in `Awake`; call `Prewarm()` for dynamically assigned assets. It also reads the effect, so that the first `Play()` does not wait for that. Compile the shaders in your loading screen with `LiberaFxPrewarm.Start` ([how](#first-show)). | `usePreparedHosts`, `preparedHostCapacity`, `preparationWorkers` on the `LiberaFxEffect` component. |
-| Unreal | Call `Prewarm` on the Libera Effect component while the game loads. Without it, the effect is read and its playback memory is created when it plays for the first time. It does not prepare shaders ([more](#first-show)). | **Use Prepared Hosts**, **Prepared Host Capacity** and **Preparation Workers** under `Libera Runtime\|Performance`. |
+| Unity | Assigned scene effects prepare in `Awake`; call `Prewarm()` for dynamically assigned assets. Compile the shaders in your loading screen with `LiberaFxPrewarm.Start` ([how](#first-show)). | `usePreparedHosts`, `preparedHostCapacity`, `preparationWorkers` on the `LiberaFxEffect` component. |
+| Unreal | Call `Prewarm` on the Libera Effect component while the game loads. Without it, its playback memory is created when it plays for the first time. It does not prepare shaders ([more](#first-show)). | **Use Prepared Hosts**, **Prepared Host Capacity** and **Preparation Workers** under `Libera Runtime\|Performance`. |
 | Godot | Assign **Package** and call `prewarm(capacity, workers)` on a `LiberaFxEffect` in the scene tree. | Reserve the needed concurrent playback count before `play()`. Normal processing shares simulation. `prewarm` also makes the compute shaders of GPU particles and of CPU sprites and models, which every effect then shares; without it the first `play()` makes them and the game waits. On Direct3D 12 call it for your GPU effects while the game loads ([why](#godot-first-gpu-play)). |
+
+You do not need to prepare the reading of an effect: in a game, a thread reads it as soon as the engine has loaded the asset.
+In the editor it is read at the first play.
 
 Capacity means simultaneous effect playbacks, not the number of particles.
 

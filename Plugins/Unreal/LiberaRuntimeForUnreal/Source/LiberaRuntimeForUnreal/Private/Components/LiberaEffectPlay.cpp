@@ -137,7 +137,6 @@ auto FLiberaEffectPlay::CreateHost() -> ELiberaRuntimeResult
     auto plan = std::shared_ptr<const liberafx::host::EffectPlan>{}; // #394: what other plays of the effect have read already
     // #141: a new host plays the asset's transferred package if the editor sent one (development builds).
     const auto played = LiberaPlayedPackage(*Package);
-    auto packageBytes = played.Bytes;
     auto result = liberafx::Result::Ok;
     auto problem = FString{};
     {
@@ -152,20 +151,11 @@ auto FLiberaEffectPlay::CreateHost() -> ELiberaRuntimeResult
     const auto ownPlan = plan;
     // #215/#244: an effect with soft Point Set libraries plays the package with each slot bound to the asset's library,
     // once they are loaded (no half-drawn frames).
-    auto boundBytes = TArray<uint8>{};
     if (!plan->package().softLibraries.empty())
     {
-        const auto bound = BindSoftLibraries(packageBytes, plan->package(), boundBytes);
+        const auto bound = BindSoftLibraries(ownPlan, plan);
         if (bLoading) return Effect().LastResult = ELiberaRuntimeResult::Ok; // it starts by itself (FinishLoading)
         if (bound != ELiberaRuntimeResult::Ok) return Refuse(bound);
-        packageBytes = boundBytes;
-        result = liberafx::host::processEffectPlans().get(packageBytes.GetData(), packageBytes.Num(), plan);
-        if (result != liberafx::Result::Ok) return Refuse(ToLiberaResult(result));
-        if (liberafx::missingLibraries(plan->package()) != 0)
-        {
-            Effect().LastError = FString::Printf(TEXT("%s: a bound soft Point Set library did not register."), *Package->GetName());
-            return Refuse(ELiberaRuntimeResult::NotReady);
-        }
     }
     Package->HoldPlans(ownPlan, plan == ownPlan ? nullptr : plan);
     Effect().LastError.Reset();
@@ -651,22 +641,17 @@ ELiberaRuntimeResult FLiberaEffectPlay::Prewarm(ULiberaSpawnableAsset& package)
     options.registry = projectNodes.GetData();
     options.registryCount = projectNodes.Num();
     const auto played=LiberaPlayedPackage(package); // #141: warm what the next Play will create
-    auto bytes = played.Bytes;
     auto plan = std::shared_ptr<const liberafx::host::EffectPlan>{}; // #394: Play finds it
     auto problem = FString{}; // Play says it
     if (const auto read = LiberaReadPlayedPackage(package, played, plan, problem); read != liberafx::Result::Ok)
         return ToLiberaResult(read);
     const auto ownPlan = plan;
-    auto bound = TArray<uint8>{};
     // #244: what Play creates is the package with its soft library slots bound.
     if (!plan->package().softLibraries.empty())
     {
         auto load = TArray<FSoftObjectPath>{};
         auto error = FString{};
-        if (LiberaBindSoftLibraries(package, bytes, plan->package(), bound, load, error) != ELiberaRuntimeResult::Ok) return ELiberaRuntimeResult::NotReady;
-        bytes = bound;
-        if (const auto read = liberafx::host::processEffectPlans().get(bytes.GetData(), bytes.Num(), plan); read != liberafx::Result::Ok)
-            return ToLiberaResult(read);
+        if (LiberaBindSoftLibraries(package, ownPlan, plan, load, error) != ELiberaRuntimeResult::Ok) return ELiberaRuntimeResult::NotReady;
     }
     package.HoldPlans(ownPlan, plan == ownPlan ? nullptr : plan);
     if (!LiberaWithoutGraphics()) plan->readAhead(plan->featureLevel(LiberaRendererId(GetWorld())), true);

@@ -15,6 +15,8 @@
 
 namespace liberafx::godot_adapter {
 
+std::int64_t LiberaFxEffect::_test_package_readings() { return static_cast<std::int64_t>(packageReadings()); }
+
 void LiberaFxEffect::_test_clear_prepared_pools()
 {
     if (is_inside_tree()) shared_world()->prepared.clear();

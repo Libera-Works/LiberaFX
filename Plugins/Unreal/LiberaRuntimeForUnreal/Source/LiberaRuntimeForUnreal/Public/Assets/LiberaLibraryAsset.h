@@ -43,6 +43,7 @@ public:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "LIBERA FX Library")
     uint8 PointKind = 0;
     bool IsRegistered() const { return bRegistered; }
+    const std::array<std::uint8_t, 16>& ContentKey() const { return Key; } // while it is registered
 
     virtual void PostLoad() override;
     virtual void BeginDestroy() override;
