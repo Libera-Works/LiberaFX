@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 498 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 499 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -65,7 +65,7 @@ This reference covers 498 built-in authoring definitions. Some typed variants ar
   - [Flow (3)](#family-group-flow)
   - [Noise (4)](#family-group-noise)
   - [Point Attributes (3)](#family-group-point-attributes)
-  - [Point Sets (17)](#family-group-point-sets)
+  - [Point Sets (18)](#family-group-point-sets)
   - [Preview (1)](#family-group-preview)
   - [Procedural (96)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
@@ -4623,6 +4623,15 @@ Each line has attributes: Level (0 for the lines that came in), Width (1 there),
   - Seed (spread) `seed` (`int`): `0`
   - Read when it is saved `readOnSave` (`bool`): `false`
 
+<span id="node-pointsetjoinlines"></span>
+#### Join Lines
+
+`PointSetJoinLines` — Makes one Point Set of the lines of up to eight cards: Procedural Splines, Texts with Points set to Curves, Branches. Each line stays a line of its own, open or closed, with its own width and values. Use it where one card has to know several lines together: an outer ring and the hole in it for a Fill, or a few strokes for one Sweep or Distance to Lines.
+
+- **Inputs:** Lines 1 `lines1`: `Model`, Lines 2 `lines2`: `Model`, Lines 3 `lines3`: `Model`, Lines 4 `lines4`: `Model`, Lines 5 `lines5`: `Model`, Lines 6 `lines6`: `Model`, Lines 7 `lines7`: `Model`, Lines 8 `lines8`: `Model`
+- **Outputs:** Points `points`: `Model`
+- **Usable in:** Attribute
+
 <span id="node-pointsetoutput"></span>
 #### Point Set Output
 
@@ -4824,10 +4833,7 @@ Each line has attributes: Level (0 for the lines that came in), Width (1 there),
 - **Outputs:** Geometry `value`: `Geometry`
 - **Usable in:** Procedural Model
 - **Settings and defaults:**
-  - Lines (A Fill takes the lines of 4 Point Sets. For more lines: the Curves of a Text, or a second Fill and a Merge.) `pointSet` (`string`): `""`
-  - Lines 2 `pointSet2` (`string`): `""`
-  - Lines 3 `pointSet3` (`string`): `""`
-  - Lines 4 `pointSet4` (`string`): `""`
+  - Lines `pointSet` (`string`): `""`
   - Holes `holes` (`string`): `"byDirection"`
   - Precision `precision` (`float`): `0.002`
   - Inner points `innerPoints` (`bool`): `false`

@@ -2243,6 +2243,21 @@
       }
     },
     {
+      "id": "join-lines",
+      "title": "Several lines in one Point Set",
+      "group": "geometry",
+      "summary": "A Join Lines card makes one Point Set of the lines of splines, texts and branches; Core alone knows the smooth rule.",
+      "paths": [
+        "docs/design/join-lines.md",
+        "Converter/Cpu/JoinedLines.cs",
+        "Editor/Assets/Nodes/PointSetJoinLines.json",
+        "Tests/JoinLinesTests.cs"
+      ],
+      "dependsOn": ["point-sets", "text-points", "branches"],
+      "smoke": { "dotnet": ["--join-lines"] },
+      "tests": { "dotnet": ["--join-lines", "--branches", "--fill-node"] }
+    },
+    {
       "id": "branches",
       "title": "Lines that branch",
       "group": "geometry",

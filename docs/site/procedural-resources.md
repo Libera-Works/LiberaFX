@@ -264,14 +264,14 @@ The lines come from Point Sets of the Attribute Graph: a **Procedural Spline**, 
 
 **A plate with a hole:**
 
-1. Draw two closed Procedural Splines, one inside the other. Give each a Point Set Output.
-2. Choose the outer one in **Lines**. **Lines 2** appears. Choose the inner one there.
+1. Draw two closed Procedural Splines, one inside the other. Wire both into a [Join Lines](point-sets.md#join-lines) card, and this into a Point Set Output.
+2. Choose that Point Set in **Lines**.
 3. Set **Holes** to **Every inner line**.
 4. Add **Solidify** after the Fill for thickness. **Smooth below** decides which corners of the side stay sharp: those that turn by more degrees.
 
 | Setting | What it does |
 | --- | --- |
-| **Lines**, **Lines 2** to **Lines 4** | The Point Sets with the lines. All their lines are filled together. The next choice appears when the one above is set |
+| **Lines** | The Point Set with the lines. All its lines are filled together |
 | **Holes** | **By direction**: an inner line makes a hole when it runs the other way round, as the letters of a font do. **Every inner line**: each inner line makes a hole, and a line inside the hole is a surface again |
 | **Precision** | How far the edge may lie beside a curved line, in metres. Smaller values make more points |
 | **Inner points**, **Distance** | Points inside the surface too, about this far from each other. Use them when a Bend, Twist or Wave follows, or when particles start on the points |
@@ -281,7 +281,7 @@ The lines come from Point Sets of the Attribute Graph: a **Procedural Spline**, 
 * The surface is flat. Points beside the plane of the lines are put onto it.
 * The texture lies over the box around all lines: its top left corner is (0, 0).
 * The lines stand still. An Engine Spline, which the game can move, cannot be filled.
-* One Fill takes 4 Point Sets. For more lines use the Curves of a Text, or a second Fill and a Merge.
+* A Fill takes one Point Set. [Join Lines](point-sets.md#join-lines) puts the lines of several cards into one.
 
 ### Letters with a face and thickness {#solid-letters}
 

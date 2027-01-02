@@ -39,7 +39,7 @@
   - A place where the profile touches the axis is one point with one normal, unless it can move while playing (*why:* the index list never changes).
 - **Fill of a Procedural Model** (#651; decided by recommendation, 2027-01-02; `docs/design/fill.md`):
   - Holes follow the direction of the lines by default, as in a font; *Every inner line* is the other choice, and a card says quietly when an inner line makes no hole (*why:* letters need the first, and nobody who draws two circles thinks of their direction).
-  - The card takes up to 4 Point Sets, each choice showing when the one above is set; the plan takes a list (*why:* a Procedural Spline is one line in a set. A card that joins lines into one set is the more general part and can follow).
+  - The card takes one Point Set; several lines come from **Join Lines** (*why:* one card joins lines for everything that reads lines, so no reader needs a second choice).
   - Lines that the game moves are refused (*why:* the number of triangles could change).
 - **Letters as faces and solids** (#539; decided by recommendation, 2027-01-02; `docs/design/letters-as-shapes.md`):
   - The chain is Text (Curves), Fill, Solidify; no node or setting of its own (*why:* one way to make letters).
@@ -58,6 +58,10 @@
 - **Lines that branch are a card of the Attribute Graph, and no node makes lightning or a tree** (#657; decided by recommendation, 2027-01-02; `docs/design/branches.md`): **Branches** puts lines on the lines of a spline or a text;
   a Sweep takes Radius, Twist, Start and End from the attributes of each line. *Why:* lightning, cracks, roots, trees and veins share the lines and differ only in numbers and in what is drawn on them.
   - Calculated in the converter, so all engines have the same lines. Shapes that differ from play to play are **Variants** in one set. New lines while the game runs: not decided, asked.
+- **Join Lines is a card of the Attribute Graph** (coordinator for the user, 2027-01-02; `docs/design/join-lines.md`): up to eight sources of lines, one Point Set, in the order of the inputs.
+  - Everything becomes Bezier. The rule that gives a smooth spline its handles stands once, in Core (`smoothHandles`); the converter asks for it (*why:* a second copy would drift, and lines would move by a hair when they are joined).
+  - Splines of the game are refused at first (*why:* a set that stands still and one that moves are built at different times).
+- **Points per line on Chain, and no Closed** (coordinator for the user, 2027-01-02; `docs/design/domains.md`): *Loop* of the Ribbon Renderer already closes each line.
 - **Solidify: Smooth below** (#651; coordinator, 2027-01-02): 30 degrees by default, for every mesh; the corners are chosen when the model is built (*why:* a round plate had a side of flat facets, and the index list must not change while playing).
 - **Twist has a Speed** (#192; user, 2026-12-20): degrees per second, 0 by default, a pin like the Speed of Wave. It adds the same turn at every place, so the twist travels along the axis and never gets tighter (*why:* a band whose edge-on places run along it, without turning the whole effect).
 - **Geometry graphs of a Procedural Model: the order** (#192; user, 2026-12-20; `docs/design/procedural-nodes.md` §8, P6): Merge and Copy to Points first, then Sweep, then Point Compute (*why:* the first two work with every shape of today, so they give the most new looks for the least work).

@@ -110,6 +110,7 @@ flowchart LR
     bake["Bake"]
   end
   subgraph geometry_group ["Points, curves and topology"]
+    join_lines["Several lines in one Point Set"]
     branches["Lines that branch"]
     text_points["Text as points"]
     shared_point_sets["Shared Point Sets"]
@@ -247,6 +248,9 @@ flowchart LR
   spread_births --> fixed_step_engines
   fixed_step_engines --> spawn_timing
   fixed_step_engines --> lifecycle_signals
+  join_lines --> point_sets
+  join_lines --> text_points
+  join_lines --> branches
   branches --> point_sets
   branches --> text_points
   text_points --> point_sets
@@ -1791,12 +1795,24 @@ Bakes fields, flow maps, SDFs and point sets to files the runtime loads instead 
 
 ### Points, curves and topology
 
+#### Several lines in one Point Set (`join-lines`)
+
+A Join Lines card makes one Point Set of the lines of splines, texts and branches; Core alone knows the smooth rule.
+
+- Depends on: `point-sets`, `text-points`, `branches`
+- Used by: nothing
+- Files: `docs/design/join-lines.md`, `Converter/Cpu/JoinedLines.cs`, `Editor/Assets/Nodes/PointSetJoinLines.json`, `Tests/JoinLinesTests.cs`
+
+| Layer | Kind | Tests |
+| --- | --- | --- |
+| Logic | .NET | `--join-lines` (smoke), `--branches`, `--fill-node` |
+
 #### Lines that branch (`branches`)
 
 #657: a Branches card puts lines on the lines of a spline or a text, with attributes for width and growth; a Sweep takes values for each line.
 
 - Depends on: `point-sets`, `text-points`
-- Used by: nothing
+- Used by: `join-lines`
 - Files: `docs/design/branches.md`, `docs/site/branches.md`, `docs/site/ja/branches.md`, `Converter/Cpu/BranchCurves.cs`, `Converter/Cpu/BranchPointSource.cs`, `Editor/Assets/Nodes/PointSetBranches.json`, `Tests/BranchTests.cs`
 
 | Layer | Kind | Tests |
@@ -1808,7 +1824,7 @@ Bakes fields, flow maps, SDFs and point sets to files the runtime loads instead 
 #116: letters of a font as closed Bezier curves in a Text card, their points and attributes, the dialog, the sample.
 
 - Depends on: `point-sets`
-- Used by: `branches`
+- Used by: `branches`, `join-lines`
 - Files: `docs/design/text-points.md`, `Converter/Cpu/TextCurves.cs`, `Converter/Cpu/TextLetterPoints.cs`, `Converter/Cpu/TextPointSource.cs`, `Editor/Services/PointSets/TextFonts.cs`, `Editor/Services/PointSets/TextOutlines.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.Text.cs`, `Editor/Views/PointSets/Text*.cs`, `Editor/Assets/Nodes/PointSetText.json`, `Editor/Assets/Samples/CpuTextBurst.lfxproj`, `Editor/Assets/Samples/CpuTextReveal.lfxproj`, `Tests/TextPointTests.cs`, `Tests/PointSetCompilationTests.Text.cs`, `Tests/PointSetCompilationTests.Letters.cs`, `Editor/Models/Graph/TextCapacityHints.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.TextCapacity.cs`, `Tests/TextCapacityHintTests.cs`
 
 | Layer | Kind | Tests |
@@ -1875,7 +1891,7 @@ Also asks: `topology_ribbon`
 Point Sets from meshes, skeletal meshes, particles and procedural shapes, point attributes (LFPA rule) and their CPU/GPU reads.
 
 - Depends on: `runtime-host`, `procedural-resources`, `shader-sdk`
-- Used by: `bake`, `bone-points`, `branches`, `cpu-particles`, `engine-content`, `event-points`, `gpu-event-spawn`, `gpu-particles`, `host-point-sets`, `local-topology`, `morph-colors`, `point-set-ribbons`, `samples`, `shared-libraries`, `shared-point-sets`, `splines-curves`, `surface-edges`, `text-points`, `topology`
+- Used by: `bake`, `bone-points`, `branches`, `cpu-particles`, `engine-content`, `event-points`, `gpu-event-spawn`, `gpu-particles`, `host-point-sets`, `join-lines`, `local-topology`, `morph-colors`, `point-set-ribbons`, `samples`, `shared-libraries`, `shared-point-sets`, `splines-curves`, `surface-edges`, `text-points`, `topology`
 - Files: `Plugins/Godot/src/Gpu/Shaders/LiberaGpuPointSet*`, `Plugins/Unity/Runtime/Resources/LiberaGpuPointSet*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuPointSet*`, `Plugins/Unity/Runtime/Interop/LiberaFxNativeGpuPointSets.cs`, `Editor/Models/Graph/PointAttributeColumns.cs`, `Editor/Models/Graph/PointAttributeReadSchema.cs`, `Editor/Models/Graph/CurveUniformHints.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.CurveUniform.cs`, `Tests/CurveUniformHintTests.cs`, `Converter/Cpu/PointSetTable.cs`, `Converter/Cpu/BakedPoints.cs`, `Tests/PointSetCompilationTests.BakedColumns.cs`, `Converter/Cpu/PointSetMeshResolution.cs`, `Converter/Cpu/PointAttributeCompilation.cs`, `Converter/Cpu/CpuParticleCompilation.PointSets.cs`, `Editor/Services/PointSets/PointSetCardStats.cs`, `Editor/Services/PointSets/WeightedPoints.cs`, `Converter/Cpu/ShapeAbilities.cs`, `Converter/Cpu/EmitShapes.cs`, `Converter/Cpu/EmitShapeLowering.cs`, `Editor/Services/PointSets/ShapeMeasure.cs`, `Editor/Assets/Nodes/EmitFromShape.json`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.EmitShapes.cs`, `Tests/ShapePlacing.cs`, `Editor/Views/Graph/EmitShapeEditor.cs`, `Editor/Models/Graph/ShapeCards.cs`, `Editor/Services/PointSets/PointSetPreviewTable.cs`, `Editor/Services/PointSets/EngineMeshPreviews.cs`, `Editor/Services/Gpu/GpuPointSetBinding.cs`, `Converter/Gpu/GpuPointSets.cs`, `Core/Source/PointSets/LbPointSet.cpp`, `Core/Source/PointSets/LbPointSetFreeze.cpp`, `Core/Source/PointSets/LbPointRule.*`, `Core/Source/Particles/LbCpuParticleHost.cpp`, `Core/Source/Particles/LbCpuParticleHostPointSets.cpp`, `Core/Source/Particles/LbCpuParticlePointSets.cpp`, `Core/include/liberafx/engine/PointSets/LbPointSet.h`, `Core/Shared/Shaders/PointSet/**`, `Editor/Views/PointSets/PointSetSheetView.cs`, `Editor/Views/PointSets/PointSetViewer*.cs`, `Editor/Views/Graph/GraphNodeView.PointSets.cs`, `Editor/Views/Graph/LayerFlowView.Attributes.cs`, `Editor/Views/Graph/LayerFlowView.Shapes.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaEffectPlayPointSets.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaPointSetVertex.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaUncooked/Private/Assets/LiberaPointSetSources.*`, `Plugins/Godot/src/Player/LiberaFxGodotPlayerPointSets.cpp`, `Plugins/Unity/Runtime/Components/LiberaFxEffect.PointSets.cs`, `Tests/RouteFixtures.cs`, `Tests/MeshSurfaceFixture.cs`, `Tests/PointSetCompilationTests.cs`, `Tests/PointSetCompilationTests.Attributes.cs`, `Tests/PointSetCompilationTests.EffectNode.cs`, `Tests/PointSetGpuTests.SeveralCurves.cs`, `Tests/PointAttributesFixture.cs`, `Tests/PointSetGpuTests.cs`, `Tests/PointSetViewerTests.cs`, `Tests/ShapeCardTests.cs`, `Tests/EmitShapeTests*.cs`, `Tests/PointSetMeshBasisTests.cs`, `Tests/PointSetEngineMeshTip.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaPointSetGpuTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaPointSetSkeletalMeshTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaEngineMeshPreviewTests.cpp`, `Plugins/Godot/Tests/point_set_gpu_smoke.gd`, `Plugins/Godot/Tests/point_set_skeletal_mesh_smoke.gd`, `Plugins/Godot/Tests/engine_mesh_preview_smoke.gd`, `Plugins/Unity/Editor/Tests/PointSets/LiberaPointSetGpuVerification.cs`, `Editor/Services/Gpu/GpuPointSetSources.cs`, `Tests/TestGraphs.GpuPointSets.cs`, `Tests/GpuPointSetSourceTests.cs`, `Core/Source/PointSets/LbGpuPointSetSource.cpp`, `Core/Source/Interop/LbInteropGpuPointSets.cpp`, `Core/include/liberafx/engine/PointSets/LbGpuPointSetSource.h`, `Core/Source/PointSets/LbSparePointSets.h`, `Core/Shared/Shaders/GpuPointSetParticles/**`, `Core/Shared/Shaders/GpuPointSetTopology/**`, `Core/Shared/Shaders/GpuPointSetInstall/**`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuPointSetPublish.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuEffectRuntimePointSets.cpp`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuPointSets.*`, `Plugins/Unity/Runtime/Gpu/LiberaGpuPointSetPublish.cs`, `Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.PointSets.cs`, `Plugins/Unity/Runtime/Renderer/LiberaFxRenderScope.PointSets.cs`, `Plugins/Unity/Editor/Tests/PointSets/LiberaPointSetSkeletalMeshVerification.cs`, `Plugins/Unity/Editor/Tests/Renderer/Model/LiberaEngineMeshPreviewVerification.cs`, `Editor/Assets/Nodes/CpuParticlePointSetRuntimeRead*.json`, `Editor/Assets/Nodes/AttributeLayer.json`, `Editor/Assets/Nodes/CpuParticlePointSetRuntimeCount.json`, `Editor/Assets/Nodes/CpuParticlePointSetRuntimeSample.json`, `Editor/Assets/Nodes/PointSetAttributes.json`, `Editor/Assets/Nodes/PointSetCount.json`, `Converter/Cpu/PointSetCountBinding.cs`, `Editor/Assets/Samples/GpuPointSetBand.lfxproj`, `Tests/PointSetMorphTests.cs`, `Editor/Assets/Nodes/PointSetEngineMesh.json`, `Editor/Assets/Nodes/PointSetFile.json`, `Editor/Assets/Samples/CpuPointFile.lfxproj`, `Editor/Assets/Samples/Shell.ply`, `Editor/Services/Mcp/LiberaFxMcpTools.PointFiles.cs`, `Editor/Services/Files/Fbx/**`, `Editor/Services/Files/Gltf/**`, `Editor/Services/PointSets/Files/**`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.PointFile*.cs`, `Editor/ViewModels/Graph/PointFileImportViewModel.cs`, `Editor/Services/Native/CoreRandom.cs`, `Editor/ViewModels/Panels/PointFileValueRow.cs`, `Editor/Views/Graph/LayerFlowView.PointFiles.cs`, `Editor/Views/PointSets/PointFileImport*.cs`, `Editor/ViewModels/Panels/NodePropertiesPaneViewModel.PointFiles.cs`, `Tests/DamagedModelFileTests.cs`, `Tests/GltfFileTests.cs`, `Tests/PointFileTests*.cs`, `Tools/Write-ShellPointFile.py`, `Editor/Assets/Nodes/PointSetExternalPoints.json`, `Editor/Assets/Nodes/PointSetInfo.json`, `Editor/Assets/Nodes/PointSetNoise.json`, `Editor/Assets/Nodes/PointSetOutput.json`, `Editor/Assets/Nodes/PointSetParticles.json`, `Editor/Assets/Nodes/PointSetPoint.json`, `Editor/Assets/Nodes/PointSetRead.json`, `Editor/Assets/Nodes/PointSetReadAttribute.json`, `Editor/Assets/Nodes/PointSetSample.json`, `Editor/Assets/Nodes/PointSetSkeletalMesh.json`, `Editor/Assets/Nodes/PointSetWeight.json`, `Core/tests/cmake/point-sets.cmake`, `Core/tests/PointSets/PointSetTests.cpp`, `Core/tests/PointSets/PointSetBasisTests.cpp`, `Core/tests/Gpu/GpuPointSetSourceTests.cpp`, `Core/tests/PointSets/SparePointSetsTests.cpp`, `Core/tests/PointSets/PointSetReuseTests.cpp`
 - Translations: `PointSets.*`
 

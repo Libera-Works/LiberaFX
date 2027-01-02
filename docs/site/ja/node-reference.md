@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 498 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 499 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -65,7 +65,7 @@ title: 標準ノード図鑑
   - [Flow (3)](#family-group-flow)
   - [ノイズ (4)](#family-group-noise)
   - [Point Attributes (3)](#family-group-point-attributes)
-  - [Point Set (17)](#family-group-point-sets)
+  - [Point Set (18)](#family-group-point-sets)
   - [プレビュー (1)](#family-group-preview)
   - [Procedural (96)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
@@ -4623,6 +4623,15 @@ title: 標準ノード図鑑
   - シード（散らすとき） `seed` (`int`): `0`
   - 保存されたら読み直す `readOnSave` (`bool`): `false`
 
+<span id="node-pointsetjoinlines"></span>
+#### Join Lines
+
+`PointSetJoinLines` — 最大8枚のカードの線を、1つの Point Set にまとめます。つなげるのは Procedural Spline、「点」を「曲線」にした Text、Branches です。線はつながらず、閉じた線も開いた線も、幅や値もそのままです。何本かの線を1枚のカードに一緒に渡すときに使います。たとえば Fill の外側の輪と穴、1つの Sweep や「線までの距離」で描く何本かの線です。
+
+- **入力:** 線 1 `lines1`: `Model`, 線 2 `lines2`: `Model`, 線 3 `lines3`: `Model`, 線 4 `lines4`: `Model`, 線 5 `lines5`: `Model`, 線 6 `lines6`: `Model`, 線 7 `lines7`: `Model`, 線 8 `lines8`: `Model`
+- **出力:** 点 `points`: `Model`
+- **使える場所:** Attribute
+
 <span id="node-pointsetoutput"></span>
 #### Point Set Output
 
@@ -4824,10 +4833,7 @@ title: 標準ノード図鑑
 - **出力:** ジオメトリ `value`: `Geometry`
 - **使える場所:** Procedural Model
 - **設定と既定値:**
-  - 線（塗りつぶしが受け取る Point Set は 4 つまでです。もっと多くの線には、テキストの曲線か、2 つ目の塗りつぶしと結合を使います。） `pointSet` (`string`): `""`
-  - 線 2 `pointSet2` (`string`): `""`
-  - 線 3 `pointSet3` (`string`): `""`
-  - 線 4 `pointSet4` (`string`): `""`
+  - 線 `pointSet` (`string`): `""`
   - 穴 `holes` (`string`): `"byDirection"`
   - 精度 `precision` (`float`): `0.002`
   - 内側にも点を置く `innerPoints` (`bool`): `false`
