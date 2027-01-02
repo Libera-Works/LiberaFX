@@ -1072,6 +1072,13 @@ internal static class Program
             LiberaFx.Tests.ShaderSdkTests.Run();
             return;
         }
+        if (args is ["--world-field-searches"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.WorldFieldTests.Searches();
+            Console.WriteLine("World Field cards: one search for all outputs, at a given place, and none while off; Spawn and Update, World and Local Fields, CPU and GPU.");
+            return;
+        }
         if (args is ["--world-fields"])
         {
             InitializeIsolatedUi();

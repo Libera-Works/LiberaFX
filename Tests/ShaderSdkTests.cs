@@ -57,6 +57,9 @@ internal static partial class ShaderSdkTests
         Require(shaders.Single(item => item.Module.Id == "gpu-particle" && item.Backend.Id == "unreal").AllText()
             .Contains("LiberaWorldFieldRead(uint field, uint selector, float3 effectPosition)", StringComparison.Ordinal),
             "The simulation interpreter imports the World Field reader.");
+        // #523: the search of a World Field is the largest function of the GPU particles; it is called from one place.
+        Require(shaders.Where(item => item.Module.Id == "gpu-particle" && item.Backend.Id != "godot").All(item => Regex.Matches(item.Output.Content, @"found = LiberaWorldFieldSearch\(").Count == 1),
+            "The GPU particle shader searches a World Field from one place.");
         foreach (var shader in shaders)
         {
             var name = $"{shader.Backend.Id}/{shader.Profile}";
