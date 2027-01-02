@@ -6,7 +6,7 @@ A *scope* is the effect's root, an instance of a Spawnable Group, or an instance
 
 ## Questions for the user
 
-1. **Finish and a group with something endless in it.** The game calls Finish without a time. A group holds an endless Direct Draw, or particles at a rate, and has no Owner Destroy. Today the effect waits for that group for good, because Finish does not
+1. **Finish and a group with something endless in it.** **Decided as recommended (user, 2027-01-02):** Stop takes everything away at once and fires nothing; Finish is the soft end, and hands it down. The game calls Finish without a time. A group holds an endless Direct Draw, or particles at a rate, and has no Owner Destroy. Today the effect waits for that group for good, because Finish does not
    end groups (settled 2026-12-19). Until now a Life Time in the group could end it; that node goes.
    *Recommended:* the end is handed down. A group that does not listen to Owner Destroy begins to end with its owner: nothing new is born, endless things are let go, and what has a length plays to its end. A group with Owner Destroy goes on as its author
    built it. The ring of Destroys that starts itself again would then end too.
