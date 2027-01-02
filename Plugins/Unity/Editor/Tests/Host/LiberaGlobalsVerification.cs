@@ -452,6 +452,28 @@ namespace LiberaFx.Unity.Editor
             mixed.Seed = 77;
             Require(Ok(mixed.Restart()) && mixed.InstanceSeed == 77 && LiberaFxRandom.State.Equals(once), "Override Seed stands in for it: " + LiberaFxRandom.State);
             LiberaFxRandom.RepeatEverything = false;
+            // An effect with a seed of its own in which a Random node is Shared: one number for the play, none with a typed seed.
+            LiberaFxRandom.SetGameSeed(5);
+            var part = Place(WithFlags(0, 2));
+            Require(part.InstanceSeed == 0 && LiberaFxRandom.State.counter == 1, "A shared part takes one: " + part.InstanceSeed + ", " + LiberaFxRandom.State);
+            part.Seed = 77;
+            Require(Ok(part.Restart()) && LiberaFxRandom.State.counter == 1, "and none with a typed seed: " + LiberaFxRandom.State);
+            // A generator of the game stands in for the shared source, which goes on where it was.
+            LiberaFxRandom.SetGameSeed(5);
+            var asked = 0;
+            var inner = NativeResult.Ok;
+            LiberaFxRandom.Source = () =>
+            {
+                if (++asked == 2) inner = fire.Restart();
+                return asked < 3 ? 1234u : throw new InvalidOperationException("no seed");
+            };
+            Require(Place(asks).InstanceSeed == 1234 && Place(without).InstanceSeed == 0 && asked == 1 && LiberaFxRandom.State.counter == 0, "The generator of the game: " + asked);
+            Require(Place(asks).InstanceSeed == 1234 && inner == NativeResult.Busy && asked == 2, "A play inside it is refused: " + inner + ", " + asked);
+            NoErrors();
+            Require(Place(asks).InstanceSeed == 0xe6b4526e && Place(asks).InstanceSeed == 0xb8b7745a, "No seed: the shared source gives it.");
+            Require(warnings.RemoveAll(text => text.Contains("gave no seed")) == 1, "It is told once: " + string.Join(" | ", warnings));
+            LiberaFxRandom.Source = null;
+            Require(Place(asks).InstanceSeed == 0xa7c8ec6f && asked == 4, "Back to the shared source.");
             yield return null;
             NoErrors();
         }

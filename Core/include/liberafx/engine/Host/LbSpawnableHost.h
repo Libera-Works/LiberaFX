@@ -225,9 +225,12 @@ public:
     // Spawn event's seed.
     std::uint32_t instanceSeed() const noexcept;
     // #416: the one number the engine drew for this play from its truly random source, when the package asks
-    // (PackageSeedSource::takesTrulyRandom), for the systems set to Truly Random. Set it after setSeed, which sets this to the same
+    // (PackageSeedSource::takesTrulyRandom), for what is set to Truly Random. Set it after setSeed, which sets this to the same
     // seed: until an engine draws one, a play with the same seed repeats completely. Before the first advance.
     Result setTrulyRandomSeed(std::uint32_t seed);
+    // #416: the same for the number the play took from the game's shared source (PackageSeedSource::takesShared), for the Random nodes
+    // set to Shared.
+    Result setSharedSeed(std::uint32_t seed);
     // The seed that a particle system receives in an instance with this seed: what an engine gives a GPU program (by its node's
     // id) as EmitterSeed. The instance's own, unless the system has a setting of its own.
     std::uint32_t systemSeed(const std::uint8_t systemId[16], std::uint32_t instanceSeed) const noexcept;

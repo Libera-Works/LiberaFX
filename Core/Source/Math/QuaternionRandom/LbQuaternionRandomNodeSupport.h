@@ -88,7 +88,7 @@ inline auto randomInputs(CustomNodeInvocation& call, unsigned nodeSeedInput, std
 {
     const auto a = wholeInput(call, 0, 0, 4294967295.0), b = wholeInput(call, 1, 0, 4294967295.0);
     const auto c = call.inputs[nodeSeedInput * 4];
-    if (c < 0 || c >= 3.0 * math::kLbNodeSeedSourceUnit || c != std::floor(c))
+    if (c < 0 || c >= math::kLbNodeSeedInputEnd || c != std::floor(c))
     {
         return false;
     }
@@ -99,7 +99,7 @@ inline auto randomInputs(CustomNodeInvocation& call, unsigned nodeSeedInput, std
     // #213: in an instance's Effect Graph or Emission the instance seed mixes in, as for a system Seed.
     if (call.instanceSeed != nullptr)
         seed = math::instanceSystemSeed(seed,
-            math::receivedSeed(static_cast<math::SystemSeedSource>(source), *call.instanceSeed, call.trulyRandomSeed));
+            math::receivedSeed(static_cast<math::SystemSeedSource>(source), *call.instanceSeed, call.drawnSeeds));
     sampleIndex = static_cast<std::uint32_t>(b);
     streamBase = math::nodeSeedStream(nodeSeed);
     return true;

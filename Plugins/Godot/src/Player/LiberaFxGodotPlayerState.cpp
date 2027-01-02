@@ -147,7 +147,7 @@ liberafx::Player& LiberaFxEffect::player()
 
 int LiberaFxEffect::play()
 {
-    if (wrongThread("play")) return code(Result::Busy);
+    if (wrongThread("play") || LiberaFxRandom::asking()) return code(Result::Busy); // #416: a generator that plays would ask itself again
     if (!is_inside_tree()) return code(Result::NotReady);
     static_cast<void>(shared_world()); // its frame tells the end, also of a play that cannot begin
     auto needsHost = false;
@@ -162,7 +162,7 @@ int LiberaFxEffect::play()
 
 int LiberaFxEffect::restart()
 {
-    if (wrongThread("restart")) return code(Result::Busy);
+    if (wrongThread("restart") || LiberaFxRandom::asking()) return code(Result::Busy);
     if (!is_inside_tree()) return code(Result::NotReady);
     stop();
     return play();
@@ -239,6 +239,7 @@ void LiberaFxEffect::chooseSeed(const PackedByteArray& packageBytes, bool inGame
 {
     playSeed_.reset();
     playTrulyRandom_.reset();
+    playShared_.reset();
     if (overrideSeed_) {
         playSeed_ = seed_;
         return;
@@ -248,8 +249,8 @@ void LiberaFxEffect::chooseSeed(const PackedByteArray& packageBytes, bool inGame
     auto* random = LiberaFxRandom::get_singleton();
     if (!random || !readPackageSeedSource(played.bytes, played.count, setting)) return; // startPlayback says why
     if (setting.takesShared) {
-        const auto shared = inGame && !inEditor() ? random->nextShared() : 0u;
-        if (setting.source == SeedSource::Shared) playSeed_ = shared;
+        playShared_ = inGame && !inEditor() ? random->nextShared() : 0u;
+        if (setting.source == SeedSource::Shared) playSeed_ = playShared_;
     }
     if (setting.takesTrulyRandom) playTrulyRandom_ = random->nextTrulyRandom();
     if (setting.source == SeedSource::TrulyRandom) playSeed_ = playTrulyRandom_;

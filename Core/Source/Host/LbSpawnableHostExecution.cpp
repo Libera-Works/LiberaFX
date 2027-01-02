@@ -158,7 +158,7 @@ auto SpawnableHost::Impl::readLife(double seconds, std::uint8_t width, double st
 
 // What the root's graph reads of the host: seed, quality and time. An instance gets the same from its pool.
 auto SpawnableHost::Impl::enterRoot(double at, double delta) -> Result {
-  rootInstance->setInstanceSeed(rootSeed, trulyRandomSeed); // #213: Effect Graph and Emission Random nodes
+  rootInstance->setInstanceSeed(rootSeed, drawnSeeds); // #213: Effect Graph and Emission Random nodes
   const auto result = rootInstance->setHostQuality(quality);
   return result == Result::Ok
              ? rootInstance->setTimeContext(at, delta, realTimeAt(at), realTimeAt(at), realFrameDelta)
@@ -299,14 +299,18 @@ void SpawnableHost::Impl::seedInstance(const TemplateState &state, InstanceInfo 
   auto parentState = static_cast<TemplateState *>(nullptr);
   auto parent = static_cast<InstanceInfo *>(nullptr);
   const auto found = findScope(instance.ownerTag, parentState, parent);
-  const auto above = found && parent ? parent->seedBelow : rootSeed;
-  instance.seed = state.data->seed.value_or(math::spawnedInstanceSeed(spawnSeed, above));
-  instance.seedBelow = state.data->seed.value_or(above);
+  const auto &own = state.data->seed;
+  if (own.source == math::SystemSeedSource::Fixed) {
+    instance.seed = instance.seedBelow = own.number;
+    return;
+  }
+  instance.seedBelow = math::receivedSeed(own.source, found && parent ? parent->seedBelow : rootSeed, drawnSeeds);
+  instance.seed = math::spawnedInstanceSeed(spawnSeed, instance.seedBelow);
 }
 
-void SpawnableHost::Impl::setSeeds(std::uint32_t seed, std::uint32_t trulyRandom) noexcept {
+void SpawnableHost::Impl::setSeeds(std::uint32_t seed, const math::DrawnSeeds &drawn) noexcept {
   rootSeed = seed;
-  trulyRandomSeed = trulyRandom;
+  drawnSeeds = drawn;
   if (cpuParticles) seedParticles(*cpuParticles, seed);
 }
 
@@ -428,7 +432,7 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
         instance->fieldPlace = parent->fieldPlace;
       }
     }
-    result = state.pool->setInstanceSeed(event.instanceId, instance->seed, trulyRandomSeed); // #213
+    result = state.pool->setInstanceSeed(event.instanceId, instance->seed, drawnSeeds); // #213
     if (result != Result::Ok) {
       return result;
     }

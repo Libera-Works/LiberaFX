@@ -6,6 +6,7 @@ extends SceneTree
 const PackageScript := preload("res://liberafx_package.gd")
 const STEP := 1.0 / 60.0
 const INVALID_ARGUMENT := 1
+const BUSY := 2
 const NODE_NOT_FOUND := 8
 
 var WIND := id(0x11)
@@ -385,6 +386,29 @@ func seeds() -> void:
 	mixed.seed = 77
 	check(mixed.restart() == 0 and mixed.get_instance_seed() == 77 and random.get_state() == PackedInt64Array([5, 0, 1]), "override_seed stands in for it: %s" % [random.get_state()])
 	random.repeat_everything = false
+	# An effect with a seed of its own in which a Random node is Shared: one number for the play, none with a typed seed.
+	random.set_game_seed(5)
+	var part: Variant = play.call(0x20000)
+	check(part.get_instance_seed() == 0 and random.get_state()[1] == 1, "a shared part takes one: %d, %s" % [part.get_instance_seed(), random.get_state()])
+	part.seed = 77
+	check(part.restart() == 0 and random.get_state()[1] == 1, "and none with a typed seed: %s" % [random.get_state()])
+	# A generator of the game stands in for the shared source, which goes on where it was.
+	random.set_game_seed(5)
+	var source := { asked = 0, inner = 0, given = 1234 }
+	random.set_source(func() -> Variant:
+		source.asked += 1
+		if source.asked == 2:
+			source.inner = fire.restart()
+		return source.given)
+	check(play.call(SHARED).get_instance_seed() == 1234 and play.call(0).get_instance_seed() == 0, "the generator of the game")
+	check(source.asked == 1 and random.get_state()[1] == 0, "it is asked once and the shared source stands still: %s, %s" % [source, random.get_state()])
+	check(play.call(SHARED).get_instance_seed() == 1234 and source.inner == BUSY and source.asked == 2, "a play inside it is refused: %s" % source)
+	source.given = -1
+	check(play.call(SHARED).get_instance_seed() == 0xe6b4526e, "no seed: the shared source gives it")
+	source.given = "no number"
+	check(play.call(SHARED).get_instance_seed() == 0xb8b7745a, "nor is a text one")
+	random.clear_source()
+	check(play.call(SHARED).get_instance_seed() == 0xa7c8ec6f and source.asked == 4, "back to the shared source: %s" % source)
 	finish(effects)
 
 

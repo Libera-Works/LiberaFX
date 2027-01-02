@@ -913,13 +913,13 @@ struct SpawnableHost::Impl final {
   double renderBlend() const noexcept;
   void captureRenderPrevious() noexcept;
   void dropRenderPrevious() noexcept;
-  // #213, #416 (docs/design/game-seed.md): gives a new instance its seed: the one typed on its group, else its own number
-  // changed by the seed of the play it belongs to.
+  // #213, #416 (docs/design/game-seed.md): gives a new instance its seed: the number typed on its group, else its own number
+  // changed by the seed of the play it belongs to, or by another one at every play if the group is Truly Random.
   void seedInstance(const TemplateState &state, InstanceInfo &instance, std::uint64_t spawnSeed);
-  // #416: of the play: the root instance's seed and the truly random number; and what the particles of an instance get of them.
-  void setSeeds(std::uint32_t seed, std::uint32_t trulyRandom) noexcept;
+  // #416: of the play: the root instance's seed and the numbers drawn for it; and what the particles of an instance get of them.
+  void setSeeds(std::uint32_t seed, const math::DrawnSeeds &drawn) noexcept;
   void seedParticles(CpuParticleWorld &world, std::uint32_t instanceSeed) const noexcept {
-    world.setInstanceSeed(instanceSeed, packageData.systemSeeds, trulyRandomSeed);
+    world.setInstanceSeed(instanceSeed, packageData.systemSeeds, drawnSeeds);
   }
   auto realTimeAt(double effectAt) const noexcept -> double {
     if (effectAt == effectElapsed) {
@@ -938,7 +938,7 @@ struct SpawnableHost::Impl final {
   // #146: the project's default tier baked into the root render configuration ("defaultQualityTier"); used while the
   // game provides no tier (else High, compareHostQuality / Scalability).
   std::optional<HostQualityTier> packageDefaultTier;
-  std::uint32_t trulyRandomSeed = 0; // #416: of this play, for the systems set to Truly Random
+  math::DrawnSeeds drawnSeeds; // #416: of this play, for the parts with a setting of their own
   std::uint32_t rootSeed = 0; // #213: the root instance's seed: the effect's own until the game sets one
   std::uint64_t nextToken = 1;
   std::uint64_t nextScopeTag = 1;

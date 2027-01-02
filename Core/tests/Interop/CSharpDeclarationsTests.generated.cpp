@@ -827,6 +827,7 @@ FUNCTION(libera_spawnable_host_set_time_scale, LiberaResult, LiberaSpawnableHost
 FUNCTION(libera_spawnable_host_set_seed, LiberaResult, LiberaSpawnableHostHandle, uint32_t);
 FUNCTION(libera_spawnable_host_instance_seed, LiberaResult, LiberaSpawnableHostHandle, uint32_t*);
 FUNCTION(libera_spawnable_host_set_truly_random_seed, LiberaResult, LiberaSpawnableHostHandle, uint32_t);
+FUNCTION(libera_spawnable_host_set_shared_seed, LiberaResult, LiberaSpawnableHostHandle, uint32_t);
 FUNCTION(libera_spawnable_host_system_seed, LiberaResult, LiberaSpawnableHostHandle, const uint8_t*, uint32_t, uint32_t*);
 FUNCTION(libera_spawnable_host_time_snapshot, LiberaResult, LiberaSpawnableHostHandle, LiberaEffectTimeSnapshot*);
 static_assert(sizeof(LiberaSpawnableBinding) == 120, "LiberaSpawnableBinding");

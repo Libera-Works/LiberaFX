@@ -42,6 +42,8 @@ inline constexpr auto kLbTrulyRandomStream = seedOfName("LiberaFX.Runtime/TrulyR
 inline constexpr auto kLbSpawnDomain = seedOfName("LiberaFX.Runtime/Domain.Spawn");
 // The stream in which a play's truly random number reaches the systems set to Truly Random.
 inline constexpr auto kLbTrulyRandomDomain = seedOfName("LiberaFX.Runtime/Domain.TrulyRandom");
+// The stream in which the number that a play took from the game's shared source reaches the Random nodes set to Shared.
+inline constexpr auto kLbNodeDomain = seedOfName("LiberaFX.Runtime/Domain.Node");
 
 // What a domain receives of the seed above it. Seed 0 stays 0: with it every domain draws what it drew before it
 // received a seed.
@@ -50,16 +52,31 @@ constexpr auto domainSeed(std::uint32_t seed, std::uint32_t domain) noexcept -> 
     return seed == 0 ? 0 : randomWord(seed, 0, domain);
 }
 
-// Where a particle system's random numbers start from (docs/design/game-seed.md §3): the instance it is in, only its own number
-// (the same at every play and in every instance), or another number at every play.
-enum class SystemSeedSource : std::uint8_t { Effect = 0, Fixed = 1, TrulyRandom = 2 };
+// Where the random numbers of a part of an effect start from (docs/design/game-seed.md §3, §6): what is above it, only its own number
+// (the same at every play and in every instance), another number at every play, or the game's shared source. A particle system and a
+// Spawnable Group have the first three, a Random node all four.
+enum class SystemSeedSource : std::uint8_t { Effect = 0, Fixed = 1, TrulyRandom = 2, Shared = 3 };
+inline constexpr std::uint32_t kLbSeedSources = 4;
 
-// The seed such a system receives in the place of its instance's. trulyRandom: the play's one truly random number, so CPU and
-// GPU systems of one instance receive the same, and each instance another one.
-constexpr auto receivedSeed(SystemSeedSource source, std::uint32_t instanceSeed, std::uint32_t trulyRandom) noexcept -> std::uint32_t
+// The numbers that were drawn for a play, one of each kind at most: what its parts with a setting of their own start from.
+struct DrawnSeeds final
 {
-    return source == SystemSeedSource::Effect ? instanceSeed
-        : source == SystemSeedSource::Fixed ? 0 : randomWord(trulyRandom, instanceSeed, kLbTrulyRandomDomain);
+    std::uint32_t trulyRandom = 0;
+    std::uint32_t shared = 0;
+};
+
+// The seed such a part receives in the place of its instance's. Truly random: CPU and GPU systems of one instance receive the same,
+// and each instance another one. Shared: the same in every instance, whatever the instance's own seed is, so that it repeats in an
+// effect that is truly random.
+constexpr auto receivedSeed(SystemSeedSource source, std::uint32_t instanceSeed, const DrawnSeeds& drawn) noexcept -> std::uint32_t
+{
+    switch (source)
+    {
+    case SystemSeedSource::Fixed: return 0;
+    case SystemSeedSource::TrulyRandom: return randomWord(drawn.trulyRandom, instanceSeed, kLbTrulyRandomDomain);
+    case SystemSeedSource::Shared: return domainSeed(drawn.shared, kLbNodeDomain);
+    default: return instanceSeed;
+    }
 }
 
 // The seed of the play number `counter` (from 0) of a game with this seed.
@@ -99,6 +116,11 @@ namespace liberafx
 struct SystemSeed final {
     std::array<std::uint8_t, 16> id{};
     math::SystemSeedSource source = math::SystemSeedSource::Effect;
+};
+// The same for a Spawnable Group or a placed effect; number: the seed of every instance, with Fixed.
+struct GroupSeed final {
+    math::SystemSeedSource source = math::SystemSeedSource::Effect;
+    std::uint32_t number = 0;
 };
 // systems: sorted by id, few or none.
 inline auto seedSourceOf(const std::vector<SystemSeed>& systems, const std::array<std::uint8_t, 16>& id) noexcept -> math::SystemSeedSource

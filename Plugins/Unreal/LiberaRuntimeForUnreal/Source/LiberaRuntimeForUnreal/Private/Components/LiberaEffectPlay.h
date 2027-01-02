@@ -391,8 +391,8 @@ private:
     // #416: decided by the Play call that starts the effect and kept while it loads. Unset: the effect's own number.
     void ChooseSeed();
     TOptional<uint32> PlaySeed;
-    // The number of the truly random source, when the effect or one of its particle systems asks for it.
-    TOptional<uint32> PlayTrulyRandom;
+    // The numbers of the truly random and of the shared source, when something in the effect asks for them.
+    TOptional<uint32> PlayTrulyRandom, PlayShared;
     void FinishLoading();
     bool bLoading = false; // waits for a library
     enum class EBeginAgain : uint8 { No, Playing, Paused };

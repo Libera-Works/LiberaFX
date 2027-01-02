@@ -105,9 +105,12 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_se
     LiberaSpawnableHostHandle host, uint32_t seed);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_instance_seed(
     LiberaSpawnableHostHandle host, uint32_t* outSeed);
-/* #416: the number drawn for this play when libera_package_seed_source says takesTrulyRandom, for the particle systems set to
+/* #416: the number drawn for this play when libera_package_seed_source says takesTrulyRandom, for what is set to
    Truly Random. Set it after set_seed (which sets this to the same seed) and before the first advance. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_truly_random_seed(
+    LiberaSpawnableHostHandle host, uint32_t seed);
+/* #416: the same for takesShared: the seed that the play took from the game's shared source, for the Random nodes set to Shared. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_shared_seed(
     LiberaSpawnableHostHandle host, uint32_t seed);
 /* #416: the EmitterSeed of the GPU program with this 16-byte node id in an instance with this seed (instance_seed, or the seed of
    the Spawn event): the same seed, unless the system has a setting of its own. */

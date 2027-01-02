@@ -183,6 +183,7 @@ auto FLiberaEffectPlay::SetSeed(int64 NewSeed) -> ELiberaRuntimeResult
     {
         PlaySeed = static_cast<uint32>(NewSeed);
         PlayTrulyRandom.Reset();
+        PlayShared.Reset();
     }
     return Report(ELiberaRuntimeResult::Ok);
 }

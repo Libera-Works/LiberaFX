@@ -33,7 +33,8 @@ namespace LiberaFx.Unity
     public static class LiberaFxRandom
     {
         private static LiberaFxRandomState state;
-        private static bool hasSeed, hasStart;
+        private static bool hasSeed, hasStart, toldSource;
+        private static Func<uint> source;
         private static uint start, trulyRandomCounter; // of the truly random plays of this process; nothing sets them back
 
         /// <summary>Truly Random plays come from the game seed too, so that a recording or a bug repeats completely. They still do
@@ -58,11 +59,49 @@ namespace LiberaFx.Unity
             }
         }
 
+        /// <summary>A random number generator of the game that gives the seeds of the Shared effects, one for each play that asks, in
+        /// place of the shared source; null (the default): the shared source, which goes on where it was. Give the effects a generator
+        /// of their own: each play moves it. If it throws, that is told once and the shared source gives the seed. A Play call in it
+        /// returns Busy. <see cref="State"/> does not contain it: the game saves it.</summary>
+        public static Func<uint> Source
+        {
+            get => source;
+            set
+            {
+                source = value;
+                toldSource = false;
+            }
+        }
+
+        /// <summary>Whether <see cref="Source"/> is being asked now: an effect that it starts would ask it again.</summary>
+        internal static bool Asking { get; private set; }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void Begin() => RepeatEverything = hasSeed = false;
+        private static void Begin()
+        {
+            RepeatEverything = hasSeed = Asking = false;
+            Source = null;
+        }
 
         internal static uint NextShared()
         {
+            if (source != null)
+            {
+                Asking = true;
+                try
+                {
+                    return source();
+                }
+                catch (Exception error)
+                {
+                    if (!toldSource) Debug.LogWarning("LIBERA FX: LiberaFxRandom.Source gave no seed. The shared source gives the seeds that it does not. " + error);
+                    toldSource = true;
+                }
+                finally
+                {
+                    Asking = false;
+                }
+            }
             var now = State;
             var seed = LiberaNative.libera_random_play_seed(now.gameSeed, now.counter);
             unchecked { ++now.counter; }

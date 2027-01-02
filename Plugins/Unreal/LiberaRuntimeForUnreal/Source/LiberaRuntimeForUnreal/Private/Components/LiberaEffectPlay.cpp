@@ -214,6 +214,7 @@ auto FLiberaEffectPlay::CreateHost() -> ELiberaRuntimeResult
     if (result == liberafx::Result::Ok && Effect().RenderInterpolation) result = host->setRenderInterpolation(*Effect().RenderInterpolation); // #250
     if (result == liberafx::Result::Ok && PlaySeed) result = host->setSeed(*PlaySeed); // #213: before the first advance
     if (result == liberafx::Result::Ok && PlayTrulyRandom) result = host->setTrulyRandomSeed(*PlayTrulyRandom);
+    if (result == liberafx::Result::Ok && PlayShared) result = host->setSharedSeed(*PlayShared);
     if (result == liberafx::Result::Ok) result = ApplyInstanceOptions(*host); // #289
     if (result == liberafx::Result::Ok && bHasEffectOriginOverride)
     {

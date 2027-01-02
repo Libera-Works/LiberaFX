@@ -70,6 +70,7 @@ int LiberaFxEffect::set_seed(std::int64_t seed)
     if (get_state() == STATE_LOADING) {
         playSeed_ = seed_;
         playTrulyRandom_.reset();
+        playShared_.reset();
     }
     set_override_seed(true);
     return code(Result::Ok);
@@ -276,6 +277,7 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
     if (result == Result::Ok) result = host->setValuedSignalFiringsPerFrame(options.valuedSignalFiringsPerFrame);
     if (result == Result::Ok && playSeed_) result = host->setSeed(*playSeed_); // #213: before the first advance
     if (result == Result::Ok && playTrulyRandom_) result = host->setTrulyRandomSeed(*playTrulyRandom_);
+    if (result == Result::Ok && playShared_) result = host->setSharedSeed(*playShared_);
     if (result == Result::Ok) result = applyGameTags(*host); // #289
     if (result == Result::Ok && hasEffectOrigin_) {
         // NotReady: the effect reads no Owner Matrix and keeps O at the world origin.
