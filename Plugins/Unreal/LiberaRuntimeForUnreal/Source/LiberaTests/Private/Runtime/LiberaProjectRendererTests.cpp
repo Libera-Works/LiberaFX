@@ -203,8 +203,10 @@ bool FLiberaProjectRendererDrawnTest::RunTest(const FString&)
         TestEqual(TEXT("Begun once, drawn each frame"), one->Calls, FString(TEXT("bd.d.")));
         const auto apart = one->Places.Num() == 5 ? 100.0 : 200.0; // the Draw Matrix of "Cell"
         TestTrue(TEXT("5 or 3 particles"), one->Places.Num() == 5 || one->Places.Num() == 3);
-        for (auto index = 1; index < one->Places.Num(); ++index)
-            TestEqual(TEXT("Centimetres between the particles"), FVector::Dist(one->Places[index - 1], one->Places[index]), apart, 0.1);
+        auto row = one->Places;
+        row.Sort([](const FVector& a, const FVector& b) { return a.Y < b.Y; }); // they come from far to near, so not in the order of their row
+        for (auto index = 1; index < row.Num(); ++index)
+            TestEqual(TEXT("Centimetres between the particles"), FVector::Dist(row[index - 1], row[index]), apart, 0.1);
         const auto& setup = one->Setup;
         TestTrue(TEXT("The setup names the effect"), setup.Effect.Get() == effect);
         TestTrue(TEXT("The card's own parameters"), setup.Int(TEXT("rings")) == 3 && setup.Bool(TEXT("filled")) && setup.Text(TEXT("label")) == TEXT("A") &&

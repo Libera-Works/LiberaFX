@@ -65,7 +65,8 @@ public:
     TConstArrayView<T> Column(const TCHAR* id) const
     {
         static_assert(sizeof(T) % sizeof(float) == 0 && alignof(T) == alignof(float), "a column is read as floats");
-        return TConstArrayView<T>(reinterpret_cast<const T*>(Read(id, sizeof(T) / sizeof(float))), LastCount);
+        const auto* values = reinterpret_cast<const T*>(Read(id, sizeof(T) / sizeof(float))); // it sets LastCount, so it comes first
+        return TConstArrayView<T>(values, LastCount);
     }
     TConstArrayView<uint64> Ids() const; // the same number while a particle lives
     TConstArrayView<float> Ages() const;
