@@ -89,7 +89,7 @@ A vertex of a model takes 72 bytes, so a letter is about 10 KB with its triangle
 
 ## Not in this part
 
-- **The letters themselves** (#539). They need the parts and the numbers of the letters, and no change of Fill.
+- The letters themselves: [letters as shapes](letters-as-shapes.md) (#539), which uses the parts.
 - Moving lines, a cap for an open Sweep, and the hit shape itself (#513).
 
 ## Tests

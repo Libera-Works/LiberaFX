@@ -70,7 +70,7 @@ public sealed class BakedPoints(IReadOnlyList<PointAttributeColumns.Column> colu
         }
     }
 
-    private static byte Place(PointAttributeColumns.Column column, IReadOnlyList<PointAttributeColumns.Column> scope, string set)
+    internal static byte Place(PointAttributeColumns.Column column, IReadOnlyList<PointAttributeColumns.Column> scope, string set)
     {
         for (var index = 0; index < scope.Count; index++)
             if (scope[index].Name == column.Name) return (byte)index;

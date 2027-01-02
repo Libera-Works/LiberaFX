@@ -165,6 +165,20 @@ struct Strips final {
     std::vector<std::uint32_t> first;
     std::vector<std::uint8_t> closed;
 };
+// #539 the parts of a curve set (docs/design/letters-as-shapes.md): a part is a run of neighbouring strips that belong together, as the
+// outlines of a letter, with values for the whole of it. first: where each part starts, and the strip count at the end.
+struct CurveParts final {
+    struct Column final {
+        std::uint32_t column = 0; // the user column it fills
+        // Place: the values are the low corner (x, y) of the part's box and 1 / its size (0: no size), and a point has its place in it, 0 to 1.
+        bool place = false;
+        std::vector<std::array<float, 4>> values; // one a part
+        auto at(std::uint32_t part, double x, double y) const noexcept -> std::array<float, 4>;
+    };
+    std::vector<std::uint32_t> first;
+    std::vector<Column> columns;
+    auto count() const noexcept -> std::uint32_t { return static_cast<std::uint32_t>(first.size()) - 1; }
+};
 // #193 Shared Points (#201) as chains: which points exist, in which order and strips they join, and who each point is.
 // points: the points that exist, chain after chain in their own order; strips: the chain of each of them (ascending).
 // keys: one a point of the set, the same number for as long as that point exists and never given to another. A point that
@@ -243,7 +257,7 @@ public:
     // Both read the same at every point and primitive because they share their data; false says nothing.
     bool shares(const PointSet& other) const noexcept
     {
-        return geometry_ == other.geometry_ && colors_ == other.colors_ && user_ == other.user_ && strips_ == other.strips_;
+        return geometry_ == other.geometry_ && colors_ == other.colors_ && user_ == other.user_ && strips_ == other.strips_ && parts_ == other.parts_;
     }
     std::uint32_t sectionCount() const noexcept { return geometry_->sectionFirst.empty() ? 1u : static_cast<std::uint32_t>(geometry_->sectionFirst.size()); }
     // Morphs: morphCount blocks of 6 floats a point (position delta, normal delta; effect space). Clears the
@@ -324,6 +338,11 @@ public:
     Result setStrips(Strips strips) noexcept;
     // Null for a set that is one strip.
     const Strips* strips() const noexcept { return strips_.get(); }
+    // #539: kept until the next configure; fills the user columns of the knots. InvalidArgument for a set that is no curve, and when the
+    // parts are empty or do not cover its strips in order. Failure leaves the set unchanged.
+    Result setCurveParts(CurveParts parts) noexcept;
+    // Null for a set whose curves belong to no parts.
+    const CurveParts* curveParts() const noexcept { return parts_.get(); }
     std::uint32_t stripCount() const noexcept { return strips_ ? static_cast<std::uint32_t>(strips_->closed.size()) : 1u; }
     // The strip of point `point` (0 without strips or past the end).
     std::uint32_t strip(std::uint32_t point) const noexcept;
@@ -386,6 +405,7 @@ private:
     std::shared_ptr<const Weights> weights_;
     std::shared_ptr<const std::vector<float>> colors_; // 4 a point, replacing the Color column
     std::shared_ptr<const std::vector<std::vector<float>>> user_; // #107: per user column, empty or 4 a point
+    std::shared_ptr<const CurveParts> parts_; // #539
     std::shared_ptr<const Strips> strips_; // #183 Sort Points, #116 curves; null: one strip
     std::shared_ptr<const Chains> chains_; // #193: Shared Points
     std::shared_ptr<const std::vector<std::uint32_t>> merged_; // #479: a point each, the one that stands for it

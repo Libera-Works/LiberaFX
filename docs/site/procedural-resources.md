@@ -280,6 +280,17 @@ The lines come from Point Sets of the Attribute Graph: a **Procedural Spline**, 
 * The lines stand still. An Engine Spline, which the game can move, cannot be filled.
 * One Fill takes 4 Point Sets. For more lines use the Curves of a Text, or a second Fill and a Merge.
 
+### Letters with a face and thickness {#solid-letters}
+
+1. In the Attribute Graph add a [Text](point-sets.md#text), set **Points** to **Curves**, and wire it into a Point Set Output with the name `Word`.
+2. Add a Procedural Model that starts with a **Fill**, and choose `Word` in **Lines**. Leave **Holes** at **By direction**: the holes of A, B and 8 are right.
+3. Add **Solidify** for thickness, and any modifier after it.
+
+* **Each letter is filled alone.** Letters that overlap stay two surfaces.
+* **UV0** is the place in the whole word, **UV1** the place in the letter: use UV1 for a picture on each letter.
+* **Particles from the faces:** put the model into the Attribute Graph with a Point Set Output of its own, and choose it in **Emit from Shape** with **Surface**. **Read Point Attribute** gives each
+  particle its `Letter`, `Line`, `LetterPlace` and `LetterCenter`, so [One by One](one-by-one.md) can let the letters start one after the other.
+
 ## Turn a profile around an axis {#revolve}
 
 **Revolve** turns a line, the profile, around the up axis and makes one skin from it: a

@@ -183,7 +183,7 @@ anything is built.
   are those of every plan.
 - **Drawn** with one material. The slot numbers are kept for later.
 - **Fill** (#651): the mesh can also be the surface inside the lines of one or more sets (`MeshRule::fill`, a bit for each slot; [design](fill.md)). `fillCurves`
-  makes it, `describeMesh` counts it, and the rest is the same step.
+  makes it, `describeMesh` counts it, and the rest is the same step. Parts of a curve set, as letters, are filled one by one and give their attributes as named columns.
 
 **A Point Set from such a plan.** A Procedural Model of the Attribute Graph can read other sets of its scope. The table has it as
 kind 15: how many sets, its own name, the index and the name of the set of each slot, then the packet. The runtime orders these sets, refuses a circle, and builds

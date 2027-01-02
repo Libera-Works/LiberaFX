@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <functional>
 #include <new>
 
 // Curve sets (#105, docs/design/spline-point-sets.md): cubic Bezier segments (Catmull-Rom converted at configure),
@@ -252,6 +253,7 @@ auto PointSet::configureCurve(const CurveKnot* knots, std::uint32_t count, Curve
         colors_.reset();
         user_.reset();
         strips_.reset();
+        parts_.reset();
         for (auto k = 0u; k < count; ++k) {
             CurveFrame frame;
             const auto last = !closed && k == count - 1;
@@ -459,6 +461,62 @@ auto PointSet::curveCorner(std::uint32_t strip, std::uint32_t knot, CurveCorner&
     return true;
 }
 
+auto CurveParts::Column::at(std::uint32_t part, double x, double y) const noexcept -> std::array<float, 4>
+{
+    const auto& v = values[part];
+    return place ? std::array{static_cast<float>(std::clamp((x - v[0]) * v[2], 0.0, 1.0)), static_cast<float>(std::clamp((y - v[1]) * v[3], 0.0, 1.0)), 0.0f, 0.0f} : v;
+}
+
+auto PointSet::setCurveParts(CurveParts parts) noexcept -> Result
+{
+    const auto& first = parts.first;
+    if (!curve() || first.size() < 2 || first.front() != 0 || first.back() != stripCount() ||
+        std::adjacent_find(first.begin(), first.end(), std::greater_equal<>{}) != first.end())
+    {
+        return Result::InvalidArgument;
+    }
+    try
+    {
+        auto columns = std::vector<std::vector<float>>{};
+        for (const auto& column : parts.columns)
+        {
+            if (column.column >= kLbMaxUserColumns || column.values.size() != parts.count() ||
+                (column.column < columns.size() && !columns[column.column].empty()))
+            {
+                return Result::InvalidArgument;
+            }
+            columns.resize(std::max<std::size_t>(columns.size(), column.column + 1));
+            auto& values = columns[column.column];
+            values.reserve(std::size_t{geometry_->points} * 4);
+            auto part = 0u;
+            for (auto knot = 0u; knot < geometry_->points; ++knot)
+            {
+                while (strip(knot) >= first[part + 1])
+                {
+                    ++part;
+                }
+                const auto* position = geometry_->columns[0].values.data() + std::size_t{knot} * 3;
+                const auto value = column.at(part, position[0], position[1]);
+                values.insert(values.end(), value.begin(), value.end());
+            }
+        }
+        auto held = std::make_shared<const CurveParts>(std::move(parts));
+        if (!columns.empty())
+        {
+            if (const auto status = setUserColumns(std::move(columns)); status != Result::Ok)
+            {
+                return status;
+            }
+        }
+        parts_ = std::move(held);
+        return Result::Ok;
+    }
+    catch (const std::bad_alloc&)
+    {
+        return Result::InsufficientWork;
+    }
+}
+
 auto PointSet::configureCurves(const CurveKnot* knots, const std::uint32_t* counts, const std::uint8_t* closed, std::uint32_t strips,
     CurveType type) noexcept -> Result {
     if (!counts || !closed || strips == 0 || strips > kLbMaxStrips) return Result::InvalidArgument;
@@ -517,6 +575,7 @@ auto PointSet::configureCurves(const CurveKnot* knots, const std::uint32_t* coun
         colors_.reset();
         user_.reset();
         strips_ = std::move(table);
+        parts_.reset();
         ++revision_;
         return Result::Ok;
     } catch (const std::bad_alloc&) { return Result::InsufficientWork; }

@@ -291,7 +291,8 @@ public static partial class CpuParticleCompilation
                     {
                         // 5 Procedural Spline: ProceduralCurve.Write.
                         source_.Write((byte)5);
-                        curve.Write(source_);
+                        if (set.Library is not null || curve.Parts is null) curve.Write(source_);
+                        else curve.Write(source_, set.Name, table.Columns, reads ??= ReadColumns(scope, table));
                     }
                     else if (set.CurveSlot is { } curveSlot)
                     {
@@ -485,7 +486,7 @@ public static partial class CpuParticleCompilation
                     });
                     table_.Write((byte)17);
                     table_.Write(key);
-                    BakedPoints.WritePlaces(table_, set.Baked?.Columns ?? [], table.Columns, reads, set.Name);
+                    BakedPoints.WritePlaces(table_, set.Baked?.Columns ?? set.Curve?.Parts?.Attributes ?? [], table.Columns, reads, set.Name);
                 }
                 else table_.Write(sourceStream.GetBuffer(), 0, (int)sourceStream.Length);
                 WorldFieldTable.WriteTags(table_, publishes ? set.Tags : []);

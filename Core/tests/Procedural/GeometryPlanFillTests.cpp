@@ -431,6 +431,97 @@ static void severalSets()
     LIBERAFX_CHECK(one.view().definitionId != three.view().definitionId);
 }
 
+// #539: two letters that overlap. Each is filled alone, and every vertex knows its part, also on the sides of Solidify.
+static void parts()
+{
+    using liberafx::point_set::CurveParts;
+    const auto at = [](float x, bool backwards = false, float half = 1)
+    {
+        auto places = square(half, backwards);
+        for (auto& place : places)
+        {
+            place[0] += x;
+        }
+        return places;
+    };
+    const auto plain = Shape{}.line(at(0)).line(at(0, true, .5f)).line(at(1.5f)).set();
+    LIBERAFX_CHECK(plain.curveParts() == nullptr && near(filled(plain, rule())->area(), 4 + 4 - 1 - 1)); // one surface
+    auto letters = CurveParts{};
+    letters.first = {0, 2, 3};
+    letters.columns = {{3, false, {{0, 0, 0, 0}, {1, 0, 0, 0}}}, {5, true, {{-1, -1, .5f, .5f}, {.5f, -1, .5f, .5f}}}};
+    auto word = plain;
+    LIBERAFX_CHECK(word.setCurveParts(letters) == Result::Ok && word.curveParts()->count() == 2 && !word.shares(plain));
+    LIBERAFX_CHECK(word.hasUserColumn(3) && word.hasUserColumn(5) && !word.hasUserColumn(4));
+    const auto user = [](const PointSet& set, std::uint32_t column, std::uint32_t point)
+    {
+        return read(set, static_cast<liberafx::point_set::Attribute>(liberafx::point_set::kLbUserColumnBase + column), point);
+    };
+    LIBERAFX_CHECK(user(word, 3, 7)[0] == 0 && user(word, 3, 8)[0] == 1 && near(user(word, 5, 4)[0], .25) && near(user(word, 5, 9)[0], 1)); // the knots
+
+    auto notes = FillNotes{};
+    const auto mesh = filled(word, rule(), &notes);
+    LIBERAFX_CHECK(near(mesh->area(), 3 + 4) && notes.hiddenLines == 0 && mesh->count(Domain::Point) == 12);
+    LIBERAFX_CHECK(filled(word, rule()).get() == mesh.get() && filled(plain, rule()).get() != mesh.get());
+    for (auto i = 0u; i < mesh->count(Domain::Point); ++i)
+    {
+        const auto place = read(*mesh, liberafx::point_set::Attribute::Position, i), own = read(*mesh, liberafx::point_set::Attribute::UV1, i),
+            whole = read(*mesh, liberafx::point_set::Attribute::UV0, i);
+        const auto second = i >= 8;
+        const auto x = (place[0] - (second ? 1.5 : 0) + 1) / 2;
+        LIBERAFX_CHECK(user(*mesh, 3, i)[0] == (second ? 1 : 0) && near(user(*mesh, 5, i)[0], x) && near(user(*mesh, 5, i)[1], (place[1] + 1) / 2));
+        LIBERAFX_CHECK(near(own[0], x) && near(own[1], (1 - place[1]) / 2) && near(whole[0], (place[0] + 1) / 3.5));
+    }
+    // Lines of another set beside them are one surface together and read 0.
+    const auto line = Shape{}.line(at(10)).line(at(11)).set();
+    const PointSet* both[]{&word, &line};
+    auto two = rule();
+    two.fill = 3;
+    auto mixed = Mesh{};
+    LIBERAFX_CHECK(fillCurves(both, 2, two, mixed, notes) == Result::Ok && near(mixed->area(), 7 + 6));
+    for (auto i = 0u; i < mixed->count(Domain::Point); ++i)
+    {
+        const auto x = read(*mixed, liberafx::point_set::Attribute::Position, i)[0];
+        LIBERAFX_CHECK(x < 5 || (user(*mixed, 3, i)[0] == 0 && user(*mixed, 5, i)[0] == 0));
+    }
+
+    auto steps = std::vector<Step>{step(word, rule()), Step{}};
+    LIBERAFX_CHECK(steps[0].mesh.columns == 6);
+    steps[1].operation = Operation::Modifier;
+    steps[1].inputCount = 1;
+    steps[1].modifier.kind = LIBERA_MOD_SOLIDIFY;
+    steps[1].modifier.axis = 1;
+    steps[1].modifier.flags = LIBERA_MOD_ENABLED;
+    steps[1].modifier.count = 1;
+    steps[1].modifier.values[0] = .2f;
+    auto plan = Plan{};
+    const auto solid = create(steps, word, plan);
+    const auto* number = solid.userColumn(3);
+    LIBERAFX_CHECK(number != nullptr && solid.view().vertexCount == 12 * 2 + 12 * 4);
+    for (auto i = 0u; i < solid.view().vertexCount; ++i)
+    {
+        const auto x = solid.view().vertices[i].position[0];
+        LIBERAFX_CHECK(x > 1.01f ? number[i * 4] == 1 : x < .49f ? number[i * 4] == 0 : true);
+    }
+
+    for (const auto& first : std::vector<std::vector<std::uint32_t>>{{}, {0}, {0, 2}, {1, 3}, {0, 2, 2, 3}, {0, 4}, {0, 3, 2}})
+    {
+        auto wrong = plain;
+        auto bad = CurveParts{};
+        bad.first = first;
+        LIBERAFX_CHECK(wrong.setCurveParts(bad) == Result::InvalidArgument && wrong.curveParts() == nullptr && wrong.shares(plain));
+    }
+    auto wrong = plain;
+    auto bad = letters;
+    bad.columns[1].column = 3; // twice
+    LIBERAFX_CHECK(wrong.setCurveParts(bad) == Result::InvalidArgument);
+    bad = letters;
+    bad.columns[0].values.pop_back();
+    LIBERAFX_CHECK(wrong.setCurveParts(bad) == Result::InvalidArgument);
+    bad = letters;
+    bad.columns[0].values[1][0] = std::numeric_limits<float>::quiet_NaN();
+    LIBERAFX_CHECK(wrong.setCurveParts(bad) == Result::NonFinite && wrong.shares(plain));
+}
+
 static void wrongPoints()
 {
     const auto lines = Shape{}.line(square(1)).set();
@@ -462,6 +553,7 @@ int main()
     smoothSides();
     sharedByCopies();
     severalSets();
+    parts();
     wrongPoints();
     std::cout << "fill step: all tests passed" << std::endl;
 }

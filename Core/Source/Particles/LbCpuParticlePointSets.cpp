@@ -142,6 +142,94 @@ auto storeVelocity(point_set::PointSet& set, std::uint32_t at, std::vector<float
     return set.setUserColumns(std::move(columns));
 }
 
+// What a reader's table says of a library: the name of a column of its points, and the user column of this scope.
+struct Place
+{
+    std::string name;
+    std::uint8_t column = 0;
+};
+
+// #539 after the knots of a curve set (ProceduralCurve.Write): u32 parts, the u32 strips of each, u8 columns (+ 128: they have names,
+// in a library); each column a u8 user column (or u8 length and the name), u8 width (+ 128: a place in the part), and 4 f32 a part.
+// A named column that `places` does not list is left out; one that it lists is taken from it.
+auto readParts(const std::uint8_t*& cursor, std::size_t& left, std::uint32_t strips, std::vector<Place>& places, point_set::CurveParts& parts) -> bool
+{
+    auto count = std::uint32_t{};
+    if (!readU32(cursor, left, count) || count == 0 || count > strips || left / 4 < count)
+    {
+        return false;
+    }
+    parts.first.assign(1, 0);
+    for (auto part = 0u; part < count; ++part)
+    {
+        auto own = std::uint32_t{};
+        if (!readU32(cursor, left, own) || own == 0 || own > strips - parts.first.back())
+        {
+            return false;
+        }
+        parts.first.push_back(parts.first.back() + own);
+    }
+    const auto byte = [&](std::uint8_t& value)
+    {
+        if (left == 0)
+        {
+            return false;
+        }
+        value = *cursor++;
+        --left;
+        return true;
+    };
+    auto columns = std::uint8_t{};
+    if (!byte(columns))
+    {
+        return false;
+    }
+    const auto named = (columns & 128) != 0;
+    for (auto i = 0; i < (columns & 127); ++i)
+    {
+        auto column = point_set::CurveParts::Column{};
+        auto target = std::uint8_t{}, width = std::uint8_t{};
+        auto wanted = true;
+        if (!byte(target))
+        {
+            return false;
+        }
+        if (named)
+        {
+            if (target == 0 || left < target)
+            {
+                return false;
+            }
+            const auto name = std::string{reinterpret_cast<const char*>(cursor), target};
+            cursor += target;
+            left -= target;
+            const auto found = std::find_if(places.begin(), places.end(), [&](const Place& item) { return item.name == name; });
+            wanted = found != places.end();
+            if (wanted)
+            {
+                target = found->column;
+                places.erase(found);
+            }
+        }
+        const auto bytes = std::size_t{count} * 4 * sizeof(float);
+        if (!byte(width) || (width & 127) == 0 || (width & 127) > 4 || left < bytes)
+        {
+            return false;
+        }
+        if (wanted)
+        {
+            column.column = target;
+            column.place = (width & 128) != 0;
+            column.values.resize(count);
+            std::memcpy(column.values.data(), cursor, bytes);
+            parts.columns.push_back(std::move(column));
+        }
+        cursor += bytes;
+        left -= bytes;
+    }
+    return true;
+}
+
 // After the weighting: u32 length and the Point Attributes rule (#106, LFPA; 0 = none), then the sort (readSort), then
 // Constrain Points (#193).
 auto readSuffix(const std::uint8_t*& cursor, std::size_t& left, PointSetSource& source) -> bool {
@@ -265,11 +353,6 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
     // (suffix, suffixLeft). They are the same stream except for #215 library sources (kind 17), whose body is the payload
     // the package's library block or a registered library file holds. A library names the columns of its points (#447);
     // places says which user column of this scope each name that the effect reads has.
-    struct Place
-    {
-        std::string name;
-        std::uint8_t column = 0;
-    };
     auto places = std::vector<Place>{};
     constexpr auto kLbColumnsByName = std::uint8_t{255};
     auto readEntry = [&](std::uint8_t kind, const std::uint8_t*& at, std::size_t& rest, const std::uint8_t*& suffix,
@@ -373,12 +456,14 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
         }
         if (kind == 5) {
             auto knots = std::uint32_t{};
-            // u8 type, u8 closed (2: strips follow, #116), u32 knots, [u32 strips, each a u32 knot count and a u8 closed], knots.
-            if (rest < 2 || at[0] > 1 || at[1] > 2) return Result::InvalidBinary;
+            // u8 type, u8 closed (2: strips follow, #116; + 4: parts follow the knots, #539), u32 knots, [u32 strips, each a u32 knot count
+            // and a u8 closed], knots, [readParts].
+            if (rest < 2 || at[0] > 1 || (at[1] & 3) == 3 || at[1] > 6) return Result::InvalidBinary;
             const auto type = static_cast<point_set::CurveType>(at[0]);
-            const auto stripped = at[1] == 2;
+            const auto stripped = (at[1] & 2) != 0;
+            const auto parted = (at[1] & 4) != 0;
             auto counts = std::vector<std::uint32_t>{};
-            auto closed = std::vector<std::uint8_t>{at[1]};
+            auto closed = std::vector<std::uint8_t>{static_cast<std::uint8_t>(at[1] & 1)};
             at += 2;
             rest -= 2;
             if (!readU32(at, rest, knots) || knots < 2 || knots > point_set::kLbMaxCurveKnots) return Result::InvalidBinary;
@@ -408,6 +493,12 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
                     static_cast<std::uint32_t>(counts.size()), type);
                 status != Result::Ok)
                 return status == Result::NonFinite || status == Result::InvalidArgument ? Result::InvalidBinary : status;
+            if (parted) {
+                auto parts = point_set::CurveParts{};
+                if (!readParts(at, rest, curve->stripCount(), places, parts)) return Result::InvalidBinary;
+                if (const auto status = curve->setCurveParts(std::move(parts)); status != Result::Ok)
+                    return status == Result::InsufficientWork ? status : Result::InvalidBinary;
+            }
             source->curve = true;
             if (!readSuffix(suffix, suffixLeft, *source)) return Result::InvalidBinary;
             if (const auto status = source->adopt(std::move(curve), textures()); status != Result::Ok) return status;

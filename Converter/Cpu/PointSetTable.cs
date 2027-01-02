@@ -459,6 +459,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             {
                 if (bakedSource.Curve(model, name) is { } lines)
                 {
+                    Declare(lines.Parts?.Attributes ?? []);
                     sets.Add(new PointSetDefinition(name, []) { Tags = tags, Curve = lines, Weighting = weighting });
                     continue;
                 }

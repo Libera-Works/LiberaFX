@@ -47,7 +47,7 @@ public sealed class TextPointSource : IBakedPointSource
     public static bool IsCurves(GraphNodeSnapshot node) => Choice(node, "points") == "curves";
 
     /// <summary>
-    /// All curves of the letters in reading order, one after the other. Up leads to the reader, so the Normal of every curve
+    /// All curves of the letters in reading order, one after the other; the curves of a letter are a part with the attributes that its points have. Up leads to the reader, so the Normal of every curve
     /// does too, and the Binormal lies in the plane of the text.
     /// </summary>
     public ProceduralCurve? Curve(GraphNodeSnapshot node, string set)
@@ -56,7 +56,13 @@ public sealed class TextPointSource : IBakedPointSource
         var settings = Read(node, set);
         var knots = new List<float>();
         var strips = new List<(int Knots, bool Closed)>();
-        foreach (var (index, x, y, _) in settings.Layout())
+        var parts = new List<int>();
+        List<float> numbers = [], lines = [], centers = [], places = [];
+        var scale = settings.Size / TextCurves.Em;
+        var shapes = new Dictionary<int, TextLetterPoints>();
+        foreach (var (index, x, y, line) in settings.Layout())
+        {
+            if (settings.Curves.Letters[index].Curves.Count == 0) continue;
             foreach (var curve in settings.Curves.Letters[index].Curves)
             {
                 var made = TextCurves.Curve(curve, settings.Size, x, y);
@@ -64,11 +70,24 @@ public sealed class TextPointSource : IBakedPointSource
                 knots.AddRange(made.Knots);
                 strips.Add((made.KnotCount, made.Closed));
             }
+            if (!shapes.TryGetValue(index, out var shape)) shapes.Add(index, shape = new(settings.Curves.Letters[index]));
+            numbers.AddRange([parts.Count, 0, 0, 0]);
+            lines.AddRange([line, 0, 0, 0]);
+            centers.AddRange([(float)(x + (shape.MinX + shape.MaxX) / 2 * scale), (float)(y + (shape.MinY + shape.MaxY) / 2 * scale), 0, 0]);
+            places.AddRange([(float)(x + shape.MinX * scale), (float)(y + shape.MinY * scale), Each(shape.MaxX - shape.MinX), Each(shape.MaxY - shape.MinY)]);
+            parts.Add(settings.Curves.Letters[index].Curves.Count);
+        }
         if (strips.Count == 0) throw new InvalidDataException($"Point Set '{set}': the letters of its Text have no curves.");
         var count = knots.Count / ProceduralCurve.KnotFloats;
         if (count > ProceduralCurve.MaxKnots)
             throw new InvalidDataException($"Point Set '{set}': the curves of its Text have {count} knots. The most is {ProceduralCurve.MaxKnots}; use fewer letters or a simpler font.");
-        return new(ProceduralCurve.Bezier, true, [.. knots]) { Strips = strips };
+        return new(ProceduralCurve.Bezier, true, [.. knots])
+        {
+            Strips = strips,
+            Parts = new(parts, [new("Letter", 1, false, [.. numbers]), new("Line", 1, false, [.. lines]), new("LetterPlace", 2, true, [.. places]), new("LetterCenter", 3, false, [.. centers])])
+        };
+
+        float Each(double size) => size > 0 ? (float)(1 / (size * scale)) : 0;
     }
 
     /// <summary>The letters that the card holds, or null when there are none or they are broken.</summary>

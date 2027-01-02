@@ -4931,6 +4931,7 @@
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.FillNotes.cs",
         "Tests/FillNodeTests.cs",
         "docs/design/fill.md",
+        "docs/design/letters-as-shapes.md",
         "Editor/Models/Graph/CurveParameter.cs",
         "Editor/Models/Graph/ProceduralGeometryGraph.cs",
         "Editor/Assets/Nodes/Geometry*.json",

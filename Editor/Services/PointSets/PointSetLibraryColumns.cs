@@ -44,8 +44,8 @@ public static class PointSetLibraryColumns
     /// <summary>The built-in columns of the payload's source followed by the columns that its points bring (#447).</summary>
     public static IReadOnlyList<PointAttributeColumns.Column> Of(byte[] payload) => [.. BuiltIn(payload), .. Own(payload)];
 
-    // Source 8: u8 8, u32 length, the LFBK, which names its columns.
-    private static IEnumerable<PointAttributeColumns.Column> Own(byte[] payload) => payload is not [8, _, _, _, _, ..] ? []
+    // Source 5: the attributes of its parts. Source 8: u8 8, u32 length, the LFBK, which names its columns.
+    private static IEnumerable<PointAttributeColumns.Column> Own(byte[] payload) => payload is [5, ..] ? ProceduralCurve.Columns(payload) : payload is not [8, _, _, _, _, ..] ? []
         : BakeFile.Read(payload.AsSpan(5, BinaryPrimitives.ReadInt32LittleEndian(payload.AsSpan(1)))).Columns
             .Select(column => new PointAttributeColumns.Column(column.Name, column.Width));
 

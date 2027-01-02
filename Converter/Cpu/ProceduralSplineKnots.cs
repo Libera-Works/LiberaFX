@@ -15,6 +15,9 @@ public sealed record ProceduralCurve(byte Type, bool Closed, float[] Knots)
     /// Null: one curve.</summary>
     public IReadOnlyList<(int Knots, bool Closed)>? Strips { get; init; }
 
+    /// <summary>#539 Which curves belong together, as the outlines of a letter, and the attributes of each part. Null: no parts.</summary>
+    public CurveParts? Parts { get; init; }
+
     /// <summary>#429 The knots between the ends of a curve where it turns by more than 15 degrees at once: a Sweep has one ring more in each.
     /// As PointSet::curveCorner finds them, which decides; here the limit can name the node.</summary>
     public int Corners
@@ -49,14 +52,16 @@ public sealed record ProceduralCurve(byte Type, bool Closed, float[] Knots)
     }
 
     // Source kind 5 of the Point Set table (Core LbCpuParticlePointSets.cpp): u8 type, u8 closed (2: strips follow), u32 knots,
-    // [u32 strips, each a u32 knot count and a u8 closed], 16 f32 a knot. One strip is written as a plain curve.
-    public void Write(BinaryWriter writer)
+    // [u32 strips, each a u32 knot count and a u8 closed], 16 f32 a knot. One strip is written as a plain curve. Parts add 4 to closed and follow
+    // the knots (CurveParts.Write): without a scope, as in a library, with all their columns by name.
+    public void Write(BinaryWriter writer, string set = "", IReadOnlyList<PointAttributeColumns.Column>? scope = null, IReadOnlySet<string>? reads = null)
     {
         var strips = Strips is { Count: > 1 } ? Strips : null;
         if (Strips is { Count: 0 } || Strips?.Sum(strip => (long)strip.Knots) is { } sum && sum != KnotCount || Strips?.Any(strip => strip.Knots is < 0 or 1) == true)
             throw new InvalidDataException("The strips of a curve do not fit its knots.");
+        if (Parts is { } parts && parts.Strips.Sum() != (Strips?.Count ?? 1)) throw new InvalidDataException("The parts of a curve do not fit its strips.");
         writer.Write(Type);
-        writer.Write((byte)(strips is not null ? 2 : (Strips?[0].Closed ?? Closed) ? 1 : 0));
+        writer.Write((byte)((strips is not null ? 2 : (Strips?[0].Closed ?? Closed) ? 1 : 0) | (Parts is null ? 0 : 4)));
         writer.Write(KnotCount);
         if (strips is not null)
         {
@@ -68,6 +73,76 @@ public sealed record ProceduralCurve(byte Type, bool Closed, float[] Knots)
             }
         }
         foreach (var value in Knots) writer.Write(value);
+        Parts?.Write(writer, set, scope, reads);
+    }
+
+    /// <summary>The attributes that the points of a library payload of this source (u8 5, then <see cref="Write"/>) bring.</summary>
+    internal static IReadOnlyList<PointAttributeColumns.Column> Columns(byte[] payload)
+    {
+        using var reader = new BinaryReader(new MemoryStream(payload, 1, payload.Length - 1));
+        reader.ReadByte();
+        var (flags, knots) = (reader.ReadByte(), reader.ReadInt32());
+        if ((flags & 4) == 0) return [];
+        if ((flags & 2) != 0) reader.BaseStream.Position += reader.ReadInt32() * 5L;
+        reader.BaseStream.Position += (long)knots * KnotFloats * sizeof(float);
+        return CurveParts.Names(reader);
+    }
+}
+
+/// <summary>#539 Neighbouring curves of a set that belong together (docs/design/letters-as-shapes.md, Core's CurveParts): how many strips each
+/// part has, and the attributes that are the same for a whole part.</summary>
+public sealed record CurveParts(IReadOnlyList<int> Strips, IReadOnlyList<CurveParts.Column> Columns)
+{
+    private const int ByName = 128, Place = 128;
+
+    /// <summary>Four values a part. <paramref name="InPart"/>: the place of a point in the part's box; the values are its low corner (x, y) and 1 / its size.</summary>
+    public sealed record Column(string Name, int Width, bool InPart, float[] Values)
+    {
+        /// <summary>As Core's CurveParts::Column::at.</summary>
+        public float At(int part, int lane, float x, float y)
+        {
+            var value = Values[part * 4 + lane];
+            return !InPart ? value : lane > 1 ? 0 : (float)Math.Clamp(((lane == 0 ? x : (double)y) - value) * Values[part * 4 + lane + 2], 0, 1);
+        }
+    }
+
+    public IReadOnlyList<PointAttributeColumns.Column> Attributes => [.. Columns.Select(column => new PointAttributeColumns.Column(column.Name, column.Width))];
+
+    // u32 parts, the u32 strips of each, u8 columns (+ 128: with names); each a u8 user column of the scope (or u8 length and the name),
+    // u8 width (+ 128: a place in the part), 4 f32 a part. Columns that nothing reads stay out of an effect.
+    internal void Write(BinaryWriter writer, string set, IReadOnlyList<PointAttributeColumns.Column>? scope, IReadOnlySet<string>? reads)
+    {
+        var kept = scope is null ? Columns : [.. Columns.Where(column => reads!.Contains(column.Name))];
+        writer.Write(Strips.Count);
+        foreach (var strips in Strips) writer.Write(strips);
+        writer.Write((byte)(kept.Count | (scope is null ? ByName : 0)));
+        foreach (var column in kept)
+        {
+            if (column.Values.Length != Strips.Count * 4) throw new InvalidDataException($"Attribute '{column.Name}' does not fit the parts of its curve.");
+            if (scope is not null) writer.Write(BakedPoints.Place(new(column.Name, column.Width), scope, set));
+            else
+            {
+                var name = System.Text.Encoding.ASCII.GetBytes(column.Name);
+                writer.Write((byte)name.Length);
+                writer.Write(name);
+            }
+            writer.Write((byte)(column.Width | (column.InPart ? Place : 0)));
+            foreach (var value in column.Values) writer.Write(value);
+        }
+    }
+
+    internal static IReadOnlyList<PointAttributeColumns.Column> Names(BinaryReader reader)
+    {
+        var parts = reader.ReadInt32();
+        reader.BaseStream.Position += parts * 4L;
+        var columns = new PointAttributeColumns.Column[reader.ReadByte() & ~ByName];
+        for (var index = 0; index < columns.Length; index++)
+        {
+            var name = System.Text.Encoding.ASCII.GetString(reader.ReadBytes(reader.ReadByte()));
+            columns[index] = new(name, reader.ReadByte() & ~Place);
+            reader.BaseStream.Position += parts * 16L;
+        }
+        return columns;
     }
 }
 

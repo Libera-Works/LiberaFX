@@ -242,6 +242,17 @@ Procedural Spline の代わりに **Engine Spline** を使えば、ゲームが�
 * 線は動きません。ゲームが動かせる Engine Spline は塗れません。
 * 1 つの塗りつぶしが受け取る Point Set は 4 つまでです。もっと多くの線には、テキストの曲線か、2 つ目の塗りつぶしと結合を使います。
 
+### 面と厚みのある文字 {#solid-letters}
+
+1. Attribute Graph に [Text](point-sets.md#text) を置き、**点** を **曲線** にして、`Word` という名前の Point Set Output につなぎます。
+2. 最初の形が **塗りつぶし** の Procedural Model を作り、**線** で `Word` を選びます。**穴** は **線の向きで決める** のままにします。A・B・8 の穴は正しく抜けます。
+3. **厚みをつける** で厚みを付けます。そのうしろに、ほかの変形も置けます。
+
+* **文字は 1 つずつ塗ります。** 重なった文字も、別々の面のままです。
+* **UV0** は言葉全体の中の場所、**UV1** は文字の中の場所です。文字ごとに絵を貼るときは UV1 を使います。
+* **面から粒を出す：** モデルを Attribute Graph に置いて Point Set Output を付け、**Emit from Shape** でそれを選んで **表面** にします。**Read Point Attribute** で、粒ごとに `Letter`、`Line`、
+  `LetterPlace`、`LetterCenter` が読めます。[One by One](one-by-one.md) と組み合わせると、文字を順番に始められます。
+
 ## 輪郭の線を軸のまわりに回す {#revolve}
 
 **回転体**（Revolve）は、輪郭の線を上向きの軸のまわりに回し、1 枚の面を作ります。衝撃波の輪・ドーム・シールド・つぼなどに使います。
