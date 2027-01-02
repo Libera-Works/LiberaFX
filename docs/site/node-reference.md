@@ -4072,10 +4072,10 @@ This reference covers 502 built-in authoring definitions. Some typed variants ar
 <span id="node-topologypoint"></span>
 #### Topology Point
 
-`TopologyPoint` — The point the rule runs for. Index counts the live points in birth order (0 is the oldest); Count is how many are alive.
+`TopologyPoint` — The point the rule runs for. Index counts the live points in birth order (0 is the oldest); Count is how many are alive. Age and Life are in seconds, and Normalized Age goes from 0 at birth to 1 at the end; the points of a Point Set have none, so all three are 0.
 
 - **Inputs:** None
-- **Outputs:** Index `index`: `Float`, Count `count`: `Float`, Position `position`: `FloatX3`, Color `color`: `Color`, Size `size`: `Float`, ID `id`: `Float`
+- **Outputs:** Index `index`: `Float`, Count `count`: `Float`, Position `position`: `FloatX3`, Color `color`: `Color`, Size `size`: `Float`, Age `age`: `Float`, Life `life`: `Float`, Normalized Age `normalizedAge`: `Float`, ID `id`: `Float`
 - **Usable in:** Custom Topology
 
 ### Field {#family-group-field}

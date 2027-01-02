@@ -191,6 +191,9 @@ using ReadParticleValues = std::function<LiberaResult(std::uint32_t first, float
 
 // #524: the group of each of those particles, one float, for the same first and capacity. Asked when topology.joinGroup is not 0.
 using ReadParticleGroups = ReadParticleValues;
+// #98: the age and life of each of those particles. Asked when the rule graph of a Custom Topology reads them; a Point Set's points have none.
+using ReadParticleTiming = std::function<LiberaResult(std::uint32_t first, LiberaCpuParticleTiming* output, std::uint32_t capacity,
+    std::uint32_t& written)>;
 
 // #88 (docs/design/topology-backend.md): runs a prepared topology frame on the engine's GPU and fills the readback
 // (engine-owned memory, read during the call that follows). Synchronous, on the owner thread.

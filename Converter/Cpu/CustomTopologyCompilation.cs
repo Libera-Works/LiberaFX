@@ -10,7 +10,7 @@ namespace LiberaFx.Converter.Cpu;
 /// runtime reads (Core/Source/Renderer/Ribbon/LbRibbonTopologyCustom.cpp). The rule graph runs once per live
 /// point. Its topology nodes become host-computed inputs: Topology Point Index / Count / Size,
 /// Nearest Point and Point By Birth Offset are custom slots the runtime fills before it runs
-/// the graph; Position, Color and ID are ordinary Render Particle reads. The rest is compiled
+/// the graph; Position, Color, ID and the ages are ordinary Render Particle reads. The rest is compiled
 /// as a Render Graph (LFRG) whose outputs are Link To, Width and Color, so the Render Graph
 /// evaluator is the Topology VM.
 /// </summary>
@@ -120,7 +120,7 @@ public static class CustomTopologyCompilation
                     (PointKind, "index") => (SlotNode(new(SlotKind.Index, 0, 0), node), null),
                     (PointKind, "count") => (SlotNode(new(SlotKind.Count, 0, 0), node), null),
                     (PointKind, "size") => (SlotNode(new(SlotKind.Size, 0, 0), node), null),
-                    (PointKind, "position" or "color" or "id") => (particle, port),
+                    (PointKind, "position" or "color" or "id" or "age" or "life" or "normalizedAge") => (particle, port),
                     (NearestKind, "point") => (SlotNode(Nearest(node, SlotKind.NearestPoint), node), null),
                     (NearestKind, "distance") => (SlotNode(Nearest(node, SlotKind.NearestDistance), node), null),
                     (BirthOffsetKind, "point") => (SlotNode(BirthOffset(node), node), null),

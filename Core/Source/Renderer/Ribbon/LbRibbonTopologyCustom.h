@@ -24,9 +24,14 @@ struct Segment final {
 // Parses and validates an LFTP binary. Returns null when it is invalid.
 auto load(const void* bytes, std::size_t size) -> std::shared_ptr<Rule>;
 
+// #98: the rule graph reads the age, the life or the normalized age of its point.
+auto readsTiming(const Rule& rule) -> bool;
+
 // Runs the rule over the live particles sorted by id (birth order: index 0 is the
 // oldest) and returns one segment per distinct link. False when the VM fails.
+// timing: the age and life of each of them, in the same order, or null for 0.
 // time: what its Time nodes read, the seconds the scope has run (#389).
-auto build(Rule& rule, const std::vector<LiberaCpuParticleSnapshot>& ordered, double time, std::vector<Segment>& out) -> bool;
+auto build(Rule& rule, const std::vector<LiberaCpuParticleSnapshot>& ordered, const LiberaCpuParticleTiming* timing, double time,
+    std::vector<Segment>& out) -> bool;
 
 }

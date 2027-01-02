@@ -277,6 +277,11 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_set_v
    joinGroup. Two are of one group when the numbers are equal. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_set_groups(
     LiberaRibbonTopologyHandle topology, const float* groups, uint32_t count);
+/* #98: whether the program of a custom rule (libera_ribbon_topology_set_program) reads the age or the life of its points. Such a
+   topology needs set_timing, the age and life of each particle of the next update's array, again before every update. */
+LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_ribbon_topology_reads_timing(LiberaRibbonTopologyHandle topology);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_set_timing(
+    LiberaRibbonTopologyHandle topology, const LiberaCpuParticleTiming* timing, uint32_t count);
 /* The last update's values, stride floats per point of libera_ribbon_topology_strips, in its order. floats is returned on
    insufficient work, and 0 when no values were set. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_point_values(

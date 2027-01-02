@@ -82,6 +82,10 @@ public static partial class TopologyLayerTests
         var defaults = GpuTopologyDraws(GpuParticles(Custom()), out _).EnumerateArray().Single().GetProperty("custom");
         Require(defaults.GetProperty("inputs").EnumerateArray().Select(item => item.GetDouble()).SequenceEqual([4.0, 0.0, -1.0, 0.0]),
             "The default rule reads the previous point by birth offset.");
+        // #98: a GPU particle has its age in its record, so the rule reads it without an input of its own.
+        foreach (var port in new[] { "age", "life", "normalizedAge" })
+            Require(GpuTopologyDraws(GpuParticles(Custom(AgeRule(port))), out _).EnumerateArray().Single().GetProperty("custom").GetProperty("inputs").GetArrayLength() == 0,
+                $"A GPU Custom Topology reads the {port} of its point.");
         Reject(() => EffectBinary.Compile(GpuParticles(Custom(), capacity: TopologyLayer.GpuNeighbourMaxCapacity + 1)),
             $"capacity of up to {TopologyLayer.GpuNeighbourMaxCapacity}");
     }
@@ -111,6 +115,15 @@ public static partial class TopologyLayerTests
             Curve: curve ? new([new(Guid.NewGuid(), 0, 0, 0, 0, CurveInterpolation.Linear), new(Guid.NewGuid(), 100, 100, 0, 0, CurveInterpolation.Linear)]) : null);
         var output = rule.Nodes[1];
         return new([source, output], [new(source.Id, output.Id, "linkTo", definition.OutputPorts?.FirstOrDefault()?.Id)]);
+    }
+
+    // #98 Rule graph: a value of the point itself → Link To.
+    private static GraphSnapshot AgeRule(string port)
+    {
+        var output = NearestRule(1, "any").Nodes[1];
+        var definition = GraphNodeDefinition.Find(new GraphNodeKind(CustomTopologyCompilation.PointKind))!;
+        var point = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory);
+        return new([point, output], [new(point.Id, output.Id, "linkTo", port)]);
     }
 
     // Rule graph: Random Float 0 to 3 with Sample Index 9 → Link To.
@@ -163,6 +176,8 @@ public static partial class TopologyLayerTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Generate(IntPtr topology, ref Options options, uint mode,
         float width, float[] tint, IntPtr vertices, uint vertexCapacity, IntPtr indices, uint indexCapacity, out ulong counts);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void Destroy(IntPtr topology);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate uint ReadsTiming(IntPtr topology);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetTiming(IntPtr topology, double[] ageAndLife, uint count);
 
     private static void VerifyCustomRuntime()
     {
@@ -174,11 +189,13 @@ public static partial class TopologyLayerTests
         var update = Export<Update>("libera_ribbon_topology_update");
         var generate = Export<Generate>("libera_ribbon_topology_generate");
         var destroy = Export<Destroy>("libera_ribbon_topology_destroy");
+        var readsTiming = Export<ReadsTiming>("libera_ribbon_topology_reads_timing");
+        var setTiming = Export<SetTiming>("libera_ribbon_topology_set_timing");
         // Four points on a line, one unit apart, born in order.
         var points = Enumerable.Range(0, 4).Select(index => new Snapshot
             { id = (ulong)(index + 1), x = index, r = 1, g = 1, b = 1, a = 1, width = 0.1f, height = 0.1f }).ToArray();
         // Segments drawn: each 2-point strip is 4 vertices.
-        int Segments(GraphSnapshot? rule, double time = 0)
+        int Segments(GraphSnapshot? rule, double time = 0, double[]? ageAndLife = null)
         {
             var desc = new Desc { rule = 7, maxParticles = 64, tailWidth = 1, tailAlpha = 1, subdivisions = 1 };
             Require(create(ref desc, out var handle) == 0, "A custom topology is created.");
@@ -187,6 +204,9 @@ public static partial class TopologyLayerTests
                 Require(update(handle, 0, points, (uint)points.Length) == 7, "A custom topology needs its program first.");
                 var program = CustomTopologyCompilation.Compile(Custom(rule));
                 Require(setProgram(handle, program, (uint)program.Length) == 0, "The rule graph program loads.");
+                Require(readsTiming(handle) == (ageAndLife is null ? 0u : 1u), "The topology tells whether its rule reads ages.");
+                Require(ageAndLife is null ? setTiming(handle, new double[8], 4) != 0 : update(handle, time, points, 4) != 0 && setTiming(handle, ageAndLife, 4) == 0,
+                    "Ages are needed when the rule reads them, and refused when it does not.");
                 Require(update(handle, time, points, (uint)points.Length) == 0, "The Topology VM runs the rule graph.");
                 var options = new Options { facing = 0, uvMode = 0, upY = 1, repeatLength = 1 };
                 var result = generate(handle, ref options, 0, 1, [1, 1, 1, 1], IntPtr.Zero, 0, IntPtr.Zero, 0, out var counts);
@@ -204,6 +224,13 @@ public static partial class TopologyLayerTests
         foreach (var curve in new[] { false, true })
             Require(Segments(TimeRule(curve)) == 3 && Segments(TimeRule(curve), 100) == 0,
                 $"{(curve ? "An F-Curve without a wire" : "Time")} in a Custom Topology follows the effect's time.");
+        // #98: each point has its own age and life, also when the particles come in another order than they were born in.
+        Require(Segments(AgeRule("age"), 0, [1, 9, 2, 9, 3, 9, 3, 9]) == 3, "0 to 1, 1 to 2, 2 to 3, and 3 to itself.");
+        Require(Segments(AgeRule("life"), 0, [1, 3, 2, 3, 3, 3, 3, 3]) == 3, "All but the last to 3.");
+        Require(Segments(AgeRule("normalizedAge"), 0, [0, 4, 2, 2, 0, 4, 4, 4]) == 2, "1 is itself; 2 and 3 to 0 and 1.");
+        Array.Reverse(points);
+        Require(Segments(AgeRule("age"), 0, [3, 9, 3, 9, 3, 9, 0, 9]) == 2, "The last of the array was born first: 0 and 3 are themselves, 1 and 2 to 3.");
+        Array.Reverse(points);
         // #416: a Random node has the Seed of its point. Without one, all would pick the same point.
         var picked = points.Select((_, index) =>
         {

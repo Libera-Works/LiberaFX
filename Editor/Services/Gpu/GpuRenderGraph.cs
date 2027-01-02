@@ -480,6 +480,9 @@ public static partial class GpuRenderGraph
                 {
                     "position" or "localPosition" => Attribute("Position", GpuType.Float3),
                     "color" => Attribute("Color", GpuType.Float4),
+                    "age" => Attribute("Age", GpuType.Float), // #98
+                    "life" => Attribute("Lifetime", GpuType.Float),
+                    "normalizedAge" => Emit(GpuOp.Div, GpuType.Float, [Attribute("Age", GpuType.Float), Attribute("Lifetime", GpuType.Float)]),
                     _ => throw new InvalidDataException($"Topology Point '{attribute}' is not available on GPU particles ('{renderer.Name}').")
                 };
             return attribute switch

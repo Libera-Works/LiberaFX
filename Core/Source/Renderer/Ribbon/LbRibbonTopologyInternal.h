@@ -150,6 +150,8 @@ struct Scratch final {
     std::vector<std::pair<double, std::uint32_t>> candidates;
     std::vector<std::pair<float, std::uint32_t>> queue;
     std::vector<std::pair<std::uint64_t, float>> groups; // #524: by rising id, as the particles of a rule are
+    std::vector<std::pair<std::uint64_t, std::uint32_t>> timingRows; // #98: each particle's row of LiberaRibbonTopology::timing, by rising id
+    std::vector<LiberaCpuParticleTiming> timing; // in that order
     std::vector<float> distances;
     std::vector<std::uint32_t> previous;
     std::vector<std::array<double, 4>> values, nextValues;
@@ -157,7 +159,7 @@ struct Scratch final {
     KeptLists kept;
     void reuse() noexcept
     {
-        kept.reuse(ordered, strip, torn, filtered, smooth, ids, lengths, seats, neighbours.links, neighbours.starts, chosen, groups, grid.entries, grid.starts, grid.buckets, candidates, queue,
+        kept.reuse(ordered, strip, torn, filtered, smooth, ids, lengths, seats, neighbours.links, neighbours.starts, chosen, groups, timingRows, timing, grid.entries, grid.starts, grid.buckets, candidates, queue,
             distances, previous, values, nextValues, segments);
     }
 };
@@ -206,6 +208,7 @@ struct LiberaRibbonTopology final {
     std::vector<std::uint32_t> surfaceStarts, surfaceTargets;
     bool surfaceOwn = false; // the points are the surface's own
     std::vector<float> groups; // #524: libera_ribbon_topology_set_groups, of each particle of the next update
+    std::vector<LiberaCpuParticleTiming> timing; // #98: libera_ribbon_topology_set_timing, the same
     std::shared_ptr<liberafx::ribbon_custom::Rule> custom; // custom rule: the compiled rule graph
     LiberaRibbonTopologyCompute compute;
     liberafx::ribbon_topology::UniqueIds uniqueIds; // validateParticles

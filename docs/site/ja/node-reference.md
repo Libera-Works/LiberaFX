@@ -4072,10 +4072,10 @@ title: 標準ノード図鑑
 <span id="node-topologypoint"></span>
 #### Topology の点
 
-`TopologyPoint` — 規則を実行している点です。Index は生きている点を生まれた順に数えた番号（0 が一番古い）、Count は生きている点の数です。
+`TopologyPoint` — 規則を実行している点です。Index は生きている点を生まれた順に数えた番号（0 が一番古い）、Count は生きている点の数です。経過時間と寿命は秒、正規化経過時間は生まれたときが 0、終わりが 1 です。Point Set の点には年齢がないので、3 つとも 0 です。
 
 - **入力:** なし
-- **出力:** 番号 `index`: `Float`, Count `count`: `Float`, 位置 `position`: `FloatX3`, 色 `color`: `Color`, サイズ `size`: `Float`, ID `id`: `Float`
+- **出力:** 番号 `index`: `Float`, Count `count`: `Float`, 位置 `position`: `FloatX3`, 色 `color`: `Color`, サイズ `size`: `Float`, 経過時間 `age`: `Float`, 寿命 `life`: `Float`, 正規化経過時間 `normalizedAge`: `Float`, ID `id`: `Float`
 - **使える場所:** Custom Topology
 
 ### Field {#family-group-field}

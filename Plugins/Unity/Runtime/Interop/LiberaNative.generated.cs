@@ -4477,6 +4477,10 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_ribbon_topology_set_groups(IntPtr topology, float* groups, uint count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern uint libera_ribbon_topology_reads_timing(IntPtr topology);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_ribbon_topology_set_timing(IntPtr topology, NativeCpuParticleTiming* timing, uint count);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_ribbon_topology_point_values(IntPtr topology, float* values, uint capacity, out uint outFloats);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_ribbon_topology_strips(IntPtr topology, out NativeRibbonPoint* outPoints, out uint outPointCount, out uint* outStarts, out uint outStripCount);

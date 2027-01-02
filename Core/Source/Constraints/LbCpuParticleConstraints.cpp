@@ -565,6 +565,16 @@ auto ConstraintSolver::linkTopologies(std::size_t card, const ParticleStorage& s
             if (const auto given = libera_ribbon_topology_set_groups(source.topology, source.groups.data(), static_cast<std::uint32_t>(count));
                 given != LIBERA_OK) return static_cast<Result>(given);
         }
+        if (libera_ribbon_topology_reads_timing(source.topology) != 0) // #98
+        {
+            try { source.timing.resize(count); }
+            catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+            for (auto index = std::size_t{}; index < count; ++index)
+                source.timing[index] = {storage.age[linkSlots[index]], storage.life[linkSlots[index]]};
+            if (const auto given = libera_ribbon_topology_set_timing(source.topology,
+                    reinterpret_cast<const LiberaCpuParticleTiming*>(source.timing.data()), static_cast<std::uint32_t>(count)); given != LIBERA_OK)
+                return static_cast<Result>(given);
+        }
         const auto status = libera_ribbon_topology_update(source.topology, time,
             reinterpret_cast<const LiberaCpuParticleSnapshot*>(linkInput.data()), static_cast<std::uint32_t>(count));
         if (status != LIBERA_OK) return status == LIBERA_INSUFFICIENT_WORK ? Result::InsufficientWork : static_cast<Result>(status);

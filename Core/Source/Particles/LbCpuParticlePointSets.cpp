@@ -1189,15 +1189,18 @@ auto CpuParticleWorld::Impl::buildPointSetTopology(const CpuParticleWorld& world
     input.clear();
     // More sources than the rule takes: it keeps the first maxParticles.
     const auto limit = std::size_t{source.topologyMax};
+    const auto timed = libera_ribbon_topology_reads_timing(source.topology) != 0; // #98
     for (auto first = std::size_t{}; first < limit;)
     {
         const auto want = std::min(page, limit - first);
         input.resize(first + want);
+        if (timed) source.timing.resize(first + want);
+        auto* timing = timed ? source.timing.data() + first : nullptr;
         auto written = std::size_t{};
         const auto status = source.topologyKind == 0
-            ? world.read(source.system.data(), first, input.data() + first, nullptr, want, written)
+            ? world.read(source.system.data(), first, input.data() + first, timing, want, written)
             : world.readField(source.topologyKind == 2 ? kLbPointSetTopologySource + source.topologyIndex : source.topologyIndex,
-                  first, input.data() + first, nullptr, want, written);
+                  first, input.data() + first, timing, want, written);
         if (status != Result::Ok) return status;
         first += written;
         input.resize(first);
@@ -1223,6 +1226,13 @@ auto CpuParticleWorld::Impl::buildPointSetTopology(const CpuParticleWorld& world
                 status != Result::Ok || read != input.size()) return status != Result::Ok ? status : Result::InvalidBinary;
         if (const auto status = libera_ribbon_topology_set_groups(source.topology, source.groups.data(), static_cast<std::uint32_t>(read));
             status != LIBERA_OK) return static_cast<Result>(status);
+    }
+    if (timed)
+    {
+        static_assert(sizeof(CpuParticleTiming) == sizeof(LiberaCpuParticleTiming));
+        if (const auto given = libera_ribbon_topology_set_timing(source.topology,
+                reinterpret_cast<const LiberaCpuParticleTiming*>(source.timing.data()), static_cast<std::uint32_t>(input.size())); given != LIBERA_OK)
+            return static_cast<Result>(given);
     }
     const auto status = libera_ribbon_topology_update(source.topology, time,
         reinterpret_cast<const LiberaCpuParticleSnapshot*>(input.data()), static_cast<std::uint32_t>(input.size()));

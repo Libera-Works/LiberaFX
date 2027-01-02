@@ -73,6 +73,9 @@ inline auto updateFromHost(Geometry& geometry, const Definition& definition, His
               return hostResult(result);
           })
         : ReadParticleGroups{};
+    const auto readTiming = ReadParticleTiming([&from](std::uint32_t first, LiberaCpuParticleTiming* output, std::uint32_t capacity, std::uint32_t& written) { // #98
+        return hostResult(readRibbonParticleTiming(from.host, from.scope, from.definition, first, output, capacity, written));
+    });
     geometry.setQuality(quality); // #109
     if (definition.renderGraph && definition.renderGraph->readsTime()) // #562
     {
@@ -81,7 +84,8 @@ inline auto updateFromHost(Geometry& geometry, const Definition& definition, His
         geometry.setClock(clock);
     }
     geometry.setTopologyBackend(static_cast<std::uint32_t>(host.topologyBackend()));
-    return geometry.update(definition, history, hostRead(host, scope), time, camera, readParticles, readValues, readBrokenLinks, readSurface, readGroups);
+    return geometry.update(definition, history, hostRead(host, scope), time, camera, readParticles, readValues, readBrokenLinks, readSurface, readGroups,
+        readTiming);
 }
 
 }

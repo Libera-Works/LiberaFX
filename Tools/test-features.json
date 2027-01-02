@@ -2550,7 +2550,7 @@
         "Plugins/Unity/Runtime/Gpu/LiberaGpuConstraints.cs",
         "Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Constraints.cs",
         "Plugins/Unity/Runtime/Resources/LiberaGpuConstraint.compute",
-        "Tests/ConstraintTests.cs", "Tests/ConstraintTests.Groups.cs",
+        "Tests/ConstraintTests.cs", "Tests/ConstraintTests.Ages.cs", "Tests/ConstraintTests.Groups.cs",
         "Tests/ConstraintTests.Connect.cs",
         "Tests/ConstraintTests.Matrix.cs",
         "Tests/GpuConstraintTests.cs",
