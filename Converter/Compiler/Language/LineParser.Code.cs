@@ -10,9 +10,9 @@ internal sealed partial class LineParser
     /// <param name="found">Asked for each name that is read. It can add a line for it (<see cref="Extra"/>) and give that one.</param>
     /// <param name="picture">The text stands in the graph of a picture (<see cref="CodePictures"/>).</param>
     /// <returns>The lines that this one is, in the order in which they are calculated; the last one has the name. None for a line with nothing but a comment.</returns>
-    internal static IReadOnlyList<EffectLine> ParseCode(string text, Func<string, int, string> part, Func<LineParser, WireOperand, Operand>? found, bool picture = false, TurnContext? turns = null)
+    internal static IReadOnlyList<EffectLine> ParseCode(string text, Func<string, int, string> part, Func<LineParser, WireOperand, Operand>? found, bool picture = false, TurnContext? turns = null, ContentText? content = null)
     {
-        var parser = new LineParser(text, code: true) { _found = found, _isPicture = picture };
+        var parser = new LineParser(text, code: true) { _found = found, _isPicture = picture, _content = content };
         if (turns is not null) parser._turns = turns;
         if (parser.Now.Kind == Kind.End) return [];
         parser.Code(part);
@@ -43,6 +43,11 @@ internal sealed partial class LineParser
         if (first.Is('}') || first.Kind == Kind.Word && first.Text is "on" or "signal" && Next.IsName)
             throw Error(first.Column, "The text of a Code node has no Signals. Put the cards that a Signal starts outside, and bring their values in by an input.");
         if (first.Kind == Kind.Word && first.Text == "let" && Next.IsName) throw Error(first.Column, "'let' is not needed. Write 'name = value'.");
+        if (_content is not null && first.IsName && Next.Is(':'))
+        {
+            ContentPin(part);
+            return;
+        }
         if (first.IsName && Next.Is(':'))
         {
             var word = _tokens[_at + 2];
@@ -57,16 +62,18 @@ internal sealed partial class LineParser
         else if (!first.IsName || !Next.Is('='))
             throw Error(first.Column, "This is no line of a Code node: 'name = …', 'name : input Type' or 'output name = …' is expected.");
         var name = Take().Text;
+        if (isOutput) _content?.Output(name, Now.Column);
+        else _content?.Line(name, first.Column);
         // The line itself is the first.
         (_own, _nameOf) = (name, index => part(name, index + 2));
         Need('=', "after the name of the output");
         var at = Now.Column;
-        var result = Whole();
+        var result = Plain(Whole());
         if (_isPicture && result is LiteralOperand number) result = Constant(number);
         if (isOutput)
         {
             var value = result as WireOperand ?? (result is LiteralOperand own ? Constant(own) : throw Error(at, "A value is missing."));
-            _lines.Add(new(LineForm.Output, name, "output", first.Column, [new(null, value, at)]));
+            _lines.Add(new(LineForm.Output, _content is null ? name : OutputLine(name), "output", first.Column, [new(null, value, at)]));
         }
         else if (result is WireOperand { Pin: null } wire && _lines.Count > 0 && wire.Name == _lines[^1].Name && !wire.Name.EndsWith('=')) _lines[^1] = _lines[^1] with { Name = name };
         else _lines.Add(new(result is LiteralOperand ? LineForm.Value : LineForm.Named, name, "", at, [new(null, result, at)]));

@@ -46,10 +46,11 @@ public static class RunsOnLowering
     private static Looked Look(GraphSnapshot document)
     {
         var refused = new List<(GraphNodeSnapshot, IReadOnlyList<Guid>, InvalidDataException)>();
+        var owners = new Dictionary<Guid, NodeContent.Owner>();
         try
         {
-            var graph = VariableLowering.Lower(GroupExposedItems.Materialize(FixedChoiceLowering.Lower(GpuKernelGroups.Expand(ConstraintMatrixLowering.Lower(EventBurstLowering.Lower(document))))));
-            return new(Visit(EffectNodeSchema.EachEffect(graph, (own, _) => EmitShapeLowering.Lower(own, RunsOnSetting.OnGpu)), [], (card, path, error) => refused.Add((card, path, error))), refused);
+            var graph = VariableLowering.Lower(GroupExposedItems.Materialize(FixedChoiceLowering.Lower(GpuKernelGroups.Expand(NodeContent.Expand(ConstraintMatrixLowering.Lower(EventBurstLowering.Lower(document)), owners)))));
+            return new(Visit(EffectNodeSchema.EachEffect(graph, (own, _) => EmitShapeLowering.Lower(own, RunsOnSetting.OnGpu)), [], (card, path, error) => refused.Add((card, path, NodeContent.Said(error, owners) ?? error))), refused);
         }
         catch (Exception error) when (error is InvalidDataException or InvalidOperationException or KeyNotFoundException) { }
         return new(document, refused);

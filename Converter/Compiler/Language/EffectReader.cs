@@ -58,13 +58,13 @@ public static partial class EffectReader
     /// <summary>The text of a Code node (<see cref="CodeText.Read"/>).</summary>
     /// <param name="pins">What the settings of the graph say of pins that no line has any more (<see cref="CodeText.PinsKey"/>).</param>
     /// <param name="picture">The text stands in the graph of a picture.</param>
-    internal static CodeRead ReadCode(string text, Guid card, IReadOnlyDictionary<string, Guid> ids, NodePlace? place, bool picture, IReadOnlyList<string>? pins = null)
+    internal static CodeRead ReadCode(string text, Guid card, IReadOnlyDictionary<string, Guid> ids, NodePlace? place, bool picture, IReadOnlyList<string>? pins = null, ContentText? content = null)
     {
         var file = new EffectFile();
         if (picture) file.Settings[CodeText.PictureKey] = true;
         if (pins is not null) file.Settings[CodeText.PinsKey] = new JsonArray([.. pins.Select(pin => (JsonNode)pin)]);
         file.Graphs.Add(EffectFile.Main, new() { Code = [.. CodeText.Lines(text)], Ids = new(ids, StringComparer.Ordinal) });
-        return new Reading(file, new Dictionary<(string, int), (int, string)>(), false).RunCode(card, place);
+        return new Reading(file, new Dictionary<(string, int), (int, string)>(), false) { Content = content }.RunCode(card, place);
     }
 
     /// <summary>As <see cref="Read(EffectFile)"/>, for the printer: it compares every node and wire with those that it wrote, so nothing else about them has to be asked.</summary>

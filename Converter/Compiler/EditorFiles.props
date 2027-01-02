@@ -64,6 +64,7 @@
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\GraphMatrixLowering.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\GraphMatrixTypes.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\GraphNodeDefinition.cs" />
+    <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\GraphNodeDefinition.Content.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\GraphPolymorphism.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\GraphSnapshot.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\GraphTypeDiagnostics.cs" />

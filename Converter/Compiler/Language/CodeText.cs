@@ -152,31 +152,69 @@ public static partial class CodeText
         public bool IsKept { get; init; }
     }
 
+    /// <summary>The text of the content of a definition (<see cref="ContentText"/>), read for the settings and the width that <paramref name="content"/> has. Its nodes have the names of their lines.</summary>
+    internal static CodeRead ReadContent(string text, ContentText content, NodePlace? place = null)
+    {
+        var read = EffectReader.ReadCode(text, Guid.Empty, new Dictionary<string, Guid>(), place, false, content: content);
+        if (read.HasMistakes) return read;
+        var names = read.Graph.Nodes.Select(node => (node.Kind, node.Name)).ToArray();
+        var forgotten = content.Forgotten(names.Where(node => GroupBoundarySchema.IsInput(node.Kind)).Select(node => node.Name).ToHashSet(StringComparer.Ordinal),
+            names.Where(node => GroupBoundarySchema.IsOutput(node.Kind)).Select(node => node.Name["output ".Length..]).ToHashSet(StringComparer.Ordinal)).ToArray();
+        if (forgotten.Length == 0) return read with { Problems = [.. read.Problems, .. Types(read, content)] };
+        return read with { Problems = [.. read.Problems, .. forgotten.Select(message => new EffectProblem(EffectFile.Main, Lines(text).Length, 1, message, EffectProblemKind.Wrong))] };
+    }
+
+    // What an output gives, and what an input reads without a wire, have the type that the definition says.
+    private static IEnumerable<EffectProblem> Types(CodeRead read, ContentText content)
+    {
+        var types = GraphPolymorphism.Resolve(read.Graph);
+        string? Gives(GraphConnectionSnapshot wire) => types[wire.SourceNodeId].GetOutputPortType(wire.SourcePortId);
+        EffectProblem Wrong(GraphNodeSnapshot node, string message) => new(EffectFile.Main, read.Places[node.Id].Line, read.Places[node.Id].Column, message, EffectProblemKind.Wrong);
+        foreach (var node in read.Graph.Nodes)
+        {
+            if (GroupBoundarySchema.IsOutput(node.Kind))
+            {
+                var (name, given) = (node.Name["output ".Length..], Gives(read.Graph.Connections.Single(wire => wire.TargetNodeId == node.Id)) ?? "");
+                if (content.OutputType(name) is var wanted && !GraphMatrixTypes.Compatible(given, wanted))
+                    yield return Wrong(node, $"The output '{name}' is {GraphNodeDefinition.DisplayPortType(wanted)}, and this line gives {GraphNodeDefinition.DisplayPortType(given)}.");
+            }
+            else if (GroupBoundarySchema.IsInput(node.Kind) && read.Graph.Nodes.FirstOrDefault(item => item.Name == LineParser.DefaultLine(node.Name)) is { } reads)
+            {
+                var given = reads.Kind == NamedValues.Declaration ? Gives(read.Graph.Connections.Single(wire => wire.TargetNodeId == reads.Id)) ?? "" : types[reads.Id].OutputPorts?.FirstOrDefault()?.PortType ?? types[reads.Id].PortType;
+                if (!GraphMatrixTypes.Compatible(given, node.PortType))
+                    yield return Wrong(node, $"The input '{node.Name}' is {GraphNodeDefinition.DisplayPortType(node.PortType)}, and it would read {GraphNodeDefinition.DisplayPortType(given)}.");
+            }
+        }
+    }
+
     /// <summary>Takes the text apart. Every mistake is a row of its own.</summary>
     /// <param name="closed">Why a line cannot stay although it can be read, or null.</param>
     /// <param name="picture">The text stands in the graph of a picture.</param>
     /// <param name="types">The types of the values of its turns (<see cref="TurnContext"/>).</param>
-    internal static IReadOnlyList<Row> Rows(IReadOnlyList<string> text, Func<int, (int Column, string Message)?> closed, IReadOnlyDictionary<string, string>? types, IReadOnlyList<string>? pins = null, bool picture = false)
+    internal static IReadOnlyList<Row> Rows(IReadOnlyList<string> text, Func<int, (int Column, string Message)?> closed, IReadOnlyDictionary<string, string>? types, IReadOnlyList<string>? pins = null, bool picture = false, ContentText? content = null)
     {
         var all = CodeTurns.Join(text.Count > MaxLines ? [.. text.Take(MaxLines)] : text);
         var inside = new Dictionary<string, int>(StringComparer.Ordinal); // the names between curly brackets
         // First only what the lines are called and what they are: a name can be read above the line that has it.
         var lines = new Dictionary<string, EffectLine>(StringComparer.Ordinal);
         var names = new Dictionary<string, int>(StringComparer.Ordinal);
+        content?.Begin();
         foreach (var said in all)
-            if (Parse(said.Text, null, picture, out _, new(null) { Inside = (name, column) => inside.TryAdd(name, said.At(column).Line) }) is [.., var line] && names.TryAdd(line.Name!, said.Number)) lines.Add(line.Name!, line);
+            if (Parse(said.Text, null, picture, out _, new(null) { Inside = (name, column) => inside.TryAdd(name, said.At(column).Line) }, content) is [.., var line] && names.TryAdd(line.Name!, said.Number)) lines.Add(line.Name!, line);
         // A line that is wrong has its name too, so that the ones that read it are not wrong as well.
+        content?.Begin();
         foreach (var said in all)
-            if (Parse(said.Text, null, picture, out _) is null && EffectReader.Guess(said.Text) is { } name && !name.Contains('#') && !said.Text.TrimStart().StartsWith("//", StringComparison.Ordinal)) names.TryAdd(name, said.Number);
+            if (Parse(said.Text, null, picture, out _, content: content) is null && EffectReader.Guess(said.Text) is { } name && !name.Contains('#') && !said.Text.TrimStart().StartsWith("//", StringComparison.Ordinal)) names.TryAdd(name, said.Number);
 
         var kept = new Dictionary<string, (int Line, IReadOnlyList<EffectLine> Parts)>(StringComparer.Ordinal);
         foreach (var pin in pins ?? [])
             if (pin.IndexOf(' ') is > 0 and var at && int.TryParse(pin.AsSpan(0, at), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var place) &&
-                Parse(pin[(at + 1)..], null, picture, out _) is [.., { Form: LineForm.Input or LineForm.Output } said] parts && !lines.ContainsKey(said.Name!)) kept.TryAdd(said.Name!, (Math.Max(1, place), parts));
+                Parse(pin[(at + 1)..], null, picture, out _, content: content) is [.., { Form: LineForm.Input or LineForm.Output } said] parts && !lines.ContainsKey(said.Name!)) kept.TryAdd(said.Name!, (Math.Max(1, place), parts));
 
         var rows = new List<Row>();
         var calculations = 0;
         var turns = new TurnContext(types) { LineOf = name => names.TryGetValue(name, out var line) ? line : null };
+        content?.Begin();
         foreach (var said in all)
         {
             var (number, raw) = (said.Number, said.Text);
@@ -185,7 +223,7 @@ public static partial class CodeText
                 if (!names.ContainsKey(wire.Name) && wire.Name == CodeTurns.Index) throw LineParser.Error(wire.Column, $"'{CodeTurns.Index}' counts only in the curly brackets of sum, average, min and max.");
                 if (!names.ContainsKey(wire.Name) && inside.TryGetValue(wire.Name, out var there)) throw LineParser.Error(wire.Column, $"'{wire.Name}' stands in the curly brackets of line {there} and counts only there.");
                 return picture ? ReadInPicture(parser, wire, lines, names) : Read(parser, wire, lines, names);
-            }, picture, out var wrong, turns);
+            }, picture, out var wrong, turns, content);
             if (parts is { Count: 0 }) continue;
             if (parts is not null)
             {
@@ -233,7 +271,7 @@ public static partial class CodeText
 
     private static bool IsCalculation(EffectLine line) => line.Form is not (LineForm.Input or LineForm.Output);
 
-    private static IReadOnlyList<EffectLine>? Parse(string raw, Func<LineParser, WireOperand, Operand>? found, bool picture, out (int Column, string Message)? wrong, TurnContext? turns = null)
+    private static IReadOnlyList<EffectLine>? Parse(string raw, Func<LineParser, WireOperand, Operand>? found, bool picture, out (int Column, string Message)? wrong, TurnContext? turns = null, ContentText? content = null)
     {
         wrong = null;
         if (raw.Length > MaxLetters && Lines(raw).Any(line => line.Length > MaxLetters))
@@ -243,9 +281,9 @@ public static partial class CodeText
         }
         try
         {
-            var lines = LineParser.ParseCode(raw, Part, found, picture, turns ?? new(null));
+            var lines = LineParser.ParseCode(raw, Part, found, picture, turns ?? new(null), content);
             // An input is known here already, with its type and its value: when something is wrong with them, its pin stays.
-            if (lines is [{ Form: LineForm.Input } input]) EffectReader.CheckInput(input);
+            if (lines is [.., { Form: LineForm.Input } input]) EffectReader.CheckInput(input);
             return lines;
         }
         catch (LineSyntaxException error)

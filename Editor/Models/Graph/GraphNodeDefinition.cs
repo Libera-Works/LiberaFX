@@ -84,7 +84,7 @@ public enum GraphPortCategory
 
 public sealed record GraphRuntimeDefinition(string Kind, int AbiVersion, string Execution);
 
-public sealed record GraphNodeDefinition(
+public sealed partial record GraphNodeDefinition(
     GraphNodeKind Kind,
     Guid TypeId,
     string Namespace,
@@ -484,13 +484,17 @@ public sealed record GraphNodeDefinition(
         if (bytes.AsSpan().SequenceEqual(copy.GetBuffer().AsSpan(0, (int)copy.Length))) return node;
         copy.Position = 0;
         var own = ReadFile(copy);
-        return (node.TypeId, node.Namespace, node.Kind) == (own.TypeId, own.Namespace, own.Kind) ? node : throw new InvalidDataException("The file holds another node.");
+        if ((node.TypeId, node.Namespace, node.Kind) != (own.TypeId, own.Namespace, own.Kind)) throw new InvalidDataException("The file holds another node.");
+        // What a standard node does is the same everywhere. A node of a project can do something else.
+        return node.ResultLine == own.ResultLine && (node.Content ?? []).SequenceEqual(own.Content ?? []) ? node
+            : throw new InvalidDataException("The \"content\" of a standard node cannot be changed. Write a node of the project.");
     }
 
     private static void AddDefinition(NodeFile node, List<GraphNodeDefinition> definitions, HashSet<Guid> ids, HashSet<string> names, bool isStandard = false)
     {
         if (node.SharedNode is { } shared) Share(node, definitions.Find(item => item.Namespace == "LiberaFx" && item.TypeName == shared) ??
             throw new InvalidDataException($"The shared node '{shared}' is not there."));
+        var (content, any) = ReadContent(node);
         if (node.SchemaVersion != 1 || node.TypeId == Guid.Empty ||
             !IsIdentifier(node.Kind) || string.IsNullOrWhiteSpace(node.Namespace) ||
             !node.Namespace.Split('.').All(IsIdentifier) ||
@@ -722,6 +726,8 @@ public sealed record GraphNodeDefinition(
         var definition = new GraphNodeDefinition(kind, node.TypeId, node.Namespace, node.Name, node.PortType, category, node.Group)
         {
             TypeName = node.Kind!,
+            Content = content,
+            AnyPins = any,
             IsInternalRuntime = node.Internal,
             IsListed = node.Listed,
             Roles = NodeRoles.Of(node, Condition(node.BirthsWhen), Condition(node.SpaceWhen), inputs, parameters),
@@ -838,6 +844,8 @@ public sealed record GraphNodeDefinition(
         public List<OutputPortFile>? OutputPorts { get; set; }
         public List<DynamicPinFile>? DynamicPins { get; set; }
         public RuntimeFile? Runtime { get; set; }
+        public List<string>? Content { get; set; }
+        public string? ResultLine { get; set; }
         public List<GraphConversionDefinition>? Conversions { get; set; }
         public RenderGraphContract.RenderGraphFile? RenderGraph { get; set; }
         public Dictionary<string, RendererCardFile?>? RendererCards { get; set; }

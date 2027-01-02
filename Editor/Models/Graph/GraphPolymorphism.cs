@@ -43,6 +43,8 @@ public static class GraphPolymorphism
         Data.Value.Families.TryGetValue(kind, out family!);
     public static bool IsHiddenVariant(GraphNodeKind kind) => Data.Value.HiddenVariants.Contains(kind);
     public static string ScalarType => Data.Value.Scalar;
+    /// <summary>The same while the definitions load, before the registry can be read.</summary>
+    internal const string ScalarTypeName = "Float";
 
     private static Registry Load()
     {
@@ -114,9 +116,14 @@ public static class GraphPolymorphism
     }
 
     public static bool CanBroadcast(GraphNodeKind target, bool polymorphic, string? port, string? sourceType, string? targetType) =>
-        polymorphic && port is not null && sourceType == ScalarType && targetType is not null &&
-        TryFamily(target, out var family) && family.BroadcastInputs.Contains(port) &&
-        family.Variants.ContainsKey(targetType) && Data.Value.Converters.ContainsKey(targetType);
+        port is not null && sourceType == ScalarType && targetType is not null && Data.Value.Converters.ContainsKey(targetType) &&
+        (polymorphic && TryFamily(target, out var family) && family.BroadcastInputs.Contains(port) && family.Variants.ContainsKey(targetType) ||
+            GraphNodeDefinition.Find(target)?.AnyPins.Contains(port) == true);
+
+    /// <summary>The inputs whose wires say the type of the node: those of its family, or the <c>Any</c> pins of a content (#648). Null when its types are fixed.</summary>
+    public static IEnumerable<string>? ShapingInputs(GraphNodeKind kind, bool polymorphic) =>
+        polymorphic && TryFamily(kind, out var family) ? family.DomainInputs
+            : GraphNodeDefinition.Find(kind) is { AnyPins.Count: > 0 } any ? (any.InputPorts ?? []).Select(port => port.Id).Where(any.AnyPins.Contains) : null;
 
     public static GraphNodeDefinition BroadcastConverter(string targetType) => Data.Value.Converters[targetType];
 
@@ -276,6 +283,10 @@ public static class GraphPolymorphism
                     OutputPorts = variant.OutputPorts
                 };
             }
+            // #648: the pins of a content that are as wide as their wires.
+            if (result[node.Id].AnyPins is { Count: > 0 } any)
+                result[node.Id] = result[node.Id].Widened(incoming[node.Id].Where(edge => edge.TargetPortId is { } port && any.Contains(port))
+                    .Select(edge => result[edge.SourceNodeId].GetOutputPortType(edge.SourcePortId)).FirstOrDefault(type => type is not null && type != ScalarType));
             // #464: a picture's value has the type of what it is made of.
             if (result[node.Id].PixelOperator is not null)
                 result[node.Id] = PictureTypes.Resolve(result[node.Id], node, port => incoming[node.Id].Where(edge => edge.TargetPortId == port)
