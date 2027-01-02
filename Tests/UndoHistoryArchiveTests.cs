@@ -93,7 +93,7 @@ internal static class UndoHistoryArchiveTests
                 changed = !GraphSnapshot.ContentEquals(before, graph.CreateSnapshot());
                 Fail();
             }));
-            Require(changed, "The first edits changed nothing.");
+            Require(changed, $"The first {good} edits changed nothing: {told}");
             Require(told == real, $"After {good} good edits the message must be '{real}', not '{told}'.");
             Require(GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()), $"After {good} good edits and one that failed the document must be as before.");
             Require(graph.Nodes.Select(node => (node.Id, node.X, node.Y)).SequenceEqual(before.Nodes.Where(node => !GraphLayers.IsHidden(node.Kind)).Select(node => (node.Id, node.X, node.Y))), "The cards must be as before.");
