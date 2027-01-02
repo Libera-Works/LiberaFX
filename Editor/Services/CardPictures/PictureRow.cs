@@ -5,10 +5,11 @@ namespace LiberaFx.Services.CardPictures;
 /// <summary>#363: the row of a card with the pictures of what it refers to: when it is open at first, and how much room it takes.</summary>
 public static class PictureRow
 {
-    public const double Width = 96, PointsHeight = 64, ResultHeight = 96, NameHeight = 18, Gap = 6, Bottom = 8;
+    public const double Width = 96, PointsHeight = 64, ResultHeight = 96, NameHeight = 18, IconHeight = 40, Gap = 6, Bottom = 8;
     /// <summary>The button in the header that folds the row.</summary>
     public const double Button = 30;
 
+    /// <summary>The height of a picture. An asset of the engine without one shows only an icon, IconHeight, but a layout leaves the room for the picture that may come (#481).</summary>
     public static double Height(ReferencedKind kind) => kind == ReferencedKind.Procedural ? ResultHeight : PointsHeight;
 
     /// <summary>
