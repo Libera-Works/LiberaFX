@@ -131,7 +131,8 @@ internal sealed class PackagePreviewSender(string signalControl = "godot_preview
         else _failed = null;
     }
 
-    private static byte[] WithBindings(byte[] package, ResourceIdentityRenderContext? resources)
+    /// <summary>The package as an engine with the framing "packageWithBindings" takes it.</summary>
+    internal static byte[] WithBindings(byte[] package, ResourceIdentityRenderContext? resources)
     {
         var bindings = JsonSerializer.SerializeToUtf8Bytes(resources?.UnityPreviewBindings(), BindingsJson);
         if (bindings.Length > CompiledPreviewProtocol.MaxSceneBytes) throw new InvalidDataException("The resource bindings of the preview are too large.");

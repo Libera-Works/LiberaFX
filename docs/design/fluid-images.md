@@ -1,8 +1,8 @@
 # A fluid or a texture as pictures (#400, #425)
 
 Status: design (2026-12-23). Section 9 was decided by recommendation and in part shown to the user on 2026-12-23, no objection. Built: the writer of the files (section 6), and
-the pictures from Godot with the window and MCP (section 3), the pictures of a Procedural Texture and the way into the sprite editor
-(section 10). Pictures of a fluid from Unity and Unreal are open.
+the pictures from all three engines with the window and MCP (section 3; Unity and Unreal since 2027-01-02, their runs are open), the pictures of a Procedural Texture and the way into the sprite editor
+(section 10).
 
 A fluid that looks right can be written out as pictures that follow each other: one PNG for each frame, or one sheet with all
 frames as tiles. The sheet plays on an ordinary sprite, so a heavy fluid becomes a light effect.
@@ -147,7 +147,7 @@ Sprites take their texture from the engine's assets, never from a file of the ed
 ## 8. Steps
 
 1. **The writer** and its tests: built.
-2. **The engine's pictures**: the larger request, Godot first, then Unity and Unreal; the dialog, the progress, MCP
+2. **The engine's pictures**: the larger request in Godot, Unity and Unreal; the dialog, the progress, MCP
    (now `libera_write_pictures`). The command line has no engine, so it can not draw; it follows only if the CPU way is built.
 3. **To the sprite**: built (#425). The import into the engine stays with the user (#450).
 4. **Later, each an issue of its own**: a whole effect with particles (the request can do it, the box and the light need thought);

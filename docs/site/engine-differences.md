@@ -22,7 +22,6 @@ project uses. What depends on the renderer is in
 | [Large worlds](large-worlds.md): drawing far from the world origin, camera-relative in double | ✓ | △ | △ |
 | [Preview pictures](mcp-guide.md) for an AI assistant (`libera_preview_pictures`) | ✗\* | ✗\* | ✓ |
 | [View Place](view-place.md): effects in a rectangle of the screen, for UI and 2D games | ✗\* | ✗\* | ✓ |
-| [A fluid written as pictures](mcp-guide.md): **Write pictures…** on a fluid card, `libera_write_pictures` | ✗\* | ✗\* | ✓ |
 | [Quality and LOD](quality-lod.md): each camera draws its own LOD band | △ | △ | △ |
 <!-- engine-table:end -->
 

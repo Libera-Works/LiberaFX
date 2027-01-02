@@ -3354,6 +3354,10 @@
         "Editor/Views/Windows/WritePicturesWindow.cs",
         "Plugins/Godot/liberafx_preview_pictures.gd",
         "Plugins/Godot/Tests/fluid_pictures_smoke.gd",
+        "Plugins/Unity/Editor/Preview/LiberaFxPreviewPictures.cs",
+        "Plugins/Unity/Editor/Tests/Live/LiberaFxPreviewPicturesVerification.cs",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Preview/LiberaPreviewPictures.*",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaPreviewPicturesTests.cpp",
         "Tests/FluidPicturesTests.cs",
         "Tests/PictureSequenceTests.cs",
         "Tests/WritePicturesTests.cs",
@@ -3372,8 +3376,9 @@
         },
         "fluid_pictures": {
           "godot": ["fluid_pictures_smoke"],
-          "byHand": "each engine's own editor window",
-          "without": {"unity": "preview pictures are made in Godot only", "unreal": "preview pictures are made in Godot only"}
+          "unity": ["LiberaFx.Unity.Editor.LiberaFxPreviewPicturesVerification.Run"],
+          "unreal": ["Libera.Editor.Preview.PictureSequence"],
+          "byHand": "each engine's own editor window"
         }
       },
       "smokeQuestions": ["fluid_pictures"],

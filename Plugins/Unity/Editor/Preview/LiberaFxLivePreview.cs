@@ -13,6 +13,8 @@ namespace LiberaFx.Unity
     {
         void Open(ulong socket, string host, int port, string path);
         bool Send(ulong socket, byte[] text);
+        /// <summary>False while much still waits to be sent.</summary>
+        bool HasRoom { get; }
         void Close(ulong socket);
     }
 
@@ -111,8 +113,8 @@ namespace LiberaFx.Unity
             {
                 using (var memory = new LiberaFxNativeMemory())
                 {
-                    var capabilities = preview != null ? new[] { "assets", "resourceIdentity", "statistics" }
-                        : new[] { "assets", "resourceIdentity" };
+                    var capabilities = preview != null ? new[] { "assets", "resourceIdentity", "previewPictureSequence", "statistics" }
+                        : new[] { "assets", "resourceIdentity", "previewPictureSequence" };
                     var settings = new NativeLivePreviewSettings
                     {
                         structSize = (uint)sizeof(NativeLivePreviewSettings), engine = memory.Text("Unity"),
@@ -385,15 +387,22 @@ namespace LiberaFx.Unity
         private static void OnRequest(IntPtr user, byte* json, ulong length) => Run(user, item =>
         {
             var reply = item.answer?.Invoke(Api.Text(json, length));
-            if (string.IsNullOrEmpty(reply)) return NativeResult.Ok;
-            var bytes = Encoding.UTF8.GetBytes(reply);
+            return string.IsNullOrEmpty(reply) ? NativeResult.Ok : item.Send(reply);
+        });
+
+        internal bool HasRoom => socket.HasRoom;
+
+        /// <summary>A message about a question of the editor. One that is too long is left out.</summary>
+        internal NativeResult Send(string message)
+        {
+            var bytes = Encoding.UTF8.GetBytes(message);
             if (bytes.Length > MaximumText)
             {
                 Debug.LogWarning("LIBERA FX: an answer about this project is too long for the connection (" + bytes.Length + " bytes).");
                 return NativeResult.Ok;
             }
-            fixed (byte* text = bytes) return LiberaLivePreviewNative.libera_live_preview_send(item.handle, text, (ulong)bytes.Length);
-        });
+            fixed (byte* text = bytes) return LiberaLivePreviewNative.libera_live_preview_send(handle, text, (ulong)bytes.Length);
+        }
 
         [AOT.MonoPInvokeCallback(typeof(NativeLivePreviewEngineReadStatistics))]
         private static void OnStatistics(IntPtr user, ref NativeLivePreviewStatistics statistics)

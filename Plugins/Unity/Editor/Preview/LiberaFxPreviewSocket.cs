@@ -35,6 +35,8 @@ namespace LiberaFx.Unity
         public bool Send(ulong socket, byte[] text) =>
             current != null && current.Id == socket && text.Length <= LiberaFxLivePreview.MaximumText && current.Send(text);
 
+        public bool HasRoom => current == null || current.Waiting < 2 * LiberaFxLivePreview.MaximumText;
+
         public void Close(ulong socket)
         {
             if (current == null || current.Id != socket) return;
@@ -55,6 +57,8 @@ namespace LiberaFx.Unity
             private readonly CancellationTokenSource stop = new CancellationTokenSource();
             private readonly SemaphoreSlim sending = new SemaphoreSlim(1, 1);
             private volatile WebSocket socket;
+            private int waiting;
+            internal int Waiting => Volatile.Read(ref waiting); // bytes that are not sent yet
 
             internal Connection(LiberaFxLivePreview preview, ulong id)
             {
@@ -86,6 +90,7 @@ namespace LiberaFx.Unity
             {
                 var open = socket;
                 if (open == null || stop.IsCancellationRequested) return false;
+                Interlocked.Add(ref waiting, text.Length);
                 _ = SendAsync(open, text);
                 return true;
             }
@@ -100,6 +105,7 @@ namespace LiberaFx.Unity
                     finally { sending.Release(); }
                 }
                 catch (Exception) { stop.Cancel(); }
+                finally { Interlocked.Add(ref waiting, -text.Length); }
             }
 
             private async Task ReceiveAsync(WebSocket open)

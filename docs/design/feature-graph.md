@@ -1695,7 +1695,7 @@ Writes a fluid (drawn alone by the connected engine, #400) or a Procedural Textu
 
 - Depends on: `fluid-3d`, `live-preview`
 - Used by: nothing
-- Files: `Editor/Services/Preview/PreviewAssetStore.PictureSequence.cs`, `Plugins/Godot/Tests/written_picture_smoke.gd`, `Plugins/Unity/Editor/Tests/Renderer/Sprite/LiberaWrittenPictureVerification.cs`, `Tests/WrittenPictureSpriteTests.cs`, `Editor/Services/Bake/FluidPictures.cs`, `Editor/Services/Bake/PictureSequence.cs`, `Editor/Services/Bake/PictureSequenceWriter.cs`, `Editor/Services/Bake/PictureWriting.cs`, `Editor/Services/Bake/ProceduralPictures.cs`, `Editor/Services/Mcp/WritePicturesMcpTools.cs`, `Editor/ViewModels/Panels/SpriteEditorViewModel.Pictures.cs`, `Editor/Views/Windows/WritePicturesWindow.cs`, `Plugins/Godot/liberafx_preview_pictures.gd`, `Plugins/Godot/Tests/fluid_pictures_smoke.gd`, `Tests/FluidPicturesTests.cs`, `Tests/PictureSequenceTests.cs`, `Tests/WritePicturesTests.cs`, `docs/design/fluid-images.md`
+- Files: `Editor/Services/Preview/PreviewAssetStore.PictureSequence.cs`, `Plugins/Godot/Tests/written_picture_smoke.gd`, `Plugins/Unity/Editor/Tests/Renderer/Sprite/LiberaWrittenPictureVerification.cs`, `Tests/WrittenPictureSpriteTests.cs`, `Editor/Services/Bake/FluidPictures.cs`, `Editor/Services/Bake/PictureSequence.cs`, `Editor/Services/Bake/PictureSequenceWriter.cs`, `Editor/Services/Bake/PictureWriting.cs`, `Editor/Services/Bake/ProceduralPictures.cs`, `Editor/Services/Mcp/WritePicturesMcpTools.cs`, `Editor/ViewModels/Panels/SpriteEditorViewModel.Pictures.cs`, `Editor/Views/Windows/WritePicturesWindow.cs`, `Plugins/Godot/liberafx_preview_pictures.gd`, `Plugins/Godot/Tests/fluid_pictures_smoke.gd`, `Plugins/Unity/Editor/Preview/LiberaFxPreviewPictures.cs`, `Plugins/Unity/Editor/Tests/Live/LiberaFxPreviewPicturesVerification.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Preview/LiberaPreviewPictures.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaPreviewPicturesTests.cpp`, `Tests/FluidPicturesTests.cs`, `Tests/PictureSequenceTests.cs`, `Tests/WritePicturesTests.cs`, `docs/design/fluid-images.md`
 - Translations: `WritePictures.*`
 
 | Layer | Kind | Tests |
@@ -1705,7 +1705,7 @@ Writes a fluid (drawn alone by the connected engine, #400) or a Procedural Textu
 | Asked in the engines | Godot | Unity | Unreal | Written |
 | --- | --- | --- | --- | --- |
 | `written_picture` | `written_picture_smoke` | `LiberaWrittenPictureVerification.Run` | **not asked yet**: an import binds a texture whose path has a space and Japanese letters | by hand: each engine's own importer and assets |
-| `fluid_pictures` (smoke) | `fluid_pictures_smoke` | no such feature: preview pictures are made in Godot only | no such feature: preview pictures are made in Godot only | by hand: each engine's own editor window |
+| `fluid_pictures` (smoke) | `fluid_pictures_smoke` | `LiberaFxPreviewPicturesVerification.Run` | `Preview.PictureSequence` | by hand: each engine's own editor window |
 
 #### Spray and foam of water (`fluid-spray`)
 

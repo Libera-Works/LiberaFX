@@ -52,7 +52,7 @@ public sealed class WritePicturesMcpTools
             });
             var texture = PictureWriting.IsTexture(node.Kind);
             if (!texture && !engine.AnyDrawsPictureSequences)
-                throw new McpException("No connected engine draws these pictures. Connect the Godot editor (LIBERA FX panel, Connect to LIBERA FX), then ask again.");
+                throw new McpException("No connected engine draws these pictures. Connect the editor of Unreal, Unity or Godot, then ask again.");
             if (texture && view is not null) throw new McpException("view is for fluids.");
             var before = PictureWriting.Settings(node);
             var settings = before with

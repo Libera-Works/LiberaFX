@@ -20,6 +20,7 @@ namespace LiberaFx.Unity
         private bool showLivePreview = true;
         private LiberaFxLivePreview live;
         private LiberaFxUnityWssPreview preview;
+        private LiberaFxPreviewPictures pictures; // #400
         [NonSerialized] private string notice; // of this window, until the connection has something new to say
         [NonSerialized] private string shownStatus;
         private double lastTick;
@@ -85,7 +86,8 @@ namespace LiberaFx.Unity
             try
             {
                 preview = showLivePreview ? new LiberaFxUnityWssPreview() : null;
-                live = new LiberaFxLivePreview(preview, Answer);
+                pictures = new LiberaFxPreviewPictures(text => live.Send(text) == NativeResult.Ok, () => live.HasRoom);
+                live = new LiberaFxLivePreview(preview, question => pictures.Take(question, preview?.QualityTier ?? -1) ? null : Answer(question));
             }
             catch (Exception error) when (error is DllNotFoundException || error is EntryPointNotFoundException ||
                 error is InvalidOperationException || error is TypeInitializationException)
@@ -103,6 +105,8 @@ namespace LiberaFx.Unity
         private void End()
         {
             EditorApplication.update -= Tick;
+            pictures?.Dispose();
+            pictures = null;
             live?.Dispose();
             live = null;
             preview?.Dispose();
@@ -114,6 +118,8 @@ namespace LiberaFx.Unity
             var now = EditorApplication.timeSinceStartup;
             live.Tick(now - lastTick);
             lastTick = now;
+            if (live.CurrentState == LiberaFxLivePreview.State.Connected) pictures.Tick();
+            else pictures.End();
             var text = live.StatusText;
             if (text == shownStatus) return;
             if (shownStatus != null) notice = null;

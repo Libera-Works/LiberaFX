@@ -188,7 +188,8 @@ bool FLiberaEditorConnectionState::Create()
     settings.previewCapability = "unrealPackagePreview";
     settings.maximumMessage = FLiberaEditorTransport::MaximumMessage;
 #if WITH_EDITOR
-    const char* const capabilities[] = {"values", "statistics", "assets", "thumbnails", "resourceIdentity"};
+    // #400: who answers the editor's requests draws pictures too.
+    const char* const capabilities[] = {"values", "statistics", "assets", "thumbnails", "resourceIdentity", "previewPictureSequence"};
     settings.role = "editor";
     settings.viewerName = reinterpret_cast<const char*>(viewerName.Get());
     settings.viewerId = reinterpret_cast<const char*>(viewerId.Get());
@@ -201,6 +202,9 @@ bool FLiberaEditorConnectionState::Create()
 #endif
     settings.capabilities = capabilities;
     settings.capabilityCount = UE_ARRAY_COUNT(capabilities);
+#if WITH_EDITOR
+    if (!component.EditorAssetRequestHandler) --settings.capabilityCount;
+#endif
 
     auto engine = LiberaLivePreviewEngine{};
     engine.structSize = sizeof(engine);
@@ -497,7 +501,7 @@ void FLiberaEditorConnectionState::AnswerRequest(const char* json, uint64 length
     if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(request), object) || !object || !object->TryGetStringField(TEXT("type"), type))
         return;
     const auto known = {TEXT("asset_catalog"), TEXT("asset_details"), TEXT("asset_thumbnail"), TEXT("asset_mesh"), TEXT("resource_identity_project"),
-        TEXT("resource_identity_probe"), TEXT("resource_identity_schema"), TEXT("resource_identity_deliver")};
+        TEXT("resource_identity_probe"), TEXT("resource_identity_schema"), TEXT("resource_identity_deliver"), TEXT("preview_pictures"), TEXT("preview_pictures_cancel")};
     if (!Algo::AnyOf(known, [&type](const TCHAR* name) { return type == name; })) return;
     if (component.EditorAssetRequestHandler)
     {

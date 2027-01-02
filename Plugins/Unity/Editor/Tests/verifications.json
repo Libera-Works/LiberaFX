@@ -382,6 +382,15 @@
       "timeoutSeconds": 300,
       "quit": true
     },
+    "LiberaFx.Unity.Editor.LiberaFxPreviewPicturesVerification.Run": {
+      "group": true,
+      "env": {
+        "LIBERAFX_UNITY_FLUID_SAMPLES": "{fixtures}/samples"
+      },
+      "draws": true,
+      "timeoutSeconds": 900,
+      "quit": true
+    },
     "LiberaFx.Unity.Editor.LiberaFxScenePreviewVerification.Run": {
       "pipelines": ["builtin", "urp"],
       "group": true,

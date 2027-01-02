@@ -12,7 +12,8 @@ using LiberaFx.Services.Assets;
 
 /// <summary>
 /// #400 a fluid as pictures with an engine that this test plays: what is asked of it, the effect with only the fluid drawn,
-/// light and cover from two backgrounds, cancel and broken replies. The Godot side: fluid_pictures_smoke and godot_editor_preview.
+/// light and cover from two backgrounds, cancel and broken replies. The engines' side: fluid_pictures_smoke and godot_editor_preview,
+/// LiberaFxPreviewPicturesVerification, Libera.Editor.Preview.PictureSequence.
 /// </summary>
 internal static class FluidPicturesTests
 {
@@ -140,7 +141,7 @@ internal static class FluidPicturesTests
         var requests = new List<JsonElement>();
         var cancels = new List<string>();
         Func<JsonElement, IEnumerable<object>> play = Pictures;
-        telemetry.Connect(peer, 3, bytes =>
+        Func<byte[], Task> answers(Guid sender) => bytes =>
         {
             using var document = JsonDocument.Parse(bytes.AsMemory(CompiledPreviewProtocol.HeaderSize));
             var request = document.RootElement.Clone();
@@ -151,9 +152,10 @@ internal static class FluidPicturesTests
             }
             requests.Add(request);
             foreach (var message in play(request))
-                Require(engine.Receive(peer, JsonSerializer.SerializeToUtf8Bytes(message)), "The message is taken.");
+                Require(engine.Receive(sender, JsonSerializer.SerializeToUtf8Bytes(message)), "The message is taken.");
             return Task.CompletedTask;
-        }, "127.0.0.1");
+        };
+        telemetry.Connect(peer, 3, answers(peer), "127.0.0.1");
         Require(telemetry.Receive(peer, Encoding.UTF8.GetBytes(
             """{"type":"hello","version":1,"engine":"Godot","role":"editor","capabilities":["previewPictures","previewPictureSequence"]}""")), "Hello is taken.");
         var graph = BundledSamples.Open("Fluid3DFire");
@@ -165,12 +167,6 @@ internal static class FluidPicturesTests
         Require(asked.GetProperty("steps").EnumerateArray().Select(step => step.GetInt32()).SequenceEqual([0, 2, 4]) &&
             asked.GetProperty("format").GetString() == "rgb16f" && asked.GetProperty("width").GetInt32() == 32 &&
             asked.GetProperty("view").GetProperty("height").GetDouble() > 0, "The engine is asked for steps, size and view.");
-        using (var zlib = new ZLibStream(new MemoryStream(asked.GetProperty("package").GetBytesFromBase64()), CompressionMode.Decompress))
-        {
-            var package = new MemoryStream();
-            zlib.CopyTo(package);
-            Require(package.Length == asked.GetProperty("packageBytes").GetInt32() && package.Length > 0, "The package comes with the request.");
-        }
         var description = result.Pictures.Description;
         Require(description.Brightness == 4 && description is { Width: 32, Height: 16, Frames: 3 } && description.WidthMetres == 2 * description.HeightMetres &&
             !result.Pictures.CutAtEdge && !result.MovedToOrigin && File.Exists(result.Pictures.Files.Single()), "The light above 1 becomes the brightness: " + description);
@@ -204,8 +200,30 @@ internal static class FluidPicturesTests
         try { await drawing; throw new InvalidOperationException("A cancel must end the drawing."); }
         catch (OperationCanceledException) { }
         Require(cancels.SequenceEqual([requests[^1].GetProperty("requestId").GetString()!]) && !Directory.Exists(empty), "The engine is told to stop, and no file is left.");
+        // Unity takes the package as in its preview: behind its bindings (#400).
+        play = Pictures;
+        Require(!Sent(asked).AsSpan().StartsWith("LFXU"u8), "Godot takes the package alone.");
         telemetry.Disconnect(peer);
         engine.Disconnect(peer);
+        peer = Guid.NewGuid();
+        telemetry.Connect(peer, 3, answers(peer), "127.0.0.1");
+        Require(telemetry.Receive(peer, Encoding.UTF8.GetBytes(
+            """{"type":"hello","version":1,"engine":"Unity","role":"editor","capabilities":["previewPictureSequence"]}""")), "Hello is taken.");
+        await FluidPictures.WriteAsync(graph, new(fluid, settings, folder, Replace: true), engine);
+        var payload = Sent(requests[^1]);
+        Require(payload.AsSpan().StartsWith("LFXU"u8) && Encoding.UTF8.GetString(payload, 8, BinaryPrimitives.ReadInt32LittleEndian(payload.AsSpan(4))) == "null",
+            "Unity takes the package behind its bindings.");
+        telemetry.Disconnect(peer);
+        engine.Disconnect(peer);
+    }
+
+    private static byte[] Sent(JsonElement request)
+    {
+        using var zlib = new ZLibStream(new MemoryStream(request.GetProperty("package").GetBytesFromBase64()), CompressionMode.Decompress);
+        var package = new MemoryStream();
+        zlib.CopyTo(package);
+        Require(package.Length == request.GetProperty("packageBytes").GetInt32() && package.Length > 0, "The package comes with the request.");
+        return package.ToArray();
     }
 
     private static PreviewPictureSequence Sequence(int count) => new([1, 2, 3], Enumerable.Range(0, count).ToArray(), 32, 16, 1,

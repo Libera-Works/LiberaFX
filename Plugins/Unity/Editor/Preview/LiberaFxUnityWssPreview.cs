@@ -125,23 +125,43 @@ namespace LiberaFx.Unity
         // ---- What the live preview library asks for ----
 
         /// <summary>A Unity package's payload: "LFXU", the byte count of the binding metadata (int32), the metadata (UTF-8 JSON) and
-        /// the package. False: nothing plays, and Error says why.</summary>
+        /// the package. This is the byte count.</summary>
+        private static int BindingsOf(byte[] payload)
+        {
+            if (payload.Length <= 8 || payload[0] != 'L' || payload[1] != 'F' || payload[2] != 'X' || payload[3] != 'U')
+                throw new InvalidOperationException("This is not a package for Unity.");
+            var size = BinaryPrimitives.ReadInt32LittleEndian(payload.AsSpan(4));
+            return size > 0 && size <= 1024 * 1024 && size < payload.Length - 8 ? size
+                : throw new InvalidOperationException("Invalid Unity preview binding metadata.");
+        }
+
+        private static LiberaFxEffectAsset PackageOf(byte[] payload, int bindings)
+        {
+            var package = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
+            package.hideFlags = HideFlags.HideAndDontSave;
+            package.SetPackageBytes(payload.AsSpan(8 + bindings).ToArray());
+            return package;
+        }
+
+        /// <summary>The package and the bindings of a payload; whoever asks destroys both.</summary>
+        internal static (LiberaFxEffectAsset package, LiberaFxUnityBindingAsset bindings) Read(byte[] payload)
+        {
+            var size = BindingsOf(payload);
+            var bindings = LiberaFxUnityResourceIdentityAdapter.CreatePreviewBindings(Encoding.UTF8.GetString(payload, 8, size));
+            return (PackageOf(payload, size), bindings);
+        }
+
+        /// <summary>False: nothing plays, and Error says why.</summary>
         public bool AcceptPackage(byte[] payload, bool playing, double timeSeconds)
         {
             Error = failedStart = null;
             stopped = null;
             var plays = Try(() =>
             {
-                if (payload.Length <= 8 || payload[0] != 'L' || payload[1] != 'F' || payload[2] != 'X' || payload[3] != 'U')
-                    throw new InvalidOperationException("This is not a package for Unity.");
-                var size = BinaryPrimitives.ReadInt32LittleEndian(payload.AsSpan(4));
-                if (size <= 0 || size > 1024 * 1024 || size >= payload.Length - 8)
-                    throw new InvalidOperationException("Invalid Unity preview binding metadata.");
+                var size = BindingsOf(payload);
                 Clear();
                 bindings = LiberaFxUnityResourceIdentityAdapter.CreatePreviewBindings(Encoding.UTF8.GetString(payload, 8, size));
-                package = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
-                package.hideFlags = HideFlags.HideAndDontSave;
-                package.SetPackageBytes(payload.AsSpan(8 + size).ToArray());
+                package = PackageOf(payload, size);
                 drawBoxes = new LiberaGpuDrawBoxes();
                 Restart();
                 clock = new NativePreviewClock();
