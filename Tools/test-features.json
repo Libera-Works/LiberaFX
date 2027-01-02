@@ -5189,6 +5189,7 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Content/PostProcess/**",
         "Plugins/Godot/Tests/post_process_views_smoke.gd",
         "Plugins/Godot/Tests/post_process_controller_smoke.gd",
+        "Plugins/Godot/Tests/distortion_timing_smoke.gd",
         "Plugins/Godot/Tests/radial_blur_smoke.gd"
       ],
       "dependsOn": ["runtime-host", "render-graph", "shader-sdk"],
@@ -7239,6 +7240,7 @@
     {"kind": "dotnet", "name": "--matrix-ui-review", "reason": "run by a full .NET pass only (screenshot review capture)"},
     {"kind": "godot", "name": "draw_batching_timing_smoke", "reason": "manual measurement, under the measure lock"},
     {"kind": "unity", "name": "LiberaFx.Unity.Editor.LiberaDrawBatchingVerification.Timing", "reason": "manual measurement, under the measure lock"},
+    {"kind": "godot", "name": "distortion_timing_smoke", "reason": "manual measurement, under the measure lock"},
     {"kind": "godot", "name": "fluid_3d_light_timing_smoke", "reason": "manual measurement, under the measure lock"},
     {"kind": "godot", "name": "material_parameter_timing_smoke", "reason": "manual measurement, under the measure lock"},
     {"kind": "unity", "name": "LiberaFx.Unity.Editor.LiberaFakeLightsVerification.MeasureUrp", "reason": "manual measurement, under the measure lock"},
