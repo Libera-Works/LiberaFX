@@ -106,15 +106,15 @@ internal static partial class PointSetCompilationTests
         // A project from before with other content under a fixed name still opens; the compile names the attribute.
         Expect(() => Read(new SharedPointAttribute("Velocity")), "shared name 'Castle/Candles': attribute 'Velocity' is Float, but");
 
-        // The package: Radius is 4 in the high four bits of its column byte, a plain name of the same length 0.
+        // The package: after the u16 column, Radius has the number 4, a plain name of the same length 0.
         byte[] Package(string attribute)
         {
             Read(new SharedPointAttribute(attribute));
             return SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
         }
-        static bool Carries(byte[] package, string attribute, byte value) => Enumerable.Range(0, package.Length - 6).Any(index =>
-            package[index + 6] == value && System.Text.Encoding.UTF8.GetString(package, index, 6) == attribute);
-        Require(Carries(Package("Radius"), "Radius", 4 << 4) && !Carries(Package("Weight"), "Weight", 4 << 4) && Carries(Package("Weight"), "Weight", 0), "The number is beside the column.");
+        static bool Carries(byte[] package, string attribute, byte value) => Enumerable.Range(0, package.Length - 8).Any(index =>
+            package[index + 8] == value && System.Text.Encoding.UTF8.GetString(package, index, 6) == attribute);
+        Require(Carries(Package("Radius"), "Radius", 4) && !Carries(Package("Weight"), "Weight", 4) && Carries(Package("Weight"), "Weight", 0), "The number is beside the column.");
         SharedPointNames.Current = names;
     }
 
