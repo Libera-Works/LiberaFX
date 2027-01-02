@@ -235,6 +235,22 @@ void packets()
     field(2, 91, 2, 1u, none, 2);
     require(validWords() == Result::Ok);
 
+    // #648: Ease with the shape Speeds (time, speed at the start, speed at the end) is an instruction of its own.
+    const auto speeds = [&](std::uint32_t type, std::uint32_t end) {
+        auto packet = kernel(spawnKernel, 0);
+        packet.resize(64 + 32 + 16);
+        put(packet, 12, 1);
+        put(packet, 16, 4);
+        put(packet, 28, 4);
+        put(packet, 64, 88 | type << 16);
+        for (const auto at : {8u, 12u}) put(packet, 64 + at, 0x80000000u | type << 24);
+        put(packet, 64 + 16, end);
+        put(packet, 64 + 20, none);
+        return validateKernelPacket(packet.data(), packet.size(), spawnKernel, 0, use, &message);
+    };
+    for (const auto type : {0u, 4u, 5u, 6u}) require(speeds(type, floatConstant) == Result::Ok);
+    require(speeds(0, none) == Result::InvalidBinary && speeds(1, floatConstant) == Result::InvalidBinary);
+
     // Read Point Attributes at a Float4 location: the built-in attributes have one type each, a user attribute (8..23, or
     // 0xffff when no set has it) is Float..Float4, bone indices and weights (24, 25) are Float4.
     auto read = kernel(spawnKernel, 0);

@@ -274,10 +274,10 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
             if (aux == 14) valid = type == 0 && (stage == 0 ? instruction.integer == 0 : gpu::validGpuAttribute(instruction.integer, 2, use.particleLayout));
             if (aux == 15) valid = type == 2 && stage == 0;
         }
-        else if (own || basicMath || op == Op::Mod || op == Op::Pow || op == Op::Lerp || op == Op::Smoothstep || op == Op::Ease || op == Op::FAtan2 || op == Op::FPow || op == Op::Mad)
+        else if (own || basicMath || op == Op::Mod || op == Op::Pow || op == Op::Lerp || op == Op::Smoothstep || op == Op::Ease || op == Op::EaseSpeeds || op == Op::FAtan2 || op == Op::FPow || op == Op::Mad)
         {
             // FAtan2 and FPow (#252): float lanes, b broadcast from a Float, as Pow.
-            valid = aux == 0 && ((own || op == Op::Pow || op == Op::Lerp || op == Op::Smoothstep || op == Op::Ease || op == Op::FAtan2 || op == Op::FPow || op == Op::Mad) ? isFloat(type) : type != 3);
+            valid = aux == 0 && ((own || op == Op::Pow || op == Op::Lerp || op == Op::Smoothstep || op == Op::Ease || op == Op::EaseSpeeds || op == Op::FAtan2 || op == Op::FPow || op == Op::Mad) ? isFloat(type) : type != 3);
             auto exact = false;
             for (auto j = 0u; j < operands; ++j)
             {
