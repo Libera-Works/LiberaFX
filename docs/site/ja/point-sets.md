@@ -316,7 +316,7 @@ Procedural の形は、決まった順番で行ごとに点を出します。**D
 * CPU のカードでは、GPU パーティクルのイベントには使えません（[理由](#gpu-event-points)）。
 * CPU の Particle カードの Emission が生まれた数を正確に数えられるのは 16,777,216 個までです。1 イベント 140 個なら約 12 万イベントです。その先では、1 回の Burst の粒の数が 2 個まで多く、または少なくなることがあり、33,554,432 個を超えると差は 4 個までになります。何回もの合計は正しいままです。GPU のイベントを読む GPU のカードは整数で数えるので、ずっと正確です。
 
-同じことを手で組むなら、**Point Set Count**（Count は **これまでのイベント数（Event Points）**）× K を Spawn requests に足し、**Point Set Sample**（Pick は **Vertex**）の Index を Floor((**生成インデックス** + 0.5) ÷ K) にします。
+同じことを手で組むなら、**Point Set Count**（Count は **これまでのイベント数（イベントの点）**）× K を Spawn requests に足し、**Point Set Sample**（Pick は **Vertex**）の Index を Floor((**生成インデックス** + 0.5) ÷ K) にします。
 
 サンプル：
 

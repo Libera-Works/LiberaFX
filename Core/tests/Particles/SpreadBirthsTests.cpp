@@ -186,7 +186,8 @@ void trueSpeed(const Fixture& fixture, const std::filesystem::path& directory)
                         if (particle.id != old.id || particle.age <= old.age) continue;
                         const auto born = now - particle.age; // at most one step early
                         const auto time = (particle.age - old.age) / kLbStep;
-                        const auto x = (particle.position[0] - old.position[0]) / time / kLbStep, y = (particle.position[1] - old.position[1]) / time / kLbStep;
+                        // Its Velocity is the way of the emitter in a step, so that is what it flies in a second.
+                        const auto x = (particle.position[0] - old.position[0]) / time / kLbStep / kLbStep, y = (particle.position[1] - old.position[1]) / time / kLbStep / kLbStep;
                         const auto speed = std::hypot(x, y);
                         if (path.jumps && born > jumpBefore - kLbStep && born < jumpAfter + kLbStep) { // in the step of the teleport or beside it
                             still += speed < 1e-6;

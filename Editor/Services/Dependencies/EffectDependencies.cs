@@ -95,7 +95,7 @@ public static class EffectDependencies
             foreach (var node in graph.Nodes)
             {
                 var kind = node.Kind.Value;
-                if (EffectNodeSchema.Read(node) is { } link)
+                if (EffectNodeSchema.TryRead(node) is { } link)
                 {
                     effectNodes.Add(node.Id);
                     var path = EffectNodeAssets.ResolvePath(link.Path, directory);

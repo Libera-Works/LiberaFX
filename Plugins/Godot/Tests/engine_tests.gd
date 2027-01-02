@@ -674,7 +674,6 @@ func bring_profile(player: Variant, text: String) -> void:
 	player.runtime_profile = file.get_path()
 
 
-# Two strips of the ground with a vertex colour each.
 func bind_mesh(player: LiberaFxEffect, wanted: Dictionary) -> bool:
 	if wanted["shape"] == "painted":
 		return player.set_mesh_binding(wanted["identity"], painted()) == 0
@@ -691,15 +690,16 @@ func bind_mesh(player: LiberaFxEffect, wanted: Dictionary) -> bool:
 	return player.set_mesh_binding(wanted["identity"], shape) == 0
 
 
+# Two strips of the ground with a vertex colour each. The corners have the same order in every engine; z is -z here.
 func painted() -> ArrayMesh:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array()
 	arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array()
 	arrays[Mesh.ARRAY_COLOR] = PackedColorArray()
-	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7])
+	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 2, 1, 0, 3, 2, 4, 6, 5, 4, 7, 6])
 	for strip in [[-0.5, Color(0.25, 0, 0)], [0.1, Color(0.5, 0.25, 0.75)]]:
-		for corner in [Vector2(0, -0.5), Vector2(0.4, -0.5), Vector2(0.4, 0.5), Vector2(0, 0.5)]:
+		for corner in [Vector2(0, 0.5), Vector2(0.4, 0.5), Vector2(0.4, -0.5), Vector2(0, -0.5)]:
 			arrays[Mesh.ARRAY_VERTEX].append(Vector3(strip[0] + corner.x, 0, corner.y))
 			arrays[Mesh.ARRAY_NORMAL].append(Vector3.UP)
 			arrays[Mesh.ARRAY_COLOR].append(strip[1])

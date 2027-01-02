@@ -5905,33 +5905,6 @@
       }
     },
     {
-      "id": "drawn-places",
-      "title": "Where a model was in the frame before",
-      "group": "render",
-      "summary": "#573 the place of each opaque or masked model of a particle in the frame before, for temporal anti-aliasing and motion blur (docs/design/model-velocity.md): one rule by particle, not by draw order, on the CPU and in the scene writer of Unreal.",
-      "paths": [
-        "Core/include/liberafx/engine/Renderer/LbDrawnPlaces.h",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Gpu/LiberaGpuModelPlaces.h",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuModelPlaces.cpp",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuModelRest.usf",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuModelSceneWriter.usf",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaNativeRenderPrimitives.*",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaModelVelocityTests.cpp",
-        "docs/design/model-velocity.md"
-      ],
-      "dependsOn": ["bounds"],
-      "smoke": {
-        "ctest": ["liberafx_drawn_places_tests"]
-      },
-      "questions": {
-        "model_velocity": {
-          "unreal": ["Libera.Runtime.Rendering.ModelVelocity", "Libera.Render.ModelVelocity"],
-          "byHand": "it reads the velocity texture of the engine",
-          "open": {"godot": "models have a place before only by their number in the draw", "unity": "models give no motion vectors"}
-        }
-      }
-    },
-    {
       "id": "bounds",
       "title": "Renderer Bounds",
       "group": "render",
@@ -7477,6 +7450,7 @@
         "Tools/Test-RenderedDocumentation.py",
         "Tools/Stage-DocumentationVersion.py",
         "Tools/Test-DocumentationLinks.py",
+        "Tools/Test-DocumentationNames.py",
         "Converter/README.md",
         "Core/README.md",
         "Editor/README.md",

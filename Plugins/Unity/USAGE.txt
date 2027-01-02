@@ -460,14 +460,11 @@ CPU Sprite rendering works at the root and in nested Spawnable scopes. Each
 dynamic instance owns its particle storage and direct batch. Life Time stops
 emission, then waits for particles and descendants before removing rendering.
 The native plugin must additionally export the scoped_cpu_particle_count and
-scoped_cpu_particle_at functions under the libera_spawnable_host_ prefix. Rebuild the plugin; the older released bridge
-does not support format 5. Tests/Engines/nested_scopes.py plays a
+scoped_cpu_particle_at functions under the libera_spawnable_host_ prefix. Tests/Engines/nested_scopes.py plays a
 nested effect in every engine: its particles outlive their groups, end the effect, and it plays again.
 
 Ribbon uses the same direct camera submission route. Its native
-geometry generator must be exported by the installed `liberafx_native` plugin;
-the isolated public playback geometry/pixel check is
-`LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunRibbonPackage`.
+geometry generator must be exported by the installed `liberafx_native` plugin.
 
 Particle material custom links
 -----------------------------

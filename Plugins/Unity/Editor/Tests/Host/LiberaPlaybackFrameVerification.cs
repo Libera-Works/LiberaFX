@@ -268,8 +268,8 @@ namespace LiberaFx.Unity.Editor
                     Require(effect.RenderStatistics.activeSubmissions < 200, file + ": submissions pile up: " + effect.RenderStatistics.activeSubmissions);
                     effect.Stop();
                     Require(effect.RestingScopesForTest > 0, file + ": no drawer stays for the next play.");
+                    yield return null; // a batch that it was in lets go in the next LateUpdate, before anything is drawn
                     Require(effect.RenderStatistics.activeSubmissions == 0, file + ": something is drawn after Stop.");
-                    yield return null;
                 }
                 Require(lit > 1, file + " is seen: " + lit);
 

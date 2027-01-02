@@ -93,7 +93,7 @@ public static partial class EffectNodeAssets
             for (var index = 0; index < nodes.Count; index++)
             {
                 var node = nodes[index];
-                if (EffectNodeSchema.Read(node) is { } link)
+                if (EffectNodeSchema.TryRead(node) is { } link)
                 {
                     var full = ResolvePath(link.Path, directory);
                     if (!File.Exists(full) && files.FindByAssetId(link.AssetId, directory) is { } moved)
@@ -197,7 +197,7 @@ public static partial class EffectNodeAssets
         var changed = false;
         var nodes = graph.Nodes.Select(node =>
         {
-            if (EffectNodeSchema.Read(node) is { } link)
+            if (EffectNodeSchema.TryRead(node) is { } link)
             {
                 var path = LinkPath(ResolvePath(link.Path, from), to);
                 if (path == link.Path) return node;
@@ -244,7 +244,7 @@ public static partial class EffectNodeAssets
         {
             foreach (var node in graph.Nodes)
             {
-                if (EffectNodeSchema.Read(node) is { } link) nested.Append(link.Revision ?? "missing").Append('|');
+                if (EffectNodeSchema.TryRead(node) is { } link) nested.Append(link.Revision ?? "missing").Append('|');
                 else if (node.ChildGraph is { } child) Collect(child);
             }
         }

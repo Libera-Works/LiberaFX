@@ -26,7 +26,7 @@ internal static class TextCapacityHints
     public static bool HasParticles(GraphSnapshot graph) => graph.Nodes.Any(node =>
         CpuParticleSchema.IsContainer(node.Kind) || node.Kind == GpuParticleEditorService.Kind ||
         (node.Kind == GraphNodeKind.GraphGroup || node.Kind == GraphNodeKind.SpawnableGroup) &&
-        EffectNodeSchema.Read(node) is null && node.ChildGraph is { } child && HasParticles(child));
+        EffectNodeSchema.TryRead(node) is null && node.ChildGraph is { } child && HasParticles(child));
 
     /// <summary>All particle systems under <paramref name="root"/> whose Capacity is below the known point count of a Text they place one particle per point on.</summary>
     public static IEnumerable<Found> Of(GraphSnapshot root)
@@ -52,7 +52,7 @@ internal static class TextCapacityHints
                 }
             }
             else if ((node.Kind == GraphNodeKind.GraphGroup || node.Kind == GraphNodeKind.SpawnableGroup) &&
-                     EffectNodeSchema.Read(node) is null && node.ChildGraph is { } child)
+                     EffectNodeSchema.TryRead(node) is null && node.ChildGraph is { } child)
             {
                 foreach (var found in Find(child, here, textSets)) yield return found;
             }
@@ -191,7 +191,7 @@ internal static class TextCapacityHints
         var incoming = graph.Connections.ToLookup(edge => edge.TargetNodeId);
         foreach (var node in graph.Nodes)
         {
-            if (node.Kind == GraphNodeKind.GraphGroup && EffectNodeSchema.Read(node) is null && node.ChildGraph is { } child)
+            if (node.Kind == GraphNodeKind.GraphGroup && EffectNodeSchema.TryRead(node) is null && node.ChildGraph is { } child)
             {
                 CollectCpuVertexSamples(child, textSets, found);
                 continue;
@@ -275,7 +275,7 @@ internal static class TextCapacityHints
         var seeds = new List<(Guid Id, string? Port)>();
         foreach (var node in emission.Nodes)
         {
-            if (node.Kind == GraphNodeKind.GraphGroup && EffectNodeSchema.Read(node) is null && node.ChildGraph is { } child)
+            if (node.Kind == GraphNodeKind.GraphGroup && EffectNodeSchema.TryRead(node) is null && node.ChildGraph is { } child)
             {
                 if (HasPointSetCountBurst(child, setName, out var innerOutputs)) return true;
                 foreach (var outputPort in innerOutputs) seeds.Add((node.Id, outputPort));
@@ -322,7 +322,7 @@ internal static class TextCapacityHints
         var total = 0.0;
         foreach (var node in emission.Nodes)
         {
-            if (node.Kind == GraphNodeKind.GraphGroup && EffectNodeSchema.Read(node) is null && node.ChildGraph is { } child)
+            if (node.Kind == GraphNodeKind.GraphGroup && EffectNodeSchema.TryRead(node) is null && node.ChildGraph is { } child)
                 total += StaticBurstCount(child);
             if (EmissionBirths.Of(node) != EmissionBirths.OnSignal) continue;
             var wire = incoming[node.Id].FirstOrDefault(edge => edge.TargetPortId == "value");

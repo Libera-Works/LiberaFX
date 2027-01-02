@@ -15,7 +15,7 @@ internal static class WarmupHints
         {
             if (effectWarmup > 0 && HoldsFluid(node)) yield return (node.Id, FluidText);
             if (node.Kind == GraphNodeKind.SpawnableGroup && node.ChildGraph?.WarmupTime > 0)
-                yield return (node.Id, EffectNodeSchema.Read(node) is null ? GroupText : EffectNodeText);
+                yield return (node.Id, EffectNodeSchema.TryRead(node) is null ? GroupText : EffectNodeText);
         }
     }
 

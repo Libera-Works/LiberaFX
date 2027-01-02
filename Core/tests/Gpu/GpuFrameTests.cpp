@@ -845,7 +845,9 @@ void warmups(const std::filesystem::path& directory)
             LIBERAFX_CHECK(made.stepCount != 0);
             const auto* delta = made.steps[0].values.fieldMappings + gpu::kLbGpuEmitterDeltaRow * 4;
             const auto way = std::abs(delta[16]) + std::abs(delta[17]) + std::abs(delta[18]);
-            LIBERAFX_CHECK(shown ? way > 20 && delta[19] == 1 : way == 0); // the births have none of it
+            LIBERAFX_CHECK(shown ? way > 20 : way == 0);
+            const auto* born = made.steps[0].values.fieldMappings + gpu::kLbGpuSpawnDeltaRow * 4; // the births have none of it
+            LIBERAFX_CHECK(std::equal(kLbIdentity, kLbIdentity + 16, born) && std::all_of(born + 16, born + 20, [](float value) { return value == 0; }));
         });
     }
     LIBERAFX_CHECK(shown);
@@ -989,7 +991,7 @@ void countedParts()
         return program;
     };
     constexpr auto kLbParticles = std::uint64_t{10 * 64};
-    // A neighbour rule: 2 x 4 points a particle, 18 rows of history and one more, 16 counters and one a particle.
+    // A neighbour rule: 2 x 4 points a particle, 18 rows of history and one more, 16 counters, and two a particle for Shortest Path.
     for (const auto rule : {gpu_payload::TopologyRule::Spatial, gpu_payload::TopologyRule::Propagation, gpu_payload::TopologyRule::ShortestPath})
     {
         auto program = system();
@@ -997,8 +999,9 @@ void countedParts()
         draw.rule = rule;
         draw.maxNeighbors = 4;
         program.topologyDraws.push_back(draw);
-        const auto points = rule == gpu_payload::TopologyRule::ShortestPath ? 20 : 80;
-        LIBERAFX_CHECK(gpu::programBytes(program) == kLbParticles + points * 52 + 10 * 19 * 16 + 26 * 4);
+        const auto shortest = rule == gpu_payload::TopologyRule::ShortestPath;
+        const auto points = shortest ? 20 : 80, counters = shortest ? 36 : 16;
+        LIBERAFX_CHECK(gpu::programBytes(program) == kLbParticles + points * 52 + 10 * 19 * 16 + counters * 4);
     }
     // A chain: one row of history and of state that nobody uses, 8 counters. With a Render Graph: its registers and results for each point.
     auto chain = system();

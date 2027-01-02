@@ -222,7 +222,7 @@ Changes the direction, size and colour of what is drawn. The motion of the parti
 
 **Use it for:** sparks that get longer when they are fast, arrows that point where they fly, smoke that always faces the camera.
 
-**Tip:** you do not have to build a graph. The buttons under **Orientation** in the Inspector set the usual directions.
+**Tip:** for the usual directions, one node is enough: choose a mode of **Facing**, or place the group **Flat on Ground** or **Stretch by Speed** ([Which way it faces](render-graph.md#which-way-it-faces)).
 
 More: [Render Graph](render-graph.md)
 

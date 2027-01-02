@@ -113,12 +113,6 @@ public:
     // The CPU knows that an instance of CreateForCompute is mirrored; else the GPU says so some frames after it drew one.
     void ExpectMirrored();
     bool HasMirrored() const { return Mirrored.IsValid(); }
-    // #573 (docs/design/model-velocity.md): a model (bSplitMirrored) with an opaque or masked material tells the engine where each
-    // instance was in the frame before. Known after Create; whether a list of materials asks for it is HasSolid.
-    bool HasVelocity() const;
-    static bool HasSolid(TConstArrayView<TStrongObjectPtr<UMaterialInterface>> materials);
-    // Of Update: where the instances of worldTransforms were in the frame before, in the same order; empty: where they are now. Used once.
-    TArray<FTransform> Before;
 
 private:
     // Makes the second primitive: create(primitive, owner, materials) puts it into the scene.
@@ -127,9 +121,6 @@ private:
     void AddMirrored(bool upright);
     TUniquePtr<FLiberaNativeInstancedMeshPrimitive> Mirrored;
     bool bMirroredFrame = false; // it is the second one
-    // The end of a frame: an instance that was not written again stands still.
-    void Rest(uint64 frame);
-    friend struct FLiberaMovingModels;
     bool bVisible = true;
     TOptional<FVector3f> LodFade; // the last SetLodFade
     TSharedPtr<FLiberaGpuMirrorWatch, ESPMode::ThreadSafe> MirrorWatch; // CreateForCompute with bSplitMirrored

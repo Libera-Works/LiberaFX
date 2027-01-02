@@ -155,12 +155,6 @@ Nodes from a project node pack stand directly in Spawn and Update alongside buil
 - **Random numbers:** CPU and GPU draw the same random sequences. A particle's **Seed** comes from the card's **Seed** (`0` to `16,777,215`, default `1`), its birth order, and the effect instance seed, combined with each Random node's **Node Seed** (`0` to `65,535`). Emitter shapes, Point Set sampling, and renderer seeds follow the same rule, so switching **Runs on** keeps the random look ([Looks that repeat, looks that vary](time-and-determinism.md#seeds)). Because the GPU computes in 32-bit floats while the CPU uses 64-bit in parts, long chaotic paths can drift slightly after many steps.
 - **Matrices:** **Spread births** ([Births along the way](cpu-particles.md#births-along-the-way)), **Emitter Input** (**Emitter Matrix**, **Delta Matrix**), **Owner Discontinuity**, **Decompose Transform**, **Transform Point**, and **Transform Direction** behave the same on CPU and GPU.
 
-## Old `GPU Particle` files
-
-Earlier projects had a separate **GPU Particle** card with its own text/kernel graphs. When you open one of those files, LIBERA FX converts its kernels automatically into ordinary **Spawn** and **Update** graphs on a **Particle** card with **Runs on** set to **GPU**. Already exported `.lfxp` packages do not change.
-
-If any node or operator in an old project cannot be converted automatically, that part remains inside a **sealed card** with a message explaining why (`Could not be converted...`). The rest of the file still opens so you can inspect it, replace the sealed card (`Replace Node`), or remove it before exporting.
-
 ## MCP
 
 - **`gpu_create_particle`** creates a **Particle** card with **Runs on** set to **GPU** (`runsOn = 1`).

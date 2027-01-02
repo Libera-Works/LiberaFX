@@ -320,12 +320,12 @@ namespace LiberaFx.Unity.Editor
         // Two strips of the ground with a vertex colour each.
         static Mesh Painted()
         {
-            var corners = new[] { new Vector3(0, 0, -.5f), new Vector3(0, 0, .5f), new Vector3(.4f, 0, .5f), new Vector3(.4f, 0, -.5f) };
+            var corners = new[] { new Vector3(0, 0, -.5f), new Vector3(.4f, 0, -.5f), new Vector3(.4f, 0, .5f), new Vector3(0, 0, .5f) }; // the same order in every engine
             var mesh = new Mesh
             {
                 name = "LiberaPainted", vertices = new[] { -.5f, .1f }.SelectMany(left => corners.Select(corner => corner + new Vector3(left, 0, 0))).ToArray(),
                 colors = Enumerable.Repeat(new Color(.25f, 0, 0), 4).Concat(Enumerable.Repeat(new Color(.5f, .25f, .75f), 4)).ToArray(),
-                triangles = new[] { 0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7 }
+                triangles = new[] { 0, 2, 1, 0, 3, 2, 4, 6, 5, 4, 7, 6 }
             };
             mesh.RecalculateNormals();
             return mesh;
@@ -442,6 +442,7 @@ namespace LiberaFx.Unity.Editor
             var first = effects[0];
             var played = 0.0;   // by the first effect, as long as nobody pauses it or starts it anew
             var warmed = 0.0;
+            var warming = true; // #630: a heavy Warmup goes on over the first frames, and the time of the game does not count in them
             var shown = camera;
             var solid = scene.steps.Any(step => step.what == "box");
             foreach (var step in scene.steps)
@@ -470,7 +471,9 @@ namespace LiberaFx.Unity.Editor
                             played += step.seconds;
                             if (Math.Abs(Time.deltaTime - step.seconds) > 1e-5)
                                 throw new InvalidOperationException($"The frame is {Time.deltaTime} s, not {step.seconds} s");
-                            if (played == step.seconds && first.EffectTime - played > .1) warmed = first.EffectTime - played;   // a Warmup, in the first frame
+                            if (played == step.seconds) (warmed, warming) = (0, true);
+                            warming = warming && first.EffectTime - played > warmed + .1;
+                            if (warming) warmed = first.EffectTime - played;
                             // #632: the time that a fixed step says it has dropped, in a frame longer than its most steps, is not missing.
                             var dropped = first.IsPlaying && first.PlayingHost is { } host && host.GetFixedStepInfo(out var steps) == NativeResult.Ok ? steps.droppedSeconds : 0;
                             var behind = played + warmed - dropped - first.EffectTime;   // an effect with a fixed step waits for the next one

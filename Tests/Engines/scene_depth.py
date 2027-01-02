@@ -2,14 +2,15 @@
 
 The depth is given: the plane z = 0, seen from z = 5. 16 particles fall onto it from z = 2. In the second effect a step takes 150 ms; x is the kind of a
 particle: 0 falls onto the plane and moves about 1 m in the step that meets it, 1 comes from behind it, 2 flies away behind it. Color: red is the distance,
-or green the hits so far. The third view has no perspective: 16 particles fall at (3, 3), where only such a view finds the step in the corner of its picture."""
+or green the hits so far. The third view has no perspective: 16 particles fall at (3, 3), where only such a view finds the step in the corner of its picture.
+Each scene ends after one hit (step 38, 5 and 33): in step 75, 9 and 65 a particle is back at exactly the height of a hit, where the last bit would decide."""
 from liberatools.engine_tests import Record, Scene, must
 
-SCENES = {'falling': Scene('sd/gpu-scene-depth.lfxp', manual_root=True, gpu={'particles': 0}, names='sd/gpu-scene-depth.node.txt', depth=True).step(90, rendered=True).read('end'),
+SCENES = {'falling': Scene('sd/gpu-scene-depth.lfxp', manual_root=True, gpu={'particles': 0}, names='sd/gpu-scene-depth.node.txt', depth=True).step(60, rendered=True).read('end'),
           'long steps': Scene('sd/gpu-scene-depth-long.lfxp', manual_root=True, gpu={'particles': 0}, names='sd/gpu-scene-depth-long.node.txt', depth=True)
-          .step(10, seconds=.15, rendered=True).read('end'),
+          .step(8, seconds=.15, rendered=True).read('end'),
           'no perspective': Scene('sd/gpu-scene-depth-placed.lfxp', manual_root=True, position=(3, 3, 0), gpu={'particles': 0}, names='sd/gpu-scene-depth.node.txt',
-                                  depth=True, orthographic=True).step(90, rendered=True).read('end')}
+                                  depth=True, orthographic=True).step(60, rendered=True).read('end')}
 
 
 def check(records: dict[str, Record]) -> None:

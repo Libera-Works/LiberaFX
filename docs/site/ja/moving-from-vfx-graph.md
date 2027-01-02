@@ -99,8 +99,8 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 | Orient: Face Camera, Along Velocity, Fixed Axis | ✓ あり | Render Graph の [向き](render-graph.md#which-way-it-faces)：ノード **向き** のモード（カメラ・速度・対象・軸）。 |
 | Output Particle Mesh | ✓ あり | **Model Renderer** カード（Engine Model か Procedural Model。CPU・GPU 共通）。 |
 | Output Particle Strip | ✓ あり | パーティクルのトレイルに沿う **Ribbon Renderer**（CPU・GPU 共通）、またはリボン点履歴を描く **Direct Ribbon Renderer**。軌跡の長さを一定に保つ（**長さ（距離）** / **最大の長さ**）、テクスチャをワールドに固定する（UV モード **タイル (ワールド)**）、長さに沿って細く・薄くする（Render Graph の **Normalized Age**）ことができる。[リボンレンダラー](ribbon-renderer.md) を参照。 |
-| Output Particle Line・ビーム | ↔ 別のやり方 | 線は、速度の向きに伸ばしたパーティクル（Render Graph のプリセット **速さで伸ばす**）。ビームは、マテリアル [光る線](procedural-resources.md#glowing-line) の **Direct Ribbon** を **2 点の間の変換**で 2 点の間に置いて伸ばす。`ReferenceBeam.lfxproj` を参照。 |
-| Output Point / Line | ↔ 別のやり方 | 細い Size で **Particle Facing（速度の向き）** のスプライト。 |
+| Output Particle Line・ビーム | ↔ 別のやり方 | 線は、速度の向きに伸ばしたパーティクル（Render Graph のグループ **速さで伸ばす**）。ビームは、マテリアル [光る線](procedural-resources.md#glowing-line) の **Direct Ribbon** を **2 点の間の変換**で 2 点の間に置いて伸ばす。`ReferenceBeam.lfxproj` を参照。 |
+| Output Point / Line | ↔ 別のやり方 | 細い Size のスプライト。Render Graph で **向き** ノードのモードを「速度」にする。 |
 | Output Decal | ✓ あり | **Decal Renderer** カード（パーティクルごとに 1 枚。GPU では数フレーム遅れてついていく）または Direct Draw の **Direct Decal Renderer**。URP の Decal Projector で描く。[デカールのレンダラー](decal-renderer.md)を参照。 |
 | Sort | ✓ あり | **Sprite Renderer** / **Model Renderer** の **パーティクルの並べ替え**（CPU・GPU 共通）：奥行き・距離・古い順・新しい順（[煙を奥から順に描く](cpu-particles.md#sort-particles)）。正確か、速い近似の[並べ替えの方法](cpu-particles.md#sort-method)を選べる。レンダラー・エフェクトどうしの順番は [Draw Order](draw-order.md)。 |
 | Soft Particle / Camera Fade | ✓ あり | [Procedural Material](procedural-resources.md#soft-particles) の **深度フェード**（ソフトパーティクル）と **カメラフェード** をアルファに掛ける。Engine Material でもできる。 |

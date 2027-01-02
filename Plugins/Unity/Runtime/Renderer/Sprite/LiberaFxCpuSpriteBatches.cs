@@ -102,7 +102,7 @@ namespace LiberaFx.Unity
             {
                 members = 0;
                 copies?.Hide();
-                if (submission != null) submission.enabled = false;
+                submission?.Rest(); // not counted as drawn either; Build configures it again
             }
 
             public void Dispose()

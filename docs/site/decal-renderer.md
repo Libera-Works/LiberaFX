@@ -81,7 +81,7 @@ A decal draws into the scene only, not into a [Render Texture target](render-tar
 Where two decals cover one surface, the one with the higher **Global Order** is on top, and with the same Global Order the one that the [Draw Stack](draw-order.md) has last. Unlike for the other renderers, the distance to the camera does not count, and it holds between two effects too. Decals of one card have no fixed order among themselves.
 
 * The engine's own decals have the order 0, which is that of the first place in the Draw Stack with Global Order 0. A negative Global Order puts a decal under them.
-* In Unity the order of LIBERA FX is added to the **Draw Order** of the material. A material whose shader has no such property keeps its place.
+* In Unity the order of LIBERA FX is added to the **Draw Order** of the material. A material whose shader has no such property keeps its place. In the first picture that shows a decal, Unity does not know its order yet.
 * Godot's **Mobile** and **Compatibility** renderers know no order for decals: they draw the decals of a mesh in the order in which they reached it.
 
 ## Engines

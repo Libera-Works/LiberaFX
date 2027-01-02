@@ -625,7 +625,7 @@ positive part of R and G.
 A beam or a trail looks like light when its brightness falls smoothly from the middle to the edge: a nearly white core, a light color, the full color, then nothing. A single bright color looks like a painted stripe. Two materials in **Add Node** have this course ready:
 
 - **Glowing Line for ribbons (built-in)**: for a ribbon, a trail or a beam of two points.
-- **Glowing Line for sprites (built-in)**: for a stretched sprite, such as a spark (Render Graph preset *Stretch by Speed*).
+- **Glowing Line for sprites (built-in)**: for a stretched sprite, such as a spark (the group **Stretch by Speed** in the Render Graph).
 
 1. Add one of them and connect it to the renderer's **Material** pin.
 2. Pick the color at the node **Line color**. Give its largest channel the value 1; the core gets white by itself.

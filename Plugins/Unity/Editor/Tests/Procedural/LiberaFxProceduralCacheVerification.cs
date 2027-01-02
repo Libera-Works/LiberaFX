@@ -7,7 +7,7 @@ namespace LiberaFx.Unity.Editor
 {
     // Constant procedural outputs (Core's identity) are shared between effects; animated ones are not; the last lease
     // releases the GPU output; a material retains the textures it samples.
-    public static class LiberaFxProceduralCacheVerification
+    internal static class LiberaFxProceduralCacheVerification
     {
         // Fixtures of Tests/RenderBlockFixtures.cs: a render configuration with one picture each.
         private static LiberaFxProceduralDescription Describe(string fixtures, string name) =>
@@ -29,8 +29,7 @@ namespace LiberaFx.Unity.Editor
 
         // #272: every procedural texture dispatches the one shipped ComputeShader (no clone, so nothing more to compile),
         // and each dispatch binds its own output: two textures made one after the other keep their own colours.
-        // Run after any picture captures: the extra textures it makes change what a later capture draws.
-        public static void RunSharedShader(string fixtures)
+        private static void RunSharedShader(string fixtures)
         {
             var descriptions = new List<LiberaFxProceduralDescription>();
             try { SharedShaderAndPixels(name =>
@@ -69,8 +68,9 @@ namespace LiberaFx.Unity.Editor
             finally { warm.Dispose(); }
         }
 
-        public static void Run(string fixtures)
+        internal static void Run(string fixtures)
         {
+            RunSharedShader(fixtures);
             var descriptions = new List<LiberaFxProceduralDescription>();
             LiberaFxProceduralResource Make(string name)
             {

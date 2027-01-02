@@ -203,8 +203,8 @@ auto SpawnableHost::Impl::readScopeFacts(const blocks::Block &draws, RenderFacts
 void SpawnableHost::Impl::updateOwnerCorrection() noexcept {
   ownerCorrectionActive = false;
   if (ownerDrawRows.empty() || !renderInterpolation || packageData.fixedStepRate == 0 || !fixedStarted) return;
-  if (ownerMatrix == stepOwnerMatrix) return;
-  auto present = ownerMatrix, step = stepOwnerMatrix;
+  auto present = ownerWay ? ownerWay->owner : ownerMatrix, step = stepOwnerMatrix; // #632: while the steps run, ownerMatrix is that of a step
+  if (present == step) return;
   for (auto axis = 0u; axis < 3; ++axis) {
     present[axis * 4 + 3] -= origin[axis];
     step[axis * 4 + 3] -= origin[axis];
