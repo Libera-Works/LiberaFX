@@ -449,7 +449,7 @@
           "set, domain, index, stream": ["CpuParticlePointSetRuntimeSample"],
           "id, attr, slot": ["CpuParticleReadByIdBool", "CpuParticleReadByIdColor", "CpuParticleReadByIdScalar", "CpuParticleReadByIdVec2", "CpuParticleReadByIdVec3"],
           "kind, field": ["CpuParticleWorldFieldColor", "CpuParticleWorldFieldScalar", "CpuParticleWorldFieldVec3"],
-          "kind, field, position": ["CpuParticleWorldFieldColorAt", "CpuParticleWorldFieldScalarAt", "CpuParticleWorldFieldVec3At"],
+          "what, field, position, enabled -> number0, number1, number2, number3, vector0, vector1, vector2, color0": ["CpuParticleWorldFieldValues"],
           "position, seed, octaves, gain": ["CurlNoise", "Fbm", "Turbulence"],
           "t, startSpeed, endSpeed": ["Ease"],
           "position, seed": ["GradientNoise"],
@@ -492,7 +492,7 @@
             "CpuParticleLocationRuntimeRead", "CpuParticlePathBool", "CpuParticlePathScalar", "CpuParticlePointSetRuntimeCount", "CpuParticlePointSetRuntimeCurveLocation",
             "CpuParticlePointSetRuntimeCurveNumberLocation", "CpuParticlePointSetRuntimeRead1", "CpuParticlePointSetRuntimeRead2", "CpuParticlePointSetRuntimeRead3",
             "CpuParticlePointSetRuntimeRead4", "CpuParticlePointSetRuntimeReadColor", "CpuParticlePointSetRuntimeSample", "CpuParticleWorldFieldColor",
-            "CpuParticleWorldFieldColorAt", "CpuParticleWorldFieldScalar", "CpuParticleWorldFieldScalarAt", "CpuParticleWorldFieldVec3", "CpuParticleWorldFieldVec3At", "EmitterRate",
+            "CpuParticleWorldFieldScalar", "CpuParticleWorldFieldValues", "CpuParticleWorldFieldVec3", "EmitterRate",
             "PointSetCount" ],
           "only in a Render Graph of the GPU": [
             "MatrixRuntimeDecomposePosition", "MatrixRuntimeDecomposeQuaternion", "MatrixRuntimeDecomposeRotation", "MatrixRuntimeDecomposeScale", "MatrixRuntimeDecomposeValid",
