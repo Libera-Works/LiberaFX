@@ -227,6 +227,7 @@ namespace LiberaFx.Unity
             failedWhenOff = false;
             if (player == 0) return NativeResult.Ok;
             KeepPreviewReport(host, NativeResult.Ok);
+            if (host != null) TellLosses(host);
             var result = LiberaNative.libera_player_stop(player, null);
             DropPlayback();
             return result;

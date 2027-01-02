@@ -9,6 +9,8 @@ void SpawnableHost::Impl::resetStatistics() noexcept
     retiredSystems.clear();
     retiredTruncations = {};
     engineStatistics = {};
+    statisticsDue = true;
+    statisticsAt = 0;
     engineCounts = {};
     valuedSignalRejects = 0;
     if (auto* properties = signalProperties()) properties->drops = 0;
@@ -206,6 +208,16 @@ std::uint64_t SpawnableHost::reservedBytes() const noexcept
             if (instance.cpuParticles) bytes += instance.cpuParticles->reservedBytes();
     }
     return bytes;
+}
+
+auto SpawnableHost::takeStatisticsTurn() noexcept -> bool
+{
+    auto& host = *impl_;
+    if (!host.statisticsDue && host.realElapsed - host.statisticsAt < kLbStatisticsSeconds && !host.pointSetMessages.any() &&
+        !host.rootScope.finished && !host.rootScope.stopped) return false;
+    host.statisticsDue = false;
+    host.statisticsAt = host.realElapsed;
+    return true;
 }
 
 void SpawnableHost::reportEngineStatistics(const EngineStatistics& values) noexcept

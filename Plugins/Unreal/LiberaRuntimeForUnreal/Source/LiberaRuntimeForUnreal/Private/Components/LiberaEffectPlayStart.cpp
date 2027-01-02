@@ -195,6 +195,7 @@ auto FLiberaEffectPlay::Stop(FLiberaAnyName SignalName) -> ELiberaRuntimeResult
     {
         if (DebugState && Player->host()) return ELiberaRuntimeResult::Busy; // as every Signal that has a value
         KeepReport(NativeHost(), ELiberaRuntimeResult::Ok);
+        TellLastLosses();
         const auto result = Player->stop(liberafx::NameId::of(SignalName.Id));
         if (result != liberafx::Result::Ok) return Report(ToLiberaResult(result));
         if (Player->host()) return Settle(static_cast<uint8>(result)); // it got the Signal and ends itself
@@ -205,6 +206,7 @@ auto FLiberaEffectPlay::Stop(FLiberaAnyName SignalName) -> ELiberaRuntimeResult
     if (SoftLibraryLoad) SoftLibraryLoad->CancelHandle(); // its completion, also one already due, does not run
     SoftLibraryLoad.Reset();
     KeepReport(NativeHost(), ELiberaRuntimeResult::Ok);
+    TellLastLosses();
     ReleaseDebugger();
     const auto result = Player->stop(); // drops the Output Signals that wait
     Follow();

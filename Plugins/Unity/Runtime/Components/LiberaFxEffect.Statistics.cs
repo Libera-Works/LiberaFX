@@ -7,8 +7,9 @@ namespace LiberaFx.Unity
     public sealed partial class LiberaFxEffect
     {
         // Limits and costs (#128, docs/design/limits-and-costs.md). The advance of all effects of a frame runs under the "LiberaFX.Advance"
-        // profiler marker. After it the component reports the render data builds skipped as not visible, warns once per
-        // counter with the limit behind it, and Statistics returns the host's numbers. GPU
+        // profiler marker. When somebody reads the statistics, and else as often as Core says (TakeStatisticsTurn), the component reports
+        // its GPU particle slots and the render data builds skipped as not visible. At Core's turns it warns once per
+        // counter with the limit behind it. Statistics returns the host's numbers. GPU
         // particles are counted in slots; GPU time is not measured per effect (limit gpu-time-per-effect).
         internal static readonly ProfilerMarker AdvanceMarker = new ProfilerMarker("LiberaFX.Advance");
         private ushort reportedDrops;
@@ -47,7 +48,14 @@ namespace LiberaFx.Unity
             return all;
         }
 
-        private unsafe void ReportStatistics(NativeSpawnableHost current)
+        // After the frame.
+        private void ReportStatistics(NativeSpawnableHost current)
+        {
+            if (current.TakeStatisticsTurn()) TellLosses(current);
+        }
+
+        // What only Unity knows of this play, into the host: before anybody reads the statistics.
+        private void CollectStatistics(NativeInstance.NativeSpawnableHostBase current)
         {
             current.ReportEngineStatistics(new NativeEngineStatistics { gpuCapacity = GpuSlots() }); // the quality budget counts it (#233)
             drawVisibility.Totals(out _, out var skipped, out _);
@@ -55,11 +63,17 @@ namespace LiberaFx.Unity
             current.AddEngineCount(StatisticsInterop.VisibilitySkips, skipped - reportedVisibilitySkips);
             reportedVisibilitySkips = skipped;
             current.AddEngineCount(StatisticsInterop.GpuEventSpawns, EventSpawnDrops.Take());
+        }
+
+        // The messages that wait, and each kind of loss once. Also before the host goes, for what was lost since the last turn.
+        private unsafe void TellLosses(NativeSpawnableHost current)
+        {
+            CollectStatistics(current);
             // #192: why a Point Set is empty, once for each effect asset until it is imported again.
             while (current.NextPointSetMessage(out var text))
                 if (playedPackage == null || playedPackage.TellOnce(text))
                     Debug.LogWarning($"LIBERA FX {(playedPackage == null ? name : playedPackage.name)}: {text}", this);
-            // #257: the counters only, every frame (the full statistics merge every system and allocate).
+            // #257: the counters only (the full statistics merge every system and allocate).
             const int capacity = 16;
             var counters = stackalloc ulong[capacity];
             if (current.ReadCounters(counters, capacity, out var count) != NativeResult.Ok) return;
@@ -123,7 +137,9 @@ namespace LiberaFx.Unity
             var current = host;
             const int capacity = 16;
             var values = stackalloc ulong[capacity];
-            if (current == null || current.ReadCounters(values, capacity, out var count) != NativeResult.Ok ||
+            if (current == null) return false;
+            CollectStatistics(current);
+            if (current.ReadCounters(values, capacity, out var count) != NativeResult.Ok ||
                 current.SignalValuesPerFrame(out signalValuesPerFrame) != NativeResult.Ok) return false;
             for (var index = 0u; index < count && index < capacity; ++index)
             {
@@ -198,7 +214,9 @@ namespace LiberaFx.Unity
             get
             {
                 var current = host;
-                if (current == null || current.ReadStatistics(out var statistics) != NativeResult.Ok) return null;
+                if (current == null) return null;
+                CollectStatistics(current);
+                if (current.ReadStatistics(out var statistics) != NativeResult.Ok) return null;
                 var counters = new List<LiberaFxStatisticsCounter>((int)statistics.counterCount);
                 for (var index = 0u; index < statistics.counterCount && index < 16; ++index)
                 {

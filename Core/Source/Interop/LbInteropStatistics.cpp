@@ -160,6 +160,17 @@ const char* LIBERA_INTEROP_CALL libera_cpu_group_fallback_name(uint32_t fallback
              : "unknown";
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_take_statistics_turn(LiberaSpawnableHostHandle host, uint32_t* outNow) {
+  if (!outNow) return LIBERA_INVALID_ARGUMENT;
+  *outNow = 0;
+  return guardedSpawnable(host, [&]() -> LiberaResult {
+    auto native = findSpawnableHost(host);
+    if (!native) return LIBERA_INVALID_HANDLE;
+    *outNow = native->takeStatisticsTurn() ? 1u : 0u;
+    return LIBERA_OK;
+  });
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_report_engine_statistics(
     LiberaSpawnableHostHandle host, const LiberaEngineStatistics* values) {
   if (!values || values->structSize < 8) return LIBERA_INVALID_ARGUMENT;

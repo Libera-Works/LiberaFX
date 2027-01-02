@@ -4912,6 +4912,8 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern byte* libera_cpu_group_fallback_name(uint fallback);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_spawnable_host_take_statistics_turn(ulong host, out uint outNow);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_report_engine_statistics(ulong host, NativeEngineStatistics* values);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_add_engine_count(ulong host, uint counter, ulong count);

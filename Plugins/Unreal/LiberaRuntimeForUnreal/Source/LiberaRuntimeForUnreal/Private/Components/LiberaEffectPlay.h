@@ -476,10 +476,17 @@ private:
     uint64 HostGeneration = 0;
     bool bPlayingAssetOverride = false;
     uint16 ReportedDrops = 0; // #109/#128: counters (LbStatistics.h) already warned about
-    uint64 ReportedVisibilitySkips = 0, ReportedSpawnDrops = 0;
-    double CompilingChecked = 0; // #493: when ReportStatistics last looked for materials that compile
+    mutable uint64 ReportedVisibilitySkips = 0, ReportedSpawnDrops = 0;
+    double CompilingChecked = 0; // #493: when TellCompiling last looked
     // #128 (LiberaEffectPlayStatistics.cpp): engine report to the host, once-per-counter warnings, stat group.
     void ReportStatistics(liberafx::SpawnableHost& host);
+    // What only Unreal knows of this play, into the host: before anybody reads the statistics, and whenever ReportStatistics does.
+    void CollectStatistics(liberafx::SpawnableHost& host) const;
+    // The messages that wait, and each kind of loss once. Gives the sum of all losses and skips.
+    uint64 TellLosses(liberafx::SpawnableHost& host);
+    void TellCompiling(); // #493
+    // Before the host goes: what was lost since the last turn is told.
+    void TellLastLosses();
     // #376: the component's limits of a Spawnable Group; 0 keeps the runtime's own.
     void ApplyGroupLimits(liberafx::SpawnableHostOptions& options) const;
     bool WarnGroupLimit(const liberafx::SpawnableHost& host, liberafx::StatisticsCounter counter) const;

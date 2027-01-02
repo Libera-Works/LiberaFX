@@ -24,7 +24,7 @@ To add a feature, add it to `Tools/test-features.json` with its files, dependenc
 run `python Tools/Write-FeatureGraph.py`.
 
 What the engines are asked is a table in each feature: a question is written once and every engine plays it, or it says why not
-([engine-tests.md](engine-tests.md)). 265 questions to the engines about 86 features: 141 written once for all, 124 by hand with a reason, 0 still to be shared; 44 time(s) an engine is not asked yet.
+([engine-tests.md](engine-tests.md)). 266 questions to the engines about 87 features: 142 written once for all, 124 by hand with a reason, 0 still to be shared; 44 time(s) an engine is not asked yet.
 
 ```mermaid
 flowchart LR
@@ -2669,6 +2669,10 @@ An .lfxp import makes the effect's textures as assets beside it: the table, reim
 | --- | --- | --- |
 | Logic | .NET | `--limits` (smoke), `--statistics`, `--instance-limits` |
 | Native | ctest | `liberafx_statistics_tests` (smoke), `liberafx_instance_limit_tests`, `liberafx_late_work_tests`, `liberafx_cpu_particle_tests`, `liberafx_cpu_particle_fixture_tests`, `liberafx_cpu_particle_material_fixture_tests`, `liberafx_cpu_particle_material_z_fixture_tests`, `liberafx_cpu_particle_material_high_fixture_tests`, `liberafx_cpu_particle_material_dynamic_fixture_tests` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `losses_told` | the same test | the same test | the same test | [Tests/Engines/losses_told.py](../../Tests/Engines/losses_told.py) |
 
 Also asks: `visibility_skip`
 

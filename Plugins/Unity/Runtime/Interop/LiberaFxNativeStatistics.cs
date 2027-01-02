@@ -209,6 +209,9 @@ namespace LiberaFx.Unity
             internal string PreviewReport(NativeResult error) =>
                 Core.CopyPreviewReport(error, out var report) == NativeResult.Ok && report.Length > 0 ? System.Text.Encoding.UTF8.GetString(report) : null;
 
+            /// <summary>Whether the engine collects its statistics now; once a frame, after the advance.</summary>
+            internal bool TakeStatisticsTurn() => Core.TakeStatisticsTurn(out var now) == NativeResult.Ok && now != 0;
+
             internal NativeResult ReportEngineStatistics(NativeEngineStatistics values)
             {
                 values.structSize = (uint)sizeof(NativeEngineStatistics);

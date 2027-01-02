@@ -51,6 +51,13 @@ enum in `LbStatistics.h` (static_assert against the generated count) and the C e
 - `reportEngineStatistics(EngineStatistics)`: gauges of the last frame (GPU capacity and bytes, GPU time when valid,
   vertices, instances, render bytes), replaced by each report.
 - `addEngineCount(counter, n)`: only engine counters; runtime counters return InvalidArgument.
+- `takeStatisticsTurn()`: when an engine collects these two and looks for losses to warn about, asked once a frame. It costs a few
+  comparisons, where collecting in Unreal took 1.3 µs for every effect in every frame, and nobody read it. True in the first frame,
+  a quarter of a second of the play's unscaled time after the last one (`kLbStatisticsSeconds`), after a Spawnable Group started or
+  ended (the quality budget counts `gpuCapacity`), with a message that waits (`nextPointSetMessage`), and when the effect is over.
+  The counters go on in between, so nothing is lost. Whoever reads the statistics (`GetStatistics`, `Statistics`, `get_statistics`,
+  the preview) makes the engine collect first, so the first read is right. A stop by the game collects and warns once more before the
+  host goes. Unreal also collects in every frame while the stat group `LiberaFX` is shown.
 - C ABI `liberafx/Statistics.h`: structs start with `structSize` and grow only at the end.
 
 ## Names of the groups (#376)

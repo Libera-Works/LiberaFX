@@ -1,6 +1,7 @@
-// FLiberaEffectPlay limits and costs (#128, docs/design/limits-and-costs.md). After each frame the component
-// reports what only Unreal knows to the host (GPU particle slots, CPU instances and render bytes) and the render data
-// builds skipped as not visible, warns once per counter with the limit behind it, and feeds the LiberaFX stat group
+// FLiberaEffectPlay limits and costs (#128, docs/design/limits-and-costs.md). When somebody reads the statistics, and else as
+// often as Core says (SpawnableHost::takeStatisticsTurn), the component reports what only Unreal knows to the host (GPU
+// particle slots, CPU instances and render bytes) and the render data builds skipped as not visible. At Core's turns it warns
+// once per counter with the limit behind it. It feeds the LiberaFX stat group in every frame while that is collected
 // ("stat LiberaFX"). GPU time is engine-wide ("stat gpu": LiberaFX GPU Simulate, Render Graph, Fluid 3D); per effect
 // GPU time is not measured (limit gpu-time-per-effect).
 #include "Transport/LiberaSharedEffectWorld.h"
@@ -72,6 +73,45 @@ bool FLiberaEffectPlay::WarnGroupLimit(const liberafx::SpawnableHost& host, libe
 void FLiberaEffectPlay::ReportStatistics(liberafx::SpawnableHost& host)
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
+    TellCompiling(); // the engine compiles by the clock of the PC, also while the effect stands still
+#if STATS
+    const auto collecting = FThreadStats::IsCollectingData();
+#else
+    constexpr auto collecting = false;
+#endif
+    if (!host.takeStatisticsTurn() && !collecting) return;
+    CollectStatistics(host);
+    [[maybe_unused]] const auto drops = TellLosses(host);
+#if STATS
+    if (!collecting) return;
+    auto statistics = liberafx::EffectStatistics{};
+    if (host.statistics(statistics) != liberafx::Result::Ok) return;
+    INC_DWORD_STAT(STAT_LiberaFxEffects);
+    INC_FLOAT_STAT_BY(STAT_LiberaFxCpuMs, float(double(statistics.advanceLastNs) / 1e6));
+    INC_DWORD_STAT_BY(STAT_LiberaFxCpuParticles, uint32(statistics.cpuParticles));
+    INC_DWORD_STAT_BY(STAT_LiberaFxCpuKiB, uint32(statistics.cpuBytes / 1024));
+    INC_DWORD_STAT_BY(STAT_LiberaFxGpuCapacity, uint32(statistics.engine.gpuCapacity));
+    INC_DWORD_STAT_BY(STAT_LiberaFxGpuKiB, uint32(statistics.engine.gpuBytes / 1024));
+    INC_DWORD_STAT_BY(STAT_LiberaFxInstances, uint32(statistics.engine.instances));
+    INC_DWORD_STAT_BY(STAT_LiberaFxDrops, uint32(drops));
+    const auto prepared = LiberaSharedEffects::PreparedStats(GetWorld());
+    SET_DWORD_STAT(STAT_LiberaFxPreparedHosts, uint32(prepared.hosts));
+    SET_DWORD_STAT(STAT_LiberaFxPreparedIdle, uint32(prepared.available));
+    SET_DWORD_STAT(STAT_LiberaFxPreparedKiB, uint32(prepared.reservedBytes / 1024));
+    SET_DWORD_STAT(STAT_LiberaFxPreparedExhausted, uint32(prepared.exhausted));
+#endif
+}
+
+void FLiberaEffectPlay::TellLastLosses()
+{
+    auto* host = NativeHost();
+    if (!host || !RenderState) return;
+    CollectStatistics(*host);
+    TellLosses(*host);
+}
+
+void FLiberaEffectPlay::CollectStatistics(liberafx::SpawnableHost& host) const
+{
     auto engine = liberafx::EngineStatistics{};
     auto visibilitySkips = uint64{}, spawnDrops = uint64{};
     if (RenderState)
@@ -97,7 +137,10 @@ void FLiberaEffectPlay::ReportStatistics(liberafx::SpawnableHost& host)
     if (spawnDrops < ReportedSpawnDrops) ReportedSpawnDrops = 0;
     static_cast<void>(host.addEngineCount(liberafx::StatisticsCounter::GpuEventSpawns, spawnDrops - ReportedSpawnDrops));
     ReportedSpawnDrops = spawnDrops;
+}
 
+void FLiberaEffectPlay::TellCompiling()
+{
     // #493: nothing is drawn with a material whose shaders are not there yet: say it. Four times a second is enough, and
     // only while there is something to find: the engine takes some 0.2 ms to say whether one material compiles.
     constexpr auto kLbCompilingSeconds = 0.25;
@@ -110,15 +153,18 @@ void FLiberaEffectPlay::ReportStatistics(liberafx::SpawnableHost& host)
         [[maybe_unused]] const auto compiling = editor->ReportCompiling(materials, Effect());
         SET_DWORD_STAT(STAT_LiberaFxCompiling, uint32(compiling));
     }
+}
 
+uint64 FLiberaEffectPlay::TellLosses(liberafx::SpawnableHost& host)
+{
     // #192: why a Point Set is empty, once for each effect asset until it is imported again.
     for (auto text = std::string{}; host.nextPointSetMessage(text);)
         if (const auto message = FString(UTF8_TO_TCHAR(text.c_str())); !Package || Package->TellOnce(message))
             UE_LOG(LogTemp, Warning, TEXT("LIBERA FX %s: %s"), *GetPathNameSafe(Package), *message);
 
-    // #257: only the counters every frame (no allocation); the full statistics only while stats are collected.
+    // #257: only the counters (no allocation); the full statistics only while stats are collected.
     auto counters = decltype(liberafx::EffectStatistics::counters){};
-    if (host.counters(counters) != liberafx::Result::Ok) return;
+    if (host.counters(counters) != liberafx::Result::Ok) return 0;
     auto drops = uint64{};
     for (auto index = size_t{}; index < counters.size(); ++index)
     {
@@ -135,32 +181,14 @@ void FLiberaEffectPlay::ReportStatistics(liberafx::SpawnableHost& host)
             counters[index], ANSI_TO_TCHAR(entry.limit),
             limit ? ANSI_TO_TCHAR(liberafx::limitClassName(limit->limitClass)) : TEXT(""));
     }
-#if STATS
-    if (!FThreadStats::IsCollectingData()) return;
-    auto statistics = liberafx::EffectStatistics{};
-    if (host.statistics(statistics) != liberafx::Result::Ok) return;
-    INC_DWORD_STAT(STAT_LiberaFxEffects);
-    INC_FLOAT_STAT_BY(STAT_LiberaFxCpuMs, float(double(statistics.advanceLastNs) / 1e6));
-    INC_DWORD_STAT_BY(STAT_LiberaFxCpuParticles, uint32(statistics.cpuParticles));
-    INC_DWORD_STAT_BY(STAT_LiberaFxCpuKiB, uint32(statistics.cpuBytes / 1024));
-    INC_DWORD_STAT_BY(STAT_LiberaFxGpuCapacity, uint32(engine.gpuCapacity));
-    INC_DWORD_STAT_BY(STAT_LiberaFxGpuKiB, uint32(engine.gpuBytes / 1024));
-    INC_DWORD_STAT_BY(STAT_LiberaFxInstances, uint32(engine.instances));
-    INC_DWORD_STAT_BY(STAT_LiberaFxDrops, uint32(drops));
-    const auto prepared = LiberaSharedEffects::PreparedStats(GetWorld());
-    SET_DWORD_STAT(STAT_LiberaFxPreparedHosts, uint32(prepared.hosts));
-    SET_DWORD_STAT(STAT_LiberaFxPreparedIdle, uint32(prepared.available));
-    SET_DWORD_STAT(STAT_LiberaFxPreparedKiB, uint32(prepared.reservedBytes / 1024));
-    SET_DWORD_STAT(STAT_LiberaFxPreparedExhausted, uint32(prepared.exhausted));
-#else
-    static_cast<void>(drops);
-#endif
+    return drops;
 }
 
 bool FLiberaEffectPlay::ReadStatisticsCounters(TMap<FString, uint64>& Counters, uint32& SignalValuesPerFrame) const
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     if (!NativeHost()) return false;
+    CollectStatistics(*NativeHost());
     auto counters = decltype(liberafx::EffectStatistics::counters){};
     if (NativeHost()->counters(counters) != liberafx::Result::Ok) return false;
     for (auto index = size_t{}; index < counters.size(); ++index)
@@ -205,6 +233,7 @@ bool FLiberaEffectPlay::GetStatistics(FLiberaEffectStatistics& Out) const
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     Out = FLiberaEffectStatistics{};
     if (!NativeHost()) return false;
+    CollectStatistics(*NativeHost());
     auto statistics = liberafx::EffectStatistics{};
     if (NativeHost()->statistics(statistics) != liberafx::Result::Ok) return false;
     const auto milliseconds = [](uint64 ns) { return double(ns) / 1e6; };

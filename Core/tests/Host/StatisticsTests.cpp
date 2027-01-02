@@ -109,11 +109,43 @@ void hostStatistics()
     host->reportEngineStatistics(report);
     LIBERAFX_CHECK(host->statistics(stats) == Result::Ok && stats.engine.vertices == 8 && stats.engine.gpuCapacity == 0);
 }
+
+// When an engine collects: in the first frame, then every quarter of a second of unscaled time, and at once for what cannot wait.
+void statisticsTurn()
+{
+    auto host = std::unique_ptr<SpawnableHost>{};
+    LIBERAFX_CHECK(SpawnableHost::create(timeOnly(), {}, host) == Result::Ok);
+    auto turns = [&host, frame = 0](int frames) mutable {
+        auto taken = std::vector<int>{};
+        for (auto index = 0; index < frames; ++index, ++frame)
+        {
+            LIBERAFX_CHECK(host->advance(frame / 60.0, 1 / 60.0) == Result::Ok);
+            if (host->takeStatisticsTurn()) taken.push_back(frame);
+        }
+        return taken;
+    };
+    LIBERAFX_CHECK((turns(46) == std::vector<int>{0, 15, 30, 45}));
+    LIBERAFX_CHECK(!host->takeStatisticsTurn());
+    // A message does not wait; once it is read, the quarter of a second begins anew.
+    host->fluidLeftOut({gpu::FluidGridKind::Fluid2D, 256, 256, 1}, 16ull << 20);
+    LIBERAFX_CHECK(host->takeStatisticsTurn());
+    auto said = std::string{};
+    LIBERAFX_CHECK(host->nextPointSetMessage(said) && !host->takeStatisticsTurn());
+    // What is counted between two turns stays counted.
+    LIBERAFX_CHECK(turns(5).empty() && host->addEngineCount(StatisticsCounter::GpuEventSpawns, 3) == Result::Ok);
+    LIBERAFX_CHECK(turns(5).empty() && host->addEngineCount(StatisticsCounter::GpuEventSpawns, 4) == Result::Ok);
+    auto counted = decltype(EffectStatistics::counters){};
+    LIBERAFX_CHECK(turns(6).size() == 1 && host->counters(counted) == Result::Ok);
+    LIBERAFX_CHECK(counted[static_cast<std::size_t>(StatisticsCounter::GpuEventSpawns)] == 7);
+    // The last frame of a play always has one: nobody asks after it.
+    LIBERAFX_CHECK(host->finish(0) == Result::Ok && host->rootFinished() && host->takeStatisticsTurn());
+}
 } // namespace
 
 int main()
 {
     registry();
+    statisticsTurn();
     hostStatistics();
     return 0;
 }

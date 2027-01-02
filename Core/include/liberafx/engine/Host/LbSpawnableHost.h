@@ -593,12 +593,18 @@ public:
     // #376: the name of a Spawnable Group or Effect node for a message, its owners before it ("Rocket / Burst"); its id as
     // text when the package has no name for it. NodeNotFound: no such group.
     Result groupName(const std::uint8_t containerId[16], std::string& out) const;
-    /// #257: only statistics' counters, without the per-system numbers (no allocation): what an engine checks every
-    /// frame to warn about the first drop of each kind.
+    /// #257: only statistics' counters, without the per-system numbers (no allocation): what an engine checks to warn
+    /// about the first drop of each kind.
     Result counters(std::array<std::uint64_t, static_cast<std::size_t>(StatisticsCounter::Count)>& out) const noexcept;
     /// #153 Estimated bytes this host holds now (host state, queues, child storage, idle and live CPU worlds), not
     /// counting the package it shares with the other hosts of its pool. Prepared pools budget with it.
     std::uint64_t reservedBytes() const noexcept;
+    /// Whether the engine collects now: its report, its counts, and the warnings about what was lost. Nobody reads them in most
+    /// frames, so once in kLbStatisticsSeconds of the play's unscaled time is enough; and at once in the first frame, after a
+    /// group started or ended (the quality budget counts the report), with a message that waits, and when the effect is over.
+    /// The counters go on in between. Who reads the statistics collects first, whatever this says. Owner thread, between
+    /// advances, once a frame: true starts the time anew.
+    bool takeStatisticsTurn() noexcept;
     /// #128 the engine's numbers of the last frame (GPU capacity and bytes, GPU time, vertices, render bytes).
     /// Replaces the previous report.
     void reportEngineStatistics(const EngineStatistics& values) noexcept;

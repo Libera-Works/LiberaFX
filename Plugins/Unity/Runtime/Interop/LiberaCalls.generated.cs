@@ -1290,6 +1290,11 @@ namespace LiberaFx.Unity
             return LiberaNative.libera_spawnable_host_cost_timing(Host, ref costTiming);
         }
 
+        internal NativeResult TakeStatisticsTurn(out uint now)
+        {
+            return LiberaNative.libera_spawnable_host_take_statistics_turn(Host, out now);
+        }
+
         internal NativeResult ReportEngineStatistics(NativeEngineStatistics* values)
         {
             return LiberaNative.libera_spawnable_host_report_engine_statistics(Host, values);

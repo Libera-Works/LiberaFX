@@ -164,6 +164,9 @@ struct InstanceLimitReport final {
 // The warning about it (#647). group: its name. setting: the engine's own setting that lowers this limit, as its user reads it.
 LIBERA_RUNTIME_CORE_API auto instanceLimitText(const InstanceLimitReport& report, std::string_view group, std::string_view setting) -> std::string;
 
+// An engine collects its numbers of an effect, and looks for losses to warn about, at the latest after this time (SpawnableHost::takeStatisticsTurn).
+inline constexpr double kLbStatisticsSeconds = 0.25;
+
 // What only the engine knows, replaced by each report (gauges of the last frame).
 struct EngineStatistics final {
     std::uint64_t gpuCapacity = 0;   // GPU particle slots allocated

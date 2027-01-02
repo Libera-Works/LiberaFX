@@ -173,6 +173,7 @@ int LiberaFxEffect::stopWith(const GameName& signal)
     if (wrongThread("stop")) return code(Result::Busy);
     if (get_state() == STATE_LOADING) gpuError_ = String{};
     if (!player_) return code(Result::Ok);
+    if (playing()) tellLosses(*playing());
     const auto result = player_->stop(signal.id);
     if (!playing()) dropPlayback();
     return tickToItsEnd(result);

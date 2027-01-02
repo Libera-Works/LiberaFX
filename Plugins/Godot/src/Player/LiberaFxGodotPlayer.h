@@ -894,10 +894,12 @@ private:
     std::shared_ptr<gpu_detail::GpuDrawBoxLog> drawBoxLog_;
     uint16_t reportedDrops_ = 0; // #109/#128: counters (LbStatistics.h) already warned about
     // #128 (LiberaFxGodotPlayerStatistics.cpp): report the engine's costs and counts to the host, warn once per counter.
-    void report_statistics(liberafx::SpawnableHost& host);
+    void report_statistics(liberafx::SpawnableHost& host); // after the frame
+    void collectStatistics(liberafx::SpawnableHost& host) const; // what only Godot knows, into the host: before anybody reads the statistics
+    void tellLosses(liberafx::SpawnableHost& host); // the messages that wait and each kind of loss once; also before the host goes
     bool warnGroupLimit(const liberafx::SpawnableHost& host, liberafx::StatisticsCounter counter) const;
     static godot::String groupName(const liberafx::SpawnableHost& host, const liberafx::InstanceLimitReport& report);
-    std::uint64_t reportedVisibilitySkips_ = 0, reportedSpawnDrops_ = 0;
+    mutable std::uint64_t reportedVisibilitySkips_ = 0, reportedSpawnDrops_ = 0;
     String runtimeProfilePath_;
     std::string runtimeProfileText_;
     void offerRuntimeProfile(); // to the game

@@ -62,9 +62,6 @@ func run() -> void:
 	check(alive() == LIMIT and groups().size() == 1 and groups()[0]["rejected"] == 8 and groups()[0]["limit"] == LIMIT
 		and not groups()[0]["memory"] and groups()[0]["name"] == "Shot" and groups()[0]["id"] == container,
 		"the eight shots over the limit are left out and counted: %d alive, %s" % [alive(), groups()])
-	check(log.warnings.size() == 1 and log.warnings[0].contains("'Shot'") and log.warnings[0].contains("limit of %d live instances" % LIMIT)
-		and log.warnings[0].contains("max_active_per_template") and log.warnings[0].contains("maxActivePerTemplate"),
-		"one warning with the group, the limit and the setting: %s" % [log.warnings])
 	var message: String = load("res://liberafx_test_preview_link.gd").statistics_message(player, 7)
 	check(message.contains(',"groups":[{"id":"%s","name":"Shot","rejected":8,"limit":%d,"memory":false}]' % [container, LIMIT])
 		and JSON.parse_string(message) != null, "the preview's message carries the group: " + message)
@@ -72,6 +69,9 @@ func run() -> void:
 	for index in range(30):
 		frame(0)
 	check(alive() == 0, "every shot ended after its quarter of a second")
+	check(log.warnings.size() == 1 and log.warnings[0].contains("'Shot'") and log.warnings[0].contains("limit of %d live instances" % LIMIT)
+		and log.warnings[0].contains("max_active_per_template") and log.warnings[0].contains("maxActivePerTemplate"),
+		"a quarter of a second later at the latest: one warning with the group, the limit and the setting: %s" % [log.warnings])
 	frame(2)
 	check(alive() == 2 and groups()[0]["rejected"] == 8, "there is room again: both new shots live")
 	frame(5)

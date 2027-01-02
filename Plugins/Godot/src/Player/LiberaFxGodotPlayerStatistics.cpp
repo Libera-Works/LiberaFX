@@ -1,6 +1,7 @@
-// LiberaFxEffect limits and costs (#128, docs/design/limits-and-costs.md). After each frame the player reports
-// what only Godot knows to the host (GPU particle slots and bytes, fluid bytes, ribbon vertices, CPU instances) and
-// adds the counts it makes itself (fluids dropped by the memory cap, render data builds skipped as not visible).
+// LiberaFxEffect limits and costs (#128, docs/design/limits-and-costs.md). When somebody reads the statistics, and else as
+// often as Core says (SpawnableHost::takeStatisticsTurn), the player reports what only Godot knows to the host (GPU particle
+// slots and bytes, fluid bytes, ribbon vertices, CPU instances) and adds the counts it makes itself (fluids dropped by the
+// memory cap, render data builds skipped as not visible). At Core's turns it warns once per counter.
 // get_statistics() returns the host's statistics with every counter and the limit behind it. Godot reports
 // no GPU time per effect: RenderingDevice timestamps cover whole frames (limit gpu-time-per-effect).
 #include "LiberaFxGodotPlayer.h"
@@ -21,6 +22,11 @@
 namespace liberafx::godot_adapter {
 
 void LiberaFxEffect::report_statistics(liberafx::SpawnableHost& host)
+{
+    if (host.takeStatisticsTurn()) tellLosses(host);
+}
+
+void LiberaFxEffect::collectStatistics(liberafx::SpawnableHost& host) const
 {
     auto engine = EngineStatistics{};
     auto visibilitySkips = std::uint64_t{}, spawnDrops = std::uint64_t{};
@@ -47,7 +53,11 @@ void LiberaFxEffect::report_statistics(liberafx::SpawnableHost& host)
     static_cast<void>(host.addEngineCount(StatisticsCounter::GpuEventSpawns, spawnDrops - reportedSpawnDrops_));
     reportedVisibilitySkips_ = visibilitySkips;
     reportedSpawnDrops_ = spawnDrops;
+}
 
+void LiberaFxEffect::tellLosses(liberafx::SpawnableHost& host)
+{
+    collectStatistics(host);
     // #192: why a Point Set is empty, once for each effect: a player that plays the same package does not tell it again.
     for (auto text = std::string{}; host.nextPointSetMessage(text);)
     {
@@ -146,8 +156,9 @@ godot::String LiberaFxEffect::get_preview_report() const
 godot::Dictionary LiberaFxEffect::get_statistics() const
 {
     auto result = godot::Dictionary{};
-    const auto* host = valueHost();
+    auto* host = valueHost();
     if (!host) return result;
+    collectStatistics(*host);
     auto statistics = EffectStatistics{};
     auto systems = std::vector<SystemStatistics>{};
     if (host->statistics(statistics, &systems) != Result::Ok) return result;

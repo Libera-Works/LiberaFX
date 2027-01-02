@@ -3420,6 +3420,7 @@ FUNCTION(libera_spawnable_host_cost_timing, LiberaResult, LiberaSpawnableHostHan
 FUNCTION(libera_spawnable_host_system_statistics, LiberaResult, LiberaSpawnableHostHandle, void*, uint32_t, uint32_t, uint32_t*);
 FUNCTION(libera_cpu_batch_fallback_name, const char*, uint32_t);
 FUNCTION(libera_cpu_group_fallback_name, const char*, uint32_t);
+FUNCTION(libera_spawnable_host_take_statistics_turn, LiberaResult, LiberaSpawnableHostHandle, uint32_t*);
 FUNCTION(libera_spawnable_host_report_engine_statistics, LiberaResult, LiberaSpawnableHostHandle, const LiberaEngineStatistics*);
 FUNCTION(libera_spawnable_host_add_engine_count, LiberaResult, LiberaSpawnableHostHandle, uint32_t, uint64_t);
 FUNCTION(libera_spawnable_host_fluid_left_out, LiberaResult, LiberaSpawnableHostHandle, uint32_t, uint32_t, uint32_t, uint64_t);

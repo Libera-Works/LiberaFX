@@ -6266,6 +6266,9 @@
         "dotnet": ["--limits", "--statistics", "--instance-limits"],
         "ctest": ["liberafx_cpu_particle_tests", "liberafx_cpu_particle_fixture_tests", "liberafx_cpu_particle_material_fixture_tests", "liberafx_cpu_particle_material_z_fixture_tests", "liberafx_cpu_particle_material_high_fixture_tests", "liberafx_cpu_particle_material_dynamic_fixture_tests"]
       },
+      "questions": {
+        "losses_told": {}
+      },
       "alsoAsks": ["visibility_skip"],
       "smoke": {
         "dotnet": ["--limits"],

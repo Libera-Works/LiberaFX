@@ -255,6 +255,11 @@ LIBERA_INTEROP_API const char* LIBERA_INTEROP_CALL libera_cpu_batch_fallback_nam
 /* #264: the stable name of a LIBERA_CPU_GROUP_FALLBACK_* value ("threads", "oneThread", ...; "unknown" past the end).
    Static string. */
 LIBERA_INTEROP_API const char* LIBERA_INTEROP_CALL libera_cpu_group_fallback_name(uint32_t fallback);
+/* *outNow: 1 when the engine collects now: its report, its counts and the warnings about losses. Once a frame, after the advance; it is 1 in the
+   first frame, four times a second, after a group started or ended, with a message that waits and when the effect is over. Who reads the
+   statistics collects first, whatever this says. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_take_statistics_turn(
+    LiberaSpawnableHostHandle host, uint32_t* outNow);
 /* The engine's numbers of the last frame; replaces the previous report. values->structSize at least 8. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_report_engine_statistics(
     LiberaSpawnableHostHandle host, const LiberaEngineStatistics* values);

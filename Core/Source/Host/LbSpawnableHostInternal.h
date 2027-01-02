@@ -584,6 +584,8 @@ struct SpawnableHost::Impl final {
   mutable std::vector<std::uint64_t> bindScopes;
   CpuParticleWorld::FieldTruncations retiredTruncations{};
   EngineStatistics engineStatistics{};
+  bool statisticsDue = true; // takeStatisticsTurn: the first frame, or a group started or ended
+  double statisticsAt = 0;   // realElapsed of the last turn
   // Up to the last counter that an engine adds to: a counter of Core's own costs a host nothing here.
   static constexpr std::size_t kLbEngineCounts = [] {
     auto count = std::size_t{};
@@ -1125,6 +1127,7 @@ struct SpawnableHost::Impl final {
       return Result::InsufficientWork;
     }
 
+    statisticsDue = statisticsDue || kind != SpawnableHostEventKind::Signal;
     auto &event = events[(eventHead + eventCount) % events.size()];
     event = {};
     event.kind = kind;

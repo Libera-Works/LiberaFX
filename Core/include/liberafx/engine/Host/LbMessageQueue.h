@@ -31,6 +31,8 @@ public:
         return true;
     }
 
+    auto any() const noexcept -> bool { return any_.load(std::memory_order_acquire); }
+
 private:
     std::mutex mutex_;
     std::vector<std::string> waiting_;

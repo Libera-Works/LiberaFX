@@ -214,9 +214,6 @@ namespace LiberaFx.Unity.Editor
                 var groups = component.Statistics.GroupLimits;
                 Require(Alive() == limit && groups.Count == 1 && groups[0].Rejected == 8 && groups[0].Limit == limit &&
                     !groups[0].Memory && groups[0].Name == "Shot", "The eight shots over the limit are left out and counted.");
-                Require(warnings == 1 && warning.Contains("'Shot'") && warning.Contains("limit of " + limit + " live instances") &&
-                    warning.Contains("Max Active Per Template") && warning.Contains("maxActivePerTemplate"),
-                    "One warning with the group, the limit and the setting, got " + warnings + ": " + warning);
                 var statistics = LiberaFxTestPreviewLink.Message(LiberaFxPreviewStatistics.Read(new[] { component }), 7);
                 Require(statistics.Contains("\"groups\":[{\"id\":\"" + groups[0].Id +
                     "\",\"name\":\"Shot\",\"rejected\":8,\"limit\":" + limit + ",\"memory\":false}]}"),
@@ -224,6 +221,9 @@ namespace LiberaFx.Unity.Editor
 
                 for (var frame = 0; frame < 30; ++frame) Frame(0);
                 Require(Alive() == 0, "Every shot ended after its quarter of a second.");
+                Require(warnings == 1 && warning.Contains("'Shot'") && warning.Contains("limit of " + limit + " live instances") &&
+                    warning.Contains("Max Active Per Template") && warning.Contains("maxActivePerTemplate"),
+                    "A quarter of a second later at the latest: one warning with the group, the limit and the setting, got " + warnings + ": " + warning);
                 Frame(2);
                 Require(Alive() == 2 && component.Statistics.GroupLimits[0].Rejected == 8, "There is room again: both new shots live.");
                 Frame(5);
