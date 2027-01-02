@@ -105,10 +105,7 @@ internal static partial class CollideShapeTests
             Require(Export<GraphCreate>("libera_render_graph_create")(compiled.Binary, (ulong)compiled.Binary.Length, out var native) == 0, "The Render Graph loads.");
             try
             {
-                var (one, values) = (new byte[160], new double[compiled.Stride]);
-                BitConverter.TryWriteBytes(one.AsSpan(80), size);
-                BitConverter.TryWriteBytes(one.AsSpan(88), size);
-                BitConverter.TryWriteBytes(one.AsSpan(104), 1.0); // life
+                var (one, values) = (RenderParticles.One(size: [size, size]), new double[compiled.Stride]);
                 Require(Export<GraphEvaluate>("libera_render_graph_evaluate")(native, one, 1, 0, 0, values) == 0, "The Render Graph runs.");
                 int At(string id) => compiled.Outputs.Single(item => item.Id == id).Offset;
                 var axis = values.AsSpan(At("xAxis"), 3);
@@ -120,7 +117,6 @@ internal static partial class CollideShapeTests
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphCreate(byte[] bytes, ulong size, out nint graph);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphDestroy(nint graph);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphEvaluate(nint graph, byte[] particles, ulong count, nint custom, ulong customStride, double[] output);
 
     private enum SizeRule { Always, AfterHit, OnHit }
 

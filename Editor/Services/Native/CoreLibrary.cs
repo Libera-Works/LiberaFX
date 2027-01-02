@@ -11,6 +11,8 @@ namespace LiberaFx.Services.Native;
 /// </summary>
 public static class CoreLibrary
 {
+    /// <summary>A LiberaRenderParticle, in doubles. The editor's own graphs read none of it, so a row of zeros is enough; --csharp-declarations holds the number against Core.</summary>
+    public const int RenderParticleDoubles = 24;
     private static readonly object Gate = new();
     private static readonly ConcurrentDictionary<string, Delegate> Functions = new();
     private static IntPtr _library;

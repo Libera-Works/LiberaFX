@@ -64,7 +64,7 @@ members bring that alignment anyway, because .NET has no such word for a struct.
 
 ## Why a wrong declaration does not get through
 
-A wrong one corrupts memory and says nothing, so four checks stand behind each other.
+A wrong one corrupts memory and says nothing, so five checks stand behind each other.
 
 1. The reader knows only the C that these headers use. It skips nothing: what it does not know is an error.
 2. It writes `Core/tests/Interop/CSharpDeclarationsTests.generated.cpp` too: every size, every offset and the type of every function as
@@ -73,6 +73,8 @@ A wrong one corrupts memory and says nothing, so four checks stand behind each o
    library for every function.
 4. `Tools/Test-CSharpDeclarations.py` reads the functions in `Core/Source`: one that indexes a parameter which the header calls a
    single value fails.
+5. Our own .NET tests hand Core a particle as the generated `NativeRenderParticle` (`Tests/RenderParticles.cs`), never as bytes of a size
+   that somebody wrote down. `--csharp-declarations` refuses another call, and holds the editor's `CoreLibrary.RenderParticleDoubles`.
 
 The suite `generated-code` refuses a file that is out of date, and an import of a `libera_` function that somebody writes by hand in
 `Plugins/Unity`.

@@ -88,8 +88,7 @@ internal static class RemapTests
                         try
                         {
                             var output = new double[compiled.Stride];
-                            var particle = new byte[160];
-                            BitConverter.TryWriteBytes(particle.AsSpan(104), 1.0); // life
+                            var particle = RenderParticles.One();
                             Require(evaluate(graph, particle, 1, IntPtr.Zero, 0, output) == 0, label + " must run.");
                             var at = compiled.Outputs.Single(item => item.Id == "scale").Offset;
                             var gpu = Gpu(value, range, wired);

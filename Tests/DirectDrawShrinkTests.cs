@@ -136,8 +136,7 @@ internal static class DirectDrawShrinkTests
         {
             double[] matrix = [scale[0], 0, 0, 1, 0, scale[1], 0, 2, 0, 0, scale[2], 3, 0, 0, 0, 1];
             Require(context(graph, matrix, 1) == 0, $"{kind} {name}: the Render Graph takes the matrix.");
-            var particle = new byte[160];
-            BitConverter.TryWriteBytes(particle.AsSpan(104), 1.0); // life
+            var particle = RenderParticles.One();
             var values = new double[compiled.Stride];
             Require(evaluate(graph, particle, 1, IntPtr.Zero, 0, values) == 0, $"{kind} {name}: the Render Graph evaluates.");
             Require(values.All(double.IsFinite), $"{kind} {name}: every output is finite.");
@@ -216,10 +215,7 @@ internal static class DirectDrawShrinkTests
         try
         {
             Check(context(graph, matrix, drawScale));
-            var particle = new byte[160];
-            BitConverter.TryWriteBytes(particle.AsSpan(80), 1.0); // size
-            BitConverter.TryWriteBytes(particle.AsSpan(88), 1.0);
-            BitConverter.TryWriteBytes(particle.AsSpan(104), 1.0); // life
+            var particle = RenderParticles.One(size: [1, 1]);
             var values = new double[compiled.Stride];
             Check(evaluate(graph, particle, 1, IntPtr.Zero, 0, values));
             return values[compiled.Outputs.Single(output => output.Id == slot).Offset..];
@@ -244,5 +240,4 @@ internal static class DirectDrawShrinkTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphCreate(byte[] bytes, ulong size, out IntPtr graph);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphDestroy(IntPtr graph);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphContext(IntPtr graph, double[] drawMatrix, double drawScale);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphEvaluate(IntPtr graph, byte[] particles, ulong count, IntPtr custom, ulong customStride, double[] output);
 }
