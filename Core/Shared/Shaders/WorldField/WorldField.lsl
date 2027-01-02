@@ -815,7 +815,7 @@ float4 LiberaWorldFieldRead(uint field, uint selector, float3 effectPosition LIB
     float4 zero = float4(0.0, 0.0, 0.0, 0.0);
     // Offsets come from the trusted native packer; only the header is checked here.
     if (LIBERA_CONST(WorldFieldWordCount) < 32u || LiberaWorldFieldWord(0u LIBERA_CONTEXT_ARGS) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u LIBERA_CONTEXT_ARGS)) return zero;
+        field >= (LiberaWorldFieldWord(1u LIBERA_CONTEXT_ARGS) & 0xFFFFu)) return zero;
     float3 p = LiberaWorldFieldPoint(2u, effectPosition LIBERA_CONTEXT_ARGS);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy

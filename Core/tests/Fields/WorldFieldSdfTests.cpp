@@ -201,7 +201,9 @@ int main()
         wf::pack(*moved.view, words);
         LIBERAFX_CHECK(pack::stillWords(words.data(), words.size()) == still && words[grid0 + 8] == (fresh[grid0 + 8] ^ 1u));
         words[grid0 + 8] ^= 1u;
-        LIBERAFX_CHECK(words == fresh);
+        LIBERAFX_CHECK(words == fresh && words[0] == wf::kLbPackMagic && (words[1] & pack::kLbFieldCountMask) == 1);
+        pack::hideFields(words.data(), words.size()); // no Field is there, and the words are still found
+        LIBERAFX_CHECK((words[1] & pack::kLbFieldCountMask) == 0 && pack::stillWords(words.data(), words.size()) == still);
         // Another content, or a Field more before it: all is sent again. The key is made when a package is read.
         cells.gridKey = wf::detail::sdfGridKey(*data) + 1;
         wf::pack(*Bound({sdf({cells, second})}).view, words);
@@ -210,7 +212,7 @@ int main()
         other.values[5] += 1;
         LIBERAFX_CHECK(wf::detail::sdfGridKey(other) != wf::detail::sdfGridKey(*data));
         wf::pack(*Bound({sdf({shape(P::Sphere, 0, 0, 0, 1)})}).view, words);
-        LIBERAFX_CHECK(words[0] == 0 && pack::stillWords(words.data(), words.size()) == pack::StillWords{});
+        LIBERAFX_CHECK(words[1] == 1 && pack::stillWords(words.data(), words.size()) == pack::StillWords{});
     }
     // GPU pack of shapes: 16 floats each after the matrix.
     {

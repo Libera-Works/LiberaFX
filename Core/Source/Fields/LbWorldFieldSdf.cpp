@@ -1,5 +1,6 @@
 #include "../Math/LbDoublePair.h"
 #include "LbWorldFieldSdf.h"
+#include "liberafx/engine/Fields/LbWorldFieldPack.h"
 
 #include <algorithm>
 #include <cmath>
@@ -316,16 +317,15 @@ std::uint32_t packSdfGrids(const std::vector<Binding> *bindings, std::size_t fix
     }
     words += 2;
     const auto at = static_cast<std::uint32_t>(fixed);
-    if (out.size() >= fixed + words && out[0] == at && out[fixed] == words && out[fixed + 1] == key)
+    const auto before = world_field_pack::stillWords(out.data(), out.size());
+    if (before == world_field_pack::StillWords{at, words, key})
     {
         out.resize(fixed + words);
         std::fill_n(out.begin(), fixed, 0u);
-        out[0] = at;
         return at + 2;
     }
     out.assign(fixed, 0u);
     out.reserve(fixed + words);
-    out[0] = at;
     out.insert(out.end(), {words, key});
     each([&](const SdfShape &shape) {
         const auto &h = shape.grid->header;

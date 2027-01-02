@@ -166,7 +166,7 @@ public:
             }
             if (!world_field_pack::setConsumerMatrix(step.words.data(), size, place))
             {
-                step.words[1] = 0; // scaled to nothing: no Field is there for it
+                step.words[1] &= ~world_field_pack::kLbFieldCountMask; // scaled to nothing: no Field is there for it
                 hidden = true;
             }
         }

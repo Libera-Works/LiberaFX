@@ -651,7 +651,8 @@ void pack(const View &view, std::vector<std::uint32_t> &out)
 {
     const auto count = view.bindings ? view.bindings->size() : 0;
     auto still = detail::packSdfGrids(view.bindings, kLbPackHeaderWords + kLbPackFieldWords * count, out);
-    out[1] = static_cast<std::uint32_t>(count);
+    out[0] = kLbPackMagic;
+    out[1] = static_cast<std::uint32_t>(still != 0 ? count << 16 | count : count);
     for (auto i = 0; i < 12; ++i)
     {
         out[2 + i] = bits(view.world[i]);

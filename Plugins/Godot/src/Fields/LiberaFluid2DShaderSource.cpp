@@ -1444,7 +1444,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
     // Offsets come from the trusted native packer; only the header is checked here.
     if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+        field >= (LiberaWorldFieldWord(1u) & 0xFFFFu)) return zero;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
@@ -3747,7 +3747,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
     // Offsets come from the trusted native packer; only the header is checked here.
     if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+        field >= (LiberaWorldFieldWord(1u) & 0xFFFFu)) return zero;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
@@ -6050,7 +6050,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
     // Offsets come from the trusted native packer; only the header is checked here.
     if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+        field >= (LiberaWorldFieldWord(1u) & 0xFFFFu)) return zero;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
@@ -8353,7 +8353,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
     // Offsets come from the trusted native packer; only the header is checked here.
     if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+        field >= (LiberaWorldFieldWord(1u) & 0xFFFFu)) return zero;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
@@ -10656,7 +10656,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
     // Offsets come from the trusted native packer; only the header is checked here.
     if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+        field >= (LiberaWorldFieldWord(1u) & 0xFFFFu)) return zero;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
@@ -12959,7 +12959,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
     // Offsets come from the trusted native packer; only the header is checked here.
     if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+        field >= (LiberaWorldFieldWord(1u) & 0xFFFFu)) return zero;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
@@ -15262,7 +15262,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
     // Offsets come from the trusted native packer; only the header is checked here.
     if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+        field >= (LiberaWorldFieldWord(1u) & 0xFFFFu)) return zero;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
@@ -17565,7 +17565,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
     // Offsets come from the trusted native packer; only the header is checked here.
     if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+        field >= (LiberaWorldFieldWord(1u) & 0xFFFFu)) return zero;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
@@ -19868,7 +19868,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
     // Offsets come from the trusted native packer; only the header is checked here.
     if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+        field >= (LiberaWorldFieldWord(1u) & 0xFFFFu)) return zero;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
@@ -22171,7 +22171,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
     // Offsets come from the trusted native packer; only the header is checked here.
     if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+        field >= (LiberaWorldFieldWord(1u) & 0xFFFFu)) return zero;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
@@ -24474,7 +24474,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
     // Offsets come from the trusted native packer; only the header is checked here.
     if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+        field >= (LiberaWorldFieldWord(1u) & 0xFFFFu)) return zero;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
@@ -26777,7 +26777,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
     // Offsets come from the trusted native packer; only the header is checked here.
     if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+        field >= (LiberaWorldFieldWord(1u) & 0xFFFFu)) return zero;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
@@ -29080,7 +29080,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
     // Offsets come from the trusted native packer; only the header is checked here.
     if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+        field >= (LiberaWorldFieldWord(1u) & 0xFFFFu)) return zero;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
@@ -31383,7 +31383,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
     // Offsets come from the trusted native packer; only the header is checked here.
     if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+        field >= (LiberaWorldFieldWord(1u) & 0xFFFFu)) return zero;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
@@ -33686,7 +33686,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
     // Offsets come from the trusted native packer; only the header is checked here.
     if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+        field >= (LiberaWorldFieldWord(1u) & 0xFFFFu)) return zero;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
@@ -35989,7 +35989,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
     // Offsets come from the trusted native packer; only the header is checked here.
     if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+        field >= (LiberaWorldFieldWord(1u) & 0xFFFFu)) return zero;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
@@ -38292,7 +38292,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
     // Offsets come from the trusted native packer; only the header is checked here.
     if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+        field >= (LiberaWorldFieldWord(1u) & 0xFFFFu)) return zero;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
@@ -40595,7 +40595,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
     // Offsets come from the trusted native packer; only the header is checked here.
     if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+        field >= (LiberaWorldFieldWord(1u) & 0xFFFFu)) return zero;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
@@ -42898,7 +42898,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
     // Offsets come from the trusted native packer; only the header is checked here.
     if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+        field >= (LiberaWorldFieldWord(1u) & 0xFFFFu)) return zero;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy

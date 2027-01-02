@@ -6,7 +6,7 @@ namespace LiberaFx.Unity
     /// an SDF Field, go only once to a buffer (#513, world_field_pack::stillWords in liberafx/engine/Fields/LbWorldFieldPack.h).</summary>
     internal struct LiberaStillWords
     {
-        const int HeaderWords = 32; // world_field_pack::kLbHeaderWords
+        const int HeaderWords = 32, FieldRowWords = 24; // world_field_pack
         ComputeBuffer buffer;
         int at, count;
         uint key;
@@ -27,9 +27,9 @@ namespace LiberaFx.Unity
 
         static (int, int, uint) Find(uint[] words, int total)
         {
-            if (total < HeaderWords || words[0] < HeaderWords || words[0] >= total - 1) return default;
-            var from = (int)words[0];
-            return words[from] >= 2 && words[from] <= total - from ? (from, (int)words[from], words[from + 1]) : default;
+            var rows = total < HeaderWords ? 0 : (int)(words[1] >> 16);
+            var from = HeaderWords + rows * FieldRowWords;
+            return rows != 0 && from + 2 <= total && words[from] >= 2 && words[from] <= total - from ? (from, (int)words[from], words[from + 1]) : default;
         }
     }
 }

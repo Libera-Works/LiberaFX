@@ -163,7 +163,7 @@ void packed()
     const auto *view = f.bind(&consumer, 1, definitions, world, 2, &memory);
     auto words = std::vector<std::uint32_t>{};
     wf::pack(*view, words);
-    LIBERAFX_CHECK(words[0] == 0 && words[1] == 3);
+    LIBERAFX_CHECK(words[0] == wf::kLbPackMagic && words[1] == 3);
     LIBERAFX_CHECK(asFloat(words[2 + 7]) == 4 && asFloat(words[14 + 7]) == -4); // world and inverse
     // Points: 3 points, a grid and capture data (all three are within 2 of the center).
     const auto *p = &words[wf::kLbPackHeaderWords];

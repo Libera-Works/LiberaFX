@@ -64,7 +64,7 @@ void gpuHeader()
     view.bindings = &bindings;
     auto words = std::vector<std::uint32_t>{};
     wf::pack(view, words);
-    LIBERAFX_CHECK(words.size() == wf::kLbPackHeaderWords && words[0] == 0);
+    LIBERAFX_CHECK(words.size() == wf::kLbPackHeaderWords && words[0] == wf::kLbPackMagic);
     LIBERAFX_CHECK(word(words[2]) == 1 && word(words[14]) == 1); // bound in effect world: identity
     const auto m = draw();
     LIBERAFX_CHECK(liberafx::world_field_pack::setConsumerMatrix(words.data(), words.size(), m.data()));
