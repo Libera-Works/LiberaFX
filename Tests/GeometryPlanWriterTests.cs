@@ -77,7 +77,7 @@ internal static class GeometryPlanWriterTests
         var shape = new GeometryStep(GeometryOperation.Shape) { Shape = new ProceduralRecipe() };
         foreach (var bad in new GeometryStep[][]
         {
-            [],
+            [], // #356: the number of steps has no limit of its own
             [shape, new(GeometryOperation.Merge, 1)],
             [shape, new(GeometryOperation.Keep, 0) { Group = 16 }],
             [shape, new(GeometryOperation.Merge, 0, 0, 0, 0, 0, 0, 0, 0, 0)],
