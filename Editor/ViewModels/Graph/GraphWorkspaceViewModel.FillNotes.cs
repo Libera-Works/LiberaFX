@@ -8,7 +8,7 @@ namespace LiberaFx.ViewModels.Graph;
 public sealed partial class GraphWorkspaceViewModel
 {
     private LatestWork<(GraphSnapshot Document, SurfaceFillNotes.Request[] Fills), (Guid Card, string Note)[]>? _fillWork;
-    private (Guid Card, string Note)[] _fillNotes = [];
+    private (Guid NodeId, string Note)[] _fillNotes = [];
     private bool _hasFills;
 
     /// <summary>Done when no Fill is looked at. For tests.</summary>
