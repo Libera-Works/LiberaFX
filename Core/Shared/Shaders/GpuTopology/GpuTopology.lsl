@@ -7,7 +7,8 @@
 // Differences from the CPU rules, by design:
 // - Chain follows the particle slots, which the GPU emitter fills as a ring in
 //   birth order: a particle links to the next live slot (within 64 slots) when
-//   that one is younger, or the same age in a later slot.
+//   that one is younger, or the same age in a later slot. With TrailPoints n of 2 or more, each n slots are a line of
+//   their own: the capacity is a multiple of n, so a line keeps its slots when the ring starts again.
 // - A slot reused by a new particle starts a new trail (the old one is dropped).
 // - The tail taper is computed on the built points; GpuTopologyInterpolate (#409) mixes it for the points between them.
 // - Neighbour rules (topology-ops-restore T2) search every slot (the host limits
@@ -116,6 +117,8 @@ uint LiberaTopologyPreviousAlive(uint slot)
 bool LiberaTopologyFollows(uint a, uint b)
 {
     if (a == 0xffffffffu || b == 0xffffffffu || a == b) return false;
+    uint perLine = LIBERA_CONST(TrailPoints);
+    if (perLine > 1u && (b < a || a / perLine != b / perLine)) return false;
     LiberaParticle pa = LiberaTopologyLoad(a);
     LiberaParticle pb = LiberaTopologyLoad(b);
     return LiberaParticleGetAge(pb) < LiberaParticleGetAge(pa) || (LiberaParticleGetAge(pb) == LiberaParticleGetAge(pa) && b > a);
@@ -678,6 +681,8 @@ uint LiberaTopologyCountStrip(uint slot, uint rule)
             current = next;
             count += 1u;
         }
+        // A line that is not full stays open.
+        if (LIBERA_CONST(TrailPoints) > 1u && count != LIBERA_CONST(TrailPoints)) torn = true;
     }
     if (count < 2u) return 0u;
     // #186 Loop (Planes bit 8): a strip of three or more points is a ring. It gets one more point, the seam (the first

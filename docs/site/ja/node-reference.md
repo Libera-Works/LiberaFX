@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 497 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 499 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -65,7 +65,7 @@ title: 標準ノード図鑑
   - [Flow (3)](#family-group-flow)
   - [ノイズ (4)](#family-group-noise)
   - [Point Attributes (3)](#family-group-point-attributes)
-  - [Point Set (16)](#family-group-point-sets)
+  - [Point Set (18)](#family-group-point-sets)
   - [プレビュー (1)](#family-group-preview)
   - [Procedural (96)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
@@ -4472,6 +4472,37 @@ title: 標準ノード図鑑
 - **出力:** 点 `points`: `Model`
 - **使える場所:** Attribute
 
+<span id="node-pointsetbranches"></span>
+#### Branches
+
+`PointSetBranches` — 線の上に小さい線を、その上にもっと小さい線を、計算で生やします。雷、ひび、根、木、葉っぱの葉脈に使います。つなぐのは、Procedural Spline、「点の置き方」を「曲線」にした Text、またはもう1枚の Branches です。段数: 何回枝分かれするか。0 なら、来た線を折るだけです。1本の線の枝の数: 「始まる所」から「終わる所」までのあいだに生える本数（0 が線の始まり、1 が終わり）。角度: 線からどれだけ開くか。線のまわりの向き: 1つの面の左右、前の枝から決まった角度ずつ回す、ランダム。長さ: 枝の長さを、生えた線の長さの何倍にするか。「場所ごとの長さ」で、線のどこに生えるかで変えられます。太さ: 枝の属性 Width を、生えた線の何倍にするか。それだけでは見た目は変わりません。折れ: 線の途中の何か所を横へずらすか。「折れの大きさ」は、ずらす幅（線の長さの何倍か）です。「なめらか」にすると、角を作らずに曲げます。引っぱり: 枝を下などの決まった向きへ曲げます。ばらつき: 場所、長さ、角度がどれだけ違うか。シード: 数を変えると別の形になり、同じ数ならいつも同じ形です。種類の数: この Point Set 1つに、違う形をいくつ入れるか。
+
+線は1本ごとに属性を持ちます。Level（来た線が 0）、Width（来た線が 1）、Begin と Span（根元から一番遠い先までの道のりの、どこから始まり、どれだけを占めるか。0 から 1）、Variant（0 から）、Random（0 から 1）です。この線に沿う Geometry Sweep で、Radius の式を Width * 0.05 にすると枝が細くなり、End の式を (Grow - Begin) / Span にすると、Grow が 0 から 1 へ進むあいだに、全体が根元から伸びます。形は書き出しの時に計算します。
+
+- **入力:** 線 `value`: `Model`
+- **出力:** 点 `points`: `Model`
+- **使える場所:** Attribute
+- **設定と既定値:**
+  - 段数 `levels` (`int`): `2`
+  - 1本の線の枝の数 `count` (`int`): `5`
+  - 始まる所 `from` (`float`): `0.15`
+  - 終わる所 `to` (`float`): `0.95`
+  - 角度（度） `angle` (`float`): `35`
+  - 線のまわりの向き `around` (`string`): `"random"`
+  - 面 `plane` (`string`): `"upright"`
+  - 回す角度（度） `turn` (`float`): `137.5`
+  - 長さ `length` (`float`): `0.5`
+  - 場所ごとの長さ `lengthCurve` (`curve`): `[{"time": 0, "value": 1, "interpolation": "linear"}, {"time": 1, "value": 1, "interpolation": "linear"}]`
+  - 太さ `width` (`float`): `0.6`
+  - 折れ `kinks` (`int`): `7`
+  - 折れの大きさ `kinkSize` (`float`): `0.08`
+  - 来た線も折る `kinkGiven` (`bool`): `true`
+  - なめらか `smooth` (`bool`): `false`
+  - 引っぱり `pull` (`vector3`): `[0, 0, 0]`
+  - ばらつき `random` (`float`): `0.5`
+  - シード `seed` (`int`): `1`
+  - 種類の数 `variants` (`int`): `1`
+
 <span id="node-pointsetconstrain"></span>
 #### 点の Constraint
 
@@ -4591,6 +4622,15 @@ title: 標準ノード図鑑
   - 数（散らすとき） `count` (`int`): `10000`
   - シード（散らすとき） `seed` (`int`): `0`
   - 保存されたら読み直す `readOnSave` (`bool`): `false`
+
+<span id="node-pointsetjoinlines"></span>
+#### Join Lines
+
+`PointSetJoinLines` — 最大8枚のカードの線を、1つの Point Set にまとめます。つなげるのは Procedural Spline、「点」を「曲線」にした Text、Branches です。線はつながらず、閉じた線も開いた線も、幅や値もそのままです。何本かの線を1枚のカードに一緒に渡すときに使います。たとえば Fill の外側の輪と穴、1つの Sweep や「線までの距離」で描く何本かの線です。
+
+- **入力:** 線 1 `lines1`: `Model`, 線 2 `lines2`: `Model`, 線 3 `lines3`: `Model`, 線 4 `lines4`: `Model`, 線 5 `lines5`: `Model`, 線 6 `lines6`: `Model`, 線 7 `lines7`: `Model`, 線 8 `lines8`: `Model`
+- **出力:** 点 `points`: `Model`
+- **使える場所:** Attribute
 
 <span id="node-pointsetoutput"></span>
 #### Point Set Output
@@ -6138,12 +6178,13 @@ title: 標準ノード図鑑
 <span id="node-topologychain"></span>
 #### チェーン
 
-`TopologyChain` — 生きているパーティクルを生まれた順につなぎます（数珠のように）。「これより離れたら切る」より隣が遠いところで線を分けます（0 なら分けない）。ソースには CPU パーティクルシステムか、覚える Field を使います（Field では捕まった順につなぎます）。Point Set では、すべてのストリップと Point Source を通る 1 本の線になります。分けて描くには「点の順」を使います。
+`TopologyChain` — 生きているパーティクルを生まれた順につなぎます（数珠のように）。「1本の線の点の数」を決めると、同じ長さの線がたくさんできます。「これより離れたら切る」より隣が遠いところで線を分けます（0 なら分けない）。ソースには CPU パーティクルシステムか、覚える Field を使います（Field では捕まった順につなぎます）。Point Set では、すべてのストリップと Point Source を通る 1 本の線になります。分けて描くには「点の順」を使います。
 
 - **入力:** 点 `points`: `Topology`
 - **出力:** 定義上の既定ピン: `Topology`
 - **使える場所:** Topology
 - **設定と既定値:**
+  - 1本の線の点の数（0 で1本につなぐ） `pointsPerLine` (`int`): `0`
   - これより離れたら切る（0 で切らない） `maxSegment` (`float`): `0`
   - 尾の幅 `tailWidth` (`float`): `1`
   - 尾の不透明度 `tailAlpha` (`float`): `1`

@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c73",
+  "namespace": "LiberaFx",
+  "kind": "PointSetBranches",
+  "name": "Branches",
+  "displayNameKey": "PointSet.Node.Branches",
+  "descriptionKey": "PointSet.Help.Branches",
+  "group": "Point Sets",
+  "groupNameKey": "PointSet.Group",
+  "portType": "Model",
+  "portCategory": "Parameter",
+  "places": {"attribute": "usable"},
+  "inputPorts": [
+    {"id": "value", "name": "Lines", "portType": "Model", "category": "Parameter", "displayNameKey": "Branch.Lines"}
+  ],
+  "outputPorts": [
+    {"id": "points", "name": "Points", "portType": "Model", "category": "Parameter", "displayNameKey": "PointSet.Points"}
+  ],
+  "parameters": [
+    {"id": "levels", "name": "Levels", "displayNameKey": "Branch.Levels", "type": "int", "defaultValue": 2, "editor": {"kind": "slider", "minimum": 0, "maximum": 6, "step": 1}},
+    {"id": "count", "name": "Branches on each line", "displayNameKey": "Branch.Count", "type": "int", "defaultValue": 5, "editor": {"kind": "slider", "minimum": 1, "maximum": 64, "step": 1}},
+    {"id": "from", "name": "From", "displayNameKey": "Branch.From", "type": "float", "defaultValue": 0.15},
+    {"id": "to", "name": "To", "displayNameKey": "Branch.To", "type": "float", "defaultValue": 0.95},
+    {"id": "angle", "name": "Angle (degrees)", "displayNameKey": "Branch.Angle", "type": "float", "defaultValue": 35},
+    {"id": "around", "name": "Around the line", "displayNameKey": "Branch.Around", "type": "string", "defaultValue": "random", "editor": {"kind": "choices", "choices": [{"value": "sides", "name": "Left and right", "displayNameKey": "Branch.Around.Sides"}, {"value": "turn", "name": "A turn further each", "displayNameKey": "Branch.Around.Turn"}, {"value": "random", "name": "Random", "displayNameKey": "Branch.Around.Random"}]}},
+    {"id": "plane", "name": "Plane", "displayNameKey": "Branch.Plane", "type": "string", "defaultValue": "upright", "enabledWhen": {"parameter": "around", "equals": "sides"}, "editor": {"kind": "choices", "choices": [{"value": "upright", "name": "Upright (X and Y)", "displayNameKey": "Branch.Plane.Upright"}, {"value": "ground", "name": "Ground (X and Z)", "displayNameKey": "Branch.Plane.Ground"}]}},
+    {"id": "turn", "name": "Turn (degrees)", "displayNameKey": "Branch.Turn", "type": "float", "defaultValue": 137.5, "enabledWhen": {"parameter": "around", "equals": "turn"}},
+    {"id": "length", "name": "Length", "displayNameKey": "Branch.Length", "type": "float", "defaultValue": 0.5},
+    {"id": "lengthCurve", "name": "Length by place", "displayNameKey": "Branch.LengthCurve", "type": "curve", "defaultValue": [{"time": 0, "value": 1, "interpolation": "linear"}, {"time": 1, "value": 1, "interpolation": "linear"}]},
+    {"id": "width", "name": "Width", "displayNameKey": "Branch.Width", "type": "float", "defaultValue": 0.6},
+    {"id": "kinks", "name": "Kinks", "displayNameKey": "Branch.Kinks", "type": "int", "defaultValue": 7, "editor": {"kind": "slider", "minimum": 0, "maximum": 64, "step": 1}},
+    {"id": "kinkSize", "name": "Kink size", "displayNameKey": "Branch.KinkSize", "type": "float", "defaultValue": 0.08},
+    {"id": "kinkGiven", "name": "Kink the lines that come in", "displayNameKey": "Branch.KinkGiven", "type": "bool", "defaultValue": true},
+    {"id": "smooth", "name": "Smooth", "displayNameKey": "Branch.Smooth", "type": "bool", "defaultValue": false},
+    {"id": "pull", "name": "Pull", "displayNameKey": "Branch.Pull", "type": "vector3", "defaultValue": [0, 0, 0]},
+    {"id": "random", "name": "Random", "displayNameKey": "Branch.Random", "type": "float", "defaultValue": 0.5, "editor": {"kind": "slider", "minimum": 0, "maximum": 1, "step": 0.01}},
+    {"id": "seed", "name": "Seed", "displayNameKey": "Branch.Seed", "type": "int", "defaultValue": 1},
+    {"id": "variants", "name": "Variants", "displayNameKey": "Branch.Variants", "type": "int", "defaultValue": 1, "editor": {"kind": "slider", "minimum": 1, "maximum": 16, "step": 1}}
+  ]
+}

@@ -53,6 +53,12 @@
   the vertices (points only; to emit anywhere on the faces keep the vertices and pick Surface). `values` in the answer
   lists the other numbers of the file (intensity, flow): pass those you want as `values` ("intensity", or
   "Glow=intensity" for another name) and read them with Read Point Attribute (`PointSetReadAttribute`).
+- Lines that branch (#657): a **Branches** node (`PointSetBranches`) between a Procedural Spline, a Text with `points` curves or another Branches
+  and the Point Set Output: lightning, cracks, roots, trees, veins. `levels`, `count`, `from`, `to`, `angle`, `around` sides|turn|random,
+  `plane` upright|ground, `length`, `lengthCurve`, `width`, `kinks`, `kinkSize`, `smooth`, `pull`, `random`, `seed`, `variants`. Each line has
+  `Level`, `Width`, `Begin`, `Span`, `Variant`, `Random` (Read Point Attribute, no wire on `location`). Skin: a Sweep along the set with
+  `radius` = `Width * 0.05`, `end` = `(Grow - Begin) / Span`; one of the variants: `- abs(Variant - Chosen) * 1000` on `end`. In a picture:
+  Distance to Lines from the Point Set. Lines are made at export. A model with such pins has 16,384 vertices at most: few `segments` and `sides`.
 - Words of particles (#116): a **Text** node (`PointSetText`) as the Point Set's source in the Attribute Graph; start
   from `CpuTextBurst`. Set `text`, `font` (a family name, a font file, "" = the editor's Inter), `secondFont` (for the
   letters that the first one lacks) and `weight` like any parameter: the card takes the letters from the font at once,

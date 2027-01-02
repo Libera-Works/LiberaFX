@@ -84,6 +84,9 @@ public interface IBakedPointSource
     /// <summary>The node kind of the card.</summary>
     string Kind { get; }
 
+    /// <summary>The card takes another card: <see cref="PointSetTable.Alone"/> puts it into its child graph, where the other members find it.</summary>
+    bool TakesSource => false;
+
     /// <summary>What Emit from Shape may pick: points, or also places along its lines or on its faces. Asked often: it must be quick.</summary>
     ShapeAbility Ability(GraphNodeSnapshot node);
 
@@ -100,8 +103,16 @@ public static class BakedPointSources
     public static IReadOnlyList<IBakedPointSource> All { get; } =
     [
         new Services.PointSets.Files.PointFileCard(),
-        TextPointSource.Instance
+        TextPointSource.Instance,
+        BranchPointSource.Instance,
+        JoinedLines.Instance
     ];
+
+    /// <summary>The lines of a card that another card takes, as <see cref="PointSetTable.Alone"/> gives it.</summary>
+    internal static ProceduralCurve CurveOf(GraphNodeSnapshot card, string set, string reader) =>
+        (card.Kind.Value == PointSetTable.ProceduralSplineKind ? ProceduralSplineKnots.Read(card, set) : Find(card.Kind.Value)?.Curve(card, set)) ??
+        throw new InvalidDataException($"Point Set '{set}': '{reader}' takes lines, and '{card.Name}' has none that are known before the game runs. " +
+            "Connect a Procedural Spline, a Text with Points set to Curves, a Branches card or a Join Lines card directly.");
 
     public static IBakedPointSource? Find(string kind) => All.FirstOrDefault(source => source.Kind == kind);
 }

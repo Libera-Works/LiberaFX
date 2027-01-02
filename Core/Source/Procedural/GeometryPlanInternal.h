@@ -79,7 +79,7 @@ struct Mesh {
     std::vector<std::uint32_t> points, triangles; // Listed; Copy to Points: the first vertex of each place of input 1
     std::vector<model::SourceSample> samples;     // Shape
     std::shared_ptr<const point_set::PointSet> path; // Sweep
-    std::vector<std::uint32_t> rowOf; // Step::varies: the row of each vertex of the input
+    std::vector<std::uint32_t> rowOf; // Step::varies: the row of each vertex of the input, or of each curve that has knots
     std::vector<Rgba> rows;           // and the rows
     MeshColumns columns;
 };
@@ -189,6 +189,16 @@ void runPointSet(const point_set::PointSet& set, std::vector<model::Vec3>& out);
 void buildColumns(const PlanData& plan, const Node& node, const Step& step, Mesh& mesh);
 auto columnsBytes(const MeshColumns& columns) -> std::uint64_t;
 void buildRows(const Mesh& input, std::uint32_t columns, Mesh& mesh);
+// Numbers the different rows, each by the first element that has it: Mesh::rows, and Mesh::rowOf for one element after another.
+class RowNumbers {
+public:
+    explicit RowNumbers(Mesh& mesh) : mesh_(mesh) {}
+    void add(std::vector<Rgba>& row);
+
+private:
+    Mesh& mesh_;
+    std::unordered_multimap<std::uint64_t, std::uint32_t> known_;
+};
 inline auto columnCount(std::uint32_t mask) -> std::uint32_t
 {
     auto count = 0u;
@@ -209,7 +219,7 @@ struct Run {
     const Values* values;
     const Changes* changes;
     const GivenPoints* given;
-    const float* rowValues; // 16 for each row of the input, or null
+    const float* rowValues; // 16 for each row (Mesh::rows), or null
     Scratch& scratch;
 };
 auto runNode(const Run& run, std::uint32_t node, Buffers& own, Values& out, Changes& changed) -> Result;
@@ -217,19 +227,25 @@ auto runNode(const Run& run, std::uint32_t node, Buffers& own, Values& out, Chan
 // The pivot of a step without an input.
 auto sourcePivot(const Step& step, const Mesh& mesh, const model::Bounds& bounds, model::Vec3& pivot) -> Result;
 
+// The numbers of a Sweep that differ from curve to curve (Step::varies): 16 a row, and the row of each curve that has knots.
+struct CurveValues {
+    std::uint32_t varies = 0;
+    const float* rows = nullptr; // null: every curve has the numbers of the rule
+    const std::uint32_t* rowOf = nullptr;
+};
 auto validSweep(const SweepRule& rule) -> bool;
 auto sweepCounts(const SweepRule& rule) -> model::MeshCounts;
 auto sweepPathBytes(const SweepRule& rule) -> std::uint64_t;
-// The rings whose V changes in another way than all by one factor; 0 for a path without corners.
-auto sweepMovingRings(const SweepRule& rule) -> std::uint32_t;
+// The rings whose V changes in another way than all by one factor; 0 for most Sweeps.
+auto sweepMovingRings(const Step& step) -> std::uint32_t;
 // firstRing: the place of its rings in Scratch::ringV.
-auto buildSweep(const SweepRule& rule, const GivenPoints& given, std::uint32_t step, std::uint32_t firstRing, Mesh& mesh) -> Result;
+auto buildSweep(const Step& step, const GivenPoints& given, std::uint32_t number, std::uint32_t firstRing, Mesh& mesh) -> Result;
 // A curve that moves keeps the corners of its first pose. As many as the step has room for; no memory is taken.
 void holdCorners(const SweepRule& rule, GivenPoints& given);
 // The length of the part that is drawn, in repeats of the texture.
 auto sweepRepeats(const SweepRule& rule, const point_set::PointSet& path) -> double;
-void runSweep(const SweepRule& rule, const point_set::PointSet& path, const GivenPoints& given, std::vector<model::Vec3>& out);
-void runRingV(const SweepRule& rule, const point_set::PointSet& path, const GivenPoints& given, double* out);
+void runSweep(const SweepRule& rule, const point_set::PointSet& path, const GivenPoints& given, const CurveValues& own, std::vector<model::Vec3>& out);
+void runRingV(const SweepRule& rule, const point_set::PointSet& path, const GivenPoints& given, const CurveValues& own, double* out);
 
 void allocateScratch(const Layout& layout, Scratch& scratch);
 void publishFixed(const Mesh& mesh, Published& out); // UVs and colours

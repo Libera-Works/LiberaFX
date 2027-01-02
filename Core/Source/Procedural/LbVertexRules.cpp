@@ -59,7 +59,7 @@ Result Rules::read(const std::uint8_t* bytes, std::size_t size, std::vector<Step
         {
             const auto step = word(bytes, size), length = word(bytes, size);
             if (length == 0 || length > size || step >= steps.size() || (i != 0 && step <= out->rules.back().step) ||
-                steps[step].operation != geometry_plan::Operation::Modifier)
+                (steps[step].operation != geometry_plan::Operation::Modifier && steps[step].operation != geometry_plan::Operation::Sweep))
             {
                 return Result::InvalidArgument;
             }

@@ -40,7 +40,7 @@ What each one is good for, and what its settings do to the picture, is in [Topol
 | Rule | What it draws |
 | --- | --- |
 | **Trail** | Each particle leaves a line of its recent positions (**Points per trail**, 2–4096, over **Length (seconds)**), thinner and fainter toward the tail. **Length (distance, 0 off)** also caps how long the line may be: whichever limit is reached first wins, and the tail is cut smoothly between two points. When a particle dies, its trail shrinks away. |
-| **Chain** | The live particles joined in the order they were born. **Break longer than** splits it where neighbours are far apart. On a Point Set it is one line through every strip and every Point Source; use Point Order to draw them apart. |
+| **Chain** | The live particles joined in the order they were born. **Points per line** makes a line of each so many births; **Break longer than** splits it where neighbours are far apart. On a Point Set it is one line through every strip and every Point Source; use Point Order to draw them apart. |
 | **Radial** | A line from **Center** (a position in effect space; with a Field Source, an offset from the Field's center) to each particle. |
 | **Spatial** | Joins particles that are close: each links to its nearest neighbours (**Neighbours per particle**, 1–64) within **Neighbour radius**. |
 | **Surface Edges** | The edges of a surface: every side of every triangle once, so a four-sided face shows its diagonal too. Points at the same place (the seam of a sphere, the edges of a box) count as one. **Surface** names the [Point Set](point-sets.md): a shape, a mesh or a spline. It may stay empty when the Source is a Point Set. With particles, put [one on each point](point-sets.md#one-particle-per-point): **Particle ID** into the **Index** of Point Set Sample, and as many particles as the surface has points. When more are born, they start a new round, and only particles of one round are joined. Not for a Field source, for GPU particles born from Event Points, or for a Surface made of particles. A closed surface has about three lines for each point; on the GPU a ribbon has room for that many. |
@@ -82,12 +82,13 @@ The new points are points like the others. Their width, color and particle value
 
 Most rules also have **Width at the tail** and **Opacity at the tail** (1 keeps the line constant). **Interpolate** makes a line round.
 
-A topology's lines are open strips: a Chain round a circle ends one link short of its first particle. **Point Order** has its own **Closed** setting, so every renderer that draws it gets rings. For the other rules, turn on **Loop** on the Ribbon renderer that draws the topology; each strip of three or more points then joins its last point to its first ([Close a ring](ribbon-renderer.md#loop)). Interpolate then also rounds the join. A strip that Filter or Break longer than cuts stays open.
+A topology's lines are open strips: a Chain round a circle ends one link short of its first particle. **Point Order** has its own **Closed** setting, so every renderer that draws it gets rings. For the other rules, turn on **Loop** on the Ribbon renderer that draws the topology; each strip of three or more points then joins its last point to its first ([Close a ring](ribbon-renderer.md#loop)). Interpolate then also rounds the join. A strip that Filter or Break longer than cuts stays open, and so does a line of **Points per line** that is not full yet.
 
 Every rule except Point Order runs on CPU particles, on what a World Field remembers, on [Point Sets](point-sets.md) and on GPU particles; Point Order is for Point Sets (particles have Chain for their birth order). Limits:
 
 * A topology of particles supports systems with a capacity of 1 to 65,536.
 * On the GPU, a particle using Spatial, Shortest Path, Neighbor Propagation or Custom Topology can hold at most 8192 particles, and Shortest Path connects particles up to 128 links away from the start. Particles further away get no line.
+* On the GPU, **Points per line** of a Chain needs a capacity that is a multiple of it.
 * On the GPU, capacity × **Points per trail** of a Trail must be at most 2,097,152.
 * On the GPU, a ribbon has at most 1,048,576 points after **Interpolate**, counted for a full system: capacity × points of the rule × **Pieces per link**. More does not compile. A Trail has **Points per trail** + 1 points per particle, a Chain 1, a Radial 2. When the ribbon has a Render Graph of its own, it needs memory for every one of these points too, and the effect must stay within the [GPU work budget](limits-and-costs.md). The error names the **Interpolate** node.
 

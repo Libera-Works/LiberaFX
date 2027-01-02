@@ -297,7 +297,8 @@ static void runPositions(const NodeRun& n, std::vector<model::Vec3>& out)
     }
     if (n.run.step.operation == Operation::Sweep)
     {
-        runSweep(n.run.step.sweep, n.run.given->curve ? *n.run.given->curve : *n.mesh.path, *n.run.given, out);
+        runSweep(n.run.step.sweep, n.run.given->curve ? *n.run.given->curve : *n.mesh.path, *n.run.given,
+            {n.run.step.varies, n.run.rowValues, n.mesh.rowOf.data()}, out);
         return;
     }
     if (n.run.step.operation == Operation::PointSet)

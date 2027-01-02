@@ -14,6 +14,9 @@ internal static class GeometryValueLowering
 {
     private const int FirstUv0 = PointAttributeColumns.MaximumColumns; // geometry_plan::kLbRowUv0, then UV1 and Color
     private const int LastCard = 8; // Transform: the modifiers after it make new points
+
+    /// <summary>The card moves points that are there, or is a Sweep along curves that stay (validRows in GeometryPlanLayout.cpp).</summary>
+    private static bool Takes(GeometryRow row) => row.Modifier is { Kind: <= LastCard } || row.Sweep is { Path: GeometrySweep.PointSetPath, Follows: false, Revolves: false };
     private static readonly string[] BuiltIn = ["UV0", "UV1", "Color"];
     private static readonly string[] Lanes = ["r", "g", "b", "a"];
 
@@ -98,9 +101,9 @@ internal static class GeometryValueLowering
             {
                 var row = rows.FirstOrDefault(item => item.Id == card.Key);
                 if (row is null) continue; // the result does not need the card
-                if (row.Modifier is not { Kind: <= LastCard })
+                if (!Takes(row))
                     throw Error(model, $"'{row.Name}' of '{model.Name}' cannot take a value that differs from vertex to vertex, because it makes new points or rings. " +
-                        "Transform, Twist, Bend, Taper, Wave, Swirl, Noise, Round and Inflate can.");
+                        "Transform, Twist, Bend, Taper, Wave, Swirl, Noise, Round and Inflate can, and a Sweep along the curves of a Point Set from curve to curve.");
                 var values = card.ToDictionary(edge =>
                 {
                     ProceduralResourceSchema.TryParseScalarPort(edge.TargetPortId, out _, out var index);
@@ -172,7 +175,7 @@ internal static class GeometryValueLowering
             {
                 if (given.TryGetValue((source, port), out var known)) return known;
                 var width = RenderGraphContract.Width(type);
-                var column = readers.Contains(source) ? Column(nodes[source], port) : -1;
+                var column = readers.Contains(source) ? Column(nodes[source], port, row) : -1;
                 Guid Part(int component)
                 {
                     if (column >= 0) return Slot(new(false, column, component));
@@ -233,13 +236,15 @@ internal static class GeometryValueLowering
 
         private static string Name(int value) => "V" + value;
 
-        private int Column(GraphNodeSnapshot reader, string? port)
+        private int Column(GraphNodeSnapshot reader, string? port, GeometryRow row)
         {
             if (PointAttributeReadSchema.IsNode(reader.Kind))
             {
                 reads.Add(PointAttributeReadSchema.Name(reader.Parameters));
                 return CpuParticleCompilation.AttributeOf(reader, table) - PointAttributeColumns.FirstColumn;
             }
+            if (row.Sweep is not null)
+                throw Error(reader, $"'{reader.Name}' has no Location, so '{row.Name}' asks it for a value of each curve, and a curve has only named attributes. Use Read Point Attribute.");
             var index = Array.IndexOf(BuiltIn, port);
             if (index < 0)
                 throw Error(reader, $"'{reader.Name}' has no Location, so it reads the vertex itself, and there it has UV0, UV1 and Color. '{port}' can be changed by the cards before.");

@@ -184,6 +184,17 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
     public static (GraphNodeSnapshot Source, PointSetWeighting? Weighting)? Source(GraphSnapshot graph, Guid outputId) =>
         Chain(graph, outputId) is { } chain ? (chain.Source, chain.Weighting) : null;
 
+    /// <summary>A source card that can be read without its graph: one that takes another card (<see cref="IBakedPointSource.TakesSource"/>) has those in its child graph.</summary>
+    public static GraphNodeSnapshot Alone(GraphSnapshot graph, GraphNodeSnapshot card, int depth = 0)
+    {
+        if (BakedPointSources.Find(card.Kind.Value) is not { TakesSource: true }) return card;
+        if (depth == 64) throw new InvalidDataException($"'{card.Name}' takes its own lines. Connect something else.");
+        // In the order of its inputs; a card on two of them counts once.
+        var given = graph.Connections.Where(item => item.TargetNodeId == card.Id).OrderBy(item => item.TargetPortId, StringComparer.Ordinal)
+            .Select(edge => graph.Nodes.FirstOrDefault(item => item.Id == edge.SourceNodeId)).OfType<GraphNodeSnapshot>().DistinctBy(item => item.Id);
+        return card with { ChildGraph = new([.. given.Select(item => Alone(graph, item, depth + 1))], []) };
+    }
+
     // #110: the frozen LFBK of a Point Set Output with Use Frozen on, or null when it is off.
     public static byte[]? FrozenData(GraphNodeSnapshot output)
     {
@@ -281,7 +292,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             {
                 // #193: read by Constrain() and ConstraintShapeCards(); it changes positions only, after everything else.
             }
-            else return (node, weighting, attributes, sort);
+            else return (Alone(graph, node), weighting, attributes, sort);
             edge = graph.Connections.FirstOrDefault(item => item.TargetNodeId == node.Id && item.TargetPortId == "value");
             if (edge is null) throw new InvalidDataException($"'{node.Name}' has no source: connect a Procedural Model, Point File, Engine Mesh, Particle Points or Topology Points.");
         }

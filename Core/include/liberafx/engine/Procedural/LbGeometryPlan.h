@@ -118,6 +118,9 @@ struct SweepRule {
     // Given: how many corners all its curves have between their ends; describeCurves finds it. Each adds a ring, so that the
     // section keeps its width there.
     std::uint32_t corners = 0;
+    // Given: one more than the last user column that the parts of the curves fill (CurveParts); describeCurves finds it. The skin of a
+    // curve has the values of its part, as a PointSet step has those of its mesh.
+    std::uint32_t columns = 0;
     std::uint32_t moving = 0; // Given, 1: the curve may be another one at every evaluate. Whether its ends are one ring stays as built
     float length = 1, pathRadius[2]{.5f, .5f}, turns = 1;
     float sweepDegrees = 360, tileLength = 1;
@@ -173,6 +176,8 @@ struct Step {
     MeshRule mesh{};
     // A Modifier whose values differ from vertex to vertex (docs/design/values-from-attributes.md): bit v: modifier.values[v] does, and
     // the columns of its input that decide it: bit 0 to 15 a user column, then kLbRowUv0, kLbRowUv1 and kLbRowColor. 0: none.
+    // Or a Sweep along curves that stay, whose values differ from curve to curve: bit v: sweep.values[v] does, by the user columns of its
+    // curves' parts.
     std::uint32_t varies = 0, rowColumns = 0;
 };
 inline constexpr std::uint32_t kLbRowUv0 = 16, kLbRowUv1 = 17, kLbRowColor = 18, kLbRowColumns = 19;
@@ -234,7 +239,7 @@ struct FillNotes {
 LIBERA_RUNTIME_CORE_API Result fillCurves(const point_set::PointSet* const* sets, std::uint32_t count, const MeshRule& rule,
     std::shared_ptr<const point_set::PointSet>& mesh, FillNotes& notes) noexcept;
 
-// Fills strips and closed. InvalidArgument for a set that is not a curve. A moving Sweep follows the first curve alone.
+// Fills strips, closed, corners and columns. InvalidArgument for a set that is not a curve. A moving Sweep follows the first curve alone.
 LIBERA_RUNTIME_CORE_API Result describeCurves(const point_set::PointSet& set, SweepRule& rule) noexcept;
 
 // Upper bounds of what create would build, without building it.
@@ -310,7 +315,7 @@ public:
     auto userColumns() const -> std::vector<std::vector<float>>;
     Statistics statistics() const noexcept;
     // A step with `varies`: its rows, in an order that never changes (none for a step that is off or not used), and 16 values of its
-    // modifier for each row, of which those of `varies` count. The next evaluate uses them; until they are set, and where the count
+    // modifier (a Sweep: its 4, and 12 that do not count) for each row, of which those of `varies` count. The next evaluate uses them; until they are set, and where the count
     // is another one, the step has one value for all. Takes no memory after the first time.
     Rows rows(std::uint32_t step) const noexcept;
     Result setRowValues(std::uint32_t step, const float* values, std::uint32_t count) noexcept;

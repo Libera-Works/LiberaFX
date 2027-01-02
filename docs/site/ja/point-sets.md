@@ -593,6 +593,8 @@ Effect Graph でも Point Set を読めます。エフェクトが 1 つの文�
 
 ![LIBERA の文字のネオン：輪郭ごとに光る管が 1 本あり、角もくっきりしている](../images/neon-letters.png)
 
+**文字や線に枝を生やす：** [枝分かれする線](branches.md) を見てください。
+
 **テクスチャの縁取りと光**：輪郭は絵の中でも使えます。[文字やロゴに縁取りを付ける](procedural-resources.md#lines-from-point-set) を見てください。
 
 文字はエフェクトの中で決まっています。ゲーム中には変えられません。

@@ -1,277 +1,254 @@
-using System.Runtime.InteropServices;
+using System.Text.Json;
 using LiberaFx.Converter.Cpu;
-using LiberaFx.Models.Commands;
+using LiberaFx.Converter.Language;
 using LiberaFx.Models.Graph;
-using LiberaFx.Services.Preview;
-using LiberaFx.ViewModels.Graph;
-using static LiberaFx.Tests.InnerGameIoTests;
 
 namespace LiberaFx.Tests;
 
-/// <summary>
-/// #361 Branch (docs/design/value-logic.md), played in Core: every Signal goes one way with the values it carries, also when several
-/// come in one step, by the condition of that step. Quality Branch, the operation of its own that it replaces in the lists, is the
-/// reference for the order, the count and the values. Compare with Signal AND, which could be thought to do the same, does not.
-/// </summary>
+/// <summary>docs/design/branches.md: the lines of a Branches card, their attributes, and a Sweep that is as thick and as long on each line as these say.</summary>
 internal static class BranchTests
 {
+    private const string Stem = """[{"position":[0,0,0]},{"position":[0,1,0]}]""";
+
     public static void Run()
     {
-        VerifyLists();
-        VerifyAgainstOneOperation();
-        VerifyConditionOfTheStep();
-        VerifyValueOfTheSignal();
-        VerifyWithoutAWire();
-        VerifyInAnEnumBranch();
-        VerifyInAGroup();
-        VerifyEmissionEnds();
-        VerifyInAStage();
-        Console.WriteLine("Branch: the lists, order, count and values of the Signals, the condition of the step, and every place passed.");
+        ByHand();
+        SameSeed();
+        OneAfterTheOther();
+        Refusals();
+        AsCoreDoes();
+        Grows();
+        Strikes();
+        InAPicture();
+        Console.WriteLine("Branches passed: places, angles and attributes, the same seed, a card after a card, what is refused, and a model and a picture of them.");
     }
 
-    private static void VerifyLists()
+    internal static float[] Of(ProceduralCurve curve, string name) => [.. curve.Parts!.Columns.Single(column => column.Name == name).Values.Where((_, index) => index % 4 == 0)];
+
+    private static (float X, float Y, float Z)[][] Lines(ProceduralCurve curve)
     {
-        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
-        var shown = NodeCatalogViewModel.BuildEntries(workspace, null, null);
-        foreach (var words in new[] { "Quality Branch", "品質による分岐", "Branch", "if" })
+        var lines = new List<(float, float, float)[]>();
+        var first = 0;
+        foreach (var (count, _) in curve.Strips!)
         {
-            var found = NodeCatalogViewModel.GroupEntries(shown, words).SelectMany(group => group.Nodes).Select(entry => entry.KindName).ToArray();
-            Require(found.Contains("Branch") && !found.Contains("QualityBranch"), $"a search for '{words}' finds Branch, not the old card: {string.Join(", ", found)}");
+            lines.Add([.. Enumerable.Range(first, count).Select(knot => knot * ProceduralCurve.KnotFloats).Select(at => (curve.Knots[at], curve.Knots[at + 1], curve.Knots[at + 2]))]);
+            first += count;
         }
-        // The old card stays what it is: it opens, copies and compiles.
-        Require(workspace.CreateNode(new("QualityBranch")).OutputPorts.Count == 3, "an old Quality Branch still opens");
+        return [.. lines];
     }
 
-    // ---- What a Signal does ----
+    private static ProceduralCurve Trunk(string knots = Stem, string type = "bezier", bool closed = false) => ProceduralSplineKnots.Parse(type, closed, knots, "Trunk");
+    private static bool Near(double a, double b) => Math.Abs(a - b) < 1e-5;
 
-    // Two Signals of one step with a value each, and beside them a Signal that takes as many cards: 1, 2 and the order of all.
-    private static GraphSnapshot Stream(GraphNodeSnapshot branch, params (GraphNodeSnapshot Node, GraphConnectionSnapshot Edge)[] condition)
+    // A stem of 1 m with a branch of half a metre to each side.
+    private static void ByHand()
     {
-        var (go, all, count) = (Node("InputSignal", ("name", "Go")), Node("Sequence", ("outputs", 5)), Node("SignalToNumber", ("mode", 2)));
-        var (vector, capture, split) = (Node("ComposeVector4"), Node("SignalCaptureVector4"), Node("BreakVector4"));
-        var (yes, no, beside, passes) = (Send("Yes"), Send("No"), Send("Beside"), Node("Signal"));
-        static string Out(int index) => SequenceSchema.OutputId(index);
-        return new([go, all, count, vector, capture, split, yes, no, beside, passes, branch, .. condition.Select(item => item.Node)],
-        [
-            new(go.Id, all.Id, "signal", "then"),
-            new(all.Id, count.Id, "signal", Out(0)), new(all.Id, capture.Id, "signal", Out(1)),
-            new(all.Id, count.Id, "signal", Out(2)), new(all.Id, capture.Id, "signal", Out(3)), new(all.Id, passes.Id, null, Out(4)),
-            new(count.Id, vector.Id, "r", "value"), new(vector.Id, capture.Id, "value", Port(vector)), new(capture.Id, split.Id, "a", "value"),
-            new(capture.Id, branch.Id, "signal", "signal"),
-            new(branch.Id, yes.Id, "signal", "whenTrue"), new(branch.Id, no.Id, "signal", "whenFalse"), new(passes.Id, beside.Id, "signal"),
-            new(split.Id, yes.Id, "value", "x"), new(split.Id, no.Id, "value", "x"), new(split.Id, beside.Id, "value", "x"),
-            .. condition.Select(item => item.Edge)
-        ]);
-    }
-
-    private static void VerifyAgainstOneOperation()
-    {
-        foreach (var way in new[] { true, false })
+        var rule = new BranchRule { Levels = 1, Count = 2, Angle = 90, Length = .5, Width = .6 };
+        foreach (var ground in new[] { false, true })
         {
-            // Quality is High (2) as long as the game provides none: at least Low is true, at least Ultra is false.
-            var reference = Play(Stream(Node("QualityBranch", ("tier", way ? 0 : 3))));
-            Require(reference.Contains(way ? "Yes 1" : "No 1") && reference.Contains(way ? "Yes 2" : "No 2"), "the reference sends both: " + reference);
-            var branch = Node("Branch");
-            var condition = Node("InputProperty", ("name", "On"), ("valueType", 6));
-            var played = Play(Stream(branch, Condition(branch, condition)), way);
-            Require(played == reference, $"condition {way}: Branch sends\n{played}\nand one operation\n{reference}");
+            var made = BranchCurves.Grow(ground ? Trunk("""[{"position":[0,0,0]},{"position":[0,0,1]}]""") : Trunk(), rule with { Ground = ground }, "Tree");
+            var lines = Lines(made);
+            Require(lines.Length == 3 && lines.All(line => line.Length == 2), "A stem and two branches, all straight.");
+            double Up((float X, float Y, float Z) at) => ground ? at.Z : at.Y;
+            Require(Near(Up(lines[1][0]), .25) && Near(Up(lines[2][0]), .75) && Near(Up(lines[1][1]), .25) && Near(Math.Abs(lines[1][1].X), .5) && Near(lines[2][1].X, -lines[1][1].X),
+                "They start in the middle of each half, at right angles, one to each side.");
+            Require(lines.SelectMany(line => line).All(at => Near(ground ? at.Y : at.Z, 0)), "All lie in the plane.");
+            // The farthest tip is 0.75 + 0.5 m from the root.
+            Require(Of(made, "Level").SequenceEqual([0f, 1, 1]) && Of(made, "Width").Zip([1, .6, .6]).All(pair => Near(pair.First, pair.Second)), "Levels and widths.");
+            Require(Of(made, "Begin").Zip([0, .2, .6]).All(pair => Near(pair.First, pair.Second)) && Of(made, "Span").Zip([.8, .4, .4]).All(pair => Near(pair.First, pair.Second)),
+                "Where each line is on the way from the root.");
         }
-        // The other way to build it from what is there: a Compare, and a Signal AND of its Event and the Signal.
-        var (compare, both) = (Node("Compare", ("operation", 5), ("mode", 1)), Node("SignalAnd"));
-        var graph = Stream(Node("Branch"));
-        var old = graph.Nodes.Single(node => node.Kind.Value == "Branch");
-        var with = new GraphSnapshot([.. graph.Nodes.Where(node => node != old && Name(node) != "No"), compare, both],
-            [.. graph.Connections.Where(edge => edge.SourceNodeId != old.Id && edge.TargetNodeId != old.Id && graph.Nodes.Any(node => node.Id == edge.TargetNodeId && Name(node) != "No")),
-             new(compare.Id, both.Id, "b", "event"), new(graph.Connections.Single(edge => edge.TargetNodeId == old.Id).SourceNodeId, both.Id, "a", "signal"),
-             new(both.Id, graph.Nodes.Single(node => Name(node) == "Yes").Id, "signal", "signal")]);
-        var once = Play(with);
-        Require(once.Split('\n').Count(line => line.StartsWith("Yes", StringComparison.Ordinal)) < 2, "Signal AND passes one Signal in a step; if it passes both now, Branch may be built from it: " + once);
+        var shorter = BranchCurves.Grow(Trunk(), rule with { LengthCurve = at => 1 - at }, "Tree");
+        Require(Near(Math.Abs(Lines(shorter)[1][1].X), .375) && Near(Math.Abs(Lines(shorter)[2][1].X), .125), "Length by place.");
+        var pulled = Lines(BranchCurves.Grow(Trunk(), rule with { Count = 1, Pull = (0, -2, 0) }, "Root"))[1];
+        Require(pulled.Length > 2 && Near(pulled[^1].Y, 0) && pulled[1].Y < .5, "A pull bends a branch and leaves its start.");
+        var turned = Lines(BranchCurves.Grow(Trunk(), rule with { Around = BranchRule.Places.Turn, Turn = 90, Count = 4 }, "Tree"));
+        var (one, two) = (turned[1][1], turned[2][1]);
+        Require(Near(one.X * two.X + one.Z * two.Z, 0) && Near(turned[3][1].X, -one.X) && Near(turned[3][1].Z, -one.Z), "Each a quarter of a turn further.");
     }
 
-    private static string Play(GraphSnapshot graph, bool? on = null)
+    private static void SameSeed()
+    {
+        var rule = new BranchRule { Levels = 2, Count = 4, Around = BranchRule.Places.Random, Random = .7, Kinks = 7, KinkSize = .1, Seed = 5 };
+        var (one, same, other) = (BranchCurves.Grow(Trunk(), rule, "A"), BranchCurves.Grow(Trunk(), rule, "A"), BranchCurves.Grow(Trunk(), rule with { Seed = 6 }, "A"));
+        Require(one.Knots.SequenceEqual(same.Knots) && !one.Knots.SequenceEqual(other.Knots) && one.Strips!.Count == 1 + 4 + 16, "The same seed gives the same lines.");
+        var deeper = BranchCurves.Grow(Trunk(), rule with { Levels = 3 }, "A");
+        Require(deeper.Knots.AsSpan(0, one.Knots.Length).SequenceEqual(one.Knots), "One more level leaves the others where they are.");
+        var ends = Lines(one)[0];
+        Require(ends[0] == (0, 0, 0) && ends[^1] == (0, 1, 0) && ends.Length == 9 && ends[1..^1].Any(at => Math.Abs(at.X) > .005), "Kinks leave both ends of a line.");
+        Require(Lines(BranchCurves.Grow(Trunk(), rule with { KinkGiven = false }, "A"))[0].Length == 2, "The line that comes in stays as it is.");
+
+        // Three shapes in one set; each is grown when its own farthest tip is there.
+        var three = BranchCurves.Grow(Trunk(), rule with { Variants = 3 }, "A");
+        var (kind, tips) = (Of(three, "Variant"), Of(three, "Begin").Zip(Of(three, "Span"), (begin, span) => begin + span).ToArray());
+        for (var variant = 0; variant < 3; variant++)
+            Require(kind.Count(value => value == variant) == 21 && Near(kind.Zip(tips).Where(pair => pair.First == variant).Max(pair => pair.Second), 1), $"Variant {variant} is a whole shape.");
+        Require(!Lines(three)[1].SequenceEqual(Lines(three)[22]), "The variants differ.");
+    }
+
+    private static void OneAfterTheOther()
+    {
+        var spline = Node(PointSetTable.ProceduralSplineKind, "Stem", Value("knots", "string", Stem), Value("curveType", "string", "bezier"));
+        NodeParameterSnapshot[] plain = [Value("levels", "int", 1), Value("count", "int", 2), Value("from", "float", 0), Value("to", "float", 1), Value("angle", "float", 90), Value("around", "string", "sides"),
+            Value("kinks", "int", 0), Value("random", "float", 0)];
+        var (first, second) = (Node(BranchPointSource.BranchKind, "First", plain), Node(BranchPointSource.BranchKind, "Second", [.. plain, Value("length", "float", .2)]));
+        var output = Node(PointSetTable.OutputKind, "Tree", Value("name", "string", "Tree"));
+        var graph = new GraphSnapshot([spline, first, second, output], [new(spline.Id, first.Id, "value", "points"), new(first.Id, second.Id, "value", "points"), new(second.Id, output.Id, "model", "points")]);
+        var root = Attributes(graph);
+        var made = PointSetTable.Extract(root).Sets.Single().Curve!;
+        // The stem and its two branches, then two on each of these three.
+        Require(Of(made, "Level").SequenceEqual([0f, 1, 1, 1, 1, 2, 2, 2, 2]), "The second card goes on from the levels of the first one.");
+        var (begin, span) = (Of(made, "Begin"), Of(made, "Span"));
+        Require(Near(begin[5] / span[1], (begin[1] + span[1] * .25) / span[1]) && Near(begin.Zip(span, (a, b) => a + b).Max(), 1), "Begin counts from the root of all.");
+        Require(Near(span[5], span[1] * .2) && Near(Of(made, "Width")[5], .36), "Lengths and widths are those of the line before, times the setting.");
+
+        // The letters of a text keep their number.
+        var text = Node(TextPointSource.TextKind, "Word", Value("points", "string", "curves"));
+        var letters = PointSetTable.Extract(Attributes(new([text, first, output], [new(text.Id, first.Id, "value", "points"), new(first.Id, output.Id, "model", "points")]))).Sets.Single().Curve!;
+        var given = TextPointSource.Instance.Curve(text, "Word")!;
+        Require(letters.Strips!.Count == given.Strips!.Count * 3 && Of(letters, "Letter").Distinct().Count() == 6 && letters.Strips.Take(given.Strips.Count).All(strip => strip.Closed), "The lines of a text branch, and know their letter.");
+    }
+
+    private static void Refusals()
+    {
+        var (branches, output) = (Node(BranchPointSource.BranchKind, "Branches"), Node(PointSetTable.OutputKind, "Tree", Value("name", "string", "Tree")));
+        Expect("no lines to start from", () => PointSetTable.Extract(Attributes(new([branches, output], [new(branches.Id, output.Id, "model", "points")]))));
+        foreach (var given in new[] { Node(PointSetTable.EngineSplineKind, "Path", Value("slot", "string", "Path")), Node(TextPointSource.TextKind, "Dots") })
+            Expect($"'{given.Name}' has none", () => PointSetTable.Extract(Attributes(new([given, branches, output], [new(given.Id, branches.Id, "value", "points"), new(branches.Id, output.Id, "model", "points")]))));
+        Expect("takes its own lines", () => PointSetTable.Extract(Attributes(new([branches, output], [new(branches.Id, branches.Id, "value", "points"), new(branches.Id, output.Id, "model", "points")]))));
+        Expect("65536 at most", () => BranchCurves.Grow(Trunk(), new() { Levels = 6, Count = 64 }, "Tree"));
+        Expect("no length", () => BranchCurves.Grow(Trunk("""[{"position":[0,1,0]},{"position":[0,1,0]}]"""), new(), "Tree"));
+        var stem = Node(PointSetTable.ProceduralSplineKind, "Stem", Value("knots", "string", Stem));
+        foreach (var (id, type, value, says) in new (string, string, object, string)[] { ("levels", "int", 7, "Levels"), ("from", "float", .99, "must not be before From"), ("random", "float", 2, "Random"), ("around", "string", "up", "no place 'up'") })
+        {
+            var wrong = branches with { Parameters = [Value(id, type, value)] };
+            Expect(says, () => PointSetTable.Extract(Attributes(new([stem, wrong, output], [new(stem.Id, wrong.Id, "value", "points"), new(wrong.Id, output.Id, "model", "points")]))));
+        }
+    }
+
+    // Runs smoothly through the knots of the stem, where Core says that the curve is.
+    private static void AsCoreDoes()
+    {
+        const string knots = """[{"position":[0,0,0]},{"position":[1,2,0]},{"position":[3,1,1]},{"position":[2,-1,0]}]""";
+        foreach (var closed in new[] { false, true })
+        {
+            var (curve, same) = (Trunk(knots, "catmullRom", closed), BranchCurves.Grow(Trunk(knots, "catmullRom", closed), new() { Levels = 0 }, "Same"));
+            var (a, b) = (LiberaFx.Services.PointSets.CurvePreviewTable.Evaluate("Given", curve), LiberaFx.Services.PointSets.CurvePreviewTable.Evaluate("Same", same));
+            Require(a.SegmentCount == b.SegmentCount, "As many parts.");
+            for (var segment = 0; segment < a.SegmentCount; segment++)
+                for (var step = 0; step <= LiberaFx.Services.PointSets.CurvePreviewTable.Steps; step++)
+                    for (var lane = 0; lane < 3; lane++)
+                        Require(Math.Abs(a.Sample(segment, step)[lane] - b.Sample(segment, step)[lane]) < 1e-4, $"Part {segment}, step {step}: the same curve.");
+        }
+    }
+
+    /// <summary>A Sweep along the lines, as the guide has it.</summary>
+    internal static GraphSnapshot Tree(string radius, string end, string stem, (int Segments, int Sides) skin, params NodeParameterSnapshot[] settings)
+    {
+        var sweep = Node(ProceduralGeometryGraph.SweepKind, "Lines", Value("path", "string", "pointSet"), Value("pointSet", "string", "Tree"), Value("segments", "int", skin.Segments), Value("sides", "int", skin.Sides),
+            Value("radius", "float", .05), Value("end", "float", 1), Value("exposed", "string", "radius,end"));
+        var result = Node(ProceduralGeometryGraph.ResultKind, "Result");
+        var model = Node("ProceduralModel", "Tree") with { ChildGraph = new([sweep, result], [new(sweep.Id, result.Id, "geometry", "value")]) };
+        var spline = Node(PointSetTable.ProceduralSplineKind, "Stem", Value("knots", "string", stem), Value("curveType", "string", "bezier"));
+        var branches = Node(BranchPointSource.BranchKind, "Branches", settings);
+        var graph = ModelInPlanTests.Effect(model, ("Tree", branches));
+        graph = graph with
+        {
+            Nodes = [.. graph.Nodes.Select(node => node.Kind != GraphLayers.AttributeKind ? node : node with
+            {
+                ChildGraph = node.ChildGraph! with { Nodes = [.. node.ChildGraph.Nodes, spline], Connections = [.. node.ChildGraph.Connections, new(spline.Id, branches.Id, "value", "points")] }
+            })]
+        };
+        var drawn = graph.Nodes.Single(node => ProceduralGraph.IsModel(node.Kind)).Id;
+        var readers = new[] { "Width", "Begin", "Span", "Variant" }.Where(name => (radius + end).Contains(name, StringComparison.Ordinal))
+            .ToDictionary(name => name, name => Node(PointAttributeReadSchema.Kind, name, Value("attribute", "string", name)));
+        graph = graph with { Nodes = [.. graph.Nodes, .. readers.Values] };
+        foreach (var (value, text) in new[] { (0, radius), (3, end) })
+        {
+            if (text.Length == 0) continue;
+            var made = ExpressionNodes.ToNodes(graph, drawn, ProceduralResourceSchema.ScalarPort(sweep.Id, value), text, null, readers.ToDictionary(pair => pair.Value.Id, pair => pair.Key));
+            graph = graph with { Nodes = [.. graph.Nodes, .. made.Nodes], Connections = [.. graph.Connections, .. made.Wires] };
+        }
+        return graph;
+    }
+
+    private static void Grows()
+    {
+        // A stem of 1 m, and a branch of half a metre to each side at 0.25 and 0.75 m; the farthest tip is at 1.25 m.
+        NodeParameterSnapshot[] settings = [Value("levels", "int", 1), Value("count", "int", 2), Value("from", "float", 0), Value("to", "float", 1), Value("angle", "float", 90), Value("around", "string", "sides"),
+            Value("kinks", "int", 0), Value("random", "float", 0), Value("width", "float", .5)];
+        var whole = Vertices(Tree("Width * 0.05", "", Stem, (8, 6), settings), 0);
+        // A line that is not there yet is a point at its start.
+        double High(float[][] of) => of.Where(vertex => Math.Abs(vertex[0]) + Math.Abs(vertex[2]) > 1e-3).Max(vertex => vertex[1]);
+        double Out(float[][] of, double low, double high) => of.Where(vertex => vertex[1] > low && vertex[1] < high).Max(vertex => Math.Abs(vertex[0]));
+        Require(Math.Abs(High(whole) - 1) < 1e-4 && Math.Abs(Out(whole, .2, .3) - .5) < 1e-4 && Math.Abs(whole.Max(vertex => Math.Abs(vertex[2])) - .05) < 2e-3, "The stem is as thick as the radius.");
+        Require(Math.Abs(whole.Where(vertex => Math.Abs(vertex[0]) > .1).Max(vertex => Math.Abs(vertex[2])) - .025) < 2e-3, "A branch is half as thick.");
+        foreach (var time in new[] { .1, .4, .7, 1 })
+        {
+            var grown = Vertices(Tree("Width * 0.05", "(time() - Begin) / Span", Stem, (8, 6), settings), time);
+            var reach = time * 1.25;
+            Require(Math.Abs(High(grown) - Math.Max(Math.Min(reach, 1), reach > .75 ? .775 : 0)) < 2e-2, $"At {time} the stem is {reach} m long, and not {High(grown)}.");
+            foreach (var (start, low, high) in new[] { (.25, .2, .3), (.75, .7, .8) })
+                if (reach > start + .1) Require(Math.Abs(Out(grown, low, high) - Math.Min(reach - start, .5)) < 2e-3, $"At {time} the branch that starts at {start} is {Math.Min(reach - start, .5)} m long.");
+                else if (reach < start) Require(grown.All(vertex => Math.Abs(vertex[0]) < .0501 || vertex[1] < low || vertex[1] > high), $"At {time} the branch at {start} is not there.");
+        }
+    }
+
+    /// <summary>The lightning of the guide (docs/site/branches.md): four bolts in one Point Set, and a play shows one of them.</summary>
+    internal static GraphSnapshot Strike(string chosen) => Tree("Width * 0.04", $"(time() * 8 - Begin) / Span - abs(Variant - {chosen}) * 1000", """[{"position":[0,9,0]},{"position":[0,0,0]}]""", (4, 5),
+        Value("levels", "int", 2), Value("count", "int", 5), Value("from", "float", .1), Value("to", "float", .9), Value("angle", "float", 35), Value("around", "string", "random"), Value("length", "float", .45),
+        Value("width", "float", .5), Value("kinks", "int", 15), Value("kinkSize", "float", .1), Value("random", "float", .6), Value("variants", "int", 4));
+
+    private static void Strikes()
+    {
+        var bolts = Enumerable.Range(0, 4).Select(number => Vertices(Strike(number.ToString(System.Globalization.CultureInfo.InvariantCulture)), 1)).ToArray();
+        static bool Same(float[][] one, float[][] other) => one.Length == other.Length && one.Zip(other).All(pair => pair.First.SequenceEqual(pair.Second));
+        for (var one = 0; one < bolts.Length; one++)
+            for (var other = 0; other < one; other++) Require(!Same(bolts[one], bolts[other]), "Four bolts, and no two alike.");
+        var random = Vertices(Strike("randomInt(min: 0, max: 3)"), 1);
+        Require(bolts.Count(bolt => Same(bolt, random)) == 1, "A play shows one of them.");
+        Require(bolts[0].Min(vertex => vertex[1]) < .1 && bolts[0].Max(vertex => vertex[1]) > 8.9, "It reaches from the sky to the ground.");
+    }
+
+    private static void InAPicture()
+    {
+        var made = BranchCurves.Grow(Trunk(), new() { Levels = 1, Count = 2, Angle = 90, Width = .5 }, "Veins");
+        var strips = PictureCurveLines.Strips(made, new("Veins", PictureLineSource.Front, .1f, .02f));
+        Require(strips.Length == 3 && strips.Select(strip => strip.Points[0].Width).SequenceEqual([.02f, .01f, .01f]), "The lines of a picture get thinner.");
+    }
+
+    private static GraphSnapshot Attributes(GraphSnapshot graph)
+    {
+        var root = GraphLayers.Ensure(new([], []), GraphLayer.Attribute, out var layer);
+        return root with { Nodes = [.. root.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = graph } : node)] };
+    }
+
+    private static float[][] Vertices(GraphSnapshot graph, double time)
     {
         var package = SpawnableGroupPackage.Compile(graph);
-        using var host = new Host(package);
-        if (on is { } value) host.Set("On", value ? 1 : 0);
-        host.Advance(1); // a Signal of the game comes between two steps and reads what the last one worked out
-        host.Fire("Go");
-        host.Advance(2);
-        return Text(package, host.Events());
+        var index = JsonDocument.Parse(package.RootRenderConfiguration).RootElement.GetProperty("proceduralResources").EnumerateArray().ToList()
+            .FindIndex(item => item.GetProperty("kind").GetString() == "ProceduralModel");
+        return ProceduralModelPlayback.Mesh(SpawnableGroupPackageBinary.Serialize(package), package.RootRenderConfiguration, index, "", [], time).Vertices;
     }
 
-    private static string Text(SpawnableGroupPackage package, IEnumerable<Heard> events) =>
-        string.Join("\n", events.Where(item => item.IsSignal).Select(item => package.GameIoPorts[(int)item.Port].Name + " " + item.Value));
-
-    // A Signal that a step sends itself takes the condition of that step. One that the game sends comes between two steps, and
-    // reads what the last one worked out, as everything does that it starts: here the value that goes with it.
-    private static void VerifyConditionOfTheStep()
+    private static void Expect(string says, Action run)
     {
-        var (one, always, go, on, number, capture, split) = (Node("Float", ("value", 1d)), Node("Compare", ("operation", 5), ("mode", 1)), Node("InputSignal", ("name", "Go")),
-            Node("InputProperty", ("name", "On"), ("valueType", 6)), Node("BoolToFloat"), Node("SignalCaptureVector4"), Node("BreakVector4"));
-        var (vector, ofStep, ofGame) = (Node("ComposeVector4"), Node("Branch"), Node("Branch"));
-        var (yes, no, gameYes, gameNo) = (Send("Yes", 0), Send("No", 0), Send("Game yes"), Send("Game no"));
-        var package = SpawnableGroupPackage.Compile(new([one, always, go, on, number, capture, split, vector, ofStep, ofGame, yes, no, gameYes, gameNo],
-        [
-            new(one.Id, always.Id, "a"), new(always.Id, ofStep.Id, "signal", "event"), new(on.Id, ofStep.Id, "condition", "value"),
-            new(ofStep.Id, yes.Id, "signal", "whenTrue"), new(ofStep.Id, no.Id, "signal", "whenFalse"),
-            new(on.Id, number.Id, "a", "value"), new(number.Id, vector.Id, "r", Port(number)), new(vector.Id, capture.Id, "value", Port(vector)), new(go.Id, capture.Id, "signal", "then"),
-            new(capture.Id, split.Id, "a", "value"), new(capture.Id, ofGame.Id, "signal", "signal"), new(on.Id, ofGame.Id, "condition", "value"),
-            new(ofGame.Id, gameYes.Id, "signal", "whenTrue"), new(ofGame.Id, gameNo.Id, "signal", "whenFalse"),
-            new(split.Id, gameYes.Id, "value", "x"), new(split.Id, gameNo.Id, "value", "x")
-        ]));
-        using var host = new Host(package);
-        var before = false;
-        for (var frame = 1; frame <= 6; frame++)
-        {
-            var now = frame is 2 or 3 or 6;
-            host.Set("On", now ? 1 : 0);
-            host.Fire("Go");
-            host.Advance(frame);
-            var sent = Text(package, host.Events()).Split('\n').Order(StringComparer.Ordinal);
-            string[] expected = [before ? "Game yes 1" : "Game no 0", now ? "Yes 0" : "No 0"];
-            Require(sent.SequenceEqual(expected.Order(StringComparer.Ordinal)), $"step {frame}, condition {before} then {now}: {string.Join(", ", sent)}");
-            before = now;
-        }
-        // On Start: the condition is there before the first Signal.
-        foreach (var way in new[] { true, false })
-            Require(Starts(way, wired: true) == (way ? "Yes 0" : "No 0"), $"On Start with the condition {way}: {Starts(way, true)}");
+        try { run(); }
+        catch (InvalidDataException error) when (error.Message.Contains(says, StringComparison.Ordinal)) { return; }
+        catch (InvalidDataException error) { throw new InvalidOperationException($"Expected '{says}' and got: {error.Message}"); }
+        throw new InvalidOperationException($"'{says}' was not said.");
     }
 
-    // The condition comes from the value that the Signal carries, so it is another one for each of the two Signals of the step.
-    private static void VerifyValueOfTheSignal()
+    private static NodeParameterSnapshot Value(string id, string type, object value) => new(id, type, JsonSerializer.SerializeToElement(value));
+
+    private static GraphNodeSnapshot Node(string kind, string name, params NodeParameterSnapshot[] values)
     {
-        var (branch, choose, on) = (Node("Branch"), Node("Select", ("outOfRange", 1)), Node("Bool", ("value", true)));
-        var graph = Stream(branch, (choose, new(choose.Id, branch.Id, "condition", "value")));
-        var split = graph.Nodes.Single(node => node.Kind.Value == "BreakVector4");
-        var sent = Play(new([.. graph.Nodes, on], [.. graph.Connections, new(split.Id, choose.Id, "index", "x"), new(on.Id, choose.Id, "in1")]));
-        Require(sent.Contains("Yes 1") && sent.Contains("No 2") && !sent.Contains("Yes 2") && !sent.Contains("No 1"), "1 is odd and goes to True, 2 to False: " + sent);
+        var definition = GraphNodeDefinition.Find(new GraphNodeKind(kind)) ?? throw new InvalidOperationException(kind);
+        return new(Guid.NewGuid(), definition.Kind, name, 0, 0, definition.PortType, definition.PortCategory, Parameters: values);
     }
 
-    private static string Starts(bool way, bool wired)
+    private static void Require(bool condition, string message)
     {
-        var (start, branch, yes, no, value) = (Node("OnStart"), wired ? Node("Branch") : Node("Branch", ("condition", way)), Send("Yes", 0), Send("No", 0), Node("Bool", ("value", way)));
-        return Began(new([start, branch, yes, no, .. wired ? new[] { value } : []],
-            [new(start.Id, branch.Id, "signal", "then"), new(branch.Id, yes.Id, "signal", "whenTrue"), new(branch.Id, no.Id, "signal", "whenFalse"),
-             .. wired ? new[] { new GraphConnectionSnapshot(value.Id, branch.Id, "condition") } : []]));
+        if (!condition) throw new InvalidOperationException(message);
     }
-
-    private static string Began(GraphSnapshot graph)
-    {
-        var package = SpawnableGroupPackage.Compile(graph);
-        using var host = new Host(package);
-        return Text(package, host.Started);
-    }
-
-    private static void VerifyWithoutAWire()
-    {
-        foreach (var way in new[] { true, false }) Require(Starts(way, wired: false) == (way ? "Yes 0" : "No 0"), $"the checkbox {way}: {Starts(way, false)}");
-        Require(Began(Only("whenFalse")).Length == 0, "a new card sends to True, and a way that is not taken sends nothing");
-    }
-
-    private static GraphSnapshot Only(string port)
-    {
-        var (start, branch, send) = (Node("OnStart"), Node("Branch"), Send("Only", 0));
-        return new([start, branch, send], [new(start.Id, branch.Id, "signal", "then"), new(branch.Id, send.Id, "signal", port)]);
-    }
-
-    // ---- Places ----
-
-    // Behind a case of an Enum Select both must be open: the case, and the way of the Branch.
-    private static void VerifyInAnEnumBranch()
-    {
-        var type = GraphLogicalSchema.CompareModeTypeId;
-        var select = GraphNodeDefinition.All.Single(item => GraphEnumBranchSchema.TryGetSelector(item.Kind, out var id, out var output, out _) && id == type && output == "Float").Kind.Value;
-        foreach (var open in new[] { true, false })
-            foreach (var way in new[] { true, false })
-            {
-                var (chooser, selector, one) = (Node(GraphEnumBranchSchema.ValueKind(type), ("value", open ? 0 : 1)), Node(select), Node("Float", ("value", 1d)));
-                var (compare, number, shown) = (Node("Compare", ("operation", 5), ("mode", 1)), Node("BoolToFloat"), Node("OutputProperty", ("name", "Shown")));
-                var (branch, value, yes, no) = (Node("Branch"), Node("Bool", ("value", way)), Send("Yes", 0), Send("No", 0));
-                var sent = Began(new([chooser, selector, one, compare, number, shown, branch, value, yes, no],
-                [
-                    new(chooser.Id, selector.Id, "selector"), new(one.Id, compare.Id, "a"), new(compare.Id, number.Id, "a", "condition"),
-                    new(number.Id, selector.Id, GraphEnumBranchSchema.CasePortId(0)), new(selector.Id, shown.Id, GraphNodeDefinition.Find(shown.Kind)!.InputPorts!.First().Id),
-                    new(compare.Id, branch.Id, "signal", "event"), new(value.Id, branch.Id, "condition"),
-                    new(branch.Id, yes.Id, "signal", "whenTrue"), new(branch.Id, no.Id, "signal", "whenFalse")
-                ]));
-                Require(sent == (!open ? "" : way ? "Yes 0" : "No 0"), $"case open {open}, condition {way}: '{sent}'");
-            }
-    }
-
-    // The condition and the Signal come into a Graph Group, and the ways leave it; in a Spawnable Group the Branch is the group's own.
-    private static void VerifyInAGroup()
-    {
-        foreach (var way in new[] { true, false })
-        {
-            var (signal, condition, branch, yes, no) = (Node("GroupInputSignal"), Node("GroupInputBool"), Node("Branch"), Node("GroupOutputSignal"), Node("GroupOutputSignal"));
-            var group = Node("GraphGroup") with { ChildGraph = new([signal, condition, branch, yes, no],
-                [new(signal.Id, branch.Id, "signal"), new(condition.Id, branch.Id, "condition"), new(branch.Id, yes.Id, null, "whenTrue"), new(branch.Id, no.Id, null, "whenFalse")]) };
-            var (start, value, sendYes, sendNo) = (Node("OnStart"), Node("Bool", ("value", way)), Send("Yes", 0), Send("No", 0));
-            var graph = new GraphSnapshot([start, value, group, sendYes, sendNo],
-                [new(start.Id, group.Id, GroupBoundarySchema.InputPortId(signal.Id), "then"), new(value.Id, group.Id, GroupBoundarySchema.InputPortId(condition.Id)),
-                 new(group.Id, sendYes.Id, "signal", GroupBoundarySchema.OutputPortId(yes.Id)), new(group.Id, sendNo.Id, "signal", GroupBoundarySchema.OutputPortId(no.Id))]);
-            Require(Began(graph) == (way ? "Yes 0" : "No 0"), $"in a Graph Group, condition {way}: {Began(graph)}");
-            var begin = Node("OnStart");
-            var spawned = Group([.. graph.Nodes], [.. graph.Connections]);
-            var package = SpawnableGroupPackage.Compile(new([begin, spawned], [new(begin.Id, spawned.Id, "spawn", "then")]));
-            using var host = new Host(package);
-            Require(host.Started.Count(item => item.IsSignal) == 1, "in a Spawnable Group one way sends");
-        }
-    }
-
-    // A burst behind a Branch of On Start comes at most once, so the effect can end by itself.
-    private static void VerifyEmissionEnds()
-    {
-        var (start, game, branch, particle) = (Node("OnStart"), Node("InputSignal", ("name", "Go")), Node("Branch"), ParticleGoalTests.Container().Nodes.Single(node => ParticleEmission.IsContainer(node.Kind)));
-        var stage = ParticleEmission.Create(particle.Id, 0, 0, 3, true);
-        particle = particle with { ChildGraph = particle.ChildGraph! with { Nodes = [stage, .. particle.ChildGraph!.Nodes.Where(node => !ParticleEmission.IsStage(node.Kind))] } };
-        var burst = ParticleEmission.PortId(ParticleEmission.DerivedId(particle.Id, "burstSignal"));
-        IReadOnlyList<EmissionEnds.Continuing> From(GraphNodeSnapshot source) => EmissionEnds.Of(new([source, branch, particle],
-            [new(source.Id, branch.Id, "signal", "then"), new(branch.Id, particle.Id, burst, "whenTrue")]));
-        Require(From(start).Count == 0, "a Branch only passes a Signal on: " + string.Join(", ", From(start).Select(item => item.Reason.Name)));
-        Require(From(game).Single().Reason.Id == game.Id, "what the game sends may always come again");
-    }
-
-    // Every particle sends a Signal in every step; its age decides which of two variables counts it.
-    private static void VerifyInAStage()
-    {
-        var library = NativeLibrary.Load(Environment.GetEnvironmentVariable("LIBERAFX_NATIVE_TEST_LIBRARY") is { Length: > 0 } path ? path : PreviewNativeLibrary.ResolveLibraryPath());
-        try
-        {
-            var graph = VariableTests.Particle((compare, output) =>
-            {
-                var (branch, vector, color) = (Node("Branch"), Node("ComposeVector4"), Node("Vector4ToColor"));
-                var (nodes, edges) = (new List<GraphNodeSnapshot> { branch, vector, color }, new List<GraphConnectionSnapshot>
-                    { new(output.Id, branch.Id, "signal", "then"), new(compare.Id, branch.Id, "condition", "condition"), new(vector.Id, color.Id, "a", Port(vector)), new(color.Id, output.Id, "color", Port(color)) });
-                foreach (var (way, lane) in new[] { ("whenTrue", "r"), ("whenFalse", "g") })
-                {
-                    var (count, read, write, next) = (Node("Variable", ("name", way)), Node("ReadVariable", ("name", way)), Node("SetVariable", ("name", way)), Node("Add", ("b", 1d)));
-                    nodes.AddRange([count, read, write, next]);
-                    edges.AddRange([new(read.Id, next.Id, "a", "value"), new(next.Id, write.Id, "value"), new(branch.Id, write.Id, "signal", way), new(read.Id, vector.Id, lane, "value")]);
-                }
-                return ([.. nodes], [.. edges]);
-            });
-            var (before, turned) = ((True: 0f, False: 0f), 0);
-            VariableTests.Steps(library, graph, "Branch in a stage", 60, (frame, lane) =>
-            {
-                var now = (True: lane(0), False: lane(1));
-                if (frame > 1)
-                {
-                    Require(now.True + now.False == before.True + before.False + 1, $"step {frame}: one way counts, {before} then {now}");
-                    Require(now.True == before.True ? before.True == 0 : now.False == before.False, $"step {frame}: False first, then True: {before} then {now}");
-                    if (now.True > 0 && turned == 0) turned = frame;
-                }
-                before = now;
-            });
-            Require(Math.Abs(turned * VariableTests.Frame - VariableTests.SetAt) < 4 * VariableTests.Frame, $"the way changed in step {turned}");
-        }
-        finally { NativeLibrary.Free(library); }
-    }
-
-    // ---- Helpers ----
-
-    private static GraphNodeSnapshot Send(string name, int type = 1) => Node("OutputSignal", ("name", name), ("valueType", type));
-    private static (GraphNodeSnapshot, GraphConnectionSnapshot) Condition(GraphNodeSnapshot branch, GraphNodeSnapshot source) => (source, new(source.Id, branch.Id, "condition", "value"));
-    private static string? Port(GraphNodeSnapshot node) => GraphNodeDefinition.Find(node.Kind)!.OutputPorts?.FirstOrDefault()?.Id;
-    private static string? Name(GraphNodeSnapshot node) => node.Parameters?.FirstOrDefault(item => item.Id == "name")?.Value.GetString();
 }

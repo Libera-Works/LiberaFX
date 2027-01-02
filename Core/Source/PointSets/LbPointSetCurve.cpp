@@ -5,6 +5,8 @@
 #include <cstring>
 #include <functional>
 #include <new>
+#include <tuple>
+#include <utility>
 
 // Curve sets (#105, docs/design/spline-point-sets.md): cubic Bezier segments (Catmull-Rom converted at configure),
 // an arc-length table of kLbCurveSteps equal-length steps a segment, and rotation-minimising frames.
@@ -118,8 +120,40 @@ auto stripOf(const CurveData& curve, std::uint32_t index, std::uint32_t CurveStr
         [&](std::uint32_t value, const CurveStrip& strip) { return value < strip.*start; });
     return static_cast<std::uint32_t>(after - curve.strips.begin()) - 1;
 }
+// The inner points of segment s of a smooth curve: centripetal Catmull-Rom (alpha 0.5); open ends mirror their neighbour.
+auto smoothSegment(const CurveKnot* knots, std::uint32_t count, std::uint32_t s, bool closed) noexcept -> std::pair<V, V> {
+    const auto position = [&](std::int64_t k) { return vec(knots[(k % count + count) % count].position); };
+    const auto a = position(s), b = position(std::int64_t{s} + 1);
+    const auto prev = closed || s > 0 ? position(std::int64_t{s} - 1) : sub(mul(a, 2), b);
+    const auto next = closed || s + 2 < count ? position(std::int64_t{s} + 2) : sub(mul(b, 2), a);
+    const auto d12 = std::sqrt(length(sub(b, a)));
+    if (d12 < 1e-9) return {a, b};
+    auto d01 = std::sqrt(length(sub(a, prev))), d23 = std::sqrt(length(sub(next, b)));
+    if (d01 < 1e-9) d01 = d12;
+    if (d23 < 1e-9) d23 = d12;
+    const auto m1 = mul(add(sub(mul(sub(a, prev), 1 / d01), mul(sub(b, prev), 1 / (d01 + d12))), mul(sub(b, a), 1 / d12)), d12);
+    const auto m2 = mul(add(sub(mul(sub(b, a), 1 / d12), mul(sub(next, a), 1 / (d12 + d23))), mul(sub(next, b), 1 / d23)), d12);
+    return {add(a, mul(m1, 1.0 / 3)), sub(b, mul(m2, 1.0 / 3))};
+}
 } // namespace point_set_curve_detail
 using namespace point_set_curve_detail;
+
+auto smoothHandles(CurveKnot* knots, std::uint32_t count, bool closed) noexcept -> Result {
+    if (!knots || count < 2 || count > kLbMaxCurveKnots) return Result::InvalidArgument;
+    for (auto k = 0u; k < count; ++k)
+        for (const auto value : knots[k].position) if (!std::isfinite(value)) return Result::NonFinite;
+    for (auto s = 0u; s < (closed ? count : count - 1); ++s) {
+        auto& from = knots[s];
+        auto& to = knots[(s + 1) % count];
+        const auto [p1, p2] = smoothSegment(knots, count, s, closed);
+        const auto leave = sub(p1, vec(from.position)), arrive = sub(p2, vec(to.position));
+        for (auto lane = 0u; lane < 3; ++lane) {
+            from.leave[lane] = static_cast<float>(leave[lane]);
+            to.arrive[lane] = static_cast<float>(arrive[lane]);
+        }
+    }
+    return Result::Ok;
+}
 
 auto PointSet::configureCurve(const CurveKnot* knots, std::uint32_t count, CurveType type, bool closed) noexcept -> Result {
     if (!knots || count < 2 || count > kLbMaxCurveKnots ||
@@ -143,22 +177,7 @@ auto PointSet::configureCurve(const CurveKnot* knots, std::uint32_t count, Curve
                 p1 = add(a, vec(knots[s].leave));
                 p2 = add(b, vec(knots[(s + 1) % count].arrive));
             } else {
-                // Centripetal Catmull-Rom (alpha 0.5); open ends mirror their neighbour.
-                const auto prev = closed || s > 0 ? position(std::int64_t{s} - 1) : sub(mul(a, 2), b);
-                const auto next = closed || s + 2 < count ? position(s + 2) : sub(mul(b, 2), a);
-                const auto d12 = std::sqrt(length(sub(b, a)));
-                if (d12 < 1e-9) { p1 = a; p2 = b; }
-                else {
-                    auto d01 = std::sqrt(length(sub(a, prev))), d23 = std::sqrt(length(sub(next, b)));
-                    if (d01 < 1e-9) d01 = d12;
-                    if (d23 < 1e-9) d23 = d12;
-                    const auto m1 = mul(add(sub(mul(sub(a, prev), 1 / d01), mul(sub(b, prev), 1 / (d01 + d12))),
-                        mul(sub(b, a), 1 / d12)), d12);
-                    const auto m2 = mul(add(sub(mul(sub(b, a), 1 / d12), mul(sub(next, a), 1 / (d12 + d23))),
-                        mul(sub(next, b), 1 / d23)), d12);
-                    p1 = add(a, mul(m1, 1.0 / 3));
-                    p2 = sub(b, mul(m2, 1.0 / 3));
-                }
+                std::tie(p1, p2) = smoothSegment(knots, count, s, closed);
             }
             auto& c = data->controls[s];
             for (auto lane = 0u; lane < 3; ++lane) {

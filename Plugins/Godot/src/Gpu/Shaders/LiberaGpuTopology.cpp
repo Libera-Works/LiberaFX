@@ -101,7 +101,8 @@ LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 
 // Differences from the CPU rules, by design:
 // - Chain follows the particle slots, which the GPU emitter fills as a ring in
 //   birth order: a particle links to the next live slot (within 64 slots) when
-//   that one is younger, or the same age in a later slot.
+//   that one is younger, or the same age in a later slot. With TrailPoints n of 2 or more, each n slots are a line of
+//   their own: the capacity is a multiple of n, so a line keeps its slots when the ring starts again.
 // - A slot reused by a new particle starts a new trail (the old one is dropped).
 // - The tail taper is computed on the built points; GpuTopologyInterpolate (#409) mixes it for the points between them.
 // - Neighbour rules (topology-ops-restore T2) search every slot (the host limits
@@ -182,12 +183,12 @@ void LiberaParticleSetLifetime(inout LiberaParticle p, float value) { p.velocity
 bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // #347: an event copy holds its names in the place of its Lifetime, one bit for each (0: no event), and the part of its life
-// that has gone in the place of its Age. The names are a number and not bits, which a GPU may take for 0.
+)LFX"
+R"LFX(// that has gone in the place of its Age. The names are a number and not bits, which a GPU may take for 0.
 uint LiberaEventGetNames(LiberaParticle p) { return uint(LiberaParticleGetLifetime(p)); }
 LiberaParticle LiberaEventCopy(LiberaParticle p, uint names)
 {
-)LFX"
-R"LFX(    float life = LiberaParticleGetLifetime(p);
+    float life = LiberaParticleGetLifetime(p);
     LiberaParticleSetAge(p, life > 0.0 ? clamp(LiberaParticleGetAge(p) / life, 0.0, 1.0) : 0.0);
     LiberaParticleSetLifetime(p, float(names));
     LiberaParticleSetAlive(p, names != 0u);
@@ -411,15 +412,15 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
     if (ends > total)
     {
         head *= total / ends;
-        tail *= total / ends;
+)LFX"
+R"LFX(        tail *= total / ends;
     }
     if (d < head) return uv.z * d / head;
     float bodyEnd = total - tail;
     if (d > bodyEnd && tail > 0.0) return 1.0 - uv.w * (total - d) / tail;
     float body = bodyEnd - head;
     if (!(body > 0.0)) return uv.z;
-)LFX"
-R"LFX(    return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
+    return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
 }
 
 // How far towards the tail a point is (1 the tail, 0 the head), for the tail's width and alpha; fallback for a strip
@@ -628,13 +629,13 @@ float LiberaTopologyStripAcross(float held, float reach, uint right)
 // way. The second plane of a cross ribbon takes one more, and a Width Direction (given, #494) one less: two or none is right already.
 uint LiberaTopologyStripEdge(uint right, uint plane, bool given, vec3 x, vec3 y, vec3 z)
 {
-    bool turned = given ? plane == 1u : plane != 1u;
+)LFX"
+R"LFX(    bool turned = given ? plane == 1u : plane != 1u;
     return turned && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
 }
 
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
-)LFX"
-R"LFX(// octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
+// octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
 // float (a texture copy may canonicalize NaN bit patterns). 0 = no Normal: the strip keeps the draw's facing there.
 // #301: a point without a Normal holds its spare direction in the same lanes as a float in [2, 4) instead.
 float LiberaTopologyStripSignNotZero(float value)
@@ -920,14 +921,14 @@ bool LiberaTopologyAlive(uint slot)
     vec4 color = LiberaParticleGetColor(p);
     float size = LiberaParticleGetSize(p).x;
     return LiberaParticleGetAlive(p) && LiberaTopologyFinite3(LiberaParticleGetPosition(p)) && isfinite(size) &&
-        size >= 0.0 && isfinite(color.x) && isfinite(color.y) && isfinite(color.z) && isfinite(color.w);
+)LFX"
+R"LFX(        size >= 0.0 && isfinite(color.x) && isfinite(color.y) && isfinite(color.z) && isfinite(color.w);
 }
 
 // Chain links: the next live slot within 64, in ring order, when it was born later.
 uint LiberaTopologyNextAlive(uint slot)
 {
-)LFX"
-R"LFX(    uint capacity = pc.Capacity;
+    uint capacity = pc.Capacity;
     for (uint step = 1u; step <= 64u && step < capacity; ++step)
     {
         uint next = (slot + step) % capacity;
@@ -951,6 +952,8 @@ uint LiberaTopologyPreviousAlive(uint slot)
 bool LiberaTopologyFollows(uint a, uint b)
 {
     if (a == 0xffffffffu || b == 0xffffffffu || a == b) return false;
+    uint perLine = pc.TrailPoints;
+    if (perLine > 1u && (b < a || a / perLine != b / perLine)) return false;
     LiberaParticle pa = LiberaTopologyLoad(a);
     LiberaParticle pb = LiberaTopologyLoad(b);
     return LiberaParticleGetAge(pb) < LiberaParticleGetAge(pa) || (LiberaParticleGetAge(pb) == LiberaParticleGetAge(pa) && b > a);
@@ -1220,7 +1223,8 @@ bool LiberaTopologyKept(LiberaTopologyPoint a, LiberaTopologyPoint b)
 // One two-point strip at the points `first` and `first + 1`: the tail (a) at along 1, the head (b) at along 0.
 void LiberaTopologyStorePair(uint first, uint segment, LiberaTopologyPoint a, LiberaTopologyPoint b, bool kept)
 {
-    if (first + 2u > pc.PointCapacity)
+)LFX"
+R"LFX(    if (first + 2u > pc.PointCapacity)
     {
         // Only a surface with more edges than there is room for: the counters name what is built.
         atomicAdd(_Counters[0u],4294967294u);
@@ -1230,8 +1234,7 @@ void LiberaTopologyStorePair(uint first, uint segment, LiberaTopologyPoint a, Li
     float span = distance(a.position, b.position);
     for (uint k = 0u; k < 2u; ++k)
     {
-)LFX"
-R"LFX(        LiberaTopologyPoint strand = b;
+        LiberaTopologyPoint strand = b;
         if (k == 0u) strand = a;
         float along = k == 0u ? 1.0 : 0.0;
         float u = LiberaRibbonU(pc.UvMode, pc.Uv, k == 0u ? 0.0 : span, span, float(k));
@@ -1507,17 +1510,19 @@ uint LiberaTopologyCountStrip(uint slot, uint rule)
             uint next = LiberaTopologyNextAlive(current);
             if (!LiberaTopologyLinked(current, next) || next == slot)
             {
-                if (LiberaTopologyFollows(current, next)) torn = true;
+)LFX"
+R"LFX(                if (LiberaTopologyFollows(current, next)) torn = true;
                 break;
             }
             current = next;
             count += 1u;
         }
+        // A line that is not full stays open.
+        if (pc.TrailPoints > 1u && count != pc.TrailPoints) torn = true;
     }
     if (count < 2u) return 0u;
     // #186 Loop (Planes bit 8): a strip of three or more points is a ring. It gets one more point, the seam (the first
-)LFX"
-R"LFX(    // point again, U at the loop length), so its last segment closes the loop; bit 31 of the strip's first index marks it.
+    // point again, U at the loop length), so its last segment closes the loop; bit 31 of the strip's first index marks it.
     // The Filter (Neighbors.w) opens it (#451): a strip with a dropped link, the closing one too, is drawn as its open pieces.
     if ((pc.Planes & 256u) == 0u || count < 3u || torn) return count;
     if (pc.Neighbors.w > 0.0)
@@ -1772,7 +1777,8 @@ void RelaxMain(uvec3 id)
         _History[base + target]=own;
         return;
     }
-    uint aggregate = LiberaTopologyMode(12u, 3u);
+)LFX"
+R"LFX(    uint aggregate = LiberaTopologyMode(12u, 3u);
     vec4 total = vec4(0.0, 0.0, 0.0, 0.0);
     uint count = 0u;
     if (LiberaTopologyMode(14u, 1u) != 0u)
@@ -1784,8 +1790,7 @@ void RelaxMain(uvec3 id)
     {
         if (other == slot || !LiberaTopologyAlive(other)) continue;
         float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
-)LFX"
-R"LFX(        if (!LiberaTopologyEdge(slot, other, d)) continue;
+        if (!LiberaTopologyEdge(slot, other, d)) continue;
         vec4 value = _History[LiberaTopologyHistoryBase(other) + source];
         total = count == 0u ? value : aggregate == 1u ? max(total, value) : aggregate == 2u ? min(total, value) : total + value;
         count += 1u;
@@ -1914,7 +1919,8 @@ LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 
 // Differences from the CPU rules, by design:
 // - Chain follows the particle slots, which the GPU emitter fills as a ring in
 //   birth order: a particle links to the next live slot (within 64 slots) when
-//   that one is younger, or the same age in a later slot.
+//   that one is younger, or the same age in a later slot. With TrailPoints n of 2 or more, each n slots are a line of
+//   their own: the capacity is a multiple of n, so a line keeps its slots when the ring starts again.
 // - A slot reused by a new particle starts a new trail (the old one is dropped).
 // - The tail taper is computed on the built points; GpuTopologyInterpolate (#409) mixes it for the points between them.
 // - Neighbour rules (topology-ops-restore T2) search every slot (the host limits
@@ -1995,12 +2001,12 @@ void LiberaParticleSetLifetime(inout LiberaParticle p, float value) { p.velocity
 bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // #347: an event copy holds its names in the place of its Lifetime, one bit for each (0: no event), and the part of its life
-// that has gone in the place of its Age. The names are a number and not bits, which a GPU may take for 0.
+)LFX"
+R"LFX(// that has gone in the place of its Age. The names are a number and not bits, which a GPU may take for 0.
 uint LiberaEventGetNames(LiberaParticle p) { return uint(LiberaParticleGetLifetime(p)); }
 LiberaParticle LiberaEventCopy(LiberaParticle p, uint names)
 {
-)LFX"
-R"LFX(    float life = LiberaParticleGetLifetime(p);
+    float life = LiberaParticleGetLifetime(p);
     LiberaParticleSetAge(p, life > 0.0 ? clamp(LiberaParticleGetAge(p) / life, 0.0, 1.0) : 0.0);
     LiberaParticleSetLifetime(p, float(names));
     LiberaParticleSetAlive(p, names != 0u);
@@ -2224,15 +2230,15 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
     if (ends > total)
     {
         head *= total / ends;
-        tail *= total / ends;
+)LFX"
+R"LFX(        tail *= total / ends;
     }
     if (d < head) return uv.z * d / head;
     float bodyEnd = total - tail;
     if (d > bodyEnd && tail > 0.0) return 1.0 - uv.w * (total - d) / tail;
     float body = bodyEnd - head;
     if (!(body > 0.0)) return uv.z;
-)LFX"
-R"LFX(    return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
+    return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
 }
 
 // How far towards the tail a point is (1 the tail, 0 the head), for the tail's width and alpha; fallback for a strip
@@ -2441,13 +2447,13 @@ float LiberaTopologyStripAcross(float held, float reach, uint right)
 // way. The second plane of a cross ribbon takes one more, and a Width Direction (given, #494) one less: two or none is right already.
 uint LiberaTopologyStripEdge(uint right, uint plane, bool given, vec3 x, vec3 y, vec3 z)
 {
-    bool turned = given ? plane == 1u : plane != 1u;
+)LFX"
+R"LFX(    bool turned = given ? plane == 1u : plane != 1u;
     return turned && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
 }
 
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
-)LFX"
-R"LFX(// octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
+// octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
 // float (a texture copy may canonicalize NaN bit patterns). 0 = no Normal: the strip keeps the draw's facing there.
 // #301: a point without a Normal holds its spare direction in the same lanes as a float in [2, 4) instead.
 float LiberaTopologyStripSignNotZero(float value)
@@ -2733,14 +2739,14 @@ bool LiberaTopologyAlive(uint slot)
     vec4 color = LiberaParticleGetColor(p);
     float size = LiberaParticleGetSize(p).x;
     return LiberaParticleGetAlive(p) && LiberaTopologyFinite3(LiberaParticleGetPosition(p)) && isfinite(size) &&
-        size >= 0.0 && isfinite(color.x) && isfinite(color.y) && isfinite(color.z) && isfinite(color.w);
+)LFX"
+R"LFX(        size >= 0.0 && isfinite(color.x) && isfinite(color.y) && isfinite(color.z) && isfinite(color.w);
 }
 
 // Chain links: the next live slot within 64, in ring order, when it was born later.
 uint LiberaTopologyNextAlive(uint slot)
 {
-)LFX"
-R"LFX(    uint capacity = pc.Capacity;
+    uint capacity = pc.Capacity;
     for (uint step = 1u; step <= 64u && step < capacity; ++step)
     {
         uint next = (slot + step) % capacity;
@@ -2764,6 +2770,8 @@ uint LiberaTopologyPreviousAlive(uint slot)
 bool LiberaTopologyFollows(uint a, uint b)
 {
     if (a == 0xffffffffu || b == 0xffffffffu || a == b) return false;
+    uint perLine = pc.TrailPoints;
+    if (perLine > 1u && (b < a || a / perLine != b / perLine)) return false;
     LiberaParticle pa = LiberaTopologyLoad(a);
     LiberaParticle pb = LiberaTopologyLoad(b);
     return LiberaParticleGetAge(pb) < LiberaParticleGetAge(pa) || (LiberaParticleGetAge(pb) == LiberaParticleGetAge(pa) && b > a);
@@ -3033,7 +3041,8 @@ bool LiberaTopologyKept(LiberaTopologyPoint a, LiberaTopologyPoint b)
 // One two-point strip at the points `first` and `first + 1`: the tail (a) at along 1, the head (b) at along 0.
 void LiberaTopologyStorePair(uint first, uint segment, LiberaTopologyPoint a, LiberaTopologyPoint b, bool kept)
 {
-    if (first + 2u > pc.PointCapacity)
+)LFX"
+R"LFX(    if (first + 2u > pc.PointCapacity)
     {
         // Only a surface with more edges than there is room for: the counters name what is built.
         atomicAdd(_Counters[0u],4294967294u);
@@ -3043,8 +3052,7 @@ void LiberaTopologyStorePair(uint first, uint segment, LiberaTopologyPoint a, Li
     float span = distance(a.position, b.position);
     for (uint k = 0u; k < 2u; ++k)
     {
-)LFX"
-R"LFX(        LiberaTopologyPoint strand = b;
+        LiberaTopologyPoint strand = b;
         if (k == 0u) strand = a;
         float along = k == 0u ? 1.0 : 0.0;
         float u = LiberaRibbonU(pc.UvMode, pc.Uv, k == 0u ? 0.0 : span, span, float(k));
@@ -3320,17 +3328,19 @@ uint LiberaTopologyCountStrip(uint slot, uint rule)
             uint next = LiberaTopologyNextAlive(current);
             if (!LiberaTopologyLinked(current, next) || next == slot)
             {
-                if (LiberaTopologyFollows(current, next)) torn = true;
+)LFX"
+R"LFX(                if (LiberaTopologyFollows(current, next)) torn = true;
                 break;
             }
             current = next;
             count += 1u;
         }
+        // A line that is not full stays open.
+        if (pc.TrailPoints > 1u && count != pc.TrailPoints) torn = true;
     }
     if (count < 2u) return 0u;
     // #186 Loop (Planes bit 8): a strip of three or more points is a ring. It gets one more point, the seam (the first
-)LFX"
-R"LFX(    // point again, U at the loop length), so its last segment closes the loop; bit 31 of the strip's first index marks it.
+    // point again, U at the loop length), so its last segment closes the loop; bit 31 of the strip's first index marks it.
     // The Filter (Neighbors.w) opens it (#451): a strip with a dropped link, the closing one too, is drawn as its open pieces.
     if ((pc.Planes & 256u) == 0u || count < 3u || torn) return count;
     if (pc.Neighbors.w > 0.0)
@@ -3585,7 +3595,8 @@ void RelaxMain(uvec3 id)
         _History[base + target]=own;
         return;
     }
-    uint aggregate = LiberaTopologyMode(12u, 3u);
+)LFX"
+R"LFX(    uint aggregate = LiberaTopologyMode(12u, 3u);
     vec4 total = vec4(0.0, 0.0, 0.0, 0.0);
     uint count = 0u;
     if (LiberaTopologyMode(14u, 1u) != 0u)
@@ -3597,8 +3608,7 @@ void RelaxMain(uvec3 id)
     {
         if (other == slot || !LiberaTopologyAlive(other)) continue;
         float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
-)LFX"
-R"LFX(        if (!LiberaTopologyEdge(slot, other, d)) continue;
+        if (!LiberaTopologyEdge(slot, other, d)) continue;
         vec4 value = _History[LiberaTopologyHistoryBase(other) + source];
         total = count == 0u ? value : aggregate == 1u ? max(total, value) : aggregate == 2u ? min(total, value) : total + value;
         count += 1u;
@@ -3727,7 +3737,8 @@ LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 
 // Differences from the CPU rules, by design:
 // - Chain follows the particle slots, which the GPU emitter fills as a ring in
 //   birth order: a particle links to the next live slot (within 64 slots) when
-//   that one is younger, or the same age in a later slot.
+//   that one is younger, or the same age in a later slot. With TrailPoints n of 2 or more, each n slots are a line of
+//   their own: the capacity is a multiple of n, so a line keeps its slots when the ring starts again.
 // - A slot reused by a new particle starts a new trail (the old one is dropped).
 // - The tail taper is computed on the built points; GpuTopologyInterpolate (#409) mixes it for the points between them.
 // - Neighbour rules (topology-ops-restore T2) search every slot (the host limits
@@ -3808,12 +3819,12 @@ void LiberaParticleSetLifetime(inout LiberaParticle p, float value) { p.velocity
 bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // #347: an event copy holds its names in the place of its Lifetime, one bit for each (0: no event), and the part of its life
-// that has gone in the place of its Age. The names are a number and not bits, which a GPU may take for 0.
+)LFX"
+R"LFX(// that has gone in the place of its Age. The names are a number and not bits, which a GPU may take for 0.
 uint LiberaEventGetNames(LiberaParticle p) { return uint(LiberaParticleGetLifetime(p)); }
 LiberaParticle LiberaEventCopy(LiberaParticle p, uint names)
 {
-)LFX"
-R"LFX(    float life = LiberaParticleGetLifetime(p);
+    float life = LiberaParticleGetLifetime(p);
     LiberaParticleSetAge(p, life > 0.0 ? clamp(LiberaParticleGetAge(p) / life, 0.0, 1.0) : 0.0);
     LiberaParticleSetLifetime(p, float(names));
     LiberaParticleSetAlive(p, names != 0u);
@@ -4037,15 +4048,15 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
     if (ends > total)
     {
         head *= total / ends;
-        tail *= total / ends;
+)LFX"
+R"LFX(        tail *= total / ends;
     }
     if (d < head) return uv.z * d / head;
     float bodyEnd = total - tail;
     if (d > bodyEnd && tail > 0.0) return 1.0 - uv.w * (total - d) / tail;
     float body = bodyEnd - head;
     if (!(body > 0.0)) return uv.z;
-)LFX"
-R"LFX(    return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
+    return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
 }
 
 // How far towards the tail a point is (1 the tail, 0 the head), for the tail's width and alpha; fallback for a strip
@@ -4254,13 +4265,13 @@ float LiberaTopologyStripAcross(float held, float reach, uint right)
 // way. The second plane of a cross ribbon takes one more, and a Width Direction (given, #494) one less: two or none is right already.
 uint LiberaTopologyStripEdge(uint right, uint plane, bool given, vec3 x, vec3 y, vec3 z)
 {
-    bool turned = given ? plane == 1u : plane != 1u;
+)LFX"
+R"LFX(    bool turned = given ? plane == 1u : plane != 1u;
     return turned && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
 }
 
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
-)LFX"
-R"LFX(// octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
+// octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
 // float (a texture copy may canonicalize NaN bit patterns). 0 = no Normal: the strip keeps the draw's facing there.
 // #301: a point without a Normal holds its spare direction in the same lanes as a float in [2, 4) instead.
 float LiberaTopologyStripSignNotZero(float value)
@@ -4546,14 +4557,14 @@ bool LiberaTopologyAlive(uint slot)
     vec4 color = LiberaParticleGetColor(p);
     float size = LiberaParticleGetSize(p).x;
     return LiberaParticleGetAlive(p) && LiberaTopologyFinite3(LiberaParticleGetPosition(p)) && isfinite(size) &&
-        size >= 0.0 && isfinite(color.x) && isfinite(color.y) && isfinite(color.z) && isfinite(color.w);
+)LFX"
+R"LFX(        size >= 0.0 && isfinite(color.x) && isfinite(color.y) && isfinite(color.z) && isfinite(color.w);
 }
 
 // Chain links: the next live slot within 64, in ring order, when it was born later.
 uint LiberaTopologyNextAlive(uint slot)
 {
-)LFX"
-R"LFX(    uint capacity = pc.Capacity;
+    uint capacity = pc.Capacity;
     for (uint step = 1u; step <= 64u && step < capacity; ++step)
     {
         uint next = (slot + step) % capacity;
@@ -4577,6 +4588,8 @@ uint LiberaTopologyPreviousAlive(uint slot)
 bool LiberaTopologyFollows(uint a, uint b)
 {
     if (a == 0xffffffffu || b == 0xffffffffu || a == b) return false;
+    uint perLine = pc.TrailPoints;
+    if (perLine > 1u && (b < a || a / perLine != b / perLine)) return false;
     LiberaParticle pa = LiberaTopologyLoad(a);
     LiberaParticle pb = LiberaTopologyLoad(b);
     return LiberaParticleGetAge(pb) < LiberaParticleGetAge(pa) || (LiberaParticleGetAge(pb) == LiberaParticleGetAge(pa) && b > a);
@@ -4846,7 +4859,8 @@ bool LiberaTopologyKept(LiberaTopologyPoint a, LiberaTopologyPoint b)
 // One two-point strip at the points `first` and `first + 1`: the tail (a) at along 1, the head (b) at along 0.
 void LiberaTopologyStorePair(uint first, uint segment, LiberaTopologyPoint a, LiberaTopologyPoint b, bool kept)
 {
-    if (first + 2u > pc.PointCapacity)
+)LFX"
+R"LFX(    if (first + 2u > pc.PointCapacity)
     {
         // Only a surface with more edges than there is room for: the counters name what is built.
         atomicAdd(_Counters[0u],4294967294u);
@@ -4856,8 +4870,7 @@ void LiberaTopologyStorePair(uint first, uint segment, LiberaTopologyPoint a, Li
     float span = distance(a.position, b.position);
     for (uint k = 0u; k < 2u; ++k)
     {
-)LFX"
-R"LFX(        LiberaTopologyPoint strand = b;
+        LiberaTopologyPoint strand = b;
         if (k == 0u) strand = a;
         float along = k == 0u ? 1.0 : 0.0;
         float u = LiberaRibbonU(pc.UvMode, pc.Uv, k == 0u ? 0.0 : span, span, float(k));
@@ -5133,17 +5146,19 @@ uint LiberaTopologyCountStrip(uint slot, uint rule)
             uint next = LiberaTopologyNextAlive(current);
             if (!LiberaTopologyLinked(current, next) || next == slot)
             {
-                if (LiberaTopologyFollows(current, next)) torn = true;
+)LFX"
+R"LFX(                if (LiberaTopologyFollows(current, next)) torn = true;
                 break;
             }
             current = next;
             count += 1u;
         }
+        // A line that is not full stays open.
+        if (pc.TrailPoints > 1u && count != pc.TrailPoints) torn = true;
     }
     if (count < 2u) return 0u;
     // #186 Loop (Planes bit 8): a strip of three or more points is a ring. It gets one more point, the seam (the first
-)LFX"
-R"LFX(    // point again, U at the loop length), so its last segment closes the loop; bit 31 of the strip's first index marks it.
+    // point again, U at the loop length), so its last segment closes the loop; bit 31 of the strip's first index marks it.
     // The Filter (Neighbors.w) opens it (#451): a strip with a dropped link, the closing one too, is drawn as its open pieces.
     if ((pc.Planes & 256u) == 0u || count < 3u || torn) return count;
     if (pc.Neighbors.w > 0.0)
@@ -5398,7 +5413,8 @@ void RelaxMain(uvec3 id)
         _History[base + target]=own;
         return;
     }
-    uint aggregate = LiberaTopologyMode(12u, 3u);
+)LFX"
+R"LFX(    uint aggregate = LiberaTopologyMode(12u, 3u);
     vec4 total = vec4(0.0, 0.0, 0.0, 0.0);
     uint count = 0u;
     if (LiberaTopologyMode(14u, 1u) != 0u)
@@ -5410,8 +5426,7 @@ void RelaxMain(uvec3 id)
     {
         if (other == slot || !LiberaTopologyAlive(other)) continue;
         float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
-)LFX"
-R"LFX(        if (!LiberaTopologyEdge(slot, other, d)) continue;
+        if (!LiberaTopologyEdge(slot, other, d)) continue;
         vec4 value = _History[LiberaTopologyHistoryBase(other) + source];
         total = count == 0u ? value : aggregate == 1u ? max(total, value) : aggregate == 2u ? min(total, value) : total + value;
         count += 1u;
@@ -5540,7 +5555,8 @@ LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 
 // Differences from the CPU rules, by design:
 // - Chain follows the particle slots, which the GPU emitter fills as a ring in
 //   birth order: a particle links to the next live slot (within 64 slots) when
-//   that one is younger, or the same age in a later slot.
+//   that one is younger, or the same age in a later slot. With TrailPoints n of 2 or more, each n slots are a line of
+//   their own: the capacity is a multiple of n, so a line keeps its slots when the ring starts again.
 // - A slot reused by a new particle starts a new trail (the old one is dropped).
 // - The tail taper is computed on the built points; GpuTopologyInterpolate (#409) mixes it for the points between them.
 // - Neighbour rules (topology-ops-restore T2) search every slot (the host limits
@@ -5621,12 +5637,12 @@ void LiberaParticleSetLifetime(inout LiberaParticle p, float value) { p.velocity
 bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // #347: an event copy holds its names in the place of its Lifetime, one bit for each (0: no event), and the part of its life
-// that has gone in the place of its Age. The names are a number and not bits, which a GPU may take for 0.
+)LFX"
+R"LFX(// that has gone in the place of its Age. The names are a number and not bits, which a GPU may take for 0.
 uint LiberaEventGetNames(LiberaParticle p) { return uint(LiberaParticleGetLifetime(p)); }
 LiberaParticle LiberaEventCopy(LiberaParticle p, uint names)
 {
-)LFX"
-R"LFX(    float life = LiberaParticleGetLifetime(p);
+    float life = LiberaParticleGetLifetime(p);
     LiberaParticleSetAge(p, life > 0.0 ? clamp(LiberaParticleGetAge(p) / life, 0.0, 1.0) : 0.0);
     LiberaParticleSetLifetime(p, float(names));
     LiberaParticleSetAlive(p, names != 0u);
@@ -5850,15 +5866,15 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
     if (ends > total)
     {
         head *= total / ends;
-        tail *= total / ends;
+)LFX"
+R"LFX(        tail *= total / ends;
     }
     if (d < head) return uv.z * d / head;
     float bodyEnd = total - tail;
     if (d > bodyEnd && tail > 0.0) return 1.0 - uv.w * (total - d) / tail;
     float body = bodyEnd - head;
     if (!(body > 0.0)) return uv.z;
-)LFX"
-R"LFX(    return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
+    return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
 }
 
 // How far towards the tail a point is (1 the tail, 0 the head), for the tail's width and alpha; fallback for a strip
@@ -6067,13 +6083,13 @@ float LiberaTopologyStripAcross(float held, float reach, uint right)
 // way. The second plane of a cross ribbon takes one more, and a Width Direction (given, #494) one less: two or none is right already.
 uint LiberaTopologyStripEdge(uint right, uint plane, bool given, vec3 x, vec3 y, vec3 z)
 {
-    bool turned = given ? plane == 1u : plane != 1u;
+)LFX"
+R"LFX(    bool turned = given ? plane == 1u : plane != 1u;
     return turned && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
 }
 
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
-)LFX"
-R"LFX(// octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
+// octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
 // float (a texture copy may canonicalize NaN bit patterns). 0 = no Normal: the strip keeps the draw's facing there.
 // #301: a point without a Normal holds its spare direction in the same lanes as a float in [2, 4) instead.
 float LiberaTopologyStripSignNotZero(float value)
@@ -6359,14 +6375,14 @@ bool LiberaTopologyAlive(uint slot)
     vec4 color = LiberaParticleGetColor(p);
     float size = LiberaParticleGetSize(p).x;
     return LiberaParticleGetAlive(p) && LiberaTopologyFinite3(LiberaParticleGetPosition(p)) && isfinite(size) &&
-        size >= 0.0 && isfinite(color.x) && isfinite(color.y) && isfinite(color.z) && isfinite(color.w);
+)LFX"
+R"LFX(        size >= 0.0 && isfinite(color.x) && isfinite(color.y) && isfinite(color.z) && isfinite(color.w);
 }
 
 // Chain links: the next live slot within 64, in ring order, when it was born later.
 uint LiberaTopologyNextAlive(uint slot)
 {
-)LFX"
-R"LFX(    uint capacity = pc.Capacity;
+    uint capacity = pc.Capacity;
     for (uint step = 1u; step <= 64u && step < capacity; ++step)
     {
         uint next = (slot + step) % capacity;
@@ -6390,6 +6406,8 @@ uint LiberaTopologyPreviousAlive(uint slot)
 bool LiberaTopologyFollows(uint a, uint b)
 {
     if (a == 0xffffffffu || b == 0xffffffffu || a == b) return false;
+    uint perLine = pc.TrailPoints;
+    if (perLine > 1u && (b < a || a / perLine != b / perLine)) return false;
     LiberaParticle pa = LiberaTopologyLoad(a);
     LiberaParticle pb = LiberaTopologyLoad(b);
     return LiberaParticleGetAge(pb) < LiberaParticleGetAge(pa) || (LiberaParticleGetAge(pb) == LiberaParticleGetAge(pa) && b > a);
@@ -6659,7 +6677,8 @@ bool LiberaTopologyKept(LiberaTopologyPoint a, LiberaTopologyPoint b)
 // One two-point strip at the points `first` and `first + 1`: the tail (a) at along 1, the head (b) at along 0.
 void LiberaTopologyStorePair(uint first, uint segment, LiberaTopologyPoint a, LiberaTopologyPoint b, bool kept)
 {
-    if (first + 2u > pc.PointCapacity)
+)LFX"
+R"LFX(    if (first + 2u > pc.PointCapacity)
     {
         // Only a surface with more edges than there is room for: the counters name what is built.
         atomicAdd(_Counters[0u],4294967294u);
@@ -6669,8 +6688,7 @@ void LiberaTopologyStorePair(uint first, uint segment, LiberaTopologyPoint a, Li
     float span = distance(a.position, b.position);
     for (uint k = 0u; k < 2u; ++k)
     {
-)LFX"
-R"LFX(        LiberaTopologyPoint strand = b;
+        LiberaTopologyPoint strand = b;
         if (k == 0u) strand = a;
         float along = k == 0u ? 1.0 : 0.0;
         float u = LiberaRibbonU(pc.UvMode, pc.Uv, k == 0u ? 0.0 : span, span, float(k));
@@ -6946,17 +6964,19 @@ uint LiberaTopologyCountStrip(uint slot, uint rule)
             uint next = LiberaTopologyNextAlive(current);
             if (!LiberaTopologyLinked(current, next) || next == slot)
             {
-                if (LiberaTopologyFollows(current, next)) torn = true;
+)LFX"
+R"LFX(                if (LiberaTopologyFollows(current, next)) torn = true;
                 break;
             }
             current = next;
             count += 1u;
         }
+        // A line that is not full stays open.
+        if (pc.TrailPoints > 1u && count != pc.TrailPoints) torn = true;
     }
     if (count < 2u) return 0u;
     // #186 Loop (Planes bit 8): a strip of three or more points is a ring. It gets one more point, the seam (the first
-)LFX"
-R"LFX(    // point again, U at the loop length), so its last segment closes the loop; bit 31 of the strip's first index marks it.
+    // point again, U at the loop length), so its last segment closes the loop; bit 31 of the strip's first index marks it.
     // The Filter (Neighbors.w) opens it (#451): a strip with a dropped link, the closing one too, is drawn as its open pieces.
     if ((pc.Planes & 256u) == 0u || count < 3u || torn) return count;
     if (pc.Neighbors.w > 0.0)
@@ -7211,7 +7231,8 @@ void RelaxMain(uvec3 id)
         _History[base + target]=own;
         return;
     }
-    uint aggregate = LiberaTopologyMode(12u, 3u);
+)LFX"
+R"LFX(    uint aggregate = LiberaTopologyMode(12u, 3u);
     vec4 total = vec4(0.0, 0.0, 0.0, 0.0);
     uint count = 0u;
     if (LiberaTopologyMode(14u, 1u) != 0u)
@@ -7223,8 +7244,7 @@ void RelaxMain(uvec3 id)
     {
         if (other == slot || !LiberaTopologyAlive(other)) continue;
         float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
-)LFX"
-R"LFX(        if (!LiberaTopologyEdge(slot, other, d)) continue;
+        if (!LiberaTopologyEdge(slot, other, d)) continue;
         vec4 value = _History[LiberaTopologyHistoryBase(other) + source];
         total = count == 0u ? value : aggregate == 1u ? max(total, value) : aggregate == 2u ? min(total, value) : total + value;
         count += 1u;
@@ -7353,7 +7373,8 @@ LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 
 // Differences from the CPU rules, by design:
 // - Chain follows the particle slots, which the GPU emitter fills as a ring in
 //   birth order: a particle links to the next live slot (within 64 slots) when
-//   that one is younger, or the same age in a later slot.
+//   that one is younger, or the same age in a later slot. With TrailPoints n of 2 or more, each n slots are a line of
+//   their own: the capacity is a multiple of n, so a line keeps its slots when the ring starts again.
 // - A slot reused by a new particle starts a new trail (the old one is dropped).
 // - The tail taper is computed on the built points; GpuTopologyInterpolate (#409) mixes it for the points between them.
 // - Neighbour rules (topology-ops-restore T2) search every slot (the host limits
@@ -7434,12 +7455,12 @@ void LiberaParticleSetLifetime(inout LiberaParticle p, float value) { p.velocity
 bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // #347: an event copy holds its names in the place of its Lifetime, one bit for each (0: no event), and the part of its life
-// that has gone in the place of its Age. The names are a number and not bits, which a GPU may take for 0.
+)LFX"
+R"LFX(// that has gone in the place of its Age. The names are a number and not bits, which a GPU may take for 0.
 uint LiberaEventGetNames(LiberaParticle p) { return uint(LiberaParticleGetLifetime(p)); }
 LiberaParticle LiberaEventCopy(LiberaParticle p, uint names)
 {
-)LFX"
-R"LFX(    float life = LiberaParticleGetLifetime(p);
+    float life = LiberaParticleGetLifetime(p);
     LiberaParticleSetAge(p, life > 0.0 ? clamp(LiberaParticleGetAge(p) / life, 0.0, 1.0) : 0.0);
     LiberaParticleSetLifetime(p, float(names));
     LiberaParticleSetAlive(p, names != 0u);
@@ -7663,15 +7684,15 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
     if (ends > total)
     {
         head *= total / ends;
-        tail *= total / ends;
+)LFX"
+R"LFX(        tail *= total / ends;
     }
     if (d < head) return uv.z * d / head;
     float bodyEnd = total - tail;
     if (d > bodyEnd && tail > 0.0) return 1.0 - uv.w * (total - d) / tail;
     float body = bodyEnd - head;
     if (!(body > 0.0)) return uv.z;
-)LFX"
-R"LFX(    return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
+    return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
 }
 
 // How far towards the tail a point is (1 the tail, 0 the head), for the tail's width and alpha; fallback for a strip
@@ -7880,13 +7901,13 @@ float LiberaTopologyStripAcross(float held, float reach, uint right)
 // way. The second plane of a cross ribbon takes one more, and a Width Direction (given, #494) one less: two or none is right already.
 uint LiberaTopologyStripEdge(uint right, uint plane, bool given, vec3 x, vec3 y, vec3 z)
 {
-    bool turned = given ? plane == 1u : plane != 1u;
+)LFX"
+R"LFX(    bool turned = given ? plane == 1u : plane != 1u;
     return turned && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
 }
 
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
-)LFX"
-R"LFX(// octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
+// octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
 // float (a texture copy may canonicalize NaN bit patterns). 0 = no Normal: the strip keeps the draw's facing there.
 // #301: a point without a Normal holds its spare direction in the same lanes as a float in [2, 4) instead.
 float LiberaTopologyStripSignNotZero(float value)
@@ -8172,14 +8193,14 @@ bool LiberaTopologyAlive(uint slot)
     vec4 color = LiberaParticleGetColor(p);
     float size = LiberaParticleGetSize(p).x;
     return LiberaParticleGetAlive(p) && LiberaTopologyFinite3(LiberaParticleGetPosition(p)) && isfinite(size) &&
-        size >= 0.0 && isfinite(color.x) && isfinite(color.y) && isfinite(color.z) && isfinite(color.w);
+)LFX"
+R"LFX(        size >= 0.0 && isfinite(color.x) && isfinite(color.y) && isfinite(color.z) && isfinite(color.w);
 }
 
 // Chain links: the next live slot within 64, in ring order, when it was born later.
 uint LiberaTopologyNextAlive(uint slot)
 {
-)LFX"
-R"LFX(    uint capacity = pc.Capacity;
+    uint capacity = pc.Capacity;
     for (uint step = 1u; step <= 64u && step < capacity; ++step)
     {
         uint next = (slot + step) % capacity;
@@ -8203,6 +8224,8 @@ uint LiberaTopologyPreviousAlive(uint slot)
 bool LiberaTopologyFollows(uint a, uint b)
 {
     if (a == 0xffffffffu || b == 0xffffffffu || a == b) return false;
+    uint perLine = pc.TrailPoints;
+    if (perLine > 1u && (b < a || a / perLine != b / perLine)) return false;
     LiberaParticle pa = LiberaTopologyLoad(a);
     LiberaParticle pb = LiberaTopologyLoad(b);
     return LiberaParticleGetAge(pb) < LiberaParticleGetAge(pa) || (LiberaParticleGetAge(pb) == LiberaParticleGetAge(pa) && b > a);
@@ -8472,7 +8495,8 @@ bool LiberaTopologyKept(LiberaTopologyPoint a, LiberaTopologyPoint b)
 // One two-point strip at the points `first` and `first + 1`: the tail (a) at along 1, the head (b) at along 0.
 void LiberaTopologyStorePair(uint first, uint segment, LiberaTopologyPoint a, LiberaTopologyPoint b, bool kept)
 {
-    if (first + 2u > pc.PointCapacity)
+)LFX"
+R"LFX(    if (first + 2u > pc.PointCapacity)
     {
         // Only a surface with more edges than there is room for: the counters name what is built.
         atomicAdd(_Counters[0u],4294967294u);
@@ -8482,8 +8506,7 @@ void LiberaTopologyStorePair(uint first, uint segment, LiberaTopologyPoint a, Li
     float span = distance(a.position, b.position);
     for (uint k = 0u; k < 2u; ++k)
     {
-)LFX"
-R"LFX(        LiberaTopologyPoint strand = b;
+        LiberaTopologyPoint strand = b;
         if (k == 0u) strand = a;
         float along = k == 0u ? 1.0 : 0.0;
         float u = LiberaRibbonU(pc.UvMode, pc.Uv, k == 0u ? 0.0 : span, span, float(k));
@@ -8759,17 +8782,19 @@ uint LiberaTopologyCountStrip(uint slot, uint rule)
             uint next = LiberaTopologyNextAlive(current);
             if (!LiberaTopologyLinked(current, next) || next == slot)
             {
-                if (LiberaTopologyFollows(current, next)) torn = true;
+)LFX"
+R"LFX(                if (LiberaTopologyFollows(current, next)) torn = true;
                 break;
             }
             current = next;
             count += 1u;
         }
+        // A line that is not full stays open.
+        if (pc.TrailPoints > 1u && count != pc.TrailPoints) torn = true;
     }
     if (count < 2u) return 0u;
     // #186 Loop (Planes bit 8): a strip of three or more points is a ring. It gets one more point, the seam (the first
-)LFX"
-R"LFX(    // point again, U at the loop length), so its last segment closes the loop; bit 31 of the strip's first index marks it.
+    // point again, U at the loop length), so its last segment closes the loop; bit 31 of the strip's first index marks it.
     // The Filter (Neighbors.w) opens it (#451): a strip with a dropped link, the closing one too, is drawn as its open pieces.
     if ((pc.Planes & 256u) == 0u || count < 3u || torn) return count;
     if (pc.Neighbors.w > 0.0)
@@ -9024,7 +9049,8 @@ void RelaxMain(uvec3 id)
         _History[base + target]=own;
         return;
     }
-    uint aggregate = LiberaTopologyMode(12u, 3u);
+)LFX"
+R"LFX(    uint aggregate = LiberaTopologyMode(12u, 3u);
     vec4 total = vec4(0.0, 0.0, 0.0, 0.0);
     uint count = 0u;
     if (LiberaTopologyMode(14u, 1u) != 0u)
@@ -9036,8 +9062,7 @@ void RelaxMain(uvec3 id)
     {
         if (other == slot || !LiberaTopologyAlive(other)) continue;
         float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
-)LFX"
-R"LFX(        if (!LiberaTopologyEdge(slot, other, d)) continue;
+        if (!LiberaTopologyEdge(slot, other, d)) continue;
         vec4 value = _History[LiberaTopologyHistoryBase(other) + source];
         total = count == 0u ? value : aggregate == 1u ? max(total, value) : aggregate == 2u ? min(total, value) : total + value;
         count += 1u;
@@ -9166,7 +9191,8 @@ LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 
 // Differences from the CPU rules, by design:
 // - Chain follows the particle slots, which the GPU emitter fills as a ring in
 //   birth order: a particle links to the next live slot (within 64 slots) when
-//   that one is younger, or the same age in a later slot.
+//   that one is younger, or the same age in a later slot. With TrailPoints n of 2 or more, each n slots are a line of
+//   their own: the capacity is a multiple of n, so a line keeps its slots when the ring starts again.
 // - A slot reused by a new particle starts a new trail (the old one is dropped).
 // - The tail taper is computed on the built points; GpuTopologyInterpolate (#409) mixes it for the points between them.
 // - Neighbour rules (topology-ops-restore T2) search every slot (the host limits
@@ -9247,12 +9273,12 @@ void LiberaParticleSetLifetime(inout LiberaParticle p, float value) { p.velocity
 bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // #347: an event copy holds its names in the place of its Lifetime, one bit for each (0: no event), and the part of its life
-// that has gone in the place of its Age. The names are a number and not bits, which a GPU may take for 0.
+)LFX"
+R"LFX(// that has gone in the place of its Age. The names are a number and not bits, which a GPU may take for 0.
 uint LiberaEventGetNames(LiberaParticle p) { return uint(LiberaParticleGetLifetime(p)); }
 LiberaParticle LiberaEventCopy(LiberaParticle p, uint names)
 {
-)LFX"
-R"LFX(    float life = LiberaParticleGetLifetime(p);
+    float life = LiberaParticleGetLifetime(p);
     LiberaParticleSetAge(p, life > 0.0 ? clamp(LiberaParticleGetAge(p) / life, 0.0, 1.0) : 0.0);
     LiberaParticleSetLifetime(p, float(names));
     LiberaParticleSetAlive(p, names != 0u);
@@ -9476,15 +9502,15 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
     if (ends > total)
     {
         head *= total / ends;
-        tail *= total / ends;
+)LFX"
+R"LFX(        tail *= total / ends;
     }
     if (d < head) return uv.z * d / head;
     float bodyEnd = total - tail;
     if (d > bodyEnd && tail > 0.0) return 1.0 - uv.w * (total - d) / tail;
     float body = bodyEnd - head;
     if (!(body > 0.0)) return uv.z;
-)LFX"
-R"LFX(    return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
+    return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
 }
 
 // How far towards the tail a point is (1 the tail, 0 the head), for the tail's width and alpha; fallback for a strip
@@ -9693,13 +9719,13 @@ float LiberaTopologyStripAcross(float held, float reach, uint right)
 // way. The second plane of a cross ribbon takes one more, and a Width Direction (given, #494) one less: two or none is right already.
 uint LiberaTopologyStripEdge(uint right, uint plane, bool given, vec3 x, vec3 y, vec3 z)
 {
-    bool turned = given ? plane == 1u : plane != 1u;
+)LFX"
+R"LFX(    bool turned = given ? plane == 1u : plane != 1u;
     return turned && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
 }
 
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
-)LFX"
-R"LFX(// octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
+// octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
 // float (a texture copy may canonicalize NaN bit patterns). 0 = no Normal: the strip keeps the draw's facing there.
 // #301: a point without a Normal holds its spare direction in the same lanes as a float in [2, 4) instead.
 float LiberaTopologyStripSignNotZero(float value)
@@ -9985,14 +10011,14 @@ bool LiberaTopologyAlive(uint slot)
     vec4 color = LiberaParticleGetColor(p);
     float size = LiberaParticleGetSize(p).x;
     return LiberaParticleGetAlive(p) && LiberaTopologyFinite3(LiberaParticleGetPosition(p)) && isfinite(size) &&
-        size >= 0.0 && isfinite(color.x) && isfinite(color.y) && isfinite(color.z) && isfinite(color.w);
+)LFX"
+R"LFX(        size >= 0.0 && isfinite(color.x) && isfinite(color.y) && isfinite(color.z) && isfinite(color.w);
 }
 
 // Chain links: the next live slot within 64, in ring order, when it was born later.
 uint LiberaTopologyNextAlive(uint slot)
 {
-)LFX"
-R"LFX(    uint capacity = pc.Capacity;
+    uint capacity = pc.Capacity;
     for (uint step = 1u; step <= 64u && step < capacity; ++step)
     {
         uint next = (slot + step) % capacity;
@@ -10016,6 +10042,8 @@ uint LiberaTopologyPreviousAlive(uint slot)
 bool LiberaTopologyFollows(uint a, uint b)
 {
     if (a == 0xffffffffu || b == 0xffffffffu || a == b) return false;
+    uint perLine = pc.TrailPoints;
+    if (perLine > 1u && (b < a || a / perLine != b / perLine)) return false;
     LiberaParticle pa = LiberaTopologyLoad(a);
     LiberaParticle pb = LiberaTopologyLoad(b);
     return LiberaParticleGetAge(pb) < LiberaParticleGetAge(pa) || (LiberaParticleGetAge(pb) == LiberaParticleGetAge(pa) && b > a);
@@ -10285,7 +10313,8 @@ bool LiberaTopologyKept(LiberaTopologyPoint a, LiberaTopologyPoint b)
 // One two-point strip at the points `first` and `first + 1`: the tail (a) at along 1, the head (b) at along 0.
 void LiberaTopologyStorePair(uint first, uint segment, LiberaTopologyPoint a, LiberaTopologyPoint b, bool kept)
 {
-    if (first + 2u > pc.PointCapacity)
+)LFX"
+R"LFX(    if (first + 2u > pc.PointCapacity)
     {
         // Only a surface with more edges than there is room for: the counters name what is built.
         atomicAdd(_Counters[0u],4294967294u);
@@ -10295,8 +10324,7 @@ void LiberaTopologyStorePair(uint first, uint segment, LiberaTopologyPoint a, Li
     float span = distance(a.position, b.position);
     for (uint k = 0u; k < 2u; ++k)
     {
-)LFX"
-R"LFX(        LiberaTopologyPoint strand = b;
+        LiberaTopologyPoint strand = b;
         if (k == 0u) strand = a;
         float along = k == 0u ? 1.0 : 0.0;
         float u = LiberaRibbonU(pc.UvMode, pc.Uv, k == 0u ? 0.0 : span, span, float(k));
@@ -10572,17 +10600,19 @@ uint LiberaTopologyCountStrip(uint slot, uint rule)
             uint next = LiberaTopologyNextAlive(current);
             if (!LiberaTopologyLinked(current, next) || next == slot)
             {
-                if (LiberaTopologyFollows(current, next)) torn = true;
+)LFX"
+R"LFX(                if (LiberaTopologyFollows(current, next)) torn = true;
                 break;
             }
             current = next;
             count += 1u;
         }
+        // A line that is not full stays open.
+        if (pc.TrailPoints > 1u && count != pc.TrailPoints) torn = true;
     }
     if (count < 2u) return 0u;
     // #186 Loop (Planes bit 8): a strip of three or more points is a ring. It gets one more point, the seam (the first
-)LFX"
-R"LFX(    // point again, U at the loop length), so its last segment closes the loop; bit 31 of the strip's first index marks it.
+    // point again, U at the loop length), so its last segment closes the loop; bit 31 of the strip's first index marks it.
     // The Filter (Neighbors.w) opens it (#451): a strip with a dropped link, the closing one too, is drawn as its open pieces.
     if ((pc.Planes & 256u) == 0u || count < 3u || torn) return count;
     if (pc.Neighbors.w > 0.0)
@@ -10837,7 +10867,8 @@ void RelaxMain(uvec3 id)
         _History[base + target]=own;
         return;
     }
-    uint aggregate = LiberaTopologyMode(12u, 3u);
+)LFX"
+R"LFX(    uint aggregate = LiberaTopologyMode(12u, 3u);
     vec4 total = vec4(0.0, 0.0, 0.0, 0.0);
     uint count = 0u;
     if (LiberaTopologyMode(14u, 1u) != 0u)
@@ -10849,8 +10880,7 @@ void RelaxMain(uvec3 id)
     {
         if (other == slot || !LiberaTopologyAlive(other)) continue;
         float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
-)LFX"
-R"LFX(        if (!LiberaTopologyEdge(slot, other, d)) continue;
+        if (!LiberaTopologyEdge(slot, other, d)) continue;
         vec4 value = _History[LiberaTopologyHistoryBase(other) + source];
         total = count == 0u ? value : aggregate == 1u ? max(total, value) : aggregate == 2u ? min(total, value) : total + value;
         count += 1u;
@@ -10979,7 +11009,8 @@ LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 
 // Differences from the CPU rules, by design:
 // - Chain follows the particle slots, which the GPU emitter fills as a ring in
 //   birth order: a particle links to the next live slot (within 64 slots) when
-//   that one is younger, or the same age in a later slot.
+//   that one is younger, or the same age in a later slot. With TrailPoints n of 2 or more, each n slots are a line of
+//   their own: the capacity is a multiple of n, so a line keeps its slots when the ring starts again.
 // - A slot reused by a new particle starts a new trail (the old one is dropped).
 // - The tail taper is computed on the built points; GpuTopologyInterpolate (#409) mixes it for the points between them.
 // - Neighbour rules (topology-ops-restore T2) search every slot (the host limits
@@ -11060,12 +11091,12 @@ void LiberaParticleSetLifetime(inout LiberaParticle p, float value) { p.velocity
 bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // #347: an event copy holds its names in the place of its Lifetime, one bit for each (0: no event), and the part of its life
-// that has gone in the place of its Age. The names are a number and not bits, which a GPU may take for 0.
+)LFX"
+R"LFX(// that has gone in the place of its Age. The names are a number and not bits, which a GPU may take for 0.
 uint LiberaEventGetNames(LiberaParticle p) { return uint(LiberaParticleGetLifetime(p)); }
 LiberaParticle LiberaEventCopy(LiberaParticle p, uint names)
 {
-)LFX"
-R"LFX(    float life = LiberaParticleGetLifetime(p);
+    float life = LiberaParticleGetLifetime(p);
     LiberaParticleSetAge(p, life > 0.0 ? clamp(LiberaParticleGetAge(p) / life, 0.0, 1.0) : 0.0);
     LiberaParticleSetLifetime(p, float(names));
     LiberaParticleSetAlive(p, names != 0u);
@@ -11289,15 +11320,15 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
     if (ends > total)
     {
         head *= total / ends;
-        tail *= total / ends;
+)LFX"
+R"LFX(        tail *= total / ends;
     }
     if (d < head) return uv.z * d / head;
     float bodyEnd = total - tail;
     if (d > bodyEnd && tail > 0.0) return 1.0 - uv.w * (total - d) / tail;
     float body = bodyEnd - head;
     if (!(body > 0.0)) return uv.z;
-)LFX"
-R"LFX(    return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
+    return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
 }
 
 // How far towards the tail a point is (1 the tail, 0 the head), for the tail's width and alpha; fallback for a strip
@@ -11506,13 +11537,13 @@ float LiberaTopologyStripAcross(float held, float reach, uint right)
 // way. The second plane of a cross ribbon takes one more, and a Width Direction (given, #494) one less: two or none is right already.
 uint LiberaTopologyStripEdge(uint right, uint plane, bool given, vec3 x, vec3 y, vec3 z)
 {
-    bool turned = given ? plane == 1u : plane != 1u;
+)LFX"
+R"LFX(    bool turned = given ? plane == 1u : plane != 1u;
     return turned && dot(cross(x, y), z) < 0.0 ? 1u - right : right;
 }
 
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
-)LFX"
-R"LFX(// octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
+// octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
 // float (a texture copy may canonicalize NaN bit patterns). 0 = no Normal: the strip keeps the draw's facing there.
 // #301: a point without a Normal holds its spare direction in the same lanes as a float in [2, 4) instead.
 float LiberaTopologyStripSignNotZero(float value)
@@ -11798,14 +11829,14 @@ bool LiberaTopologyAlive(uint slot)
     vec4 color = LiberaParticleGetColor(p);
     float size = LiberaParticleGetSize(p).x;
     return LiberaParticleGetAlive(p) && LiberaTopologyFinite3(LiberaParticleGetPosition(p)) && isfinite(size) &&
-        size >= 0.0 && isfinite(color.x) && isfinite(color.y) && isfinite(color.z) && isfinite(color.w);
+)LFX"
+R"LFX(        size >= 0.0 && isfinite(color.x) && isfinite(color.y) && isfinite(color.z) && isfinite(color.w);
 }
 
 // Chain links: the next live slot within 64, in ring order, when it was born later.
 uint LiberaTopologyNextAlive(uint slot)
 {
-)LFX"
-R"LFX(    uint capacity = pc.Capacity;
+    uint capacity = pc.Capacity;
     for (uint step = 1u; step <= 64u && step < capacity; ++step)
     {
         uint next = (slot + step) % capacity;
@@ -11829,6 +11860,8 @@ uint LiberaTopologyPreviousAlive(uint slot)
 bool LiberaTopologyFollows(uint a, uint b)
 {
     if (a == 0xffffffffu || b == 0xffffffffu || a == b) return false;
+    uint perLine = pc.TrailPoints;
+    if (perLine > 1u && (b < a || a / perLine != b / perLine)) return false;
     LiberaParticle pa = LiberaTopologyLoad(a);
     LiberaParticle pb = LiberaTopologyLoad(b);
     return LiberaParticleGetAge(pb) < LiberaParticleGetAge(pa) || (LiberaParticleGetAge(pb) == LiberaParticleGetAge(pa) && b > a);
@@ -12098,7 +12131,8 @@ bool LiberaTopologyKept(LiberaTopologyPoint a, LiberaTopologyPoint b)
 // One two-point strip at the points `first` and `first + 1`: the tail (a) at along 1, the head (b) at along 0.
 void LiberaTopologyStorePair(uint first, uint segment, LiberaTopologyPoint a, LiberaTopologyPoint b, bool kept)
 {
-    if (first + 2u > pc.PointCapacity)
+)LFX"
+R"LFX(    if (first + 2u > pc.PointCapacity)
     {
         // Only a surface with more edges than there is room for: the counters name what is built.
         atomicAdd(_Counters[0u],4294967294u);
@@ -12108,8 +12142,7 @@ void LiberaTopologyStorePair(uint first, uint segment, LiberaTopologyPoint a, Li
     float span = distance(a.position, b.position);
     for (uint k = 0u; k < 2u; ++k)
     {
-)LFX"
-R"LFX(        LiberaTopologyPoint strand = b;
+        LiberaTopologyPoint strand = b;
         if (k == 0u) strand = a;
         float along = k == 0u ? 1.0 : 0.0;
         float u = LiberaRibbonU(pc.UvMode, pc.Uv, k == 0u ? 0.0 : span, span, float(k));
@@ -12385,17 +12418,19 @@ uint LiberaTopologyCountStrip(uint slot, uint rule)
             uint next = LiberaTopologyNextAlive(current);
             if (!LiberaTopologyLinked(current, next) || next == slot)
             {
-                if (LiberaTopologyFollows(current, next)) torn = true;
+)LFX"
+R"LFX(                if (LiberaTopologyFollows(current, next)) torn = true;
                 break;
             }
             current = next;
             count += 1u;
         }
+        // A line that is not full stays open.
+        if (pc.TrailPoints > 1u && count != pc.TrailPoints) torn = true;
     }
     if (count < 2u) return 0u;
     // #186 Loop (Planes bit 8): a strip of three or more points is a ring. It gets one more point, the seam (the first
-)LFX"
-R"LFX(    // point again, U at the loop length), so its last segment closes the loop; bit 31 of the strip's first index marks it.
+    // point again, U at the loop length), so its last segment closes the loop; bit 31 of the strip's first index marks it.
     // The Filter (Neighbors.w) opens it (#451): a strip with a dropped link, the closing one too, is drawn as its open pieces.
     if ((pc.Planes & 256u) == 0u || count < 3u || torn) return count;
     if (pc.Neighbors.w > 0.0)
@@ -12650,7 +12685,8 @@ void RelaxMain(uvec3 id)
         _History[base + target]=own;
         return;
     }
-    uint aggregate = LiberaTopologyMode(12u, 3u);
+)LFX"
+R"LFX(    uint aggregate = LiberaTopologyMode(12u, 3u);
     vec4 total = vec4(0.0, 0.0, 0.0, 0.0);
     uint count = 0u;
     if (LiberaTopologyMode(14u, 1u) != 0u)
@@ -12662,8 +12698,7 @@ void RelaxMain(uvec3 id)
     {
         if (other == slot || !LiberaTopologyAlive(other)) continue;
         float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
-)LFX"
-R"LFX(        if (!LiberaTopologyEdge(slot, other, d)) continue;
+        if (!LiberaTopologyEdge(slot, other, d)) continue;
         vec4 value = _History[LiberaTopologyHistoryBase(other) + source];
         total = count == 0u ? value : aggregate == 1u ? max(total, value) : aggregate == 2u ? min(total, value) : total + value;
         count += 1u;

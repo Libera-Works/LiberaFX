@@ -168,6 +168,8 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_history_copy(
    ids are unique within a system and increase with spawn order.
      rule 0 Chain: one strip through the live particles in spawn order, split
        where consecutive particles are farther apart than maxSegment (0: never).
+       With trailPoints n each n births are a line of their own; it is a ring
+       with the renderer's Loop as soon as all n are there.
      rule 1 Trail: one strip per particle through its recent positions
        (trailPoints per particle, maxAge seconds). A particle that dies stops
        adding points and its trail shrinks until it is gone.
@@ -179,7 +181,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_history_copy(
    points between neighbours, along the curve (LIBERA_RIBBON_CURVE_*, #409).
      rule 2 Radial (W4): one strip per particle from center (tail) to the
        particle (head), for example lines from a Field's center to what it
-       captured. Like chain, trailPoints, maxAge, maxSegment and minDistance are 0.
+       captured. Its trailPoints, maxAge, maxSegment and minDistance are 0.
    Neighbour rules: particles closer than radius are neighbours, each keeping its
    maxNeighbors nearest (the union is symmetric).
      rule 3 Spatial: one two-point strip per neighbour pair (older particle at the tail).
@@ -205,7 +207,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_history_copy(
 typedef struct LiberaRibbonTopology* LiberaRibbonTopologyHandle;
 typedef struct LiberaRibbonTopologyDesc {
     uint32_t rule;          /* 0 chain, 1 trail */
-    uint32_t trailPoints;   /* trail: 2..LIBERA_RIBBON_MAX_POINTS; chain: 0 */
+    uint32_t trailPoints;   /* trail: 2..LIBERA_RIBBON_MAX_POINTS; chain: points of a line, 0 (one line) or 2..65536; others: 0 */
     double maxAge;          /* trail: finite > 0 seconds; chain: 0 */
     float maxSegment;       /* chain: finite >= 0; trail: 0 */
     uint32_t maxParticles;  /* 1..65536: more live particles is an error */
