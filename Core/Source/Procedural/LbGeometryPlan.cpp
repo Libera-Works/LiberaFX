@@ -51,6 +51,7 @@ static auto planBytes(const PlanData& plan) -> std::uint64_t
         const auto& step = plan.steps[plan.layout.nodes[i].step];
         bytes += plan.given[i].mesh ? fillBytes(step.mesh) : 0;
         bytes += mesh.path ? sweepPathBytes(step.sweep) : 0;
+        bytes += vectorBytes(mesh.rowOf) + vectorBytes(mesh.rows);
         if (mesh.topology && plan.layout.nodes[i].mapping != Mapping::Same)
         {
             const auto& t = *mesh.topology;
@@ -290,7 +291,7 @@ static auto build(const Step* steps, std::uint32_t count, const Limits& limits, 
         }
         auto changed = Changes{};
         const auto run = Run{*plan, step, nullptr, 0, true, true, plan->values.data(), changes.data(),
-            &plan->given[i], scratch};
+            &plan->given[i], nullptr, scratch};
         const auto status = runNode(run, i, plan->buffers[i], plan->values[i], changed);
         if (status != Result::Ok)
         {
@@ -458,7 +459,17 @@ static auto instanceBytes(const InstanceData& data) -> std::uint64_t
     {
         bytes += vectorBytes(group);
     }
+    bytes += vectorBytes(data.rowValues);
+    for (const auto& values : data.rowValues)
+    {
+        bytes += vectorBytes(values);
+    }
     return bytes;
+}
+
+static auto rowCount(const PlanData& plan, std::size_t node) -> std::uint32_t
+{
+    return static_cast<std::uint32_t>(plan.meshes[node].rows.size() / columnCount(plan.steps[plan.layout.nodes[node].step].rowColumns));
 }
 
 static void allocateInstance(InstanceData& data)
@@ -493,6 +504,11 @@ static void allocateInstance(InstanceData& data)
             data.given[i].curve = std::make_shared<point_set::PointSet>(); // its own: evaluate writes into it
             data.given[i].corners.reserve(plan.steps[node.step].sweep.corners);
             data.waitsForPoints = true;
+        }
+        if (plan.steps[node.step].varies != 0)
+        {
+            data.rowValues.resize(plan.steps.size());
+            data.rowValues[node.step].reserve(rowCount(plan, i) * std::size_t{16});
         }
         const auto& topology = *plan.meshes[i].topology;
         const auto triangles = topology.triangles();
@@ -601,6 +617,12 @@ static void takePoints(InstanceData& data, const PointSets& points, std::uint64_
     data.waitsForPoints = false;
 }
 
+static auto rowValuesOf(const InstanceData& data, std::uint32_t node) -> const float*
+{
+    const auto step = data.plan->layout.nodes[node].step;
+    return step < data.rowValues.size() && !data.rowValues[step].empty() ? data.rowValues[step].data() : nullptr;
+}
+
 static auto runChanging(InstanceData& data, const Step* steps, double time, std::uint64_t dirty, Failure& failure) -> Result
 {
     const auto& plan = *data.plan;
@@ -613,7 +635,8 @@ static auto runChanging(InstanceData& data, const Step* steps, double time, std:
         }
         const auto run = Run{plan, steps[node.step], data.rebuild ? nullptr : &data.steps[node.step], time,
             (dirty >> node.step & 1u) != 0, false, data.values.data(), data.changes.data(),
-            takesPoints(steps[node.step], true) || takesCurve(steps[node.step], true) ? &data.given[i] : &plan.given[i], data.scratch};
+            takesPoints(steps[node.step], true) || takesCurve(steps[node.step], true) ? &data.given[i] : &plan.given[i],
+            rowValuesOf(data, i), data.scratch};
         const auto status = runNode(run, i, data.buffers[i], data.values[i], data.changes[i]);
         if (status != Result::Ok)
         {
@@ -673,6 +696,7 @@ static auto evaluateSteps(InstanceData& data, const Step* steps, double time, co
     }
     const auto& layout = data.plan->layout;
     const auto& result = layout.nodes[layout.result];
+    dirty |= data.rowsMoved & layout.steps;
     data.statistics.lastSteps = 0;
     auto published = std::uint32_t{};
     if ((dirty != 0 && layout.counts.changing != 0) || data.rebuild)
@@ -711,6 +735,7 @@ static auto evaluateSteps(InstanceData& data, const Step* steps, double time, co
         ++data.statistics.skipped;
     }
     std::copy_n(steps, data.steps.size(), data.steps.begin());
+    data.rowsMoved = 0;
     data.time = time;
     changed = published;
     return Result::Ok;
@@ -799,6 +824,64 @@ Result Instance::evaluate(const Step* steps, std::uint32_t count, double time, s
         }
         return evaluateSteps(*data_, steps, time, {points, pointSets}, changed, found);
     });
+}
+
+// The node of a step with `varies` that runs; a modifier is one node.
+static auto nodeWithRows(const InstanceData* data, std::uint32_t step) -> std::ptrdiff_t
+{
+    if (data == nullptr || step >= data->rowValues.size() || data->plan->steps[step].varies == 0)
+    {
+        return -1;
+    }
+    const auto& nodes = data->plan->layout.nodes;
+    const auto found = std::find_if(nodes.begin(), nodes.end(), [=](const Node& node) { return node.used && node.step == step; });
+    return found == nodes.end() ? -1 : found - nodes.begin();
+}
+
+Rows Instance::rows(std::uint32_t step) const noexcept
+{
+    const auto node = nodeWithRows(data_.get(), step);
+    if (node < 0)
+    {
+        return {};
+    }
+    const auto& plan = *data_->plan;
+    const auto index = static_cast<std::size_t>(node);
+    return {plan.meshes[index].rows.data()->data(), rowCount(plan, index), columnCount(plan.steps[step].rowColumns)};
+}
+
+Result Instance::setRowValues(std::uint32_t step, const float* values, std::uint32_t count) noexcept
+{
+    const auto node = nodeWithRows(data_.get(), step);
+    if (node < 0 || values == nullptr || count != rowCount(*data_->plan, static_cast<std::size_t>(node)))
+    {
+        return Result::InvalidArgument;
+    }
+    const auto& planned = data_->plan->steps[step];
+    auto modifier = planned.modifier;
+    for (auto row = std::size_t{}; row < count; ++row)
+    {
+        for (auto value = 0u; value < 16; ++value)
+        {
+            modifier.values[value] = has(planned.varies, value) ? values[row * 16 + value] : modifier.values[value];
+            if (!std::isfinite(modifier.values[value]))
+            {
+                return Result::NonFinite;
+            }
+        }
+        if (!model::validModifier(modifier))
+        {
+            return Result::InvalidArgument;
+        }
+    }
+    auto& held = data_->rowValues[step];
+    const auto size = std::size_t{count} * 16;
+    if (held.size() != size || std::memcmp(held.data(), values, size * sizeof(float)) != 0)
+    {
+        held.assign(values, values + size); // the instance took the memory when it was made
+        data_->rowsMoved |= std::uint64_t{1} << step;
+    }
+    return Result::Ok;
 }
 
 LiberaProceduralModelView Instance::view() const noexcept

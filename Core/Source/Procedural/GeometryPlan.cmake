@@ -2,6 +2,7 @@
 # compiles it once for the static library and the native DLL.
 target_sources(liberafx_runtime PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}/LbGeometryPlan.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/LbVertexRules.cpp
     ${CMAKE_CURRENT_LIST_DIR}/GeometryPlanFill.cpp
     ${CMAKE_CURRENT_LIST_DIR}/GeometryPlanLayout.cpp
     ${CMAKE_CURRENT_LIST_DIR}/GeometryPlanMesh.cpp

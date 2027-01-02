@@ -754,7 +754,8 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
         // A model of an older converter gives UnsupportedBinary: its effect has to be exported again.
         const auto status = static_cast<Result>(procedural_adapter::decode(at, length, definition));
         if (status == Result::UnsupportedBinary) return status;
-        if (status != Result::Ok || definition.kind != 0) return Result::InvalidBinary;
+        // A model that changes while playing is no Point Set, so it has no rules for each vertex either.
+        if (status != Result::Ok || definition.kind != 0 || !definition.vertexRules.empty()) return Result::InvalidBinary;
         at += length;
         rest -= length;
         if (kind == 15) {

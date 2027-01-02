@@ -168,6 +168,15 @@ struct Step {
     CopyRule copies{};
     SweepRule sweep{};
     MeshRule mesh{};
+    // A Modifier whose values differ from vertex to vertex (docs/design/values-from-attributes.md): bit v: modifier.values[v] does, and
+    // the columns of its input that decide it: bit 0 to 15 a user column, then kLbRowUv0, kLbRowUv1 and kLbRowColor. 0: none.
+    std::uint32_t varies = 0, rowColumns = 0;
+};
+inline constexpr std::uint32_t kLbRowUv0 = 16, kLbRowUv1 = 17, kLbRowColor = 18, kLbRowColumns = 19;
+// The different rows that the columns of Step::rowColumns have: `columns` * 4 floats a row, the lowest bit first.
+struct Rows {
+    const float* values = nullptr;
+    std::uint32_t count = 0, columns = 0;
 };
 static_assert(std::is_trivially_copyable<Step>::value, "steps are compared and copied as bytes");
 
@@ -295,6 +304,11 @@ public:
     const std::uint32_t* sections() const noexcept;
     const float* userColumn(std::uint32_t column) const noexcept;
     Statistics statistics() const noexcept;
+    // A step with `varies`: its rows, in an order that never changes (none for a step that is off or not used), and 16 values of its
+    // modifier for each row, of which those of `varies` count. The next evaluate uses them; until they are set, and where the count
+    // is another one, the step has one value for all. Takes no memory after the first time.
+    Rows rows(std::uint32_t step) const noexcept;
+    Result setRowValues(std::uint32_t step, const float* values, std::uint32_t count) noexcept;
 
 private:
     std::unique_ptr<InstanceData> data_;

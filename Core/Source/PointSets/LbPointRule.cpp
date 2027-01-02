@@ -16,10 +16,14 @@ constexpr std::size_t SlotBytes = 16;
 constexpr std::uint32_t MaximumTextures = 4, MaximumIdentityBytes = 1024, MaximumDefinitionBytes = static_cast<std::uint32_t>(procedural::kPixelMaximumPacketBytes);
 
 // Matches SlotKind in Converter/Cpu/PointAttributeCompilation.cs.
-enum class SlotKind : std::uint8_t { Index = 0, Count = 1, Fraction = 2, U = 3, V = 4, Noise = 5, Texture = 6 };
+enum class SlotKind : std::uint8_t { Index = 0, Count = 1, Fraction = 2, U = 3, V = 4, Noise = 5, Texture = 6, Column = 7, Outer = 8 };
+
+// A rule of rows runs in blocks of this size, as the evaluator does.
+constexpr std::uint32_t RowBlock = 32, MaximumRowColumns = 19, MaximumOuter = 128;
 
 // Noise: octaves, seed, frequency. Texture (#102): octaves = lane (bits 0-1) | UV1 (bit 2) | clamp (bit 3), seed = the
-// texture's index in the rule's texture table, frequency 0.
+// texture's index in the rule's texture table, frequency 0. Column: octaves = lane, seed = the column (geometry_plan::Step::rowColumns).
+// Outer: octaves = lane, seed = the number of the value from outside.
 struct Slot final {
     SlotKind kind = SlotKind::Index;
     std::uint8_t octaves = 0;
@@ -59,9 +63,55 @@ struct Rule final {
     std::shared_ptr<const RenderGraphProgram> program;
     std::unique_ptr<RenderGraphEvaluator> evaluator;
     std::uint32_t colorOffset = 0;
+    // Reads::Rows: for each slot its place in a row or in the values from outside, and the memory of one block.
+    RowInputs inputs;
+    std::vector<std::uint32_t> places;
+    std::vector<RenderParticle> particles;
+    std::vector<double> custom, outputs;
 };
 
-auto load(const void* bytes, std::size_t size) -> std::shared_ptr<Rule>
+// Finds the place of each slot in a row and takes the memory that runRows needs.
+static auto prepareRows(Rule& rule) -> bool
+{
+    if (!rule.textures.empty() || rule.columns.empty())
+    {
+        return false;
+    }
+    for (const auto& column : rule.columns)
+    {
+        if (column.width != 1)
+        {
+            return false;
+        }
+        rule.inputs.writes |= 1u << column.column;
+    }
+    for (const auto& slot : rule.slots)
+    {
+        if (slot.kind == SlotKind::Column)
+        {
+            rule.inputs.reads |= 1u << slot.seed;
+        }
+        else
+        {
+            rule.inputs.outer = std::max(rule.inputs.outer, slot.seed + 1);
+        }
+    }
+    for (const auto& slot : rule.slots)
+    {
+        auto place = std::uint32_t{};
+        for (auto column = 0u; slot.kind == SlotKind::Column && column < slot.seed; ++column)
+        {
+            place += (rule.inputs.reads >> column & 1u) * 4;
+        }
+        rule.places.push_back((slot.kind == SlotKind::Outer ? slot.seed * 4 : place) + slot.octaves);
+    }
+    rule.particles.resize(RowBlock);
+    rule.custom.resize(RowBlock * rule.slots.size());
+    rule.outputs.resize(RowBlock * rule.program->stride());
+    return rule.inputs.reads != 0;
+}
+
+auto load(const void* bytes, std::size_t size, Reads reads) -> std::shared_ptr<Rule>
 {
     if (!bytes) return nullptr;
     const auto* cursor = static_cast<const std::uint8_t*>(bytes);
@@ -81,13 +131,15 @@ auto load(const void* bytes, std::size_t size) -> std::shared_ptr<Rule>
         Slot slot;
         if (!read(cursor, end, kind) || !read(cursor, end, octaves) || !read(cursor, end, reserved) ||
             !read(cursor, end, slot.seed) || !read(cursor, end, slot.frequency) ||
-            kind > static_cast<std::uint8_t>(SlotKind::Texture) || reserved != 0 || !std::isfinite(slot.frequency))
+            kind > static_cast<std::uint8_t>(SlotKind::Outer) || (kind >= static_cast<std::uint8_t>(SlotKind::Column)) != (reads == Reads::Rows) || reserved != 0 || !std::isfinite(slot.frequency))
             return nullptr;
         slot.kind = static_cast<SlotKind>(kind);
         slot.octaves = octaves;
         const auto valid = slot.kind == SlotKind::Noise
             ? octaves >= 1 && octaves <= 8 && slot.frequency > 0 && slot.frequency <= 1e6
             : slot.kind == SlotKind::Texture ? octaves < 16 && slot.seed < MaximumTextures && slot.frequency == 0
+            : slot.kind == SlotKind::Column ? octaves < 4 && slot.seed < MaximumRowColumns && slot.frequency == 0
+            : slot.kind == SlotKind::Outer ? octaves < 4 && slot.seed < MaximumOuter && slot.frequency == 0
             : octaves == 0 && slot.seed == 0 && slot.frequency == 0;
         if (!valid) return nullptr;
         rule->slots.push_back(slot);
@@ -151,7 +203,46 @@ auto load(const void* bytes, std::size_t size) -> std::shared_ptr<Rule>
     const double identity[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     if (rule->evaluator->setContext(identity, 1) != Result::Ok || rule->evaluator->setView(identity, kLbDefaultRenderProjection) != Result::Ok)
         return nullptr;
-    return rule;
+    return reads == Reads::Rows && !prepareRows(*rule) ? nullptr : rule;
+}
+
+auto rowInputs(const Rule& rule) noexcept -> RowInputs { return rule.inputs; }
+
+auto runRows(Rule& rule, const float* rows, std::uint32_t count, const float* outer, float* values) noexcept -> bool
+{
+    const auto slots = rule.slots.size();
+    const auto stride = rule.program->stride();
+    auto width = std::size_t{};
+    for (auto reads = rule.inputs.reads; reads != 0; reads &= reads - 1)
+    {
+        width += 4;
+    }
+    std::fill_n(values, std::size_t{count} * 16, 0.0f);
+    for (auto first = std::uint32_t{}; first < count; first += RowBlock)
+    {
+        const auto size = std::min(RowBlock, count - first);
+        for (auto index = std::size_t{}; index < size; ++index)
+        {
+            const auto* row = rows + (first + index) * width;
+            for (auto slot = std::size_t{}; slot < slots; ++slot)
+            {
+                rule.custom[index * slots + slot] = (rule.slots[slot].kind == SlotKind::Column ? row : outer)[rule.places[slot]];
+            }
+        }
+        if (rule.evaluator->evaluate(rule.particles.data(), size, rule.custom.data(), slots, rule.outputs.data()) != Result::Ok)
+        {
+            return false;
+        }
+        for (auto index = std::size_t{}; index < size; ++index)
+        {
+            for (const auto& column : rule.columns)
+            {
+                const auto value = rule.outputs[index * stride + column.offset];
+                values[(first + index) * 16 + column.column] = std::isfinite(value) && std::abs(value) < 3.0e38 ? static_cast<float>(value) : 0.0f;
+            }
+        }
+    }
+    return true;
 }
 
 auto columnCount(const Rule& rule) noexcept -> std::uint32_t { return static_cast<std::uint32_t>(rule.columns.size()); }
@@ -253,6 +344,7 @@ auto run(Rule& rule, const float* vertices, std::uint32_t count, float* colors, 
                 case SlotKind::U: value = v[10]; break;
                 case SlotKind::V: value = v[11]; break;
                 case SlotKind::Texture: value = pointTextures.lane(s); break;
+                case SlotKind::Column: case SlotKind::Outer: break; // load refused them
                 case SlotKind::Noise:
                 {
                     // The Procedural Field's FBM (LbFieldNoise.h), mapped from -1..1 to 0..1.

@@ -19,20 +19,27 @@ using detail::BlockReader;
 // Values the adapters write into program registers: within ±1e6 (a block has only finite numbers).
 auto bounded(double value) noexcept -> bool { return std::abs(value) <= 1000000; }
 
-// A model lists its connected inputs only: the Modifier or Sweep step (marked as animated) and the block of four numbers each writes.
+// A model lists its connected inputs only: the Modifier or Sweep step (marked as animated) and the block of four numbers each writes,
+// or, after the last step, a value from outside that its rules read (procedural_adapter::ModelTarget).
 auto modelTarget(const BlockReader& in, const blocks::DrawProceduralInputRecord& item, const std::string& path, procedural_adapter::Definition& definition) -> bool
 {
-    if (item.step < 0 || static_cast<std::size_t>(item.step) >= definition.steps.size() || !detail::within(item.block, 0, 3))
+    const auto steps = static_cast<std::int32_t>(definition.steps.size());
+    const auto outer = item.step >= steps;
+    if (!detail::within(item.step, 0, steps + static_cast<std::int32_t>(definition.outerValues) / 4) || !detail::within(item.block, 0, 3) ||
+        (outer && (item.step - steps) * 4 + item.block >= static_cast<std::int32_t>(definition.outerValues)))
         return in.fail(path, "needs a step of the model and a block 0..3");
     auto target = procedural_adapter::ModelTarget{};
     target.step = static_cast<std::uint32_t>(item.step);
     target.block = static_cast<std::uint32_t>(item.block);
-    const auto& step = definition.steps[target.step];
-    const auto sweep = step.operation == geometry_plan::Operation::Sweep;
-    if (sweep ? step.sweep.animated == 0 :
-            step.operation != geometry_plan::Operation::Modifier || (step.modifier.flags & LIBERA_MOD_ANIMATED) == 0)
-        return in.fail(path + ".step", "not a modifier or a sweep marked as animated");
-    if (sweep && target.block != 0) return in.fail(path + ".block", "a sweep has one block");
+    if (!outer)
+    {
+        const auto& step = definition.steps[target.step];
+        const auto sweep = step.operation == geometry_plan::Operation::Sweep;
+        if (sweep ? step.sweep.animated == 0 :
+                step.operation != geometry_plan::Operation::Modifier || (step.modifier.flags & LIBERA_MOD_ANIMATED) == 0)
+            return in.fail(path + ".step", "not a modifier or a sweep marked as animated");
+        if (sweep && target.block != 0) return in.fail(path + ".block", "a sweep has one block");
+    }
     for (const auto& previous : definition.targets)
         if (previous.step == target.step && previous.block == target.block)
             return in.fail(path, "two inputs write the same block");

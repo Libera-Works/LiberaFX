@@ -79,6 +79,8 @@ struct Mesh {
     std::vector<std::uint32_t> points, triangles; // Listed; Copy to Points: the first vertex of each place of input 1
     std::vector<model::SourceSample> samples;     // Shape
     std::shared_ptr<const point_set::PointSet> path; // Sweep
+    std::vector<std::uint32_t> rowOf; // Step::varies: the row of each vertex of the input
+    std::vector<Rgba> rows;           // and the rows
     MeshColumns columns;
 };
 
@@ -148,6 +150,8 @@ struct InstanceData {
     std::vector<Values> values;
     std::vector<Changes> changes;
     std::vector<GivenPoints> given; // a node: the moving ones
+    std::vector<std::vector<float>> rowValues; // a step with `varies`: 16 a row; empty: not set yet. No such step: an empty list
+    std::uint64_t rowsMoved = 0; // a bit for each step whose values were set since the last evaluate
     bool waitsForPoints = false;
     Scratch scratch;
     Published published;
@@ -184,6 +188,16 @@ void runPointSet(const point_set::PointSet& set, std::vector<model::Vec3>& out);
 // The columns of a node from those of its inputs, whose meshes it has built already.
 void buildColumns(const PlanData& plan, const Node& node, const Step& step, Mesh& mesh);
 auto columnsBytes(const MeshColumns& columns) -> std::uint64_t;
+void buildRows(const Mesh& input, std::uint32_t columns, Mesh& mesh);
+inline auto columnCount(std::uint32_t mask) -> std::uint32_t
+{
+    auto count = 0u;
+    for (; mask != 0; mask &= mask - 1)
+    {
+        ++count;
+    }
+    return count;
+}
 
 struct Run {
     const PlanData& plan;
@@ -195,6 +209,7 @@ struct Run {
     const Values* values;
     const Changes* changes;
     const GivenPoints* given;
+    const float* rowValues; // 16 for each row of the input, or null
     Scratch& scratch;
 };
 auto runNode(const Run& run, std::uint32_t node, Buffers& own, Values& out, Changes& changed) -> Result;

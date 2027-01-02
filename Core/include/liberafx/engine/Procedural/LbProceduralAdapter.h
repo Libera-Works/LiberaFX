@@ -1,6 +1,7 @@
 #pragma once
 #include "liberafx/engine/Procedural/LbGeometryPlan.h"
 #include "liberafx/engine/Procedural/LbPixelProgram.h"
+#include "liberafx/engine/Procedural/LbVertexRules.h"
 #include "liberafx/engine/PointSets/LbPointSet.h"
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Renderer/LbRibbonAdapter.h"
@@ -18,7 +19,8 @@ namespace liberafx::procedural_adapter {
 using Input = ribbon_adapter::Input;
 using Read = ribbon_adapter::Read;
 // Where a connected input of a model writes its four numbers: step = a Modifier step and block = 0..3 of its sixteen values,
-// or a Sweep step and block = 0, its only one.
+// or a Sweep step and block = 0, its only one. After the last step come the values from outside of the model's rules: value k is
+// block k % 4 of step steps.size() + k / 4.
 struct ModelTarget
 {
     std::uint32_t step = 0, block = 0;
@@ -57,6 +59,9 @@ struct Definition
     std::vector<geometry_plan::Step> steps;
     geometry_plan::Counts counts;
     std::vector<ModelTarget> targets;
+    // The values that differ from vertex to vertex (LbVertexRules.h), as the package has them, and the values from outside they read.
+    std::vector<std::uint8_t> vertexRules;
+    std::uint32_t outerValues = 0;
     // A model that reads Point Sets: the sets by CopyRule::slot and SweepRule::slot, the name of the model for messages, and the
     // most memory it may keep (0: only the limit of a model), as its size is known only when the points are there.
     std::vector<PointSetInput> pointSets;
@@ -193,7 +198,19 @@ inline auto decode(const std::uint8_t* bytes, std::size_t count, Definition& out
     if (header[0] == geometry_plan::kLbGeometryPacketMagic)
     {
         auto model = Definition{};
-        const auto result = geometry_plan::readPacket(bytes, count, model.steps, model.counts);
+        auto plan = std::uint32_t{}; // the bytes of the steps; the rules follow them
+        std::memcpy(&plan, bytes + 12, sizeof(plan));
+        plan = static_cast<std::uint32_t>(std::min<std::size_t>(plan, count));
+        auto result = geometry_plan::readPacket(bytes, plan, model.steps, model.counts);
+        if (result == Result::Ok && plan != count)
+        {
+            auto rules = vertex_rules::Rules{};
+            result = vertex_rules::Rules::read(bytes + plan, count - plan, model.steps, rules);
+            result = result != Result::Ok ? result :
+                geometry_plan::predict(model.steps.data(), static_cast<std::uint32_t>(model.steps.size()), {}, model.counts);
+            model.vertexRules.assign(bytes + plan, bytes + count);
+            model.outerValues = rules.outerValues();
+        }
         if (result == Result::Ok)
         {
             output = std::move(model);
@@ -327,6 +344,15 @@ public:
                 return LIBERA_OK;
             }
             followCurves(points);
+            if (!rules_.empty() && (valuesChanged || !rulesRan_))
+            {
+                const auto ran = rules_.run(model_, outer_.data());
+                if (ran != Result::Ok)
+                {
+                    return static_cast<LiberaResult>(ran);
+                }
+                rulesRan_ = true;
+            }
             auto changed = std::uint32_t{};
             const auto result = model_.evaluate(definition_.steps.empty() ? nullptr : definition_.steps.data(),
                 static_cast<std::uint32_t>(definition_.steps.size()), time, changed, nullptr,
@@ -386,10 +412,21 @@ private:
         }
         for (const auto& target : definition_.targets)
         {
-            if (target.step >= definition_.steps.size() || target.block > 3)
+            if (target.block > 3 || (target.step >= definition_.steps.size() &&
+                    (target.step - definition_.steps.size()) * 4 + target.block >= definition_.outerValues))
             {
                 return LIBERA_INVALID_ARGUMENT;
             }
+        }
+        if (!definition_.vertexRules.empty())
+        {
+            const auto result = vertex_rules::Rules::read(definition_.vertexRules.data(), definition_.vertexRules.size(), definition_.steps, rules_);
+            if (result != Result::Ok)
+            {
+                return static_cast<LiberaResult>(result);
+            }
+            outer_.resize(definition_.outerValues * std::size_t{4});
+            definition_.vertexRules = {};
         }
         if (!definition_.pointSets.empty())
         {
@@ -574,6 +611,10 @@ private:
     auto inputValues(std::size_t index) -> float*
     {
         const auto& target = definition_.targets[index];
+        if (target.step >= definition_.steps.size())
+        {
+            return outer_.data() + ((target.step - definition_.steps.size()) * 4 + target.block) * 4;
+        }
         auto& step = definition_.steps[target.step];
         return step.operation == geometry_plan::Operation::Sweep ? step.sweep.values : step.modifier.values + target.block * 4;
     }
@@ -607,6 +648,9 @@ private:
     }
     Definition definition_;
     geometry_plan::Instance model_;
+    vertex_rules::Rules rules_;
+    std::vector<float> outer_;
+    bool rulesRan_ = false;
     State state_ = State::Built; // a model of Point Sets starts as Waiting
     // Point Sets with a curve that moves: a bit for each slot, the sets as last read, and what the plan takes of them.
     std::uint32_t movingSlots_ = 0;

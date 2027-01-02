@@ -24,7 +24,7 @@ static_assert(sizeof(MeshRule) == sizeof(MeshRule::slot) + sizeof(MeshRule::poin
     "MeshRule has padding or a member that is not in this sum");
 static_assert(sizeof(Step) == sizeof(Step::operation) + sizeof(Step::inputCount) + sizeof(Step::inputs) +
     sizeof(Step::group) + sizeof(Step::invertGroup) + sizeof(Step::shape) + sizeof(Step::modifier) + sizeof(Step::rule) +
-    sizeof(Step::copies) + sizeof(Step::sweep) + sizeof(Step::mesh),
+    sizeof(Step::copies) + sizeof(Step::sweep) + sizeof(Step::mesh) + sizeof(Step::varies) + sizeof(Step::rowColumns),
     "Step has padding or a member that is not in this sum");
 
 static auto within(const float* values, std::uint32_t count, float limit) -> bool
@@ -77,6 +77,15 @@ auto takesCurve(const Step& step, bool moving) -> bool
 
 auto takesMesh(const Step& step) -> bool { return step.operation == Operation::PointSet; }
 
+// Only a modifier that moves the points that are there can have other values from vertex to vertex.
+static auto validRows(const Step& step) -> bool
+{
+    const auto& m = step.modifier;
+    return (step.varies == 0) == (step.rowColumns == 0) &&
+        (step.varies == 0 || (step.varies < 1u << 15 && step.rowColumns < 1u << kLbRowColumns &&
+            (m.flags & LIBERA_MOD_ANIMATED) != 0 && (m.kind < LIBERA_MOD_MIRROR)));
+}
+
 auto validParameters(const Step& step) -> bool
 {
     if (step.operation > Operation::PointSet || step.inputCount > kLbMaxGeometryInputs || step.invertGroup > 1 ||
@@ -99,7 +108,9 @@ auto validParameters(const Step& step) -> bool
         expected.modifier = step.modifier;
         expected.group = step.group;
         expected.invertGroup = step.group >= 0 ? step.invertGroup : 0;
-        valid = valid && model::validModifier(step.modifier);
+        expected.varies = step.varies;
+        expected.rowColumns = step.rowColumns;
+        valid = valid && model::validModifier(step.modifier) && validRows(step);
         break;
     case Operation::Merge: valid = step.inputCount >= 1; break;
     case Operation::Group:
@@ -135,14 +146,14 @@ static auto timed(const Step& step) -> bool
     {
         return false;
     }
-    return m.kind == LIBERA_MOD_TWIST ? m.values[1] != 0 :
-        (m.kind == LIBERA_MOD_WAVE || m.kind == LIBERA_MOD_NOISE) && m.values[3] != 0;
+    return m.kind == LIBERA_MOD_TWIST ? m.values[1] != 0 || has(step.varies, 1) :
+        (m.kind == LIBERA_MOD_WAVE || m.kind == LIBERA_MOD_NOISE) && (m.values[3] != 0 || has(step.varies, 3));
 }
 
 auto readsTime(const Step& step) -> bool
 {
     // A Wave or Noise without an amplitude does nothing; a Twist without an angle still turns.
-    return timed(step) && (step.modifier.kind == LIBERA_MOD_TWIST || step.modifier.values[0] != 0);
+    return timed(step) && (step.modifier.kind == LIBERA_MOD_TWIST || step.modifier.values[0] != 0 || has(step.varies, 0));
 }
 
 static auto addsPoints(const LiberaProceduralModelModifier& m) -> bool
@@ -393,7 +404,7 @@ static auto hasColumns(const Layout& layout) -> bool
 
 static auto retainedBytes(const Layout& layout, const Step* steps, std::uint32_t stepCount) -> std::uint64_t
 {
-    auto bytes = std::uint64_t{2 * stepCount * sizeof(Step) + sizeof(PlanData) + sizeof(InstanceData)} +
+    auto bytes = std::uint64_t{2 * stepCount * (sizeof(Step) + sizeof(std::vector<float>)) + sizeof(PlanData) + sizeof(InstanceData)} +
         layout.nodes.size() * (sizeof(Node) + sizeof(Mesh) + 2 * sizeof(Buffers) + 2 * sizeof(Values) + sizeof(Changes) +
             2 * sizeof(GivenPoints) + (hasColumns(layout) ? 2 * kLbMaxGeometryColumns * sizeof(Shared<Rgba>) : 0));
     const auto& result = layout.nodes[layout.result];
@@ -405,6 +416,9 @@ static auto retainedBytes(const Layout& layout, const Step* steps, std::uint32_t
             bytes += (node.writesPositions ? c.vertices * sizeof(model::Vec3) : 0) +
                 (node.writesFlips ? c.triangles : 0) + groupBytes(node, node.writesGroups);
         }
+        // The rows and the number of each vertex, and the instance's 16 values a row: at most as many as vertices.
+        bytes += node.used && steps[node.step].varies != 0 ? c.vertices * (sizeof(std::uint32_t) + 16 * sizeof(float) +
+            columnCount(steps[node.step].rowColumns) * sizeof(Rgba)) : 0;
         // A mesh belongs to the node that made it: its readers count it once too often at most.
         bytes += node.used && node.keepsMesh ? meshBytes(node, layout.rings != 0) : 0;
         bytes += node.used && steps[node.step].operation == Operation::Sweep ? sweepPathBytes(steps[node.step].sweep) : 0;

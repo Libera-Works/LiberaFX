@@ -23,8 +23,22 @@ using Textures = std::vector<std::pair<std::string, std::shared_ptr<const point_
 // Core vertices: 18 floats a point (Position 3, Normal 3, Tangent 4, UV0 2, UV1 2, Color 4), as LbPointSet stores them.
 inline constexpr std::uint32_t kLbVertexFloats = 18;
 
-// Parses and validates an LFPA binary. Returns null when it is invalid.
-auto load(const void* bytes, std::size_t size) -> std::shared_ptr<Rule>;
+// What the inputs of a rule are: a point of a set, or a row of attributes and values from outside (LbVertexRules.h).
+enum class Reads : std::uint8_t { Points, Rows };
+
+// Parses and validates an LFPA binary. Returns null when it is invalid, or has inputs of the other kind.
+auto load(const void* bytes, std::size_t size, Reads reads = Reads::Points) -> std::shared_ptr<Rule>;
+
+// A rule of rows: the columns it writes and the ones it reads, a bit each, and how many values of four lanes it needs from outside.
+struct RowInputs {
+    std::uint32_t writes = 0, reads = 0, outer = 0;
+};
+auto rowInputs(const Rule& rule) noexcept -> RowInputs;
+
+// Runs it once for each row. A row has four floats for each column of RowInputs::reads, the lowest bit first; `values` gets 16
+// floats a row: lane 0 of each column that the rule writes, 0 for a result that is not a number, and 0 for the others.
+// `outer` has four floats for each value from outside. Takes no memory. False when the VM fails.
+auto runRows(Rule& rule, const float* rows, std::uint32_t count, const float* outer, float* values) noexcept -> bool;
 
 // The user columns (#107) the rule writes.
 auto columnCount(const Rule& rule) noexcept -> std::uint32_t;
