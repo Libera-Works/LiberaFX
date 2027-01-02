@@ -3780,13 +3780,13 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_prepared_cache_release(ulong cache);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_prepared_cache_prepare(ulong cache, byte* bytes, ulong byteCount, uint capacity, uint preparationWorkers, NativeSpawnableHostOptions* host);
+        internal static extern NativeResult libera_prepared_cache_prepare(ulong cache, IntPtr plan, uint capacity, uint preparationWorkers, NativeSpawnableHostOptions* host);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern byte* libera_prepared_cache_take_refusal(ulong cache);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_prepared_cache_acquire(ulong cache, byte* bytes, ulong byteCount, uint capacity, uint preparationWorkers, NativeSpawnableHostOptions* host, out ulong outHost);
+        internal static extern NativeResult libera_prepared_cache_acquire(ulong cache, IntPtr plan, uint capacity, uint preparationWorkers, NativeSpawnableHostOptions* host, out ulong outHost);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_prepared_cache_acquire_compatible(ulong cache, byte* bytes, ulong byteCount, NativeSpawnableHostOptions* host, out ulong outHost);
+        internal static extern NativeResult libera_prepared_cache_acquire_compatible(ulong cache, IntPtr plan, NativeSpawnableHostOptions* host, out ulong outHost);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_prepared_cache_clear(ulong cache);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

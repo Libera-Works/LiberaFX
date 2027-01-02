@@ -19,6 +19,7 @@
 #endif
 #include "liberafx/engine/Host/LbAssetOverrides.h"
 #include "liberafx/engine/Host/LbEffectPlan.h"
+#include "liberafx/engine/Host/LbPreparedPlayback.h"
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
@@ -42,6 +43,8 @@ void ULiberaSpawnableAsset::HoldPlans(std::shared_ptr<const liberafx::host::Effe
     check(IsInGameThread());
     if (!own || KeptOf.lock() != own) LetGo(); // of another package
     KeptOf = own;
+    OwnPools = liberafx::host::PreparedPools::of(own);
+    BoundPools = liberafx::host::PreparedPools::of(bound);
     OwnPlan = std::move(own);
     BoundPlan = std::move(bound);
 }

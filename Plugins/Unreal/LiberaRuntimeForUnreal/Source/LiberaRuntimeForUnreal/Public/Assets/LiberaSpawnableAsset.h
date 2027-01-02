@@ -10,7 +10,7 @@
 #include "LiberaSpawnableAsset.generated.h"
 
 namespace liberafx { struct CoordinateBasis; }
-namespace liberafx::host { class EffectPlan; }
+namespace liberafx::host { class EffectPlan; class PreparedPools; }
 
 class UAssetImportData;
 class UMaterialInstanceDynamic;
@@ -158,7 +158,7 @@ public:
 #endif
 
     // #394: the asset holds what its last play read from the package, so that the next one does not read it again; bound: the package
-    // with its soft Point Set libraries, null without them. Game thread.
+    // with its soft Point Set libraries, null without them. The pools that Prewarm prepared of them go with them. Game thread.
     void HoldPlans(std::shared_ptr<const liberafx::host::EffectPlan> own, std::shared_ptr<const liberafx::host::EffectPlan> bound);
     // What Core has read of the package that the next Play plays, without its soft libraries: read and held now when no play did. Null: it is broken.
     std::shared_ptr<const liberafx::host::EffectPlan> PlayedPlan() const;
@@ -175,6 +175,7 @@ private:
     void LetGo();
     mutable std::shared_ptr<const liberafx::host::EffectPlan> OwnPlan; // PlayedPlan
     std::shared_ptr<const liberafx::host::EffectPlan> BoundPlan;
+    std::shared_ptr<liberafx::host::PreparedPools> OwnPools, BoundPools;
     std::weak_ptr<const liberafx::host::EffectPlan> KeptOf; // whose plays Kept is of: PlayedPlan may change OwnPlan alone
     std::unordered_set<std::shared_ptr<const void>> Kept;
     TArray<double, TInlineAllocator<4>> KeptBasis;

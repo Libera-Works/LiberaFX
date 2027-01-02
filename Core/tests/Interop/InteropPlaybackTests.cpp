@@ -51,14 +51,17 @@ int main(int argc, char** argv)
     require(file.good());
     const auto bytes = std::vector<uint8_t>(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
 
+    auto plan = LiberaEffectPlanHandle{};
+    require(libera_effect_plan_hold(bytes.data(), bytes.size(), &plan) == LIBERA_OK);
+
     // #153: a default cache grows its pools in chunks and reports them.
     {
         auto growing = LiberaPreparedCacheHandle{};
         require(libera_prepared_cache_create(&growing) == LIBERA_OK && growing);
-        require(libera_prepared_cache_prepare(growing, bytes.data(), bytes.size(), 2, 1, nullptr) == LIBERA_OK);
+        require(libera_prepared_cache_prepare(growing, plan, 2, 1, nullptr) == LIBERA_OK);
         LiberaSpawnableHostHandle hosts[5]{};
         for (auto& host : hosts)
-            require(libera_prepared_cache_acquire(growing, bytes.data(), bytes.size(), 2, 1, nullptr, &host) == LIBERA_OK);
+            require(libera_prepared_cache_acquire(growing, plan, 2, 1, nullptr, &host) == LIBERA_OK);
         auto stats = LiberaPreparedCacheStats{};
         stats.structSize = sizeof(stats);
         require(libera_prepared_cache_stats(growing, &stats) == LIBERA_OK);
@@ -70,7 +73,7 @@ int main(int argc, char** argv)
         auto other = LiberaSpawnableHostOptions{};
         other.structSize = sizeof(other);
         other.eventCapacity = 64;
-        require(libera_prepared_cache_prepare(growing, bytes.data(), bytes.size(), 2, 1, &other) == LIBERA_INSUFFICIENT_WORK);
+        require(libera_prepared_cache_prepare(growing, plan, 2, 1, &other) == LIBERA_INSUFFICIENT_WORK);
         require(libera_prepared_cache_take_refusal(growing) && !libera_prepared_cache_take_refusal(growing) && !libera_prepared_cache_take_refusal(0));
         require(libera_prepared_cache_release(growing) == LIBERA_OK);
     }
@@ -87,10 +90,10 @@ int main(int argc, char** argv)
         threads.parallelFor = parallelFor;
         threads.runInBackground = runInBackground;
         require(libera_prepared_cache_set_threads(threaded, &threads) == LIBERA_OK);
-        require(libera_prepared_cache_prepare(threaded, bytes.data(), bytes.size(), 2, 1, nullptr) == LIBERA_OK);
+        require(libera_prepared_cache_prepare(threaded, plan, 2, 1, nullptr) == LIBERA_OK);
         LiberaSpawnableHostHandle hosts[5]{};
         for (auto& host : hosts)
-            require(libera_prepared_cache_acquire(threaded, bytes.data(), bytes.size(), 2, 1, nullptr, &host) == LIBERA_OK);
+            require(libera_prepared_cache_acquire(threaded, plan, 2, 1, nullptr, &host) == LIBERA_OK);
         require(backgroundJobs.load() >= 1);
         for (auto host : hosts) require(libera_spawnable_host_release(host) == LIBERA_OK);
         require(libera_prepared_cache_release(threaded) == LIBERA_OK);
@@ -120,26 +123,26 @@ int main(int argc, char** argv)
     require(libera_prepared_cache_use_profile(cache, 0, 0) == LIBERA_OK);
     require(libera_prepared_cache_use_profile(cache, profile, 0) == LIBERA_OK); // pools stop at two hosts
     require(libera_runtime_profile_release(profile) == LIBERA_OK);
-    require(libera_prepared_cache_prepare(cache, bytes.data(), bytes.size(), 2, 1, nullptr) == LIBERA_OK);
+    require(libera_prepared_cache_prepare(cache, plan, 2, 1, nullptr) == LIBERA_OK);
     auto first = LiberaSpawnableHostHandle{}, second = LiberaSpawnableHostHandle{}, third = LiberaSpawnableHostHandle{};
-    require(libera_prepared_cache_acquire(cache, bytes.data(), bytes.size(), 2, 1, nullptr, &first) == LIBERA_OK);
-    require(libera_prepared_cache_acquire(cache, bytes.data(), bytes.size(), 2, 1, nullptr, &second) == LIBERA_OK);
+    require(libera_prepared_cache_acquire(cache, plan, 2, 1, nullptr, &first) == LIBERA_OK);
+    require(libera_prepared_cache_acquire(cache, plan, 2, 1, nullptr, &second) == LIBERA_OK);
     require(first && second && first != second);
     // At its maximum the pool refuses instead of growing.
-    require(libera_prepared_cache_acquire(cache, bytes.data(), bytes.size(), 2, 1, nullptr, &third) != LIBERA_OK && !third);
+    require(libera_prepared_cache_acquire(cache, plan, 2, 1, nullptr, &third) != LIBERA_OK && !third);
     require(libera_spawnable_host_advance(first, 1 / 60.0, 1 / 60.0) == LIBERA_OK);
     require(libera_spawnable_host_release(first) == LIBERA_OK);
-    require(libera_prepared_cache_acquire(cache, bytes.data(), bytes.size(), 2, 1, nullptr, &third) == LIBERA_OK && third);
+    require(libera_prepared_cache_acquire(cache, plan, 2, 1, nullptr, &third) == LIBERA_OK && third);
     auto compatible = LiberaSpawnableHostHandle{};
-    require(libera_prepared_cache_acquire_compatible(cache, bytes.data(), bytes.size(), nullptr, &compatible) ==
+    require(libera_prepared_cache_acquire_compatible(cache, plan, nullptr, &compatible) ==
         LIBERA_NOT_READY && !compatible); // full: a plain host (#647)
     auto other = LiberaSpawnableHostOptions{};
     other.structSize = sizeof(other);
     other.cpuParticleBatching = 0;
-    require(libera_prepared_cache_acquire_compatible(cache, bytes.data(), bytes.size(), &other, &compatible) ==
+    require(libera_prepared_cache_acquire_compatible(cache, plan, &other, &compatible) ==
         LIBERA_NOT_READY);
-    require(libera_prepared_cache_prepare(cache, bytes.data(), bytes.size(), 1, 1, &other) == LIBERA_OK);
-    require(libera_prepared_cache_acquire_compatible(cache, bytes.data(), bytes.size(), &other, &compatible) == LIBERA_OK &&
+    require(libera_prepared_cache_prepare(cache, plan, 1, 1, &other) == LIBERA_OK);
+    require(libera_prepared_cache_acquire_compatible(cache, plan, &other, &compatible) == LIBERA_OK &&
         compatible);
 
     // A world on the engine's parallel-for (#251 form A): results come back joined.
@@ -186,6 +189,27 @@ int main(int argc, char** argv)
     require(libera_spawnable_host_advance(third, 11 / 60.0, 1 / 60.0) == LIBERA_OK);
     require(libera_spawnable_host_release(third) == LIBERA_OK);
     require(libera_spawnable_host_release(compatible) == LIBERA_OK);
+
+    // #135: the pools go with the last handle of the bytes, not with the cache and not with the first handle; there is no limit for their number.
+    {
+        auto again = LiberaEffectPlanHandle{};
+        require(libera_effect_plan_hold(bytes.data(), bytes.size(), &again) == LIBERA_OK && again != plan);
+        require(libera_prepared_cache_create(&cache) == LIBERA_OK);
+        require(libera_prepared_cache_prepare(cache, nullptr, 1, 1, nullptr) == LIBERA_INVALID_HANDLE);
+        for (auto index = 0u; index < 70; ++index) {
+            other.eventCapacity = 64 + index;
+            require(libera_prepared_cache_prepare(cache, plan, 1, 1, &other) == LIBERA_OK);
+        }
+        auto pools = LiberaPreparedCacheStats{};
+        pools.structSize = sizeof(pools);
+        libera_effect_plan_release(plan);
+        require(libera_prepared_cache_stats(cache, &pools) == LIBERA_OK && pools.pools == 70);
+        require(libera_prepared_cache_acquire_compatible(cache, again, &other, &compatible) == LIBERA_OK);
+        libera_effect_plan_release(again);
+        require(libera_prepared_cache_stats(cache, &pools) == LIBERA_OK && pools.pools == 0);
+        require(libera_spawnable_host_advance(compatible, 1 / 60.0, 1 / 60.0) == LIBERA_OK);
+        require(libera_spawnable_host_release(compatible) == LIBERA_OK && libera_prepared_cache_release(cache) == LIBERA_OK);
+    }
     std::puts("interop playback: prepared cache, effect world on an engine scheduler");
     return 0;
 }

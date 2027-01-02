@@ -61,11 +61,6 @@ auto adopt(host::PlaybackHost playback, LiberaSpawnableHostHandle* outHost) -> L
     return LIBERA_OK;
 }
 
-auto validBytes(const uint8_t* bytes, uint64_t byteCount) -> bool
-{
-    return bytes && byteCount && byteCount <= std::numeric_limits<std::size_t>::max();
-}
-
 } // namespace interop_playback_detail
 using namespace interop_playback_detail;
 
@@ -119,10 +114,10 @@ LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_set_threads(LiberaPrepare
     });
 }
 
-LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_prepare(LiberaPreparedCacheHandle cache, const uint8_t* bytes,
-    uint64_t byteCount, uint32_t capacity, uint32_t preparationWorkers, const LiberaSpawnableHostOptions* host)
+LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_prepare(LiberaPreparedCacheHandle cache, LiberaEffectPlanHandle plan,
+    uint32_t capacity, uint32_t preparationWorkers, const LiberaSpawnableHostOptions* host)
 {
-    if (!validBytes(bytes, byteCount)) return LIBERA_INVALID_ARGUMENT;
+    if (!plan) return LIBERA_INVALID_HANDLE;
     return guarded([&]() -> LiberaResult {
         auto* owner = static_cast<NativePreparedCache*>(nullptr);
         auto result = ownedCache(cache, owner);
@@ -130,7 +125,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_prepare(LiberaPreparedCac
         auto options = liberafx::SpawnableHostPoolOptions{};
         result = poolOptions(capacity, preparationWorkers, host, options);
         if (result != LIBERA_OK) return result;
-        return toLiberaResult(owner->cache->prepare(bytes, static_cast<std::size_t>(byteCount), options));
+        return toLiberaResult(owner->cache->prepare(plan->pools, options));
     });
 }
 
@@ -146,13 +141,13 @@ const char* LIBERA_INTEROP_CALL libera_prepared_cache_take_refusal(LiberaPrepare
     return text;
 }
 
-LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_acquire(LiberaPreparedCacheHandle cache, const uint8_t* bytes,
-    uint64_t byteCount, uint32_t capacity, uint32_t preparationWorkers, const LiberaSpawnableHostOptions* host,
+LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_acquire(LiberaPreparedCacheHandle cache, LiberaEffectPlanHandle plan,
+    uint32_t capacity, uint32_t preparationWorkers, const LiberaSpawnableHostOptions* host,
     LiberaSpawnableHostHandle* outHost)
 {
     if (!outHost) return LIBERA_INVALID_ARGUMENT;
     *outHost = 0;
-    if (!validBytes(bytes, byteCount)) return LIBERA_INVALID_ARGUMENT;
+    if (!plan) return LIBERA_INVALID_HANDLE;
     return guarded([&]() -> LiberaResult {
         auto* owner = static_cast<NativePreparedCache*>(nullptr);
         auto result = ownedCache(cache, owner);
@@ -161,18 +156,18 @@ LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_acquire(LiberaPreparedCac
         result = poolOptions(capacity, preparationWorkers, host, options);
         if (result != LIBERA_OK) return result;
         auto playback = liberafx::host::PlaybackHost{};
-        const auto acquired = owner->cache->acquire(bytes, static_cast<std::size_t>(byteCount), options, playback);
+        const auto acquired = owner->cache->acquire(plan->pools, options, playback);
         if (acquired != liberafx::Result::Ok) return toLiberaResult(acquired);
         return adopt(std::move(playback), outHost);
     });
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_acquire_compatible(LiberaPreparedCacheHandle cache,
-    const uint8_t* bytes, uint64_t byteCount, const LiberaSpawnableHostOptions* host, LiberaSpawnableHostHandle* outHost)
+    LiberaEffectPlanHandle plan, const LiberaSpawnableHostOptions* host, LiberaSpawnableHostHandle* outHost)
 {
     if (!outHost) return LIBERA_INVALID_ARGUMENT;
     *outHost = 0;
-    if (!validBytes(bytes, byteCount)) return LIBERA_INVALID_ARGUMENT;
+    if (!plan) return LIBERA_INVALID_HANDLE;
     return guarded([&]() -> LiberaResult {
         auto* owner = static_cast<NativePreparedCache*>(nullptr);
         auto result = ownedCache(cache, owner);
@@ -182,7 +177,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_acquire_compatible(Libera
         result = hostOptions(host, options, registry);
         if (result != LIBERA_OK) return result;
         auto playback = liberafx::host::PlaybackHost{};
-        const auto acquired = owner->cache->acquireCompatible(bytes, static_cast<std::size_t>(byteCount), options,
+        const auto acquired = owner->cache->acquireCompatible(plan->pools, options,
             playback, registry.descriptors, registry.count);
         if (acquired != liberafx::Result::Ok) return toLiberaResult(acquired);
         return adopt(std::move(playback), outHost);

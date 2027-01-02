@@ -1,10 +1,13 @@
 // An effect that comes, goes and comes again: what its plays share and had to build (models, pictures, materials) is still there when none
-// of them is left, and goes with the effect's asset.
+// of them is left, and goes with the effect's asset. So do the pools that Prewarm prepared.
 #include "LiberaNativeRenderRhiTestSupport.h"
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
+#include "GameDelegates.h"
+#include "LiberaPreparedPoolLibrary.h"
 #include "LiberaTestSkip.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Render/LiberaSharedMaterials.h"
+#include "EngineUtils.h"
 #include "UObject/StrongObjectPtr.h"
 #include "UObject/UObjectIterator.h"
 
@@ -52,8 +55,41 @@ bool FLiberaAssetKeepsTest::RunTest(const FString&)
     auto* world = CreateWorld(*this, TEXT("LiberaAssetKeepsWorld"));
     if (!world) return false;
     auto shared = 0;
-    for (const auto* name : {TEXT("procedural/FixedModel"), TEXT("procedural/EnergyBall"), TEXT("procedural/Petals"), TEXT("procedural/FresnelBall"),
-             TEXT("vertex-animation"), TEXT("direct-sprite")})
+    const auto names = {TEXT("procedural/FixedModel"), TEXT("procedural/EnergyBall"), TEXT("procedural/Petals"), TEXT("procedural/FresnelBall"),
+        TEXT("vertex-animation"), TEXT("direct-sprite")};
+
+    // What the assets keep refers to nothing of the world that played them: it is collected while they are loaded.
+    if (auto* ended = CreateWorld(*this, TEXT("LiberaAssetKeepsEndedWorld")))
+    {
+        Collect(*ended);
+        const auto before = Made();
+        auto assets = TArray<TStrongObjectPtr<ULiberaSpawnableAsset>>{};
+        auto gone = TArray<TWeakObjectPtr<UObject>>{ended};
+        for (const auto* name : names)
+        {
+            auto bytes = TArray<uint8>{};
+            auto& package = assets.Emplace_GetRef(NewObject<ULiberaSpawnableAsset>());
+            if (!TestTrue(FString(TEXT("Read ")) + name, FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, FString(name) + TEXT(".lfxp")))) ||
+                !TestEqual(FString(TEXT("Accept ")) + name, package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) continue;
+            auto* actor = ended->SpawnActor<AActor>();
+            auto* effect = NewObject<ULiberaEffectComponent>(actor);
+            effect->bAutoPlay = false;
+            effect->Package = package.Get();
+            actor->SetRootComponent(effect);
+            effect->RegisterComponent();
+            TestEqual(FString(name) + TEXT(" is prepared"), effect->Prewarm(), ELiberaRuntimeResult::Ok);
+            TestEqual(FString(name) + TEXT(" plays in the world that ends"), effect->Play(), ELiberaRuntimeResult::Ok);
+            for (auto frame = 0; frame < 3; ++frame) StepFrame(*ended, *effect, 1.0f / 30);
+            gone.Add(actor);
+            gone.Add(effect);
+        }
+        DestroyWorld(ended);
+        Collect(*world);
+        for (const auto& item : gone) TestFalse(TEXT("Nothing of the ended world is left: ") + GetFullNameSafe(item.Get(true)), item.IsValid(true));
+        TestTrue(TEXT("The assets still keep what was built in it"), Count<UObject>(Made().Difference(before)) >= 5);
+    }
+    Collect(*world);
+    for (const auto* name : names)
     {
         auto bytes = TArray<uint8>{};
         auto package = TStrongObjectPtr<ULiberaSpawnableAsset>(NewObject<ULiberaSpawnableAsset>());
@@ -99,6 +135,69 @@ bool FLiberaAssetKeepsTest::RunTest(const FString&)
         TestEqual(FString(name) + TEXT(": nothing stays without the asset"), Count<UObject>(last), 0);
     }
     TestTrue(TEXT("The effects have something to keep"), shared >= 5);
+
+    // The level that prepared an effect goes, the next one plays from the pool, and the pool goes with the asset.
+    const auto pools = [&]
+    {
+        auto all = FLiberaPreparedPoolStatistics{};
+        TestTrue(TEXT("The game tells its pools"), ULiberaPreparedPoolLibrary::GetPreparedPoolStatistics(world, all));
+        return all.Pools;
+    };
+    const auto before = pools();
+    auto bytes = TArray<uint8>{};
+    auto package = TStrongObjectPtr<ULiberaSpawnableAsset>(NewObject<ULiberaSpawnableAsset>());
+    TestTrue(TEXT("Read the sprite"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, TEXT("direct-sprite.lfxp"))));
+    TestEqual(TEXT("Accept the sprite"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok);
+    const auto place = [&](UWorld& level)
+    {
+        auto* actor = level.SpawnActor<AActor>();
+        auto* effect = NewObject<ULiberaEffectComponent>(actor);
+        effect->bAutoPlay = false;
+        effect->Package = package.Get();
+        actor->SetRootComponent(effect);
+        effect->RegisterComponent();
+        effect->PreparedHostCapacity = 1;
+        return effect;
+    };
+    if (auto* level = CreateWorld(*this, TEXT("LiberaAssetKeepsLevel")))
+    {
+        TestEqual(TEXT("A level prepares the effect"), place(*level)->Prewarm(), ELiberaRuntimeResult::Ok);
+        TestEqual(TEXT("One pool more"), pools(), before + 1);
+        // Two play in the level and one of them goes: a trim in the other world frees its host, and not the one that plays.
+        auto* stays = place(*level);
+        auto* goes = place(*level);
+        TestEqual(TEXT("The first plays"), stays->Play(), ELiberaRuntimeResult::Ok);
+        TestEqual(TEXT("The second plays"), goes->Play(), ELiberaRuntimeResult::Ok);
+        StepFrame(*level, *stays, 1.0f / 30);
+        goes->GetOwner()->Destroy();
+        Collect(*level);
+        TestTrue(TEXT("The other world trims the pools"), ULiberaPreparedPoolLibrary::TrimPreparedPools(world, 1));
+        auto trimmed = FLiberaPreparedPoolStatistics{};
+        ULiberaPreparedPoolLibrary::GetPreparedPoolStatistics(world, trimmed);
+        TestEqual(TEXT("The statistics of a world count what plays in another"), trimmed.Active, int64(1));
+        TestTrue(TEXT("The trim has freed something"), trimmed.Trimmed > 0);
+        StepFrame(*level, *stays, 1.0f / 30);
+        TestEqual(TEXT("The effect plays on"), stays->LastResult, ELiberaRuntimeResult::Ok);
+        TestTrue(TEXT("with its prepared host"), stays->UsesPreparedStorage());
+        DestroyWorld(level);
+        Collect(*world);
+        TestEqual(TEXT("The pool outlives its level"), pools(), before + 1);
+    }
+    auto* effect = place(*world);
+    TestEqual(TEXT("The next level plays the effect"), effect->Play(), ELiberaRuntimeResult::Ok);
+    TestTrue(TEXT("from the pool"), effect->UsesPreparedStorage());
+    StepFrame(*world, *effect, 1.0f / 30);
+    effect->GetOwner()->Destroy();
+    Collect(*world);
+    FGameDelegates::Get().GetEndPlayMapDelegate().Broadcast();
+    TestEqual(TEXT("No pool is left when Play ends in the editor"), pools(), 0);
+    TestEqual(TEXT("The next Play prepares again"), place(*world)->Prewarm(), ELiberaRuntimeResult::Ok);
+    TestEqual(TEXT("one pool"), pools(), 1);
+    for (TActorIterator<AActor> actor(world); actor; ++actor)
+        if (actor->FindComponentByClass<ULiberaEffectComponent>()) actor->Destroy();
+    package.Reset();
+    Collect(*world);
+    TestEqual(TEXT("No pool stays without the asset"), pools(), 0);
     DestroyWorld(world);
     return true;
 }

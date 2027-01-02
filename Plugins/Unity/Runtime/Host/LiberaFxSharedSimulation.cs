@@ -13,7 +13,7 @@ namespace LiberaFx.Unity
     internal sealed unsafe partial class LiberaFxSharedSimulation : MonoBehaviour
     {
         private static LiberaFxSharedSimulation instance;
-        // Core's prepared playback cache: keyed by the package bytes and host options; acquired hosts keep their pool.
+        // Core's prepared playback cache. The pools belong to the effect assets (LiberaFxEffectAsset.HoldPlan); acquired hosts keep theirs.
         private ulong preparedCache;
         private static readonly Action ReturnedToPreparedPool = () => { };
         private ulong world, globals;
@@ -53,13 +53,13 @@ namespace LiberaFx.Unity
             instance = owner.AddComponent<LiberaFxSharedSimulation>();
             return instance;
         }
-        internal static unsafe NativeResult Prewarm(byte[] bytes, PreparedHostOptions options)
+        internal static unsafe NativeResult Prewarm(IntPtr plan, PreparedHostOptions options)
         {
-            if (bytes == null || bytes.Length == 0) return NativeResult.InvalidArgument;
             var owner = Ensure();
             if (owner.preparedCache == 0)
             {
                 NativeInstance.Check(LiberaNative.libera_prepared_cache_create(out owner.preparedCache));
+                Application.quitting += owner.EndPools; // in the editor: Play ends, and the next one starts like a new game
                 // #259: pools prepare, grow and free hosts on Unity's LIBERA FX workers, not on threads of their own.
                 var threads = NativeThreads.Workers();
                 NativeInstance.Check(LiberaNative.libera_prepared_cache_set_threads(owner.preparedCache, &threads));
@@ -68,11 +68,9 @@ namespace LiberaFx.Unity
             var tier = LiberaFxRuntimeProfile.Tier(default);
             NativeInstance.Check(LiberaNative.libera_prepared_cache_use_profile(owner.preparedCache, LiberaFxRuntimeProfile.Handle, (byte)tier));
             var host = NativeSpawnableHostOptions.From(options);
-            fixed (byte* source = bytes)
-                return LiberaNative.libera_prepared_cache_prepare(owner.preparedCache, source, (ulong)bytes.Length,
-                    options.capacity, options.preparationWorkers, &host);
+            return LiberaNative.libera_prepared_cache_prepare(owner.preparedCache, plan, options.capacity, options.preparationWorkers, &host);
         }
-        /// <summary>What the user should read about a refused Prewarm, each limit once; else null.</summary>
+        /// <summary>What the user should read about a refused Prewarm, once; else null.</summary>
         internal static unsafe string TakePrewarmRefusal() => instance && instance.preparedCache != 0
             ? Marshal.PtrToStringAnsi((IntPtr)LiberaNative.libera_prepared_cache_take_refusal(instance.preparedCache)) : null;
         /// <summary>Forgets what was prepared; effects that play keep their hosts. For tests, which start from nothing.</summary>
@@ -80,17 +78,14 @@ namespace LiberaFx.Unity
         {
             if (instance && instance.preparedCache != 0) LiberaNative.libera_prepared_cache_clear(instance.preparedCache);
         }
-        // NotReady when no prepared host is free for these bytes and options: play on a plain one then.
-        internal static unsafe NativeResult Acquire(byte[] bytes, PreparedHostOptions options, out NativeSpawnableHost host)
+        internal static ulong PreparedCacheForTest => instance ? instance.preparedCache : 0;
+        // NotReady when no prepared host of the plan is free for these options: play on a plain one then.
+        internal static unsafe NativeResult Acquire(IntPtr plan, byte[] bytes, PreparedHostOptions options, out NativeSpawnableHost host)
         {
             host = null;
-            if (!instance || instance.preparedCache == 0 || bytes == null || bytes.Length == 0) return NativeResult.NotReady;
+            if (!instance || instance.preparedCache == 0 || plan == IntPtr.Zero) return NativeResult.NotReady;
             var settings = NativeSpawnableHostOptions.From(options);
-            NativeResult result;
-            ulong value;
-            fixed (byte* source = bytes)
-                result = LiberaNative.libera_prepared_cache_acquire_compatible(instance.preparedCache, source,
-                    (ulong)bytes.Length, &settings, out value);
+            var result = LiberaNative.libera_prepared_cache_acquire_compatible(instance.preparedCache, plan, &settings, out var value);
             if (result != NativeResult.Ok) return result;
             host = new NativeSpawnableHost(value, ReturnedToPreparedPool);
             host.UseNamesOf(bytes);
@@ -337,8 +332,14 @@ namespace LiberaFx.Unity
             SceneManager.sceneLoaded -= SceneLoaded;
             while (prewarms.Count != 0) prewarms.Dequeue().Dispose();
             if (world != 0) { LiberaNative.libera_effect_world_release(world); world = 0; }
-            if (preparedCache != 0) { LiberaNative.libera_prepared_cache_release(preparedCache); preparedCache = 0; }
+            EndPools();
             if (instance == this) instance = null;
+        }
+        // Takes the pools out of the effect assets, which the editor keeps.
+        private void EndPools()
+        {
+            Application.quitting -= EndPools;
+            if (preparedCache != 0) { LiberaNative.libera_prepared_cache_release(preparedCache); preparedCache = 0; }
         }
     }
 }

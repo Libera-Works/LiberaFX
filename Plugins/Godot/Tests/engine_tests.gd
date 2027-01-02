@@ -57,7 +57,7 @@ func run() -> void:
 		record["errors"] = errors
 		if players:
 			players[0]._test_lose_fluid_readbacks(0)
-			players[0]._test_clear_prepared_pools()   # they stay as long as the game, and there is room for 64
+			players[0]._test_clear_prepared_pools()   # the packages of a scene may stay
 		Engine.physics_ticks_per_second = 60
 		for node in holders + sources.values() + bodies.values() + receivers.values().map(func(item: Array) -> Node: return item[0]):
 			node.queue_free()
@@ -417,6 +417,14 @@ void fragment() { ALBEDO = LiberaOutput(Color.rgb); }"
 					holders[int(step["of"])].add_child(player)
 			"losePackage":
 				player.package = null
+			"unload":
+				var gone: Resource = player.package
+				for other in players:
+					if other.package == gone:
+						other.package = null
+				packages.erase(packages.find_key(gone))
+			"countPools":
+				result = player.get_prepared_pool_statistics()["pools"]
 			"prepare":
 				result = player.prewarm(int(step["frames"]), 1)
 			"play":

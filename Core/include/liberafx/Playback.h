@@ -349,7 +349,9 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_r
     uint64_t capacity, uint64_t* outByteCount);
 /* #394: what was read from a package is shared by all plays of the effect that are alive. Hold it with the engine's asset, so that an
    effect that plays now and then is not read at each start. The same bytes give what others hold already; hold again when the bytes
-   have changed, and release the old one. Any thread. */
+   have changed, and release the old one. Any thread.
+   The handle also holds what libera_prepared_cache_prepare prepared of the effect, together with the other handles of the same bytes: the pools go
+   with the last of them, so release that one where your engine lets its asset go. */
 typedef struct LiberaEffectPlan* LiberaEffectPlanHandle;
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_plan_hold(
     const uint8_t* bytes, uint64_t byteCount, LiberaEffectPlanHandle* outPlan);
@@ -391,9 +393,9 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaSpawnableHostOptions {
     uint64_t workerThreads;    /* form B: a LiberaWorkerThreadsHandle; 0 = none */
 } LiberaSpawnableHostOptions;
 
-/* An engine-world-owned loading cache keyed by the package bytes themselves (not a name or hash). Prepare a package
-   once while loading; later acquires take a ready host from its pool without allocating. Changed bytes get a new
-   preparation; hosts already acquired keep the old pool until released. Owner thread only. */
+/* The prepared pools of your game: what they may hold together, their threads and their totals. Prepare an effect once while loading; later
+   acquires take a ready host from its pool without allocating. A pool belongs to the effect's plan handles and goes with the last one; a host
+   already acquired keeps its pool until released. There is no limit for the number of pools, only the memory budget. Owner thread only. */
 typedef uint64_t LiberaPreparedCacheHandle;
 
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_create(LiberaPreparedCacheHandle* outCache);
@@ -403,21 +405,21 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_releas
    defaults. #153: the pool grows in chunks while every host is in use, up to libera_prepared_cache_set_limits'
    maximum (default 1024) and memory budget; past them acquire returns NOT_READY: play on an ordinary host. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_prepare(LiberaPreparedCacheHandle cache,
-    const uint8_t* bytes, uint64_t byteCount, uint32_t capacity, uint32_t preparationWorkers,
+    LiberaEffectPlanHandle plan, uint32_t capacity, uint32_t preparationWorkers,
     const LiberaSpawnableHostOptions* host);
-/* After a prepare that gave INSUFFICIENT_WORK: the sentence for the user, which names the limit (64 pools, or the memory
-   budget), each limit once until clear; else NULL. Static text. */
+/* After a prepare that gave INSUFFICIENT_WORK: the sentence for the user, which names the memory budget, once until clear; else NULL.
+   Static text. */
 LIBERA_INTEROP_API const char* LIBERA_INTEROP_CALL libera_prepared_cache_take_refusal(LiberaPreparedCacheHandle cache);
-/* A host from the pool prepared with exactly these settings (prepared now if missing). Release it with
+/* A host from the pool prepared with exactly these settings; NOT_READY when there is none or none is free. Release it with
    libera_spawnable_host_release: that returns it to the pool. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_acquire(LiberaPreparedCacheHandle cache,
-    const uint8_t* bytes, uint64_t byteCount, uint32_t capacity, uint32_t preparationWorkers,
+    LiberaEffectPlanHandle plan, uint32_t capacity, uint32_t preparationWorkers,
     const LiberaSpawnableHostOptions* host, LiberaSpawnableHostHandle* outHost);
-/* A host from any pool prepared for these bytes with the same host options (capacity and workers do not matter).
+/* A host from any pool prepared for this effect with the same host options (capacity and workers do not matter).
    NOT_READY when none is free (none was prepared, or every such pool is full, which its `exhausted` counts): create a
    plain host then. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_acquire_compatible(
-    LiberaPreparedCacheHandle cache, const uint8_t* bytes, uint64_t byteCount, const LiberaSpawnableHostOptions* host,
+    LiberaPreparedCacheHandle cache, LiberaEffectPlanHandle plan, const LiberaSpawnableHostOptions* host,
     LiberaSpawnableHostHandle* outHost);
 /* Drops pools no acquired host uses. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_clear(LiberaPreparedCacheHandle cache);

@@ -341,6 +341,14 @@ class Scene:
         """The game prepares so many playbacks of the effect, as while it loads."""
         return self._add('prepare', frames=hosts, of=of, answer=answer)
 
+    def unload(self, of: int = 0) -> 'Scene':
+        """The game lets the effect's asset go: no component or node has it any more, and the engine frees it."""
+        return self._add('unload', of=of)
+
+    def count_pools(self, answer: str) -> 'Scene':
+        """How many pools of prepared playbacks the game has; also those that an engine prepares by itself."""
+        return self._add('countPools', answer=answer)
+
     def lose_package(self, of: int = 0) -> 'Scene':
         """The component or node has no package from here on."""
         return self._add('losePackage', of=of)

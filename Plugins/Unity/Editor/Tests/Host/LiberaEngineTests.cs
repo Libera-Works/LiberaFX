@@ -137,7 +137,7 @@ namespace LiberaFx.Unity.Editor
                 LiberaFxRuntimeProfile.Clear();
                 Time.fixedDeltaTime = .02f;
                 packages.Clear();
-                LiberaFxSharedSimulation.ClearPreparedPools(); // each effect of a scene prepares one, and there is room for 64
+                LiberaFxSharedSimulation.ClearPreparedPools(); // the packages of a scene stay
                 if (scene.effects.Any(effect => effect.depth)) LiberaFxSceneDepth.Release();
                 Application.logMessageReceivedThreaded -= Hear;
                 if (seen)
@@ -553,6 +553,14 @@ namespace LiberaFx.Unity.Editor
                     case "losePackage":
                         typeof(LiberaFxEffect).GetField("package", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(effect, null);
                         break;
+                    case "unload":
+                        var held = typeof(LiberaFxEffect).GetField("package", BindingFlags.NonPublic | BindingFlags.Instance);
+                        var gone = (LiberaFxEffectAsset)held.GetValue(effect);
+                        foreach (var other in effects.Where(other => ReferenceEquals(held.GetValue(other), gone))) held.SetValue(other, null);
+                        packages.Remove(packages.First(item => item.Value == gone).Key);
+                        UnityEngine.Object.DestroyImmediate(gone);
+                        break;
+                    case "countPools": result = (NativeResult)LiberaFxPreparedPools.Statistics.Pools; break;
                     case "prepare":
                         typeof(LiberaFxEffect).GetField("preparedHostCapacity", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(effect, step.frames);
                         result = effect.Prewarm();

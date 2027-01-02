@@ -5,6 +5,7 @@
 #include "liberafx/Numbers.h"
 #include "liberafx/engine/Host/LbRuntimeProfile.h"
 #include "Components/SceneComponent.h"
+#include "GameDelegates.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/PlayerController.h"
@@ -59,7 +60,6 @@ struct FKickTick : FTickFunction
 };
 struct FState
 {
-    liberafx::host::PreparedPlaybackCache Prepared;
     std::unique_ptr<liberafx::EffectWorld> Executor;
     TSharedPtr<FLiberaStage> Stage; // the game's; or its own, when there is no game
     bool bAlone = false; // the world of a single component that nobody else shares: no camera and no scene depth
@@ -153,9 +153,11 @@ void ReportDanglingReads(UWorld *world, FState &state);
 class FWorlds
 {
     TMap<TWeakObjectPtr<UWorld>, TSharedPtr<FState>> States;
-    FDelegateHandle TickHandle, CleanupHandle, EndOfFrameHandle, TickStartHandle, TickEndHandle;
+    FDelegateHandle TickHandle, CleanupHandle, EndOfFrameHandle, TickStartHandle, TickEndHandle, EndPlayHandle;
 
   public:
+    liberafx::host::PreparedPlaybackCache Prepared; // of all worlds: a pool belongs to its effect, which outlives them
+
     FWorlds()
     {
         TickHandle = FWorldDelegates::OnWorldPostActorTick.AddRaw(this, &FWorlds::Tick);
@@ -167,6 +169,8 @@ class FWorlds
             FinishWorld(world);
         });
         TickEndHandle = FWorldDelegates::OnWorldTickEnd.AddRaw(this, &FWorlds::FrameOfRest);
+        // Play in the editor has ended, and its worlds are gone: the next Play starts like a new game, though the editor keeps the assets.
+        EndPlayHandle = FGameDelegates::Get().GetEndPlayMapDelegate().AddLambda([this] { Prepared.clear(); });
     }
     ~FWorlds()
     {
@@ -175,6 +179,7 @@ class FWorlds
         FWorldDelegates::OnWorldPreSendAllEndOfFrameUpdates.Remove(EndOfFrameHandle);
         FWorldDelegates::OnWorldTickStart.Remove(TickStartHandle);
         FWorldDelegates::OnWorldTickEnd.Remove(TickEndHandle);
+        FGameDelegates::Get().GetEndPlayMapDelegate().Remove(EndPlayHandle);
     }
     // The frame that Tick did not make, because this level had no effect yet (the end of the level before it is still to tell), or
     // because the game is paused: the engine calls Tick only while actors tick. No time passes.
@@ -296,7 +301,7 @@ class FWorlds
         if (!lifetime) return;
         auto &state = *lifetime;
         // #153: automatic shrinking of grown pools (off unless the profile sets preparedPoolIdleTrimSeconds).
-        (void)state.Prepared.update();
+        (void)Prepared.update();
         const auto stepped = std::exchange(state.bSteppedByCaller, false);
         const auto late = std::exchange(state.bQueuedLate, false);
         if (late) state.LateFrame = GFrameCounter;
@@ -715,7 +720,7 @@ liberafx::Result Add(ULiberaEffectComponent &component, liberafx::Player &player
     state.bQueuedLate |= world->bInTick && world->TickGroup >= kLbKickGroup;
     return result;
 }
-liberafx::Result Prepare(UWorld *world, const uint8 *bytes, std::size_t size,
+liberafx::Result Prepare(UWorld *world, const std::shared_ptr<const liberafx::host::EffectPlan> &plan,
                          const liberafx::SpawnableHostPoolOptions &options, const char *&refusal)
 {
     refusal = nullptr;
@@ -723,7 +728,7 @@ liberafx::Result Prepare(UWorld *world, const uint8 *bytes, std::size_t size,
     {
         return liberafx::Result::NotReady;
     }
-    auto &prepared = Worlds().Get(world).Prepared;
+    auto &prepared = Worlds().Prepared;
     // #153: the platform profile caps how far pools grow (preparedHostPool) and what they hold (preparedPoolMemoryMiB).
     const auto maximum = LiberaRuntimeProfileLimit(static_cast<int32>(liberafx::profile::Limit::PreparedHostPool), 0);
     const auto mebibytes =
@@ -733,7 +738,7 @@ liberafx::Result Prepare(UWorld *world, const uint8 *bytes, std::size_t size,
     prepared.setThreads(FLiberaTaskScheduler::GetGameThreads()); // #259: preparation, growth and freeing on UE tasks
     prepared.setIdleTrimSeconds(static_cast<double>(
         LiberaRuntimeProfileLimit(static_cast<int32>(liberafx::profile::Limit::PreparedPoolIdleTrimSeconds), 0)));
-    const auto result = prepared.prepare(bytes, size, options);
+    const auto result = prepared.prepare(liberafx::host::PreparedPools::of(plan), options);
     refusal = prepared.takeRefusal();
     return result;
 }
@@ -744,18 +749,16 @@ liberafx::Result TrimPrepared(UWorld *world, std::size_t keep)
     {
         return liberafx::Result::NotReady;
     }
-    auto *state = Worlds().Find(world);
-    return state ? state->Prepared.trim(keep) : liberafx::Result::Ok;
+    return Worlds().Prepared.trim(keep);
 }
-liberafx::Result Acquire(UWorld *world, const uint8 *bytes, std::size_t size,
+liberafx::Result Acquire(UWorld *world, const std::shared_ptr<const liberafx::host::EffectPlan> &plan,
                          const liberafx::SpawnableHostPoolOptions &options, liberafx::host::PlaybackHost &out)
 {
     if (!IsInGameThread() || !world || !world->IsGameWorld())
     {
         return liberafx::Result::NotReady;
     }
-    auto *state = Worlds().Find(world);
-    return state ? state->Prepared.acquire(bytes, size, options, out) : liberafx::Result::NotReady;
+    return Worlds().Prepared.acquire(liberafx::host::PreparedPools::of(plan), options, out);
 }
 bool LastFrameTimings(UWorld *world, FFrameTimings &out)
 {
@@ -773,8 +776,7 @@ liberafx::host::PreparedPlaybackStats PreparedStats(UWorld *world)
     {
         return {};
     }
-    auto *state = Worlds().Find(world);
-    return state ? state->Prepared.stats() : liberafx::host::PreparedPlaybackStats{};
+    return Worlds().Prepared.stats();
 }
 bool SetExternalShape(UWorld *world, uint64 id, liberafx::SharedNames tags, const liberafx::ExternalFieldShape &shape)
 {

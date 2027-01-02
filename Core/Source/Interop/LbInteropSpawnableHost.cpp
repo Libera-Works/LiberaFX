@@ -8,11 +8,14 @@
 #include "liberafx/engine/Host/LbProjectNodes.h"
 #include "liberafx/engine/Procedural/LbVertexAnimation.h"
 
-struct LiberaEffectPlan final {
-  std::shared_ptr<const liberafx::host::EffectPlan> plan; // #394
-};
-
 using namespace liberafx::interop_detail;
+
+static auto heldPlan(std::shared_ptr<const liberafx::host::EffectPlan> plan, LiberaEffectPlanHandle *outPlan) -> LiberaResult {
+  auto pools = liberafx::host::PreparedPools::of(plan);
+  if (!pools) return LIBERA_OUT_OF_MEMORY;
+  *outPlan = new LiberaEffectPlan{std::move(plan), std::move(pools)};
+  return LIBERA_OK;
+}
 
 static auto createSpawnableHostWith(const uint8_t *bytes, uint64_t byteCount,
     liberafx::SpawnableHostOptions options, LiberaSpawnableHostHandle *outHost) -> LiberaResult {
@@ -917,8 +920,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_effect_plan_hold(const uint8_t *bytes, u
     auto plan = std::shared_ptr<const liberafx::host::EffectPlan>{};
     const auto result = liberafx::host::processEffectPlans().get(bytes, static_cast<std::size_t>(byteCount), plan);
     if (result != liberafx::Result::Ok) return toLiberaResult(result);
-    *outPlan = new LiberaEffectPlan{std::move(plan)};
-    return LIBERA_OK;
+    return heldPlan(std::move(plan), outPlan);
   } catch (...) {
     return LIBERA_OUT_OF_MEMORY;
   }
@@ -940,8 +942,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_effect_plan_hold_imported(const uint8_t 
       if (capacity) text[problem.copy(text, capacity - 1)] = '\0';
       return toLiberaResult(result);
     }
-    *outPlan = new LiberaEffectPlan{std::move(plan)};
-    return LIBERA_OK;
+    return heldPlan(std::move(plan), outPlan);
   } catch (...) {
     return LIBERA_OUT_OF_MEMORY;
   }

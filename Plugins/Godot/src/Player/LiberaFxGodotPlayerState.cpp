@@ -307,6 +307,7 @@ void LiberaFxEffect::holdPlan(const std::shared_ptr<const liberafx::host::Effect
     auto held = Ref<LiberaFxHeldPlan>{};
     held.instantiate();
     held->plan = plan;
+    held->pools = host::PreparedPools::of(plan);
     package_->set("plan", held); // a resource without the property leaves it
 }
 
@@ -390,18 +391,18 @@ int LiberaFxEffect::prewarmBytes(const PackedByteArray& bytes, int capacity, int
     auto plan = std::shared_ptr<const liberafx::host::EffectPlan>{}; // #394: read once, for the pool too
     auto problem = std::string{}; // the play says it
     if (const auto read = readPlan(bytes, played, plan, problem); read != Result::Ok) return code(read);
+    holdPlan(plan); // and with it the pools
     auto& prepared = shared_world()->prepared;
     // #153: the profile caps how far pools grow (preparedHostPool) and what they hold (preparedPoolMemoryMiB).
     if (const auto* profile = LiberaFxGlobals::get_singleton()->profile.get()) prepared.applyProfile(*profile, limitTier());
     prepared.setThreads(godotThreads()); // #259: preparation, growth and freeing on the WorkerThreadPool
-    const auto result = prepared.prepare(played.bytes, played.count, options);
+    const auto result = prepared.prepare(host::PreparedPools::of(plan), options);
     if (const auto* refusal = prepared.takeRefusal()) godot::UtilityFunctions::push_warning("LIBERA FX: ", get_name(), ": ", refusal);
     // One that no pool can keep, or has room for, starts from the plan too.
     if ((result == Result::Ok || result == Result::UnsupportedBinary || result == Result::InsufficientWork) && !withoutPicture())
     {
         // #304: the first play also makes the compute programs of the effect's GPU particles, and of its CPU sprites and
         // models (drawn through the GPU chain) and Procedural Textures; make them here, while the game loads.
-        holdPlan(plan);
         plan->readAhead(featureLevel(plan->package()), false);
         PackageGpuRenderer::prewarmPrograms(*plan, cpu_sprite_batches::enabled());
     }

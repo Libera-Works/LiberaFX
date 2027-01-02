@@ -476,7 +476,9 @@ namespace LiberaFx.Unity
             catch (InvalidOperationException) { return NativeResult.InvalidBinary; } // Play says why
             if (!LiberaFxGraphics.DrawsNothing) package.ReadPlanAhead(bound);
             UseRuntimeProfile();
-            var result = LiberaFxSharedSimulation.Prewarm(played, PreparedOptions);
+            var plan = package.HeldPlan(bound, out var result);
+            if (result != NativeResult.Ok) return result;
+            result = LiberaFxSharedSimulation.Prewarm(plan, PreparedOptions);
             if (LiberaFxSharedSimulation.TakePrewarmRefusal() is string refusal) Debug.LogWarning("LIBERA FX " + ShownName + ": " + refusal, this);
             return result;
         }
@@ -704,7 +706,7 @@ namespace LiberaFx.Unity
             {
                 UseRuntimeProfile();
                 var acquired = usePreparedHosts && Application.isPlaying && !manualPreviewTime
-                    ? LiberaFxSharedSimulation.Acquire(packageBytes, PreparedOptions, out candidate) : NativeResult.NotReady;
+                    ? LiberaFxSharedSimulation.Acquire(package.HeldPlan(slots != 0, out _), packageBytes, PreparedOptions, out candidate) : NativeResult.NotReady;
                 if (acquired != NativeResult.Ok && acquired != NativeResult.NotReady && acquired != NativeResult.UnsupportedBinary)
                     return FailPlayback(acquired, "Prepared host acquisition failed.");
                 var profileTier = LiberaFxRuntimeProfile.Tier(ReadHostQuality());

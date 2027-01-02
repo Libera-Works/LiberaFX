@@ -922,10 +922,10 @@ static_assert(offsetof(LiberaSpawnableHostOptions, parallelForUser) == (sizeof(v
 static_assert(offsetof(LiberaSpawnableHostOptions, workerThreads) == (sizeof(void*) == 8 ? 56 : 48), "LiberaSpawnableHostOptions.workerThreads");
 FUNCTION(libera_prepared_cache_create, LiberaResult, LiberaPreparedCacheHandle*);
 FUNCTION(libera_prepared_cache_release, LiberaResult, LiberaPreparedCacheHandle);
-FUNCTION(libera_prepared_cache_prepare, LiberaResult, LiberaPreparedCacheHandle, const uint8_t*, uint64_t, uint32_t, uint32_t, const LiberaSpawnableHostOptions*);
+FUNCTION(libera_prepared_cache_prepare, LiberaResult, LiberaPreparedCacheHandle, LiberaEffectPlanHandle, uint32_t, uint32_t, const LiberaSpawnableHostOptions*);
 FUNCTION(libera_prepared_cache_take_refusal, const char*, LiberaPreparedCacheHandle);
-FUNCTION(libera_prepared_cache_acquire, LiberaResult, LiberaPreparedCacheHandle, const uint8_t*, uint64_t, uint32_t, uint32_t, const LiberaSpawnableHostOptions*, LiberaSpawnableHostHandle*);
-FUNCTION(libera_prepared_cache_acquire_compatible, LiberaResult, LiberaPreparedCacheHandle, const uint8_t*, uint64_t, const LiberaSpawnableHostOptions*, LiberaSpawnableHostHandle*);
+FUNCTION(libera_prepared_cache_acquire, LiberaResult, LiberaPreparedCacheHandle, LiberaEffectPlanHandle, uint32_t, uint32_t, const LiberaSpawnableHostOptions*, LiberaSpawnableHostHandle*);
+FUNCTION(libera_prepared_cache_acquire_compatible, LiberaResult, LiberaPreparedCacheHandle, LiberaEffectPlanHandle, const LiberaSpawnableHostOptions*, LiberaSpawnableHostHandle*);
 FUNCTION(libera_prepared_cache_clear, LiberaResult, LiberaPreparedCacheHandle);
 FUNCTION(libera_prepared_cache_set_limits, LiberaResult, LiberaPreparedCacheHandle, uint32_t, uint32_t, uint64_t);
 static_assert(sizeof(LiberaPreparedCacheStats) == 96, "LiberaPreparedCacheStats");

@@ -223,6 +223,10 @@ Godot) by a plain reference, and not to the plays. The rule is the same in the t
 | the model and the texture of a Vertex Animation | a texture of the project that shows a picture of the effect, and a material that reads one: it may be of somebody else |
 | in Unreal, a material with the values of a renderer | the material of a component that has its own assets: they may be of a level |
 
+The pools of prepared playbacks (`host::PreparedPools`) belong to the asset in the same way, beside its `EffectPlan` (#135): no count and no time
+limit, only `preparedPoolMemoryMiB`. They outlive a level, and go when Play ends in the editor (Unreal: `EndPlayMapDelegate`, Unity: `Application.quitting`; in Godot the game is a
+process of its own). The worlds of a process share them: statistics count all, and a trim frees idle hosts only. The questions are `prepared_pool` and, for a level that goes, `Libera.Runtime.AssetKeepsWhatIsShared`.
+
 It goes with the asset, and when the asset gets another package. The asset keeps what was built for the axes and units of its last
 play. There is no time limit and no count: an effect has as many of them as its graph has cards. The lists through which effects find
 what another one built hold nothing themselves.

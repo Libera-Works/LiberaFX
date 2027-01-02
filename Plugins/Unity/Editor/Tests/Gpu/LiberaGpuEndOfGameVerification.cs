@@ -8,7 +8,8 @@ namespace LiberaFx.Unity.Editor
     /// <summary>
     /// #549: what GPU particles held in a game goes when the game ends, also when nothing plays after it. The frames of the game free the
     /// emptied pools (LiberaGpuPool); once there are none, the editor's loop must. Before, the buffers stayed until the scripts were
-    /// loaded anew, and Unity reported each ("GarbageCollector disposing of ComputeBuffer"). gpu-children-small.lfxp (draw-order
+    /// loaded anew, and Unity reported each ("GarbageCollector disposing of ComputeBuffer"). The pools of prepared playbacks go with the
+    /// game too (#135): the editor keeps the effect's asset, which held them. gpu-children-small.lfxp (draw-order
     /// fixtures; set LIBERAFX_DRAW_ORDER_FIXTURES=DIR). Exits the Editor (0 = pass).
     /// </summary>
     [InitializeOnLoad]
@@ -18,6 +19,7 @@ namespace LiberaFx.Unity.Editor
         const double LimitSeconds = 20; // the hold is 2 s
         static LiberaFxEffect effect;
         static long playing;
+        static ulong prepared;
         static double ended;
 
         static LiberaGpuEndOfGameVerification() => EditorApplication.playModeStateChanged += Changed;
@@ -66,6 +68,7 @@ namespace LiberaFx.Unity.Editor
             if (Time.frameCount < 30) return;
             EditorApplication.update -= Playing;
             playing = LiberaGpuPool.Read().bytes;
+            if (LiberaFxPreparedPools.Statistics.Pools > 0) prepared = LiberaFxSharedSimulation.PreparedCacheForTest;
             EditorApplication.isPlaying = false;
         }
 
@@ -76,7 +79,9 @@ namespace LiberaFx.Unity.Editor
             if (playing > 0 && left.bytes != 0 && waited < LimitSeconds) return;
             EditorApplication.update -= After;
             Debug.Log($"GPU pools: {playing} bytes in the game, {left.bytes} left {waited:F1} s after it; {LiberaGpuParticleRuntime.PendingRetirements} waiting for the GPU");
-            Finish(playing <= 0 ? new InvalidOperationException("The effect holds a pool in the game.")
+            Finish(prepared == 0 ? new InvalidOperationException("The game has a pool of prepared playbacks.")
+                : LiberaNative.libera_prepared_cache_trim(prepared, 0) != NativeResult.InvalidHandle ? new InvalidOperationException("The pools of prepared playbacks go when the game has ended.")
+                : playing <= 0 ? new InvalidOperationException("The effect holds a pool in the game.")
                 : left.bytes != 0 || left.pools != 0 ? new InvalidOperationException("The pools go when the game has ended.") : null);
         }
 
