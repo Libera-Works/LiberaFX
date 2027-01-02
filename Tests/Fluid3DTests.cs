@@ -156,8 +156,9 @@ public static class Fluid3DTests
     {
         Require(!Fluid3DCompiler.Serialize(settings).Contains("light", StringComparison.OrdinalIgnoreCase) && !Fluid3DCompiler.Lit(settings) &&
             Fluid3DCompiler.LightResources(settings).Count == 0, "A fluid without a light has no light entry and no light grid.");
-        var light = new Fluid3DLight { Source = Fluid3DLightSource.Scene, ShadowB = .2f, Detail = Fluid3DLightDetail.Coarse };
+        var light = new Fluid3DLight { Source = Fluid3DLightSource.Scene, ShadowB = .2f, Detail = Fluid3DLightDetail.Coarse, EffectLights = false };
         Require(Fluid3DCompiler.Parse(Fluid3DCompiler.Serialize(settings with { Light = light })).Light == light, "The light round-trips.");
+        Require(new Fluid3DLight().EffectLights, "The lights of Light Renderers light a lit fluid from the start.");
         foreach (var (wrong, why) in new[]
         {
             (light with { ShadowStrength = 4.1f }, "Shadow strength above 4."), (light with { ShadowR = 1.1f }, "A shadow brighter than the light."),

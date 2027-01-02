@@ -145,9 +145,10 @@ public:
     // space, where pushing Fields are read.
     bool SetFluid3D(const liberafx::gpu::Fluid3DSettings& settings, const FMatrix44f& domainToHost,
         const FMatrix44f& effectToHost, bool visible);
-    // light: the scene's light, `towards` in host axes (fluid-3d-light.md); null: a lit fluid uses its own light.
+    // light: the scene's light, `towards` in host axes (fluid-3d-light.md); null: a lit fluid uses its own light. lightWorld: the number that
+    // the Light Renderers of its world give their lights with (LiberaLightWorld); 0: none of them reaches it.
     bool SetFluid3DPresentation(const FMatrix44f& domainToHost, const FMatrix44f& effectToHost, bool visible,
-        const liberafx::gpu::Fluid3DSceneLight* light = nullptr);
+        const liberafx::gpu::Fluid3DSceneLight* light = nullptr, uint64 lightWorld = 0);
     // What others read of the configured fluid, of the package (null: nothing): the coarse grid of its tags (field-kinds.md §7.1), and of a Fluid 3D
     // its dense cells as points and the Point Sets that its water fills (#399, fluid-spray.md; seed: the effect instance's). Before Play.
     bool SetFluidReads(std::shared_ptr<const liberafx::gpu_payload::FluidField> field, std::shared_ptr<const liberafx::gpu_payload::FieldSource> cells = {},

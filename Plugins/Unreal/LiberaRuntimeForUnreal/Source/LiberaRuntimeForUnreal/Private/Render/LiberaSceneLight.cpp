@@ -80,3 +80,9 @@ TOptional<Fluid3DSceneLight> LiberaFluidSceneLight(const FLiberaEffectPlay& owne
     const auto* settings = fluid.GetFluid3DSettings();
     return settings ? LiberaFluidSceneLight(owner, *settings) : TOptional<Fluid3DSceneLight>{};
 }
+
+uint64 LiberaLightWorld(const FLiberaEffectPlay& owner)
+{
+    const auto* world = owner.GetWorld();
+    return world ? uint64{world->GetUniqueID()} + 1 : 0;
+}

@@ -175,7 +175,7 @@ void FLiberaSpawnableRenderState::UpdateOwnerPresentation()
             const auto shown = visible && !Impl->IsGpuSystemStopped(*instance, instance->GpuRuntimeNodeIds[gpuIndex]);
             const auto updated = instance->Gpu[gpuIndex]->IsFluid3D()
                 ? instance->Gpu[gpuIndex]->SetFluid3DPresentation(localToWorld, ownerMatrix, shown,
-                    LiberaFluidSceneLight(Impl->Owner, *instance->Gpu[gpuIndex]).GetPtrOrNull())
+                    LiberaFluidSceneLight(Impl->Owner, *instance->Gpu[gpuIndex]).GetPtrOrNull(), LiberaLightWorld(Impl->Owner))
                 : instance->Gpu[gpuIndex]->SetFluidPresentation(localToWorld, shown, &ownerMatrix);
             if (!updated)
             {

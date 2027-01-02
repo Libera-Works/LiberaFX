@@ -278,20 +278,40 @@ typedef struct LiberaFluid3DSceneLight {
     float sun[3];     /* 0 0 0: the scene has no directional light */
     float ambient[3]; /* the light from all around */
 } LiberaFluid3DSceneLight;
-/* What a lit fluid needs for a frame: the light grid (an RGBA16F 3D texture, shader module fluid-3d-light) and the constants. */
+/* The lights of Light Renderers that reach a box best, for what you light yourself: a Fluid 3D whose light has effectLights
+   (libera_fluid3d_light). Nobody pays for it before the first update: only then do the cards of that world keep their lights for it. */
+typedef struct LiberaBoxLightsState* LiberaBoxLightsHandle;
+typedef struct LiberaBoxLights {
+    uint32_t count;      /* 0..4; what lies behind them is 0 */
+    float places[4][4];  /* along the axes of the box, in its metres (0 .. size): xyz, w the radius */
+    float colors[4][4];  /* linear, at one metre of the box; w 0 */
+} LiberaBoxLights;
+/* Keep one with each box: a light keeps its place until another is clearly stronger, and a change fades. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_box_lights_create(LiberaBoxLightsHandle* outLights);
+LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_box_lights_destroy(LiberaBoxLightsHandle lights);
+/* Once per frame, one thread at a time. world: that of the cards; 0 gives none. boxToWorld: 4 x 4, row-major, column vectors, your world.
+   size: of the box in its metres. time: seconds; the same time twice changes no choice. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_box_lights_update(LiberaBoxLightsHandle lights, uint64_t world,
+    const double boxToWorld[16], const float size[3], double time, LiberaBoxLights* outLights);
+
+/* What a lit fluid needs for a frame: the light grid (an RGBA16F 3D texture, shader module fluid-3d-light, or
+   fluid-3d-light-points when lights is not 0) and the constants. */
 typedef struct LiberaFluid3DLightPlan {
     uint32_t structSize;
     uint32_t version;  /* of the grid: dispatch Light when it is not the number that the grid was made from, or after a step */
     uint32_t cells[3]; /* texels of the light grid; all 0: this fluid is not lit */
     uint32_t embers;   /* 1: a second texture of this size; dispatch Embers into it before Light. 0: bind a stand-in */
+    uint32_t lights;   /* of Light Renderers, 0..4 */
     float grid[7][4];  /* Grid, Domain, LightCells, LightDirection, Look, FireColor, Glow */
+    float points[8][4]; /* behind them in fluid-3d-light-points: Place0..3, Color0..3 */
     float draw[5][4];  /* fluid-3d-volume-lit: SunDirection, Sun, Ambient, ShadowColor, SmokeColor */
 } LiberaFluid3DLightPlan;
 /* The light of one fluid in this frame. Keep the plan with the fluid: a call reads what the last one answered. Before the first
    call all of it is 0 but structSize. boxToWorld: 4 x 4, row-major, column vectors. A fluid that is not lit (light off, or water)
-   gives a plan of zeros; after LIBERA_INVALID_ARGUMENT (a value that is no number, a flat box) the plan is as before. */
+   gives a plan of zeros. lights: of libera_box_lights_update for this box, or NULL: none; a fluid whose effectLights is 0 does not
+   read them. After LIBERA_INVALID_ARGUMENT (a value that is no number, a flat box) the plan is as before. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_light(const LiberaFluid3DSettings* settings,
-    const LiberaFluid3DSceneLight* scene, const double boxToWorld[16], LiberaFluid3DLightPlan* inOutPlan);
+    const LiberaFluid3DSceneLight* scene, const LiberaBoxLights* lights, const double boxToWorld[16], LiberaFluid3DLightPlan* inOutPlan);
 
 /* The draw of a Fluid 3D for one camera (LbFluid3DDraw.h). Host positions may be relative to any point, the same one for the box and the eye. */
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaFluid3DDrawView {

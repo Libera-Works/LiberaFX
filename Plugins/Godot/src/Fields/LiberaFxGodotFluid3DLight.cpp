@@ -6,6 +6,8 @@
 namespace liberafx::godot_adapter::fluid3d {
 struct LightWork final {
     gpu_detail::GpuWorkPrograms programs;
+    gpu_detail::GpuWorkPrograms withLights; // of fluid-3d-light-points, made when the first light of a Light Renderer arrives
+    std::uint32_t kernels = 0;
     gpu_detail::GpuKeptBuffers kept;
     gpu_work::Builder builder;
     gpu_work::Fluid3DLightTextures textures;
@@ -30,7 +32,8 @@ auto createLightGrid(RenderingDevice& device, const liberafx::gpu::Fluid3DSettin
     out.work = std::make_shared<LightWork>();
     auto& work = *out.work;
     // Fluid3DLight.shader.json: kernel 0 Embers, 1 Light.
-    if (work.programs.create(device, gpu_work::Module::Fluid3DLight, error, fire ? 3u : 2u) != Result::Ok)
+    work.kernels = fire ? 3u : 2u;
+    if (work.programs.create(device, gpu_work::Module::Fluid3DLight, error, work.kernels) != Result::Ok)
     {
         out = LightGrid{};
         return false;
@@ -63,10 +66,15 @@ auto dispatchLightGrid(RenderingDevice& device, const LightGrid& light, const li
 {
     if (!light.work) return false;
     auto& work = *light.work;
+    if (plan.lights != 0 && !work.withLights.ready())
+    {
+        auto error = String{};
+        if (work.withLights.create(device, gpu_work::Module::Fluid3DLightPoints, error, work.kernels) != Result::Ok) return false;
+    }
     work.builder.reset();
     auto unused = RID{};
     return gpu_work::addFluid3DLight(work.builder, plan, work.textures) &&
-        gpu_detail::recordGpuWork(device, work.programs, work.builder.view(), work.given, 6, work.kept, gpu_work::kLbUnbound, unused);
+        gpu_detail::recordGpuWork(device, plan.lights != 0 ? work.withLights : work.programs, work.builder.view(), work.given, 6, work.kept, gpu_work::kLbUnbound, unused);
 }
 
 void releaseLightGrid(RenderingDevice& device, LightGrid& light)

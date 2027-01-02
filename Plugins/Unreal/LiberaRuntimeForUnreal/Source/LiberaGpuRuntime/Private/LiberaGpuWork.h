@@ -70,6 +70,7 @@ const FLiberaGpuModule& LiberaFluid3DModule();
 const FLiberaGpuModule& LiberaFluid3DSurfaceEventsModule();
 const FLiberaGpuModule& LiberaFluid3DTextureModule();
 const FLiberaGpuModule& LiberaFluid3DLightModule();
+const FLiberaGpuModule& LiberaFluid3DLightPointsModule();
 const FLiberaGpuModule& LiberaProceduralModule();
 
 // A buffer that the caller gives, in the order of Resource::external. View: a view it has already, else null. Texture: for a texture to read.

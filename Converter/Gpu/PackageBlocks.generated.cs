@@ -514,7 +514,7 @@ public static class PackageBlocks
             new("forces", PackageFieldType.Rows, 188) { Optional = true, Limit = 43, Max = 8 },
             new("light", PackageFieldType.Row, 196) { Optional = true, Limit = 42 },
         ]) { Constants = [("version", "1")] },
-        new("GpuFluidLight", 88,
+        new("GpuFluidLight", 92,
         [
             new("source", PackageFieldType.Enum, 0) { Choices = GpuLightSource },
             new("detail", PackageFieldType.Enum, 4) { Choices = GpuLightDetail },
@@ -538,6 +538,7 @@ public static class PackageBlocks
             new("smokeB", PackageFieldType.F32, 76),
             new("fireStrength", PackageFieldType.F32, 80),
             new("fireReach", PackageFieldType.F32, 84),
+            new("effectLights", PackageFieldType.Bool, 88),
         ]),
         new("GpuForce", 88,
         [

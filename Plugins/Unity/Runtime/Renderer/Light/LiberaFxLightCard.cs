@@ -21,15 +21,24 @@ namespace LiberaFx.Unity
         internal LiberaFxLightCard(bool engineLights, uint maximum) =>
             NativeInstance.Check(LiberaNative.libera_light_card_create_gpu(engineLights ? 1u : 0u, maximum, out card));
 
-        // The lights are valid until the next update. canFake: this graphics card can draw fake lights of this kind of particle.
-        internal NativeLightCardOutput Update(bool visible, bool canFake, float unitsPerMetre, ulong host = 0, NativeAdapterScope* scope = null,
+        // What shares lights with the object: all scenes of the game, or one preview scene.
+        internal static ulong World(GameObject owner)
+        {
+#if UNITY_EDITOR
+            if (owner && UnityEditor.SceneManagement.EditorSceneManager.IsPreviewScene(owner.scene)) return 2ul + (uint)owner.scene.GetHashCode();
+#endif
+            return 1;
+        }
+
+        // world: World of the effect. The lights are valid until the next update. canFake: this graphics card can draw fake lights of this kind of particle.
+        internal NativeLightCardOutput Update(ulong world, bool visible, bool canFake, float unitsPerMetre, ulong host = 0, NativeAdapterScope* scope = null,
             NativeRendererView* view = null, NativeLightRows* rows = null, ulong ticket = 0)
         {
             if (card == IntPtr.Zero) throw new ObjectDisposedException(nameof(LiberaFxLightCard));
             var input = new NativeLightCardInput
             {
                 structSize = (uint)sizeof(NativeLightCardInput), visible = visible ? 1u : 0u, noFake = canFake ? null : (byte*)cannotDraw,
-                unitsPerMetre = unitsPerMetre, view = view, rows = rows, ticket = ticket
+                unitsPerMetre = unitsPerMetre, view = view, rows = rows, ticket = ticket, world = world
             };
             var output = new NativeLightCardOutput { structSize = (uint)sizeof(NativeLightCardOutput) };
             NativeInstance.Check(LiberaNative.libera_light_card_update(card, host, scope, &input, ref output));

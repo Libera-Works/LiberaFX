@@ -54,6 +54,8 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaLightCardInput {
     const LiberaRendererView* view; /* CPU particles whose Render Graph reads the camera; may be NULL */
     const LiberaLightRows* rows;    /* GPU particles: rows that came back since the last call, or NULL */
     uint64_t ticket;                /* the ticket with which you asked for them */
+    uint64_t world;                 /* a number of yours for what shares lights (a scene, a level): a lit Fluid 3D in it takes its lights
+                                       from the cards with the same number. 0: none */
 } LiberaLightCardInput;
 
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaLightCardOutput {
@@ -62,7 +64,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaLightCardOutput {
     const LiberaLight* lights; /* ascending by slot, valid until the next update or destroy. GPU particles: engine lights only; draw
                                   fake ones from the rows on the GPU */
     uint32_t count, reserved;
-    uint64_t ticket;           /* GPU particles: not 0: read this frame's rows back and give them with this ticket */
+    uint64_t ticket;           /* GPU particles, of fake lights too: not 0: read this frame's rows back and give them with this ticket */
     const char* notice;        /* a line for your log, or NULL; each reason comes once per process */
 } LiberaLightCardOutput;
 

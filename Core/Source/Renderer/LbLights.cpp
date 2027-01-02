@@ -24,7 +24,8 @@ auto scoreOf(const LightCandidates& from, std::size_t index) noexcept -> double
     const auto score = luminance * color[3] * from.brightness[index] * radius * radius;
     const auto finite = std::isfinite(color[0]) && std::isfinite(color[1]) && std::isfinite(color[2]) && std::isfinite(position[0]) &&
         std::isfinite(position[1]) && std::isfinite(position[2]) && std::isfinite(score);
-    return finite && color[3] > 0 && from.brightness[index] > 0 && radius > 0 ? score : 0;
+    if (!finite || !(color[3] > 0) || !(from.brightness[index] > 0) || !(radius > 0)) return 0;
+    return !from.scores ? score : std::isfinite(from.scores[index]) ? from.scores[index] : 0;
 }
 
 auto lightOf(const LightCandidates& from, std::size_t index, std::uint32_t slot, double fade) noexcept -> Light
@@ -170,7 +171,7 @@ void LightSelection::takeAll(const LightCandidates& candidates)
     for (const auto& item : scored_) lights_.push_back(lightOf(candidates, item.index, static_cast<std::uint32_t>(lights_.size()), 1));
 }
 
-void LightRowSelection::update(const LightRows& rows)
+void LightRowSelection::update(const LightRows& rows, bool all)
 {
     ids_.clear();
     positions_.clear();
@@ -192,7 +193,9 @@ void LightRowSelection::update(const LightRows& rows)
         brightness_.push_back(row[rows.slots[2]]);
         radii_.push_back(static_cast<float>(row[rows.slots[3]] * rows.unitsPerMetre));
     }
-    selection_.update({ids_.size(), ids_.data(), positions_.data(), colors_.data(), brightness_.data(), radii_.data(), {m[3], m[7], m[11]}}, rows.time);
+    const auto candidates = LightCandidates{ids_.size(), ids_.data(), positions_.data(), colors_.data(), brightness_.data(), radii_.data(), {m[3], m[7], m[11]}};
+    if (all) selection_.takeAll(candidates);
+    else selection_.update(candidates, rows.time);
 }
 
 auto LightFrame::create(const Draw& draw, std::unique_ptr<LightFrame>& out) noexcept -> Result
@@ -254,11 +257,17 @@ auto LightCard::create(const Draw& draw, std::unique_ptr<LightCard>& out) noexce
     out.reset();
     auto frame = std::unique_ptr<LightFrame>{};
     if (const auto made = LightFrame::create(draw, frame); made != Result::Ok) return made;
-    auto card = std::unique_ptr<LightCard>(new (std::nothrow) LightCard(draw.light));
-    if (!card) return Result::InsufficientWork;
-    card->frame_ = std::move(frame);
-    out = std::move(card);
-    return Result::Ok;
+    try
+    {
+        auto card = std::unique_ptr<LightCard>(new LightCard(draw.light));
+        card->frame_ = std::move(frame);
+        out = std::move(card);
+        return Result::Ok;
+    }
+    catch (...)
+    {
+        return Result::InsufficientWork;
+    }
 }
 
 auto LightCard::create(const LightSettings& settings, std::unique_ptr<LightCard>& out) noexcept -> Result
@@ -292,6 +301,8 @@ auto firstTime(const std::string& reason) -> bool
 void LightCard::clear() noexcept
 {
     lights_.clear();
+    fakes_.clear();
+    world_.withdraw();
     oldest_ = ++ticket_; // rows on their way belong to what is over
     if (frame_) frame_->clear();
     else rows_->clear();
@@ -313,10 +324,10 @@ void LightCard::decide(const LightCardInput& input)
         notice_ = std::string("LIBERA FX: fake lights are engine lights here, as many as the card's Engine lights at once: ") + input.noFake;
 }
 
-void LightCard::take(const std::vector<Light>& lights, double unitsPerMetre)
+void LightCard::take(const std::vector<Light>& from, double unitsPerMetre, std::vector<Light>& to)
 {
-    lights_ = lights;
-    for (auto& light : lights_)
+    to = from;
+    for (auto& light : to)
     {
         const auto top = std::max({light.color[0], light.color[1], light.color[2]});
         for (auto lane = std::size_t{}; lane < 3; ++lane) light.tint[lane] = top > 0 ? light.color[lane] / top : 0;
@@ -332,7 +343,8 @@ auto LightCard::update(SpawnableHost& host, const SpawnableScope& scope, const L
         decide(input);
         if (mode_ == LightMode::None) return Result::Ok;
         const auto result = frame_->update(host, scope, input.view, mode_ == LightMode::Fake);
-        take(frame_->lights(), input.unitsPerMetre);
+        take(frame_->lights(), input.unitsPerMetre, lights_);
+        world_.publish(input.world, lights_);
         return result;
     }
     catch (...)
@@ -348,12 +360,18 @@ auto LightCard::update(const LightCardInput& input) noexcept -> Result
     try
     {
         decide(input);
-        if (mode_ != LightMode::Engine) return Result::Ok;
+        const auto fake = mode_ == LightMode::Fake;
+        const auto shared = fake && world_.wanted(input.world);
+        if (shared_ && !shared && mode_ != LightMode::None) clear();
+        shared_ = shared;
+        if (mode_ == LightMode::None || (fake && !shared)) return Result::Ok;
+        auto& lights = fake ? fakes_ : lights_;
         if (input.rows && input.ticket >= oldest_ && input.ticket <= ticket_)
         {
-            rows_->update(*input.rows);
-            take(rows_->lights(), input.rows->unitsPerMetre);
+            rows_->update(*input.rows, fake);
+            take(rows_->lights(), input.rows->unitsPerMetre, lights);
         }
+        world_.publish(input.world, lights);
         ++ticket_;
         return Result::Ok;
     }

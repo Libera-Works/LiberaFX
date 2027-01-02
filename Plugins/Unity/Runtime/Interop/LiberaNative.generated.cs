@@ -488,6 +488,7 @@ namespace LiberaFx
         internal uint source, coarse;
         internal float directionX, directionY, directionZ, colorR, colorG, colorB, strength, ambientR, ambientG, ambientB, shadowStrength;
         internal float shadowR, shadowG, shadowB, through, smokeR, smokeG, smokeB, fireStrength, fireReach;
+        internal uint effectLights;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -997,12 +998,21 @@ namespace LiberaFx
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeBoxLights
+    {
+        internal uint count;
+        internal fixed float places[16];
+        internal fixed float colors[16];
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeFluid3DLightPlan
     {
         internal uint structSize, version;
         internal fixed uint cells[3];
-        internal uint embers;
+        internal uint embers, lights;
         internal fixed float grid[28];
+        internal fixed float points[32];
         internal fixed float draw[20];
     }
 
@@ -2425,7 +2435,7 @@ namespace LiberaFx
         internal double unitsPerMetre;
         internal NativeRendererView* view;
         internal NativeLightRows* rows;
-        internal ulong ticket;
+        internal ulong ticket, world;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -3161,6 +3171,7 @@ namespace LiberaFx
         internal const int LIBERA_GPU_WORK_MODULE_FLUID2D = 35;
         internal const int LIBERA_GPU_WORK_MODULE_FLUID3D_LIGHT = 36;
         internal const int LIBERA_GPU_WORK_MODULE_PROCEDURAL = 37;
+        internal const int LIBERA_GPU_WORK_MODULE_FLUID3D_LIGHT_POINTS = 38;
         internal const int LIBERA_GPU_WORK_STEP_ALL = 0;
         internal const int LIBERA_GPU_WORK_STEP_SPAWN = 1;
         internal const int LIBERA_GPU_WORK_STEP_UPDATE = 2;
@@ -3927,7 +3938,13 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_fluid3d_nodes(NativeFluid3DSettings* settings, out NativeFluid3DNodes outNodes);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_fluid3d_light(NativeFluid3DSettings* settings, NativeFluid3DSceneLight* scene, double* boxToWorld, ref NativeFluid3DLightPlan inOutPlan);
+        internal static extern NativeResult libera_box_lights_create(out IntPtr outLights);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern void libera_box_lights_destroy(IntPtr lights);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_box_lights_update(IntPtr lights, ulong world, double* boxToWorld, float* size, double time, out NativeBoxLights outLights);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_fluid3d_light(NativeFluid3DSettings* settings, NativeFluid3DSceneLight* scene, NativeBoxLights* lights, double* boxToWorld, ref NativeFluid3DLightPlan inOutPlan);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_fluid3d_draw(NativeFluid3DSettings* settings, NativeFluid3DDrawView* view, ref NativeFluid3DDraw outDraw);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

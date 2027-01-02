@@ -78,6 +78,8 @@ struct DrawInput final
     float4 Grid, Domain, Look, Camera, Light, Color, PreViewTranslation;
     int DomainToHost = 0, ViewProjection = 0; // not used: the pictures go from a pixel to its ray directly
     float4 LightCells{16, 16, 16, 32}, LightDirection{0, 1, 0, 1}, FireColor{1, 1, 1, 0}, Glow;
+    bool points = false; // the grid comes from fluid-3d-light-points:
+    float4 Place0, Place1, Place2, Place3, Color0, Color1, Color2, Color3;
     float4 Forward, Scene, SceneMap; // #470: w of Scene stays 0, there is no depth picture
     // Only the lit draw:
     bool lit = false;
@@ -110,7 +112,16 @@ struct VolumeVaryings final
 #define LIBERA_STORE(resource, index, value) (store##resource((index), (value)))
 inline auto storeEmbersOut(const uint3& id, const float4& value) -> void { bound.Embers.store(id, value); }
 inline auto storeLightGrid(const uint3& id, const float4& value) -> void { bound.LightGrid.store(id, value); }
+#include "Fluid3DLightGrid.lsl.inl"
+#include "Fluid3DLightPoint.lsl.inl"
+namespace plain_grid
+{
 #include "Fluid3DLight.lsl.inl"
+}
+namespace points_grid // fluid-3d-light-points
+{
+#include "Fluid3DLightPoints.lsl.inl"
+}
 #undef LIBERA_CONST
 #undef LIBERA_LOAD
 #undef LIBERA_STORE
@@ -122,8 +133,8 @@ inline auto makeLightGrid(int x, int y, int z, int threads) -> void
     bound.LightCells = float4(float(x), float(y), float(z), bound.LightCells.w);
     bound.Embers.resize(x, y, z);
     bound.LightGrid.resize(x, y, z);
-    if (bound.Glow.z > 0.5f) dispatch(x, y, z, threads, [](const uint3& id) { EmbersMain(id); });
-    dispatch(x, y, z, threads, [](const uint3& id) { LightMain(id); });
+    if (bound.Glow.z > 0.5f) dispatch(x, y, z, threads, [](const uint3& id) { bound.points ? points_grid::EmbersMain(id) : plain_grid::EmbersMain(id); });
+    dispatch(x, y, z, threads, [](const uint3& id) { bound.points ? points_grid::LightMain(id) : plain_grid::LightMain(id); });
 }
 
 inline auto row(const std::array<float, 4>& v) -> float4 { return {v[0], v[1], v[2], v[3]}; }
@@ -138,6 +149,9 @@ inline auto light(const liberafx::gpu::Fluid3DSettings& settings, const liberafx
     bound.LightDirection = row(plan.grid[3]);
     bound.FireColor = row(plan.grid[5]);
     bound.Glow = row(plan.grid[6]);
+    bound.points = plan.lights != 0;
+    float4* const points[]{&bound.Place0, &bound.Place1, &bound.Place2, &bound.Place3, &bound.Color0, &bound.Color1, &bound.Color2, &bound.Color3};
+    for (auto index = std::size_t{}; index < plan.points.size(); ++index) *points[index] = row(plan.points[index]);
     bound.SunDirection = row(plan.draw[0]);
     bound.Sun = row(plan.draw[1]);
     bound.Ambient = row(plan.draw[2]);

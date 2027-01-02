@@ -12,7 +12,7 @@ bool FLiberaFluid3DLight::Update(FRDGBuilder& graph, const liberafx::gpu::Fluid3
 {
     using namespace liberafx::gpu;
     const auto box = FMatrix44d(domainToHost); // column vectors, as Core has them
-    if (!updateFluid3DLight(settings, Scene, &box.M[0][0], Plan)) return false;
+    if (!updateFluid3DLight(settings, Scene, &box.M[0][0], Plan, &EffectLights)) return false;
     const auto& plan = Plan;
     const auto size = FIntVector(int32(plan.cells[0]), int32(plan.cells[1]), int32(plan.cells[2]));
     const auto kept = Grid.IsValid() && Grid->GetDesc().GetSize() == size;

@@ -65,6 +65,8 @@ public sealed record Fluid3DLight
     public float FireStrength { get; init; } = 3;
     /// <summary>How far it reaches: part of the shortest side of the box.</summary>
     public float FireReach { get; init; } = .4f;
+    /// <summary>The lights of Light Renderers near it light it too, at most 4 and without shadow.</summary>
+    public bool EffectLights { get; init; } = true;
 }
 
 public sealed record Fluid3DSettings

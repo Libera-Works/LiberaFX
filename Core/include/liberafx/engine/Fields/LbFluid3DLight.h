@@ -5,10 +5,12 @@
 // the box stands; the numbers, and whether the grid must be made again, are answered here.
 
 #include "liberafx/engine/Fields/LbFluid3D.h"
+#include "liberafx/engine/Renderer/LbBoxLights.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 
 namespace liberafx::gpu {
@@ -26,12 +28,15 @@ struct Fluid3DLightPlan {
     std::uint32_t version = 0;          // of the grid: another number when it must be made again; 0: never given out
     std::uint32_t cells[3] = {0, 0, 0}; // texels of LightGrid (and Embers), RGBA16F
     std::uint32_t embers = 0;           // 1: dispatch the Embers kernel before Light; 0: bind a stand-in as Embers
-    // fluid-3d-light: Grid, Domain, LightCells, LightDirection, Look, FireColor, Glow.
+    std::uint32_t lights = 0;           // lights of Light Renderers that reach it, at most kLbBoxLights; 0: the module without them runs
+    // fluid-3d-light: Grid, Domain, LightCells, LightDirection, Look, FireColor, Glow. fluid-3d-light-points has after them
+    // Place0 .. Place3 (xyz metres in the box, w radius) and Color0 .. Color3 (rgb at one metre).
     std::array<std::array<float, 4>, 7> grid{};
+    std::array<std::array<float, 4>, 2 * draw::kLbBoxLights> points{};
     // What fluid-3d-volume-lit has after the constants of fluid-3d-volume: SunDirection, Sun, Ambient, ShadowColor, SmokeColor.
     std::array<std::array<float, 4>, 5> draw{};
 };
-static_assert(sizeof(Fluid3DLightPlan) == 20 + 12 * 16, "The light plan has no padding.");
+static_assert(sizeof(Fluid3DLightPlan) == 24 + 20 * 16 && offsetof(Fluid3DLightPlan, points) == offsetof(Fluid3DLightPlan, grid) + 7 * 16, "The light plan has no padding.");
 
 inline constexpr std::uint32_t kLbFluid3DLightAxis = 64, kLbFluid3DLightCells = 32768;
 inline constexpr float kLbFluid3DShadowSteps = 32, kLbFluid3DFireLightSteps = 6;
@@ -40,6 +45,9 @@ inline constexpr float kLbFluid3DShadowSteps = 32, kLbFluid3DFireLightSteps = 6;
 inline auto fluid3DLit(const Fluid3DSettings& s) noexcept -> bool { return s.light.source != 0 && s.model != 2; }
 
 inline auto fluid3DWantsSceneLight(const Fluid3DSettings& s) noexcept -> bool { return fluid3DLit(s) && s.light.source == 1; }
+
+// Whether the engine asks for the lights of Light Renderers (draw::BoxLightSelection); one that does not costs nothing.
+inline auto fluid3DWantsEffectLights(const Fluid3DSettings& s) noexcept -> bool { return fluid3DLit(s) && s.light.effectLights != 0; }
 
 // Fine: the smallest whole divisor from 2 up that keeps 64 cells an axis and 32,768 in all. Coarse: twice that divisor.
 inline auto fluid3DLightCells(const Fluid3DSettings& s) noexcept -> std::array<std::uint32_t, 3>
@@ -112,8 +120,10 @@ inline auto makeFluid3DLight(const Fluid3DSettings& s, const Fluid3DSceneLight& 
 
 // The light of a fluid for this frame; `plan` is the fluid's own and holds what the last call answered. A grid stays good while
 // plan.version is the one it was made from and the smoke has not moved. boxToWorld: 4 x 4, row-major, column vectors.
+// lights: of this box, when fluid3DWantsEffectLights; null: none.
 // False: this fluid is not lit (an empty plan), or a value is no number or the box is flat (the plan stays as it was).
-inline auto updateFluid3DLight(const Fluid3DSettings& s, const Fluid3DSceneLight& scene, const double* boxToWorld, Fluid3DLightPlan& plan) noexcept -> bool
+inline auto updateFluid3DLight(const Fluid3DSettings& s, const Fluid3DSceneLight& scene, const double* boxToWorld, Fluid3DLightPlan& plan,
+    const draw::BoxLights* lights = nullptr) noexcept -> bool
 {
     if (!fluid3DLit(s))
     {
@@ -135,7 +145,18 @@ inline auto updateFluid3DLight(const Fluid3DSettings& s, const Fluid3DSceneLight
     }
     auto next = Fluid3DLightPlan{};
     if (!makeFluid3DLight(s, from, next)) return false;
-    const auto same = plan.version != 0 && next.grid == plan.grid && next.embers == plan.embers && std::equal(next.cells, next.cells + 3, plan.cells);
+    if (lights && fluid3DWantsEffectLights(s))
+    {
+        next.lights = std::min(lights->count, draw::kLbBoxLights);
+        for (auto index = std::size_t{}; index < next.lights; ++index)
+        {
+            for (auto lane = std::size_t{}; lane < 4; ++lane)
+                if (!std::isfinite(lights->places[index][lane]) || !std::isfinite(lights->colors[index][lane])) return false;
+            next.points[index] = lights->places[index];
+            next.points[draw::kLbBoxLights + index] = lights->colors[index];
+        }
+    }
+    const auto same = plan.version != 0 && next.grid == plan.grid && next.points == plan.points && next.embers == plan.embers && std::equal(next.cells, next.cells + 3, plan.cells);
     next.version = same ? plan.version : std::max(plan.version + 1, 1u);
     plan = next;
     return true;

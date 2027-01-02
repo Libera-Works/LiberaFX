@@ -3276,6 +3276,7 @@
         "Plugins/*/**/*WaterFade.*",
         "Plugins/Unity/Runtime/Universal/LiberaFxFluidDepthPass.cs",
         "Core/Shared/Shaders/Fluid3DLight/**",
+        "Core/Shared/Shaders/Fluid3DLightPoints/**",
         "Core/Shared/Shaders/Fluid3DVolume/**",
         "Core/Shared/Shaders/Fluid3DVolumeLit/**",
         "Core/Shared/Shaders/Fluid3DVolumeTexture/**",
@@ -4822,6 +4823,8 @@
       "summary": "#150: particles light the scene around them: Core chooses which particles are lights and fades the changes (LbLights.h, C ABI renderer/Light.h), Godot makes OmniLight3D of the RenderingServer in its three renderers, and in Forward+ and Mobile adds up fake lights in a target of 1/n of the picture (LbFakeLight.h, Shaders/FakeLight), as Unity does in URP and Built-in, beside point lights for engine lights; Unreal draws fake lights after the opaque things of a view and hands engine lights to the renderer as simple lights of one primitive. Fake lights of GPU particles are made on the GPU from the Render Graph rows (Shaders/FakeLightRows), engine lights from rows that are read back.",
       "paths": [
         "Core/include/liberafx/engine/Renderer/LbLights.h", "Core/Source/Renderer/LbLights.cpp",
+        "Core/include/liberafx/engine/Renderer/LbWorldLights.h", "Core/Source/Renderer/LbWorldLights.cpp",
+        "Core/include/liberafx/engine/Renderer/LbBoxLights.h",
         "Core/include/liberafx/renderer/Light.h", "Core/Source/Interop/LbInteropLights.cpp",
         "Core/include/liberafx/engine/Renderer/LbFakeLight.h", "Core/Source/Renderer/LbFakeLight.cpp",
         "Core/Shared/Shaders/FakeLight/**", "Core/Shared/Shaders/FakeLightRows/**",
@@ -4866,7 +4869,7 @@
       },
       "smoke": {
         "dotnet": ["--light-renderer"],
-        "ctest": ["liberafx_lights_tests"]
+        "ctest": ["liberafx_lights_tests", "liberafx_world_lights_tests"]
       }
     },
     {

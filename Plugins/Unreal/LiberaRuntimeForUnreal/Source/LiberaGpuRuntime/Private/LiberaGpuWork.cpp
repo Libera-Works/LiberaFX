@@ -40,6 +40,7 @@ const FLiberaGpuModule& ModuleOf(uint32 index)
     case liberafx::gpu_work::Module::Fluid3DSurfaceEvents: return LiberaFluid3DSurfaceEventsModule();
     case liberafx::gpu_work::Module::Fluid3DVolumeTexture: return LiberaFluid3DTextureModule();
     case liberafx::gpu_work::Module::Fluid3DLight: return LiberaFluid3DLightModule();
+    case liberafx::gpu_work::Module::Fluid3DLightPoints: return LiberaFluid3DLightPointsModule();
     case liberafx::gpu_work::Module::Procedural: return LiberaProceduralModule();
     default: check(index == uint32(liberafx::gpu_work::Module::ParticleSort)); return LiberaGpuParticleSortModule();
     }

@@ -3,6 +3,7 @@
 #include <godot_cpp/classes/node.hpp>
 #include <godot_cpp/classes/viewport.hpp>
 #include <godot_cpp/classes/world3d.hpp>
+#include <cstdint>
 
 namespace liberafx::godot_adapter {
 
@@ -13,6 +14,13 @@ inline auto worldOf(const godot::Node& node) -> godot::Ref<godot::World3D>
     if (!node.is_inside_tree()) return {};
     auto* viewport = node.get_viewport();
     return viewport ? viewport->find_world_3d() : godot::Ref<godot::World3D>{};
+}
+
+// The number of what shares lights with the node, for draw::LightCard and draw::BoxLightSelection; 0: none.
+inline auto lightWorldOf(const godot::Node& node) -> std::uint64_t
+{
+    const auto world = worldOf(node);
+    return world.is_valid() ? static_cast<std::uint64_t>(world->get_scenario().get_id()) : 0;
 }
 
 } // namespace liberafx::godot_adapter

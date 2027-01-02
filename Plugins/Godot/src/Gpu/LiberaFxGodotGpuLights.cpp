@@ -2,6 +2,7 @@
 #include "LiberaFxGodotGpuLights.h"
 #include "LiberaFxGodotGpuDetail.h"
 #include "../Renderer/LiberaFxGodotLodViews.h"
+#include "../Renderer/LiberaFxGodotWorld.h"
 
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
@@ -24,8 +25,8 @@ void attachGpuLights(Emitter& emitter)
 auto needsGpuLights(Emitter& emitter, bool boxSeen) -> bool
 {
     const auto& state = emitter.particleResources().lights;
-    // An engine light stays when no camera sees it: its rows would be late when one does.
-    return state && state->card && (boxSeen || state->card->mode() == draw::LightMode::Engine);
+    // An engine light stays when no camera sees it, as its rows would be late when one does; and so does a light that smoke takes.
+    return state && state->card && (boxSeen || state->card->ticket() != 0);
 }
 
 auto recordGpuLights(RenderingDevice& device, Emitter& emitter) -> bool
@@ -77,6 +78,7 @@ auto placeGpuLights(Emitter& emitter, Node3D& root, bool visible) -> Result
     input.visible = visible && emitter.buildRender && root.is_inside_tree() && root.is_visible_in_tree();
     input.noFake = fake_lights::unsupported();
     input.unitsPerMetre = unitsPerMetreOf(emitter);
+    input.world = lightWorldOf(root);
     auto rows = draw::LightRows{};
     if (takeRows(state, state.taken, &input.ticket) && emitter.renderStride != 0 && root.is_inside_tree())
     {

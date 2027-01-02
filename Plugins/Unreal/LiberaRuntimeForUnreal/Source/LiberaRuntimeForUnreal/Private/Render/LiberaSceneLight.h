@@ -10,3 +10,5 @@ class FLiberaGpuEffectRuntime;
 // is not lit by the scene. Game thread.
 LIBERARUNTIMEFORUNREAL_API TOptional<liberafx::gpu::Fluid3DSceneLight> LiberaFluidSceneLight(const FLiberaEffectPlay& owner, const liberafx::gpu::Fluid3DSettings& settings);
 TOptional<liberafx::gpu::Fluid3DSceneLight> LiberaFluidSceneLight(const FLiberaEffectPlay& owner, const FLiberaGpuEffectRuntime& fluid);
+// The number of the effect's world, under which Light Renderers and lit fluids find each other (LbWorldLights.h); 0: it has none.
+uint64 LiberaLightWorld(const FLiberaEffectPlay& owner);

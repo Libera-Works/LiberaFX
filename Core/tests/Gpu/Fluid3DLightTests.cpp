@@ -85,6 +85,35 @@ auto glow() -> void
     for (const auto& texel : bound.LightGrid.texels) LIBERAFX_CHECK(texel.x == 0);
 }
 
+// Lights of Light Renderers: the falloff of Core's lightFalloff, never nearer than half the diagonal of a cell, and behind the fire.
+auto points() -> void
+{
+    scene(0.3f);
+    makeLightGrid(4, 8, 4, 1);
+    const auto plain = bound.LightGrid.texels;
+    bound.points = true;
+    makeLightGrid(4, 8, 4, 1);
+    LIBERAFX_CHECK(std::memcmp(plain.data(), bound.LightGrid.texels.data(), plain.size() * sizeof plain[0]) == 0); // none there: the same bits
+    bound.Place0 = float4(0.375f, 0.375f, 0.375f, 1.5f); // the middle of cell 1 1 1
+    bound.Color0 = float4(2, 1, 0, 0);
+    bound.Place3 = float4(2.0f, 1.0f, 0.5f, 0.5f); // its radius ends outside the box
+    bound.Color3 = float4(9, 9, 9, 0);
+    makeLightGrid(4, 8, 4, 1);
+    const auto nearest = 0.5 * std::sqrt(3 * 0.25 * 0.25);
+    for (auto z = 0; z < 4; ++z)
+        for (auto y = 0; y < 8; ++y)
+            for (auto x = 0; x < 4; ++x)
+            {
+                const auto away = 0.25 * std::sqrt(double((x - 1) * (x - 1) + (y - 1) * (y - 1) + (z - 1) * (z - 1)));
+                const auto edge = away < 1.5 ? 1 - std::pow(away / 1.5, 4) : 0;
+                const auto expected = float(2 * edge * edge / std::pow(std::max(away, nearest), 2));
+                const auto& texel = bound.LightGrid.at(x, y, z);
+                LIBERAFX_CHECK(near(texel.x, expected, 1.e-4f * std::max(1.0f, expected)) && near(texel.y, texel.x / 2, 1.e-4f) && texel.z == 0);
+                LIBERAFX_CHECK(texel.w == plain[std::size_t(x) + 4 * (y + 8 * z)].w);
+            }
+    bound = DrawInput{};
+}
+
 // Light that goes through moves light to the side towards the sun and adds none.
 auto phase() -> void
 {
@@ -293,6 +322,7 @@ int main()
 {
     fluid3d_light_tests::shadow();
     fluid3d_light_tests::glow();
+    fluid3d_light_tests::points();
     fluid3d_light_tests::opacity();
     fluid3d_light_tests::again();
     fluid3d_light_tests::waterWall();

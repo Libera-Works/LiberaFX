@@ -52,7 +52,7 @@ namespace LiberaFx.Unity
             {
                 view.camera = place;
                 view.projection = shape;
-                output = card.Update(visible, LiberaFxFakeLights.Available, unitsPerMetre, host.RuntimeHandle, &scope, seen ? &view : null);
+                output = card.Update(LiberaFxLightCard.World(parent.gameObject), visible, LiberaFxFakeLights.Available, unitsPerMetre, host.RuntimeHandle, &scope, seen ? &view : null);
             }
             var count = (int)output.count;
             engine.Show(output.lights, (LightMode)output.mode == LightMode.Engine ? count : 0);

@@ -103,7 +103,9 @@ void addFluids(EffectPrograms& out, const gpu_payload::ScopePayload& scope)
             add(gpu::Fluid3DPass::FieldGridGpu);
         }
         out.add(Module::Fluid3DVolumeTexture);
-        if (gpu::fluid3DLit(fluid.settings)) out.add(Module::Fluid3DLight, bit(1) | (fluid.settings.model == 1 ? bit(0) : 0u)); // Embers: a fire
+        const auto light = bit(1) | (fluid.settings.model == 1 ? bit(0) : 0u); // Embers: a fire
+        if (gpu::fluid3DLit(fluid.settings)) out.add(Module::Fluid3DLight, light);
+        if (gpu::fluid3DWantsEffectLights(fluid.settings)) out.add(Module::Fluid3DLightPoints, light);
         for (const auto& spray : fluid.surfaceEvents)
         {
             out.add(Module::Fluid3DSurfaceEvents);

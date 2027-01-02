@@ -1,5 +1,6 @@
 #include "LiberaLightCard.h"
 #include "LiberaEffectPlay.h"
+#include "LiberaSceneLight.h"
 #include "Engine/World.h"
 #include "SceneInterface.h"
 
@@ -11,6 +12,7 @@ bool FLiberaLightCard::Input(const FLiberaEffectPlay& owner, liberafx::draw::Lig
     if (!world || !world->Scene) return false;
     out.noFake = LiberaFakeLights::Unsupported(world->Scene->GetShaderPlatform(), world->GetFeatureLevel());
     out.unitsPerMetre = owner.EffectCoordinateBasis().unitsPerMetre;
+    out.world = LiberaLightWorld(owner);
     return true;
 }
 

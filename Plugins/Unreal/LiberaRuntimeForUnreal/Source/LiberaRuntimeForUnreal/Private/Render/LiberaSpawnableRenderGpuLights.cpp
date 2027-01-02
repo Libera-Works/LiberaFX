@@ -1,6 +1,7 @@
 // #150 GPU Light Renderer (docs/site/light-renderer.md). A fake light never leaves the GPU: the views that see the card's box make
 // lights of the Render Graph's rows (LiberaFakeLights.h). Engine lights are the renderer's: the rows are read back as a GPU decal's
-// (LiberaGpuDecalRows.cpp), Core chooses among them, and the lights follow the particles a few frames late.
+// (LiberaGpuDecalRows.cpp), Core chooses among them, and the lights follow the particles a few frames late. Those of fake lights are read
+// back only while a lit Fluid 3D in the world takes its lights from them.
 #include "LiberaSpawnableRenderStateImpl.h"
 
 bool FLiberaSpawnableRenderState::FImpl::SpawnGpuLights(FInstance& instance, int32 index, const FDefinition::FGpuModel& model)
@@ -49,6 +50,6 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateGpuLights(FInstance& instance, in
         fake->ShowRows(runtime.LightSource(model.FlowId), {inverseView, origin, projection},
             fixed ? placement.TrueBox(&Owner.Effect(), FBox(ForceInit)) : FBox(ForceInit), placement.ViewToken, placement.LodToken);
     }
-    else if (const auto wanted = lights.Card->ticket()) runtime.RequestDecalRows(model.FlowId, inverseView, origin, projection, wanted);
+    if (const auto wanted = lights.Card->ticket()) runtime.RequestDecalRows(model.FlowId, inverseView, origin, projection, wanted);
     return true;
 }

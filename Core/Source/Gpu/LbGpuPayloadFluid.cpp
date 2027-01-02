@@ -161,6 +161,7 @@ void light3D(const blocks::GpuFluidLightRecord& values, gpu::Fluid3DLight& light
     light.smokeB = values.smokeB;
     light.fireStrength = values.fireStrength;
     light.fireReach = values.fireReach;
+    light.effectLights = values.effectLights ? 1u : 0u;
 }
 
 auto settings3D(const BlockReader& in, const blocks::GpuFluid3DSettingsRecord& values, const std::string& where, gpu::Fluid3DSettings& settings) -> bool
