@@ -16,7 +16,7 @@
 // A start reads the package, its render configurations and its GPU programs. For a large effect that is most of the
 // time of a start, and each start read the same ones again. An EffectPlan is a loaded package with
 // what was read from it; nothing of it changes, and every host and every engine component of the effect shares it.
-namespace liberafx { class SpawnableHost; class CpuParticleProgram; struct CustomNodeDescriptor; }
+namespace liberafx { class SpawnableHost; class CpuParticleProgram; struct CustomNodeDescriptor; struct BoundLibrary; }
 
 namespace liberafx::host
 {
@@ -27,6 +27,7 @@ class LIBERA_RUNTIME_CORE_API EffectPlan final
     std::unique_ptr<Impl> impl_;
     friend class ::liberafx::SpawnableHost;
     friend class PreparedPools; // knows them weakly
+    friend class EffectPlans;   // the plans with its libraries, weakly
     std::shared_ptr<const void> hostFacts() const; // SpawnableHost's own part
 
 public:
@@ -100,6 +101,14 @@ public:
     // which says why. An effect with soft libraries has its package read only: what it plays is known when they are bound. Any thread; the
     // bytes and what settings points to are copied. Null: no memory.
     std::shared_ptr<const void> readAtLoad(const std::uint8_t *bytes, std::size_t count, const PlanAtLoad &settings, const Threads &threads) noexcept;
+    // What an effect with soft libraries plays: own, a plan of these, with libraries[i] in slot i (docs/design/shared-libraries.md §5.3). The same
+    // libraries give the plan that somebody still holds, without reading or hashing anything. Hold own beside it. An effect without slots is own.
+    // InvalidArgument: a library does not fit its slot, or count is not that of the slots. NotReady: a library is not registered. slot (when
+    // given) is the one at fault; libraryFits says why.
+    Result bind(const std::shared_ptr<const EffectPlan> &own, const BoundLibrary *libraries, std::size_t count, std::shared_ptr<const EffectPlan> &out,
+                std::size_t *slot = nullptr) noexcept;
+    // The package of a plan in use, for an interface that plays bytes; empty for a plan of others.
+    std::vector<std::uint8_t> bytes(const EffectPlan &plan) const;
     std::size_t size() const noexcept; // plans in use
     // ExecutionDebugProtocol::programIdentity of the bytes of a plan in use, made when a debugger asks; 0 for a plan of others.
     std::uint64_t programIdentity(const EffectPlan &plan) const noexcept;

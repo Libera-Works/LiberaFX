@@ -7,13 +7,34 @@
 #include <godot_cpp/variant/packed_string_array.hpp>
 #include <array>
 #include <cstdint>
+#include <memory>
 
 namespace liberafx { struct SpawnablePackageLibrarySlot; }
+namespace liberafx::host { class EffectPlan; }
 
 namespace liberafx::godot_adapter {
 
 // #244: "'Rocks' (8c1e…) output 'Surface'": how messages name a soft library slot.
 godot::String librarySlotLabel(const SpawnablePackageLibrarySlot& slot);
+
+// #589: what a package plays with its soft libraries, held by its resource (liberafx_package.gd, `bound`) beside what was read of the package itself,
+// so that the next play reads and hashes nothing.
+class LiberaBoundPackage final : public godot::RefCounted {
+    GDCLASS(LiberaBoundPackage, godot::RefCounted)
+
+public:
+    std::shared_ptr<const host::EffectPlan> own, plan;
+    godot::PackedByteArray bytes; // to play; empty: problem says why not
+    godot::String problem;
+    bool waits = false; // a slot has no library yet
+
+    godot::PackedByteArray get_bytes() const { return bytes; }
+    godot::String get_problem() const { return problem; }
+    bool get_waits() const { return waits; }
+
+protected:
+    static void _bind_methods();
+};
 
 // #215/#244 (docs/design/shared-libraries.md §5.3): a soft Point Set library (.lfxpts: one Point Set Output of a library).
 // An imported effect (LiberaFxPackage) holds one per soft library slot in soft_libraries, so Godot loads them with the
@@ -40,6 +61,9 @@ public:
     godot::String fit_error(const godot::PackedByteArray& packageBytes, int slot) const;
     // The package's soft library slots: {name, id, output, point_kind, label, registered} each.
     static godot::Array package_slots(const godot::PackedByteArray& packageBytes);
+    // libraries[i] (LiberaLibraryResource, or null) in slot i of the package. before: the answer of the last call, or null.
+    static godot::Ref<LiberaBoundPackage> bind_package(const godot::PackedByteArray& packageBytes, bool importChecked, const godot::Array& libraries,
+        const godot::Ref<LiberaBoundPackage>& before);
     // The files of a .lfxbundle: {kind (1 effect, 2 library), slot, name, bytes} each; empty when it is not a bundle.
     static godot::Array read_bundle(const godot::PackedByteArray& bundleBytes);
 

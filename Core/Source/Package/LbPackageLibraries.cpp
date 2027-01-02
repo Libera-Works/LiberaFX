@@ -287,16 +287,18 @@ auto readSlot(const std::uint8_t* bytes, std::size_t size, SpawnablePackageLibra
         detail::readColumns(bytes, size, at, out.columns) && at == size;
 }
 
-auto pointKind(const std::vector<std::uint8_t>& payload) -> std::uint8_t
+static auto pointKind(std::uint8_t source) -> std::uint8_t
 {
     // A Point Set table source: 5 a Procedural Spline (a curve); 0 a Procedural Model, 3 an Engine Mesh, 8 frozen data.
-    return !payload.empty() && payload[0] == 5 ? kLbLibraryPointKindCurve : kLbLibraryPointKindPoints;
+    return source == 5 ? kLbLibraryPointKindCurve : kLbLibraryPointKindPoints;
 }
 
-auto readContainer(const std::uint8_t* bytes, std::size_t size, Container& out) -> bool
+auto pointKind(const std::vector<std::uint8_t>& payload) -> std::uint8_t { return payload.empty() ? kLbLibraryPointKindPoints : pointKind(payload[0]); }
+
+static auto readContainerHead(const std::uint8_t* bytes, std::size_t size, Container& out, std::size_t& at) -> bool
 {
     if (!bytes || size < 8 || std::memcmp(bytes, "LFPT", 4) != 0) return false;
-    auto at = std::size_t{4};
+    at = 4;
     auto version = std::uint32_t{};
     if (!detail::readU32(bytes, size, at, version) || version != detail::kLbLibraryContainerVersion || size - at < 16) return false;
     std::copy_n(bytes + at, 16, out.id.begin());
@@ -313,10 +315,42 @@ auto readContainer(const std::uint8_t* bytes, std::size_t size, Container& out) 
     auto length = std::uint32_t{};
     if (!detail::readU32(bytes, size, at, length) || length == 0 || length > kLbPackageMaxLibraryPayloadBytes || size - at != length)
         return false;
-    out.payload.assign(bytes + at, bytes + size);
-    out.key = key(out.kind, out.payload.data(), out.payload.size());
-    out.pointKind = pointKind(out.payload);
+    out.pointKind = pointKind(bytes[at]);
     return true;
+}
+
+auto readContainerHead(const std::uint8_t* bytes, std::size_t size, Container& out) -> bool
+{
+    auto payload = std::size_t{};
+    return readContainerHead(bytes, size, out, payload);
+}
+
+auto readContainer(const std::uint8_t* bytes, std::size_t size, Container& out) -> bool
+{
+    auto payload = std::size_t{};
+    if (!readContainerHead(bytes, size, out, payload)) return false;
+    out.payload.assign(bytes + payload, bytes + size);
+    out.key = key(out.kind, out.payload.data(), out.payload.size());
+    return true;
+}
+
+// The key is the first 16 bytes of a SHA-256: the package names it only in the slot's library entry and in the Point Set tables (table kind
+// 17 + key). Every copy is replaced. All slots in one pass: a library may leave one slot and come into another.
+auto withKeys(const std::uint8_t* package, std::size_t size, const std::vector<std::array<std::uint8_t, 16>>& from,
+    const std::vector<std::array<std::uint8_t, 16>>& to) -> std::vector<std::uint8_t>
+{
+    auto out = std::vector<std::uint8_t>(package, package + size);
+    for (auto at = std::size_t{}; at + 16 <= size;)
+    {
+        const auto found = std::find_if(from.begin(), from.end(), [&](const auto& item) { return std::memcmp(item.data(), package + at, 16) == 0; });
+        if (found == from.end()) ++at;
+        else
+        {
+            std::memcpy(out.data() + at, to[static_cast<std::size_t>(found - from.begin())].data(), 16);
+            at += 16;
+        }
+    }
+    return out;
 }
 
 auto compatibility(const SpawnablePackageLibrarySlot& slot, const Container& library, LibraryColumn* column) -> Fit
@@ -355,19 +389,9 @@ auto bind(const std::uint8_t* package, std::size_t size, std::uint32_t slot, con
         if (fit != Fit::Ok) return Result::InvalidArgument;
     }
     const auto from = loaded.softLibraries[slot].key;
-    out.assign(package, package + size);
+    out = withKeys(package, size, {from}, {container.key});
     if (from == container.key) return Result::Ok;
-    // The key is the first 16 bytes of a SHA-256: the package names it only in the slot's library entry and in the
-    // Point Set tables (table kind 17 + key). Every copy is replaced; the result must load with the new key in the slot.
-    for (auto at = std::size_t{}; at + 16 <= out.size();)
-    {
-        if (std::equal(from.begin(), from.end(), out.begin() + static_cast<std::ptrdiff_t>(at)))
-        {
-            std::copy(container.key.begin(), container.key.end(), out.begin() + static_cast<std::ptrdiff_t>(at));
-            at += 16;
-        }
-        else ++at;
-    }
+    // The result must load with the new key in the slot.
     auto check = SpawnablePackage{};
     if (loadSpawnablePackage(out.data(), out.size(), check) != Result::Ok || slot >= check.softLibraries.size() ||
         check.softLibraries[slot].key != container.key)

@@ -407,9 +407,9 @@ private:
     ELiberaRuntimeResult NotifyEndRequestScope(FGuid containerId, int64 instanceId,
         FGuid userSignalNodeId, bool wholeEffect);
     ELiberaRuntimeResult Report(ELiberaRuntimeResult result);
-    // #215/#244: the package bytes with every soft library slot bound to the asset's Soft Libraries. Starts loading the
+    // #215/#244: the plan with every soft library slot bound to the asset's Soft Libraries. Starts loading the
     // bound library assets when they are not loaded; NotReady with bLoading meanwhile, also while one is not bound.
-    ELiberaRuntimeResult BindSoftLibraries(TConstArrayView<uint8> bytes, const liberafx::SpawnablePackage& package, TArray<uint8>& bound);
+    ELiberaRuntimeResult BindSoftLibraries(const std::shared_ptr<const liberafx::host::EffectPlan>& own, std::shared_ptr<const liberafx::host::EffectPlan>& bound);
     TSharedPtr<FStreamableHandle> SoftLibraryLoad;
     bool bWithoutMissingLibraries = false; // #581: that load is over; what it did not find cannot be loaded
     TArray<TObjectPtr<ULiberaLibraryAsset>> LoadedLibraries;

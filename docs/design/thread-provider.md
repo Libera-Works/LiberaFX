@@ -262,6 +262,7 @@ engine component of the effect shares it.
   - Without a thread that takes the work it is done at the load. So also on a thread of Godot that loads resources: it is no thread that a game waits for.
   - Unity's workers start for it before a game may have set `WorkerCount`. Until an effect plays, a new count starts them again.
   - The editors do not read at load: they load every effect of a project, and few of them play.
+  - The first reading also makes the tables that Core has once in a process (its nodes, its GPU instructions), so no first play makes them.
   - An effect with soft libraries has only its package read: what it plays is another package, known when they are bound.
   - It takes memory for each effect that is loaded and does not play: the plan with a copy of the package's bytes. Not measured yet.
 - **A render configuration is parsed once** for its three readings (host, draws, GPU programs); the parsed tree goes when all three
@@ -269,14 +270,16 @@ engine component of the effect shares it.
 - **Two readings of a package** (#652). A large package is mostly the data of its libraries, and most of its reading was the SHA-256 that
   compares each of them with its key. An engine's import makes that check once (`packageMayBeImported`), so the asset's own bytes are read
   without it: `EffectPlans::getImported`, `libera_effect_plan_hold_imported`. Everything else is checked as before. Bytes from
-  elsewhere, such as a live preview, a package bound to a library and a custom engine's file, take `EffectPlans::get` and
+  elsewhere, such as a live preview and a custom engine's file, take `EffectPlans::get` and
   `libera_effect_plan_hold`, which check everything; whoever does not choose gets those. Unity and Godot keep with the asset that its import
   has checked it (`importChecked`, `import_checked`; other bytes drop it); in Unreal `SetPackageBytes` checks every package.
-- **Next step, not built: effects with soft libraries** (#652). Their start still reads the package twice. The first reading gives the slots.
-  Binding then works on bytes: for each slot it makes the key of the library (a SHA-256 of its data, as the file has none) and writes the package
-  again with that key. The result is not the bytes that the import checked, so its plan is read with the hash of every library in it. The proposal:
-  bind a library to the plan that the asset holds, and keep the key with the library asset, made once at its import. The store then keeps the bound
-  plan under the package and the keys of its libraries, and a start writes no bytes and makes no hash.
+- **Effects with soft libraries** (#589). What they play is another package: that of the asset with the key of a library in each slot.
+  `EffectPlans::bind` (`libera_effect_plan_bind`) makes it from the plan that the asset holds, in one reading for all slots and without a hash: only the keys
+  of the slots are other bytes. The plan of the asset knows what was bound to it by the keys of the libraries, so the next start with the same
+  libraries reads, writes and hashes nothing. The asset holds both plans. Before, each start read the package twice for each slot, made the SHA-256 of each
+  library and of all that is embedded, and read the result once more.
+  - The key of a library is made when the library is registered, that is when the engine loads its asset. To keep it from the import is not built.
+  - The first start with a library still reads the bound package on the game thread, unless the game calls `Prewarm`.
 - A text that cannot be read is not kept: the next start says the same error again. When the project's own GPU operators change, the
   programs are read again.
 

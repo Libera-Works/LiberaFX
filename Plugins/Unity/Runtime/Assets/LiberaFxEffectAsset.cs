@@ -31,29 +31,56 @@ namespace LiberaFx.Unity
         {
             error = "";
             unbound = false;
-            var slots = LiberaFxPackage.ReadLibrarySlots(bytes);
-            for (var index = 0; index < slots.Length; ++index)
+            HoldPlan(bytes);
+            if (HeldPlan(false, out var read) == IntPtr.Zero)
+            {
+                error = $"{name}: {PlanProblem ?? read.ToString()}";
+                return null;
+            }
+            var libraries = new LiberaFxLibraryAsset[LiberaFxPackage.ReadInfo(bytes).SoftLibraryCount];
+            if (libraries.Length == 0) return bytes;
+            // Only for a message: it makes the texts of every slot.
+            string Slot(int index) => LiberaFxPackage.ReadLibrarySlots(bytes)[index].ToString();
+            var held = plans[1] != IntPtr.Zero && boundKeys.Length == libraries.Length;
+            for (var index = 0; index < libraries.Length; ++index)
             {
                 var set = index < softLibraries.Length && softLibraries[index].isSet;
                 var library = set ? softLibraries[index].asset : null;
                 if (set && library == null)
                 {
-                    TellMissing($"LiberaFx: {name} plays without the points of the soft Point Set library {slots[index]}: the asset that Soft Libraries {index} refers to cannot be loaded. It is missing, or the AssetBundle that holds it is not loaded yet.");
-                    bytes = LiberaFxPackage.BindLibrary(bytes, index, null, out error);
-                    if (bytes == null) return null;
-                    continue;
+                    TellMissing($"LiberaFx: {name} plays without the points of the soft Point Set library {Slot(index)}: the asset that Soft Libraries {index} refers to cannot be loaded. It is missing, or the AssetBundle that holds it is not loaded yet.");
                 }
-                if (library == null)
+                else if (library == null)
                 {
                     unbound = true;
-                    error = $"{name} reads the soft Point Set library {slots[index]}, which is not bound: set Soft Libraries {index} in the .lfxp import settings (or import the effect's .lfxbundle).";
+                    error = $"{name} reads the soft Point Set library {Slot(index)}, which is not bound: set Soft Libraries {index} in the .lfxp import settings (or import the effect's .lfxbundle).";
                     return null;
                 }
-                bytes = LiberaFxPackage.BindLibrary(bytes, index, library.LibraryBytes, out error);
-                if (bytes == null) return null;
+                else if (!library.IsRegistered)
+                {
+                    error = $"{name}: the library {library.name} of Soft Libraries {index} did not register.";
+                    return null;
+                }
+                libraries[index] = library;
+                held = held && ReferenceEquals(boundKeys[index], library ? library.ContentKey : null);
             }
-            return bytes;
+            if (held) return planBytes[1];
+            var keys = Array.ConvertAll(libraries, library => library ? library.ContentKey : null);
+            var result = LiberaFxPackage.BindPlan(plans[0], libraries, out var plan, out var slot);
+            if (result != NativeResult.Ok)
+            {
+                if (libraries[slot]) LiberaFxPackage.BindLibrary(bytes, slot, libraries[slot].LibraryBytes, out error);
+                if (error.Length == 0) error = $"{name}: cannot bind Soft Libraries {slot} ({result}).";
+                return null;
+            }
+            ReleasePlan(1);
+            plans[1] = plan;
+            planResults[1] = NativeResult.Ok;
+            boundKeys = keys;
+            return planBytes[1] = LiberaFxPackage.PlanBytes(plan);
         }
+
+        [NonSerialized] private byte[][] boundKeys; // of plans[1]: what its slots read
 
         [NonSerialized] private HashSet<string> toldMissing;
 
@@ -108,7 +135,7 @@ namespace LiberaFx.Unity
         [NonSerialized] private readonly bool[] planRead = new bool[2]; // ReadPlanAhead
         [NonSerialized] private readonly NativeResult[] planResults = new NativeResult[2];
 
-        /// <summary>What the last HoldPlan holds: Core's plan, and with it the pools that Prewarm prepared. Zero: the package was refused, and the result says why.</summary>
+        /// <summary>What the last HoldPlan, or BindSoftLibraries, holds: Core's plan, and with it the pools that Prewarm prepared. Zero: the package was refused, and the result says why.</summary>
         internal IntPtr HeldPlan(bool bound, out NativeResult result)
         {
             result = planResults[bound ? 1 : 0];
@@ -119,18 +146,18 @@ namespace LiberaFx.Unity
         internal string PlanProblem => planProblem;
         [NonSerialized] private string planProblem;
 
-        internal unsafe void HoldPlan(byte[] bytes, bool bound)
+        internal unsafe void HoldPlan(byte[] bytes)
         {
-            var place = bound ? 1 : 0;
             planProblem = null;
-            if (ReferenceEquals(planBytes[place], bytes)) return;
-            if (!bound) LetGo(); // of another package
+            if (ReferenceEquals(planBytes[0], bytes)) return;
+            LetGo(); // of another package
+            ReleasePlan(1);
             var plan = IntPtr.Zero;
             NativeResult result;
             fixed (byte* data = bytes)
             {
                 var count = (ulong)(bytes?.LongLength ?? 0);
-                // Bytes of a live preview and bytes bound to a library were never with the importer.
+                // Bytes of a live preview were never with the importer.
                 if (!importChecked || !ReferenceEquals(bytes, packageBytes))
                 {
                     if ((result = LiberaNative.libera_effect_plan_hold(data, count, out plan)) != NativeResult.Ok) plan = IntPtr.Zero;
@@ -146,17 +173,17 @@ namespace LiberaFx.Unity
                         }
                 }
             }
-            ReleasePlan(place); // after the new one: the same bytes keep their plan
-            plans[place] = plan;
-            planResults[place] = result;
-            planBytes[place] = planProblem == null ? bytes : null; // refused for another effect, which may be gone the next time
+            ReleasePlan(0); // after the new one: the same bytes keep their plan
+            plans[0] = plan;
+            planResults[0] = result;
+            planBytes[0] = planProblem == null ? bytes : null; // refused for another effect, which may be gone the next time
         }
 
         /// <summary>The package that the next Play plays, without its soft libraries; what Core reads of it stays with this asset.</summary>
         internal byte[] HoldPlayedPlan()
         {
             var played = LiberaFxDevelopment.PlayedPackage(packageBytes);
-            if (played != null && played.Length != 0) HoldPlan(played, false);
+            if (played != null && played.Length != 0) HoldPlan(played);
             return played;
         }
 

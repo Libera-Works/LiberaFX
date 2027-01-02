@@ -905,6 +905,12 @@ FUNCTION(libera_spawnable_host_copy_root_payload, LiberaResult, LiberaSpawnableH
 FUNCTION(libera_effect_plan_hold, LiberaResult, const uint8_t*, uint64_t, LiberaEffectPlanHandle*);
 FUNCTION(libera_effect_plan_hold_imported, LiberaResult, const uint8_t*, uint64_t, const char*, LiberaEffectPlanHandle*, char*, uint32_t, uint32_t*);
 FUNCTION(libera_effect_plan_release, void, LiberaEffectPlanHandle);
+static_assert(sizeof(LiberaBoundLibrary) == 32, "LiberaBoundLibrary");
+static_assert(offsetof(LiberaBoundLibrary, bytes) == 0, "LiberaBoundLibrary.bytes");
+static_assert(offsetof(LiberaBoundLibrary, byteCount) == 8, "LiberaBoundLibrary.byteCount");
+static_assert(offsetof(LiberaBoundLibrary, key) == 16, "LiberaBoundLibrary.key");
+FUNCTION(libera_effect_plan_bind, LiberaResult, LiberaEffectPlanHandle, const LiberaBoundLibrary*, uint32_t, LiberaEffectPlanHandle*, uint32_t*);
+FUNCTION(libera_effect_plan_copy_bytes, LiberaResult, LiberaEffectPlanHandle, uint8_t*, uint64_t, uint64_t*);
 FUNCTION(libera_effect_plan_read_ahead, LiberaResult, LiberaEffectPlanHandle, uint32_t, uint32_t);
 FUNCTION(libera_spawnable_host_vertex_animation, LiberaResult, LiberaSpawnableHostHandle, const uint8_t*, struct LiberaVertexAnimation**);
 static_assert(sizeof(LiberaSpawnableHostOptions) == (sizeof(void*) == 8 ? 64 : 56), "LiberaSpawnableHostOptions");

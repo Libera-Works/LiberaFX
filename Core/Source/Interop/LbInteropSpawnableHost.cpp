@@ -6,6 +6,7 @@
 #include "liberafx/engine/Live/LbPackagePreviewContract.h"
 #include "liberafx/engine/Host/LbEffectPlan.h"
 #include "liberafx/engine/Host/LbProjectNodes.h"
+#include "liberafx/engine/Package/LbLibraries.h"
 #include "liberafx/engine/Procedural/LbVertexAnimation.h"
 
 using namespace liberafx::interop_detail;
@@ -949,6 +950,48 @@ LiberaResult LIBERA_INTEROP_CALL libera_effect_plan_hold_imported(const uint8_t 
 }
 
 void LIBERA_INTEROP_CALL libera_effect_plan_release(LiberaEffectPlanHandle plan) { delete plan; }
+
+LiberaResult LIBERA_INTEROP_CALL libera_effect_plan_bind(LiberaEffectPlanHandle plan, const LiberaBoundLibrary *libraries, uint32_t count,
+    LiberaEffectPlanHandle *outPlan, uint32_t *outSlot) {
+  if (outSlot) *outSlot = 0;
+  if (!outPlan) return LIBERA_INVALID_ARGUMENT;
+  *outPlan = nullptr;
+  if (!plan) return LIBERA_INVALID_HANDLE;
+  if (!libraries && count != 0) return LIBERA_INVALID_ARGUMENT;
+  try {
+    auto given = std::vector<liberafx::BoundLibrary>(count);
+    for (auto index = 0u; index < count; ++index) {
+      if (libraries[index].byteCount > SIZE_MAX) return LIBERA_INVALID_ARGUMENT;
+      given[index].bytes = libraries[index].bytes;
+      given[index].size = static_cast<std::size_t>(libraries[index].byteCount);
+      std::memcpy(given[index].key.data(), libraries[index].key, given[index].key.size());
+    }
+    auto bound = std::shared_ptr<const liberafx::host::EffectPlan>{};
+    auto slot = std::size_t{};
+    const auto result = liberafx::host::processEffectPlans().bind(plan->plan, given.data(), given.size(), bound, &slot);
+    if (outSlot) *outSlot = static_cast<uint32_t>(slot);
+    if (result != liberafx::Result::Ok) return toLiberaResult(result);
+    return heldPlan(std::move(bound), outPlan);
+  } catch (...) {
+    return LIBERA_OUT_OF_MEMORY;
+  }
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_effect_plan_copy_bytes(LiberaEffectPlanHandle plan, uint8_t *destination, uint64_t capacity, uint64_t *outByteCount) {
+  if (!outByteCount) return LIBERA_INVALID_ARGUMENT;
+  *outByteCount = 0;
+  if (!plan) return LIBERA_INVALID_HANDLE;
+  try {
+    const auto bytes = liberafx::host::processEffectPlans().bytes(*plan->plan);
+    *outByteCount = bytes.size();
+    if (!destination) return LIBERA_OK;
+    if (capacity < bytes.size()) return LIBERA_INVALID_ARGUMENT;
+    std::memcpy(destination, bytes.data(), bytes.size());
+    return LIBERA_OK;
+  } catch (...) {
+    return LIBERA_OUT_OF_MEMORY;
+  }
+}
 
 LiberaResult LIBERA_INTEROP_CALL libera_effect_plan_read_ahead(LiberaEffectPlanHandle plan, uint32_t featureLevel, uint32_t includePreview) {
   if (!plan) return LIBERA_INVALID_HANDLE;

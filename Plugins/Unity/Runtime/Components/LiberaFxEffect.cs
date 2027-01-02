@@ -462,15 +462,15 @@ namespace LiberaFx.Unity
             // #141: warm what the next Play will create (the transferred package while the editor sent one), with its soft
             // library slots bound (#244).
             var played = LiberaFxDevelopment.PlayedPackage(package.PackageBytes);
-            package.HoldPlan(played, false); // #394: Play finds it
+            package.HoldPlan(played); // #394: Play finds it
             if (package.PlanProblem != null) return NativeResult.InvalidBinary; // Play says why
             var bound = false;
             try
             {
                 if (LiberaFxPackage.ReadInfo(played).SoftLibraryCount != 0)
                 {
-                    if ((played = package.BindSoftLibraries(played, out _)) == null) return NativeResult.NotReady;
-                    package.HoldPlan(played, bound = true);
+                    if (package.BindSoftLibraries(played, out _) == null) return NativeResult.NotReady;
+                    bound = true;
                 }
             }
             catch (InvalidOperationException) { return NativeResult.InvalidBinary; } // Play says why
@@ -668,12 +668,6 @@ namespace LiberaFx.Unity
             return true;
         }
 
-        private static uint MissingLibraries(byte[] packageBytes)
-        {
-            try { return LiberaFxPackage.ReadInfo(packageBytes).MissingLibraryCount; }
-            catch (InvalidOperationException) { return 0; } // the host reports the invalid package
-        }
-
         // The start behind Play and Restart (LiberaFxEffect.State.cs): Core's player is Loading when it is called.
         private NativeResult StartPlayback()
         {
@@ -684,7 +678,7 @@ namespace LiberaFx.Unity
             NativeSpawnableHost candidate = null;
             // #141: a new host plays the asset's transferred package if the editor sent one (development builds).
             var packageBytes = LiberaFxDevelopment.PlayedPackage(package.PackageBytes, out var overridden);
-            package.HoldPlan(packageBytes, false); // #394
+            package.HoldPlan(packageBytes); // #394
             if (package.PlanProblem is { } refused) return FailPlayback(NativeResult.InvalidBinary, refused);
             // #215/#244: soft Point Set library slots: the package is played bound to the asset's Soft Libraries (lazy entries
             // are loaded here; a loaded library asset registers itself). An unbound slot is named and the effect waits
@@ -698,9 +692,6 @@ namespace LiberaFx.Unity
                 if (unbound) return WaitForLibraries(slots, problem);
                 if (bound == null) return FailPlayback(NativeResult.InvalidArgument, problem);
                 packageBytes = bound;
-                if (MissingLibraries(packageBytes) != 0)
-                    return FailPlayback(NativeResult.NotReady, package.name + ": a bound soft Point Set library did not register.");
-                package.HoldPlan(packageBytes, true);
             }
             try
             {

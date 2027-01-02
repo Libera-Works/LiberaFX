@@ -2,7 +2,9 @@
 #include "liberafx/engine/Host/LbEffectPlan.h"
 #include "liberafx/engine/Host/LbPreparedPlayback.h"
 #include "../Gpu/LbGpuPayloadDetail.h"
+#include "../Package/LbPackageLibraries.h"
 #include "LbSpawnableHostInternal.h"
+#include "liberafx/engine/Package/LbLibraries.h"
 #include "liberafx/engine/Package/LbPackageBlocks.generated.h"
 #include "liberafx/engine/Vm/LbExecutionDebugProtocol.h"
 #include <algorithm>
@@ -122,6 +124,8 @@ struct EffectPlan::Impl final
 {
     std::shared_ptr<const SpawnablePackage> package;
     std::weak_ptr<PreparedPools> pools;
+    using LibraryKeys = std::vector<std::array<std::uint8_t, 16>>;
+    std::vector<std::pair<LibraryKeys, std::weak_ptr<const EffectPlan>>> bound; // EffectPlans::bind
     mutable std::mutex mutex;
     std::shared_ptr<const void> hostFacts;
     std::once_flag portsRead;
@@ -428,6 +432,10 @@ struct EffectPlans::Impl final
             const auto home = plans.lock();
             const auto held = owner.lock();
             if (!home || !held) return;
+            // What Core makes once in a process, also when this effect does not need it: another may come without a load (docs/design/thread-provider.md §8a).
+            auto nodes = std::size_t{};
+            (void)builtinNodes(nodes);
+            (void)gpu_payload::builtInOperatorTable();
             auto plan = std::shared_ptr<const EffectPlan>{};
             if (get(home, std::move(bytes), imported, plan, {name}) != Result::Ok) return;
             {
@@ -527,6 +535,65 @@ std::shared_ptr<const void> EffectPlans::readAtLoad(const std::uint8_t *bytes, s
         return owner;
     }
     catch (...) { return nullptr; }
+}
+
+Result EffectPlans::bind(const std::shared_ptr<const EffectPlan> &own, const BoundLibrary *libraries, std::size_t count,
+    std::shared_ptr<const EffectPlan> &out, std::size_t *slot) noexcept
+{
+    out.reset();
+    if (slot) *slot = 0;
+    if (!own || (!libraries && count != 0)) return Result::InvalidArgument;
+    const auto &slots = own->package().softLibraries;
+    if (count != slots.size()) return Result::InvalidArgument;
+    if (count == 0)
+    {
+        out = own;
+        return Result::Ok;
+    }
+    try
+    {
+        auto from = EffectPlan::Impl::LibraryKeys{};
+        auto to = EffectPlan::Impl::LibraryKeys{};
+        for (auto index = std::size_t{}; index < count; ++index)
+        {
+            if (slot) *slot = index;
+            const auto &library = libraries[index];
+            auto head = package_libraries::Container{};
+            if (library.bytes && (!package_libraries::readContainerHead(library.bytes, library.size, head) ||
+                package_libraries::compatibility(slots[index], head) != package_libraries::Fit::Ok)) return Result::InvalidArgument;
+            if (library.bytes && !package_libraries::find(library.key)) return Result::NotReady;
+            from.push_back(slots[index].key);
+            to.push_back(library.bytes ? library.key : package_libraries::emptyKey(static_cast<std::uint32_t>(index)));
+        }
+        {
+            const auto lock = std::lock_guard<std::mutex>(own->impl_->mutex);
+            for (const auto &[keys, plan] : own->impl_->bound)
+                if (keys == to && (out = plan.lock())) return Result::Ok;
+        }
+        const auto package = bytes(*own);
+        if (package.empty()) return Result::InvalidArgument;
+        // Nothing but the keys of the slots is another, so the hashes of the other libraries are as good as they were.
+        if (const auto result = Impl::get(impl_, package_libraries::withKeys(package.data(), package.size(), from, to), true, out, {}); result != Result::Ok)
+            return result == Result::InsufficientWork ? result : Result::InvalidArgument;
+        const auto lock = std::lock_guard<std::mutex>(own->impl_->mutex);
+        auto &bound = own->impl_->bound;
+        bound.erase(std::remove_if(bound.begin(), bound.end(), [](const auto &item) { return item.second.expired(); }), bound.end());
+        bound.emplace_back(std::move(to), out);
+        return Result::Ok;
+    }
+    catch (...)
+    {
+        out.reset();
+        return Result::InsufficientWork;
+    }
+}
+
+std::vector<std::uint8_t> EffectPlans::bytes(const EffectPlan &plan) const
+{
+    const auto lock = std::lock_guard<std::mutex>(impl_->mutex);
+    for (const auto &entry : impl_->entries)
+        if (entry.key == &plan) return entry.bytes;
+    return {};
 }
 
 std::size_t EffectPlans::size() const noexcept

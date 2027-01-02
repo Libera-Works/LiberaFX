@@ -126,13 +126,13 @@ auto FLiberaEffectPlay::StartHost() -> ELiberaRuntimeResult
     return result;
 }
 
-ELiberaRuntimeResult FLiberaEffectPlay::BindSoftLibraries(TConstArrayView<uint8> bytes, const liberafx::SpawnablePackage& package,
-    TArray<uint8>& bound)
+ELiberaRuntimeResult FLiberaEffectPlay::BindSoftLibraries(const std::shared_ptr<const liberafx::host::EffectPlan>& own,
+    std::shared_ptr<const liberafx::host::EffectPlan>& bound)
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     auto paths = TArray<FSoftObjectPath>{};
     auto error = FString{};
-    const auto result = LiberaBindSoftLibraries(*Package, bytes, package, bound, paths, error, bWithoutMissingLibraries);
+    const auto result = LiberaBindSoftLibraries(*Package, own, bound, paths, error, bWithoutMissingLibraries);
     if (result == ELiberaRuntimeResult::Ok)
     {
         // #581: it plays without a library that cannot be loaded. One warning for an effect, not for each Play.
@@ -171,7 +171,7 @@ ELiberaRuntimeResult FLiberaEffectPlay::BindSoftLibraries(TConstArrayView<uint8>
     {
         bLoading = false;
         bWithoutMissingLibraries = true;
-        const auto without = BindSoftLibraries(bytes, package, bound);
+        const auto without = BindSoftLibraries(own, bound);
         bWithoutMissingLibraries = false;
         return without;
     }

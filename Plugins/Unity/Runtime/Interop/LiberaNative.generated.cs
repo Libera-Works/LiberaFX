@@ -721,6 +721,14 @@ namespace LiberaFx
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeBoundLibrary
+    {
+        internal byte* bytes;
+        internal ulong byteCount;
+        internal fixed byte key[16];
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeSpawnableHostOptions
     {
         internal uint structSize, maxActivePerTemplate;
@@ -3771,6 +3779,10 @@ namespace LiberaFx
         internal static extern NativeResult libera_effect_plan_hold_imported(byte* bytes, ulong byteCount, byte* name, out IntPtr outPlan, byte* text, uint capacity, out uint outBytes);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern void libera_effect_plan_release(IntPtr plan);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_effect_plan_bind(IntPtr plan, NativeBoundLibrary* libraries, uint count, out IntPtr outPlan, out uint outSlot);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_effect_plan_copy_bytes(IntPtr plan, byte* destination, ulong capacity, out ulong outByteCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_effect_plan_read_ahead(IntPtr plan, uint featureLevel, uint includePreview);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
