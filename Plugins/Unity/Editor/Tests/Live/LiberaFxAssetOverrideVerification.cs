@@ -128,9 +128,9 @@ namespace LiberaFx.Unity.Editor
                     effects.Add(effect);
                     var component = effect.AddComponent<LiberaFxEffect>();
                     Require(component.ConfigureForSession(asset, bindings) == NativeResult.Ok, name + ": configure failed.");
+                    effect.SetActive(true); // Play refuses an effect that is switched off
                     var played = component.Play();
                     Require(played == NativeResult.Ok, name + " plays: " + played + " " + component.LastError);
-                    effect.SetActive(true);
                     Require(component.RenderStatistics.activeSubmissions == 1, name + ": no model draw submission.");
                     return component;
                 }
