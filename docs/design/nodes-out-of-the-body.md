@@ -433,7 +433,7 @@ Each lands alone and is green by itself. This is the one place for the order of 
 | **7c** | The same for the nodes of a picture that are exactly one step of their pins (13). `pixelOperator` and `geometryOperator` stay: they name the row of a recipe, not an operation, and already stand in one place, the node's file; the catalogue has no operations of models. A node with values, a condition or a second step stays in `PixelProgramCompiler.Make`. A new node still adds its name to `PixelNames`, whose order is the number of the row. **Done** | 7b | B | 8 | 150 |
 | 7d | Lists of operators in the body (`GpuLifetimeBound`, `NodePackCpu`, `GpuDsl`) become fields of an operator | 7b | B | 13 | 400 |
 | **8a, first part** | **Node files in the folder of a pack** (`nodes/*.json`), with `content` and the words, as a standard node has them. Written; its suites have not run yet | 5a | `--pack-node-files`, tests of packs, B | 9 | 110 |
-| 8a, the rest | The second language of formulas goes, and `upgrade` converts; a changed file without a new start of the editor; an input `Any` only from Vector2 on | the first part | tests of packs, B | 6 | 700 |
+| 8a, the rest | **First: a changed node file is seen in the open editor without a restart (7.2)**, because who writes a node wants to see the change at once. Then: the second language of formulas goes, and `upgrade` converts; an input `Any` only from Vector2 on | the first part | tests of packs, B | 18 | 950, of it 250 for the first point |
 | 8b | `Editor/Assets/Nodes` gets the file of a pack, if it costs nothing | 8a, 7b | B | 4 | 200 |
 | 8c | A handler for a graph: Repeats, Event of Particle, the writing of Follow Curve, the inside of a solid | 8a | B | 8 | 500 |
 | 8d | Names that others see go from `layout` to the code; the fluids' settings go to the card; the test without `layout` (6.1) | – | B, `upgrade` | 5 | 300 |
@@ -456,6 +456,17 @@ Branch `trial/node-content`. Of the samples only `ReferenceBeam` has one of the 
 
 **Risks.** The order of the instructions changes, as the trial shows. Ids inside a content are seen from outside, by tests and the debugger, so renaming a line changes packages, and the sample number of a Random in it. A role can be wrong
 quietly, so each has a safe default (without `births` it counts as endless), and a missing `sink` fails at loading, as today.
+
+### 7.2 A changed node file without a restart
+Not in this version, and not written. Counted by reading: about 250 lines in 12 files (230 to 290), without tests and pages. Today a registered definition never changes, so that an open graph and its history stay valid.
+
+- **One new list for all changed files together.** A definition replaces another one only when both come from the same file and have the same `typeId`. Another file with the same id or name stays a mistake, also in another open project. A new name keeps the open cards, but a closed effect
+  still has the old name. With a new `typeId` and the old name the definition before stays, and the message asks for a restart. With both new it is a new node, and the old one leaves the node search.
+- **A file with a mistake** keeps the definition before. So the content is checked with the new list before the list is used. The message has the file, and the line for a mistake in the JSON or in the content. Other mistakes, such as an unknown word, have no line today.
+- **A file that another program still writes** is read again a moment later. Nothing is taken away until then.
+- **A conversion uses one list from its start to its end.** Today each search takes the newest list, so a change in the middle would mix two definitions in one package.
+- **Open graphs** are restored as for undo. Cards of a changed definition are made new, with their ids and values; all others stay. Wires go when their pin is gone or the type does not fit, with a note. It is no edit of its own.
+- **Undo** passes each state through the same repair when the state comes back. The history itself is not changed, so a wire that went because of a typing mistake in the file can come back when the file is right again.
 
 ## 8. The trial at the end
 
