@@ -28,7 +28,7 @@ auto validShape(const LiberaProceduralModelDescriptor& d) -> bool
 auto validModifier(const LiberaProceduralModelModifier& m) -> bool
 {
     if (m.kind >= LIBERA_MOD_COUNT || m.axis > 2 || (m.flags & ~31u) != 0 ||
-        m.reserved0 != 0 || m.reserved1 != 0 || m.reserved2 != 0 || m.values[15] != 0)
+        m.smoothBelow > (m.kind == LIBERA_MOD_SOLIDIFY ? 180u : 0u) || m.reserved1 != 0 || m.reserved2 != 0 || m.values[15] != 0)
     {
         return false;
     }

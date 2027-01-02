@@ -159,11 +159,12 @@ inline auto pointSetProblem(const Definition& definition) -> const char*
         }
         else if (step.operation == geometry_plan::Operation::PointSet)
         {
-            if (step.mesh.slot >= listed || step.mesh.points != 0)
+            const auto slots = step.mesh.fill != 0 ? step.mesh.fill : 1u << step.mesh.slot;
+            if (slots >> listed != 0 || step.mesh.points != 0)
             {
                 return "a step starts from a Point Set that the model does not list";
             }
-            used |= 1u << step.mesh.slot;
+            used |= slots;
         }
         else if (step.operation == geometry_plan::Operation::CopyToPoints && step.copies.source == geometry_plan::PointSource::Given)
         {
@@ -443,6 +444,7 @@ private:
                 given[slot].curve() ? &given[slot] : nullptr, mesh ? &given[slot] : nullptr};
         }
         auto moving = std::uint32_t{};
+        auto surfaces = std::vector<std::shared_ptr<const point_set::PointSet>>{}; // held until the model has them
         for (auto& step : definition_.steps)
         {
             if (step.operation == geometry_plan::Operation::CopyToPoints && step.copies.source == geometry_plan::PointSource::Given)
@@ -457,7 +459,27 @@ private:
             else if (step.operation == geometry_plan::Operation::PointSet)
             {
                 const auto slot = step.mesh.slot;
-                if (geometry_plan::describeMesh(given[slot], step.mesh) == Result::InvalidArgument)
+                if (step.mesh.fill != 0)
+                {
+                    auto notes = geometry_plan::FillNotes{};
+                    auto& surface = surfaces.emplace_back();
+                    auto lines = std::vector<const point_set::PointSet*>{};
+                    for (auto set = std::size_t{}; set < sets; ++set)
+                    {
+                        if ((step.mesh.fill >> set & 1u) != 0)
+                        {
+                            lines.push_back(&given[set]);
+                        }
+                    }
+                    if (geometry_plan::fillCurves(lines.data(), static_cast<std::uint32_t>(lines.size()), step.mesh, surface, notes) != Result::Ok)
+                    {
+                        message_ = about(refusal() + fillProblem(notes.problem, step.mesh.fill, given));
+                        state_ = State::Refused;
+                        return false;
+                    }
+                    geometry_plan::describeMesh(*surface, step.mesh); // too much memory: predict refuses the counts that are missing
+                }
+                else if (geometry_plan::describeMesh(given[slot], step.mesh) == Result::InvalidArgument)
                 {
                     message_ = about(refusal() + "the Point Set '" + definition_.pointSets[slot].name + (given[slot].animated() ?
                         "' is moved by a skeleton or by morphs. Draw the engine's model instead; an emitter can follow it." :
@@ -501,10 +523,34 @@ private:
         }
         return state_ == State::Built;
     }
+    auto fillProblem(geometry_plan::FillProblem problem, std::uint32_t slots, const std::vector<point_set::PointSet>& given) const -> std::string
+    {
+        auto names = std::string{};
+        for (auto slot = std::size_t{}; slot < given.size(); ++slot)
+        {
+            const auto name = "'" + definition_.pointSets[slot].name + "'";
+            if ((slots >> slot & 1u) != 0 && problem == geometry_plan::FillProblem::NotCurves && !given[slot].curve())
+            {
+                return "the Point Set " + name + " has no lines to fill: it is not a spline.";
+            }
+            names += (slots >> slot & 1u) == 0 ? "" : (names.empty() ? "" : ", ") + name;
+        }
+        const auto lines = (slots & (slots - 1)) == 0 ? "the lines of the Point Set " + names : "the lines of the Point Sets " + names;
+        switch (problem)
+        {
+        case geometry_plan::FillProblem::NoSurface: return lines + " enclose no surface.";
+        case geometry_plan::FillProblem::NotFinite: return lines + " have a point that is too far away or not a number.";
+        default: return lines + " are too many to fill, or cross in too many places. A larger Precision or Distance makes fewer points.";
+        }
+    }
     auto reads(std::size_t slot, geometry_plan::Operation operation) const -> bool
     {
         return std::any_of(definition_.steps.begin(), definition_.steps.end(), [=](const geometry_plan::Step& step)
         {
+            if (operation == geometry_plan::Operation::PointSet && step.mesh.fill != 0)
+            {
+                return step.operation == operation && (step.mesh.fill >> slot & 1u) != 0;
+            }
             return step.operation == operation && slot == (operation == geometry_plan::Operation::PointSet ? step.mesh.slot :
                 operation == geometry_plan::Operation::Sweep ? step.sweep.slot : step.copies.slot);
         });

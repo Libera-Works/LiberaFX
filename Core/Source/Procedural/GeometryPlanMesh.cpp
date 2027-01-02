@@ -406,7 +406,9 @@ auto buildMesh(const PlanData& plan, std::uint32_t index, const Step& step, Scra
     {
     case Mapping::Copies: buildCopies(plan, node, step, mesh); break;
     case Mapping::Split: mesh.topology = model::subdividedTopology(*input.topology, mesh.stage); break;
-    case Mapping::Shell: mesh.topology = model::solidifiedTopology(*input.topology, mesh.stage); break;
+    case Mapping::Shell:
+        mesh.topology = model::solidifiedTopology(*input.topology, plan.values[node.inputs[0]].positions, step.modifier.smoothBelow, mesh.stage);
+        break;
     case Mapping::Listed: buildKeep(plan, node, step, scratch, mesh); break;
     default:
         mesh.topology = input.topology;

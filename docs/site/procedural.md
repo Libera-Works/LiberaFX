@@ -30,6 +30,7 @@ A soft shape gets some noise, is bent upward, and takes its colours at the end: 
 | petals in a ring, thorns on a surface | [Array and Copy to Points](#repeat) |
 | a tornado, a tentacle, a neon tube, a vine that grows | [Sweep](#sweep) |
 | a shock wave ring, a dome, a shield, a vase | [Revolve](#revolve) |
+| a plate, a sign, a star, a ring from lines you draw | [Fill](#fill) |
 | clouds, smoke, spots | [Noise](#noise) |
 | tongues of fire, shimmer, ripples | [Displace](#displace) |
 | the colours of fire or poison on a grey picture | [ColorRamp](#color-ramp) |
@@ -117,6 +118,21 @@ Turns a line around the up axis and makes a skin of it.
 **Tip:** choose the profile **Flat** and let its curve rise and fall: the ring gets a crest, like a wave. Sample: `DirectDomeBurst`
 
 More: [Revolve](procedural-resources.md#revolve)
+
+### Fill {#fill}
+
+Makes a flat surface inside closed lines. A line inside another can be a hole.
+
+**Use it for:** signs, plates, stars, flat rings, pieces that break off.
+
+| Setting | Small | Large |
+| --- | --- | --- |
+| **Precision** | The edge follows the line closely, with more points | The edge gets corners |
+| **Distance** (with **Inner points**) | A fine net that bends well | A coarse net |
+
+**Tip:** put **Solidify** after it, and the plate gets thickness.
+
+More: [Fill](procedural-resources.md#fill)
 
 ## Make pictures and materials {#pictures}
 

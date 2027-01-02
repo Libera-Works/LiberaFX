@@ -88,7 +88,7 @@ static auto readStep(Words& words, std::uint32_t index, Step& step) -> Problem
     else if (step.operation == Operation::Modifier)
     {
         auto& m = step.modifier;
-        words.all(m.kind, m.axis, m.flags, m.count, m.seed, m.reserved0, m.reserved1, m.reserved2, m.values);
+        words.all(m.kind, m.axis, m.flags, m.count, m.seed, m.smoothBelow, m.reserved1, m.reserved2, m.values);
     }
     else if (step.operation == Operation::Group)
     {
@@ -110,7 +110,7 @@ static auto readStep(Words& words, std::uint32_t index, Step& step) -> Problem
     else if (step.operation == Operation::PointSet)
     {
         auto& m = step.mesh;
-        words.all(m.slot, m.points, m.triangles, m.columns, m.edges, m.boundary, m.places);
+        words.all(m.slot, m.points, m.triangles, m.columns, m.edges, m.boundary, m.places, m.fill, m.everyInnerLine, m.flip, m.precision, m.distance);
     }
     return !words.ok ? Problem::Packet : validParameters(step) ? Problem::None : Problem::Parameters;
 }

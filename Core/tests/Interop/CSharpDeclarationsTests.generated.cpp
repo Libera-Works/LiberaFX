@@ -1588,7 +1588,7 @@ static_assert(offsetof(LiberaProceduralModelModifier, axis) == 4, "LiberaProcedu
 static_assert(offsetof(LiberaProceduralModelModifier, flags) == 8, "LiberaProceduralModelModifier.flags");
 static_assert(offsetof(LiberaProceduralModelModifier, count) == 12, "LiberaProceduralModelModifier.count");
 static_assert(offsetof(LiberaProceduralModelModifier, seed) == 16, "LiberaProceduralModelModifier.seed");
-static_assert(offsetof(LiberaProceduralModelModifier, reserved0) == 20, "LiberaProceduralModelModifier.reserved0");
+static_assert(offsetof(LiberaProceduralModelModifier, smoothBelow) == 20, "LiberaProceduralModelModifier.smoothBelow");
 static_assert(offsetof(LiberaProceduralModelModifier, reserved1) == 24, "LiberaProceduralModelModifier.reserved1");
 static_assert(offsetof(LiberaProceduralModelModifier, reserved2) == 28, "LiberaProceduralModelModifier.reserved2");
 static_assert(offsetof(LiberaProceduralModelModifier, values) == 32, "LiberaProceduralModelModifier.values");
@@ -3063,6 +3063,7 @@ FUNCTION(libera_spawnable_host_take_point_set_assets_turn, LiberaResult, LiberaS
 FUNCTION(libera_spawnable_host_point_set_texture_identities, LiberaResult, LiberaSpawnableHostHandle, char*, uint32_t, uint32_t*, uint32_t*);
 FUNCTION(libera_spawnable_host_set_point_set_texture, LiberaResult, LiberaSpawnableHostHandle, const char*, uint32_t, uint32_t, const uint8_t*, uint32_t);
 FUNCTION(libera_point_set_curve_preview, LiberaResult, const float*, uint32_t, uint32_t, uint32_t, float*, uint32_t, uint32_t*);
+FUNCTION(libera_point_set_fill_preview, LiberaResult, const float*, uint32_t, const uint32_t*, const uint8_t*, uint32_t, const uint32_t*, const uint32_t*, uint32_t, uint32_t, float, float, uint32_t*);
 FUNCTION(libera_point_set_attributes_preview, LiberaResult, const uint8_t*, uint32_t, const float*, uint32_t, float*);
 FUNCTION(libera_spawnable_host_point_set_skinned_mesh_identities, LiberaResult, LiberaSpawnableHostHandle, char*, uint32_t, uint32_t*, uint32_t*);
 FUNCTION(libera_spawnable_host_set_point_set_mesh_skin, LiberaResult, LiberaSpawnableHostHandle, const char*, const uint16_t*, const float*, uint32_t, uint32_t, const char*, uint32_t);

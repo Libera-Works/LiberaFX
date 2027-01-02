@@ -123,9 +123,9 @@ internal static class ProceduralProgramBindings
 
     // The Point Sets a model reads, in the order of their slots in the packet: the runtime hands them over.
     private static object[] PointSets(ProceduralRecipe recipe) =>
-        [.. ProceduralGeometryGraph.PointSetRows(ProceduralGeometryGraph.Rows(recipe)).Select(row => row.PointSetIndex >= 0
-            ? (object)new { index = row.PointSetIndex, name = Short(row.PointSet!) }
-            : throw new InvalidDataException($"'{row.Name}' reads the Point Set '{row.PointSet}', which this effect does not have."))];
+        [.. ProceduralGeometryGraph.PointSetsOf(ProceduralGeometryGraph.Rows(recipe)).Select(read => read.Set.Index >= 0
+            ? (object)new { index = read.Set.Index, name = Short(read.Set.Name) }
+            : throw new InvalidDataException($"'{read.Reader.Name}' reads the Point Set '{read.Set.Name}', which this effect does not have."))];
 
     // Names for messages and for the assets that an import makes.
     private static string Short(string name) => name.Length <= 200 ? name : name[..(char.IsHighSurrogate(name[199]) ? 199 : 200)];

@@ -108,7 +108,10 @@ static auto expected() -> std::vector<Step>
     steps[8].inputs[0] = 5;
     steps[8].copies = {PointSource::Given, 3, 41, 1, 0, 1, 78, {.8f, 1.6f}, {4.1f, 4.2f, 4.3f}, {5.1f, 5.2f, 5.3f}};
     steps[9].operation = Operation::PointSet;
-    steps[9].mesh.slot = 6;
+    steps[9].mesh.fill = 1u << 6 | 1u << 2;
+    steps[9].mesh.everyInnerLine = steps[9].mesh.flip = 1;
+    steps[9].mesh.precision = .003f;
+    steps[9].mesh.distance = .07f;
     steps[10].operation = Operation::Merge;
     steps[10].inputCount = 2;
     steps[10].inputs[0] = 8;
@@ -140,20 +143,26 @@ static void everyField()
     knots[1].position[1] = 1;
     auto spline = liberafx::point_set::PointSet{};
     LIBERAFX_CHECK(spline.configureCurve(knots.data(), 2, liberafx::point_set::CurveType::CatmullRom, false) == Result::Ok);
-    LiberaProceduralModelVertex corners[3]{};
+    auto corners = std::array<liberafx::point_set::CurveKnot, 3>{};
     corners[1].position[0] = corners[2].position[1] = 1;
-    const std::uint32_t indices[]{0, 1, 2};
-    auto view = LiberaProceduralModelView{};
-    view.vertices = corners; view.vertexCount = 3;
-    view.indices = indices; view.indexCount = 3;
-    auto mesh = liberafx::point_set::PointSet{};
-    LIBERAFX_CHECK(mesh.configure(view) == Result::Ok);
+    auto lines = liberafx::point_set::PointSet{};
+    LIBERAFX_CHECK(lines.configureCurve(corners.data(), 3, liberafx::point_set::CurveType::CatmullRom, true) == Result::Ok);
+    for (auto& corner : corners)
+    {
+        corner.position[0] += 3;
+    }
+    auto beside = liberafx::point_set::PointSet{};
+    LIBERAFX_CHECK(beside.configureCurve(corners.data(), 3, liberafx::point_set::CurveType::CatmullRom, true) == Result::Ok);
     auto sets = std::array<Points, 7>{};
     sets[5].curve = &spline;
-    sets[6].mesh = &mesh;
+    sets[6].curve = &lines;
+    sets[2].curve = &beside;
     LIBERAFX_CHECK(Plan::create(steps.data(), 11, {}, plan, &failure, sets.data(), 7) == Result::InvalidArgument); // not described
     LIBERAFX_CHECK(failure.problem == Problem::Points && failure.step == 9);
-    LIBERAFX_CHECK(describeMesh(mesh, steps[9].mesh) == Result::Ok && steps[9].mesh.slot == 6);
+    auto mesh = std::shared_ptr<const liberafx::point_set::PointSet>{};
+    auto notes = FillNotes{};
+    const liberafx::point_set::PointSet* both[]{&beside, &lines};
+    LIBERAFX_CHECK(fillCurves(both, 2, steps[9].mesh, mesh, notes) == Result::Ok && describeMesh(*mesh, steps[9].mesh) == Result::Ok && steps[9].mesh.fill == 0x44);
     LIBERAFX_CHECK(Plan::create(steps.data(), 11, {}, plan, nullptr, sets.data(), 7) == Result::Ok && Instance::create(plan, instance) == Result::Ok);
 }
 
@@ -216,9 +225,9 @@ static void cutAndWrongHeaders()
 static void wrongSteps()
 {
     const auto group = std::size_t{28}, modifier = group + 23; // words: the header 4, the shape 24, the Group step 23
-    const auto copies = fixture().size() - 17 - 15;            // before the PointSet step (11) and the last Merge (6)
-    const auto mesh = fixture().size() - 6 - 7;                // the numbers of the PointSet step
-    const auto tiled = fixture().size() - 17 - 20 - 150, sweep = tiled - 4 - 150; // the numbers of the two Sweep steps
+    const auto copies = fixture().size() - 22 - 15;            // before the PointSet step (16) and the last Merge (6)
+    const auto mesh = fixture().size() - 6 - 12;               // the numbers of the PointSet step
+    const auto tiled = fixture().size() - 22 - 20 - 150, sweep = tiled - 4 - 150; // the numbers of the two Sweep steps
     for (const auto field : {0u, 1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u, 9u})
     {
         refused(changed(sweep + field, 0xffffffffu), Problem::Parameters);
@@ -233,6 +242,19 @@ static void wrongSteps()
     {
         refused(changed(mesh + count, 5), Problem::Parameters);
     }
+    refused(changed(mesh, 1), Problem::Parameters);       // a slot beside the lines
+    refused(changed(mesh + 7, 256), Problem::Parameters); // a ninth set
+    for (const auto flag : {8u, 9u}) // everyInnerLine, flip
+    {
+        refused(changed(mesh + flag, 2), Problem::Parameters);
+    }
+    refused(changed(mesh + 7, 0), Problem::Parameters); // settings without a fill
+    for (const auto bad : {0x7fc00000u, 0x7f800000u, 0xbf800000u})
+    {
+        refused(changed(mesh + 10, bad), Problem::Parameters);
+        refused(changed(mesh + 11, bad), Problem::Parameters);
+    }
+    refused(changed(mesh + 10, 0), Problem::Parameters); // no precision
     refused(changed(4, 8), Problem::Packet);
     refused(changed(5, 9), Problem::Order);
     refused(changed(5, 0xffffffffu), Problem::Order);

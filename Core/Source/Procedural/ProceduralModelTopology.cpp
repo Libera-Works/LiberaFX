@@ -111,7 +111,57 @@ struct BoundaryEdge {
     std::uint32_t a = 0, b = 0, triangle = 0, uses = 0;
 };
 
-auto solidifiedTopology(const Topology& source, Stage& stage) -> std::shared_ptr<const Topology>
+// Which corner of the border each side face shares with its neighbour: two numbers a face, for its edge's start and end, the
+// same number on both sides of a smooth corner. kLbHard where the border turns by more, ends, or meets itself.
+constexpr auto kLbHard = ~std::uint32_t{};
+struct Corners {
+    std::vector<std::uint32_t> smooth;
+    std::uint32_t count = 0;
+};
+
+static auto smoothCorners(const Topology& source, const Vec3* positions, std::uint32_t degrees, const Stage& stage) -> Corners
+{
+    auto out = Corners{};
+    out.smooth.assign(stage.edges.size() * 2, kLbHard);
+    if (positions == nullptr || degrees == 0)
+    {
+        return out;
+    }
+    struct Meeting {
+        std::uint32_t starts = 0, ends = 0, start = 0, end = 0; // how many edges, and the last one
+    };
+    auto meetings = std::unordered_map<std::uint32_t, Meeting>{};
+    auto facing = std::vector<Vec3>(stage.edges.size()); // where each side face looks: away from its triangle, in its plane
+    for (auto i = 0u; i < stage.edges.size(); ++i)
+    {
+        const auto& edge = stage.edges[i];
+        auto& start = meetings[source.welds[edge[0]]];
+        ++start.starts;
+        start.start = i;
+        auto& end = meetings[source.welds[edge[1]]];
+        ++end.ends;
+        end.end = i;
+        const auto* t = source.indices.data() + std::size_t{stage.edgeTriangles[i]} * 3;
+        const auto face = cross(positions[t[1]] - positions[t[0]], positions[t[2]] - positions[t[0]]);
+        facing[i] = normalized(cross(positions[edge[1]] - positions[edge[0]], face), {0, 0, 0});
+    }
+    // A little more than the angle, so that a corner of exactly so many degrees is smooth with every compiler.
+    constexpr auto kLbRadians = .017453292519943295;
+    const auto least = static_cast<float>(std::cos(degrees * kLbRadians)) - 1.e-4f;
+    for (auto before = 0u; before < stage.edges.size(); ++before)
+    {
+        const auto& meeting = meetings[source.welds[stage.edges[before][1]]];
+        const auto known = dot(facing[before], facing[before]) > .5f && dot(facing[meeting.start], facing[meeting.start]) > .5f;
+        if (meeting.starts == 1 && meeting.ends == 1 && known && dot(facing[before], facing[meeting.start]) >= least)
+        {
+            out.smooth[before * 2 + 1] = out.smooth[meeting.start * 2] = out.count++;
+        }
+    }
+    return out;
+}
+
+auto solidifiedTopology(const Topology& source, const Vec3* positions, std::uint32_t smoothBelow, Stage& stage)
+    -> std::shared_ptr<const Topology>
 {
     auto boundary = std::unordered_map<std::uint64_t, BoundaryEdge>{};
     for (auto i = std::size_t{}; i < source.triangles(); ++i)
@@ -148,10 +198,17 @@ auto solidifiedTopology(const Topology& source, Stage& stage) -> std::shared_ptr
         }
     }
     std::sort(ordered.begin(), ordered.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+    for (const auto& edge : ordered)
+    {
+        stage.edges.push_back({edge.second.a, edge.second.b});
+        stage.edgeTriangles.push_back(edge.second.triangle);
+    }
+    const auto corners = smoothCorners(source, positions, smoothBelow, stage);
+    const auto firstSide = source.normalGroupCount * 2, firstCorner = firstSide + static_cast<std::uint32_t>(ordered.size());
     auto out = std::make_shared<Topology>();
     out->vertexCount = source.vertexCount * 2 + static_cast<std::uint32_t>(ordered.size()) * 4;
     out->weldCount = source.weldCount * 2;
-    out->normalGroupCount = source.normalGroupCount * 2 + static_cast<std::uint32_t>(ordered.size());
+    out->normalGroupCount = firstCorner + corners.count;
     out->welds.reserve(out->vertexCount);
     out->normalGroups.reserve(out->vertexCount);
     out->indices.reserve(source.indices.size() * 2 + ordered.size() * 6);
@@ -172,11 +229,13 @@ auto solidifiedTopology(const Topology& source, Stage& stage) -> std::shared_ptr
     for (auto i = std::size_t{}; i < ordered.size(); ++i)
     {
         const auto& edge = ordered[i].second;
-        stage.edges.push_back({edge.a, edge.b});
-        stage.edgeTriangles.push_back(edge.triangle);
         const auto a = source.welds[edge.a], b = source.welds[edge.b];
         out->welds.insert(out->welds.end(), {a, a + source.weldCount, b + source.weldCount, b});
-        out->normalGroups.insert(out->normalGroups.end(), 4, source.normalGroupCount * 2 + static_cast<std::uint32_t>(i));
+        for (const auto end : {0u, 0u, 1u, 1u}) // in the order of the welds
+        {
+            const auto corner = corners.smooth[i * 2 + end];
+            out->normalGroups.push_back(corner == kLbHard ? firstSide + static_cast<std::uint32_t>(i) : firstCorner + corner);
+        }
         const auto start = source.vertexCount * 2 + static_cast<std::uint32_t>(i) * 4;
         out->indices.insert(out->indices.end(), {start, start + 1, start + 2, start, start + 2, start + 3});
     }

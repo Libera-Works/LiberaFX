@@ -252,6 +252,34 @@ the game sends: use an **Engine Spline** in place of the Procedural Spline.
 For a beam of light along a spline of the game, use a ribbon that faces the camera instead of a
 tube: see the sample `CpuSplineBeam.lfxproj` and [Glowing line](#glowing-line).
 
+## Fill lines with a surface {#fill}
+
+**Fill** makes a flat surface inside closed lines: a sign, a plate, a star or a flat ring. A model starts with it: on the
+first card, set **Starts from** to **Fill**. In Nodes, add a Fill and wire it as you wire a Shape.
+
+The lines come from Point Sets of the Attribute Graph: a **Procedural Spline**, or a **Text** with *Points: Curves*.
+
+**A plate with a hole:**
+
+1. Draw two closed Procedural Splines, one inside the other. Give each a Point Set Output.
+2. Choose the outer one in **Lines**. **Lines 2** appears. Choose the inner one there.
+3. Set **Holes** to **Every inner line**.
+4. Add **Solidify** after the Fill for thickness. **Smooth below** decides which corners of the side stay sharp: those that turn by more degrees.
+
+| Setting | What it does |
+| --- | --- |
+| **Lines**, **Lines 2** to **Lines 4** | The Point Sets with the lines. All their lines are filled together. The next choice appears when the one above is set |
+| **Holes** | **By direction**: an inner line makes a hole when it runs the other way round, as the letters of a font do. **Every inner line**: each inner line makes a hole, and a line inside the hole is a surface again |
+| **Precision** | How far the edge may lie beside a curved line, in metres. Smaller values make more points |
+| **Inner points**, **Distance** | Points inside the surface too, about this far from each other. Use them when a Bend, Twist or Wave follows, or when particles start on the points |
+| **Flip faces** | The surface faces the other way |
+
+* The card says it when a line is not closed (a straight edge joins its ends), when an inner line makes no hole, and when the lines enclose nothing.
+* The surface is flat. Points beside the plane of the lines are put onto it.
+* The texture lies over the box around all lines: its top left corner is (0, 0).
+* The lines stand still. An Engine Spline, which the game can move, cannot be filled.
+* One Fill takes 4 Point Sets. For more lines use the Curves of a Text, or a second Fill and a Merge.
+
 ## Turn a profile around an axis {#revolve}
 
 **Revolve** turns a line, the profile, around the up axis and makes one skin from it: a

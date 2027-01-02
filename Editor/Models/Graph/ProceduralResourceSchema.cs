@@ -14,6 +14,8 @@ public sealed record ProceduralModifier
     public uint Flags { get; init; } = 1;
     public uint Count { get; init; } = 1;
     public uint Seed { get; init; } = 1;
+    /// <summary>Solidify: side faces share their normal where the border turns by up to so many degrees.</summary>
+    public uint SmoothBelow { get; init; }
     /// <summary>One bit for each value that is a pin of the Model node ("Expose as pin").</summary>
     [JsonIgnore] public uint Exposed { get; init; }
     public float[] Values { get; init; } = new float[16];
@@ -528,7 +530,7 @@ public static class ProceduralResourceSchema
                 (m.Flags & ~31u) != 0 || !Finite(m.Values, 16) || m.Count is < 1 or > 64 ||
                 m.Count > (m.Kind == 10 ? 64u : m.Kind == 11 ? 3u : m.Kind == 5 ? 8u : 1u) ||
                 m.Values[15] != 0 || m.Kind == 6 && (m.Values[0] is < 0 or > 1 || m.Values[1] < 0) ||
-                m.Kind == 12 && (m.Values[0] < 0 || m.Values[1] is < -1 or > 1) ||
+                m.SmoothBelow > (m.Kind == 12 ? 180u : 0u) || m.Kind == 12 && (m.Values[0] < 0 || m.Values[1] is < -1 or > 1) ||
                 m.Kind == 5 && (m.Values[1] < 0 || m.Values[4] is < 0 or > 1))
             {
                 throw new InvalidDataException("Invalid procedural model modifier.");

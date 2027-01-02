@@ -19,7 +19,8 @@ static_assert(sizeof(SweepRule) == sizeof(SweepRule::path) + sizeof(SweepRule::s
     sizeof(SweepRule::tileLength) + sizeof(SweepRule::values) + sizeof(SweepRule::radiusCurve) + sizeof(SweepRule::twistCurve),
     "SweepRule has padding or a member that is not in this sum");
 static_assert(sizeof(MeshRule) == sizeof(MeshRule::slot) + sizeof(MeshRule::points) + sizeof(MeshRule::triangles) +
-    sizeof(MeshRule::columns) + sizeof(MeshRule::edges) + sizeof(MeshRule::boundary) + sizeof(MeshRule::places),
+    sizeof(MeshRule::columns) + sizeof(MeshRule::edges) + sizeof(MeshRule::boundary) + sizeof(MeshRule::places) +
+    sizeof(MeshRule::fill) + sizeof(MeshRule::everyInnerLine) + sizeof(MeshRule::flip) + sizeof(MeshRule::precision) + sizeof(MeshRule::distance),
     "MeshRule has padding or a member that is not in this sum");
 static_assert(sizeof(Step) == sizeof(Step::operation) + sizeof(Step::inputCount) + sizeof(Step::inputs) +
     sizeof(Step::group) + sizeof(Step::invertGroup) + sizeof(Step::shape) + sizeof(Step::modifier) + sizeof(Step::rule) +
@@ -407,6 +408,7 @@ static auto retainedBytes(const Layout& layout, const Step* steps, std::uint32_t
         // A mesh belongs to the node that made it: its readers count it once too often at most.
         bytes += node.used && node.keepsMesh ? meshBytes(node, layout.rings != 0) : 0;
         bytes += node.used && steps[node.step].operation == Operation::Sweep ? sweepPathBytes(steps[node.step].sweep) : 0;
+        bytes += node.used && takesMesh(steps[node.step]) ? fillBytes(steps[node.step].mesh) : 0;
         bytes += takesCurve(steps[node.step], true) ? steps[node.step].sweep.corners * sizeof(std::uint32_t) : 0;
         // Given points: the plan's, and the instance's when they move.
         bytes += node.used && node.inputCount == 1 ? std::uint64_t{node.points} * 2 * 2 * sizeof(model::Vec3) : 0;

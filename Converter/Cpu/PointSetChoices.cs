@@ -11,6 +11,8 @@ namespace LiberaFx.Converter.Cpu;
 internal sealed class PointSetChoices
 {
     public const string CardKind = "PointSet", Port = "pointSet";
+    /// <summary>Whether the value of a node with this id is the name of a Point Set.</summary>
+    public static bool IsName(string id) => id is Port or "fitTo" || ProceduralGeometryGraph.MoreLines.Contains(id);
     private readonly PointSetTable _table;
     private readonly HashSet<string> _used;
     private readonly Dictionary<Guid, GraphNodeSnapshot> _nodes;

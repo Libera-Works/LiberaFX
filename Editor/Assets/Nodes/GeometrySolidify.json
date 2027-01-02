@@ -23,6 +23,8 @@
     {"id": "animated", "name": "Animate values", "displayNameKey": "Procedural.Animated", "type": "bool", "defaultValue": false},
     {"id": "thickness", "name": "Thickness", "displayNameKey": "Procedural.Parameter.Thickness", "type": "float", "defaultValue": 0.05},
     {"id": "offset", "name": "Offset", "displayNameKey": "Procedural.Parameter.Offset", "type": "float", "defaultValue": 0},
+    {"id": "smoothBelow", "name": "Smooth below (degrees)", "displayNameKey": "Procedural.SmoothBelow", "type": "int", "defaultValue": 30,
+      "editor": {"kind": "slider", "minimum": 0, "maximum": 180, "step": 1}},
     {"id": "customPivot", "name": "Use custom modifier center", "displayNameKey": "Procedural.CustomPivot", "type": "bool", "defaultValue": false},
     {"id": "centerX", "name": "Center X", "displayNameKey": "Procedural.Parameter.CenterX", "type": "float", "defaultValue": 0, "enabledWhen": {"parameter": "customPivot", "equals": true}},
     {"id": "centerY", "name": "Center Y", "displayNameKey": "Procedural.Parameter.CenterY", "type": "float", "defaultValue": 0, "enabledWhen": {"parameter": "customPivot", "equals": true}},

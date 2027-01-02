@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 496 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 497 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -67,7 +67,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
   - [Point Attributes (3)](#family-group-point-attributes)
   - [Point Sets (16)](#family-group-point-sets)
   - [Preview (1)](#family-group-preview)
-  - [Procedural (95)](#family-group-procedural)
+  - [Procedural (96)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (15)](#family-group-topology)
 - [Standard Group Modules (55)](#standard-modules)
@@ -4784,6 +4784,25 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
   - Rotation to (degrees) `rotationTo` (`vector3`): `[0, 0, 0]`
   - Seed `seed` (`int`): `1`
 
+<span id="node-geometryfill"></span>
+#### Fill
+
+`GeometryFill` — A flat surface inside the closed lines of a Point Set, with holes. Solidify gives it thickness.
+
+- **Inputs:** None
+- **Outputs:** Geometry `value`: `Geometry`
+- **Usable in:** Procedural Model
+- **Settings and defaults:**
+  - Lines (A Fill takes the lines of 4 Point Sets. For more lines: the Curves of a Text, or a second Fill and a Merge.) `pointSet` (`string`): `""`
+  - Lines 2 `pointSet2` (`string`): `""`
+  - Lines 3 `pointSet3` (`string`): `""`
+  - Lines 4 `pointSet4` (`string`): `""`
+  - Holes `holes` (`string`): `"byDirection"`
+  - Precision `precision` (`float`): `0.002`
+  - Inner points `innerPoints` (`bool`): `false`
+  - Distance `distance` (`float`): `0.05`
+  - Flip faces `flipped` (`bool`): `false`
+
 <span id="node-geometryinflate"></span>
 #### Inflate
 
@@ -4953,6 +4972,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
   - Animate values `animated` (`bool`): `false`
   - Thickness `thickness` (`float`): `0.05`
   - Offset `offset` (`float`): `0`
+  - Smooth below (degrees) (The side is smooth where the border turns by no more than this, and has a hard edge where it turns by more. 0: every edge is hard.) `smoothBelow` (`int`): `30`
   - Use custom modifier center `customPivot` (`bool`): `false`
   - Center X `centerX` (`float`): `0`
   - Center Y `centerY` (`float`): `0`

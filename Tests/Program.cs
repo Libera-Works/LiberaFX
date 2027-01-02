@@ -281,6 +281,18 @@ internal static class Program
             LiberaFx.Tests.GeometryPlanWriterTests.Run(GodotPackagePreviewTests.FindRepositoryRoot());
             return;
         }
+        if (args is ["--solidify-meshes", var solidifyMeshes]) // by hand: the meshes with hard and with smooth sides, to look at
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.FillNodeTests.WriteMeshes(solidifyMeshes);
+            return;
+        }
+        if (args is ["--fill-node"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.FillNodeTests.Run();
+            return;
+        }
         if (args is ["--procedural-resources"])
         {
             InitializeIsolatedUi();

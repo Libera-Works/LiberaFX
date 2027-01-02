@@ -102,10 +102,11 @@ typedef struct LiberaProceduralModelDescriptor {
    Swirl: angle/radius. Noise: amplitude/frequency/phase/speed/roughness.
    Round: blend/radius. Inflate: distance.
    Transform/Array: translation.xyz, rotation.xyz, scale.xyz.
-   Solidify: thickness/offset. Disabled modifiers retain their authored order. */
+   Solidify: thickness/offset; smoothBelow: its side faces share their normal where the border turns by up to so many degrees,
+   0 to 180, as the mesh is when it is built (0: no two do). 0 for every other kind. Disabled modifiers retain their authored order. */
 typedef struct LiberaProceduralModelModifier {
     uint32_t kind, axis, flags, count;
-    uint32_t seed, reserved0, reserved1, reserved2;
+    uint32_t seed, smoothBelow, reserved1, reserved2;
     float values[16];
 } LiberaProceduralModelModifier;
 

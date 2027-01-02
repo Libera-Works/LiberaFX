@@ -21,6 +21,10 @@
   they are the height, which can be negative) or `pointSet` (a spline; a factor, use 1). `segments` go along the
   profile and `sides` (3 to 128) round the axis; `sweepDegrees` below 360 is a slice, `flipped` turns the faces.
   `radiusOrHeight`, `twist`, `start` and `end` can be pins. Sample `DirectDomeBurst`.
+- **Fill** (`GeometryFill`) starts a branch too and makes a flat surface inside closed lines: `pointSet`, then `pointSet2` to
+  `pointSet4` in that order (an empty one ends the list), each a Procedural Spline or a Text with `points` `curves`; an
+  Engine Spline is refused. `holes` `byDirection` (an inner line that runs the other way is a hole) or `everyInnerLine`;
+  `precision` in metres; `innerPoints` with `distance` for a surface that bends. A `GeometrySolidify` after it gives thickness.
 - A model that moves by itself (#351: a flag, a breaking box): add a **Vertex Animation** node, wire it to the Model
   input of a CPU Model Renderer or a Direct Draw and call `libera_vertex_animation` (nodeId, file). It reads an
   animated .glb (parts, bones, morph targets) and plays by itself; `start: random` gives each particle its own beat.

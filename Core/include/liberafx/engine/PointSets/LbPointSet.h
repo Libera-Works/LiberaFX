@@ -218,6 +218,8 @@ public:
     // The length of a curve's strip (0 when it is empty or not there).
     double curveLength(std::uint32_t strip = 0) const noexcept;
     std::uint32_t curveKnots(std::uint32_t strip = 0) const noexcept;
+    // Segment `segment` of the strip as a cubic Bezier: P0, P1, P2, P3, three numbers each. False past its end.
+    bool curveControls(std::uint32_t strip, std::uint32_t segment, double (&output)[12]) const noexcept;
     // Knot `knot` of the strip. False for the ends of an open curve and where the curve has no length: nothing meets there.
     bool curveCorner(std::uint32_t strip, std::uint32_t knot, CurveCorner& output) const noexcept;
     // Global u (0 to 1 by length; a closed curve wraps, an open one clamps) to a segment location.

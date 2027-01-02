@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a89200000025",
+  "namespace": "LiberaFx",
+  "kind": "GeometryFill",
+  "name": "Geometry Fill",
+  "displayNameKey": "Procedural.Modifier.Fill",
+  "descriptionKey": "Procedural.ModifierDesc.Fill",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "Geometry",
+  "portCategory": "Parameter",
+  "places": {"proceduralModel": "usable"},
+  "geometryOperator": "libera.nodes.geometry/Fill",
+  "inputPorts": [],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Geometry", "portType": "Geometry"}
+  ],
+  "parameters": [
+    {"id": "pointSet", "name": "Lines", "displayNameKey": "Procedural.FillLines", "type": "string", "defaultValue": "",
+      "editor": {"kind": "choices", "choices": [{"value": "", "name": "(none)", "displayNameKey": "PointSet.None"}]}},
+    {"id": "set", "name": "Set index", "type": "float", "whole": true, "defaultValue": -1, "hidden": true},
+    {"id": "pointSet2", "name": "Lines 2", "displayNameKey": "Procedural.FillLines2", "type": "string", "defaultValue": "", "enabledWhen": {"parameter": "pointSet", "notEquals": ""},
+      "editor": {"kind": "choices", "choices": [{"value": "", "name": "(none)", "displayNameKey": "PointSet.None"}]}},
+    {"id": "set2", "name": "Set index 2", "type": "float", "whole": true, "defaultValue": -1, "hidden": true},
+    {"id": "pointSet3", "name": "Lines 3", "displayNameKey": "Procedural.FillLines3", "type": "string", "defaultValue": "", "enabledWhen": {"parameter": "pointSet2", "notEquals": ""},
+      "editor": {"kind": "choices", "choices": [{"value": "", "name": "(none)", "displayNameKey": "PointSet.None"}]}},
+    {"id": "set3", "name": "Set index 3", "type": "float", "whole": true, "defaultValue": -1, "hidden": true},
+    {"id": "pointSet4", "name": "Lines 4", "displayNameKey": "Procedural.FillLines4", "type": "string", "defaultValue": "", "enabledWhen": {"parameter": "pointSet3", "notEquals": ""},
+      "editor": {"kind": "choices", "choices": [{"value": "", "name": "(none)", "displayNameKey": "PointSet.None"}]}},
+    {"id": "set4", "name": "Set index 4", "type": "float", "whole": true, "defaultValue": -1, "hidden": true},
+    {"id": "holes", "name": "Holes", "displayNameKey": "Procedural.FillHoles", "type": "string", "defaultValue": "byDirection",
+      "editor": {"kind": "choices", "choices": [
+        {"value": "byDirection", "name": "By direction", "displayNameKey": "Procedural.FillHoles.ByDirection"},
+        {"value": "everyInnerLine", "name": "Every inner line", "displayNameKey": "Procedural.FillHoles.EveryInnerLine"}]}},
+    {"id": "precision", "name": "Precision", "displayNameKey": "Procedural.FillPrecision", "type": "float", "defaultValue": 0.002},
+    {"id": "innerPoints", "name": "Inner points", "displayNameKey": "Procedural.FillInnerPoints", "type": "bool", "defaultValue": false},
+    {"id": "distance", "name": "Distance", "displayNameKey": "Procedural.FillDistance", "type": "float", "defaultValue": 0.05, "enabledWhen": {"parameter": "innerPoints", "equals": true}},
+    {"id": "flipped", "name": "Flip faces", "displayNameKey": "Procedural.FillFlipped", "type": "bool", "defaultValue": false}
+  ]
+}

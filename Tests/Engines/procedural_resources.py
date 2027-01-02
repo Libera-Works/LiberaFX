@@ -4,7 +4,8 @@ Eleven samples draw, change and are gone after Stop. Some materials and textures
 are the same, else red (#348, #405). A ball is red where Fresnel is above 0.4 (#410); balls with 5 and 12 textures are green when each is the right one
 (#356). A ball is red, green and blue where the X, Y and Z of its normal are above 0.3, in the axes of the world or of the camera (#490); the Bent ones
 have a picture in the Normal slot that leans by (0.6, 0.3) along U and V, or the direction (y, z, x). A model on the points of a spline draws nothing
-until the owner has one, and says so once. Two models of Sweeps cover each vertex that Core gives; one follows a spline that moves while it plays (#192).
+until the owner has one, and says so once. Two models of Sweeps and a plate from two
+lines cover each vertex that Core gives; one Sweep follows a spline that moves while it plays (#192), and one sees through the hole of the plate (#651).
 An effect with a texture that moves does not start where there is no compute (#391)."""
 import math
 
@@ -37,8 +38,9 @@ SCENES |= {name: Scene(f'procedural/{name}.lfxp', view=View(5, (4, 3, -6), (0, .
            .step(5, seconds=.02, rendered=True).picture('waiting').spline(tuple((place, (0, 0, 0)) for place in ((-1, 0, 0), (0, 0, 1), (1, 0, 0))), closed=False)
            .step(5, seconds=.02, rendered=True).picture('there') for name in ALONG}
 SCENES |= {name: Scene(f'procedural/{name}.lfxp', view=View(6, (4, 3, -6), (0, .8, 0), UP, size=300), also=LIMITED if name == 'SplineBeam' else ())
-           .fact('vertices', f'procedural/{name}.vertices.txt') for name in ('SweepShapes', 'SplineBeam')}
-SCENES['SweepShapes'].step(1, seconds=.02, rendered=True).picture('end')
+           .fact('vertices', f'procedural/{name}.vertices.txt') for name in ('SweepShapes', 'FilledPlate', 'SplineBeam')}
+for name in ('SweepShapes', 'FilledPlate'):
+    SCENES[name].step(1, seconds=.02, rendered=True).picture('end')
 SCENES['SplineBeam'].spline(tuple(((x, y + .5, 0), before, after) for (x, y, _), before, after in KNOTS), closed=False).step(5, seconds=.02, rendered=True)
 SCENES['SplineBeam'].spline(KNOTS, closed=False).step(5, seconds=.02, rendered=True).picture('end')
 
@@ -132,6 +134,10 @@ def check(records: dict[str, Record]) -> None:
         elif 'vertices' in record.facts:
             if text := covered(pictures['end'], record.facts['vertices']):
                 wrong.append(f'{name}: {text}')
+            if name == 'FilledPlate':   # its ring is 0.7 to 1.5 metres wide, 0.15 to both sides of z = 0
+                hole, *ring = (max(pictures['end'].pixel(*(int(at) for at in pictures['end'].where(place)))) for place in ((0, .8, 0), (1.1, .8, -.15), (-1.1, .8, -.15), (0, 1.9, -.15)))
+                if hole > .02 or min(ring) <= .02:
+                    wrong.append(f'{name}: the hole has the brightness {hole:.2f} and the ring at least {min(ring):.2f}')
         elif name in NUMBERS or name in BALLS:
             for when, picture in pictures.items():
                 colors = [picture.pixel(x, y) for y in range(picture.size) for x in range(picture.size)]

@@ -4960,7 +4960,7 @@
       "paths": [
         "Tests/GeometryGraphTests.cs",
         "Core/include/liberafx/renderer/Procedural.h",
-        "Core/Source/Procedural/GeometryPlan.cmake", "Core/Source/Procedural/GeometryPlanInternal.h", "Core/Source/Procedural/GeometryPlanLayout.cpp", "Core/Source/Procedural/GeometryPlanMesh.cpp", "Core/Source/Procedural/GeometryPlanPacket.cpp", "Core/Source/Procedural/GeometryPlanPointSet.cpp", "Core/Source/Procedural/GeometryPlanPreview.cpp", "Core/Source/Procedural/GeometryPlanRun.cpp", "Core/Source/Procedural/GeometryPlanSweep.cpp", "Core/Source/Procedural/LbGeometryPlan.cpp",
+        "Core/Source/Procedural/GeometryPlan.cmake", "Core/Source/Procedural/GeometryPlanFill.cpp", "Core/Source/Procedural/SurfaceFill.cpp", "Core/Source/Procedural/SurfaceFill.h", "Core/Source/Procedural/GeometryPlanInternal.h", "Core/Source/Procedural/GeometryPlanLayout.cpp", "Core/Source/Procedural/GeometryPlanMesh.cpp", "Core/Source/Procedural/GeometryPlanPacket.cpp", "Core/Source/Procedural/GeometryPlanPointSet.cpp", "Core/Source/Procedural/GeometryPlanPreview.cpp", "Core/Source/Procedural/GeometryPlanRun.cpp", "Core/Source/Procedural/GeometryPlanSweep.cpp", "Core/Source/Procedural/LbGeometryPlan.cpp",
         "Core/include/liberafx/engine/Procedural/LbGeometryPlan.h",
         "Core/tests/Procedural/GeometryPlanPacketFixture.h",
         "Core/tests/Procedural/ModelPacket.h",
@@ -4972,6 +4972,11 @@
         "Editor/Models/Graph/GeometryBudget.cs",
         "Editor/Models/Graph/GeometryGraphEdits.cs",
         "Editor/Models/Graph/GeometrySweep.cs",
+        "Editor/Models/Graph/GeometryFill.cs",
+        "Editor/Services/PointSets/SurfaceFillNotes.cs",
+        "Editor/ViewModels/Graph/GraphWorkspaceViewModel.FillNotes.cs",
+        "Tests/FillNodeTests.cs",
+        "docs/design/fill.md",
         "Editor/Models/Graph/CurveParameter.cs",
         "Editor/Models/Graph/ProceduralGeometryGraph.cs",
         "Editor/Assets/Nodes/Geometry*.json",
@@ -4980,11 +4985,11 @@
       ],
       "dependsOn": ["runtime-host"],
       "tests": {
-        "dotnet": ["--geometry-plan-writer"]
+        "dotnet": ["--geometry-plan-writer", "--fill-node"]
       },
       "smoke": {
-        "dotnet": ["--geometry-plan-writer"],
-        "ctest": ["liberafx_geometry_plan_tests", "liberafx_geometry_plan_packet_tests", "liberafx_geometry_plan_sweep_tests", "liberafx_geometry_plan_sweep_corner_tests", "liberafx_geometry_plan_revolve_tests", "liberafx_geometry_plan_point_set_tests", "liberafx_geometry_plan_normal_tests", "liberafx_geometry_plan_even_sphere_tests"]
+        "dotnet": ["--geometry-plan-writer", "--fill-node"],
+        "ctest": ["liberafx_geometry_plan_tests", "liberafx_geometry_plan_packet_tests", "liberafx_geometry_plan_sweep_tests", "liberafx_geometry_plan_sweep_corner_tests", "liberafx_geometry_plan_revolve_tests", "liberafx_geometry_plan_point_set_tests", "liberafx_geometry_plan_normal_tests", "liberafx_geometry_plan_even_sphere_tests", "liberafx_geometry_plan_fill_tests", "liberafx_surface_fill_tests"]
       }
     },
     {
@@ -7274,6 +7279,7 @@
     {"kind": "dotnet", "name": "--save-samples", "reason": "fixture writer (samples as the editor saves them)"},
     {"kind": "dotnet", "name": "--relayout-samples", "reason": "fixture writer (places of the cards in samples and modules)"},
     {"kind": "dotnet", "name": "--card-sizes", "reason": "tool (one quarter of the card size check, which --authoring-batch runs whole)"},
+    {"kind": "dotnet", "name": "--solidify-meshes", "reason": "tool (writes the meshes that Solidify makes, to look at)"},
     {"kind": "dotnet", "name": "--show-graph", "reason": "tool (draws one graph in the editor view)"},
     {"kind": "dotnet", "name": "--past-assets-update", "reason": "rewrites Tests/PastAssets expectations (intentional changes only)"},
     {"kind": "dotnet", "name": "--text-default-fixture", "reason": "fixture writer (the letters of a new Text card)"},

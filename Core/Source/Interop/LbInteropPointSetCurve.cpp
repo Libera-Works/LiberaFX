@@ -1,7 +1,11 @@
 #include "LbInteropInternal.h"
 #include "liberafx/engine/PointSets/LbPointSet.h"
+#include "liberafx/engine/Procedural/LbGeometryPlan.h"
 #include "../PointSets/LbPointRule.h"
+#include <algorithm>
 #include <cstring>
+#include <iterator>
+#include <memory>
 #include <new>
 #include <vector>
 
@@ -56,4 +60,73 @@ LiberaResult LIBERA_INTEROP_CALL libera_point_set_attributes_preview(
         return liberafx::point_rule::run(*loaded, vertices, count, colors) ? LIBERA_OK : LIBERA_INVALID_BINARY;
     }
     catch (const std::bad_alloc&) { return LIBERA_INSUFFICIENT_WORK; }
+}
+
+static_assert(static_cast<std::uint32_t>(liberafx::geometry_plan::FillProblem::NotCurves) == LIBERA_FILL_NOT_CURVES &&
+    static_cast<std::uint32_t>(liberafx::geometry_plan::FillProblem::NoSurface) == LIBERA_FILL_NO_SURFACE, "the same numbers in C");
+
+LiberaResult LIBERA_INTEROP_CALL libera_point_set_fill_preview(
+    const float* knots, uint32_t count, const uint32_t* stripKnots, const uint8_t* stripClosed, uint32_t strips,
+    const uint32_t* setStrips, const uint32_t* setTypes, uint32_t sets, uint32_t everyInnerLine, float precision, float distance,
+    uint32_t* outResult)
+{
+    using namespace liberafx;
+    if (!knots || !stripKnots || !stripClosed || !setStrips || !setTypes || !outResult || sets == 0 || sets > geometry_plan::kLbMaxGeometryPointSets)
+    {
+        return LIBERA_INVALID_ARGUMENT;
+    }
+    try
+    {
+        auto lines = std::vector<point_set::PointSet>(sets);
+        auto pointers = std::vector<const point_set::PointSet*>{};
+        auto firstStrip = 0u, firstKnot = 0u;
+        for (auto set = 0u; set < sets; ++set)
+        {
+            auto own = std::uint64_t{};
+            const auto known = setTypes[set] <= 1 && setStrips[set] != 0 && setStrips[set] <= point_set::kLbMaxStrips && setStrips[set] <= strips - firstStrip;
+            for (auto strip = 0u; known && strip < setStrips[set]; ++strip)
+            {
+                own += stripKnots[firstStrip + strip];
+            }
+            if (!known || own > point_set::kLbMaxCurveKnots || own > count - firstKnot)
+            {
+                return LIBERA_INVALID_ARGUMENT;
+            }
+            auto parsed = std::vector<point_set::CurveKnot>(static_cast<std::size_t>(own));
+            std::memcpy(parsed.data(), knots + std::size_t{firstKnot} * (sizeof(point_set::CurveKnot) / sizeof(float)), parsed.size() * sizeof(point_set::CurveKnot));
+            const auto status = lines[set].configureCurves(parsed.data(), stripKnots + firstStrip, stripClosed + firstStrip, setStrips[set],
+                static_cast<point_set::CurveType>(setTypes[set]));
+            if (status != Result::Ok)
+            {
+                return toLiberaResult(status);
+            }
+            pointers.push_back(&lines[set]);
+            firstStrip += setStrips[set];
+            firstKnot += static_cast<std::uint32_t>(own);
+        }
+        if (firstStrip != strips || firstKnot != count)
+        {
+            return LIBERA_INVALID_ARGUMENT;
+        }
+        auto rule = geometry_plan::MeshRule{};
+        rule.fill = 1;
+        rule.everyInnerLine = everyInnerLine != 0 ? 1 : 0;
+        rule.precision = precision;
+        rule.distance = distance;
+        auto mesh = std::shared_ptr<const point_set::PointSet>{};
+        auto notes = geometry_plan::FillNotes{};
+        const auto status = geometry_plan::fillCurves(pointers.data(), sets, rule, mesh, notes);
+        if (status != Result::Ok && notes.problem == geometry_plan::FillProblem::None)
+        {
+            return toLiberaResult(status);
+        }
+        const std::uint32_t result[]{static_cast<std::uint32_t>(notes.problem), notes.openLines, notes.hiddenLines,
+            mesh ? mesh->count(point_set::Domain::Point) : 0, mesh ? mesh->count(point_set::Domain::Primitive) : 0};
+        std::copy(std::begin(result), std::end(result), outResult);
+        return LIBERA_OK;
+    }
+    catch (const std::bad_alloc&)
+    {
+        return LIBERA_INSUFFICIENT_WORK;
+    }
 }
