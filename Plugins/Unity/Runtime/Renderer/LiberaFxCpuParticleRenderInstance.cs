@@ -109,6 +109,9 @@ namespace LiberaFx.Unity
         internal int InstanceCount => submission?.proceduralInstances ?? 0;
         // The sprites or model copies of the last frame; the scope sets 0 before each, as not every frame builds the card.
         internal int Drawn { get; set; }
+        // #515: the picture of its scope that it was built from (LiberaScopePause), or 0.
+        internal ulong Picture { get; set; }
+        internal bool DependsOnView => definition.viewDependent != 0;
         // Draw order and bounds from the package (#130, #133).
         internal LiberaFxDrawSort Sort => definition.sort;
 

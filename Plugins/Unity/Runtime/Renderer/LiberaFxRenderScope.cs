@@ -59,7 +59,8 @@ namespace LiberaFx.Unity
             skipUnseenDraws = skip;
         }
         private uint[] worldFieldWords;
-        private readonly double startTime;
+        private double startTime; // moves on while a Paused pin holds the scope (#515)
+        private bool canPause;
         private readonly Transform owner;
         private readonly List<LiberaFxRibbonRenderer> ribbons =
             new List<LiberaFxRibbonRenderer>();
@@ -287,6 +288,7 @@ namespace LiberaFx.Unity
         public void Initialize(NativeInstance.NativeSpawnableHostBase host)
         {
             if (disposed) throw new ObjectDisposedException(nameof(LiberaFxRenderScope));
+            canPause = !rootScope && host.ScopePause(containerId, instanceId).canPause != 0;
             HoldStoppedFluids(host);
             foreach (var volume in volumePrograms)
                 if (!volume.Stopped) volume.Start();
@@ -298,9 +300,17 @@ namespace LiberaFx.Unity
         public unsafe void Update(NativeInstance.NativeSpawnableHostBase host, double effectTime, NativeGpuFrame* frame)
         {
             if (disposed || !owner) return;
+            var picture = 0ul;
+            if (canPause && host.ScopePause(containerId, instanceId) is var pause && pause.canPause != 0) // #515
+            {
+                startTime = pause.start;
+                picture = pause.picture;
+            }
             var localTime = LocalTime(effectTime);
+            // A time that stands still is the same number, not one a rounding beside it.
+            if (canPause && Math.Abs(localTime - previousLocalTime) < 1e-9) localTime = previousLocalTime;
             var before = Math.Max(0, previousLocalTime);
-            Apply(host, localTime);
+            Apply(host, localTime, picture);
             var effectToHost = host.EffectToHostMatrix();
             foreach (var gpu in gpuPrograms)
             {
@@ -350,7 +360,8 @@ namespace LiberaFx.Unity
                 if (gpu.Exists && gpu.IsRunning && gpu.FrameSystem.Step(frame, round) is var step && step != null) gpu.Step(frame, *step);
         }
 
-        private void Apply(NativeInstance.NativeSpawnableHostBase host, double localTime)
+        // picture: not 0 while the scope stands still (#515).
+        private void Apply(NativeInstance.NativeSpawnableHostBase host, double localTime, ulong picture)
         {
             if (scopeObject)
             {
@@ -372,6 +383,7 @@ namespace LiberaFx.Unity
             foreach (var cpuParticleRenderer in cpuParticleRenderers)
             {
                 // #135: the simulation ran; skip the card's render data when no camera saw it for 2 frames.
+                var drawn = cpuParticleRenderer.Drawn;
                 cpuParticleRenderer.Drawn = 0;
                 var seen = cpuParticleRenderer.TakeSeen();
                 var visibilityKey = LiberaFxDrawVisibility.Key(cpuParticleRenderer.NodeIdBytes, rootScope ? null : containerId, instanceId,
@@ -382,15 +394,23 @@ namespace LiberaFx.Unity
                 {
                     visibility?.MarkOff(visibilityKey, cpuParticleRenderer.VisibilityKind, cpuParticleRenderer.NodeId);
                     cpuParticleRenderer.ForgetPostponed();
+                    cpuParticleRenderer.Picture = 0;
                     continue;
                 }
                 if (visibility != null && !visibility.Build(visibilityKey, seen, cpuParticleRenderer.VisibilityKind,
                         cpuParticleRenderer.NodeId))
                 {
                     cpuParticleRenderer.Postpone(host, rootScope ? null : containerId, instanceId); // #485
+                    cpuParticleRenderer.Picture = 0;
+                    continue;
+                }
+                if (picture != 0 && picture == cpuParticleRenderer.Picture && !cpuParticleRenderer.DependsOnView)
+                {
+                    cpuParticleRenderer.Drawn = drawn; // #515: what it drew last is what it draws
                     continue;
                 }
                 cpuParticleRenderer.Update(host, rootScope ? null : containerId, instanceId);
+                cpuParticleRenderer.Picture = picture;
             }
             foreach (var draw in debugDraws)
                 draw.Update(host, rootScope, containerId, instanceId);

@@ -167,6 +167,8 @@ public:
     // rested: that it jumped while the effect stood still. Then the Spawn of this step has no Emitter Delta; its Update has the whole.
     // step: the number of the host's step that runs; the births of a system's first one are not spread over it (#624).
     void useEmitterJump(const bool* jumped, const bool* rested, const std::uint64_t* step) noexcept;
+    // #515: this world alone stood still and its emitters are elsewhere now: both of the above, for the next advance.
+    void noteEmitterRest() noexcept;
     // #579 (SpawnableHostOptions::rehearsal): each system has kLbRehearsalBirths at least in its first step, whatever its emission says.
     void rehearse(bool on) noexcept;
     // Asset identities of this world's Engine Mesh Point Sets, in table order.

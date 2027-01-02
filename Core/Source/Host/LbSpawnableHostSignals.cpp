@@ -14,7 +14,8 @@ auto SpawnableHost::Impl::connectSignal(SignalInputCallbackContext &callback, Te
   callback.ownerTag = &currentOwnerTag;
   callback.host = this;
   callback.state = &target;
-  if (target.ownsTemplates || !target.cpuCallbacks.empty()) {
+  callback.pauses = pauses.get();
+  if (target.ownsTemplates || !target.cpuCallbacks.empty() || pauses) { // #515: enterSignal notes the change
     callback.deliver = deliverSignal;
   }
 }
@@ -151,6 +152,7 @@ auto SpawnableHost::Impl::enterSignal(void *context, GeneratorInstanceId id) noe
   if (!instance) {
     return Result::InvalidHandle;
   }
+  if (target.host.pauses) target.host.pauses->noteChange(instance->scopeTag);
   target.host.currentOwnerTag = instance->scopeTag;
   target.host.activeCpuParticles = instance->cpuParticles.get();
   return Result::Ok;

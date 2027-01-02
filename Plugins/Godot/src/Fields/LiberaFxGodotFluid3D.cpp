@@ -324,7 +324,7 @@ auto PackageFluid3DRenderer::addSystems(SpawnableHost& host, const std::string& 
     return Result::Ok;
 }
 
-auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double delta, std::uint32_t step, String& detail) -> Result
+auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double delta, std::uint32_t step, int fixedStep, String& detail) -> Result
 {
     detail = String{};
     if (!Thread::is_main_thread() || !std::isfinite(elapsed) || elapsed < 0 || !std::isfinite(delta) || delta < 0)
@@ -367,8 +367,8 @@ auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double
             continue;
         }
         state->stopped = false;
-        const auto localTime = std::max(0.0, elapsed - state->program.startTime);
-        const auto stepped = std::min(delta, localTime);
+        const auto stepped = gpu_detail::fluidStepSeconds(host, state->program.containerId, state->program.instanceId, fixedStep, elapsed, delta,
+            state->program.startTime);
         const auto lit = state->light.cells[0] != 0;
         const auto seed = state->program.instanceId == 0 ? host.instanceSeed() : state->program.instanceSeed;
         if (state->started && stepped <= 0)

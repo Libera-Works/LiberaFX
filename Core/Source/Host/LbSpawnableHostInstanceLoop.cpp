@@ -67,6 +67,10 @@ auto SpawnableHost::Impl::advanceInstanceLoop(double at) -> Result {
         if (!instance || instance->evaluatedPass == pass) {
           continue;
         }
+        if (isHeld(*instance)) { // #515
+          instance->evaluatedPass = pass;
+          continue;
+        }
         foundPending = true;
         instance->evaluatedPass = pass;
         const auto frozen = instance->frozen;

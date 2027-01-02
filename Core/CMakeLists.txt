@@ -165,6 +165,7 @@ target_sources(liberafx_runtime PRIVATE Source/Host/LbSpawnableHostCpuGroups.cpp
 target_sources(liberafx_runtime PRIVATE Source/Host/LbSpawnableHostInstanceLoop.cpp Source/Host/LbGeneratorPoolFrame.cpp) # #276
 target_sources(liberafx_runtime PRIVATE Source/Host/LbSpawnableHostScope.cpp Source/Host/LbSpawnableHostSignals.cpp Source/Host/LbSpawnableHostValueRoutes.cpp) # #369
 target_sources(liberafx_runtime PRIVATE Source/Host/LbSpawnableHostSignalProperties.cpp) # #290
+target_sources(liberafx_runtime PRIVATE Source/Host/LbSpawnableHostPause.cpp) # #515
 target_sources(liberafx_runtime PRIVATE Source/Host/LbGlobalGameIo.cpp Source/Host/LbGlobalGameIoReader.cpp Source/Host/LbGlobalListConvert.cpp) # #290
 target_sources(liberafx_runtime PRIVATE Source/Host/LbStateSignals.cpp) # #352
 target_sources(liberafx_runtime PRIVATE Source/Host/LbPlayer.cpp Source/Host/LbStage.cpp Source/Host/LbStageEvents.cpp) # #574

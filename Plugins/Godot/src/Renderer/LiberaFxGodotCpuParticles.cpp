@@ -426,7 +426,17 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
         renderable.batchMember->visible = !off;
         cpu_sprite_batches::touch(*renderable.batchMember);
     }
-    if (renderable.skipped) return Result::Ok;
+    if (renderable.skipped)
+    {
+        renderable.picture = 0;
+        return Result::Ok;
+    }
+    // #515: its scope stands still and so does its place: what was written last is what is drawn.
+    if (stillPicture_ != 0 && stillPicture_ == renderable.picture && draw.viewDependent == 0 && renderable.pictureAt == instanceTransform &&
+        renderable.pictureShift == placement.shift) return Result::Ok;
+    renderable.picture = stillPicture_;
+    renderable.pictureAt = instanceTransform;
+    renderable.pictureShift = placement.shift;
     if (draw.model && (draw.proceduralModel.empty() || draw.engineMaterialOnProcedural()))
     {
         const auto inputs = updateCpuModelInputs(host, scope, draw, renderable);

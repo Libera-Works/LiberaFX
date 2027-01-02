@@ -38,6 +38,8 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time)
     }
     for (auto& instance : Instances)
     {
+        const auto pause = ReadPause(*instance); // #515
+        if (pause.can) instance->Started = pause.start;
         if (instance->Procedural)
         {
             TRACE_CPUPROFILER_EVENT_SCOPE(Libera_Procedural_Update);
@@ -186,8 +188,14 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time)
             {
                 if (system.bDecal && batch.Decals) batch.Decals->Show(0, false); // #254 its decals are not drawn either
                 batch.Light.Hide();
+                batch.Picture = 0;
                 continue;
             }
+            // #515: its scope stands still: what was built last is what is drawn. Another camera or its LOD Fade may need another build.
+            if (pause.picture != 0 && pause.picture == batch.Picture && system.ViewDependent == 0 && batch.FadeVariants.IsEmpty() &&
+                (system.Light || system.bDecal || !MaterialReadsLodFade(*instance, system.Placement.LodEntry, system, system.ModelDraw)))
+                continue;
+            batch.Picture = pause.picture;
             if (system.Light)
             {
                 if (!UpdateCpuLight(*instance, system, batch)) return false;

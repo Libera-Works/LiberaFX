@@ -136,8 +136,9 @@ auto enqueueSpawn(CustomNodeInvocation &call) noexcept -> Result {
     }
   }
   call.selectedBranch = 0;
-  const auto effectTime = call.hasTimeContext ? call.effectTime : call.time;
+  auto effectTime = call.hasTimeContext ? call.effectTime : call.time;
   const auto ownerTag = context.ownerTag ? *context.ownerTag : 0;
+  if (context.pauses) effectTime = context.pauses->hostTime(ownerTag, effectTime);
   return context.pool->enqueueSpawnTagged(effectTime, captures.data(), count,
                                           ownerTag);
 }
@@ -145,8 +146,9 @@ auto enqueueSpawn(CustomNodeInvocation &call) noexcept -> Result {
 auto dispatchTemplateSignal(CustomNodeInvocation &call) noexcept -> Result {
   auto &context = *static_cast<SignalInputCallbackContext *>(call.context);
   call.selectedBranch = 0;
-  const auto effectTime = call.hasTimeContext ? call.effectTime : call.time;
+  auto effectTime = call.hasTimeContext ? call.effectTime : call.time;
   const auto ownerTag = context.ownerTag ? *context.ownerTag : 0;
+  if (context.pauses) effectTime = context.pauses->hostTime(ownerTag, effectTime);
   return context.deliver ? context.deliver(context, effectTime, ownerTag)
                          : context.pool->dispatchSignalOwned(context.nodeId.data(), effectTime, 10000, ownerTag);
 }

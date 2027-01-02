@@ -12,6 +12,7 @@
 #include "liberafx/engine/Host/LbEffectPlan.h"
 #include "liberafx/engine/Host/LbFrameInputs.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
+#include "LbPausedGroups.h"
 #include "LbRunningList.h"
 #include "LbPlayRecord.h"
 #include "LbScopeRecord.h"
@@ -202,6 +203,7 @@ struct SpawnCallbackContext final {
   std::array<std::array<std::uint8_t, 16>, 4> nodeIds{};
   std::array<std::uint8_t, 4> widths{};
   std::uint8_t inputCount = 0;
+  PausedGroups *pauses = nullptr; // #515: the sender may be behind the host's time
 };
 
 struct SignalInputCallbackContext final {
@@ -212,6 +214,7 @@ struct SignalInputCallbackContext final {
   Result (*deliver)(const SignalInputCallbackContext &context, double effectTime, std::uint64_t ownerTag) noexcept = nullptr;
   void *host = nullptr;  // SpawnableHost::Impl
   void *state = nullptr; // its TemplateState
+  PausedGroups *pauses = nullptr; // #515: the sender may be behind the host's time
 };
 
 struct CpuSignalCallbackContext final {
@@ -540,6 +543,8 @@ struct SpawnableHost::Impl final {
     CapturedRoute continuation;
     GeneratorInstanceId sourceInstanceId = 0;
     std::uint64_t ownerTag = 0;
+    double due = 0;    // #515: when it starts,
+    bool held = false; // and whether it waits outside the queue, because its owner stands still
   };
   struct OwnerNotice final {
     std::array<std::uint8_t, 16> containerId{};
@@ -1351,6 +1356,24 @@ struct SpawnableHost::Impl final {
   auto advanceFrameBoundary(double at) -> Result;
   auto endBoundary(double at) -> Result;
   auto advanceFrames(double at) -> Result;
+  // #515 (LbSpawnableHostPause.cpp): null unless the package has a group whose Paused pin has a wire.
+  std::unique_ptr<spawnable_host_detail::PausedGroups> pauses;
+  auto isHeld(const spawnable_host_detail::ScopeRecord &scope) const noexcept -> bool { return pauses && pauses->held(scope.scopeTag); }
+  // The effect time that the scope reads when the host's is `at`.
+  auto contentTime(std::uint64_t scopeTag, double at) const noexcept -> double { return pauses ? pauses->contentTime(scopeTag, at) : at; }
+  auto pauseOf(const SpawnableScope &scope) noexcept -> spawnable_host_detail::PausedGroups::Entry *;
+  void addPause(const TemplateState &state, const InstanceInfo &instance);
+  auto refreshOwner(std::uint64_t ownerTag) -> Result;
+  auto readPaused(const TemplateState &state, std::uint64_t ownerTag, bool first, bool &on) -> Result;
+  auto livesDiffer(TemplateState &state, const InstanceInfo &instance, bool &differ) -> Result;
+  auto holdRoutes(std::uint64_t ownerTag, bool hold) -> Result;
+  auto updatePauses(bool first) -> Result;
+  void standStill(double next) noexcept;
+  void standStillInRealTime(double real) noexcept;
+  auto holdsWithin(const spawnable_host_detail::ScopeRecord &scope) noexcept -> bool;
+  void beginPictures() noexcept;
+  void endPictures() noexcept;
+  void recordPauses(std::uint32_t step);
   auto notifyOwnerDestroy(double at) -> Result;
   void pendingOfManyOwners(const std::vector<std::uint64_t> &owners, std::vector<OwnerNotice> &pending) const;
   // #290 (LbSpawnableHostFinish.cpp)

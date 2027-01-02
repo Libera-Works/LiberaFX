@@ -66,7 +66,7 @@ void SpawnableHost::Impl::readFieldNumbers() const {
         const auto &from = *static_cast<const Child *>(of);
         return from.pool->value(from.id, node, out, width);
       }, &state->notePlace}, placed && child.fieldEffect == child.scopeTag, ticks::elapsedSeconds(rootScope.age, child.start),
-          placed ? ticks::elapsedSeconds(rootScope.age, child.fieldStart) : rootScope.age);
+          placed ? ticks::elapsedSeconds(rootScope.age, child.fieldStart) : contentTime(child.scopeTag, rootScope.age));
     }
   for (const auto &state : templates)
     for (const auto &child : state->instances) {
@@ -121,12 +121,13 @@ void SpawnableHost::captureWorldFields(world_field::Frame &frame, bool keepColle
             continue;
           }
           scopeTimes.assign(1, age);
+          const auto now = host.contentTime(child.scopeTag, host.rootScope.age); // #515: behind the host's after a pause
           auto owner = host.findFieldOwner(child.ownerTag);
           for (std::size_t depth = 0; owner && depth < Impl::kLbMaxScopeDepth; ++depth) {
-            scopeTimes.push_back(ticks::elapsedSeconds(host.rootScope.age, owner->start));
+            scopeTimes.push_back(ticks::elapsedSeconds(now, host.contentTime(owner->scopeTag, owner->start)));
             owner = host.findFieldOwner(owner->ownerTag);
           }
-          scopeTimes.push_back(host.rootScope.age);
+          scopeTimes.push_back(now);
           if (child.fieldEffect == 0) {
             child.cpuParticles->captureWorldFields(frame, instance, age, &scopeTimes, offset.data(), ownPlace.data());
           } else {
@@ -376,7 +377,7 @@ void SpawnableHost::bindWorldFields(world_field::Frame *frame) {
         }
         const auto *scopeTags = fluids ? &scopes : nullptr;
         if (child.fieldEffect == 0 || !frame) {
-          child.cpuParticles->bindWorldFields(frame, instance, host.rootScope.age, offset.data(), ownPlace.data(), scopeTags);
+          child.cpuParticles->bindWorldFields(frame, instance, host.contentTime(child.scopeTag, host.rootScope.age), offset.data(), ownPlace.data(), scopeTags);
         } else {
           const auto place = Impl::fieldPlaceIn(*frame, child);
           child.cpuParticles->bindWorldFields(frame, {instance, child.fieldEffect},
@@ -607,7 +608,8 @@ auto SpawnableHost::childValue(const std::uint8_t containerId[16],
     return Result::InvalidHandle;
   }
   const auto result = impl_->readChild(*state, instanceId, nodeId, out, width);
-  if (result != Result::Ok || !impl_->ownerCorrectionActive) return result;
+  // #515: what stands still does not follow the owner either.
+  if (result != Result::Ok || !impl_->ownerCorrectionActive || impl_->isHeld(*impl_->findInstance(*state, instanceId))) return result;
   return impl_->correctOwnerDrawRow(nodeId, out, width, [&](const std::uint8_t *id, double *values, std::uint8_t &w) {
     return impl_->readChild(*state, instanceId, id, values, w);
   });
@@ -663,6 +665,12 @@ auto SpawnableHost::scopeClock(const SpawnableScope &scope, ScopeClock &clock) c
   }
   clock = {std::max(0.0, ticks::elapsedSeconds(host.rootScope.age, instance->start)), host.rootScope.age, host.realElapsed,
            std::max(0.0, ticks::elapsedSeconds(host.realElapsed, instance->realStart)), host.frameDelta, 0};
+  if (const auto *const pause = host.pauseOf(scope)) { // #515
+    const auto now = host.timesOf(*instance, host.rootScope.age);
+    clock.effectAge = now.effectTime;
+    clock.realEffectAge = now.realEffectTime;
+    if (pause->held) clock.frameDelta = 0;
+  }
   // Not the record's life: an instance without a Life Time that ends by itself gets one then (endScope).
   auto life = LifetimeSample{};
   if (state->pool->lifetime(instance->id, life) == Result::Ok) clock.normalizedAge = life.normalizedAge;

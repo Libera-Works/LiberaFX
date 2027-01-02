@@ -112,6 +112,7 @@ namespace LiberaCpuParticleRendering
 struct FBatch
 {
     TMap<uint32,TUniquePtr<FBatch>> Frames;
+    uint64 Picture = 0; // #515: ScopePause::picture that it was built from, or 0
     TStrongObjectPtr<UMaterialInstanceDynamic> Material;
     TUniquePtr<FLiberaNativeInstancedMeshPrimitive> Primitive;
     TArray<FTransform> Transforms;
@@ -699,6 +700,12 @@ struct FLiberaSpawnableRenderState::FImpl
     // #262 (instance-matrix.md): where the Instance Matrix has a Spawnable instance, in host world.
     void ReadAnchor(FInstance& instance) const;
     FLiberaHostAccess Host(const FInstance& instance) const { return Owner.AccessHost(instance.Container, instance.Id); }
+    // #515: whether a Paused pin can hold the instance, and what stands still.
+    liberafx::ScopePause ReadPause(const FInstance& instance) const
+    {
+        const auto host = Host(instance);
+        return host ? host->scopePause(host.Scope) : liberafx::ScopePause{};
+    }
     // The four rows of a Draw Matrix into the columns of matrix. False: a row is no finite FloatX4.
     bool ReadDrawRows(const FInstance& instance, const TArray<FGuid>& rows, FMatrix& matrix) const;
     // The particles [0, count) of a CPU system for a Render Graph; custom takes customStride numbers for each.

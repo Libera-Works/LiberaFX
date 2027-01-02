@@ -16,6 +16,11 @@ static_assert(offsetof(LiberaScopeClock, realEffectAge) == 16, "LiberaScopeClock
 static_assert(offsetof(LiberaScopeClock, realAge) == 24, "LiberaScopeClock.realAge");
 static_assert(offsetof(LiberaScopeClock, frameDelta) == 32, "LiberaScopeClock.frameDelta");
 static_assert(offsetof(LiberaScopeClock, normalizedAge) == 40, "LiberaScopeClock.normalizedAge");
+static_assert(sizeof(LiberaScopePause) == 24, "LiberaScopePause");
+static_assert(offsetof(LiberaScopePause, start) == 0, "LiberaScopePause.start");
+static_assert(offsetof(LiberaScopePause, picture) == 8, "LiberaScopePause.picture");
+static_assert(offsetof(LiberaScopePause, canPause) == 16, "LiberaScopePause.canPause");
+static_assert(offsetof(LiberaScopePause, reserved) == 20, "LiberaScopePause.reserved");
 static_assert(sizeof(LiberaValue) == 40, "LiberaValue");
 static_assert(offsetof(LiberaValue, x) == 0, "LiberaValue.x");
 static_assert(offsetof(LiberaValue, y) == 8, "LiberaValue.y");
@@ -868,6 +873,7 @@ FUNCTION(libera_spawnable_host_finish_state, LiberaResult, LiberaSpawnableHostHa
 FUNCTION(libera_spawnable_host_stop, LiberaResult, LiberaSpawnableHostHandle);
 FUNCTION(libera_spawnable_host_force_terminate, LiberaResult, LiberaSpawnableHostHandle, uint32_t, const uint8_t*, LiberaGeneratorInstance);
 FUNCTION(libera_spawnable_host_scope_clock, LiberaResult, LiberaSpawnableHostHandle, uint32_t, const uint8_t*, LiberaGeneratorInstance, LiberaScopeClock*);
+FUNCTION(libera_spawnable_host_scope_pause, LiberaResult, LiberaSpawnableHostHandle, uint32_t, const uint8_t*, LiberaGeneratorInstance, LiberaScopePause*);
 FUNCTION(libera_spawnable_host_notify_end_request, LiberaResult, LiberaSpawnableHostHandle, uint32_t, const uint8_t*, LiberaGeneratorInstance, const uint8_t*);
 static_assert(sizeof(LiberaFixedStepInfo) == 32, "LiberaFixedStepInfo");
 static_assert(offsetof(LiberaFixedStepInfo, stepSeconds) == 0, "LiberaFixedStepInfo.stepSeconds");

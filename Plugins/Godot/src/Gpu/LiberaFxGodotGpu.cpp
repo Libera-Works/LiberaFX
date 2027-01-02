@@ -543,8 +543,8 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
     const auto lastStep = std::max(impl_->fluids ? impl_->fluids->lastStep() : 0u, impl_->volumes ? impl_->volumes->lastStep() : 0u);
     for (auto step = 0u; stepFluids && step <= lastStep; ++step)
     {
-        auto result = impl_->fluids ? impl_->fluids->advance(host, elapsed, delta, step, error) : Result::Ok;
-        if (result == Result::Ok && impl_->volumes) result = impl_->volumes->advance(host, elapsed, delta, step, error);
+        auto result = impl_->fluids ? impl_->fluids->advance(host, elapsed, delta, step, fixedStep, error) : Result::Ok;
+        if (result == Result::Ok && impl_->volumes) result = impl_->volumes->advance(host, elapsed, delta, step, fixedStep, error);
         if (result != Result::Ok) return result;
     }
     if (impl_->emitters.empty()) {

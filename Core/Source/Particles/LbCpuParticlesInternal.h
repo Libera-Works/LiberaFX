@@ -960,6 +960,7 @@ struct CpuParticleWorld::Impl final {
     PointSetMessages* messages = nullptr;         // the host's, for what the Fields tell their author
     void tellTooLargeToLinger();
     bool budgetStopped = false; // #233: every system stopped by the effect world's budget
+    bool emitterRestedAlone = false; // #515: noteEmitterRest, until the next advance
     bool hasPointSets = false;
     bool gpuFields = false;
     bool fieldNumbers = false; // nodes give numbers of a Field

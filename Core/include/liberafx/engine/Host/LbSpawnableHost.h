@@ -152,6 +152,18 @@ struct FixedStepInfo final {
     std::uint32_t maxSteps = 0;
 };
 
+// #515 (docs/design/effect-node.md, "Pause from the graph"): a scope that a Paused pin can hold.
+struct ScopePause final {
+    bool can = false; // false: it is never held, and the others say nothing
+    // Its start in effect time, which moves on while the scope stands still: effect time - start is always its own time.
+    double start = 0;
+    // 0: what it draws may be another picture in every frame. Another number: it stands still, and its picture is that of every other
+    // frame with this number in this play. What an engine made of it once stays: nothing of it has to be read, computed or sent to
+    // the GPU again, except for another camera.
+    std::uint64_t picture = 0;
+    double stood = 0; // seconds of the last advance that it stood still, unless the advance had steps (gpuStep has those)
+};
+
 // What the GPU programs of one scope do in one step of the last advance (#147, #562).
 struct GpuStep final {
     double time = 0;            // the effect time at its end
@@ -499,6 +511,8 @@ public:
     // #368, #562: the clocks of a scope at the last step, the effect's or a Spawnable instance's: what Time and the ages in its
     // Render Graphs read (RenderGraphEvaluator::setClock), on the CPU and on the GPU.
     Result scopeClock(const SpawnableScope& scope, ScopeClock& clock) const noexcept;
+    // #515: see ScopePause. A scope that cannot pause at its start never can, so an engine asks the others once.
+    ScopePause scopePause(const SpawnableScope& scope) const noexcept;
     // At once, whatever plays: no Owner Destroy, no On Destroy, waiting work and Output Signals dropped, one Stop event
     // for each live instance (also when the event queue is full). Not a Finish of 0 seconds. NotReady once stopped.
     Result stop();

@@ -236,6 +236,9 @@ private:
         godot::Basis boundsBasis;
         godot::Transform3D drawWorld;
         bool hasDrawWorld = false;
+        std::uint64_t picture = 0;       // #515: ScopePause::picture that its instances were written for, or 0,
+        godot::Transform3D pictureAt;    // and where they stood then: the positions are relative to it
+        godot::Vector3 pictureShift;
         // The instance transform of the last update: the draw basis at the sort anchor; the positions written
         // then are shifted by sortShift into it (draw_order::place).
         godot::Transform3D placed;
@@ -347,6 +350,7 @@ private:
     };
 
     PackageGpuRenderer* gpu_ = nullptr;
+    std::uint64_t stillPicture_ = 0; // #515: ScopePause::picture of the scope that is updated now
     std::unique_ptr<ProceduralPackageRenderer> procedural_;
     PackageRenderRenderer(const MeshBindings& meshBindings,
                           const TextureBindings& textureBindings);

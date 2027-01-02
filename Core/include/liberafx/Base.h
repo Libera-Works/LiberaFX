@@ -84,6 +84,13 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaScopeClock {
     double frameDelta;                 /* of the last step */
     double normalizedAge;              /* 0..1 of the scope's Life Time; 0 without one */
 } LiberaScopeClock;
+/* #515: a scope that a Paused pin can hold (libera_spawnable_host_scope_pause). */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaScopePause {
+    double start;                      /* of the scope, in effect time; it moves on while the scope stands still */
+    uint64_t picture;                  /* not 0: the scope stands still, and its picture is that of every frame with this number */
+    uint32_t canPause;
+    uint32_t reserved;
+} LiberaScopePause;
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaValue {
     double x, y, z, w;
     uint32_t componentCount;

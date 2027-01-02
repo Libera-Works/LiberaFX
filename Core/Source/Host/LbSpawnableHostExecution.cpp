@@ -285,6 +285,7 @@ auto SpawnableHost::Impl::runInstanceSignal(TemplateState &state, InstanceInfo &
   if (const auto flushed = flushCpuStep(instance); flushed != Result::Ok) { // #264
     return flushed;
   }
+  if (pauses) pauses->noteChange(instance.scopeTag); // #515
   auto ownerContext = OwnerTagOperation(currentOwnerTag, instance.scopeTag);
   auto cpuContext = CpuWorldOperation(activeCpuParticles, instance.cpuParticles.get());
   if (!instance.frozen && !state.pool->over(instance.id)) {
@@ -330,6 +331,7 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
       return Result::InvalidHandle;
     }
     instance->realStart = realTimeAt(event.startTime);
+    if (pauses) addPause(state, *instance); // #515
     seedInstance(state, *instance, event.seed); // before its first particle is born
     if (!state.data->cpuPrograms.empty()) {
         if (retainForPool)
@@ -432,8 +434,9 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
     if (result != Result::Ok) {
       return result;
     }
-    result = state.pool->setTimeContext(event.instanceId, event.startTime,
-        frameDelta, realTimeAt(event.startTime), 0, realFrameDelta);
+    const auto times = timesOf(*instance, event.startTime);
+    result = state.pool->setTimeContext(event.instanceId, times.effectTime,
+        frameDelta, times.realEffectTime, 0, realFrameDelta);
     auto spawnCapturesPhase = phase_timers::Scope{phase_timers::Phase::SpawnCaptures};
     if (result == Result::Ok) {
       result = applyCaptures(state, event.instanceId,
@@ -454,7 +457,7 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
     if (result == Result::Ok && instance->cpuParticles && instance->cpuParticles->hasPointSets()) {
       // #377: the Emission graphs read Point Set counts already at the start burst, as at the root (startRoot).
       struct Start { CpuParticleWorld *world; double time; };
-      auto start = Start{instance->cpuParticles.get(), event.startTime};
+      auto start = Start{instance->cpuParticles.get(), times.effectTime};
       result = state.pool->withInstance(event.instanceId, [](void *context, Instance &graph) noexcept -> Result {
         const auto &at = *static_cast<const Start *>(context);
         return at.world->publishPointSets(graph, at.time);
@@ -644,7 +647,7 @@ auto SpawnableHost::Impl::publishNaturalDestroy(TemplateState &state,
           return result;
         }
         scheduledRoutes.push_back(
-            {token, std::move(frozen), instance.id, ownerTag});
+            {token, std::move(frozen), instance.id, ownerTag, due});
       } else {
         result = spawnRoute(frozen, at);
         if (result != Result::Ok) {

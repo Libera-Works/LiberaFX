@@ -248,6 +248,15 @@ struct SpawnableHost::Impl::GpuFrameMaker final {
         return instance ? instance->start : now;
     }
 
+    // #515: GpuSystem::now_.until is the time of the system's scope, which is behind the host's after a pause.
+    auto ownTime(const Entry& entry, double at) const noexcept -> double { return PausedGroups::contentTime(host.pauseOf(entry.scope), at); }
+    auto until(const Entry& entry) const noexcept -> double
+    {
+        const auto own = entry.held->now_.until;
+        const auto* const pause = own < 0 ? nullptr : host.pauseOf(entry.scope);
+        return pause ? host.pauses->hostTime(pause->scopeTag, own) : own;
+    }
+
     // Its scope in the frame; a scope is written once, with the first of its systems.
     auto scopeOf(const Entry& entry) -> std::uint32_t
     {
@@ -271,7 +280,8 @@ struct SpawnableHost::Impl::GpuFrameMaker final {
             clock.shared(record.clock);
             record.time = static_cast<float>(clock.age);
         }
-        record.blend = blends ? static_cast<float>(api.renderBlend()) : -1.0f;
+        // #515: what has come to rest is drawn as its last step left it, not between two steps.
+        record.blend = !blends ? -1.0f : api.scopePause(entry.scope).picture != 0 ? 1.0f : static_cast<float>(api.renderBlend());
         const auto given = api.hostQuality();
         if (given.availability == HostQualityAvailability::Known) record.qualityTier = static_cast<std::uint32_t>(given.tier) + 1u;
         record.over = over ? 1u : 0u;
@@ -342,7 +352,7 @@ struct SpawnableHost::Impl::GpuFrameMaker final {
         {
             if (!gpu.now_.stopped) gpu.now_.births.stop();
             gpu.now_.emitter.reset(); // the way of the emitter during the stop is nobody's: a birth that inherits its speed would shoot away
-            gpu.now_.until = now;
+            gpu.now_.until = ownTime(entry, now);
         }
         gpu.now_.stopped = stopped;
         return stopped && gpu.program_ ? bursts(entry, kLbNow, false) : Result::Ok;
@@ -377,14 +387,15 @@ struct SpawnableHost::Impl::GpuFrameMaker final {
         {
             if (const auto result = api.gpuStep(entry.scope, static_cast<std::uint32_t>(step), entry.ran); result != Result::Ok)
                 return fail("A step of the advance could not be read.", entry, result);
-            entry.ran.runs = entry.ran.runs && entry.ran.time > gpu.now_.until && (gpu.program_ || entry.ran.fluids);
+            entry.ran.runs = entry.ran.runs && entry.ran.time > until(entry) && (gpu.program_ || entry.ran.fluids);
             if (!entry.ran.runs) return Result::Ok;
         }
         else
         {
             const auto began = start(entry);
             // One that is new steps as far as its scope moved in this advance. Between two fixed steps nothing moves.
-            const auto moved = fixed ? 0.0 : gpu.now_.until < 0 ? std::min(host.frameDelta, now - began) : now - std::max(gpu.now_.until, began);
+            const auto last = until(entry);
+            const auto moved = fixed ? 0.0 : last < 0 ? std::min(host.frameDelta, now - began) : now - std::max(last, began);
             entry.ran = {now, std::max(moved, 0.0), 0, true, false, true};
             auto window = host::EmissionWindow{};
             if (const auto result = host::scopeEmissionWindow(api, entry.scope, now - entry.ran.delta, began, now, window); result != Result::Ok)
@@ -462,7 +473,7 @@ struct SpawnableHost::Impl::GpuFrameMaker final {
         else if (const auto result = particles(entry, number, rate, record); result != Result::Ok) return result;
         frame.steps.push_back(record);
         ++frame.systems[entry.index].stepCount;
-        gpu.now_.until = ran.time;
+        gpu.now_.until = ownTime(entry, ran.time);
         return Result::Ok;
     }
 
@@ -643,6 +654,12 @@ auto SpawnableHost::fillGpuFrame(gpu::GpuFrames& frames, const LiberaGpuFrameInp
         entry.held->before_ = entry.held->now_;
     }
     host.gpuRested = false;
+    if (host.pauses) // #515
+    {
+        for (auto& entry : host.gpuSystems)
+            if (const auto* const pause = host.pauseOf(entry.scope); pause && pause->gpuRested) entry.held->now_.rested = entry.held->before_.rested = true;
+        for (auto& pause : host.pauses->entries) pause.gpuRested = false;
+    }
     auto result = Result::Ok;
     try { result = Impl::GpuFrameMaker{*this, host, *frame, input, why}.make(); }
     catch (const std::bad_alloc&)
