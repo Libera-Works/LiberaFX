@@ -55,7 +55,7 @@
         "geometryShape = geometry.shape(shape: 'Slash', segmentsU: 32, segmentsV: 8, size: (2, 1, 1), innerRadius: 0.6, sweepDegrees: 360, turns: 2, tubeRadius: 0.1, capped: true, pivotMode: 'Start', pivot: (0, 0, 0), pivotVertex: 0)",
         "geometryTwist = geometry.twist(geometry: geometryShape, enabled: true, animated: false, axis: 'X', customPivot: false, angle: 20, speed: 0, centerX: 0, centerY: 0, centerZ: 0)",
         "geometryWave = geometry.wave(geometry: geometryTwist, enabled: true, animated: true, axis: 'Z', customPivot: false, amplitude: 0.06, frequency: 3, phase: 0, speed: 2, centerX: 0, centerY: 0, centerZ: 0)",
-        "geometrySolidify = geometry.solidify(geometry: geometryWave, enabled: true, animated: false, customPivot: false, thickness: 0.02, offset: 0, centerX: 0, centerY: 0, centerZ: 0)",
+        "geometrySolidify = geometry.solidify(geometry: geometryWave, enabled: true, animated: false, smoothBelow: 30, customPivot: false, thickness: 0.02, offset: 0, centerX: 0, centerY: 0, centerZ: 0)",
         "geometry.result(geometry: geometrySolidify)"
       ],
       "layout": {
