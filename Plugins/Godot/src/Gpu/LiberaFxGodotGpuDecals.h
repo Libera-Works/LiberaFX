@@ -24,6 +24,10 @@ namespace godot {
 class Node3D;
 }
 
+namespace liberafx {
+class SpawnableHost;
+}
+
 namespace liberafx::godot_adapter::gpu_detail {
 
 struct Emitter;

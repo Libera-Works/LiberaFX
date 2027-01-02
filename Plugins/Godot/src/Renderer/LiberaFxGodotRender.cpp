@@ -168,8 +168,8 @@ void PackageRenderRenderer::reportPlainSlots(SpawnableHost& host) const
                     host.modelWithoutMaterial(mesh->first, static_cast<std::uint32_t>(slot));
         }
     };
-    report(rootCpuParticles_);
-    for (const auto& item : templates_) report(item.cpuParticles);
+    report(draws_->rootCpuParticles);
+    for (const auto& item : draws_->templates) report(item.cpuParticles);
 }
 
 auto PackageRenderRenderer::attach(godot::Node& owner, const CoordinateBasis& coordinates, SpawnableHost& host, const std::string& effectName,
