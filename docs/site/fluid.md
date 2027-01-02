@@ -175,7 +175,9 @@ Smoke and fire can take the light of the scene: the side towards the light is br
 
 **Shadow colour** is what is left where no light arrives: black for the darkest shadow, a dark blue for a soft one. **Shadow strength** makes the smoke more or less transparent for light. The start values are meant to look right without changes; the rest is folded away under **More about the light**.
 
-The main light is the brightest directional light; Unity takes the **Sun Source** of its Lighting settings first. To use another one, name it on the player in the engine: **Scene Light** (Unreal: Libera Effect component, Unity and Godot: LiberaFxEffect). Where the renderer does not tell its light, the smoke uses the values of its own light and the log says so once. Point lights do not light the smoke yet. Water keeps its own look.
+The main light is the brightest directional light; Unity takes the **Sun Source** of its Lighting settings first. To use another one, name it on the player in the engine: **Scene Light** (Unreal: Libera Effect component, Unity and Godot: LiberaFxEffect). Where the renderer does not tell its light, the smoke uses the values of its own light and the log says so once. Water keeps its own look.
+
+**Light Renderers light it too.** The lights of [Light Renderers](light-renderer.md) in the same scene, also those of other effects, light a fluid that is lit: the four that reach its box best. They cast no shadow in the smoke. A fire whose own light is on takes only the lights of other effects, as a Light Renderer in the same effect usually stands for the light of that fire. To light it with the Light Renderers of its own effect, set **Fire lights the smoke** to 0. To take no such lights, clear **Light Renderers light it too** under **More about the light**. Point lights that you place in the scene do not light the smoke.
 
 What the engines tell about their light differs:
 
@@ -326,7 +328,7 @@ While Write to World Field is off, or no Field collects the fluid, this costs no
 
 A fluid can become a sheet of pictures that an ordinary sprite plays. The sprite costs almost nothing, and always shows the same motion.
 
-1. Connect the **Godot** editor (Forward+ or Mobile). Unity and Unreal cannot draw the pictures yet.
+1. Connect the editor of your engine. It draws the pictures, in a scene of its own.
 2. Right-click the fluid's card and choose **Write pictures…**
 3. Press **Write…** and choose the folder. You are asked each time. By itself you get 2 seconds as 64 pictures of 256 × 256 pixels, on one sheet of 2048 × 2048.
 4. Press **Open in the sprite editor** to play the sheet on a sprite and to change its timing. See [Write a texture as pictures](procedural-resources.md#write-pictures): the steps are the same.

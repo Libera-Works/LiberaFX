@@ -264,8 +264,10 @@ void addFluid3DStop(Builder& builder, Fluid3DWork& work, const gpu::Fluid3DSetti
 auto addFluid3DLight(Builder& builder, const gpu::Fluid3DLightPlan& plan, const Fluid3DLightTextures& textures) -> bool
 {
     if (plan.cells[0] == 0 || plan.cells[1] == 0 || plan.cells[2] == 0 || (plan.embers != 0 && textures.embers == kLbUnbound)) return false;
-    // Fluid3DLight.shader.json: Fields, Heat, Embers, Linear, EmbersOut, LightGrid; kernels Embers, Light.
-    constexpr auto module = Module::Fluid3DLight;
+    // Fluid3DLight.shader.json: Fields, Heat, Embers, Linear, EmbersOut, LightGrid; kernels Embers, Light. Fluid3DLightPoints has the same and
+    // more constants, which lie behind the others in the plan.
+    const auto module = plan.lights != 0 ? Module::Fluid3DLightPoints : Module::Fluid3DLight;
+    const auto size = plan.lights != 0 ? sizeof plan.grid + sizeof plan.points : sizeof plan.grid;
     const auto texture = [&](std::uint32_t external, std::uint32_t slot)
     {
         if (external == kLbUnbound) return kLbUnbound;
@@ -276,9 +278,10 @@ auto addFluid3DLight(Builder& builder, const gpu::Fluid3DLightPlan& plan, const 
     const auto fields = texture(textures.fields, 0), heat = texture(textures.heat, 1), unread = texture(textures.unread, 2);
     const auto unwritten = texture(textures.unwritten, 4), grid = texture(textures.grid, 5);
     const auto constants = append(builder.data, plan.grid.data(), sizeof plan.grid);
+    if (plan.lights != 0) append(builder.data, plan.points.data(), sizeof plan.points);
     const auto add = [&](std::uint32_t kernel, std::uint32_t bound)
     {
-        addDispatch(builder, module, kernel, Stage::None, kernel, bound, constants, sizeof plan.grid, 1); // a step each: Light reads the embers
+        addDispatch(builder, module, kernel, Stage::None, kernel, bound, constants, size, 1); // a step each: Light reads the embers
         for (auto axis = 0; axis < 3; ++axis) builder.dispatches.back().groups[axis] = (plan.cells[axis] + 3) / 4;
     };
     auto embers = unread;

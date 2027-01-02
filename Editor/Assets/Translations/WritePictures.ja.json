@@ -38,7 +38,7 @@
   "WritePictures.Sprite": "スプライトの大きさ：{0} x {1} m。",
   "WritePictures.Cut": "流体が絵の端に届き、そこで切れています。",
   "WritePictures.Moved": "この流体は Field に押されています。[[RenderGraph.Port.DrawMatrix]] を使わず、エフェクトの原点で描きました。そこでの風は違うことがあります。",
-  "WritePictures.NoEngine": "この絵を描けるエンジンが接続されていません。Godot エディターを接続してから、もう一度試してください。",
+  "WritePictures.NoEngine": "この絵を描けるエンジンが接続されていません。Unreal、Unity、Godot のどれかのエディターを接続してから、もう一度試してください。",
   "WritePictures.NoFolder": "このコンピューターのフォルダーを選んでください。",
   "WritePictures.Timeout": "エンジンから絵が届かなくなりました。コマを減らすか、小さくしてください。",
   "WritePictures.Again": "もう一度絵に書き出す",

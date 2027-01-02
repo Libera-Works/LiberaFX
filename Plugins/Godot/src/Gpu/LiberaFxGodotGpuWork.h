@@ -74,6 +74,7 @@ auto fluid3DModule() -> const GpuWorkModule&;
 auto fluid3DSurfaceEventsModule() -> const GpuWorkModule&;
 auto fluid3DTextureModule() -> const GpuWorkModule&;
 auto fluid3DLightModule() -> const GpuWorkModule&;
+auto fluid3DLightPointsModule() -> const GpuWorkModule&;
 auto proceduralModule() -> const GpuWorkModule&;
 auto fluidModule() -> const GpuWorkModule&;
 auto gpuLiveModule() -> const GpuWorkModule&;

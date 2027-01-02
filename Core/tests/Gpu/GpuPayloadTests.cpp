@@ -1026,6 +1026,17 @@ void fluidRules()
         const auto shaped = read(volume("Smoke", R"(,"fillAmount":3,"fillErosion":0.5,"fillErosionSize":0.25,"still":true)", R"(,"filledBy":4)"), payload, &error);
         if (shaped != Result::Ok) std::fprintf(stderr, "%s\n", error.message.c_str());
         require(shaped == Result::Ok && payload.fluids3D.size() == 1);
+        // #349: whether the lights of Light Renderers light it.
+        for (const auto lights : {true, false})
+        {
+            auto lit = ScopePayload{};
+            const auto light = std::string(R"(,"light":{"source":"Scene","detail":"Fine","directionX":0,"directionY":1,"directionZ":0,"colorR":1,"colorG":1,"colorB":1,"strength":1,)") +
+                R"("ambientR":0.1,"ambientG":0.1,"ambientB":0.1,"shadowStrength":1,"shadowR":0,"shadowG":0,"shadowB":0,"through":0.3,"smokeR":0.2,"smokeG":0.2,"smokeB":0.2,)" +
+                R"("fireStrength":3,"fireReach":0.4,"effectLights":)" + (lights ? "true}" : "false}");
+            const auto result = read(volume("Smoke", light.c_str(), ""), lit, &error);
+            if (result != Result::Ok) std::fprintf(stderr, "%s\n", error.message.c_str());
+            require(result == Result::Ok && lit.fluids3D[0].settings.light.source == 1 && lit.fluids3D[0].settings.light.effectLights == (lights ? 1u : 0u));
+        }
         const auto& settings = payload.fluids3D[0].settings;
         require(settings.filledBy == 4 && settings.fillAmount == 3 && settings.fillErosion == 0.5f && settings.fillErosionSize == 0.25f && settings.still == 1);
         require(read(volume("Smoke", "", ""), payload, &error) == Result::Ok);

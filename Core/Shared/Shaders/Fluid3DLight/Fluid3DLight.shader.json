@@ -7,7 +7,7 @@
   "version": 1,
   "prefix": "LiberaFluid3DLight",
   "source": "Fluid3DLight.lsl",
-  "imports": [ "../GpuShared/LiberaMath.lsl", "../Fluid3DVolume/Fluid3DFire.lsl" ],
+  "imports": [ "../GpuShared/LiberaMath.lsl", "../Fluid3DVolume/Fluid3DFire.lsl", "Fluid3DLightGrid.lsl" ],
   "resources": [
     // The volume textures (Fluid3DVolumeTexture.shader.json).
     { "name": "Fields", "kind": "texture3D", "sampler": "Linear" },

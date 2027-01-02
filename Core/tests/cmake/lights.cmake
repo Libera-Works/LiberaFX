@@ -7,6 +7,10 @@ if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
     add_test(NAME liberafx_lights_tests COMMAND liberafx_lights_tests "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/visual-check")
 endif()
 liberafx_fixture_tests(liberafx_lights_tests)
+# #349: the lights that reach a box.
+add_executable(liberafx_world_lights_tests tests/Renderer/WorldLightsTests.cpp)
+target_link_libraries(liberafx_world_lights_tests PRIVATE liberafx_runtime)
+add_test(NAME liberafx_world_lights_tests COMMAND liberafx_world_lights_tests)
 # The size of the fake lights' sum, and the shader's text as C++.
 include("${CMAKE_CURRENT_SOURCE_DIR}/Source/Gpu/LslToCpp.cmake")
 liberafx_lsl_to_cpp("${CMAKE_CURRENT_SOURCE_DIR}/Shared/Shaders/FakeLight/FakeLightMath.lsl" "${CMAKE_CURRENT_BINARY_DIR}/generated/fake-light/FakeLightMath.lsl.inl")

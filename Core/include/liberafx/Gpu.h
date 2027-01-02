@@ -351,6 +351,7 @@ typedef struct LiberaFluid3DLight {
     float through;                            /* 0..1: brighter with the light behind it */
     float smokeR, smokeG, smokeB;             /* the smoke of a fire */
     float fireStrength, fireReach;            /* reach: part of the shortest side of the box */
+    uint32_t effectLights;                    /* 1: the lights of Light Renderers near it light it too (renderer/Light.h) */
 } LiberaFluid3DLight;
 
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuFluid3DSettings {

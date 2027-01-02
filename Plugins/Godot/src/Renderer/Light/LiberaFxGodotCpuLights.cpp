@@ -4,6 +4,7 @@
 #include "LiberaFxGodotRenderDetail.h"
 #include "LiberaFxGodotRender.h"
 #include "LiberaFxGodotRenderViews.h"
+#include "LiberaFxGodotWorld.h"
 #include "LiberaFxGodotCameraProjection.h"
 #include "LiberaFxGodotLodViews.h"
 #include <godot_cpp/classes/camera3d.hpp>
@@ -65,6 +66,8 @@ auto PackageRenderRenderer::updateCpuLights(SpawnableHost& host, const Spawnable
     input.noFake = fake_lights::unsupported();
     input.unitsPerMetre = unit;
     input.view = seen;
+    input.world = lightWorldOf(node);
+    input.play = root_ ? lightPlayOf(*root_) : 0;
     if (const auto result = renderable.lights->update(host, scope, input); result != Result::Ok) return result;
     if (const auto* notice = renderable.lights->notice()) godot::UtilityFunctions::push_warning(notice);
     const auto place = renderable.lights->place();
@@ -86,6 +89,7 @@ void PackageRenderRenderer::showCpuLights(CpuParticleRenderInstance& renderable,
     if (!visible) renderable.activeCount = 0;
     const auto shown = visible && !exiting && scope.is_inside_tree() && scope.is_visible_in_tree();
     if (renderable.fakeLights && !shown) fake_lights::hide(*renderable.fakeLights);
+    if (renderable.lights && !shown) renderable.lights->hide(); // the smoke of the world does not keep them
     if (exiting) renderable.engineLights.leaveWorld();
     renderable.engineLights.show(shown);
 }

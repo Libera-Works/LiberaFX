@@ -6,6 +6,7 @@
 #include "LiberaFxGodotSceneLight.h"
 #include "LiberaFxGodotWorld.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
+#include "liberafx/engine/Renderer/LbWorldLights.h"
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/thread.hpp>
 #include <godot_cpp/classes/viewport.hpp>
@@ -46,6 +47,7 @@ struct VolumeState final {
     // The light the grid was made with: it is made again after a step or when this changes.
     liberafx::gpu::Fluid3DLightPlan light{};
     std::uint32_t lightMade = 0; // the version of `light` that the grid was made from
+    std::unique_ptr<liberafx::draw::BoxLightSelection> lights; // of Light Renderers; null while the fluid takes none
     bool sprayed = false; // #399: the last step may have thrown points, which the next one clears
     bool stopped = false; // #391: off at the quality tier or Feature Level in use
 };
@@ -142,16 +144,25 @@ struct PackageFluid3DRenderer::Impl {
     }
 
     // The light on this fluid now; a box without volume keeps the last one.
-    void updateLight(VolumeState& state, const Transform3D& domainToWorld)
+    void updateLight(VolumeState& state, const Transform3D& domainToWorld, double time)
     {
-        if (!liberafx::gpu::fluid3DLit(state.program.settings)) return;
+        const auto& settings = state.program.settings;
+        if (!liberafx::gpu::fluid3DLit(settings)) return;
         auto scene = liberafx::SceneLight{};
         auto* node = Object::cast_to<Node>(ObjectDB::get_instance(ObjectID(owner)));
         auto* viewport = node && node->is_inside_tree() ? node->get_viewport() : nullptr;
         if (state.program.settings.light.source == 1 && viewport) scene = fluid3d::sceneLight(*node, *viewport);
         const auto& b = domainToWorld.basis.rows;
-        const double box[]{b[0][0], b[0][1], b[0][2], 0, b[1][0], b[1][1], b[1][2], 0, b[2][0], b[2][1], b[2][2], 0, 0, 0, 0, 1};
-        liberafx::gpu::updateFluid3DLight(state.program.settings, scene, box, state.light);
+        const auto& o = domainToWorld.origin;
+        const double box[]{b[0][0], b[0][1], b[0][2], o.x, b[1][0], b[1][1], b[1][2], o.y, b[2][0], b[2][1], b[2][2], o.z, 0, 0, 0, 1};
+        const draw::BoxLights* lights = nullptr;
+        if (node && liberafx::gpu::fluid3DWantsEffectLights(settings))
+        {
+            if (!state.lights) state.lights = std::make_unique<draw::BoxLightSelection>();
+            const auto without = liberafx::gpu::fluid3DLeavesOut(settings, owner); // the player, as lightPlayOf
+            lights = &state.lights->update(lightWorldOf(*node), without, box, {settings.domainWidth, settings.domainHeight, settings.domainDepth}, time);
+        }
+        liberafx::gpu::updateFluid3DLight(settings, scene, box, state.light, lights);
     }
 
     auto sight(const Fluid3DProgram& program) const -> fluid3d::VolumeSight
@@ -356,7 +367,7 @@ auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double
             if (field)
                 if (const auto added = field->add(host, state->program.containerId, state->program.instanceId, state->program.nodeId, detail); added != Result::Ok) return added;
         if (state->resources.fluidField) state->resources.fluidField->source->place(gpu_detail::rowMajor(columns).data());
-        impl_->updateLight(*state, domainToWorld);
+        impl_->updateLight(*state, domainToWorld, elapsed);
         const auto stopped = host.gpuSystemStopped(state->program.instanceId == 0 ? nullptr : state->program.containerId.data(),
             state->program.nodeId.data());
         state->draw->update(domainToWorld, visible && !stopped, impl_->sight(state->program), state->light.draw);

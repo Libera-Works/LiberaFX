@@ -183,13 +183,16 @@ public static class FluidPictures
     private static byte[] Compile(GraphSnapshot effect, Guid fluid, PreviewAssetStore engine, Guid peer)
     {
         var alone = Isolate(effect, fluid);
-        var resources = PreviewResourceBindings.HasMappings(alone) && engine.EngineOf(peer) is { } name
+        var name = engine.EngineOf(peer);
+        var resources = name is not null && PreviewResourceBindings.HasMappings(alone)
             ? EnginePackageExport.PreviewContext(alone, name, engine.CachedProject(peer)?.Project) : null;
         try
         {
             var package = SpawnableGroupPackage.Compile(alone, resourceContext: resources,
                 options: new VfxCompileOptions { HiddenPreviewNodeIds = HiddenDraws(alone, fluid) }) with { AutoDestroyWhenIdle = false };
-            return SpawnableGroupPackageBinary.Serialize(package);
+            var bytes = SpawnableGroupPackageBinary.Serialize(package);
+            return EngineTargets.Find(name)?.Preview?.Framing == EnginePreview.PackageWithBindings
+                ? PackagePreviewSender.WithBindings(bytes, resources) : bytes;
         }
         catch (GpuValidationException ex) { throw new InvalidDataException("The effect does not compile: " + ex.Message, ex); }
     }

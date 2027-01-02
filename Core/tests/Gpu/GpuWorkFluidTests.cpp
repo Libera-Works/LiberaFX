@@ -440,6 +440,31 @@ void light()
                     : std::vector<std::uint32_t>{20, 21, fire ? 22u : 24u, none, unwritten, 23}));
             }
         }
+        // With lights of Light Renderers: the other module, the same textures, and the lights behind the constants.
+        auto reach = liberafx::draw::BoxLights{};
+        reach.count = 1;
+        reach.places[0] = {1, 2, 3, 4};
+        reach.colors[0] = {5, 6, 7, 0};
+        s.light.effectLights = 1;
+        LIBERAFX_CHECK(gpu::updateFluid3DLight(s, liberafx::SceneLight{}, box, plan, &reach) && plan.lights == 1);
+        s.light.effectLights = 0;
+        auto lit = work::Builder{};
+        auto given = work::Fluid3DLightTextures{};
+        given.fields = 20;
+        given.heat = 21;
+        given.embers = fire ? 22 : none;
+        given.grid = 23;
+        given.unread = 24;
+        LIBERAFX_CHECK(work::addFluid3DLight(lit, plan, given));
+        const auto several = liberafx::test::checkedSlots(lit.view());
+        LIBERAFX_CHECK(several.dispatchCount == (fire ? 2u : 1u));
+        for (auto index = 0u; index < several.dispatchCount; ++index)
+        {
+            const auto& dispatch = several.dispatches[index];
+            LIBERAFX_CHECK(dispatch.module == static_cast<std::uint32_t>(work::Module::Fluid3DLightPoints) && dispatch.constantsSize == 240);
+            LIBERAFX_CHECK(std::memcmp(several.data + dispatch.constants, plan.grid.data(), 112) == 0);
+            LIBERAFX_CHECK(std::memcmp(several.data + dispatch.constants + 112, plan.points.data(), 128) == 0);
+        }
         if (!fire) continue;
         auto builder = work::Builder{};
         LIBERAFX_CHECK(!work::addFluid3DLight(builder, plan, {}) && builder.view().resourceCount == 0); // no texture for its embers

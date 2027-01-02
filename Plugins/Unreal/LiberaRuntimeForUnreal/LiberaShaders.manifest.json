@@ -402,6 +402,122 @@
       ]
     },
     {
+      "module": "fluid-3d-light-points",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LiberaFluid3DLightPoints.usf",
+      "sources": [
+        "Source/LiberaGpuRuntime/Private/Modules/LiberaFluid3DLightPointsModule.generated.cpp"
+      ],
+      "bindings": [
+        {
+          "name": "Fields",
+          "engineName": "LiberaFluid3DLightPointsFields",
+          "slot": -1
+        },
+        {
+          "name": "Heat",
+          "engineName": "LiberaFluid3DLightPointsHeat",
+          "slot": -1
+        },
+        {
+          "name": "Embers",
+          "engineName": "LiberaFluid3DLightPointsEmbers",
+          "slot": -1
+        },
+        {
+          "name": "Linear",
+          "engineName": "LiberaFluid3DLightPointsLinear",
+          "slot": -1
+        },
+        {
+          "name": "EmbersOut",
+          "engineName": "LiberaFluid3DLightPointsEmbersOut",
+          "slot": -1
+        },
+        {
+          "name": "LightGrid",
+          "engineName": "LiberaFluid3DLightPointsLightGrid",
+          "slot": -1
+        },
+        {
+          "name": "Grid",
+          "engineName": "LiberaFluid3DLightPointsGrid",
+          "slot": -1
+        },
+        {
+          "name": "Domain",
+          "engineName": "LiberaFluid3DLightPointsDomain",
+          "slot": -1
+        },
+        {
+          "name": "LightCells",
+          "engineName": "LiberaFluid3DLightPointsLightCells",
+          "slot": -1
+        },
+        {
+          "name": "LightDirection",
+          "engineName": "LiberaFluid3DLightPointsLightDirection",
+          "slot": -1
+        },
+        {
+          "name": "Look",
+          "engineName": "LiberaFluid3DLightPointsLook",
+          "slot": -1
+        },
+        {
+          "name": "FireColor",
+          "engineName": "LiberaFluid3DLightPointsFireColor",
+          "slot": -1
+        },
+        {
+          "name": "Glow",
+          "engineName": "LiberaFluid3DLightPointsGlow",
+          "slot": -1
+        },
+        {
+          "name": "Place0",
+          "engineName": "LiberaFluid3DLightPointsPlace0",
+          "slot": -1
+        },
+        {
+          "name": "Place1",
+          "engineName": "LiberaFluid3DLightPointsPlace1",
+          "slot": -1
+        },
+        {
+          "name": "Place2",
+          "engineName": "LiberaFluid3DLightPointsPlace2",
+          "slot": -1
+        },
+        {
+          "name": "Place3",
+          "engineName": "LiberaFluid3DLightPointsPlace3",
+          "slot": -1
+        },
+        {
+          "name": "Color0",
+          "engineName": "LiberaFluid3DLightPointsColor0",
+          "slot": -1
+        },
+        {
+          "name": "Color1",
+          "engineName": "LiberaFluid3DLightPointsColor1",
+          "slot": -1
+        },
+        {
+          "name": "Color2",
+          "engineName": "LiberaFluid3DLightPointsColor2",
+          "slot": -1
+        },
+        {
+          "name": "Color3",
+          "engineName": "LiberaFluid3DLightPointsColor3",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "fluid-3d-light",
       "moduleVersion": 1,
       "profile": "compute",

@@ -2,6 +2,7 @@
 #include "Algo/AllOf.h"
 #include "Hash/CityHash.h"
 #include "GameFramework/Actor.h"
+#include "Misc/App.h"
 #include "LiberaGpuState.h"
 #include "liberafx/Numbers.h"
 #include "liberafx/engine/PointSets/LbPointSet.h"
@@ -414,7 +415,7 @@ bool FLiberaGpuEffectRuntime::SetFluid3D(const liberafx::gpu::Fluid3DSettings& s
 }
 
 bool FLiberaGpuEffectRuntime::SetFluid3DPresentation(const FMatrix44f& domainToHost, const FMatrix44f& effectToHost, bool visible,
-    const liberafx::SceneLight* light)
+    const liberafx::SceneLight* light, uint64 lightWorld, uint64 lightPlay)
 {
     check(IsInGameThread());
     if (!Fluid3DConfiguration || !LiberaFluid3DTransformsValid(domainToHost, effectToHost))
@@ -426,19 +427,30 @@ bool FLiberaGpuEffectRuntime::SetFluid3DPresentation(const FMatrix44f& domainToH
     Fluid3DConfiguration->EffectToHost = effectToHost;
     Fluid3DConfiguration->bVisible = visible;
     Fluid3DConfiguration->SceneLight = light ? *light : liberafx::SceneLight{};
+    auto& chosen = Fluid3DConfiguration->EffectLights;
+    const auto& settings = Fluid3DConfiguration->Settings;
+    if (!visible || lightWorld == 0 || !liberafx::gpu::fluid3DWantsEffectLights(settings)) chosen.Reset();
+    else
+    {
+        if (!chosen) chosen = MakeUnique<liberafx::draw::BoxLightSelection>();
+        const auto box = FMatrix44d(domainToHost); // column vectors, as Core has them
+        chosen->update(lightWorld, liberafx::gpu::fluid3DLeavesOut(settings, lightPlay), &box.M[0][0], {settings.domainWidth, settings.domainHeight, settings.domainDepth}, FApp::GetCurrentTime());
+    }
+    const auto effectLights = chosen ? chosen->lights() : liberafx::draw::BoxLights{};
     if (State && State->Volume)
     {
         if (Fluid3DConfiguration->Settings.model == 2) LiberaWaterExtent::Update();
         auto state = State;
         const auto domainToEffect = Fluid3DConfiguration->DomainToEffect();
         ENQUEUE_RENDER_COMMAND(LiberaGpuFluid3DPresentation)(
-            [state, domainToHost, domainToEffect, visible, scene = Fluid3DConfiguration->SceneLight](FRHICommandListImmediate&)
+            [state, domainToHost, domainToEffect, visible, scene = Fluid3DConfiguration->SceneLight, effectLights](FRHICommandListImmediate&)
             {
                 if (!state->Volume) return;
                 state->Volume->DomainToHost = domainToHost;
                 state->Volume->DomainToEffect = domainToEffect;
                 state->Volume->bVisible = visible;
                 state->Volume->Light.Scene = scene;
+                state->Volume->Light.EffectLights = effectLights;
             });
     }
     LastError.Reset();
@@ -610,6 +622,7 @@ bool FLiberaGpuEffectRuntime::ResetEffect()
         state->Volume->DomainToEffect = configuration.DomainToEffect();
         state->Volume->bVisible = configuration.bVisible;
         state->Volume->Light.Scene = configuration.SceneLight;
+        if (configuration.EffectLights) state->Volume->Light.EffectLights = configuration.EffectLights->lights();
         state->Volume->Seed = configuration.Seed;
         if (configuration.SurfaceEvents)
             for (const auto& events : *configuration.SurfaceEvents)

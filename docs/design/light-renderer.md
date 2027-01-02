@@ -473,8 +473,8 @@ extra view of the scene per camera, which is the expensive part; sprites are che
 
 ## 8. Lit smoke (#349)
 
-An engine's real lights do not reach our smoke, because we draw it ourselves. Its stage 5 plans up to 4 point lights. Agreed with that task on
-the technical side (2026-12-23); its first four stages do not change:
+An engine's real lights do not reach our smoke, because we draw it ourselves. Its stage 5 gives the smoke up to 4 of our lights. Written on
+2027-01-02 as agreed on 2026-12-23 (`LbWorldLights.h`, `fluid-3d-light.md` section 9), not yet run in an engine:
 
 - It takes the result of step 2, and of step 1 until step 2 exists: a light that is switched off on the floor is off in the smoke too.
 - It is the same for both kinds: smoke does not ask whether a light is fake or not.
@@ -483,7 +483,9 @@ the technical side (2026-12-23); its first four stages do not change:
   the diagonal of a grid cell there, because a light can sit exactly on a cell's centre.
 - If an engine cannot have the list ready in the same frame, one frame late is acceptable for smoke.
 - Point lights throw no shadows in the smoke, and it glows evenly around them: the grid stores no direction.
-- **For the docs:** burning fluid already lights its own smoke. With a light card at the same place the smoke is lit twice. The author decides.
+- Burning fluid already lights its own smoke. So it leaves out the light cards of its own play and takes those
+  of other effects (`fluid3DLeavesOut`).
+- Fake lights of GPU particles are read back for the smoke, a few frames late, and only while a lit fluid in the world takes its lights.
 
 ## 9. Cost
 

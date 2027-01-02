@@ -114,6 +114,14 @@ internal static class FluidInspectorRoutingTests
             Require(Names().IsSupersetOf(["Fluid3DLightSource", "Fluid3DLightShadowColor", "Fluid3DLightShadowStrength", "Fluid3DLightMore"]) &&
                 !Find<Expander>(view, "Fluid3DLightMore").IsExpanded, "A lit fluid shows the shadow; everything else is folded away. Shown: " +
                 string.Join(", ", Names()));
+            Find<Expander>(view, "Fluid3DLightMore").IsExpanded = true;
+            Pump(window);
+            var effects = Find<CheckBox>(view, "Fluid3DLightEffects");
+            Require(effects.IsChecked == true, "Light Renderers light a lit fluid from the start.");
+            effects.IsChecked = false;
+            effects.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Pump(window);
+            Require(GpuParticleEditorService.ReadState(node).Fluid3D!.Light is { EffectLights: false, Source: not Converter.Gpu.Fluid3DLightSource.None }, "The switch for Light Renderers goes into the settings.");
         }
         finally
         {

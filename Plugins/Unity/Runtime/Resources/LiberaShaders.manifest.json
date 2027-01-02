@@ -314,6 +314,122 @@
       ]
     },
     {
+      "module": "fluid-3d-light-points",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Runtime/Resources/LiberaFluid3DLightPoints.compute",
+      "sources": [
+        "Runtime/Gpu/Modules/LiberaFluid3DLightPointsModule.generated.cs"
+      ],
+      "bindings": [
+        {
+          "name": "Fields",
+          "engineName": "_Fields",
+          "slot": -1
+        },
+        {
+          "name": "Heat",
+          "engineName": "_Heat",
+          "slot": -1
+        },
+        {
+          "name": "Embers",
+          "engineName": "_Embers",
+          "slot": -1
+        },
+        {
+          "name": "Linear",
+          "engineName": "_Linear_linear_clamp",
+          "slot": -1
+        },
+        {
+          "name": "EmbersOut",
+          "engineName": "_EmbersOut",
+          "slot": -1
+        },
+        {
+          "name": "LightGrid",
+          "engineName": "_LightGrid",
+          "slot": -1
+        },
+        {
+          "name": "Grid",
+          "engineName": "_Grid",
+          "slot": -1
+        },
+        {
+          "name": "Domain",
+          "engineName": "_Domain",
+          "slot": -1
+        },
+        {
+          "name": "LightCells",
+          "engineName": "_LightCells",
+          "slot": -1
+        },
+        {
+          "name": "LightDirection",
+          "engineName": "_LightDirection",
+          "slot": -1
+        },
+        {
+          "name": "Look",
+          "engineName": "_Look",
+          "slot": -1
+        },
+        {
+          "name": "FireColor",
+          "engineName": "_FireColor",
+          "slot": -1
+        },
+        {
+          "name": "Glow",
+          "engineName": "_Glow",
+          "slot": -1
+        },
+        {
+          "name": "Place0",
+          "engineName": "_Place0",
+          "slot": -1
+        },
+        {
+          "name": "Place1",
+          "engineName": "_Place1",
+          "slot": -1
+        },
+        {
+          "name": "Place2",
+          "engineName": "_Place2",
+          "slot": -1
+        },
+        {
+          "name": "Place3",
+          "engineName": "_Place3",
+          "slot": -1
+        },
+        {
+          "name": "Color0",
+          "engineName": "_Color0",
+          "slot": -1
+        },
+        {
+          "name": "Color1",
+          "engineName": "_Color1",
+          "slot": -1
+        },
+        {
+          "name": "Color2",
+          "engineName": "_Color2",
+          "slot": -1
+        },
+        {
+          "name": "Color3",
+          "engineName": "_Color3",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "fluid-3d-light",
       "moduleVersion": 1,
       "profile": "compute",

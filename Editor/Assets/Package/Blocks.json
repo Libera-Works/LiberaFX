@@ -523,7 +523,8 @@
             {"name": "smokeG", "type": "f32"},
             {"name": "smokeB", "type": "f32"},
             {"name": "fireStrength", "type": "f32"},
-            {"name": "fireReach", "type": "f32"}
+            {"name": "fireReach", "type": "f32"},
+            {"name": "effectLights", "type": "bool"}
           ]},
         {"name": "GpuForce", "about": "A node of a fluid's forces; its inputs are earlier nodes.",
           "fields": [

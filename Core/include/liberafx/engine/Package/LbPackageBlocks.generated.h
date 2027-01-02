@@ -1472,8 +1472,9 @@ struct GpuFluidLightRecord final
     float smokeB;
     float fireStrength;
     float fireReach;
+    std::uint32_t effectLights;
 };
-static_assert(sizeof(GpuFluidLightRecord) == 88 && alignof(GpuFluidLightRecord) == 4 && std::is_trivially_copyable_v<GpuFluidLightRecord>);
+static_assert(sizeof(GpuFluidLightRecord) == 92 && alignof(GpuFluidLightRecord) == 4 && std::is_trivially_copyable_v<GpuFluidLightRecord>);
 static_assert(offsetof(GpuFluidLightRecord, source) == 0);
 static_assert(offsetof(GpuFluidLightRecord, detail) == 4);
 static_assert(offsetof(GpuFluidLightRecord, directionX) == 8);
@@ -1496,6 +1497,7 @@ static_assert(offsetof(GpuFluidLightRecord, smokeG) == 72);
 static_assert(offsetof(GpuFluidLightRecord, smokeB) == 76);
 static_assert(offsetof(GpuFluidLightRecord, fireStrength) == 80);
 static_assert(offsetof(GpuFluidLightRecord, fireReach) == 84);
+static_assert(offsetof(GpuFluidLightRecord, effectLights) == 88);
 inline constexpr FieldInfo kLbGpuFluidLightFields[] = {
     {"source", FieldType::Enum, false, 1u, 0u, 3u, 0u},
     {"detail", FieldType::Enum, false, 1u, 4u, 2u, 0u},
@@ -1519,6 +1521,7 @@ inline constexpr FieldInfo kLbGpuFluidLightFields[] = {
     {"smokeB", FieldType::F32, false, 1u, 76u, 0u, 0u},
     {"fireStrength", FieldType::F32, false, 1u, 80u, 0u, 0u},
     {"fireReach", FieldType::F32, false, 1u, 84u, 0u, 0u},
+    {"effectLights", FieldType::Bool, false, 1u, 88u, 0u, 0u},
 };
 
 // A node of a fluid's forces; its inputs are earlier nodes.
@@ -1687,7 +1690,7 @@ inline constexpr RecordInfo kLbGpuBlockRecords[] = {
     {"GpuFluid3D", 64u, 0u, 9u, kLbGpuFluid3DFields},
     {"GpuFieldSource", 24u, 4u, 3u, kLbGpuFieldSourceFields},
     {"GpuFluid3DSettings", 204u, 0u, 49u, kLbGpuFluid3DSettingsFields},
-    {"GpuFluidLight", 88u, 0u, 22u, kLbGpuFluidLightFields},
+    {"GpuFluidLight", 92u, 0u, 23u, kLbGpuFluidLightFields},
     {"GpuForce", 88u, 0u, 13u, kLbGpuForceFields},
     {"GpuFluidGrid", 24u, 0u, 3u, kLbGpuFluidGridFields},
     {"GpuSurfaceEvents", 20u, 0u, 5u, kLbGpuSurfaceEventsFields},

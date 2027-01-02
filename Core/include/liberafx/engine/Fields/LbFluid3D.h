@@ -35,6 +35,7 @@ struct Fluid3DLight {
     float through = 0.3f; // how much brighter smoke gets with the light behind it.
     float smokeR = 0.18f, smokeG = 0.17f, smokeB = 0.16f; // the smoke of a fire.
     float fireStrength = 3, fireReach = 0.4f; // reach: part of the shortest side of the box.
+    std::uint32_t effectLights = 0; // 1: the lights of Light Renderers near it light it too (LbWorldLights.h).
 };
 
 struct Fluid3DSettings {
@@ -163,7 +164,7 @@ inline auto validFluid3DLight(const Fluid3DLight& l) noexcept -> bool
     for (const auto axis : {l.directionX, l.directionY, l.directionZ})
         if (!(axis >= -1000 && axis <= 1000)) return false;
     const auto length = std::fabs(l.directionX) + std::fabs(l.directionY) + std::fabs(l.directionZ);
-    return l.source <= 2 && l.coarse <= 1 && length >= .001f && l.strength >= 0 && l.strength <= 100 && l.shadowStrength >= 0 &&
+    return l.source <= 2 && l.coarse <= 1 && l.effectLights <= 1 && length >= .001f && l.strength >= 0 && l.strength <= 100 && l.shadowStrength >= 0 &&
         l.shadowStrength <= 4 && l.fireStrength >= 0 && l.fireStrength <= 100;
 }
 

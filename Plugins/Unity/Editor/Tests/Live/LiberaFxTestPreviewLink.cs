@@ -110,6 +110,7 @@ namespace LiberaFx.Unity.Editor
                 return true;
             }
 
+            public bool HasRoom => true;
             public void Close(ulong socket) { }
             public void Dispose() { }
         }

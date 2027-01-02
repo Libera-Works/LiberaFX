@@ -98,7 +98,7 @@ namespace LiberaFx.Unity
         // Here, after the fields of every part of this class are made.
         static LiberaGpuModules()
         {
-            All = new LiberaGpuModule[38]; // null: nothing in Unity asks for this module
+            All = new LiberaGpuModule[39]; // null: nothing in Unity asks for this module
             All[0] = ParticleSort;
             All[1] = Parameters;
             All[2] = Sprite;
@@ -130,6 +130,7 @@ namespace LiberaFx.Unity
             All[35] = Fluid;
             All[36] = Fluid3DLight;
             All[37] = Procedural;
+            All[38] = Fluid3DLightPoints;
             Particle.find = LiberaFxProjectShaders.SimulationInstance;
         }
     }

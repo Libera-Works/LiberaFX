@@ -26,7 +26,7 @@ namespace LiberaFx.Unity
             if (!IsConfigured || !gpuProgram.IsLight || !gpuProgram.HasRenderGraph) throw new InvalidOperationException("Configure a GPU light program first.");
             ReleaseLight();
             lightStale = true;
-            lightCard = new LiberaFxLightCard(gpuProgram.EngineLights, gpuProgram.LightMaximum);
+            lightCard = new LiberaFxLightCard(gpuProgram.EngineLights, gpuProgram.LightMaximum, gameObject.transform);
             engineLights = new LiberaFxEngineLights(transform, nodeId);
             lightReadback = new LiberaGpuRowsReadback(program.capacity * gpuProgram.renderStride);
             if (!gpuProgram.EngineLights) fakeLights = LiberaFxFakeLights.Add(this, sort);
@@ -98,7 +98,7 @@ namespace LiberaFx.Unity
             fixed (float* values = lightReadback.rows)
             {
                 rows.values = values;
-                var output = lightCard.Update(visible, LiberaFxFakeLights.RowsAvailable, LightUnits, rows: fresh ? &rows : null, ticket: (ulong)BitConverter.DoubleToInt64Bits(stamp[13]));
+                var output = lightCard.Update(LiberaFxLightCard.World(gameObject), visible, LiberaFxFakeLights.RowsAvailable, LightUnits, rows: fresh ? &rows : null, ticket: (ulong)BitConverter.DoubleToInt64Bits(stamp[13]));
                 engineLights.Show(output.lights, (int)output.count);
                 return output.ticket;
             }

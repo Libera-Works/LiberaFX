@@ -2,6 +2,7 @@
 #include "LiberaGpuFluidField.h"
 #include "LiberaGpuFluidGrids.h"
 #include "LiberaGpuFluid3DLight.h"
+#include "liberafx/engine/Renderer/LbWorldLights.h"
 #include "LiberaGpuPointSetPublish.h"
 #include "SceneView.h"
 #include "liberafx/engine/Gpu/LbGpuWorkFluids.h"
@@ -206,6 +207,7 @@ struct FLiberaGpuFluid3DConfiguration
     FMatrix44f EffectToHost = FMatrix44f::Identity;
     bool bVisible = true;
     liberafx::SceneLight SceneLight; // towards: host axes
+    TUniquePtr<liberafx::draw::BoxLightSelection> EffectLights; // of Light Renderers; null while the fluid takes none
     std::shared_ptr<const liberafx::gpu_payload::FieldSource> Cells;
     std::shared_ptr<const liberafx::gpu_payload::FluidField> FluidField;
     std::shared_ptr<const std::vector<liberafx::gpu_payload::SurfaceEvents>> SurfaceEvents; // #399

@@ -326,7 +326,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time)
             if (instance->GpuRuntimeIsFluid[gpuIndex] && gpu->IsFluid3D())
             {
                 if (!gpu->SetFluid3DPresentation(connected ? drawTransform : ownerMatrix, ownerMatrix, visible && !stopped,
-                        LiberaFluidSceneLight(Owner, *gpu).GetPtrOrNull()))
+                        LiberaFluidSceneLight(Owner, *gpu).GetPtrOrNull(), LiberaLightWorld(Owner), LiberaLightPlay(Owner)))
                     return Fail(gpu->LastError.IsEmpty()
                         ? TEXT("GPU Fluid 3D presentation transform is invalid.") : gpu->LastError);
             }

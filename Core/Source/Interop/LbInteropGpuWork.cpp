@@ -121,7 +121,8 @@ static_assert(LIBERA_GPU_WORK_MODULE_FLUID3D == static_cast<int>(work::Module::F
     LIBERA_GPU_WORK_MODULE_FLUID3D_VOLUME_TEXTURE == static_cast<int>(work::Module::Fluid3DVolumeTexture) &&
     LIBERA_GPU_WORK_MODULE_FLUID2D == static_cast<int>(work::Module::Fluid2D) &&
     LIBERA_GPU_WORK_MODULE_FLUID3D_LIGHT == static_cast<int>(work::Module::Fluid3DLight) &&
-    LIBERA_GPU_WORK_MODULE_PROCEDURAL == static_cast<int>(work::Module::Procedural));
+    LIBERA_GPU_WORK_MODULE_PROCEDURAL == static_cast<int>(work::Module::Procedural) &&
+    LIBERA_GPU_WORK_MODULE_FLUID3D_LIGHT_POINTS == static_cast<int>(work::Module::Fluid3DLightPoints));
 static_assert(LIBERA_GPU_WORK_UNBOUND == work::kLbUnbound);
 static_assert(LIBERA_GPU_WORK_MODULE_PARTICLE_SORT == static_cast<int>(work::Module::ParticleSort) &&
     LIBERA_GPU_WORK_MODULE_INSTANCE_PARAMETERS == static_cast<int>(work::Module::InstanceParameters) &&
@@ -869,8 +870,11 @@ void addFluid3DLight(work::Builder& builder, const LiberaGpuWorkFluid3DLight& it
     auto plan = liberafx::gpu::Fluid3DLightPlan{};
     std::copy(item.plan->cells, item.plan->cells + 3, plan.cells);
     plan.embers = item.plan->embers;
+    plan.lights = item.plan->lights;
     static_assert(sizeof plan.grid == sizeof item.plan->grid);
     std::memcpy(plan.grid.data(), item.plan->grid, sizeof plan.grid);
+    static_assert(sizeof plan.points == sizeof item.plan->points);
+    std::memcpy(plan.points.data(), item.plan->points, sizeof plan.points);
     auto textures = work::Fluid3DLightTextures{};
     textures.fields = item.fields;
     textures.heat = item.heat;

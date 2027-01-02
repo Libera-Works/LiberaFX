@@ -19,7 +19,7 @@ namespace LiberaFx.Unity
         {
             this.parent = parent;
             this.definition = definition;
-            card = new LiberaFxLightCard(definition);
+            card = new LiberaFxLightCard(definition, parent);
             unitsPerMetre = 1f / metresPerUnit;
             engine = new LiberaFxEngineLights(parent, definition.nodeId);
             if (!definition.engineLights) set = LiberaFxFakeLights.Add(parent, definition.sort, unitsPerMetre);
@@ -52,7 +52,7 @@ namespace LiberaFx.Unity
             {
                 view.camera = place;
                 view.projection = shape;
-                output = card.Update(visible, LiberaFxFakeLights.Available, unitsPerMetre, host.RuntimeHandle, &scope, seen ? &view : null);
+                output = card.Update(LiberaFxLightCard.World(parent.gameObject), visible, LiberaFxFakeLights.Available, unitsPerMetre, host.RuntimeHandle, &scope, seen ? &view : null);
             }
             var count = (int)output.count;
             engine.Show(output.lights, (LightMode)output.mode == LightMode.Engine ? count : 0);

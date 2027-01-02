@@ -29,7 +29,7 @@ auto refuse(const char* what) -> bool
 auto moduleOf(std::uint32_t module) -> const GpuWorkModule*
 {
     static const auto modules = [] {
-        auto known = std::array<const GpuWorkModule*, static_cast<std::size_t>(gpu_work::Module::Procedural) + 1>{};
+        auto known = std::array<const GpuWorkModule*, static_cast<std::size_t>(gpu_work::Module::Fluid3DLightPoints) + 1>{};
         const auto add = [&](gpu_work::Module name, const GpuWorkModule& value) { known[static_cast<std::size_t>(name)] = &value; };
         add(gpu_work::Module::ParticleSort, gpuParticleSortModule());
         add(gpu_work::Module::InstanceParameters, gpuParametersModule());
@@ -61,6 +61,7 @@ auto moduleOf(std::uint32_t module) -> const GpuWorkModule*
         add(gpu_work::Module::Fluid3DVolumeTexture, fluid3DTextureModule());
         add(gpu_work::Module::Fluid2D, fluidModule());
         add(gpu_work::Module::Fluid3DLight, fluid3DLightModule());
+        add(gpu_work::Module::Fluid3DLightPoints, fluid3DLightPointsModule());
         add(gpu_work::Module::Procedural, proceduralModule());
         add(gpu_work::Module::LiveInstances, gpuLiveModule());
         return known;

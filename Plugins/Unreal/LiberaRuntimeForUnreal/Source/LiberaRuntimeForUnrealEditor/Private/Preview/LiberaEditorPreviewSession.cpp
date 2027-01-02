@@ -500,9 +500,10 @@ bool FLiberaEditorPreviewSession::Tick(float deltaTime)
         UE_LOG(LogTemp, Display, TEXT("LIBERA FX preview: endpoint port %d, credential fields %s."),
             port, !connection->AccessToken.IsEmpty() && !connection->CertificateFingerprint.IsEmpty()
                 ? TEXT("present") : TEXT("missing"));
-        connection->EditorAssetRequestHandler = [](const FString& request)
+        pictures = MakeUnique<FLiberaPreviewPictures>([this](const FString& message) { return connection->QueueEditorMessage(message); });
+        connection->EditorAssetRequestHandler = [this](const FString& request)
         {
-            return FLiberaEditorAssetAdapter::ProcessRequest(request);
+            return pictures->Take(request) ? FString{} : FLiberaEditorAssetAdapter::ProcessRequest(request);
         };
         actor->AddInstanceComponent(connection.Get());
         connection->RegisterComponent();
@@ -543,6 +544,8 @@ bool FLiberaEditorPreviewSession::Tick(float deltaTime)
     if (effect->IsComponentTickEnabled())
         effect->TickComponent(deltaTime, LEVELTICK_All, &effect->PrimaryComponentTick);
     connection->TickComponent(deltaTime, LEVELTICK_All, &connection->PrimaryComponentTick);
+    if (connection->bIsConnected) pictures->Tick();
+    else pictures->End();
     DrawInBackground();
     return true;
 }
@@ -595,6 +598,7 @@ void FLiberaEditorPreviewSession::Stop()
     }
     viewportClient.Reset();
     viewportWidget.Reset();
+    pictures.Reset();
     if (connection.IsValid())
     {
         connection->EditorAssetRequestHandler = {};

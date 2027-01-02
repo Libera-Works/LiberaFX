@@ -86,6 +86,8 @@
   "Fluid3D.LightShadowStrength": "影の濃さ",
   "Fluid3D.LightShadowStrength.Hint": "0〜4",
   "Fluid3D.LightMore": "光のくわしい設定",
+  "Fluid3D.LightEffects": "Light Renderer の光も当てる",
+  "Fluid3D.LightEffectsHint": "箱にいちばん届く 4 つまで。影は付きません。炎には、ほかのエフェクトの光だけが当たります",
   "Fluid3D.LightThrough": "逆光で縁が光る強さ",
   "Fluid3D.LightThrough.Hint": "0〜1",
   "Fluid3D.LightFireStrength": "火が煙を照らす強さ",

@@ -56,6 +56,7 @@ struct FLiberaFluid3DLight
 {
     // The scene's light with `towards` in host axes; from the game thread with each placement.
     liberafx::SceneLight Scene;
+    liberafx::draw::BoxLights EffectLights; // of Light Renderers, chosen on the game thread for where the box is then
     // The version of the plan that the grid was made from; 0 after a step: the smoke moved.
     uint32 MadeFrom = 0;
 

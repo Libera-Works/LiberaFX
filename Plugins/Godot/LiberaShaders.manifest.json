@@ -323,6 +323,123 @@
       ]
     },
     {
+      "module": "fluid-3d-light-points",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "src/Fields/LiberaFluid3DLightPointsShader.h",
+      "sources": [
+        "src/Fields/LiberaFluid3DLightPointsShader.cpp",
+        "src/Gpu/Modules/LiberaFluid3DLightPointsModule.generated.cpp"
+      ],
+      "bindings": [
+        {
+          "name": "Fields",
+          "engineName": "_Fields",
+          "slot": 0
+        },
+        {
+          "name": "Heat",
+          "engineName": "_Heat",
+          "slot": 1
+        },
+        {
+          "name": "Embers",
+          "engineName": "_Embers",
+          "slot": 2
+        },
+        {
+          "name": "EmbersOut",
+          "engineName": "_EmbersOut",
+          "slot": 3
+        },
+        {
+          "name": "LightGrid",
+          "engineName": "_LightGrid",
+          "slot": 4
+        },
+        {
+          "name": "Parameters",
+          "engineName": "Parameters",
+          "slot": 5
+        },
+        {
+          "name": "Grid",
+          "engineName": "pc.Grid",
+          "slot": -1
+        },
+        {
+          "name": "Domain",
+          "engineName": "pc.Domain",
+          "slot": -1
+        },
+        {
+          "name": "LightCells",
+          "engineName": "pc.LightCells",
+          "slot": -1
+        },
+        {
+          "name": "LightDirection",
+          "engineName": "pc.LightDirection",
+          "slot": -1
+        },
+        {
+          "name": "Look",
+          "engineName": "pc.Look",
+          "slot": -1
+        },
+        {
+          "name": "FireColor",
+          "engineName": "pc.FireColor",
+          "slot": -1
+        },
+        {
+          "name": "Glow",
+          "engineName": "pc.Glow",
+          "slot": -1
+        },
+        {
+          "name": "Place0",
+          "engineName": "pc.Place0",
+          "slot": -1
+        },
+        {
+          "name": "Place1",
+          "engineName": "pc.Place1",
+          "slot": -1
+        },
+        {
+          "name": "Place2",
+          "engineName": "pc.Place2",
+          "slot": -1
+        },
+        {
+          "name": "Place3",
+          "engineName": "pc.Place3",
+          "slot": -1
+        },
+        {
+          "name": "Color0",
+          "engineName": "pc.Color0",
+          "slot": -1
+        },
+        {
+          "name": "Color1",
+          "engineName": "pc.Color1",
+          "slot": -1
+        },
+        {
+          "name": "Color2",
+          "engineName": "pc.Color2",
+          "slot": -1
+        },
+        {
+          "name": "Color3",
+          "engineName": "pc.Color3",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "fluid-3d-light",
       "moduleVersion": 1,
       "profile": "compute",
