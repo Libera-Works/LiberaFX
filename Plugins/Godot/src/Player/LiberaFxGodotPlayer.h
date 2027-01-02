@@ -848,7 +848,7 @@ private:
     // every byte of their libraries, which the import has made; bytes from elsewhere have it. problem: what a refusal has to say, or empty.
     Result readPlan(const PackedByteArray& own, const PlayedPackage& played, std::shared_ptr<const liberafx::host::EffectPlan>& plan, std::string& problem) const;
     std::optional<std::uint32_t> playSeed_;
-    std::optional<std::uint32_t> playTrulyRandom_; // the number of the truly random source, when the effect or a system asks for it
+    std::optional<std::uint32_t> playTrulyRandom_, playShared_; // the numbers of the two sources, when something in the effect asks for them
     std::string failureReport_; // #445: of the error that ended this play
     Ref<godot::Resource> package_;
     bool autoplay_ = true;

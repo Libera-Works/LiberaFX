@@ -17,7 +17,7 @@ using LiberaFx.Views.Panels;
 // seed of a play reaches the effects inside.
 internal static class SeedTests
 {
-    private const uint Seeds = 32, Shared = 32768, TrulyRandom = 65536, TakesShared = 131072;
+    private const uint Seeds = 32, Shared = 32768, TrulyRandom = 65536, TakesShared = 131072, TakesTrulyRandom = 1048576;
 
     public static void Run()
     {
@@ -26,6 +26,7 @@ internal static class SeedTests
         Children();
         Properties();
         SystemSeedTests.Run();
+        RandomSeedTests.Run();
         Console.WriteLine("Use Seed passed.");
     }
 
@@ -53,17 +54,17 @@ internal static class SeedTests
         var graph = Parent(null);
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
         var read = Marshal.GetDelegateForFunctionPointer<SeedSourceOf>(NativeLibrary.GetExport(library, "libera_package_seed_source"));
-        foreach (var (root, child, flags, source, takes) in new (SeedSetting?, SeedSetting?, uint, uint, byte)[]
+        foreach (var (root, child, flags, source, takes) in new (SeedSetting?, PackageGroupSeed?, uint, uint, byte)[]
         {
             (null, null, 0, 0, 0), (new(SeedSource.Fixed), null, 0, 0, 0), (new(SeedSource.Fixed, 9), null, Seeds, 0, 0),
-            (null, new(SeedSource.Fixed), Seeds, 0, 0), (new(SeedSource.Shared), null, Shared | TakesShared, 1, 1),
-            (new(SeedSource.TrulyRandom), new(SeedSource.Fixed, 3), Seeds | TrulyRandom, 2, 0)
+            (null, new(SystemSeedSource.Fixed), Seeds, 0, 0), (null, new(SystemSeedSource.Effect), 0, 0, 0), (null, new(SystemSeedSource.TrulyRandom), Seeds | TakesTrulyRandom, 0, 0), (new(SeedSource.Shared), null, Shared | TakesShared, 1, 1),
+            (new(SeedSource.TrulyRandom), new(SystemSeedSource.Fixed, 3), Seeds | TrulyRandom, 2, 0)
         })
         {
             var package = SpawnableGroupPackage.Compile(Child(graph with { Seed = root }, child));
             var bytes = SpawnableGroupPackageBinary.Serialize(package);
-            Require((BitConverter.ToUInt32(bytes, 20) & (Seeds | Shared | TrulyRandom | TakesShared)) == flags, $"{root}, {child}: header flags.");
-            Require(read(bytes, 24, out var from, out var takesShared, out var takesTrulyRandom) == 0 && takesTrulyRandom == (source == 2 ? 1 : 0) && from == source && takesShared == takes, $"{root}, {child}: the first 24 bytes say {from}, {takesShared}.");
+            Require((BitConverter.ToUInt32(bytes, 20) & (Seeds | Shared | TrulyRandom | TakesShared | TakesTrulyRandom)) == flags, $"{root}, {child}: header flags.");
+            Require(read(bytes, 24, out var from, out var takesShared, out var takesTrulyRandom) == 0 && takesTrulyRandom == (source == 2 || (flags & TakesTrulyRandom) != 0 ? 1 : 0) && from == source && takesShared == takes, $"{root}, {child}: the first 24 bytes say {from}, {takesShared}.");
             var back = SpawnableGroupPackageBinary.Deserialize(bytes);
             Require(back.Seed == package.Seed && back.SeedSource == package.SeedSource && back.TakesSharedSeed == package.TakesSharedSeed &&
                 back.Templates.Select(template => template.Seed).SequenceEqual(package.Templates.Select(template => template.Seed)), $"{root}, {child}: read back.");
@@ -75,7 +76,12 @@ internal static class SeedTests
             BitConverter.GetBytes(BitConverter.ToUInt32(bytes, 20) | wrong).CopyTo(bytes, 20);
             Require(Refused(() => SpawnableGroupPackageBinary.Deserialize(bytes)) && read(bytes, (ulong)bytes.Length, out _, out _, out _) != 0, $"Header flags {wrong} are refused.");
         }
-        Require(Refused(() => SpawnableGroupPackage.Compile(Child(graph, new(SeedSource.Shared)))), "Inside an effect only a number can be typed for now.");
+        Require(Refused(() => SpawnableGroupPackage.Compile(Child(graph, new(SystemSeedSource.Shared)))), "Shared is a choice of Random nodes, not of a group.");
+        Require(Refused(() => SpawnableGroupPackage.Compile(Child(graph, new(SystemSeedSource.Fixed), 1.5))), "The seed of a group is a whole number.");
+        // A truly random group without the flag that says so.
+        var lost = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(Child(graph, new(SystemSeedSource.TrulyRandom))));
+        BitConverter.GetBytes(BitConverter.ToUInt32(lost, 20) & ~TakesTrulyRandom).CopyTo(lost, 20);
+        Require(Refused(() => SpawnableGroupPackageBinary.Deserialize(lost)) && read(lost, (ulong)lost.Length, out _, out _, out _) != 0, "A truly random group needs the header flag.");
     }
 
     // An effect inside has numbers of its own that change with the play's seed, unless one is typed for it.
@@ -83,14 +89,14 @@ internal static class SeedTests
     {
         var library = PreviewNativeLibrary.ResolveLibraryPath();
         var graph = Parent(null); // one for all: the numbers of an instance also come from the id of its node
-        string Play(uint root, SeedSetting? child) => string.Join(" ", EffectNodePlayTests.Points(Child(graph with { Seed = new(SeedSource.Fixed, root) }, child),
+        string Play(uint root, PackageGroupSeed? child) => string.Join(" ", EffectNodePlayTests.Points(Child(graph with { Seed = new(SeedSource.Fixed, root) }, child),
             EffectNodePlayTests.Translation([0, 0, 0]), library).SelectMany(step => step).Select(point => FormattableString.Invariant($"{point[0]:R},{point[1]:R},{point[2]:R}")));
         var zero = Play(0, null);
         var five = Play(5, null);
         Require(zero.Length != 0 && zero != five, "Another seed of the play gives the effect inside other numbers.");
         Require(Play(5, null) == five, "The same seed repeats them.");
-        var three = Play(0, new(SeedSource.Fixed, 3));
-        Require(three != zero && three == Play(5, new(SeedSource.Fixed, 3)), "A number typed for the effect inside holds, whatever the play's.");
+        var three = Play(0, new(SystemSeedSource.Fixed, 3));
+        Require(three != zero && three == Play(5, new(SystemSeedSource.Fixed, 3)), "A number typed for the effect inside holds, whatever the play's.");
     }
 
     private static void Properties()
@@ -158,12 +164,16 @@ internal static class SeedTests
     private static GraphSnapshot Parent(SeedSetting? seed)
     {
         var graph = EffectNodePlayTests.Parent(new EffectNodeAssets.LoadedEffect(Path.GetFullPath("fountain.lfxproj"), BundledSamples.Open("CpuFountain") with { WarmupTime = 0 }, "1", []));
-        return Child(graph, null) with { Seed = seed };
+        return graph with { Seed = seed };
     }
 
-    private static GraphSnapshot Child(GraphSnapshot graph, SeedSetting? seed) => graph with
+    private static GraphSnapshot Child(GraphSnapshot graph, PackageGroupSeed? seed, double? number = null) => seed is null ? graph : graph with
     {
-        Nodes = [.. graph.Nodes.Select(node => node.Kind == GraphNodeKind.SpawnableGroup ? node with { ChildGraph = node.ChildGraph! with { Seed = seed } } : node)]
+        Nodes = [.. graph.Nodes.Select(node => node.Kind != GraphNodeKind.SpawnableGroup ? node : node with
+        {
+            Parameters = [.. node.Parameters ?? [], new(SystemSeedSetting.ParameterId, SystemSeedSetting.ParameterType, JsonSerializer.SerializeToElement((int)seed.Source)),
+                new("seed", "float", JsonSerializer.SerializeToElement(number ?? seed.Number))]
+        })]
     };
 
     private static bool Refused(Action action)

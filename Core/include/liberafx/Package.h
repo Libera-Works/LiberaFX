@@ -198,7 +198,8 @@ LIBERA_INTEROP_API const char* LIBERA_INTEROP_CALL libera_package_no_longest_lif
 
 /* #416 (docs/design/game-seed.md): where the seed of a play comes from when the placed effect sets none. Read from the
    package's first 24 bytes, so an engine asks at the Play call. *outTakesShared: the play takes exactly one seed from the
-   game's shared source (libera_random_play_seed); 0: it takes none.
+   game's shared source (libera_random_play_seed), which goes to libera_spawnable_host_set_shared_seed, and with LIBERA_SEED_SHARED to
+   set_seed as well; 0: it takes none.
    *outTakesTrulyRandom: the same for the truly random source; that number goes to libera_spawnable_host_set_truly_random_seed, and
    with LIBERA_SEED_TRULY_RANDOM to set_seed as well. LIBERA_INVALID_BINARY when it is no package. */
 enum {

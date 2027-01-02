@@ -113,6 +113,14 @@ public static partial class TopologyLayerTests
         return new([source, output], [new(source.Id, output.Id, "linkTo", definition.OutputPorts?.FirstOrDefault()?.Id)]);
     }
 
+    // Rule graph: Random Float 0 to 3 with Sample Index 9 → Link To.
+    private static GraphSnapshot RandomRule()
+    {
+        var output = NearestRule(1, "any").Nodes[1];
+        var random = SystemSeedTests.Node("RandomFloat", SystemSeedTests.Number("sampleIndex", 9), SystemSeedTests.Number("max", 3));
+        return new([random, output], [new(random.Id, output.Id, "linkTo", "value")]);
+    }
+
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     private struct Desc
     {
@@ -138,7 +146,7 @@ public static partial class TopologyLayerTests
     private struct Snapshot
     {
         public ulong id;
-        public float x, y, z, r, g, b, a, width, height, reserved; // LiberaCpuParticleSnapshot (48 bytes)
+        public float x, y, z, r, g, b, a, width, height, random; // LiberaCpuParticleSnapshot (48 bytes)
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -196,6 +204,16 @@ public static partial class TopologyLayerTests
         foreach (var curve in new[] { false, true })
             Require(Segments(TimeRule(curve)) == 3 && Segments(TimeRule(curve), 100) == 0,
                 $"{(curve ? "An F-Curve without a wire" : "Time")} in a Custom Topology follows the effect's time.");
+        // #416: a Random node has the Seed of its point. Without one, all would pick the same point.
+        var picked = points.Select((_, index) =>
+        {
+            points[index].random = (index * 5 + 1) / 32f;
+            var unit = CoreValues.RandomUnit((uint)(points[index].random * (1 << 24)), 9);
+            return (From: index, To: (int)Math.Round(3 * unit, MidpointRounding.AwayFromZero));
+        }).ToArray();
+        Require(picked.Select(pair => pair.To).Distinct().Count() > 1, "The numbers of this test tell the points apart.");
+        var pairs = picked.Where(pair => pair.From != pair.To).Select(pair => (Math.Min(pair.From, pair.To), Math.Max(pair.From, pair.To))).Distinct().Count();
+        Require(Segments(RandomRule()) == pairs, $"Each point links to the point that its own Seed picks: {pairs} segments.");
         var bad = new Desc { rule = 7, maxParticles = 64, tailWidth = 1, tailAlpha = 1, subdivisions = 1 };
         Require(create(ref bad, out var other) == 0, "A second custom topology is created.");
         Require(setProgram(other, [1, 2, 3, 4], 4) != 0, "An invalid program is rejected.");

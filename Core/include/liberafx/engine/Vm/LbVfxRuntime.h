@@ -9,6 +9,7 @@
 #include "liberafx/engine/Host/LbProfiler.h"
 #include "liberafx/engine/Vm/LbExecutionDebugHooks.h"
 #include "liberafx/engine/Host/LbHostSignalContext.h"
+#include "liberafx/engine/Math/LbSeeds.h"
 
 #ifndef LIBERA_RUNTIME_CORE_API
 #define LIBERA_RUNTIME_CORE_API
@@ -153,8 +154,8 @@ struct CustomNodeInvocation final {
     // #270: batch calls only. Every input column word is finite (the plan's producers checked them when they wrote
     // them), so a column path may skip its own input scan. False elsewhere.
     bool inputsFinite = false;
-    // #416: with instanceSeed: the play's truly random number, for the Emission of a system set to Truly Random.
-    std::uint32_t trulyRandomSeed = 0;
+    // #416: with instanceSeed: the numbers drawn for the play, for a Random node or an Emission that does not follow the instance.
+    math::DrawnSeeds drawnSeeds;
     // #534: the scope's Point Sets for the Point Set nodes of a program that the host evaluates; null elsewhere.
     const cpu_particle_detail::PointSetLibrary* pointSets = nullptr;
     // #581: with Result::ValueReplaced, what the author reads.
@@ -496,11 +497,11 @@ public:
     const HostQualitySnapshot& hostQuality() const noexcept { return quality_; }
     // #213: the effect instance's seed for this VM's Random nodes (docs/design/shared-random.md, "Instance seeds");
     // set by the spawnable host for the root and spawned instances. Kept across initialize.
-    // trulyRandom: the play's truly random number (#416).
-    void setInstanceSeed(std::uint32_t seed, std::uint32_t trulyRandom = 0) noexcept
+    // drawn: the numbers drawn for the play (#416).
+    void setInstanceSeed(std::uint32_t seed, const math::DrawnSeeds& drawn = {}) noexcept
     {
         instanceSeed_ = seed;
-        trulyRandomSeed_ = trulyRandom;
+        drawnSeeds_ = drawn;
         hasInstanceSeed_ = true;
     }
     // #101 Point Set Count (Emission): the scope's Point Set pick counts, two a set (points, primitives); at most
@@ -677,7 +678,7 @@ private:
     Result failedResult_ = Result::Ok; // #445
     std::uint32_t failedNode_ = kLbNoFailedNode;
     std::uint32_t instanceSeed_ = 0;
-    std::uint32_t trulyRandomSeed_ = 0;
+    math::DrawnSeeds drawnSeeds_;
     std::uint32_t pointSetCountSize_ = 0, pointSetEventTotalSize_ = 0;
     std::atomic<std::uint32_t>* forcePending_ = nullptr;
     std::atomic<std::uint32_t>* deferredPending_ = nullptr;

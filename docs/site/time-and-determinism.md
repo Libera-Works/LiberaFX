@@ -153,7 +153,7 @@ All random numbers of a play come from one number, its **seed**. The effect says
 | **Use Seed** off, **Random from**: **Shared (game)** | takes the next seed of the running game | explosions and hits that should vary, and still repeat in a replay |
 | **Use Seed** off, **Random from**: **Truly Random** | gets a seed that nobody can predict | menus, decoration |
 
-Spawnable Groups and effects inside the effect get seeds of their own, made from the seed of the play. So ten sparks from one group differ, and all ten repeat with the play.
+Spawnable Groups and effects inside the effect get seeds of their own, made from the seed of the play. So ten sparks from one group differ, and all ten repeat with the play. A group or an Effect node can choose otherwise with its own **Random from**: **Always the same (its Seed)** makes all its copies alike, at every play, and **Truly Random** makes them differ at every play.
 
 **One particle system can differ from the rest.** Each Particle card has **Random from** beside its **Seed**:
 
@@ -162,6 +162,19 @@ Spawnable Groups and effects inside the effect get seeds of their own, made from
 | **Effect** (the default) | follow the seed of the play |
 | **Always the same (its Seed)** | look the same at every play and in every copy of the effect; only the system's own **Seed** counts |
 | **Truly Random** | change at every play, also in an effect with a fixed seed |
+
+**One random value can differ too.** The Random nodes (Random Float, Random Int and the others) have **Random from** under Details:
+
+| **Random from** of a Random node | The value |
+|---|---|
+| **As what it is in** (the default) | follows the effect, or the system or group it is in |
+| **Always the same** | is the same at every play |
+| **Shared (game)** | changes at every play, and comes back in a replay |
+| **Truly Random** | changes at every play, and nobody can predict it |
+
+So an effect with a fixed seed can keep its look and only pick another colour each time. In the Spawn and Update of a Particle every particle still has a value of its own. With **Shared (game)** in a Spawnable Group, all copies of one play get the same number. In a Render Graph, a Custom Topology and Point Attributes the choice is not there: make the number in Spawn and pass it on as an attribute.
+
+**Noise** keeps the pattern of the **Seed** you type. For another pattern at each play, wire a **Random Int** into its Seed. The **Seed** of a Procedural Field takes one as well, in the Field graph.
 
 Two systems with the same **Seed** and the same **Random from** draw the same numbers. A system you add or paste therefore gets a **Seed** that no other system of the effect has. Type the same one twice if two systems should match.
 
@@ -179,7 +192,7 @@ You like one look of a **Shared** or **Truly Random** effect? Read the seed of t
 
 ### The seeds of the game {#game-seed}
 
-The running game has one shared source. Each **Shared** effect takes the next seed from it at the Play call that starts it. No other effect takes one. So with the same game seed, fire, ice, lightning always look the same; lightning, ice, fire looks different, and repeats too.
+The running game has one shared source. Each **Shared** effect, and each effect with a **Shared** Random node, takes one number from it at the Play call that starts it. No other effect takes one. So with the same game seed, fire, ice, lightning always look the same; lightning, ice, fire looks different, and repeats too.
 
 | | Unreal | Unity | Godot |
 |---|---|---|---|
@@ -187,10 +200,12 @@ The running game has one shared source. Each **Shared** effect takes the next se
 | Start from a seed | `SetGameSeed(5)` | `SetGameSeed(5)` | `set_game_seed(5)` |
 | Read and set the state | `GetState()`, `SetState(...)` | `State` | `get_state()`, `set_state(...)` |
 | **Truly Random** repeats too | `SetRepeatEverything(true)` | `RepeatEverything = true` | `repeat_everything = true` |
+| Use your own generator | `SetSource(...)`, `ClearSource()` | `Source = ...`, `Source = null` | `set_source(...)`, `clear_source()` |
 
 * **You set no seed**: the game always starts from the same one. Two starts of the game that play the same effects in the same order look the same. If you want each start to differ, set a seed of your own at the start, and write it to your log: with it the same run comes back.
 * **A replay** stores the game seed at its start. If it starts in the middle, it stores the state. The state also belongs in a save game that should go on with the same looks.
 * **To reproduce a bug**, also turn on Repeat Everything. **Truly Random** effects then come from the game seed too. They never move the shared source.
+* **Your own generator**: does your game already have a random generator that its replays save? Hand over a function that returns a whole number from 0 to 4294967295. LIBERA FX then calls it once for each play that needs a shared number, in place of its own source. Give effects a generator of their own, or an added effect changes the numbers of your gameplay too. Your game saves the state of the generator: it is not in the state above. Do not start an effect inside the function; that Play is refused. If the function fails, a warning appears once and the built-in source gives the number.
 * What counts is the order of the Play calls, not how long an effect loads. Play on an effect that already plays takes no seed; Restart takes the next one.
 * **Play On Start and Shared**: when a level starts, the engine decides which effect plays first. Godot goes through the scene tree in order. Unity and Unreal promise no order. For a repeatable start, play **Shared** effects from your own code, or give the placed ones an **Override Seed**.
 * Previews in the editor never take a seed from the game. A **Shared** effect uses 0 there, and a **Truly Random** system repeats, so you can compare your edits.

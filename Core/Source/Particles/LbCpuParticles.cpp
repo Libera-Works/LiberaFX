@@ -381,6 +381,7 @@ Result CpuParticleWorld::readField(std::size_t field, std::size_t first, CpuPart
                 for (auto lane = 0u; lane < 4; ++lane) out.color[lane] = static_cast<float>(color[lane]);
             // #183: the strip Sort Points gave the point rides in the id's high word (Point Order splits there).
             out.id = (std::uint64_t{chains ? chains->strips[place] : set->strip(static_cast<std::uint32_t>(point))} << 32) | (place + 1);
+            out.random = math::particleRandom(static_cast<std::uint32_t>(place + 1)); // a point has no Seed: its number, so each has its own
             if (timings) timings[written] = {0, 0};
             ++written;
         }
@@ -395,6 +396,7 @@ Result CpuParticleWorld::readField(std::size_t field, std::size_t first, CpuPart
         auto& out = snapshots[written];
         out = {};
         out.id = memory.capturedOrder[index];
+        out.random = math::particleRandom(static_cast<std::uint32_t>(out.id));
         for (auto axis = 0; axis < 3; ++axis) out.position[axis] = static_cast<float>(memory.capturedPoints[index * 3 + axis]);
         double color[4]; // #654: a line through collected particles has their colours, as in their own effect
         world_field::unpackColor(memory.capturedColors[index], color);
@@ -947,6 +949,7 @@ auto CpuParticleWorld::at(const std::uint8_t systemId[16], std::size_t index, Cp
         }
         const auto slot = system->activeIndices[index];
         out = system->particleData.snapshot(slot);
+        out.random = cpu_particle_detail::renderRandom(*system, slot);
         if (const auto* previous = cpu_particle_detail::renderPreviousFor(*system, slot, blend))
             cpu_particle_detail::blendSnapshot(*previous, slot, blend, out);
         return Result::Ok;
@@ -982,6 +985,7 @@ auto CpuParticleWorld::read(const std::uint8_t systemId[16], std::size_t first,
         for (auto index=std::size_t{};index<count;++index) {
             const auto slot=system->activeIndices[first+index];
             snapshots[index]=system->particleData.snapshot(slot);
+            snapshots[index].random=cpu_particle_detail::renderRandom(*system,slot);
             if (timings) timings[index]={system->particleData.age[slot],system->particleData.life[slot]};
             if (const auto* previous=cpu_particle_detail::renderPreviousFor(*system,slot,blend)) {
                 cpu_particle_detail::blendSnapshot(*previous,slot,blend,snapshots[index]);
@@ -1290,11 +1294,11 @@ std::size_t CpuParticleWorld::reservedCapacity() const noexcept
     for (const auto& system : impl_->systems) { total += system->capacity; }
     return total;
 }
-void CpuParticleWorld::setInstanceSeed(std::uint32_t seed, const std::vector<SystemSeed>& systems, std::uint32_t trulyRandom) noexcept
+void CpuParticleWorld::setInstanceSeed(std::uint32_t seed, const std::vector<SystemSeed>& systems, const math::DrawnSeeds& drawn) noexcept
 {
     for (auto& system : impl_->systems)
         system->seed = math::instanceSystemSeed(system->authoredSeed,
-            math::receivedSeed(seedSourceOf(systems, system->id), seed, trulyRandom));
+            math::receivedSeed(seedSourceOf(systems, system->id), seed, drawn));
 }
 
 auto cpu_particle_detail::System::restart() noexcept -> Result

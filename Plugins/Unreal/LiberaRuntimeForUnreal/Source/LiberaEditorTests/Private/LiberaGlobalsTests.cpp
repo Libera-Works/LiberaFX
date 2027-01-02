@@ -8,6 +8,7 @@
 #include "LiberaProjectAsset.h"
 #include "LiberaProjectFactory.h"
 #include "LiberaRandom.h"
+#include "LiberaSeedTestSource.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestWorld.h"
 #include "Misc/FileHelper.h"
@@ -132,6 +133,7 @@ struct FFixture
     // #416: the same effect with another Use Seed
     ULiberaSpawnableAsset* Shared = nullptr;
     ULiberaSpawnableAsset* TrulyRandom = nullptr;
+    ULiberaSpawnableAsset* SharedPart = nullptr; // a seed of its own, and something in it asks the shared source
     ULiberaSpawnableAsset* TrulyRandomSystem = nullptr; // a seed of its own, a particle system set to Truly Random
     TArray<uint8> List; // the block that a game reads
     FString ListFile;
@@ -488,6 +490,27 @@ static void Seeds(FAutomationTestBase& test, const FFixture& fixture)
     const auto once = [&] { const auto now = random->GetState(); return now.GameSeed == 5 && now.Counter == 0 && now.RepeatedCounter == 1; };
     test.TestTrue(TEXT("A truly random system in an effect with a seed"), mixed->GetInstanceSeed() == 0 && once());
     test.TestTrue(TEXT("Override Seed stands in for its number"), mixed->SetSeed(77) == kLbOk && mixed->Restart() == kLbOk && mixed->GetInstanceSeed() == 77 && once());
+    // An effect with a seed of its own in which a Random node is Shared: one number for the play, none with a typed seed.
+    start();
+    auto* part = game.Place(fixture.SharedPart);
+    test.TestTrue(TEXT("A shared part takes one"), part->GetInstanceSeed() == 0 && random->GetState().Counter == 1);
+    test.TestTrue(TEXT("and none with a typed seed"), part->SetSeed(77) == kLbOk && part->Restart() == kLbOk && random->GetState().Counter == 1);
+    // A generator of the game stands in for the shared source, which goes on where it was.
+    start();
+    auto* given = NewObject<ULiberaSeedTestSource>();
+    auto source = FLiberaSeedSource{};
+    source.BindUFunction(given, TEXT("Next"));
+    random->SetSource(source);
+    test.TestTrue(TEXT("The generator of the game"), seedOf(fixture.Shared) == 1234 && seedOf(fixture.Without) == 0 && given->Asked == 1 &&
+        random->GetState().Counter == 0);
+    auto inner = ELiberaRuntimeResult::Ok;
+    given->Inside = [&] { if (given->Asked == 2) inner = fire->Restart(); };
+    test.TestTrue(TEXT("A play inside it is refused"), seedOf(fixture.Shared) == 1234 && inner == ELiberaRuntimeResult::Busy && given->Asked == 2);
+    test.AddExpectedError(TEXT("gave no seed"), EAutomationExpectedErrorFlags::Contains, 1);
+    given->Given = -1;
+    test.TestTrue(TEXT("No seed: the shared source, told once"), seedOf(fixture.Shared) == 0xe6b4526e && seedOf(fixture.Shared) == 0xb8b7745a);
+    random->ClearSource();
+    test.TestTrue(TEXT("Back to the shared source"), seedOf(fixture.Shared) == 0xa7c8ec6f && given->Asked == 4);
     auto* preview = UWorld::CreateWorld(EWorldType::EditorPreview, false);
     test.TestTrue(TEXT("A preview has no source of a game"), !ULiberaRandom::Get(preview) && ULiberaRandom::NextShared(preview) == 0);
     LiberaTestWorld::Destroy(preview);
@@ -645,8 +668,10 @@ bool FLiberaGlobalsTest::RunTest(const FString&)
         return made;
     };
     const auto sharedSeed = withFlags(0x80, 2);
+    const auto sharedPart = withFlags(0, 2);
     const auto trulyRandom = withFlags(0, 1);
     fixture.Shared = sharedSeed.Get();
+    fixture.SharedPart = sharedPart.Get();
     fixture.TrulyRandom = trulyRandom.Get();
     OnlyWhenUsed(*this, fixture);
     ProjectAsset(*this, fixture);

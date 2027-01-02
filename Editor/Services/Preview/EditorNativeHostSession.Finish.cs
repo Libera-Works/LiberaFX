@@ -68,7 +68,7 @@ public sealed partial class EditorNativeHostSession
         Check(Fn<SetOwner>("libera_spawnable_host_set_owner_matrix")(_handle, rows));
     }
 
-    // LiberaCpuParticleSnapshot: id, float position[3], color[4], size[2], reserved (48 bytes).
+    // LiberaCpuParticleSnapshot: id, float position[3], color[4], size[2], random (48 bytes).
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     private struct ParticleSnapshot
     {

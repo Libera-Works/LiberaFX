@@ -118,7 +118,7 @@ struct HostPlay {
   std::size_t stepFieldCount = 0, stepFieldWords = 0;
   HostQualitySnapshot quality{};
   bool qualityPublished = false; // the root and every instance have it (setHostQuality)
-  std::uint32_t trulyRandomSeed = 0; // #416: of this play, for the systems set to Truly Random
+  math::DrawnSeeds drawnSeeds; // #416: of this play, for the parts with a setting of their own
   std::uint32_t rootSeed = 0; // #213: the root instance's seed: the effect's own until the game sets one
   std::uint64_t nextToken = 1;
   std::uint64_t nextScopeTag = 1;

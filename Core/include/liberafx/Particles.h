@@ -17,7 +17,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaCpuParticleSnapshot {
     float position[3];
     float color[4];
     float size[2];
-    float reserved;
+    float random; /* #416: the particle's own random value, 0 to 1, as LiberaRenderParticle has it */
 } LiberaCpuParticleSnapshot;
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaCpuParticleTiming { double age, life; } LiberaCpuParticleTiming;
 /* Caller-owned arrays, capacity 1..256. timings may be NULL. Root scope uses a

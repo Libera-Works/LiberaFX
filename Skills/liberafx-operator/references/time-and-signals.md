@@ -90,8 +90,11 @@ instance goes into the **Instance Matrix** pin of its group
   always the same (only its `seed` counts), 2 truly random at every play. Its Emission follows it. Systems with the
   same `seed` and `seedFrom` draw the same numbers; the editor gives a new system a free `seed`. With 2, whatever
   reads the system's particles or Signals varies too.
-- A Random node's **Node Seed** (0-65535, `nodeSeed`) gives that node its own sequence; there is no per-node "ignore
-  instance seed". See gpu-particles.md#random.
+- A Spawnable Group or Effect node has the same `seedFrom` and `seed`: 1 makes all its copies alike.
+- A Random node has `seedFrom` too: 0 as what it is in (default), 1 always the same, 2 truly random, 3 shared (game).
+  Not in a Render Graph, Custom Topology or Point Attributes: there pass the number on as an attribute. For another
+  noise pattern at each play, wire a Random Int into the Seed of the noise.
+- A Random node's **Node Seed** (0-65535, `nodeSeed`) gives that node its own sequence. See gpu-particles.md#random.
 - **Game Tags** (#289, effect root only): `libera_game_tags` reads them; `tags` (comma or new-line separated free
   text, up to 64, each 1-255 bytes) sets them as one undo step; an empty string clears them. Game tags are the team's
   game rules (the game hides, freezes, stops or finds effects by them at run time); they are never effect tags and

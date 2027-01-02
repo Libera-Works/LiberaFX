@@ -127,11 +127,11 @@ auto hostSample(CustomNodeInvocation& call) noexcept -> Result
 {
     // #416: the converter writes whose seed a pick of an Emission follows above the stream, as in a Random node's Node Seed.
     const auto packed = call.inputs[12];
-    if (!std::isfinite(packed) || packed < 0 || packed >= 3.0 * math::kLbNodeSeedSourceUnit) return Result::InvalidArgument;
+    if (!std::isfinite(packed) || packed < 0 || packed >= math::kLbNodeSeedInputEnd) return Result::InvalidArgument;
     const auto source = static_cast<std::uint32_t>(packed) / math::kLbNodeSeedSourceUnit;
     const auto stream = packed - static_cast<double>(source) * math::kLbNodeSeedSourceUnit;
     const auto seed = call.instanceSeed == nullptr ? 0u
-        : math::instanceSystemSeed(0, math::receivedSeed(static_cast<math::SystemSeedSource>(source), *call.instanceSeed, call.trulyRandomSeed));
+        : math::instanceSystemSeed(0, math::receivedSeed(static_cast<math::SystemSeedSource>(source), *call.instanceSeed, call.drawnSeeds));
     return pointSetSample(call.pointSets, seed, stream, call);
 }
 auto hostCount(CustomNodeInvocation& call) noexcept -> Result { return pointSetCount(call.pointSets, call); }

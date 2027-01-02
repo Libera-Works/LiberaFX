@@ -133,7 +133,7 @@ void verifyStatedReads(const CustomNodeDescriptor* registry, std::size_t count)
         call.pointSetEventTotals = totals[step];
         call.pointSetEventTotalSize = 2;
         call.instanceSeed = &seeds[step];
-        call.trulyRandomSeed = 20 + step;
+        call.drawnSeeds = {20 + step, 30 + step};
         return call;
     };
     auto stated = std::array<unsigned, 4>{};

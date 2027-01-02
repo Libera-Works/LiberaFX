@@ -1070,10 +1070,14 @@ public sealed partial class GraphNodeViewModel : ObservableObject
                 RenderNodeSchema.Effective(definition, parameters), parameters), parameters), parameters),
             childGraph), childGraph);
 
+    /// <summary>#416: Random from of a Random node, in a graph that gets its random numbers from another one.</summary>
+    internal bool HasNoSeedSource(GraphNodeKind kind, string parameter) => parameter == SystemSeedSetting.ParameterId && ParticleRandomLowering.IsRandom(kind) &&
+        !SystemSeedSetting.RandomWorksAt(_workspace.CurrentPlace);
+
     private IReadOnlyList<NodeParameterDefinition> VisibleParameters(GraphNodeDefinition definition) =>
         ConstantKind is not null ? ShownDefinition.Parameters : definition.Parameters.Where(parameter =>
             !parameter.Hidden && !(parameter.EnabledWhen is { Parameter: RunsOnSetting.ParameterId } side && !side.IsMet(GetParameterValue(definition.Parameters.First(item => item.Id == RunsOnSetting.ParameterId)))) &&
-            !SharedPointCard.HasNoField(definition.Kind, parameter.Id) &&
+            !SharedPointCard.HasNoField(definition.Kind, parameter.Id) && !HasNoSeedSource(definition.Kind, parameter.Id) &&
             (!IsGpuParticle || parameter.Type != "gpuState") &&
             (!IsSequence || parameter.Id != SequenceSchema.OutputCountParameter) &&
             (parameter.Id != ProceduralPixelGraph.NormalIsParameter || !IsTextureResult) &&

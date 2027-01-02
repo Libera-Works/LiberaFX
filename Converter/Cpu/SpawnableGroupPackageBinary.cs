@@ -28,23 +28,23 @@ public static partial class SpawnableGroupPackageBinary
     // #203: the effect's dependency table (dependency-graph.md §7) follows the template bodies, before the identity.
     private const uint HeaderDependencies = 16;
     // #416: the seeds typed in the effect after the libraries, before the asset identity: the effect's own (u32), then per
-    // template one boolean and, when true, its seed (u32).
+    // template its source (u8: 0 the play, 1 a number, 2 truly random) and, with 1, its seed (u32).
     private const uint HeaderSeeds = 32;
     // #416: no data: where the seed of a play comes from, and whether it takes one from the game's shared source.
     private const uint HeaderSeedShared = 32768;
     private const uint HeaderSeedTrulyRandom = 65536;
     private const uint HeaderTakesShared = 131072;
     // #416: the systems that do not follow the effect's seed, after the warm-up: u32 count, then each system's id and source (u8) in
-    // ascending order of the ids; and, without data, that one of them is truly random.
+    // ascending order of the ids; and, without data, that something in the effect is truly random: a system, a group or a Random node.
     private const uint HeaderSystemSeeds = 524288;
-    private const uint HeaderSystemTrulyRandom = 1048576;
+    private const uint HeaderTakesTrulyRandom = 1048576;
     // #391: no data: a row is off at a Feature Level (docs/design/target-renderers.md §12).
     private const uint HeaderFeatureLevels = 2097152;
     // #515: the groups whose pin Paused is wired, after the system seeds: u32 count, then in ascending order the template's index
     // (u32), the node of the owner that gives the Bool and its component (u8).
     private const uint HeaderPauses = 4194304;
-    private static uint SystemSeedFlags(IReadOnlyList<PackageSystemSeed> systems) => (systems.Count == 0 ? 0u : HeaderSystemSeeds) |
-        (systems.Any(system => system.Source == SystemSeedSource.TrulyRandom) ? HeaderSystemTrulyRandom : 0u);
+    private static bool HasTrulyRandom(IReadOnlyList<PackageSystemSeed> systems, IReadOnlyList<SpawnableTemplate> templates) =>
+        systems.Any(system => system.Source == SystemSeedSource.TrulyRandom) || templates.Any(template => template.Seed?.Source == SystemSeedSource.TrulyRandom);
     private static bool HasSeeds(SpawnableGroupPackage package) => package.Seed != 0 || package.Templates.Any(template => template.Seed is not null);
     // #251: the compiler's cost weight (u64, never 0; thread-provider.md §6b) follows the seeds, before the identity.
     private const uint HeaderCostWeight = 128;
@@ -95,7 +95,7 @@ public static partial class SpawnableGroupPackageBinary
             (bodies.Any(index => index != OwnBody) ? HeaderTemplateBodies : 0u) |
             (package.Dependencies.Count == 0 ? 0u : HeaderDependencies) | (HasSeeds(package) ? HeaderSeeds : 0u) |
             (package.SeedSource == SeedSource.Shared ? HeaderSeedShared : 0u) | (package.SeedSource == SeedSource.TrulyRandom ? HeaderSeedTrulyRandom : 0u) |
-            SystemSeedFlags(package.SystemSeeds) |
+            (package.SystemSeeds.Count == 0 ? 0u : HeaderSystemSeeds) | (package.TakesTrulyRandom || HasTrulyRandom(package.SystemSeeds, package.Templates) ? HeaderTakesTrulyRandom : 0u) |
             (package.TakesSharedSeed || package.SeedSource == SeedSource.Shared ? HeaderTakesShared : 0u) |
             (libraries.Count == 0 ? 0u : HeaderLibraries) | (package.CostWeight == 0 ? 0u : HeaderCostWeight) |
             (package.Templates.Any(template => template.InstanceMatrixInput is not null) ? HeaderInstanceMatrix : 0u) |
@@ -168,8 +168,8 @@ public static partial class SpawnableGroupPackageBinary
             writer.Write(package.Seed);
             foreach (var template in package.Templates)
             {
-                writer.Write(template.Seed is not null);
-                if (template.Seed is { } seed) writer.Write(seed);
+                writer.Write((byte)(template.Seed?.Source ?? SystemSeedSource.Effect));
+                if (template.Seed is { Source: SystemSeedSource.Fixed } seed) writer.Write(seed.Number);
             }
         }
         if (package.CostWeight != 0) writer.Write(package.CostWeight);
@@ -302,7 +302,7 @@ public static partial class SpawnableGroupPackageBinary
             throw new InvalidDataException("Spawnable binary package length mismatch.");
         var packageVersion = reader.ReadInt32();
         var headerFlags = reader.ReadUInt32();
-        if (packageVersion != SpawnableGroupPackage.FormatVersion || (headerFlags & ~(HeaderAssetId | HeaderFixedStep | HeaderTemplateEndWhenIdle | HeaderTemplateBodies | HeaderDependencies | HeaderSeeds | HeaderSeedShared | HeaderSeedTrulyRandom | HeaderTakesShared | HeaderLibraries | HeaderCostWeight | HeaderInstanceMatrix | HeaderRootGpuLifetime | HeaderGlobalGameIo | HeaderTemplateLife | HeaderRootLife | HeaderValueRoutes | HeaderGroupNames | HeaderWarmup | HeaderSystemSeeds | HeaderSystemTrulyRandom | HeaderFeatureLevels | HeaderPauses)) != 0)
+        if (packageVersion != SpawnableGroupPackage.FormatVersion || (headerFlags & ~(HeaderAssetId | HeaderFixedStep | HeaderTemplateEndWhenIdle | HeaderTemplateBodies | HeaderDependencies | HeaderSeeds | HeaderSeedShared | HeaderSeedTrulyRandom | HeaderTakesShared | HeaderLibraries | HeaderCostWeight | HeaderInstanceMatrix | HeaderRootGpuLifetime | HeaderGlobalGameIo | HeaderTemplateLife | HeaderRootLife | HeaderValueRoutes | HeaderGroupNames | HeaderWarmup | HeaderSystemSeeds | HeaderTakesTrulyRandom | HeaderFeatureLevels | HeaderPauses)) != 0)
             throw new InvalidDataException("Unsupported or malformed Spawnable package metadata.");
 
         var targetEngine = ReadString(reader);
@@ -400,7 +400,16 @@ public static partial class SpawnableGroupPackageBinary
         {
             seed = reader.ReadUInt32();
             for (var index = 0; index < templates.Length; index++)
-                if (ReadBoolean(reader)) templates[index] = templates[index] with { Seed = reader.ReadUInt32() };
+                templates[index] = templates[index] with
+                {
+                    Seed = (SystemSeedSource)reader.ReadByte() switch
+                    {
+                        SystemSeedSource.Effect => null,
+                        SystemSeedSource.Fixed => new(SystemSeedSource.Fixed, reader.ReadUInt32()),
+                        SystemSeedSource.TrulyRandom => new(SystemSeedSource.TrulyRandom),
+                        _ => throw new InvalidDataException("Invalid package seeds.")
+                    }
+                };
             if (seed == 0 && templates.All(template => template.Seed is null)) throw new InvalidDataException("Invalid package seeds.");
         }
         var costWeight = (headerFlags & HeaderCostWeight) != 0 ? reader.ReadUInt64() : 0ul;
@@ -458,7 +467,7 @@ public static partial class SpawnableGroupPackageBinary
                 !SystemSeedLowering.Sorted(systemSeeds).SequenceEqual(systemSeeds))
                 throw new InvalidDataException("Invalid package system seeds.");
         }
-        if ((headerFlags & (HeaderSystemSeeds | HeaderSystemTrulyRandom)) != SystemSeedFlags(systemSeeds))
+        if ((headerFlags & HeaderTakesTrulyRandom) == 0 && HasTrulyRandom(systemSeeds, templates))
             throw new InvalidDataException("Invalid package system seeds.");
         if ((headerFlags & HeaderPauses) != 0)
         {
@@ -490,6 +499,7 @@ public static partial class SpawnableGroupPackageBinary
             SystemSeeds = systemSeeds,
             UsesFeatureLevels = (headerFlags & HeaderFeatureLevels) != 0,
             TakesSharedSeed = (headerFlags & HeaderTakesShared) != 0,
+            TakesTrulyRandom = (headerFlags & HeaderTakesTrulyRandom) != 0,
             CostWeight = costWeight,
             RootGpuLifetime = rootGpuLifetime,
             RootLifeNodeId = rootLifeNodeId,

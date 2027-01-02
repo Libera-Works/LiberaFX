@@ -236,8 +236,9 @@ namespace LiberaFx.Unity
                 public NativeResult SignalValuesPerFrame(out uint limit) => Core.SignalValuesPerFrame(out limit);
                 // #213: the root instance's seed (set before the first advance; until then the effect's own) and the seed in use.
                 public NativeResult SetSeed(uint seed) => Core.SetSeed(seed);
-                // #416: the number drawn for the systems set to Truly Random, after SetSeed; and what the GPU program of a system gets.
+                // #416: the numbers drawn for what is set to Truly Random and to Shared, after SetSeed; and what the GPU program of a system gets.
                 public NativeResult SetTrulyRandomSeed(uint seed) => Core.SetTrulyRandomSeed(seed);
+                public NativeResult SetSharedSeed(uint seed) => Core.SetSharedSeed(seed);
                 public NativeResult SystemSeed(byte[] systemId, uint instanceSeed, out uint seed) => Core.SystemSeed(systemId, instanceSeed, out seed);
                 public NativeResult InstanceSeed(out uint seed) => Core.InstanceSeed(out seed);
 

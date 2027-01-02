@@ -33,7 +33,7 @@ struct CpuParticleSnapshot final {
     float position[3]{};
     float color[4]{1, 1, 1, 1};
     float size[2]{1, 1};
-    float reserved = 0;
+    float random = 0; // #416: as RenderParticle::random
 };
 static_assert(sizeof(CpuParticleSnapshot) == 48);
 struct CpuParticleTiming final { double age = 0, life = 0; };
@@ -314,8 +314,9 @@ public:
     Result resetForPoolReuse() noexcept;
     // #213: this instance's seed (docs/design/shared-random.md): every system's Seed becomes
     // instanceSystemSeed(its Seed setting, seed). A new world has instance seed 0. Set it before particles are born.
-    // A system whose id is in `systems` receives another seed (math::receivedSeed, with the play's truly random number).
-    void setInstanceSeed(std::uint32_t seed, const std::vector<SystemSeed>& systems = {}, std::uint32_t trulyRandom = 0) noexcept;
+    // A system whose id is in `systems` receives another seed (math::receivedSeed, with the numbers drawn for the play).
+    void setInstanceSeed(std::uint32_t seed, const std::vector<SystemSeed>& systems = {},
+        const math::DrawnSeeds& drawn = {}) noexcept;
 private:
     static Result make(std::shared_ptr<const CpuParticleProgram> program, const CpuParticleWorld* group, std::unique_ptr<CpuParticleWorld>& out) noexcept;
     friend struct SpawnableHostTestAccess;

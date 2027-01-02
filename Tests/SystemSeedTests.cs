@@ -81,6 +81,7 @@ internal static class SystemSeedTests
             Require(Math.Abs(one.Places[index] - CoreValues.RandomUnit(CoreValues.ParticleSeed(system, one.Ids[index]), 5, 0)) < 1e-6, $"Particle {one.Ids[index]} has the shared rule's place.");
         var emission = 1 + 60 * CoreValues.RandomUnit(CoreValues.InstanceSystemSeed(0, one.Received), 6, GpuRandom.NodeSeedStream(7));
         Require(one.Places.Count == (int)emission, $"Emission makes {one.Places.Count} particles, the shared rule {emission}.");
+        Require(one.Randoms.Distinct().Count() == one.Randoms.Count && Different(one, five) && !one.Randoms.SequenceEqual(five.Randoms), "Each particle hands its own random value to a Custom Topology.");
         // #419: the number is there before the warm-up, which draws from the same one.
         var warm = Played(random, 5, 9, 1);
         Require(Same(warm, one) && Same(Played(random, 5, 9, 1), warm) && Different(Played(random, 5, 10, 1), warm), "A warm-up uses the number of the play, and repeats with it.");
@@ -133,11 +134,11 @@ internal static class SystemSeedTests
             Require(SystemSeedReaders.Of(quiet, sparks.Id).Count == 0 && SystemSeedReaders.SourceOf(quiet, points.Id) is null, "Nothing to say when nothing was to repeat.");
     }
 
-    private sealed record Result(List<double> Places, List<ulong> Ids, uint Received);
-    private static bool Same(Result a, Result b) => a.Places.SequenceEqual(b.Places);
+    internal sealed record Result(List<double> Places, List<ulong> Ids, List<double> Randoms, uint Received);
+    internal static bool Same(Result a, Result b) => a.Places.SequenceEqual(b.Places);
     private static bool Different(Result a, Result b) => a.Places.Count != b.Places.Count && a.Places[0] != b.Places[0];
 
-    private static Result Played(GraphNodeSnapshot system, uint seed, uint? trulyRandom, double warmup = 0)
+    internal static Result Played(GraphNodeSnapshot system, uint seed, uint? trulyRandom, double warmup = 0, uint? shared = null)
     {
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
         T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, "libera_spawnable_host_" + name));
@@ -148,16 +149,18 @@ internal static class SystemSeedTests
         {
             Check(Export<SetSeed>("set_seed")(host, seed));
             if (trulyRandom is { } drawn) Check(Export<SetSeed>("set_truly_random_seed")(host, drawn));
+            if (shared is { } common) Check(Export<SetSeed>("set_shared_seed")(host, common));
             var id = system.Id.ToByteArray(true);
             Check(Export<SystemSeed>("system_seed")(host, id, seed, out var received));
             Check(Export<Advance>("advance")(host, 0, 0));
             Check(Export<Count>("cpu_particle_count")(host, id, out var alive));
-            var result = new Result([], [], received);
+            var result = new Result([], [], [], received);
             for (uint index = 0; index < alive; index++)
             {
                 Check(Export<Particle>("cpu_particle_at")(host, id, index, memory));
                 result.Places.Add(CpuParticleSnapshotLayout.Lane(memory, 0));
                 result.Ids.Add((ulong)Marshal.ReadInt64(memory));
+                result.Randoms.Add(CpuParticleSnapshotLayout.Lane(memory, 9));
             }
             return result;
         }
@@ -168,7 +171,9 @@ internal static class SystemSeedTests
         }
     }
 
-    private static GraphNodeSnapshot System(SystemSeedSource from, bool wired = false)
+    /// <param name="place">Random from of the Random node in Spawn.</param>
+    /// <param name="count">Random from of the one in Emission.</param>
+    internal static GraphNodeSnapshot System(SystemSeedSource from, bool wired = false, SystemSeedSource? place = null, SystemSeedSource? count = null)
     {
         var id = new Guid("11111111-2222-4333-8444-555555555555"); // the same system in every variant
         var kind = Definition(Kind).Kind;
@@ -176,24 +181,24 @@ internal static class SystemSeedTests
         var spawn = child.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSpawn");
         var entry = spawn.ChildGraph!.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleStageEvent");
         var output = Node("CpuParticleAttributesOutput");
-        var place = Node("RandomFloat", Number("sampleIndex", 5));
+        var place_ = Node("RandomFloat", [Number("sampleIndex", 5), .. Own(place)]);
         var position = Node("ComposeVector3");
-        spawn = spawn with { ChildGraph = new([entry, output, place, position], [new(entry.Id, output.Id, "signal", "then"),
-            new(place.Id, position.Id, "x", "value"), new(position.Id, output.Id, "position", "value")]) };
+        spawn = spawn with { ChildGraph = new([entry, output, place_, position], [new(entry.Id, output.Id, "signal", "then"),
+            new(place_.Id, position.Id, "x", "value"), new(position.Id, output.Id, "position", "value")]) };
         // Emission: once, 1 to 61 particles.
         var stage = ParticleEmission.Create(id, 0, 0);
         var emission = stage.ChildGraph!;
         var initial = emission.Nodes.Single(node => node.Kind.Value == "EmissionBurst");
-        var count = Node("RandomFloat", Number("sampleIndex", 6), Number("min", 1), Number("max", 61), Number("nodeSeed", wired ? 0 : 7));
+        var count_ = Node("RandomFloat", [Number("sampleIndex", 6), Number("min", 1), Number("max", 61), Number("nodeSeed", wired ? 0 : 7), .. Own(count)]);
         var whole = Node("Floor", Number("b", 1));
         var seven = Node("Float", Number("value", 7));
         stage = stage with
         {
             ChildGraph = emission with
             {
-                Nodes = [.. emission.Nodes, count, whole, seven],
-                Connections = [.. emission.Connections, new(count.Id, whole.Id, "a", "value"), new(whole.Id, initial.Id, "value", "value"),
-                    .. wired ? new GraphConnectionSnapshot[] { new(seven.Id, count.Id, "nodeSeed") } : []]
+                Nodes = [.. emission.Nodes, count_, whole, seven],
+                Connections = [.. emission.Connections, new(count_.Id, whole.Id, "a", "value"), new(whole.Id, initial.Id, "value", "value"),
+                    .. wired ? new GraphConnectionSnapshot[] { new(seven.Id, count_.Id, "nodeSeed") } : []]
             }
         };
         return From(Node(Kind) with
@@ -209,13 +214,15 @@ internal static class SystemSeedTests
             new(SystemSeedSetting.ParameterId, SystemSeedSetting.ParameterType, JsonSerializer.SerializeToElement((int)from))]
     };
 
-    private static GraphNodeDefinition Definition(string name) => GraphNodeDefinition.All.Single(item => item.TypeName == name);
-    private static GraphNodeSnapshot Node(string name, params NodeParameterSnapshot[] parameters)
+    internal static NodeParameterSnapshot[] Own(SystemSeedSource? source) => source is not { } own ? []
+        : [new(SystemSeedSetting.ParameterId, SystemSeedSetting.RandomParameterType, JsonSerializer.SerializeToElement((int)own))];
+    internal static GraphNodeDefinition Definition(string name) => GraphNodeDefinition.All.Single(item => item.TypeName == name);
+    internal static GraphNodeSnapshot Node(string name, params NodeParameterSnapshot[] parameters)
     {
         var definition = Definition(name);
         return new(Guid.NewGuid(), definition.Kind, definition.Name, 80, 80, definition.PortType, definition.PortCategory, Parameters: parameters);
     }
-    private static NodeParameterSnapshot Number(string id, double value) => new(id, "float", JsonSerializer.SerializeToElement(value));
+    internal static NodeParameterSnapshot Number(string id, double value) => new(id, "float", JsonSerializer.SerializeToElement(value));
     private static void Check(int result) { if (result != 0) throw new InvalidOperationException($"Native call failed: {result}."); }
     private static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
 

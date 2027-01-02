@@ -86,8 +86,9 @@ struct SpawnablePackageTemplate final {
     // #377: a placed effect with Fields of its own; they stand at the node's Matrix (or at the world origin).
     bool ownFields = false;
     bool fieldsAtMatrix = false;
-    // #416: every instance of the template has this seed. Unset: each its own, from its slot and the play it belongs to.
-    std::optional<std::uint32_t> seed;
+    // #416: Fixed: every instance of the template has this seed. Else each its own, from its slot and the play it belongs to, or from a
+    // number of its own at every play (Truly Random).
+    GroupSeed seed;
     // #515: the Bool of the owner that holds the instances of the template still. Unset: nothing does.
     struct Pause final {
         std::array<std::uint8_t, 16> nodeId{};
@@ -199,7 +200,8 @@ inline constexpr std::uint16_t kLbTemplateOwnBody = 0xFFFFu;
 // block, before the asset identity (which always closes the package).
 inline constexpr std::uint32_t kLbPackageHeaderDependencies = 16u;
 // #416: header flag: the seeds typed in the effect (docs/design/game-seed.md) follow the library block, before the asset
-// identity: the effect's own (u32), then per template one boolean and, when true, its seed (u32). Not all of them 0 and false.
+// identity: the effect's own (u32), then per template its math::SystemSeedSource (u8, not Shared) and, when it is Fixed, its seed (u32). Not
+// all of them 0.
 inline constexpr std::uint32_t kLbPackageHeaderSeeds = 32u;
 // #215/#227: header flag: the library block (docs/design/shared-libraries.md §3) follows the dependency table, before
 // the seeds. Each entry (kind, 16-byte key = SHA-256(kind ‖ payload)[0..16], payload) is stored once; a
@@ -249,9 +251,9 @@ inline constexpr std::uint32_t kLbPackageHeaderWarmup = 262144u;
 // #416: the particle systems that do not follow the effect's seed, after the warm-up: u32 count (1 or more), then in ascending
 // order of the ids each system's node id and its math::SystemSeedSource (u8, not Effect).
 inline constexpr std::uint32_t kLbPackageHeaderSystemSeeds = 524288u;
-// #416: no data: a system is set to Truly Random, so the play takes one number from the truly random source (as it does with
-// SeedTrulyRandom).
-inline constexpr std::uint32_t kLbPackageHeaderSystemTrulyRandom = 1048576u;
+// #416: no data: a system, a group or a Random node is set to Truly Random, so the play takes one number from the truly random source
+// (as it does with SeedTrulyRandom).
+inline constexpr std::uint32_t kLbPackageHeaderTakesTrulyRandom = 1048576u;
 // #391: no data: a row is off at a Feature Level, so a runtime that does not know the levels refuses the package
 // (docs/design/target-renderers.md §12). The levels are in the render configurations.
 inline constexpr std::uint32_t kLbPackageHeaderFeatureLevels = 2097152u;
@@ -265,7 +267,7 @@ inline constexpr std::uint32_t kLbPackageHeaderKnown = kLbPackageHeaderAssetId |
     kLbPackageHeaderRootGpuLifetime | kLbPackageHeaderGlobalGameIo | kLbPackageHeaderTemplateLife |
     kLbPackageHeaderRootLife | kLbPackageHeaderValueRoutes | kLbPackageHeaderGroupNames | kLbPackageHeaderSeedShared |
     kLbPackageHeaderSeedTrulyRandom | kLbPackageHeaderTakesShared | kLbPackageHeaderWarmup |
-    kLbPackageHeaderSystemSeeds | kLbPackageHeaderSystemTrulyRandom | kLbPackageHeaderFeatureLevels |
+    kLbPackageHeaderSystemSeeds | kLbPackageHeaderTakesTrulyRandom | kLbPackageHeaderFeatureLevels |
     kLbPackageHeaderPauses;
 
 // #416: where an effect's seed comes from when its placement gives none.
@@ -279,15 +281,14 @@ constexpr auto seedFlagsValid(std::uint32_t flags) noexcept -> bool
 {
     const auto shared = (flags & kLbPackageHeaderSeedShared) != 0;
     const auto trulyRandom = (flags & kLbPackageHeaderSeedTrulyRandom) != 0;
-    return !(shared && trulyRandom) && (!shared || (flags & kLbPackageHeaderTakesShared)) &&
-        (!(flags & kLbPackageHeaderSystemTrulyRandom) || (flags & kLbPackageHeaderSystemSeeds));
+    return !(shared && trulyRandom) && (!shared || (flags & kLbPackageHeaderTakesShared));
 }
 constexpr auto seedSourceOf(std::uint32_t flags) noexcept -> PackageSeedSource
 {
     return {(flags & kLbPackageHeaderSeedShared) ? SeedSource::Shared
             : (flags & kLbPackageHeaderSeedTrulyRandom) ? SeedSource::TrulyRandom : SeedSource::Fixed,
         (flags & kLbPackageHeaderTakesShared) != 0,
-        (flags & (kLbPackageHeaderSeedTrulyRandom | kLbPackageHeaderSystemTrulyRandom)) != 0};
+        (flags & (kLbPackageHeaderSeedTrulyRandom | kLbPackageHeaderTakesTrulyRandom)) != 0};
 }
 // From the first 24 bytes alone; false when they are no package header. The rest of the package is not checked.
 LIBERA_RUNTIME_CORE_API bool readPackageSeedSource(const std::uint8_t* bytes, std::size_t byteCount, PackageSeedSource& out) noexcept;

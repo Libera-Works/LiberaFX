@@ -12,6 +12,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogLiberaRandom, Log, All);
 namespace LiberaRandomDetail
 {
 bool IsWord(int64 value) { return value >= 0 && value <= 0xffffffffll; }
+bool bAsking = false; // game thread
 
 // The truly random source of this process: it needs no game, so a preview is truly random too.
 liberafx::math::GameSeed& TrulyRandom()
@@ -65,10 +66,37 @@ void ULiberaRandom::SetRepeatEverything(bool bRepeat)
     bRepeatEverything = bRepeat;
 }
 
+void ULiberaRandom::SetSource(FLiberaSeedSource NewSource)
+{
+    LIBERA_GAME_THREAD_OR();
+    Source = NewSource;
+    bHasSource = true;
+    bToldSource = false;
+}
+
+void ULiberaRandom::ClearSource()
+{
+    LIBERA_GAME_THREAD_OR();
+    Source.Unbind();
+    bHasSource = false;
+}
+
+bool ULiberaRandom::IsAsking() { return LiberaRandomDetail::bAsking; }
+
 uint32 ULiberaRandom::NextShared(const UObject* WorldContext)
 {
     auto* game = Get(WorldContext);
     if (!game) return 0;
+    if (game->bHasSource)
+    {
+        const auto ask = game->Source; // the call may set another one
+        const auto asking = TGuardValue<bool>(LiberaRandomDetail::bAsking, true);
+        const auto given = ask.IsBound() ? ask.Execute() : int64{-1};
+        if (LiberaRandomDetail::IsWord(given)) return static_cast<uint32>(given);
+        if (!game->bToldSource)
+            UE_LOG(LogLiberaRandom, Warning, TEXT("LIBERA FX: the generator given to Libera Random Set Source gave no seed (0 to 4294967295). The shared source gives the seeds that it does not."));
+        game->bToldSource = true;
+    }
     auto source = liberafx::math::GameSeed{game->GameSeed, game->Counter};
     const auto seed = source.next();
     game->Counter = source.counter;

@@ -103,6 +103,11 @@ namespace LiberaFx.Unity
             return LiberaNative.libera_spawnable_host_set_truly_random_seed(Host, seed);
         }
 
+        internal NativeResult SetSharedSeed(uint seed)
+        {
+            return LiberaNative.libera_spawnable_host_set_shared_seed(Host, seed);
+        }
+
         internal NativeResult SystemSeed(byte[] systemId, uint instanceSeed, out uint seed)
         {
             seed = default;

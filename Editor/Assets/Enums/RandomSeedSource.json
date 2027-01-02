@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "typeId": "4160416a-5eed-4b3f-9a52-000000000417",
+  "namespace": "LiberaFx",
+  "name": "RandomSeedSource",
+  "values": [
+    { "value": 0, "name": "AsItsGraph", "displayNameKey": "Seed.Random.Graph" },
+    { "value": 1, "name": "AlwaysTheSame", "displayNameKey": "Seed.Random.Fixed" },
+    { "value": 3, "name": "Shared", "displayNameKey": "Seed.Shared" },
+    { "value": 2, "name": "TrulyRandom", "displayNameKey": "Seed.TrulyRandom" }
+  ]
+}

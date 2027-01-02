@@ -258,7 +258,8 @@ void runRandomTests()
            math::instanceSeedOf(0x0000000100000002ull) == 3u);
     // #416 seeds from names, plays and domains. These numbers are published: they never change.
     LIBERAFX_CHECK(math::kLbInitialGameSeed == 0xe461574du && math::kLbPlaySeedStream == 0x69b015fbu &&
-           math::kLbSpawnDomain == 0x1cefa01au && math::kLbTrulyRandomDomain == 0x2ed6f3d6u);
+           math::kLbSpawnDomain == 0x1cefa01au && math::kLbTrulyRandomDomain == 0x2ed6f3d6u &&
+           math::kLbNodeDomain == 0x977d0c86u);
     auto game = math::GameSeed{};
     LIBERAFX_CHECK(game.next() == 0x916461b9u && game.next() == 0x10fe73acu && game.counter == 2);
     game.start(5);
@@ -273,12 +274,17 @@ void runRandomTests()
     LIBERAFX_CHECK(math::domainSeed(0, math::kLbSpawnDomain) == 0 && math::domainSeed(5, math::kLbSpawnDomain) == 0xfe3df490u);
     LIBERAFX_CHECK(math::spawnedInstanceSeed(0x0000000100000002ull, 0) == 3u &&
            math::spawnedInstanceSeed(0x0000000100000002ull, 5) == 0xfe3df493u);
-    // What a particle system receives (#416): its instance's seed, 0, or one made from the play's truly random number.
+    // What a part of an effect receives (#416): its instance's seed, 0, or one made from a number drawn for the play. Another truly random
+    // number does not change what comes from the shared one, and the other way round; nor does the instance's own seed.
     using math::SystemSeedSource;
-    LIBERAFX_CHECK(math::receivedSeed(SystemSeedSource::Effect, 5, 9) == 5 && math::receivedSeed(SystemSeedSource::Fixed, 5, 9) == 0 &&
-           math::receivedSeed(SystemSeedSource::TrulyRandom, 5, 9) == 0xaa3f0102u &&
-           math::receivedSeed(SystemSeedSource::TrulyRandom, 6, 9) != math::receivedSeed(SystemSeedSource::TrulyRandom, 5, 9) &&
-           math::receivedSeed(SystemSeedSource::TrulyRandom, 5, 8) != math::receivedSeed(SystemSeedSource::TrulyRandom, 5, 9));
+    constexpr auto drawn = math::DrawnSeeds{9, 7};
+    LIBERAFX_CHECK(math::receivedSeed(SystemSeedSource::Effect, 5, drawn) == 5 && math::receivedSeed(SystemSeedSource::Fixed, 5, drawn) == 0 &&
+           math::receivedSeed(SystemSeedSource::TrulyRandom, 5, drawn) == 0xaa3f0102u &&
+           math::receivedSeed(SystemSeedSource::TrulyRandom, 5, {9, 6}) == 0xaa3f0102u &&
+           math::receivedSeed(SystemSeedSource::TrulyRandom, 6, drawn) != math::receivedSeed(SystemSeedSource::TrulyRandom, 5, drawn) &&
+           math::receivedSeed(SystemSeedSource::TrulyRandom, 5, {8, 7}) != math::receivedSeed(SystemSeedSource::TrulyRandom, 5, drawn));
+    LIBERAFX_CHECK(math::receivedSeed(SystemSeedSource::Shared, 5, drawn) == 0xd1f701f3u && math::receivedSeed(SystemSeedSource::Shared, 6, {8, 7}) == 0xd1f701f3u &&
+           math::receivedSeed(SystemSeedSource::Shared, 5, {9, 6}) != 0xd1f701f3u && math::receivedSeed(SystemSeedSource::Shared, 5, {9, 0}) == 0);
     inputs = {12345, 0, 0, 0, 17, 0, 0, 0, -2, 10, 0.25, 0, 3, -10, 0.25, 0};
     LIBERAFX_CHECK(evaluate(0x23, inputs, outputs) == Result::Ok && outputs[0] >= -2 && outputs[0] <= 3 &&
            outputs[1] >= -10 && outputs[1] <= 10 && outputs[2] == 0.25);
@@ -385,7 +391,7 @@ void runColumnTests()
                     const auto number = math::randomWord(round, static_cast<std::uint32_t>(p), word);
                     auto& value = columns[word][p];
                     if (word < 2) value = static_cast<float>(number >> (number & 31u)); // whole, from 0 to 2^32
-                    else if (word + 1 == words) value = static_cast<float>((round % 3 == 2 ? (number >> 8) % 3 * math::kLbNodeSeedSourceUnit : 0u) + (round % 2 ? number & 0xffffu : round));
+                    else if (word + 1 == words) value = static_cast<float>((round % 3 == 2 ? (number >> 8) % math::kLbSeedSources * math::kLbNodeSeedSourceUnit : 0u) + (round % 2 ? number & 0xffffu : round));
                     else value = id == 0x22u ? static_cast<float>(static_cast<std::int32_t>(number) >> (number & 31u)) : static_cast<float>(static_cast<std::int32_t>(number)) * 1e-6f;
                     if (word < 2 && value >= 4294967296.0f) value = 4294967040.0f;
                     if (id == 0x22u && value >= 2147483648.0f && word > 1 && word + 1 != words) value = 2147483520.0f;
@@ -402,7 +408,7 @@ void runColumnTests()
             call.outputSlots = &outputSlot;
             call.inputsFinite = round % 4 == 1;
             if (round % 3 != 0) call.instanceSeed = &instanceSeed;
-            call.trulyRandomSeed = 99;
+            call.drawnSeeds = {99, 98};
             LIBERAFX_CHECK(node.functionBatch(call, particles, in.data(), out.data()) == Result::Ok && call.note == nullptr);
             for (auto p = std::size_t{}; p < particles; ++p)
             {
