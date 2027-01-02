@@ -11,7 +11,7 @@ namespace LiberaFx.Models.Graph;
 /// <param name="From">"engine": the card stands for a resource of the game engine.</param>
 /// <param name="Births">How long a rate of births goes on: "endless", "onSignal" or "finite". Null counts as endless.</param>
 /// <param name="BirthsWhen">The word counts only while a value of the card is so; otherwise the births are endless.</param>
-/// <param name="Space">What the work of the card follows: "effect" or "emitter".</param>
+/// <param name="Space">What the work of the card follows: "effect" or "emitter". "world": its one output, which the file does not list, has a place in the world.</param>
 /// <param name="SpaceWhen">The word counts only while a value of the card is so.</param>
 /// <param name="SpaceUnlessWired">The word counts only while this input has no wire.</param>
 /// <param name="Size">What the card needs besides its pins and fields: extra width and height.</param>
@@ -26,13 +26,14 @@ public sealed record NodeRoles(string? Draws = null, string? Collects = null, st
     /// <summary>What a value can name. A value that gives the name has "gives"; one that takes it has the same word as the kind of its editor.</summary>
     public static readonly IReadOnlyList<string> Things = 
         [NamedThings.PointSet, NamedThings.Field, NamedThings.Topology, NamedThings.Attribute, NamedThings.PointAttribute, NamedThings.Variable, NamedThings.ParticleSystem, NamedThings.Event];
-    internal static readonly IReadOnlyList<string> OutputSpaces = ["world", "emitter"];
+    internal static readonly IReadOnlyList<string> OutputSpaces = [CardSpace.World, CardSpace.Emitter];
 
     internal static NodeRoles Of(GraphNodeDefinition.NodeFile node, NodeParameterCondition? birthsWhen, NodeParameterCondition? spaceWhen,
         IReadOnlyList<GraphInputPortDefinition>? inputs, IReadOnlyList<NodeParameterDefinition> values)
     {
         if (birthsWhen is not null && node.Births is null) throw new InvalidDataException("\"birthsWhen\" needs \"births\".");
         if ((spaceWhen is not null || node.SpaceUnlessWired is not null) && node.Space is null) throw new InvalidDataException("\"spaceWhen\" and \"spaceUnlessWired\" need \"space\".");
+        if (node.Space == CardSpace.World && node.OutputPorts is not null) throw new InvalidDataException("The \"space\" \"world\" stands at the output.");
         foreach (var when in new[] { birthsWhen, spaceWhen })
             if (when is not null && values.All(value => value.Id != when.Parameter)) throw new InvalidDataException($"The node has no value '{when.Parameter}'.");
         if (node.SpaceUnlessWired is { } input) Input(input, inputs);
@@ -40,7 +41,7 @@ public sealed record NodeRoles(string? Draws = null, string? Collects = null, st
         if (node.Draws is not null && node.Renderer is not null) throw new InvalidDataException("\"draws\" is for the standard renderers. A project's own has \"renderer\".");
         if (node.Size is not (null or { Length: 2 }) || node.Size?.Any(side => !double.IsFinite(side)) == true) throw new InvalidDataException("\"size\" is a width and a height.");
         var roles = new NodeRoles(Word("draws", node.Draws, Drawings), Word("collects", node.Collects, Collections), Word("from", node.From, ["engine"]),
-            Word("births", node.Births, [EmissionBirths.Endless, EmissionBirths.OnSignal, EmissionBirths.Finite]), birthsWhen, Word("space", node.Space, ["effect", "emitter"]), spaceWhen, node.SpaceUnlessWired,
+            Word("births", node.Births, [EmissionBirths.Endless, EmissionBirths.OnSignal, EmissionBirths.Finite]), birthsWhen, Word("space", node.Space, [CardSpace.Effect, CardSpace.Emitter, CardSpace.World]), spaceWhen, node.SpaceUnlessWired,
             node.Size is { } size ? (size[0], size[1]) : null);
         return roles == None ? None : roles;
     }

@@ -8,6 +8,8 @@
   "descriptionKey": "PointSet.Help.EmitFromShape",
   "group": "Emitters",
   "order": 4680,
+  "space": "emitter",
+  "spaceWhen": {"parameter": "followEmitter", "equals": true},
   "groupNameKey": "Editor.NodeGroup.Emitters",
   "portType": "FloatX3",
   "portCategory": "Parameter",

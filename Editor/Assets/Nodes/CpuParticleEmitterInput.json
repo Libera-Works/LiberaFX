@@ -14,7 +14,7 @@
   "places": { "cpuStage": "usable", "gpuStage": "usable" },
   "inputPorts": [],
   "outputPorts": [
-    { "id": "matrix", "name": "Emitter Matrix", "displayNameKey": "Cpu.EmitterInput.Matrix", "portType": "Matrix", "category": "Parameter" },
+    { "id": "matrix", "space": "emitter", "name": "Emitter Matrix", "displayNameKey": "Cpu.EmitterInput.Matrix", "portType": "Matrix", "category": "Parameter" },
     { "id": "deltaMatrix", "name": "Delta Matrix", "displayNameKey": "Cpu.EmitterInput.DeltaMatrix", "portType": "Matrix", "category": "Parameter" },
     { "id": "time", "name": "Effect Time", "displayNameKey": "Cpu.EmitterInput.Time", "portType": "Float", "category": "Parameter" },
     { "id": "seed", "name": "Seed", "displayNameKey": "Cpu.EmitterInput.Seed", "portType": "Float", "category": "Parameter" },

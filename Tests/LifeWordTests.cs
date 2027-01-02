@@ -117,20 +117,38 @@ internal static class LifeWordTests
     {
         var still = WaitForSignalTests.System(3, false);
         var owner = FinishFixtures.Node(OwnerMatrixLowering.KindName);
+        Same("Nodes that stand for themselves", Standing(Standard), "CollideBox CollideField CollidePlane CollideSphere CpuParticleWorldField EmitFromShape PointSetCurveFollow");
+        // A card of the Attribute Graph only is never in a stage: the line after this one asks for its Point Set.
+        Same("Outputs that have a place", Placing(Standard.Where(kind => kind.Places.Usable.Any(place => place != NodePlace.Attribute))), "CpuParticleEmitterInput.matrix CpuParticleInputVector3 CpuParticleInputVector4 EmitterContext.matrix EmitterContext.previousMatrix");
+        Same("Point Sets in the world", Sets(Standard), "PointSetEvents PointSetExternalPoints PointSetParticles");
+
+        // The same for the nodes of a project.
+        const string value = "{ \"id\": \"value\", \"name\": \"Value\" }", matrix = "{ \"id\": \"matrix\", \"name\": \"Matrix\" }";
+        const string follow = ", \"parameters\": [{ \"id\": \"follow\", \"name\": \"Follow\", \"type\": \"bool\", \"defaultValue\": FOLLOW }]";
+        static string Out(string id, string space) => $"{{ \"id\": \"{id}\", \"name\": \"{id}\", \"space\": \"{space}\" }}";
+        const string when = "\"space\": \"emitter\", \"spaceWhen\": { \"parameter\": \"follow\", \"equals\": true },";
+        var nodes = Project(("SpaceNone", "", "", value, ""), ("SpaceEffect", "\"space\": \"effect\",", "", value, ""), ("SpaceEmitter", "\"space\": \"emitter\",", "", value, ""),
+            ("SpaceWhen", when, "", value, follow.Replace("FOLLOW", "true")), ("SpaceWhenNot", when, "", value, follow.Replace("FOLLOW", "false")),
+            ("SpaceUnlessWired", "\"space\": \"emitter\", \"spaceUnlessWired\": \"matrix\",", matrix, value, ""),
+            ("SpaceWorldOnly", "\"space\": \"world\",", "", "", ""), ("SpaceOutputs", "", "", $"{Out("placed", "world")}, {Out("moved", "emitter")}, {value}", ""));
+        Same("Nodes of a project that stand for themselves", Standing(nodes), "SpaceEffect SpaceEmitter SpaceUnlessWired SpaceWhen");
+        Same("Outputs of a project that have a place", Placing(nodes), "SpaceOutputs.moved SpaceOutputs.placed SpaceWorldOnly");
+        Same("Point Sets of a project in the world", Sets(nodes), "SpaceOutputs SpaceWorldOnly");
+        var wired = EmitterMatrixHintTests.InSpawn(EmitterMatrixHintTests.InSpawn(still, New(nodes.Single(node => node.TypeName == "SpaceUnlessWired"))), FinishFixtures.Node("MatrixCompose"));
+        wired = wired with { ChildGraph = wired.ChildGraph! with { Nodes = [.. wired.ChildGraph.Nodes.Select(stage => stage.ChildGraph?.Nodes.FirstOrDefault(node => node.Kind.Value.EndsWith("SpaceUnlessWired", StringComparison.Ordinal)) is not { } card ? stage
+            : stage with { ChildGraph = stage.ChildGraph with { Connections = [.. stage.ChildGraph.Connections, new(stage.ChildGraph.Nodes.Single(node => node.Kind.Value == "MatrixCompose").Id, card.Id, "matrix", "value")] } })] } };
+        if (Quiet(wired)) throw new InvalidOperationException("A matrix of its own takes the place of the Emitter Matrix.");
+
+        IEnumerable<string> Standing(IEnumerable<GraphNodeDefinition> kinds) => kinds.Where(kind => Quiet(EmitterMatrixHintTests.InSpawn(still, New(kind)))).Select(kind => kind.TypeName);
+        IEnumerable<string> Placing(IEnumerable<GraphNodeDefinition> kinds) => kinds.Where(kind => !Quiet(EmitterMatrixHintTests.InSpawn(still, New(kind)))).SelectMany(kind =>
+            (kind.OutputPorts?.Select(port => port.Id) ?? [(string?)null]).Where(port => Quiet(EmitterMatrixHintTests.InSpawn(still, New(kind), port, toPosition: true)))
+            .Select(port => port is null ? kind.TypeName : $"{kind.TypeName}.{port}"));
+        IEnumerable<string> Sets(IEnumerable<GraphNodeDefinition> kinds) => kinds.Where(kind => Quiet(FromSet(still, kind, out var attributes), attributes)).Select(kind => kind.TypeName);
         bool Quiet(GraphNodeSnapshot system, params GraphNodeSnapshot[] more)
         {
             var graph = new GraphSnapshot([owner, system, .. more], [new(owner.Id, system.Id, "emitterMatrix", "value")]);
             return !EmitterMatrixHints.Of(graph, () => graph).Any();
         }
-        Same("Nodes that stand for themselves", Standard.Where(kind => Quiet(EmitterMatrixHintTests.InSpawn(still, New(kind)))).Select(kind => kind.TypeName),
-            "CollideBox CollideField CollidePlane CollideSphere CpuParticleWorldField EmitFromShape PointSetCurveFollow");
-        // A card of the Attribute Graph only is never in a stage: the line after this one asks for its Point Set.
-        Same("Outputs that have a place", Standard.Where(kind => kind.Places.Usable.Any(place => place != NodePlace.Attribute)).Where(kind => !Quiet(EmitterMatrixHintTests.InSpawn(still, New(kind)))).SelectMany(kind =>
-                (kind.OutputPorts?.Select(port => port.Id) ?? [(string?)null]).Where(port => Quiet(EmitterMatrixHintTests.InSpawn(still, New(kind), port, toPosition: true)))
-                .Select(port => port is null ? kind.TypeName : $"{kind.TypeName}.{port}")),
-            "CpuParticleEmitterInput.matrix CpuParticleInputVector3 CpuParticleInputVector4 EmitterContext.matrix EmitterContext.previousMatrix");
-        Same("Point Sets in the world", Standard.Where(kind => Quiet(FromSet(still, kind, out var attributes), attributes)).Select(kind => kind.TypeName),
-            "PointSetEvents PointSetExternalPoints PointSetParticles");
     }
 
     private static GraphNodeSnapshot FromSet(GraphNodeSnapshot still, GraphNodeDefinition kind, out GraphNodeSnapshot attributes)

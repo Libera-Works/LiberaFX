@@ -8,6 +8,7 @@
   "descriptionKey": "Collide.Help.CollideField",
   "group": "Collision",
   "order": 1900,
+  "space": "effect",
   "groupNameKey": "Editor.NodeGroup.Collision",
   "portType": "FloatX3",
   "portCategory": "Parameter",

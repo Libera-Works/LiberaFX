@@ -25,3 +25,22 @@ public static class SignalPasses
         return ports.FirstOrDefault(port => port.Id == output) is { } listed ? listed.Passes : [.. ports.SelectMany(port => port.Passes).Distinct()];
     }
 }
+
+/// <summary>What the places of a card follow (node JSON "space", #648).</summary>
+public static class CardSpace
+{
+    public const string World = "world", Emitter = "emitter", Effect = "effect";
+
+    /// <summary>The word of the card as its values and wires are now; null: it says nothing.</summary>
+    public static string? Of(GraphSnapshot graph, GraphNodeSnapshot node) => GraphNodeDefinition.Find(node.Kind)?.Roles is { Space: { } space } roles &&
+        roles.SpaceWhen.IsMetBy(node) && (roles.SpaceUnlessWired is not { } input || !graph.Connections.Any(edge => edge.TargetNodeId == node.Id && edge.TargetPortId == input)) ? space : null;
+
+    /// <summary>Whether what comes out here has this word. An output that the file does not list, such as the position of Emitter Input in
+    /// an older effect, and no output at all stand for every output of the card.</summary>
+    public static bool IsAt(GraphNodeKind kind, string? output, string space)
+    {
+        if (GraphNodeDefinition.Find(kind) is not { } card) return false;
+        if (card.OutputPorts is not { } ports) return card.Roles.Space == space;
+        return ports.FirstOrDefault(port => port.Id == output) is { } listed ? listed.Space == space : ports.Any(port => port.Space == space);
+    }
+}

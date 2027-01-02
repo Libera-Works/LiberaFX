@@ -9,6 +9,8 @@
   "group": "Emitters",
   "order": 4660,
   "size": [0, 10],
+  "space": "emitter",
+  "spaceUnlessWired": "matrix",
   "groupNameKey": "Editor.NodeGroup.Emitters",
   "portType": "Signal",
   "portCategory": "Signal",
