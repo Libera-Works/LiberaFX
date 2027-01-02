@@ -48,9 +48,9 @@ internal static class NodeContentTests
     {
         void Took(string what, Action run)
         {
-            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var (clock, methods, compiling) = (System.Diagnostics.Stopwatch.StartNew(), System.Runtime.JitInfo.GetCompiledMethodCount(), System.Runtime.JitInfo.GetCompilationTime());
             run();
-            Console.WriteLine($"{clock.Elapsed.TotalMilliseconds,8:F1} ms  {what}");
+            Console.WriteLine($"{clock.Elapsed.TotalMilliseconds,8:F1} ms, {(System.Runtime.JitInfo.GetCompilationTime() - compiling).TotalMilliseconds,6:F1} of them for the JIT of {System.Runtime.JitInfo.GetCompiledMethodCount() - methods,5} methods  {what}");
         }
         Took("the definitions of the standard nodes", () => _ = GraphNodeDefinition.All.Count);
         Took("the definitions of this test", () => _ = Node("Steer"));
@@ -79,16 +79,16 @@ internal static class NodeContentTests
         "steer = ContentTests.Steer(start: src, axis: .Z, pivot: .Start)",
         "plain = ContentTests.Steer(start: (1, 2, 3), width: 0.25, axis: .X, pivot: .Center)",
         "line = ContentTests.Choose(number: NUMBER, shape: 'line', steps: 1)",
-        "dot = ContentTests.Choose(number: NUMBER, shape: 'dot')",
+        "spot = ContentTests.Choose(number: NUMBER, shape: 'dot')",
         "reads = ContentTests.Reads()",
         "wired = ContentTests.Reads(turn: NUMBER)",
-        "number = ContentTests.Mix(a: line, b: dot)",
+        "number = ContentTests.Mix(a: line, b: spot)",
         "wide = ContentTests.Mix(a: steer, b: number, part: reads)",
         "boxed = ContentTests.Mix(b: wide, part: wired)",
         "echo = ContentTests.Echo(value: steer.length)",
         "inside = ContentTests.Inside(number: echo, shape: 'circle')",
-        "sumA = addVector3(boxed, inside)",
-        "final = addVector3(sumA, plain)"
+        "bothSums = addVector3(boxed, inside)",
+        "final = addVector3(bothSums, plain)"
     ];
 
     private static readonly string[] ByHand =
@@ -101,8 +101,8 @@ internal static class NodeContentTests
         "plain__frame = twoPointTransform(start: (1, 2, 3), end: (0, 2, 1), width: 0.25, lengthAxis: .X, pivot: .Center)",
         "plain = transformPoint(matrix: plain__frame, point: (0.1, 0.2, 0.3))",
         "line__turned = NUMBER * 2",
-        "dot__turned = NUMBER + 3",
-        "dot__strong = dot__turned * 0.5",
+        "spot__turned = NUMBER + 3",
+        "spot__strong = spot__turned * 0.5",
         "`reads__Turn#default#2` = time()",
         "`reads__Turn#default` = `reads__Turn#default#2` * 2",
         "`reads__Where#default` = vector3(`reads__Turn#default`, 1, 2)",
@@ -111,7 +111,7 @@ internal static class NodeContentTests
         "`wired__Where#default` = vector3(NUMBER, 1, 2)",
         "wired__long = lengthVector3(`wired__Where#default`)",
         "wired__sum = wired__long + NUMBER",
-        "number__way = dot__strong - line__turned",
+        "number__way = spot__strong - line__turned",
         "number__part = number__way * 0.5",
         "number__sum = line__turned + number__part",
         "`wide__b#wide` = scalarToVector3(number__sum)",
@@ -129,8 +129,8 @@ internal static class NodeContentTests
         "inside__way = `inside__b#wide` - inside__side",
         "inside__part = inside__way * 0.25",
         "inside__sum = inside__side + inside__part",
-        "sumA = addVector3(boxed__sum, inside__sum)",
-        "final = addVector3(sumA, plain)"
+        "bothSums = addVector3(boxed__sum, inside__sum)",
+        "final = addVector3(bothSums, plain)"
     ];
 
     private static readonly (string File, string Graph)[] Places =
@@ -168,8 +168,8 @@ internal static class NodeContentTests
         foreach (var card in new[] { "steer", "plain" }) Add(card + "__frame", card, "Steer", "frame");
         Add("steer__length", "steer", "Steer", "length");
         Add("steer__output Length#2", "steer", "Steer", "Length#2");
-        foreach (var card in new[] { "line", "dot" }) Add(card + "__turned", card, "Choose", "turned");
-        Add("dot__strong", "dot", "Choose", "strong");
+        foreach (var card in new[] { "line", "spot" }) Add(card + "__turned", card, "Choose", "turned");
+        Add("spot__strong", "spot", "Choose", "strong");
         Add("reads__Turn#default#2", "reads", "Reads", "Turn#2");
         Add("reads__Turn#default", "reads", "Reads", "Turn#3");
         foreach (var card in new[] { "reads", "wired" })
@@ -196,6 +196,16 @@ internal static class NodeContentTests
 
     private static byte[] Package(GraphSnapshot graph) => [.. EnginePackageExport.Compile(graph, "content").SelectMany(package => package.Bytes)]; // one for each engine
 
+    private static GraphSnapshot InOrder(GraphSnapshot graph, GraphSnapshot like)
+    {
+        var (places, wires) = (like.Nodes.Select((node, index) => (node, index)).ToDictionary(item => item.node.Id, item => item.index), like.Connections.Select((wire, index) => (wire, index)).ToDictionary(item => item.wire, item => item.index));
+        return graph with
+        {
+            Nodes = [.. graph.Nodes.OrderBy(node => places[node.Id]).Select(node => node.ChildGraph is { } child ? node with { ChildGraph = InOrder(child, like.Nodes[places[node.Id]].ChildGraph!) } : node)],
+            Connections = [.. graph.Connections.OrderBy(wire => wires[wire])]
+        };
+    }
+
     private static void SameAsByHand()
     {
         foreach (var place in Places)
@@ -209,13 +219,14 @@ internal static class NodeContentTests
             }
             var (made, wanted) = (Nodes(cards).Split('\n'), Nodes(hand).Split('\n'));
             Require(made.SequenceEqual(wanted), $"{place}: other nodes.\n  only from the cards:\n    {string.Join("\n    ", made.Except(wanted))}\n  only by hand:\n    {string.Join("\n    ", wanted.Except(made))}");
-            Require(Package(cards).AsSpan().SequenceEqual(Package(hand)), $"{place}: the package is another one than by hand.");
+            // The order of the cards is that of the instructions in a kernel, so it has to be the same too.
+            Require(Package(cards).AsSpan().SequenceEqual(Package(InOrder(hand, NodeContent.Expand(cards)))), $"{place}: the package is another one than by hand.");
         }
         Console.WriteLine($"PASS a content is the same bytes as its lines by hand in {Places.Length} graphs");
     }
 
-    /// <summary>The cards in each place, for <see cref="IrOwnerTests"/>.</summary>
-    internal static IEnumerable<(string Name, GraphSnapshot Graph)> ForOwners() => Places.Select(place => ($"{place.File}, {place.Graph}", Host(place, Cards, CardIds())));
+    /// <summary>The cards in each place, and the same by hand, for <see cref="IrOwnerTests"/>.</summary>
+    internal static IEnumerable<(string Name, GraphSnapshot Graph, GraphSnapshot Hand)> ForOwners() => Places.Select(place => ($"{place.File}, {place.Graph}", Host(place, Cards, CardIds()), Host(place, ByHand, LineIds())));
 
     internal static IEnumerable<GraphSnapshot> Everything(GraphSnapshot graph) => graph.Nodes.Where(node => node.ChildGraph is not null).SelectMany(node => Everything(node.ChildGraph!)).Prepend(graph);
 
@@ -257,7 +268,7 @@ internal static class NodeContentTests
         Require(ReferenceEquals(NodeContent.Expand(none), none), "A graph without a content is made again.");
         // A line that nothing reads is not there, also over two cards.
         var unread = NodeContent.Expand(Alone(Card("Steer"), "length"));
-        Require(unread.Nodes.Select(node => node.Kind.Value).SequenceEqual(["Multiply", "Reroute"]), "The matrix is calculated for nobody: " + string.Join(", ", unread.Nodes.Select(node => node.Kind)));
+        Require(unread.Nodes.Select(node => node.Kind.Value).SequenceEqual(["Float", "Multiply", "Reroute"]), "The matrix is calculated for nobody: " + string.Join(", ", unread.Nodes.Select(node => node.Kind)));
     }
 
     // ---- Mistakes
@@ -287,17 +298,26 @@ internal static class NodeContentTests
 
     private static void MistakesNameTheirLine()
     {
+        var others = new List<string>();
         void Wrong(string content, string message, string inputs = "{ \"id\": \"start\", \"name\": \"Start\" }", string parameters = "{ \"id\": \"start\", \"name\": \"Start\", \"type\": \"float\", \"defaultValue\": 0 }", string portType = "Float")
         {
             var node = Made(content, inputs, parameters, portType: portType);
             var card = Card(node);
-            try { SpawnableGroupPackage.Compile(new([card], [])); throw new InvalidOperationException($"Not refused: {content}"); }
+            try
+            {
+                SpawnableGroupPackage.Compile(new([card], []));
+                others.Add($"Not refused: {content}");
+            }
             catch (InvalidDataException error)
             {
-                Require(error.Message.StartsWith($"'Beam' ({node.Name}, line ", StringComparison.Ordinal) && error.Message.Contains(message, StringComparison.Ordinal), $"{content}\n  says: {error.Message}\n  not: {message}");
-                Require(NodeAvailability.TryGetNode(error, out var id, out _) && id == card.Id, "The mistake is not at the card.");
+                Same(error.Message.StartsWith($"'Beam' ({node.Name}, line ", StringComparison.Ordinal) && error.Message.Contains(message, StringComparison.Ordinal), $"{content}\n  says: {error.Message}\n  not: {message}");
+                Same(NodeAvailability.TryGetNode(error, out var id, out _) && id == card.Id, $"The mistake is not at the card: {content}");
             }
-            Require(ContentReading.Check(node).Any(problem => problem.Contains(message, StringComparison.Ordinal)), $"The check does not find it: {content}");
+            // The check has the line in front, without the card.
+            var words = message[(message.IndexOf("): ", StringComparison.Ordinal) is >= 0 and var at ? at + 3 : 0)..];
+            Same(ContentReading.Check(node).Any(problem => problem.Contains(words, StringComparison.Ordinal)), $"The check does not find it: {content}\n  but: {string.Join("; ", ContentReading.Check(node))}");
+
+            void Same(bool condition, string said) { if (!condition) others.Add(said); }
         }
         const string shape = "{ \"id\": \"shape\", \"name\": \"Shape\", \"type\": \"string\", \"defaultValue\": \"a\", \"editor\": { \"kind\": \"choices\", \"choices\": [{ \"name\": \"A\", \"value\": \"a\" }, { \"name\": \"Bee\", \"value\": \"bee\" }] } }";
         Wrong("Start : input Scalar\nlength = Start * 2\noutput Value = lenght", "line 3 of its content): There is no line 'lenght'. Did you mean length?");
@@ -310,8 +330,8 @@ internal static class NodeContentTests
         Wrong("Start : input Scalar = 3\noutput Value = Start", "has a number on its card");
         Wrong("Start : input Scalar\noutput Value = Start", "has no number on its card", parameters: "");
         Wrong("Start : input Scalar = (1, 2)\noutput Value = Start", "it would read Vector2", parameters: "");
-        Wrong("Start : input Scalar = Other\nOther : input Scalar = Start + 1\noutput Value = Start", "need each other's values: Start and Other", "{ \"id\": \"start\", \"name\": \"Start\" }, { \"id\": \"other\", \"name\": \"Other\" }", "");
-        Wrong("Shape : setting\noutput Value = Shape == .be ? 1 : 2", "has no choice 'be'. Did you mean bee?", "", shape);
+        Wrong("Start : input Scalar = Other\nOther : input Scalar = Start + 1\noutput Value = Start", "need each other's values: Start, Other", "{ \"id\": \"start\", \"name\": \"Start\" }, { \"id\": \"other\", \"name\": \"Other\" }", "");
+        Wrong("Shape : setting\noutput Value = Shape == .be ? 1 : 2", "has no choice 'be'. There are: a, bee.", "", shape);
         Wrong("Shape : setting\noutput Value = Shape == 1 ? 1 : 2", "is compared with a choice", "", shape);
         Wrong("Shape : setting\noutput Value = Shape * 2", "is no value to calculate with", "", shape);
         Wrong("output Value = 1", "No line has the setting 'Shape'", "", shape);
@@ -325,6 +345,7 @@ internal static class NodeContentTests
             var problems = ContentReading.Check(Made($"Start : input Scalar\n{word} = Start * 2\nless = {word} - 1\nmore = {word} -1 + sin({word})\noutput Value = clamp(less + more, min: scalar (-1), max: {word} * 2)"));
             Require(problems.Count == 0, $"A line called {word}: {string.Join("; ", problems)}");
         }
+        Require(others.Count == 0, string.Join("\n", others));
         // Only the other choice is wrong: the check reads every one.
         var other = Made("Shape : setting\noutput Value = Shape == .bee ? (1, 2) : 2", "", shape);
         Require(ContentReading.Check(other) is [var found] && found == "Line 2: The output 'Value' is Scalar, and this line gives Vector2.", string.Join("; ", ContentReading.Check(other)));
@@ -336,7 +357,7 @@ internal static class NodeContentTests
         var one = Made("output Value = ContentTests.RoundB()", "", "", name: "RoundA");
         var two = Made("output Value = ContentTests.RoundA()", "", "", name: "RoundB");
         var self = Made("output Value = ContentTests.RoundC()", "", "", name: "RoundC");
-        foreach (var (node, text) in new[] { (one, "'RoundA' and 'RoundB'"), (two, "'RoundB' and 'RoundA'"), (self, "uses 'RoundC' itself") })
+        foreach (var (node, text) in new[] { (one, "'RoundA', 'RoundB'"), (two, "'RoundB', 'RoundA'"), (self, "uses 'RoundC' itself") })
         {
             var said = Refusal(() => NodeContent.Expand(Alone(Card(node), null)));
             Require(said.StartsWith($"'Beam' ({node.Name}, line 1 of its content", StringComparison.Ordinal) && said.Contains(text, StringComparison.Ordinal), said);
@@ -413,8 +434,11 @@ internal static class NodeContentTests
         foreach (var width in ContentText.Widths) Require(WireTypes.MayFit([width], mix.Kind, false, "a", "Float", false), "A wire of each width fits.");
         Require(!WireTypes.MayFit(["Color"], mix.Kind, false, "a", "Float", false) && !WireTypes.MayFit(["FloatX3"], mix.Kind, false, "part", "Float", false), "No other wire fits.");
         Require(WireTypes.Fits("Float", "FloatX3", mix.Kind, false, "b", false) && !WireTypes.Fits("Float", "FloatX3", mix.Kind, false, "part", false), "A number beside a vector.");
-        var (workspace, catalog) = (new LiberaFx.ViewModels.Graph.GraphWorkspaceViewModel(new LiberaFx.Models.Commands.UndoRedoManager()), mix);
-        var (vector, number, card) = (workspace.CreateNode(GraphNodeKind.FloatX3), workspace.CreateNode(GraphNodeKind.Float), workspace.CreateNode(catalog.Kind));
+        var profiles = new LiberaFx.Services.Settings.TeamProfilesService(Path.Combine(AppDataDirectory(), "content-profiles.json"));
+        Require(profiles.Save(profiles.Active.Id, "Contents", "", Path.Combine(Folder, "ContentNodes")), profiles.Status);
+        using var catalog = new NodeDefinitionCatalog(profiles);
+        var workspace = new LiberaFx.ViewModels.Graph.GraphWorkspaceViewModel(new LiberaFx.Models.Commands.UndoRedoManager(), nodeDefinitions: catalog);
+        var (vector, number, card) = (workspace.CreateNode(GraphNodeKind.FloatX3), workspace.CreateNode(GraphNodeKind.Float), workspace.CreateNode(mix.Kind));
         Require(workspace.TryConnectNodes(number, card, out _, "a") && workspace.TryConnectNodes(vector, card, out _, "b"), "A number and a vector on one card.");
         Require(card.Definition.GetInputPortType("a") == "FloatX3" && card.Definition.GetOutputPortType(null) == "FloatX3", "The card is as wide as its vector.");
     }

@@ -79,22 +79,31 @@ internal static class IrOwnerTests
     /// <summary>#648: each line of a content has its own instructions, and the table says which card and line that is. The card itself is nobody's owner, unless a line has its id.</summary>
     private static void LinesOfAContentOwnThemselves()
     {
-        foreach (var (name, graph) in NodeContentTests.ForOwners())
+        foreach (var (name, graph, hand) in NodeContentTests.ForOwners())
         {
             var owners = new Dictionary<Guid, NodeContent.Owner>();
             var lines = NodeContentTests.Everything(NodeContent.Expand(graph, owners)).SelectMany(item => item.Nodes).Where(node => owners.ContainsKey(node.Id)).ToArray();
-            var seen = new OwnersSeen(new CpuIrWatch(), new Watch());
-            (VfxProgram.Watch, GpuIr.Watch) = (seen, seen);
-            try { EnginePackageExport.Compile(graph, "content"); }
-            finally { (VfxProgram.Watch, GpuIr.Watch) = (null, null); }
-            Require(seen.Faults.Count == 0, $"Contents in {name}: " + string.Join("\n  ", seen.Faults));
-            bool Owns(Guid id) => seen.Owners.Any(owner => owner.Contains(id.ToString("D"), StringComparison.OrdinalIgnoreCase) || owner.Contains(id.ToString("N"), StringComparison.OrdinalIgnoreCase));
+            OwnersSeen Compiled(GraphSnapshot snapshot)
+            {
+                var watch = new OwnersSeen(new CpuIrWatch(), new Watch());
+                (VfxProgram.Watch, GpuIr.Watch) = (watch, watch);
+                try { EnginePackageExport.Compile(snapshot, "content"); }
+                finally { (VfxProgram.Watch, GpuIr.Watch) = (null, null); }
+                Require(watch.Faults.Count == 0, $"Contents in {name}: " + string.Join("\n  ", watch.Faults));
+                return watch;
+            }
+            var (seen, byHand) = (Compiled(graph), Compiled(hand));
+            bool Owns(Guid id) => OwnsIn(seen, id);
+            static bool OwnsIn(OwnersSeen seen, Guid id) => seen.Owners.Any(owner => owner.Contains(id.ToString("D"), StringComparison.OrdinalIgnoreCase) || owner.Contains(id.ToString("N"), StringComparison.OrdinalIgnoreCase));
             Require(lines.Length > 30 && lines.All(node => owners[node.Id].CardName.Length > 0), $"{name}: {lines.Length} lines.");
             foreach (var card in NodeContentTests.Everything(graph).SelectMany(item => item.Nodes).Where(node => NodeContent.Is(node.Kind) && lines.All(line => line.Id != node.Id)))
                 Require(!Owns(card.Id), $"{name}: the card '{card.Name}' owns an instruction.");
-            // A kernel has names of its own for its nodes. That none is missing there is seen by the comparison with the same graph by hand.
-            if (!name.Contains("Gpu", StringComparison.Ordinal))
-                Require(lines.All(node => Owns(node.Id) || node.Kind.Value == "TwoPointTransform"), $"{name}: a line has no instruction: " + string.Join(", ", lines.Where(node => !Owns(node.Id)).Select(node => $"{owners[node.Id].CardName}/{owners[node.Id].Line}")));
+            // Some nodes have no instruction of their own in every graph, such as Compose Vector3, which only says where its numbers are. So the same lines have one as by hand.
+            var other = lines.Where(node => Owns(node.Id) != OwnsIn(byHand, node.Id)).Select(node => $"{owners[node.Id].CardName}/{owners[node.Id].Line}").ToArray();
+            Require(other.Length == 0, $"{name}: not as by hand, where a line has an instruction: {string.Join(", ", other)}");
+            // A kernel has names of its own for its nodes.
+            var owned = lines.Count(node => Owns(node.Id));
+            Require(owned > 20 || name.Contains("Gpu", StringComparison.Ordinal), $"{name}: only {owned} of {lines.Length} lines have an instruction.");
         }
     }
 

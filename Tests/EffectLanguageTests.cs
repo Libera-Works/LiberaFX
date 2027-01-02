@@ -166,7 +166,7 @@ internal static class EffectLanguageTests
         {
             var (constant, type) = word switch
             {
-                "scalar" or "int" => ("(-1)", word == "int" ? "int" : "float"), "bool" => ("true", "bool"), "string" => ("'a'", "string"), "color" => ("(1, 2, 3, 4)", "color"),
+                "scalar" or "int" => ("(-1)", word == "int" ? "int" : "float"), "bool" => ("true", "bool"), "string" => ("'a'", "string"), "color" => ("(1, 0.5, 0, 1)", "color"),
                 _ => ($"({string.Join(", ", Enumerable.Range(1, word[^1] - '0'))})", word)
             };
             // The pins of a node that is not there have no type, so only int and color have to say theirs.
