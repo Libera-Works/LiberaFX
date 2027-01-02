@@ -220,7 +220,7 @@ void customStripsInEveryOrder()
 {
     using namespace lfx_topology_lsl;
     constexpr auto capacity = 320u;
-    for (const auto cut : {0.0f, 3.0f})
+    for (const auto cut : {0.0f, 60.0f})
         for (const auto order : {0u, 1u, 2u, 3u})
         {
             auto context = custom::Context{};
@@ -269,7 +269,7 @@ void customStripsInEveryOrder()
                 if (cut > 0 && distance(LiberaParticleGetPosition(c.Particles[older]), LiberaParticleGetPosition(c.Particles[younger])) > cut) continue;
                 expected.push_back({older, younger});
             }
-            LIBERAFX_CHECK(expected.size() > (cut > 0 ? 0u : 100u) && c.Counters[1] == expected.size() && c.Counters[0] == expected.size() * 2);
+            LIBERAFX_CHECK(expected.size() > (cut > 0 ? 50u : 100u) && c.Counters[1] == expected.size() && c.Counters[0] == expected.size() * 2);
             for (auto segment = 0u; segment < expected.size(); ++segment)
                 for (auto end = 0u; end < 2; ++end) // z is the slot
                     LIBERAFX_CHECK(c.Points.at((c.Segments[segment] + end) * 3).z == static_cast<float>(expected[segment][end]));
