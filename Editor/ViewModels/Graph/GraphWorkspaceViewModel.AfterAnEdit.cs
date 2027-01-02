@@ -35,7 +35,23 @@ public sealed partial class GraphWorkspaceViewModel
 
     private void LookIfDue()
     {
+        if (_wiresDue && _edits == 0) RefreshWires();
         if (_lookDue && _edits == 0) RefreshTypeDiagnostics();
+        if (_edits == 0) EditOver?.Invoke();
+    }
+
+    /// <summary>For a view that reads much of the graph: it waits for <see cref="EditOver"/> while <see cref="IsInEdit"/>.</summary>
+    internal event Action? EditOver;
+    internal bool IsInEdit => _edits > 0;
+
+    private bool _wiresDue;
+    /// <summary>The numbers at the wires of a Signal and the wires that belong to a formula, for all wires of the graph.</summary>
+    private void RefreshWires()
+    {
+        _wiresDue = _edits > 0;
+        if (_wiresDue) return;
+        RefreshSignalOrder();
+        RefreshExpressionInputWires();
     }
 
     /// <summary>Whether somebody looks when the edit is over, so that nobody has to now.</summary>

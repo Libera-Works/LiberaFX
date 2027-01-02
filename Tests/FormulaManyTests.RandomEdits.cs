@@ -2,6 +2,7 @@ using System.Text.Json;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.ViewModels.Graph;
+using LiberaFx.ViewModels.Panels;
 
 namespace LiberaFx.Tests;
 
@@ -15,11 +16,12 @@ internal static partial class FormulaManyTests
     {
         var done = new SortedDictionary<string, int>(StringComparer.Ordinal);
         var problems = 0;
-        var refused = 0;
+        var (refused, inspected) = (0, 0);
         for (var seed = 1; seed <= 6; seed++)
         {
             var random = new Random(seed);
             var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+            using var pane = new NodePropertiesPaneViewModel(new ActiveGraphProvider(graph));
             var steps = new List<string>();
             T Any<T>(IReadOnlyList<T> of) => of[random.Next(of.Count)];
             for (var step = 0; step < 160; step++)
@@ -33,20 +35,24 @@ internal static partial class FormulaManyTests
                     refused++;
                     name += " refused";
                 }
-                if (before != graph.History.CurrentNodeId || name.EndsWith("refused", StringComparison.Ordinal)) done[name] = done.GetValueOrDefault(name) + 1;
+                if (before != graph.History.CurrentNodeId || name == "select" || name.EndsWith("refused", StringComparison.Ordinal)) done[name] = done.GetValueOrDefault(name) + 1;
                 problems += graph.TypeProblems.Count;
                 ReadsItsNodes(graph, $"seed {seed}, step {step} ({name})");
-                var (now, right) = (Seen(graph), Seen(Anew(graph)));
+                var anew = Anew(graph);
+                using var anewPane = new NodePropertiesPaneViewModel(new ActiveGraphProvider(anew));
+                if (graph.SelectedNode is not null) anew.SetSelection(graph.SelectedNodes.Select(node => anew.GetNode(node.Id)));
+                string[] now = [.. Seen(graph), .. Inspector(pane)], right = [.. Seen(anew), .. Inspector(anewPane)];
+                inspected += Inspector(pane).Length > 1 ? 1 : 0;
                 if (!now.SequenceEqual(right))
                     throw new InvalidOperationException($"Seed {seed}, step {step} ({string.Join(", ", steps.TakeLast(4))}) in '{string.Join("/", graph.GraphPath)}':{Environment.NewLine}  shown: {string.Join(" | ", now.Except(right))}{Environment.NewLine}  right: {string.Join(" | ", right.Except(now))}");
             }
         }
         var never = Ways.Select(way => way.Name).Distinct().Where(name => !done.ContainsKey(name)).ToArray();
-        if (never.Length > 0 || problems < 100 || refused == 0) throw new InvalidOperationException($"The row of edits tries too little: never {string.Join(", ", never)}; {problems} problems, {refused} refused.");
-        Console.WriteLine($"  the same as a full check after each of {done.Values.Sum()} edits, {problems} problems seen: {string.Join(", ", done.Select(item => $"{item.Key} {item.Value}"))}");
+        if (never.Length > 0 || problems < 100 || refused == 0 || inspected < 100) throw new InvalidOperationException($"The row of edits tries too little: never {string.Join(", ", never)}; {problems} problems, {refused} refused, {inspected} times a card in the Inspector.");
+        Console.WriteLine($"  the same as a full check after each of {done.Values.Sum()} edits, {problems} problems, {inspected} times a card in the Inspector: {string.Join(", ", done.Select(item => $"{item.Key} {item.Value}"))}");
     }
 
-    private static readonly string[] Kinds = ["Float", "Clamp", "Add", "NamedRerouteDeclaration", "NamedRerouteUsage", "Select", "ComposeVector3", "CpuParticle", "GraphGroup", "SpawnableGroup", "Comment", "Reroute", "FloatFCurve"];
+    private static readonly string[] Kinds = ["Float", "Clamp", "Add", "NamedRerouteDeclaration", "NamedRerouteUsage", "Select", "ComposeVector3", "CpuParticle", "GraphGroup", "SpawnableGroup", "Comment", "Reroute", "FloatFCurve", "Delay", "Delay"];
 
     private static readonly (string Name, Action<GraphWorkspaceViewModel, Random> Edit)[] Ways =
     [
@@ -63,6 +69,7 @@ internal static partial class FormulaManyTests
             for (var turn = 0; turn < turns; turn++) graph.History.Undo();
             for (var turn = random.Next(2); turn < turns; turn++) graph.History.Redo();
         }),
+        ("select", (graph, random) => graph.SelectNode(Node(graph, random))), ("select", (graph, random) => graph.SetSelection([Node(graph, random), Node(graph, random)])),
         ("name", (graph, random) => graph.RenameNode(Node(graph, random), Pick(random, "a", "b", "wind", "time", " "))),
         ("move", (graph, random) => graph.MoveNode(Node(graph, random), random.Next(2000), random.Next(2000))),
         ("lock", (graph, random) => { var node = Node(graph, random); graph.SetNodeLocked(node, !node.IsLocked); }),
@@ -149,6 +156,10 @@ internal static partial class FormulaManyTests
         return anew;
     }
 
+    private static string[] Inspector(NodePropertiesPaneViewModel pane) =>
+        [$"inspector {pane.InspectorNode?.Id} {pane.InspectorNodeName} {pane.InspectorNodeType}",
+            .. pane.VisibleParameters.Select(row => $"inspector row {row.Id} {row.ValueText} {row.HasConnection} {row.IsEnabled} {row.IsInUse} {row.IsFormula} {row.FormulaText}")];
+
     /// <summary>All that the look through the graph leaves on its cards, and the list of problems.</summary>
     private static string[] Seen(GraphWorkspaceViewModel graph)
     {
@@ -157,7 +168,10 @@ internal static partial class FormulaManyTests
         [
             .. graph.Nodes.Select(node => $"{node.Name} {node.Id} {node.Definition.Kind.Value} {node.Definition.PortType} in {Ports(node.Definition.InputPorts)} out {Ports(node.Definition.OutputPorts)} says '{node.DiagnosticText}' note '{node.CardNote}' " +
                 $"pins {string.Join(",", node.VisibleInputPorts.Select(port => port.Id))} > {string.Join(",", node.VisibleOutputPorts.Select(port => port.Id))} values {string.Join(",", node.InlineParameters.Select(row => $"{row.Id}={row.ValueText} {row.HasConnection} {row.IsInUse} {row.IsFormula} {row.FormulaText}"))} rows {node.VisibleInlineParameters.Count} at {node.X} {node.Y} wide {node.RenderedWidth} " +
+                $"card {string.Join(",", node.CardInputs.Select(row => row is GraphInputPortItem pin ? $"{pin.Port.Id} {pin.Port.PortType} '{pin.DisplayName}' '{pin.GroupHeader}' {pin.Parameter?.ValueText}" : row))} > {string.Join(",", node.VisibleOutputPorts)} " +
                 $"game {node.RunsGameCode} drawn {node.IsNotDrawn} {node.HasNotDrawnMark} {node.NotDrawnText} of {node.ExpressionOwner}"),
+            .. graph.Connections.Select(wire => $"wire {wire.Source.Id} {wire.SourcePortId} {wire.Target.Id} {wire.TargetPortId}: {wire.SignalOrder} of {wire.SignalOrderCount}").Order(StringComparer.Ordinal),
+            .. graph.ExpressionInputWires.Select(wire => $"input {wire.SourceNode.Id} {wire.SourcePortId} {wire.OwnerNode.Id} {wire.OwnerPortId}").Order(StringComparer.Ordinal),
             .. graph.TypeProblems.Select(problem => $"{problem.Node.Id}: {problem.Message}")
         ];
     }

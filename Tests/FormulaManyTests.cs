@@ -23,6 +23,7 @@ internal static partial class FormulaManyTests
         _ = new ThemeSettingsService();
         FormulaFieldTests.Speak("en");
         WorkOfAnEdit();
+        InspectorOfAFormula();
         TextsStayRight();
         LooksAsAfterAFullCheck();
         if (Environment.GetEnvironmentVariable("LIBERAFX_FORMULA_EDITS") is { } sizes)
@@ -205,6 +206,24 @@ internal static partial class FormulaManyTests
         if (few.Opened with { Parsed = 0 } != many.Opened with { Parsed = 0 } || many.Opened.Prepared != 1)
             throw new InvalidOperationException($"The rows of 10 formulas: {few.Opened}; of 60: {many.Opened}.");
         if (many.Tried > few.Tried * 10) throw new InvalidOperationException($"Names tried for a formula with 10: {few.Tried}; with 60: {many.Tried}.");
+    }
+
+    /// <summary>The wires between the hidden nodes of a formula are none of the card's: its rows in the Inspector are told when the card changes, not for each of them.</summary>
+    private static void InspectorOfAFormula()
+    {
+        int Told(string text)
+        {
+            var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+            graph.InitializeFromSnapshot(Graph(3, formulas: true));
+            using var pane = new NodePropertiesPaneViewModel(new ActiveGraphProvider(graph));
+            graph.SelectNode(graph.Nodes.First(node => node.Name == "Card 1"));
+            var told = 0;
+            pane.Parameters.First(row => row.Id == "b").PropertyChanged += (_, e) => { if (e.PropertyName == nameof(NodeParameterEditorViewModel.ValueText)) told++; };
+            pane.Parameters.First(row => row.Id == "a").TypeFormula(-1, text, text.Length);
+            return told;
+        }
+        var (small, large) = (Told("time + 1"), Told("sin(time * 2) + cos(time * 3) * sin(time * 4) + 5"));
+        if (small != large || small > 3) throw new InvalidOperationException($"A row beside a formula is told {small} times for a small one and {large} times for a large one.");
     }
 
     /// <summary>After each edit every formula has the text that the graph gives when it is asked for the first time.</summary>

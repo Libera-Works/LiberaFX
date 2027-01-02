@@ -623,8 +623,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
             }
             RefreshSelectedConnections();
             RefreshTypeDiagnostics();
-            RefreshSignalOrder();
-            RefreshExpressionInputWires();
+            RefreshWires();
         };
         if (document is null)
         {
@@ -852,7 +851,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
             OnPropertyChanged(nameof(CommentNodes));
             OnPropertyChanged(nameof(ForegroundNodes));
             OnPropertyChanged(nameof(IsGraphEmpty));
-            if (!_restoringGraph) RefreshExpressionInputWires();
+            if (!_restoringGraph) RefreshWires();
             return;
         }
         if (e.OldItems is not null)
@@ -880,7 +879,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
             }
         }
         OnPropertyChanged(nameof(IsGraphEmpty));
-        if (!_restoringGraph) RefreshExpressionInputWires();
+        if (!_restoringGraph) RefreshWires();
     }
 
     private void OnWorkspaceNodePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -904,11 +903,11 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
                 }
                 OnPropertyChanged(nameof(IsGraphEmpty));
             }
-            if (!_restoringGraph) RefreshExpressionInputWires();
+            if (!_restoringGraph) RefreshWires();
         }
         else if (e.PropertyName == nameof(GraphNodeViewModel.ExpressionOwner) && !_restoringGraph)
         {
-            RefreshExpressionInputWires();
+            RefreshWires();
         }
     }
 

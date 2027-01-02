@@ -431,7 +431,14 @@ public sealed class GraphSceneLayer : Control
 
     private void OnConnectionsChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        SynchronizeConnections();
+        if (e.Action is NotifyCollectionChangedAction.Add or NotifyCollectionChangedAction.Remove)
+        {
+            foreach (GraphConnectionViewModel connection in e.OldItems ?? Array.Empty<object>())
+                if (_observedConnections.Remove(connection)) connection.PropertyChanged -= OnConnectionPropertyChanged;
+            foreach (GraphConnectionViewModel connection in e.NewItems ?? Array.Empty<object>())
+                if (_observedConnections.Add(connection)) connection.PropertyChanged += OnConnectionPropertyChanged;
+        }
+        else SynchronizeConnections();
         InvalidateVisual();
     }
 
