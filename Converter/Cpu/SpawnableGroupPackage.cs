@@ -51,6 +51,9 @@ public sealed record SpawnableTemplate(Guid ContainerId, Guid SignalTypeId, byte
     // is an ordinary Spawnable Group, whose Destroy (natural) does not wait for them.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public PackageGpuLifetime? GpuLifetime { get; init; }
+    /// <summary>#654: the longest Trail of its CPU particles in seconds (header flag 2048), which an instance is drawn on for after its end; 0: none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double TrailSeconds { get; init; }
     /// <summary>#369: On Destroy of the group's own graph: once, when nothing of the instance is left, before its Destroy (natural).</summary>
     public Guid? OnDestroyNodeId { get; init; }
     /// <summary>#377: a placed effect that has Fields, or tags a Field can collect: for them it is an effect of its own.</summary>
@@ -154,6 +157,9 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     // #290: how long GPU particles at the root can outlive emission (header flag 512); null: the root has none.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public PackageGpuLifetime? RootGpuLifetime { get; init; }
+    /// <summary>#654: as of a template, for the particles of the root (header flag 8388608).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double RootTrailSeconds { get; init; }
     // #369: the effect's own Life Time node (header flag 4096); null: it has none.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Guid? RootLifeNodeId { get; init; }
@@ -585,6 +591,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                     InstanceMatrixInput = InstanceMatrixInput(node, inputs),
                     CpuPrograms = childBuild.CpuPrograms,
                     GpuLifetime = gpuLifetime,
+                    TrailSeconds = RibbonTrails.Longest(childBuild.RenderConfiguration),
                     OnDestroyNodeId = onDestroy.SingleOrDefault()?.Id,
                     DynamicEmissionKeepAlive = KeepsAlive(childBuild, gpuLifetime) || HasDynamicEmission(childBuild.CpuPrograms, childBuild.RenderConfiguration, childBuild.Graph),
                     EndWhenIdle = endWhenIdle.Contains(node.Id),
@@ -663,6 +670,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             PointSetLibraries = options?.PointSets?.LibraryPayloads.Entries ?? [],
             CostWeight = PackageCostWeight.Of(graph),
             RootGpuLifetime = rootGpuLifetime,
+            RootTrailSeconds = RibbonTrails.Longest(rootBuild.RenderConfiguration),
             RootLifeNodeId = rootLife?.Id
         };
         // #391: a texture or material that only draws which are off at a Feature Level use is off there too.

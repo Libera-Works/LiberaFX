@@ -112,7 +112,7 @@ void SpawnableHost::captureWorldFields(world_field::Frame &frame, bool keepColle
     auto &scopeTimes = host.captureScopeTimes;
     for (const auto &state : host.templates)
       for (const auto &child : state->instances)
-        if (child.cpuParticles && child.cpuParticles->usesWorldFields()) {
+        if (child.cpuParticles && child.trailEnd < 0 && child.cpuParticles->usesWorldFields()) { // #654: a Trail blows no wind
           const auto age = ticks::elapsedSeconds(host.rootScope.age, child.start);
           if (child.fieldEffect != 0 && child.fieldEffect == child.scopeTag) {
             // #377: the root of a placed effect publishes that effect's Fields, as the host's root does its own.

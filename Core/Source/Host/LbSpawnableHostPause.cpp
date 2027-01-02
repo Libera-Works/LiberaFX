@@ -151,6 +151,7 @@ void SpawnableHost::Impl::standStill(double next) noexcept {
     instance->start = ticks::add(instance->start, moved);
     instance->fieldStart = ticks::add(instance->fieldStart, moved);
     if (std::isfinite(instance->idleSince)) instance->idleSince = ticks::add(instance->idleSince, moved);
+    if (instance->trailEnd >= 0) instance->trailEnd = ticks::add(instance->trailEnd, moved); // #654: a Trail on its way out stands still too
     if (instance->signalDue > 0) instance->signalDue = ticks::add(instance->signalDue, moved);
     state.pool->moveStart(entry.id, moved);
   }
@@ -173,7 +174,8 @@ void SpawnableHost::Impl::standStillInRealTime(double real) noexcept {
 
 auto SpawnableHost::Impl::holdsWithin(const ScopeRecord &scope) noexcept -> bool {
   return std::any_of(pauses->entries.begin(), pauses->entries.end(), [&](const auto &entry) {
-    return entry.held && findInstance(*templates[entry.group], entry.id) && isWithin(entry.ownerTag, scope);
+    const auto *const instance = entry.held ? findInstance(*templates[entry.group], entry.id) : nullptr;
+    return instance && instance->trailEnd < 0 && isWithin(entry.ownerTag, scope); // #654: nobody waits for a Trail
   });
 }
 

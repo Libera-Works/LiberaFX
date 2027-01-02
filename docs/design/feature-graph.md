@@ -993,7 +993,7 @@ Opens files of earlier versions: one step for each version on the raw JSON, run 
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--effect-node` (smoke), `--effect-node-plays-1`, `--effect-node-plays-2`, `--effect-node-plays-3`, `--inner-on-destroy`, `--inner-particle-signal`, `--root-delay`, `--wait-for-signal`, `--effect-node-ends` |
+| Logic | .NET | `--effect-node` (smoke), `--effect-node-plays-1`, `--effect-node-plays-2`, `--effect-node-plays-3`, `--trail-end`, `--inner-on-destroy`, `--inner-particle-signal`, `--root-delay`, `--wait-for-signal`, `--effect-node-ends` |
 | Native | ctest | `liberafx_scope_draws_tests`, `liberafx_scope_life_tests`, `liberafx_owner_draw_matrix_tests` |
 
 | Asked in the engines | Godot | Unity | Unreal | Written |

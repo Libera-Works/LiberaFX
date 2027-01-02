@@ -81,6 +81,8 @@ struct SpawnablePackageTemplate final {
     // #369: an Effect node's GPU particles or fluids; its Destroy (natural) waits for them. Unset: none, or an ordinary
     // Spawnable Group, which does not wait.
     std::optional<SpawnablePackageGpuLifetime> gpuLifetime;
+    // #654: the length in seconds of the longest Trail of its CPU particles; 0: none. An instance is drawn so long after its end.
+    double trailSeconds = 0;
     // #369: On Destroy of the template's own graph: once, when nothing of the instance is left, before its Destroy (natural).
     std::optional<std::array<std::uint8_t, 16>> onDestroyNodeId;
     // #377: a placed effect with Fields of its own; they stand at the node's Matrix (or at the world origin).
@@ -232,7 +234,9 @@ inline constexpr std::uint8_t kLbTemplateLifeOnDestroy = 2u;
 // only valid with OwnFields.
 inline constexpr std::uint8_t kLbTemplateLifeOwnFields = 4u;
 inline constexpr std::uint8_t kLbTemplateLifeFieldsAtMatrix = 8u;
-inline constexpr std::uint8_t kLbTemplateLifeBits = 15u;
+// #654: f64 seconds (finite, more than 0): the longest Trail of the template's CPU particles.
+inline constexpr std::uint8_t kLbTemplateLifeTrail = 16u;
+inline constexpr std::uint8_t kLbTemplateLifeBits = 31u;
 // #369: header flag: the id of the effect's own Life Time node, after the templates' life.
 inline constexpr std::uint32_t kLbPackageHeaderRootLife = 4096u;
 // #369: header flag: a list of value routes (1 or more; SpawnablePackageValueRoute in its order) after the effect's Life Time.
@@ -260,6 +264,8 @@ inline constexpr std::uint32_t kLbPackageHeaderFeatureLevels = 2097152u;
 // #515: the groups that their owner can pause, after the system seeds: u32 count (1 or more), then in ascending order the
 // template's index (u32), the owner's node that gives the Bool and its component (u8, 0..3).
 inline constexpr std::uint32_t kLbPackageHeaderPauses = 4194304u;
+// #654: header flag: f64 seconds (finite, more than 0) after the effect's Life Time: the longest Trail of the root's CPU particles.
+inline constexpr std::uint32_t kLbPackageHeaderRootTrail = 8388608u;
 // Every header flag this build reads; a package with another one is refused.
 inline constexpr std::uint32_t kLbPackageHeaderKnown = kLbPackageHeaderAssetId | kLbPackageHeaderFixedStep |
     kLbPackageHeaderTemplateEndWhenIdle | kLbPackageHeaderTemplateBodies | kLbPackageHeaderDependencies |
@@ -268,7 +274,7 @@ inline constexpr std::uint32_t kLbPackageHeaderKnown = kLbPackageHeaderAssetId |
     kLbPackageHeaderRootLife | kLbPackageHeaderValueRoutes | kLbPackageHeaderGroupNames | kLbPackageHeaderSeedShared |
     kLbPackageHeaderSeedTrulyRandom | kLbPackageHeaderTakesShared | kLbPackageHeaderWarmup |
     kLbPackageHeaderSystemSeeds | kLbPackageHeaderTakesTrulyRandom | kLbPackageHeaderFeatureLevels |
-    kLbPackageHeaderPauses;
+    kLbPackageHeaderPauses | kLbPackageHeaderRootTrail;
 
 // #416: where an effect's seed comes from when its placement gives none.
 enum class SeedSource : std::uint8_t { Fixed = 0, Shared = 1, TrulyRandom = 2 };
@@ -392,6 +398,7 @@ struct SpawnablePackage final {
     bool rootGpu = false; // The block is there: the root has GPU particles or fluids.
     std::optional<std::array<std::uint8_t, 16>> onStartNodeId;
     std::optional<std::array<std::uint8_t, 16>> onDestroyNodeId;
+    double rootTrailSeconds = 0; // #654: as of a template
     std::optional<std::array<std::uint8_t, 16>> rootLifeNodeId; // #369: the effect's own Life Time, in seconds
     std::vector<SpawnablePackageGameIoPort> gameIoPorts;
     std::vector<SpawnablePackageGlobal> globals; // #290: in ascending port order

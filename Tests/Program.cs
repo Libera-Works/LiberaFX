@@ -2094,6 +2094,12 @@ internal static class Program
             EffectNodePlayTests.Run(LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath(), args[0][^1] - '1');
             return;
         }
+        if (args is ["--trail-end"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.TrailEndTests.Run(LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath());
+            return;
+        }
         if (args is ["--effect-node-ends"])
         {
             InitializeIsolatedUi();

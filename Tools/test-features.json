@@ -952,7 +952,7 @@
       ],
       "dependsOn": ["spawnable-package", "graph-groups"],
       "tests": {
-        "dotnet": ["--effect-node", "--effect-node-plays-1", "--effect-node-plays-2", "--effect-node-plays-3", "--inner-on-destroy", "--inner-particle-signal", "--root-delay", "--wait-for-signal", "--effect-node-ends"]
+        "dotnet": ["--effect-node", "--effect-node-plays-1", "--effect-node-plays-2", "--effect-node-plays-3", "--trail-end", "--inner-on-destroy", "--inner-particle-signal", "--root-delay", "--wait-for-signal", "--effect-node-ends"]
       },
       "questions": {
         "effect_nodes": {},

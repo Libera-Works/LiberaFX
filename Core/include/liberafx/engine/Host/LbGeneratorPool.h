@@ -251,6 +251,7 @@ public:
     std::size_t pendingEventCount() const noexcept;
     std::size_t pendingSignalEventCount() const noexcept;
     std::size_t activeCount() const noexcept;
+    std::size_t waitingSpawns() const noexcept; // queued, for the next processSpawns
     /// #153 Bytes committed against memoryBudgetBytes (the pool's base plus every prepared slot).
     std::size_t reservedBytes() const noexcept;
 

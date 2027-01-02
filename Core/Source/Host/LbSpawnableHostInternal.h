@@ -377,6 +377,7 @@ struct SpawnableHost::Impl final : spawnable_host_detail::HostPlay {
     bool frozen = false;
     bool runsOn = false; // #369: over, but a late Signal started its graph again (runInstanceSignal)
     bool onDestroySent = false;
+    bool left = false; // #654: its Trail is gone; its Stop waits in the pool's queue
     bool ownerNoticed = false;  // its Owner Destroy has run
     bool sent = false;          // #352: the game got a Signal with its number, and is told when it is gone
     std::uint32_t children = 0; // #376: running instances this one owns
@@ -971,7 +972,7 @@ struct SpawnableHost::Impl final : spawnable_host_detail::HostPlay {
     }
     auto ownerState = static_cast<TemplateState *>(nullptr);
     auto owner = static_cast<InstanceInfo *>(nullptr);
-    if (leaving->ownerTag && findScope(leaving->ownerTag, ownerState, owner)) {
+    if (leaving->trailEnd < 0 && leaving->ownerTag && findScope(leaving->ownerTag, ownerState, owner)) { // else beginTrail did it
       --owner->children;
     }
     tellGone(*leaving, instanceEnd);
@@ -1029,11 +1030,17 @@ struct SpawnableHost::Impl final : spawnable_host_detail::HostPlay {
     }
     return count;
   }
-  // What an ending root waits for: activeCount without Direct Draw items, which end with their scope.
+  // #654: the instances of a group that are over and only drawn on, until their Trail is gone.
+  static auto trailsOf(const TemplateState &state) noexcept -> std::size_t {
+    return !(state.data->trailSeconds > 0) ? 0 : static_cast<std::size_t>(std::count_if(state.instances.begin(), state.instances.end(),
+        [](const auto &item) { return item.trailEnd >= 0 && !item.left; }));
+  }
+  // What an ending root waits for before its On Destroy: activeCount without Direct Draw items, which end with their scope,
+  // and without what is only a Trail.
   auto drainCount() const noexcept -> std::size_t {
     auto count = cpuParticles ? cpuParticles->drainCount() : std::size_t{};
     for (const auto &state : templates) {
-      count += state->pool->activeCount();
+      count += state->pool->activeCount() - trailsOf(*state);
     }
     return count;
   }
@@ -1297,6 +1304,10 @@ struct SpawnableHost::Impl final : spawnable_host_detail::HostPlay {
   auto rootGpuLifetime() const noexcept -> GpuLifetime;
   auto gpuEnd(const SpawnablePackageGpuLifetime &life, double emissionEnd) const noexcept -> double;
   auto waitsForGpu(const GpuLifetime &life, double emissionEnd) const noexcept -> bool;
+  void beginTrail(TemplateState &state, InstanceInfo &instance) noexcept;
+  auto endTrail(TemplateState &state, InstanceInfo &instance) -> Result;
+  auto makeRoom(TemplateState &state, std::size_t spawns) -> Result;
+  auto waitsForTrails() noexcept -> bool;
   auto dropRemainingWork() -> Result;
   void dropInstances(double at) noexcept;
   auto isWithin(std::uint64_t scopeTag, const spawnable_host_detail::ScopeRecord &scope) noexcept -> bool;

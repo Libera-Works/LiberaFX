@@ -14,6 +14,9 @@ struct ScopeRecord {
   std::uint64_t scopeTag = 0;
   bool ending = false;  // its Life Time is over, it was asked to end, or it is idle: nothing new is emitted
   bool endSent = false; // On Destroy of the root, Destroy (natural) of an instance: once
+  // #654: until when it is still drawn after its end Signal, because a Trail of its particles is on the way out; below 0: not
+  // (yet). Nothing of it runs or is heard any more, and its owner does not wait for it.
+  double trailEnd = -1;
   // An instance that is over leaves its list, so only the root keeps these.
   bool finished = false;
   bool stopped = false; // Stop or Force: no end Signal

@@ -106,6 +106,7 @@ auto SpawnableHost::Impl::startRoot(double initialFrameDelta) -> Result {
   rootScope.ending = sample.expired;
   rootScope.emissionEnd = rootScope.deadline = rootScope.idleSince = std::numeric_limits<double>::infinity();
   rootScope.signalDue = 0;
+  rootScope.trailEnd = -1;
   rootScope.closeEmission(0);
   rootScope.life = std::numeric_limits<double>::infinity();
   if (packageData.rootLifeNodeId) { // #369
@@ -221,6 +222,9 @@ auto SpawnableHost::Impl::spawnRoute(const CapturedRoute &captured, double at)
     if (result != Result::Ok) {
       return result;
     }
+  }
+  if (const auto room = makeRoom(*target, 1); room != Result::Ok) {
+    return room;
   }
   auto id = GeneratorInstanceId{};
   auto spawnResult = target->pool->spawnTagged(at, captures.data(), captures.size(),
@@ -593,8 +597,9 @@ auto SpawnableHost::Impl::publishNaturalDestroy(TemplateState &state,
     -> Result {
     const auto *containerId = state.data->containerId.data();
     const auto ownerTag = instance.ownerTag;
-    auto result = appendEvent(SpawnableHostEventKind::Destroy, containerId,
-                              instance.id, at, seed);
+    // #654: an engine takes the instance away at this event, so with a Trail it comes when that is gone (endTrail).
+    auto result = state.data->trailSeconds > 0 ? Result::Ok
+        : appendEvent(SpawnableHostEventKind::Destroy, containerId, instance.id, at, seed);
     if (result != Result::Ok) {
       return result;
     }
@@ -689,7 +694,10 @@ auto SpawnableHost::Impl::pump(double at) -> Result {
         processed = state.pool->dropSpawns();
         if (processed != 0) tellDropped(&state, state.data->containerId.data());
       } else {
-        result = state.pool->processSpawns(128, processed);
+        result = makeRoom(state, state.pool->waitingSpawns());
+        if (result == Result::Ok) {
+          result = state.pool->processSpawns(128, processed);
+        }
       }
       if (result != Result::Ok) {
         return fail(result);

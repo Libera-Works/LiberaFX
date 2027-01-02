@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <initializer_list>
+#include <limits>
 #include <utility>
 #include <vector>
 
@@ -110,7 +111,7 @@ int main()
         put(pauses.data() + pauses.size() - 25, count, 4);
         require(liberafx::loadSpawnablePackage(pauses.data(), pauses.size(), package) == liberafx::Result::InvalidBinary);
     }
-    const auto unknown = withFlags(liberafx::kLbPackageHeaderPauses << 1);
+    const auto unknown = withFlags(liberafx::kLbPackageHeaderRootTrail << 1);
     require(liberafx::loadSpawnablePackage(unknown.data(), unknown.size(), package) != liberafx::Result::Ok);
     auto otherPackage = bytes;
     put(otherPackage.data() + 16, 2, 4);
@@ -257,6 +258,24 @@ int main()
     rootLife[rootLife.size() - 16] = 9;
     require(liberafx::loadSpawnablePackage(rootLife.data(), rootLife.size(), package) == liberafx::Result::Ok &&
         package.rootLifeNodeId && (*package.rootLifeNodeId)[0] == 9);
+    // #654: header flag 8388608 and the template bit 16: how long the longest Trail is, more than 0 seconds.
+    const auto seconds = [&](std::vector<std::uint8_t> value, double length) {
+        const auto at = value.size();
+        value.resize(at + sizeof length);
+        std::memcpy(value.data() + at, &length, sizeof length);
+        put(value.data() + 8, value.size(), 8);
+        return value;
+    };
+    auto trailOnly = bytes;
+    put(trailOnly.data() + 20, liberafx::kLbPackageHeaderRootTrail, 4);
+    require(liberafx::loadSpawnablePackage(trailOnly.data(), trailOnly.size(), package) == liberafx::Result::InvalidBinary);
+    for (auto length : {0.0, -1.0, std::numeric_limits<double>::infinity()})
+    {
+        const auto wrong = seconds(trailOnly, length);
+        require(liberafx::loadSpawnablePackage(wrong.data(), wrong.size(), package) == liberafx::Result::InvalidBinary);
+    }
+    const auto trail = seconds(trailOnly, 0.5);
+    require(liberafx::loadSpawnablePackage(trail.data(), trail.size(), package) == liberafx::Result::Ok && package.rootTrailSeconds == 0.5);
     // #376: header flag 16384 needs a group with a name; this package has no groups.
     auto namesOnly = bytes;
     put(namesOnly.data() + 20, liberafx::kLbPackageHeaderGroupNames, 4);

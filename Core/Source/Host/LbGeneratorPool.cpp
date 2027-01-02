@@ -644,6 +644,11 @@ auto GeneratorPool::activeCount() const noexcept -> std::size_t
     auto lock = std::lock_guard<std::mutex>(impl_->mutex);
     return impl_->active;
 }
+auto GeneratorPool::waitingSpawns() const noexcept -> std::size_t
+{
+    auto lock = std::lock_guard<std::mutex>(impl_->mutex);
+    return impl_->commandCount;
+}
 auto GeneratorPool::reservedBytes() const noexcept -> std::size_t
 {
     auto lock = std::lock_guard<std::mutex>(impl_->mutex);
