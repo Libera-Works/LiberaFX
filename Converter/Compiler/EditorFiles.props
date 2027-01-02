@@ -69,6 +69,7 @@
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\GraphPolymorphism.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\GraphSnapshot.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\GraphTypeDiagnostics.cs" />
+    <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\MetaballRenderer.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\WireTypes.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\GraphTypedMatrixLowering.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\GraphValidator.cs" />

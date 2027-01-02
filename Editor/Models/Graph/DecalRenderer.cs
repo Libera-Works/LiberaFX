@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace LiberaFx.Models.Graph;
 
 /// <summary>
@@ -14,6 +16,16 @@ public static class DecalRenderer
     public const double DefaultMaxAngle = 180;
 
     public static bool Is(GraphNodeKind kind) => GraphNodeDefinition.Find(kind)?.TypeName == TypeName;
+
+    /// <summary>The Max angle of the card, CPU or GPU; throws when it is not allowed.</summary>
+    public static double Read(GraphNodeSnapshot card)
+    {
+        var maximum = card.Parameters?.FirstOrDefault(item => item.Id == "maxAngle")?.Value is { ValueKind: JsonValueKind.Number } angle
+            ? angle.GetDouble() : DefaultMaxAngle;
+        if (!double.IsFinite(maximum) || maximum <= 0 || maximum > 180)
+            throw new InvalidDataException($"Decal renderer '{card.Name}' needs a Max angle in (0, 180] degrees.");
+        return maximum;
+    }
 
     public static string ProceduralMaterialUnsupported(string name) =>
         $"Decal renderer '{name}' takes an Engine Material (a decal material in each engine), not a Procedural Material.";

@@ -988,16 +988,7 @@ public static class GpuProgramDeliveryService
             }
             if (settings.Renderer == GpuSpriteRenderer.Metaball)
             {
-                JsonElement? MetaballParam(string id) => renderer.Parameters?.FirstOrDefault(p => p.Id == id)?.Value;
-                var isoLevel = MetaballParam("isoLevel") is { ValueKind: JsonValueKind.Number } iso ? iso.GetDouble() : 0.5;
-                var voxelSize = MetaballParam("voxelSize") is { ValueKind: JsonValueKind.Number } vs ? vs.GetDouble() : 0.1;
-                var maxGridResolution = MetaballParam("maxGridResolution") is { ValueKind: JsonValueKind.Number } mgr ? mgr.GetInt32() : 48;
-                if (!double.IsFinite(isoLevel) || isoLevel <= 0 || isoLevel > 100 ||
-                    !double.IsFinite(voxelSize) || voxelSize <= 0 || voxelSize > 100 ||
-                    maxGridResolution < 8 || maxGridResolution > 96)
-                {
-                    throw new InvalidDataException($"GPU Metaball Renderer '{f.Id}' of node '{nodeId:D}' requires positive isoLevel/voxelSize and maxGridResolution in 8..96.");
-                }
+                var (isoLevel, voxelSize, maxGridResolution) = MetaballRenderer.Read(renderer, $"GPU Metaball Renderer '{f.Id}' of node '{nodeId:D}'");
                 if (ParticleMaterialBindings.Read(renderer.Parameters).Count > 0)
                     throw new InvalidDataException(CpuParticleCompilation.MetaballMaterialLinksUnsupported);
                 if (pin?.Recipe is { } surface && ProceduralPixelCompilation.Compile(surface).Operations.FirstOrDefault(op => op.Kind == 38) is { } unread)
@@ -1019,10 +1010,7 @@ public static class GpuProgramDeliveryService
             if (settings.Renderer == GpuSpriteRenderer.Decal)
             {
                 // #175 (#171 on the GPU): the Render Graph rows are read back and each engine places its own decals.
-                var maxAngle = renderer.Parameters?.FirstOrDefault(p => p.Id == "maxAngle")?.Value is { ValueKind: JsonValueKind.Number } angle
-                    ? angle.GetDouble() : DecalRenderer.DefaultMaxAngle;
-                if (!double.IsFinite(maxAngle) || maxAngle <= 0 || maxAngle > 180)
-                    throw new InvalidDataException($"Decal renderer '{renderer.Name}' needs a Max angle in (0, 180] degrees.");
+                var maxAngle = DecalRenderer.Read(renderer);
                 if (proceduralMaterial is not null)
                     throw new InvalidDataException(DecalRenderer.ProceduralMaterialUnsupported(renderer.Name));
                 if (ParticleMaterialBindings.Read(renderer.Parameters).Count > 0)

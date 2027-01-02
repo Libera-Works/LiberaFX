@@ -4662,6 +4662,7 @@
       "summary": "Metaball surface meshing of particles on CPU (native mesher) and GPU (compute marching).",
       "paths": [
         "Core/Source/Renderer/Metaball/LbMetaballMesher.cpp",
+        "Editor/Models/Graph/MetaballRenderer.cs",
         "Core/Source/Math/LbFloat4.h",
         "Core/Source/Interop/LbInteropMetaball.cpp",
         "Core/include/liberafx/engine/Renderer/LbMetaballMemory.h",

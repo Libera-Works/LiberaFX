@@ -83,16 +83,7 @@ public static partial class CpuParticleCompilation
             var system = item.Node;
             if (GraphNodeDefinition.Find(draw.Kind)!.TypeId == MetaballDrawTypeId)
             {
-                JsonElement? MetaballParam(string id) => draw.Parameters?.FirstOrDefault(p => p.Id == id)?.Value;
-                var isoLevel = MetaballParam("isoLevel") is { ValueKind: JsonValueKind.Number } iso ? iso.GetDouble() : 0.5;
-                var voxelSize = MetaballParam("voxelSize") is { ValueKind: JsonValueKind.Number } vs ? vs.GetDouble() : 0.1;
-                var maxGridResolution = MetaballParam("maxGridResolution") is { ValueKind: JsonValueKind.Number } mgr ? mgr.GetInt32() : 48;
-                if (!double.IsFinite(isoLevel) || isoLevel <= 0 || isoLevel > 100 ||
-                    !double.IsFinite(voxelSize) || voxelSize <= 0 || voxelSize > 100 ||
-                    maxGridResolution < 8 || maxGridResolution > 96)
-                {
-                    throw new InvalidDataException("CPU Metaball Renderer requires positive isoLevel/voxelSize and maxGridResolution in 8..96.");
-                }
+                var (isoLevel, voxelSize, maxGridResolution) = MetaballRenderer.Read(draw, "CPU Metaball Renderer");
                 var metaballRows = flat.Connections.Any(e => e.TargetNodeId == system.Id && e.TargetPortId == "drawMatrix")
                     ? CpuEmitterMatrixLowering.RowIds(system.Id, "draw") : null;
                 var metaballMaterial = RendererMaterial(system, draw, flatNodes, flatIncoming, resources, item.Scope);
@@ -117,10 +108,7 @@ public static partial class CpuParticleCompilation
             if (GraphNodeDefinition.Find(draw.Kind)!.TypeId == DecalDrawTypeId)
             {
                 // #171 a decal box at each particle, placed by the Render Graph and drawn by the engine's decals.
-                var maxAngle = draw.Parameters?.FirstOrDefault(p => p.Id == "maxAngle")?.Value is { ValueKind: JsonValueKind.Number } angle
-                    ? angle.GetDouble() : DecalRenderer.DefaultMaxAngle;
-                if (!double.IsFinite(maxAngle) || maxAngle <= 0 || maxAngle > 180)
-                    throw new InvalidDataException($"Decal renderer '{draw.Name}' needs a Max angle in (0, 180] degrees.");
+                var maxAngle = DecalRenderer.Read(draw);
                 var decalRows = flat.Connections.Any(e => e.TargetNodeId == system.Id && e.TargetPortId == "drawMatrix")
                     ? CpuEmitterMatrixLowering.RowIds(system.Id, "draw") : null;
                 var decalMaterial = RendererMaterial(system, draw, flatNodes, flatIncoming, resources, item.Scope);
