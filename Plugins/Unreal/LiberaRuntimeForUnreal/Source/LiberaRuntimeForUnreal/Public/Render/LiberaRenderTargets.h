@@ -151,6 +151,9 @@ public:
     /** #526: something draws into a bound slot that the module Distortion reads. */
     bool DrawsDistortion() const;
 
+    /** #525: the texture of that slot keeps B, what stands in front of the distortion. */
+    bool KeepsFront() const;
+
     /** The world's draw registry (render-thread half); null before Initialize. */
     TSharedPtr<FLiberaRenderTargetRegistry, ESPMode::ThreadSafe> GetRegistry() const { return Registry; }
 

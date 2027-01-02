@@ -819,7 +819,8 @@ picture = mix(screen(uv - offset), screen(uv), max(B(uv), B(uv - offset)))
 | A Multiply draw into R and G, which was possible before | keeps the thing where it is, but its light is still pulled into the picture beside it |
 
 - **Who does not use it:** the default slot has no label on B, so its format stays RG16F, B reads as 0, and the picture is the same. The pass reads the buffer at a
-  second place: one more read for each pixel, whose cost is not measured yet.
+  second place: one more read for each pixel, whose cost is not measured yet. The buffer
+  that the materials of Unreal read has four channels only while the slot has them.
 - **The author chooses.** B holds for every distortion at that pixel. Two distortions with something between them are not solved.
 - **Half covered:** at B = 0.5 both pictures are seen at half strength. Right for glows; a glass that is thin all over shows the background twice.
 - **Solid things of the game** are spared at their own pixels by the slot's depth test. Their edge can still be read from beside them. That would need the depth, see above.

@@ -42,7 +42,7 @@ private:
     };
     enum class EBuffer : uint32 { Distortion, RadialBlur };
     static uint64 Key(uint32 ViewKey, EBuffer Kind) { return uint64(Kind) << 32 | ViewKey; }
-    UTextureRenderTarget2D* BufferFor(uint32 ViewKey, EBuffer Kind, FIntPoint Size);
+    UTextureRenderTarget2D* BufferFor(uint32 ViewKey, EBuffer Kind, FIntPoint Size, EPixelFormat Format);
     FRHITexture* RenderBuffer(const FSceneView& View, EBuffer Kind) const;
     void Prune();
 
