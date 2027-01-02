@@ -248,7 +248,7 @@ namespace LiberaFx.Unity
                 if (batches.TryGetValue(result.hidden[index], out var waits))
                 {
                     waits.members = 0;
-                    if (waits.submission != null) waits.submission.enabled = false;
+                    waits.submission?.Rest(); // not counted as drawn either; Build configures it again
                 }
             for (var place = 0u; place < result.batchCount; ++place)
             {

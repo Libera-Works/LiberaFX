@@ -118,6 +118,7 @@ namespace LiberaFx.Unity.Editor
                 Is("the mapping is gone", true, true, true, false);
                 other.SetCameraView("PerViewMap", right);
                 other.gameObject.SetActive(false);
+                other.ReleaseInEditMode(); // Unity calls no OnDisable of it outside Play
                 Is("the mapping effect is off", true, true, true, false);
             }
             finally
