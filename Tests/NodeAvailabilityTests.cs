@@ -133,6 +133,18 @@ internal static class NodeAvailabilityTests
             Require(RendererDrawings.Is(cpu.Kind, drawing, gpu: false) && (drawing == RendererDrawings.RadialBlur ? RendererDrawings.OnGpu(cpu.Kind) is null :
                 RendererDrawings.OnGpu(cpu.Kind) == RendererDrawings.Card(drawing, gpu: true).Kind), $"The renderers that draw {drawing}.");
         }
+        // A GPU renderer in a CPU particle, as a damaged file can have it, is refused before the draws are made; a Ribbon draws a topology there.
+        foreach (var drawing in NodeRoles.Drawings.Where(drawing => drawing != RendererDrawings.RadialBlur))
+        {
+            var system = ValueLogicTests.Node("CpuParticle");
+            var (child, card) = (CpuParticleSchema.CreateChild(system.Kind), FinishFixtures.Node(RendererDrawings.Card(drawing, gpu: true).TypeName));
+            if (CpuParticleSchema.HasChild(card.Kind)) card = card with { ChildGraph = CpuParticleSchema.CreateChild(card.Kind) };
+            var said = "";
+            try { LiberaFx.Converter.Cpu.SpawnableGroupPackage.Compile(new([system with { ChildGraph = child with { Nodes = [.. child.Nodes, card] } }], [])); }
+            catch (InvalidDataException error) { said = error.Message; }
+            Require(drawing == RendererDrawings.Ribbon ? said == "" : said.StartsWith("CPU Particle requires exactly one Spawn stage and one Update stage; its graph holds renderers.", StringComparison.Ordinal),
+                $"A GPU renderer that draws {drawing} in a CPU particle: {said}");
+        }
         Require(GraphNodeDefinition.Core.All(item => (item.Roles.Draws is null) == !item.IsParticleRenderer), "A standard renderer does not say what it draws.");
         Require(Kinds(EngineCards.Is) == "EngineMaterial EngineModel EngineTexture" && Kinds(EngineCards.IsMaterial) == "EngineMaterial" && Kinds(EngineCards.IsModel) == "EngineModel" &&
             Kinds(EngineCards.IsTexture) == "EngineTexture", $"From the engine: {Kinds(EngineCards.Is)}");
