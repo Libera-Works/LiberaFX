@@ -60,14 +60,14 @@ bool FLiberaAssetKeepsTest::RunTest(const FString&)
         if (!TestTrue(FString(TEXT("Read ")) + name, FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, FString(name) + TEXT(".lfxp")))) ||
             !TestEqual(FString(TEXT("Accept ")) + name, package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) continue;
         // Starts an effect, draws it, and takes it away. What it made, and the milliseconds of its start.
-        const auto play = [&](double& milliseconds)
+        const auto play = [&](ULiberaSpawnableAsset& asset, double& milliseconds)
         {
             Collect(*world);
             const auto before = Made();
             auto* actor = world->SpawnActor<AActor>();
             auto* effect = NewObject<ULiberaEffectComponent>(actor);
             effect->bAutoPlay = false;
-            effect->Package = package.Get();
+            effect->Package = &asset;
             actor->SetRootComponent(effect);
             effect->RegisterComponent();
             const auto began = FPlatformTime::Seconds();
@@ -80,9 +80,15 @@ bool FLiberaAssetKeepsTest::RunTest(const FString&)
             return made;
         };
         auto first = 0.0, second = 0.0;
-        const auto made = play(first);
+        {
+            // What the plugin makes once for the whole process (its quad, its white pixel) is no effect's: this play makes it.
+            auto other = TStrongObjectPtr<ULiberaSpawnableAsset>(NewObject<ULiberaSpawnableAsset>());
+            TestEqual(FString(TEXT("Accept it for another asset: ")) + name, other->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok);
+            play(*other, first);
+        }
+        const auto made = play(*package, first);
         const auto meshes = Count<UStaticMesh>(made), materials = Count<UMaterialInstanceDynamic>(made);
-        const auto again = play(second);
+        const auto again = play(*package, second);
         shared += meshes + materials;
         AddInfo(FString::Printf(TEXT("%s: %d models and %d materials stay; the first start %.2f ms, the next %.2f ms"), name, meshes, materials, first, second));
         TestEqual(FString(name) + TEXT(": the next play builds no model"), Count<UStaticMesh>(again), 0);
@@ -93,7 +99,7 @@ bool FLiberaAssetKeepsTest::RunTest(const FString&)
         Collect(*world);
         TestEqual(FString(name) + TEXT(": nothing stays when the asset gets a package"), Count<UObject>(made), 0);
 
-        const auto last = play(first);
+        const auto last = play(*package, first);
         package.Reset();
         Collect(*world);
         TestEqual(FString(name) + TEXT(": nothing stays without the asset"), Count<UObject>(last), 0);
