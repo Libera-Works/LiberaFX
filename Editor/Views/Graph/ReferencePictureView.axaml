@@ -7,7 +7,13 @@
              x:DataType="vmGraph:CardReference">
     <!-- #363: the sizes are those of PictureRow. -->
     <StackPanel Width="96" ToolTip.Tip="{Binding Tip}">
-        <Border Height="{Binding Height}" CornerRadius="3" ClipToBounds="True" BorderThickness="1" BorderBrush="{DynamicResource EffectBorderBrush}"
+        <!-- #481: an asset of the engine without a picture is one line. -->
+        <DockPanel Height="18" IsVisible="{Binding IsLine}">
+            <viewsControls:EditorIconView Icon="{Binding Icon}" Width="14" Height="14" Stretch="Uniform" Margin="0,0,5,0" Stroke="{DynamicResource EffectMutedForegroundBrush}" />
+            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                       FontSize="{DynamicResource EditorSmallFontSize}" Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+        </DockPanel>
+        <Border IsVisible="{Binding HasBox}" Height="{Binding Height}" CornerRadius="3" ClipToBounds="True" BorderThickness="1" BorderBrush="{DynamicResource EffectBorderBrush}"
                 Background="{x:Static viewsGraph:PointPicture.Background}">
             <Panel>
                 <viewsControls:ColorSwatch Color="Transparent" IsVisible="{Binding IsOnSquares}" />

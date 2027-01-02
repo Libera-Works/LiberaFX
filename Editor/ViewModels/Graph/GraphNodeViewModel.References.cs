@@ -29,8 +29,8 @@ public sealed partial class GraphNodeViewModel
         get
         {
             if (References.Count == 0 || !ReferencesOpen) return 0;
-            double Row(Func<CardReference, double> height) => References.Max(item => height(item) + (item.ShowsName ? PictureRow.NameHeight : 0)) + PictureRow.Gap + PictureRow.Bottom;
-            return Row(item => PictureRow.Height(item.Resource.Kind)) - (HasReferences ? Row(item => item.Height) : 0);
+            double Row(Func<CardReference, double> height) => References.Max(height) + PictureRow.Gap + PictureRow.Bottom;
+            return Row(item => item.HeightWithPicture) - (HasReferences ? Row(item => item.WholeHeight) : 0);
         }
     }
 
