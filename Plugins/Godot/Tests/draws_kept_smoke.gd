@@ -3,6 +3,7 @@ extends SceneTree
 # What is read of the draws of an effect (#135): once for its package resource, again when what it was read from is another, and gone with the
 # resource. _test_prepared_draws counts the readings that a package holds.
 const NAMES := ["direct-sprite", "gpu-children-small"]
+const SLOTS := '{"version":1,"renderTargetSlots":[{"name":"Glow","channels":[{},{},{},{}],"blend":"Add","clear":[0,0,0,0]}],"sharedPointNames":[]}'
 var failures := 0
 
 
@@ -80,7 +81,8 @@ func run() -> void:
 		check((await play(package, name)).read == 1, name + ": another shader of a material was not noticed")
 
 		# The render target slots of the project.
-		ClassDB.class_call_static("LiberaRenderTargets", "set_slot_definitions", PackedByteArray())
+		var slots: PackedByteArray = ClassDB.class_call_static("LiberaRenderTargets", "convert_slot_definitions", SLOTS)
+		check(ClassDB.class_call_static("LiberaRenderTargets", "set_slot_definitions", slots), name + ": the project takes other render target slots")
 		check((await play(package, name)).read == 1, name + ": other render target slots were not noticed")
 		ClassDB.class_call_static("LiberaRenderTargets", "reset_slot_definitions")
 
