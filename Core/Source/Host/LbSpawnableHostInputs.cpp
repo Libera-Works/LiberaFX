@@ -418,18 +418,23 @@ auto SpawnableHost::valuedSignalFiringsPerFrame() const noexcept -> std::uint32_
 }
 auto SpawnableHost::setSeed(std::uint32_t seed) -> Result {
   if (impl_->operationActive) return Result::Busy;
-  impl_->setSeeds(seed, seed);
+  impl_->setSeeds(seed, {seed, seed});
   return Result::Ok;
 }
 auto SpawnableHost::setTrulyRandomSeed(std::uint32_t seed) -> Result {
   if (impl_->operationActive) return Result::Busy;
-  impl_->setSeeds(impl_->rootSeed, seed);
+  impl_->setSeeds(impl_->rootSeed, {seed, impl_->drawnSeeds.shared});
+  return Result::Ok;
+}
+auto SpawnableHost::setSharedSeed(std::uint32_t seed) -> Result {
+  if (impl_->operationActive) return Result::Busy;
+  impl_->setSeeds(impl_->rootSeed, {impl_->drawnSeeds.trulyRandom, seed});
   return Result::Ok;
 }
 auto SpawnableHost::systemSeed(const std::uint8_t systemId[16], std::uint32_t instanceSeed) const noexcept -> std::uint32_t {
   auto id = std::array<std::uint8_t, 16>{};
   std::copy_n(systemId, id.size(), id.begin());
-  return math::receivedSeed(seedSourceOf(impl_->packageData.systemSeeds, id), instanceSeed, impl_->trulyRandomSeed);
+  return math::receivedSeed(seedSourceOf(impl_->packageData.systemSeeds, id), instanceSeed, impl_->drawnSeeds);
 }
 auto SpawnableHost::instanceSeed() const noexcept -> std::uint32_t { return impl_->rootSeed; }
 auto SpawnableHost::timeSnapshot() const noexcept -> EffectTimeSnapshot {

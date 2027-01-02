@@ -817,6 +817,7 @@ FUNCTION(libera_spawnable_host_set_time_scale, LiberaResult, LiberaSpawnableHost
 FUNCTION(libera_spawnable_host_set_seed, LiberaResult, LiberaSpawnableHostHandle, uint32_t);
 FUNCTION(libera_spawnable_host_instance_seed, LiberaResult, LiberaSpawnableHostHandle, uint32_t*);
 FUNCTION(libera_spawnable_host_set_truly_random_seed, LiberaResult, LiberaSpawnableHostHandle, uint32_t);
+FUNCTION(libera_spawnable_host_set_shared_seed, LiberaResult, LiberaSpawnableHostHandle, uint32_t);
 FUNCTION(libera_spawnable_host_system_seed, LiberaResult, LiberaSpawnableHostHandle, const uint8_t*, uint32_t, uint32_t*);
 FUNCTION(libera_spawnable_host_time_snapshot, LiberaResult, LiberaSpawnableHostHandle, LiberaEffectTimeSnapshot*);
 static_assert(sizeof(LiberaSpawnableBinding) == 120, "LiberaSpawnableBinding");
@@ -1206,7 +1207,7 @@ static_assert(offsetof(LiberaCpuParticleSnapshot, id) == 0, "LiberaCpuParticleSn
 static_assert(offsetof(LiberaCpuParticleSnapshot, position) == 8, "LiberaCpuParticleSnapshot.position");
 static_assert(offsetof(LiberaCpuParticleSnapshot, color) == 20, "LiberaCpuParticleSnapshot.color");
 static_assert(offsetof(LiberaCpuParticleSnapshot, size) == 36, "LiberaCpuParticleSnapshot.size");
-static_assert(offsetof(LiberaCpuParticleSnapshot, reserved) == 44, "LiberaCpuParticleSnapshot.reserved");
+static_assert(offsetof(LiberaCpuParticleSnapshot, random) == 44, "LiberaCpuParticleSnapshot.random");
 static_assert(sizeof(LiberaCpuParticleTiming) == 16, "LiberaCpuParticleTiming");
 static_assert(offsetof(LiberaCpuParticleTiming, age) == 0, "LiberaCpuParticleTiming.age");
 static_assert(offsetof(LiberaCpuParticleTiming, life) == 8, "LiberaCpuParticleTiming.life");

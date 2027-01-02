@@ -947,7 +947,7 @@ namespace LiberaFx
         internal fixed float position[3];
         internal fixed float color[4];
         internal fixed float size[2];
-        internal float reserved;
+        internal float random;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -3680,6 +3680,8 @@ namespace LiberaFx
         internal static extern NativeResult libera_spawnable_host_instance_seed(ulong host, out uint outSeed);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_set_truly_random_seed(ulong host, uint seed);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_spawnable_host_set_shared_seed(ulong host, uint seed);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_system_seed(ulong host, byte* systemId, uint instanceSeed, out uint outSeed);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

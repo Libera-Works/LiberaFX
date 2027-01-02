@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 
 // The native LiberaCpuParticleSnapshot (#144 stage 4): a u64 id, then float position[3], color[4], size[2] and one
-// reserved float, 48 bytes. Lanes 0..8 are position x/y/z, colour r/g/b/a and size x/y.
+// random value, 48 bytes. Lanes 0..9 are position x/y/z, colour r/g/b/a, size x/y and the random value.
 internal static class CpuParticleSnapshotLayout
 {
     public const int Size = 48;

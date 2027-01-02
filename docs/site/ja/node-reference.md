@@ -2420,6 +2420,7 @@ title: 標準ノード図鑑
   - 最小値 `min` (`float`): `0`
   - 最大値 `max` (`float`): `1`
   - ノードシード（整数 0..65535） `nodeSeed` (`float`): `0`
+  - 乱数の元 `seedFrom` (`RandomSeedSource`): 入っている場所と同じ (0) — 選択肢: 入っている場所と同じ / いつも同じ / 共通（ゲーム） / 完全にランダム
 
 <span id="node-randominsphere"></span>
 #### 単位球内の乱数
@@ -2433,6 +2434,7 @@ title: 標準ノード図鑑
   - シード（整数 0..4294967295） `seed` (`float`): `0`
   - サンプル番号（整数 0..4294967295） `sampleIndex` (`float`): `0`
   - ノードシード（整数 0..65535） `nodeSeed` (`float`): `0`
+  - 乱数の元 `seedFrom` (`RandomSeedSource`): 入っている場所と同じ (0) — 選択肢: 入っている場所と同じ / いつも同じ / 共通（ゲーム） / 完全にランダム
 
 <span id="node-randomint"></span>
 #### 整数乱数（Scalar）
@@ -2448,6 +2450,7 @@ title: 標準ノード図鑑
   - 最小値（端を含む整数） `min` (`float`): `0`
   - 最大値（端を含む整数） `max` (`float`): `10`
   - ノードシード（整数 0..65535） `nodeSeed` (`float`): `0`
+  - 乱数の元 `seedFrom` (`RandomSeedSource`): 入っている場所と同じ (0) — 選択肢: 入っている場所と同じ / いつも同じ / 共通（ゲーム） / 完全にランダム
 
 <span id="node-randomunitsphere"></span>
 #### 単位球面上の乱数
@@ -2461,6 +2464,7 @@ title: 標準ノード図鑑
   - シード（整数 0..4294967295） `seed` (`float`): `0`
   - サンプル番号（整数 0..4294967295） `sampleIndex` (`float`): `0`
   - ノードシード（整数 0..65535） `nodeSeed` (`float`): `0`
+  - 乱数の元 `seedFrom` (`RandomSeedSource`): 入っている場所と同じ (0) — 選択肢: 入っている場所と同じ / いつも同じ / 共通（ゲーム） / 完全にランダム
 
 <span id="node-randomvector3"></span>
 #### 3D ベクトル乱数
@@ -2476,6 +2480,7 @@ title: 標準ノード図鑑
   - 最小 XYZ `min` (`vector3`): `[0, 0, 0]`
   - 最大 XYZ `max` (`vector3`): `[1, 1, 1]`
   - ノードシード（整数 0..65535） `nodeSeed` (`float`): `0`
+  - 乱数の元 `seedFrom` (`RandomSeedSource`): 入っている場所と同じ (0) — 選択肢: 入っている場所と同じ / いつも同じ / 共通（ゲーム） / 完全にランダム
 
 ### カーブノード {#family-0}
 
@@ -2517,6 +2522,8 @@ title: 標準ノード図鑑
 - **使える場所:** Effect Graph、Spawnable Group
 - **設定と既定値:**
   - インスタンスの行列の取り込み `instanceMatrixBinding` (`SpawnInputMode`): 生成時に固定 (0) — 選択肢: 生成時に固定 / 随時更新
+  - 乱数の元 `seedFrom` (`SystemSeedSource`): エフェクト (0) — 選択肢: エフェクト / いつも同じ（自分のシード） / 完全にランダム
+  - シード `seed` (`float`): `0`
 
 ### Group の入出力 {#family-5}
 

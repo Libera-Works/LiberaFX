@@ -13,7 +13,7 @@ public static partial class CpuParticleCompilation
     /// Gives every variable of a stage's graph, and of the groups in it, a name of its own (its card's id), so that groups can
     /// be opened into the stage without two variables of the same name meeting. VariableSchema.Require has checked the names.
     /// </summary>
-    private static GraphSnapshot ScopeVariables(GraphSnapshot graph)
+    internal static GraphSnapshot ScopeVariables(GraphSnapshot graph)
     {
         var ids = graph.Nodes.Where(node => VariableSchema.IsDeclaration(node.Kind))
             .ToDictionary(node => VariableSchema.NameOf(node.Parameters, node.Kind), node => node.Id.ToString("D"), StringComparer.Ordinal);

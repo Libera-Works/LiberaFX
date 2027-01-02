@@ -40,9 +40,11 @@ internal sealed class CameraLoweringBuilder(string space, GraphNodeSnapshot near
 
     public void Wire(Source source, Guid target, string? port) => edges.Add(new(source.Node, target, port, source.Port));
 
-    public Source Op(string kind, string role, params (string Port, Source Value)[] inputs)
+    public Source Op(string kind, string role, params (string Port, Source Value)[] inputs) => Wired(Node(kind, role), kind, inputs);
+
+    /// <summary>The output of a node of this builder, whose wires are made once.</summary>
+    public Source Wired(Guid id, string kind, params (string Port, Source Value)[] inputs)
     {
-        var id = Node(kind, role);
         if (!edges.Any(edge => edge.TargetNodeId == id))
             foreach (var (port, value) in inputs) Wire(value, id, port);
         return new(id, OutputPort(kind));

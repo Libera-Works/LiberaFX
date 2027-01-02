@@ -195,7 +195,7 @@ public:
                          GeneratorInstancesAccess access, void *context) noexcept;
     Result setHostQuality(GeneratorInstanceId id, const HostQualitySnapshot& snapshot) noexcept;
     // #213: the instance's seed for its Effect Graph and Emission Random nodes.
-    Result setInstanceSeed(GeneratorInstanceId id, std::uint32_t seed, std::uint32_t trulyRandom = 0) noexcept;
+    Result setInstanceSeed(GeneratorInstanceId id, std::uint32_t seed, const math::DrawnSeeds& drawn = {}) noexcept;
     Result setDebugHooks(GeneratorInstanceId id, const ExecutionDebugHooks& hooks) noexcept;
     // Deferred-signal lifecycles require monotonic evaluation without skipping
     // their next due time. Other lifecycles retain random-access evaluation.

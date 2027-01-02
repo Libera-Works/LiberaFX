@@ -9,6 +9,12 @@
 	<tutorials>
 	</tutorials>
 	<methods>
+		<method name="clear_source">
+			<return type="void" />
+			<description>
+				Back to the shared source, which goes on where it was.
+			</description>
+		</method>
 		<method name="get_state" qualifiers="const">
 			<return type="PackedInt64Array" />
 			<description>
@@ -20,6 +26,13 @@
 			<param index="0" name="seed" type="int" />
 			<description>
 				Starts from this seed (0 to 4294967295): at the start of a match, a level or a replay, before the first effect plays. Returns a Core result code, 0 is Ok.
+			</description>
+		</method>
+		<method name="set_source">
+			<return type="void" />
+			<param index="0" name="source" type="Callable" />
+			<description>
+				From now on this function of the game gives the seeds of the Shared effects, one for each play that asks, in place of the shared source: [code]LiberaFxRandom.set_source(generator.randi)[/code]. It returns a whole number from 0 to 4294967295. Give the effects a [RandomNumberGenerator] of their own: each play moves it. Another answer, or an object that is gone, is told once, and the shared source gives the seed. A [method LiberaFxEffect.play] in it returns Busy. [method get_state] does not contain it: the game saves it.
 			</description>
 		</method>
 		<method name="set_state">

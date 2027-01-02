@@ -48,6 +48,7 @@ auto FLiberaEffectPlay::Play() -> ELiberaRuntimeResult
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     if (!Effect().IsRegistered() || !EnsurePlayer()) return Report(ELiberaRuntimeResult::NotReady);
+    if (ULiberaRandom::IsAsking()) return Report(ELiberaRuntimeResult::Busy); // #416: a generator that plays would ask itself again
     if (!IsOver()) return SetPaused(false);
     auto needsHost = false;
     if (const auto result = Player->play(needsHost); result != liberafx::Result::Ok) return Report(ToLiberaResult(result));
@@ -60,6 +61,7 @@ auto FLiberaEffectPlay::Restart() -> ELiberaRuntimeResult
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     if (!Effect().IsRegistered() || !EnsurePlayer()) return Report(ELiberaRuntimeResult::NotReady);
+    if (ULiberaRandom::IsAsking()) return Report(ELiberaRuntimeResult::Busy); // before anything stops
     const auto stopped = Stop();
     return stopped == ELiberaRuntimeResult::Ok ? Play() : stopped;
 }
@@ -80,6 +82,7 @@ void FLiberaEffectPlay::ChooseSeed()
 {
     PlaySeed.Reset();
     PlayTrulyRandom.Reset();
+    PlayShared.Reset();
     if (Effect().bOverrideSeed)
     {
         PlaySeed = static_cast<uint32>(FMath::Clamp<int64>(Effect().Seed, 0, 0xffffffffll));
@@ -91,8 +94,8 @@ void FLiberaEffectPlay::ChooseSeed()
     if (!liberafx::readPackageSeedSource(played.Bytes.GetData(), played.Bytes.Num(), setting)) return; // CreateHost says why
     if (setting.takesShared)
     {
-        const auto shared = ULiberaRandom::NextShared(&Effect());
-        if (setting.source == liberafx::SeedSource::Shared) PlaySeed = shared;
+        PlayShared = ULiberaRandom::NextShared(&Effect());
+        if (setting.source == liberafx::SeedSource::Shared) PlaySeed = PlayShared;
     }
     if (setting.takesTrulyRandom) PlayTrulyRandom = ULiberaRandom::NextTrulyRandom(&Effect());
     if (setting.source == liberafx::SeedSource::TrulyRandom) PlaySeed = PlayTrulyRandom;

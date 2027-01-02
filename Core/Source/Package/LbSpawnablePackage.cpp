@@ -510,11 +510,12 @@ static auto readPackage(const std::uint8_t* bytes, std::size_t byteCount, Spawna
             auto any = package.seed != 0;
             for (auto& template_ : package.templates)
             {
-                auto typed = false;
-                auto seed = std::uint32_t{};
-                if (!reader.readBoolean(typed) || (typed && !reader.readU32(seed))) return Result::InvalidBinary;
-                if (typed) template_.seed = seed;
-                any = any || typed;
+                auto source = std::uint8_t{};
+                if (!reader.readU8(source) || source > 2) return Result::InvalidBinary;
+                template_.seed.source = static_cast<math::SystemSeedSource>(source);
+                if (template_.seed.source == math::SystemSeedSource::Fixed && !reader.readU32(template_.seed.number)) return Result::InvalidBinary;
+                if (template_.seed.source == math::SystemSeedSource::TrulyRandom && !package.seedSource.takesTrulyRandom) return Result::InvalidBinary;
+                any = any || source != 0;
             }
             if (!any) return Result::InvalidBinary;
         }
@@ -648,7 +649,6 @@ static auto readPackage(const std::uint8_t* bytes, std::size_t byteCount, Spawna
             auto count = std::uint32_t{};
             if (!reader.readU32(count) || count == 0 || count > reader.remaining() / 17) return Result::InvalidBinary;
             package.systemSeeds.resize(count);
-            auto random = false;
             for (auto index = std::size_t{}; index < count; ++index)
             {
                 auto& system = package.systemSeeds[index];
@@ -657,9 +657,8 @@ static auto readPackage(const std::uint8_t* bytes, std::size_t byteCount, Spawna
                     (index != 0 && !(package.systemSeeds[index - 1].id < system.id)))
                     return Result::InvalidBinary;
                 system.source = static_cast<math::SystemSeedSource>(source);
-                random = random || system.source == math::SystemSeedSource::TrulyRandom;
+                if (system.source == math::SystemSeedSource::TrulyRandom && !package.seedSource.takesTrulyRandom) return Result::InvalidBinary;
             }
-            if (random != ((headerFlags & kLbPackageHeaderSystemTrulyRandom) != 0)) return Result::InvalidBinary;
         }
         // #141: the saved asset's identity closes the package when the header flag says so (never all zero).
         if (headerFlags & kLbPackageHeaderAssetId)
