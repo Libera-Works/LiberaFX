@@ -70,6 +70,9 @@ public static class UnknownNodes
         }
     }
 
+    private static IEnumerable<(string Name, string? Problem)> OfPacks(GraphSnapshot graph) => graph.Nodes.SelectMany(node =>
+        (node.ChildGraph is { } child ? OfPacks(child) : []).Prepend((node.Name, GraphNodeDefinition.Find(node.Kind) is { NodePack: not null, Content: not null } own ? PackNodes.Unlinked(own) : null)));
+
     /// <summary>Throws the compile error that names every unknown node (#117: open, edit and save; only export is refused).</summary>
     public static void RequireNone(GraphSnapshot graph)
     {
@@ -91,8 +94,9 @@ public static class UnknownNodes
                 $"The effect contains {operators.Length} GPU node(s) whose operator is missing:" + string.Concat(operators.Take(8).Select(item =>
                     $"\nGPU Particle \"{item.Particle.Name}\", node \"{item.Node.Id}\": {GpuOperatorNames.MissingProblem(item.Node.Op)}")) +
                 (operators.Length > 8 ? "\n..." : "") + "\nInstall the node pack, or replace these nodes, before exporting.");
-        if (unknown.Length == 0) return;
-        var fromPacks = unknown.Select(node => (node.Name, Problem: PackProblem(node.Kind))).Where(item => item.Problem is not null).ToArray();
+        // #648: a node with a content is gone before a step asks whether its pack is still in use.
+        var fromPacks = unknown.Select(node => (node.Name, Problem: PackProblem(node.Kind))).Concat(OfPacks(graph)).Where(item => item.Problem is not null).ToArray();
+        if (unknown.Length + fromPacks.Length == 0) return;
         if (fromPacks.Length > 0)
             throw new InvalidDataException($"The effect contains {fromPacks.Length} node(s) of a node pack that cannot be used:" +
                 string.Concat(fromPacks.Take(8).Select(item => $"\n\"{item.Name}\": {item.Problem}")) + (fromPacks.Length > 8 ? "\n..." : "") +

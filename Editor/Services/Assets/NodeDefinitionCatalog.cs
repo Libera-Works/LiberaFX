@@ -66,12 +66,14 @@ public sealed class NodeDefinitionCatalog : IDisposable
 
     private void OnProfilesChanged(object? sender, EventArgs e) => Refresh();
 
-    // A node definition, a pack's file, or a whole pack folder that was moved in, renamed or deleted.
+    // A node definition, also one of a pack, a pack's file, or a whole pack folder or its "nodes" that was moved in, renamed or deleted.
     private static bool Concerns(FileSystemEventArgs e)
     {
+        bool IsNodes(string? path) => string.Equals(Path.GetFileName(path), NodePackFile.NodesFolder, StringComparison.OrdinalIgnoreCase);
         var direct = Path.GetDirectoryName(e.Name) is null or "";
         return direct && (e.ChangeType != WatcherChangeTypes.Changed || string.Equals(Path.GetExtension(e.Name), ".json", StringComparison.OrdinalIgnoreCase)) ||
             string.Equals(Path.GetFileName(e.Name), NodePackFile.FileName, StringComparison.OrdinalIgnoreCase) ||
+            IsNodes(Path.GetDirectoryName(e.Name)) || IsNodes(e.Name) && e.ChangeType != WatcherChangeTypes.Changed ||
             Path.GetExtension(e.Name)?.ToLowerInvariant() is ".lsl" or ".dll";
     }
 

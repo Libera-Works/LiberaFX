@@ -27,6 +27,10 @@ public sealed record NodePackOperator(string Id, GpuOperationDescriptor Descript
 /// <summary>A node definition that is one operator. <paramref name="Inputs"/>: its input ports in the operator's order; null when that is their own.</summary>
 public sealed record NodePackNode(string Node, IReadOnlyList<string>? Inputs);
 
+/// <summary>#648: a node definition file in the pack's folder <see cref="NodePackFile.NodesFolder"/>, as it was read. PackNodes.Load makes the node of it.</summary>
+/// <param name="Name">Its full name, which starts with the pack's id: an effect saves it, so a missing pack can be named.</param>
+public sealed record NodePackNodeFile(string File, string Name, Guid TypeId, byte[] Bytes);
+
 /// <summary>
 /// #323: the definition file of a project's node pack (docs/design/node-pack-contract.md, section 1). It is read whole or refused
 /// whole; the message names the file, the operator and the field.
@@ -39,8 +43,10 @@ public sealed partial record NodePackFile(string Id, string Version, string File
     public string? ShaderSource { get; init; }
     /// <summary>#325: the pack's DLL; null without one. Reading a pack never runs it.</summary>
     public NodePackAssembly? Assembly { get; init; }
-    public const string FileName = "liberafx-node-pack.json";
-    /// <summary>The hash of the pack as it was read, with its shaders and its DLL.</summary>
+    /// <summary>#648: the node definition files of the pack.</summary>
+    public IReadOnlyList<NodePackNodeFile> Nodes { get; init; } = [];
+    public const string FileName = "liberafx-node-pack.json", NodesFolder = "nodes";
+    /// <summary>The hash of the pack as it was read, with its shaders, its DLL and its node files.</summary>
     public string ContentHash { get; init; } = "";
     private const int MaximumBytes = 4 * 1024 * 1024;
     private static readonly string[] PackKeys = ["schemaVersion", "id", "version", "comment", "assembly", "operators"];
@@ -103,7 +109,8 @@ public sealed partial record NodePackFile(string Id, string Version, string File
             var bytes = System.IO.File.ReadAllBytes(path);
             using var document = JsonDocument.Parse(bytes, new JsonDocumentOptions { AllowDuplicateProperties = false });
             var pack = Parse(document.RootElement, path, owner);
-            return pack with { ContentHash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes)) + pack.ShaderSource + pack.Assembly?.Hash };
+            return pack with { ContentHash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes)) + pack.ShaderSource + pack.Assembly?.Hash +
+                string.Concat(pack.Nodes.Select(node => Path.GetFileName(node.File) + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(node.Bytes)))) };
         }
         catch (JsonException ex) { throw new InvalidDataException($"{path}: {ex.Message}", ex); }
     }
@@ -118,7 +125,9 @@ public sealed partial record NodePackFile(string Id, string Version, string File
         var version = Text(root, "version", path);
         if (!IsVersion(version)) throw new InvalidDataException($"{path}: \"version\" '{version}' is not a version (for example 1.2.0).");
         var comment = Text(root, "comment", path, optional: true) ?? "";
-        var operators = List(root, "operators", path).Select(item => Operator(item, path, id!)).ToArray();
+        var nodes = NodeFiles(path, id!);
+        // A pack may have nodes only.
+        var operators = (nodes.Count > 0 && !root.TryGetProperty("operators", out _) ? [] : List(root, "operators", path)).Select(item => Operator(item, path, id!)).ToArray();
         Unique(operators.Select(item => item.Id), "operators", path);
         if (operators.SelectMany(item => item.RenderNodes.Select(node => (node.Node, item.Id))).GroupBy(link => link.Node, StringComparer.OrdinalIgnoreCase)
                 .FirstOrDefault(group => group.Count() > 1) is { } shared)
@@ -132,10 +141,39 @@ public sealed partial record NodePackFile(string Id, string Version, string File
         // Nothing would ever call it, and the user would be asked to trust it all the same.
         if (dll is not null && operators.All(item => !item.Handler)) throw new InvalidDataException($"{path}: no operator has \"handler\": true, so \"assembly\" '{dll}' has nothing to do.");
         var assembly = dll is null ? null : NodePackAssembly.Read(path, dll);
-        if (operators.All(item => item.Lsl is null)) return new(id!, version!, path, operators) { Comment = comment, Assembly = assembly };
+        if (operators.All(item => item.Lsl is null)) return new(id!, version!, path, operators) { Comment = comment, Assembly = assembly, Nodes = nodes };
         var shaders = NodePackShader.Read(path);
         NodePackShader.Check(id!, path, operators, shaders);
-        return new(id!, version!, path, operators) { Comment = comment, Assembly = assembly, Shaders = shaders, ShaderSource = NodePackShader.Source(shaders) };
+        return new(id!, version!, path, operators) { Comment = comment, Assembly = assembly, Nodes = nodes, Shaders = shaders, ShaderSource = NodePackShader.Source(shaders) };
+    }
+
+    /// <summary>#648: the definitions in the folder "nodes" of the pack, by what tells them apart. What else a file says is read with the other definitions.</summary>
+    private static List<NodePackNodeFile> NodeFiles(string path, string pack)
+    {
+        var (folder, nodes) = (Path.Combine(Path.GetDirectoryName(path)!, NodesFolder), new List<NodePackNodeFile>());
+        if (!Directory.Exists(folder)) return nodes;
+        foreach (var file in Directory.EnumerateFiles(folder, "*.json").Order(StringComparer.Ordinal))
+        {
+            var where = $"{file} (node pack '{pack}')";
+            if (new FileInfo(file).Length > MaximumBytes) throw new InvalidDataException($"{where}: larger than {MaximumBytes / 1024 / 1024} MB.");
+            var bytes = System.IO.File.ReadAllBytes(file);
+            try
+            {
+                using var document = JsonDocument.Parse(bytes.AsMemory(bytes.AsSpan().StartsWith("\uFEFF"u8) ? 3 : 0));
+                var root = document.RootElement;
+                if (root.ValueKind != JsonValueKind.Object) throw new InvalidDataException($"{where}: an object is needed.");
+                if (Text(root, "namespace", where) is var space && space != pack) throw new InvalidDataException($"{where}: \"namespace\" is '{space}'. A node of a pack has the pack's id there.");
+                if (!Guid.TryParse(Text(root, "typeId", where), out var type)) throw new InvalidDataException($"{where}: \"typeId\" is not a UUID.");
+                // An effect would save the node by this word, and then nothing says which pack is missing.
+                if (root.TryGetProperty("call", out _)) throw new InvalidDataException($"{where}: a node of a pack has no \"call\" of its own; its name is its pack and its \"kind\".");
+                var made = new NodePackNodeFile(file, $"{pack}.{Text(root, "kind", where)}", type, bytes);
+                if (nodes.FirstOrDefault(node => node.TypeId == type || node.Name.Equals(made.Name, StringComparison.OrdinalIgnoreCase)) is { } twin)
+                    throw new InvalidDataException($"{where}: {twin.File} has the same {(twin.TypeId == type ? "\"typeId\"" : "\"kind\"")}.");
+                nodes.Add(made);
+            }
+            catch (JsonException error) { throw new InvalidDataException($"{where}: {error.Message}", error); }
+        }
+        return nodes;
     }
 
     private static NodePackOperator Operator(JsonElement item, string path, string pack)

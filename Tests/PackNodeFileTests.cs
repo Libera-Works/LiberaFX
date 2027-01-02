@@ -36,6 +36,7 @@ internal static class PackNodeFileTests
             Twice();
             Mistakes();
             TheArchive();
+            ThePages();
         }
         finally
         {
@@ -116,7 +117,7 @@ internal static class PackNodeFileTests
         foreach (var place in NodeContentTests.Places)
         {
             IReadOnlyList<string> Said(GraphNodeDefinition node) => Instructions(NodeContentTests.Host(place,
-                ["src = vector3(NUMBER, 1, 0)", $"first = {node.QualifiedName}(a: src, b: NUMBER, part: 0.25)", $"final = {node.QualifiedName}(a: first, b: (3, 2, 1))"],
+                ["src = vector3(NUMBER, 1, 0)", $"first = {node.QualifiedName}(a: src, b: NUMBER, part: 0.25)", $"final = {node.QualifiedName}(a: first, b: src)"],
                 new Dictionary<string, Guid> { ["src"] = NodeContentTests.Given("src"), ["first"] = NodeContentTests.Given("first"), ["final"] = NodeContentTests.Given("final") }));
             var (pack, tool) = (Said(own), Said(standard));
             Require(pack.Count(line => line.Contains("first:", StringComparison.Ordinal)) > 0, $"{place}: no instruction is of the card.");
@@ -257,7 +258,7 @@ internal static class PackNodeFileTests
     private static void Mistakes()
     {
         // What the pack's reader sees refuses the pack.
-        foreach (var (change, text) in new (Action<JsonObject>, string)[] { (node => node["namespace"] = "Studio", "\"namespace\""), (node => node["typeId"] = "7", "\"typeId\""), (node => node.Remove("kind"), "\"kind\"") })
+        foreach (var (change, text) in new (Action<JsonObject>, string)[] { (node => node["namespace"] = "Studio", "\"namespace\""), (node => node["typeId"] = "7", "\"typeId\""), (node => node.Remove("kind"), "\"kind\""), (node => node["call"] = "mix", "\"call\"") })
         {
             var project = Made();
             var file = project.Write("Mix", change: change);
@@ -293,7 +294,19 @@ internal static class PackNodeFileTests
             $"{string.Join(", ", archive.Files)}; {string.Join(", ", archive.NotCollected)}");
     }
 
-    private static GraphSnapshot Effect(GraphNodeDefinition node) => NodeContentTests.Host(NodeContentTests.Places[1], [$"final = {node.QualifiedName}(a: (1, 2, 3), b: NUMBER, part: 0.5)"]);
+    /// <summary>The node that the page for users shows is one that works, and both languages show the same.</summary>
+    private static void ThePages()
+    {
+        var shown = new[] { "", "ja/" }.Select(language => File.ReadAllText(Path.Combine(GodotPackagePreviewTests.FindRepositoryRoot(), "docs", "site", $"{language}node-packs.md")).ReplaceLineEndings("\n"))
+            .Select(page => Regex.Match(page[page.IndexOf("{#own-node-files}", StringComparison.Ordinal)..], "```json\n(.*?)```", RegexOptions.Singleline).Groups[1].Value).ToArray();
+        Require(shown[0].Length > 0 && shown[0] == shown[1], "The two pages show different nodes.");
+        var project = Made();
+        File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(project.Folder, "nodes")).FullName, "SoftLimit.json"), shown[0].Replace("studio.nodes.fx", project.Pack, StringComparison.Ordinal));
+        var problems = ContentReading.Check(One(project));
+        Require(problems.Count == 0, string.Join("\n", problems));
+    }
+
+    private static GraphSnapshot Effect(GraphNodeDefinition node) => NodeContentTests.Host(NodeContentTests.Places[1], [$"half = {node.QualifiedName}(a: 1, b: NUMBER, part: 0.5)", "final = vector3(half, 1, 2)"]);
 
     private static string Refusal(Action run)
     {

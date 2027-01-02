@@ -103,7 +103,7 @@ public sealed class SharedPointMcpTools
                 nodePacks = ProjectNodePacks.Found.Select(item => item.Pack is { } pack
                     ? (object)new
                     {
-                        id = pack.Id, version = pack.Version, used = ProjectNodePacks.IsUsed(pack.Id), operators = pack.Operators.Select(own => own.Descriptor.FullName),
+                        id = pack.Id, version = pack.Version, used = ProjectNodePacks.IsUsed(pack.Id), operators = pack.Operators.Select(own => own.Descriptor.FullName), nodes = pack.Nodes.Select(node => node.Name),
                         dll = pack.Assembly is { } dll ? new { file = dll.Name, sha256 = dll.Hash, allowed = ProjectNodePacks.IsTrusted(pack), error = ProjectNodePacks.DllError(pack.Id) } : null
                     }
                     : new { file = item.File, used = false, error = item.Error }),
