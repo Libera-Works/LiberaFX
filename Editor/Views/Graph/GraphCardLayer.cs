@@ -4,6 +4,8 @@ using System.ComponentModel;
 using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using LiberaFx.ViewModels.Graph;
@@ -14,15 +16,19 @@ namespace LiberaFx.Views.Graph;
 /// The cards of the graph that is open (#364). Taking a card out of the window and putting it in again costs nearly as much
 /// as making it, so a level that one leaves is hidden, not taken apart, and coming back only shows it again. Hidden levels
 /// go when the graph no longer keeps their nodes (an undo makes new ones), and the oldest go when they have too many cards.
-/// In a large graph the cards in the window come first and the others one after another, while the editor stays usable: a
-/// card is its outline and its name until its turn comes.
+/// A large graph has cards only where one is: those in the window and around it, one after another, while the editor stays
+/// usable. The others are drawn without controls (<see cref="SmallCards"/>), and so are all of them below a zoom at which a
+/// card is some 50 pixels wide.
 /// </summary>
 public sealed class GraphCardLayer : Panel
 {
     private const int LargeGraph = 40;
     /// <summary>How many cards the hidden levels of a view may have together.</summary>
     internal int MostHiddenCards { get; set; } = 1000;
-    private const double AtOnce = 40, PerStep = 12; // milliseconds
+    private const double AtOnce = 40, PerStep = 8; // milliseconds
+    /// <summary>Below this zoom a large graph opens with small cards. Once it is open, the zoom has to go a little over it, so that the look does not change to and fro.</summary>
+    internal const double SmallBelow = .25, SmallFrom = .24, WholeFrom = .26;
+    private const double Around = .25; // of the window on each side
 
     public static readonly StyledProperty<ObservableCollection<GraphNodeViewModel>?> NodesProperty =
         AvaloniaProperty.Register<GraphCardLayer, ObservableCollection<GraphNodeViewModel>?>(nameof(Nodes));
@@ -33,8 +39,10 @@ public sealed class GraphCardLayer : Panel
     {
         public readonly ObservableCollection<GraphNodeViewModel> Source = source;
         public readonly Dictionary<GraphNodeViewModel, Decorator> Places = [];
-        public readonly HashSet<GraphNodeViewModel> Waiting = []; // no card yet, or only its outline
+        public readonly HashSet<GraphNodeViewModel> Waiting = []; // no card yet: it is drawn small
         public readonly HashSet<GraphNodeViewModel> New = []; // their cards are made with the next layout
+        public bool IsLarge;
+        public bool IsFar; // its cards are all drawn small
         public int Emptied; // places, when the level goes
         public GraphNodeView? Card(GraphNodeViewModel node) => Places.TryGetValue(node, out var place) ? place.Child as GraphNodeView : null;
     }
@@ -43,8 +51,19 @@ public sealed class GraphCardLayer : Panel
     private readonly List<Level> _leaving = [];
     private Level? _level;
     private Vector _origin;
-    private bool _attached, _removing;
+    private bool _attached, _removing, _filling, _settled, _queued;
     private int _turn; // a job of an earlier turn does nothing
+    private GraphEditorView? _editor;
+    private IPointer? _pressed;
+    private readonly SmallCards _small = new();
+    private readonly HashSet<GraphNodeViewModel> _unreckoned = [];
+
+    public GraphCardLayer()
+    {
+        Children.Add(_small);
+        AddHandler(PointerPressedEvent, (_, e) => _pressed = e.Pointer, RoutingStrategies.Tunnel, true);
+        AddHandler(PointerReleasedEvent, (_, _) => Dispatcher.UIThread.Post(Follow), RoutingStrategies.Bubble, true);
+    }
 
     static GraphCardLayer() => NodesProperty.Changed.AddClassHandler<GraphCardLayer>((layer, _) => layer.ShowLevel());
 
@@ -60,20 +79,25 @@ public sealed class GraphCardLayer : Panel
             _origin = value;
             if (_level is null) return;
             foreach (var (node, place) in _level.Places) Place(node, place);
+            DrawSmall();
         }
     }
 
     /// <summary>The cards that this layer has made since it exists: a level that is shown again makes none.</summary>
     internal int MadeCards { get; private set; }
-    internal int HiddenCards => _hidden.Sum(level => level.Places.Count);
-    /// <summary>Whether every node has its whole card.</summary>
-    internal bool IsComplete => _level is null || _level.Waiting.Count + _level.New.Count == 0;
+    internal int HiddenCards => _hidden.Sum(level => level.Places.Count - level.Waiting.Count);
+    /// <summary>Whether every node that should have its whole card now has it.</summary>
+    internal bool IsComplete => _level is null || _level.New.Count == 0 && (!_level.IsLarge || _settled && !_filling);
+    /// <summary>The cards that are drawn without controls.</summary>
+    internal SmallCards Small => _small;
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
         _attached = true;
+        _editor = this.FindAncestorOfType<GraphEditorView>();
         if (_level is null) return;
+        _settled = false;
         Watch(_level, true);
         Synchronize(_level);
     }
@@ -90,6 +114,8 @@ public sealed class GraphCardLayer : Panel
         var before = _level;
         if (before is not null && _attached) Watch(before, false);
         _level = null;
+        _settled = false;
+        _unreckoned.Clear();
         if (Nodes is { } nodes)
         {
             _level = _hidden.Find(level => ReferenceEquals(level.Source, nodes));
@@ -103,7 +129,7 @@ public sealed class GraphCardLayer : Panel
             }
             if (_attached) Watch(_level, true);
             Synchronize(_level);
-            _level.IsVisible = true;
+            _level.IsVisible = !_level.IsFar;
         }
         if (before is not null)
         {
@@ -113,7 +139,8 @@ public sealed class GraphCardLayer : Panel
         foreach (var level in _hidden.Where(level => !Keeps(level)).ToArray()) Leave(level);
         while (HiddenCards > MostHiddenCards) Leave(_hidden[0]);
         if (!_removing) RemoveSome(); // a small level is gone at once
-        if (_level is not { Waiting.Count: > 0 }) TellWires(); // the level before may have been left while it was filled
+        DrawSmall();
+        if (_level is not { Waiting.Count: > 0 }) _editor?.ShowFilling(false); // the level before may have been left while it was filled
     }
 
     private bool Keeps(Level level) => DataContext is GraphWorkspaceViewModel graph && graph.KeepsCards(level.Source);
@@ -127,7 +154,7 @@ public sealed class GraphCardLayer : Panel
             to.Children.Add(place);
             to.Places.Add(node, place);
             if (from.New.Contains(node)) to.New.Add(node);
-            else if (to.Card(node) is null or { IsOutline: true }) to.Waiting.Add(node);
+            else if (to.Card(node) is null) to.Waiting.Add(node);
         }
     }
 
@@ -136,7 +163,11 @@ public sealed class GraphCardLayer : Panel
         if (watch) level.Source.CollectionChanged += OnNodesChanged;
         else level.Source.CollectionChanged -= OnNodesChanged;
         foreach (var node in level.Places.Keys) Watch(node, watch);
+        if (_wires is not null) _wires.CollectionChanged -= OnWiresChanged;
+        _wires = watch ? (DataContext as GraphWorkspaceViewModel)?.Connections : null;
+        if (_wires is not null) _wires.CollectionChanged += OnWiresChanged;
     }
+    private INotifyCollectionChanged? _wires;
 
     private void Watch(GraphNodeViewModel node, bool watch)
     {
@@ -151,8 +182,31 @@ public sealed class GraphCardLayer : Panel
 
     private void OnNodeChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(GraphNodeViewModel.DisplayX) or nameof(GraphNodeViewModel.DisplayY) or null or "" &&
-            sender is GraphNodeViewModel node && _level?.Places.TryGetValue(node, out var place) == true) Place(node, place);
+        if (_level is not { } level || sender is not GraphNodeViewModel node || !level.Places.TryGetValue(node, out var place)) return;
+        if (e.PropertyName is nameof(GraphNodeViewModel.DisplayX) or nameof(GraphNodeViewModel.DisplayY) or null or "") Place(node, place);
+        if (!level.IsFar && !level.Waiting.Contains(node)) return;
+        _small.InvalidateVisual();
+        if (GraphNodeViewModel.MovesPins(e.PropertyName)) ReckonSoon(node);
+    }
+
+    // A wire that comes or goes takes the field of its input away, or brings it back.
+    private void OnWiresChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (_level is not { IsLarge: true }) return;
+        foreach (var wire in (e.OldItems ?? Array.Empty<object>()).Cast<object>().Concat((e.NewItems ?? Array.Empty<object>()).Cast<object>()).OfType<GraphConnectionViewModel>())
+        {
+            ReckonSoon(wire.Source);
+            ReckonSoon(wire.Target);
+        }
+        if (e.Action == NotifyCollectionChangedAction.Reset) foreach (var node in _level.Source) ReckonSoon(node);
+    }
+
+    private void ReckonSoon(GraphNodeViewModel node)
+    {
+        if (_level is not { } level || !level.Places.ContainsKey(node) || !level.IsFar && !level.Waiting.Contains(node)) return;
+        if (!_unreckoned.Add(node) || _queued) return;
+        _queued = true;
+        Dispatcher.UIThread.Post(Reckon, DispatcherPriority.Loaded); // all cards of a level say it when its connections come
     }
 
     private void Place(GraphNodeViewModel node, Decorator place)
@@ -166,6 +220,15 @@ public sealed class GraphCardLayer : Panel
     {
         var nodes = level.Source.ToHashSet();
         level.Waiting.IntersectWith(nodes);
+        _unreckoned.IntersectWith(nodes);
+        level.IsLarge = level.Source.Count(node => !node.IsComment) >= LargeGraph;
+        if (!level.IsLarge)
+        {
+            level.New.UnionWith(level.Waiting);
+            level.Waiting.Clear();
+            level.IsFar = false;
+            level.IsVisible = true;
+        }
         foreach (var node in level.Places.Keys.Where(node => !nodes.Contains(node)).ToArray())
         {
             if (_attached) Watch(node, false);
@@ -173,7 +236,7 @@ public sealed class GraphCardLayer : Panel
             level.Places.Remove(node);
         }
         // Only a level that opens is filled bit by bit. A node that is added to it has its card at once.
-        var opens = level.Places.Count == 0 && level.Source.Count(node => !node.IsComment) >= LargeGraph;
+        var opens = level.Places.Count == 0 && level.IsLarge;
         var added = new List<Control>();
         foreach (var node in level.Source)
         {
@@ -182,11 +245,16 @@ public sealed class GraphCardLayer : Panel
                 level.Places.Add(node, place = new Decorator());
                 added.Add(place);
                 if (_attached) Watch(node, true);
-                if (opens) level.Waiting.Add(node);
-                else level.New.Add(node);
+                if (!opens && !level.IsFar)
+                {
+                    level.New.Add(node);
+                    continue;
+                }
+                level.Waiting.Add(node);
+                _unreckoned.Add(node);
             }
-            Place(node, place);
         }
+        foreach (var node in level.Source) Place(node, level.Places[node]);
         level.Children.AddRange(added);
         if (level.New.Count > 0) InvalidateMeasure();
         // Cards that overlap lie in the order of the nodes.
@@ -195,7 +263,14 @@ public sealed class GraphCardLayer : Panel
             var place = level.Places[level.Source[index]];
             if (!ReferenceEquals(level.Children[index], place)) level.Children.Move(level.Children.IndexOf(place), index);
         }
-        if (level.Waiting.Count == 0) return;
+        DrawSmall();
+        if (!level.IsLarge) return;
+        if (_settled)
+        {
+            Reckon();
+            Continue();
+            return;
+        }
         var turn = ++_turn;
         // Twice: the view moves to its place in this level in a job of its own, which comes in between.
         Dispatcher.UIThread.Post(() => Dispatcher.UIThread.Post(() => FillWindow(turn), DispatcherPriority.Loaded), DispatcherPriority.Loaded);
@@ -212,79 +287,107 @@ public sealed class GraphCardLayer : Panel
         return base.MeasureOverride(availableSize);
     }
 
-    private GraphNodeView Make(Level level, GraphNodeViewModel node, bool outline = false)
+    private GraphNodeView Make(Level level, GraphNodeViewModel node)
     {
         var card = new GraphNodeView();
         MadeCards++;
-        if (outline && !node.IsReroute) card.ShowOutline(node); // before it has its data, which would make its parts
-        else level.Waiting.Remove(node);
+        level.Waiting.Remove(node);
+        _unreckoned.Remove(node);
         card.DataContext = node;
         level.Places[node].Child = card;
         return card;
     }
 
-    private void TellWires() => this.FindAncestorOfType<GraphEditorView>()?.ShowFilling(_level is { Waiting.Count: > 0 });
+    private void DrawSmall() => _small.Show(_level is not { IsLarge: true } level ? [] : level.IsFar ? [.. level.Source] : [.. level.Source.Where(level.Waiting.Contains)],
+        _origin, _editor?.DebugZoom ?? 1, _editor?.ViewArea ?? default);
 
-    private bool Goes(int turn) => turn == _turn && _attached && _level is { Waiting.Count: > 0 };
-
-    private List<GraphNodeViewModel> NearestFirst(Level level, out Rect window)
+    private void Reckon()
     {
-        window = this.FindAncestorOfType<GraphEditorView>()?.ViewArea ?? default;
-        var middle = window.Center;
-        return [.. level.Waiting.OrderBy(node => Math.Pow(node.DisplayX + GraphNodeViewModel.NodeWidth / 2 - middle.X, 2) +
-            Math.Pow(node.DisplayY - middle.Y, 2))];
+        _queued = false;
+        if (_unreckoned.Count == 0 || _editor?.DataContext is not GraphWorkspaceViewModel graph) return;
+        graph.Reckon(_unreckoned);
+        _unreckoned.Clear();
+        _small.InvalidateVisual();
     }
 
-    // Before the first picture of the level: what is in the window.
+    /// <summary>The view was moved or zoomed.</summary>
+    internal void Follow()
+    {
+        if (!_settled || !_attached || _level is not { IsLarge: true } level) return;
+        ChooseLook(level, opens: false);
+        Continue();
+    }
+
+    private void ChooseLook(Level level, bool opens)
+    {
+        var zoom = _editor?.DebugZoom ?? 1;
+        var far = opens ? zoom < SmallBelow : level.IsFar ? zoom < WholeFrom - 1e-6 : zoom < SmallFrom + 1e-6;
+        // A card that is being moved, or a wire that is pulled out of it, holds the mouse: it goes when it is let loose.
+        if (far && !level.IsFar && _pressed?.Captured is Visual held && level.IsVisualAncestorOf(held)) return;
+        if (far != level.IsFar)
+        {
+            if (far && level.IsKeyboardFocusWithin) _editor?.Focus(); // what was typed is taken over, and the keys still reach the graph
+            level.IsFar = far;
+            level.IsVisible = !far;
+        }
+        else if (_small.Covers(_editor?.ViewArea ?? default, zoom)) return;
+        DrawSmall();
+    }
+
+    // What is in the window, and then what is around it, from the middle outwards.
+    private static List<GraphNodeViewModel> Wanted(Level level, Rect window)
+    {
+        if (level.IsFar) return [];
+        var around = window.Inflate(new Thickness(window.Width * Around, window.Height * Around));
+        var middle = window.Center;
+        return [.. level.Waiting.Select(node => (Node: node, Area: node.CardArea)).Where(item => around.Intersects(item.Area))
+            .OrderBy(item => window.Intersects(item.Area) ? 0 : 1)
+            .ThenBy(item => Math.Pow(item.Area.Center.X - middle.X, 2) + Math.Pow(item.Area.Y - middle.Y, 2)).Select(item => item.Node)];
+    }
+
+    // Before the first picture of the level.
     private void FillWindow(int turn)
     {
-        if (!Goes(turn)) return;
-        var level = _level!;
-        TellWires();
+        if (turn != _turn || !_attached || _level is not { IsLarge: true } level) return;
+        _settled = true;
+        Reckon();
+        ChooseLook(level, opens: true);
+        var window = _editor?.ViewArea ?? default;
         var start = Stopwatch.GetTimestamp();
-        foreach (var node in NearestFirst(level, out var window))
+        foreach (var node in Wanted(level, window))
         {
-            if (window.Intersects(Area(level, node)) && level.Card(node) is null)
-                Make(level, node, outline: Stopwatch.GetElapsedTime(start).TotalMilliseconds > AtOnce);
+            if (!window.Intersects(node.CardArea) || Stopwatch.GetElapsedTime(start).TotalMilliseconds > AtOnce) break;
+            Make(level, node);
         }
-        Dispatcher.UIThread.Post(() => Fill(turn), DispatcherPriority.Background);
+        DrawSmall();
+        Continue();
     }
 
-    // What is in the window first. The others get no outline before their turn: nobody sees it, and it costs a layout and a picture.
-    private void Fill(int turn)
+    private void Continue()
     {
-        if (!Goes(turn)) return;
-        var level = _level!;
-        var start = Stopwatch.GetTimestamp();
-        bool HasTime() => Stopwatch.GetElapsedTime(start).TotalMilliseconds < PerStep;
-        var nodes = NearestFirst(level, out var window);
-        var seen = nodes.Where(node => window.Intersects(Area(level, node))).ToArray();
-        foreach (var node in seen) // the view was moved meanwhile
+        if (_filling || _level is not { IsLarge: true } level) return;
+        if (Wanted(level, _editor?.ViewArea ?? default).Count == 0)
         {
-            if (!HasTime()) break;
-            if (level.Card(node) is null) Make(level, node, outline: true);
+            _editor?.ShowFilling(false);
+            return;
         }
-        foreach (var node in seen.Concat(nodes.Except(seen)))
-        {
-            if (!HasTime()) break;
-            Finish(level, node);
-        }
-        if (Goes(turn)) Dispatcher.UIThread.Post(() => Fill(turn), DispatcherPriority.Background);
-        else Dispatcher.UIThread.Post(TellWires, DispatcherPriority.Background); // after the last pins have told their places
+        _filling = true;
+        _editor?.ShowFilling(true);
+        Dispatcher.UIThread.Post(Fill, DispatcherPriority.Background);
     }
 
-    // Where the card is, or where it will be.
-    private static Rect Area(Level level, GraphNodeViewModel node) => level.Card(node) is { Bounds: { Width: > 0, Height: > 0 } card }
-        ? new(node.DisplayX, node.DisplayY, card.Width, card.Height)
-        : new(node.DisplayX, node.DisplayY, GraphNodeViewModel.MaxCardWidth, Math.Max(node.RenderedHeight, 400));
-
-    private void Finish(Level level, GraphNodeViewModel node)
+    private void Fill()
     {
-        var card = level.Card(node);
-        if (card is null) card = Make(level, node);
-        else card.ShowCard();
-        level.Waiting.Remove(node);
-        card.UpdateLayout();
+        _filling = false;
+        if (!_settled || !_attached || _level is not { IsLarge: true } level) return;
+        var start = Stopwatch.GetTimestamp();
+        foreach (var node in Wanted(level, _editor?.ViewArea ?? default))
+        {
+            if (Stopwatch.GetElapsedTime(start).TotalMilliseconds >= PerStep) break;
+            Make(level, node).UpdateLayout();
+        }
+        DrawSmall();
+        Continue();
     }
 
     // A large level that is not kept goes bit by bit as well.

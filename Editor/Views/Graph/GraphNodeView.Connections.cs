@@ -61,6 +61,14 @@ public partial class GraphNodeView : UserControl
         else node.Workspace.BeginConnection(node, _connectionSourcePortId);
         // The cards offer their folded inputs now (#519): the pins of these have to be there.
         canvas.UpdateLayout();
+        FindInputTargets(node, canvas);
+        e.Pointer.Capture(port);
+        e.Handled = true;
+    }
+
+    private void FindInputTargets(GraphNodeViewModel node, Grid canvas)
+    {
+        _cardsThen = CardsOf(canvas);
         _connectionTargets = canvas.GetVisualDescendants().OfType<Button>()
             .Where(button => button.IsEffectivelyVisible &&
                 button.FindAncestorOfType<GraphEditorView>()?.DataContext == node.Workspace)
@@ -70,9 +78,11 @@ public partial class GraphNodeView : UserControl
                 node.Workspace.CanConnectNodes(node, item.Node, out _, item.PortId, _connectionSourcePortId,
                     replaceExisting: true, allowAutoConversion: true))
             .Select(item => (item.Pin, item.Node!, item.PortId)).ToArray();
-        e.Pointer.Capture(port);
-        e.Handled = true;
     }
+
+    // A large graph makes cards while the view is moved (GraphCardLayer): a wire that is being pulled can go to those too.
+    private int _cardsThen;
+    private static int CardsOf(Grid canvas) => canvas.FindAncestorOfType<GraphEditorView>()?.MadeCards ?? 0;
 
     private void OnOutputPointerMoved(object? sender, PointerEventArgs e)
     {
@@ -92,6 +102,7 @@ public partial class GraphNodeView : UserControl
         if (_connectionMoved)
         {
             var editor = this.FindAncestorOfType<GraphEditorView>();
+            if (_cardsThen != CardsOf(canvas)) FindInputTargets(source, canvas);
             var target = FindInputAt(canvas, position);
             _connectionFeedback.Show(target?.Pin);
             if (target is { } snap && snap.Pin.TranslatePoint(new Point(snap.Pin.Bounds.Width / 2, snap.Pin.Bounds.Height / 2), canvas) is { } anchor)

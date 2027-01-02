@@ -131,15 +131,14 @@ public sealed class GraphDebugTools
         var popup = view.FindControl<Popup>("NodeSearchPopup")!;
         var search = view.FindControl<TextBox>("NodeSearchBox")!;
         var results = view.FindControl<ListBox>("NodeSearchResults")!;
-        var nodes = viewport.GetVisualDescendants().OfType<GraphNodeView>()
-            .Where(item => item.DataContext is GraphNodeViewModel && item.IsEffectivelyVisible)
-            .Select(item =>
-            {
-                var node = (GraphNodeViewModel)item.DataContext!;
-                var start = item.TranslatePoint(default, viewport);
-                var end = item.TranslatePoint(new Point(item.Bounds.Width, item.Bounds.Height), viewport);
-                return new { id = node.Id, node.Name, node.IsSelected, topLeft = start, bottomRight = end };
-            }).ToArray();
+        // A card that is drawn small has no view of its own; the cards of a graph that is open inside a card have only that.
+        var canvas = view.FindControl<Grid>("GraphCanvas")!;
+        var nodes = graph.CommentNodes.Concat(graph.ForegroundNodes).Select(node => (Node: node, Plane: (Visual)canvas, Area: node.CardArea.Translate(scene.GraphOrigin)))
+            .Concat(viewport.GetVisualDescendants().OfType<GraphNodeView>()
+                .Where(item => item.DataContext is GraphNodeViewModel && item.IsEffectivelyVisible && item.FindAncestorOfType<GraphEditorView>() != view)
+                .Select(item => (Node: (GraphNodeViewModel)item.DataContext!, Plane: (Visual)item, Area: new Rect(item.Bounds.Size))))
+            .Select(item => new { id = item.Node.Id, item.Node.Name, item.Node.IsSelected,
+                topLeft = item.Plane.TranslatePoint(item.Area.TopLeft, viewport), bottomRight = item.Plane.TranslatePoint(item.Area.BottomRight, viewport) }).ToArray();
         return new
         {
             viewport = new { width = viewport.Viewport.Width, height = viewport.Viewport.Height,

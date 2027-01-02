@@ -37,7 +37,7 @@ public partial class GraphEditorView : UserControl
         var position = ToGraphPoint(e.GetPosition(GraphCanvas));
         try
         {
-            if (FindHitNode(e.Source)?.DataContext is GraphNodeViewModel { IsGraphGroup: true } owner)
+            if (HitNode(e.Source, e.GetPosition) is { IsGraphGroup: true } owner)
             {
                 graph = graph.OpenInlineGraph(owner);
                 position = new Point(80, 80);
@@ -160,16 +160,10 @@ public partial class GraphEditorView : UserControl
         var selectedWires = _wireSelectionBefore.AsEnumerable();
         if (rect.Width >= 3 || rect.Height >= 3)
         {
-            var matches = GraphCanvas.GetVisualDescendants().OfType<GraphNodeView>()
-                .Where(view => view.IsEffectivelyVisible && ReferenceEquals(view.FindAncestorOfType<GraphEditorView>(), this) &&
-                               view.DataContext is GraphNodeViewModel &&
-                               view.TranslatePoint(default, GraphCanvas) is { } origin &&
-                               rect.Intersects(new Rect(origin, view.Bounds.Size)))
-                .Select(view => (GraphNodeViewModel)view.DataContext!);
-            selected = selected.Concat(matches);
             var topLeft = ToGraphPoint(rect.TopLeft);
             var bottomRight = ToGraphPoint(rect.BottomRight);
             var graphRect = MakeSelectionRect(topLeft, bottomRight);
+            selected = selected.Concat(graph.CommentNodes.Concat(graph.ForegroundNodes).Where(node => graphRect.Intersects(node.CardArea)));
             selectedWires = selectedWires.Concat(graph.Connections.Where(edge =>
                 GraphSceneLayer.IntersectsConnection(edge, graphRect)));
         }
@@ -210,14 +204,14 @@ public partial class GraphEditorView : UserControl
         }
 
         _pastePosition = ToGraphPoint(e.GetPosition(GraphCanvas));
-        var hitNode = FindHitNode(e.Source);
-        var blankCanvasOrComment = hitNode is null || hitNode.IsBlankCommentArea(e);
+        var hitNode = HitNode(e.Source, e.GetPosition);
+        var blankCanvasOrComment = hitNode is null || HitCard(e.Source)?.IsBlankCommentArea(e) == true;
         _contextMenuConnection = blankCanvasOrComment ? GraphSceneLayer.HitTestConnection(graph, _pastePosition, WireHitTolerance()) : null;
         NewGraphGroupMenu.IsVisible = hitNode is null && graph.CanCreateNode(GraphNodeKind.GraphGroup, out string? _);
         NewSpawnableGroupMenu.IsVisible = hitNode is null;
         AddRerouteMenu.IsVisible = _contextMenuConnection is not null || graph.SelectedConnections.Count > 0;
         PopulateAddNodeMenu(graph);
-        var convertible = hitNode?.DataContext as GraphNodeViewModel; // #359
+        var convertible = hitNode; // #359
         var conversion = convertible is null ? null : graph.VariableConversion(convertible);
         ConvertVariableMenu.IsVisible = conversion is not null;
         ConvertVariableMenu.Tag = convertible;
@@ -226,7 +220,7 @@ public partial class GraphEditorView : UserControl
         WritePicturesMenu.IsVisible = pictures is not null;
         WritePicturesAgainMenu.IsVisible = pictures is not null && PictureWriting.CanRepeat(pictures);
         WritePicturesMenu.Tag = WritePicturesAgainMenu.Tag = convertible;
-        if (hitNode?.DataContext is GraphNodeViewModel node && !node.IsSelected && graph.SelectedNodes.Count < 2)
+        if (hitNode is { IsSelected: false } node && graph.SelectedNodes.Count < 2)
         {
             graph.SelectNode(node);
         }
@@ -241,17 +235,17 @@ public partial class GraphEditorView : UserControl
             Windows.WritePicturesWindow.Open(this, graph, node.Id, again: ReferenceEquals(sender, WritePicturesAgainMenu));
     }
 
-    private GraphNodeView? FindHitNode(object? source) =>
+    private GraphNodeViewModel? HitNode(object? source, Func<Visual, Point> position) => HitCard(source)?.DataContext as GraphNodeViewModel ??
+        (source is SmallCards small && ReferenceEquals(small.FindAncestorOfType<GraphEditorView>(), this) ? small.At(position(small)) : null);
+
+    private GraphNodeView? HitCard(object? source) =>
         (source as Visual)?.GetSelfAndVisualAncestors().OfType<GraphNodeView>()
             .FirstOrDefault(view => ReferenceEquals(view.FindAncestorOfType<GraphEditorView>(), this));
 
     internal GraphNodeViewModel? FindDropContainer(Point point, IReadOnlyCollection<GraphNodeViewModel> dragged)
     {
-        return this.GetVisualDescendants().OfType<GraphNodeView>()
-            .Where(view => view.IsEffectivelyVisible && ReferenceEquals(view.FindAncestorOfType<GraphEditorView>(), this) &&
-                view.DataContext is GraphNodeViewModel { IsGraphGroup: true } node && !dragged.Contains(node))
-            .Reverse().FirstOrDefault(view => view.TranslatePoint(default, this) is { } origin &&
-                new Rect(origin, view.Bounds.Size).Contains(point))?.DataContext as GraphNodeViewModel;
+        if (DataContext is not GraphWorkspaceViewModel graph || this.TranslatePoint(point, GraphCanvas) is not { } place) return null;
+        return graph.ForegroundNodes.LastOrDefault(node => node.IsGraphGroup && !dragged.Contains(node) && node.CardArea.Contains(ToGraphPoint(place)));
     }
 
 }

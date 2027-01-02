@@ -31,62 +31,7 @@ public partial class GraphNodeView : UserControl
             return;
         }
 
-        if (e.ClickCount >= 2 && node.IsGpuParticle)
-        {
-            node.Workspace.OpenGpuEditor(node);
-            e.Handled = true;
-            return;
-        }
-        if (e.ClickCount >= 2 && ProceduralResourceSchema.IsMetadata(node.Definition.Kind))
-        {
-            node.Workspace.OpenProceduralEditor(node);
-            e.Handled = true;
-            return;
-        }
-        if (e.ClickCount >= 2 && node.Definition.Kind.Value == PointSetTable.OutputKind)
-        {
-            OpenPointSetViewer(node);
-            e.Handled = true;
-            return;
-        }
-        if (e.ClickCount >= 2 && node.IsGraphGroup && e.KeyModifiers == KeyModifiers.None)
-        {
-            node.Workspace.EnterGraph(node);
-            e.Handled = true;
-            return;
-        }
-
-        _dragEditor = this.FindAncestorOfType<GraphEditorView>();
-        if (_dragEditor is null)
-        {
-            return;
-        }
-
-        this.FindAncestorOfType<GraphEditorView>()?.Focus();
-        if (e.KeyModifiers.HasFlag(KeyModifiers.Control))
-        {
-            node.Workspace.ToggleSelection(node);
-            e.Handled = true;
-            return;
-        }
-
-        UpdatePortAnchors();
-        _dragNode = node;
-        _dragNodes = (node.IsSelected
-            ? node.Workspace.GetMoveTargets(node.Workspace.SelectedNodes)
-            : node.Workspace.GetMoveTargets([node]))
-            .Select(selected => (selected, selected.X, selected.Y)).ToArray();
-        _pointerStart = e.GetPosition(_dragEditor);
-        e.Pointer.Capture(header);
-        e.Handled = true;
-        if (!node.IsSelected)
-        {
-            Dispatcher.UIThread.Post(() =>
-            {
-                if (!node.IsSelected && node.Workspace.Nodes.Contains(node))
-                    node.SelectCommand.Execute(null);
-            }, DispatcherPriority.Background);
-        }
+        _drag.Press(node, header, e, UpdatePortAnchors);
     }
 
     private void OnNodePointerPressed(object? sender, PointerPressedEventArgs e)
@@ -150,78 +95,11 @@ public partial class GraphNodeView : UserControl
             string.Equals(control.Tag?.ToString(), "OutputPort", StringComparison.Ordinal));
     }
 
-    private void OnHeaderPointerMoved(object? sender, PointerEventArgs e)
-    {
-        if (_dragNode is null || _dragEditor is null)
-        {
-            return;
-        }
+    private void OnHeaderPointerMoved(object? sender, PointerEventArgs e) => _drag.Move(e);
 
-        var current = e.GetPosition(_dragEditor);
-        var dx = (current.X - _pointerStart.X) / _dragEditor.DebugZoom;
-        var dy = (current.Y - _pointerStart.Y) / _dragEditor.DebugZoom;
-        foreach (var item in _dragNodes)
-        {
-            item.Node.PreviewMoveTo(item.X + dx, item.Y + dy);
-        }
-        var dragged = _dragNodes.Select(item => item.Node).ToHashSet();
-        _dragEditor.ShowInteractionWires(_dragNode.Workspace,
-            _dragNode.Workspace.Connections.Where(edge => dragged.Contains(edge.Source) || dragged.Contains(edge.Target)));
-        e.Handled = true;
-    }
+    private void OnHeaderPointerReleased(object? sender, PointerReleasedEventArgs e) => _drag.Release(e);
 
-    private void OnHeaderPointerReleased(object? sender, PointerReleasedEventArgs e)
-    {
-        if (_dragNode is null)
-        {
-            return;
-        }
-
-        var dragged = _dragNode;
-        var graph = dragged.Workspace;
-        var positions = _dragNodes.Select(item => (item.Node, item.Node.DisplayX, item.Node.DisplayY)).ToArray();
-        var nodes = _dragNodes.Select(item => item.Node).ToArray();
-        var destination = _dragEditor is not null &&
-            (Math.Abs(e.GetPosition(_dragEditor).X - _pointerStart.X) +
-             Math.Abs(e.GetPosition(_dragEditor).Y - _pointerStart.Y)) > 4
-            ? _dragEditor.FindDropContainer(e.GetPosition(_dragEditor), nodes) : null;
-        ResetDrag();
-        e.Pointer.Capture(null);
-        if (!dragged.IsSelected && graph.Nodes.Contains(dragged))
-            dragged.SelectCommand.Execute(null);
-        try
-        {
-            graph.RunAuthoringAction(() =>
-            {
-                if (destination is null || !graph.MoveNodesIntoGraph(nodes, destination)) graph.MoveNodes(positions);
-            });
-        }
-        finally
-        {
-            foreach (var node in nodes)
-            {
-                node.CancelPreviewMove();
-            }
-        }
-        e.Handled = true;
-    }
-
-    private void OnHeaderPointerCaptureLost(object? sender, PointerCaptureLostEventArgs e)
-    {
-        foreach (var item in _dragNodes)
-        {
-            item.Node.CancelPreviewMove();
-        }
-        ResetDrag();
-    }
-
-    private void ResetDrag()
-    {
-        _dragEditor?.ClearInteractionWires();
-        _dragEditor = null;
-        _dragNode = null;
-        _dragNodes = [];
-    }
+    private void OnHeaderPointerCaptureLost(object? sender, PointerCaptureLostEventArgs e) => _drag.Cancel();
 
     private void OnResizePressed(object? sender, PointerPressedEventArgs e)
     {

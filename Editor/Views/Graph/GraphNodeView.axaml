@@ -34,15 +34,7 @@
         </Style>
     </UserControl.Styles>
     <Grid>
-    <!-- While a large graph opens, a card is its outline and its name until its turn comes (GraphCardLayer). -->
-    <Border x:Name="Outline" IsVisible="False" Width="{Binding RenderedWidth}" BorderThickness="{x:Static appearance:CardFrame.Border}" CornerRadius="{x:Static appearance:CardFrame.Radius}"
-            Classes="node-surface" viewsControls:NotDrawnSurface.IsGrey="{Binding IsNotDrawn}" viewsControls:NotDrawnSurface.IsFaded="{Binding IsFaded}" BorderBrush="{Binding BorderBrush}">
-        <Border VerticalAlignment="Top" Padding="8" MinHeight="40" Classes="node-header" Classes.not-drawn="{Binding IsNotDrawn}">
-            <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
-                       Foreground="{DynamicResource EffectForegroundBrush}" />
-        </Border>
-    </Border>
-    <viewsControls:LazyPart x:Name="CardPart" When="{Binding ShowStandardNodeBody}">
+    <viewsControls:LazyPart When="{Binding ShowStandardNodeBody}">
         <Border x:Name="NodeBody" Width="{Binding RenderedWidth}"
                 Classes="node-surface" viewsControls:NotDrawnSurface.IsGrey="{Binding IsNotDrawn}" viewsControls:NotDrawnSurface.IsFaded="{Binding IsFaded}"
                 BorderBrush="{Binding BorderBrush}"

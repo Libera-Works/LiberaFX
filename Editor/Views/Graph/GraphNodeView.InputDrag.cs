@@ -22,6 +22,7 @@ public partial class GraphNodeView
         public required IPointer Pointer;
         public Point Start;
         public bool Moved;
+        public int Cards;
         public (Control Pin, GraphNodeViewModel Node, string? PortId)[] Targets = [];
     }
 
@@ -90,6 +91,7 @@ public partial class GraphNodeView
             drag.Targets = FindOutputTargets(drag);
             drag.Node.Workspace.BeginReverseConnection(drag.Node, drag.PortId);
         }
+        else if (drag.Moved && drag.Cards != CardsOf(drag.Canvas)) drag.Targets = FindOutputTargets(drag);
         if (drag.Moved)
         {
             var target = FindOutputAt(drag, position);
@@ -144,6 +146,7 @@ public partial class GraphNodeView
     private (Control Pin, GraphNodeViewModel Node, string? PortId)[] FindOutputTargets(InputDrag drag)
     {
         var workspace = drag.Node.Workspace;
+        drag.Cards = CardsOf(drag.Canvas);
         return drag.Canvas.GetVisualDescendants().OfType<Control>()
             .Where(pin => pin.Tag is GraphOutputPortDefinition or "OutputPort" && pin.IsEffectivelyVisible &&
                 pin.FindAncestorOfType<GraphEditorView>()?.DataContext == workspace)

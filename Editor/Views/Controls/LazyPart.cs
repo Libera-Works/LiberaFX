@@ -24,23 +24,6 @@ public sealed class LazyPart : Decorator
     internal LazyParts? Waiting { get; set; }
     private LazyParts? _parts; // of the content
 
-    private Control? _kept;
-    private bool _held;
-
-    /// <summary>Keeps the part out of the view for now, also when it was made before: to show many views one after another.</summary>
-    public bool Held
-    {
-        get => _held;
-        set
-        {
-            if (_held == value) return;
-            _held = value;
-            if (value) (_kept, Child) = (Child, null);
-            else if (_kept is not null) (Child, _kept) = (_kept, null);
-            else if (When) Make();
-        }
-    }
-
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
@@ -68,7 +51,7 @@ public sealed class LazyPart : Decorator
     private void Make()
     {
         // Without data the view is on its way out, and conditions like "not connected" become true: nothing is made for that.
-        if (_held || Child is not null || Part is null || DataContext is null || TemplateContent.Load(Part)?.Result is not { } content) return;
+        if (Child is not null || Part is null || DataContext is null || TemplateContent.Load(Part)?.Result is not { } content) return;
         _parts = new LazyParts(content);
         Child = content;
         _parts.Give(DataContext);

@@ -442,30 +442,12 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         InlineParameters.Where(parameter => parameter.IsAdvanced && parameter.HasConnection).ToArray();
     public bool ShowConnectedAdvancedInlineParameters =>
         !IsDetailsExpanded && !HasConstantEditor && ConnectedAdvancedInlineParameters.Count > 0;
-    internal double RenderedHeight { get; set; } = 80;
-    private Dictionary<string, Point> _inputAnchors = [];
-    private Dictionary<string, Point> _outputAnchors = [];
-    // The place of a pin as its card has drawn it; reckoned only until then, because every wire asks at each drawing (#364).
-    internal Point InputAnchor(string? id) => _inputAnchors.TryGetValue(id ?? "", out var drawn) ? drawn
-        : new Point(PortHorizontalOffset, PortCenterOffset + InputPortOffset(id));
-    internal Point OutputAnchor(string? id) => _outputAnchors.TryGetValue(id ?? "", out var drawn) ? drawn
-        : new Point(RenderedWidth - PortHorizontalOffset, PortCenterOffset + OutputPortOffset(id));
     private double InputPortOffset(string? id)
     {
         var ports = VisibleInputPorts;
         for (var index = 0; index < ports.Count; index++)
             if (ports[index].Id == id) return 5 + index * 24;
         return 0;
-    }
-
-    internal void SetPortAnchors(Dictionary<string, Point> inputs, Dictionary<string, Point> outputs)
-    {
-        if (inputs.Count == _inputAnchors.Count && outputs.Count == _outputAnchors.Count &&
-            inputs.All(pair => _inputAnchors.TryGetValue(pair.Key, out var point) && point == pair.Value) &&
-            outputs.All(pair => _outputAnchors.TryGetValue(pair.Key, out var point) && point == pair.Value)) return;
-        _inputAnchors = inputs;
-        _outputAnchors = outputs;
-        OnPropertyChanged("PortGeometry");
     }
 
     public bool IsDetailsExpanded

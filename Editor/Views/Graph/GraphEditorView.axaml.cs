@@ -86,7 +86,7 @@ public partial class GraphEditorView : UserControl
             {
                 graph.ActivateEditingWorkspace();
                 var point = e.GetCurrentPoint(GraphCanvas);
-                var hitNode = FindHitNode(e.Source);
+                var hitNode = HitCard(e.Source);
                 if (!graph.IsReadOnly && point.Properties.IsRightButtonPressed && hitNode?.IsBlankCommentArea(e) == true)
                 {
                     Focus();
@@ -350,6 +350,8 @@ public partial class GraphEditorView : UserControl
 
     /// <summary>The cards of the open level are coming, or have all come.</summary>
     internal void ShowFilling(bool isFilling) => ConnectionLayer.IsFilling = isFilling;
+
+    internal int MadeCards => NodeCards.MadeCards;
 
     private bool _extentQueued;
     /// <summary>For the cards that take their size: once for all of them.</summary>

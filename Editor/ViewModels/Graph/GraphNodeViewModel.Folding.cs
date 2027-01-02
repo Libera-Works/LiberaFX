@@ -96,6 +96,7 @@ public sealed partial class GraphNodeViewModel
 
     protected override void OnPropertyChanged(PropertyChangedEventArgs e)
     {
+        ForgetSize(e.PropertyName);
         base.OnPropertyChanged(e);
         if (e.PropertyName != nameof(VisibleInputPortItems)) return;
         base.OnPropertyChanged(new PropertyChangedEventArgs(nameof(CardInputs)));
