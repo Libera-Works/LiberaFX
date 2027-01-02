@@ -1323,4 +1323,31 @@ bool System::makeEventPoint(std::uint8_t kind, std::uint32_t slot, EventPoint& e
     return gpu_point_set::particleVertex(position, velocity, data.age[slot], data.life[slot],
         particleSeed(seed, data.id[slot]), size, color, event.vertex);
 }
+
+auto readPointSetTable(const std::vector<std::uint8_t>& table, std::uint32_t index, std::vector<float>& points,
+                       std::vector<std::uint32_t>& indices, std::uint8_t& primitive) -> Result
+{
+    auto library = PointSetLibrary{};
+    if (const auto status = library.load(table); status != Result::Ok) return status;
+    if (index >= library.sources.size()) return Result::InvalidArgument;
+    const auto& set = library.sources[index]->set;
+    if (!set) return Result::NotReady;
+    if (!set->curve()) return point_set::freeze(*set, points, indices, primitive);
+    points.clear();
+    indices.clear();
+    primitive = 1;
+    for (auto segment = 0u; segment < set->count(point_set::Domain::Primitive); ++segment)
+        for (auto step = 0u; step <= point_set::kLbCurveSteps; ++step)
+        {
+            auto frame = point_set::CurveFrame{};
+            const auto along = static_cast<float>(step) / point_set::kLbCurveSteps;
+            if (const auto status = set->curveFrame(point_set::Location{0, point_set::Domain::Primitive, segment, along, 0}, frame); status != Result::Ok)
+                return status;
+            const auto at = static_cast<std::uint32_t>(points.size() / 12);
+            for (const auto value : frame.position) points.push_back(static_cast<float>(value));
+            points.resize(points.size() + 9);
+            if (step > 0) indices.insert(indices.end(), {at - 1, at});
+        }
+    return Result::Ok;
+}
 } // namespace liberafx::cpu_particle_detail

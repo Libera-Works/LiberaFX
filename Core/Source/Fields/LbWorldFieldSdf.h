@@ -17,6 +17,6 @@ void packSdf(const Binding &binding, std::vector<std::uint32_t> &out, std::size_
 
 // The signed distance in the Field's local space (local metres).
 double sdfLocalDistance(const Binding &binding, const double q[3]) noexcept;
-// The distance of analytic shapes at a local point (also used to bake shapes into a grid).
+// The distance of the shapes at a local point (also used to bake shapes into a grid).
 double sdfShapesDistance(const std::vector<SdfShape> &shapes, const double q[3]) noexcept;
 } // namespace liberafx::world_field::detail

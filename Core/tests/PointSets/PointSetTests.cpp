@@ -283,10 +283,33 @@ void pointsStay() {
     give(2);
     LIBERAFX_CHECK(along.refresh(.3) == Result::Ok && along.sources[1]->set != before && !messages.next(text));
 }
+
+// #513: what the converter makes a hit shape of: one set of a table, without an effect.
+void tableRead() {
+    const auto table = modelTable(model_packet::write(model_packet::simpleShape(LIBERA_SHAPE_SPHERE), {}));
+    auto floats = std::uint64_t{}, count = std::uint64_t{};
+    auto primitive = std::uint32_t{};
+    const auto read = [&](const std::vector<std::uint8_t>& bytes, std::uint32_t index, float* points, std::uint32_t* corners) {
+        return libera_point_set_table_read(bytes.data(), bytes.size(), index, points, floats, &floats, corners, count, &count, &primitive);
+    };
+    LIBERAFX_CHECK(read(table, 0, nullptr, nullptr) == LIBERA_INSUFFICIENT_WORK && floats == 9 * 5 * 12 && count % 3 == 0 && count > 0 && primitive == 2);
+    auto points = std::vector<float>(floats);
+    auto corners = std::vector<std::uint32_t>(count);
+    LIBERAFX_CHECK(read(table, 0, points.data(), corners.data()) == LIBERA_OK);
+    auto library = cpu_particle_detail::PointSetLibrary{};
+    auto expected = std::vector<float>{};
+    auto triangles = std::vector<std::uint32_t>{};
+    auto kind = std::uint8_t{};
+    LIBERAFX_CHECK(library.load(table) == Result::Ok && freeze(*library.sources[0]->set, expected, triangles, kind) == Result::Ok);
+    LIBERAFX_CHECK(points == expected && corners == triangles);
+    LIBERAFX_CHECK(read(table, 1, nullptr, nullptr) == LIBERA_INVALID_ARGUMENT);
+    LIBERAFX_CHECK(read({table.begin(), table.begin() + 20}, 0, nullptr, nullptr) == LIBERA_INVALID_BINARY);
+}
 }
 
 int main() {
     models();
+    tableRead();
     inside();
     movingSweepStartsAgain();
     pointsStay();

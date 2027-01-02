@@ -32,67 +32,6 @@ template <typename Value> void rotateInverse(const std::array<double, 4> &q, con
     out[2] = v[2] + w * t[2] + (x * t[1] - y * t[0]);
 }
 
-template <typename Value> Value primitive(const SdfShape &shape, const Value p[3]) noexcept
-{
-    switch (shape.primitive)
-    {
-    case SdfPrimitive::Sphere: return lengthOf(p) - Value(shape.size[0]);
-    case SdfPrimitive::Box:
-    {
-        Value q[3], outside[3];
-        for (auto k = 0; k < 3; ++k)
-        {
-            q[k] = absOf(p[k]) - Value(shape.size[static_cast<std::size_t>(k)]);
-            outside[k] = maxOf(q[k], Value(0.0));
-        }
-        return lengthOf(outside) + minOf(maxOf(q[0], maxOf(q[1], q[2])), Value(0.0));
-    }
-    case SdfPrimitive::Capsule:
-    {
-        const Value q[3] = {p[0], p[1] - clampOf(p[1], Value(-shape.size[1]), Value(shape.size[1])), p[2]};
-        return lengthOf(q) - Value(shape.size[0]);
-    }
-    case SdfPrimitive::Torus:
-    {
-        const auto ring = sqrtOf(p[0] * p[0] + p[2] * p[2]) - Value(shape.size[0]);
-        return sqrtOf(ring * ring + p[1] * p[1]) - Value(shape.size[1]);
-    }
-    case SdfPrimitive::Plane: return p[1];
-    }
-    return Value(0.0);
-}
-
-template <typename Value> Value fold(SdfOp op, Value a, Value b, double smoothness) noexcept
-{
-    const auto smooth = smoothness > 0;
-    const Value k = smoothness, half = 0.5, zero = 0.0, one = 1.0;
-    switch (op)
-    {
-    case SdfOp::Union: return minOf(a, b);
-    case SdfOp::Subtract: return maxOf(a, -b);
-    case SdfOp::Intersect: return maxOf(a, b);
-    case SdfOp::SmoothUnion:
-    {
-        if (!smooth) return minOf(a, b);
-        const auto h = clampOf(half + half * (b - a) / k, zero, one);
-        return b + (a - b) * h - k * h * (one - h);
-    }
-    case SdfOp::SmoothSubtract:
-    {
-        if (!smooth) return maxOf(a, -b);
-        const auto h = clampOf(half - half * (b + a) / k, zero, one);
-        return a + (-b - a) * h + k * h * (one - h);
-    }
-    case SdfOp::SmoothIntersect:
-    {
-        if (!smooth) return maxOf(a, b);
-        const auto h = clampOf(half - half * (b - a) / k, zero, one);
-        return b + (a - b) * h + k * h * (one - h);
-    }
-    }
-    return a;
-}
-
 double gridValue(const bake::Data &grid, std::int64_t x, std::int64_t y, std::int64_t z) noexcept
 {
     const auto &dims = grid.header.dims;
@@ -132,6 +71,76 @@ double gridDistance(const bake::Data &grid, const double q[3]) noexcept
     }
     return value + length3(gap);
 }
+// A shape's grid at one place, and at two.
+double gridOf(const SdfShape &shape, const double p[3]) noexcept { return shape.grid ? gridDistance(*shape.grid, p) : 1e30; }
+math::DoublePair gridOf(const SdfShape &shape, const math::DoublePair p[3]) noexcept
+{
+    const double first[3] = {p[0].first(), p[1].first(), p[2].first()}, second[3] = {p[0].second(), p[1].second(), p[2].second()};
+    return {gridOf(shape, first), gridOf(shape, second)};
+}
+
+template <typename Value> Value primitive(const SdfShape &shape, const Value p[3]) noexcept
+{
+    switch (shape.primitive)
+    {
+    case SdfPrimitive::Sphere: return lengthOf(p) - Value(shape.size[0]);
+    case SdfPrimitive::Box:
+    {
+        Value q[3], outside[3];
+        for (auto k = 0; k < 3; ++k)
+        {
+            q[k] = absOf(p[k]) - Value(shape.size[static_cast<std::size_t>(k)]);
+            outside[k] = maxOf(q[k], Value(0.0));
+        }
+        return lengthOf(outside) + minOf(maxOf(q[0], maxOf(q[1], q[2])), Value(0.0));
+    }
+    case SdfPrimitive::Capsule:
+    {
+        const Value q[3] = {p[0], p[1] - clampOf(p[1], Value(-shape.size[1]), Value(shape.size[1])), p[2]};
+        return lengthOf(q) - Value(shape.size[0]);
+    }
+    case SdfPrimitive::Torus:
+    {
+        const auto ring = sqrtOf(p[0] * p[0] + p[2] * p[2]) - Value(shape.size[0]);
+        return sqrtOf(ring * ring + p[1] * p[1]) - Value(shape.size[1]);
+    }
+    case SdfPrimitive::Plane: return p[1];
+    case SdfPrimitive::Grid: return gridOf(shape, p);
+    }
+    return Value(0.0);
+}
+
+template <typename Value> Value fold(SdfOp op, Value a, Value b, double smoothness) noexcept
+{
+    const auto smooth = smoothness > 0;
+    const Value k = smoothness, half = 0.5, zero = 0.0, one = 1.0;
+    switch (op)
+    {
+    case SdfOp::Union: return minOf(a, b);
+    case SdfOp::Subtract: return maxOf(a, -b);
+    case SdfOp::Intersect: return maxOf(a, b);
+    case SdfOp::SmoothUnion:
+    {
+        if (!smooth) return minOf(a, b);
+        const auto h = clampOf(half + half * (b - a) / k, zero, one);
+        return b + (a - b) * h - k * h * (one - h);
+    }
+    case SdfOp::SmoothSubtract:
+    {
+        if (!smooth) return maxOf(a, -b);
+        const auto h = clampOf(half - half * (b + a) / k, zero, one);
+        return a + (-b - a) * h + k * h * (one - h);
+    }
+    case SdfOp::SmoothIntersect:
+    {
+        if (!smooth) return maxOf(a, b);
+        const auto h = clampOf(half - half * (b - a) / k, zero, one);
+        return b + (a - b) * h + k * h * (one - h);
+    }
+    }
+    return a;
+}
+
 } // namespace world_field_sdf_detail
 using namespace world_field_sdf_detail;
 
@@ -157,7 +166,6 @@ double sdfShapesDistance(const std::vector<SdfShape> &shapes, const double q[3])
 
 double sdfLocalDistance(const Binding &binding, const double q[3]) noexcept
 {
-    if (binding.sdfSource == SdfSource::Baked) return binding.sdfGrid ? gridDistance(*binding.sdfGrid, q) : 1e30;
     return sdfShapesDistance(binding.sdfShapes, q);
 }
 
@@ -182,11 +190,18 @@ void bindSdf(const Definition &definition, const Matrix &world, Binding &binding
     transformVector(world, direction, worldDirection);
     const auto length = length3(worldDirection);
     for (auto k = 0; k < 3; ++k) binding.sdfDirection[static_cast<std::size_t>(k)] = length > 0 ? worldDirection[k] / length : (k == 0 ? 1 : 0);
-    binding.sdfSource = definition.sdfSource;
     binding.sdfForce = definition.sdfForce;
     binding.hover = definition.hover;
     binding.sdfShapes = definition.sdfShapes;
-    binding.sdfGrid = definition.sdfSource == SdfSource::Baked ? definition.baked : nullptr;
+    // Half the smallest cell, so that a normal is made of two different places of every grid.
+    auto cell = 0.0;
+    for (const auto &shape : binding.sdfShapes)
+        if (shape.grid)
+        {
+            const auto own = shape.grid->header.boxSize[0] / shape.grid->header.dims[0];
+            cell = cell > 0 ? std::min(cell, own) : own;
+        }
+    binding.sdfStep = cell > 0 ? 0.5 * cell : 1e-3;
 }
 
 void sampleSdf(const Binding &binding, const double p[3], Sample &result, double direction[3], double force[3],
@@ -206,22 +221,16 @@ void sampleSdf(const Binding &binding, const double p[3], Sample &result, double
     // is zero whatever the normal is.
     const auto pushes = (needs & NeedForce) != 0 && binding.sdfForce != SdfForce::None && influence != 0;
     if (!pushes && (needs & (NeedDirection | NeedNearest)) == 0) return;
-    const auto step = binding.sdfSource == SdfSource::Baked && binding.sdfGrid
-        ? 0.5 * binding.sdfGrid->header.boxSize[0] / binding.sdfGrid->header.dims[0] : 1e-3;
+    const auto step = binding.sdfStep;
     double gradient[3];
     for (auto k = 0; k < 3; ++k)
     {
         double a[3] = {q[0], q[1], q[2]}, b[3] = {q[0], q[1], q[2]};
         a[k] += step;
         b[k] -= step;
-        if (binding.sdfSource == SdfSource::Shapes)
-        {
-            const math::DoublePair both[3] = {{a[0], b[0]}, {a[1], b[1]}, {a[2], b[2]}};
-            const auto distances = shapesDistance(binding.sdfShapes, both);
-            gradient[k] = distances.first() - distances.second();
-            continue;
-        }
-        gradient[k] = sdfLocalDistance(binding, a) - sdfLocalDistance(binding, b);
+        const math::DoublePair both[3] = {{a[0], b[0]}, {a[1], b[1]}, {a[2], b[2]}};
+        const auto distances = shapesDistance(binding.sdfShapes, both);
+        gradient[k] = distances.first() - distances.second();
     }
     // To world by the transpose of the world-to-local rows.
     double normal[3];
@@ -272,29 +281,31 @@ void packSdf(const Binding &binding, std::vector<std::uint32_t> &out, std::size_
         std::memcpy(&u, &f, sizeof u);
         return u;
     };
-    out[base + 1] = static_cast<std::uint32_t>(binding.sdfSource);
+    out[base + 1] = bits(binding.sdfStep);
     out[base + 6] = static_cast<std::uint32_t>(binding.sdfForce);
     out[base + 7] = bits(binding.hover);
     for (auto k = 0; k < 3; ++k) out[base + 8 + static_cast<std::size_t>(k)] = bits(binding.sdfDirection[static_cast<std::size_t>(k)]);
     out[base + 11] = bits(binding.sdfScale);
     out[base + 5] = static_cast<std::uint32_t>(out.size());
     for (const auto value : binding.sdfWorldToLocal) out.push_back(bits(value));
-    if (binding.sdfSource == SdfSource::Shapes)
+    out[base + 4] = static_cast<std::uint32_t>(binding.sdfShapes.size());
+    const auto shapes = out.size();
+    for (const auto &shape : binding.sdfShapes)
+        out.insert(out.end(), {bits(static_cast<int>(shape.op)), bits(static_cast<int>(shape.primitive)), bits(shape.smooth), 0u,
+            bits(shape.center[0]), bits(shape.center[1]), bits(shape.center[2]), 0u,
+            bits(shape.rotation[0]), bits(shape.rotation[1]), bits(shape.rotation[2]), bits(shape.rotation[3]),
+            bits(shape.size[0]), bits(shape.size[1]), bits(shape.size[2]), 0u});
+    // The grids after all shapes; the fourth word of a shape says where its own is.
+    for (std::size_t index = 0; index < binding.sdfShapes.size(); ++index)
     {
-        out[base + 4] = static_cast<std::uint32_t>(binding.sdfShapes.size());
-        for (const auto &shape : binding.sdfShapes)
-            out.insert(out.end(), {bits(static_cast<int>(shape.op)), bits(static_cast<int>(shape.primitive)), bits(shape.smooth), 0u,
-                bits(shape.center[0]), bits(shape.center[1]), bits(shape.center[2]), 0u,
-                bits(shape.rotation[0]), bits(shape.rotation[1]), bits(shape.rotation[2]), bits(shape.rotation[3]),
-                bits(shape.size[0]), bits(shape.size[1]), bits(shape.size[2]), 0u});
-        return;
+        const auto &grid = binding.sdfShapes[index].grid;
+        if (!grid) continue;
+        out[shapes + index * 16 + 3] = static_cast<std::uint32_t>(out.size());
+        const auto &h = grid->header;
+        out.insert(out.end(), {bits(h.boxMin[0]), bits(h.boxMin[1]), bits(h.boxMin[2]), bits(h.boxSize[0] / h.dims[0]),
+            bits(h.dims[0]), bits(h.dims[1]), bits(h.dims[2]), 0u});
+        const auto *values = grid->frame(0);
+        for (std::uint64_t i = 0; i < h.cellsPerFrame(); ++i) out.push_back(bits(values[i]));
     }
-    out[base + 4] = 0;
-    if (!binding.sdfGrid) return;
-    const auto &h = binding.sdfGrid->header;
-    out.insert(out.end(), {bits(h.boxMin[0]), bits(h.boxMin[1]), bits(h.boxMin[2]), bits(h.boxSize[0] / h.dims[0]),
-        bits(h.dims[0]), bits(h.dims[1]), bits(h.dims[2]), 0u});
-    const auto *values = binding.sdfGrid->frame(0);
-    for (std::uint64_t i = 0; i < h.cellsPerFrame(); ++i) out.push_back(bits(values[i]));
 }
 } // namespace liberafx::world_field::detail

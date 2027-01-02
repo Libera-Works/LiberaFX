@@ -318,6 +318,8 @@ inline void rotateInverse(const std::array<double, 4> &q, const double v[3], dou
     out[2] = v[2] + w * t[2] + (x * t[1] - y * t[0]);
 }
 
+inline double gridDistance(const bake::Data &grid, const double q[3]) noexcept;
+
 inline double primitive(const SdfShape &shape, const double p[3]) noexcept
 {
     switch (shape.primitive)
@@ -344,6 +346,7 @@ inline double primitive(const SdfShape &shape, const double p[3]) noexcept
         return std::sqrt(ring * ring + p[1] * p[1]) - shape.size[1];
     }
     case SdfPrimitive::Plane: return p[1];
+    case SdfPrimitive::Grid: return shape.grid ? gridDistance(*shape.grid, p) : 1e30;
     }
     return 0;
 }
@@ -434,7 +437,6 @@ inline double sdfShapesDistance(const std::vector<SdfShape> &shapes, const doubl
 
 inline double sdfLocalDistance(const Binding &binding, const double q[3]) noexcept
 {
-    if (binding.sdfSource == SdfSource::Baked) return binding.sdfGrid ? gridDistance(*binding.sdfGrid, q) : 1e30;
     return sdfShapesDistance(binding.sdfShapes, q);
 }
 
@@ -445,8 +447,9 @@ inline void sampleSdf(const Binding &binding, const double p[3], Sample &result,
     const double q[3] = {m[0] * p[0] + m[1] * p[1] + m[2] * p[2] + m[3], m[4] * p[0] + m[5] * p[1] + m[6] * p[2] + m[7],
                          m[8] * p[0] + m[9] * p[1] + m[10] * p[2] + m[11]};
     const auto local = sdfLocalDistance(binding, q);
-    const auto step = binding.sdfSource == SdfSource::Baked && binding.sdfGrid
-        ? 0.5 * binding.sdfGrid->header.boxSize[0] / binding.sdfGrid->header.dims[0] : 1e-3;
+    auto step = 1e-3, cell = 1e30;
+    for (const auto &shape : binding.sdfShapes)
+        if (shape.grid) cell = std::min(cell, shape.grid->header.boxSize[0] / shape.grid->header.dims[0]), step = 0.5 * cell;
     double gradient[3];
     for (auto k = 0; k < 3; ++k)
     {

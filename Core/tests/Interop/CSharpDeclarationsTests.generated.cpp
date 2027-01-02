@@ -3041,6 +3041,7 @@ FUNCTION(libera_effect_world_shared_point_stats, LiberaResult, LiberaEffectWorld
 FUNCTION(libera_effect_world_dangling_shared_reads, LiberaResult, LiberaEffectWorldHandle, uint32_t*);
 FUNCTION(libera_effect_world_dangling_shared_read, LiberaResult, LiberaEffectWorldHandle, uint32_t, char*, uint32_t, uint32_t*);
 FUNCTION(libera_spawnable_host_point_set_freeze, LiberaResult, LiberaSpawnableHostHandle, uint32_t, float*, uint64_t, uint64_t*, uint32_t*, uint64_t, uint64_t*, uint32_t*);
+FUNCTION(libera_point_set_table_read, LiberaResult, const uint8_t*, uint64_t, uint32_t, float*, uint64_t, uint64_t*, uint32_t*, uint64_t, uint64_t*, uint32_t*);
 FUNCTION(libera_spawnable_host_point_set_mesh_identities, LiberaResult, LiberaSpawnableHostHandle, char*, uint32_t, uint32_t*, uint32_t*);
 FUNCTION(libera_spawnable_host_set_point_set_mesh, LiberaResult, LiberaSpawnableHostHandle, const char*, const LiberaProceduralModelVertex*, uint32_t, const uint32_t*, uint32_t);
 FUNCTION(libera_spawnable_host_point_set_message, LiberaResult, LiberaSpawnableHostHandle, char*, uint32_t, uint32_t*);

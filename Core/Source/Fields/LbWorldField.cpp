@@ -123,7 +123,7 @@ void Frame::clear() noexcept
             for (auto &binding : it->second.bindings)
             {
                 binding.fluids.clear();
-                binding.sdfGrid.reset();
+                for (auto &shape : binding.sdfShapes) shape.grid.reset();
             }
         ++it;
     }

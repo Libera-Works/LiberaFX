@@ -814,8 +814,8 @@ R"LFX(    if (cells == 0u) return sum;
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
-// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, the word of its
+// grid, centre, 0, quaternion, size, 0), then the grids (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -852,29 +852,9 @@ float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
     return b + (a - b) * h + k * h * (1.0 - h);
 }
 
-float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
+// A grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
+float LiberaWorldFieldSdfGrid(uint at, vec3 q)
 {
-    uint at = data + 12u;
-    if (source == 0u)
-    {
-        float distance = 1e30;
-        for (uint i = 0u; i < count && i < 32u; ++i)
-        {
-            uint s = at + i * 16u;
-            vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
-            vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
-            // v rotated by the quaternion's inverse.
-            vec3 axis = -rotation.xyz;
-            vec3 t = 2.0 * cross(axis, v);
-            vec3 local = v + rotation.w * t + cross(axis, t);
-            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
-                LiberaWorldFieldFloat3(s + 12u));
-            distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
-                LiberaWorldFieldFloat(s + 2u));
-        }
-        return distance;
-    }
-    // Baked grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
     vec3 low = LiberaWorldFieldFloat3(at);
     float cell = LiberaWorldFieldFloat(at + 3u);
     vec3 size = LiberaWorldFieldFloat3(at + 4u);
@@ -893,6 +873,28 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
         if (weight != 0.0) value += LiberaWorldFieldFloat(at + 8u + uint((c.z * dims.y + c.y) * dims.x + c.x)) * weight;
     }
     return value + length(q - clamped);
+}
+
+float LiberaWorldFieldSdfLocal(uint count, uint data, vec3 q)
+{
+    float distance = 1e30;
+    for (uint i = 0u; i < count && i < 32u; ++i)
+    {
+        uint s = data + 12u + i * 16u;
+        vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
+        vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
+        // v rotated by the quaternion's inverse.
+        vec3 axis = -rotation.xyz;
+        vec3 t = 2.0 * cross(axis, v);
+        vec3 local = v + rotation.w * t + cross(axis, t);
+        uint primitive = uint(LiberaWorldFieldFloat(s + 1u));
+        float d = 0.0;
+        if (primitive == 5u) d = LiberaWorldFieldSdfGrid(LiberaWorldFieldWord(s + 3u), local);
+        else d = LiberaWorldFieldSdfPrimitive(primitive, local, LiberaWorldFieldFloat3(s + 12u));
+        distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
+            LiberaWorldFieldFloat(s + 2u));
+    }
+    return distance;
 }
 
 // The part of a Noise that a Carry's reading takes, in cells (LbWorldFieldKinds.h anewReading).
@@ -1045,14 +1047,14 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
-                    if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
+)LFX"
+R"LFX(                    if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
                 }
             }
         }
         if (hit)
         {
-)LFX"
-R"LFX(            float gap = sqrt(best);
+            float gap = sqrt(best);
             inside = 1.0;
             distanceOut = gap;
             influence = saturate(1.0 - gap / radius);
@@ -1294,15 +1296,15 @@ R"LFX(            float gap = sqrt(best);
         }
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
-        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
         influence = min(1.0, speed);
     }
     else if (kind == 9u)
     {
-)LFX"
-R"LFX(        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
+        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
         vec3 q = LiberaWorldFieldPoint(data, p);
-        float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
+        float step = LiberaWorldFieldFloat(d + 1u);
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
         // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
         float local = 0.0;
@@ -1313,7 +1315,7 @@ R"LFX(        // SDF Field: signed distance (world metres), outward normal, near
             uint axis = (probe - 1u) / 2u;
             vec3 offset = axis == 0u ? vec3(step, 0.0, 0.0) : axis == 1u ? vec3(0.0, step, 0.0) : vec3(0.0, 0.0, step);
             vec3 at = probe == 0u ? q : (probe % 2u == 1u ? q + offset : q - offset);
-            float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
+            float value = LiberaWorldFieldSdfLocal(count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
             else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
@@ -1532,10 +1534,10 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     }
 
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
-    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
-    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
 )LFX"
-R"LFX(    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+R"LFX(    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
+    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
@@ -1811,11 +1813,11 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
     return vec3(
         (yp.z - yn.z) / (2.0 * h.y) - (zp.y - zn.y) / (2.0 * h.z),
         (zp.x - zn.x) / (2.0 * h.z) - (xp.z - xn.z) / (2.0 * h.x),
-        (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
+)LFX"
+R"LFX(        (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
-)LFX"
-R"LFX(// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
 // 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
 float LiberaFluid3DWaterWhole(float amount)
 {
@@ -2054,9 +2056,9 @@ void ProjectVelocityMain(uvec3 id)
     vec3 h = LiberaFluid3DCellSize();
     float p = LiberaFluid3DLoad1(cell).x;
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
-    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
 )LFX"
-R"LFX(    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
+R"LFX(    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
+    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
     float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
@@ -2309,11 +2311,11 @@ void CollectMain(uvec3 id)
         uint base = 4u + slot * 5u;
         uint previous = atomicCompSwap(_Cells[base],0u,key + 1u);
         if (previous == 0u) atomicAdd(_Cells[0u],1u);
-        if (previous == 0u || previous == key + 1u)
+)LFX"
+R"LFX(        if (previous == 0u || previous == key + 1u)
         {
             atomicAdd(_Cells[base + 1u],1u);
-)LFX"
-R"LFX(            atomicAdd(_Cells[base + 2u],offset.x);
+            atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
             atomicAdd(_Cells[base + 4u],offset.z);
             return;
@@ -3140,8 +3142,8 @@ R"LFX(    if (cells == 0u) return sum;
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
-// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, the word of its
+// grid, centre, 0, quaternion, size, 0), then the grids (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -3178,29 +3180,9 @@ float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
     return b + (a - b) * h + k * h * (1.0 - h);
 }
 
-float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
+// A grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
+float LiberaWorldFieldSdfGrid(uint at, vec3 q)
 {
-    uint at = data + 12u;
-    if (source == 0u)
-    {
-        float distance = 1e30;
-        for (uint i = 0u; i < count && i < 32u; ++i)
-        {
-            uint s = at + i * 16u;
-            vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
-            vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
-            // v rotated by the quaternion's inverse.
-            vec3 axis = -rotation.xyz;
-            vec3 t = 2.0 * cross(axis, v);
-            vec3 local = v + rotation.w * t + cross(axis, t);
-            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
-                LiberaWorldFieldFloat3(s + 12u));
-            distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
-                LiberaWorldFieldFloat(s + 2u));
-        }
-        return distance;
-    }
-    // Baked grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
     vec3 low = LiberaWorldFieldFloat3(at);
     float cell = LiberaWorldFieldFloat(at + 3u);
     vec3 size = LiberaWorldFieldFloat3(at + 4u);
@@ -3219,6 +3201,28 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
         if (weight != 0.0) value += LiberaWorldFieldFloat(at + 8u + uint((c.z * dims.y + c.y) * dims.x + c.x)) * weight;
     }
     return value + length(q - clamped);
+}
+
+float LiberaWorldFieldSdfLocal(uint count, uint data, vec3 q)
+{
+    float distance = 1e30;
+    for (uint i = 0u; i < count && i < 32u; ++i)
+    {
+        uint s = data + 12u + i * 16u;
+        vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
+        vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
+        // v rotated by the quaternion's inverse.
+        vec3 axis = -rotation.xyz;
+        vec3 t = 2.0 * cross(axis, v);
+        vec3 local = v + rotation.w * t + cross(axis, t);
+        uint primitive = uint(LiberaWorldFieldFloat(s + 1u));
+        float d = 0.0;
+        if (primitive == 5u) d = LiberaWorldFieldSdfGrid(LiberaWorldFieldWord(s + 3u), local);
+        else d = LiberaWorldFieldSdfPrimitive(primitive, local, LiberaWorldFieldFloat3(s + 12u));
+        distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
+            LiberaWorldFieldFloat(s + 2u));
+    }
+    return distance;
 }
 
 // The part of a Noise that a Carry's reading takes, in cells (LbWorldFieldKinds.h anewReading).
@@ -3371,14 +3375,14 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
-                    if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
+)LFX"
+R"LFX(                    if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
                 }
             }
         }
         if (hit)
         {
-)LFX"
-R"LFX(            float gap = sqrt(best);
+            float gap = sqrt(best);
             inside = 1.0;
             distanceOut = gap;
             influence = saturate(1.0 - gap / radius);
@@ -3620,15 +3624,15 @@ R"LFX(            float gap = sqrt(best);
         }
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
-        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
         influence = min(1.0, speed);
     }
     else if (kind == 9u)
     {
-)LFX"
-R"LFX(        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
+        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
         vec3 q = LiberaWorldFieldPoint(data, p);
-        float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
+        float step = LiberaWorldFieldFloat(d + 1u);
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
         // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
         float local = 0.0;
@@ -3639,7 +3643,7 @@ R"LFX(        // SDF Field: signed distance (world metres), outward normal, near
             uint axis = (probe - 1u) / 2u;
             vec3 offset = axis == 0u ? vec3(step, 0.0, 0.0) : axis == 1u ? vec3(0.0, step, 0.0) : vec3(0.0, 0.0, step);
             vec3 at = probe == 0u ? q : (probe % 2u == 1u ? q + offset : q - offset);
-            float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
+            float value = LiberaWorldFieldSdfLocal(count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
             else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
@@ -3858,10 +3862,10 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     }
 
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
-    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
-    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
 )LFX"
-R"LFX(    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+R"LFX(    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
+    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
@@ -4137,11 +4141,11 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
     return vec3(
         (yp.z - yn.z) / (2.0 * h.y) - (zp.y - zn.y) / (2.0 * h.z),
         (zp.x - zn.x) / (2.0 * h.z) - (xp.z - xn.z) / (2.0 * h.x),
-        (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
+)LFX"
+R"LFX(        (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
-)LFX"
-R"LFX(// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
 // 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
 float LiberaFluid3DWaterWhole(float amount)
 {
@@ -4380,9 +4384,9 @@ void ProjectVelocityMain(uvec3 id)
     vec3 h = LiberaFluid3DCellSize();
     float p = LiberaFluid3DLoad1(cell).x;
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
-    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
 )LFX"
-R"LFX(    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
+R"LFX(    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
+    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
     float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
@@ -4635,11 +4639,11 @@ void CollectMain(uvec3 id)
         uint base = 4u + slot * 5u;
         uint previous = atomicCompSwap(_Cells[base],0u,key + 1u);
         if (previous == 0u) atomicAdd(_Cells[0u],1u);
-        if (previous == 0u || previous == key + 1u)
+)LFX"
+R"LFX(        if (previous == 0u || previous == key + 1u)
         {
             atomicAdd(_Cells[base + 1u],1u);
-)LFX"
-R"LFX(            atomicAdd(_Cells[base + 2u],offset.x);
+            atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
             atomicAdd(_Cells[base + 4u],offset.z);
             return;
@@ -5466,8 +5470,8 @@ R"LFX(    if (cells == 0u) return sum;
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
-// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, the word of its
+// grid, centre, 0, quaternion, size, 0), then the grids (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -5504,29 +5508,9 @@ float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
     return b + (a - b) * h + k * h * (1.0 - h);
 }
 
-float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
+// A grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
+float LiberaWorldFieldSdfGrid(uint at, vec3 q)
 {
-    uint at = data + 12u;
-    if (source == 0u)
-    {
-        float distance = 1e30;
-        for (uint i = 0u; i < count && i < 32u; ++i)
-        {
-            uint s = at + i * 16u;
-            vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
-            vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
-            // v rotated by the quaternion's inverse.
-            vec3 axis = -rotation.xyz;
-            vec3 t = 2.0 * cross(axis, v);
-            vec3 local = v + rotation.w * t + cross(axis, t);
-            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
-                LiberaWorldFieldFloat3(s + 12u));
-            distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
-                LiberaWorldFieldFloat(s + 2u));
-        }
-        return distance;
-    }
-    // Baked grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
     vec3 low = LiberaWorldFieldFloat3(at);
     float cell = LiberaWorldFieldFloat(at + 3u);
     vec3 size = LiberaWorldFieldFloat3(at + 4u);
@@ -5545,6 +5529,28 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
         if (weight != 0.0) value += LiberaWorldFieldFloat(at + 8u + uint((c.z * dims.y + c.y) * dims.x + c.x)) * weight;
     }
     return value + length(q - clamped);
+}
+
+float LiberaWorldFieldSdfLocal(uint count, uint data, vec3 q)
+{
+    float distance = 1e30;
+    for (uint i = 0u; i < count && i < 32u; ++i)
+    {
+        uint s = data + 12u + i * 16u;
+        vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
+        vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
+        // v rotated by the quaternion's inverse.
+        vec3 axis = -rotation.xyz;
+        vec3 t = 2.0 * cross(axis, v);
+        vec3 local = v + rotation.w * t + cross(axis, t);
+        uint primitive = uint(LiberaWorldFieldFloat(s + 1u));
+        float d = 0.0;
+        if (primitive == 5u) d = LiberaWorldFieldSdfGrid(LiberaWorldFieldWord(s + 3u), local);
+        else d = LiberaWorldFieldSdfPrimitive(primitive, local, LiberaWorldFieldFloat3(s + 12u));
+        distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
+            LiberaWorldFieldFloat(s + 2u));
+    }
+    return distance;
 }
 
 // The part of a Noise that a Carry's reading takes, in cells (LbWorldFieldKinds.h anewReading).
@@ -5697,14 +5703,14 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
-                    if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
+)LFX"
+R"LFX(                    if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
                 }
             }
         }
         if (hit)
         {
-)LFX"
-R"LFX(            float gap = sqrt(best);
+            float gap = sqrt(best);
             inside = 1.0;
             distanceOut = gap;
             influence = saturate(1.0 - gap / radius);
@@ -5946,15 +5952,15 @@ R"LFX(            float gap = sqrt(best);
         }
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
-        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
         influence = min(1.0, speed);
     }
     else if (kind == 9u)
     {
-)LFX"
-R"LFX(        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
+        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
         vec3 q = LiberaWorldFieldPoint(data, p);
-        float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
+        float step = LiberaWorldFieldFloat(d + 1u);
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
         // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
         float local = 0.0;
@@ -5965,7 +5971,7 @@ R"LFX(        // SDF Field: signed distance (world metres), outward normal, near
             uint axis = (probe - 1u) / 2u;
             vec3 offset = axis == 0u ? vec3(step, 0.0, 0.0) : axis == 1u ? vec3(0.0, step, 0.0) : vec3(0.0, 0.0, step);
             vec3 at = probe == 0u ? q : (probe % 2u == 1u ? q + offset : q - offset);
-            float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
+            float value = LiberaWorldFieldSdfLocal(count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
             else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
@@ -6184,10 +6190,10 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     }
 
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
-    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
-    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
 )LFX"
-R"LFX(    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+R"LFX(    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
+    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
@@ -6463,11 +6469,11 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
     return vec3(
         (yp.z - yn.z) / (2.0 * h.y) - (zp.y - zn.y) / (2.0 * h.z),
         (zp.x - zn.x) / (2.0 * h.z) - (xp.z - xn.z) / (2.0 * h.x),
-        (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
+)LFX"
+R"LFX(        (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
-)LFX"
-R"LFX(// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
 // 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
 float LiberaFluid3DWaterWhole(float amount)
 {
@@ -6706,9 +6712,9 @@ void ProjectVelocityMain(uvec3 id)
     vec3 h = LiberaFluid3DCellSize();
     float p = LiberaFluid3DLoad1(cell).x;
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
-    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
 )LFX"
-R"LFX(    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
+R"LFX(    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
+    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
     float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
@@ -6961,11 +6967,11 @@ void CollectMain(uvec3 id)
         uint base = 4u + slot * 5u;
         uint previous = atomicCompSwap(_Cells[base],0u,key + 1u);
         if (previous == 0u) atomicAdd(_Cells[0u],1u);
-        if (previous == 0u || previous == key + 1u)
+)LFX"
+R"LFX(        if (previous == 0u || previous == key + 1u)
         {
             atomicAdd(_Cells[base + 1u],1u);
-)LFX"
-R"LFX(            atomicAdd(_Cells[base + 2u],offset.x);
+            atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
             atomicAdd(_Cells[base + 4u],offset.z);
             return;
@@ -7792,8 +7798,8 @@ R"LFX(    if (cells == 0u) return sum;
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
-// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, the word of its
+// grid, centre, 0, quaternion, size, 0), then the grids (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -7830,29 +7836,9 @@ float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
     return b + (a - b) * h + k * h * (1.0 - h);
 }
 
-float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
+// A grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
+float LiberaWorldFieldSdfGrid(uint at, vec3 q)
 {
-    uint at = data + 12u;
-    if (source == 0u)
-    {
-        float distance = 1e30;
-        for (uint i = 0u; i < count && i < 32u; ++i)
-        {
-            uint s = at + i * 16u;
-            vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
-            vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
-            // v rotated by the quaternion's inverse.
-            vec3 axis = -rotation.xyz;
-            vec3 t = 2.0 * cross(axis, v);
-            vec3 local = v + rotation.w * t + cross(axis, t);
-            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
-                LiberaWorldFieldFloat3(s + 12u));
-            distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
-                LiberaWorldFieldFloat(s + 2u));
-        }
-        return distance;
-    }
-    // Baked grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
     vec3 low = LiberaWorldFieldFloat3(at);
     float cell = LiberaWorldFieldFloat(at + 3u);
     vec3 size = LiberaWorldFieldFloat3(at + 4u);
@@ -7871,6 +7857,28 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
         if (weight != 0.0) value += LiberaWorldFieldFloat(at + 8u + uint((c.z * dims.y + c.y) * dims.x + c.x)) * weight;
     }
     return value + length(q - clamped);
+}
+
+float LiberaWorldFieldSdfLocal(uint count, uint data, vec3 q)
+{
+    float distance = 1e30;
+    for (uint i = 0u; i < count && i < 32u; ++i)
+    {
+        uint s = data + 12u + i * 16u;
+        vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
+        vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
+        // v rotated by the quaternion's inverse.
+        vec3 axis = -rotation.xyz;
+        vec3 t = 2.0 * cross(axis, v);
+        vec3 local = v + rotation.w * t + cross(axis, t);
+        uint primitive = uint(LiberaWorldFieldFloat(s + 1u));
+        float d = 0.0;
+        if (primitive == 5u) d = LiberaWorldFieldSdfGrid(LiberaWorldFieldWord(s + 3u), local);
+        else d = LiberaWorldFieldSdfPrimitive(primitive, local, LiberaWorldFieldFloat3(s + 12u));
+        distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
+            LiberaWorldFieldFloat(s + 2u));
+    }
+    return distance;
 }
 
 // The part of a Noise that a Carry's reading takes, in cells (LbWorldFieldKinds.h anewReading).
@@ -8023,14 +8031,14 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
-                    if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
+)LFX"
+R"LFX(                    if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
                 }
             }
         }
         if (hit)
         {
-)LFX"
-R"LFX(            float gap = sqrt(best);
+            float gap = sqrt(best);
             inside = 1.0;
             distanceOut = gap;
             influence = saturate(1.0 - gap / radius);
@@ -8272,15 +8280,15 @@ R"LFX(            float gap = sqrt(best);
         }
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
-        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
         influence = min(1.0, speed);
     }
     else if (kind == 9u)
     {
-)LFX"
-R"LFX(        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
+        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
         vec3 q = LiberaWorldFieldPoint(data, p);
-        float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
+        float step = LiberaWorldFieldFloat(d + 1u);
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
         // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
         float local = 0.0;
@@ -8291,7 +8299,7 @@ R"LFX(        // SDF Field: signed distance (world metres), outward normal, near
             uint axis = (probe - 1u) / 2u;
             vec3 offset = axis == 0u ? vec3(step, 0.0, 0.0) : axis == 1u ? vec3(0.0, step, 0.0) : vec3(0.0, 0.0, step);
             vec3 at = probe == 0u ? q : (probe % 2u == 1u ? q + offset : q - offset);
-            float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
+            float value = LiberaWorldFieldSdfLocal(count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
             else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
@@ -8510,10 +8518,10 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     }
 
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
-    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
-    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
 )LFX"
-R"LFX(    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+R"LFX(    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
+    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
@@ -8789,11 +8797,11 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
     return vec3(
         (yp.z - yn.z) / (2.0 * h.y) - (zp.y - zn.y) / (2.0 * h.z),
         (zp.x - zn.x) / (2.0 * h.z) - (xp.z - xn.z) / (2.0 * h.x),
-        (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
+)LFX"
+R"LFX(        (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
-)LFX"
-R"LFX(// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
 // 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
 float LiberaFluid3DWaterWhole(float amount)
 {
@@ -9032,9 +9040,9 @@ void ProjectVelocityMain(uvec3 id)
     vec3 h = LiberaFluid3DCellSize();
     float p = LiberaFluid3DLoad1(cell).x;
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
-    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
 )LFX"
-R"LFX(    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
+R"LFX(    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
+    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
     float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
@@ -9287,11 +9295,11 @@ void CollectMain(uvec3 id)
         uint base = 4u + slot * 5u;
         uint previous = atomicCompSwap(_Cells[base],0u,key + 1u);
         if (previous == 0u) atomicAdd(_Cells[0u],1u);
-        if (previous == 0u || previous == key + 1u)
+)LFX"
+R"LFX(        if (previous == 0u || previous == key + 1u)
         {
             atomicAdd(_Cells[base + 1u],1u);
-)LFX"
-R"LFX(            atomicAdd(_Cells[base + 2u],offset.x);
+            atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
             atomicAdd(_Cells[base + 4u],offset.z);
             return;
@@ -10118,8 +10126,8 @@ R"LFX(    if (cells == 0u) return sum;
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
-// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, the word of its
+// grid, centre, 0, quaternion, size, 0), then the grids (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -10156,29 +10164,9 @@ float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
     return b + (a - b) * h + k * h * (1.0 - h);
 }
 
-float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
+// A grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
+float LiberaWorldFieldSdfGrid(uint at, vec3 q)
 {
-    uint at = data + 12u;
-    if (source == 0u)
-    {
-        float distance = 1e30;
-        for (uint i = 0u; i < count && i < 32u; ++i)
-        {
-            uint s = at + i * 16u;
-            vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
-            vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
-            // v rotated by the quaternion's inverse.
-            vec3 axis = -rotation.xyz;
-            vec3 t = 2.0 * cross(axis, v);
-            vec3 local = v + rotation.w * t + cross(axis, t);
-            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
-                LiberaWorldFieldFloat3(s + 12u));
-            distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
-                LiberaWorldFieldFloat(s + 2u));
-        }
-        return distance;
-    }
-    // Baked grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
     vec3 low = LiberaWorldFieldFloat3(at);
     float cell = LiberaWorldFieldFloat(at + 3u);
     vec3 size = LiberaWorldFieldFloat3(at + 4u);
@@ -10197,6 +10185,28 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
         if (weight != 0.0) value += LiberaWorldFieldFloat(at + 8u + uint((c.z * dims.y + c.y) * dims.x + c.x)) * weight;
     }
     return value + length(q - clamped);
+}
+
+float LiberaWorldFieldSdfLocal(uint count, uint data, vec3 q)
+{
+    float distance = 1e30;
+    for (uint i = 0u; i < count && i < 32u; ++i)
+    {
+        uint s = data + 12u + i * 16u;
+        vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
+        vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
+        // v rotated by the quaternion's inverse.
+        vec3 axis = -rotation.xyz;
+        vec3 t = 2.0 * cross(axis, v);
+        vec3 local = v + rotation.w * t + cross(axis, t);
+        uint primitive = uint(LiberaWorldFieldFloat(s + 1u));
+        float d = 0.0;
+        if (primitive == 5u) d = LiberaWorldFieldSdfGrid(LiberaWorldFieldWord(s + 3u), local);
+        else d = LiberaWorldFieldSdfPrimitive(primitive, local, LiberaWorldFieldFloat3(s + 12u));
+        distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
+            LiberaWorldFieldFloat(s + 2u));
+    }
+    return distance;
 }
 
 // The part of a Noise that a Carry's reading takes, in cells (LbWorldFieldKinds.h anewReading).
@@ -10349,14 +10359,14 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
-                    if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
+)LFX"
+R"LFX(                    if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
                 }
             }
         }
         if (hit)
         {
-)LFX"
-R"LFX(            float gap = sqrt(best);
+            float gap = sqrt(best);
             inside = 1.0;
             distanceOut = gap;
             influence = saturate(1.0 - gap / radius);
@@ -10598,15 +10608,15 @@ R"LFX(            float gap = sqrt(best);
         }
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
-        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
         influence = min(1.0, speed);
     }
     else if (kind == 9u)
     {
-)LFX"
-R"LFX(        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
+        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
         vec3 q = LiberaWorldFieldPoint(data, p);
-        float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
+        float step = LiberaWorldFieldFloat(d + 1u);
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
         // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
         float local = 0.0;
@@ -10617,7 +10627,7 @@ R"LFX(        // SDF Field: signed distance (world metres), outward normal, near
             uint axis = (probe - 1u) / 2u;
             vec3 offset = axis == 0u ? vec3(step, 0.0, 0.0) : axis == 1u ? vec3(0.0, step, 0.0) : vec3(0.0, 0.0, step);
             vec3 at = probe == 0u ? q : (probe % 2u == 1u ? q + offset : q - offset);
-            float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
+            float value = LiberaWorldFieldSdfLocal(count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
             else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
@@ -10836,10 +10846,10 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     }
 
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
-    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
-    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
 )LFX"
-R"LFX(    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+R"LFX(    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
+    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
@@ -11115,11 +11125,11 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
     return vec3(
         (yp.z - yn.z) / (2.0 * h.y) - (zp.y - zn.y) / (2.0 * h.z),
         (zp.x - zn.x) / (2.0 * h.z) - (xp.z - xn.z) / (2.0 * h.x),
-        (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
+)LFX"
+R"LFX(        (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
-)LFX"
-R"LFX(// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
 // 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
 float LiberaFluid3DWaterWhole(float amount)
 {
@@ -11358,9 +11368,9 @@ void ProjectVelocityMain(uvec3 id)
     vec3 h = LiberaFluid3DCellSize();
     float p = LiberaFluid3DLoad1(cell).x;
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
-    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
 )LFX"
-R"LFX(    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
+R"LFX(    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
+    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
     float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
@@ -11613,11 +11623,11 @@ void CollectMain(uvec3 id)
         uint base = 4u + slot * 5u;
         uint previous = atomicCompSwap(_Cells[base],0u,key + 1u);
         if (previous == 0u) atomicAdd(_Cells[0u],1u);
-        if (previous == 0u || previous == key + 1u)
+)LFX"
+R"LFX(        if (previous == 0u || previous == key + 1u)
         {
             atomicAdd(_Cells[base + 1u],1u);
-)LFX"
-R"LFX(            atomicAdd(_Cells[base + 2u],offset.x);
+            atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
             atomicAdd(_Cells[base + 4u],offset.z);
             return;
@@ -12444,8 +12454,8 @@ R"LFX(    if (cells == 0u) return sum;
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
-// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, the word of its
+// grid, centre, 0, quaternion, size, 0), then the grids (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -12482,29 +12492,9 @@ float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
     return b + (a - b) * h + k * h * (1.0 - h);
 }
 
-float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
+// A grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
+float LiberaWorldFieldSdfGrid(uint at, vec3 q)
 {
-    uint at = data + 12u;
-    if (source == 0u)
-    {
-        float distance = 1e30;
-        for (uint i = 0u; i < count && i < 32u; ++i)
-        {
-            uint s = at + i * 16u;
-            vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
-            vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
-            // v rotated by the quaternion's inverse.
-            vec3 axis = -rotation.xyz;
-            vec3 t = 2.0 * cross(axis, v);
-            vec3 local = v + rotation.w * t + cross(axis, t);
-            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
-                LiberaWorldFieldFloat3(s + 12u));
-            distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
-                LiberaWorldFieldFloat(s + 2u));
-        }
-        return distance;
-    }
-    // Baked grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
     vec3 low = LiberaWorldFieldFloat3(at);
     float cell = LiberaWorldFieldFloat(at + 3u);
     vec3 size = LiberaWorldFieldFloat3(at + 4u);
@@ -12523,6 +12513,28 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
         if (weight != 0.0) value += LiberaWorldFieldFloat(at + 8u + uint((c.z * dims.y + c.y) * dims.x + c.x)) * weight;
     }
     return value + length(q - clamped);
+}
+
+float LiberaWorldFieldSdfLocal(uint count, uint data, vec3 q)
+{
+    float distance = 1e30;
+    for (uint i = 0u; i < count && i < 32u; ++i)
+    {
+        uint s = data + 12u + i * 16u;
+        vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
+        vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
+        // v rotated by the quaternion's inverse.
+        vec3 axis = -rotation.xyz;
+        vec3 t = 2.0 * cross(axis, v);
+        vec3 local = v + rotation.w * t + cross(axis, t);
+        uint primitive = uint(LiberaWorldFieldFloat(s + 1u));
+        float d = 0.0;
+        if (primitive == 5u) d = LiberaWorldFieldSdfGrid(LiberaWorldFieldWord(s + 3u), local);
+        else d = LiberaWorldFieldSdfPrimitive(primitive, local, LiberaWorldFieldFloat3(s + 12u));
+        distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
+            LiberaWorldFieldFloat(s + 2u));
+    }
+    return distance;
 }
 
 // The part of a Noise that a Carry's reading takes, in cells (LbWorldFieldKinds.h anewReading).
@@ -12675,14 +12687,14 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
-                    if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
+)LFX"
+R"LFX(                    if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
                 }
             }
         }
         if (hit)
         {
-)LFX"
-R"LFX(            float gap = sqrt(best);
+            float gap = sqrt(best);
             inside = 1.0;
             distanceOut = gap;
             influence = saturate(1.0 - gap / radius);
@@ -12924,15 +12936,15 @@ R"LFX(            float gap = sqrt(best);
         }
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
-        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
         influence = min(1.0, speed);
     }
     else if (kind == 9u)
     {
-)LFX"
-R"LFX(        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
+        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
         vec3 q = LiberaWorldFieldPoint(data, p);
-        float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
+        float step = LiberaWorldFieldFloat(d + 1u);
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
         // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
         float local = 0.0;
@@ -12943,7 +12955,7 @@ R"LFX(        // SDF Field: signed distance (world metres), outward normal, near
             uint axis = (probe - 1u) / 2u;
             vec3 offset = axis == 0u ? vec3(step, 0.0, 0.0) : axis == 1u ? vec3(0.0, step, 0.0) : vec3(0.0, 0.0, step);
             vec3 at = probe == 0u ? q : (probe % 2u == 1u ? q + offset : q - offset);
-            float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
+            float value = LiberaWorldFieldSdfLocal(count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
             else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
@@ -13162,10 +13174,10 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     }
 
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
-    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
-    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
 )LFX"
-R"LFX(    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+R"LFX(    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
+    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
@@ -13441,11 +13453,11 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
     return vec3(
         (yp.z - yn.z) / (2.0 * h.y) - (zp.y - zn.y) / (2.0 * h.z),
         (zp.x - zn.x) / (2.0 * h.z) - (xp.z - xn.z) / (2.0 * h.x),
-        (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
+)LFX"
+R"LFX(        (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
-)LFX"
-R"LFX(// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
 // 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
 float LiberaFluid3DWaterWhole(float amount)
 {
@@ -13684,9 +13696,9 @@ void ProjectVelocityMain(uvec3 id)
     vec3 h = LiberaFluid3DCellSize();
     float p = LiberaFluid3DLoad1(cell).x;
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
-    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
 )LFX"
-R"LFX(    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
+R"LFX(    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
+    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
     float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
@@ -13939,11 +13951,11 @@ void CollectMain(uvec3 id)
         uint base = 4u + slot * 5u;
         uint previous = atomicCompSwap(_Cells[base],0u,key + 1u);
         if (previous == 0u) atomicAdd(_Cells[0u],1u);
-        if (previous == 0u || previous == key + 1u)
+)LFX"
+R"LFX(        if (previous == 0u || previous == key + 1u)
         {
             atomicAdd(_Cells[base + 1u],1u);
-)LFX"
-R"LFX(            atomicAdd(_Cells[base + 2u],offset.x);
+            atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
             atomicAdd(_Cells[base + 4u],offset.z);
             return;
@@ -14770,8 +14782,8 @@ R"LFX(    if (cells == 0u) return sum;
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
-// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, the word of its
+// grid, centre, 0, quaternion, size, 0), then the grids (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -14808,29 +14820,9 @@ float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
     return b + (a - b) * h + k * h * (1.0 - h);
 }
 
-float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
+// A grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
+float LiberaWorldFieldSdfGrid(uint at, vec3 q)
 {
-    uint at = data + 12u;
-    if (source == 0u)
-    {
-        float distance = 1e30;
-        for (uint i = 0u; i < count && i < 32u; ++i)
-        {
-            uint s = at + i * 16u;
-            vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
-            vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
-            // v rotated by the quaternion's inverse.
-            vec3 axis = -rotation.xyz;
-            vec3 t = 2.0 * cross(axis, v);
-            vec3 local = v + rotation.w * t + cross(axis, t);
-            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
-                LiberaWorldFieldFloat3(s + 12u));
-            distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
-                LiberaWorldFieldFloat(s + 2u));
-        }
-        return distance;
-    }
-    // Baked grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
     vec3 low = LiberaWorldFieldFloat3(at);
     float cell = LiberaWorldFieldFloat(at + 3u);
     vec3 size = LiberaWorldFieldFloat3(at + 4u);
@@ -14849,6 +14841,28 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
         if (weight != 0.0) value += LiberaWorldFieldFloat(at + 8u + uint((c.z * dims.y + c.y) * dims.x + c.x)) * weight;
     }
     return value + length(q - clamped);
+}
+
+float LiberaWorldFieldSdfLocal(uint count, uint data, vec3 q)
+{
+    float distance = 1e30;
+    for (uint i = 0u; i < count && i < 32u; ++i)
+    {
+        uint s = data + 12u + i * 16u;
+        vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
+        vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
+        // v rotated by the quaternion's inverse.
+        vec3 axis = -rotation.xyz;
+        vec3 t = 2.0 * cross(axis, v);
+        vec3 local = v + rotation.w * t + cross(axis, t);
+        uint primitive = uint(LiberaWorldFieldFloat(s + 1u));
+        float d = 0.0;
+        if (primitive == 5u) d = LiberaWorldFieldSdfGrid(LiberaWorldFieldWord(s + 3u), local);
+        else d = LiberaWorldFieldSdfPrimitive(primitive, local, LiberaWorldFieldFloat3(s + 12u));
+        distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
+            LiberaWorldFieldFloat(s + 2u));
+    }
+    return distance;
 }
 
 // The part of a Noise that a Carry's reading takes, in cells (LbWorldFieldKinds.h anewReading).
@@ -15001,14 +15015,14 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
-                    if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
+)LFX"
+R"LFX(                    if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
                 }
             }
         }
         if (hit)
         {
-)LFX"
-R"LFX(            float gap = sqrt(best);
+            float gap = sqrt(best);
             inside = 1.0;
             distanceOut = gap;
             influence = saturate(1.0 - gap / radius);
@@ -15250,15 +15264,15 @@ R"LFX(            float gap = sqrt(best);
         }
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
-        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
         influence = min(1.0, speed);
     }
     else if (kind == 9u)
     {
-)LFX"
-R"LFX(        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
+        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
         vec3 q = LiberaWorldFieldPoint(data, p);
-        float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
+        float step = LiberaWorldFieldFloat(d + 1u);
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
         // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
         float local = 0.0;
@@ -15269,7 +15283,7 @@ R"LFX(        // SDF Field: signed distance (world metres), outward normal, near
             uint axis = (probe - 1u) / 2u;
             vec3 offset = axis == 0u ? vec3(step, 0.0, 0.0) : axis == 1u ? vec3(0.0, step, 0.0) : vec3(0.0, 0.0, step);
             vec3 at = probe == 0u ? q : (probe % 2u == 1u ? q + offset : q - offset);
-            float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
+            float value = LiberaWorldFieldSdfLocal(count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
             else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
@@ -15488,10 +15502,10 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     }
 
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
-    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
-    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
 )LFX"
-R"LFX(    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+R"LFX(    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
+    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
@@ -15767,11 +15781,11 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
     return vec3(
         (yp.z - yn.z) / (2.0 * h.y) - (zp.y - zn.y) / (2.0 * h.z),
         (zp.x - zn.x) / (2.0 * h.z) - (xp.z - xn.z) / (2.0 * h.x),
-        (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
+)LFX"
+R"LFX(        (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
-)LFX"
-R"LFX(// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
 // 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
 float LiberaFluid3DWaterWhole(float amount)
 {
@@ -16010,9 +16024,9 @@ void ProjectVelocityMain(uvec3 id)
     vec3 h = LiberaFluid3DCellSize();
     float p = LiberaFluid3DLoad1(cell).x;
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
-    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
 )LFX"
-R"LFX(    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
+R"LFX(    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
+    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
     float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
@@ -16265,11 +16279,11 @@ void CollectMain(uvec3 id)
         uint base = 4u + slot * 5u;
         uint previous = atomicCompSwap(_Cells[base],0u,key + 1u);
         if (previous == 0u) atomicAdd(_Cells[0u],1u);
-        if (previous == 0u || previous == key + 1u)
+)LFX"
+R"LFX(        if (previous == 0u || previous == key + 1u)
         {
             atomicAdd(_Cells[base + 1u],1u);
-)LFX"
-R"LFX(            atomicAdd(_Cells[base + 2u],offset.x);
+            atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
             atomicAdd(_Cells[base + 4u],offset.z);
             return;
@@ -17096,8 +17110,8 @@ R"LFX(    if (cells == 0u) return sum;
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
-// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, the word of its
+// grid, centre, 0, quaternion, size, 0), then the grids (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -17134,29 +17148,9 @@ float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
     return b + (a - b) * h + k * h * (1.0 - h);
 }
 
-float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
+// A grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
+float LiberaWorldFieldSdfGrid(uint at, vec3 q)
 {
-    uint at = data + 12u;
-    if (source == 0u)
-    {
-        float distance = 1e30;
-        for (uint i = 0u; i < count && i < 32u; ++i)
-        {
-            uint s = at + i * 16u;
-            vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
-            vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
-            // v rotated by the quaternion's inverse.
-            vec3 axis = -rotation.xyz;
-            vec3 t = 2.0 * cross(axis, v);
-            vec3 local = v + rotation.w * t + cross(axis, t);
-            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
-                LiberaWorldFieldFloat3(s + 12u));
-            distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
-                LiberaWorldFieldFloat(s + 2u));
-        }
-        return distance;
-    }
-    // Baked grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
     vec3 low = LiberaWorldFieldFloat3(at);
     float cell = LiberaWorldFieldFloat(at + 3u);
     vec3 size = LiberaWorldFieldFloat3(at + 4u);
@@ -17175,6 +17169,28 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
         if (weight != 0.0) value += LiberaWorldFieldFloat(at + 8u + uint((c.z * dims.y + c.y) * dims.x + c.x)) * weight;
     }
     return value + length(q - clamped);
+}
+
+float LiberaWorldFieldSdfLocal(uint count, uint data, vec3 q)
+{
+    float distance = 1e30;
+    for (uint i = 0u; i < count && i < 32u; ++i)
+    {
+        uint s = data + 12u + i * 16u;
+        vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
+        vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
+        // v rotated by the quaternion's inverse.
+        vec3 axis = -rotation.xyz;
+        vec3 t = 2.0 * cross(axis, v);
+        vec3 local = v + rotation.w * t + cross(axis, t);
+        uint primitive = uint(LiberaWorldFieldFloat(s + 1u));
+        float d = 0.0;
+        if (primitive == 5u) d = LiberaWorldFieldSdfGrid(LiberaWorldFieldWord(s + 3u), local);
+        else d = LiberaWorldFieldSdfPrimitive(primitive, local, LiberaWorldFieldFloat3(s + 12u));
+        distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
+            LiberaWorldFieldFloat(s + 2u));
+    }
+    return distance;
 }
 
 // The part of a Noise that a Carry's reading takes, in cells (LbWorldFieldKinds.h anewReading).
@@ -17327,14 +17343,14 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
-                    if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
+)LFX"
+R"LFX(                    if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
                 }
             }
         }
         if (hit)
         {
-)LFX"
-R"LFX(            float gap = sqrt(best);
+            float gap = sqrt(best);
             inside = 1.0;
             distanceOut = gap;
             influence = saturate(1.0 - gap / radius);
@@ -17576,15 +17592,15 @@ R"LFX(            float gap = sqrt(best);
         }
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
-        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
         influence = min(1.0, speed);
     }
     else if (kind == 9u)
     {
-)LFX"
-R"LFX(        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
+        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
         vec3 q = LiberaWorldFieldPoint(data, p);
-        float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
+        float step = LiberaWorldFieldFloat(d + 1u);
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
         // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
         float local = 0.0;
@@ -17595,7 +17611,7 @@ R"LFX(        // SDF Field: signed distance (world metres), outward normal, near
             uint axis = (probe - 1u) / 2u;
             vec3 offset = axis == 0u ? vec3(step, 0.0, 0.0) : axis == 1u ? vec3(0.0, step, 0.0) : vec3(0.0, 0.0, step);
             vec3 at = probe == 0u ? q : (probe % 2u == 1u ? q + offset : q - offset);
-            float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
+            float value = LiberaWorldFieldSdfLocal(count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
             else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
@@ -17814,10 +17830,10 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     }
 
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
-    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
-    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
 )LFX"
-R"LFX(    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+R"LFX(    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
+    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
@@ -18093,11 +18109,11 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
     return vec3(
         (yp.z - yn.z) / (2.0 * h.y) - (zp.y - zn.y) / (2.0 * h.z),
         (zp.x - zn.x) / (2.0 * h.z) - (xp.z - xn.z) / (2.0 * h.x),
-        (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
+)LFX"
+R"LFX(        (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
-)LFX"
-R"LFX(// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
 // 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
 float LiberaFluid3DWaterWhole(float amount)
 {
@@ -18336,9 +18352,9 @@ void ProjectVelocityMain(uvec3 id)
     vec3 h = LiberaFluid3DCellSize();
     float p = LiberaFluid3DLoad1(cell).x;
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
-    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
 )LFX"
-R"LFX(    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
+R"LFX(    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
+    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
     float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
@@ -18591,11 +18607,11 @@ void CollectMain(uvec3 id)
         uint base = 4u + slot * 5u;
         uint previous = atomicCompSwap(_Cells[base],0u,key + 1u);
         if (previous == 0u) atomicAdd(_Cells[0u],1u);
-        if (previous == 0u || previous == key + 1u)
+)LFX"
+R"LFX(        if (previous == 0u || previous == key + 1u)
         {
             atomicAdd(_Cells[base + 1u],1u);
-)LFX"
-R"LFX(            atomicAdd(_Cells[base + 2u],offset.x);
+            atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
             atomicAdd(_Cells[base + 4u],offset.z);
             return;
@@ -19422,8 +19438,8 @@ R"LFX(    if (cells == 0u) return sum;
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
-// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, the word of its
+// grid, centre, 0, quaternion, size, 0), then the grids (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -19460,29 +19476,9 @@ float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
     return b + (a - b) * h + k * h * (1.0 - h);
 }
 
-float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
+// A grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
+float LiberaWorldFieldSdfGrid(uint at, vec3 q)
 {
-    uint at = data + 12u;
-    if (source == 0u)
-    {
-        float distance = 1e30;
-        for (uint i = 0u; i < count && i < 32u; ++i)
-        {
-            uint s = at + i * 16u;
-            vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
-            vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
-            // v rotated by the quaternion's inverse.
-            vec3 axis = -rotation.xyz;
-            vec3 t = 2.0 * cross(axis, v);
-            vec3 local = v + rotation.w * t + cross(axis, t);
-            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
-                LiberaWorldFieldFloat3(s + 12u));
-            distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
-                LiberaWorldFieldFloat(s + 2u));
-        }
-        return distance;
-    }
-    // Baked grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
     vec3 low = LiberaWorldFieldFloat3(at);
     float cell = LiberaWorldFieldFloat(at + 3u);
     vec3 size = LiberaWorldFieldFloat3(at + 4u);
@@ -19501,6 +19497,28 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
         if (weight != 0.0) value += LiberaWorldFieldFloat(at + 8u + uint((c.z * dims.y + c.y) * dims.x + c.x)) * weight;
     }
     return value + length(q - clamped);
+}
+
+float LiberaWorldFieldSdfLocal(uint count, uint data, vec3 q)
+{
+    float distance = 1e30;
+    for (uint i = 0u; i < count && i < 32u; ++i)
+    {
+        uint s = data + 12u + i * 16u;
+        vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
+        vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
+        // v rotated by the quaternion's inverse.
+        vec3 axis = -rotation.xyz;
+        vec3 t = 2.0 * cross(axis, v);
+        vec3 local = v + rotation.w * t + cross(axis, t);
+        uint primitive = uint(LiberaWorldFieldFloat(s + 1u));
+        float d = 0.0;
+        if (primitive == 5u) d = LiberaWorldFieldSdfGrid(LiberaWorldFieldWord(s + 3u), local);
+        else d = LiberaWorldFieldSdfPrimitive(primitive, local, LiberaWorldFieldFloat3(s + 12u));
+        distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
+            LiberaWorldFieldFloat(s + 2u));
+    }
+    return distance;
 }
 
 // The part of a Noise that a Carry's reading takes, in cells (LbWorldFieldKinds.h anewReading).
@@ -19653,14 +19671,14 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
-                    if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
+)LFX"
+R"LFX(                    if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
                 }
             }
         }
         if (hit)
         {
-)LFX"
-R"LFX(            float gap = sqrt(best);
+            float gap = sqrt(best);
             inside = 1.0;
             distanceOut = gap;
             influence = saturate(1.0 - gap / radius);
@@ -19902,15 +19920,15 @@ R"LFX(            float gap = sqrt(best);
         }
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
-        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
         influence = min(1.0, speed);
     }
     else if (kind == 9u)
     {
-)LFX"
-R"LFX(        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
+        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
         vec3 q = LiberaWorldFieldPoint(data, p);
-        float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
+        float step = LiberaWorldFieldFloat(d + 1u);
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
         // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
         float local = 0.0;
@@ -19921,7 +19939,7 @@ R"LFX(        // SDF Field: signed distance (world metres), outward normal, near
             uint axis = (probe - 1u) / 2u;
             vec3 offset = axis == 0u ? vec3(step, 0.0, 0.0) : axis == 1u ? vec3(0.0, step, 0.0) : vec3(0.0, 0.0, step);
             vec3 at = probe == 0u ? q : (probe % 2u == 1u ? q + offset : q - offset);
-            float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
+            float value = LiberaWorldFieldSdfLocal(count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
             else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
@@ -20140,10 +20158,10 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     }
 
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
-    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
-    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
 )LFX"
-R"LFX(    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+R"LFX(    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
+    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
@@ -20419,11 +20437,11 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
     return vec3(
         (yp.z - yn.z) / (2.0 * h.y) - (zp.y - zn.y) / (2.0 * h.z),
         (zp.x - zn.x) / (2.0 * h.z) - (xp.z - xn.z) / (2.0 * h.x),
-        (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
+)LFX"
+R"LFX(        (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
-)LFX"
-R"LFX(// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
 // 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
 float LiberaFluid3DWaterWhole(float amount)
 {
@@ -20662,9 +20680,9 @@ void ProjectVelocityMain(uvec3 id)
     vec3 h = LiberaFluid3DCellSize();
     float p = LiberaFluid3DLoad1(cell).x;
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
-    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
 )LFX"
-R"LFX(    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
+R"LFX(    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
+    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
     float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
@@ -20917,11 +20935,11 @@ void CollectMain(uvec3 id)
         uint base = 4u + slot * 5u;
         uint previous = atomicCompSwap(_Cells[base],0u,key + 1u);
         if (previous == 0u) atomicAdd(_Cells[0u],1u);
-        if (previous == 0u || previous == key + 1u)
+)LFX"
+R"LFX(        if (previous == 0u || previous == key + 1u)
         {
             atomicAdd(_Cells[base + 1u],1u);
-)LFX"
-R"LFX(            atomicAdd(_Cells[base + 2u],offset.x);
+            atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
             atomicAdd(_Cells[base + 4u],offset.z);
             return;
@@ -21748,8 +21766,8 @@ R"LFX(    if (cells == 0u) return sum;
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
-// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, the word of its
+// grid, centre, 0, quaternion, size, 0), then the grids (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -21786,29 +21804,9 @@ float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
     return b + (a - b) * h + k * h * (1.0 - h);
 }
 
-float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
+// A grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
+float LiberaWorldFieldSdfGrid(uint at, vec3 q)
 {
-    uint at = data + 12u;
-    if (source == 0u)
-    {
-        float distance = 1e30;
-        for (uint i = 0u; i < count && i < 32u; ++i)
-        {
-            uint s = at + i * 16u;
-            vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
-            vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
-            // v rotated by the quaternion's inverse.
-            vec3 axis = -rotation.xyz;
-            vec3 t = 2.0 * cross(axis, v);
-            vec3 local = v + rotation.w * t + cross(axis, t);
-            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
-                LiberaWorldFieldFloat3(s + 12u));
-            distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
-                LiberaWorldFieldFloat(s + 2u));
-        }
-        return distance;
-    }
-    // Baked grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
     vec3 low = LiberaWorldFieldFloat3(at);
     float cell = LiberaWorldFieldFloat(at + 3u);
     vec3 size = LiberaWorldFieldFloat3(at + 4u);
@@ -21827,6 +21825,28 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
         if (weight != 0.0) value += LiberaWorldFieldFloat(at + 8u + uint((c.z * dims.y + c.y) * dims.x + c.x)) * weight;
     }
     return value + length(q - clamped);
+}
+
+float LiberaWorldFieldSdfLocal(uint count, uint data, vec3 q)
+{
+    float distance = 1e30;
+    for (uint i = 0u; i < count && i < 32u; ++i)
+    {
+        uint s = data + 12u + i * 16u;
+        vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
+        vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
+        // v rotated by the quaternion's inverse.
+        vec3 axis = -rotation.xyz;
+        vec3 t = 2.0 * cross(axis, v);
+        vec3 local = v + rotation.w * t + cross(axis, t);
+        uint primitive = uint(LiberaWorldFieldFloat(s + 1u));
+        float d = 0.0;
+        if (primitive == 5u) d = LiberaWorldFieldSdfGrid(LiberaWorldFieldWord(s + 3u), local);
+        else d = LiberaWorldFieldSdfPrimitive(primitive, local, LiberaWorldFieldFloat3(s + 12u));
+        distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
+            LiberaWorldFieldFloat(s + 2u));
+    }
+    return distance;
 }
 
 // The part of a Noise that a Carry's reading takes, in cells (LbWorldFieldKinds.h anewReading).
@@ -21979,14 +21999,14 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
-                    if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
+)LFX"
+R"LFX(                    if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
                 }
             }
         }
         if (hit)
         {
-)LFX"
-R"LFX(            float gap = sqrt(best);
+            float gap = sqrt(best);
             inside = 1.0;
             distanceOut = gap;
             influence = saturate(1.0 - gap / radius);
@@ -22228,15 +22248,15 @@ R"LFX(            float gap = sqrt(best);
         }
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
-        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
         influence = min(1.0, speed);
     }
     else if (kind == 9u)
     {
-)LFX"
-R"LFX(        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
+        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
         vec3 q = LiberaWorldFieldPoint(data, p);
-        float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
+        float step = LiberaWorldFieldFloat(d + 1u);
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
         // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
         float local = 0.0;
@@ -22247,7 +22267,7 @@ R"LFX(        // SDF Field: signed distance (world metres), outward normal, near
             uint axis = (probe - 1u) / 2u;
             vec3 offset = axis == 0u ? vec3(step, 0.0, 0.0) : axis == 1u ? vec3(0.0, step, 0.0) : vec3(0.0, 0.0, step);
             vec3 at = probe == 0u ? q : (probe % 2u == 1u ? q + offset : q - offset);
-            float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
+            float value = LiberaWorldFieldSdfLocal(count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
             else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
@@ -22466,10 +22486,10 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     }
 
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
-    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
-    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
 )LFX"
-R"LFX(    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+R"LFX(    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
+    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
@@ -22745,11 +22765,11 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
     return vec3(
         (yp.z - yn.z) / (2.0 * h.y) - (zp.y - zn.y) / (2.0 * h.z),
         (zp.x - zn.x) / (2.0 * h.z) - (xp.z - xn.z) / (2.0 * h.x),
-        (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
+)LFX"
+R"LFX(        (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
-)LFX"
-R"LFX(// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
 // 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
 float LiberaFluid3DWaterWhole(float amount)
 {
@@ -22988,9 +23008,9 @@ void ProjectVelocityMain(uvec3 id)
     vec3 h = LiberaFluid3DCellSize();
     float p = LiberaFluid3DLoad1(cell).x;
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
-    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
 )LFX"
-R"LFX(    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
+R"LFX(    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
+    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
     float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
@@ -23243,11 +23263,11 @@ void CollectMain(uvec3 id)
         uint base = 4u + slot * 5u;
         uint previous = atomicCompSwap(_Cells[base],0u,key + 1u);
         if (previous == 0u) atomicAdd(_Cells[0u],1u);
-        if (previous == 0u || previous == key + 1u)
+)LFX"
+R"LFX(        if (previous == 0u || previous == key + 1u)
         {
             atomicAdd(_Cells[base + 1u],1u);
-)LFX"
-R"LFX(            atomicAdd(_Cells[base + 2u],offset.x);
+            atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
             atomicAdd(_Cells[base + 4u],offset.z);
             return;
@@ -24074,8 +24094,8 @@ R"LFX(    if (cells == 0u) return sum;
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
-// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, the word of its
+// grid, centre, 0, quaternion, size, 0), then the grids (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -24112,29 +24132,9 @@ float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
     return b + (a - b) * h + k * h * (1.0 - h);
 }
 
-float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
+// A grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
+float LiberaWorldFieldSdfGrid(uint at, vec3 q)
 {
-    uint at = data + 12u;
-    if (source == 0u)
-    {
-        float distance = 1e30;
-        for (uint i = 0u; i < count && i < 32u; ++i)
-        {
-            uint s = at + i * 16u;
-            vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
-            vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
-            // v rotated by the quaternion's inverse.
-            vec3 axis = -rotation.xyz;
-            vec3 t = 2.0 * cross(axis, v);
-            vec3 local = v + rotation.w * t + cross(axis, t);
-            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
-                LiberaWorldFieldFloat3(s + 12u));
-            distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
-                LiberaWorldFieldFloat(s + 2u));
-        }
-        return distance;
-    }
-    // Baked grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
     vec3 low = LiberaWorldFieldFloat3(at);
     float cell = LiberaWorldFieldFloat(at + 3u);
     vec3 size = LiberaWorldFieldFloat3(at + 4u);
@@ -24153,6 +24153,28 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
         if (weight != 0.0) value += LiberaWorldFieldFloat(at + 8u + uint((c.z * dims.y + c.y) * dims.x + c.x)) * weight;
     }
     return value + length(q - clamped);
+}
+
+float LiberaWorldFieldSdfLocal(uint count, uint data, vec3 q)
+{
+    float distance = 1e30;
+    for (uint i = 0u; i < count && i < 32u; ++i)
+    {
+        uint s = data + 12u + i * 16u;
+        vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
+        vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
+        // v rotated by the quaternion's inverse.
+        vec3 axis = -rotation.xyz;
+        vec3 t = 2.0 * cross(axis, v);
+        vec3 local = v + rotation.w * t + cross(axis, t);
+        uint primitive = uint(LiberaWorldFieldFloat(s + 1u));
+        float d = 0.0;
+        if (primitive == 5u) d = LiberaWorldFieldSdfGrid(LiberaWorldFieldWord(s + 3u), local);
+        else d = LiberaWorldFieldSdfPrimitive(primitive, local, LiberaWorldFieldFloat3(s + 12u));
+        distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
+            LiberaWorldFieldFloat(s + 2u));
+    }
+    return distance;
 }
 
 // The part of a Noise that a Carry's reading takes, in cells (LbWorldFieldKinds.h anewReading).
@@ -24305,14 +24327,14 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
-                    if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
+)LFX"
+R"LFX(                    if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
                 }
             }
         }
         if (hit)
         {
-)LFX"
-R"LFX(            float gap = sqrt(best);
+            float gap = sqrt(best);
             inside = 1.0;
             distanceOut = gap;
             influence = saturate(1.0 - gap / radius);
@@ -24554,15 +24576,15 @@ R"LFX(            float gap = sqrt(best);
         }
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
-        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
         influence = min(1.0, speed);
     }
     else if (kind == 9u)
     {
-)LFX"
-R"LFX(        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
+        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
         vec3 q = LiberaWorldFieldPoint(data, p);
-        float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
+        float step = LiberaWorldFieldFloat(d + 1u);
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
         // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
         float local = 0.0;
@@ -24573,7 +24595,7 @@ R"LFX(        // SDF Field: signed distance (world metres), outward normal, near
             uint axis = (probe - 1u) / 2u;
             vec3 offset = axis == 0u ? vec3(step, 0.0, 0.0) : axis == 1u ? vec3(0.0, step, 0.0) : vec3(0.0, 0.0, step);
             vec3 at = probe == 0u ? q : (probe % 2u == 1u ? q + offset : q - offset);
-            float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
+            float value = LiberaWorldFieldSdfLocal(count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
             else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
@@ -24792,10 +24814,10 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     }
 
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
-    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
-    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
 )LFX"
-R"LFX(    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+R"LFX(    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
+    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
@@ -25071,11 +25093,11 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
     return vec3(
         (yp.z - yn.z) / (2.0 * h.y) - (zp.y - zn.y) / (2.0 * h.z),
         (zp.x - zn.x) / (2.0 * h.z) - (xp.z - xn.z) / (2.0 * h.x),
-        (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
+)LFX"
+R"LFX(        (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
-)LFX"
-R"LFX(// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
 // 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
 float LiberaFluid3DWaterWhole(float amount)
 {
@@ -25314,9 +25336,9 @@ void ProjectVelocityMain(uvec3 id)
     vec3 h = LiberaFluid3DCellSize();
     float p = LiberaFluid3DLoad1(cell).x;
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
-    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
 )LFX"
-R"LFX(    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
+R"LFX(    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
+    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
     float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
@@ -25569,11 +25591,11 @@ void CollectMain(uvec3 id)
         uint base = 4u + slot * 5u;
         uint previous = atomicCompSwap(_Cells[base],0u,key + 1u);
         if (previous == 0u) atomicAdd(_Cells[0u],1u);
-        if (previous == 0u || previous == key + 1u)
+)LFX"
+R"LFX(        if (previous == 0u || previous == key + 1u)
         {
             atomicAdd(_Cells[base + 1u],1u);
-)LFX"
-R"LFX(            atomicAdd(_Cells[base + 2u],offset.x);
+            atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
             atomicAdd(_Cells[base + 4u],offset.z);
             return;
@@ -26400,8 +26422,8 @@ R"LFX(    if (cells == 0u) return sum;
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
-// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, the word of its
+// grid, centre, 0, quaternion, size, 0), then the grids (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -26438,29 +26460,9 @@ float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
     return b + (a - b) * h + k * h * (1.0 - h);
 }
 
-float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
+// A grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
+float LiberaWorldFieldSdfGrid(uint at, vec3 q)
 {
-    uint at = data + 12u;
-    if (source == 0u)
-    {
-        float distance = 1e30;
-        for (uint i = 0u; i < count && i < 32u; ++i)
-        {
-            uint s = at + i * 16u;
-            vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
-            vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
-            // v rotated by the quaternion's inverse.
-            vec3 axis = -rotation.xyz;
-            vec3 t = 2.0 * cross(axis, v);
-            vec3 local = v + rotation.w * t + cross(axis, t);
-            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
-                LiberaWorldFieldFloat3(s + 12u));
-            distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
-                LiberaWorldFieldFloat(s + 2u));
-        }
-        return distance;
-    }
-    // Baked grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
     vec3 low = LiberaWorldFieldFloat3(at);
     float cell = LiberaWorldFieldFloat(at + 3u);
     vec3 size = LiberaWorldFieldFloat3(at + 4u);
@@ -26479,6 +26481,28 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
         if (weight != 0.0) value += LiberaWorldFieldFloat(at + 8u + uint((c.z * dims.y + c.y) * dims.x + c.x)) * weight;
     }
     return value + length(q - clamped);
+}
+
+float LiberaWorldFieldSdfLocal(uint count, uint data, vec3 q)
+{
+    float distance = 1e30;
+    for (uint i = 0u; i < count && i < 32u; ++i)
+    {
+        uint s = data + 12u + i * 16u;
+        vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
+        vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
+        // v rotated by the quaternion's inverse.
+        vec3 axis = -rotation.xyz;
+        vec3 t = 2.0 * cross(axis, v);
+        vec3 local = v + rotation.w * t + cross(axis, t);
+        uint primitive = uint(LiberaWorldFieldFloat(s + 1u));
+        float d = 0.0;
+        if (primitive == 5u) d = LiberaWorldFieldSdfGrid(LiberaWorldFieldWord(s + 3u), local);
+        else d = LiberaWorldFieldSdfPrimitive(primitive, local, LiberaWorldFieldFloat3(s + 12u));
+        distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
+            LiberaWorldFieldFloat(s + 2u));
+    }
+    return distance;
 }
 
 // The part of a Noise that a Carry's reading takes, in cells (LbWorldFieldKinds.h anewReading).
@@ -26631,14 +26655,14 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
-                    if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
+)LFX"
+R"LFX(                    if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
                 }
             }
         }
         if (hit)
         {
-)LFX"
-R"LFX(            float gap = sqrt(best);
+            float gap = sqrt(best);
             inside = 1.0;
             distanceOut = gap;
             influence = saturate(1.0 - gap / radius);
@@ -26880,15 +26904,15 @@ R"LFX(            float gap = sqrt(best);
         }
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
-        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
         influence = min(1.0, speed);
     }
     else if (kind == 9u)
     {
-)LFX"
-R"LFX(        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
+        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
         vec3 q = LiberaWorldFieldPoint(data, p);
-        float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
+        float step = LiberaWorldFieldFloat(d + 1u);
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
         // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
         float local = 0.0;
@@ -26899,7 +26923,7 @@ R"LFX(        // SDF Field: signed distance (world metres), outward normal, near
             uint axis = (probe - 1u) / 2u;
             vec3 offset = axis == 0u ? vec3(step, 0.0, 0.0) : axis == 1u ? vec3(0.0, step, 0.0) : vec3(0.0, 0.0, step);
             vec3 at = probe == 0u ? q : (probe % 2u == 1u ? q + offset : q - offset);
-            float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
+            float value = LiberaWorldFieldSdfLocal(count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
             else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
@@ -27118,10 +27142,10 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     }
 
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
-    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
-    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
 )LFX"
-R"LFX(    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+R"LFX(    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
+    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
@@ -27397,11 +27421,11 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
     return vec3(
         (yp.z - yn.z) / (2.0 * h.y) - (zp.y - zn.y) / (2.0 * h.z),
         (zp.x - zn.x) / (2.0 * h.z) - (xp.z - xn.z) / (2.0 * h.x),
-        (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
+)LFX"
+R"LFX(        (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
-)LFX"
-R"LFX(// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
 // 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
 float LiberaFluid3DWaterWhole(float amount)
 {
@@ -27640,9 +27664,9 @@ void ProjectVelocityMain(uvec3 id)
     vec3 h = LiberaFluid3DCellSize();
     float p = LiberaFluid3DLoad1(cell).x;
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
-    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
 )LFX"
-R"LFX(    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
+R"LFX(    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
+    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
     float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
@@ -27895,11 +27919,11 @@ void CollectMain(uvec3 id)
         uint base = 4u + slot * 5u;
         uint previous = atomicCompSwap(_Cells[base],0u,key + 1u);
         if (previous == 0u) atomicAdd(_Cells[0u],1u);
-        if (previous == 0u || previous == key + 1u)
+)LFX"
+R"LFX(        if (previous == 0u || previous == key + 1u)
         {
             atomicAdd(_Cells[base + 1u],1u);
-)LFX"
-R"LFX(            atomicAdd(_Cells[base + 2u],offset.x);
+            atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
             atomicAdd(_Cells[base + 4u],offset.z);
             return;
@@ -28726,8 +28750,8 @@ R"LFX(    if (cells == 0u) return sum;
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
-// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, the word of its
+// grid, centre, 0, quaternion, size, 0), then the grids (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -28764,29 +28788,9 @@ float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
     return b + (a - b) * h + k * h * (1.0 - h);
 }
 
-float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
+// A grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
+float LiberaWorldFieldSdfGrid(uint at, vec3 q)
 {
-    uint at = data + 12u;
-    if (source == 0u)
-    {
-        float distance = 1e30;
-        for (uint i = 0u; i < count && i < 32u; ++i)
-        {
-            uint s = at + i * 16u;
-            vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
-            vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
-            // v rotated by the quaternion's inverse.
-            vec3 axis = -rotation.xyz;
-            vec3 t = 2.0 * cross(axis, v);
-            vec3 local = v + rotation.w * t + cross(axis, t);
-            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
-                LiberaWorldFieldFloat3(s + 12u));
-            distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
-                LiberaWorldFieldFloat(s + 2u));
-        }
-        return distance;
-    }
-    // Baked grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
     vec3 low = LiberaWorldFieldFloat3(at);
     float cell = LiberaWorldFieldFloat(at + 3u);
     vec3 size = LiberaWorldFieldFloat3(at + 4u);
@@ -28805,6 +28809,28 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
         if (weight != 0.0) value += LiberaWorldFieldFloat(at + 8u + uint((c.z * dims.y + c.y) * dims.x + c.x)) * weight;
     }
     return value + length(q - clamped);
+}
+
+float LiberaWorldFieldSdfLocal(uint count, uint data, vec3 q)
+{
+    float distance = 1e30;
+    for (uint i = 0u; i < count && i < 32u; ++i)
+    {
+        uint s = data + 12u + i * 16u;
+        vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
+        vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
+        // v rotated by the quaternion's inverse.
+        vec3 axis = -rotation.xyz;
+        vec3 t = 2.0 * cross(axis, v);
+        vec3 local = v + rotation.w * t + cross(axis, t);
+        uint primitive = uint(LiberaWorldFieldFloat(s + 1u));
+        float d = 0.0;
+        if (primitive == 5u) d = LiberaWorldFieldSdfGrid(LiberaWorldFieldWord(s + 3u), local);
+        else d = LiberaWorldFieldSdfPrimitive(primitive, local, LiberaWorldFieldFloat3(s + 12u));
+        distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
+            LiberaWorldFieldFloat(s + 2u));
+    }
+    return distance;
 }
 
 // The part of a Noise that a Carry's reading takes, in cells (LbWorldFieldKinds.h anewReading).
@@ -28957,14 +28983,14 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
-                    if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
+)LFX"
+R"LFX(                    if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
                 }
             }
         }
         if (hit)
         {
-)LFX"
-R"LFX(            float gap = sqrt(best);
+            float gap = sqrt(best);
             inside = 1.0;
             distanceOut = gap;
             influence = saturate(1.0 - gap / radius);
@@ -29206,15 +29232,15 @@ R"LFX(            float gap = sqrt(best);
         }
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
-        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
         influence = min(1.0, speed);
     }
     else if (kind == 9u)
     {
-)LFX"
-R"LFX(        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
+        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
         vec3 q = LiberaWorldFieldPoint(data, p);
-        float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
+        float step = LiberaWorldFieldFloat(d + 1u);
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
         // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
         float local = 0.0;
@@ -29225,7 +29251,7 @@ R"LFX(        // SDF Field: signed distance (world metres), outward normal, near
             uint axis = (probe - 1u) / 2u;
             vec3 offset = axis == 0u ? vec3(step, 0.0, 0.0) : axis == 1u ? vec3(0.0, step, 0.0) : vec3(0.0, 0.0, step);
             vec3 at = probe == 0u ? q : (probe % 2u == 1u ? q + offset : q - offset);
-            float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
+            float value = LiberaWorldFieldSdfLocal(count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
             else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
@@ -29444,10 +29470,10 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     }
 
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
-    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
-    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
 )LFX"
-R"LFX(    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+R"LFX(    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
+    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
@@ -29723,11 +29749,11 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
     return vec3(
         (yp.z - yn.z) / (2.0 * h.y) - (zp.y - zn.y) / (2.0 * h.z),
         (zp.x - zn.x) / (2.0 * h.z) - (xp.z - xn.z) / (2.0 * h.x),
-        (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
+)LFX"
+R"LFX(        (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
-)LFX"
-R"LFX(// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
 // 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
 float LiberaFluid3DWaterWhole(float amount)
 {
@@ -29966,9 +29992,9 @@ void ProjectVelocityMain(uvec3 id)
     vec3 h = LiberaFluid3DCellSize();
     float p = LiberaFluid3DLoad1(cell).x;
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
-    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
 )LFX"
-R"LFX(    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
+R"LFX(    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
+    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
     float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
@@ -30221,11 +30247,11 @@ void CollectMain(uvec3 id)
         uint base = 4u + slot * 5u;
         uint previous = atomicCompSwap(_Cells[base],0u,key + 1u);
         if (previous == 0u) atomicAdd(_Cells[0u],1u);
-        if (previous == 0u || previous == key + 1u)
+)LFX"
+R"LFX(        if (previous == 0u || previous == key + 1u)
         {
             atomicAdd(_Cells[base + 1u],1u);
-)LFX"
-R"LFX(            atomicAdd(_Cells[base + 2u],offset.x);
+            atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
             atomicAdd(_Cells[base + 4u],offset.z);
             return;
@@ -31052,8 +31078,8 @@ R"LFX(    if (cells == 0u) return sum;
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
-// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, the word of its
+// grid, centre, 0, quaternion, size, 0), then the grids (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -31090,29 +31116,9 @@ float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
     return b + (a - b) * h + k * h * (1.0 - h);
 }
 
-float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
+// A grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
+float LiberaWorldFieldSdfGrid(uint at, vec3 q)
 {
-    uint at = data + 12u;
-    if (source == 0u)
-    {
-        float distance = 1e30;
-        for (uint i = 0u; i < count && i < 32u; ++i)
-        {
-            uint s = at + i * 16u;
-            vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
-            vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
-            // v rotated by the quaternion's inverse.
-            vec3 axis = -rotation.xyz;
-            vec3 t = 2.0 * cross(axis, v);
-            vec3 local = v + rotation.w * t + cross(axis, t);
-            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
-                LiberaWorldFieldFloat3(s + 12u));
-            distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
-                LiberaWorldFieldFloat(s + 2u));
-        }
-        return distance;
-    }
-    // Baked grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
     vec3 low = LiberaWorldFieldFloat3(at);
     float cell = LiberaWorldFieldFloat(at + 3u);
     vec3 size = LiberaWorldFieldFloat3(at + 4u);
@@ -31131,6 +31137,28 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
         if (weight != 0.0) value += LiberaWorldFieldFloat(at + 8u + uint((c.z * dims.y + c.y) * dims.x + c.x)) * weight;
     }
     return value + length(q - clamped);
+}
+
+float LiberaWorldFieldSdfLocal(uint count, uint data, vec3 q)
+{
+    float distance = 1e30;
+    for (uint i = 0u; i < count && i < 32u; ++i)
+    {
+        uint s = data + 12u + i * 16u;
+        vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
+        vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
+        // v rotated by the quaternion's inverse.
+        vec3 axis = -rotation.xyz;
+        vec3 t = 2.0 * cross(axis, v);
+        vec3 local = v + rotation.w * t + cross(axis, t);
+        uint primitive = uint(LiberaWorldFieldFloat(s + 1u));
+        float d = 0.0;
+        if (primitive == 5u) d = LiberaWorldFieldSdfGrid(LiberaWorldFieldWord(s + 3u), local);
+        else d = LiberaWorldFieldSdfPrimitive(primitive, local, LiberaWorldFieldFloat3(s + 12u));
+        distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
+            LiberaWorldFieldFloat(s + 2u));
+    }
+    return distance;
 }
 
 // The part of a Noise that a Carry's reading takes, in cells (LbWorldFieldKinds.h anewReading).
@@ -31283,14 +31311,14 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
-                    if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
+)LFX"
+R"LFX(                    if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
                 }
             }
         }
         if (hit)
         {
-)LFX"
-R"LFX(            float gap = sqrt(best);
+            float gap = sqrt(best);
             inside = 1.0;
             distanceOut = gap;
             influence = saturate(1.0 - gap / radius);
@@ -31532,15 +31560,15 @@ R"LFX(            float gap = sqrt(best);
         }
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
-        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
         influence = min(1.0, speed);
     }
     else if (kind == 9u)
     {
-)LFX"
-R"LFX(        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
+        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
         vec3 q = LiberaWorldFieldPoint(data, p);
-        float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
+        float step = LiberaWorldFieldFloat(d + 1u);
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
         // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
         float local = 0.0;
@@ -31551,7 +31579,7 @@ R"LFX(        // SDF Field: signed distance (world metres), outward normal, near
             uint axis = (probe - 1u) / 2u;
             vec3 offset = axis == 0u ? vec3(step, 0.0, 0.0) : axis == 1u ? vec3(0.0, step, 0.0) : vec3(0.0, 0.0, step);
             vec3 at = probe == 0u ? q : (probe % 2u == 1u ? q + offset : q - offset);
-            float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
+            float value = LiberaWorldFieldSdfLocal(count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
             else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
@@ -31770,10 +31798,10 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     }
 
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
-    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
-    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
 )LFX"
-R"LFX(    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+R"LFX(    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
+    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
@@ -32049,11 +32077,11 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
     return vec3(
         (yp.z - yn.z) / (2.0 * h.y) - (zp.y - zn.y) / (2.0 * h.z),
         (zp.x - zn.x) / (2.0 * h.z) - (xp.z - xn.z) / (2.0 * h.x),
-        (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
+)LFX"
+R"LFX(        (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
-)LFX"
-R"LFX(// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
 // 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
 float LiberaFluid3DWaterWhole(float amount)
 {
@@ -32292,9 +32320,9 @@ void ProjectVelocityMain(uvec3 id)
     vec3 h = LiberaFluid3DCellSize();
     float p = LiberaFluid3DLoad1(cell).x;
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
-    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
 )LFX"
-R"LFX(    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
+R"LFX(    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
+    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
     float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
@@ -32547,11 +32575,11 @@ void CollectMain(uvec3 id)
         uint base = 4u + slot * 5u;
         uint previous = atomicCompSwap(_Cells[base],0u,key + 1u);
         if (previous == 0u) atomicAdd(_Cells[0u],1u);
-        if (previous == 0u || previous == key + 1u)
+)LFX"
+R"LFX(        if (previous == 0u || previous == key + 1u)
         {
             atomicAdd(_Cells[base + 1u],1u);
-)LFX"
-R"LFX(            atomicAdd(_Cells[base + 2u],offset.x);
+            atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
             atomicAdd(_Cells[base + 4u],offset.z);
             return;
@@ -33378,8 +33406,8 @@ R"LFX(    if (cells == 0u) return sum;
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
-// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, the word of its
+// grid, centre, 0, quaternion, size, 0), then the grids (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -33416,29 +33444,9 @@ float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
     return b + (a - b) * h + k * h * (1.0 - h);
 }
 
-float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
+// A grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
+float LiberaWorldFieldSdfGrid(uint at, vec3 q)
 {
-    uint at = data + 12u;
-    if (source == 0u)
-    {
-        float distance = 1e30;
-        for (uint i = 0u; i < count && i < 32u; ++i)
-        {
-            uint s = at + i * 16u;
-            vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
-            vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
-            // v rotated by the quaternion's inverse.
-            vec3 axis = -rotation.xyz;
-            vec3 t = 2.0 * cross(axis, v);
-            vec3 local = v + rotation.w * t + cross(axis, t);
-            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
-                LiberaWorldFieldFloat3(s + 12u));
-            distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
-                LiberaWorldFieldFloat(s + 2u));
-        }
-        return distance;
-    }
-    // Baked grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
     vec3 low = LiberaWorldFieldFloat3(at);
     float cell = LiberaWorldFieldFloat(at + 3u);
     vec3 size = LiberaWorldFieldFloat3(at + 4u);
@@ -33457,6 +33465,28 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
         if (weight != 0.0) value += LiberaWorldFieldFloat(at + 8u + uint((c.z * dims.y + c.y) * dims.x + c.x)) * weight;
     }
     return value + length(q - clamped);
+}
+
+float LiberaWorldFieldSdfLocal(uint count, uint data, vec3 q)
+{
+    float distance = 1e30;
+    for (uint i = 0u; i < count && i < 32u; ++i)
+    {
+        uint s = data + 12u + i * 16u;
+        vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
+        vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
+        // v rotated by the quaternion's inverse.
+        vec3 axis = -rotation.xyz;
+        vec3 t = 2.0 * cross(axis, v);
+        vec3 local = v + rotation.w * t + cross(axis, t);
+        uint primitive = uint(LiberaWorldFieldFloat(s + 1u));
+        float d = 0.0;
+        if (primitive == 5u) d = LiberaWorldFieldSdfGrid(LiberaWorldFieldWord(s + 3u), local);
+        else d = LiberaWorldFieldSdfPrimitive(primitive, local, LiberaWorldFieldFloat3(s + 12u));
+        distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
+            LiberaWorldFieldFloat(s + 2u));
+    }
+    return distance;
 }
 
 // The part of a Noise that a Carry's reading takes, in cells (LbWorldFieldKinds.h anewReading).
@@ -33609,14 +33639,14 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
-                    if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
+)LFX"
+R"LFX(                    if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
                 }
             }
         }
         if (hit)
         {
-)LFX"
-R"LFX(            float gap = sqrt(best);
+            float gap = sqrt(best);
             inside = 1.0;
             distanceOut = gap;
             influence = saturate(1.0 - gap / radius);
@@ -33858,15 +33888,15 @@ R"LFX(            float gap = sqrt(best);
         }
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
-        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
         influence = min(1.0, speed);
     }
     else if (kind == 9u)
     {
-)LFX"
-R"LFX(        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
+        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
         vec3 q = LiberaWorldFieldPoint(data, p);
-        float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
+        float step = LiberaWorldFieldFloat(d + 1u);
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
         // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
         float local = 0.0;
@@ -33877,7 +33907,7 @@ R"LFX(        // SDF Field: signed distance (world metres), outward normal, near
             uint axis = (probe - 1u) / 2u;
             vec3 offset = axis == 0u ? vec3(step, 0.0, 0.0) : axis == 1u ? vec3(0.0, step, 0.0) : vec3(0.0, 0.0, step);
             vec3 at = probe == 0u ? q : (probe % 2u == 1u ? q + offset : q - offset);
-            float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
+            float value = LiberaWorldFieldSdfLocal(count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
             else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
@@ -34096,10 +34126,10 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     }
 
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
-    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
-    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
 )LFX"
-R"LFX(    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+R"LFX(    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
+    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
@@ -34375,11 +34405,11 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
     return vec3(
         (yp.z - yn.z) / (2.0 * h.y) - (zp.y - zn.y) / (2.0 * h.z),
         (zp.x - zn.x) / (2.0 * h.z) - (xp.z - xn.z) / (2.0 * h.x),
-        (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
+)LFX"
+R"LFX(        (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
-)LFX"
-R"LFX(// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
 // 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
 float LiberaFluid3DWaterWhole(float amount)
 {
@@ -34618,9 +34648,9 @@ void ProjectVelocityMain(uvec3 id)
     vec3 h = LiberaFluid3DCellSize();
     float p = LiberaFluid3DLoad1(cell).x;
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
-    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
 )LFX"
-R"LFX(    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
+R"LFX(    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
+    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
     float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
@@ -34873,11 +34903,11 @@ void CollectMain(uvec3 id)
         uint base = 4u + slot * 5u;
         uint previous = atomicCompSwap(_Cells[base],0u,key + 1u);
         if (previous == 0u) atomicAdd(_Cells[0u],1u);
-        if (previous == 0u || previous == key + 1u)
+)LFX"
+R"LFX(        if (previous == 0u || previous == key + 1u)
         {
             atomicAdd(_Cells[base + 1u],1u);
-)LFX"
-R"LFX(            atomicAdd(_Cells[base + 2u],offset.x);
+            atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
             atomicAdd(_Cells[base + 4u],offset.z);
             return;
@@ -35704,8 +35734,8 @@ R"LFX(    if (cells == 0u) return sum;
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
-// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, the word of its
+// grid, centre, 0, quaternion, size, 0), then the grids (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -35742,29 +35772,9 @@ float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
     return b + (a - b) * h + k * h * (1.0 - h);
 }
 
-float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
+// A grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
+float LiberaWorldFieldSdfGrid(uint at, vec3 q)
 {
-    uint at = data + 12u;
-    if (source == 0u)
-    {
-        float distance = 1e30;
-        for (uint i = 0u; i < count && i < 32u; ++i)
-        {
-            uint s = at + i * 16u;
-            vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
-            vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
-            // v rotated by the quaternion's inverse.
-            vec3 axis = -rotation.xyz;
-            vec3 t = 2.0 * cross(axis, v);
-            vec3 local = v + rotation.w * t + cross(axis, t);
-            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
-                LiberaWorldFieldFloat3(s + 12u));
-            distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
-                LiberaWorldFieldFloat(s + 2u));
-        }
-        return distance;
-    }
-    // Baked grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
     vec3 low = LiberaWorldFieldFloat3(at);
     float cell = LiberaWorldFieldFloat(at + 3u);
     vec3 size = LiberaWorldFieldFloat3(at + 4u);
@@ -35783,6 +35793,28 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
         if (weight != 0.0) value += LiberaWorldFieldFloat(at + 8u + uint((c.z * dims.y + c.y) * dims.x + c.x)) * weight;
     }
     return value + length(q - clamped);
+}
+
+float LiberaWorldFieldSdfLocal(uint count, uint data, vec3 q)
+{
+    float distance = 1e30;
+    for (uint i = 0u; i < count && i < 32u; ++i)
+    {
+        uint s = data + 12u + i * 16u;
+        vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
+        vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
+        // v rotated by the quaternion's inverse.
+        vec3 axis = -rotation.xyz;
+        vec3 t = 2.0 * cross(axis, v);
+        vec3 local = v + rotation.w * t + cross(axis, t);
+        uint primitive = uint(LiberaWorldFieldFloat(s + 1u));
+        float d = 0.0;
+        if (primitive == 5u) d = LiberaWorldFieldSdfGrid(LiberaWorldFieldWord(s + 3u), local);
+        else d = LiberaWorldFieldSdfPrimitive(primitive, local, LiberaWorldFieldFloat3(s + 12u));
+        distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
+            LiberaWorldFieldFloat(s + 2u));
+    }
+    return distance;
 }
 
 // The part of a Noise that a Carry's reading takes, in cells (LbWorldFieldKinds.h anewReading).
@@ -35935,14 +35967,14 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
-                    if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
+)LFX"
+R"LFX(                    if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
                 }
             }
         }
         if (hit)
         {
-)LFX"
-R"LFX(            float gap = sqrt(best);
+            float gap = sqrt(best);
             inside = 1.0;
             distanceOut = gap;
             influence = saturate(1.0 - gap / radius);
@@ -36184,15 +36216,15 @@ R"LFX(            float gap = sqrt(best);
         }
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
-        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
         influence = min(1.0, speed);
     }
     else if (kind == 9u)
     {
-)LFX"
-R"LFX(        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
+        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
         vec3 q = LiberaWorldFieldPoint(data, p);
-        float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
+        float step = LiberaWorldFieldFloat(d + 1u);
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
         // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
         float local = 0.0;
@@ -36203,7 +36235,7 @@ R"LFX(        // SDF Field: signed distance (world metres), outward normal, near
             uint axis = (probe - 1u) / 2u;
             vec3 offset = axis == 0u ? vec3(step, 0.0, 0.0) : axis == 1u ? vec3(0.0, step, 0.0) : vec3(0.0, 0.0, step);
             vec3 at = probe == 0u ? q : (probe % 2u == 1u ? q + offset : q - offset);
-            float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
+            float value = LiberaWorldFieldSdfLocal(count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
             else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
@@ -36422,10 +36454,10 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     }
 
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
-    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
-    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
 )LFX"
-R"LFX(    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+R"LFX(    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
+    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
@@ -36701,11 +36733,11 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
     return vec3(
         (yp.z - yn.z) / (2.0 * h.y) - (zp.y - zn.y) / (2.0 * h.z),
         (zp.x - zn.x) / (2.0 * h.z) - (xp.z - xn.z) / (2.0 * h.x),
-        (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
+)LFX"
+R"LFX(        (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
-)LFX"
-R"LFX(// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
 // 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
 float LiberaFluid3DWaterWhole(float amount)
 {
@@ -36944,9 +36976,9 @@ void ProjectVelocityMain(uvec3 id)
     vec3 h = LiberaFluid3DCellSize();
     float p = LiberaFluid3DLoad1(cell).x;
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
-    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
 )LFX"
-R"LFX(    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
+R"LFX(    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
+    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
     float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
@@ -37199,11 +37231,11 @@ void CollectMain(uvec3 id)
         uint base = 4u + slot * 5u;
         uint previous = atomicCompSwap(_Cells[base],0u,key + 1u);
         if (previous == 0u) atomicAdd(_Cells[0u],1u);
-        if (previous == 0u || previous == key + 1u)
+)LFX"
+R"LFX(        if (previous == 0u || previous == key + 1u)
         {
             atomicAdd(_Cells[base + 1u],1u);
-)LFX"
-R"LFX(            atomicAdd(_Cells[base + 2u],offset.x);
+            atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
             atomicAdd(_Cells[base + 4u],offset.z);
             return;
@@ -38030,8 +38062,8 @@ R"LFX(    if (cells == 0u) return sum;
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
-// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, the word of its
+// grid, centre, 0, quaternion, size, 0), then the grids (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -38068,29 +38100,9 @@ float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
     return b + (a - b) * h + k * h * (1.0 - h);
 }
 
-float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
+// A grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
+float LiberaWorldFieldSdfGrid(uint at, vec3 q)
 {
-    uint at = data + 12u;
-    if (source == 0u)
-    {
-        float distance = 1e30;
-        for (uint i = 0u; i < count && i < 32u; ++i)
-        {
-            uint s = at + i * 16u;
-            vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
-            vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
-            // v rotated by the quaternion's inverse.
-            vec3 axis = -rotation.xyz;
-            vec3 t = 2.0 * cross(axis, v);
-            vec3 local = v + rotation.w * t + cross(axis, t);
-            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
-                LiberaWorldFieldFloat3(s + 12u));
-            distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
-                LiberaWorldFieldFloat(s + 2u));
-        }
-        return distance;
-    }
-    // Baked grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
     vec3 low = LiberaWorldFieldFloat3(at);
     float cell = LiberaWorldFieldFloat(at + 3u);
     vec3 size = LiberaWorldFieldFloat3(at + 4u);
@@ -38109,6 +38121,28 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
         if (weight != 0.0) value += LiberaWorldFieldFloat(at + 8u + uint((c.z * dims.y + c.y) * dims.x + c.x)) * weight;
     }
     return value + length(q - clamped);
+}
+
+float LiberaWorldFieldSdfLocal(uint count, uint data, vec3 q)
+{
+    float distance = 1e30;
+    for (uint i = 0u; i < count && i < 32u; ++i)
+    {
+        uint s = data + 12u + i * 16u;
+        vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
+        vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
+        // v rotated by the quaternion's inverse.
+        vec3 axis = -rotation.xyz;
+        vec3 t = 2.0 * cross(axis, v);
+        vec3 local = v + rotation.w * t + cross(axis, t);
+        uint primitive = uint(LiberaWorldFieldFloat(s + 1u));
+        float d = 0.0;
+        if (primitive == 5u) d = LiberaWorldFieldSdfGrid(LiberaWorldFieldWord(s + 3u), local);
+        else d = LiberaWorldFieldSdfPrimitive(primitive, local, LiberaWorldFieldFloat3(s + 12u));
+        distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
+            LiberaWorldFieldFloat(s + 2u));
+    }
+    return distance;
 }
 
 // The part of a Noise that a Carry's reading takes, in cells (LbWorldFieldKinds.h anewReading).
@@ -38261,14 +38295,14 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
-                    if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
+)LFX"
+R"LFX(                    if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
                 }
             }
         }
         if (hit)
         {
-)LFX"
-R"LFX(            float gap = sqrt(best);
+            float gap = sqrt(best);
             inside = 1.0;
             distanceOut = gap;
             influence = saturate(1.0 - gap / radius);
@@ -38510,15 +38544,15 @@ R"LFX(            float gap = sqrt(best);
         }
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
-        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
         influence = min(1.0, speed);
     }
     else if (kind == 9u)
     {
-)LFX"
-R"LFX(        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
+        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
         vec3 q = LiberaWorldFieldPoint(data, p);
-        float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
+        float step = LiberaWorldFieldFloat(d + 1u);
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
         // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
         float local = 0.0;
@@ -38529,7 +38563,7 @@ R"LFX(        // SDF Field: signed distance (world metres), outward normal, near
             uint axis = (probe - 1u) / 2u;
             vec3 offset = axis == 0u ? vec3(step, 0.0, 0.0) : axis == 1u ? vec3(0.0, step, 0.0) : vec3(0.0, 0.0, step);
             vec3 at = probe == 0u ? q : (probe % 2u == 1u ? q + offset : q - offset);
-            float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
+            float value = LiberaWorldFieldSdfLocal(count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
             else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
@@ -38748,10 +38782,10 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     }
 
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
-    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
-    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
 )LFX"
-R"LFX(    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+R"LFX(    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
+    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
@@ -39027,11 +39061,11 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
     return vec3(
         (yp.z - yn.z) / (2.0 * h.y) - (zp.y - zn.y) / (2.0 * h.z),
         (zp.x - zn.x) / (2.0 * h.z) - (xp.z - xn.z) / (2.0 * h.x),
-        (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
+)LFX"
+R"LFX(        (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
-)LFX"
-R"LFX(// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
 // 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
 float LiberaFluid3DWaterWhole(float amount)
 {
@@ -39270,9 +39304,9 @@ void ProjectVelocityMain(uvec3 id)
     vec3 h = LiberaFluid3DCellSize();
     float p = LiberaFluid3DLoad1(cell).x;
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
-    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
 )LFX"
-R"LFX(    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
+R"LFX(    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
+    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
     float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
@@ -39525,11 +39559,11 @@ void CollectMain(uvec3 id)
         uint base = 4u + slot * 5u;
         uint previous = atomicCompSwap(_Cells[base],0u,key + 1u);
         if (previous == 0u) atomicAdd(_Cells[0u],1u);
-        if (previous == 0u || previous == key + 1u)
+)LFX"
+R"LFX(        if (previous == 0u || previous == key + 1u)
         {
             atomicAdd(_Cells[base + 1u],1u);
-)LFX"
-R"LFX(            atomicAdd(_Cells[base + 2u],offset.x);
+            atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
             atomicAdd(_Cells[base + 4u],offset.z);
             return;

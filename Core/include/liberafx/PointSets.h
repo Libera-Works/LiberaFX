@@ -55,6 +55,12 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_dangling
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_freeze(
     LiberaSpawnableHostHandle host, uint32_t index, float points[], uint64_t pointCapacity, uint64_t* outPointFloats,
     uint32_t indices[], uint64_t indexCapacity, uint64_t* outIndexCount, uint32_t* outPrimitive);
+/* #513 (docs/design/shape-fields.md) the same of set `index` of a Point Set table ("LFPS", as in a package) at time 0, without an
+   effect, for tools that make a hit shape of it. Only for sets that stand still. A curve gives its arc-length steps as lines; then only
+   the positions of the points are filled. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_point_set_table_read(
+    const uint8_t* table, uint64_t tableBytes, uint32_t index, float points[], uint64_t pointCapacity, uint64_t* outPointFloats,
+    uint32_t indices[], uint64_t indexCapacity, uint64_t* outIndexCount, uint32_t* outPrimitive);
 /* Field topology (W4): what Field `field` (index in the scope's Field table;
    it must remember) holds now, in capture order: id = capture order,
    effect-space position, white, size 1. written < capacity ends the read.

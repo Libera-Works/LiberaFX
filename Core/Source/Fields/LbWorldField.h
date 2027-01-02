@@ -53,12 +53,6 @@ enum class GatherSource : std::uint8_t
     Gpu = 1, // a GPU particle system: the engine gathers on the GPU and hands the grid back (2-3 frames late)
 };
 
-enum class SdfSource : std::uint8_t
-{
-    Shapes = 0,
-    Baked = 1,
-};
-
 enum class SdfForce : std::uint8_t
 {
     Repel = 0,   // out along the normal
@@ -84,9 +78,10 @@ enum class SdfPrimitive : std::uint8_t
     Capsule = 2, // size.x = radius, size.y = half length along local Y
     Torus = 3,   // size.x = major radius, size.y = minor radius, in the local XZ plane
     Plane = 4,   // the local XZ plane, normal +Y
+    Grid = 5,    // distances in cells (#513, docs/design/shape-fields.md)
 };
 
-// One analytic shape of an SDF Field, in the Field's local space (offset = its origin in the effect).
+// One shape of an SDF Field, in the Field's local space (offset = its origin in the effect).
 struct SdfShape final
 {
     SdfOp op = SdfOp::Union;
@@ -95,9 +90,11 @@ struct SdfShape final
     std::array<double, 3> center{};
     std::array<double, 4> rotation{0, 0, 0, 1}; // unit quaternion xyzw, local shape -> field
     std::array<double, 3> size{0.5, 0.5, 0.5};
+    std::shared_ptr<const bake::Data> grid; // Grid: a one-channel LFBK Sdf with cubic cells
 };
 inline constexpr std::size_t kLbMaxSdfShapes = 32;
-inline constexpr std::int64_t kLbMaxSdfAxisCells = 64;
+// Of one grid along an axis, and of all grids of a Field.
+inline constexpr std::int64_t kLbMaxSdfAxisCells = 256, kLbMaxSdfCells = 262144;
 
 enum class CompositeOp : std::uint8_t
 {
@@ -307,9 +304,8 @@ struct Definition final
     std::uint32_t source = kLbNoField;
     // Baked solver: the Field Sequence it plays (velocity xyz [+ density] per cell, cubic cells, box in local space).
     std::shared_ptr<const bake::Data> baked;
-    // SDF (offset, radius = reach and strength above; direction = Flow's direction): shapes or baked (a one-channel
-    // LFBK Sdf grid in `baked`), the force mode and the hover distance of Attract.
-    SdfSource sdfSource = SdfSource::Shapes;
+    // SDF (offset, radius = reach and strength above; direction = Flow's direction): the shapes, the force mode and the hover
+    // distance of Attract.
     SdfForce sdfForce = SdfForce::Repel;
     double hover = 0;
     std::vector<SdfShape> sdfShapes;
@@ -523,14 +519,13 @@ struct Binding final
     std::vector<std::shared_ptr<const Fluid>> fluids;
     std::uint32_t otherEffects = 0; // bit i: fluids[i] plays in another effect (#455)
     bool gpu = false;               // Definition::gpu: the block keeps room for the grids of the fluids
-    // SDF: world-to-local rows 0..2, world metres per local metre, Flow's world direction (unit) and the source.
+    // SDF: world-to-local rows 0..2, world metres per local metre, Flow's world direction (unit), and how far from a place the
+    // distances lie that its normal is made of (local metres).
     std::array<double, 12> sdfWorldToLocal{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
-    double sdfScale = 1, hover = 0;
+    double sdfScale = 1, hover = 0, sdfStep = 1e-3;
     std::array<double, 3> sdfDirection{1, 0, 0};
-    SdfSource sdfSource = SdfSource::Shapes;
     SdfForce sdfForce = SdfForce::Repel;
     std::vector<SdfShape> sdfShapes;
-    std::shared_ptr<const bake::Data> sdfGrid;
 
     KeptLists kept;
     // #388: as a new one, with the memory of the lists that are filled in every frame.
