@@ -52,6 +52,8 @@ namespace LiberaFx.Unity
         internal bool UsesWorldFields => settings.pushedBy >= 0;
         internal uint StepOrder => settings.stepOrder;
         internal int LastSubsteps { get; private set; }
+        internal bool HeldBack { get; set; } // #622: it waited for room on the graphics card
+        internal LiberaFluidGridKey GridKey => gridKey;
         internal double SimulationTime => state.time;
         public ComputeBuffer Published => fields?[LiberaNative.LIBERA_FLUID_FIELD_PUBLISHED];
         internal LiberaFluid3DSettings Settings => settings;
@@ -131,7 +133,10 @@ namespace LiberaFx.Unity
         {
             if (disposed) throw new ObjectDisposedException(nameof(LiberaFluid3DInstance));
             if (double.IsNaN(delta) || double.IsInfinity(delta) || delta < 0) throw new ArgumentOutOfRangeException(nameof(delta));
-            Run(delta, stop: false);
+            var native = settings.Native();
+            NativeDescriptions.Require(LiberaNative.libera_fluid3d_pace(&native, ref state, LiberaFluidPictures.Now, ref delta, out var held), "libera_fluid3d_pace");
+            HeldBack |= held != 0;
+            Run(delta, stop: false); // a delta of 0 clears the spray of the last one
         }
 
         void Run(double delta, bool stop)

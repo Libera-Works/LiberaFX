@@ -135,6 +135,7 @@ struct FLiberaGpuFluid3D
     // The pool cap refused the grid: the volume does not run (counted once, never retried).
     bool bDropped = false;
     std::atomic<bool> bLeftOut{false}; // the cap did it; the game thread takes it for Core
+    std::atomic<bool> bHeldBack{false}; // #622: it waited for room on the graphics card; as above
     liberafx::gpu_work::Fluid3DWork Work; // of its steps so far; {} starts it anew
     TRefCountPtr<FRDGPooledBuffer> Nodes;
     // What the ray march samples; the simulation's copy unless an asset stands in.

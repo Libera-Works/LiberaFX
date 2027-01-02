@@ -3,6 +3,7 @@
 #include "LbInteropGpuWorkSettings.h"
 #include "LbInteropMaterialParameters.h"
 #include "liberafx/LiberaFX.h"
+#include "liberafx/engine/Gpu/LbFluidBudget.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 #include "liberafx/engine/Gpu/LbGpuWork.h"
@@ -97,7 +98,9 @@ static_assert(sizeof(LiberaGpuWorkFluid3DState) == sizeof(work::Fluid3DWork) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkFluid3DState, work::Fluid3DWork, steppedFrames) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkFluid3DState, work::Fluid3DWork, sprayed) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkFluid3DState, work::Fluid3DWork, time) &&
-    LIBERA_SAME_FIELD(LiberaGpuWorkFluid3DState, work::Fluid3DWork, discarded));
+    LIBERA_SAME_FIELD(LiberaGpuWorkFluid3DState, work::Fluid3DWork, discarded) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkFluid3DState, work::Fluid3DWork, owed) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkFluid3DState, work::Fluid3DWork, ticket));
 static_assert(sizeof(LiberaGpuWorkFluid3DSpray) == sizeof(work::Fluid3DSpray) &&
     offsetof(LiberaGpuWorkFluid3DSpray, set) == offsetof(work::Fluid3DSpray, events) + offsetof(liberafx::gpu::Fluid3DEvents, set) &&
     offsetof(LiberaGpuWorkFluid3DSpray, amount) == offsetof(work::Fluid3DSpray, events) + offsetof(liberafx::gpu::Fluid3DEvents, amount) &&
@@ -107,7 +110,9 @@ static_assert(sizeof(LiberaGpuWorkFluid2DState) == sizeof(work::Fluid2DWork) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkFluid2DState, work::Fluid2DWork, started) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkFluid2DState, work::Fluid2DWork, served) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkFluid2DState, work::Fluid2DWork, time) &&
-    LIBERA_SAME_FIELD(LiberaGpuWorkFluid2DState, work::Fluid2DWork, discarded));
+    LIBERA_SAME_FIELD(LiberaGpuWorkFluid2DState, work::Fluid2DWork, discarded) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkFluid2DState, work::Fluid2DWork, owed) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkFluid2DState, work::Fluid2DWork, ticket));
 #undef LIBERA_SAME_FIELD
 static_assert(LIBERA_GPU_WORK_MODULE_FLUID3D == static_cast<int>(work::Module::Fluid3D) &&
     LIBERA_GPU_WORK_MODULE_FLUID3D_SURFACE_EVENTS == static_cast<int>(work::Module::Fluid3DSurfaceEvents) &&
@@ -912,6 +917,40 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_fluid2d_needs_step(const Libera
     *outNeeds = work::fluid2DNeedsStep(memory, known, readers, lost != 0) ? 1 : 0;
     std::memcpy(state, &memory, sizeof memory);
     return LIBERA_OK;
+}
+
+namespace gpu_work_interop_detail
+{
+template <typename Work, typename Settings, typename From, typename State>
+LiberaResult pace(const From* settings, State* state, std::uint64_t picture, double* delta, std::uint32_t* outHeld)
+{
+    auto known = Settings{};
+    if (!state || !delta || !outHeld || !interop_fluid_detail::read(settings, known)) return LIBERA_INVALID_ARGUMENT;
+    auto memory = Work{};
+    std::memcpy(&memory, state, sizeof memory);
+    const auto paced = work::paceFluid(memory, known, *delta, picture);
+    std::memcpy(state, &memory, sizeof memory);
+    *delta = paced.delta;
+    *outHeld = paced.held ? 1 : 0;
+    return LIBERA_OK;
+}
+} // namespace gpu_work_interop_detail
+
+LiberaResult LIBERA_INTEROP_CALL libera_fluid2d_pace(const LiberaFluid2DSettings* settings, LiberaGpuWorkFluid2DState* state, uint64_t picture,
+    double* inOutDelta, uint32_t* outHeld)
+{
+    return gpu_work_interop_detail::pace<work::Fluid2DWork, liberafx::gpu::Fluid2DSettings>(settings, state, picture, inOutDelta, outHeld);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_pace(const LiberaFluid3DSettings* settings, LiberaGpuWorkFluid3DState* state, uint64_t picture,
+    double* inOutDelta, uint32_t* outHeld)
+{
+    return gpu_work_interop_detail::pace<work::Fluid3DWork, liberafx::gpu::Fluid3DSettings>(settings, state, picture, inOutDelta, outHeld);
+}
+
+void LIBERA_INTEROP_CALL libera_fluids_finished(void)
+{
+    liberafx::gpu::FluidBudget::shared().finished();
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_create(LiberaGpuWorkHandle* outWork)

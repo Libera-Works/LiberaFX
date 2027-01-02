@@ -561,7 +561,7 @@ Core orders passes inside one list automatically: fluids run first (so Point Set
 
 | Input field | Record type | What it runs |
 | --- | --- | --- |
-| `fluid3Ds`, `fluid2Ds` | `LiberaGpuWorkFluid3D`, `LiberaGpuWorkFluid2D` | Fluid start, substeps, spray, World Field / CPU / GPU grids, volume or 2D textures, stop. Check `libera_gpu_work_fluid2d_needs_step` before stepping a stationary Flow Map |
+| `fluid3Ds`, `fluid2Ds` | `LiberaGpuWorkFluid3D`, `LiberaGpuWorkFluid2D` | Fluid start, substeps, spray, World Field / CPU / GPU grids, volume or 2D textures, stop. Check `libera_gpu_work_fluid2d_needs_step` before stepping a stationary Flow Map, and step by the delta of `libera_fluid2d_pace` or `libera_fluid3d_pace`, which keeps all fluids of a picture below one limit of work |
 | `fluid3DLights` | `LiberaGpuWorkFluid3DLight` | Light grid of a lit Fluid 3D; submit when the plan `version` differs from the grid's or the smoke moved |
 | `pointSets`, `installs`, `eventsClears` | `LiberaGpuWorkPointSet`, `LiberaGpuWorkInstall`, `LiberaGpuWorkEventsClear` | GPU Point Set regions from particles/topologies, copying regions into readers' World Fields, clearing recorded events |
 | `steps`, `pooled` | `LiberaGpuWorkStep`, `LiberaGpuWorkPooled` | GPU particle Spawn and Update (split into `SPAWN` and `UPDATE` when Constraints sit between them), or everything the systems of the pools put off (steps, copies of the step before, mixes) in the order it happened; Core decides which of them step together |

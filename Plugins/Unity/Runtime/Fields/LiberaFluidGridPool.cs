@@ -10,6 +10,18 @@ namespace LiberaFx.Unity
     // Unity allocates and destroys the grid sets it asks for. Grids are named to Core by a 64-bit token.
     internal enum LiberaFluidGridKind { Fluid2D = 0, Fluid3D = 1 }
 
+    /// <summary>#622: the number of the picture for which a fluid steps. Core gives all fluids of a picture one limit of work.</summary>
+    internal static class LiberaFluidPictures
+    {
+        internal static ulong Now => (ulong)UnityEngine.Time.frameCount + editorTicks + 1;
+        static ulong editorTicks;
+#if UNITY_EDITOR
+        // Outside play mode the editor's own updates play an effect, and frameCount may stand still.
+        [UnityEditor.InitializeOnLoadMethod]
+        static void CountEditorTicks() => UnityEditor.EditorApplication.update += () => ++editorTicks;
+#endif
+    }
+
     internal readonly struct LiberaFluidGridKey : IEquatable<LiberaFluidGridKey>
     {
         internal readonly LiberaFluidGridKind kind;

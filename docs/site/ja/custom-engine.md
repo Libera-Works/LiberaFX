@@ -561,7 +561,7 @@ while (rb < list.readbackCount)
 
 | 入力フィールド | レコード型 | 実行する処理 |
 | --- | --- | --- |
-| `fluid3Ds`、`fluid2Ds` | `LiberaGpuWorkFluid3D`、`LiberaGpuWorkFluid2D` | 流体の開始、サブステップ、しぶき、World Field・CPU・GPU グリッド、ボリュームまたは 2D テクスチャ、停止。動かない Flow Map は先に `libera_gpu_work_fluid2d_needs_step` で要否を確認 |
+| `fluid3Ds`、`fluid2Ds` | `LiberaGpuWorkFluid3D`、`LiberaGpuWorkFluid2D` | 流体の開始、サブステップ、しぶき、World Field・CPU・GPU グリッド、ボリュームまたは 2D テクスチャ、停止。動かない Flow Map は先に `libera_gpu_work_fluid2d_needs_step` で要否を確認。進める秒数は `libera_fluid2d_pace`・`libera_fluid3d_pace` が返した値を使う（1 フレームの全流体の処理量を上限内に収めるため） |
 | `fluid3DLights` | `LiberaGpuWorkFluid3DLight` | 光を受ける Fluid 3D のライトグリッド。計画の `version` が前回と違うとき、または煙が動いたときに渡す |
 | `pointSets`、`installs`、`eventsClears` | `LiberaGpuWorkPointSet`、`LiberaGpuWorkInstall`、`LiberaGpuWorkEventsClear` | 粒や Topology からの GPU Point Set 領域生成、読み手の World Field へのコピー、イベントのクリア |
 | `steps`、`pooled` | `LiberaGpuWorkStep`、`LiberaGpuWorkPooled` | GPU Particle の Spawn と Update（Constraint が挟まる場合は `SPAWN` と `UPDATE` に分割）、またはプール内のシステムが溜めた仕事（ステップ、前ステップのコピー、ミックス）を起きた順にまとめて渡す形。どのシステムを一緒に進めるかは Core が決めます |

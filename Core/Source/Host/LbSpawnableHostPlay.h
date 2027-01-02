@@ -60,7 +60,7 @@ struct HostPlay {
   std::array<double, 16> passedOwner{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}; // the owner at the last boundary
   std::array<double, 16> frameOwner{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};  // the owner of the last advance
   std::uint64_t passedOwnerAhead = 0; // ticks: after a jump passedOwner is the owner of the frame, and the last step lies so far behind it
-  bool toldFluidLeftOut = false, toldDecalsLeftOut = false;
+  bool toldFluidLeftOut = false, toldFluidHeldBack = false, toldDecalsLeftOut = false;
   // #581: a Point Set without its mesh or texture stops nothing. The start has asked the engine for them; while one is missing it is asked again.
   static constexpr double kLbPointSetAssetSeconds = .5;
   double pointSetAssetsAt = kLbPointSetAssetSeconds; // realElapsed of the next time

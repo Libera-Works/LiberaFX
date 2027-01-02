@@ -275,6 +275,10 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fluid_
    of its own, and never refuses the effect. libera_spawnable_host_point_set_message has the text. mesh: its identity in the effect, UTF-8. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_model_without_material(
     LiberaSpawnableHostHandle host, const char* mesh, uint32_t slot);
+/* A fluid of this effect waited for room on the graphics card, or lost time there (libera_fluid2d_pace, libera_fluid3d_pace): libera_spawnable_host_point_set_message
+   has the text, once. depth: 0 for a Fluid 2D. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fluid_held_back(
+    LiberaSpawnableHostHandle host, uint32_t width, uint32_t height, uint32_t depth);
 
 /* The limit registry. Strings are static (valid for the life of the library). */
 LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_limit_count(void);

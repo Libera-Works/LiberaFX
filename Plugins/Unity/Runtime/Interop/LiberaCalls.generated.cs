@@ -1320,6 +1320,11 @@ namespace LiberaFx.Unity
             fixed (byte* meshAt = Text(mesh, stackalloc byte[LiberaFxPackageNames.TextRoom]))
                 return LiberaNative.libera_spawnable_host_model_without_material(Host, meshAt, slot);
         }
+
+        internal NativeResult FluidHeldBack(uint width, uint height, uint depth)
+        {
+            return LiberaNative.libera_spawnable_host_fluid_held_back(Host, width, height, depth);
+        }
     }
 
     internal sealed unsafe partial class NativeGpuPayload

@@ -280,11 +280,47 @@ void layout()
 
 } // namespace
 
+// #622: one limit for the work of all fluids in a picture; the state that the engine keeps holds the time that waits.
+void budget()
+{
+    constexpr auto frame = 1.0 / 60;
+    auto volume = gpu::Fluid3DSettings{};
+    volume.model = 2;
+    volume.width = volume.height = volume.depth = 64;
+    const auto settings = mirror<LiberaFluid3DSettings>(volume);
+    auto state = LiberaGpuWorkFluid3DState{};
+    auto held = 7u, sent = 0u;
+    auto delta = frame;
+    while (libera_fluid3d_pace(&settings, &state, 5, &delta, &held) == LIBERA_OK && delta != 0 && sent < 1000)
+    {
+        require(delta == frame && held == 0 && state.owed == 0);
+        ++sent;
+    }
+    require(sent > 2 && sent < 200 && held == 1 && state.owed == frame && state.ticket != 0);
+    // A Fluid 2D shares it: no room is left that the volume does not wait for.
+    const auto flat = mirror<LiberaFluid2DSettings>(gpu::Fluid2DSettings{});
+    auto flatState = LiberaGpuWorkFluid2DState{};
+    delta = 0;
+    require(libera_fluid2d_pace(&flat, &flatState, 5, &delta, &held) == LIBERA_OK && delta == 0 && held == 0);
+    delta = frame;
+    require(libera_fluid2d_pace(&flat, &flatState, 5, &delta, &held) == LIBERA_OK && delta == 0 && held == 1 && flatState.owed == frame);
+    libera_fluids_finished();
+    delta = frame;
+    require(libera_fluid3d_pace(&settings, &state, 5, &delta, &held) == LIBERA_OK && delta == 2 * frame && held == 0 && state.owed == 0);
+    delta = frame;
+    require(libera_fluid2d_pace(&flat, &flatState, 5, &delta, &held) == LIBERA_OK && delta == 2 * frame && held == 0);
+    require(libera_fluid2d_pace(nullptr, &flatState, 5, &delta, &held) == LIBERA_INVALID_ARGUMENT);
+    require(libera_fluid2d_pace(&flat, nullptr, 5, &delta, &held) == LIBERA_INVALID_ARGUMENT);
+    require(libera_fluid3d_pace(&settings, &state, 5, nullptr, &held) == LIBERA_INVALID_ARGUMENT);
+    require(libera_fluid3d_pace(&settings, &state, 5, &delta, nullptr) == LIBERA_INVALID_ARGUMENT);
+}
+
 int main()
 {
     fluid2d();
     fluid3d();
     fluid3dDraw();
+    budget();
     effectMemory();
     gridPool();
     particleField();

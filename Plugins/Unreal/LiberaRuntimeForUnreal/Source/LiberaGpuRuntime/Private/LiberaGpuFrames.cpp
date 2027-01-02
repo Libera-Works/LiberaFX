@@ -15,6 +15,7 @@ struct FLiberaGpuTakenFrame
 {
     std::shared_ptr<liberafx::gpu::GpuFrames> Home; // also of a component that is gone
     const LiberaGpuFrame* Frame = nullptr;
+    uint64 Picture = 0; // GFrameCounter of the game thread
     TArray<TSharedPtr<FLiberaGpuState, ESPMode::ThreadSafe>> States; // by LiberaGpuFrame::systems
 };
 
@@ -104,7 +105,7 @@ static void RunFrame(FRHICommandListImmediate& commandList, FLiberaGpuTakenFrame
             const auto& step = frame.steps[first];
             auto* state = taken.States[step.system].Get();
             if ((step.flags & LIBERA_GPU_FRAME_COPY) != 0) RunOrWait(commandList, {state, {}, EKind::CapturePrevious}); // #250
-            RunOrWait(commandList, {state, {&frame, &step, taken.States.GetData()}});
+            RunOrWait(commandList, {state, {&frame, &step, taken.States.GetData(), taken.Picture}});
         }
     }
     for (auto index = 0u; index < frame.systemCount; ++index)
@@ -182,7 +183,7 @@ void FLiberaGpuEffectRuntime::SubmitFrame(const std::shared_ptr<liberafx::gpu::G
     check(IsInGameThread());
     const auto* frame = frames->take();
     if (!frame) return;
-    auto taken = FLiberaGpuTakenFrame{frames, frame, FLbStates::Get().Take()};
+    auto taken = FLiberaGpuTakenFrame{frames, frame, GFrameCounter, FLbStates::Get().Take()};
     for (auto index = 0u; index < frame->systemCount; ++index)
     {
         const auto& system = frame->systems[index];

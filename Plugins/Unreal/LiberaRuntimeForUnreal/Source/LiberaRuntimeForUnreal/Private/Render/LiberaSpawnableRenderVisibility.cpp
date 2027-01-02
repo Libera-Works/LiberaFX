@@ -91,12 +91,15 @@ void FLiberaSpawnableRenderState::ReportPlainSlots(liberafx::SpawnableHost& host
     for (const auto& [mesh, slot] : Impl->PlainSlots) host.modelWithoutMaterial(mesh, slot);
 }
 
-void FLiberaSpawnableRenderState::ReportFluidsLeftOut(liberafx::SpawnableHost& host) const
+void FLiberaSpawnableRenderState::ReportFluids(liberafx::SpawnableHost& host) const
 {
     auto fluid = liberafx::gpu::FluidGridKey{};
     for (const auto& instance : Impl->Instances)
         for (const auto& gpu : instance->Gpu)
+        {
             if (gpu && gpu->TakeFluidLeftOut(fluid)) host.fluidLeftOut(fluid, LiberaFluidPoolCapacity());
+            if (gpu && gpu->TakeFluidHeldBack(fluid)) host.fluidHeldBack(fluid);
+        }
 }
 
 void FLiberaSpawnableRenderState::GpuCapacity(uint64& capacity, uint64& bytes) const

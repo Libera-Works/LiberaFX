@@ -39,6 +39,8 @@ namespace LiberaFx.Unity
         internal RenderTexture ColorOutput => colorOutput;
         internal double DiscardedDelta { get; private set; }
         internal int LastSubsteps { get; private set; }
+        internal bool HeldBack { get; set; } // #622: it waited for room on the graphics card
+        internal LiberaFluidGridKey GridKey => gridKey;
         internal LiberaFluidField FluidField { get; private set; } // null: not a source
 
         internal static ComputeShader ValidateAssets()
@@ -153,6 +155,9 @@ namespace LiberaFx.Unity
             NativeDescriptions.Require(LiberaNative.libera_gpu_work_fluid2d_needs_step(&native, ref state, FluidField?.Source.State.readers ?? 0,
                 FluidField != null && FluidField.Source.TakeLost() ? 1u : 0u, out var needed), "libera_gpu_work_fluid2d_needs_step");
             if (needed == 0) return;
+            NativeDescriptions.Require(LiberaNative.libera_fluid2d_pace(&native, ref state, LiberaFluidPictures.Now, ref delta, out var held), "libera_fluid2d_pace");
+            HeldBack |= held != 0;
+            if (held != 0 && delta == 0) return; // it waits. A Flow Map is also made while the effect is paused
             if (worldFieldWords > 0) fluidGrids.Place(worldFieldData);
             Run(delta, FluidField != null && FluidField.BeginStep());
         }

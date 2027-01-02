@@ -48,6 +48,14 @@ namespace LiberaFx.Unity
             shares.RemoveAt(shares.Count - 1);
         }
 
+        /// <summary>#622: a fluid waited for room on the graphics card. Core says it once.</summary>
+        internal void HeldBack(LiberaFluidGridKey fluid)
+        {
+            if (host == null) return;
+            var depth = fluid.kind == LiberaFluidGridKind.Fluid3D ? (uint)fluid.depth : 0u;
+            LiberaNative.libera_spawnable_host_fluid_held_back(host.RuntimeHandle, (uint)fluid.width, (uint)fluid.height, depth);
+        }
+
         /// <summary>For CPU particles, whose buffers on the card grow as they play: no more than one effect may hold.</summary>
         internal static void RequireRoom(ulong bytes)
         {

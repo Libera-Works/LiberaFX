@@ -1839,7 +1839,8 @@ namespace LiberaFx
     internal unsafe partial struct NativeGpuWorkFluid3DState
     {
         internal uint started, steppedFrames, sprayed, reserved;
-        internal double time, discarded;
+        internal double time, discarded, owed;
+        internal ulong ticket;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -1870,7 +1871,8 @@ namespace LiberaFx
     internal unsafe partial struct NativeGpuWorkFluid2DState
     {
         internal uint started, served;
-        internal double time, discarded;
+        internal double time, discarded, owed;
+        internal ulong ticket;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -4449,6 +4451,12 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_gpu_work_fluid2d_needs_step(NativeFluid2DSettings* settings, ref NativeGpuWorkFluid2DState inOutState, uint readers, uint lost, out uint outNeeds);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_fluid2d_pace(NativeFluid2DSettings* settings, ref NativeGpuWorkFluid2DState inOutState, ulong picture, ref double inOutDelta, out uint outHeld);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_fluid3d_pace(NativeFluid3DSettings* settings, ref NativeGpuWorkFluid3DState inOutState, ulong picture, ref double inOutDelta, out uint outHeld);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern void libera_fluids_finished();
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_gpu_work_create(out ulong outWork);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_gpu_work_release(ulong work);
@@ -4944,6 +4952,8 @@ namespace LiberaFx
         internal static extern NativeResult libera_spawnable_host_fluid_left_out(ulong host, uint width, uint height, uint depth, ulong cap);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_model_without_material(ulong host, byte* mesh, uint slot);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_spawnable_host_fluid_held_back(ulong host, uint width, uint height, uint depth);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern uint libera_limit_count();
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

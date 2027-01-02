@@ -488,6 +488,8 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkFluid3DState {
     uint32_t reserved;
     double time;                       /* of the simulation, seconds */
     double discarded;                  /* time that was longer than the steps of a frame may take, in all */
+    double owed;                       /* seconds that wait for room on the graphics card (libera_fluid2d_pace, libera_fluid3d_pace) */
+    uint64_t ticket;                   /* its place among those that wait */
 } LiberaGpuWorkFluid3DState;
 
 /* A Point Set that takes the spray of the water (#399). records: external, a particle for each block of cells. */
@@ -533,6 +535,8 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkFluid2DState {
     uint32_t served;                   /* a Flow Map: the readers that have its grid */
     double time;                       /* of the simulation, seconds */
     double discarded;                  /* time that was longer than the steps of a frame may take, in all */
+    double owed;                       /* seconds that wait for room on the graphics card (libera_fluid2d_pace, libera_fluid3d_pace) */
+    uint64_t ticket;                   /* its place among those that wait */
 } LiberaGpuWorkFluid2DState;
 
 /* The frame of a Fluid 2D, as LiberaGpuWorkFluid3D. */
@@ -658,6 +662,18 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_topology_siz
    frame needs no step. readers: now (LIBERA_FLUID_READ_BY_*); lost: 1: a read-back for the CPU did not arrive. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_fluid2d_needs_step(const LiberaFluid2DSettings* settings,
     LiberaGpuWorkFluid2DState* inOutState, uint32_t readers, uint32_t lost, uint32_t* outNeeds);
+
+/* Before the step of a fluid: how far it goes for this picture (#622). All fluids of the process share one limit for the work of a picture, so that a
+   slow graphics card is not taken away by the operating system; below it nothing changes. inOutDelta: in, the seconds since the last call; out,
+   the delta of the step, which is 0 while the fluid waits for room. Its time is kept in the state, and a later picture makes up for it. picture: any
+   number that is another one for each picture that you show; 0: nothing is limited. outHeld 1: the limit took effect; tell it once
+   (libera_spawnable_host_fluid_held_back). Any thread, and each state from one at a time. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid2d_pace(const LiberaFluid2DSettings* settings, LiberaGpuWorkFluid2DState* inOutState,
+    uint64_t picture, double* inOutDelta, uint32_t* outHeld);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_pace(const LiberaFluid3DSettings* settings, LiberaGpuWorkFluid3DState* inOutState,
+    uint64_t picture, double* inOutDelta, uint32_t* outHeld);
+/* You waited until the graphics card had done all that was sent: the picture has its full room again. */
+LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_fluids_finished(void);
 
 /* A maker of lists. It keeps its memory, so a frame like the one before allocates nothing. Use one handle from one thread at a time. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_create(LiberaGpuWorkHandle* outWork);

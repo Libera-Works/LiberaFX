@@ -9,7 +9,7 @@
 #include <godot_cpp/variant/packed_int32_array.hpp>
 #include "LiberaFluid2DShading.h"
 #include "liberafx/engine/Fields/LbFluid2D.h"
-#include "liberafx/engine/Gpu/LbGpuWorkFluids.h"
+#include "liberafx/engine/Gpu/LbFluidBudget.h"
 #include "../Gpu/LiberaFxGodotGpuWork.h"
 #include "LiberaFxGodotFluidPool.h"
 #include "LiberaFxGodotRenderTaskQueue.h"
@@ -38,6 +38,7 @@
 #include <godot_cpp/variant/vector3.hpp>
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstring>
 #include <functional>
@@ -59,6 +60,7 @@ auto error(String& target, const String& message, Result result = Result::NotRea
 // What a fluid keeps between frames for its lists. Render thread.
 struct FluidSimulation final {
     liberafx::gpu_work::Fluid2DWork work;
+    std::atomic<bool> heldBack{false}; // #622: it waited for room on the graphics card; the main thread takes it for Core
     liberafx::gpu_work::Builder builder;
     gpu_detail::GpuKeptBuffers kept;
     std::vector<RID> given;
@@ -110,7 +112,11 @@ public:
         std::array<double, 16> domainToEffect = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1})
     {
         enqueue([this, resources, settings, delta, worldFields, domainToEffect]() mutable {
-            if (device_ && !stepOnRenderThread(resources, settings, delta, worldFields, domainToEffect))
+            if (!device_) return;
+            const auto paced = liberafx::gpu_work::paceFluid(resources.simulation->work, settings, delta, resources.frame + 1);
+            if (paced.held) resources.simulation->heldBack = true;
+            if (paced.held && paced.delta == 0) return; // it waits. A Flow Map is also made while the effect is paused
+            if (!stepOnRenderThread(resources, settings, paced.delta, worldFields, domainToEffect))
                 recordError("Godot could not record the step of a Fluid2D");
         });
     }

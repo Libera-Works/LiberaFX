@@ -626,6 +626,9 @@ public:
     // #546: this mesh of the game has more decals than the renderer of the engine draws on one mesh (most), so some of this effect's are missing.
     // nextPointSetMessage says it, the first mesh of this playback only. Owner thread.
     void decalsLeftOut(std::string_view mesh, std::uint32_t most);
+    // #622: a fluid of this effect waited for room on the graphics card, or lost time there (LbFluidBudget.h). nextPointSetMessage says it, the first one
+    // of this playback only. Owner thread.
+    void fluidHeldBack(const gpu::FluidGridKey& fluid);
     // #110 Bake: the root effect's Simulation Field grid (see CpuParticleWorld::fieldGrid).
     // #110 Bake (Flow Map): samples the root effect's World Field `field` at effect-space positions after the last
     // advance (standalone hosts; NotReady inside an EffectWorld or before the first advance).
