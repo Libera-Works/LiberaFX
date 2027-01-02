@@ -19,7 +19,7 @@ namespace LiberaFx.Unity.Editor
         static LiberaFxEffectAsset volumeAsset, fluidAsset;
         static LiberaFxEffect volume, fluid;
         static string report = "";
-        static int step;
+        static int step, waited;
         static double waitStart;
         static LiberaFxFluidPoolStatistics prewarmed;
 
@@ -84,6 +84,8 @@ namespace LiberaFx.Unity.Editor
                 {
                     case 0: // first play: everything came from the pool
                         Advance();
+                        // #622: fluids of a verification before this one in the same editor can still have their place in the line for a picture or two.
+                        if (volume.RootVolumesForDiagnostics.Count == 1 && volume.RootVolumesForDiagnostics[0].SimulationTime == 0 && ++waited < 10) return;
                         var playing = LiberaFxFluidPool.Statistics;
                         Note("playing", playing);
                         Require(playing.allocations == prewarmed.allocations, "Play after Prewarm allocates no grid");
