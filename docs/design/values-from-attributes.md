@@ -26,7 +26,8 @@ attribute that differs at every vertex, as `LetterPlace`, costs one run a vertex
 | | |
 | --- | --- |
 | Cards | Transform, Twist, Bend, Taper, Wave, Swirl, Noise, Round, Inflate: every value that can be a pin, also the center |
-| Not | Array, Mirror, Subdivide, Solidify, Sweep, Revolve: the number of points or the rings depend on them. The message names the card |
+| Once a curve | **Sweep** along the curves of a Point Set (#657): Radius, Twist, Start and End, one row for each curve. [Branches](branches.md) has the details |
+| Not | Array, Mirror, Subdivide, Solidify, Revolve, and a Sweep along one path of its own or a spline that moves: the number of points or the rings depend on them. The message names the card |
 | Attributes | every named one that reaches the card: `Letter`, `Copy` and `CopyCenter` after a [Copy to Points](geometry-plan.md#copy-to-points), those of a Point Attributes card (a picture's brightness), of a file, of the game; and **Read Point Set** with UV0, UV1 and Color |
 | Not | Position and Normal, which the cards before can move. |
 | Extent | Bend and the others still measure the whole mesh. Only their values differ |

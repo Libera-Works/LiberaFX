@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 497 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 498 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -65,7 +65,7 @@ This reference covers 497 built-in authoring definitions. Some typed variants ar
   - [Flow (3)](#family-group-flow)
   - [Noise (4)](#family-group-noise)
   - [Point Attributes (3)](#family-group-point-attributes)
-  - [Point Sets (16)](#family-group-point-sets)
+  - [Point Sets (17)](#family-group-point-sets)
   - [Preview (1)](#family-group-preview)
   - [Procedural (96)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
@@ -4471,6 +4471,37 @@ This reference covers 497 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Source `value`: `Model`
 - **Outputs:** Points `points`: `Model`
 - **Usable in:** Attribute
+
+<span id="node-pointsetbranches"></span>
+#### Branches
+
+`PointSetBranches` — Puts smaller lines on lines, and smaller ones on those, by calculation: lightning, cracks, roots, a tree, the veins of a leaf. Connect a Procedural Spline, a Text with Points set to Curves, or another Branches card. Levels: how often lines branch; 0 only kinks the lines that come in. Branches on each line: how many start on each line, between From and To (0 is its start, 1 its end). Angle: how far they lean away from it. Around the line: left and right in one plane, each a turn further than the last one, or at random. Length: of a branch, as a part of its line; Length by place changes it along the line. Width: the attribute Width of a branch, as a part of that of its line; it changes nothing by itself. Kinks: how many points between the ends of a line move to the side, and Kink size how far, as a part of its length; Smooth bends the line there and makes no corners. Pull bends branches in a direction, such as down. Random: how much place, length and angle differ. Seed: another number gives another shape, and the same one always the same. Variants: as many different shapes in this one Point Set.
+
+Each line has attributes: Level (0 for the lines that came in), Width (1 there), Begin and Span (where on the way from the root to the farthest tip it starts, and how much of it it covers, 0 to 1), Variant (from 0) and Random (0 to 1). In a Geometry Sweep along them, the formula Radius = Width * 0.05 makes branches thinner, and End = (Grow - Begin) / Span lets all of it grow from the root while Grow goes from 0 to 1. The shape is calculated when the effect is exported.
+
+- **Inputs:** Lines `value`: `Model`
+- **Outputs:** Points `points`: `Model`
+- **Usable in:** Attribute
+- **Settings and defaults:**
+  - Levels `levels` (`int`): `2`
+  - Branches on each line `count` (`int`): `5`
+  - From `from` (`float`): `0.15`
+  - To `to` (`float`): `0.95`
+  - Angle (degrees) `angle` (`float`): `35`
+  - Around the line `around` (`string`): `"random"`
+  - Plane `plane` (`string`): `"upright"`
+  - Turn (degrees) `turn` (`float`): `137.5`
+  - Length `length` (`float`): `0.5`
+  - Length by place `lengthCurve` (`curve`): `[{"time": 0, "value": 1, "interpolation": "linear"}, {"time": 1, "value": 1, "interpolation": "linear"}]`
+  - Width `width` (`float`): `0.6`
+  - Kinks `kinks` (`int`): `7`
+  - Kink size `kinkSize` (`float`): `0.08`
+  - Kink the lines that come in `kinkGiven` (`bool`): `true`
+  - Smooth `smooth` (`bool`): `false`
+  - Pull `pull` (`vector3`): `[0, 0, 0]`
+  - Random `random` (`float`): `0.5`
+  - Seed `seed` (`int`): `1`
+  - Variants `variants` (`int`): `1`
 
 <span id="node-pointsetconstrain"></span>
 #### Constrain Points

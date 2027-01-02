@@ -2243,6 +2243,24 @@
       }
     },
     {
+      "id": "branches",
+      "title": "Lines that branch",
+      "group": "geometry",
+      "summary": "#657: a Branches card puts lines on the lines of a spline or a text, with attributes for width and growth; a Sweep takes values for each line.",
+      "paths": [
+        "docs/design/branches.md",
+        "docs/site/branches.md",
+        "docs/site/ja/branches.md",
+        "Converter/Cpu/BranchCurves.cs",
+        "Converter/Cpu/BranchPointSource.cs",
+        "Editor/Assets/Nodes/PointSetBranches.json",
+        "Tests/BranchTests.cs"
+      ],
+      "dependsOn": ["point-sets", "text-points"],
+      "smoke": { "dotnet": ["--branches"] },
+      "tests": { "dotnet": ["--branches", "--geometry-values"] }
+    },
+    {
       "id": "text-points",
       "title": "Text as points",
       "group": "geometry",

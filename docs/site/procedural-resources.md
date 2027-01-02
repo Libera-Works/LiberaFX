@@ -206,6 +206,9 @@ tighten while the effect plays. The curves stay as they are.
 * On a whole **Circle** or closed spline the last ring joins the first one, if the radius curve has the same value
   at both ends and the twist fits the section (a square: 90 degrees). If it
   does not fit, the Inspector shows the nearest twists that do (not for a spline).
+* Along a Point Set with several curves, **Radius**, **Twist**, **Start** and **End** can take a value from an
+  attribute of each curve: letters that are drawn one after the other (`Letter`), or [branches that get thinner](branches.md).
+  The skin keeps the attributes of its curve. This is not possible with an Engine Spline.
 * When the radius is larger than the bend of the path, the skin goes through itself. Use a
   smaller radius or a wider path.
 * The limits are 256 segments and 128 sides, and those of [every model](#merge-and-copy-to-points).
@@ -305,7 +308,7 @@ The lines come from Point Sets of the Attribute Graph: a **Procedural Spline**, 
 Without a Location, Read Point Attribute reads **the vertex itself**. Each letter then has values of its own.
 
 * It works with every attribute that reaches the card: those of a [Point Attributes](point-sets.md) card too, such as the brightness of a picture. **Read Point Attributes** gives UV0, UV1 and Color in the same way.
-* Transform, Twist, Bend, Taper, Wave, Swirl, Noise, Round and Inflate take such values. Cards that make new points, as Solidify, do not, and the message names the card.
+* Transform, Twist, Bend, Taper, Wave, Swirl, Noise, Round and Inflate take such values. Cards that make new points, as Solidify, do not, and the message names the card. A **Sweep** along the curves of a Point Set takes them too, one value for each curve.
 * **Copies** work in the same way. After **Copy to Points** read `Copy`, the number of the copy from 0 on, and `CopyCenter` (Float3), the place it stands on: `Copy * 0.1` in place of `Letter * 0.1`. Particles that are born on the model can read both too.
 * The cost goes with the number of **different** values: 26 letters are 26 calculations, however many vertices they have. An attribute that differs at every vertex costs one for each vertex.
 
@@ -748,7 +751,7 @@ The lines can also be the curves of a [Point Set](point-sets.md): a text, or a s
 | --- | --- |
 | **Seen from** | Front, side or top: which side of the curves is the picture. |
 | **Margin** | The free edge on each side. The curves fill the rest and keep their proportions. |
-| **Width** | The full width of all lines, in widths of the picture. |
+| **Width** | The full width of the lines, in widths of the picture. Lines with an attribute `Width`, as those of [Branches](branches.md), multiply it by theirs. |
 
 - Corners and ends are always round.
 - The distance is to the outline. So the inside of a letter is outside of the line, like the space around it.

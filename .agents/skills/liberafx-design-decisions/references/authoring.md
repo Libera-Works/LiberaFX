@@ -55,6 +55,9 @@
   - *Pairs* is on for a new text and off for a saved one (*why:* no point of a saved text moves). *Vertical* is off. Joined scripts need no switch.
   - One shape that a reader sees is one `Letter`, counted in reading order; letters that only touch stay one each, and ornamental ligatures are not used (*why:* a text is here to move letter by letter).
   - In a vertical line Latin words and half-width numbers are turned, full-width ones stand. Nothing guesses which numbers should stand side by side.
+- **Lines that branch are a card of the Attribute Graph, and no node makes lightning or a tree** (#657; decided by recommendation, 2027-01-02; `docs/design/branches.md`): **Branches** puts lines on the lines of a spline or a text;
+  a Sweep takes Radius, Twist, Start and End from the attributes of each line. *Why:* lightning, cracks, roots, trees and veins share the lines and differ only in numbers and in what is drawn on them.
+  - Calculated in the converter, so all engines have the same lines. Shapes that differ from play to play are **Variants** in one set. New lines while the game runs: not decided, asked.
 - **Solidify: Smooth below** (#651; coordinator, 2027-01-02): 30 degrees by default, for every mesh; the corners are chosen when the model is built (*why:* a round plate had a side of flat facets, and the index list must not change while playing).
 - **Twist has a Speed** (#192; user, 2026-12-20): degrees per second, 0 by default, a pin like the Speed of Wave. It adds the same turn at every place, so the twist travels along the axis and never gets tighter (*why:* a band whose edge-on places run along it, without turning the whole effect).
 - **Geometry graphs of a Procedural Model: the order** (#192; user, 2026-12-20; `docs/design/procedural-nodes.md` §8, P6): Merge and Copy to Points first, then Sweep, then Point Compute (*why:* the first two work with every shape of today, so they give the most new looks for the least work).

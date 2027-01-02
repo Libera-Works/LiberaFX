@@ -77,6 +77,7 @@ The skin of a line also has the attributes of the line, so a **Transform** after
 
 | | |
 | --- | --- |
+| Limit | a model that changes while it plays has 16,384 vertices, as before: the recipe has four bolts of 31 lines |
 | Not | a spline that the game moves (it has no attributes), Revolve, and the built-in values UV0, UV1 and Color: a line has named attributes only |
 | Tile | each line shows the part of its texture that fits its own Start and End |
 | Cost | the numbers of vertices and triangles do not change; with nothing read, the package and the plan are as before |

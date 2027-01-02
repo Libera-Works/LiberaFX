@@ -114,6 +114,8 @@ A step without an input: it makes a mesh from a path and a section ([the design]
   alone, and they follow each other in one mesh. `strips` says how many curves there are and `closed` how many of them are closed;
   `describeCurves` finds both when the set is there. An empty curve makes nothing. `start`, `end`, the radius curve and the twist
   curve run along each curve. With `tile` a repeat is as long on every curve. A `moving` path follows the first curve.
+- **Values for each curve** (#657): with `Step::varies` a set of curves that stays gives each of them its own row of radius, twist, start and end. Each curve is bit for bit
+  the one that it is alone with these numbers. `SweepRule::columns`: the attributes of the curves go on to the vertices. `describeCurves` finds them with the set.
 - **`moving`** (only with `Given`): `Instance::evaluate` takes the curve set too. Without one it keeps the last; before the first one it is
   `Problem::Points`. The plan does not keep or compare such a curve, so instances with different curves share it. `closed` stays as it was built.
 - **The rings** are Segments + 1, at equal distances over the part from `start` to `end`, if the path has no corners. The radius and the twist of a ring are the number of the

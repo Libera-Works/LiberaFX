@@ -18,6 +18,7 @@ internal static class BranchTests
         Refusals();
         AsCoreDoes();
         Grows();
+        Strikes();
         InAPicture();
         Console.WriteLine("Branches passed: places, angles and attributes, the same seed, a card after a card, what is refused, and a model and a picture of them.");
     }
@@ -142,13 +143,13 @@ internal static class BranchTests
     }
 
     /// <summary>A Sweep along the lines, as the guide has it.</summary>
-    internal static GraphSnapshot Tree(string radius, string end, double plainRadius = .05, double plainEnd = 1, params NodeParameterSnapshot[] settings)
+    internal static GraphSnapshot Tree(string radius, string end, string stem, (int Segments, int Sides) skin, params NodeParameterSnapshot[] settings)
     {
-        var sweep = Node(ProceduralGeometryGraph.SweepKind, "Lines", Value("path", "string", "pointSet"), Value("pointSet", "string", "Tree"), Value("segments", "int", 8), Value("sides", "int", 6),
-            Value("radius", "float", plainRadius), Value("end", "float", plainEnd), Value("exposed", "string", "radius,end"));
+        var sweep = Node(ProceduralGeometryGraph.SweepKind, "Lines", Value("path", "string", "pointSet"), Value("pointSet", "string", "Tree"), Value("segments", "int", skin.Segments), Value("sides", "int", skin.Sides),
+            Value("radius", "float", .05), Value("end", "float", 1), Value("exposed", "string", "radius,end"));
         var result = Node(ProceduralGeometryGraph.ResultKind, "Result");
         var model = Node("ProceduralModel", "Tree") with { ChildGraph = new([sweep, result], [new(sweep.Id, result.Id, "geometry", "value")]) };
-        var spline = Node(PointSetTable.ProceduralSplineKind, "Stem", Value("knots", "string", Stem), Value("curveType", "string", "bezier"));
+        var spline = Node(PointSetTable.ProceduralSplineKind, "Stem", Value("knots", "string", stem), Value("curveType", "string", "bezier"));
         var branches = Node(BranchPointSource.BranchKind, "Branches", settings);
         var graph = ModelInPlanTests.Effect(model, ("Tree", branches));
         graph = graph with
@@ -159,7 +160,7 @@ internal static class BranchTests
             })]
         };
         var drawn = graph.Nodes.Single(node => ProceduralGraph.IsModel(node.Kind)).Id;
-        var readers = new[] { "Width", "Begin", "Span" }.Where(name => (radius + end).Contains(name, StringComparison.Ordinal))
+        var readers = new[] { "Width", "Begin", "Span", "Variant" }.Where(name => (radius + end).Contains(name, StringComparison.Ordinal))
             .ToDictionary(name => name, name => Node(PointAttributeReadSchema.Kind, name, Value("attribute", "string", name)));
         graph = graph with { Nodes = [.. graph.Nodes, .. readers.Values] };
         foreach (var (value, text) in new[] { (0, radius), (3, end) })
@@ -176,7 +177,7 @@ internal static class BranchTests
         // A stem of 1 m, and a branch of half a metre to each side at 0.25 and 0.75 m; the farthest tip is at 1.25 m.
         NodeParameterSnapshot[] settings = [Value("levels", "int", 1), Value("count", "int", 2), Value("from", "float", 0), Value("to", "float", 1), Value("angle", "float", 90), Value("around", "string", "sides"),
             Value("kinks", "int", 0), Value("random", "float", 0), Value("width", "float", .5)];
-        var whole = Vertices(Tree("Width * 0.05", "", settings: settings), 0);
+        var whole = Vertices(Tree("Width * 0.05", "", Stem, (8, 6), settings), 0);
         // A line that is not there yet is a point at its start.
         double High(float[][] of) => of.Where(vertex => Math.Abs(vertex[0]) + Math.Abs(vertex[2]) > 1e-3).Max(vertex => vertex[1]);
         double Out(float[][] of, double low, double high) => of.Where(vertex => vertex[1] > low && vertex[1] < high).Max(vertex => Math.Abs(vertex[0]));
@@ -184,13 +185,29 @@ internal static class BranchTests
         Require(Math.Abs(whole.Where(vertex => Math.Abs(vertex[0]) > .1).Max(vertex => Math.Abs(vertex[2])) - .025) < 2e-3, "A branch is half as thick.");
         foreach (var time in new[] { .1, .4, .7, 1 })
         {
-            var grown = Vertices(Tree("Width * 0.05", "(time() - Begin) / Span", settings: settings), time);
+            var grown = Vertices(Tree("Width * 0.05", "(time() - Begin) / Span", Stem, (8, 6), settings), time);
             var reach = time * 1.25;
             Require(Math.Abs(High(grown) - Math.Max(Math.Min(reach, 1), reach > .75 ? .775 : 0)) < 2e-2, $"At {time} the stem is {reach} m long, and not {High(grown)}.");
             foreach (var (start, low, high) in new[] { (.25, .2, .3), (.75, .7, .8) })
                 if (reach > start + .1) Require(Math.Abs(Out(grown, low, high) - Math.Min(reach - start, .5)) < 2e-3, $"At {time} the branch that starts at {start} is {Math.Min(reach - start, .5)} m long.");
                 else if (reach < start) Require(grown.All(vertex => Math.Abs(vertex[0]) < .0501 || vertex[1] < low || vertex[1] > high), $"At {time} the branch at {start} is not there.");
         }
+    }
+
+    /// <summary>The lightning of the guide (docs/site/branches.md): four bolts in one Point Set, and a play shows one of them.</summary>
+    internal static GraphSnapshot Strike(string chosen) => Tree("Width * 0.04", $"(time() * 8 - Begin) / Span - abs(Variant - {chosen}) * 1000", """[{"position":[0,9,0]},{"position":[0,0,0]}]""", (4, 5),
+        Value("levels", "int", 2), Value("count", "int", 5), Value("from", "float", .1), Value("to", "float", .9), Value("angle", "float", 35), Value("around", "string", "random"), Value("length", "float", .45),
+        Value("width", "float", .5), Value("kinks", "int", 15), Value("kinkSize", "float", .1), Value("random", "float", .6), Value("variants", "int", 4));
+
+    private static void Strikes()
+    {
+        var bolts = Enumerable.Range(0, 4).Select(number => Vertices(Strike(number.ToString(System.Globalization.CultureInfo.InvariantCulture)), 1)).ToArray();
+        static bool Same(float[][] one, float[][] other) => one.Length == other.Length && one.Zip(other).All(pair => pair.First.SequenceEqual(pair.Second));
+        for (var one = 0; one < bolts.Length; one++)
+            for (var other = 0; other < one; other++) Require(!Same(bolts[one], bolts[other]), "Four bolts, and no two alike.");
+        var random = Vertices(Strike("randomInt(min: 0, max: 3)"), 1);
+        Require(bolts.Count(bolt => Same(bolt, random)) == 1, "A play shows one of them.");
+        Require(bolts[0].Min(vertex => vertex[1]) < .1 && bolts[0].Max(vertex => vertex[1]) > 8.9, "It reaches from the sky to the ground.");
     }
 
     private static void InAPicture()
