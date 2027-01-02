@@ -35,6 +35,7 @@ const FLiberaGpuModule& ModuleOf(uint32 index)
     case liberafx::gpu_work::Module::Reach: return LiberaGpuReachModule();
     case liberafx::gpu_work::Module::Particles: return LiberaGpuModule();
     case liberafx::gpu_work::Module::FakeLightRows: return LiberaFakeLightRowsModule();
+    case liberafx::gpu_work::Module::ModelPlaces: return LiberaGpuModelPlacesModule();
     case liberafx::gpu_work::Module::Fluid2D: return LiberaFluidModule();
     case liberafx::gpu_work::Module::Fluid3D: return LiberaFluid3DModule();
     case liberafx::gpu_work::Module::Fluid3DSurfaceEvents: return LiberaFluid3DSurfaceEventsModule();

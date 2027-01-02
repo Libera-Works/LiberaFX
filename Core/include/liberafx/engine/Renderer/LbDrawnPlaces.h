@@ -40,9 +40,10 @@ struct PlaceMember final {
 };
 
 // Writes the count entries of a draw's particles to out and returns the first entry behind them. tables: a number for the pair of tables, never
-// 0, another one after they were made anew. first: what the draw before in the same tables returned, 0 for the first one.
+// 0, another one after they were made anew. first: what the draw before in the same tables returned, 0 for the first one. discontinuity: the game put
+// the draw somewhere else. Called again in the same frame it writes the same entries.
 inline auto addPlaceEntries(PlaceMember& member, std::uint32_t tables, std::uint64_t frame, std::uint32_t first,
-    const CpuParticlePlace* places, std::size_t count, PlaceEntry* out) noexcept -> std::uint32_t
+    const CpuParticlePlace* places, std::size_t count, PlaceEntry* out, bool discontinuity = false) noexcept -> std::uint32_t
 {
     static std::atomic<std::uint32_t> draws{0};
     if (member.salt == 0) member.salt = (draws.fetch_add(1, std::memory_order_relaxed) + 1) * 2654435761u; // never 0
@@ -52,6 +53,7 @@ inline auto addPlaceEntries(PlaceMember& member, std::uint32_t tables, std::uint
         member.first[1] = member.first[0];
         member.frame = frame;
     }
+    if (discontinuity) member.tables[1] = 0;
     member.tables[0] = tables;
     member.first[0] = first;
     auto end = first;

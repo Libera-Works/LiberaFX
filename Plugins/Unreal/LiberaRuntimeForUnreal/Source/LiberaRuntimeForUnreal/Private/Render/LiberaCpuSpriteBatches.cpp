@@ -258,22 +258,25 @@ liberafx::draw_batches::Member Describe(const FLiberaCpuSpriteBatchMember& membe
     return out;
 }
 
-// #573: one table for the particles of every member, each member's slots one after the other. A member that the same primitive drew in the
-// frame before says where its slots were then.
-void GivePlaces(FLiberaGpuCpuSpriteFrame& frame, TConstArrayView<TSharedPtr<FLiberaCpuSpriteBatchMember>> members, const void* primitive)
+// #573: the members' slots lie one after the other in the tables of the primitive.
+void GivePlaces(FLiberaGpuCpuSpriteFrame& frame, TConstArrayView<TSharedPtr<FLiberaCpuSpriteBatchMember>> members, FLiberaNativeInstancedMeshPrimitive& primitive)
 {
-    if (members.ContainsByPredicate([](const auto& member) { return member->Frame->Places.Num() != member->Frame->Count; })) return;
-    auto rows = 0;
+    frame.PlaceMembers.Reset();
+    auto rows = 0u;
     for (const auto& member : members)
     {
-        if (member->PlacesNow.Frame != GFrameCounter) member->PlacesBefore = member->PlacesNow; // else the batch is made again in this frame
-        member->PlacesNow = {GFrameCounter, primitive, rows};
-        const auto& before = member->PlacesBefore;
-        if (!frame.Parts.IsEmpty())
-            frame.PartPlaces.Emplace(before.Primitive == primitive && before.Frame + 1 == GFrameCounter ? before.First : INDEX_NONE, rows);
+        if (member->Frame->Places.Num() != member->Frame->Count) return;
         rows += member->Frame->PlaceRows;
     }
-    frame.PlaceRows = rows;
+    const auto tables = rows > 0 ? primitive.ReservePlaces(rows) : 0u;
+    if (tables == 0) return;
+    auto first = 0u;
+    for (const auto& member : members)
+    {
+        liberafx::addPlaceEntries(member->Places, tables, GFrameCounter, first, nullptr, 0, nullptr, member->Frame->bPutElsewhere);
+        frame.PlaceMembers.Add(member->Places);
+        first += member->Frame->PlaceRows;
+    }
 }
 
 void Release(FDrawBatch& batch)
@@ -649,7 +652,7 @@ void Flush(UWorld* world)
         primitive.SetVisible(true);
         primitive.LiveInstanceCount = first.Sprites->InstanceCount(frame->Count);
         if (members.ContainsByPredicate([](const auto& member) { return member->bMirrored; })) primitive.ExpectMirrored();
-        if (primitive.HasVelocity()) GivePlaces(*frame, members, &primitive);
+        GivePlaces(*frame, members, primitive);
         primitive.WriteShares([&](auto& part, const auto& share)
             { first.Sprites->Write(part.GetScene(), part.GetSceneDesc(), batch.Capacity, frame, share); });
         for (const auto& member : members) member->DrawnBy = &primitive;

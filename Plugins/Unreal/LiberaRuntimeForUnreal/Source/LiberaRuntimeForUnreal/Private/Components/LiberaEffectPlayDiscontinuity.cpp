@@ -74,6 +74,8 @@ void FLiberaEffectPlay::ReportOwnerJump(int32 Kind)
     FrameInputs->reportDiscontinuity(FMath::Max(Kind, 0));
 }
 
+bool FLiberaEffectPlay::WasPutElsewhere() const { return FrameInputs && FrameInputs->putElsewhere(); }
+
 liberafx::Result FLiberaEffectPlay::PublishFrameInputs(liberafx::SpawnableHost& host)
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
