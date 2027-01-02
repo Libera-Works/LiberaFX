@@ -70,7 +70,7 @@ bool numberFits(const Definition &definition, Number number, std::uint8_t index)
     const auto kind = definition.kind;
     const auto any = [&](auto... kinds) { return ((kind == kinds) || ...); };
     if (number >= Number::ShapeSmooth && number <= Number::ShapeSize)
-        return kind == Kind::Sdf && definition.sdfSource == SdfSource::Shapes && index < definition.sdfShapes.size();
+        return kind == Kind::Sdf && index < definition.sdfShapes.size();
     if (number == Number::Seconds || number == Number::Blend)
         return kind == Kind::Composite && index < definition.steps.size() &&
             (definition.steps[index].op == CompositeOp::Carry) == (number == Number::Seconds);

@@ -4303,18 +4303,21 @@ This reference covers 499 built-in authoring definitions. Some typed variants ar
 <span id="node-worldfieldsdfshape"></span>
 #### SDF Shape
 
-`WorldFieldSdfShape` — One shape of an SDF Field: Sphere (Size X = radius), Box (Size = half size), Capsule (X = radius, Y = half length along Y), Torus (X = ring radius, Y = tube radius, around Y) or Plane (the XZ plane facing +Y). Chain shapes through Previous; each folds into the ones before it by Operation (the first one starts the surface). Smooth operations blend over Smooth metres.
+`WorldFieldSdfShape` — One shape of an SDF Field: Sphere (Size X = radius), Box (Size = half size), Capsule (X = radius, Y = half length along Y), Torus (X = ring radius, Y = tube radius, around Y) Plane (the XZ plane facing +Y) or Point Set (a shape of the Attribute Graph that stands still: a model, letters, a curve; Thickness is for what has no inside). Chain shapes through Previous; each folds into the ones before it by Operation (the first one starts the surface). Smooth operations blend over Smooth metres.
 
 - **Inputs:** Previous `previous`: `SdfShape`, Smooth (m) `smooth`: `Float`, Centre `center`: `FloatX3`, Rotation (degrees) `rotation`: `FloatX3`, Size `size`: `FloatX3`
 - **Outputs:** Shape `shape`: `SdfShape`
 - **Usable in:** World Field, Local Field
 - **Settings and defaults:**
-  - Shape `primitive` (`WorldFieldSdfPrimitive`): Sphere (0) — Options: Sphere / Box / Capsule / Torus / Plane
+  - Shape `primitive` (`WorldFieldSdfPrimitive`): Sphere (0) — Options: Sphere / Box / Capsule / Torus / Plane / Point Set
   - Operation `operation` (`WorldFieldSdfOperation`): Union (0) — Options: Union / Subtract / Intersect / Smooth Union / Smooth Subtract / Smooth Intersect
   - Smooth (m) `smooth` (`float`): `0.25`
   - Centre `center` (`vector3`): `[0, 0, 0]`
   - Rotation (degrees) `rotation` (`vector3`): `[0, 0, 0]`
   - Size `size` (`vector3`): `[0.5, 0.5, 0.5]`
+  - Point Set `pointSet` (`string`): `""`
+  - Cells (0: automatic) `cells` (`int`): `0`
+  - Thickness (m) `thickness` (`float`): `0.05`
 
 <span id="node-worldfieldsimulation"></span>
 #### Simulation Field

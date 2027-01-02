@@ -2,8 +2,9 @@ namespace LiberaFx.Services.Bake;
 
 /// <summary>
 /// Signed distance to a triangle mesh (#111 SDF bake): the nearest triangle through a bounding volume tree, the
-/// sign by ray parity (inside when most of three skewed rays cross the surface an odd number of times, so a
-/// small hole or a ray grazing an edge does not flip it).
+/// sign by three skewed rays, of which two must agree, so a small hole or a ray grazing an edge does not flip it. A body whose
+/// triangles agree on their direction: inside where the faces turn round the place in sum, so bodies may overlap (#513). Another
+/// mesh: inside where the ray crosses an odd number of them.
 /// </summary>
 internal sealed class MeshDistance
 {
@@ -38,16 +39,63 @@ internal sealed class MeshDistance
         }
         _order = Enumerable.Range(0, mesh.Triangles.Count).ToArray();
         Build(0, _order.Length);
+        Closed = IsClosed();
+    }
+
+    /// <summary>The triangles go round one or more bodies, all in the same direction.</summary>
+    public bool Closed { get; }
+
+    public double Unsigned(double x, double y, double z)
+    {
+        return Math.Sqrt(Nearest(x, y, z).Squared);
+    }
+
+    // Beside a face of a body, a ray and the one against it count the same turns; beside a sheet, one of them meets it and the other does not.
+    // Asked beside up to 256 faces. Edges say less: two neighbours can be divided differently.
+    private bool IsClosed()
+    {
+        const int asked = 256;
+        var count = _order.Length;
+        if (count == 0) return false;
+        var root = _nodes[0];
+        var beside = 1e-3 * Math.Max(root.MaxX - root.MinX, Math.Max(root.MaxY - root.MinY, root.MaxZ - root.MinZ));
+        var (faces, whole) = (0, 0);
+        for (var t = 0; t < count; t += Math.Max(1, count / asked))
+        {
+            var o = t * 9;
+            double e1x = _v[o + 3] - _v[o], e1y = _v[o + 4] - _v[o + 1], e1z = _v[o + 5] - _v[o + 2];
+            double e2x = _v[o + 6] - _v[o], e2y = _v[o + 7] - _v[o + 1], e2z = _v[o + 8] - _v[o + 2];
+            double nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
+            var length = Math.Sqrt(nx * nx + ny * ny + nz * nz);
+            if (!(length > 0)) continue; // a line or a point
+            faces++;
+            var step = beside / length;
+            double x = (_v[o] + _v[o + 3] + _v[o + 6]) / 3 + nx * step, y = (_v[o + 1] + _v[o + 4] + _v[o + 7]) / 3 + ny * step,
+                z = (_v[o + 2] + _v[o + 5] + _v[o + 8]) / 3 + nz * step;
+            var same = 0;
+            foreach (var ray in Rays)
+            {
+                int crossings = 0, turns = 0, back = 0;
+                Cross(0, x, y, z, ray, ref crossings, ref turns);
+                Cross(0, x, y, z, (-ray.X, -ray.Y, -ray.Z), ref crossings, ref back);
+                if (turns == back) same++;
+            }
+            if (same == Rays.Length) whole++;
+        }
+        return faces > 0 && whole >= .9 * faces;
     }
 
     public double Signed(double x, double y, double z)
     {
-        var (best, _) = Nearest(x, y, z);
-        var unsigned = Math.Sqrt(best);
-        var odd = 0;
+        var unsigned = Unsigned(x, y, z);
+        var inside = 0;
         foreach (var ray in Rays)
-            if ((Crossings(0, x, y, z, ray) & 1) == 1) odd++;
-        return odd >= 2 ? -unsigned : unsigned;
+        {
+            var (crossings, turns) = (0, 0);
+            Cross(0, x, y, z, ray, ref crossings, ref turns);
+            if (Closed ? turns != 0 : (crossings & 1) == 1) inside++;
+        }
+        return inside >= 2 ? -unsigned : unsigned;
     }
 
     /// <summary>The nearest triangle, and the square of the distance to it.</summary>
@@ -124,15 +172,24 @@ internal sealed class MeshDistance
         }
     }
 
-    private int Crossings(int index, double x, double y, double z, (double X, double Y, double Z) ray)
+    // turns: a crossing out of the body counts up, one into it down.
+    private void Cross(int index, double x, double y, double z, (double X, double Y, double Z) ray, ref int crossings, ref int turns)
     {
         var node = _nodes[index];
-        if (!RayHitsBox(node, x, y, z, ray)) return 0;
-        if (node.Count == 0) return Crossings(node.Left, x, y, z, ray) + Crossings(node.Right, x, y, z, ray);
-        var hits = 0;
+        if (!RayHitsBox(node, x, y, z, ray)) return;
+        if (node.Count == 0)
+        {
+            Cross(node.Left, x, y, z, ray, ref crossings, ref turns);
+            Cross(node.Right, x, y, z, ray, ref crossings, ref turns);
+            return;
+        }
         for (var i = node.First; i < node.First + node.Count; ++i)
-            if (RayHitsTriangle(_order[i], x, y, z, ray)) hits++;
-        return hits;
+        {
+            var side = RayHitsTriangle(_order[i], x, y, z, ray);
+            if (side == 0) continue;
+            crossings++;
+            turns += side;
+        }
     }
 
     private static bool RayHitsBox(in Node node, double x, double y, double z, (double X, double Y, double Z) d)
@@ -151,23 +208,23 @@ internal sealed class MeshDistance
         return Slab(x, d.X, node.MinX, node.MaxX) && Slab(y, d.Y, node.MinY, node.MaxY) && Slab(z, d.Z, node.MinZ, node.MaxZ);
     }
 
-    // Möller–Trumbore, hits strictly in front of the origin.
-    private bool RayHitsTriangle(int t, double x, double y, double z, (double X, double Y, double Z) d)
+    // Möller–Trumbore, hits strictly in front of the origin: 1 or -1 by the side that the ray comes from, 0 without a hit.
+    private int RayHitsTriangle(int t, double x, double y, double z, (double X, double Y, double Z) d)
     {
         var o = t * 9;
         double e1x = _v[o + 3] - _v[o], e1y = _v[o + 4] - _v[o + 1], e1z = _v[o + 5] - _v[o + 2];
         double e2x = _v[o + 6] - _v[o], e2y = _v[o + 7] - _v[o + 1], e2z = _v[o + 8] - _v[o + 2];
         double px = d.Y * e2z - d.Z * e2y, py = d.Z * e2x - d.X * e2z, pz = d.X * e2y - d.Y * e2x;
         var det = e1x * px + e1y * py + e1z * pz;
-        if (Math.Abs(det) < 1e-18) return false;
+        if (Math.Abs(det) < 1e-18) return 0;
         var inv = 1 / det;
         double sx = x - _v[o], sy = y - _v[o + 1], sz = z - _v[o + 2];
         var u = (sx * px + sy * py + sz * pz) * inv;
-        if (u < 0 || u > 1) return false;
+        if (u < 0 || u > 1) return 0;
         double qx = sy * e1z - sz * e1y, qy = sz * e1x - sx * e1z, qz = sx * e1y - sy * e1x;
         var v = (d.X * qx + d.Y * qy + d.Z * qz) * inv;
-        if (v < 0 || u + v > 1) return false;
-        return (e2x * qx + e2y * qy + e2z * qz) * inv > 0;
+        if (v < 0 || u + v > 1) return 0;
+        return (e2x * qx + e2y * qy + e2z * qz) * inv > 0 ? Math.Sign(det) : 0;
     }
 
     private static double Squared((double X, double Y, double Z) place, double x, double y, double z)

@@ -32,6 +32,7 @@ namespace LiberaFx.Unity
         LiberaFluidGrid grid;
         LiberaFluidGridKey gridKey;
         ComputeBuffer nodes, worldFieldData;
+        LiberaStillWords worldFieldSent;
         int worldFieldWords;
         readonly LiberaFluidGridReader fluidGrids;
         Material material;
@@ -201,7 +202,7 @@ namespace LiberaFx.Unity
                 worldFieldData?.Release();
                 worldFieldData = new ComputeBuffer(Math.Max(1024, block), 4);
             }
-            if (count > 0) worldFieldData.SetData(words, 0, 0, count);
+            if (count > 0) worldFieldSent.Send(worldFieldData, words, count, count);
             worldFieldWords = block;
         }
 

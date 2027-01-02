@@ -178,8 +178,8 @@ float4 LiberaWorldFieldFluid(uint header, float3 p, inout float temperature LIBE
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
-// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, the word of its
+// grid, centre, 0, quaternion, size, 0). A grid: origin, cell, dims as floats, 0, then one float a cell.
 float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
 {
     if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
@@ -199,29 +199,9 @@ float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
     return b + (a - b) * h + k * h * (1.0 - h);
 }
 
-float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, float3 q LIBERA_CONTEXT_PARAMS)
+// A grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
+float LiberaWorldFieldSdfGrid(uint at, float3 q LIBERA_CONTEXT_PARAMS)
 {
-    uint at = data + 12u;
-    if (source == 0u)
-    {
-        float distance = 1e30;
-        LIBERA_LOOP for (uint i = 0u; i < count && i < 32u; ++i)
-        {
-            uint s = at + i * 16u;
-            float4 rotation = float4(LiberaWorldFieldFloat3(s + 8u LIBERA_CONTEXT_ARGS), LiberaWorldFieldFloat(s + 11u LIBERA_CONTEXT_ARGS));
-            float3 v = q - LiberaWorldFieldFloat3(s + 4u LIBERA_CONTEXT_ARGS);
-            // v rotated by the quaternion's inverse.
-            float3 axis = -rotation.xyz;
-            float3 t = 2.0 * cross(axis, v);
-            float3 local = v + rotation.w * t + cross(axis, t);
-            float d = LiberaShapeDistance(uint(LiberaWorldFieldFloat(s + 1u LIBERA_CONTEXT_ARGS)), local,
-                LiberaWorldFieldFloat3(s + 12u LIBERA_CONTEXT_ARGS));
-            distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s LIBERA_CONTEXT_ARGS)), distance, d,
-                LiberaWorldFieldFloat(s + 2u LIBERA_CONTEXT_ARGS));
-        }
-        return distance;
-    }
-    // Baked grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
     float3 low = LiberaWorldFieldFloat3(at LIBERA_CONTEXT_ARGS);
     float cell = LiberaWorldFieldFloat(at + 3u LIBERA_CONTEXT_ARGS);
     float3 size = LiberaWorldFieldFloat3(at + 4u LIBERA_CONTEXT_ARGS);
@@ -240,6 +220,28 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, float3 q LIBE
         if (weight != 0.0) value += LiberaWorldFieldFloat(at + 8u + uint((c.z * dims.y + c.y) * dims.x + c.x) LIBERA_CONTEXT_ARGS) * weight;
     }
     return value + length(q - clamped);
+}
+
+float LiberaWorldFieldSdfLocal(uint count, uint data, float3 q LIBERA_CONTEXT_PARAMS)
+{
+    float distance = 1e30;
+    LIBERA_LOOP for (uint i = 0u; i < count && i < 32u; ++i)
+    {
+        uint s = data + 12u + i * 16u;
+        float4 rotation = float4(LiberaWorldFieldFloat3(s + 8u LIBERA_CONTEXT_ARGS), LiberaWorldFieldFloat(s + 11u LIBERA_CONTEXT_ARGS));
+        float3 v = q - LiberaWorldFieldFloat3(s + 4u LIBERA_CONTEXT_ARGS);
+        // v rotated by the quaternion's inverse.
+        float3 axis = -rotation.xyz;
+        float3 t = 2.0 * cross(axis, v);
+        float3 local = v + rotation.w * t + cross(axis, t);
+        uint primitive = uint(LiberaWorldFieldFloat(s + 1u LIBERA_CONTEXT_ARGS));
+        float d = 0.0;
+        if (primitive == 5u) d = LiberaWorldFieldSdfGrid(LiberaWorldFieldWord(s + 3u LIBERA_CONTEXT_ARGS), local LIBERA_CONTEXT_ARGS);
+        else d = LiberaShapeDistance(primitive, local, LiberaWorldFieldFloat3(s + 12u LIBERA_CONTEXT_ARGS));
+        distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s LIBERA_CONTEXT_ARGS)), distance, d,
+            LiberaWorldFieldFloat(s + 2u LIBERA_CONTEXT_ARGS));
+    }
+    return distance;
 }
 
 // The part of a Noise that a Carry's reading takes, in cells (LbWorldFieldKinds.h anewReading).
@@ -647,7 +649,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, float3 p, float4 ane
     {
         // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
         float3 q = LiberaWorldFieldPoint(data, p LIBERA_CONTEXT_ARGS);
-        float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u LIBERA_CONTEXT_ARGS) : 1e-3;
+        float step = LiberaWorldFieldFloat(d + 1u LIBERA_CONTEXT_ARGS);
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
         // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
         float local = 0.0;
@@ -658,7 +660,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, float3 p, float4 ane
             uint axis = (probe - 1u) / 2u;
             float3 offset = axis == 0u ? float3(step, 0.0, 0.0) : axis == 1u ? float3(0.0, step, 0.0) : float3(0.0, 0.0, step);
             float3 at = probe == 0u ? q : (probe % 2u == 1u ? q + offset : q - offset);
-            float value = LiberaWorldFieldSdfLocal(shape, count, data, at LIBERA_CONTEXT_ARGS);
+            float value = LiberaWorldFieldSdfLocal(count, data, at LIBERA_CONTEXT_ARGS);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = float3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
             else minus = float3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
@@ -796,7 +798,7 @@ float4 LiberaWorldFieldRead(uint field, uint selector, float3 effectPosition LIB
     float4 zero = float4(0.0, 0.0, 0.0, 0.0);
     // Offsets come from the trusted native packer; only the header is checked here.
     if (LIBERA_CONST(WorldFieldWordCount) < 32u || LiberaWorldFieldWord(0u LIBERA_CONTEXT_ARGS) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u LIBERA_CONTEXT_ARGS)) return zero;
+        field >= (LiberaWorldFieldWord(1u LIBERA_CONTEXT_ARGS) & 0xFFFFu)) return zero;
     float3 p = LiberaWorldFieldPoint(2u, effectPosition LIBERA_CONTEXT_ARGS);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy

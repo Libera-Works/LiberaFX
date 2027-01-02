@@ -56,14 +56,26 @@ void removeFluidGrid(RenderingDevice& device, FluidField& field)
 }
 
 auto uploadWorldFieldWords(RenderingDevice& device, const RID& buffer, PackedByteArray& words, std::uint32_t count, std::uint32_t upload,
-    std::uint64_t frame, bool late) -> bool
+    std::uint64_t frame, bool late, SentStillWords& sent) -> bool
 {
     struct Copy { RID source; std::uint32_t target, bytes; };
     auto copies = std::vector<Copy>{};
     if (liberafx::world_field_pack::fluidGridCount(reinterpret_cast<const std::uint32_t*>(words.ptr()), count) != 0)
         fluidGrids().place(reinterpret_cast<std::uint32_t*>(words.ptrw()), count, frame, late,
             [&](const RID& cells, std::uint32_t word, std::uint32_t cellCount) { copies.push_back({cells, word * 4u, cellCount * 16u}); });
-    if (device.buffer_update(buffer, 0, upload * 4u, words) != OK) return false;
+    const auto still = liberafx::world_field_pack::stillWords(reinterpret_cast<const std::uint32_t*>(words.ptr()), count);
+    const auto stillEnd = still.at + still.count;
+    if (still.count != 0 && stillEnd <= upload && sent.buffer == buffer && sent.words == still)
+    {
+        if (device.buffer_update(buffer, 0, still.at * 4u, words) != OK) return false;
+        if (stillEnd < upload && device.buffer_update(buffer, stillEnd * 4u, (upload - stillEnd) * 4u, words.slice(stillEnd * 4u, upload * 4u)) != OK)
+            return false;
+    }
+    else
+    {
+        if (device.buffer_update(buffer, 0, upload * 4u, words) != OK) return false;
+        sent = {buffer, still};
+    }
     for (const auto& copy : copies)
         if (device.buffer_copy(copy.source, buffer, 0, copy.target, copy.bytes) != OK) return false;
     return true;
@@ -85,7 +97,7 @@ auto FluidWorldFields::upload(RenderingDevice& device, PackedByteArray& words, s
         buffer = made;
         capacity = larger;
     }
-    return uploadWorldFieldWords(device, buffer, words, count, count, frame, late);
+    return uploadWorldFieldWords(device, buffer, words, count, count, frame, late, sent);
 }
 
 void FluidWorldFields::release(RenderingDevice& device)

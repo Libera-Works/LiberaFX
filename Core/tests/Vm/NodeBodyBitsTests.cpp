@@ -157,9 +157,17 @@ void build(Scene &scene, Random &random, const wf::Matrix &world, bool single, b
         for (auto i = 0; i < 8 * 9 * 10; ++i) grid->values.push_back(static_cast<float>(random.range(-0.5, 1)));
         auto d = wf::Definition{};
         d.kind = wf::Kind::Sdf;
-        d.sdfSource = wf::SdfSource::Baked;
-        d.baked = grid;
-        scene.add("sdf baked", d);
+        auto cells = wf::SdfShape{};
+        cells.primitive = wf::SdfPrimitive::Grid;
+        cells.grid = grid;
+        d.sdfShapes = {cells};
+        scene.add("sdf grid", d);
+        // #513 turned and combined with a formula
+        cells = randomShape(random, false);
+        cells.primitive = wf::SdfPrimitive::Grid;
+        cells.grid = grid;
+        d.sdfShapes = {randomShape(random, true), cells};
+        scene.add("sdf grid and shape", d);
     }
     for (auto ribbon = 0; ribbon < 2; ++ribbon)
         for (auto self = 0; self < 2; ++self)

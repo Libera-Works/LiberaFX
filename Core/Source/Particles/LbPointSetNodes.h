@@ -3,6 +3,7 @@
 #include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include <array>
 #include <cstdint>
+#include <vector>
 
 // The Point Set nodes (docs/design/point-sets-attributes.md): one implementation for the stages of CPU particles and, as built-in
 // nodes, for the programs the host evaluates (#534: the Effect Graph, Spawnable Groups and Emissions).
@@ -29,6 +30,11 @@ auto pointSetCount(const PointSetLibrary* library, CustomNodeInvocation& call) n
 auto curveLocation(const PointSetLibrary* library, bool numbered, const SpawnedPlace* spawned, CustomNodeInvocation& call) noexcept -> Result;
 // {location, attribute} -> `width` lanes.
 auto pointSetRead(const PointSetLibrary* library, std::uint32_t width, CustomNodeInvocation& call) noexcept -> Result;
+
+// #513 set `index` of a Point Set table at time 0, in the layout of point_set::freeze; a curve as the lines of its arc-length steps.
+// May throw std::bad_alloc.
+auto readPointSetTable(const std::vector<std::uint8_t>& table, std::uint32_t index, std::vector<float>& points,
+                       std::vector<std::uint32_t>& indices, std::uint8_t& primitive) -> Result;
 
 inline constexpr std::size_t kLbHostPointSetNodeCount = 9;
 // The same type ids as in a particle stage, read from CustomNodeInvocation::pointSets.

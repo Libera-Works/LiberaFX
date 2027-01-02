@@ -4762,6 +4762,8 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_point_set_freeze(ulong host, uint index, float* points, ulong pointCapacity, out ulong outPointFloats, uint* indices, ulong indexCapacity, out ulong outIndexCount, out uint outPrimitive);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_point_set_table_read(byte* table, ulong tableBytes, uint index, float* points, ulong pointCapacity, out ulong outPointFloats, uint* indices, ulong indexCapacity, out ulong outIndexCount, out uint outPrimitive);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_point_set_mesh_identities(ulong host, byte* buffer, uint capacity, out uint outBytes, out uint outCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_set_point_set_mesh(ulong host, byte* identity, NativeProceduralModelVertex* vertices, uint vertexCount, uint* indices, uint indexCount);

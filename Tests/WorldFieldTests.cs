@@ -215,6 +215,7 @@ internal static partial class WorldFieldTests
         LineVelocity();
         Bake();
         Sdf();
+        PointSetShapes();
         FluidFields();
         FluidPushing();
         FluidPushingCards();
@@ -361,6 +362,9 @@ internal static partial class WorldFieldTests
         var collide = CollideField(out var falling);
         File.WriteAllBytes(Path.Combine(directory, "collide-field.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(collide)));
         File.WriteAllText(Path.Combine(directory, "collide-field.txt"), $"{falling:D}" + Environment.NewLine);
+        var crate = CollideModel(out falling);
+        File.WriteAllBytes(Path.Combine(directory, "collide-model.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(crate)));
+        File.WriteAllText(Path.Combine(directory, "collide-model.txt"), $"{falling:D}" + Environment.NewLine);
         // #350 (liberafx_line_velocity_cost_tests): the same lines read by a Derived Field and by a Line Velocity Field.
         foreach (var velocity in new[] { false, true })
             File.WriteAllBytes(Path.Combine(directory, velocity ? "line-velocity.lfxp" : "line-derived.lfxp"),

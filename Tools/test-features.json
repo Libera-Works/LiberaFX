@@ -3025,6 +3025,7 @@
         "Plugins/Godot/src/Fields/LiberaFxGodotFieldNodes.cpp",
         "Plugins/Unity/Runtime/Fields/LiberaFxFieldSource.cs",
         "Plugins/Unity/Runtime/Fields/LiberaFxFieldReceiver.cs",
+        "Plugins/Unity/Runtime/Gpu/LiberaStillWords.cs",
         "Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Fields.cs",
         "Tests/WorldFieldTests*.cs",
         "Tests/FieldSampler.cs",
@@ -3046,6 +3047,8 @@
         "Editor/Assets/Nodes/WorldFieldDerived.json",
         "Editor/Assets/Nodes/WorldFieldLineVelocity.json",
         "docs/design/line-velocity-field.md",
+        "Converter/Cpu/PointSetDistances.cs",
+        "docs/design/shape-fields.md",
         "Core/Source/Topology/LbLineVelocity.*",
         "Editor/Assets/Nodes/WorldFieldProcedural.json",
         "Editor/Assets/Nodes/WorldFieldPublishAttractor.json",
@@ -3057,6 +3060,7 @@
       "tests": {
         "dotnet": ["--world-fields"]
       },
+      "alsoAsks": ["collide_field"],
       "questions": {
         "world_field": {},
         "field_push": {},

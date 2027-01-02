@@ -28,6 +28,11 @@
       "value": 4,
       "name": "Plane",
       "displayNameKey": "Field.SdfPrimitive.Plane"
+    },
+    {
+      "value": 5,
+      "name": "PointSet",
+      "displayNameKey": "Field.SdfPrimitive.PointSet"
     }
   ]
 }

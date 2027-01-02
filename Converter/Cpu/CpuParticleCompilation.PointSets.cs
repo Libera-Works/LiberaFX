@@ -546,6 +546,22 @@ public static partial class CpuParticleCompilation
         writer.Write(stream.ToArray());
     }
 
+    /// <summary>#513 a table of one set and of those that it reads, for libera_point_set_table_read.</summary>
+    internal static byte[] PointSetAlone(PointSetTable table, int index, GraphSnapshot scope, out int own)
+    {
+        var kept = new SortedSet<int>();
+        void Keep(int at) { if (kept.Add(at)) foreach (var read in table.Sets[at].ModelReads) Keep(read); }
+        Keep(index);
+        var places = kept.ToList();
+        own = places.IndexOf(index);
+        // Where the points are is all that counts, so no tags, no order and no library.
+        var sets = places.Select(at => table.Sets[at] with { ModelReads = [.. table.Sets[at].ModelReads.Select(read => places.IndexOf(read))], Tags = [], Library = null, Sort = null, MergeDistance = 0 }).ToArray();
+        using var stream = new MemoryStream();
+        using (var writer = new BinaryWriter(stream, Encoding.UTF8, true))
+            WritePointSetTable(writer, table with { Sets = sets }, publishes: false, used: true, gpu: false, [], [], scope, WorldFieldTable.Empty);
+        return stream.ToArray()[sizeof(int)..]; // after its length
+    }
+
     // What Core reads as one block of a package (LbCpuParticlePackage.cpp, blob).
     internal const int MaximumPointSetBytes = 64 * 1024 * 1024;
 

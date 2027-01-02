@@ -22,7 +22,7 @@ struct CounterEntry final {
     bool engine;        // reported by the engine glue (SpawnableHost::addEngineCount)
 };
 
-inline constexpr std::uint32_t kLbLimitCount = 47;
+inline constexpr std::uint32_t kLbLimitCount = 48;
 inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"cpu-particle-capacity", LimitClass::Constraint, "CPU particle capacity", "Capacity of each CPU Particle system (set on the node)"},
     {"cpu-particle-signal-queue", LimitClass::Constraint, "CPU particle signal queue", "The system's signal queue capacity"},
@@ -38,6 +38,7 @@ inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"group-memory", LimitClass::Constraint, "Memory for the instances of a Spawnable Group", "4 MiB per group by default (usually 1 to 3 KiB per instance, its particles not counted); the component or memoryPerTemplateKiB of the platform profile sets it"},
     {"vertex-animation-size", LimitClass::Constraint, "Vertex Animation size", "8192 rows of 1024 texels, 4096 frames, 262144 vertices, 1048576 triangles, 65536 pieces"},
     {"field-grid-cells", LimitClass::Constraint, "Field grid size", "64 cells along an axis, 32768 cells in all"},
+    {"sdf-grid-cells", LimitClass::Constraint, "Distance grids of an SDF Field", "256 cells along an axis, 262144 cells in all shapes of the Field"},
     {"fields-per-effect", LimitClass::Constraint, "Fields per effect", "256 Fields (World and Local together)"},
     {"constraint-shapes", LimitClass::Constraint, "Constraint Shapes", "8 Constraint Shapes per Constraint"},
     {"fluid-memory-cap", LimitClass::Constraint, "Fluid memory cap", "fluidMemoryMiB of the platform profile"},

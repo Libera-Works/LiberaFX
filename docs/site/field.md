@@ -144,7 +144,7 @@ More: [How the swirling smoke is made](fields.md#smoke-swirl)
 
 ### SDF Field {#sdf}
 
-A Field around a surface. It knows at every place how far away the surface is and which way leads out of it. Build the surface from **SDF Shape** cards (sphere, box, capsule, torus, plane), or make it from a model file with **Bake**.
+A Field around a surface. It knows at every place how far away the surface is and which way leads out of it. Build the surface from **SDF Shape** cards (sphere, box, capsule, torus, plane, or a Point Set of your own, such as a Procedural Model), or make it from a model file with **Bake**.
 
 **Use it for:** particles that avoid a wall, cling to a statue or stream over a shield.
 

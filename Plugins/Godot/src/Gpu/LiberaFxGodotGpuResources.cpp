@@ -211,7 +211,7 @@ auto uploadWorldFields(RenderingDevice& device, EmitterResources& resourceOwner)
         if (tail != 0 && tail < upload) upload = tail;
     }
     return uploadWorldFieldWords(device, resourceOwner.worldFields, resourceOwner.worldFieldBytes, resourceOwner.worldFieldUpload, upload,
-        resourceOwner.worldFieldFrame, false);
+        resourceOwner.worldFieldFrame, false, resourceOwner.worldFieldSent);
 }
 
 // What the draws of an emitter need besides its particles.
