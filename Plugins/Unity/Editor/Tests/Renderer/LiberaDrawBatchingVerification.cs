@@ -16,7 +16,7 @@ namespace LiberaFx.Unity.Editor
     /// the batch uploads) and compositions (default material, atlas flipbook, parts) play in play mode (fixed 60 fps
     /// game time). Checks: the shared simulation draws batches holding every fountain and composition; the picture with
     /// batching on equals the picture of the same particles with batching off (time stopped: each effect alone), and the
-    /// batches return when it is switched on again. Then two bursts share a batch, and none is left once every particle is dead,
+    /// batches return when it is switched on again. When no batch can be built, each effect draws itself. Then two bursts share a batch, and none is left once every particle is dead,
     /// though both effects still play. Fixtures: LIBERAFX_DRAW_BATCHING_FIXTURES = the regen-fixtures.py root.
     /// Run LiberaFx.Unity.Editor.LiberaDrawBatchingVerification.Run in a dedicated project (no -quit); it exits the Editor.
     /// </summary>
@@ -106,7 +106,7 @@ namespace LiberaFx.Unity.Editor
 
         // Two bursts that draw into the picture: one particle of about 1.2 s each.
         const string BurstFixture = "samples/ShockwaveInPicture.lfxp";
-        const int BurstsStart = 92;
+        const int BurstsStart = 99;
 
         static void Add(string root, string file, Vector3 position, float turn)
         {
@@ -166,6 +166,21 @@ namespace LiberaFx.Unity.Editor
                     LiberaFxCpuSpriteBatches.Counts(out var batches, out _);
                     Check(batches == 3, "the batches return (" + batches + ")");
                     Compare("on again", on, Capture());
+                    LiberaFxCpuSpriteBatches.Enabled = false;
+                    return;
+                }
+                if (frame == 92)
+                {
+                    LiberaFxCpuSpriteBatches.Building = () => throw new InvalidOperationException("the test refuses it");
+                    LiberaFxCpuSpriteBatches.Enabled = true;
+                    return;
+                }
+                if (frame == 96)
+                {
+                    LiberaFxCpuSpriteBatches.Building = null;
+                    LiberaFxCpuSpriteBatches.Counts(out var batches, out _);
+                    Check(batches == 0, "no batch could be built (" + batches + ")");
+                    Compare("a batch that cannot be built", on, Capture()); // its effects draw themselves
                     foreach (var owner in objects) if (owner && owner != camera.gameObject) Object.Destroy(owner);
                     objects.RemoveAll(owner => owner != camera.gameObject);
                     Time.timeScale = 1;
@@ -451,6 +466,7 @@ namespace LiberaFx.Unity.Editor
             SessionState.SetBool(Key, false);
             Time.timeScale = 1;
             LiberaFxCpuSpriteBatches.Enabled = true;
+            LiberaFxCpuSpriteBatches.Building = null;
             foreach (var item in objects) if (item) Object.Destroy(item);
             if (error == null && failures.Count > 0)
                 error = new InvalidOperationException(failures.Count + " checks failed:\n  " + string.Join("\n  ", failures));

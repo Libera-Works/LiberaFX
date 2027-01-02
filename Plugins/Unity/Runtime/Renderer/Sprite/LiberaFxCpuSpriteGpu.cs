@@ -508,6 +508,20 @@ namespace LiberaFx.Unity
             return reach >= 0;
         }
 
+        // Auto bounds (bounds.md): the position box grown by the margin; the scene-wide box while one of the two is not known.
+        internal Bounds DrawBounds(NativeCpuSpriteGpuBox box, double estimate, Matrix4x4 effectToWorld)
+        {
+            if (box.valid == 0 || !ReachMargin(estimate, out var margin))
+            {
+                var extent = 1.0e5f * LiberaFxDrawSort.UnitsPerMetre(effectToWorld);
+                return new Bounds(Vector3.zero, 2 * new Vector3(extent, extent, extent));
+            }
+            var bounds = new Bounds();
+            bounds.SetMinMax(new Vector3((float)(box.min[0] - margin), (float)(box.min[1] - margin), (float)(box.min[2] - margin)),
+                new Vector3((float)(box.max[0] + margin), (float)(box.max[1] + margin), (float)(box.max[2] + margin)));
+            return bounds;
+        }
+
         // Explicit diagnostics only: count * parts instances (rows and colour) and their channels 4-19.
         internal void ReadInstances(int count, out Vector4[] rows, out Vector4[] channels)
         {

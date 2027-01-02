@@ -48,25 +48,15 @@ namespace LiberaFx.Unity
                 }
                 movingBuffer.SetData(movingRows, 0, 0, total * LiberaGpuLayout.InstanceRows);
             }
-            if (total > 0) expansion.Expand(movingBuffer, total, bounds, parameterRows.Buffer, parameterRows.Blocks, parameterRows.AnimationBlock);
-            else expansion.Expand(null, 0, bounds); // no particle was born yet, so there are no rows either
-            AcquireGpuSubmissions();
-            for (var slot = 0; slot < gpuSubmissions.Length; ++slot)
-            {
-                var submission = gpuSubmissions[slot];
-                submission.enabled = total > 0;
-                if (total == 0) continue;
-                gpuStates[slot].SetBuffer(LiberaFxMaterialParameters.BufferId, parameterRows.Buffer);
-                gpuStates[slot].SetVector(LiberaFxMaterialParameters.LayoutId, parameterRows.Layout(true));
-                if (pixelMaterial != null) gpuStates[slot].SetFragment(pixelMaterial);
-                SetDrivenInputs(gpuStates[slot], slot);
-                submission.layer = parent.gameObject.layer;
-                submission.SetMatrix(Matrix4x4.identity); // the copies are in Unity world; worldBounds = the Mesh box
-                submission.effectToWorld = effectToWorld;
-                submission.viewGroup = viewGroup;
-                liveSubmissions.Add(submission);
-            }
             ActiveParticles = total;
+            if (total == 0) // no particle was born yet, so there are no rows either
+            {
+                copies.Hide();
+                return;
+            }
+            copies.expansion.Expand(movingBuffer, total, bounds, parameterRows.Buffer, parameterRows.Blocks, parameterRows.AnimationBlock);
+            copies.Show(this, effectToWorld, movingBuffer, parameterRows, ViewGroup);
+            liveSubmissions.AddRange(copies.Submissions);
         }
     }
 }

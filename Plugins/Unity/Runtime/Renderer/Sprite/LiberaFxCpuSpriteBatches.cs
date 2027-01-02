@@ -9,21 +9,24 @@ namespace LiberaFx.Unity
     // (Render Graph program, sprite timeline, parts, sort), material (shader and values; a Procedural Material by its
     // pixel program, time and textures), effect-to-world matrix, draw order (#130), Render View and layer. Each member
     // keeps its own view and draw rows, Draw scale, quality tier and LOD Fade as segment data (LiberaFxCpuSpriteGpu
-    // .DrawBatch) and its own box for the #135 skip. LiberaFxSharedSimulation collects the members its completions
+    // .DrawBatch). The models of CPU particles do the same (#332): their key also has the mesh and the material of each slot, and
+    // the batch draws one Mesh with the copies of all its effects (LiberaFxCpuModelCopies). LiberaFxSharedSimulation collects the members its completions
     // update (Begin / End) and builds every batch once after them. Without compute buffers nothing reaches the GPU chain,
     // so nothing batches. LIBERAFX_BATCH_DRAWS=0 (or Enabled = false) keeps every draw alone.
     internal static class LiberaFxCpuSpriteBatches
     {
         internal static bool Enabled = Environment.GetEnvironmentVariable("LIBERAFX_BATCH_DRAWS") != "0";
         internal static bool Collecting { get; private set; }
+        internal static Action Building; // Verification only: before each batch is built; what it throws fails the batch
         internal static bool Diagnostics; // tests: members carry their material's description
 
-        // One CPU sprite draw of one effect in a batch: its renderer's arrays and this frame's constants (valid until the
+        // One CPU sprite or model draw of one effect in a batch: its renderer's arrays and this frame's constants (valid until the
         // renderer updates again). Main thread.
         internal sealed class Member
         {
             internal LiberaFxCpuSpriteGpu sprites;
-            internal Material material;
+            internal Material material; // a model: of its first slot
+            internal LiberaFxCpuModelRenderer model; // null: a sprite, which has the next two
             internal LiberaFxPreparedSpriteMaterial prepared;
             internal Mesh quad;
             internal Transform owner;
@@ -49,8 +52,7 @@ namespace LiberaFx.Unity
             // a batch holds one camera's copies); -1 and null = every camera.
             internal int viewGroup = -1;
             internal Camera viewCamera;
-            // Auto bounds: this frame's position box (Unity world) and the reach estimate (negative: unknown).
-            internal bool measure;
+            // Auto bounds: this frame's position box (Unity world; not valid: unknown) and the reach estimate (negative: unknown).
             internal NativeCpuSpriteGpuBox positions;
             internal double estimate = -1;
             internal string materialDescription;
@@ -63,15 +65,31 @@ namespace LiberaFx.Unity
             // Out (flush; Begins for a new one): its key has no other member, so it draws itself (a batch of one costs more than the
             // plain draw).
             internal bool alone;
-            // Out (flush): drawn by a batch at the last build, and the world box it was drawn with.
-            internal bool drawn;
-            internal Bounds drawnBounds;
-            internal bool drawnBoundsKnown;
+            // Out (flush): its batch could not be built, so it draws itself from now on.
+            internal bool refused;
+
+            // What the draw shows in this frame; the arrays are good until its renderer updates again.
+            internal void SetFrame(LiberaFxPreparedCpuParticleRenderer definition, Transform owner, LiberaFxRenderStatisticsCounter statistics,
+                NativeRenderParticle[] particles, int count, double[] custom, int customSlots, Camera camera, Matrix4x4 view, double[] projection,
+                Matrix4x4 drawMatrix, Matrix4x4 effectToWorld, int tier, LiberaScopeShaderValues scope, float time, int viewGroup,
+                NativeCpuSpriteGpuBox positions, double estimate)
+            {
+                (sort, drawScale) = (definition.sort, definition.drawScale);
+                (this.owner, layer, this.statistics) = (owner, owner.gameObject.layer, statistics);
+                (this.particles, this.count, this.custom, this.customSlots) = (particles, count, custom, customSlots);
+                this.camera = camera ? camera.transform.position : Vector3.zero;
+                (this.view, this.drawMatrix, this.effectToWorld) = (view, drawMatrix, effectToWorld);
+                Array.Copy(projection, this.projection, 4);
+                (this.tier, this.scope, this.time) = (tier, scope, time);
+                (this.viewGroup, viewCamera) = (viewGroup, viewGroup >= 0 ? camera : null);
+                (this.positions, this.estimate) = (positions, estimate);
+            }
         }
 
         sealed class Batch : IDisposable
         {
             internal LiberaFxCpuSpriteGpu sprites;
+            internal LiberaFxCpuModelCopies copies; // of models; the next ones are for sprites
             internal LiberaFxRenderSubmission submission;
             internal LiberaFxDrawPropertyState state;
             internal LiberaFxRenderStatisticsCounter statistics;
@@ -80,8 +98,17 @@ namespace LiberaFx.Unity
             internal Vector4[] materialData = Array.Empty<Vector4>();
             internal int members; // 0: hidden, it waits for its next use
 
+            internal void Hide()
+            {
+                members = 0;
+                copies?.Hide();
+                if (submission != null) submission.enabled = false;
+            }
+
             public void Dispose()
             {
+                copies?.Dispose();
+                copies = null;
                 submission?.Dispose();
                 submission = null;
                 sprites?.Dispose();
@@ -141,7 +168,7 @@ namespace LiberaFx.Unity
             var text = "";
             foreach (var member in members)
                 text += "member material=" + (member.material ? MaterialKey(member).ToString("x") : "none") + " " + member.materialDescription +
-                    " drawn=" + member.drawn + " chain=" + member.sprites.ChainKey.ToString("x") +
+                    " chain=" + member.sprites.ChainKey.ToString("x") +
                     " shader=" + (member.material ? member.material.shader.GetHashCode() : 0) +
                     " layer=" + member.layer + " sort=" + member.sort.order + "/" + member.sort.group + "/" + member.sort.globalOrder + "/" +
                     member.sort.framebuffer + "/" + member.sort.mode + "/" + member.sort.renderView +
@@ -151,13 +178,13 @@ namespace LiberaFx.Unity
 
         // The values of its material: slow to read. Unity's CRC has 32 bits, so two materials of one shader with other values are mixed
         // up once in 4 * 10^9 pairs of draws that agree in everything else.
-        static ulong Chain(Member member) => Mix(Mix(member.sprites.ChainKey,
-            (ulong)(uint)(member.material ? member.material.shader.GetHashCode() : 0)), (ulong)(uint)member.layer);
+        static ulong Chain(Member member)
+        {
+            var chain = Mix(Mix(member.sprites.ChainKey, (ulong)(uint)(member.material ? member.material.shader.GetHashCode() : 0)), (ulong)(uint)member.layer);
+            return member.model != null ? Mix(chain, member.model.ChainKey) : chain;
+        }
 
-        // A draw that is not a member yet, with its chain, material and layer: Core says whether it draws itself in its first frame.
-        internal static void Begins(Member member) => member.alone = !choice.JoinsAtOnce(Chain(member));
-
-        static ulong MaterialKey(Member member) => member.fragment != null
+        static ulong MaterialKey(Member member) => member.model != null ? member.model.MaterialKey() : member.fragment != null
             ? Mix(member.fragment.FragmentKey(), (ulong)(uint)member.material.GetHashCode()) : (ulong)(uint)member.material.ComputeCRC();
 
         // All but the material's values. The hash codes of a shader and of a camera are the numbers of the objects.
@@ -190,14 +217,19 @@ namespace LiberaFx.Unity
             }
         }
 
-        internal static void Submit(Member member)
+        // The draw with what it shows in this frame (SetFrame). True: its batch draws it. False: it draws itself in this frame, because it was alone
+        // in its key at the last build. Core says what a new one does.
+        internal static bool Submit(Member member)
         {
+            if (member.refused) return false;
             if (!member.registered)
             {
+                member.alone = !choice.JoinsAtOnce(Chain(member));
                 member.registered = true;
                 members.Add(member);
             }
             member.serial = ++serial;
+            return !(member.drew = member.alone);
         }
 
         // The renderer stops drawing through its batch (not batched this frame, hidden or disposed).
@@ -205,7 +237,6 @@ namespace LiberaFx.Unity
         {
             if (member == null || !member.registered) return;
             member.registered = false;
-            member.drawn = false;
             members.Remove(member);
             dirty = true;
         }
@@ -230,10 +261,7 @@ namespace LiberaFx.Unity
             }
             drawing.Clear();
             foreach (var member in members)
-            {
-                member.drawn = false;
                 if (Draws(member)) drawing.Add(member);
-            }
             var described = choice.Members(drawing.Count);
             for (var index = 0; index < drawing.Count; ++index) Describe(drawing[index], ref described[index]);
             // The material's values (its CRC or fragment key costs a walk over its properties): only of members that they can keep apart.
@@ -245,11 +273,7 @@ namespace LiberaFx.Unity
             for (var index = 0u; index < result.releasedCount; ++index)
                 if (batches.Remove(result.released[index], out var gone)) gone.Dispose();
             for (var index = 0u; index < result.hiddenCount; ++index)
-                if (batches.TryGetValue(result.hidden[index], out var waits))
-                {
-                    waits.members = 0;
-                    if (waits.submission != null) waits.submission.enabled = false;
-                }
+                if (batches.TryGetValue(result.hidden[index], out var waits)) waits.Hide();
             for (var place = 0u; place < result.batchCount; ++place)
             {
                 ref var next = ref result.batches[place];
@@ -261,29 +285,61 @@ namespace LiberaFx.Unity
                     chosen.Add(member);
                 }
                 if (!batches.TryGetValue(next.id, out var batch)) batches.Add(next.id, batch = new Batch());
-                if ((next.flags & LiberaNative.LIBERA_DRAW_BATCH_CHANGED) == 0 && batch.submission != null)
+                if ((next.flags & LiberaNative.LIBERA_DRAW_BATCH_CHANGED) == 0 && batch.members != 0) continue;
+                try
                 {
-                    foreach (var member in chosen) member.drawn = true;
-                    continue;
+                    Building?.Invoke();
+                    Build(batch, chosen);
                 }
-                try { Build(batch, chosen); }
                 catch (Exception exception) when (exception is InvalidOperationException || exception is NotSupportedException)
                 {
                     Debug.LogWarning("LiberaFX: a draw batch could not be built; its draws are drawn alone: " + exception.Message);
                     batch.Dispose();
                     batches.Remove(next.id);
                     failed.Add(next.id); // told after the loop: what Group returned is good until the next call
-                    foreach (var member in chosen) member.drawn = false;
+                    foreach (var member in chosen)
+                    {
+                        member.refused = true;
+                        Leave(member);
+                    }
                 }
             }
             foreach (var id in failed) choice.Failed(id);
             failed.Clear();
         }
 
-        static unsafe void Build(Batch batch, List<Member> list)
+        static void Build(Batch batch, List<Member> list)
         {
             var first = list[0];
             batch.sprites ??= first.sprites.Twin();
+            batch.sprites.MeshToEffect = first.sprites.MeshToEffect; // the basis is in the key
+            var total = 0;
+            foreach (var member in list) total += member.count;
+            batch.sprites.DrawBatch(list, total, first.effectToWorld);
+            // The box around every member's positions, grown by the reach past it that the batch measured.
+            var positions = Union(list);
+            var bounds = batch.sprites.DrawBounds(positions, MaxEstimate(list), first.effectToWorld);
+            batch.sprites.Measure(total, positions, first.effectToWorld);
+            // #307: one camera's copies show to that camera. The member that updated last answers (a paused effect's cameras
+            // are out of date).
+            var latest = first;
+            foreach (var member in list)
+                if (member.serial > latest.serial) latest = member;
+            if (first.model != null)
+            {
+                batch.copies ??= first.model.NewCopies();
+                batch.copies.expansion.Expand(batch.sprites.Instances, total, bounds);
+                batch.copies.Show(first.model, first.effectToWorld, batch.sprites.Instances, batch.sprites.Parameters, latest.viewGroup);
+                foreach (var submission in batch.copies.Submissions) (submission.viewOwner, submission.viewSort) = (latest.owner, latest.sort);
+                first.statistics?.CpuModelGpuDraw(true);
+            }
+            else ShowSprites(batch, list, total, bounds, latest);
+            batch.members = list.Count;
+        }
+
+        static unsafe void ShowSprites(Batch batch, List<Member> list, int total, Bounds bounds, Member latest)
+        {
+            var first = list[0];
             // The submission counts under the first member's statistics (each batch once, statistics stay truthful).
             if (batch.submission == null || !ReferenceEquals(batch.statistics, first.statistics))
             {
@@ -300,10 +356,7 @@ namespace LiberaFx.Unity
                 batch.prepared = first.prepared;
                 batch.submission.useMeshRendererLighting = first.prepared.engineMaterial;
             }
-            var total = 0;
-            foreach (var member in list) total += member.count;
             var parts = batch.sprites.Parts;
-            batch.sprites.DrawBatch(list, total, first.effectToWorld);
             var block = batch.state.block;
             block.SetBuffer(LiberaFxSpriteMaterialInstance.InstancesId, batch.sprites.Instances);
             block.SetBuffer(LiberaFxSpriteMaterialInstance.CustomId, batch.sprites.Channels);
@@ -350,48 +403,9 @@ namespace LiberaFx.Unity
                 batch.rowsStandIn ??= new ComputeBuffer(1, 16);
                 block.SetBuffer(Shader.PropertyToID("_Rows"), batch.rowsStandIn);
             }
-            // Bounds: every member's box (its position box grown by the reach the batch measured); the scene-wide box
-            // while one is unknown.
-            var measured = batch.sprites.ReachMargin(MaxEstimate(list), out var margin);
-            var bounds = new Bounds();
-            var known = true;
-            var any = false;
-            foreach (var member in list)
-            {
-                member.drawn = true;
-                member.drawnBoundsKnown = member.measure && member.positions.valid != 0 && measured;
-                if (!member.drawnBoundsKnown)
-                {
-                    known = false;
-                    continue;
-                }
-                var own = new Bounds();
-                unsafe
-                {
-                    fixed (double* min = member.positions.min)
-                    fixed (double* max = member.positions.max)
-                        own.SetMinMax(new Vector3((float)(min[0] - margin), (float)(min[1] - margin), (float)(min[2] - margin)),
-                            new Vector3((float)(max[0] + margin), (float)(max[1] + margin), (float)(max[2] + margin)));
-                }
-                member.drawnBounds = own;
-                if (any) bounds.Encapsulate(own);
-                else bounds = own;
-                any = true;
-            }
-            if (!known || !any)
-            {
-                var extent = 1.0e5f * LiberaFxDrawSort.UnitsPerMetre(first.effectToWorld);
-                bounds = new Bounds(Vector3.zero, 2 * new Vector3(extent, extent, extent));
-            }
-            if (first.measure) batch.sprites.Measure(total, Union(list), first.effectToWorld); // the reach past every member's box
             var submission = batch.submission;
             submission.owner = first.owner;
             submission.sort = first.sort;
-            // #307: one camera's copies show to that camera. The member that updated last answers (a paused effect's cameras
-            // are out of date).
-            var latest = first;
-            foreach (var member in list)
-                if (member.serial > latest.serial) latest = member;
             submission.viewGroup = latest.viewGroup;
             submission.viewOwner = latest.owner;
             submission.viewSort = latest.sort;
@@ -399,7 +413,6 @@ namespace LiberaFx.Unity
             submission.effectToWorld = first.effectToWorld;
             submission.SetProceduralInstances(total * parts, bounds);
             submission.enabled = true;
-            batch.members = list.Count;
             batch.statistics?.GeometryUpload(total);
         }
 
@@ -438,7 +451,7 @@ namespace LiberaFx.Unity
             batchCount = memberCount = 0;
             foreach (var batch in batches.Values)
             {
-                if (batch.members == 0 || batch.submission == null || !batch.submission.enabled) continue;
+                if (batch.members == 0) continue;
                 ++batchCount;
                 memberCount += batch.members;
             }

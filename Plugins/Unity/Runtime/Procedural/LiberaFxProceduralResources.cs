@@ -184,6 +184,8 @@ namespace LiberaFx.Unity
                 out var source, out var count), "pixel");
             if (rows == null || rows.Length != count) rows = new Vector4[count];
             for (var i = 0; i < count; ++i) rows[i] = ((Vector4*)source)[i];
+            LiberaProceduralNative.Check(LiberaNative.libera_procedural_pixel_validate(program, source, count, out var readsTime), "pixel");
+            ReadsTime = readsTime != 0;
             if (!first) return;
             stepCount = (int)program->stepCount;
             resultInput = program->output;
@@ -320,6 +322,8 @@ namespace LiberaFx.Unity
                 " shared=" + (sharedKey != null);
         }
 
+        /// <summary>#332: the picture changes with the local time (it can depend on a value, as the speed of Scroll UV).</summary>
+        internal bool ReadsTime { get; private set; }
         internal float FragmentTime => double.IsNaN(previousTime) ? 0 : (float)previousTime;
         /// <summary>#341: the particle values the pixel program reads, as libera_procedural_pixel_particle_rows counts them.</summary>
         internal uint ParticleRows { get; private set; }
