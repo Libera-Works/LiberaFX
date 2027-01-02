@@ -2976,6 +2976,7 @@
         "Core/Source/Fields/LbWorldFieldPoints.cpp",
         "Core/Source/Fields/LbWorldFieldExternal.cpp",
         "Core/Source/Fields/LbWorldFieldSdf.*",
+        "Core/Source/Fields/LbWorldFieldStamp.*",
         "Core/Source/Fields/LbField.cpp",
         "Core/Source/Fields/LbFieldNoise.h",
         "Core/Source/Math/LbDoublePair.h",
