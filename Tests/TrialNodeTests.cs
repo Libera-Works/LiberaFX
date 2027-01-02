@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Converter.Language;
@@ -148,10 +149,25 @@ internal static partial class TrialNodeTests
         finally { Export<HostRelease>("libera_spawnable_host_release")(host); }
     }
 
+    /// <summary>All particles are born at one moment. The births of a rate come at a time within the step (#437), and the kernels of this comparison count whole steps: so every
+    /// particle of a rate has another age on the two sides, whatever the node calculates.</summary>
+    private static GraphSnapshot AtOnce(GraphSnapshot graph)
+    {
+        static GraphNodeSnapshot With(GraphNodeSnapshot node, string id, double value) => node with
+        {
+            Parameters = [.. (node.Parameters ?? []).Where(item => item.Id != id), new NodeParameterSnapshot(id, "float", JsonSerializer.SerializeToElement(value))]
+        };
+        return graph with
+        {
+            Nodes = [.. graph.Nodes.Select(node => node with { ChildGraph = node.ChildGraph is { } child ? AtOnce(child) : null })
+                .Select(node => node.Kind.Value switch { "EmitterRate" => With(node, "rate", 0), "EmissionBurst" => With(node, "value", 36), _ => node })]
+        };
+    }
+
     /// <summary>The same stages as kernels, with the GPU interpreter's own operations, particle by particle.</summary>
     private static void SameOnTheGpu(IntPtr library, string what, GraphSnapshot graph)
     {
-        graph = NodeContent.Expand(graph);
+        graph = AtOnce(NodeContent.Expand(graph));
         var said = StageTrialTests.Look(library, graph.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind)), [.. GraphLayers.Containers(graph)]);
         Require(said.Contains("\tsame: ", StringComparison.Ordinal), $"{what}, CPU and GPU: {said}");
         Console.WriteLine($"{what}: {said[(said.LastIndexOf('\t') + 1)..]}");

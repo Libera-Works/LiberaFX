@@ -59,7 +59,10 @@ internal static partial class TrialNodeTests
 
         // It sways by its width and no more.
         var moves = Play(library, Particle([$"one = {Sway}(width: (1, 0, 0))", $"rest = {Sway}(width: (0, 0, 0))", "final = one - rest"]));
-        Require(moves.All(steps => steps.All(at => Math.Abs(at.X) <= 1.0001 && Near(at.Y, 0) && Near(at.Z, 0)) && steps.Max(at => at.X) - steps.Min(at => at.X) > 0.05), "Sway moves along its width.");
+        Require(moves.All(steps => steps.All(at => Math.Abs(at.X) <= 1.0001 && Near(at.Y, 0) && Near(at.Z, 0))), "Sway leaves its width.");
+        // Ten steps are nearly half a radian to each side of a turning point, so more than 0.1. A particle that was seen for two steps there hardly moves.
+        var longer = moves.Where(steps => steps.Count >= 10).ToArray();
+        Require(longer.Length > 20 && longer.All(steps => steps.Max(at => at.X) - steps.Min(at => at.X) > 0.05), "Sway moves along its width.");
 
         // Standing still, only the phase is left: another one for each particle and for each card, and the same in every step.
         var phases = Play(library, Particle([$"one = {Sway}(width: (1, 0, 0), speed: 0)", $"two = {Sway}(width: (0, 0, 1), speed: 0)", "final = one - two"]));

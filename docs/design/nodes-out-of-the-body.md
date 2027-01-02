@@ -433,12 +433,12 @@ Each lands alone and is green by itself. This is the one place for the order of 
 | **7b** | The same for the GPU: `renderNodes` of the built-in operators is gone. In packs the word stays until 8a. **Done** | 7a | B | 9 | 650 |
 | **7c** | The same for the nodes of a picture that are exactly one step of their pins (13). `pixelOperator` and `geometryOperator` stay: they name the row of a recipe, not an operation, and already stand in one place, the node's file; the catalogue has no operations of models. A node with values, a condition or a second step stays in `PixelProgramCompiler.Make`. A new node still adds its name to `PixelNames`, whose order is the number of the row. **Done** | 7b | B | 8 | 150 |
 | 7d | Lists of operators in the body (`GpuLifetimeBound`, `NodePackCpu`, `GpuDsl`) become fields of an operator | 7b | B | 13 | 400 |
-| **8a, first part** | **Node files in the folder of a pack** (`nodes/*.json`), with `content` and the words, as a standard node has them. Written; its suites have not run yet | 5a | `--pack-node-files`, tests of packs, B | 12 | 110 |
+| **8a, first part** | **Node files in the folder of a pack** (`nodes/*.json`), with `content` and the words, as a standard node has them. Written; its suites are green | 5a | `--pack-node-files`, tests of packs, B | 12 | 110 |
 | 8a, the rest | **First: a changed node file is seen in the open editor without a restart (7.2)**, because who writes a node wants to see the change at once. Then: the second language of formulas goes, and `upgrade` converts; an input `Any` only from Vector2 on | the first part | tests of packs, B | 18 | 950, of it 250 for the first point |
 | 8b | `Editor/Assets/Nodes` gets the file of a pack, if it costs nothing | 8a, 7b | B | 4 | 200 |
 | 8c | A handler for a graph: Repeats, Event of Particle, the writing of Follow Curve, the inside of a solid | 8a | B | 8 | 500 |
 | 8d | Names that others see go from `layout` to the code; the fluids' settings go to the card; the test without `layout` (6.1) | – | B, `upgrade` | 5 | 300 |
-| **9** | **The trial at the end** (section 8). Four of five written, 1 file each; their suites have not run yet | the others | `--trial-nodes`, `--ir-owners` | 1 for each | 300 |
+| **9** | **The trial at the end** (section 8). Four of five written, 1 file each; their suites are green | the others | `--trial-nodes`, `--ir-owners` | 1 for each | 300 |
 
 **In this version (decided by the coordinator, 2027-01-02):** 1 to 5c, 7a to 7c, of 6a the nodes that the trial has proven, and 9. A pack's own row of a Field, a Point Set or a topology is **not** in this version: a pack may combine the ones that Core plays. The others
 keep their place in the order. *Later:* content in pictures (piece 7 of the Code node), Render Graphs as Vela and the heads, "once for each step".
@@ -472,7 +472,7 @@ Not in this version, and not written. Counted by reading: about 250 lines in 12 
 ## 8. The trial at the end
 
 Things that did not exist are added. Counted as in #648: without tests, translations and pages. **Four are written, as fixtures of the tests (`Tests/Fixtures/TrialNodes`, `Tests/Fixtures/TrialPack`, `Tests/TrialNodeTests*.cs`): the tool has no node
-more. They build, and `--trial-nodes` has not run yet, so nothing here is proven.**
+more. `--trial-nodes` plays them: Soft Limit, Sway and Ring give the same on the CPU and with the operations of the GPU, for particles that are born at one moment. No engine has played them.**
 
 | | Added | Files | Which | Today (#648) |
 | --- | --- | --- | --- | --- |
