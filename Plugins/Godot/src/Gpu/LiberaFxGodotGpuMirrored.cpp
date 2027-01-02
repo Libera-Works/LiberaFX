@@ -84,7 +84,7 @@ auto recordMirror(RenderingDevice& device, const GpuWorkPrograms& programs, Emit
     auto seen = RID{};
     if (!recordMirroredModels(device, programs, emitter.capacity, mirror.turn++, server->multimesh_get_buffer_rd_rid(resources.multiMesh->get_rid()), moved,
             resources.live.enabled ? resources.live.counts : RID{}, mirror.work, seen)) return false;
-    if (split) return recordLiveCommands(device, emitter, mirror.multiMesh);
+    if (split) return recordLiveCommands(device, resources.live, mirror.multiMesh);
     askMirrored(device, seen, mirror.watch);
     return true;
 }

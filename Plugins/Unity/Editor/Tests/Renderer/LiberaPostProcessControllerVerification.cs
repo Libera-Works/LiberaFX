@@ -189,9 +189,9 @@ namespace LiberaFx.Unity.Editor
                     Only(module);
                     var now = Render("new-" + module);
                     var expected = Expected(module, plain);
-                    int changed = Different(plain, now), other = Different(expected, now);
-                    report += module + ": changes " + changed + " pixels, differs from its formula in " + other + "\n";
-                    Require(changed > 1000 && other <= 40, report);
+                    int pixels = Different(plain, now), other = Different(expected, now);
+                    report += module + ": changes " + pixels + " pixels, differs from its formula in " + other + "\n";
+                    Require(pixels > 1000 && other <= 40, report);
                 }
 
                 // The values that each view got.
