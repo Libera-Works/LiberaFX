@@ -1,3 +1,4 @@
+using System.Text.Json;
 using LiberaFx.Converter.Language;
 
 namespace LiberaFx.Models.Graph;
@@ -34,8 +35,8 @@ public sealed record NodeRoles(string? Draws = null, string? Collects = null, st
         if (birthsWhen is not null && node.Births is null) throw new InvalidDataException("\"birthsWhen\" needs \"births\".");
         if ((spaceWhen is not null || node.SpaceUnlessWired is not null) && node.Space is null) throw new InvalidDataException("\"spaceWhen\" and \"spaceUnlessWired\" need \"space\".");
         if (node.Space == CardSpace.World && node.OutputPorts is not null) throw new InvalidDataException("The \"space\" \"world\" stands at the output.");
-        foreach (var when in new[] { birthsWhen, spaceWhen })
-            if (when is not null && values.All(value => value.Id != when.Parameter)) throw new InvalidDataException($"The node has no value '{when.Parameter}'.");
+        CanBe("birthsWhen", birthsWhen, values);
+        CanBe("spaceWhen", spaceWhen, values);
         if (node.SpaceUnlessWired is { } input) Input(input, inputs);
         if (node.Draws is not null && node.RendererTarget is null) throw new InvalidDataException("Only a renderer \"draws\".");
         if (node.Draws is not null && node.Renderer is not null) throw new InvalidDataException("\"draws\" is for the standard renderers. A project's own has \"renderer\".");
@@ -49,7 +50,8 @@ public sealed record NodeRoles(string? Draws = null, string? Collects = null, st
     /// <summary>The inputs of an output's "passes".</summary>
     internal static IReadOnlyList<string> Passes(List<string>? passes, IReadOnlyList<GraphInputPortDefinition>? inputs)
     {
-        foreach (var input in passes ?? []) Input(input, inputs);
+        foreach (var input in passes ?? [])
+            if (Input(input, inputs).Category != GraphPortCategory.Signal) throw new InvalidDataException($"The input '{input}' is no Signal, so none of it \"passes\" on.");
         return passes?.AsReadOnly() ?? (IReadOnlyList<string>)[];
     }
 
@@ -57,8 +59,20 @@ public sealed record NodeRoles(string? Draws = null, string? Collects = null, st
     internal static string? Word(string word, string? value, IReadOnlyList<string> known) => value is null || known.Contains(value) ? value
         : throw new InvalidDataException($"\"{word}\" cannot be '{value}'. It is one of {string.Join(", ", known)}." + NearNames.Hint(value, known));
 
-    private static void Input(string id, IReadOnlyList<GraphInputPortDefinition>? inputs)
+    private static GraphInputPortDefinition Input(string id, IReadOnlyList<GraphInputPortDefinition>? inputs) => inputs?.FirstOrDefault(input => input.Id == id) ??
+        throw new InvalidDataException($"The node has no input '{id}'." + NearNames.Hint(id, inputs?.Select(input => input.Id) ?? []));
+
+    /// <summary>A condition that no value of the node can ever meet, or always misses, is a mistake in the file.</summary>
+    private static void CanBe(string word, NodeParameterCondition? when, IReadOnlyList<NodeParameterDefinition> values)
     {
-        if (inputs?.Any(input => input.Id == id) != true) throw new InvalidDataException($"The node has no input '{id}'." + NearNames.Hint(id, inputs?.Select(input => input.Id) ?? []));
+        if (when is null) return;
+        var value = values.FirstOrDefault(value => value.Id == when.Parameter) ?? throw new InvalidDataException($"The node has no value '{when.Parameter}'.");
+        var known = value.Editor?.Choices?.Select(choice => choice.Value).ToArray() ?? (GraphEnumDefinition.TryGetTypeId(value.Type, out var type) ? [.. GraphEnumDefinition.All[type].Values.Select(item => $"{item.Value}")] : null);
+        foreach (var expected in when.Values)
+        {
+            var text = expected.ValueKind == JsonValueKind.String ? expected.GetString()! : expected.GetRawText();
+            if (!NodeParameter.IsValidValue(value.Type, expected)) throw new InvalidDataException($"The value '{value.Id}' of the type '{value.Type}' is never {expected.GetRawText()} ({word}).");
+            if (known?.Contains(text) == false) throw new InvalidDataException($"The value '{value.Id}' is never {expected.GetRawText()} ({word}). It is one of {string.Join(", ", known)}." + NearNames.Hint(text, known));
+        }
     }
 }
