@@ -4082,7 +4082,7 @@
         "Plugins/Unity/Runtime/Renderer/LiberaFxRenderScope.cs",
         "Plugins/Unity/Runtime/Renderer/LiberaFxRenderSubmission.cs",
         "Plugins/Unity/Runtime/Renderer/LiberaFxSharedMaterials.cs",
-        "Plugins/Unity/Runtime/LiberaGpuModelUnlit.shader",
+        "Plugins/Unity/Runtime/Resources/LiberaGpuModelUnlit.shader",
         "Tests/RenderGraphTests.cs",
         "Tests/RenderParticleCustomTests.cs",
         "Tests/GpuRibbonValuesTests.cs",
@@ -4503,6 +4503,7 @@
           "open": {"unity": "as many copies of a material as templates"}
         },
         "missing_assets": {},
+        "plain_model": {},
         "models_drawn": {},
         "material_names": {},
         "saved_scene": {

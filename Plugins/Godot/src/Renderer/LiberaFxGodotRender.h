@@ -100,6 +100,8 @@ public:
     auto missingRenderers(const std::uint8_t containerId[16]) const -> std::uint32_t; // the draws left out in one instance of this group
     // Once when a play starts: counts the root's draws that were left out and warns once per renderer name and run.
     void reportMissingRenderers(SpawnableHost& host, const godot::String& effect) const;
+    // #647: the slots of the CPU particles' models that nobody gave a material; Core has the sentence for the log.
+    void reportPlainSlots(SpawnableHost& host) const;
     // #257: the three numbers the player reports every frame (renderStats' ribbon_vertices,
     // cpu_particle_active_records, draw_skips), without building the dictionary.
     void engineCounts(std::uint64_t& ribbonVertices, std::uint64_t& cpuActiveRecords, std::uint64_t& drawSkips) const;

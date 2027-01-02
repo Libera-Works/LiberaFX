@@ -834,6 +834,7 @@ namespace LiberaFx.Unity
             }
             LiberaFxGraphics.WarnOfEmptyValues(candidate, package, this);
             LiberaFxGraphics.WarnOfPipeline();
+            bindings.TellPlainSlots(candidate);
             return new PlaybackPlan { bindings = bindings, root = root, templates = templates };
         }
 

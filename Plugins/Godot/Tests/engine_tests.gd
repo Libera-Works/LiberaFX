@@ -176,7 +176,7 @@ func play(scene: Dictionary, fixtures: String, record: Dictionary) -> String:
 				if player.set_mesh_binding(wanted["identity"], painted()) != 0:
 					return "Bind the mesh " + wanted["identity"]
 				continue
-			var shape: PrimitiveMesh = {"cube": BoxMesh, "cone": CylinderMesh, "plane": PlaneMesh}[wanted["shape"]].new()
+			var shape: PrimitiveMesh = {"cube": BoxMesh, "cone": CylinderMesh, "plane": PlaneMesh, "bare": BoxMesh}[wanted["shape"]].new()
 			if shape is CylinderMesh:
 				shape.top_radius = 0.0
 				shape.height = 1.0
@@ -184,7 +184,8 @@ func play(scene: Dictionary, fixtures: String, record: Dictionary) -> String:
 				shape.size = Vector2.ONE
 			var white := StandardMaterial3D.new()
 			white.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED   # a model that is flat has no normals for a light
-			shape.material = white
+			if wanted["shape"] != "bare":
+				shape.material = white
 			if player.set_mesh_binding(wanted["identity"], shape) != 0:
 				return "Bind the mesh " + wanted["identity"]
 		for identity in effect["colored"]:

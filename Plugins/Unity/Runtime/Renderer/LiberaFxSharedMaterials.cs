@@ -45,6 +45,12 @@ namespace LiberaFx.Unity
         /// <summary>The material objects alive (tests and statistics: one per template, not per effect).</summary>
         internal static int Count => entries.Count;
 
+        private static Material plainModel;
+        /// <summary>#647: what a slot of a model shows when nobody gives it a material: white, in the colour of its particle. Unity has no default that
+        /// a built game draws with. One for the run; nobody releases it.</summary>
+        internal static Material PlainModel => plainModel ? plainModel
+            : plainModel = new Material(Resources.Load<Shader>("LiberaGpuModelUnlit")) { name = "Libera FX Plain Model", hideFlags = HideFlags.HideAndDontSave, enableInstancing = true };
+
         /// <summary>A copy of source with GPU instancing on (and keyword, when given).</summary>
         internal static Material Instancing(Material source, string keyword = null) =>
             Acquire(source, source.name + " (LIBERA FX instancing)", keyword, Array.Empty<Constant>());

@@ -100,6 +100,9 @@ auto PackageGpuRenderer::create(const host::EffectPlan& plan, SpawnableHost& hos
                 material_parameters::noteUnread(material_parameters::withoutOwn(config.materialParameters), false, config.modelSource.assetPath, {}, unreadParameters);
                 continue;
             }
+            for (auto slot = 0; slot < config.modelMesh->get_surface_count(); ++slot)
+                if (config.modelMesh->surface_get_material(slot).is_null())
+                    host.modelWithoutMaterial(config.modelSource.assetPath, static_cast<std::uint32_t>(slot)); // #647: Godot draws it plain
             material_parameters::noteUnread(config.materialParameters, material_parameters::reads(config.modelMesh),
                 config.modelSource.assetPath, config.modelSource.materials, unreadParameters);
         }

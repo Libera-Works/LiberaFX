@@ -4922,6 +4922,8 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_fluid_left_out(ulong host, uint width, uint height, uint depth, ulong cap);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_spawnable_host_model_without_material(ulong host, byte* mesh, uint slot);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern uint libera_limit_count();
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_limit_info(uint index, out byte* outId, out uint outLimitClass, out byte* outTitle, out byte* outValue);

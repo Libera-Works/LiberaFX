@@ -245,4 +245,10 @@ void SpawnableHost::fluidLeftOut(const gpu::FluidGridKey& fluid, std::uint64_t c
         " MiB (fluidMemoryMiB in the platform profile). The rest of the effect plays. Use smaller grids, or raise fluidMemoryMiB.");
 }
 
+void SpawnableHost::modelWithoutMaterial(std::string_view mesh, std::uint32_t slot)
+{
+    impl_->pointSetMessages.add("The model '" + std::string(mesh) + "' has no material in slot " + std::to_string(slot) +
+        ", so this part of it has a plain look. Give the model a material, or connect one to the Material pin of the Model Renderer.");
+}
+
 } // namespace liberafx

@@ -197,8 +197,14 @@ bool FLiberaSpawnableRenderState::FImpl::ReadModelMaterials(const liberafx::draw
         draw.Materials[material.slot].Reset(Resolve<UMaterialInterface>(identity, EKind::Material));
         if (!draw.Materials[material.slot].IsValid()) return Fail(TEXT("Missing Material binding: ") + identity);
     }
+    for (auto slot = 0; draw.Mesh.IsValid() && slot < draw.Materials.Num(); ++slot)
+    {
+        if (draw.Materials[slot].IsValid()) continue;
+        draw.Materials[slot].Reset(UMaterial::GetDefaultMaterial(MD_Surface)); // #647: never a reason to refuse the effect
+        PlainSlots.Emplace(model.assetPath, uint32(slot));
+    }
     for (const auto& material : draw.Materials)
-        if (!material.IsValid()) return Fail(TEXT("A mesh material slot is unavailable."));
+        if (!material.IsValid()) return Fail(TEXT("A Procedural Model has no material in its slot."));
     auto inputIds = TSet<FString>{};
     for (const auto& source : model.inputs)
     {

@@ -64,6 +64,8 @@ public:
     // After a scope started (FGuid() = the effect root): counts its draws that were left out; the root also warns, once per
     // renderer name and run.
     void CountMissingRenderers(const FGuid& container, liberafx::SpawnableHost& host) const;
+    // #647: the slots of models that nobody gave a material; Core has the sentence for the log.
+    void ReportPlainSlots(liberafx::SpawnableHost& host) const;
     // #128: of the Render View a scope (FGuid() = the effect root) draws into; Game when the scope is unknown.
     FPrimitiveComponentId GetRenderViewToken(const FGuid& container) const;
     int32 GpuCount() const;
