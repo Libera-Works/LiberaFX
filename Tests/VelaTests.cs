@@ -64,6 +64,7 @@ internal static partial class VelaTests
     {
         if (lines.Count != instructions.Count) return $"{lines.Count} lines for {instructions.Count} instructions";
         var names = new Dictionary<IrInstruction, string>();
+        IrInstruction? search = null;
         for (var index = 0; index < lines.Count; ++index)
         {
             var (item, at) = (instructions[index], lines[index].IndexOf(" // ", StringComparison.Ordinal));
@@ -74,7 +75,11 @@ internal static partial class VelaTests
             if (gives.Success == item.Is(IrFlags.NoValue)) return $"a value too many or too few: {code}";
             if (gives.Success) names.Add(item, gives.Groups[1].Value);
             var reads = Value().Matches(gives.Success ? code[gives.Length..] : code).Select(match => match.Value).ToHashSet();
-            if (!reads.SetEquals(item.Inputs.Select(input => names[input.Value]))) return $"it reads other values than its instruction: {code}";
+            if (item.Operation.Op == IrOp.WorldField) search = item;
+            // #523: another output of a search takes what the last search found, and no value has a name for that.
+            var follows = item.Is(IrFlags.Follows);
+            if (follows && (search is null || item.Inputs.All(input => input.Value != search) || !code.Contains("found", StringComparison.Ordinal))) return $"it follows another search: {code}";
+            if (!reads.SetEquals(item.Inputs.Where(input => !follows || input.Value != search).Select(input => names[input.Value]))) return $"it reads other values than its instruction: {code}";
         }
         return null;
     }

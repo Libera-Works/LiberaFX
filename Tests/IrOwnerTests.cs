@@ -297,7 +297,9 @@ internal static class IrOwnerTests
         {
             var faults = IrAccount.Compare(trace.Before, trace.After).ToList();
             foreach (var item in trace.Before.Instructions)
-                if (item.Source is GpuNode node && item.Operation.Number != (uint)(node.Op == GpuOp.FCurve ? (GpuOp)GpuInstructionOpcode.CurveLut : node.Op))
+                if (item.Source is GpuNode node && item.Operation.Number != (uint)(node.Op == GpuOp.FCurve ? (GpuOp)GpuInstructionOpcode.CurveLut : node.Op) &&
+                    // #523: a further output of a World Field takes its value from the search that its node began.
+                    !(node.Op == GpuOp.WorldField && item.Operation.Number == (uint)GpuInstructionOpcode.WorldFieldOutput))
                     faults.Add($"{item.Node}: {node.Op} became instruction {item.Operation.Number}");
             faults.AddRange(trace.Before.Instructions.Concat(trace.After.Instructions).Select(item => (item, Fault: IrCatalogue.Fault(item, inputTypes: true))).Where(pair => pair.Fault is not null)
                 .Select(pair => $"{pair.item.Node}: against the catalogue: {pair.Fault}"));
