@@ -325,12 +325,12 @@ namespace LiberaFx.Unity.Editor
         // Two strips of the ground with a vertex colour each.
         static Mesh Painted()
         {
-            var corners = new[] { new Vector3(0, 0, -.5f), new Vector3(0, 0, .5f), new Vector3(.4f, 0, .5f), new Vector3(.4f, 0, -.5f) };
+            var corners = new[] { new Vector3(0, 0, -.5f), new Vector3(.4f, 0, -.5f), new Vector3(.4f, 0, .5f), new Vector3(0, 0, .5f) }; // the same order in every engine
             var mesh = new Mesh
             {
                 name = "LiberaPainted", vertices = new[] { -.5f, .1f }.SelectMany(left => corners.Select(corner => corner + new Vector3(left, 0, 0))).ToArray(),
                 colors = Enumerable.Repeat(new Color(.25f, 0, 0), 4).Concat(Enumerable.Repeat(new Color(.5f, .25f, .75f), 4)).ToArray(),
-                triangles = new[] { 0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7 }
+                triangles = new[] { 0, 2, 1, 0, 3, 2, 4, 6, 5, 4, 7, 6 }
             };
             mesh.RecalculateNormals();
             return mesh;

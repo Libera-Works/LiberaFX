@@ -91,8 +91,7 @@
   **Camera Fade** (`ImageCameraFade`, `fadeStart` and `fadeLength` in metres) give 0..1; multiply alpha by them
   (TextureSample → AlphaMask with Depth Fade × Camera Fade). The editor preview shows 1 (no scene); engines read their
   depth texture (Unity URP needs Depth Texture on). Only the material has these fades: for
-  a plain sprite that fades, connect a Procedural Material with a white Constant (`ImageConstant`). The old renderer parameters
-  `softDistance`, `cameraFadeStart`, `cameraFadeLength` do not exist any more (#647).
+  a plain sprite that fades, connect a Procedural Material with a white Constant (`ImageConstant`).
 - **Light that ignores the exposure** (#284): `ImageExposureCompensation` in a Procedural Material, last before the
   output, with `exposureCompensation` 0 (follows the camera's exposure, default) to 1 (looks the same at every
   exposure). It changes the picture in Unreal and Unity URP (Post Exposure), not in Godot. Sample:

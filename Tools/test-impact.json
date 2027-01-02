@@ -143,6 +143,7 @@
       "sideBySide": true,
       "steps": [
         { "run": ["{python}", "Tools/Test-DocumentationLinks.py"] },
+        { "run": ["{python}", "Tools/Test-DocumentationNames.py"] },
         { "run": ["{python}", "Tools/Write-FeatureGraph.py", "--check"] },
         { "run": ["{python}", "Tools/Generate-NodeReference.py", "--check"] },
         { "run": ["{python}", "Tools/Write-NodeAvailability.py", "--check"] },
@@ -696,7 +697,7 @@
     },
     {
       "name": "Documentation",
-      "globs": ["docs/**", "README.md", "*/README.md", ".github/workflows/*.yml", "Tools/Test-DocumentationLinks.*", "Tools/Update-DocumentationScreenshots.*", "Tools/Capture-PrivateDocumentation.*"],
+      "globs": ["docs/**", "README.md", "*/README.md", ".github/workflows/*.yml", "Skills/**", "Plugins/**/USAGE.txt", "Tools/Test-DocumentationLinks.*", "Tools/Test-DocumentationNames.py", "Tools/Update-DocumentationScreenshots.*", "Tools/Capture-PrivateDocumentation.*"],
       "suites": ["docs-links"]
     },
     {

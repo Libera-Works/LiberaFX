@@ -506,10 +506,8 @@ Profiling and native feedback
   set r.RDG.Events 2 to include nested scopes, or 3 for pass labels containing
   the owning runtime path and interpreter kernel ID. Look for LiberaGpu.Simulate,
   LiberaGpu.RenderGraph and LiberaGpu.RendererInstances (GPU sprites and
-  models) on a GPU track. LiberaGpu_SubmitFrame,
-  LiberaGpu_SetDrawTransform (validation and rebasing) and
-  LiberaGpu_ApplyDrawTransform (render-thread handoff) are CPU scopes, not GPU
-  timings. Compare the same emitter, camera and spawn settings with and without
+  models) on a GPU track. LiberaGpu_SubmitFrame is
+  a CPU scope, not a GPU timing. Compare the same emitter, camera and spawn settings with and without
   the Matrix input. GPU scopes are pass timings, not instruction timings.
   Use TimingInsights.ExportTimers to check the timer types and
   TimingInsights.ExportTimingEvents to check that the timers have durations in

@@ -63,7 +63,7 @@ with an error on the CPU. Axis Angle with an axis of 0 gives no rotation.
 Compose, Conjugate and Multiply are raw algebra and can produce zero: that
 does not make zero a valid rotation. Conjugate is inverse only for unit length.
 At Euler gimbal lock, To Euler uses Roll = 0 and derives the equivalent Yaw,
-as Decompose Transform does. Decompose Transform also has a **Rotation (Quaternion XYZW)** output: Quaternion From Euler
+as Decompose Transform does. Decompose Transform also has a **Rotation (quaternion)** output: Quaternion From Euler
 of its Rotation (identity when the matrix is not TRS), on the CPU, in Particle graphs on the GPU and in GPU Render Graphs. Quaternion sign is not canonical;
 `q` and `-q` express the same rotation. Exactly 180-degree choices have
 equally short arcs; endpoint representation can choose either direction.

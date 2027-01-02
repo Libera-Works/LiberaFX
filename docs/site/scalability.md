@@ -28,14 +28,14 @@ Add **Scalability** (group Logic) where a number may drop on weaker hardware: a 
 - Before the game provides a tier, **High** is used.
 - **Quality Tier** (also in Logic) outputs the tier as a number: 0 Low, 1 Medium, 2 High, 3 Ultra, 4 Cinematic. Use it with comparisons when one number is not enough.
 - Buffers keep their largest size. Lowering the tier uses less of them; it never reallocates.
-- For a decision about a Signal, wire **Quality Tier** to a **Compare** and its **Condition** to a [**Branch**](signals-and-lifecycle.md). A **Quality Branch** of an older effect keeps working.
+- For a decision about a Signal, wire **Quality Tier** to a **Compare** and its **Condition** to a [**Branch**](signals-and-lifecycle.md).
 
 ### In GPU particles {#in-gpu-particles}
 
 The Spawn and Update graphs of a [Particle](gpu-particles.md) card on the GPU have the same two tools:
 
 - **Scalability** has no inputs. Set the five values in the Inspector; the output is a Scalar that follows the tier live, like on the CPU.
-- **Read Uniform → Quality Tier** gives the tier as a Scalar: 0 Low … 4 Cinematic.
+- **Quality Tier** gives the tier as a Scalar: 0 Low … 4 Cinematic.
 - Before the game provides a tier, **High** is used, as on the CPU.
 - The capacity stays the authored maximum. Use Scalability on what a step does (for example a size, a lifetime or a noise detail), not on the capacity.
 

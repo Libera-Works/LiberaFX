@@ -13,7 +13,7 @@ A **Ribbon renderer** turns an ordered line of points into a textured ribbon: a 
 * **Ribbon Renderer** in a **Particle** card (CPU or GPU): it draws a ◆ topology, for example the particle's Trail built in its [Topology Graph](particle-topology.md); see [Particles](cpu-particles.md#draw-particles-as-a-ribbon).
 * **Direct Ribbon Renderer** in a [Direct Draw](direct-draw.md): it draws the **Ribbon Point List** (points you place) or **Ribbon Point History** (the path of a moving point) wired to the Direct Draw's **Points** pin for the card, or a ◆ topology picked in its **Topology** setting. **Add Node ▸ Topology ▸ ◆ name** adds a Direct Draw whose Direct Ribbon Renderer draws that topology.
 
-Every card has a Render Graph: it runs for each strip point and can change its position, width and color or twist the ribbon with a Normal ([Ribbon contract](render-graph.md#ribbon-contract-direct-draw)). To face the camera, a target point or lie along the ground while following the path, use the **Orientation** presets or a **Ribbon Facing** node in that Render Graph; a connected Normal always wins over Camera facing / Fixed up below ([Ribbon orientation](render-graph.md#ribbon-orientation)). Both cards use the settings below.
+Every card has a Render Graph: it runs for each strip point and can change its position, width and color or twist the ribbon with a Normal ([Ribbon contract](render-graph.md#ribbon-contract-direct-draw)). To face the camera, a target point or lie along the ground while following the path, use a **Ribbon Facing** node in that Render Graph; a connected Normal always wins over Camera facing / Fixed up below ([Ribbon orientation](render-graph.md#ribbon-orientation)). Both cards use the settings below.
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
@@ -140,7 +140,7 @@ A Direct Ribbon Renderer uses the Direct Draw's **Draw Matrix**, and only that o
 
 ## Ribbons of GPU particles
 
-A GPU particle's ribbon (a **Ribbon Renderer** on a **Particle** card with **Runs on: GPU**, or a Direct Ribbon Renderer that draws a GPU particle's ◆ topology) is built on the GPU, with no readback. Its Render Graph (for example an **Orientation** preset or **Ribbon Facing**) runs on the GPU for each strip point ([Ribbon contract](render-graph.md#ribbon-contract-direct-draw)). What draws it depends on the card's Material pin:
+A GPU particle's ribbon (a **Ribbon Renderer** on a **Particle** card with **Runs on: GPU**, or a Direct Ribbon Renderer that draws a GPU particle's ◆ topology) is built on the GPU, with no readback. Its Render Graph (for example **Ribbon Facing**) runs on the GPU for each strip point ([Ribbon contract](render-graph.md#ribbon-contract-direct-draw)). What draws it depends on the card's Material pin:
 
 | Material pin | How the ribbon is drawn |
 |---|---|

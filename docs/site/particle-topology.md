@@ -151,7 +151,3 @@ Open `CpuScanDome.lfxproj`: about 800 points on a ball, joined by thin lines, op
 | --- | --- |
 | **Seconds** (Scalar) | The time of the whole effect, with the 2 seconds in which it goes dark. Its Initial value is 7. |
 | **Stay Until Finished** (Bool) | The dome sways without end. Turn it off or call **Finish**, and it goes dark in 2 seconds. **Stop** takes it away at once. |
-
-## Older drafts
-
-Files from early previews can hold a Trail / Chain *draft* on a particle. A draft cannot be compiled: remove it with **Remove Trail / Chain draft** in the Inspector and rebuild the line in the Topology Graph.

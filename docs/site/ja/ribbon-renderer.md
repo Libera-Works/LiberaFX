@@ -13,7 +13,7 @@ title: Ribbon
 * **Particle** カード（CPU でも GPU でも）の **Ribbon Renderer**：◆ Topology（パーティクルの [Topology グラフ](particle-topology.md)で作ったトレイルなど）を描きます。[Particles](cpu-particles.md#draw-particles-as-a-ribbon)を参照してください。
 * [Direct Draw](direct-draw.md) の **Direct Ribbon Renderer**：Direct Draw のそのカード用の **点** ピンにつないだ **リボン点リスト**（自分で置いた点）または **リボン点履歴**（動く点の軌跡）、または **Topology** 設定で選んだ ◆ Topology を描きます。**ノードを追加 ▸ Topology ▸ ◆ 名前** で、その Topology を描く Direct Ribbon Renderer 付きの Direct Draw を置けます。
 
-どのカードにも Render Graph があり、帯の点ごとに位置・幅・色を変えたり、法線でリボンをねじったりできます（[Ribbon の契約](render-graph.md#ribbon-contract-direct-draw)）。経路に沿ったままカメラや目標点の方を向けたり、地面に沿って寝かせたりするには、その Render Graph で **向き** のプリセットか **Ribbon Facing** ノードを使います。つないだ法線は、下のカメラ向き／固定上方向より常に優先されます（[リボンの向き](render-graph.md#ribbon-orientation)）。どちらのカードも下の設定を使います。
+どのカードにも Render Graph があり、帯の点ごとに位置・幅・色を変えたり、法線でリボンをねじったりできます（[Ribbon の契約](render-graph.md#ribbon-contract-direct-draw)）。経路に沿ったままカメラや目標点の方を向けたり、地面に沿って寝かせたりするには、その Render Graph で **リボンの向き**（Ribbon Facing）ノードを使います。つないだ法線は、下のカメラ向き／固定上方向より常に優先されます（[リボンの向き](render-graph.md#ribbon-orientation)）。どちらのカードも下の設定を使います。
 
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
@@ -141,7 +141,7 @@ Direct Ribbon Renderer は Direct Draw の **描画行列** だけを使いま�
 <a id="ribbons-of-gpu-particles"></a>
 ## GPU パーティクルのリボン
 
-GPU パーティクルのリボン（**動かす場所** が **GPU** の **Particle** カードにある **Ribbon Renderer**、または GPU パーティクルの ◆ Topology を描く Direct Ribbon Renderer）は GPU 上で作られ、読み戻しはしません。Render Graph（**Orientation** のプリセットや **Ribbon Facing** など）は、帯の点ごとに GPU で評価します（[Ribbon の契約](render-graph.md#ribbon-contract-direct-draw)）。描き方はカードの Material ピンで決まります。
+GPU パーティクルのリボン（**動かす場所** が **GPU** の **Particle** カードにある **Ribbon Renderer**、または GPU パーティクルの ◆ Topology を描く Direct Ribbon Renderer）は GPU 上で作られ、読み戻しはしません。Render Graph（**リボンの向き** など）は、帯の点ごとに GPU で評価します（[Ribbon の契約](render-graph.md#ribbon-contract-direct-draw)）。描き方はカードの Material ピンで決まります。
 
 | Material ピン | リボンの描き方 |
 |---|---|
