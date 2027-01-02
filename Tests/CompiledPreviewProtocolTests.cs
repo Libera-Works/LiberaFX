@@ -224,8 +224,16 @@ internal static class CompiledPreviewProtocolTests
             var material = new OpaqueBinding(assetFormat, identities.RootElement.GetProperty("material").GetString()!);
             var meshId = Guid.NewGuid();
             var materialId = Guid.NewGuid();
+            GraphNodeViewModel? trigger = null;
             var document = await Dispatcher.UIThread.InvokeAsync(() =>
             {
+                // What Editor Send fires, and the answer that Unity hears.
+                var workspace = model.RequireGraph();
+                trigger = workspace.CreateNode(new("InputSignal"));
+                var echo = workspace.CreateNode(new("OutputSignal"));
+                workspace.SetParameter(trigger, "name", JsonSerializer.SerializeToElement("trigger"));
+                workspace.SetParameter(echo, "name", JsonSerializer.SerializeToElement("echo"));
+                Require(workspace.TryConnectNodes(trigger, echo, out _, "signal", "then"), "Could not connect the Signals of the live preview.");
                 var draw = RenderNodeAuthoring.CreateModel(model.RequireGraph(), new EngineAsset(legacy, "Legacy mesh", "model", "Unreal",
                     Materials: [new EngineMaterial(0, legacyMaterial, "Legacy material", [])]));
                 var mappings = new ResourceIdentityDocument(1,
@@ -279,6 +287,12 @@ internal static class CompiledPreviewProtocolTests
                 "Unity did not acknowledge both live preview packages.");
             await Dispatcher.UIThread.InvokeAsync(() => { model.Playback.TimeSeconds = .25; });
             await WaitForUnityAsync("unity-live-seek.ok");
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                trigger!.SendPreviewSignalCommand.Execute(null);
+                model.Playback.TimeSeconds = .5;
+            });
+            await WaitForUnityAsync("unity-live-signal.ok");
             await Dispatcher.UIThread.InvokeAsync(() => { model.Playback.TimeSeconds = 0; });
             await WaitForUnityAsync("unity-live-rewind.ok");
             // #97: the model is an Engine Model node feeding a Direct Draw, as in the editor's own resolvers.

@@ -525,7 +525,12 @@ namespace LiberaFx.Unity.Editor
                 VerifyFramebuffer(connection.PreviewObject, replacement, material, Path.Combine(scratch, "unity-live-second.png"));
                 File.WriteAllText(Path.Combine(scratch, "unity-live-second.ok"), "");
                 await WaitForPreview(connection, () => PreviewTime(connection, .25), "forward playback seek");
+                var heard = new System.Collections.Generic.List<string>();
+                connection.PreviewObject.GetComponent<LiberaFxEffect>().SignalReceived += item => heard.Add(item.Name);
                 File.WriteAllText(Path.Combine(scratch, "unity-live-seek.ok"), "");
+                await WaitForPreview(connection, () => heard.Count != 0 && PreviewTime(connection, .5), "Editor Send of the desktop");
+                Require(heard.Count == 1 && heard[0] == "echo", "One Editor Send was heard as: " + string.Join(", ", heard));
+                File.WriteAllText(Path.Combine(scratch, "unity-live-signal.ok"), "");
                 var beforeRewind = connection.PreviewObject;
                 await WaitForPreview(connection, () => PreviewTime(connection, 0), "backward playback seek");
                 Require(!beforeRewind && HasMesh(connection.PreviewObject, replacement),
@@ -546,7 +551,7 @@ namespace LiberaFx.Unity.Editor
                 connection = null;
                 Require(!latest, "Disconnect retained the loaded Unity preview effect.");
                 File.WriteAllText(Path.Combine(scratch, "unity-result.txt"),
-                    "PASS: Unity WSS live mapped render, wrong-project retirement and recovery, binding delivery and mapped package framebuffer\n");
+                    "PASS: Unity WSS live mapped render, wrong-project retirement and recovery, Editor Send, binding delivery and mapped package framebuffer\n");
                 result = 0;
             }
             catch (Exception error)
