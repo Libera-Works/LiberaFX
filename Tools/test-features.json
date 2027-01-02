@@ -2765,6 +2765,8 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaGameValueTests.cpp",
         "Plugins/Unity/Runtime/Components/LiberaFxEffect.Finished.cs",
         "Plugins/Unity/Editor/Tests/Host/LiberaGameApiVerification.Finished.cs",
+        "Plugins/Unity/Runtime/Components/LiberaFxEffect.Spawn.cs",
+        "Plugins/Unity/Editor/Tests/Host/LiberaGameApiVerification.Spawn.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaEffectFinished.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaFinishedEventTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaCollectedEffectTests.cpp",

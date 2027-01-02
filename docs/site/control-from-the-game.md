@@ -38,6 +38,10 @@ var fx = Instantiate(hitPrefab, point, Quaternion.identity);
 fx.SetProperty("Power", 2f);
 fx.SetProperty("Tint", Color.cyan);
 fx.Play();
+
+// Without a prefab, from the package: at a place in the world, and with a parent it follows that
+LiberaFxEffect.Spawn(dustPackage, foot.position);
+var trail = LiberaFxEffect.Spawn(trailPackage, hand.position, hand.rotation, hand);
 ```
 
 ```cpp
@@ -60,6 +64,12 @@ fx.set_property("Tint", Color.CYAN)
 add_child(fx)
 fx.global_position = point
 fx.play()
+
+# Without a scene, from the package
+var dust := LiberaFxEffect.new()
+dust.package = preload("res://fx/dust.lfxp")
+dust.position = foot_position
+add_child(dust) # it plays now, unless you set autoplay to false before
 ```
 
 **In Blueprint:** **Spawn Libera Effect Attached** with **Auto Play Effect** off, then **Set Property Float**, **Bool** or **Color** for each value, then **Play**. For an effect at a place in the level, use **Spawn Libera Effect at Location** in the same way.
