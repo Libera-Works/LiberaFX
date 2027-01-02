@@ -732,4 +732,4 @@ Live Game の受け口は **転送（Transfer）** も扱います。開いて�
 - **エンジンのマテリアルで描画を発行する**：描画コール、全画面パス、ポストプロセスパスをレンダラーへ渡す。
 - **ソーターとカラー**：Core の描画順キー、ビューごとの規則、バウンズ（`FrameInputs`、`LbDrawPlacement.h`、`LbRenderViews.h`、`LbDrawVisibility.h`）をエンジンのソーターとカラーへ渡す。
 
-Core を開発する人へ：Unreal Engine のビルドはファイルごとのラッパーで Core をコンパイルします。Core に `.cpp` を追加したら対応するラッパーも追加し（CMake 単体では漏れを検出できません）、`-DLIBERAFX_CXX_STANDARD=20` でビルドして C++20 固有の問題を早めに確認してください。
+Core を開発する人へ：Unreal Engine のビルドはファイルごとのラッパーで Core をコンパイルします。Core の `.cpp` を追加・改名・削除したら、ラッパーを書き出す `python Tools/Write-CoreWrappers.py` を実行し、`-DLIBERAFX_CXX_STANDARD=20` でビルドして C++20 固有の問題を早めに確認してください。

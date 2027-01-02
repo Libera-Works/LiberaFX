@@ -31,7 +31,7 @@ Read the skill for the area before editing:
 | Large moves and splits | `liberafx-structural-refactoring`, then `liberafx-file-placement` §5 |
 | Engine-visible behaviour | `liberafx-engine-differences` |
 
-Cadence: write → commit → write → commit → … → test once → push. Before each commit only check that it compiles. Repository rules: no anonymous namespaces in Core (`<file>_detail`), `kLb` header constants, a new Core `.cpp` needs its Unreal wrapper, files under about 1000 lines, no names from anyone's past employers in public text.
+Cadence: write → commit → write → commit → … → test once → push. Before each commit only check that it compiles. Repository rules: no anonymous namespaces in Core (`<file>_detail`), `kLb` header constants, `python Tools/Write-CoreWrappers.py` after a Core `.cpp` was added, renamed or removed, files under about 1000 lines, no names from anyone's past employers in public text.
 
 ## Phase 3 — Leave nothing old behind
 

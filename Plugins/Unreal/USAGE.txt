@@ -81,10 +81,9 @@ Linked development installation (no source copying)
   The plugin link points directly to this repository's plugin sources. An ignored
   .libera-core-source-path file points UBT at the live native Core/include directories.
   Source edits are immediately visible; recompilation is still your responsibility.
-  Core runtime and live-preview translation units are included explicitly. If a
-  new Core .cpp is added, add a matching module wrapper for linked development.
-  Copy installation recognizes existing wrapper includes before generating the
-  remaining translation units, so linked and copied sources are not compiled twice.
+  Core runtime and live-preview translation units are included explicitly. After
+  a Core .cpp was added, renamed or removed, run python Tools/Write-CoreWrappers.py
+  in the repository: it writes the files through which Unreal compiles Core.
   Binaries/Intermediate in the linked source plugin are ignored by Git. Projects
   sharing this link also share plugin build output; avoid simultaneous/different
   engine builds of that shared directory. Use copy installs for isolated builds.

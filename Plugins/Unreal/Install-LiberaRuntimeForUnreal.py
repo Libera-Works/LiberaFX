@@ -172,7 +172,7 @@ class Installation:
         print('No Unreal build was run. Existing project/configuration files were not changed.')
 
     def fill(self, stage: Path) -> None:
-        """The whole plugin: its own files, the Core sources, and a wrapper for each Core source that has none."""
+        """The whole plugin: its own files, which hold the wrapper of each Core source (Tools/Write-CoreWrappers.py), and the Core sources."""
         copy(self.source / f'{PLUGIN}.uplugin', stage / f'{PLUGIN}.uplugin')
         for file in (self.usage, self.core.parent / 'VERSION.json', self.core.parent / 'LICENSE'):
             if file.is_file():
@@ -185,19 +185,6 @@ class Installation:
                     refuse_links(start / folder, start)
                     for file in files_below(start / folder):
                         copy(file, end / file.relative_to(start))
-        # The live preview library is in a module of its own, which a shipping game does not get.
-        core, preview, wrapped = stage / 'Source/LiberaRuntimeCore/Private', stage / 'Source/LiberaLivePreview/Private', set()
-        for wrapper in (*core.rglob('*.cpp'), *preview.rglob('*.cpp')):
-            for source in re.findall(r'^#include\s+"([^"\r\n]+\.cpp)"', wrapper.read_text(encoding='utf-8-sig'), re.MULTILINE):
-                wrapped.add('Source/' + source.replace('\\', '/').removeprefix('Source/'))
-        for file in sorted((bundle / 'Source').rglob('*.cpp')):
-            source = file.relative_to(bundle).as_posix()
-            # The C ABI (LbInterop*.cpp) is for the native library: the Unreal module calls Core directly.
-            if source in wrapped or file.name.startswith('LbInterop'):
-                continue
-            wrapper = (preview if source.startswith('Source/Live/Preview/') else core) / f"Generated/LiberaNative_{hashlib.sha256(source.encode()).hexdigest()[:12].upper()}.cpp"
-            wrapper.parent.mkdir(exist_ok=True)
-            wrapper.write_text(f'#include "HAL/Platform.h"\n#include "{source}"\n', encoding='utf-8', newline='\n')
 
     def adopt_generated(self, previous: dict[str, tuple[str, str]], incoming: dict[str, tuple[str, str]]) -> None:
         """The editor makes a missing asset of the plugin itself. An older installer left them out, so such files are no project's own."""

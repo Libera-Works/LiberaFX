@@ -23,7 +23,7 @@ MANIFEST = '.libera-install-manifest.json'
 CORE_IN_PLUGIN = 'Source/ThirdParty/LiberaRuntimeCore'
 WRAPPERS = 'Source/LiberaRuntimeCore/Private'
 PREVIEW_WRAPPERS = 'Source/LiberaLivePreview/Private'   # the live preview library: a module that a shipping game does not get
-NATIVE = f'{WRAPPERS}/Vm/LiberaRuntimeCoreNative.cpp'
+NATIVE = f'{WRAPPERS}/Vm/LbUnrealVfxProgram.cpp'
 MATERIAL = 'Materials/MF_LiberaColor'
 MODULES = {'LiberaEditorTests', 'LiberaGpuRuntime', 'LiberaLivePreview', 'LiberaRuntimeCore', 'LiberaRuntimeForUnreal', 'LiberaRuntimeForUnrealEditor',
            'LiberaTests', 'LiberaUncooked'}
@@ -66,13 +66,7 @@ def check_contents(plugin: Path) -> None:
         included.update(name.removeprefix('Source/') for name in re.findall(r'^#include "([^"]+\.cpp)"', wrapper.read_text(encoding='utf-8-sig'), re.MULTILINE))
     # The C ABI (LbInterop*.cpp) is for the native library; the Unreal module calls Core directly.
     wrong = [f'{name} {included[name]} times' for name in core if included[name] != (0 if name.rsplit('/', 1)[-1].startswith('LbInterop') else 1)]
-    check(not wrong, f"The plugin must compile each Core file once, and none of the C ABI, but compiles: {', '.join(wrong)}")
-    # Every Core file has a wrapper of its own, so the installer has none to add. One here is compiled only in the copied
-    # plugin, which no engine test builds: a tools-only file would break every user's build unnoticed.
-    generated = sources(plugin / WRAPPERS, 'Generated/*.cpp')
-    check(not generated, f"Core files without a wrapper in LiberaRuntimeCore/Private: {[(plugin / WRAPPERS / name).read_text().splitlines()[1] for name in generated]}")
-    generated = sources(plugin / PREVIEW_WRAPPERS, 'Generated/*.cpp')
-    check(not generated, f"Core files of the live preview without a wrapper in LiberaLivePreview/Private: {generated}")
+    check(not wrong, f"The plugin must compile each Core file once, and none of the C ABI, but compiles: {', '.join(wrong)}. This repairs it: python Tools/Write-CoreWrappers.py")
     strays = [name for name in core if included[name] and name.startswith('Live/Preview/') and
               any(f'{name}"' in wrapper.read_text(encoding='utf-8-sig') for wrapper in (plugin / WRAPPERS).rglob('*.cpp'))]
     check(not strays, f'A shipping game would contain the live preview, as LiberaRuntimeCore compiles {strays}')
@@ -141,7 +135,7 @@ def updates(installer: Path, root: Path, plugin: Path) -> None:
 
 
 def make_fixture(root: Path) -> Path:
-    """A repository that can be changed, with a Core file that has no wrapper; returns its installer."""
+    """A repository that can be changed, with one more Core file; returns its installer."""
     runtime, real = root / 'Fixture/Core', paths.REPOSITORY / 'Core'
     installer = runtime.parent / UNREAL_INSTALLER
     installer.parent.mkdir(parents=True)
@@ -163,8 +157,7 @@ def make_fixture(root: Path) -> Path:
 def added_core_file(installer: Path, project: Path, plugin: Path) -> None:
     install(installer, project, '--update')
     check(all('fixture' in (plugin / name).read_text() for name in ('VERSION.json', 'USAGE.txt')), 'The plugin lacks the VERSION.json or USAGE.txt of its SDK.')
-    texts = [file.read_text() for file in (plugin / WRAPPERS / 'Generated').glob('*.cpp')]
-    check(len(texts) == 1 and texts[0] == '#include "HAL/Platform.h"\n#include "Source/PackagingFixture.cpp"\n', f'A Core file without a wrapper gets: {texts}')
+    check((plugin / CORE_IN_PLUGIN / 'Source/PackagingFixture.cpp').is_file(), 'An update does not bring a new Core file.')
 
 
 def make_link(link: Path, target: Path) -> None:

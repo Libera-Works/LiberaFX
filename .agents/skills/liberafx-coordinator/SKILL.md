@@ -194,7 +194,7 @@ You are the fork for issue #<n>: <one-line goal>. Read #<n> (and comments), <des
 Worktree G:\libera_agent_test_work_space\b<N>\wt<n> (branch feat/<n>-<short>, from batch/<N>).
 Read .agents/skills <the matching skills> first.
 <design-first note when the issue is a new feature or a format/ABI change>
-Rules: format versions stay 1 (prerelease, no old-format readers); a new Core .cpp needs an Unreal wrapper;
+Rules: format versions stay 1 (prerelease, no old-format readers); after adding, renaming or removing a Core .cpp run `python Tools/Write-CoreWrappers.py`;
 Converter/Compiler/EditorFiles.props names the files of Editor/ that belong to the library; kLb prefix; no anonymous namespaces in Core; files < ~1000 lines;
 docs EN+JA, node reference, MCP descriptions, operator skill, Tools/test-features.json.
 <the hand-in block of §1.6>

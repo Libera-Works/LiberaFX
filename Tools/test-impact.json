@@ -110,7 +110,7 @@
     },
     "generated-code": {
       "tier": "Docs",
-      "title": "The generated tables of the GPU record, of the binary blocks in a package and of the VM and GPU instructions are up to date, and no code has a copy of its own; the limits header, the C# declarations of the C interface, the header of the post process modules, the blue noise, the vertex animation test data and the point file Shell.ply are as their scripts write them",
+      "title": "The generated tables of the GPU record, of the binary blocks in a package and of the VM and GPU instructions are up to date, and no code has a copy of its own; the limits header, the C# declarations of the C interface, the header of the post process modules, the blue noise, the vertex animation test data the point file Shell.ply and the files through which Unreal compiles Core are as their scripts write them, and CMake names every Core source",
       "sideBySide": true,
       "steps": [
         { "run": ["{python}", "Tools/Write-GpuLayout.py", "--check"] },
@@ -126,7 +126,9 @@
         { "run": ["{python}", "Tools/Write-PostProcessModules.py", "--check"] },
         { "run": ["{python}", "Tools/Write-BlueNoise.py", "--check"] },
         { "run": ["{python}", "Tools/Write-VertexAnimationData.py", "--check"] },
-        { "run": ["{python}", "Tools/Write-ShellPointFile.py", "--check"] }
+        { "run": ["{python}", "Tools/Write-ShellPointFile.py", "--check"] },
+        { "run": ["{python}", "Tools/Write-CoreWrappers.py", "--check"] },
+        { "run": ["{python}", "Tools/Test-CoreWrappers.py"] }
       ]
     },
     "fixture-review": {

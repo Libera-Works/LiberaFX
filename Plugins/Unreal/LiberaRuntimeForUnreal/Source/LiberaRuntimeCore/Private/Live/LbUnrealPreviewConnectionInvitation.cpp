@@ -1,2 +1,2 @@
 #include "HAL/Platform.h"
-#include "Source/Live/LbPreviewConnectionInvitation.cpp"
+#include "Live/LbPreviewConnectionInvitation.cpp"

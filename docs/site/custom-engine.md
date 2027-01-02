@@ -732,4 +732,4 @@ Only your engine's own work stays in the adapter:
 - **Submitting draws with your engine's materials**: issuing draw calls, full-screen passes and post-process passes on your renderer.
 - **Your sorter and culler**: passing Core's draw order keys, per-view rules and bounds (`FrameInputs`, `LbDrawPlacement.h`, `LbRenderViews.h`, `LbDrawVisibility.h`) to your engine's sorter and culler.
 
-For Core contributors: the Unreal Engine build compiles Core through per-file wrappers. When adding a Core `.cpp`, add its wrapper too (CMake alone does not catch a missing wrapper) and build with `-DLIBERAFX_CXX_STANDARD=20` to catch C++20-only issues early.
+For Core contributors: the Unreal Engine build compiles Core through per-file wrappers. After adding, renaming or removing a Core `.cpp`, run `python Tools/Write-CoreWrappers.py`, which writes the wrappers, and build with `-DLIBERAFX_CXX_STANDARD=20` to catch C++20-only issues early.

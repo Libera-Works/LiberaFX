@@ -27,7 +27,7 @@ add_subdirectory("${GODOT_CPP_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/godot-cpp")
 set(LIBERAFX_BUILD_INTEROP OFF)
 set(LIBERAFX_BUILD_TESTS OFF)
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../Core" "${CMAKE_CURRENT_BINARY_DIR}/core")
-# LiberaRuntimeCore includes all five Core/Source/CpuParticles sources via CpuParticles.cmake.
+# Core names its own sources, so none is listed here.
 # The renderer uses SpawnableHost directly and the static Ribbon C ABI.
 
 if(DEFINED ENV{LIBERAFX_WARNINGS_AS_ERRORS})

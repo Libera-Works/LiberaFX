@@ -1,2 +1,2 @@
 #include "HAL/Platform.h"
-#include "Source/Live/Preview/LbLivePreviewInterop.cpp"
+#include "Live/Preview/LbLivePreviewInterop.cpp"

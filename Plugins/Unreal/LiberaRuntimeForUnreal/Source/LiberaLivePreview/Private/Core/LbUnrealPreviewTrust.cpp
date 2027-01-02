@@ -1,2 +1,2 @@
 #include "HAL/Platform.h"
-#include "Source/Live/Preview/LbPreviewTrust.cpp"
+#include "Live/Preview/LbPreviewTrust.cpp"
