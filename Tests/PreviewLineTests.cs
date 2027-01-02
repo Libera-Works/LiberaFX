@@ -30,6 +30,7 @@ internal static class PreviewLineTests
         Cards();
         Values();
         Switches();
+        Sends();
         Console.WriteLine("Preview lines PASS: speed on the CPU and the GPU, planes, balls and boxes, off without a byte, and the particles play as before.");
     }
 
@@ -82,6 +83,16 @@ internal static class PreviewLineTests
         var around = moved.Select(Points).Single(points => points.Length == 30);
         Require(around.All(point => Near(point.Max(Math.Abs), .3)), "With its Center on a wire the outline is made around 0 and placed by a matrix.");
         Require(PreviewLineCards.Undrawn(wired).Count == 0 && PreviewLineCards.Undrawn(sparks).Count == 0, "All of them are drawn.");
+        // The Draw Matrix of the card moves its particles, so it moves the outlines: through the Transform when there is one.
+        var home = Of("Transform", sparks.Nodes[0]) with { Id = Guid.NewGuid() };
+        foreach (var (graph, through) in new[] { (sparks, 0), (wired, 1) })
+        {
+            var owner = graph.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind));
+            var before = graph with { Nodes = [.. graph.Nodes, home], Connections = [.. graph.Connections, new(home.Id, owner.Id, "drawMatrix", "value")] };
+            var placed = PreviewLineCards.Add(before, PreviewLines.Shapes, null).Connections.Where(edge => edge.SourceNodeId == home.Id && edge.TargetNodeId != owner.Id).ToArray();
+            Require(placed.Length == 2 && placed.All(edge => edge.SourcePortId == "value") && placed.Count(edge => edge.TargetPortId == "parent") == through && placed.Count(edge => edge.TargetPortId == "drawMatrix") == 2 - through,
+                "Both outlines lie where the Draw Matrix of the Particle card puts its particles.");
+        }
         var worked = Of("AddVector3", sparks.Nodes[0]) with { Id = Guid.NewGuid() };
         var calculated = Changed(sparks, (_, node) => node, stage => To(stage, worked, "center"));
         Require(PreviewLineCards.Undrawn(calculated) is ["Crate"] && Ribbons(Compile(calculated, PreviewLines.Shapes)).Count == 1, "A Center that the stage works out has no outline, and the card is named.");
@@ -106,7 +117,7 @@ internal static class PreviewLineTests
             {
                 double[] Draw(double[] velocity, double seed, string output, int width)
                 {
-                    var (one, values) = (new byte[160], new double[compiled.Stride]);
+                    var (one, values) = (new byte[192], new double[compiled.Stride]);
                     double[] position = [1, 2, 3];
                     for (var axis = 0; axis < 3; axis++)
                     {
@@ -114,7 +125,7 @@ internal static class PreviewLineTests
                         BitConverter.TryWriteBytes(one.AsSpan(24 + axis * 8), velocity[axis]);
                     }
                     BitConverter.TryWriteBytes(one.AsSpan(104), 1d); // life
-                    BitConverter.TryWriteBytes(one.AsSpan(152), seed);
+                    BitConverter.TryWriteBytes(one.AsSpan(184), seed); // random
                     Require(Export<Evaluate>("libera_render_graph_evaluate")(native, one, 1, 0, 0, values) == 0, "The Render Graph runs.");
                     return values.AsSpan(compiled.Outputs.Single(item => item.Id == output).Offset, width).ToArray();
                 }
@@ -137,12 +148,15 @@ internal static class PreviewLineTests
         Require(main.PreviewLines == PreviewLines.None, "No line is drawn until somebody switches it on.");
         (main.ShowParticleSpeed, main.ShowCollisionShapes) = (true, true);
         Require(main.PreviewLines == Both, "Each switch has its own lines.");
+    }
 
+    private static void Sends()
+    {
         var graph = CollideFixtures.Sparks();
         var sender = new PackagePreviewSender();
         CompiledPreviewMessage Send(long sequence, PreviewLines lines, GraphSnapshot shown)
         {
-            var message = sender.Prepare(new PreviewPublication(sequence, "lines", shown, new(true, sequence, 60, 0, 120, true)) { Lines = lines }, false)!;
+            var message = sender.Prepare(new PreviewPublication(sequence, "lines", shown, new(true, 1, 60, 0, 120, true)) { Lines = lines }, false)!;
             sender.Sent(message);
             return message;
         }
@@ -151,6 +165,17 @@ internal static class PreviewLineTests
         Require(Send(4, Both, graph).Kind == CompiledPreviewKind.Playback, "With lines the effect goes on too.");
         var lower = Changed(graph, (_, node) => Name(node) == "CollidePlane" ? Set(node, "point", "vector3", new[] { 0d, -1, 0 }) : node);
         Require(Send(5, Both, lower).Kind == CompiledPreviewKind.Program, "A shape that is moved takes its outline with it.");
+        // A place on a wire is a number outside of the card: it goes to the engine alone, and the matrix of the outline reads the same one.
+        var input = Of("CpuParticleInputVector3", graph.Nodes[0]) with { Id = Guid.NewGuid() };
+        var wired = Changed(graph, (_, node) => node, stage => stage.Nodes.FirstOrDefault(node => Name(node) == "CollideBox") is { } crate
+            ? stage with { Nodes = [.. stage.Nodes, input], Connections = [.. stage.Connections, new(input.Id, crate.Id, "center", null)] } : stage);
+        var place = Of("FloatX3", graph.Nodes[0]) with { Id = Guid.NewGuid() };
+        var card = wired.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind));
+        GraphSnapshot At(double x) => wired with
+        {
+            Nodes = [.. wired.Nodes, Set(place, "value", "vector3", new[] { x, 1, 0 })], Connections = [.. wired.Connections, new(place.Id, card.Id, CpuParticleSchema.PortId(input.Id), null)]
+        };
+        Require(Send(6, Both, At(1)).Kind == CompiledPreviewKind.Program && Send(7, Both, At(2)).Kind == CompiledPreviewKind.Scene, "A place on a wire moves particles and outline without a compile.");
     }
 
     /// <summary>A particle that stands at the origin with a Velocity of 20 m/s up, in a box of 3 m around (0, 1, 0). Its own sprite has no size.</summary>

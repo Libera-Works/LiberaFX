@@ -86,7 +86,7 @@ internal sealed class PackagePreviewSender(string signalControl = "godot_preview
                 prev.DocumentId == publication.DocumentId &&
                 _lastTransport is not null && CompiledPreviewProtocol.SamePlayback(_lastTransport, publication) &&
                 prev.IncludePreviewDebugDraw == publication.IncludePreviewDebugDraw &&
-                prev.Lines == publication.Lines && !publication.Lines.HasFlag(PreviewLines.Shapes) && // the numbers of a shape are in its line too
+                prev.Lines == publication.Lines &&
                 prev.HiddenPreviewNodeIds.SetEquals(publication.HiddenPreviewNodeIds) &&
                 prev.Playback?.DebugDrawStopped == publication.Playback?.DebugDrawStopped &&
                 PackageParameterDelta.TryCreatePayload(prev.Graph, publication.Graph, publication.Sequence, out var deltaBytes, supportsCurveDelta))

@@ -36,4 +36,7 @@ and the others have a size of 0.
 particle can have another shape; then there is none to draw, and the Debug panel names the card. The same for a Normal on a wire. Collide
 Scene Depth and Collide Field have no shape of their own. The old form of a GPU particle, a program without cards, has no lines.
 
+A place on a wire from outside is a number that the editor sends to the engine without a compile, with lines too: the matrix of the outline
+reads the same card. Numbers inside a Particle card always compile, so the outline moves with the shape.
+
 The particles themselves play as without lines: the added cards read them and write nothing. `--preview-lines` holds the rules.
