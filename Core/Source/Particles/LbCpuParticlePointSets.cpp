@@ -164,7 +164,7 @@ struct Place
     std::uint32_t column = 0;
 };
 
-// #539 after the knots of a curve set (ProceduralCurve.Write): u32 parts, the u32 strips of each, u8 columns (+ 128: they have names,
+// #539 after the knots of a curve set (ProceduralCurve.Write): u32 parts, the u32 strips of each, u16 columns (+ 0x8000: they have names,
 // in a library); each column a u16 user column (or u8 length and the name), u8 width (+ 128: a place in the part), and 4 f32 a part.
 // A named column that `places` does not list is left out; one that it lists is taken from it.
 auto readParts(const std::uint8_t*& cursor, std::size_t& left, std::uint32_t strips, std::vector<Place>& places, point_set::CurveParts& parts) -> bool
@@ -194,13 +194,13 @@ auto readParts(const std::uint8_t*& cursor, std::size_t& left, std::uint32_t str
         --left;
         return true;
     };
-    auto columns = std::uint8_t{};
-    if (!byte(columns))
+    auto columns = std::uint32_t{};
+    if (!readU16(cursor, left, columns))
     {
         return false;
     }
-    const auto named = (columns & 128) != 0;
-    for (auto i = 0; i < (columns & 127); ++i)
+    const auto named = (columns & 0x8000u) != 0;
+    for (auto i = 0u; i < (columns & 0x7fffu); ++i)
     {
         auto column = point_set::CurveParts::Column{};
         auto target = std::uint32_t{};

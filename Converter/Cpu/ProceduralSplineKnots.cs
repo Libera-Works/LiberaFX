@@ -121,7 +121,7 @@ public sealed record ProceduralCurve(byte Type, bool Closed, float[] Knots)
 /// part has, and the attributes that are the same for a whole part.</summary>
 public sealed record CurveParts(IReadOnlyList<int> Strips, IReadOnlyList<CurveParts.Column> Columns)
 {
-    private const int ByName = 128, Place = 128;
+    private const int ByName = 0x8000, Place = 128;
 
     /// <summary>Four values a part. <paramref name="InPart"/>: the place of a point in the part's box; the values are its low corner (x, y) and 1 / its size.</summary>
     public sealed record Column(string Name, int Width, bool InPart, float[] Values)
@@ -136,14 +136,14 @@ public sealed record CurveParts(IReadOnlyList<int> Strips, IReadOnlyList<CurvePa
 
     public IReadOnlyList<PointAttributeColumns.Column> Attributes => [.. Columns.Select(column => new PointAttributeColumns.Column(column.Name, column.Width))];
 
-    // u32 parts, the u32 strips of each, u8 columns (+ 128: with names); each a u16 user column of the scope (or u8 length and the name),
+    // u32 parts, the u32 strips of each, u16 columns (+ 0x8000: with names); each a u16 user column of the scope (or u8 length and the name),
     // u8 width (+ 128: a place in the part), 4 f32 a part. Columns that nothing reads stay out of an effect.
     internal void Write(BinaryWriter writer, string set, IReadOnlyList<PointAttributeColumns.Column>? scope, IReadOnlySet<string>? reads)
     {
         var kept = scope is null ? Columns : [.. Columns.Where(column => reads!.Contains(column.Name))];
         writer.Write(Strips.Count);
         foreach (var strips in Strips) writer.Write(strips);
-        writer.Write((byte)(kept.Count | (scope is null ? ByName : 0)));
+        writer.Write((ushort)(kept.Count | (scope is null ? ByName : 0)));
         foreach (var column in kept)
         {
             if (column.Values.Length != Strips.Count * 4) throw new InvalidDataException($"Attribute '{column.Name}' does not fit the parts of its curve.");
@@ -163,7 +163,7 @@ public sealed record CurveParts(IReadOnlyList<int> Strips, IReadOnlyList<CurvePa
     {
         var parts = reader.ReadInt32();
         reader.BaseStream.Position += parts * 4L;
-        var columns = new PointAttributeColumns.Column[reader.ReadByte() & ~ByName];
+        var columns = new PointAttributeColumns.Column[reader.ReadUInt16() & ~ByName];
         for (var index = 0; index < columns.Length; index++)
         {
             var name = System.Text.Encoding.ASCII.GetString(reader.ReadBytes(reader.ReadByte()));

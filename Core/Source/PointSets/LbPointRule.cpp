@@ -1,6 +1,7 @@
 #include "LbPointRule.h"
 #include "../Fields/LbFieldNoise.h"
 #include "../Procedural/LbPixelInterpreter.h"
+#include "liberafx/engine/Procedural/LbGeometryPlan.h"
 #include "liberafx/engine/Renderer/LbRenderGraph.h"
 #include "liberafx/engine/Procedural/LbProceduralAdapter.h"
 #include <algorithm>
@@ -82,7 +83,7 @@ static auto prepareRows(Rule& rule) -> bool
     }
     for (const auto& column : rule.columns)
     {
-        if (column.width != 1)
+        if (column.width != 1 || column.column >= geometry_plan::kLbRowUv0) // a row has the first user columns only
         {
             return false;
         }
