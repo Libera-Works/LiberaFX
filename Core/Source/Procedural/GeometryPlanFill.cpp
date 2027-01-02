@@ -56,8 +56,17 @@ static auto addStraight(const Spot& from, const Spot& to, double distance, std::
     return true;
 }
 
-// The points of one cubic part without its last one. A cubic that is cut into n parts lies within 6/8 of its largest second
-// difference / n^2 of them.
+static auto besideSegment(const Spot& point, const Spot& from, const Spot& to) -> double
+{
+    const auto along = to - from;
+    const auto size = dot(along, along);
+    const auto t = size > 0 ? std::min(1.0, std::max(0.0, dot(point - from, along) / size)) : 0.0;
+    return length(point - (from + along * t));
+}
+
+// The points of one cubic part without its last one. It stays between its four controls, so it is a straight edge when both
+// inner ones lie on that edge, also where knots have no handles. Else, cut into n parts, it lies within 6/8 of its largest
+// second difference / n^2 of them.
 static auto addCubic(const double (&controls)[12], const MeshRule& rule, std::vector<Spot>& out) -> bool
 {
     Spot c[4];
@@ -66,8 +75,12 @@ static auto addCubic(const double (&controls)[12], const MeshRule& rule, std::ve
         c[i] = {controls[i * 3], controls[i * 3 + 1], controls[i * 3 + 2]};
     }
     const auto bend = std::max(length(c[0] - c[1] * 2 + c[2]), length(c[1] - c[2] * 2 + c[3]));
-    const auto straight = bend <= 1.e-9 * (length(c[1] - c[0]) + length(c[2] - c[1]) + length(c[3] - c[2]));
-    auto parts = straight ? 1.0 : std::ceil(std::sqrt(.75 * bend / double{rule.precision}));
+    if (std::max(besideSegment(c[1], c[0], c[3]), besideSegment(c[2], c[0], c[3])) <= double{rule.precision})
+    {
+        out.push_back(c[0]);
+        return addStraight(c[0], c[3], rule.distance, out);
+    }
+    auto parts = std::ceil(std::sqrt(.75 * bend / double{rule.precision}));
     if (rule.distance > 0)
     {
         // The longest of the three sides times 3 is the highest speed, so no part is longer than the distance.

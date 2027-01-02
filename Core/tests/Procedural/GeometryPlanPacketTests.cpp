@@ -147,15 +147,21 @@ static void everyField()
     corners[1].position[0] = corners[2].position[1] = 1;
     auto lines = liberafx::point_set::PointSet{};
     LIBERAFX_CHECK(lines.configureCurve(corners.data(), 3, liberafx::point_set::CurveType::CatmullRom, true) == Result::Ok);
+    for (auto& corner : corners)
+    {
+        corner.position[0] += 3;
+    }
+    auto beside = liberafx::point_set::PointSet{};
+    LIBERAFX_CHECK(beside.configureCurve(corners.data(), 3, liberafx::point_set::CurveType::CatmullRom, true) == Result::Ok);
     auto sets = std::array<Points, 7>{};
     sets[5].curve = &spline;
     sets[6].curve = &lines;
-    sets[2].curve = &lines;
+    sets[2].curve = &beside;
     LIBERAFX_CHECK(Plan::create(steps.data(), 11, {}, plan, &failure, sets.data(), 7) == Result::InvalidArgument); // not described
     LIBERAFX_CHECK(failure.problem == Problem::Points && failure.step == 9);
     auto mesh = std::shared_ptr<const liberafx::point_set::PointSet>{};
     auto notes = FillNotes{};
-    const liberafx::point_set::PointSet* both[]{&lines, &lines};
+    const liberafx::point_set::PointSet* both[]{&beside, &lines};
     LIBERAFX_CHECK(fillCurves(both, 2, steps[9].mesh, mesh, notes) == Result::Ok && describeMesh(*mesh, steps[9].mesh) == Result::Ok && steps[9].mesh.fill == 0x44);
     LIBERAFX_CHECK(Plan::create(steps.data(), 11, {}, plan, nullptr, sets.data(), 7) == Result::Ok && Instance::create(plan, instance) == Result::Ok);
 }
