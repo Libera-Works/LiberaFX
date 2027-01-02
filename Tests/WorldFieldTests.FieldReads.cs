@@ -26,7 +26,7 @@ internal static partial class WorldFieldTests
             var (field, size) = (Node("CpuParticleWorldField", Parameter("field", "string", "Ball")), Node("ComposeVector2"));
             nodes.AddRange([self, young, field, size]);
             edges.AddRange([new(self.Id, young.Id, "a", "age"), new(young.Id, field.Id, "enabled", "condition"), new(field.Id, size.Id, "x", "distance"), new(field.Id, size.Id, "y", "influence"),
-                new(size.Id, output.Id, "size")]);
+                new(size.Id, output.Id, "size", "value")]);
         });
         static (GraphNodeSnapshot Shape, GraphNodeSnapshot Field) Ball(string name) =>
             (SdfShape(("primitive", 0d), ("size", new[] { 1d, 0, 0 })), Kind(WorldFieldTable.SdfKind, name, ("radius", 5d), ("strength", 1d)));

@@ -90,7 +90,7 @@ internal static partial class WorldFieldTests
         }
     }
 
-    // The package's byte: 4 (Fields of its own), 8 (they stand at the node's Matrix) only with 4; every other bit is refused, by
+    // The package's byte: 4 (Fields of its own), 8 (they stand at the node's Matrix) only with 4; every bit that says nothing is refused, by
     // Core too (SpawnablePackageVersionTests).
     private static void OwnFieldBits(Func<bool, GraphSnapshot> effect)
     {
@@ -106,7 +106,7 @@ internal static partial class WorldFieldTests
             var at = Enumerable.Range(0, bytes.Length).Where(index => bytes[index] != without[index]).ToArray();
             Require(at.Length == 1 && bytes[at[0]] == (owner ? 12 : 4) && without[at[0]] == (owner ? 4 : 12), "One byte says it: 4, or 4 and 8.");
             Require(SpawnableGroupPackageBinary.Deserialize(bytes).Templates[0] is { OwnFields: true } read && read.FieldsAtMatrix == owner, "The bits survive the package.");
-            foreach (var bits in new byte[] { 0, 8, 16, 20, 128 })
+            foreach (var bits in new byte[] { 0, 8, 32, 36, 128 })
             {
                 var wrong = bytes.ToArray();
                 wrong[at[0]] = bits;

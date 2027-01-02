@@ -158,7 +158,8 @@ internal static partial class WorldFieldTests
             foreach (var parameter in card.Parameters.Where(item => item.Type is "float" or "int" or "vector3" && (kind is not ("Fluid2D" or "Fluid3D") || item.Id == WorldFieldTable.FluidStrengthParameter)))
                 if (pins.Contains(parameter.Id))
                     Require(card.GetInputPortType(parameter.Id) == (parameter.Type == "vector3" ? "FloatX3" : "Float"), $"{card.Name}: {parameter.Name} takes its own type.");
-                else Require(WorldFieldTable.FixedNumber(kind, parameter.Id) is { Length: > 0 }, $"{card.Name}: {parameter.Name} has no pin, and nothing says why.");
+                else if (card.DynamicPins?.Any(pins => pins.ParameterId == parameter.Id) != true) // the number of pins is no value
+                    Require(WorldFieldTable.FixedNumber(kind, parameter.Id) is { Length: > 0 }, $"{card.Name}: {parameter.Name} has no pin, and nothing says why.");
         }
     }
 
