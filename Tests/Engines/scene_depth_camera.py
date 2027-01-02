@@ -2,7 +2,8 @@
 
 16 particles fly from z = 2 along -z to a box that ends at z = 0. First a camera looks away from it, into nothing; then the game goes on with another one,
 which looks at the box. In what the first one saw last there is nothing to fall onto.
-They hit the box in step 38. Without rounding they are back at exactly the height of a hit in step 75, so the last bit of each engine would decide: the test ends before."""
+The test ends after 64 steps, between two hits. They hit the box in step 38 and keep half their speed. Without rounding they are then back at exactly the height
+of a hit 37 steps later, wherever the box is, so the last bit of the depth would decide whether an engine counts a hit there: no test may ask that."""
 from liberatools.engine_tests import Record, Scene, View, must
 
 WITHOUT = {'unreal': 'the depth is that of what a player sees, and the cameras of a test are scene captures, which do not count'}
