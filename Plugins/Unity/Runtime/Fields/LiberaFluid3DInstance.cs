@@ -246,6 +246,7 @@ namespace LiberaFx.Unity
             for (var index = 0; index < 16; ++index)
                 if (float.IsNaN(domainToEffect[index]) || float.IsInfinity(domainToEffect[index])) domainToEffect = Matrix4x4.zero;
             FluidField?.Place(domainToEffect);
+            light?.Placed(domainToWorld);
             submission.Update(Vector3.zero, null);
         }
 

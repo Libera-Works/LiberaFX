@@ -62,14 +62,26 @@ namespace LiberaFx.Unity
             var box = stackalloc double[16];
             for (var lane = 0; lane < 16; ++lane) box[lane] = domainToWorld[lane / 4, lane % 4];
             plan.structSize = (uint)sizeof(NativeFluid3DLightPlan);
-            var near = default(NativeBoxLights);
-            if (effectLights != IntPtr.Zero)
-            {
-                var size = stackalloc float[] { native.domainWidth, native.domainHeight, native.domainDepth };
-                NativeDescriptions.Require(LiberaNative.libera_box_lights_update(effectLights, LiberaFxLightCard.World(owner ? owner.gameObject : null),
-                    plan.embers != 0 ? LiberaFxLightCard.Play(effect) : 0, box, size, Time.realtimeSinceStartupAsDouble, out near), "libera_box_lights_update");
-            }
+            var near = Near(box);
             NativeDescriptions.Require(LiberaNative.libera_fluid3d_light(&native, &scene, &near, box, ref plan), "libera_fluid3d_light");
+        }
+
+        // The lights of Light Renderers that reach the box. Asking for them makes the cards of this world give theirs from their next update on.
+        NativeBoxLights Near(double* box)
+        {
+            if (effectLights == IntPtr.Zero) return default;
+            var size = stackalloc float[] { settings.domainWidth, settings.domainHeight, settings.domainDepth };
+            NativeDescriptions.Require(LiberaNative.libera_box_lights_update(effectLights, LiberaFxLightCard.World(owner ? owner.gameObject : null),
+                plan.embers != 0 ? LiberaFxLightCard.Play(effect) : 0, box, size, Time.realtimeSinceStartupAsDouble, out var near), "libera_box_lights_update");
+            return near;
+        }
+
+        /// <summary>Every frame, also while no camera draws the fluid: else the first picture of it would have no light of a Light Renderer.</summary>
+        internal void Placed(Matrix4x4 domainToWorld)
+        {
+            var box = stackalloc double[16];
+            for (var lane = 0; lane < 16; ++lane) box[lane] = domainToWorld[lane / 4, lane % 4];
+            Near(box);
         }
 
         internal void SmokeMoved() => madeFrom = 0;
