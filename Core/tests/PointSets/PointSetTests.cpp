@@ -216,7 +216,7 @@ auto movingSweepTable() {
     word(table, 1u);
     suffix();
     table.push_back(15); // a Procedural Model that reads one set
-    table.push_back(1);
+    table.insert(table.end(), {1, 0}); // #356: two bytes
     text("Tube");
     word(table, 0u);
     text("Rail");

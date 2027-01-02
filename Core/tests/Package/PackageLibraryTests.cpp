@@ -240,7 +240,7 @@ int main(int argc, char** argv)
     };
     slotText("Rocks");
     slotText("Surface");
-    slotBytes.insert(slotBytes.end(), {1, 1, 4});
+    slotBytes.insert(slotBytes.end(), {1, 0, 1, 4}); // one column (#356: two bytes for the number): its width and the length of its name
     for (const auto c : std::string("Size")) slotBytes.push_back(static_cast<std::uint8_t>(c));
     auto readBack = liberafx::SpawnablePackageLibrarySlot{};
     require(libs::readSlot(slotBytes.data(), slotBytes.size(), readBack) && readBack.name == "Rocks" && readBack.output == "Surface" &&

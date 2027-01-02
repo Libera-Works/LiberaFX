@@ -3779,6 +3779,7 @@ This reference covers 502 built-in authoring definitions. Some typed variants ar
 - **Usable in:** CPU stage, GPU stage
 - **Settings and defaults:**
   - Field `field` (`string`): `""`
+  - Enabled `enabled` (`bool`): `true`
 
 <span id="node-cpuparticleworldfieldcolor"></span>
 #### World Field (Color)

@@ -183,7 +183,7 @@ void pictureOfTheFirst(const std::filesystem::path& file)
 void everySetterHasAnAnswer(const char* header)
 {
     const auto play = std::vector<std::string>{ // gone with the play: HostPlay, or emptied by resetForPoolReuse
-        "setTimeScale", "setValuedSignalFiringsPerFrame", "setSeed", "setTrulyRandomSeed", "setRenderInterpolation", "setOwnerMatrix",
+        "setTimeScale", "setValuedSignalFiringsPerFrame", "setSeed", "setTrulyRandomSeed", "setSharedSeed", "setRenderInterpolation", "setOwnerMatrix",
         "setOrigin", "setCoordinateBasis", "setHostQuality", "setBudgetPriority", "setGameTags", "setHidden", "setFrozen",
         "setOwnerHidden", "setPaused", "setBoneOwner", "setGlobalSender", "setGlobalGameIo", "setStateSignals", "setDebugHooks",
         "setGameProperty", "setStartGameProperty", "setGameSpatialProperty", "setInstanceProperty", "setNodeParameter", "setNodeParameters",

@@ -535,7 +535,7 @@ auto gpuLines(std::uint32_t line, const std::vector<int>& births) -> Lines
     c.Counters.assign(16, 0);
     c.Drawn = c.Particles;
     g = &c;
-    for (auto thread = 0u; thread < c.Capacity; ++thread) BuildMain(uint3{thread, 0, 0});
+    countAndBuild();
     g = nullptr;
     auto lines = Lines{};
     for (auto point = 0u; point < c.Counters[0];)

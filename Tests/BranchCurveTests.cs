@@ -182,7 +182,9 @@ internal static class BranchCurveTests
         double High(float[][] of) => of.Where(vertex => Math.Abs(vertex[0]) + Math.Abs(vertex[2]) > 1e-3).Max(vertex => vertex[1]);
         double Out(float[][] of, double low, double high) => of.Where(vertex => vertex[1] > low && vertex[1] < high).Max(vertex => Math.Abs(vertex[0]));
         Require(Math.Abs(High(whole) - 1) < 1e-4 && Math.Abs(Out(whole, .2, .3) - .5) < 1e-4 && Math.Abs(whole.Max(vertex => Math.Abs(vertex[2])) - .05) < 2e-3, "The stem is as thick as the radius.");
-        Require(Math.Abs(whole.Where(vertex => Math.Abs(vertex[0]) > .1).Max(vertex => Math.Abs(vertex[2])) - .025) < 2e-3, "A branch is half as thick.");
+        // From the line of the branch: which corner of the six points to the side is not said.
+        var thick = whole.Where(vertex => Math.Abs(vertex[0]) > .1 && vertex[1] < .5).Max(vertex => Math.Sqrt(vertex[2] * vertex[2] + (vertex[1] - .25) * (vertex[1] - .25)));
+        Require(Math.Abs(thick - .025) < 1e-3, $"A branch is half as thick, and not {thick}.");
         foreach (var time in new[] { .1, .4, .7, 1 })
         {
             var grown = Vertices(Tree("Width * 0.05", "(time() - Begin) / Span", Stem, (8, 6), settings), time);

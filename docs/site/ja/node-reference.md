@@ -3779,6 +3779,7 @@ title: 標準ノード図鑑
 - **使える場所:** CPU ステージ、GPU ステージ
 - **設定と既定値:**
   - Field `field` (`string`): `""`
+  - Enabled `enabled` (`bool`): `true`
 
 <span id="node-cpuparticleworldfieldcolor"></span>
 #### World Field (Color)
