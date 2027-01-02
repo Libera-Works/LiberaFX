@@ -1527,6 +1527,14 @@
         {
           "from": "draw-order/per-view-camera-box.lfxp",
           "to": "per-view-camera-box.lfxp"
+        },
+        {
+          "from": "draw-order/per-view-gpu.lfxp",
+          "to": "per-view-gpu.lfxp"
+        },
+        {
+          "from": "draw-order/per-view-gpu-model.lfxp",
+          "to": "per-view-gpu-model.lfxp"
         }
       ],
       "repoFiles": [],

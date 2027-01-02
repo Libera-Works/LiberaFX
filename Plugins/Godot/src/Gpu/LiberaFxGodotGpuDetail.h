@@ -154,7 +154,9 @@ struct GpuDispatchCounts
 {
     std::uint64_t lists = 0, dispatches = 0, uploads = 0;
     std::uint64_t groups = 0; // #309: thread groups (64 particle slots) of the Spawn and Update dispatches
+    std::uint64_t graphs = 0; // #303: Render Graphs of sprites, models and metaballs: one for each camera that a draw reads
 };
+void countGpuGraph() noexcept;
 void countGpuDispatch(std::uint64_t lists, std::uint64_t dispatches, std::uint64_t uploads, std::uint64_t groups = 0) noexcept;
 auto takeGpuDispatchCounts() noexcept -> GpuDispatchCounts;
 

@@ -18,6 +18,7 @@ namespace
 {
 std::atomic<std::uint64_t> gpuLists{0}, gpuDispatches{0}, gpuUploads{0}; // #274
 std::atomic<std::uint64_t> gpuGroups{0}; // #309
+std::atomic<std::uint64_t> gpuGraphs{0}; // #303
 std::atomic<bool> liveOnlyEnabled{true};
 }
 
@@ -31,6 +32,11 @@ auto gpuLiveOnly() noexcept -> bool
     return liveOnlyEnabled.load();
 }
 
+void countGpuGraph() noexcept
+{
+    ++gpuGraphs;
+}
+
 void countGpuDispatch(std::uint64_t lists, std::uint64_t dispatches, std::uint64_t uploads, std::uint64_t groups) noexcept
 {
     gpuGroups += groups;
@@ -41,7 +47,7 @@ void countGpuDispatch(std::uint64_t lists, std::uint64_t dispatches, std::uint64
 
 auto takeGpuDispatchCounts() noexcept -> GpuDispatchCounts
 {
-    return {gpuLists.exchange(0), gpuDispatches.exchange(0), gpuUploads.exchange(0), gpuGroups.exchange(0)};
+    return {gpuLists.exchange(0), gpuDispatches.exchange(0), gpuUploads.exchange(0), gpuGroups.exchange(0), gpuGraphs.exchange(0)};
 }
 using namespace godot;
 using namespace gpu_detail;

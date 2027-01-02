@@ -24,7 +24,7 @@ To add a feature, add it to `Tools/test-features.json` with its files, dependenc
 run `python Tools/Write-FeatureGraph.py`.
 
 What the engines are asked is a table in each feature: a question is written once and every engine plays it, or it says why not
-([engine-tests.md](engine-tests.md)). 268 questions to the engines about 87 features: 144 written once for all, 124 by hand with a reason, 0 still to be shared; 44 time(s) an engine is not asked yet.
+([engine-tests.md](engine-tests.md)). 268 questions to the engines about 87 features: 144 written once for all, 124 by hand with a reason, 0 still to be shared; 43 time(s) an engine is not asked yet.
 
 ```mermaid
 flowchart LR
@@ -2414,7 +2414,7 @@ Renderer sortGroup / sortOrder parameters, scope Sort Groups (root SortGroups, a
 | `per_view_far` | the same test | the same test | the same test | [Tests/Engines/per_view_far.py](../../Tests/Engines/per_view_far.py) |
 | `effect_camera` | the same test | the same test | the same test | [Tests/Engines/effect_camera.py](../../Tests/Engines/effect_camera.py) |
 | `effect_camera_decal` | the same test | the same test | the same test | [Tests/Engines/effect_camera_decal.py](../../Tests/Engines/effect_camera_decal.py) |
-| `per_view_saves_work` | **not asked yet**: one build for two cameras | `LiberaPerViewVerification.Run` | `Libera.Runtime.PerView` | by hand: counts how often a plugin reads the particles, its own materials and its warnings when two cameras draw: no picture shows it |
+| `per_view_saves_work` | `second_view_smoke` | `LiberaPerViewVerification.Run` | `Libera.Runtime.PerView` | by hand: counts how often a plugin reads the particles, its own materials and its warnings when two cameras draw: no picture shows it |
 | `no_camera` | **not asked yet**: sprites in a world without a camera | **not asked yet**: sprites in a world without a camera | `Libera.Runtime.NoCamera` | by hand: a world that only a capture looks at, which each engine makes in its own way |
 | `which_camera` | **not asked yet**: which camera is asked when several draw | `LiberaDecalCameraVerification.Run`, `LiberaEffectCameraVerification.Run`, `LiberaTextureCameraVerification.Run` | **not asked yet**: which camera is asked when several draw | by hand: every engine has cameras of its own kind |
 
