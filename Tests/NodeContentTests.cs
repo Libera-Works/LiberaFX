@@ -434,6 +434,13 @@ internal static class NodeContentTests
         foreach (var width in ContentText.Widths) Require(WireTypes.MayFit([width], mix.Kind, false, "a", "Float", false), "A wire of each width fits.");
         Require(!WireTypes.MayFit(["Color"], mix.Kind, false, "a", "Float", false) && !WireTypes.MayFit(["FloatX3"], mix.Kind, false, "part", "Float", false), "No other wire fits.");
         Require(WireTypes.Fits("Float", "FloatX3", mix.Kind, false, "b", false) && !WireTypes.Fits("Float", "FloatX3", mix.Kind, false, "part", false), "A number beside a vector.");
+        // A wire that got there another way is refused at the pin of the card, not at a line that could take it.
+        var wide = GraphNodeDefinition.Find(GraphNodeKind.FloatX3)!;
+        var (source, taker) = (new GraphNodeSnapshot(Given("wide source"), wide.Kind, "Wide", 0, 0, wide.PortType, wide.PortCategory), Card(mix));
+        IReadOnlyList<GraphTypeDiagnostic>? wrong = null;
+        try { NodeContent.Expand(new([source, taker], [new(source.Id, taker.Id, "part", wide.OutputPorts?.FirstOrDefault()?.Id)])); }
+        catch (InvalidDataException error) { wrong = error.Data[GraphTypeDiagnostics.ExceptionDataKey] as IReadOnlyList<GraphTypeDiagnostic>; }
+        Require(wrong is [{ InputPortId: "part", SourceType: "FloatX3", ExpectedType: "Float" } only] && only.NodeId == taker.Id, "A vector into a number of a card with a content is refused at the pin of the card.");
         var profiles = new LiberaFx.Services.Settings.TeamProfilesService(Path.Combine(AppDataDirectory(), "content-profiles.json"));
         Require(profiles.Save(profiles.Active.Id, "Contents", "", Path.Combine(Folder, "ContentNodes")), profiles.Status);
         using var catalog = new NodeDefinitionCatalog(profiles);

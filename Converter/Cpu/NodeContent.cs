@@ -61,11 +61,16 @@ public static class NodeContent
         // The contents that each node stands in, from the card inwards, and how many nodes each card has become.
         var inside = new Dictionary<Guid, IReadOnlyList<GraphNodeDefinition>>();
         var count = new Dictionary<Guid, int>();
+        var names = around is null ? null : OuterNames.Of(around, parent);
+        // The pins of a card are gone afterwards, and a line may take what its pin does not. So its wires are looked at now.
+        var cards = nodes.Where(node => Is(node.Kind)).Select(node => node.Id).ToHashSet();
+        if (edges.Any(wire => cards.Contains(wire.TargetNodeId)))
+            GraphTypeDiagnostics.Refuse([.. GraphTypeDiagnostics.Analyze(graph, includeChildren: false, outer: names).Where(wrong => cards.Contains(wrong.NodeId))]);
         // One round for the cards, and one more for each level of contents inside.
         while (nodes.Any(node => Is(node.Kind)))
         {
             var now = graph with { Nodes = nodes.ToArray(), Connections = edges.ToArray() };
-            var types = nodes.Any(node => GraphNodeDefinition.Find(node.Kind) is { Content: not null, AnyPins.Count: > 0 }) ? GraphPolymorphism.Resolve(now, around is null ? null : OuterNames.Of(around, parent)) : null;
+            var types = nodes.Any(node => GraphNodeDefinition.Find(node.Kind) is { Content: not null, AnyPins.Count: > 0 }) ? GraphPolymorphism.Resolve(now, names) : null;
             var next = new List<GraphNodeSnapshot>();
             foreach (var node in nodes)
             {
