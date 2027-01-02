@@ -56,7 +56,7 @@ internal static class IdleEndHints
         foreach (var group in nodes.Where(node => node.Kind == GraphNodeKind.SpawnableGroup))
         {
             if (LeadsOn(root, group) && Leads(root, group.Id, group.Id)) Add(group.Id, Cause.Loop);
-            else if (NeverEnds(group) || EffectNodeSchema.Read(group) is not null && group.ChildGraph is { } effect &&
+            else if (NeverEnds(group) || EffectNodeSchema.TryRead(group) is not null && group.ChildGraph is { } effect &&
                      effect.Nodes.All(node => node.Kind.Value != "LifeTime") && (!effect.EndWhenIdle || GoesOn(effect).Count != 0)) Add(group.Id, Cause.Group);
         }
         if (found.Count == 0 && !nodes.Any(node => node.Kind == GraphNodeKind.SpawnableGroup || ParticleEmission.IsContainer(node.Kind)))
@@ -141,7 +141,7 @@ internal static class IdleEndHints
 
     private static readonly HashSet<string> Listens = ["SpawnInputSignal", "InputSignal", "LoopClock", "OwnerDestroy", "OwnerDiscontinuity"];
 
-    private static bool IsOrdinary(GraphNodeSnapshot node) => node.Kind == GraphNodeKind.SpawnableGroup && EffectNodeSchema.Read(node) is null;
+    private static bool IsOrdinary(GraphNodeSnapshot node) => node.Kind == GraphNodeKind.SpawnableGroup && EffectNodeSchema.TryRead(node) is null;
 
     private static bool IsLeftEmpty(GraphSnapshot graph)
     {
@@ -163,7 +163,7 @@ internal static class IdleEndHints
     private static bool HasRateWire(GraphSnapshot graph) => graph.Connections.Any(edge => edge.TargetPortId is "rate" or "spawnRate");
 
     // An ordinary Spawnable Group (an Effect node ends by the rules of its effect) that has no Life Time and no Force.
-    private static bool NeverEnds(GraphNodeSnapshot group) => EffectNodeSchema.Read(group) is null && group.ChildGraph is { } graph &&
+    private static bool NeverEnds(GraphNodeSnapshot group) => EffectNodeSchema.TryRead(group) is null && group.ChildGraph is { } graph &&
         graph.Nodes.All(node => node.Kind.Value != "LifeTime") && !Everything(graph).Any(node => node.Kind.Value is "ForceCurrent" or "ForceEffect");
 
     private static bool EmitsInside(GraphNodeSnapshot group) => group.ChildGraph is { } graph && Everything(graph).Any(node =>
