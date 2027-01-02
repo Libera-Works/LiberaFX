@@ -171,7 +171,7 @@ inside of a solid in Emit from Shape. A test counts the handlers.
 3. Each line gets its id from the node's id and its name, as lowerings make ids today (`LiberaFx.<Kind>.v1:<node>:<role>`), with the old role names. Where a lowering gives its result the id of the card (Remap, Select, logic), the
    definition names that line, so the id stays.
 4. Wires go **directly** to the lines that read them, without the constant node that a Graph Group puts at a border.
-5. Nothing is calculated here. Fixed numbers are folded later by **one function**, `IrPasses.FoldConstants`, with Core for the exact bits. It asks the target for each instruction and takes "no" for an answer. For particles it may take the whole program; in the Effect Graph it says no to all that the table of step 6 does not give to a content, as games set the other numbers by node id. `RemoveUnread` needs the same question, so that the numbers left over go too. So the Effect Graph gets no instruction more than today.
+5. Nothing is calculated here. Fixed numbers are folded later by **one function**, `IrPasses.FoldConstants`, with Core for the exact bits. It asks the target for each instruction and takes "no" for an answer. In CPU particles and on the GPU it works among the lines of one card (4.2). In the Effect Graph nothing folds, as its numbers stay live: a content with fixed numbers costs its further instructions there.
 6. The card is written down as the owner of its lines, in a table beside the graph: the line keeps its own id, and a mistake, `--ir-owners` and the debugger find the card through the table. Today this is lost for nodes made before a
    kernel ([effect-ir.md](effect-ir.md), section 2.4).
 
@@ -292,7 +292,7 @@ a C++ twin for the CPU. So **`lsl` leaves the packs**, in this order: a product 
 | --- | --- | --- | --- | --- |
 | **An equal value is calculated once** | yes, `VfxProgram.IrPasses.cs:116` | **no** | yes, `RegisterBytecode.cs:103` | yes, `PixelIrPasses.cs:52` |
 | **What nobody reads is dropped** | yes, `:117` | **no** | yes, `GpuIr.cs:68` | yes, `PixelIrPasses.cs:53` |
-| **A calculation of constants is done before play** | **no**. Core sorts such steps out, and calculates them in play, once until a parameter changes (`LbCpuParticleBatchKernels.cpp:600-618`) | **no** | **no** | yes, `PixelIrPasses.cs:50` |
+| **A calculation of constants is done before play** | in the content of one card: yes, `VfxProgram.IrPasses.cs`. Else **no**: Core sorts such steps out, and calculates them in play, once until a parameter changes (`LbCpuParticleBatchKernels.cpp:600-618`) | **no**, also not in a content | in the content of one card: yes, `GpuIr.FoldContents`. Else **no** | yes, `PixelIrPasses.cs:50` |
 | **x + 0 and x * 1 cost nothing** | **no** | **no** | **no** | yes, `:51` |
 | **Lanes**: taking one out costs nothing | yes, `:113` | yes, `:113` | yes, `GpuPacketEncoder.cs:49` | yes: an operand names its lane |
 | **Lanes**: one that nobody reads is not calculated | **no** | **no** | **no** in the interpreter; in a written shader the compiler drops it | **no** |
@@ -300,20 +300,31 @@ a C++ twin for the CPU. So **`lsl` leaves the packs**, in this order: a product 
 | **A branch whose condition is a fixed number** | one side is kept, `FixedChoiceLowering.cs:14` | same | same | there is no such node: Select has no place in pictures |
 | **A branch whose condition is the same for all, known in play** | **no**: a Select calculates both sides | **no** | **no** | **no** |
 
-**The proposal: one list of passes, `IrPasses.Run(program, target)`**, in one order for all: twins, fold, pass on, equal values, unread, lanes. Each is written once over Pyxis. A target says only what it cannot know otherwise: how a
-constant is calculated, and what its registers allow. A pass that a target leaves out stands in that list with its reason.
+**What step 5c does (decided by the coordinator, 2027-01-02): a fold inside the content of one card, and nothing else.** Each pass is written once over Pyxis, and a target says how a constant is calculated. But there is no one order for all:
+pictures fold first and then look for equal values; CPU particles and the GPU look for equal values first and then fold, so the fold makes no pair equal that was not.
+
+- **What becomes a number:** an instruction of a card with a content, when all that it reads are numbers of the same card. A card without a content keeps its instruction, also when all its own numbers are fixed. A card that reads another card keeps its
+  instruction too. So every instruction still leads back to one card, and no package of today changes a byte: no card has a content yet. Where equal values of several cards are calculated once, it has to hold for each of them (`IrPasses.IsOfOneCard`).
+- **Where:** CPU particles and the GPU. **Not in the Effect Graph** (with child graphs and the CPU Render Graph): there the numbers of a card stay live while the effect plays, in the preview and for a game, by the id of the node. What it costs: the further
+  instructions of a content stay there. **Not in pictures**: a content for pictures is not in this version, and the passes of pictures are as they were.
+- **Core calculates** (#291). An instruction stays where Core says an error, and where a number in it is not finite or is denormal. On the GPU only the operations of which every driver gives the same bits become a number: no division, root, sine or
+  Multiply Add, and nothing with -0.
+- **Without Core's library the conversion stops** with a clear message and writes no file, as soon as a content has something to calculate. It never goes on with other bytes. The released editor and converter have the library beside them.
+- **What stays an instruction though it is fixed:** lines that a later step makes out of a line (today `twoPointTransform` inside a content), until that node is a content itself; on the GPU one that reads a single lane of a number.
+
+The table below is what a wider step could still bring. It is not decided.
 
 | Pass | What is missing | Worth it? |
 | --- | --- | --- |
-| Fold, pass on: GPU | an exact calculation. Core has the formulas of the operations that both have; the others stay as they are. Every GPU packet may change once | small: 127 of 15,784 instructions, 0.8 % (104 of them exact), in 29 of 283 programs (counted). Contents raise it, as they bring more numbers |
-| Fold, pass on: CPU | nothing new; Core calculates | 2,640 of 21,707 instructions, 12 %. But 2,193 are a Move of a number, and Core does them only when a parameter changes (measured, #270) |
-| All of them: Effect Graph | games set its parameters by node id, so no node may vanish. First say which parameters a game may set; then the passes leave those alone | **the largest:** 3,731 of 18,933 instructions, 20 %, if no game set any; 395 are equal to another one (counted) |
+| Fold over cards, pass on: GPU | an exact calculation. Core has the formulas of the operations that both have; the others stay as they are. Every GPU packet may change once | small: 127 of 15,784 instructions, 0.8 % (104 of them exact), in 29 of 283 programs (counted). Contents raise it, as they bring more numbers |
+| Fold over cards, pass on: CPU | nothing new; Core calculates | 2,640 of 21,707 instructions, 12 %. But 2,193 are a Move of a number, and Core does them only when a parameter changes (measured, #270) |
+| All of them: Effect Graph | games set its parameters by node id, so no node may vanish. First say which parameters a game may set; then the passes leave those alone | **the largest:** 3,731 of 18,933 instructions, 20 %, if no game set any; 395 are equal to another one (counted). Until then nothing is shared or folded there |
 | **Once for each step: GPU** | **not in this batch; only the count.** Many uniforms differ from particle to particle: the time step under births along the way, the emitter's rows in Spawn, the spawn index, the particle's id. Several emitters share one batch, each with its own values. A Random on a fixed seed would have to be the same on the CPU to the last bit. So it changes the packet, Core and all three engines | **decided: not built.** 74 of 2,834 instructions in Spawn and Update, 2.6 % (counted). In Render Graphs 1,399 of 12,950 are the same for a whole draw, 11 %: for the later step there |
 | Unread lanes | an operation in a narrower form of itself. The node keeps its instruction | for the two VMs only. 691 of 6,237 calculations with lanes on the GPU, 11 %, all in Render Graphs (counted). After the others |
 | Branch known in play | a region with a condition: a jump over it in both VMs, an `if` in the written shader. It belongs to the node that chooses | large only for heavy sides, such as noise. Changes both VMs. Not in this batch |
 
-- **Counted** over all samples, each different program once, after the passes of today: `Tests --pyxis-count [table.csv]`. Pictures fold 590 more of 12,402 if `Calculate` learns them. An add of 0 or a product with 1 is rare: 114 in all. Six nodes that read outside (Phase Time, Branch Time, Curve …) have no flag for it in the catalogue.
-- **The rule of owners holds** for each: an instruction goes, moves to "once", or gets narrower, always for its own node. None joins two. `IrAccount` needs one new state, "narrower", and one wrong pass that it must refuse.
+- **Counted** over all samples, each different program once, after the passes of today: `Tests --pyxis-count [table.csv]`. Pictures fold 590 more of 12,402 if `Calculate` learns them. Only pictures leave out an add of 0 or a product with 1; it is rare: 114 in all. Six nodes that read outside (Phase Time, Branch Time, Curve …) have no flag for it in the catalogue.
+- **The rule of owners holds** for each: an instruction goes, moves to "once", or gets narrower, always for its own node. None makes one instruction out of two different ones; an equal value of two nodes is calculated once, on every target but the Effect Graph, and names both. `IrAccount` needs one new state, "narrower", and one wrong pass that it must refuse.
 
 **Where Vela written by hand stays faster:** it can use one instruction for the work of several nodes, which Pyxis never does (an author can place Multiply Add, which is one node). It can end a loop early, and skip a side that one
 particle does not need. It can choose its own data: smaller numbers, memory that a group of threads shares. And it has no interpreter. That last difference, I expect the largest (guessed), goes away only where the written shader plays,
@@ -404,7 +415,7 @@ Each lands alone and is green by itself. This is the one place for the order of 
 | 4d | births, passes, space. Last, as they decide hints and when an effect ends. **Done** | 4a | B, a test for each word | 29 | 250 |
 | 5a | **Content in a definition**: settings and enums, the choice, defaults that read, `Any`, limits, the owner table, the live preview, the grammar on one page. No node uses it yet. **Done** | 3 | B | 8 | 1,250 |
 | 5b | The tool that compares the instructions of each card in any order, with allowances. **Done** | – | finds a planted change | 2 | 700 |
-| 5c | **One list of passes**: fold and pass on for particles and the GPU, as pictures have it; the lines of contents in the Effect Graph | – | I | 6 | 480 |
+| 5c | **Fold inside the content of one card**, in CPU particles and on the GPU (4.2). Smaller than planned: a fold over several cards would leave instructions that lead back to no one card, and the numbers of the Effect Graph are live | 5a | B: no package of today changes a byte; contents with fixed numbers show the fold | 6 | 480 |
 | 6a | **Content moves**, one node in each landing. The three of the trial first: Two Points, Even Directions, Remap. Then Camera Anchor, Facing, Camera Wrap, Sample Curve, clocks, Burst per Event | 5a, 5b, 5c | I | 19 with 6b | 1,170 |
 | 6b | **Written once for both targets**: Spring, Arrive, Collide with Fields, logic, Scalability | 6a begun | I | | 900 |
 | **7a** | **The catalogue names the nodes of an operation** ([foundation-2.md](foundation-2.md), section 3.2): the tables of the CPU are gone. **Done** | 2a | B | 8 | 400 |
@@ -420,7 +431,7 @@ Each lands alone and is green by itself. This is the one place for the order of 
 **In this version (decided by the coordinator, 2027-01-02):** 1 to 5c, 7a to 7c, of 6a the nodes that the trial has proven, and 9. A pack's own row of a Field, a Point Set or a topology is **not** in this version: a pack may combine the ones that Core plays. The others
 keep their place in the order. *Later:* content in pictures (piece 7 of the Code node), Render Graphs as Vela and the heads, "once for each step".
 
-**At the same time.** In a row, by one hand: 1, 2a, 3. Then side by side: 4a, 4b, 4c, 5a, 7a. Then 6a by node, 7b, 7c, 8a. 5b and 5c at any time. **5c and a move of content must not land together**: both change bytes, and then no one can say which did.
+**At the same time.** In a row, by one hand: 1, 2a, 3. Then side by side: 4a, 4b, 4c, 5a, 7a. Then 6a by node, 7b, 7c, 8a. 5b and 5c at any time. **5c and a move of content must not land together**: 5c is proven by packages that stay the same, and a move changes them.
 
 **Files that many steps touch:** `GraphNodeDefinition.cs` (2a, 2b, 3, 5a; after 3 no role needs it), `GraphNodeViewModel.cs` and `NodeParameterEditorViewModel.cs` (4a to 4d), `RootFlow.cs` and `CpuParticleSchema.cs` (4a, 4b, 4d), `PackageParameterDelta.cs` (4b to 4d, 5a, 6),
 `SpawnableGroupPackage.cs` (5a, 6), `Operations.json` and `operators.json` (7, 8b), the definitions (3, 4, 6: each word on a line of its own, written by a small tool from the old list).
@@ -428,7 +439,7 @@ keep their place in the order. *Later:* content in pictures (piece 7 of the Code
 ### 7.1 What the early trial found
 Branch `trial/node-content`. Of the samples only `ReferenceBeam` has one of the three nodes; five fixtures (now in `Tests/Fixtures/Nodes`) have the rest, in the Effect Graph, particles and Render Graphs of both targets.
 - **Same ids, same instructions, same size, another order**, with two habits of today copied: a number of two fixed numbers is calculated at once, and Divide by a fixed number is Multiply. All other samples have the same bytes. The owner rule holds.
-- **Without those habits**, as 3.2 says, a program has 8 to 13 instructions more until a pass folds them. So **fold (5c) comes before a content with fixed numbers moves**. In the Effect Graph it folds the lines of contents only (3.2).
+- **Without those habits**, as 3.2 says, a program has 8 to 13 instructions more until a pass folds them. So **fold (5c) comes before a content with fixed numbers moves**. In the Effect Graph nothing folds, so a content keeps those instructions there (4.2).
 - **Time:** about 0.8 s once, for the first content that is read, and about 2 % more for effects full of content; nothing that shows for effects without. All samples took 40 to 61 s, which differs too much between equal runs to show 5 %. **What the first content costs** (5a, `--node-content time`, a machine with little other work): 0.1 s, and about 85 % of it is the compiler of .NET, which makes some 1,100 methods of the reader when they first run. The tables of calls, types and widths take 20 ms together. Each content after it takes 0.5 to 2 ms, and nothing when it was read before. A tool that has read the text of an effect has most of these methods already, so nothing is read at the start of the tool, and nothing has to be.
 - **The proof of a move (decided):** the same instructions for each card of the author (operation, operands, owner) in any order, and the tests of values; equal bytes everywhere else. The order must be the same at each conversion and on each system, from ids or places and never from a hash table. The comparison is a tool of the tests that stays.
 
