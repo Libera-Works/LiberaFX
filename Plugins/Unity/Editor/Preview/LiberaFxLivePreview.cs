@@ -48,7 +48,7 @@ namespace LiberaFx.Unity
     /// </summary>
     internal sealed unsafe class LiberaFxLivePreview : IDisposable
     {
-        internal const int MaximumMessage = Api.LIBERA_LIVE_PREVIEW_MAXIMUM_MESSAGE;
+        internal const int MaximumMessage = LiberaLivePreviewNative.LIBERA_LIVE_PREVIEW_MAXIMUM_MESSAGE;
         internal const int MaximumText = 1024 * 1024; // what LIBERA FX takes from an engine
 
         internal enum State { Disconnected, Searching, Choose, Connecting, Connected, Reconnecting }
