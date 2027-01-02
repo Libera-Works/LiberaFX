@@ -56,6 +56,7 @@ Notes the next release must carry (#562, one Particle card, and #581; remove thi
 - **InverseLerp between two numbers that lie further apart than the largest float gives 0 on the CPU** (#395, #581), as on the GPU.
 - **Collisions with the scene depth work under orthographic cameras** (#627), for CPU and GPU particles in Unreal, Unity and Godot. Before, particles met the ground of another place in the picture. In a custom engine, negate `p00` and `p11` of `LiberaSceneDepthImage` for such a camera; nothing else of the C ABI has changed.
 - A project with a line that cannot be read opens again: the line is a closed card, as it was meant (broken since batch 17).
+- **An Enum Select reads the output that its wire comes from** (#648). An Enum Select whose case or default is wired from an output other than the first one of a node, such as Y of Break Vector 3, now gives that output. Before, it gave the first output (X). Export such effects again.
 
 ### GitHub prerelease body template
 
