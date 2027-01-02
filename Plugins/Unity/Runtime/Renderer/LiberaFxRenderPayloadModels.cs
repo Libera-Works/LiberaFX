@@ -154,6 +154,7 @@ namespace LiberaFx.Unity
         internal LiberaFxProceduralDescription procedural;
         internal LiberaFxLodLevels levels; // the scope's quality / LOD table; null when no draw is limited
         public string templateId;
+        internal byte[] containerId; // of a Spawnable Group, as Core gives it; null: the root
         // The scope's GPU container snapshots (GPU particle programs and fluids).
         public int gpuContainerCount;
         // #128: the Render View this scope draws into (Game by default).

@@ -54,6 +54,7 @@ namespace LiberaFx.Unity
                     throw new InvalidOperationException("Could not read template payload for " + key + ".");
                 if (templates.ContainsKey(key)) throw new InvalidOperationException("Duplicate native template identity " + key + ".");
                 var prepared = bindings.Prepare(key.ToString(), render, host, 1 + (uint)index);
+                prepared.containerId = id;
                 templates.Add(key, prepared);
                 prepared.procedural?.Open(host);
             }

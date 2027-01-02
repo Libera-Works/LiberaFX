@@ -75,6 +75,9 @@ namespace LiberaFx.Unity
         private static readonly Dictionary<ulong, (float drawn, bool reported)> uses = new Dictionary<ulong, (float drawn, bool reported)>();
         private static bool built;
 
+        /// <summary>How often the lists were made.</summary>
+        internal static int BuildsForTest { get; private set; }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticState()
         {
@@ -163,6 +166,7 @@ namespace LiberaFx.Unity
         {
             if (built) return;
             built = true;
+            ++BuildsForTest;
             listed.Clear();
             foreach (var list in known.Values)
             {

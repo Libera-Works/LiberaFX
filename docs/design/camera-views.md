@@ -171,6 +171,9 @@ the view is evaluated again.
 - A camera with no view list draws `Game` only. A camera with a list draws exactly the views it names (`Game` may be
   one of them). Names are case-sensitive; separators in a list are `,` `;` and white space.
 - A camera's views are its tags plus every view an effect maps it to (`SetCameraView`).
+- In a frame a view is a number, not a text (`LbSharedName.h`, #593). Unity makes its lists of cameras again only after a list or a
+  mapping changed (#388); an effect that maps no camera is not asked when it starts or ends. `LiberaFxRenderViews.Views` gives a copy:
+  set it to change the list.
 - A scope (effect root or Spawnable Group) draws only into cameras that draw its `renderView`. A view no camera draws
   is drawn nowhere and logged once (after 5 s without a camera).
 - The scope's view-dependent parts (Render Graph `Render View` rows and projection, ribbon Camera facing, Camera

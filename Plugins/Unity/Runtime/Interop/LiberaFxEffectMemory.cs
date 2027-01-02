@@ -7,7 +7,7 @@ namespace LiberaFx.Unity
     internal sealed unsafe class LiberaEffectMemoryShares : IDisposable
     {
         readonly System.Collections.Generic.List<IntPtr> shares = new System.Collections.Generic.List<IntPtr>();
-        readonly NativeInstance.NativeSpawnableHostBase host;
+        NativeInstance.NativeSpawnableHostBase host;
         readonly byte[] effect;
 
         internal LiberaEffectMemoryShares(NativeInstance.NativeSpawnableHostBase host, UnityEngine.Object effect)
@@ -15,6 +15,9 @@ namespace LiberaFx.Unity
             this.host = host;
             this.effect = NameOf(effect);
         }
+
+        /// <summary>#388: after Dispose, for the next play of what had them.</summary>
+        internal void UseFor(NativeInstance.NativeSpawnableHostBase next) => host = next;
 
         /// <summary>UTF-8 with its NUL, for Core's messages.</summary>
         internal static byte[] NameOf(UnityEngine.Object effect) => System.Text.Encoding.UTF8.GetBytes(effect ? effect.name + "\0" : "\0");

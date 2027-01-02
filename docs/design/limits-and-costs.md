@@ -236,6 +236,13 @@ It goes with the asset, and when the asset gets another package. The asset keeps
 play. There is no time limit and no count: an effect has as many of them as its graph has cards. The lists through which effects find
 what another one built hold nothing themselves.
 
+**In Unity, an effect's drawers stay with its object (#388).** A component that plays again, and a Spawnable Group whose instances come and go, use the
+scopes that ended (`LiberaFxRenderScope.Rest` and `PlayAgain`), so a frame in which an instance begins allocates nothing once as many have
+lived at a time. They stay while the object plays the same draws, also while it is off (an object pool of the game), and go with it or with the next effect; in
+edit mode none is kept. Only what has nothing of its play left can stay: cards of CPU sprites, and resources that do not change. A scope with GPU particles,
+models, ribbons, metaballs, fluids, decals, lights, debug draws, a Render Texture slot, a changing procedural resource, or the copy of a project's material that
+instancing needs, is made anew. There is no count: they are as many as were alive at a time.
+
 Core's `EffectPlan` is not the owner, though the asset holds that too: the last one to let a plan go can be a worker thread, and the
 objects of an engine must go on its game thread. The question to the engines is `asset_keeps` (`Tools/test-features.json`): play, take it
 away, play again (nothing is built), another package, an unloaded asset (nothing is left).

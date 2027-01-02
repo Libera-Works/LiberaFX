@@ -35,9 +35,10 @@ namespace LiberaFx.Unity
                     lent = true;
                     GC.SuppressFinalize(this);
                 }
-                private LiberaFxPackageNames names = new LiberaFxPackageNames();
+                private LiberaFxPackageNames ownNames;
+                private LiberaFxPackageNames names => ownNames ??= new LiberaFxPackageNames();
                 /// <summary>#593: for a host that was made without the bytes: it shares the texts of this package.</summary>
-                internal void UseNamesOf(byte[] package) => names = LiberaFxPackageNames.Of(package);
+                internal void UseNamesOf(byte[] package) => ownNames = LiberaFxPackageNames.Of(package);
                 // Every host option (libera_spawnable_host_create_ex), e.g. the topology backend (#88).
                 internal NativeSpawnableHostBase(byte[] compiledPackage, NativeSpawnableHostOptions options)
                 {
