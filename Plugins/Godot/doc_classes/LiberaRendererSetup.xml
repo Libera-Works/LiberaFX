@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="LiberaRendererSetup" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		What stays the same for one draw of a project's renderer.
+	</brief_description>
+	<description>
+		Given to [method LiberaRenderer._begin]. It may be kept.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="get_effect" qualifiers="const">
+			<return type="Object" />
+			<description>
+				The [LiberaFxEffect] that plays, or [code]null[/code] when it is gone.
+			</description>
+		</method>
+		<method name="get_global_order" qualifiers="const">
+			<return type="int" />
+			<description>
+				The Global Order of the card's Sort Group.
+			</description>
+		</method>
+		<method name="get_material" qualifiers="const">
+			<return type="Material" />
+			<description>
+				The Engine Material on the card's Material pin with its inputs set, or [code]null[/code].
+			</description>
+		</method>
+		<method name="get_parent" qualifiers="const">
+			<return type="Node3D" />
+			<description>
+				Put your nodes under it. It stands at the instance's origin and does not turn or scale, so a position of the frame is a local position. It is freed with the draw.
+			</description>
+		</method>
+		<method name="get_value" qualifiers="const">
+			<return type="Variant" />
+			<param index="0" name="id" type="String" />
+			<param index="1" name="fallback" type="Variant" default="null" />
+			<description>
+				A parameter of the card by its id, or [param fallback]: [bool], [int], [float], [String], [Vector2], [Vector3], or [Color] for four numbers.
+			</description>
+		</method>
+	</methods>
+</class>

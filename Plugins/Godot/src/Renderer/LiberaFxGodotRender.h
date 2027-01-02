@@ -18,6 +18,7 @@
 #include "liberafx/engine/Renderer/LbMetaballMemory.h"
 #include "Light/LiberaFxGodotEngineLights.h"
 #include "Light/LiberaFxGodotFakeLights.h"
+#include "Project/LiberaFxGodotProjectDraws.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "liberafx/engine/Renderer/LbParticleSprite.h"
 #include "LiberaFxGodotMaterialParameters.h"
@@ -95,8 +96,8 @@ public:
     auto renderStats() const -> godot::Dictionary;
     // #300: why renderers of this effect keep a material per effect (Core's draw::Draw::unmerged of every scope).
     auto unmerged() const -> const godot::PackedStringArray& { return unmerged_; }
-    // #302: the project renderers this effect names and nobody registered.
-    auto missingRenderers() const -> const godot::PackedStringArray& { return missingRenderers_; }
+    // #302: the project renderers this effect names and nobody has registered by now, each once.
+    auto missingRenderers() const -> godot::PackedStringArray;
     auto missingRenderers(const std::uint8_t containerId[16]) const -> std::uint32_t; // the draws left out in one instance of this group
     // Once when a play starts: counts the root's draws that were left out and warns once per renderer name and run.
     void reportMissingRenderers(SpawnableHost& host, const godot::String& effect) const;
@@ -113,11 +114,6 @@ public:
     void resetRibbonHistories();
 
 private:
-    // #302: the project draws of one render configuration that are left out; names collects those of the whole effect.
-    struct MissingRenderers final {
-        godot::PackedStringArray& names;
-        std::uint32_t draws = 0;
-    };
     struct Input final {
         std::array<std::uint8_t, 16> sourceNodeId{};
         std::array<double, 4> defaults{};
@@ -206,6 +202,7 @@ private:
         bool decal = false;
         double decalMaxAngle = 180;
         std::shared_ptr<const liberafx::draw::Draw> light; // #150 a Light Renderer: what draw::LightCard reads
+        std::shared_ptr<const liberafx::draw::Draw> project; // #302 a renderer of the project; material is its Engine Material
     };
     struct CpuParticleRenderInstance final {
         bool castShadows = false;
@@ -291,7 +288,8 @@ private:
         std::unique_ptr<liberafx::draw::LightCard> lights;
         std::shared_ptr<fake_lights::Set> fakeLights; // a card of Fake Lights: its share of the picture pass
         EngineLights engineLights;
-        std::uint64_t lightKey = 0;
+        std::uint64_t lightKey = 0; // the LOD key of these and of a project's renderer
+        project_renderers::CardOwner project; // #302
         // #151 fix 2b: a sprite drawn through the GPU sprite chain (instances written on the GPU), null on the CPU path.
         std::shared_ptr<gpu_detail::CpuSpriteGpu> gpuSprites;
         // #265: this draw's member of its shared world's batch while it batches (released with the renderable).
@@ -322,7 +320,6 @@ private:
     static inline const godot::Transform3D kMirror{godot::Basis(-1, 0, 0, 0, 1, 0, 0, 0, 1), godot::Vector3{}};
     struct TemplateDraws final {
         std::array<std::uint8_t, 16> containerId{};
-        std::uint32_t missingRenderers = 0; // #302: its draws whose renderer is not registered
         std::vector<Draw> draws;
         std::vector<CpuParticleDraw> cpuParticles;
     };
@@ -362,7 +359,7 @@ private:
                           std::vector<Draw>& out,
                           std::vector<CpuParticleDraw>& cpuParticles,
                           const std::vector<GeneratedGpuDrawTexture>* generated,
-                          godot::String& renderView, godot::PackedStringArray& unmerged, MissingRenderers& missing, godot::String& error) -> Result;
+                          godot::String& renderView, godot::PackedStringArray& unmerged, godot::String& error) -> Result;
     static auto readRibbon(const draw::Draw& described, const godot::String& view,
         const TextureBindings& textureBindings, const MaterialBindings& materialBindings,
         const std::vector<GeneratedGpuDrawTexture>* generated, Draw& draw) -> Result;
@@ -403,6 +400,12 @@ private:
         CpuParticleDraw& draw) -> Result;
     static auto readCpuSprite(const draw::Draw& described, const TextureBindings& textureBindings,
         const MaterialBindings& materialBindings, CpuParticleDraw& draw) -> Result;
+    // #302 (Project/LiberaFxGodotProjectDraws.cpp): what the project's code draws.
+    static auto readCpuProject(const draw::Draw& described, const TextureBindings& textureBindings,
+        const MaterialBindings& materialBindings, CpuParticleDraw& draw) -> Result;
+    auto updateCpuProject(SpawnableHost& host, const SpawnableScope& scope, const CpuParticleDraw& draw,
+        CpuParticleRenderInstance& renderable, godot::Node3D& node) -> Result;
+    static auto missingDraws(const std::vector<CpuParticleDraw>& draws, std::vector<const draw::ProjectRenderer*>* each = nullptr) -> std::uint32_t;
     static auto uuidString(const std::uint8_t* bytes) -> godot::String;
     auto makeRenderable(godot::Node3D& parent, const Draw& draw,
                         RenderInstance& out, const std::array<std::uint8_t, 16>& container = {},
@@ -537,8 +540,6 @@ private:
     MeshBindings meshBindings_;
     TextureBindings textureBindings_;
     godot::PackedStringArray unmerged_;
-    godot::PackedStringArray missingRenderers_; // #302
-    std::uint32_t rootMissingRenderers_ = 0;
     std::vector<Draw> rootDraws_;
     std::vector<CpuParticleDraw> rootCpuParticles_;
     std::vector<TemplateDraws> templates_;

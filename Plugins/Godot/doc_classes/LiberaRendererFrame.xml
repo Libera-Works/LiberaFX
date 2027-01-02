@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="LiberaRendererFrame" inherits="RefCounted" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		The living particles of one draw in one frame.
+	</brief_description>
+	<description>
+		It answers only inside [method LiberaRenderer._draw]. The arrays are copies and may be kept. Each has one entry for each particle, in drawing order when the card has a Sort Mode.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="get_ages" qualifiers="const">
+			<return type="PackedFloat32Array" />
+			<description>
+				Seconds since each particle was born.
+			</description>
+		</method>
+		<method name="get_bounds" qualifiers="const">
+			<return type="AABB" />
+			<description>
+				The card's box around the particles, relative to [method get_origin]. It does not know how large your drawing is. See [method has_bounds].
+			</description>
+		</method>
+		<method name="get_camera_transform" qualifiers="const">
+			<return type="Transform3D" />
+			<description>
+				The camera the frame was made for, when [method has_camera] is [code]true[/code].
+			</description>
+		</method>
+		<method name="get_column" qualifiers="const">
+			<return type="Variant" />
+			<param index="0" name="name" type="String" />
+			<description>
+				One output of the card's Render Graph, by its id: a [PackedFloat32Array], [PackedVector2Array], [PackedVector3Array], or a [PackedColorArray] for four numbers. Positions are relative to [method get_origin].
+			</description>
+		</method>
+		<method name="get_column_names" qualifiers="const">
+			<return type="PackedStringArray" />
+			<description>
+				The ids of the card's outputs.
+			</description>
+		</method>
+		<method name="get_count" qualifiers="const">
+			<return type="int" />
+			<description>
+				How many particles to draw.
+			</description>
+		</method>
+		<method name="get_draw_matrix" qualifiers="const">
+			<return type="Transform3D" />
+			<description>
+				The Draw Matrix in the world. The positions have it already.
+			</description>
+		</method>
+		<method name="get_ids" qualifiers="const">
+			<return type="PackedInt64Array" />
+			<description>
+				A number for each particle that stays the same while it lives.
+			</description>
+		</method>
+		<method name="get_lives" qualifiers="const">
+			<return type="PackedFloat32Array" />
+			<description>
+				How long each particle lives, in seconds.
+			</description>
+		</method>
+		<method name="get_origin" qualifiers="const">
+			<return type="Vector3" />
+			<description>
+				Where the instance stands in the world. The parent stands there too.
+			</description>
+		</method>
+		<method name="has_bounds" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Whether the box is known.
+			</description>
+		</method>
+		<method name="has_camera" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Whether the card's Render Graph reads the camera, and there is one.
+			</description>
+		</method>
+	</methods>
+</class>

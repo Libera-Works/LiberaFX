@@ -2048,7 +2048,7 @@
       "timeoutSeconds": 180
     },
     "project_renderer_smoke": {
-      "$comment": "#302: a project's renderer that nobody registered: its draws are left out, counted and named, with one warning; the effect's decal is drawn; reads real pixels.",
+      "$comment": "#302: a project's renderer that nobody registered: its draws are left out, counted and named, with one warning; the effect's decal is drawn. Then the test registers it: its calls, their order, its columns and values, and what it makes is seen; reads real pixels.",
       "files": [
         {
           "from": "visual-check/project-renderer.lfxp",

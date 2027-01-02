@@ -113,6 +113,12 @@ auto PackageRenderRenderer::makeCpuRenderable(godot::Node3D& parent,
         return result;
     };
     if (draw.light) return makeCpuLightRenderable(draw, out); // #150
+    if (draw.project) // #302: its code begins with the first frame
+    {
+        out.lightKey = lod_views::nextDrawKey();
+        out.project.card = std::make_shared<project_renderers::Card>(draw.project, sprites::makeMaterial(draw.material), draw.sort.priority);
+        return Result::Ok;
+    }
     if (draw.decal) return makeCpuDecalRenderable(draw, out); // #171 framebuffer only (Core)
     out.castShadows = draw.castShadows;
     if (draw.metaball) return layered(makeCpuMetaballRenderable(parent, draw, out, container, instance, first));

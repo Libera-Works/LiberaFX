@@ -3,10 +3,8 @@
 // go to the picture pass (LiberaFxGodotFakeLights.h) where the renderer has one, else they are engine lights.
 #include "LiberaFxGodotRenderDetail.h"
 #include "LiberaFxGodotRender.h"
-#include "LiberaFxGodotRenderViews.h"
-#include "LiberaFxGodotCameraProjection.h"
+#include "LiberaFxGodotHostView.h"
 #include "LiberaFxGodotLodViews.h"
-#include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <utility>
 
@@ -43,25 +41,11 @@ auto PackageRenderRenderer::updateCpuLights(SpawnableHost& host, const Spawnable
         showCpuLights(renderable, node, false, false);
         return Result::Ok;
     }
-    auto view = std::array<double, 16>{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-    auto projection = defaultHostProjection();
-    auto seen = draw::RendererFrameView{};
-    if (auto* camera = render_views::cameraFor(draw.sort.view, &node, render_views::effectCamera(&node)); camera && draw.viewDependent != 0)
-    {
-        lod_views::warnDecalCameras(node, draw.viewDependent, renderable.lightKey, draw.sort.viewLayer); // #285: one camera, as a decal
-        const auto global = camera->get_global_transform();
-        const godot::Vector3 columns[] = {global.basis.get_column(0).normalized(), global.basis.get_column(1).normalized(),
-            -global.basis.get_column(2).normalized(), global.origin};
-        for (auto column = 0; column < 4; ++column)
-            for (auto row = 0; row < 3; ++row) view[static_cast<std::size_t>(row * 4 + column)] = columns[column][row];
-        hostProjection(camera, projection);
-        seen.cameraToWorld = view.data();
-        seen.projection = projection.data();
-    }
+    auto camera = render_views::HostView{};
     auto input = draw::LightCardInput{};
     input.noFake = fake_lights::unsupported();
     input.unitsPerMetre = unit;
-    input.view = seen;
+    input.view = camera.read(node, draw.sort, draw.viewDependent, renderable.lightKey);
     if (const auto result = renderable.lights->update(host, scope, input); result != Result::Ok) return result;
     if (const auto* notice = renderable.lights->notice()) godot::UtilityFunctions::push_warning(notice);
     const auto place = renderable.lights->place();

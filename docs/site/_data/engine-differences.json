@@ -23,6 +23,13 @@
       "Godot": {"is": "yes", "check": "godot:project_shader_smoke"}
     },
     {
+      "en": "[A renderer of your own](project-renderers.md): drawing code of the project",
+      "ja": "[自分のレンダラー](project-renderers.md)：プロジェクトのコードで描く",
+      "Unreal": {"is": "no", "from": "code"},
+      "Unity": {"is": "yes", "check": "unity:LiberaFx.Unity.Editor.LiberaProjectRendererVerification.Run"},
+      "Godot": {"is": "yes", "check": "godot:project_renderer_smoke"}
+    },
+    {
       "en": "[Effect statistics](limits-and-costs.md#read-the-numbers-in-an-engine): GPU slots, instances, vertices, fluid drops",
       "ja": "[エフェクトの統計](limits-and-costs.md#read-the-numbers-in-an-engine)：GPU スロット、インスタンス、頂点、流体の取りこぼし",
       "Unreal": {"is": "limited", "from": "code"},

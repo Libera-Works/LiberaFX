@@ -4769,7 +4769,12 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaProjectRendererTests.cpp",
         "Plugins/Unity/Editor/Tests/Renderer/LiberaProjectRendererVerification.cs",
         "Plugins/Unity/Runtime/Renderer/Project/LiberaRenderers.cs", "Plugins/Unity/Runtime/Renderer/Project/LiberaFxProjectRenderer.cs",
-        "Plugins/Godot/Tests/project_renderer_smoke.gd"
+        "Plugins/Godot/src/Renderer/Project/LiberaFxGodotRenderers.h", "Plugins/Godot/src/Renderer/Project/LiberaFxGodotRenderers.cpp",
+        "Plugins/Godot/src/Renderer/Project/LiberaFxGodotProjectDraws.h", "Plugins/Godot/src/Renderer/Project/LiberaFxGodotProjectDraws.cpp",
+        "Plugins/Godot/Tests/project_renderer_smoke.gd",
+        "Plugins/Godot/doc_classes/LiberaRenderer.xml", "Plugins/Godot/doc_classes/LiberaRendererFrame.xml",
+        "Plugins/Godot/doc_classes/LiberaRendererSetup.xml", "Plugins/Godot/doc_classes/LiberaRenderers.xml",
+        "docs/site/project-renderers.md", "docs/site/ja/project-renderers.md"
       ],
       "dependsOn": ["spawnable-package", "limits-and-costs"],
       "tests": {
