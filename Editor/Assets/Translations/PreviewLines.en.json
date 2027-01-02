@@ -1,0 +1,15 @@
+{
+  "PreviewLines.Speed": "Show the speed of particles",
+  "PreviewLines.SpeedHelp": "Draws a line from each particle along its Velocity, as long as its way in the next 0.1 seconds. No line: the Velocity is 0. Of a system with room for more than 1,024 particles, only some have a line. In the live preview only: it is off at every start, is not saved, and is in no export.",
+  "PreviewLines.Shapes": "Show collision shapes",
+  "PreviewLines.ShapesHelp": "Draws the outline of every [[Collide.Node.CollidePlane]], [[Collide.Node.CollideSphere]] and [[Collide.Node.CollideBox]] where its particles meet it. A particle stops its Radius before the line. In the live preview only: it is off at every start, is not saved, and is in no export.",
+  "PreviewLines.Undrawn": "No outline, because its place or size is worked out for each particle: {0}",
+  "PreviewLines.Forces": "Show the forces on particles",
+  "PreviewLines.ForcesHelp": "Draws a pink line from each particle the way its Velocity changed in the last step: gravity, Fields, Constraints and walls together. Gravity has a line of about half a metre; no line is longer than 2 m. In the live preview only: it is off at every start, is not saved, and is in no export.",
+  "PreviewLines.Links": "Show the links of Constraints",
+  "PreviewLines.LinksHelp": "Draws the links that the Constraints hold: green for Stretch, purple for Bend. A broken link has no line. In the live preview only: it is off at every start, is not saved, and is in no export.",
+  "PreviewLines.Order": "Show the order of points",
+  "PreviewLines.OrderHelp": "Draws a line along every topology of a particle system or a Ribbon Renderer: green at its first point, red at its last. In the live preview only: it is off at every start, is not saved, and is in no export.",
+  "PreviewLines.NoRoom": "No line, because a GPU particle builds at most 8 topologies: {0}",
+  "PreviewLines.NoForces": "No lines of force, because the particle has no room for its last Velocity, or no Update: {0}"
+}

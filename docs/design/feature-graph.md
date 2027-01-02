@@ -24,7 +24,7 @@ To add a feature, add it to `Tools/test-features.json` with its files, dependenc
 run `python Tools/Write-FeatureGraph.py`.
 
 What the engines are asked is a table in each feature: a question is written once and every engine plays it, or it says why not
-([engine-tests.md](engine-tests.md)). 286 questions to the engines about 88 features: 159 written once for all, 127 by hand with a reason, 0 still to be shared; 46 time(s) an engine is not asked yet.
+([engine-tests.md](engine-tests.md)). 287 questions to the engines about 89 features: 160 written once for all, 127 by hand with a reason, 0 still to be shared; 46 time(s) an engine is not asked yet.
 
 ```mermaid
 flowchart LR
@@ -159,6 +159,7 @@ flowchart LR
     preview_report["Failed node and sent Signals in the preview"]
     signal_timeline["Signal Timeline and Playback"]
     debug_draw["Preview Debug Draw"]
+    preview_lines["Lines of the Preview"]
     execution_debugger["Execution Debugger"]
     live_game["Live Game Sessions"]
     runtime_profiling["Runtime Profiling"]
@@ -445,6 +446,10 @@ flowchart LR
   signal_timeline --> live_preview
   debug_draw --> runtime_host
   debug_draw --> live_preview
+  preview_lines --> live_preview
+  preview_lines --> collide_shapes
+  preview_lines --> ribbon
+  preview_lines --> direct_draw
   execution_debugger --> runtime_host
   execution_debugger --> live_preview
   live_game --> live_preview
@@ -1537,7 +1542,7 @@ Also asks: `lod_views`, `scope_draws`
 Collide Plane / Sphere / Box CPU nodes and the GPU Collide Shape (lowered to existing math): push-out, bounce, friction, inside containers, Hit for Emit Event (#167).
 
 - Depends on: `cpu-particles`, `event-points`
-- Used by: `scene-depth`
+- Used by: `preview-lines`, `scene-depth`
 - Files: `Core/Source/Collision/LbCollideNodes.cpp`, `Core/Source/Collision/LbCollideNodes.h`, `Converter/Gpu/GpuCollideLowering.cs`, `Converter/Gpu/GpuCollideRadius.cs`, `Converter/Cpu/CpuParticleCompilation.CollideRadius.cs`, `Converter/Gpu.Tests/CollideShapeTests.cs`, `Editor/Assets/Nodes/CollidePlane.json`, `Editor/Assets/Nodes/CollideSphere.json`, `Editor/Assets/Nodes/CollideBox.json`, `Editor/Assets/Translations/Collide.en.json`, `Editor/Assets/Translations/Collide.ja.json`, `Editor/Assets/Samples/CpuCollideSparks.lfxproj`, `Editor/Assets/Samples/CpuCollideRain.lfxproj`, `Editor/Assets/Samples/GpuCollideDebris.lfxproj`, `Tests/CollideShapeTests.cs`, `Tests/CollideFixtures.cs`, `Tests/CollideRadiusTests.cs`, `docs/design/collide-shapes.md`, `Core/tests/cmake/collide-shapes.cmake`, `Core/tests/Collision/CollideNodeTests.cpp`
 - Translations: `Collide.*`
 
@@ -2186,7 +2191,7 @@ CPU particle model draw and the GPU mesh renderer: per-instance custom data, mat
 CPU / GPU / Direct Ribbon Renderer cards drawing point lists, histories and topologies: width profiles, frames, UVs and the engine ribbon renderers.
 
 - Depends on: `render-graph`, `cpu-particles`, `topology`
-- Used by: `direct-draw`, `samples`, `topology-backend`, `visual-checks`
+- Used by: `direct-draw`, `preview-lines`, `samples`, `topology-backend`, `visual-checks`
 - Files: `Core/include/liberafx/renderer/Ribbon.h`, `Core/Source/Renderer/Ribbon/LbRibbonTrail.h`, `Core/Source/Renderer/LbDrawDescriptionRibbon.cpp`, `docs/design/ribbon-profile.md`, `Editor/Models/Graph/RibbonRendererSchema.cs`, `Tests/RibbonTestGraphs.cs`, `Editor/Assets/Nodes/CpuParticleRibbonRenderer.json`, `Editor/Assets/Nodes/GpuParticleRibbonRenderer.json`, `Converter/Cpu/RibbonRendererCompiler.cs`, `Core/Source/Renderer/Ribbon/LbRibbonDraw.cpp`, `Core/Source/Renderer/Ribbon/LbRibbonInterpolate.*`, `Core/Source/Renderer/Ribbon/LbRibbonProfile.cpp`, `Core/Source/Renderer/Ribbon/LbRibbonTopology.cpp`, `Core/Source/Renderer/Ribbon/LbRibbonFrame.h`, `Core/Source/Renderer/Ribbon/LbRibbonCountsInternal.h`, `Core/include/liberafx/engine/Renderer/LbRibbonProfile.h`, `Core/include/liberafx/engine/Renderer/LbRibbonUv.h`, `Core/include/liberafx/engine/Topology/LbTopologyRibbon.h`, `Core/include/liberafx/engine/Renderer/LbRibbonAdapter.h`, `Core/include/liberafx/engine/Renderer/LbRibbonAdapterDefinition.h`, `Core/include/liberafx/engine/Renderer/LbRibbonPointGroups.h`, `Core/include/liberafx/engine/Renderer/LbRibbonStrip.h`, `Core/include/liberafx/engine/Renderer/LbRibbonHostUpdate.h`, `Core/include/liberafx/engine/Renderer/LbRibbonParticleValues.h`, `Core/Shared/Shaders/GpuTopologyDraw/**`, `Core/Shared/Shaders/GpuTopologyRender/**`, `Core/Shared/Shaders/GpuShared/RibbonStripLength.lsl`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuTopologyDraw.usf`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuTopologyRender.usf`, `Plugins/Godot/src/Gpu/Shaders/LiberaGpuTopologyRender.*`, `Plugins/Unity/Runtime/Resources/LiberaGpuTopologyRender.compute`, `Plugins/Unity/Runtime/Resources/LiberaGpuTopologyDraw.shader`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaRibbonRenderer.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaRibbonMaterial.ush`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuRibbonValues.usf`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaMaterialValues.h`, `Plugins/Godot/src/Renderer/Ribbon/LiberaFxGodotRibbon.*`, `Plugins/Godot/src/Renderer/Ribbon/LiberaFxGodotRibbonMaterial.*`, `Plugins/Unity/Runtime/Renderer/Ribbon/LiberaFxRibbonValues.cs`, `Plugins/Unity/Runtime/Resources/LiberaRibbonValues.hlsl`, `Plugins/Unity/Runtime/Resources/LiberaDrawParticle.hlsl`, `Plugins/Unity/Runtime/Resources/LiberaEngineMesh.hlsl`, `Core/Shared/Shaders/GpuShared/RibbonMaterialValues.lsl`, `Core/Shared/Shaders/GpuShared/RibbonParticleRows.lsl`, `Core/Shared/Shaders/GpuShared/RibbonPointValues.lsl`, `Core/Shared/Shaders/GpuShared/LinkRandom.lsl`, `Plugins/Unity/Runtime/Renderer/Ribbon/LiberaFxRibbon.cs`, `Plugins/Unity/Runtime/Renderer/Ribbon/LiberaFxRibbon.Views.cs`, `Plugins/Godot/src/Renderer/Ribbon/LiberaFxGodotRibbonViews.cpp`, `Tests/RibbonRendererCompilerTests.cs`, `Core/tests/Renderer/Ribbon/GpuInterpolateKernels.h`, `docs/design/ribbon-loop.md`, `Tests/RenderBlockFixtures.cs`, `Editor/Assets/Nodes/Ribbon*.json`, `Core/tests/cmake/ribbon.cmake`, `Core/tests/Renderer/Ribbon/RibbonProfileTests.cpp`, `Core/tests/Renderer/Ribbon/RibbonDrawTests.cpp`, `Core/tests/Renderer/Ribbon/RibbonLoopTests.cpp`, `Core/tests/Renderer/Ribbon/RibbonInterpolateTests.cpp`, `Core/tests/Renderer/Ribbon/RibbonTopologyTests.cpp`, `Core/tests/Renderer/Ribbon/RibbonAdapterTests.cpp`, `Core/tests/Renderer/Ribbon/RibbonStripTests.cpp`, `Core/tests/Renderer/Ribbon/RibbonTopologyDrawMatrixTests.cpp`, `Core/tests/Renderer/Ribbon/RibbonCustomTests.cpp`, `Core/tests/Renderer/Ribbon/RibbonDegenerateTests.cpp`, `Core/tests/Renderer/Ribbon/RibbonBendTests.cpp`, `Core/tests/Renderer/Ribbon/RibbonStripLengthTests.cpp`, `Core/tests/Renderer/Ribbon/RibbonInterpolateGpuTests.cpp`
 - Translations: `Ribbon.*`, `SharedRibbon.*`
 
@@ -2209,7 +2214,7 @@ Also asks: `soft_sprites`
 Direct Draw node: sprite, model and ribbon cards drawn straight from the Render Graph without a particle system.
 
 - Depends on: `render-graph`, `sprite-material`, `model-renderers`, `ribbon`
-- Used by: `point-set-ribbons`, `reference-effects`, `render-targets`
+- Used by: `point-set-ribbons`, `preview-lines`, `reference-effects`, `render-targets`
 - Files: `Editor/Models/Graph/DirectDrawSchema.cs`, `Editor/Services/Assets/DirectDrawAuthoring.cs`, `Tests/DirectDrawShrinkTests.cs`, `Tests/DirectDrawTests.cs`, `Tests/DirectDrawLifecycleTests.cs`, `Plugins/Godot/Tests/direct_*.gd`, `Editor/Assets/Nodes/DirectDraw.json`
 - Translations: `DirectDraw.*`
 
@@ -2589,7 +2594,7 @@ Also asks: `reference_effects`
 Editor-to-engine preview protocol, compiled package preview, viewer discovery, connection invitations and prepared playback.
 
 - Depends on: `runtime-host`, `spawnable-package`, `world-field`
-- Used by: `breath-lightning-samples`, `debug-draw`, `execution-debugger`, `flame-samples`, `fluid-pictures`, `hit-marks`, `live-game`, `preview-report`, `signal-timeline`
+- Used by: `breath-lightning-samples`, `debug-draw`, `execution-debugger`, `flame-samples`, `fluid-pictures`, `hit-marks`, `live-game`, `preview-lines`, `preview-report`, `signal-timeline`
 - Files: `Core/Source/Interop/LbInteropPreview.cpp`, `Core/tests/Interop/InteropPreviewTests.cpp`, `Plugins/Godot/LIVE_PREVIEW.txt`, `Plugins/Godot/liberafx_live_preview.gd`, `Plugins/Godot/liberafx_preview_pictures.gd`, `Editor/Services/Preview/PreviewAssetStore.Pictures.cs`, `Editor/Services/Preview/PreviewPictureSheet.cs`, `Editor/Services/Mcp/PreviewPicturesMcpTools.cs`, `Tests/PreviewPicturesTests.cs`, `Plugins/Godot/Tests/preview_pictures_smoke.gd`, `Editor/Services/Preview/CompiledPreviewProtocol.cs`, `Editor/Services/Preview/EditorNativeHostSession.cs`, `Editor/Services/Preview/PackagePreviewSender.cs`, `Tests/NativeSpawnableSession.cs`, `Editor/Services/Preview/PackageParameterDelta.cs`, `Editor/Services/Preview/PreviewConnectionInvitation.cs`, `Editor/Services/Preview/PreviewDiscoveryPipe.cs`, `Editor/Services/Preview/PreviewHost.cs`, `Editor/Services/Preview/PreviewListener.cs`, `Editor/Services/Preview/PreviewNativeLibrary.cs`, `Editor/Services/Native/CoreLibrary.cs`, `Editor/Services/Native/PackageLoadCheck.cs`, `Tests/PackageLoadCheckTests.cs`, `Editor/Services/Native/GpuMemoryCheck.cs`, `Tests/GpuMemoryCheckTests.cs`, `Editor/Services/Preview/PreviewProtocol.cs`, `Editor/Services/Preview/ViewerDiscovery.cs`, `Editor/ViewModels/Panels/PreviewPaneViewModel.cs`, `Editor/Views/Panels/PreviewPaneView*`, `Editor/Views/Windows/PreviewConnectionsWindow*`, `Core/Source/Live/LbLivePreview.cpp`, `Core/Source/Interop/LbInteropSession.cpp`, `Core/Source/Live/Preview/**`, `Core/include/liberafx/LivePreview.h`, `Core/tests/Live/Preview/**`, `Core/Source/Live/LbPreviewConnectionInvitation.cpp`, `Core/Source/Host/LbPreparedPlayback.cpp`, `Core/include/liberafx/engine/Live/LbLivePreview.h`, `Core/Source/Live/LbLivePackage.h`, `Core/include/liberafx/engine/Live/LbPackagePreviewContract.h`, `Core/include/liberafx/engine/Live/LbPreviewConnectionInvitation.h`, `Core/include/liberafx/engine/Host/LbPreparedPlayback.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaLivePreview/*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaLivePreview/Private/*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaLivePreview/Private/Core/*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Preview/**`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/LiberaRuntimeForUnrealEditorModule.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/LiberaRuntimeForUnrealEditor.Build.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/USAGE.txt`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Transport/LiberaEffectPackagePlayback.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaEditorConnectionComponent.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Components/LiberaEditorConnection*.h`, `Plugins/Unity/Editor/Preview/**`, `Plugins/Unity/Editor/Preview/LiberaFxNativePreview.cs`, `Plugins/Unity/Editor/LiberaFx.Unity.Editor.asmdef`, `Plugins/Unity/Runtime/Interop/LiberaFxPreparedRuntime.cs`, `Tests/PreviewProtocolTests*.cs`, `Plugins/Unity/Editor/Tests/Live/LiberaFxWssPreviewVerification.cs`, `Plugins/Godot/liberafx_package_preview.gd`, `Tests/CompiledPreviewProtocolTests.cs`, `Tests/PreviewTelemetryTests.cs`, `Tests/PreviewStatisticsTests.cs`, `Tests/PreviewAcknowledgementTests.cs`, `Tests/PreviewSignalSendTests.cs`, `Tests/ViewerDiscovery*Tests.cs`, `Tests/GodotPackagePreviewTests.cs`, `Tests/LocalPreviewMcpClient.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaEditorPreviewSessionTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaPreviewMaterialTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaEffectPlacementTests.cpp`, `Plugins/Godot/Tests/package_preview_smoke.gd`, `Plugins/Godot/Tests/godot_wss_editor_send_smoke.gd`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/LivePreview/LiberaPreviewMotionTests.cpp`, `Plugins/Godot/src/Live/LiberaFxGodotPreviewConnection.*`, `Plugins/Godot/Tests/live_preview_trust_smoke.gd`, `Plugins/Godot/Tests/liberafx_test_preview_link.gd`, `Plugins/Godot/Tests/liberafx_editor_preview_test.gd`, `Tests/GodotEditorPreviewTests.cs`, `Plugins/Unity/Editor/Tests/Live/LiberaFxPreviewDiscoveryVerification.cs`, `Plugins/Unity/Editor/Tests/Live/LiberaFxTestPreviewLink.cs`, `Plugins/Unity/Editor/Tests/Live/LiberaFxScenePreviewVerification.cs`, `Core/tests/cmake/live-preview.cmake`, `Core/tests/Host/PreparedExecutionTests.cpp`, `Core/tests/Live/LivePreviewTests.cpp`, `Core/tests/Live/PreviewClockTests.cpp`, `Core/tests/Live/LivePackageTests.cpp`, `Core/tests/Live/PreviewInvitationTests.cpp`, `Core/tests/Live/Preview/PreviewDiscoveryTests.cpp`
 - Translations: `Connections.*`, `PreviewAcknowledgement.*`
 
@@ -2659,6 +2664,23 @@ Debug Model/Text nodes and the preview visibility filter drawn by each engine's 
 | Asked in the engines | Godot | Unity | Unreal | Written |
 | --- | --- | --- | --- | --- |
 | `debug_draw` (smoke) | no such feature: Godot has no debug draw | `LiberaFxDebugDrawVerification.Run`, `LiberaFxSourceBatchAcceptanceVerification.RunDebugDrawPayloadBatch` | `DebugDraw.WorldAndCleanup`, `DebugDraw.LiveDisconnect`, `DebugDraw.EngineAssetPreview` | by hand: a process of its own, or a debugger, a window or a game at the other end |
+
+#### Lines of the Preview (`preview-lines`)
+
+The speed of particles and the shapes that they collide with, drawn over the effect in the live preview only.
+
+- Depends on: `live-preview`, `collide-shapes`, `ribbon`, `direct-draw`
+- Used by: nothing
+- Files: `docs/design/preview-lines.md`, `Converter/Cpu/PreviewLineCards.cs`, `Tests/PreviewLineTests.cs`
+- Translations: `PreviewLines.*`
+
+| Layer | Kind | Tests |
+| --- | --- | --- |
+| Logic | .NET | `--preview-lines` (smoke) |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `preview_lines` | the same test | the same test | the same test | [Tests/Engines/preview_lines.py](../../Tests/Engines/preview_lines.py) |
 
 #### Execution Debugger (`execution-debugger`)
 
@@ -3062,6 +3084,7 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | `PointSets` | `point-sets` |
 | `PostProcess` | `post-process` |
 | `PreviewAcknowledgement` | `live-preview` |
+| `PreviewLines` | `preview-lines` |
 | `Procedural` | `procedural-resources` |
 | `Profiler` | `runtime-profiling` |
 | `ProjectRenderer` | `project-renderers` |

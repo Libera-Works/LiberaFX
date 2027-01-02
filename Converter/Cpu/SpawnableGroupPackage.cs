@@ -270,6 +270,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         // number of a Field go with them, before any pass looks for names, variables, Game Inputs or Owner Matrix in the graphs of the effect.
         graph = LocalFieldLowering.Hoist(graph);
         graph = VariableLowering.Lower(graph); // #359, with the check of every variable of the document
+        graph = PreviewLineCards.Add(graph, options?.Lines ?? PreviewLines.None, options?.HiddenPreviewNodeIds); // #510, for the CPU and the GPU alike
         graph = RunsOnLowering.Lower(graph); // #562, while custom attributes have their names
         graph = ParticleAttributeLowering.Lower(graph); // #359, custom attributes of CPU particles from names to places
         // #290: global cards take the project's list and become one port per id. #369: cards inside groups and Effect nodes

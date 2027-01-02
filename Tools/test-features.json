@@ -169,6 +169,7 @@
     "ParticleAttributes": "cpu-particles",
     "Crash": "crash-reporting",
     "DebugDraw": "debug-draw",
+    "PreviewLines": "preview-lines",
     "DirectDraw": "direct-draw",
     "DrawOrder": "draw-order",
     "EngineFeature": "target-renderers",
@@ -6251,6 +6252,27 @@
       "smoke": {
         "dotnet": ["--preview-debug"],
         "ctest": ["liberafx_debug_draw_queue_tests"]
+      }
+    },
+    {
+      "id": "preview-lines",
+      "title": "Lines of the Preview",
+      "group": "live",
+      "summary": "The speed of particles and the shapes that they collide with, drawn over the effect in the live preview only.",
+      "paths": [
+        "docs/design/preview-lines.md",
+        "Converter/Cpu/PreviewLineCards.cs",
+        "Tests/PreviewLineTests.cs"
+      ],
+      "dependsOn": ["live-preview", "collide-shapes", "ribbon", "direct-draw"],
+      "tests": {
+        "dotnet": ["--preview-lines"]
+      },
+      "questions": {
+        "preview_lines": {}
+      },
+      "smoke": {
+        "dotnet": ["--preview-lines"]
       }
     },
     {
