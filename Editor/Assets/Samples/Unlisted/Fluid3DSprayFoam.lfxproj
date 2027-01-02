@@ -1,0 +1,642 @@
+{
+  "format": 1,
+  "assetId": "414497a8-ba70-53a8-99cd-c71cfa369d83",
+  "settings": {
+    "AutoDestroyWhenIdle": false
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "`Spray drops` = particles(emitterMatrix: ownerMatrix, `Particle Input Material`: `Drop material`, runsOn: .Gpu, capacity: 32768)",
+        "`Foam patches` = particles(emitterMatrix: ownerMatrix, `Particle Input Material`: `Foam material`, runsOn: .Gpu, capacity: 8192)",
+        "`Drop material` = material(resolution: 256, blend: 'alpha', emission: 1, doubleSided: true)",
+        "`Foam material` = material(resolution: 256, blend: 'alpha', emission: 1, doubleSided: true)",
+        "ownerMatrix = ownerMatrix()",
+        "localField = localFieldLayer()",
+        "attributeGraph = attributeLayer()"
+      ],
+      "layout": {
+        "Spray drops": {"x":363,"y":72},
+        "Foam patches": {"x":363,"y":320},
+        "Drop material": {"x":0,"y":0},
+        "Foam material": {"x":0,"y":400},
+        "ownerMatrix": {"x":0,"y":262},
+        "localField": {"x":0,"y":662},
+        "attributeGraph": {"x":0,"y":800}
+      },
+      "comments": [
+        {
+          "title": "Sample guide",
+          "x": 956.4,
+          "y": 0,
+          "values": {
+            "text": [
+              "Fluid3DSprayFoam · spray and foam on one water",
+              "A jet falls into a pool for 6 seconds. The Attribute Graph finds two kinds of points on the surface: Spray, where the water hits slower water, and Foam, where it is churned on many sides. Spray drops fly off and end when they are back in the water. Foam patches lie on the water, go with it, and tear open with their age. To get such cards for your own water, right-click it: Add spray, Add foam.",
+              "6 秒間、水が池に落ちます。Attribute Graph が、水面の 2 種類の点を見つけます。Spray は水が遅い水にぶつかる所、Foam は水がかき回される所です。しずくは飛んで、水に戻ると消えます。泡は水面に乗って流れ、時間がたつと穴が開いて切れます。自分の水では、水を右クリックして「しぶきを追加」「泡を追加」を選びます。"
+            ],
+            "width": 680,
+            "height": 240
+          }
+        }
+      ]
+    },
+    "Spray drops": {
+      "code": [
+        "emission = emission()",
+        "gpuSpriteRenderer = particle.spriteRenderer(material: `Particle Input Material`)",
+        "`Particle Input Material` : input Material",
+        "spawn = particle.spawn()",
+        "update = particle.update()"
+      ],
+      "layout": {
+        "emission": {"x":0,"y":0},
+        "gpuSpriteRenderer": {"x":330,"y":120},
+        "Particle Input Material": {"x":0,"y":138},
+        "spawn": {"x":0,"y":276},
+        "update": {"x":0,"y":414}
+      }
+    },
+    "Spray drops/emission": {
+      "code": [
+        "emissionStart = emissionStart()",
+        "on emissionStart {",
+        "  initialBurst = burst(value: 0)",
+        "}",
+        "emitterRate = emitterRate(rate: 0)",
+        "add = emitterRate + initialBurst",
+        "newSprayPoints = pointSet.count(pointSet: 'Spray', domain: 'events')",
+        "thirtyDropsForEach = newSprayPoints * 30",
+        "newDrops = add + thirtyDropsForEach",
+        "output `Spawn requests` = newDrops"
+      ],
+      "layout": {
+        "emissionStart": {"x":0,"y":162},
+        "initialBurst": {"x":330,"y":162},
+        "emitterRate": {"x":330,"y":0},
+        "add": {"x":782,"y":108},
+        "newSprayPoints": {"x":330,"y":348},
+        "thirtyDropsForEach": {"x":782,"y":270},
+        "newDrops": {"x":1152,"y":177},
+        "Spawn requests": {"x":1522,"y":177}
+      }
+    },
+    "Spray drops/gpuSpriteRenderer": {
+      "code": [
+        "renderParticle = render.particle()",
+        "alongTheFlight = render.facing(mode: .Velocity)",
+        "axes = render.rollAxes(right: alongTheFlight, up: alongTheFlight.up, angle: renderParticle.rotation)",
+        "speed = lengthVector3(renderParticle.velocity)",
+        "longerWithSpeed = speed * 0.6",
+        "length = longerWithSpeed + 1",
+        "stretch = vector2(1, length)",
+        "stretched = renderParticle.size * stretch",
+        "render.output(position: renderParticle, right: axes, up: axes.up, size: stretched, color: renderParticle.color)"
+      ],
+      "layout": {
+        "renderParticle": {"x":0,"y":99},
+        "alongTheFlight": {"x":1510,"y":0},
+        "axes": {"x":1970,"y":24},
+        "speed": {"x":330,"y":306},
+        "longerWithSpeed": {"x":770,"y":306},
+        "length": {"x":1140,"y":306},
+        "stretch": {"x":1510,"y":258},
+        "stretched": {"x":1970,"y":210},
+        "output": {"x":2410,"y":69}
+      }
+    },
+    "Spray drops/spawn": {
+      "code": [
+        "spawn = particle.stageEvent()",
+        "on spawn {",
+        "  particle.write(position: atTheEmitter, velocity: throwInACone, color: dropLook.Color, size: dropLook, life: secondsInTheAir)",
+        "}",
+        "secondsInTheAir = 2.5",
+        "spawnIndex = particle.spawnIndex()",
+        "thirtyForEachPoint = spawnIndex / 30",
+        "pointNumber = floor(thirtyForEachPoint)",
+        "sprayPoint = pointSet.sample(index: pointNumber, pointSet: 'Spray', domain: 'vertex')",
+        "thrownAt = pointSet.read(location: sprayPoint)",
+        "randomOffset = group()",
+        "insideOneCell = multiplyVector3(randomOffset, (0.03125, 0.03125, 0.03125))",
+        "birthPlace = thrownAt + insideOneCell",
+        "emitterInput = particle.emitterInput()",
+        "atTheEmitter = transformPoint(matrix: emitterInput, point: birthPlace)",
+        "speedOfTheHit = breakVector2(thrownAt.UV1)",
+        "throwInACone = group(Direction: thrownAt.Normal, Speed: speedOfTheHit, Offset: randomOffset)",
+        "dropLook = group()"
+      ],
+      "layout": {
+        "spawn": {"x":2277,"y":18},
+        "write": {"x":2717,"y":280},
+        "secondsInTheAir": {"x":2277,"y":726},
+        "spawnIndex": {"x":0,"y":137},
+        "thirtyForEachPoint": {"x":330,"y":137},
+        "pointNumber": {"x":700,"y":137},
+        "sprayPoint": {"x":1070,"y":119},
+        "thrownAt": {"x":1440,"y":153},
+        "randomOffset": {"x":1070,"y":419},
+        "insideOneCell": {"x":1440,"y":405},
+        "birthPlace": {"x":1907,"y":258},
+        "emitterInput": {"x":1907,"y":0},
+        "atTheEmitter": {"x":2277,"y":156},
+        "speedOfTheHit": {"x":1907,"y":420},
+        "throwInACone": {"x":2277,"y":318},
+        "dropLook": {"x":2277,"y":534}
+      }
+    },
+    "Spray drops/spawn/randomOffset": {
+      "code": [
+        "particle = particle.read()",
+        "randomX = randomScalar(seed: particle.seed, sampleIndex: 1)",
+        "randomY = randomScalar(seed: particle.seed, sampleIndex: 2)",
+        "randomZ = randomScalar(seed: particle.seed, sampleIndex: 3)",
+        "random = vector3(randomX, randomY, randomZ)",
+        "toBothSides = subtractVector3(random, (0.5, 0.5, 0.5))",
+        "output Offset = toBothSides"
+      ],
+      "layout": {
+        "particle": {"x":0,"y":120},
+        "randomX": {"x":330,"y":0},
+        "randomY": {"x":330,"y":330},
+        "randomZ": {"x":330,"y":660},
+        "random": {"x":700,"y":306},
+        "toBothSides": {"x":1070,"y":306},
+        "Offset": {"x":1537,"y":306}
+      }
+    },
+    "Spray drops/spawn/throwInACone": {
+      "code": [
+        "Direction : input Vector3 = (0, 1, 0)",
+        "Speed : input Scalar = 1",
+        "Offset : input Vector3 = (0, 0, 0)",
+        "particle = particle.read()",
+        "width = multiplyVector3(Offset, (1.1, 1.1, 1.1))",
+        "inTheCone = Direction + width",
+        "random = randomScalar(seed: particle.seed, sampleIndex: 5)",
+        "mostAreSlow = random * random",
+        "partOfTheSpeed = lerp(0.45, 0.85, mostAreSlow)",
+        "dropSpeed = Speed * partOfTheSpeed",
+        "speed = scalarToVector3(dropSpeed)",
+        "thrown = inTheCone * speed",
+        "output Velocity = thrown"
+      ],
+      "layout": {
+        "Direction": {"x":1517,"y":0},
+        "Speed": {"x":1070,"y":270},
+        "Offset": {"x":1070,"y":132},
+        "particle": {"x":0,"y":306},
+        "width": {"x":1517,"y":138},
+        "inTheCone": {"x":1984,"y":92},
+        "random": {"x":330,"y":516},
+        "mostAreSlow": {"x":700,"y":504},
+        "partOfTheSpeed": {"x":1070,"y":408},
+        "dropSpeed": {"x":1517,"y":324},
+        "speed": {"x":1984,"y":254},
+        "thrown": {"x":2354,"y":161},
+        "Velocity": {"x":2724,"y":161}
+      }
+    },
+    "Spray drops/spawn/dropLook": {
+      "code": [
+        "particle = particle.read()",
+        "random = randomScalar(seed: particle.seed, sampleIndex: 4)",
+        "squared = random * random",
+        "mostAreSmall = squared * random",
+        "metres = lerp(0.005, 0.02, mostAreSmall)",
+        "dropSize = scalarToVector2(metres)",
+        "opacity = lerp(0.55, 0.9, random)",
+        "blueWhite = vector4(0.86, 0.94, 1, opacity)",
+        "dropColor = vector4ToColor(blueWhite)",
+        "output Size = dropSize",
+        "output Color = dropColor"
+      ],
+      "layout": {
+        "particle": {"x":0,"y":147},
+        "random": {"x":330,"y":357},
+        "squared": {"x":700,"y":356},
+        "mostAreSmall": {"x":1070,"y":334},
+        "metres": {"x":1440,"y":238},
+        "dropSize": {"x":1810,"y":238},
+        "opacity": {"x":700,"y":122},
+        "blueWhite": {"x":1070,"y":0},
+        "dropColor": {"x":1440,"y":0},
+        "Size": {"x":2140,"y":238},
+        "Color": {"x":1810,"y":0}
+      }
+    },
+    "Spray drops/update": {
+      "code": [
+        "update = particle.stageEvent()",
+        "on update {",
+        "  particle.write(position: moved, velocity: slowed, life: endInWater)",
+        "}",
+        "particle = particle.read()",
+        "step = scalarToVector3(particle.stepDelta)",
+        "fall = multiplyVector3((0, -9.81, 0), step)",
+        "falling = particle.velocity + fall",
+        "airDrag = particle.stepDelta * -0.4",
+        "left = exp(airDrag)",
+        "partLeft = scalarToVector3(left)",
+        "slowed = falling * partLeft",
+        "way = slowed * step",
+        "moved = particle + way",
+        "water = particle.worldField(position: moved, field: 'Pool')",
+        "endInWater = group(Density: water.density, Life: particle.life)"
+      ],
+      "data": {
+        "endInWater": {"GroupAsset":{"Id":"29000000-0000-4000-8000-00000000002c","Revision":1,"Locked":true}}
+      },
+      "layout": {
+        "update": {"x":2977,"y":25},
+        "write": {"x":3309,"y":16},
+        "particle": {"x":0,"y":32},
+        "step": {"x":330,"y":70},
+        "fall": {"x":700,"y":0},
+        "falling": {"x":1167,"y":9},
+        "airDrag": {"x":330,"y":208},
+        "left": {"x":700,"y":186},
+        "partLeft": {"x":1167,"y":171},
+        "slowed": {"x":1537,"y":78},
+        "way": {"x":1907,"y":74},
+        "moved": {"x":2277,"y":50},
+        "water": {"x":2647,"y":25},
+        "endInWater": {"x":2977,"y":163}
+      }
+    },
+    "Spray drops/update/endInWater": {
+      "code": [
+        "Density : input Scalar = 0",
+        "Life : input Scalar = 1",
+        "`Water From` : input Scalar = 0.5",
+        "`Not Before` : input Scalar = 0.05",
+        "particleAttributes = particle.read()",
+        "oldEnough = step(particleAttributes.age, `Not Before`)",
+        "inTheWater = step(Density, `Water From`)",
+        "ends = inTheWater * oldEnough",
+        "lifeOr0 = lerp(Life, 0, ends)",
+        "output Life2 = lifeOr0"
+      ],
+      "settings": {
+        "ExposedItems": [
+          {
+            "Id": "7c01d1ee-fb6a-d3fe-4283-b4e0f87e3f93",
+            "Name": "Water From",
+            "Description": "",
+            "Category": "Settings",
+            "Order": 0,
+            "Editor": "parameter",
+            "Targets": [{"Line":"Water From","ParameterId":"value"}]
+          },
+          {
+            "Id": "7f45c5ea-46c9-736b-4f14-275436235995",
+            "Name": "Not Before",
+            "Description": "",
+            "Category": "Settings",
+            "Order": 1,
+            "Editor": "parameter",
+            "Targets": [{"Line":"Not Before","ParameterId":"value"}]
+          }
+        ]
+      },
+      "layout": {
+        "Density": {"x":0,"y":0},
+        "Life": {"x":704,"y":132},
+        "Water From": {"x":0,"y":138},
+        "Not Before": {"x":0,"y":624},
+        "particleAttributes": {"x":0,"y":276},
+        "oldEnough": {"x":334,"y":363},
+        "inTheWater": {"x":334,"y":201},
+        "ends": {"x":704,"y":270},
+        "lifeOr0": {"x":1074,"y":165},
+        "Life2": {"x":1444,"y":165}
+      }
+    },
+    "Foam patches": {
+      "code": [
+        "emission = emission()",
+        "gpuSpriteRenderer = particle.spriteRenderer(material: `Particle Input Material`)",
+        "`Particle Input Material` : input Material",
+        "spawn = particle.spawn()",
+        "update = particle.update()"
+      ],
+      "layout": {
+        "emission": {"x":0,"y":0},
+        "gpuSpriteRenderer": {"x":330,"y":120},
+        "Particle Input Material": {"x":0,"y":138},
+        "spawn": {"x":0,"y":276},
+        "update": {"x":0,"y":414}
+      }
+    },
+    "Foam patches/emission": {
+      "code": [
+        "emissionStart = emissionStart()",
+        "on emissionStart {",
+        "  initialBurst = burst(value: 0)",
+        "}",
+        "emitterRate = emitterRate(rate: 0)",
+        "add = emitterRate + initialBurst",
+        "newFoamPoints = pointSet.count(pointSet: 'Foam', domain: 'events')",
+        "aPatchForEach = add + newFoamPoints",
+        "output `Spawn requests` = aPatchForEach"
+      ],
+      "layout": {
+        "emissionStart": {"x":0,"y":162},
+        "initialBurst": {"x":330,"y":162},
+        "emitterRate": {"x":330,"y":0},
+        "add": {"x":782,"y":69},
+        "newFoamPoints": {"x":782,"y":231},
+        "aPatchForEach": {"x":1152,"y":138},
+        "Spawn requests": {"x":1522,"y":138}
+      }
+    },
+    "Foam patches/gpuSpriteRenderer": {
+      "code": [
+        "renderParticle = render.particle()",
+        "lieOnTheWater = group(Rotation: renderParticle.rotation)",
+        "render.output(position: renderParticle, right: lieOnTheWater, up: lieOnTheWater.Up, size: renderParticle.size, color: renderParticle.color)"
+      ],
+      "data": {
+        "lieOnTheWater": {"GroupAsset":{"Id":"29000000-0000-4000-8000-000000000030","Revision":1,"Locked":true}}
+      },
+      "layout": {
+        "renderParticle": {"x":0,"y":0},
+        "lieOnTheWater": {"x":330,"y":42},
+        "output": {"x":663,"y":18}
+      }
+    },
+    "Foam patches/gpuSpriteRenderer/lieOnTheWater": {
+      "code": [
+        "renderParticle = render.particle()",
+        "Rotation = groupInputScalar(value: renderParticle.rotation)",
+        "rollAxes = render.rollAxes(right: (1, 0, 0), up: (0, 0, 1), angle: Rotation)",
+        "output Right = rollAxes",
+        "output Up = rollAxes.up"
+      ],
+      "data": {
+        "Rotation": {"held":{"value":{"type":"float","value":0}}}
+      },
+      "layout": {
+        "renderParticle": {"x":0,"y":0},
+        "Rotation": {"x":330,"y":186},
+        "rollAxes": {"x":660,"y":90},
+        "Right": {"x":1120,"y":33},
+        "Up": {"x":1120,"y":171}
+      }
+    },
+    "Foam patches/spawn": {
+      "code": [
+        "spawn = particle.stageEvent()",
+        "on spawn {",
+        "  particle.write(position: atTheEmitter, velocity: withTheWater, color: foamWhite, size: size, life: life, rotation: turned)",
+        "}",
+        "particle = particle.read()",
+        "randomLife = randomScalar(seed: particle.seed, sampleIndex: 1)",
+        "randomSize = randomScalar(seed: particle.seed, sampleIndex: 2)",
+        "randomTurn = randomScalar(seed: particle.seed, sampleIndex: 3)",
+        "nearlyWhite = vector4(0.93, 0.97, 1, 0.9)",
+        "foamWhite = vector4ToColor(nearlyWhite)",
+        "life = lerp(1.5, 3.5, randomLife)",
+        "metres = lerp(0.09375, 0.21875, randomSize)",
+        "size = scalarToVector2(metres)",
+        "turned = randomTurn * 6.2831853",
+        "spawnIndex = particle.spawnIndex()",
+        "pointNumber = floor(spawnIndex)",
+        "foamPoint = pointSet.sample(index: pointNumber, pointSet: 'Foam', domain: 'vertex')",
+        "foamAt = pointSet.read(location: foamPoint)",
+        "emitterInput = particle.emitterInput()",
+        "atTheEmitter = transformPoint(matrix: emitterInput, point: foamAt)",
+        "speedOfTheWater = breakVector2(foamAt.UV1)",
+        "speed = scalarToVector3(speedOfTheWater)",
+        "withTheWater = foamAt.Normal * speed"
+      ],
+      "layout": {
+        "spawn": {"x":2140,"y":38},
+        "write": {"x":2580,"y":403},
+        "particle": {"x":1070,"y":726},
+        "randomLife": {"x":1770,"y":936},
+        "randomSize": {"x":1400,"y":798},
+        "randomTurn": {"x":1770,"y":1266},
+        "nearlyWhite": {"x":1770,"y":396},
+        "foamWhite": {"x":2140,"y":500},
+        "life": {"x":2140,"y":776},
+        "metres": {"x":1770,"y":702},
+        "size": {"x":2140,"y":638},
+        "turned": {"x":2140,"y":1010},
+        "spawnIndex": {"x":0,"y":200},
+        "pointNumber": {"x":330,"y":200},
+        "foamPoint": {"x":700,"y":182},
+        "foamAt": {"x":1070,"y":182},
+        "emitterInput": {"x":1770,"y":0},
+        "atTheEmitter": {"x":2140,"y":176},
+        "speedOfTheWater": {"x":1400,"y":258},
+        "speed": {"x":1770,"y":258},
+        "withTheWater": {"x":2140,"y":338}
+      }
+    },
+    "Foam patches/update": {
+      "code": [
+        "update = particle.stageEvent()",
+        "on update {",
+        "  particle.write(position: moved, velocity: stayOnWater, life: endsOutsideTheBox)",
+        "}",
+        "particle = particle.read()",
+        "water = particle.worldField(field: 'Pool')",
+        "stayOnWater = group(`Water Velocity`: water.velocity, Density: water.density)",
+        "step = scalarToVector3(particle.stepDelta)",
+        "way = stayOnWater * step",
+        "moved = particle + way",
+        "endsOutsideTheBox = particle.life * water.inside"
+      ],
+      "data": {
+        "stayOnWater": {"GroupAsset":{"Id":"39900000-0000-4000-8000-000000000001","Revision":1,"Locked":true}}
+      },
+      "layout": {
+        "update": {"x":1092,"y":143},
+        "write": {"x":1462,"y":223},
+        "particle": {"x":0,"y":330},
+        "water": {"x":0,"y":0},
+        "stayOnWater": {"x":330,"y":205},
+        "step": {"x":330,"y":421},
+        "way": {"x":722,"y":305},
+        "moved": {"x":1092,"y":281},
+        "endsOutsideTheBox": {"x":1092,"y":443}
+      }
+    },
+    "Foam patches/update/stayOnWater": {
+      "code": [
+        "`Water Velocity` : input Vector3 = (0, 0, 0)",
+        "Density : input Scalar = 0",
+        "`Hold Speed` : input Scalar = 0.5",
+        "partOfWater = saturate(Density)",
+        "twice = partOfWater * 2",
+        "underOrAbove = twice - 1",
+        "upOrDown = underOrAbove * `Hold Speed`",
+        "toTheSurface = vector3(0, upOrDown, 0)",
+        "withTheWater = `Water Velocity` + toTheSurface",
+        "output Velocity = withTheWater"
+      ],
+      "settings": {
+        "ExposedItems": [
+          {
+            "Id": "39900000-0000-4000-8000-0000000000a1",
+            "Name": "Hold Speed",
+            "Description": "",
+            "Category": "Settings",
+            "Order": 0,
+            "Editor": "parameter",
+            "Targets": [{"Line":"Hold Speed","ParameterId":"value"}]
+          }
+        ]
+      },
+      "layout": {
+        "Water Velocity": {"x":1810,"y":0},
+        "Density": {"x":0,"y":105},
+        "Hold Speed": {"x":1070,"y":291},
+        "partOfWater": {"x":330,"y":105},
+        "twice": {"x":700,"y":105},
+        "underOrAbove": {"x":1070,"y":105},
+        "upOrDown": {"x":1440,"y":186},
+        "toTheSurface": {"x":1810,"y":138},
+        "withTheWater": {"x":2257,"y":57},
+        "Velocity": {"x":2627,"y":57}
+      }
+    },
+    "Drop material": {
+      "code": [
+        "fromTheMiddle = image.radial(centerU: 0.5, centerV: 0.5, scale: 2)",
+        "fromTheEdge = image.invert(fromTheMiddle)",
+        "roundDrop = image.smoothstep(fromTheEdge, lower: 0.02, upper: 0.4)",
+        "white = image.constant(red: 1, green: 1, blue: 1, alpha: 1)",
+        "dropPicture = image.alphaMask(color: white, mask: roundDrop)",
+        "image.result(color: dropPicture)"
+      ],
+      "layout": {
+        "fromTheMiddle": {"x":0,"y":258},
+        "fromTheEdge": {"x":330,"y":258},
+        "roundDrop": {"x":660,"y":258},
+        "white": {"x":660,"y":0},
+        "dropPicture": {"x":990,"y":117},
+        "result": {"x":1320,"y":117}
+      }
+    },
+    "Foam material": {
+      "code": [
+        "seed = image.particleSeed()",
+        "ownPlaceInTheNoise = image.warpUV(offset: seed, amplitude: 9, center: 0.5)",
+        "aPartOfALargeNoise = image.transformUV(uv: ownPlaceInTheNoise, scaleU: 0.125, scaleV: 0.125, offsetU: 0, offsetV: 0, angle: 0, centerU: 0, centerV: 0)",
+        "fromTheHole = image.noise(uv: aPartOfALargeNoise, scaleU: 32, scaleV: 32, turnsU: 0, turnsV: 0, octaves: 1, gain: 0.5, noiseDistance: .Euclidean, angle: 0, frequency: 2, spread: 0, seconds: 10, noise: 'worleyF1', stretch: false, seed: 1)",
+        "age = image.particleNormalizedAge()",
+        "holeGrows = image.linear(uv: age, directionU: 1, directionV: 0, offset: -0.3)",
+        "outsideTheHole = fromTheHole - holeGrows",
+        "softEdgeOfTheHole = image.smoothstep(outsideTheHole, lower: 0, upper: 0.3)",
+        "fromTheMiddle = image.radial(centerU: 0.5, centerV: 0.5, scale: 2)",
+        "fromTheEdge = image.invert(fromTheMiddle)",
+        "roundPatch = image.smoothstep(fromTheEdge, lower: 0, upper: 0.5)",
+        "patchWithHoles = roundPatch * softEdgeOfTheHole",
+        "white = image.constant(red: 1, green: 1, blue: 1, alpha: 1)",
+        "foamPicture = image.alphaMask(color: white, mask: patchWithHoles)",
+        "image.result(color: foamPicture)"
+      ],
+      "layout": {
+        "seed": {"x":0,"y":343},
+        "ownPlaceInTheNoise": {"x":330,"y":319},
+        "aPartOfALargeNoise": {"x":660,"y":319},
+        "fromTheHole": {"x":990,"y":301},
+        "age": {"x":660,"y":601},
+        "holeGrows": {"x":990,"y":601},
+        "outsideTheHole": {"x":1320,"y":399},
+        "softEdgeOfTheHole": {"x":1650,"y":399},
+        "fromTheMiddle": {"x":990,"y":43},
+        "fromTheEdge": {"x":1320,"y":141},
+        "roundPatch": {"x":1650,"y":141},
+        "patchWithHoles": {"x":1980,"y":258},
+        "white": {"x":1980,"y":0},
+        "foamPicture": {"x":2310,"y":117},
+        "result": {"x":2640,"y":117}
+      }
+    },
+    "localField": {
+      "code": [
+        "Pool = fluid3D(drawMatrix: ownerMatrix, gpuState: @)",
+        "ownerMatrix = ownerMatrix()"
+      ],
+      "data": {
+        "Pool": {
+          "values": {
+            "gpuState": {
+              "type": "gpuState",
+              "value": {
+                "resourceAssetPaths": {},
+                "rendererSettings": {},
+                "fluid3D": {
+                  "version": 1,
+                  "model": "Water",
+                  "width": 64,
+                  "height": 64,
+                  "depth": 64,
+                  "domainWidth": 2,
+                  "domainHeight": 2,
+                  "domainDepth": 2,
+                  "pressureIterations": 30,
+                  "maximumStep": 0.016666668,
+                  "maximumSubsteps": 16,
+                  "velocityDissipation": 0,
+                  "densityDissipation": 0,
+                  "buoyancy": 0,
+                  "vorticity": 0,
+                  "sourceEnabled": true,
+                  "sourceSetsSpeed": true,
+                  "sourceSeconds": 6,
+                  "sourceX": 0.5,
+                  "sourceY": 0.8,
+                  "sourceZ": 0.5,
+                  "sourceRadius": 0.2,
+                  "sourceAmount": 1,
+                  "sourceVelocityX": 0,
+                  "sourceVelocityY": -3,
+                  "sourceVelocityZ": 0,
+                  "fuelBurnRate": 4,
+                  "ignitionTemperature": 0.5,
+                  "heatYield": 2,
+                  "coolingRate": 1,
+                  "sourceTemperature": 1,
+                  "gravity": 9.81,
+                  "initialWaterLevel": 0.3,
+                  "maximumWaterSpeed": 4,
+                  "colorR": 0.1,
+                  "colorG": 0.4,
+                  "colorB": 1,
+                  "colorA": 1,
+                  "absorption": 20,
+                  "marchSteps": 128,
+                  "emission": 1,
+                  "foam": 1,
+                  "publishThreshold": 0.1
+                }
+              }
+            }
+          }
+        }
+      },
+      "layout": {
+        "Pool": {"x":330,"y":0},
+        "ownerMatrix": {"x":0,"y":0}
+      }
+    },
+    "attributeGraph": {
+      "code": [
+        "spray = pointSet.events(system: 'Pool', events: 'spray')",
+        "pointSet.output(model: spray, name: 'Spray')",
+        "foam = pointSet.events(system: 'Pool', events: 'foam', amount: 3000, fromSpeed: 0.3)",
+        "output2 = pointSet.output(model: foam, name: 'Foam')"
+      ],
+      "layout": {
+        "spray": {"x":0,"y":0},
+        "output": {"x":330,"y":0},
+        "foam": {"x":0,"y":138},
+        "output2": {"x":330,"y":138}
+      }
+    }
+  }
+}

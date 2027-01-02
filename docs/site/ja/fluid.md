@@ -170,8 +170,11 @@ Fluid 3D は箱の中のセルを計算し、ボリュームとして描きま�
 | Fluid3DFire | 燃料が燃え、温度で光る炎 |
 | Fluid3DWater | 8 秒間、上から格子の水の池に注ぎ、そのあと水面が静まる |
 | Fluid3DSpray | 6 秒間、水が池に落ちて[しぶき](point-sets.md#spray-of-water)を飛ばす |
+| Fluid3DSprayFoam | 同じ水に、しぶきと[泡](point-sets.md#foam-of-water)の両方。しずくは飛び、泡は水面に乗る |
+| Fluid3DRockingTank | 閉じた水槽の水を[風](#push-the-fluid-with-world-fields-wind)が左右に押す。波が崩れる所に泡が出る |
 | Fluid3DParticles | 流れの速度に乗り、密度で光る GPU パーティクル |
 | Fluid3DThickSmoke | シーンのメインのライトに照らされる濃い煙。ひとりでに終わる |
+| Fluid3DCloud | [Field の形をした](#filled-by)、動かない雲。シーンの光を受ける |
 | Fluid3DExplosion | 火が自分の煙を内側から照らす爆発。ひとりでに終わる |
 | Fluid3DWorldField | Field が煙を引き寄せ、煙は `Libera.Smoke` として公開され、それをパーティクルが追う |
 
