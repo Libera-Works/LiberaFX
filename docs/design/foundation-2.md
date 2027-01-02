@@ -702,7 +702,7 @@ When the way Carina → Pyxis → Vela stands, the issues around it are worked o
 | Group | Issues |
 | --- | --- |
 | P9 Language | #621 the rest of formulas in number boxes; #612 Code node; the content of node packs in Carina; #361 old and doubled nodes |
-| P10 Values between graphs | #561 values of the Effect Graph in GPU particles; #517 an own attribute on the width or colour of a ribbon; #523 a World Field that is searched once for each output. With #561, in this batch: the **Thickness of Scene Depth** becomes live. It is a constant in the shader of each reader, the one number of a Field that [field-inputs.md](field-inputs.md) cannot reach; until then its pin is refused with the reason |
+| P10 Values between graphs | #561 values of the Effect Graph in GPU particles; #517 an own attribute on the width or colour of a ribbon; #523 a World Field that is searched once for each output (written, with #520 and #521: [field-kinds.md](field-kinds.md)). With #561, in this batch: the **Thickness of Scene Depth** becomes live. It is a constant in the shader of each reader, the one number of a Field that [field-inputs.md](field-inputs.md) cannot reach; until then its pin is refused with the reason |
 | P11 Instructions and their speed | #270 passes and wide loops of the CPU VM; #151 stages that fall back to the interpreter; #225 the rest of the GPU format; #356 no limit of 32 operations in a material |
 | P12 Contracts | #572 (P6); #581 its check list; #291 contracts that are generated; #512 the long compile of the GPU interpreter in Unreal, measured again when effects have shaders of their own |
 

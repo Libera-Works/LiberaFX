@@ -554,7 +554,7 @@ LOD は 2 つに分かれる。コアが自動で行う部分（C1 の見えな�
   - ネイティブ: `Core/Source/Fields/LbWorldField.h/.cpp`。EffectWorld の各フレームの最初に、全インスタンスのタグ付き CPU パーティクル（ワールド座標）と公開された Attractor を集めたスナップショットを作り、各 CPU パーティクルワールドに束ねる（定義ごとに一様グリッド）。実行順やワーカーに結果が左右されない。フレームの終わりに外す。
   - ホスト: `SpawnableHost::setWorldMatrix`（C ABI `libera_spawnable_host_set_world_matrix`、既定は単位行列）。ルートとテンプレートインスタンスの CPU ワールドの両方が対象。単独で advance したホストは自分だけのワールドになる（Exclude this effect をオフにした Field だけが値を持つ。プレビューもこれで動く）。**2026-12-08（#92）で廃止**: `setWorldMatrix` は無くなり、Field の読み書きはシステムごとの Draw Matrix（CPU パッケージ v9 の draw 行、GPU は `setGpuFieldSourceDrawMatrix`）で座標を変換する。オーナーの位置は暗黙には入らず、Owner Matrix を Emitter / Draw Matrix につないだときだけ追従する。
   - CPU パッケージ: システムごとのタグ（エフェクトのタグ ∪ ノードのタグ）と Field 表。今はどちらも常に入る（Field もタグも無ければ 0 個）。
-  - Field グラフのノード: Collect Libera Particles / Publish Attractor / Collect Libera Fields（`layers: ["field"]`）。Effect グラフの CPU ノード World Field（名前で Field を参照）は、非表示の読み取り（op 0x70 スカラー、0x72 Vector3）に下ろす。
+  - Field グラフのノード: Collect Libera Particles / Publish Attractor / Collect Libera Fields（`layers: ["field"]`）。Effect グラフの CPU ノード World Field（名前で Field を参照）は、非表示の読み取り（op 0x70 スカラー、0x72 Vector3、0x75 色。複数の出力・位置・Enabled は 0x7A、[field-kinds.md](field-kinds.md) §11）に下ろす。
   - テスト: `--world-fields`（気を集めるクリスタル: クリスタルが Ki の粒子を集め、オーラがクリスタルに引かれる）。
   - Add Node ▸ Field ▸ ◇名前: Field グラフにある名前ごとに項目を出し、置くと World Field の Field 名が入った状態になる（CPU ステージの中でだけ置ける）。
   - 近接セット: Collect Libera Particles に Shape（0 点、1 リボン = 各システムの連続する ID をつなぐ）。World Field に Along / Tangent（詳細表示）。Ribbon Field ノードはこれに置き換えて削除。サンプル CpuRibbonGlow（#368 で一覧から外し、テスト用のグラフ RouteFixtures.RibbonGlow にした）はタグ Libera.Trail（Core に追加）とリボン形の Field を使う。テスト: `--cpu-particles`。

@@ -834,7 +834,7 @@ hits, of which the owner reads 0.29) is the next largest host part and is measur
 ## Part 2, first step: more particle reads on the batch path
 
 `pureParticleOperation` (`LbCpuParticleBatch.cpp`) now also takes Spawn Index (0x29), World Field reads (0x70, 0x72,
-0x75), Collide Scene Depth (0x76) and Nearby Particles (0x67–0x69). Each reads only the particle, its inputs and what
+0x75, and since #523 0x7A), Collide Scene Depth (0x76) and Nearby Particles (0x67–0x69). Each reads only the particle, its inputs and what
 the step fixed before any particle ran (the Field view, the depth image, the start-of-step neighbour snapshot, this
 step's first spawned ID), so a block gives the interpreter's bits. Nearby Particles builds its grid lazily and caches the
 last query, so a plan with it runs on one lane (`ParticleBatchPlan::threadSafe`); the others may run on several.

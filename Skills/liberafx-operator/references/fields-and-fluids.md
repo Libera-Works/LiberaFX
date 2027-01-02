@@ -11,6 +11,8 @@
 - To make particles react to other effects: tag the source system, turn on its Write to World Field, add a collecting
   node in the World Field graph with a Field name, then read that name with a **World Field** node in the receiving
   particle's Spawn or Update. An effect played alone sees only itself unless **Exclude this effect** is turned off.
+- Read several outputs of one Field with **one** World Field node: it searches once for all of them, two nodes search twice.
+  `position` reads at another place; `enabled` off makes no search (outputs as with nothing near, Distance = Radius).
 
 ## Local Field
 
