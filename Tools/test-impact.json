@@ -742,7 +742,7 @@
     },
     {
       "name": "Engine test captures (#279: read-back images saved in full engine runs)",
-      "globs": ["Tools/liberatools/test_captures.py", "Tools/Test-TestCaptures.py", "Tools/Compare-EngineCaptures.py", "Tools/engine-capture-pairs.json", "Tools/Test-CompareEngineCaptures.py"],
+      "globs": ["Tools/liberatools/test_captures.py", "Tools/Test-TestCaptures.py", "Tools/Compare-EngineCaptures.py", "Tools/liberatools/pictures.py", "Tools/engine-capture-pairs.json", "Tools/Test-CompareEngineCaptures.py"],
       "suites": ["unreal", "godot", "unity", "docs-links"]
     },
     {

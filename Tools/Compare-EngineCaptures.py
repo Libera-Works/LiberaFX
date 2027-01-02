@@ -19,21 +19,10 @@ import os
 import shutil
 import sys
 
-from PIL import Image, ImageChops
+from liberatools import pictures
 
 PAIRS = [("unreal", "unity"), ("unreal", "godot"), ("unity", "godot")]
 GROWTH_POINTS = 2.0
-
-
-def heat_palette():
-    palette = []
-    for value in range(256):
-        t = value / 255.0
-        red = min(1.0, t * 3.0)
-        green = min(1.0, max(0.0, t * 3.0 - 1.0))
-        blue = min(1.0, max(0.0, t * 3.0 - 2.0))
-        palette += [int(red * 255), int(green * 255), int(blue * 255)]
-    return palette
 
 
 def find_image(root, engine, test, image):
@@ -42,26 +31,6 @@ def find_image(root, engine, test, image):
         if os.path.isfile(path):
             return path, folder.startswith("FAIL_")
     return None, False
-
-
-def compare(path_a, path_b, threshold, heat_path):
-    a = Image.open(path_a).convert("RGB")
-    b = Image.open(path_b).convert("RGB")
-    note = ""
-    if a.size != b.size:
-        note = f"sizes differ ({a.size[0]}x{a.size[1]} vs {b.size[0]}x{b.size[1]}): second scaled"
-        b = b.resize(a.size, Image.BILINEAR)
-    red, green, blue = ImageChops.difference(a, b).split()
-    largest = ImageChops.lighter(ImageChops.lighter(red, green), blue)
-    histogram = largest.histogram()
-    pixels = a.size[0] * a.size[1]
-    over = sum(histogram[threshold + 1:]) * 100.0 / pixels
-    mean = sum(value * count for value, count in enumerate(histogram)) / pixels
-    peak = max((value for value, count in enumerate(histogram) if count), default=0)
-    heat = largest.point(lambda value: min(255, value * 4)).convert("P")
-    heat.putpalette(heat_palette())
-    heat.convert("RGB").save(heat_path)
-    return {"over": round(over, 2), "mean": round(mean, 2), "max": peak, "note": note}
 
 
 def main():
@@ -103,8 +72,8 @@ def main():
                 if missing:
                     row.update({"over": None, "mean": None, "max": None, "note": "no image from " + ", ".join(missing)})
                 else:
-                    row.update(compare(found[first][0], found[second][0], threshold,
-                                       os.path.join(folder, f"{first}-vs-{second}.png")))
+                    row.update(pictures.compare(found[first][0], found[second][0], threshold,
+                                                os.path.join(folder, f"{first}-vs-{second}.png")))
                     failed = [engine for engine in (first, second) if found[engine][1]]
                     if failed:
                         row["note"] = "; ".join(filter(None, [row["note"], "failed test: " + ", ".join(failed)]))
