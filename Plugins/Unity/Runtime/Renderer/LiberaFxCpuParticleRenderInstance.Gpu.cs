@@ -66,7 +66,7 @@ namespace LiberaFx.Unity
             }
             var customSlots = renderGraph.CustomSlotCount;
             // #265: in the shared simulation's completion the draw joins its batch instead of drawing alone.
-            if (BatchesOnGpu(procedural, extraCount))
+            if (batchMember?.refused != true && BatchesOnGpu(procedural, extraCount))
             {
                 var member = batchMember ??= new LiberaFxCpuSpriteBatches.Member();
                 member.sprites = gpuSprites;

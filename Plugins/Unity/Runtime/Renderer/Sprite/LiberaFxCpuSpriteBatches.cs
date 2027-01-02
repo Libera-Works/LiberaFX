@@ -16,6 +16,7 @@ namespace LiberaFx.Unity
     {
         internal static bool Enabled = Environment.GetEnvironmentVariable("LIBERAFX_BATCH_DRAWS") != "0";
         internal static bool Collecting { get; private set; }
+        internal static Action Building; // Verification only: before each batch is built; what it throws fails the batch
         internal static bool Diagnostics; // tests: members carry their material's description
 
         // One CPU sprite draw of one effect in a batch: its renderer's arrays and this frame's constants (valid until the
@@ -63,6 +64,8 @@ namespace LiberaFx.Unity
             // Out (flush; Begins for a new one): its key has no other member, so it draws itself (a batch of one costs more than the
             // plain draw).
             internal bool alone;
+            // Out (flush): its batch could not be built, so it draws itself from now on.
+            internal bool refused;
             // Out (flush): drawn by a batch at the last build, and the world box it was drawn with.
             internal bool drawn;
             internal Bounds drawnBounds;
@@ -275,14 +278,22 @@ namespace LiberaFx.Unity
                     foreach (var member in chosen) member.drawn = true;
                     continue;
                 }
-                try { Build(batch, chosen); }
+                try
+                {
+                    Building?.Invoke();
+                    Build(batch, chosen);
+                }
                 catch (Exception exception) when (exception is InvalidOperationException || exception is NotSupportedException)
                 {
                     Debug.LogWarning("LiberaFX: a draw batch could not be built; its draws are drawn alone: " + exception.Message);
                     batch.Dispose();
                     batches.Remove(next.id);
                     failed.Add(next.id); // told after the loop: what Group returned is good until the next call
-                    foreach (var member in chosen) member.drawn = false;
+                    foreach (var member in chosen)
+                    {
+                        member.refused = true;
+                        Leave(member);
+                    }
                 }
             }
             foreach (var id in failed) choice.Failed(id);
