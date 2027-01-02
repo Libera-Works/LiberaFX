@@ -6,6 +6,7 @@ class="version-switch" link per page, which must lead to the other version's hom
 """
 import argparse
 import json
+import re
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlsplit
@@ -160,6 +161,8 @@ def main():
         if page.lang != expected:
             errors.append(f"{name}: expected language {expected}")
         errors += check_cards(name, page)
+        if re.search(r"<p>\s*\|[^<]*\|", page.text):
+            errors.append(f"{name}: a table is shown as text; it needs an empty line before and after it")
         errors += check_version_marks(name, page, args, base)
         for link in page.links:
             url = urlsplit(urljoin("https://documentation.invalid" + base + name, link))

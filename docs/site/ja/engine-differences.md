@@ -10,6 +10,7 @@ title: エンジンごとの違い
 最初の表は、どのレンダラーを使っていても残る違いです。レンダラーによって変わるものは[レンダラーごとに描けるもの](#renderers)にあります。
 
 <!-- engine-table:begin -->
+
 | 機能 | Unreal | Unity | Godot |
 | --- | :---: | :---: | :---: |
 | Engine Material で読む[モデルの中の位置](material-parameters.md#model-space)：CPU パーティクルと Direct Draw | ✓\* | △ | ✓\* |
@@ -22,6 +23,7 @@ title: エンジンごとの違い
 | [View Place](view-place.md)：画面上の四角い場所に映すエフェクト（UI・2D ゲーム用） | ✗\* | ✗\* | ✓ |
 | [流体を絵に書き出す](mcp-guide.md)：流体カードの **絵に書き出す…**、`libera_write_pictures` | ✗\* | ✗\* | ✓ |
 | [Quality and LOD](quality-lod.md)：カメラごとに自分のLOD帯で描画 | △ | △ | △ |
+
 <!-- engine-table:end -->
 
 ✓ 動く · △ 制限付きで動く（[補足](#notes)を参照） · ✗ ない · ? 組み込み済みだが未確認 · \* プラグインのコードで確認しただけで、専用のテストはない
@@ -53,6 +55,7 @@ title: エンジンごとの違い
 ### 表
 
 <!-- renderer-table:begin -->
+
 | 機能 | Unreal Engine Deferred | Unreal Engine Forward | Unreal Engine Mobile | Unity URP | Unity Built-in | Godot Forward+ | Godot Mobile | Godot Compatibility |
 | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
 | LIBERA FX の Feature Level（1 最小、2 控えめ、3 フル） | 3 | 3 | 1 | 3 | 2 | 3 | 2 | 1 |
@@ -101,6 +104,7 @@ title: エンジンごとの違い
 21. 2 を超える光は切り捨てられます。
 22. ターゲットに描けるのは、アンリットか半透明のマテリアルだけです。
 23. 負の値と深度テストには Forward+ が必要です。
+
 <!-- renderer-table:end -->
 
 印の意味は[上の表と同じ](#marks)です。描けない部分（✗）があっても、注に書いていなければ、エフェクトのほかの部分は再生します。
