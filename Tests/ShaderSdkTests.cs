@@ -370,6 +370,8 @@ internal static partial class ShaderSdkTests
                         // A library that reads engine data gets the engine's names first.
                         var reader = shader.Module.Id == "vertex-animation" ? "uniform sampler2D animation_texture : filter_nearest;\n"
                             : shader.Module.Id == "water-fade" ? "uniform float libera_metres_per_unit=1.0;\n" : "";
+                        // The plugin puts the functions for colours in front of the materials that call them (CMakeLists.txt).
+                        if (code.Contains("LiberaLinear(", StringComparison.Ordinal)) reader += File.ReadAllText(Path.Combine(root, "Plugins/Godot/shaders/libera_color.gdshaderinc")) + "\n";
                         File.WriteAllText(Path.Combine(sources, name + ".gdshader"), (shader.Module.Id == "post-modules" ? "shader_type canvas_item;\n" : "shader_type spatial;\n") + (shader.Module.Id == "exposure" ? "" : "render_mode unshaded;\n") + reader + code + stages);
                         expected.Add(name + ".gdshader");
                         continue;

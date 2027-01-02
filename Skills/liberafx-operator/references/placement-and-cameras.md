@@ -75,6 +75,19 @@ a camera jump — use it to reset weather-style emitters). Names starting `__LFX
   For "this player only" (ink on one half of a split screen, rain in one camera) leave the scope in Game: the game sets
   `RenderView` (Unreal, Unity) or `render_view` (Godot) on the component or node before Play, and that name takes the place of Game.
 
+## Effects in UI and 2D games
+
+The effect is an ordinary effect in metres; the game shows it in a rectangle of the screen, a **View Place** (Godot only today: in Unity
+and Unreal the game uses a camera and a render texture of its own; say so). When a user asks for an effect on a button, a menu or a 2D level:
+
+- Put no pixels and no "this is for UI" into the effect. The game chooses the pixels for one metre (default 100), so agree on a size in metres: an effect 2 m wide is 200 pixels.
+- An effect that runs around the rectangle reads a Vector2 Input Property named `PlaceSize` (metres), which the place keeps up to date.
+- What works there: unlit materials, and a glow as a soft additive sprite. What does nothing or looks wrong there: post process, Distortion, lit
+  materials, Depth Fade, scene collision, decals, an additive Engine Material. Particles that fly at the viewer do not grow.
+- A Render View of its own (`libera_render_view_set`) is only for an effect that the game places itself, for example many hits in one 2D level. Otherwise leave it at Game.
+
+Give the game's programmer the guide page `view-place.md` for the code.
+
 ## Weather near the player
 
 Weather near the player (#128) is built from independent options — do not force one pattern; ask or offer the samples

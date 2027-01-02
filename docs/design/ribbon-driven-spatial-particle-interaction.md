@@ -1,7 +1,7 @@
 # Ribbon-Driven Spatial Particle Interaction
 ## Ribbon を介した空間的 Particle 相互作用 — 構想・設計課題・ロードマップ
 
-- Status: Proposal / Future Work
+- Status: 2027-01-02: 一部は実装済み。CPU の粒のリボンは Field（Derived Field、Line Velocity）になり、CPU と GPU の粒が読める。サンプルは CpuRibbonGlow と GpuRibbonDust。動くリボンに Field がついていくことは `WorldFieldTests.MovingRibbon` が確かめる。まだないもの: GPU の粒のリボンを元にすること、航跡の減衰、影響範囲の表示
 - Category: Particle / Topology / Spatial Query / Field / CPU-GPU Interoperation
 - Related: #81, #82, #83, #68
 - Created: 2026-12-03
@@ -543,9 +543,9 @@ Engine Adapter 側で扱うもの:
 
 ### 機能
 
-- [ ] Ribbon が移動・変形しても空間 Query が正しい。
-- [ ] Ribbon の影響範囲内の Particle を特定できる。
-- [ ] 距離に応じた反応量を計算できる。
+- [x] Ribbon が移動・変形しても空間 Query が正しい。
+- [x] Ribbon の影響範囲内の Particle を特定できる。
+- [x] 距離に応じた反応量を計算できる。
 - [ ] Particle の Emission / Color / Velocity 等に反映できる。
 - [ ] 反応の時間的な減衰を制御できる。
 - [ ] 複数 Ribbon の影響を扱える。

@@ -2858,6 +2858,8 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaGameValueTests.cpp",
         "Plugins/Unity/Runtime/Components/LiberaFxEffect.Finished.cs",
         "Plugins/Unity/Editor/Tests/Host/LiberaGameApiVerification.Finished.cs",
+        "Plugins/Unity/Runtime/Components/LiberaFxEffect.Spawn.cs",
+        "Plugins/Unity/Editor/Tests/Host/LiberaGameApiVerification.Spawn.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaEffectFinished.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaFinishedEventTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaCollectedEffectTests.cpp",
@@ -4900,6 +4902,7 @@
         "Core/include/liberafx/engine/Renderer/LbRendererFrame.h", "Core/Source/Renderer/LbRendererFrame.cpp",
         "Core/Source/Renderer/LbDrawDescriptionProject.cpp",
         "Core/include/liberafx/renderer/Project.h", "Core/Source/Interop/LbInteropRenderers.cpp",
+        "Core/examples/MinimalAdapter/ProjectRenderer.c",
         "Tests/ProjectRendererFixture.cs", "Tests/ProjectRendererTests.cs",
         "Editor/Models/Graph/ProjectRenderers.cs", "Converter/Cpu/CpuParticleCompilation.ProjectDraws.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderProject.cpp",
@@ -4921,7 +4924,7 @@
       },
       "smoke": {
         "dotnet": ["--project-renderers"],
-        "ctest": ["liberafx_renderer_frame_tests"]
+        "ctest": ["liberafx_renderer_frame_tests", "liberafx_interop_renderers_tests", "liberafx_project_renderer"]
       }
     },
     {

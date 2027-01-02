@@ -11,7 +11,7 @@ import zipfile
 from collections.abc import Callable
 from pathlib import Path
 
-from liberatools import packaging, paths
+from liberatools import package_checks, packaging, paths
 from liberatools.packaging import PLUGIN
 
 
@@ -194,6 +194,15 @@ def checks(work: Path) -> None:
     for text in (b'{}', b'{"EnabledByDefault": true}', b'x', b'{"EnabledByDefault": false}', DESCRIPTOR.replace('Shipping', 'Test').encode(),
                  DESCRIPTOR.replace('UncookedOnly', 'Runtime').encode()):
         wrong('The .uplugin', binary, member(f'{PLUGIN}/{PLUGIN}.uplugin', text))
+    large = bytes(package_checks.SAMPLES_LIMIT + 1)
+    for name, place in ((unity, 'works.libera.liberafx/Samples~/Large.png'), (godot, 'liberafx/samples/large.png'), (unreal, f'{PLUGIN}/Content/Samples/Large.uasset'),
+                        (binary, f'{PLUGIN}/Content/Samples/Large.uasset')):
+        wrong(f'the largest is {place}', name, member(place, large))
+    for engine, folder in (('Unity', 'Unity'), ('Godot', 'Godot'), ('Unreal', 'Unreal/LiberaRuntimeForUnreal')):   # what the next release would have
+        plugin = Path(__file__).resolve().parents[1] / 'Plugins' / folder
+        sizes = {f'plugin/{file.relative_to(plugin).as_posix()}': file.stat().st_size for file in (plugin / package_checks.SAMPLES[engine]).rglob('*') if file.is_file()}
+        check(bool(sizes), f'There are no samples in the {engine} plugin.')
+        package_checks.check_sample_size(sizes, 'plugin', engine)
     wrong("unrealEngineVersion is '5.8'", binary, lambda file: shutil.copy2(assets / binary.replace('5.9', '5.8'), file))
     wrong('has files outside', binary, member('loose.txt', b''))
     for changed in ({'revision': '0' * 40}, {'version': '2026.12.4'}):

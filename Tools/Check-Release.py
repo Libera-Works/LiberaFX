@@ -132,6 +132,7 @@ class Check:
     def sdk(self, file: Path, engine: str, scratch: Path) -> None:
         with zipfile.ZipFile(file) as archive:
             archive.extractall(files.long_path(scratch))
+            sizes = {item.filename: item.file_size for item in archive.infolist()}
         for path in Path(files.long_path(scratch)).rglob('*'):
             if path.is_file():
                 self.private(f'{file.name}: {path.name}', path.read_bytes())
@@ -142,6 +143,8 @@ class Check:
                     package_checks.need_file(scratch / PLUGIN / name, 'file of the Unreal plugin')
             else:
                 package_checks.check_artifact(scratch, engine)
+            if engine in package_checks.SAMPLES:
+                package_checks.check_sample_size(sizes, packaging.COPY_READY[engine].folder if engine in packaging.COPY_READY else PLUGIN, engine)
         except PackagingFailed as error:
             self.problems.append(f'{file.name}: {error}')
         ready = packaging.COPY_READY.get(engine)
@@ -158,6 +161,7 @@ class Check:
             self.need(f'{PLUGIN}/{name}' in there, f'{file.name}: has no {name}')
         try:
             package_checks.check_unreal_descriptor(there.get(f'{PLUGIN}/{PLUGIN}.uplugin', b''))
+            package_checks.check_sample_size({name: len(data) for name, data in there.items()}, PLUGIN, 'Unreal')
         except PackagingFailed as error:
             self.problems.append(f'{file.name}: {error}')
         self.need(all(name.startswith(f'{PLUGIN}/') for name in there), f'{file.name}: has files outside {PLUGIN}')

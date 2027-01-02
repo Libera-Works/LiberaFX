@@ -1,6 +1,6 @@
 # Renderers of a project (#302)
 
-Status: **2026-12-23: R1 and R2 of §8 are built, R3 to R6 are not; the choices of §9 are made.** A project adds a renderer *card* with a JSON file.
+Status: **2026-12-23: R1 and R2 of §8 are built, R3 to R5 are not; of R6 the C example and the guide are there (2027-01-02), the sample card is not; the choices of §9 are made.** A project adds a renderer *card* with a JSON file.
 This note takes such a card through the converter and Core to the project's own drawing code.
 
 ## 1. Decided by the user (2026-12-23)

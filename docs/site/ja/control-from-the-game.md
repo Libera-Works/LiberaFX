@@ -38,6 +38,10 @@ var fx = Instantiate(hitPrefab, point, Quaternion.identity);
 fx.SetProperty("Power", 2f);
 fx.SetProperty("Tint", Color.cyan);
 fx.Play();
+
+// プレハブなしで、パッケージから作る。場所はワールドの座標。親を渡すと、そこから親について動く
+LiberaFxEffect.Spawn(dustPackage, foot.position);
+var trail = LiberaFxEffect.Spawn(trailPackage, hand.position, hand.rotation, hand);
 ```
 
 ```cpp
@@ -60,6 +64,12 @@ fx.set_property("Tint", Color.CYAN)
 add_child(fx)
 fx.global_position = point
 fx.play()
+
+# シーンなしで、パッケージから作る
+var dust := LiberaFxEffect.new()
+dust.package = preload("res://fx/dust.lfxp")
+dust.position = foot_position
+add_child(dust) # ここで再生が始まる。先に autoplay を false にすると始まらない
 ```
 
 **Blueprint では：** **Spawn Libera Effect Attached** を **Auto Play Effect** オフで呼び、値ごとに **Set Property Float**、**Bool**、**Color**、最後に **Play** を呼びます。レベルの中の場所に出すときは、**Spawn Libera Effect at Location** を同じように使います。
