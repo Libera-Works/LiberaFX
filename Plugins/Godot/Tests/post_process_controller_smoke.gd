@@ -337,13 +337,10 @@ func picture(label: String) -> Image:
 	return both
 
 
-# What the buffer Distortion keeps: 0 = R and G, 1 = all four. A view keeps its texture until its size changes.
+# What the buffer Distortion keeps: 0 = R and G, 1 = all four. The views have drawn into it already and change with the next frame.
 func keep_channels(format: int) -> void:
 	expect(ClassDB.class_call_static("LiberaRenderTargets", "register_render_target_format", "Distortion", format, 1.0), "The buffer takes the format")
-	for size: Vector2i in [SIZE / 2, SIZE]:
-		for viewport in views:
-			viewport.size = size
-		await frames(3)
+	await frames(3)
 
 
 # The first and the last column of the first view that differ.
