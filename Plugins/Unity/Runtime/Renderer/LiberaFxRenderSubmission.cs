@@ -388,7 +388,6 @@ namespace LiberaFx.Unity
             registered = false;
             submissions.Remove(this);
             statistics?.Unregister();
-            if (submissions.Count == 0) RemoveCallbacks();
         }
 
         internal void SetMatrix(Matrix4x4 value)
@@ -471,6 +470,7 @@ namespace LiberaFx.Unity
 
         // Both pipelines, each callback asks which one renders: a project can change its pipeline while effects play, and
         // activeRenderPipelineTypeChanged does not tell every change (none from URP to the built-in pipeline).
+        // They stay when the last draw goes: a game with one effect at a time would bind them anew for each play.
         private static void EnsureCallbacks()
         {
             if (callbacksRegistered || submissions.Count == 0)

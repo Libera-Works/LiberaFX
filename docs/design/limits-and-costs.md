@@ -322,6 +322,7 @@ lived at a time. They stay while the object plays the same draws, also while it 
 edit mode none is kept. Only what has nothing of its play left can stay: cards of CPU sprites, and resources that do not change. A scope with GPU particles,
 models, ribbons, metaballs, fluids, decals, lights, debug draws, a Render Texture slot, a changing procedural resource, or the copy of a project's material that
 instancing needs, is made anew. There is no count: they are as many as were alive at a time.
+A draw that several instances share (`draw-batching.md` §5a) is Core's and goes when nothing is drawn at all: a lone effect makes it anew in its next play.
 
 Core's `EffectPlan` is not the owner, though the asset holds that too: the last one to let a plan go can be a worker thread, and the
 objects of an engine must go on its game thread. The question to the engines is `asset_keeps` (`Tools/test-features.json`): play, take it

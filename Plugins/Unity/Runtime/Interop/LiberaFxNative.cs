@@ -364,6 +364,7 @@ namespace LiberaFx.Unity
 
                 private static string[] SplitNames(byte[] buffer)
                 {
+                    if (buffer.Length == 0) return Array.Empty<string>(); // most packages have none, and each start asks
                     var names = new List<string>();
                     for (int start = 0, end; start < buffer.Length; start = end + 1)
                     {
