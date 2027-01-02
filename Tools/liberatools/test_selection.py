@@ -10,6 +10,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from . import fixture_use, native_tests, program_switches, test_names
+from .core_wrappers import sources_of
 from .fixture_use import UNREAL_TEST
 from .paths import REPOSITORY
 from .questions import SHARED_PLAYERS, question_count, with_questions, wrong_questions
@@ -56,6 +57,12 @@ def git_lines(repository: Path, *arguments: str) -> list[str] | None:
 def git_paths(repository: Path, *arguments: str) -> list[str] | None:
     lines = git_lines(repository, *arguments)
     return None if lines is None else [line for line in lines if line]
+
+
+def owners_in(features: dict[str, Globs], path: str) -> list[str]:
+    """The features whose globs take a path. A file through which Unreal compiles a Core source belongs where that source does
+    (#647): the map does not name it."""
+    return [name for name, globs in features.items() if any(globs.match(one) for one in sources_of(path) or [path])]
 
 
 # --- The two data files ----------------------------------------------------------------------------------------------
@@ -150,7 +157,11 @@ class FeatureGraph:
     def owners(self, path: str) -> list[str]:
         """The features that own a path: matching feature paths, and the feature of a translation prefix."""
         prefix = self.data['translations'].get(self.translation(path))
-        return unique([name for name, globs in self.paths.items() if globs.match(path)] + ([prefix] if prefix else []))
+        return unique(owners_in(self.paths, path) + ([prefix] if prefix else []))
+
+    def shared_by_all(self, path: str) -> bool:
+        """A file of ownership.everything: in no feature, and a change of it runs the tests of all."""
+        return any(self.everything.match(name) for name in sources_of(path) or [path])
 
     def ui_tests(self, path: str) -> UiTests | None:
         """The UI tests of a ui-layer path: shared styles, then the per-view map, then the owning features' ui tests (smoke
@@ -191,7 +202,7 @@ def narrowed_files(graph: FeatureGraph, tracked: list[str]) -> list[str]:
     """The files of ownership.everything that a feature owns too, one line for each entry: _select_tests asks for owners first,
     so such a file runs the tests of its owners only. "narrows": {"<file>": "<why>"} in the feature says that it is meant."""
     given = {(name, path): why for name, feature in graph.features.items() for path, why in (feature.get('narrows') or {}).items()}
-    found = [(name, path) for path in tracked if graph.everything.match(path) for name in graph.owners(path)]
+    found = [(name, path) for path in tracked if graph.shared_by_all(path) for name in graph.owners(path)]
     return [f'{path}: owned by {name}' for name, path in found if not given.get((name, path), '').strip()] + \
         [f'{path}: {name} gives a reason, but does not take it out' for name, path in given if (name, path) not in found]
 
@@ -222,7 +233,7 @@ def check_ownership(repository: Path, graph: FeatureGraph, impact: ImpactMap | N
     excused = {entry['name'] for entry in graph.data['unassigned'] if entry['kind'] == 'unreal'}
     unlisted += [f'unreal {test}' for test in sorted(unreal) if not any(test == name or test.startswith(name + '.') for name in listed | excused)]
     gone += [f'unreal {name}' for name in sorted(listed) if not any(test == name or test.startswith(name + '.') for test in unreal)]
-    orphans = [path for path in tracked if graph.required.match(path) and not graph.everything.match(path) and not graph.shared_styles.match(path)
+    orphans = [path for path in tracked if graph.required.match(path) and not graph.shared_by_all(path) and not graph.shared_styles.match(path)
                and not any(globs.match(path) for globs, _ in graph.views) and not graph.owners(path)]
     views = [path for path in tracked if re.search(r'^Editor/Views/.*\.(cs|axaml)$', path)]
     untested = [path for path in views if not (found := graph.ui_tests(path)) or not found.driven]
@@ -249,6 +260,10 @@ def check_ownership(repository: Path, graph: FeatureGraph, impact: ImpactMap | N
         lines += [f'FAIL: {len(narrowed)} time(s) a feature in Tools/test-features.json takes a file out of the ones that run every test '
                   '(ownership.everything): an owner\'s tests run instead of all. Leave the file out of the feature, or give the reason '
                   'in the feature\'s "narrows":', *(f'  {line}' for line in narrowed)]
+    wrappers = [path for place in (*graph.written['features'], {'paths': graph.written['ownership']['everything']}) for path in place.get('paths') or [] if sources_of(path)]
+    if wrappers:
+        lines += [f'FAIL: Tools/test-features.json names {len(wrappers)} file(s) through which Unreal compiles a Core source. They belong where that source does; take them out:',
+                  *(f'  {path}' for path in wrappers)]
     # The fail safe of a change is every suite of every engine: right for a file nobody knows yet, far too much once it is tracked.
     impact = impact or ImpactMap(repository / 'Tools/test-impact.json')
     if unmapped := [path for path in tracked if not impact.knows(path)]:
@@ -257,7 +272,7 @@ def check_ownership(repository: Path, graph: FeatureGraph, impact: ImpactMap | N
     if scripts:
         lines += [f'FAIL: {len(scripts)} script(s) run on one system only (.agents/skills/liberafx-local-test-suites, "Scripts are Python"):',
                   *(f'  {path} {SYSTEM_SCRIPT_NOTE}' for path in scripts)]
-    if unlisted or gone or smokeless or questions or orphans or narrowed or unmapped or scripts:
+    if unlisted or gone or smokeless or questions or orphans or narrowed or wrappers or unmapped or scripts:
         return False, lines
     return True, [*lines, 'OK: every file in the required areas belongs to a feature, every tracked file has a rule, and every script is Python.']
 
@@ -420,10 +435,10 @@ class Selection:
         except (ValueError, KeyError):
             return {}
         before = {feature['id']: Globs(feature.get('paths')) for feature in features if feature['id'] in self.graph.features}
-        return {path: owners for path in gone if (owners := [name for name, globs in before.items() if globs.match(path)])}
+        return {path: owners for path in gone if (owners := owners_in(before, path))}
 
     def _owners(self, path: str) -> list[str]:
-        return self.graph.owners(path) or ([] if self.graph.everything.match(path) else self.former.get(path, []))
+        return self.graph.owners(path) or ([] if self.graph.shared_by_all(path) else self.former.get(path, []))
 
     def _suites_of_class(self, path: str) -> set[str]:
         """The switches whose block in Tests/Program.cs calls a class of this test file, whatever feature owns the file."""
@@ -495,7 +510,7 @@ class Selection:
             self.no_ui_test.append(f"{path} ({', '.join(owners)})")
             self._add_why('[ui] shared-style suites (the view has no test)', path, 'dotnet', self.graph.shared_tests)
         else:
-            if not self.graph.everything.match(path):
+            if not self.graph.shared_by_all(path):
                 self.unassigned.append(path)
             self._add_why('[ui] file in no feature: shared-style suites', path, 'dotnet', self.graph.shared_tests)
 
@@ -568,7 +583,7 @@ class Selection:
 
     def _select_every_test(self, path: str, layer: str, every: set[str]) -> None:
         """A path outside every feature runs every test of the kinds it selects."""
-        shared = self.graph.everything.match(path)
+        shared = self.graph.shared_by_all(path)
         # .NET reaches Core only through the native library (#649): the smoke tests of every feature see a fault in it, and
         # "reads" adds the suites that read the sources. The native tests and the engines still run everything.
         whole = not (shared and layer == 'runtime')

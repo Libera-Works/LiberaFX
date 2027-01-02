@@ -577,6 +577,19 @@ def narrowed_files() -> None:
     check(f'  {shared}: bake gives a reason, but does not take it out' in lines('Core/none.h', narrows={shared: 'old'}), '--check keeps an old reason.')
 
 
+def core_wrappers() -> None:
+    """#647: a file through which Unreal compiles a Core source belongs where that source does, and the map does not name it."""
+    place, source = 'Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private', 'Core/Source/Gpu/LbGpuPayloadFluid.cpp'
+    wrapper = f'{place}/Gpu/LbUnrealGpuPayloadFluid.cpp'
+    check(len(graph.owners(source)) > 1 and graph.owners(wrapper) == graph.owners(source), f'{wrapper} belongs to {graph.owners(wrapper)}, its source to {graph.owners(source)}.')
+    check(graph.shared_by_all(f'{place}/Package/LbUnrealJson.cpp') and not graph.shared_by_all(wrapper), 'A wrapper is not shared by all as its Core source is.')
+    check(test_selection.owners_in({'old': test_selection.Globs([source])}, wrapper) == ['old'], 'A deleted wrapper is not found at the former owners of its source.')
+    named = copy.copy(graph)
+    named.written = {**graph.written, 'features': [*graph.written['features'], {**graph.features['bake'], 'paths': [wrapper]}]}
+    good, lines = test_selection.check_ownership(paths.REPOSITORY, named)
+    check(not good and f'  {wrapper}' in lines, f'--check accepts a feature that names {wrapper}: {lines}')
+
+
 def names_of_gone_tests() -> None:
     """--check refuses a feature that names a test which no engine has: it looked like a test that runs (#602)."""
     for kind, name in (('godot', 'gone_smoke'), ('unity', 'LiberaFx.Unity.Editor.LiberaGoneVerification.Run'), ('unreal', 'Libera.Runtime.Gone')):
@@ -816,6 +829,7 @@ def main() -> int:
     every_generator()
     generated_shaders()
     narrowed_files()
+    core_wrappers()
     names_of_gone_tests()
     questions()
     system_scripts()
