@@ -2,6 +2,7 @@
 // (liberafx::draw::describeRender); this file turns the descriptions into engine draws.
 #include "LiberaSpawnableRenderStateImpl.h"
 #include "LiberaSpriteMaterials.h"
+#include "MaterialDomain.h"
 
 UTexture2D* FLiberaSpawnableRenderState::FImpl::MakeWhiteTexture()
 {
