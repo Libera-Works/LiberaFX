@@ -213,7 +213,9 @@ namespace LiberaFx.Unity.Editor
         static void Shadows(RenderPipelineAsset pipeline)
         {
             var before = GraphicsSettings.defaultRenderPipeline;
+            var distance = QualitySettings.shadowDistance;
             LiberaVisualScene.UsePipeline(pipeline);
+            QualitySettings.shadowDistance = 16; // over the picture alone: the smallest ball is 0.06 m in radius
             var suns = UnityEngine.Object.FindObjectsByType<Light>(FindObjectsSortMode.None).Where(light => light.enabled).ToArray();
             foreach (var sun in suns) sun.enabled = false;
             var eye = LiberaFxPrewarm.MakeView(game);
@@ -247,6 +249,7 @@ namespace LiberaFx.Unity.Editor
                 UnityEngine.Object.DestroyImmediate(eye.gameObject);
                 UnityEngine.Object.DestroyImmediate(target);
                 foreach (var sun in suns) sun.enabled = true;
+                QualitySettings.shadowDistance = distance;
                 LiberaVisualScene.UsePipeline(before);
             }
         }
