@@ -311,6 +311,7 @@ pictures fold first and then look for equal values; CPU particles and the GPU lo
   A Render Graph of the CPU is in the package twice: as a kernel, which is folded, and as a program of the CPU, which has no such pass. Its numbers come from a new conversion too. **Not in pictures**: a content for pictures is not in this version, and the passes of pictures are as they were.
 - **Core calculates** (#291). An instruction stays where Core says an error, and where a number in it is not finite or is denormal. On the GPU only the operations of which every driver gives the same bits become a number: no division, root, sine or
   Multiply Add, and nothing with -0.
+- **In CPU particles the calls stay instructions:** Max, Fraction, Step, Normalize, Length, Cross, Lerp, Sin, Square Root, Compose Vector and the other nodes that are a `CallParameter` there count as having an effect (`VmOperations.generated.cs:404`). So none of them becomes a number, an equal one is calculated again, and one that nobody reads stays.
 - **Without Core's library the conversion stops** with a clear message and writes no file, as soon as a content has something to calculate. It never goes on with other bytes. The released editor and converter have the library beside them.
 - **What stays an instruction though it is fixed:** lines that a later step makes out of a line (today `twoPointTransform` inside a content), until that node is a content itself; on the GPU one that reads a single lane of a number.
 

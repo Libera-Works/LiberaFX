@@ -6432,9 +6432,12 @@
       "paths": [
         "Converter/Cpu/NodeContent.cs",
         "Converter/Cpu/ContentReading.cs",
+        "Converter/Cpu/ContentCards.cs",
+        "Converter/Cpu/CoreValues.cs",
         "Converter/Compiler/Language/ContentText.cs",
         "Editor/Models/Graph/GraphNodeDefinition.Content.cs",
         "Tests/NodeContentTests.cs",
+        "Tests/ContentFoldTests.cs",
         "Tests/Fixtures/ContentNodes/**",
         "docs/design/carina-grammar.md"
       ],
