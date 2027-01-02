@@ -121,6 +121,25 @@ public static class ReferencedResources
             path.GetString() is { Length: > 0 } text ? (location, text) : null;
     }
 
+    /// <summary>
+    /// #481: the asset that an Engine Texture, Material, Model or Mesh names: where the card keeps it, as in a resource binding, and its
+    /// path. Null when none is chosen.
+    /// </summary>
+    internal static (string Location, string Path)? EngineAsset(GraphNodeSnapshot node)
+    {
+        if (GraphNodeDefinition.Find(node.Kind) is { TypeName: "EngineMaterial" } material)
+        {
+            try
+            {
+                return RenderNodeSchema.ReadMaterials(material, node.Parameters).FirstOrDefault(slot => slot.Path.Length > 0) is { } slot ? ($"material:{slot.Slot}", slot.Path) : null;
+            }
+            catch (InvalidDataException) { return null; } // the export says it
+        }
+        var location = PointSetTable.IsEngineMeshKind(node.Kind.Value) ? PointSetMeshResolution.Location : IsEngine(node) ? "assetPath" : null;
+        return location is not null && node.Parameters?.FirstOrDefault(value => value.Id == location)?.Value is { ValueKind: JsonValueKind.String } path &&
+            path.GetString() is { Length: > 0 } text ? (location, text) : null;
+    }
+
     private static ReferencedResource Engine(GraphNodeSnapshot node) => new(ReferencedKind.Engine, node.Name, node);
 
     private static ReferencedResource Result(GraphNodeSnapshot node, IReadOnlyDictionary<Guid, GraphNodeSnapshot> nodes, ILookup<Guid, GraphConnectionSnapshot> incoming) =>
