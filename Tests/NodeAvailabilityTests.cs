@@ -74,7 +74,7 @@ internal static class NodeAvailabilityTests
                 File.WriteAllText(Path.Combine(folder, "Card.json"), $$"""
                     { "schemaVersion": 1, "typeId": "{{Guid.NewGuid():D}}", "namespace": "Words", "kind": "Card{{Guid.NewGuid():N}}", "name": "Card", "group": "Words",
                       "portType": "Float", "portCategory": "Parameter", {{words}}
-                      "inputPorts": [{ "id": "matrix", "name": "Matrix" }],
+                      "inputPorts": [{ "id": "matrix", "name": "Matrix" }, { "id": "go", "name": "Go", "portType": "Signal", "category": "Signal" }],
                       "outputPorts": [{ "id": "value", "name": "Value"{{output}} }],
                       "parameters": [{ "id": "follow", "name": "Follow", "type": "bool", "defaultValue": true{{value}} }] }
                     """);
@@ -89,9 +89,9 @@ internal static class NodeAvailabilityTests
             }
 
             Require(Load("\"draws\": null, \"space\": \"emitter\", \"spaceUnlessWired\": \"matrix\", \"births\": \"finite\", \"birthsWhen\": { \"parameter\": \"follow\", \"equals\": true }, \"size\": [10, 20],",
-                    ", \"passes\": [\"matrix\"], \"space\": \"world\"", ", \"gives\": \"pointSet\"") == "" &&
+                    ", \"passes\": [\"go\"], \"space\": \"world\"", ", \"gives\": \"pointSet\"") == "" &&
                 _loaded!.Roles is { Space: "emitter", SpaceUnlessWired: "matrix", Births: "finite", BirthsWhen.Parameter: "follow", Size: (10, 20), Draws: null } &&
-                _loaded.OutputPorts![0] is { Space: "world", Passes: ["matrix"] } && _loaded.Parameters[0].Gives == "pointSet" && _loaded.IsListed && !_loaded.IsInternalRuntime,
+                _loaded.OutputPorts![0] is { Space: "world", Passes: ["go"] } && _loaded.Parameters[0].Gives == "pointSet" && _loaded.IsListed && !_loaded.IsInternalRuntime,
                 "The words of a node do not arrive.");
             Require(Load("") == "" && ReferenceEquals(_loaded!.Roles, NodeRoles.None), "A node without words has a role.");
             Refused("Unknown word 'birth'. Did you mean births?", "\"birth\": \"finite\",");
@@ -101,6 +101,12 @@ internal static class NodeAvailabilityTests
             Refused("\"births\" cannot be 'finit'. It is one of endless, onSignal, finite. Did you mean finite?", "\"births\": \"finit\",");
             Refused("The node has no input 'matrx'. Did you mean matrix?", "", ", \"passes\": [\"matrx\"]");
             Refused("The node has no value 'folow'.", "\"space\": \"effect\", \"spaceWhen\": { \"parameter\": \"folow\", \"equals\": true },");
+            Refused("The input 'matrix' is no Signal, so none of it \"passes\" on.", "", ", \"passes\": [\"matrix\"]");
+            Refused("The value 'follow' of the type 'bool' is never \"true\" (spaceWhen).", "\"space\": \"effect\", \"spaceWhen\": { \"parameter\": \"follow\", \"equals\": \"true\" },");
+            const string how = " }, { \"id\": \"how\", \"name\": \"How\", \"type\": \"string\", \"defaultValue\": \"once\", \"editor\": { \"kind\": \"choices\", \"choices\": [{ \"value\": \"once\", \"name\": \"Once\" }, { \"value\": \"always\", \"name\": \"Always\" }] }";
+            Refused("The value 'how' is never \"onc\" (birthsWhen). It is one of once, always. Did you mean once?", "\"births\": \"finite\", \"birthsWhen\": { \"parameter\": \"how\", \"equals\": \"onc\" },", "", how);
+            Refused("The value 'how' is never \"allways\" (birthsWhen). It is one of once, always. Did you mean always?", "\"births\": \"finite\", \"birthsWhen\": { \"parameter\": \"how\", \"equals\": [\"once\", \"allways\"] },", "", how);
+            Require(Load("\"births\": \"finite\", \"birthsWhen\": { \"parameter\": \"how\", \"notEquals\": \"always\" },", "", how) == "", "A condition on a choice is taken.");
             Refused("Only a renderer \"draws\".", "\"draws\": \"sprite\",");
             Refused("\"draws\" is for the standard renderers. A project's own has \"renderer\".", "\"draws\": \"sprite\", \"rendererTarget\": \"Cpu\", \"renderer\": \"studio.renderers.words/Card\", \"renderGraph\": { \"outputs\": [{ \"id\": \"position\", \"name\": \"Position\", \"portType\": \"FloatX3\", \"space\": \"Position\", \"default\": { \"particle\": \"position\" } }] },");
             Require(Load("", "", " }, { \"id\": \"set\", \"name\": \"Set\", \"type\": \"string\", \"defaultValue\": \"\", \"editor\": { \"kind\": \"pointSet\" }") == "" &&
