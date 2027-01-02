@@ -218,7 +218,8 @@ double   libera_random_unit(uint32_t seed, uint32_t sampleIndex, uint32_t stream
   is shared: `Tools/Packaging/Native/LiberaFxNative.targets` (imported by `LiberaFx.csproj` and
   `Converter/Cli/LiberaFx.Converter.csproj`) runs CMake's incremental build through `BuildNativeLibrary.cmake`, which
   locks the build directory so a solution build never builds it twice at once, and copies the library to the output
-  and publish folders. The release workflow copies the same library into `Editor` and `Converter`.
+  and publish folders. Without CMake and without an earlier library the build stops and says what to install;
+  `-p:SkipNativeRuntimeBuild=true` builds without the library (#648). The release workflow copies the same library into `Editor` and `Converter`.
 - C# reaches Core through `Editor/Services/Native/CoreLibrary.cs` (it finds the library as the preview does:
   `LIBERAFX_PREVIEW_NATIVE_LIBRARY`, beside the program, or `Core/build-native` in a checkout).
 - `FCurve.Evaluate` and the table bake (`FCurveLut.Bake`) call `libera_curve_sample` (`Editor/Models/Graph/CoreCurve.cs`);
