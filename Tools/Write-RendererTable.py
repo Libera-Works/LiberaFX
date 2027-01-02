@@ -96,7 +96,7 @@ def differences(language, engines, rows):
 
 
 def replace(text, name, block, page):
-    updated, found = re.subn(rf'(<!-- {name}:begin -->\n).*?(<!-- {name}:end -->)', lambda match: match[1] + block + match[2], text, flags=re.S)
+    updated, found = re.subn(rf'(<!-- {name}:begin -->\n).*?(<!-- {name}:end -->)', lambda match: f'{match[1]}\n{block.strip()}\n\n{match[2]}', text, flags=re.S)
     if found != 1:
         raise SystemExit(f'{page}: needs one {name} block')
     return updated

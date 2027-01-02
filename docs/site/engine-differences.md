@@ -12,6 +12,7 @@ project uses. What depends on the renderer is in
 [What each renderer can draw](#renderers).
 
 <!-- engine-table:begin -->
+
 | Feature | Unreal | Unity | Godot |
 | --- | :---: | :---: | :---: |
 | [The model's own space](material-parameters.md#model-space) in an Engine Material: CPU particles and Direct Draw | ✓\* | △ | ✓\* |
@@ -24,6 +25,7 @@ project uses. What depends on the renderer is in
 | [View Place](view-place.md): effects in a rectangle of the screen, for UI and 2D games | ✗\* | ✗\* | ✓ |
 | [Quality and LOD](quality-lod.md): each camera draws its own LOD band | △ | △ | △ |
 | Movement of opaque and masked model particles for temporal anti-aliasing and motion blur | ? | ? | ✗\* |
+
 <!-- engine-table:end -->
 
 ✓ works · △ works with a limit (see the [notes](#notes)) · ✗ not there · ? built,
@@ -80,6 +82,7 @@ handled, so it is not grey for that renderer either.
 ### The table
 
 <!-- renderer-table:begin -->
+
 | Feature | Unreal Engine Deferred | Unreal Engine Forward | Unreal Engine Mobile | Unity URP | Unity Built-in | Godot Forward+ | Godot Mobile | Godot Compatibility |
 | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
 | LIBERA FX Feature Level (1 minimal, 2 reduced, 3 full) | 3 | 3 | 1 | 3 | 2 | 3 | 2 | 1 |
@@ -128,6 +131,7 @@ handled, so it is not grey for that renderer either.
 21. Light above 2 is cut.
 22. Only unlit or translucent materials draw into the target.
 23. Negative values and the depth test need Forward+.
+
 <!-- renderer-table:end -->
 
 The marks are [the same as above](#marks). Where a part is not drawn (✗), the other
