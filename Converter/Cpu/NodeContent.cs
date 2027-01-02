@@ -65,7 +65,7 @@ public static class NodeContent
         // The pins of a card are gone afterwards, and a line may take what its pin does not. So its wires are looked at now.
         var cards = nodes.Where(node => Is(node.Kind)).Select(node => node.Id).ToHashSet();
         if (edges.Any(wire => cards.Contains(wire.TargetNodeId)))
-            GraphTypeDiagnostics.Refuse([.. GraphTypeDiagnostics.Analyze(graph, includeChildren: false, outer: names).Where(wrong => cards.Contains(wrong.NodeId))]);
+            GraphTypeDiagnostics.Refuse([.. GraphTypeDiagnostics.Analyze(graph, includeChildren: false, outer: names).Where(wrong => cards.Contains(wrong.NodeId) && PackIsOn(graph, wrong.NodeId, path))]);
         // One round for the cards, and one more for each level of contents inside.
         while (nodes.Any(node => Is(node.Kind)))
         {
@@ -94,6 +94,11 @@ public static class NodeContent
         }
         return graph with { Nodes = nodes.ToArray(), Connections = edges.ToArray() };
     }
+
+    /// <summary>A card of a pack that is off says that first, and not what is wrong with its wires.</summary>
+    private static bool PackIsOn(GraphSnapshot graph, Guid card, IReadOnlyList<Guid> path) =>
+        graph.Nodes.First(node => node.Id == card) is var node && GraphNodeDefinition.Find(node.Kind) is { NodePack: not null } own && PackNodes.Unlinked(own) is { } gone
+            ? throw NodeAvailability.NodeError($"'{node.Name}': {gone}", card, path) : true;
 
     /// <summary>A line that nothing reads goes, and then those that only it read.</summary>
     private static void Drop(List<GraphNodeSnapshot> nodes, List<GraphConnectionSnapshot> edges, Dictionary<Guid, IReadOnlyList<GraphNodeDefinition>> made)

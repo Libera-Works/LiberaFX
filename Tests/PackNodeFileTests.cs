@@ -172,9 +172,17 @@ internal static class PackNodeFileTests
         Require(Offered() is null && !NodeAvailability.IsUsable(node, NodePlace.Effect) && !NodeAvailability.IsUsable(node, NodePlace.GpuRender), "The node is there without its pack.");
         var said = Refusal(() => SpawnableGroupPackage.Compile(effect));
         Require(said.Contains(project.Pack, StringComparison.Ordinal) && said.Contains("switched off", StringComparison.Ordinal), "An open effect with a node of a pack that is off: " + said);
+        // Also with a wrong wire on the card: the pack comes first.
+        var wide = GraphNodeDefinition.Find(GraphNodeKind.FloatX3)!;
+        var source = new GraphNodeSnapshot(Guid.NewGuid(), wide.Kind, "Wide", 0, 0, wide.PortType, wide.PortCategory);
+        var taker = new GraphNodeSnapshot(Guid.NewGuid(), node.Kind, "Card", 0, 0, node.PortType, node.PortCategory);
+        var wired = new GraphSnapshot([source, taker], [new(source.Id, taker.Id, "part", wide.OutputPorts?.FirstOrDefault()?.Id)]);
+        Says(Refusal(() => NodeContent.Expand(wired)), "'Card'", project.Pack, "switched off");
+        Says(Refusal(() => SpawnableGroupPackage.Compile(wired)), "\"Card\"", project.Pack, "switched off");
         Require(profiles.SaveNodePack(profiles.Active.Id, project.Pack, true), profiles.Status);
         catalog.Refresh();
         Require(Offered() is not null, "The node comes back with its pack.");
+        Says(Refusal(() => NodeContent.Expand(wired)), "'part'", "FloatX3");
         SpawnableGroupPackage.Compile(effect);
 
         var changed = 0;
