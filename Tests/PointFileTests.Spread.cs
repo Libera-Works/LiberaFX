@@ -36,7 +36,7 @@ internal static partial class PointFileTests
     private static void Spread()
     {
         // The axes of the effect, only mirrored: right is -x of the file.
-        var settings = new PointFileSettings(2, 3) { Surface = true, Count = 1000 };
+        var settings = new PointFileSettings(2, 3) { From = PointFilePlaces.Surface, Count = 1000 };
         PointFileResult Read(byte[] file, PointFileSettings with) => PointFileImport.Import("t.ply", file, with);
         float[][] Rows(PointFileResult result) => [.. BakeFile.Read(result.Bytes).Values.Chunk(BakeFile.PointChannels)];
 
@@ -61,7 +61,7 @@ internal static partial class PointFileTests
         var file = Tiles((0, 0, 2, 3));
         var with = settings with { Values = "across\nRotation=q" };
         var baked = BakeFile.Read(Read(file, with).Bytes);
-        var up = Rows(Read(file, settings with { Surface = false }))[0][4];
+        var up = Rows(Read(file, settings with { From = PointFilePlaces.Vertices }))[0][4];
         Require(Math.Abs(up) == 1, "The plate is flat.");
         foreach (var (row, at) in baked.Values.Chunk(BakeFile.PointChannels).Select((row, at) => (row, at)))
             Require(Near(row[4], up) && Near(row[10], -row[0] / 2) && Near(row[11], 1 - row[2] / 2) && Near(baked.Columns[0].Values[at], -row[0], 1e-3), "Normal, UV and values follow the place.");
@@ -69,16 +69,16 @@ internal static partial class PointFileTests
 
         // The chance is the one of LIBERA FX: the seed, the point and the number of the question (#395).
         var triangle = Encoding.ASCII.GetBytes("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
-        var one = Rows(PointFileImport.Import("one.obj", triangle, new PointFileSettings(2, 3) { Surface = true, Count = 1, Seed = 7 }))[0];
+        var one = Rows(PointFileImport.Import("one.obj", triangle, new PointFileSettings(2, 3) { From = PointFilePlaces.Surface, Count = 1, Seed = 7 }))[0];
         var (side, along) = (Math.Sqrt(CoreRandom.Unit(7, 0, 1)), CoreRandom.Unit(7, 0, 2));
         Require(Near(Math.Abs(one[0]), side * (1 - along)) && Near(Math.Abs(one[1]), side * along), $"The shared random rule places the point: {string.Join(' ', one[..3])}, not {side * (1 - along)} {side * along}.");
 
         // Fixed: the same points for the same file, count and seed, others for another seed.
         Require(Read(file, with).Bytes.AsSpan().SequenceEqual(Read(file, with).Bytes) && !Read(file, with).Bytes.AsSpan().SequenceEqual(Read(file, with with { Seed = 1 }).Bytes), "The seed decides the points.");
         Require(PointFileImport.SourceHash("A", with).AsSpan().SequenceEqual(PointFileImport.SourceHash("A", with with { Seed = 1 })) == false &&
-            PointFileImport.SourceHash("A", with with { Surface = false }).AsSpan().SequenceEqual(PointFileImport.SourceHash("A", with with { Surface = false, Seed = 1, Count = 5 })), "Count and seed belong to the points only when they are spread.");
+            PointFileImport.SourceHash("A", with with { From = PointFilePlaces.Vertices }).AsSpan().SequenceEqual(PointFileImport.SourceHash("A", with with { From = PointFilePlaces.Vertices, Seed = 1, Count = 5 })), "Count and seed belong to the points only when they are spread.");
         // The zero is the one of the model, whatever points it has.
-        foreach (var few in new[] { settings with { Count = 1 }, settings with { Count = 3, Seed = 9 }, settings with { Surface = false } })
+        foreach (var few in new[] { settings with { Count = 1 }, settings with { Count = 3, Seed = 9 }, settings with { From = PointFilePlaces.Vertices } })
         {
             var result = Read(file, few with { Origin = PointFileOrigin.Middle });
             Require(Near(result.Size[0], 2) && Near(result.Size[2], 2) && Rows(result).All(row => Math.Abs(row[0]) <= 1.0001 && Math.Abs(row[2]) <= 1.0001), "Another count does not move the model.");
@@ -102,6 +102,6 @@ internal static partial class PointFileTests
         Expect(() => PointFileImport.Import("c.ply", Cloud(5, i => (i, 0, 0)), settings), "no faces to spread");
         Expect(() => PointFileImport.Import("n.obj", "v 0 0 0\nv 1 0 0\nv 2 0 0\nf 1 2 3\n"u8.ToArray(), settings), "no area");
         Expect(() => Read(file, settings with { Count = 0 }), "Count is a number");
-        Expect(() => PointFileCard.FromSurface("faces"), "vertices or surface");
+        Expect(() => PointFileCard.Places("faces"), "vertices, surface or inside");
     }
 }

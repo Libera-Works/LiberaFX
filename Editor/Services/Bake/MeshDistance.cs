@@ -42,13 +42,20 @@ internal sealed class MeshDistance
 
     public double Signed(double x, double y, double z)
     {
-        var best = double.PositiveInfinity;
-        Nearest(0, x, y, z, ref best);
+        var (best, _) = Nearest(x, y, z);
         var unsigned = Math.Sqrt(best);
         var odd = 0;
         foreach (var ray in Rays)
             if ((Crossings(0, x, y, z, ray) & 1) == 1) odd++;
         return odd >= 2 ? -unsigned : unsigned;
+    }
+
+    /// <summary>The nearest triangle, and the square of the distance to it.</summary>
+    public (double Squared, int Triangle) Nearest(double x, double y, double z)
+    {
+        var (best, triangle) = (double.PositiveInfinity, 0);
+        Nearest(0, x, y, z, ref best, ref triangle);
+        return (best, triangle);
     }
 
     private int Build(int first, int count)
@@ -93,26 +100,27 @@ internal sealed class MeshDistance
         return dx * dx + dy * dy + dz * dz;
     }
 
-    private void Nearest(int index, double x, double y, double z, ref double best)
+    private void Nearest(int index, double x, double y, double z, ref double best, ref int triangle)
     {
         var node = _nodes[index];
         if (BoxDistanceSquared(node, x, y, z) >= best) return;
         if (node.Count > 0)
         {
-            for (var i = node.First; i < node.First + node.Count; ++i) best = Math.Min(best, TriangleDistanceSquared(_order[i], x, y, z));
+            for (var i = node.First; i < node.First + node.Count; ++i)
+                if (Squared(Closest(_order[i], x, y, z), x, y, z) is var distance && distance < best) (best, triangle) = (distance, _order[i]);
             return;
         }
         var left = BoxDistanceSquared(_nodes[node.Left], x, y, z);
         var right = BoxDistanceSquared(_nodes[node.Right], x, y, z);
         if (left <= right)
         {
-            Nearest(node.Left, x, y, z, ref best);
-            Nearest(node.Right, x, y, z, ref best);
+            Nearest(node.Left, x, y, z, ref best, ref triangle);
+            Nearest(node.Right, x, y, z, ref best, ref triangle);
         }
         else
         {
-            Nearest(node.Right, x, y, z, ref best);
-            Nearest(node.Left, x, y, z, ref best);
+            Nearest(node.Right, x, y, z, ref best, ref triangle);
+            Nearest(node.Left, x, y, z, ref best, ref triangle);
         }
     }
 
@@ -162,8 +170,14 @@ internal sealed class MeshDistance
         return (e2x * qx + e2y * qy + e2z * qz) * inv > 0;
     }
 
-    // Squared distance from a point to a triangle (closest point by Voronoi regions).
-    private double TriangleDistanceSquared(int t, double px, double py, double pz)
+    private static double Squared((double X, double Y, double Z) place, double x, double y, double z)
+    {
+        double dx = x - place.X, dy = y - place.Y, dz = z - place.Z;
+        return dx * dx + dy * dy + dz * dz;
+    }
+
+    /// <summary>The place on a triangle that is nearest to a point (by Voronoi regions).</summary>
+    public (double X, double Y, double Z) Closest(int t, double px, double py, double pz)
     {
         var o = t * 9;
         double ax = _v[o], ay = _v[o + 1], az = _v[o + 2];
@@ -204,8 +218,7 @@ internal sealed class MeshDistance
                 (cx, cy, cz) = (ax + abx * v + acx * w, ay + aby * v + acy * w, az + abz * v + acz * w);
             }
         }
-        double dx = px - cx, dy = py - cy, dz = pz - cz;
-        return dx * dx + dy * dy + dz * dz;
+        return (cx, cy, cz);
     }
 
     private static (double, double, double) Normalize(double x, double y, double z)

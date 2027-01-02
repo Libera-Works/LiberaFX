@@ -22,12 +22,8 @@ internal static class PointFileSpread
         var share = areas[^1] / count;
         if (!(share > 0) || !double.IsFinite(share)) throw new InvalidDataException("The faces of the file have no area to spread points over.");
 
-        var smooth = PointFileImport.FaceNormals(data);
         var positions = new double[count * 3];
-        var normals = new float[count * 3];
-        var colors = data.Colors is null ? null : new float[count * 4];
-        var uvs = data.Uvs is null ? null : new float[count * 2];
-        var values = data.Values.Select(value => value.Numbers is null ? value : value with { Numbers = new float[count * value.Width] }).ToArray();
+        var skin = new PointFileSkin(data, count, rotations);
         var near = new Neighbours(positions, count, Math.Sqrt(share));
         Span<double> place = stackalloc double[3], best = stackalloc double[3], weights = stackalloc double[3], chosen = stackalloc double[3];
         for (var point = 0; point < count; point++)
@@ -57,20 +53,9 @@ internal static class PointFileSpread
             }
             best.CopyTo(positions.AsSpan(point * 3));
             near.Add(point);
-
-            var corners = triangles.AsSpan(face * 3, 3);
-            Normal(data, smooth, corners, chosen, normals.AsSpan(point * 3, 3));
-            if (colors is not null) Blend(data.Colors!, corners, chosen, colors.AsSpan(point * 4, 4));
-            if (uvs is not null) Blend(data.Uvs!, corners, chosen, uvs.AsSpan(point * 2, 2));
-            for (var i = 0; i < values.Length; i++)
-            {
-                if (data.Values[i] is not { Numbers: { } numbers, Width: var width } value) continue;
-                var row = values[i].Numbers.AsSpan(point * width, width);
-                if (rotations.Contains(value.Name)) numbers.AsSpan(corners[Largest(chosen)] * width, width).CopyTo(row);
-                else Blend(numbers, corners, chosen, row);
-            }
+            skin.Set(point, face, chosen);
         }
-        return new() { Format = data.Format, Positions = positions, Normals = normals, Colors = colors, Uvs = uvs, Values = values, Unread = data.Unread, UnsureFaces = data.UnsureFaces, Moves = data.Moves };
+        return skin.With(positions);
     }
 
     // Where the area of each face ends, when all lie one after the other.
@@ -80,44 +65,11 @@ internal static class PointFileSpread
         var sum = 0d;
         for (var face = 0; face < ends.Length; face++)
         {
-            var (x, y, z) = Cross(data.Positions, data.Triangles.AsSpan(face * 3, 3));
+            var (x, y, z) = PointFileSkin.Cross(data.Positions, data.Triangles.AsSpan(face * 3, 3));
             ends[face] = sum += Math.Sqrt(x * x + y * y + z * z) / 2;
         }
         return ends;
     }
-
-    private static (double X, double Y, double Z) Cross(double[] p, ReadOnlySpan<int> corners)
-    {
-        var (a, b, c) = (corners[0] * 3, corners[1] * 3, corners[2] * 3);
-        var (ux, uy, uz) = (p[b] - p[a], p[b + 1] - p[a + 1], p[b + 2] - p[a + 2]);
-        var (vx, vy, vz) = (p[c] - p[a], p[c + 1] - p[a + 1], p[c + 2] - p[a + 2]);
-        return (uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
-    }
-
-    private static void Normal(PointFileData data, float[] smooth, ReadOnlySpan<int> corners, ReadOnlySpan<double> weights, Span<float> normal)
-    {
-        double x = 0, y = 0, z = 0;
-        for (var corner = 0; corner < 3; corner++)
-        {
-            if ((PointFileImport.Unit(data.Normals, corners[corner]) ?? PointFileImport.Unit(smooth, corners[corner])) is not { } unit) continue;
-            (x, y, z) = (x + unit[0] * weights[corner], y + unit[1] * weights[corner], z + unit[2] * weights[corner]);
-        }
-        var length = Math.Sqrt(x * x + y * y + z * z);
-        if (!(length > 1e-6)) // the corners look in opposite directions
-        {
-            (x, y, z) = Cross(data.Positions, corners);
-            length = Math.Sqrt(x * x + y * y + z * z);
-        }
-        (normal[0], normal[1], normal[2]) = ((float)(x / length), (float)(y / length), (float)(z / length));
-    }
-
-    private static void Blend(float[] from, ReadOnlySpan<int> corners, ReadOnlySpan<double> weights, Span<float> to)
-    {
-        for (var lane = 0; lane < to.Length; lane++)
-            to[lane] = (float)(from[corners[0] * to.Length + lane] * weights[0] + from[corners[1] * to.Length + lane] * weights[1] + from[corners[2] * to.Length + lane] * weights[2]);
-    }
-
-    private static int Largest(ReadOnlySpan<double> weights) => weights[0] >= weights[1] && weights[0] >= weights[2] ? 0 : weights[1] >= weights[2] ? 1 : 2;
 
     /// <summary>A fixed number from 0 up to 1 for the n-th question of a point.</summary>
     private static double Random(int seed, int point, int question) =>

@@ -45,13 +45,13 @@ public sealed class PointFileImportWindow : Window
 
         _up.ItemsSource = _front.ItemsSource = PointFileSettings.AxisNames.Select(name => name.ToUpperInvariant()).ToArray();
         _origin.ItemsSource = new[] { text.Get("PointSet.FileOrigin.File"), text.Get("PointSet.FileOrigin.Middle"), text.Get("PointSet.FileOrigin.Bottom") };
-        _from.ItemsSource = new[] { text.Get("PointSet.FilePointsFrom.Vertices"), text.Get("PointSet.FilePointsFrom.Surface") };
+        _from.ItemsSource = new[] { text.Get("PointSet.FilePointsFrom.Vertices"), text.Get("PointSet.FilePointsFrom.Surface"), text.Get("PointSet.FilePointsFrom.Inside") };
         _up.SelectionChanged += (_, _) => Answer(settings => settings.WithUp(Axis(_up)));
         _front.SelectionChanged += (_, _) => Answer(settings => settings.WithFront(Axis(_front)));
         _origin.SelectionChanged += (_, _) => Answer(settings => settings with { Origin = (PointFileOrigin)Math.Max(0, _origin.SelectedIndex) });
         Controls.NumberDrag.OnChanged(_unit, () => Answer(settings => settings with { MetresPerUnit = (double)(_unit.Value ?? 1) }));
         Controls.NumberDrag.OnChanged(_most, () => Answer(settings => settings with { MostPoints = (int)(_most.Value ?? PointFileSettings.DefaultMostPoints) }));
-        _from.SelectionChanged += (_, _) => Answer(settings => settings with { Surface = _from.SelectedIndex == 1 });
+        _from.SelectionChanged += (_, _) => Answer(settings => settings with { From = (PointFilePlaces)Math.Max(0, _from.SelectedIndex) });
         Controls.NumberDrag.OnChanged(_count, () => Answer(settings => settings with { Count = (int)(_count.Value ?? PointFileSettings.DefaultCount) }));
         Controls.NumberDrag.OnChanged(_seed, () => Answer(settings => settings with { Seed = (int)(_seed.Value ?? 0) }));
         _mirror.IsCheckedChanged += (_, _) => Answer(settings => settings with { Mirror = _mirror.IsChecked == true });
@@ -153,10 +153,10 @@ public sealed class PointFileImportWindow : Window
             if (_unit.Value != (decimal)settings.MetresPerUnit) _unit.Value = (decimal)settings.MetresPerUnit;
             if (_most.Value != settings.MostPoints) _most.Value = settings.MostPoints;
             _mirror.IsChecked = settings.Mirror;
-            _from.SelectedIndex = settings.Surface ? 1 : 0;
+            _from.SelectedIndex = (int)settings.From;
             if (_count.Value != settings.Count) _count.Value = settings.Count;
             if (_seed.Value != settings.Seed) _seed.Value = settings.Seed;
-            (_most.IsEnabled, _count.IsEnabled, _seed.IsEnabled) = (!settings.Surface, settings.Surface, settings.Surface);
+            (_most.IsEnabled, _count.IsEnabled, _seed.IsEnabled) = (!settings.Spreads, settings.Spreads, settings.Spreads);
             _before.IsEnabled = Model.Index > 0;
             _next.IsEnabled = Model.Index < Model.Files.Count - 1;
         }

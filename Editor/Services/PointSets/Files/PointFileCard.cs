@@ -88,7 +88,7 @@ public sealed class PointFileCard : IBakedPointSource
         int Whole(string id) => Number(id) is >= int.MinValue and <= int.MaxValue and var value ? (int)value : 0;
         var settings = new PointFileSettings(PointFileSettings.Axis(Text(node, UpParameter)), PointFileSettings.Axis(Text(node, FrontParameter)), Number(UnitParameter),
             PointSetTable.EffectiveValue(node, MirrorParameter).ValueKind == JsonValueKind.True, Origin(Text(node, OriginParameter)),
-            Whole(MostPointsParameter), Text(node, ValuesParameter), FromSurface(Text(node, PointsFromParameter)), Whole(CountParameter), Whole(SeedParameter));
+            Whole(MostPointsParameter), Text(node, ValuesParameter), Places(Text(node, PointsFromParameter)), Whole(CountParameter), Whole(SeedParameter));
         settings.Check();
         return settings;
     }
@@ -99,11 +99,10 @@ public sealed class PointFileCard : IBakedPointSource
         _ => throw new InvalidDataException($"'{name}' is no origin. Use file, middle or bottom.")
     };
 
-    /// <summary>Whether the points are spread over the faces, or are the vertices of the file.</summary>
-    public static bool FromSurface(string name) => name switch
+    public static PointFilePlaces Places(string name) => name switch
     {
-        "vertices" => false, "surface" => true,
-        _ => throw new InvalidDataException($"'{name}' is no choice of points. Use vertices or surface.")
+        "vertices" => PointFilePlaces.Vertices, "surface" => PointFilePlaces.Surface, "inside" => PointFilePlaces.Inside,
+        _ => throw new InvalidDataException($"'{name}' is no choice of points. Use vertices, surface or inside.")
     };
 
     /// <summary>The card with other settings; its points still belong to the old ones until <see cref="Read"/>.</summary>
@@ -111,7 +110,7 @@ public sealed class PointFileCard : IBakedPointSource
         (FileParameter, "string", file), (UpParameter, "string", PointFileSettings.AxisName(settings.Up)), (FrontParameter, "string", PointFileSettings.AxisName(settings.Front)),
         (UnitParameter, "float", settings.MetresPerUnit), (MirrorParameter, "bool", settings.Mirror),
         (OriginParameter, "string", settings.Origin.ToString().ToLowerInvariant()), (MostPointsParameter, "int", settings.MostPoints), (ValuesParameter, "string", PointFilePick.Text(settings.Picks)),
-        (PointsFromParameter, "string", settings.Surface ? "surface" : "vertices"), (CountParameter, "int", settings.Count), (SeedParameter, "int", settings.Seed));
+        (PointsFromParameter, "string", settings.From.ToString().ToLowerInvariant()), (CountParameter, "int", settings.Count), (SeedParameter, "int", settings.Seed));
 
     /// <summary>
     /// The card with the axes and the unit that <paramref name="file"/> starts with, when it is of another format than the one <paramref name="before"/>
