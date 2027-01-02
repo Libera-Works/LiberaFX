@@ -127,7 +127,7 @@ namespace LiberaFx.Unity
                 var shader = module.Load();
                 for (var kernel = 0; kernel < module.kernels.Length; ++kernel)
                 {
-                    if ((programs[index] >> kernel & 1) == 0 || !finished.Add((module.kernels[kernel], shader.GetInstanceID()))) continue;
+                    if ((programs[index] >> kernel & 1) == 0 || !finished.Add((module.kernels[kernel], shader.GetHashCode()))) continue; // GetInstanceID is an error on Unity 7.0
                     for (var slot = 0; slot < module.slots.Length; ++slot) Bind(shader, module.kernels[kernel], module.slots[slot], module.kinds[slot], slot);
                     shader.DispatchIndirect(module.kernels[kernel], noGroups);
                     GL.Flush();
