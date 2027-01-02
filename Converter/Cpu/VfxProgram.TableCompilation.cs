@@ -74,7 +74,8 @@ public sealed partial class VfxProgram
             var type = info is { } form ? form.Inputs[index] : PinType(definition.GetInputPortType(port), matrix);
             var (source, sourcePort) = pin is null ? (-1, 0) : input(port, VmOperations.TypeWords[(int)type]);
             var slot = port is null ? free++ : slots.IndexOf(port);
-            if (slot < 0 && source < 0) throw new InvalidDataException($"Node '{node.Name}' requires an input connection.");
+            // The compiler makes a choice at a limit with its number wired: one without has lost it on the way.
+            if (source < 0 && (slot < 0 || known.Op == IrOp.SelectAtLimit && index == 0)) throw new InvalidDataException($"Node '{node.Name}' requires an input connection.");
             var flags = (byte)0;
             var number = slot < 0 ? [] : VmOperations.IsMatrix(type) ? Identity(type) : OwnNumber(node, definition, value ?? port!, type, out flags);
             inputs[index] = new(slot, type, source, sourcePort, number, flags);
