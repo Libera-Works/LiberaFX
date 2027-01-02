@@ -95,7 +95,7 @@ public:
     struct Step final {
         float delta = 0, time = 0;
         gpu_spawn::SpawnStep born{};
-        std::vector<float> emitter{kLbIdentity, kLbIdentity + 16}, rows = std::vector<float>(35 * 4);
+        std::vector<float> emitter{kLbIdentity, kLbIdentity + 16}, rows = std::vector<float>(40 * 4);
         std::vector<std::uint32_t> words;
         bool last = false;
     };
@@ -182,7 +182,7 @@ public:
             else
                 std::copy(kLbIdentity, kLbIdentity + 16, step.rows.begin() + 18 * 4);
             delta.advance(step.emitter.data());
-            std::copy(delta.rows.begin(), delta.rows.end(), step.rows.begin() + 22 * 4);
+            for (const auto row : {22, 35}) std::copy(delta.rows.begin(), delta.rows.end(), step.rows.begin() + row * 4); // Update, Spawn
             (void)host.gpuBirthSpread(scope, node->data(), static_cast<std::uint32_t>(std::max(index, 0)), step.rows.data() + 27 * 4);
         }
         out.push_back(std::move(step));
@@ -382,14 +382,14 @@ void compare(Play& play, const LiberaGpuFrame& frame, Counts& counts)
             LIBERAFX_CHECK(values.spawnStart == want.born.start && values.spawnCount == want.born.count && values.spawnTotal == want.born.bornBefore);
             LIBERAFX_CHECK(step.constraintTotal == want.born.constraintTotal);
             LIBERAFX_CHECK(std::memcmp(values.emitterRows, want.emitter.data(), sizeof values.emitterRows) == 0);
-            LIBERAFX_CHECK(values.fieldMappings == frame.mappings + step.mappings && std::uint64_t{step.mappings} + 140 <= frame.mappingCount);
+            LIBERAFX_CHECK(values.fieldMappings == frame.mappings + step.mappings && std::uint64_t{step.mappings} + 160 <= frame.mappingCount);
             LIBERAFX_CHECK(std::memcmp(values.fieldMappings, want.rows.data(), want.rows.size() * 4) == 0);
             LIBERAFX_CHECK(values.eventSpawn == (engine.program->eventSpawn ? 1u : 0u));
             counts.births += static_cast<int>(want.born.count);
             counts.events += values.takeEvents != 0;
             counts.hidden += std::exchange(engine.hidden, false);
             counts.jumps += want.rows[16 * 4] != 0;
-            counts.spreads += std::any_of(want.rows.begin() + 27 * 4, want.rows.end(), [](float value) { return value != 0; });
+            counts.spreads += std::any_of(want.rows.begin() + 27 * 4, want.rows.begin() + 35 * 4, [](float value) { return value != 0; });
         }
         LIBERAFX_CHECK(next == expected.size() && system.stepCount == next);
         if (next) LIBERAFX_CHECK(near(system.time, expected.back().time, 1e-5f));
@@ -619,8 +619,8 @@ void movedWhileStopped(const std::filesystem::path& directory)
     }
 }
 
-// A rest of the effect: the owner went 5 m meanwhile. The particles that live follow it, so the row still has the way; its last lane tells Spawn
-// that the births have none. One step has it, and a frame in which nothing steps does not take it away.
+// A rest of the effect: the owner went 5 m meanwhile. The particles that live follow it, so Update still has the way; the births have none, so
+// Spawn has not. That holds for one step, and a frame in which nothing steps does not take it away.
 void restedMeanwhile(const std::filesystem::path& directory)
 {
     auto play = Play{};
@@ -639,8 +639,10 @@ void restedMeanwhile(const std::filesystem::path& directory)
             {
                 const auto* delta = made.steps[index].values.fieldMappings + gpu::kLbGpuEmitterDeltaRow * 4;
                 const auto way = std::abs(delta[16]) + std::abs(delta[17]) + std::abs(delta[18]);
-                LIBERAFX_CHECK(!rests && delta[19] == (number == 20 ? 1.0f : 0.0f));
-                if (number == 20) LIBERAFX_CHECK(way > 4);
+                const auto* born = made.steps[index].values.fieldMappings + gpu::kLbGpuSpawnDeltaRow * 4;
+                LIBERAFX_CHECK(!rests);
+                if (number == 20) LIBERAFX_CHECK(way > 4 && std::equal(kLbIdentity, kLbIdentity + 16, born) && std::all_of(born + 16, born + 20, [](float value) { return value == 0; }));
+                else LIBERAFX_CHECK(std::equal(delta, delta + 20, born));
                 ++seen;
             }
         };
@@ -649,6 +651,37 @@ void restedMeanwhile(const std::filesystem::path& directory)
         frame(*play.host, play.frames, input(), look);
         LIBERAFX_CHECK((seen != 0) == !rests);
     }
+}
+
+// #632: a frame of a second has 4 fixed steps and drops the rest of its time. Each has a quarter of the way for Update, so that particles follow;
+// Spawn has the way that the emitter goes in the time of one step.
+void droppedTime(const std::filesystem::path& directory)
+{
+    auto play = Play{};
+    LIBERAFX_CHECK(open(directory / "spread-births/stopped-births-fixed.lfxp", play));
+    auto seen = 0;
+    for (auto number = 0; number <= 20; ++number)
+    {
+        const auto last = number == 20;
+        const auto moved = last ? 19 + 60 : number;
+        const auto angle = moved * 0.02; // about Y
+        const double owner[16] = {std::cos(angle), 0, std::sin(angle), moved * 0.5, 0, 1, 0, 0, -std::sin(angle), 0, std::cos(angle), 0, 0, 0, 0, 1};
+        (void)play.host->setOwnerMatrix(owner, 16);
+        LIBERAFX_CHECK(play.host->advance(moved / 60.0, number == 0 ? 0 : last ? 1 : 1 / 60.0) == Result::Ok);
+        ++play.number;
+        play.events();
+        frame(*play.host, play.frames, input(), [&](const LiberaGpuFrame& made) {
+            if (!last) return;
+            for (auto index = 0u; index < made.stepCount; ++index, ++seen)
+            {
+                const auto* update = made.steps[index].values.fieldMappings + gpu::kLbGpuEmitterDeltaRow * 4;
+                const auto* spawn = made.steps[index].values.fieldMappings + gpu::kLbGpuSpawnDeltaRow * 4;
+                LIBERAFX_CHECK(std::abs(update[16] - 7.5f) < 1e-3f && std::abs(spawn[16] - 0.5f) < 1e-4f);
+                LIBERAFX_CHECK(std::abs(update[2] - std::sin(0.3f)) < 1e-4f && std::abs(spawn[2] - std::sin(0.02f)) < 1e-5f && std::abs(spawn[0] - std::cos(0.02f)) < 1e-5f);
+            }
+        });
+    }
+    LIBERAFX_CHECK(seen == 2 * 4); // two GPU systems
 }
 
 // ---- A payload made by hand ----
@@ -1158,7 +1191,7 @@ void together()
     LIBERAFX_CHECK(second.host->fillGpuFrame(frames, input(), &why) == Result::Ok && why.empty() && frames.end() == Result::Ok);
     const auto* frame = frames.take();
     LIBERAFX_CHECK(frame->systemCount == 2 && frame->stepCount == 2 && frame->steps[1].system == 1 && frame->systems[1].scope == 1);
-    LIBERAFX_CHECK(frame->scopes[1].views == 1 && frame->steps[1].values.fieldMappings == frame->mappings + 140 && frames.give(frame, frame->number));
+    LIBERAFX_CHECK(frame->scopes[1].views == 1 && frame->steps[1].values.fieldMappings == frame->mappings + 160 && frames.give(frame, frame->number));
 }
 
 // One system that cannot be read: the others have not moved, so the next frame has their first step, bursts and events.
@@ -1234,6 +1267,7 @@ int main(int count, char** arguments)
         stopped(directory);
         movedWhileStopped(directory);
         restedMeanwhile(directory);
+        droppedTime(directory);
         fluidWords(directory);
         memory(&directory);
         everyEffect(directory);

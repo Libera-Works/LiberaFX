@@ -5,6 +5,7 @@
 // the reasons are the same in every engine and appear in statistics. They are current limits of the batch (systems
 // that need passes of their own per instance), meant to shrink, not advice about nodes.
 
+#include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 #include "liberafx/engine/Gpu/LbGpuPayload.h"
 
 #include <cstdint>
@@ -32,7 +33,7 @@ LIBERA_RUNTIME_CORE_API auto programFallback(const gpu_payload::Program& program
 
 // The Instances rows of one slot (GpuParticle.shader.json): 8 float4 rows per slot; FieldMappings rows per slot.
 inline constexpr std::uint32_t kLbInstanceRows = 8;
-inline constexpr std::uint32_t kLbFieldMappingRows = 35;
+inline constexpr std::uint32_t kLbFieldMappingRows = gpu::kLbGpuFieldMappingRowCount;
 // SpawnCount of a batched dispatch (SpawnStart then holds the number of slots).
 inline constexpr std::uint32_t kLbBatchedSpawnCount = 0xfffffffeu;
 

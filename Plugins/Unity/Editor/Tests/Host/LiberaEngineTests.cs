@@ -436,7 +436,9 @@ namespace LiberaFx.Unity.Editor
                             if (Math.Abs(Time.deltaTime - step.seconds) > 1e-5)
                                 throw new InvalidOperationException($"The frame is {Time.deltaTime} s, not {step.seconds} s");
                             if (played == step.seconds && first.EffectTime - played > .1) warmed = first.EffectTime - played;   // a Warmup, in the first frame
-                            var behind = played + warmed - first.EffectTime;   // an effect with a fixed step waits for the next one
+                            // #632: the time that a fixed step says it has dropped, in a frame longer than its most steps, is not missing.
+                            var dropped = first.IsPlaying && first.PlayingHost is { } host && host.GetFixedStepInfo(out var steps) == NativeResult.Ok ? steps.droppedSeconds : 0;
+                            var behind = played + warmed - dropped - first.EffectTime;   // an effect with a fixed step waits for the next one
                             if (first.IsPlaying && (behind < -2e-4 || behind > 1.0 / 30))
                                 throw new InvalidOperationException($"The frames are {played} s, the effect has played {first.EffectTime} s. {first.LastError}");
                         }

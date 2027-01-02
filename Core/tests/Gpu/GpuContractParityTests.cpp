@@ -17,7 +17,7 @@ int main() {
     if (kLbGpuFullParticleBytes != 64u || kLbGpuUniformBufferBytes != 48u ||
         kLbGpuPacketHeaderBytes != 64u || kLbGpuInstructionBytes != 32u || kLbGpuKernelThreadsX != 64u ||
         kLbGpuMaxRegisterWords != 512u || gpuPacketBytes(3u, 5u) != 64u + 96u + 32u || kLbGpuMaxFlowResources != 4u ||
-        kLbGpuDiscontinuityRow != 16u || kLbGpuEmitterDeltaRow != 22u || kLbGpuBirthRow != 27u || kLbGpuFieldMappingRowCount != 35u ||
+        kLbGpuDiscontinuityRow != 16u || kLbGpuEmitterDeltaRow != 22u || kLbGpuBirthRow != 27u || kLbGpuSpawnDeltaRow != 35u || kLbGpuFieldMappingRowCount != 40u ||
         kLbGpuPacketVersion != 1u || kLbGpuMetadataVersion != 1u ||
         kLbGpuPacketMagic != "LGPK") {
         std::cerr << "GPU ABI layout constants mismatch\n";

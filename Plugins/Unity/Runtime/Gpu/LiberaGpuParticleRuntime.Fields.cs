@@ -9,7 +9,7 @@ namespace LiberaFx.Unity
     {
         // Texture slots of one program, _FlowMap0-3 (liberafx::gpu::kGpuMaxFlowResources; limit gpu-texture-slots).
         internal const int MaxTextureSlots = 4;
-        const int FirstFrameRow = MaxTextureSlots * 4, FrameRowCount = 6 + 5 + 8; // GpuParticle.lsl
+        const int FirstFrameRow = MaxTextureSlots * 4, FrameRowCount = 6 + 5 + 8 + 5; // GpuParticle.lsl
         internal const int FieldMappingRowCount = FirstFrameRow + FrameRowCount;
         // Scene Depth slots (W7c): the captured linear depth and effect -> view rows.
         int[] sceneDepthSlots;
@@ -20,7 +20,7 @@ namespace LiberaFx.Unity
         internal static Vector4[] NewFieldMappings()
         {
             var rows = new Vector4[FieldMappingRowCount];
-            for (var row = 0; row < 4; ++row) rows[FirstFrameRow + 2 + row][row] = rows[FirstFrameRow + 6 + row][row] = 1;
+            for (var row = 0; row < 4; ++row) rows[FirstFrameRow + 2 + row][row] = rows[FirstFrameRow + 6 + row][row] = rows[FirstFrameRow + 19 + row][row] = 1;
             return rows;
         }
 
