@@ -91,7 +91,7 @@ internal sealed class SmallCards : Control, ICustomHitTest
             if (!details) continue;
             if (title)
             {
-                var name = Name(node.DisplayName, name: true, grey: node.IsNotDrawn);
+                var name = Words(node.DisplayName, name: true, grey: node.IsNotDrawn);
                 using var clip = context.PushClip(inner.Deflate(new Thickness(8, 0)));
                 context.DrawText(name, inner.TopLeft + new Vector(8, (HeaderHeight - name.Height) / 2));
             }
@@ -100,7 +100,7 @@ internal sealed class SmallCards : Control, ICustomHitTest
             {
                 context.DrawEllipse(pin.Brush, null, corner + pin.Place, PinRadius, PinRadius);
                 if (!names) continue;
-                var label = Name(pin.Name, name: false, grey: node.IsNotDrawn);
+                var label = Words(pin.Name, name: false, grey: node.IsNotDrawn);
                 context.DrawText(label, corner + pin.Place + new Vector(pin.IsInput ? LabelGap : -LabelGap - label.Width, -label.Height / 2));
             }
             if (!node.HasPicture) continue;
@@ -114,7 +114,7 @@ internal sealed class SmallCards : Control, ICustomHitTest
         }
     }
 
-    private FormattedText Name(string words, bool name, bool grey)
+    private FormattedText Words(string words, bool name, bool grey)
     {
         if (!_names.TryGetValue((words, name, grey), out var text))
             _names.Add((words, name, grey), text = new FormattedText(words, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
