@@ -44,6 +44,9 @@ public partial class FluidWorkspaceView
         };
         target.Children.Add(expander);
         target = more;
+        var others = new CheckBox { Name = "Fluid3DLightEffects", Content = text.Get("Fluid3D.LightEffects"), IsChecked = light.EffectLights, IsEnabled = !vm.Graph.IsReadOnly };
+        others.Click += (_, _) => Run(() => Change(l => l with { EffectLights = others.IsChecked == true }));
+        target.Children.Add(others.Explained(text.Get("Fluid3D.LightEffectsHint")));
         Number("LightThrough", light.Through, (l, v) => l with { Through = v });
         if (settings.Model == Fluid3DModel.Combustion)
         {
