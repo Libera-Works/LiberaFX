@@ -30,8 +30,12 @@ Growth is over after 0.05 s; after that a layer grows by a tenth or two. Put the
    Full strength in the first picture, a fifth of it at half its life. If it stays longer than the body, a round ball is left.
 3. **Body**: the shape that tells the kind. Needles, flames, or shards; it leaves the middle.
 4. **Core**: one small white sprite, a third of the body, gone by 0.13 s.
-5. **Sparks**: 10 to 20, long along their speed. Fast (12-30 m/s for a mark of 5 m), Drag 8 or more, so that they
+5. **Dark edge**: black, ragged spikes just outside the body, alpha blend, a tenth larger than the body and gone with it. Draw it
+   behind the body. It keeps the outline in front of a white sky or snow, where added light cannot be seen.
+6. **Sparks**: 10 to 20, long along their speed. Fast (12-30 m/s for a mark of 5 m), Drag 8 or more, so that they
    stop within 0.1 s. Thinner to the end.
+
+The body, not the light, carries the mark: a flat shape with an outline. Layers of added light alone look right on grey and have no outline.
 
 Scale the whole mark with the owner, about the size of the body part that is hit up to the size of the character.
 
@@ -95,11 +99,14 @@ Two things tell the kind: the **shape of the pieces** and the **afterglow**. Col
 - All pieces look alike: they read the same place of the noise.
 - Too many afterglows. Choose one.
 - Smoke that nobody sees, because it was checked on black.
+- Only added light: on a bright background nothing is left.
+- A shake of the camera or a flash of the screen in the effect. That is the game's: add an Output Signal and name it in your report.
 
 ## Check in the pictures
 
 `libera_preview_pictures` with `times` 0, 0.03, 0.07, 0.1, 0.13, 0.17, 0.2, 0.27, 0.35, 0.5 on its grey background,
-and `compare: true` after each change. Then once with another `seed`.
+and `compare: true` after each change. Then once with another `seed`, and once each with
+`background` [1, 1, 1] and [0, 0, 0].
 
 1. Picture 1 already lights a wide area.
 2. The picture at 0.03 or 0.07 s is the strongest, and its outline has points.
@@ -108,3 +115,4 @@ and `compare: true` after each change. Then once with another `seed`.
 5. White is in the core only. No large area has one flat colour.
 6. Made small (64 pixels), the kind can still be told.
 7. With another seed it is the same kind, but not the same picture.
+8. On white the outline with its points can still be seen.
