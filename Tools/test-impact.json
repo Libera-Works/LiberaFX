@@ -7,7 +7,8 @@
     "A suite's drivers: its engine tests with a \"driver\" are started by the test program, so that setup runs when one of them is chosen.",
     "Globs: ** spans folders, * stays inside one folder, ? is one character; matched against the repo-relative path, case-insensitive.",
     "Placeholders in steps: {repo} {work} {bin} {nativeBuild} {native} {fixtures} {data} {python}",
-    "{ueEngineRoot} {ueProject} {ueProjectName} {godotExe} {godotBuildDir} {unityExe} {unityProject}."
+    "{ueEngineRoot} {ueProject} {ueProjectName} {godotExe} {godotBuildDir} {unityExe} {unityProject}.",
+    "CMAKE_SUPPRESS_REGENERATION: every run configures first, so no project has to ask again. Without it, the projects of a new folder all ask at once, each writes generate.stamp, and the build ends with \"Cannot restore timestamp\"."
   ],
   "tiers": [
     { "id": "L0", "name": "L0 .NET suites (fast)" },
@@ -32,7 +33,7 @@
       "title": "Build the liberafx_native interop library",
       "$comment": "Same folder and same options as native-build, without the native tests. For every suite that only loads the library. The two variables are MSBuild properties: the C++ files of one project compile side by side, together no more than the machine has processors.",
       "steps": [
-        { "run": ["cmake", "-S", "Core", "-B", "{nativeBuild}", "-DLIBERAFX_BUILD_TESTS=ON", "-DLIBERAFX_BUILD_INTEROP=ON"] },
+        { "run": ["cmake", "-S", "Core", "-B", "{nativeBuild}", "-DCMAKE_SUPPRESS_REGENERATION=ON", "-DLIBERAFX_BUILD_TESTS=ON", "-DLIBERAFX_BUILD_INTEROP=ON"] },
         { "run": ["cmake", "--build", "{nativeBuild}", "--config", "Release", "--parallel", "--target", "liberafx_native", "liberafx_live_preview_shared"], "env": { "UseMultiToolTask": "true", "EnforceProcessCountAcrossBuilds": "true" } }
       ]
     },
@@ -41,7 +42,7 @@
       "steps": [
         {
           "$comment": "No fixture root (#255): native-fixture-ctest sets it for its own run, and this resets it, so native-ctest never registers a test against stale fixtures.",
-          "run": ["cmake", "-S", "Core", "-B", "{nativeBuild}", "-DLIBERAFX_BUILD_TESTS=ON", "-DLIBERAFX_BUILD_INTEROP=ON", "-DLIBERAFX_RUNTIME_FIXTURE_ROOT="]
+          "run": ["cmake", "-S", "Core", "-B", "{nativeBuild}", "-DCMAKE_SUPPRESS_REGENERATION=ON", "-DLIBERAFX_BUILD_TESTS=ON", "-DLIBERAFX_BUILD_INTEROP=ON", "-DLIBERAFX_RUNTIME_FIXTURE_ROOT="]
         },
         { "run": ["cmake", "--build", "{nativeBuild}", "--config", "Release", "--parallel"], "env": { "UseMultiToolTask": "true", "EnforceProcessCountAcrossBuilds": "true" } }
       ]

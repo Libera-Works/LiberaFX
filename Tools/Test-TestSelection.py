@@ -740,6 +740,11 @@ def runs(folder: Path) -> None:
     real = test_selection.setup_order(impact.setup, ['dotnet-bin'])
     check(real == ['native-library', 'dotnet-bin'] and impact.suites['fixtures-regen']['steps'][0]['env'].get('LiberaFxNative') == '{native}' and '{native' not in json.dumps(impact.suites['gpu-core']) and 'gpu-core' in Selection(paths.REPOSITORY, impact, graph, Request(paths=['Core/Source/Vm/a.cpp'])).selected,
           f'The .NET program gets the library built just before it, and gpu-core runs one with the flags of the shipped one for every change of Core: {real}')
+    # Many projects side by side that all ask whether CMake must run again write one stamp: "Cannot restore timestamp".
+    for name, part in impact.setup.items():
+        steps = [step['run'] for step in part['steps']]
+        check(not any('--parallel' in step for step in steps) or any('-DCMAKE_SUPPRESS_REGENERATION=ON' in step for step in steps),
+              f'The setup {name} builds side by side, but every project asks by itself whether CMake must run again.')
     # #305: --only-suite runs every named suite and nothing else, and refuses a name it does not know.
     bench.expect('', '--only-suite first,second', 0, 'first=PASS second=PASS', 'first ran', 'second ran')
     bench.expect('first', '--only-suite second', 0, 'second=PASS', '-first ran', '\ncovered')
