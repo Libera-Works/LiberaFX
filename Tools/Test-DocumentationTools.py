@@ -14,6 +14,8 @@ import tempfile
 from pathlib import Path
 from unittest import mock
 
+from PIL import Image
+
 from liberatools import doc_links, engine_run, files, paths, processes
 
 TOOLS = Path(__file__).resolve().parent
@@ -196,7 +198,14 @@ assert data.is_dir() and not any(data.iterdir())
 (data / 'used').write_text('')
 Path(output).mkdir(parents=True)
 name = {'--gpu-documentation': os.environ.get('GPU_PICTURE', 'gpu.png')}.get(switch, switch[2:] + '.png')
-(Path(output) / name).write_text(switch)
+if os.environ.get('PICTURES'):
+    from PIL import Image
+    picture = Image.new('RGB', (8, 8), 'black')
+    if switch == '--gpu-documentation':
+        picture.paste('red', (0, 0, 8, 7))
+    picture.save(Path(output) / name)
+else:
+    (Path(output) / name).write_text(switch)
 (Path(output) / 'notes.txt').write_text('')
 sys.exit(int(os.environ.get('CODE', 0)) if switch == '--ribbon-documentation' else 0)
 '''
@@ -227,6 +236,25 @@ def screenshots(root: Path) -> None:
     with mock.patch.dict(os.environ, CODE='4'):
         code, text = update()
         check(code == 1 and "'ribbon' failed (exit 4)" in text and (images / 'gpu.png').read_text() == 'before', f'Screenshots: a failed suite changes nothing: {text}')
+    # --compare changes nothing and names what differs; --take copies what was named.
+    compared = root / 'compared'
+    with mock.patch.dict(os.environ, PICTURES='1'):
+        for image in images.glob('*.png'):
+            image.unlink()
+        for name, colour in {'gpu.png': 'red', 'ribbon-documentation.png': 'black', 'noise-documentation.png': 'red', 'gone.png': 'red'}.items():
+            Image.new('RGB', (8, 8), colour).save(images / name)
+        before = {item.name: item.read_bytes() for item in images.iterdir()}
+        code, text = update('--compare', compared, '--test-exe', root / 'test.dll')
+    lines = [line.split(':')[0].strip() for line in text.splitlines() if line.startswith('  ')]
+    check(code == 0 and {item.name: item.read_bytes() for item in images.iterdir()} == before, f'Screenshots: a comparison changes nothing: {code} {text}')
+    check('8 of 9' in text and 'gpu.png' in lines and 'ribbon-documentation.png' not in lines and lines.index('editor-documentation.png') < lines.index('noise-documentation.png') < lines.index('gpu.png'),
+          f'Screenshots: what differs is named, the new and the most different first: {text}')
+    check('any more: gone.png' in text, f'Screenshots: a picture that no suite makes is named: {text}')
+    page = (compared / 'comparison.html').read_text(encoding='utf-8')
+    check(page.count('<h2>') == 8 and (compared / 'differences/gpu.png').as_uri() in page, 'Screenshots: the page shows the differences')
+    check(update('--take', compared, 'gpu', 'wrong')[0] == 1 and (images / 'gpu.png').read_bytes() == before['gpu.png'], 'Screenshots: with a wrong name nothing is taken')
+    check(update('--take', compared, 'gpu', 'noise-documentation.png')[0] == 0 and (images / 'gpu.png').read_bytes() == (compared / 'captures/gpu/gpu.png').read_bytes()
+          and (images / 'editor-documentation.png').is_file() == ('editor-documentation.png' in before), 'Screenshots: only what is named is taken')
     write(repository, {'README.md': '[x](gone.md)'})
     check(update()[0] == 1 and update('--skip-link-check')[0] == 0, 'Screenshots: the links are checked at the end')
     check(update('--test-exe', root / 'none.exe')[0] == 1, 'Screenshots: a test program that is not there')
