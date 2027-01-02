@@ -36,6 +36,7 @@ public sealed class InstallPluginWindow : Window
         (_checkout, _program, _version) = (checkout, program, version);
         Title = _text.Get("EnginePlugin.Title");
         Width = 680;
+        this.Bind(BackgroundProperty, this.GetResourceObservable("EffectWindowBackgroundBrush"));
         SizeToContent = SizeToContent.Height;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Button Action(string name, string key, Func<Task> run)
