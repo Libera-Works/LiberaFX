@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "typeId": "648e0000-0000-4000-8000-000000000910",
+  "namespace": "ContentTests",
+  "kind": "Percent",
+  "name": "Percent",
+  "group": "Tests",
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "places": { "default": "usable", "gpuRender": "usable" },
+  "inputPorts": [{ "id": "part", "name": "Part" }, { "id": "all", "name": "All" }],
+  "parameters": [
+    { "id": "part", "name": "Part", "type": "float", "defaultValue": 1 },
+    { "id": "all", "name": "All", "type": "float", "defaultValue": 0 }
+  ],
+  "content": [
+    "Part : input Scalar",
+    "All  : input Scalar",
+    "",
+    "// The division is not the line that has the id of the card.",
+    "share = Part / All",
+    "output Value = share * 100"
+  ]
+}

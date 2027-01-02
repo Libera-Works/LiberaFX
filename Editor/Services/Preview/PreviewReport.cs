@@ -1,4 +1,5 @@
 using System.Text.Json;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Settings;
 
@@ -13,10 +14,23 @@ public sealed record EffectFailure(int Result, IReadOnlyList<Guid> Nodes)
     {
         if (Nodes.Count == 0) return null;
         var places = new Dictionary<Guid, EffectFailurePlace>();
+        Dictionary<Guid, NodeContent.Owner>? lines = null;
         Add(graph, [], []);
         for (var index = 0; index < Nodes.Count; index++)
-            if (places.TryGetValue(Nodes[index], out var place)) return place with { Exact = index == 0 };
+            if (places.TryGetValue(Nodes[index], out var place) || CardOf(Nodes[index]) is { } card && places.TryGetValue(card, out place)) return place with { Exact = index == 0 };
         return null;
+
+        // #648: a line of a content is not in the author's graph, but its card is.
+        Guid? CardOf(Guid node)
+        {
+            if (lines is null)
+            {
+                lines = [];
+                try { NodeContent.Expand(graph, lines); }
+                catch (InvalidDataException) { } // the graph was changed since, and has a mistake now
+            }
+            return lines.TryGetValue(node, out var line) ? line.Card : null;
+        }
 
         void Add(GraphSnapshot scope, Guid[] path, string[] names)
         {
