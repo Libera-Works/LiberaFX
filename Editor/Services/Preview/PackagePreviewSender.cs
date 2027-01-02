@@ -86,6 +86,7 @@ internal sealed class PackagePreviewSender(string signalControl = "godot_preview
                 prev.DocumentId == publication.DocumentId &&
                 _lastTransport is not null && CompiledPreviewProtocol.SamePlayback(_lastTransport, publication) &&
                 prev.IncludePreviewDebugDraw == publication.IncludePreviewDebugDraw &&
+                prev.Lines == publication.Lines && !publication.Lines.HasFlag(PreviewLines.Shapes) && // the numbers of a shape are in its line too
                 prev.HiddenPreviewNodeIds.SetEquals(publication.HiddenPreviewNodeIds) &&
                 prev.Playback?.DebugDrawStopped == publication.Playback?.DebugDrawStopped &&
                 PackageParameterDelta.TryCreatePayload(prev.Graph, publication.Graph, publication.Sequence, out var deltaBytes, supportsCurveDelta))
@@ -98,7 +99,8 @@ internal sealed class PackagePreviewSender(string signalControl = "godot_preview
                 {
                     IncludePreviewDebugDraw = publication.IncludePreviewDebugDraw &&
                         publication.Playback?.DebugDrawStopped != true,
-                    HiddenPreviewNodeIds = publication.HiddenPreviewNodeIds
+                    HiddenPreviewNodeIds = publication.HiddenPreviewNodeIds,
+                    Lines = publication.Lines
                 }, resourceContext: resources);
             // An automatic end does not wait for GPU particles without a known longest lifetime (#290): engines refuse it.
             if (package.RootGpuLifetime is { Known: false }) package = package with { AutoDestroyWhenIdle = false };
@@ -145,7 +147,7 @@ internal sealed class PackagePreviewSender(string signalControl = "godot_preview
 
     private static bool SameGraph(PreviewPublication a, PreviewPublication b) =>
         a.DocumentId == b.DocumentId && ReferenceEquals(a.Graph, b.Graph) &&
-        a.IncludePreviewDebugDraw == b.IncludePreviewDebugDraw &&
+        a.IncludePreviewDebugDraw == b.IncludePreviewDebugDraw && a.Lines == b.Lines &&
         a.Playback?.DebugDrawStopped == b.Playback?.DebugDrawStopped;
 
     private static double PlaybackTime(PreviewPublication publication)

@@ -1,0 +1,7 @@
+{
+  "PreviewLines.Speed": "Show the speed of particles",
+  "PreviewLines.SpeedHelp": "Draws a line from each particle along its Velocity, as long as its way in the next 0.1 seconds. No line: the Velocity is 0. Of a system with room for more than 1,024 particles, only some have a line. In the live preview only: it is off at every start, is not saved, and is in no export.",
+  "PreviewLines.Shapes": "Show collision shapes",
+  "PreviewLines.ShapesHelp": "Draws the outline of every [[Collide.Node.CollidePlane]], [[Collide.Node.CollideSphere]] and [[Collide.Node.CollideBox]] where its particles meet it. A particle stops its Radius before the line. In the live preview only: it is off at every start, is not saved, and is in no export.",
+  "PreviewLines.Undrawn": "No outline, because its place or size is worked out for each particle: {0}"
+}

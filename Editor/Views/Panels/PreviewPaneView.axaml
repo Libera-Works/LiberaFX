@@ -21,6 +21,15 @@
                     <CheckBox Content="{DynamicResource Text.DebugDraw.Transfer}"
                               IsChecked="{Binding Main.IncludePreviewDebugDraw, Mode=TwoWay}"
                               ToolTip.Tip="{DynamicResource Text.DebugDraw.Help}" />
+                    <!-- #510: lines over the effect; off at every start. -->
+                    <CheckBox Content="{DynamicResource Text.PreviewLines.Speed}"
+                              IsChecked="{Binding Main.ShowParticleSpeed, Mode=TwoWay}"
+                              ToolTip.Tip="{DynamicResource Text.PreviewLines.SpeedHelp}" />
+                    <CheckBox Content="{DynamicResource Text.PreviewLines.Shapes}"
+                              IsChecked="{Binding Main.ShowCollisionShapes, Mode=TwoWay}"
+                              ToolTip.Tip="{DynamicResource Text.PreviewLines.ShapesHelp}" />
+                    <TextBlock Classes="editor-label" Text="{Binding Main.UndrawnShapes}" TextWrapping="Wrap"
+                               IsVisible="{Binding Main.UndrawnShapes, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     <!-- #352: only while testing; off at every start. -->
                     <CheckBox Content="{DynamicResource Text.SentSignals.Show}"
                               IsChecked="{Binding Main.ShowSentSignals, Mode=TwoWay}"
