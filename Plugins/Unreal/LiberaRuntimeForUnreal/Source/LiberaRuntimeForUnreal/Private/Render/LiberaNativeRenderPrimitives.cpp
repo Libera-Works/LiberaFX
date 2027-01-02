@@ -4,6 +4,7 @@
 #include "LiberaNativeRenderTargets.h"
 #include "LiberaRenderTargetRegistry.h"
 #include "LiberaGpuMetaballSurface.h"
+#include "Gpu/LiberaGpuModelPlaces.h"
 #include "Render/LiberaRenderViewTokens.h"
 #include "LiberaDrawViews.h"
 #include "LiberaMaterialLodFade.h"
@@ -11,6 +12,7 @@
 #include "LiberaEffectPlay.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
 #include "GameFramework/Actor.h"
 #include "InstanceDataSceneProxy.h"
 #include "InstancedStaticMeshSceneProxyDesc.h"
@@ -28,6 +30,44 @@
 #include "StaticMeshSceneProxyDesc.h"
 #include <utility>
 
+static TAutoConsoleVariable<int32> CVarLiberaModelVelocity(TEXT("Libera.Models.Velocity"), 1,
+    TEXT("#573: opaque and masked models of particles tell the engine where they were in the frame before, for temporal anti-aliasing ")
+    TEXT("and motion blur (1, default), or not (0: for measurements). Read when a draw is made."));
+
+// #573: the primitives whose models have a velocity. At the end of a world's frame those that got no new places come to rest.
+struct FLiberaMovingModels
+{
+    TArray<FLiberaNativeInstancedMeshPrimitive*> Primitives;
+    FDelegateHandle EndOfFrame;
+
+    static FLiberaMovingModels& Get()
+    {
+        static FLiberaMovingModels models;
+        return models;
+    }
+
+    void Add(FLiberaNativeInstancedMeshPrimitive* primitive)
+    {
+        check(IsInGameThread());
+        Primitives.AddUnique(primitive);
+        if (EndOfFrame.IsValid()) return;
+        // Also on a pause, when nothing advances. A draw that is written after this in the same frame replaces the rest.
+        EndOfFrame = FWorldDelegates::OnWorldPreSendAllEndOfFrameUpdates.AddLambda([this](UWorld* world)
+        {
+            for (auto* item : Primitives)
+                if (world && item->GetScene() == world->Scene) item->Rest(GFrameCounter);
+        });
+    }
+
+    void Remove(FLiberaNativeInstancedMeshPrimitive* primitive)
+    {
+        Primitives.RemoveSwap(primitive, EAllowShrinking::No);
+        if (!Primitives.IsEmpty() || !EndOfFrame.IsValid()) return;
+        FWorldDelegates::OnWorldPreSendAllEndOfFrameUpdates.Remove(EndOfFrame);
+        EndOfFrame.Reset();
+    }
+};
+
 class FLiberaMutableInstanceDataSceneProxy final : public FInstanceDataSceneProxy
 {
 public:
@@ -41,20 +81,34 @@ public:
         return AllocatedInstanceCapacity.load(std::memory_order_relaxed);
     }
 
-    void UpdateData(TArray<FRenderTransform>& transforms, TArray<float>& customData,
+    // before (#573): where the instances were in the frame before, in the primitive's frame of now; empty: where they are now.
+    void UpdateData(TArray<FRenderTransform>& transforms, TArray<float>& customData, TArray<FRenderTransform>& before,
         const FTransform& primitiveTransform)
     {
         ENQUEUE_RENDER_COMMAND(LiberaInstanceDataUpdate)(
-            [this, &transforms, &customData, primitiveTransform](FRHICommandListImmediate&)
+            [this, &transforms, &customData, &before, primitiveTransform](FRHICommandListImmediate&)
             {
-                WriteData(transforms, customData, primitiveTransform);
+                WriteData(transforms, customData, before, primitiveTransform);
             });
+    }
+
+    // #573: the instances stand still.
+    void Rest()
+    {
+        ENQUEUE_RENDER_COMMAND(LiberaInstanceDataRest)([this](FRHICommandListImmediate&)
+        {
+            auto writerTag = FInstanceSceneDataBuffers::FAccessTag(PointerHash(this));
+            auto view = InstanceSceneDataBuffers.BeginWriteAccess(writerTag);
+            if (view.Flags.bHasPerInstanceDynamicData) view.PrevInstanceToPrimitiveRelative = view.InstanceToPrimitiveRelative;
+            InstanceSceneDataBuffers.EndWriteAccess(writerTag);
+        });
     }
 
     void InitializeData(TArray<FRenderTransform>& transforms, TArray<float>& customData,
         const FTransform& primitiveTransform)
     {
-        WriteData(transforms, customData, primitiveTransform);
+        auto before = TArray<FRenderTransform>{};
+        WriteData(transforms, customData, before, primitiveTransform);
     }
 
     // The box of the mesh that every instance shares.
@@ -71,7 +125,7 @@ public:
     }
 
 private:
-    void WriteData(TArray<FRenderTransform>& transforms, TArray<float>& customData,
+    void WriteData(TArray<FRenderTransform>& transforms, TArray<float>& customData, TArray<FRenderTransform>& before,
         const FTransform& primitiveTransform)
     {
         auto& buffers = InstanceSceneDataBuffers;
@@ -86,6 +140,11 @@ private:
         view.InstanceToPrimitiveRelative.Reset();
         view.InstanceToPrimitiveRelative.Append(transforms);
         view.PrevInstanceToPrimitiveRelative.Reset();
+        if (view.Flags.bHasPerInstanceDynamicData) // as many as there are instances, or the engine stops
+        {
+            for (auto& transform : before) transform = buffers.ComputeInstanceToPrimitiveRelative(transform.ToMatrix44f(), writerTag);
+            view.PrevInstanceToPrimitiveRelative.Append(before.Num() == transforms.Num() ? before : transforms);
+        }
         view.InstanceCustomData.Reset();
         view.InstanceCustomData.Append(customData);
         view.NumCustomDataFloats = CustomStride;
@@ -110,6 +169,8 @@ public:
         // #335: Lumen's surface cache reads instance transforms on the CPU and asserts without them. GPU-written
         // instances never had one there (their CPU copy was empty); ray traced Lumen still sees them.
         if (IsInstanceDataGPUOnly()) bVisibleInLumenScene = false;
+        // #573: the engine sets this only when the CPU updates instances; those that the GPU writes need it from the start.
+        if (GetInstanceDataHeader().Flags.bHasPerInstanceDynamicData) bAlwaysHasVelocity = true;
     }
 
     virtual FPrimitiveViewRelevance GetViewRelevance(const FSceneView* view) const override
@@ -147,10 +208,15 @@ struct FLiberaNativeInstancedMeshPrimitive::FImpl
     int32 CustomStride = 4;
     int32 ExtraStride = 0;
     int32 GpuCapacity = 0; // #335: CreateForCompute; no instance data on the CPU
+    // #573: the instances have a velocity. Places: of CreateForCompute; LastMove: the frame of the last Update, 0 at rest.
+    bool bVelocity = false;
+    TSharedPtr<FLiberaGpuModelPlaces, ESPMode::ThreadSafe> Places;
+    uint64 LastMove = 0;
     struct FUploadBuffer
     {
         TArray<FRenderTransform> Transforms;
         TArray<float> CustomData;
+        TArray<FRenderTransform> Before; // #573
         // Keep the referenced arrays stable until their queued render-thread copy has finished.
         FRenderCommandFence Fence;
     };
@@ -208,14 +274,17 @@ struct FShare
     TArray<FMatrix> Matrices;
     TArray<FLinearColor> Colors;
     TArray<float> Extra;
+    TArray<FTransform> Before;
 
-    FShare(bool mirrored, TConstArrayView<FTransform> transforms, TConstArrayView<FLinearColor> colors, TConstArrayView<float> extra, int32 stride)
+    FShare(bool mirrored, TConstArrayView<FTransform> transforms, TConstArrayView<FLinearColor> colors, TConstArrayView<float> extra, int32 stride,
+        TConstArrayView<FTransform> before = {})
     {
         for (auto index = 0; index < transforms.Num(); ++index)
         {
             if (Mirrors(transforms[index]) != mirrored) continue;
             Matrices.Add(transforms[index].ToMatrixWithScale());
             Colors.Add(colors[index]);
+            if (before.Num() == transforms.Num()) Before.Add(before[index]);
             if (stride) Extra.Append(extra.GetData() + index * stride, stride);
         }
     }
@@ -318,6 +387,9 @@ bool FLiberaNativeInstancedMeshPrimitive::CreateInstanced(FLiberaEffectPlay& own
         }
         impl.Materials.Emplace(material.Get());
     }
+    // #573: translucent materials write no velocity, so their models pay nothing for it.
+    impl.bVelocity = (bSplitMirrored || bMirroredFrame) && HasSolid(impl.Materials) && CVarLiberaModelVelocity.GetValueOnGameThread() != 0;
+    if (impl.bVelocity && gpuCapacity > 0) impl.Places = MakeShared<FLiberaGpuModelPlaces, ESPMode::ThreadSafe>();
 
     auto instanceBuffers = FInstanceSceneDataBuffers(/*InbInstanceDataIsGPUOnly=*/gpuCapacity > 0);
     auto writerTag = FInstanceSceneDataBuffers::FAccessTag(PointerHash(&instanceBuffers));
@@ -329,6 +401,7 @@ bool FLiberaNativeInstancedMeshPrimitive::CreateInstanced(FLiberaEffectPlay& own
         : FRenderBounds(impl.MeshBounds));
     view.NumCustomDataFloats = impl.CustomStride;
     view.Flags.bHasPerInstanceCustomData = true;
+    view.Flags.bHasPerInstanceDynamicData = impl.bVelocity;
     if (gpuCapacity > 0) view.NumInstancesGPUOnly = gpuCapacity;
     instanceBuffers.EndWriteAccess(writerTag);
     impl.InstanceDataProxy = MakeShared<FLiberaMutableInstanceDataSceneProxy, ESPMode::ThreadSafe>(
@@ -415,6 +488,7 @@ bool FLiberaNativeInstancedMeshPrimitive::CreateInstanced(FLiberaEffectPlay& own
     impl.SceneData.SceneProxy = instancedProxy;
     impl.Scene->AddPrimitive(&impl.SceneDesc);
     impl.bAdded = true;
+    if (impl.bVelocity) FLiberaMovingModels::Get().Add(this);
     if (editor) impl.MaterialRefresh = editor->RefreshWhenCompiled(*instancedProxy, proxyDesc);
     impl.SlotHandle = LiberaNativeRenderTargets::RegisterStatic(world, Placement, impl.SceneData.SceneProxy);
     LiveInstanceCount = gpuCapacity > 0 ? gpuCapacity : worldTransforms.Num();
@@ -431,13 +505,15 @@ bool FLiberaNativeInstancedMeshPrimitive::Update(TConstArrayView<FTransform> wor
     if (!bSplitMirrored || !Impl || customData.Num() != worldTransforms.Num() || extraCustom.Num() != worldTransforms.Num() * Impl->ExtraStride ||
         (!Mirrored && !worldTransforms.ContainsByPredicate(Mirrors)))
         return UpdateMatrices(LiberaMatrices(worldTransforms), customData, primitiveTransform, particleValues, extraCustom);
-    const auto upright = FShare(false, worldTransforms, customData, extraCustom, Impl->ExtraStride);
-    const auto mirrored = FShare(true, worldTransforms, customData, extraCustom, Impl->ExtraStride);
+    auto upright = FShare(false, worldTransforms, customData, extraCustom, Impl->ExtraStride, Before);
+    auto mirrored = FShare(true, worldTransforms, customData, extraCustom, Impl->ExtraStride, Before);
     const auto frame = MirroredFrame(primitiveTransform);
+    Before = MoveTemp(upright.Before);
     if (!UpdateMatrices(upright.Matrices, upright.Colors, primitiveTransform, {}, upright.Extra)) return false;
     if (Mirrored)
     {
         Mirrored->VertexReach = VertexReach;
+        Mirrored->Before = MoveTemp(mirrored.Before);
         if (!Mirrored->UpdateMatrices(mirrored.Matrices, mirrored.Colors, frame, {}, mirrored.Extra)) return false;
     }
     else if (!MakeMirrored([&](auto& second, auto& component, auto slots)
@@ -474,6 +550,7 @@ bool FLiberaNativeInstancedMeshPrimitive::UpdateMatrices(TConstArrayView<FMatrix
     }
     upload.Transforms.Reset();
     upload.CustomData.Reset();
+    upload.Before.Reset();
     upload.Transforms.Reserve(worldTransforms.Num());
     upload.CustomData.Reserve(worldTransforms.Num() * Impl->CustomStride);
     auto localBounds = FBox(ForceInit);
@@ -494,6 +571,13 @@ bool FLiberaNativeInstancedMeshPrimitive::UpdateMatrices(TConstArrayView<FMatrix
             upload.CustomData.Add(static_cast<float>(index));
         }
     }
+    if (Impl->bVelocity)
+    {
+        if (Before.Num() == worldTransforms.Num())
+            for (const auto& place : Before) upload.Before.Emplace(FMatrix44f(place.ToMatrixWithScale() * primitiveInverse));
+        Impl->LastMove = GFrameCounter;
+    }
+    Before.Reset();
     if (!localBounds.IsValid)
     {
         localBounds += FVector::ZeroVector;
@@ -505,7 +589,7 @@ bool FLiberaNativeInstancedMeshPrimitive::UpdateMatrices(TConstArrayView<FMatrix
     Impl->SceneDesc.AttachmentRootPosition = primitiveTransform.GetLocation();
     LiberaNativeRenderPrimitives::ApplyPlacement(Impl->SceneDesc, Placement, Impl->OwnerObject.Get(), WorldBounds,
         localBoxBounds, Impl->SceneDesc.RenderMatrix);
-    Impl->InstanceDataProxy->UpdateData(upload.Transforms, upload.CustomData, primitiveTransform);
+    Impl->InstanceDataProxy->UpdateData(upload.Transforms, upload.CustomData, upload.Before, primitiveTransform);
     upload.Fence.BeginFence();
     Impl->NextUploadBuffer = (Impl->NextUploadBuffer + 1) % UE_ARRAY_COUNT(Impl->UploadBuffers);
     Impl->Scene->UpdatePrimitiveInstances(&Impl->SceneDesc);
@@ -552,13 +636,41 @@ void FLiberaNativeInstancedMeshPrimitive::WriteShares(
             second.SetComputeBounds(WorldBounds);
             return true;
         });
+    const auto share = [](const FLiberaNativeInstancedMeshPrimitive& primitive, EShows shows, const auto& watch)
+    {
+        const auto places = primitive.Impl ? primitive.Impl->Places : nullptr;
+        if (places) places->Written(GFrameCounter);
+        return FLiberaGpuModelShare{shows, watch, places, GFrameCounter};
+    };
+    const auto nobody = TSharedPtr<FLiberaGpuMirrorWatch, ESPMode::ThreadSafe>{};
     if (!Mirrored)
     {
-        write(*this, {EShows::All, MirrorWatch});
+        write(*this, share(*this, EShows::All, MirrorWatch));
         return;
     }
-    write(*this, {EShows::Upright, nullptr});
-    write(*Mirrored, {EShows::Mirrored, nullptr});
+    write(*this, share(*this, EShows::Upright, nobody));
+    write(*Mirrored, share(*Mirrored, EShows::Mirrored, nobody));
+}
+
+bool FLiberaNativeInstancedMeshPrimitive::HasVelocity() const { return Impl && Impl->bVelocity; }
+
+bool FLiberaNativeInstancedMeshPrimitive::HasSolid(TConstArrayView<TStrongObjectPtr<UMaterialInterface>> materials)
+{
+    return materials.ContainsByPredicate([](const auto& material) { return material && !IsTranslucentBlendMode(material->GetBlendMode()); });
+}
+
+void FLiberaNativeInstancedMeshPrimitive::Rest(uint64 frame)
+{
+    if (!Impl || !Impl->bAdded || !Impl->Scene) return;
+    if (Impl->Places)
+    {
+        Impl->Places->Rest(Impl->Scene, &Impl->SceneDesc, Impl->GpuCapacity, frame);
+        return;
+    }
+    if (Impl->LastMove == 0 || Impl->LastMove >= frame) return;
+    Impl->LastMove = 0;
+    Impl->InstanceDataProxy->Rest();
+    Impl->Scene->UpdatePrimitiveInstances(&Impl->SceneDesc);
 }
 
 bool FLiberaNativeInstancedMeshPrimitive::FollowMesh()
@@ -679,6 +791,7 @@ void FLiberaNativeInstancedMeshPrimitive::Remove()
     if (Mirrored) Mirrored->Remove();
     if (Impl && Impl->bAdded && Impl->Scene)
     {
+        if (Impl->bVelocity) FLiberaMovingModels::Get().Remove(this);
         Impl->SlotHandle.Reset();
         Impl->MaterialRefresh.Reset();
         Impl->Scene->RemovePrimitive(&Impl->SceneDesc);

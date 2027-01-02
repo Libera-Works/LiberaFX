@@ -24,7 +24,7 @@ To add a feature, add it to `Tools/test-features.json` with its files, dependenc
 run `python Tools/Write-FeatureGraph.py`.
 
 What the engines are asked is a table in each feature: a question is written once and every engine plays it, or it says why not
-([engine-tests.md](engine-tests.md)). 268 questions to the engines about 87 features: 144 written once for all, 124 by hand with a reason, 0 still to be shared; 44 time(s) an engine is not asked yet.
+([engine-tests.md](engine-tests.md)). 269 questions to the engines about 88 features: 144 written once for all, 125 by hand with a reason, 0 still to be shared; 46 time(s) an engine is not asked yet.
 
 ```mermaid
 flowchart LR
@@ -146,6 +146,7 @@ flowchart LR
     render_views["Per-View Drawing"]
     visibility_skip["Visibility Skip"]
     view_boxes["Boxes against views"]
+    drawn_places["Where a model was in the frame before"]
     bounds["Renderer Bounds"]
     particle_sort["Sort particles"]
     camera_weather["Camera Weather and Owner Discontinuity"]
@@ -412,6 +413,7 @@ flowchart LR
   render_views --> draw_order
   visibility_skip --> draw_order
   view_boxes --> bounds
+  drawn_places --> bounds
   bounds --> render_targets
   bounds --> draw_order
   particle_sort --> render_graph
@@ -2447,12 +2449,28 @@ Also asks: `visibility_skip`
 | --- | --- | --- |
 | Native | ctest | `liberafx_view_boxes_tests` (smoke) |
 
+#### Where a model was in the frame before (`drawn-places`)
+
+#573 the place of each opaque or masked model of a particle in the frame before, for temporal anti-aliasing and motion blur (docs/design/model-velocity.md): one rule by particle, not by draw order, on the CPU and in the scene writer of Unreal.
+
+- Depends on: `bounds`
+- Used by: nothing
+- Files: `Core/include/liberafx/engine/Renderer/LbDrawnPlaces.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Gpu/LiberaGpuModelPlaces.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuModelPlaces.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuModelRest.usf`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuModelSceneWriter.usf`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaNativeRenderPrimitives.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaModelVelocityTests.cpp`, `docs/design/model-velocity.md`, `Core/tests/cmake/drawn-places.cmake`, `Core/tests/Renderer/DrawnPlacesTests.cpp`
+
+| Layer | Kind | Tests |
+| --- | --- | --- |
+| Native | ctest | `liberafx_drawn_places_tests` (smoke) |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `model_velocity` | **not asked yet**: models have a place before only by their number in the draw | **not asked yet**: models give no motion vectors | `Libera.Runtime.Rendering.ModelVelocity`, `Libera.Render.ModelVelocity` | by hand: it reads the velocity texture of the engine |
+
 #### Renderer Bounds (`bounds`)
 
 Per-renderer bounds (#133): boundsMode / boundsPadding / boundsCenter / boundsExtent on every renderer card (CPU and Direct Auto, GPU Fixed only), the package's bounds next to target in every renderer entry and its compile errors, and Godot and Unity culling each draw with it (instance custom AABBs in the instance space at the sort anchor).
 
 - Depends on: `render-targets`, `draw-order`
-- Used by: `camera-weather`, `past-assets`, `runs-on`, `view-boxes`
+- Used by: `camera-weather`, `drawn-places`, `past-assets`, `runs-on`, `view-boxes`
 - Files: `Editor/Models/Graph/RendererBounds.cs`, `Editor/Models/Graph/RendererParameters.cs`, `Editor/Models/Graph/RendererBoxCheck.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.DrawnBoxes.cs`, `Editor/ViewModels/Panels/NodePropertiesPaneViewModel.Bounds.cs`, `Editor/Views/Gpu/RendererBoxNote.cs`, `Core/include/liberafx/engine/Renderer/LbDrawnBox.h`, `Core/Shared/Shaders/GpuDrawBox/**`, `Core/Shared/Shaders/GpuStripBox/**`, `Tests/BoundsTests.cs`, `Tests/RendererBoxTests.cs`, `Plugins/Godot/src/Renderer/LiberaFxGodotBounds.*`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuDrawBox.*`, `Plugins/Godot/Tests/draw_box_smoke.gd`, `Plugins/Unity/Runtime/Renderer/LiberaFxDrawOrder.cs`, `Plugins/Unity/Runtime/Gpu/LiberaGpuDrawBoxes.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Gpu/LiberaGpuDrawBoxes.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuDrawBox*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderDrawBoxes.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/LivePreview/LiberaGpuDrawBoxTests.cpp`, `Plugins/Unity/Editor/Tests/Gpu/LiberaGpuDrawBoxVerification.cs`
 - Translations: `Bounds.*`
 
