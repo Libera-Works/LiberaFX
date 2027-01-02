@@ -293,20 +293,8 @@ namespace LiberaFx.Unity
             Bind(camera, effectToWorld, viewProjection, preViewTranslation, draw.exposureCompensation);
             // The shader of a ribbon without a material has one matrix, so it shows one eye.
             var eyes = look != null && LiberaFxEyes.InOneDraw(camera);
-            Graphics.DrawProceduralIndirect(drawMaterial ? drawMaterial : Material, bounds, MeshTopology.Triangles, eyes ? EyeArguments() : args, eyes ? 0 : 16, camera, properties,
+            Graphics.DrawProceduralIndirect(drawMaterial ? drawMaterial : Material, bounds, MeshTopology.Triangles, eyes ? LiberaFxEyes.OfTheGpu("Ribbon", counters, ref eyeArgs) : args, eyes ? 0 : 16, camera, properties,
                 ShadowCastingMode.Off, false, layer);
-        }
-
-        // #220: this frame's draw arguments with an instance for each eye.
-        GraphicsBuffer EyeArguments()
-        {
-            eyeArgs ??= new GraphicsBuffer(GraphicsBuffer.Target.IndirectArguments | GraphicsBuffer.Target.Structured, 4, 4);
-            var glue = Resources.Load<ComputeShader>("LiberaGpuMetaballMesh");
-            var kernel = glue.FindKernel("WriteEyes");
-            glue.SetBuffer(kernel, "_DrawArgs", counters);
-            glue.SetBuffer(kernel, "_EyeArgs", eyeArgs);
-            glue.Dispatch(kernel, 1, 1, 1);
-            return eyeArgs;
         }
 
         internal bool Built => built;

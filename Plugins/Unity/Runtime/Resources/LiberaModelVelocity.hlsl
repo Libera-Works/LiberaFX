@@ -17,6 +17,7 @@ struct Pixel
     float4 position : SV_POSITION;
     float4 now : TEXCOORD0;
     float4 before : TEXCOORD1;
+    UNITY_VERTEX_OUTPUT_STEREO // #220
 };
 
 Pixel vert(Vertex input)
@@ -41,6 +42,7 @@ Pixel vert(Vertex input)
     before = world.xyz;
 #endif
     Pixel output;
+    UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
     output.position = mul(UNITY_MATRIX_VP, world); // as the picture was drawn, with its jitter
     output.now = mul(LIBERA_NOW_VP, world);
     output.before = mul(LIBERA_BEFORE_VP, float4(before, 1.0));
@@ -62,6 +64,7 @@ float LiberaDistance(float depth)
 
 float4 frag(Pixel input) : SV_Target
 {
+    UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
     // Only where the camera shows this very surface: not in the holes of a masked material, and not where the material has moved its vertices.
     // There the pixel keeps what the camera's own motion gives.
     float here = LiberaDistance(input.position.z);

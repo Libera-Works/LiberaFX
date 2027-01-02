@@ -4429,7 +4429,7 @@
         "Plugins/Godot/shaders/**",
         "Plugins/Unity/Runtime/LiberaParticleSprite.hlsl",
         "Plugins/Unity/Runtime/LiberaSprite.hlsl", "Tools/Test-SpriteShaders.py",
-        "Plugins/Unity/Runtime/Renderer/LiberaFxEyes.cs", "Tools/Test-StereoShaders.py",
+        "Plugins/Unity/Runtime/Renderer/LiberaFxEyes.cs", "Plugins/Unity/Runtime/Resources/LiberaEyeArguments.compute", "Tools/Test-StereoShaders.py",
         "Plugins/Unity/Editor/Tests/Renderer/LiberaStereoShaderVerification.cs",
         "Plugins/Unity/Runtime/LiberaSpriteMaterial.hlsl",
         "Plugins/Unity/Runtime/Renderer/Sprite/LiberaFxSpriteMaterial.cs",

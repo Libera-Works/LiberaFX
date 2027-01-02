@@ -25,6 +25,8 @@ namespace LiberaFx.Unity.Editor
             {
                 if (!LiberaFxEyes.Arguments(6, 100, 1, 2, 0, 9, 50, 3, 4, 0).SequenceEqual(new uint[] { 6, 100, 1, 2, 0, 9, 50, 3, 4, 0, 6, 200, 1, 2, 0, 9, 100, 3, 4, 0 }))
                     failures.Add("the draw arguments of two eyes");
+                WrittenByTheGpu("Surface", 5, new uint[] { 9, 1, 0, 2, 0 }, new uint[] { 9, 2, 0, 2, 0 }, failures);
+                WrittenByTheGpu("Ribbon", 1, new uint[] { 1, 2, 3, 4, 12, 1, 0, 0 }, new uint[] { 12, 2, 0, 0 }, failures);
                 if (LiberaFxEyes.InOneDraw(null)) failures.Add("no camera has two eyes");
                 foreach (var name in shaders)
                 {
@@ -59,6 +61,21 @@ namespace LiberaFx.Unity.Editor
             if (failures.Count != 0) Debug.LogError("Stereo shaders FAILED:\n  " + string.Join("\n  ", failures));
             else Debug.Log("PASS: stereo shaders (" + compiled + " programs)");
             LiberaVerification.End(failures.Count == 0 ? 0 : 1);
+        }
+
+        // The command that the GPU wrote, with an instance for each eye.
+        static void WrittenByTheGpu(string kernel, int words, uint[] one, uint[] two, List<string> failures)
+        {
+            GraphicsBuffer eyes = null;
+            using var arguments = new GraphicsBuffer(GraphicsBuffer.Target.IndirectArguments | GraphicsBuffer.Target.Structured, one.Length / words, words * sizeof(uint));
+            arguments.SetData(one);
+            try
+            {
+                var written = new uint[two.Length];
+                LiberaFxEyes.OfTheGpu(kernel, arguments, ref eyes).GetData(written);
+                if (!written.SequenceEqual(two)) failures.Add(kernel + ": the draw arguments of two eyes are " + string.Join(", ", written));
+            }
+            finally { eyes?.Dispose(); }
         }
 
         // The name of the semantic stands in the program's output signature.

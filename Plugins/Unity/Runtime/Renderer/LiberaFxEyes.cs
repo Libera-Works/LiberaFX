@@ -45,8 +45,23 @@ namespace LiberaFx.Unity
             if (shadows != ShadowCastingMode.ShadowsOnly) Issue(arguments.count * arguments.stride / (2 * Command * sizeof(uint)) + command, ShadowCastingMode.Off);
         }
 
-        /// <summary>The same for a surface of the GPU, whose two commands LiberaGpuMetaballMesh.compute writes.</summary>
-        internal static void Draw(RenderParams parameters, Mesh mesh, GraphicsBuffer arguments)
+        /// <summary>The command that the GPU wrote, with an instance for each eye. eyes is the caller's, made at the first use. kernel (of
+        /// LiberaEyeArguments.compute): Surface for an indexed draw, Ribbon for the counters of a ribbon.</summary>
+        internal static GraphicsBuffer OfTheGpu(string kernel, GraphicsBuffer arguments, ref GraphicsBuffer eyes)
+        {
+            var surface = kernel == "Surface";
+            eyes ??= new GraphicsBuffer(GraphicsBuffer.Target.IndirectArguments | GraphicsBuffer.Target.Structured, surface ? 1 : 4,
+                surface ? GraphicsBuffer.IndirectDrawIndexedArgs.size : sizeof(uint));
+            var shader = Resources.Load<ComputeShader>("LiberaEyeArguments");
+            var index = shader.FindKernel(kernel);
+            shader.SetBuffer(index, surface ? "_MeshArgs" : "_DrawArgs", arguments);
+            shader.SetBuffer(index, surface ? "_MeshEyeArgs" : "_EyeArgs", eyes);
+            shader.Dispatch(index, 1, 1, 1);
+            return eyes;
+        }
+
+        /// <summary>The same for a surface of the GPU.</summary>
+        internal static void Draw(RenderParams parameters, Mesh mesh, GraphicsBuffer arguments, ref GraphicsBuffer eyes)
         {
             if (!InOneDraw(parameters.camera))
             {
@@ -60,7 +75,7 @@ namespace LiberaFx.Unity
                 Graphics.RenderMeshIndirect(shadow, mesh, arguments, 1, 0);
                 parameters.shadowCastingMode = ShadowCastingMode.Off;
             }
-            Graphics.RenderMeshIndirect(parameters, mesh, arguments, 1, 1);
+            Graphics.RenderMeshIndirect(parameters, mesh, OfTheGpu("Surface", arguments, ref eyes), 1, 0);
         }
     }
 }
