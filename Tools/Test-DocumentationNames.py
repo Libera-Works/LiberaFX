@@ -36,7 +36,10 @@ TRIM = ' .…:：()'
 
 
 def git(root, *arguments) -> str:
-    return subprocess.run(['git', '-C', str(root), *arguments], capture_output=True, check=True).stdout.decode('utf-8', 'replace')
+    ran = subprocess.run(['git', '-C', str(root), *arguments], capture_output=True)
+    if ran.returncode and not (arguments[0] == 'grep' and ran.returncode == 1):  # grep: 1 is "found nothing"
+        raise SystemExit(f'FAIL: git {" ".join(arguments[:3])}: {ran.stderr.decode("utf-8", "replace")}')
+    return ran.stdout.decode('utf-8', 'replace')
 
 
 def is_text(path: str) -> bool:

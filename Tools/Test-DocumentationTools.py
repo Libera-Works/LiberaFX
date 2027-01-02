@@ -75,6 +75,30 @@ def links(root: Path) -> None:
     check(run('Test-DocumentationLinks.py', root, root)[0] == 0, 'Links: good documents pass')
 
 
+def names(root: Path) -> None:
+    """Names that the program does not have: of code, and of what the last release still had."""
+    def git(*arguments) -> str:
+        return subprocess.run(['git', '-C', str(root), '-c', 'user.name=t', '-c', 'user.email=t@t', *arguments], check=True, capture_output=True, text=True).stdout.strip()
+    texts = 'Editor/Assets/Translations/A.en.json'
+    write(root, {texts: '{ "A": "Old Button", "B": "Kept" }', 'Plugins/a.h': 'void libera_play();'})
+    git('init', '-q')
+    git('add', '-A')
+    git('commit', '-q', '-m', 'release')
+    page = 'Source: [x](https://example.com/commit/' + git('rev-parse', 'HEAD') + ')'
+    write(root, {texts: '{ "A": "New Button", "B": "Kept" }', 'docs/site/releases/1.2.md': page, 'docs/site/a.md': '**Kept** `libera_play` **New Button**\n'})
+    git('add', '-A')
+    git('commit', '-q', '-m', 'today')
+    command = lambda: subprocess.run([sys.executable, str(TOOLS / 'Test-DocumentationNames.py'), str(root)], capture_output=True, text=True, encoding='utf-8')
+    good = command()
+    check(good.returncode == 0 and 'LEFT OUT' not in good.stdout, f'Names: good texts pass: {good.stdout}{good.stderr}')
+    write(root, {'docs/site/a.md': '**Kept**\n**File → Old Button** and libera_stop\n'})
+    bad = command()
+    check(bad.returncode == 1 and 'Old Button: the program of 1.2' in bad.stdout and 'libera_stop: no source' in bad.stdout and bad.stdout.count('docs/site/a.md:2') == 2, f'Names: {bad.stdout}{bad.stderr}')
+    write(root, {'docs/site/releases/1.2.md': 'https://example.com/commit/' + 'a' * 40, 'docs/site/a.md': '**Old Button**'})
+    left = command()
+    check(left.returncode == 0 and 'LEFT OUT' in left.stdout, f'Names: a checkout without the release says so: {left.stdout}{left.stderr}')
+
+
 def menus(root: Path) -> None:
     """A menu path of the manual that the editor does not have is found, in both languages."""
     write(root, {
@@ -343,7 +367,7 @@ def site(root: Path) -> None:
 def main() -> int:
     root = Path(tempfile.mkdtemp(prefix='liberafx-documentation-', dir=paths.scratch_root()))
     try:
-        for case in (links, menus, translation_references, guides, anchors, gallery, engine_marks, screenshots, private_capture, site):
+        for case in (links, names, menus, translation_references, guides, anchors, gallery, engine_marks, screenshots, private_capture, site):
             (root / case.__name__ / 'x').mkdir(parents=True)
             case(root / case.__name__ / 'x')
     finally:
