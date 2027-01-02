@@ -91,7 +91,8 @@ internal static class LifecycleAuthoringInterfaceTests
         {
             Pump(window);
             Require(pane.Parameters.Count == count, "The selected Group must expose its authored parameters.");
-            var parameter = pane.Parameters.First(item => item.Type == "float");
+            // A number, or the first number of a vector: the Billboard has no single ones.
+            var parameter = pane.Parameters.FirstOrDefault(item => item.Type == "float") ?? pane.Parameters.First(item => item.JsonValue.StartsWith('['));
             var host = view.GetVisualDescendants().OfType<ParameterEditorHost>()
                 .Single(control => ReferenceEquals(control.DataContext, parameter));
             var input = host.GetVisualDescendants().OfType<TextBox>().First();
@@ -104,7 +105,7 @@ internal static class LifecycleAuthoringInterfaceTests
             Pump(window);
             var after = graph.CreateSnapshot();
             Require(!GraphSnapshot.ContentEquals(before, after) &&
-                pane.Parameters.Any(item => item.Type == "float" && item.JsonValue == "0.125"),
+                pane.Parameters.Any(item => item.Id == parameter.Id && item.JsonValue.TrimStart('[', ' ').StartsWith("0.125", StringComparison.Ordinal)),
                 $"Textbox automation must commit an exposed value (text={input.Text}, value={parameter.JsonValue}).");
             Require(graph.History.Undo() && GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()) &&
                 graph.History.Redo() && GraphSnapshot.ContentEquals(after, graph.CreateSnapshot()),
