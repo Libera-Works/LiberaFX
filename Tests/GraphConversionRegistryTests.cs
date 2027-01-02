@@ -78,8 +78,7 @@ public static class GraphConversionRegistryTests
             "Conversion connections must use the existing undoable graph commands.");
         var snapshot = workspace.CreateSnapshot();
         var program = VfxProgram.Compile(snapshot);
-        Require(program.TypedInstructions.Single(item => item.NodeId == converter.Id).Opcode ==
-                VfxOpcode.Vector4ToColor && GraphSnapshot.ContentEquals(snapshot, workspace.CreateSnapshot()),
+        Require(program.Table(converter.Id) is { Op: VmOp.MoveF4, Outputs: [{ Flags: 1 }] } && GraphSnapshot.ContentEquals(snapshot, workspace.CreateSnapshot()),
             "Compilation must execute the explicit node without rewriting the authored graph.");
         using (var stream = new MemoryStream())
         {

@@ -57,25 +57,9 @@ public sealed partial class VfxProgram
         public bool HasCode(NodeRow row) => row.Call is { } call && !Program.Fates.ContainsKey(call.Id);
     }
 
-    // The particle attribute reads (Position .. Custom Attribute, particle operations 0x10..0x19): within one evaluation every read of an attribute sees the same
-    // particle, because Signal commands (the writes) run after every value (LbCpuParticleBatchPlan.h).
-    private static readonly HashSet<Guid> IrAttributeReadTypes =
-        Enumerable.Range(0x10, 10).Select(suffix => new Guid($"7c7e1000-2521-4bdb-b8a0-2100000000{suffix:x2}")).ToHashSet();
-
-    // What the particle nodes read and write, under the names that the GPU's kernels use too. The nodes of World Fields, Point Sets and events have only numbers here.
-    private static readonly Dictionary<Guid, IrUse[]> IrParticleUses = new (int Node, IrUse[] Uses)[]
-    {
-        (0x10, [new(IrUseKind.ReadsAttribute, "Position")]), (0x11, [new(IrUseKind.ReadsAttribute, "Velocity")]), (0x12, [new(IrUseKind.ReadsAttribute, "Color")]),
-        (0x13, [new(IrUseKind.ReadsAttribute, "Size")]), (0x14, [new(IrUseKind.ReadsAttribute, "Lifetime")]), (0x15, [new(IrUseKind.ReadsAttribute, "Age")]),
-        (0x16, [new(IrUseKind.ReadsAttribute, "Id")]), (0x17, [new(IrUseKind.ReadsAttribute, "Seed")]), (0x18, [new(IrUseKind.Uniform, "deltaTime")]),
-        (0x19, [new(IrUseKind.ReadsAttribute, "Custom")]), (0x29, [new(IrUseKind.Uniform, "spawnIndex")]),
-        (0x20, [new(IrUseKind.WritesAttribute, "Position")]), (0x21, [new(IrUseKind.WritesAttribute, "Velocity")]), (0x22, [new(IrUseKind.WritesAttribute, "Color")]),
-        (0x23, [new(IrUseKind.WritesAttribute, "Size")]), (0x24, [new(IrUseKind.WritesAttribute, "Lifetime")]), (0x26, [new(IrUseKind.WritesAttribute, "Age")]),
-        (0x25, [new(IrUseKind.ReadsAttribute, "Position"), new(IrUseKind.ReadsAttribute, "Velocity"), new(IrUseKind.Uniform, "deltaTime"),
-            new(IrUseKind.WritesAttribute, "Position"), new(IrUseKind.WritesAttribute, "Velocity")]), (0x27, [new(IrUseKind.WritesAttribute, "Custom")]),
-        (0x1a, [new(IrUseKind.ReadsOthers)]), (0x1b, [new(IrUseKind.ReadsOthers)]), (0x1c, [new(IrUseKind.ReadsOthers)]), (0x1d, [new(IrUseKind.ReadsOthers)]),
-        (0x6a, [new(IrUseKind.ReadsOthers)]), (0x66, [new(IrUseKind.ReadsOthers)]), (0x67, [new(IrUseKind.ReadsOthers)]), (0x69, [new(IrUseKind.ReadsOthers)])
-    }.ToDictionary(item => new Guid($"7c7e1000-2521-4bdb-b8a0-2100000000{item.Node:x2}"), item => item.Uses);
+    /// <summary>A node that reads an attribute of its own particle: within one evaluation every read of an attribute sees the same particle, because Signal commands
+    /// (the writes) run after every value (LbCpuParticleBatchPlan.h).</summary>
+    private static bool ReadsAttribute(Guid typeId) => VmNodes.Call(typeId)?.Op == IrOp.ReadAttribute;
 
     /// <summary>The typed program as instructions.</summary>
     /// <param name="fixedNumbers">Nobody sets a parameter of this program while it runs, but for the pinned nodes'.</param>
@@ -89,7 +73,7 @@ public sealed partial class VfxProgram
         var customById = _customInstructions.ToDictionary(item => item.NodeId);
         var logicalById = _logicalInstructions.ToDictionary(item => item.NodeId);
         var tableById = _tableInstructions.ToDictionary(item => item.NodeId);
-        var curveById = _curveInstructions.ToDictionary(item => item.NodeId);
+        var enumValues = _enumValueInstructions.Select(item => item.NodeId).ToHashSet();
         var typeRecords = new List<byte[]>();
         var typeKeys = new Dictionary<string, int>();
         var rows = new NodeRow[count];
@@ -160,15 +144,12 @@ public sealed partial class VfxProgram
             {
                 if (pinned[index]) program.Add(IrCatalogue.Cpu.HostRead, IrType.None, row.Outputs.Select(output => output.Place), row.Node, words: [(uint)index]);
             }
-            VmOp Named(string name) => Enum.Parse<VmOp>(name);
-            int width = node.OutputWidth;
-            string F(int lanes) => "F" + lanes;
 
             if (tableById.TryGetValue(node.NodeId, out var table))
             {
                 if (table.Op == VmOp.None)
                 {
-                    // Break Matrix (3x4, 4x4) has no parameter slots: its rows are words of the source or of a number.
+                    // The outputs (lanes, rows of a matrix) are words of the source or of a number; they have no parameter slots.
                     row.Kind = 1;
                     var sources = new List<IrOperand>();
                     foreach (var input in table.Inputs)
@@ -180,21 +161,20 @@ public sealed partial class VfxProgram
                     NeededByHost();
                     continue;
                 }
+                if (enumValues.Contains(node.NodeId)) row.Kind = 6;
                 foreach (var input in table.Inputs)
-                    Slot(input.Slot, input.Type, table.Color && input.Type == VmType.Float4 ? ParameterFlags(GraphValueType.Color) : (byte)0,
-                        input.SourceIndex, input.SourcePort, input.Defaults);
+                    if (input.Slot < 0) Source(input.SourceIndex, input.SourcePort);
+                    else Slot(input.Slot, input.Type, input.Flags, input.SourceIndex, input.SourcePort, input.Defaults);
                 Table(table.Op);
                 foreach (var output in table.Outputs)
                     row.Outputs.Add(output.Constant is { } constant
                         ? new(output.Type, 0, Own(Number(0, output.Type, 0, constant, pmap: false)))
-                        : new(output.Type, table.Color ? ValueFlags(GraphValueType.Color) : (byte)0, new(row.Call!, output.Field)));
+                        : new(output.Type, output.Flags, new(row.Call!, output.Field)));
                 continue;
             }
             if (customById.TryGetValue(node.NodeId, out var custom))
             {
-                var isLogical = custom.Opcode == (byte)VfxOpcode.LogicalEventSignal;
-                row.Kind = isLogical ? (byte)4 : custom.Opcode == 41 ? (byte)3 : (byte)2;
-                var op = isLogical ? VmOp.Logical : custom.Opcode == 41 ? VmOp.CallSignal : VmOp.CallParameter;
+                row.Kind = custom.Op switch { VmOp.Logical => 4, VmOp.CallSignal => 3, _ => 2 };
                 row.Branches = checked((byte)custom.BranchCount);
                 var inputTypes = new List<VmType>();
                 var colorMask = 0;
@@ -224,99 +204,27 @@ public sealed partial class VfxProgram
                 row.ResultWords = field;
                 row.TypeRecord = TypeRecord(custom.TypeId, custom.AbiVersion, row.Kind, inputTypes,
                     fields.Select(output => VmTypeOf(output.Type)).ToList(), custom.BranchCount, colorMask, outputColorMask);
-                Emit(IrAttributeReadTypes.Contains(custom.TypeId) ? VmOperations.ReadAttribute : VmOperations.Ir[(int)op], fields is [var first, ..] ? TypeOf(VmTypeOf(first.Type)) : IrType.None, (uint)row.TypeRecord);
+                Emit(ReadsAttribute(custom.TypeId) ? VmOperations.ReadAttribute : VmOperations.Ir[(int)custom.Op], fields is [var first, ..] ? TypeOf(VmTypeOf(first.Type)) : IrType.None, (uint)row.TypeRecord);
                 foreach (var (type, at) in fields) Out(type, at);
                 continue;
             }
-            switch (node.Opcode)
+            switch (node.Op)
             {
-                case VfxOpcode.Scalar or VfxOpcode.Vector2 or VfxOpcode.Vector3 or VfxOpcode.Vector4 or VfxOpcode.Color:
-                    Slot(0, FloatType(width), ParameterFlags(types.OutputType), node.InputA, node.InputASourceComponent, node.DefaultA);
-                    Table(Named("Move" + F(width)));
-                    Out(types.OutputType);
-                    break;
-                case VfxOpcode.Int32:
-                    Slot(0, VmType.Int32, 0, node.InputA, node.InputASourceComponent, node.DefaultA);
-                    Table(VmOp.MoveI32);
-                    Out(GraphValueType.Int32);
-                    break;
-                case VfxOpcode.EnumValue:
-                    row.Kind = 6;
-                    Slot(0, VmType.Int32, 4, node.InputA, node.InputASourceComponent, node.DefaultA);
-                    Table(VmOp.MoveI32);
-                    Out(GraphValueType.Enum);
-                    break;
-                case VfxOpcode.Add or VfxOpcode.Subtract or VfxOpcode.Multiply or VfxOpcode.Divide or
-                    >= VfxOpcode.AddVector2 and <= VfxOpcode.DivideVector4 or
-                    VfxOpcode.Int32Add or VfxOpcode.Int32Subtract or VfxOpcode.Int32Multiply or VfxOpcode.Int32Divide:
-                {
-                    var integer = IsInt32Arithmetic(node.Opcode);
-                    var name = node.Opcode.ToString() switch
-                    {
-                        var text when text.StartsWith("Int32", StringComparison.Ordinal) => text[5..],
-                        var text when text.EndsWith("Vector2") || text.EndsWith("Vector3") || text.EndsWith("Vector4") => text[..^7],
-                        var text => text
-                    };
-                    var type = integer ? VmType.Int32 : FloatType(width);
-                    Slot(0, type, 0, node.InputA, node.InputASourceComponent, node.DefaultA);
-                    Slot(1, type, 0, node.InputB, node.InputBSourceComponent, node.DefaultB);
-                    Table(Named(name + (integer ? "I32" : F(width))));
-                    Out(types.OutputType);
-                    break;
-                }
-                case VfxOpcode.ScalarToVector2 or VfxOpcode.ScalarToVector3 or VfxOpcode.ScalarToVector4:
-                    Source(node.InputA, node.InputASourceComponent);
-                    Table(Named("Broadcast" + F(width)));
-                    Out(types.OutputType);
-                    break;
-                case VfxOpcode.BreakVector2 or VfxOpcode.BreakVector3 or VfxOpcode.BreakVector4:
-                    row.Kind = 1;
-                    Source(node.InputA, node.InputASourceComponent);
-                    for (var lane = 0; lane < width; lane++) Words(inputs[0], VmType.Float, lane);
-                    NeededByHost();
-                    break;
-                case VfxOpcode.Vector2ToVector3 or VfxOpcode.Vector2ToVector4 or VfxOpcode.Vector3ToVector4:
-                    Source(node.InputA, node.InputASourceComponent);
-                    Const(0, VmType.Float, 0, node.DefaultA);
-                    Table(Named($"ExtendF{node.InputAWidth}F{width}"));
-                    Out(types.OutputType);
-                    break;
-                case VfxOpcode.Vector3ToVector2 or VfxOpcode.Vector4ToVector2 or VfxOpcode.Vector4ToVector3:
-                    Source(node.InputA, node.InputASourceComponent);
-                    Table(Named($"TruncateF{node.InputAWidth}F{width}"));
-                    Out(types.OutputType);
-                    break;
-                case VfxOpcode.MaskVector2 or VfxOpcode.MaskVector3 or VfxOpcode.MaskVector4:
-                    Source(node.InputA, node.InputASourceComponent);
-                    Const(0, FloatType(width), 8, node.DefaultA);
-                    Table(Named("Mask" + F(width)));
-                    Out(types.OutputType);
-                    break;
-                case VfxOpcode.ColorToVector4 or VfxOpcode.Vector4ToColor:
-                    Source(node.InputA, node.InputASourceComponent);
-                    Table(VmOp.MoveF4);
-                    Out(types.OutputType);
-                    break;
-                case VfxOpcode.FloatToInt32 or VfxOpcode.Int32ToFloat:
-                    Source(node.InputA, node.InputASourceComponent);
-                    Table(node.Opcode == VfxOpcode.FloatToInt32 ? VmOp.FloatToInt32 : VmOp.Int32ToFloat);
-                    Out(types.OutputType);
-                    break;
-                case VfxOpcode.Time: System(VmOp.Time, 11, 1, IrType.Float); Out(GraphValueType.Float); break;
-                case VfxOpcode.PhaseTime: System(VmOp.PhaseTime, 10, 1, IrType.Float); Out(GraphValueType.Float); break;
-                case VfxOpcode.BranchTime: System(VmOp.BranchTime, 8, 1, IrType.Float); Out(GraphValueType.Float); break;
-                case VfxOpcode.CurrentPhase: System(VmOp.CurrentPhase, 9, 1, IrType.Int); Out(GraphValueType.Enum); break;
-                case VfxOpcode.FCurve:
-                    if (node.InputA >= 0) Source(node.InputA, node.InputASourceComponent);
-                    System(VmOp.Curve, 5, 1, IrType.Float);
+                case VmOp.Time: System(node.Op, 11, 1, IrType.Float); Out(GraphValueType.Float); break;
+                case VmOp.PhaseTime: System(node.Op, 10, 1, IrType.Float); Out(GraphValueType.Float); break;
+                case VmOp.BranchTime: System(node.Op, 8, 1, IrType.Float); Out(GraphValueType.Float); break;
+                case VmOp.CurrentPhase: System(node.Op, 9, 1, IrType.Int); Out(GraphValueType.Enum); break;
+                case VmOp.Curve:
+                    if (node.Input >= 0) Source(node.Input, node.InputPort);
+                    System(node.Op, 5, 1, IrType.Float);
                     Out(GraphValueType.Float);
                     break;
-                case VfxOpcode.EnumSelect: // its values are in the metadata tail (LFEB)
-                    System(VmOp.EnumSelect, 7, GraphValueTypeSchema.Width(types.OutputType), TypeOf(VmTypeOf(types.OutputType)));
+                case VmOp.EnumSelect: // its values are in the metadata tail (LFEB)
+                    System(node.Op, 7, GraphValueTypeSchema.Width(types.OutputType), TypeOf(VmTypeOf(types.OutputType)));
                     Out(types.OutputType);
                     break;
                 default:
-                    throw new InvalidDataException($"Opcode {node.Opcode} has no VM encoding.");
+                    throw new InvalidDataException($"Instruction {node.Op} has no VM encoding.");
             }
         }
         return ir;
@@ -324,9 +232,9 @@ public sealed partial class VfxProgram
         static IEnumerable<IrUse> Uses(VfxTypedInstruction node, NodeRow row, Guid? type, VfxEncodeOptions options)
         {
             if (options.HostNodes?.TryGetValue(node.NodeId, out var host) == true) yield return host;
-            if (node.Opcode == VfxOpcode.Time) yield return new(IrUseKind.Uniform, "time");
-            if (type is not { } id || !IrParticleUses.TryGetValue(id, out var uses)) yield break;
-            foreach (var use in uses)
+            if (node.Op == VmOp.Time) yield return new(IrUseKind.Uniform, "time");
+            if (type is not { } id || VmNodes.Call(id) is not { } call) yield break;
+            foreach (var use in call.Uses)
                 // A channel by its number, when no wire chooses it.
                 yield return use.Name == "Custom" && row.Numbers is [{ Slot: 0 } slot, ..] ? use with { Name = $"Custom {(int)slot.Values[0]}" } : use;
         }

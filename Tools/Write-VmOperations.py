@@ -174,7 +174,7 @@ def render_csharp(catalogue, nodes) -> str:
               "public readonly record struct VmOperationInfo(string Id, string Operation, VmType[] Inputs, VmType[] Outputs,",
               "    int[] OutputOffsets, string[] OutputNames, int ResultWords, bool Batch);",
               "",
-              "public static class VmOperations",
+              "public static partial class VmOperations",
               "{",
               f"    public const ushort FirstSystemOp = {len(operations) + 1};",
               "    public static readonly int[] TypeWords = [0, " + ", ".join(str(words) for _, words, _ in types) + "];",

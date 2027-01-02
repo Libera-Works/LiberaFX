@@ -44,7 +44,7 @@ length of the files. Each file has one class, by the larger files that were read
 | **Operators of the GPU and their handlers** | 31 | 470 | a handler stays; a list of operators in the body becomes a field of the operator (step 7) |
 
 1,288 of the places in the last six rows name one of the compiler's own cards (section 3.3). Without those, and without an operator in the file of its own handler, **3,605 places in 254 files** are left: that is what the limit of step 1 counts.
-After step 4b the limit is 2,598 places in 229 files.
+After step 4b the limit is 2,598 places in 229 files; after 7a 2,507 in 228.
 No role fits 92 places in 33 files: steps that place maths nodes, the card of a curve (ask "has a curve"), pictures by `"Image" + name` (ask for the operator), the preview's text.
 
 ### 1.1 The roles
@@ -406,7 +406,7 @@ Each lands alone and is green by itself. This is the one place for the order of 
 | 5c | **One list of passes**: fold and pass on for particles and the GPU, as pictures have it; the lines of contents in the Effect Graph | – | I | 6 | 480 |
 | 6a | **Content moves**, one node in each landing. The three of the trial first: Two Points, Even Directions, Remap. Then Camera Anchor, Facing, Camera Wrap, Sample Curve, clocks, Burst per Event | 5a, 5b, 5c | I | 19 with 6b | 1,170 |
 | 6b | **Written once for both targets**: Spring, Arrive, Collide with Fields, logic, Scalability | 6a begun | I | | 900 |
-| 7a | The catalogue names the nodes of an operation: the tables of the CPU | 2a | B | 8 | 400 |
+| **7a** | **The catalogue names the nodes of an operation** ([foundation-2.md](foundation-2.md), section 3.2): the tables of the CPU are gone. **Done** | 2a | B | 8 | 400 |
 | 7b | The same for the GPU, with `renderNodes` | 7a | B | 9 | 650 |
 | 7c | The same for pictures and models, with `pixelOperator` | 7a | B | 4 | 150 |
 | 7d | Lists of operators in the body (`GpuLifetimeBound`, `NodePackCpu`, `GpuDsl`) become fields of an operator | 7b | B | 13 | 400 |

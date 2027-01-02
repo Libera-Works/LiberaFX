@@ -14,7 +14,7 @@ public static class BoolCompilationTests
             var conversion = Node("BoolToFloat");
             var graph = new GraphSnapshot([source, conversion], [new(source.Id, conversion.Id, "a")]);
             var program = VfxProgram.Compile(graph);
-            Require(program.Instructions.Single(item => item.NodeId == source.Id).DefaultA == (enabled ? 1 : 0),
+            Require(program.Table(source.Id).Inputs[0].Defaults[0] == (enabled ? 1 : 0),
                 "Bool literals must reach the runtime as canonical false/true values.");
             var absolute = Node("Abs");
             var mixed = VfxProgram.Compile(graph with
@@ -22,7 +22,7 @@ public static class BoolCompilationTests
                 Nodes = [source, conversion, absolute],
                 Connections = [.. graph.Connections, new(conversion.Id, absolute.Id, "a")]
             });
-            Require(mixed.Instructions.Single(item => item.NodeId == source.Id).DefaultA == (enabled ? 1 : 0),
+            Require(mixed.Table(source.Id).Inputs[0].Defaults[0] == (enabled ? 1 : 0),
                 "Custom-node compilation must preserve Bool literals too.");
 
             var input = Node("GroupInputBool");
@@ -31,7 +31,7 @@ public static class BoolCompilationTests
             var grouped = VfxProgram.Compile(new([source, group, conversion],
                 [new(source.Id, group.Id, GroupBoundarySchema.InputPortId(input.Id)),
                  new(group.Id, conversion.Id, "a", GroupBoundarySchema.OutputPortId(output.Id))]));
-            Require(grouped.Instructions.Count == 4, "Bool boundaries must flatten into runtime relays.");
+            Require(grouped.TypedInstructions.Count == 4, "Bool boundaries must flatten into runtime relays.");
         }
 
         var property = Node("InputProperty", new("name", "string", JsonSerializer.SerializeToElement("Enabled")),

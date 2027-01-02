@@ -233,21 +233,21 @@ internal static class StandardModuleTests
         var program = VfxProgram.Compile(workspace.CreateSnapshot());
         var childIds = group.ChildGraph.Nodes.Select(node => node.Id).ToHashSet();
         var operations = program.TypedInstructions.Where(instruction => childIds.Contains(instruction.NodeId))
-            .Select(instruction => instruction.Opcode).ToArray();
-        if (!operations.Contains(VfxOpcode.Multiply) ||
-            !operations.Contains(VfxOpcode.ScalarToVector3) ||
-            !operations.Contains(VfxOpcode.MultiplyVector3) ||
-            !operations.Contains(VfxOpcode.AddVector3))
+            .Select(instruction => instruction.Op).ToArray();
+        if (!operations.Contains(VmOp.MultiplyF1) ||
+            !operations.Contains(VmOp.BroadcastF3) ||
+            !operations.Contains(VmOp.MultiplyF3) ||
+            !operations.Contains(VmOp.AddF3))
             throw new InvalidOperationException("The position-step graph did not compile to its actual primitive composition.");
         var timeScaleNode = group.ChildGraph.Nodes.Single(node => node.Name == "Time Scale");
-        var scaleInstruction = program.TypedInstructions.Single(instruction => instruction.NodeId == timeScaleNode.Id);
-        if (scaleInstruction.DefaultA[0] != 1.5d)
+        var scaleInstruction = program.Table(timeScaleNode.Id);
+        if (scaleInstruction.Inputs[0].Defaults[0] != 1.5d)
             throw new InvalidOperationException("A public Time Scale instance value did not reach compiled bytecode.");
         var resolved = new GroupCompilationResolver([]).Resolve(workspace.CreateSnapshot());
         var resolvedProgram = VfxProgram.Compile(resolved);
         var resolvedScale = resolved.Nodes.Single(node => node.GroupAsset?.Id == PositionStepId)
             .ChildGraph!.Nodes.Single(node => node.Name == "Time Scale");
-        if (resolvedProgram.TypedInstructions.Single(instruction => instruction.NodeId == resolvedScale.Id).DefaultA[0] != 1.5d)
+        if (resolvedProgram.Table(resolvedScale.Id).Inputs[0].Defaults[0] != 1.5d)
             throw new InvalidOperationException("The built-in library resolver lost a standard module or its exposed instance value.");
 
         foreach (var id in new[] { VelocityStepId, InitialVelocityId, EffectCurveId })

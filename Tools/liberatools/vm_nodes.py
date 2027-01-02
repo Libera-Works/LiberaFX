@@ -1,4 +1,4 @@
-"""#648: which nodes an operation of Editor/Assets/Vm/Operations.json is (its "nodes"), read and checked against the definitions in Editor/Assets/Nodes.
+"""Which nodes an operation of Editor/Assets/Vm/Operations.json is (its "nodes"), read and checked against the definitions in Editor/Assets/Nodes.
 
 `read` gives the nodes of one target with what its instruction reads. Every mistake names the file, the entry and the nearest known name. Used by Tools/Write-VmOperations.py."""
 import difflib
@@ -51,8 +51,8 @@ class _Node:
         self.name = self.entry["node"]
         self.where = f"{where}, '{self.name}'"
         for key in self.entry.keys() - ENTRY_KEYS:
-            self.require(False, f"unknown word '{key}'{nearest(key, ENTRY_KEYS)}")
-        self.require(self.name in known, f"there is no such standard node{nearest(self.name, known)}")
+            self.known(key, ENTRY_KEYS, f"unknown word '{key}'")
+        self.known(self.name, known, "there is no such standard node")
         self.node = known[self.name]
         self.pins = {port["id"]: port for port in _numeric(self.node.get("inputPorts"))}
         self.values = {value["id"]: value for value in self.node.get("parameters", [])}
@@ -63,6 +63,10 @@ class _Node:
     def require(self, condition, message: str) -> None:
         if not condition:
             raise Problem(f"Operations.json: {self.where}: {message}")
+
+    def known(self, name: str, names, message: str) -> None:
+        if name not in names:
+            self.require(False, message + nearest(name, names))
 
     def _texts(self, key: str) -> list[str]:
         found = self.entry.get(key, [])
@@ -76,7 +80,7 @@ class _Node:
         known = self.pins.keys() | self.values.keys()
         found = []
         for name in names:
-            self.require(name in known, f"it has no pin and no value '{name}'{nearest(name, known)}")
+            self.known(name, known, f"it has no pin and no value '{name}'")
             pin, value = name if name in self.pins else None, name if name in self.values else None
             if pin is None:  # the wire of a value: the pin without a name, or the one pin that is no operand itself
                 if self.node.get("inputPorts") is None:
@@ -117,13 +121,17 @@ class _Node:
             return given in (wanted, LANES) or given == ANY_MATRIX and wanted in MATRICES
 
         def fits(form: dict) -> bool:
-            # A matrix with fewer rows takes fewer operands; no other form may leave one out.
+            # A matrix with fewer rows takes fewer operands; no other form may leave one out. A node may have more results than the form.
             fewer = len(form["cpuInputs"]) < len(types) and ANY_MATRIX in results
-            return (fewer or len(form["cpuInputs"]) == len(types)) and all(map(same, types, form["cpuInputs"])) and bool(results) and same(results[0], form["cpuOutputs"][0])
+            return (fewer or len(form["cpuInputs"]) == len(types)) and all(map(same, types, form["cpuInputs"])) and \
+                0 < len(form["cpuOutputs"]) <= len(results) and all(map(same, results, form["cpuOutputs"]))
 
-        found = [form for form in all_forms if fits(form)]
-        self.require(found, f"no form of the operation takes ({', '.join(types)}) and gives {results[0] if results else 'nothing'}")
-        self.require(len(found) == 1 or ANY_MATRIX in types + results, f"more than one form fits: {', '.join(form['id'] for form in found)}")
+        fitting = [form for form in all_forms if fits(form)]
+        # Of two forms with the same operands, the one that gives more of the node's results.
+        found = [form for form in fitting if not any(other["cpuInputs"] == form["cpuInputs"] and len(other["cpuOutputs"]) > len(form["cpuOutputs"]) for other in fitting)]
+        self.require(found, f"no form of the operation takes ({', '.join(types)}) and gives ({', '.join(results)})")
+        taken = [tuple(form["cpuInputs"]) + (() if ANY_MATRIX in types else tuple(form["cpuOutputs"])) for form in found]
+        self.require(len(found) == 1 or ANY_MATRIX in types + results and len(set(taken)) == len(taken), f"more than one form fits: {', '.join(form['id'] for form in found)}")
         return [form["id"] for form in found]
 
 
@@ -169,7 +177,7 @@ def render_csharp(nodes: list[dict]) -> list[str]:
         return "null" if value is None else f'"{value}"'
 
     lines = ["", "/// <summary>#648: the nodes that are an operation of the CPU, by their kinds (\"nodes\" in the catalogue).</summary>", "internal static partial class VmNodes", "{",
-             "    private static readonly VmNode[] All =", "    ["]
+             "    private static VmNode[] Read() =>", "    ["]
     for node in nodes:
         operands = ", ".join(f"new({text(pin)}, {text(value)})" for pin, value in node["operands"])
         forms = ", ".join(f"VmOp.{form}" for form in node["forms"])

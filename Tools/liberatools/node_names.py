@@ -7,7 +7,7 @@ A place is one occurrence in the code. Comments and translation keys are no plac
   pattern   StartsWith("Image"), $"LerpVector{width}", "Image" + name: one place for several nodes
   id        the type id of a node, or the common part of the ids of several
   operator  GpuOp.Multiply, "libera.nodes.gpu/Multiply": the operators of the built-in packs
-Counted apart, not in the sum: generated files, tests, samples, PixelStepKind and VfxOpcode (the numbers of instructions).
+Counted apart, not in the sum: generated files, tests, samples, PixelStepKind (the numbers of instructions).
 """
 import bisect
 import collections
@@ -129,7 +129,7 @@ def measure(root):
                     some, good = sorted(k for k in kinds if k.endswith(value)), True
                 else:
                     continue
-                if some and good and (short, value) not in {("VfxProgram.MatrixCompilation.cs", "Inverse"), ("VfxProgram.MatrixCompilation.cs", "Decompose")}:   # names of operations
+                if some and good:
                     put(offset, "pattern", value)
         for m in re.finditer(r"\b(\w+)\.(\w+)\b", s.code):
             if m.group(1) == "GpuOp" and m.group(2) in gpu:
@@ -149,7 +149,6 @@ def measure(root):
         if tests(s.path) or ".generated." in s.path:
             continue
         apart["PixelStepKind"] += len(re.findall(r"\bPixelStepKind\.\w+", s.code))
-        apart["VfxOpcode"] += len(re.findall(r"\bVfxOpcode\.\w+", s.code))
         apart["questions such as XSchema.IsY(…)"] += len(re.findall(r"\b\w+\.Is[A-Z]\w*\(\s*[\w.]*(?:[Kk]ind|[Nn]ode|[Dd]efinition)\b", s.code))
     lines = {s.path: len(s.starts) for s in sources}
     return groups, kinds, lines, apart

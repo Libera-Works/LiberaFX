@@ -150,7 +150,7 @@ public enum VmOp : ushort
 public readonly record struct VmOperationInfo(string Id, string Operation, VmType[] Inputs, VmType[] Outputs,
     int[] OutputOffsets, string[] OutputNames, int ResultWords, bool Batch);
 
-public static class VmOperations
+public static partial class VmOperations
 {
     public const ushort FirstSystemOp = 116;
     public static readonly int[] TypeWords = [0, 1, 2, 3, 4, 1, 9, 12, 16];
@@ -537,7 +537,7 @@ public static class VmOperations
 /// <summary>#648: the nodes that are an operation of the CPU, by their kinds ("nodes" in the catalogue).</summary>
 internal static partial class VmNodes
 {
-    private static readonly VmNode[] All =
+    private static VmNode[] Read() =>
     [
         new("CpuParticlePosition", new("7c7e1000-2521-4bdb-b8a0-210000000010"), IrOp.ReadAttribute, [], [VmOp.CallParameter], [new(IrUseKind.ReadsAttribute, "Position")]),
         new("CpuParticleVelocity", new("7c7e1000-2521-4bdb-b8a0-210000000011"), IrOp.ReadAttribute, [], [VmOp.CallParameter], [new(IrUseKind.ReadsAttribute, "Velocity")]),
@@ -574,7 +574,7 @@ internal static partial class VmNodes
         new("BreakVector4", new("2c5e5bb8-117b-4a01-9a01-000000000018"), IrOp.Component, [new("a", null)], [], []),
         new("DecomposeTransform", new("b0af61d2-29f6-4cc9-a71e-000000000108"), IrOp.DecomposeTransform, [new("matrix", null)], [VmOp.DecomposeM34, VmOp.DecomposeM44], []),
         new("MatrixMultiply", new("b0af61d2-29f6-4cc9-a71e-000000000104"), IrOp.MatrixMultiply, [new("parent", null), new("local", null)], [VmOp.MatrixMultiplyM33, VmOp.MatrixMultiplyM34, VmOp.MatrixMultiplyM44], []),
-        new("TransformPoint", new("b0af61d2-29f6-4cc9-a71e-000000000105"), IrOp.TransformPoint, [new("matrix", null), new("point", "point")], [VmOp.TransformM33, VmOp.TransformPointM34, VmOp.TransformPointM44, VmOp.TransformPointM33], []),
+        new("TransformPoint", new("b0af61d2-29f6-4cc9-a71e-000000000105"), IrOp.TransformPoint, [new("matrix", null), new("point", "point")], [VmOp.TransformPointM34, VmOp.TransformPointM44, VmOp.TransformPointM33], []),
         new("TransformDirection", new("b0af61d2-29f6-4cc9-a71e-000000000106"), IrOp.TransformDirection, [new("matrix", null), new("direction", "direction")], [VmOp.TransformDirectionM34, VmOp.TransformDirectionM44, VmOp.TransformDirectionM33], []),
         new("MatrixInverse", new("b0af61d2-29f6-4cc9-a71e-000000000107"), IrOp.MatrixInverse, [new("matrix", null)], [VmOp.InverseM33, VmOp.InverseM34, VmOp.InverseM44], []),
         new("ToMatrix4x4", new("b0af61d2-29f6-4cc9-a71e-00000000010e"), IrOp.MatrixConvert, [new("matrix", null)], [VmOp.ToMatrix4x4M34], []),

@@ -24,13 +24,8 @@ public static class GraphTypedMatrixLowering
     private static Guid Hashed(Guid owner, string key) =>
         new(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.matrix:{owner:D}:{key}")).AsSpan(0, 16));
 
-    /// <summary>Matrix node kinds the VM compiles as typed operations.</summary>
-    public static readonly IReadOnlySet<string> TypedKinds = new HashSet<string>(StringComparer.Ordinal)
-    {
-        "MatrixCompose", "MatrixBreak", "MatrixMultiply", "MatrixInverse", "TransformPoint", "TransformDirection",
-        "DecomposeTransform", "MatrixAxes", "Transform", "ToMatrix4x4", "ToMatrix3x4", "ToMatrix3x3", "MatrixRuntimeBoundary",
-        "QuaternionToMatrix", SelectSchema.RuntimeMatrixKind
-    };
+    // The matrix nodes that the VM has an operation for (the catalogue of the operations): each has one concrete type.
+    private static bool IsTyped(GraphNodeKind kind) => LiberaFx.Converter.Cpu.VmNodes.HasMatrix(kind);
 
     public static MatrixLoweringResult Lower(GraphSnapshot graph, bool forRows = false)
     {
@@ -82,18 +77,10 @@ public static class GraphTypedMatrixLowering
             string? SourceType(Guid nodeId, string? port)
             {
                 var node = original[nodeId];
-                if (TypedKinds.Contains(node.Kind.Value))
-                    return node.Kind.Value is "MatrixBreak" or "TransformPoint" or "TransformDirection" or "DecomposeTransform" or "MatrixAxes" ||
-                        port == "valid" ? null : node.Kind.Value switch
-                        {
-                            "ToMatrix4x4" => GraphMatrixTypes.Matrix4x4,
-                            "ToMatrix3x4" => GraphMatrixTypes.Matrix3x4,
-                            "ToMatrix3x3" or "QuaternionToMatrix" => GraphMatrixTypes.Matrix3x3,
-                            _ => Domain(node)
-                        };
                 if (IsGameIoMatrix(node)) return GraphMatrixTypes.Matrix4x4;
                 var type = Definition(node).GetOutputPortType(port);
                 return !GraphMatrixTypes.IsMatrix(type) ? null :
+                    IsTyped(node.Kind) ? GraphMatrixTypes.IsConcrete(type) ? type : Domain(node) :
                     node.Kind.Value == "RenderView" ? GraphMatrixTypes.Matrix4x4 :
                     type == GraphMatrixTypes.Family ? GraphMatrixTypes.Matrix3x4 : type;
             }
@@ -261,7 +248,7 @@ public static class GraphTypedMatrixLowering
                             GraphNodeDefinition.Find(node.Kind) is { RenderGraph: not null, RendererTarget: "Cpu" or "Gpu" or "Both" }
                             ? node.ChildGraph : Rewrite(node.ChildGraph)
                     });
-                    if (TypedKinds.Contains(kind))
+                    if (IsTyped(node.Kind))
                     {
                         var domain = Domain(node);
                         switch (kind)
@@ -315,7 +302,7 @@ public static class GraphTypedMatrixLowering
                 var target = original[edge.TargetNodeId];
                 var (sourceId, sourcePort) = Source(edge);
                 var matrixType = SourceType(edge.SourceNodeId, edge.SourcePortId);
-                if (matrixType is null || TypedKinds.Contains(target.Kind.Value) ||
+                if (matrixType is null || IsTyped(target.Kind) ||
                     Definition(target).GetInputPortType(edge.TargetPortId) is { } inputType && GraphMatrixTypes.IsConcrete(inputType) &&
                     Definition(target).Runtime is not null)
                 {

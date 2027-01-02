@@ -198,7 +198,7 @@ internal static class ValueLogicTests
         var toFloat = Node("BoolToFloat");
         var program = VfxProgram.Compile(new([compare, and, toFloat],
             [new(compare.Id, and.Id, "in0", "condition"), new(and.Id, toFloat.Id, "a", "value")]));
-        Require(program.Instructions.Any(item => item.NodeId == and.Id), "The value of And keeps the node's id.");
+        Require(program.TypedInstructions.Any(item => item.NodeId == and.Id), "The value of And keeps the node's id.");
         var add = Node("Add");
         try
         {
