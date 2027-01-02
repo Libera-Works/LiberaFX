@@ -241,10 +241,19 @@ void flowMap()
     step.cpuGrid = 1;
     LIBERAFX_CHECK(!work::fluid2DNeedsStep(fluid, s, 0, false)); // nobody reads it
     LIBERAFX_CHECK(work::fluid2DNeedsStep(fluid, s, cpu, false));
-    // Some of the picture is still missing: the reader has a grid, but not the last one.
+    // Some of the picture is still missing: it waits, so that each reader gets one grid, of the whole picture.
+    LIBERAFX_CHECK(!work::fluid2DWaitsForMap(fluid, settingsOf(0), cpu, false));
+    for (auto frame = 0u; frame < work::kLbFlowMapPatience; ++frame)
+        LIBERAFX_CHECK(work::fluid2DNeedsStep(fluid, s, cpu, false) && work::fluid2DWaitsForMap(fluid, s, cpu, false));
+    // The rest does not come: the reader gets once what there is, and a new or a lost one too.
+    LIBERAFX_CHECK(work::fluid2DNeedsStep(fluid, s, cpu, false) && !work::fluid2DWaitsForMap(fluid, s, cpu, false));
     step.sourceMapWhole = 0;
     LIBERAFX_CHECK(work::addFluid2DStep(builder, fluid, s, step).recorded == 1);
-    LIBERAFX_CHECK(work::fluid2DNeedsStep(fluid, s, cpu, false));
+    LIBERAFX_CHECK(work::fluid2DNeedsStep(fluid, s, cpu, false) && work::fluid2DWaitsForMap(fluid, s, cpu, false));
+    LIBERAFX_CHECK(!work::fluid2DWaitsForMap(fluid, s, cpu | onGpu, false));
+    LIBERAFX_CHECK(work::fluid2DNeedsStep(fluid, s, cpu, true) && !work::fluid2DWaitsForMap(fluid, s, cpu, false));
+    // It comes after all.
+    LIBERAFX_CHECK(!work::fluid2DWaitsForMap(fluid, s, cpu, true) && fluid.waited == 0);
     step.sourceMapWhole = step.sourceMapFromBottom = 1;
     builder.reset();
     LIBERAFX_CHECK(work::addFluid2DStep(builder, fluid, s, step).recorded == 1);

@@ -97,6 +97,8 @@ struct Fluid2DWork {
     double discarded = 0;     // time that was longer than the steps of a frame may take, in all
     double owed = 0;          // seconds that wait for room on the graphics card (LbFluidBudget.h)
     std::uint64_t ticket = 0; // its place among those that wait
+    std::uint32_t partly = 0; // a Flow Map: the readers that have a grid of a texture of which some was missing
+    std::uint32_t waited = 0; // steps in which it waited for the rest of its texture (fluid2DWaitsForMap)
 };
 
 // Buffers and textures are external, by index; kLbUnbound: there is none.
@@ -108,7 +110,7 @@ struct Fluid2DStep {
     std::uint32_t dye = 0, raw = 0, color = 0;    // textures to write: rgba16f premultiplied; rgba32f velocity, density, temperature; rgba16f straight
     std::uint32_t worldFields = kLbUnbound, worldFieldWords = 0; // of the Fields that push it, with the grids behind them
     std::uint32_t sourceMap = kLbUnbound;         // the texture of a Flow Map; without one it is not usable
-    std::uint32_t sourceMapWhole = 1;             // 0: some of it comes in later, so its readers are not served yet
+    std::uint32_t sourceMapWhole = 1;             // 0: some of it comes in later (fluid2DWaitsForMap)
     std::uint32_t sourceMapFromBottom = 0;        // 1: the first row of the texture is the last of the picture
     std::uint32_t cpuGrid = 0, cpuGridTag = 0;    // 1: the coarse grid for the CPU, which is read back
     std::uint32_t gpuGrid = 0;                    // 1: the coarse grid for the GPU; Divergence holds it after the list
@@ -124,6 +126,14 @@ struct Fluid2DStepResult {
 // Before a frame takes a read-back or keeps a grid for it. False: a Flow Map stands still, and every reader has its grid; the frame needs no step.
 // readers: now; lost: a read-back for the CPU did not arrive.
 LIBERA_RUNTIME_CORE_API auto fluid2DNeedsStep(Fluid2DWork& work, const gpu::Fluid2DSettings& settings, std::uint32_t readers, bool lost) noexcept -> bool;
+
+inline constexpr std::uint32_t kLbFlowMapPatience = 120; // steps
+
+// After fluid2DNeedsStep said true, for an engine that brings the large copies of a texture in later. True: the frame makes no step.
+// Each reader of a Flow Map gets its grid once, from the whole texture, so that every engine gives the same flow and the same number of read-backs,
+// however its texture comes in. An engine that has no room may never bring all of it: after kLbFlowMapPatience steps the readers get, once, the flow of
+// what there is, and the right one when the rest has come. whole: now; ask for the texture as long as this is asked.
+LIBERA_RUNTIME_CORE_API auto fluid2DWaitsForMap(Fluid2DWork& work, const gpu::Fluid2DSettings& settings, std::uint32_t readers, bool whole) noexcept -> bool;
 
 // Adds the work of one frame. A delta of 0 starts a fluid that has not started: its textures show how it begins. Else it adds nothing.
 LIBERA_RUNTIME_CORE_API auto addFluid2DStep(Builder& builder, Fluid2DWork& work, const gpu::Fluid2DSettings& settings, const Fluid2DStep& input)

@@ -2637,13 +2637,15 @@ static_assert(offsetof(LiberaGpuWorkFluid3D, recorded) == (sizeof(void*) == 8 ? 
 static_assert(offsetof(LiberaGpuWorkFluid3D, substeps) == (sizeof(void*) == 8 ? 204 : 196), "LiberaGpuWorkFluid3D.substeps");
 static_assert(offsetof(LiberaGpuWorkFluid3D, cellsSource) == (sizeof(void*) == 8 ? 208 : 200), "LiberaGpuWorkFluid3D.cellsSource");
 static_assert(offsetof(LiberaGpuWorkFluid3D, gridSource) == (sizeof(void*) == 8 ? 216 : 204), "LiberaGpuWorkFluid3D.gridSource");
-static_assert(sizeof(LiberaGpuWorkFluid2DState) == 40, "LiberaGpuWorkFluid2DState");
+static_assert(sizeof(LiberaGpuWorkFluid2DState) == 48, "LiberaGpuWorkFluid2DState");
 static_assert(offsetof(LiberaGpuWorkFluid2DState, started) == 0, "LiberaGpuWorkFluid2DState.started");
 static_assert(offsetof(LiberaGpuWorkFluid2DState, served) == 4, "LiberaGpuWorkFluid2DState.served");
 static_assert(offsetof(LiberaGpuWorkFluid2DState, time) == 8, "LiberaGpuWorkFluid2DState.time");
 static_assert(offsetof(LiberaGpuWorkFluid2DState, discarded) == 16, "LiberaGpuWorkFluid2DState.discarded");
 static_assert(offsetof(LiberaGpuWorkFluid2DState, owed) == 24, "LiberaGpuWorkFluid2DState.owed");
 static_assert(offsetof(LiberaGpuWorkFluid2DState, ticket) == 32, "LiberaGpuWorkFluid2DState.ticket");
+static_assert(offsetof(LiberaGpuWorkFluid2DState, partly) == 40, "LiberaGpuWorkFluid2DState.partly");
+static_assert(offsetof(LiberaGpuWorkFluid2DState, waited) == 44, "LiberaGpuWorkFluid2DState.waited");
 static_assert(sizeof(LiberaGpuWorkFluid2D) == (sizeof(void*) == 8 ? 192 : 184), "LiberaGpuWorkFluid2D");
 static_assert(offsetof(LiberaGpuWorkFluid2D, structSize) == 0, "LiberaGpuWorkFluid2D.structSize");
 static_assert(offsetof(LiberaGpuWorkFluid2D, owner) == 4, "LiberaGpuWorkFluid2D.owner");
@@ -2766,6 +2768,7 @@ static_assert(offsetof(LiberaGpuWorkInputs, mirrored) == (sizeof(void*) == 8 ? 3
 static_assert(offsetof(LiberaGpuWorkInputs, modelPlaces) == (sizeof(void*) == 8 ? 328 : 216), "LiberaGpuWorkInputs.modelPlaces");
 FUNCTION(libera_gpu_work_topology_sizes, LiberaResult, const LiberaGpuWorkTopology*, LiberaGpuWorkTopologySizes*);
 FUNCTION(libera_gpu_work_fluid2d_needs_step, LiberaResult, const LiberaFluid2DSettings*, LiberaGpuWorkFluid2DState*, uint32_t, uint32_t, uint32_t*);
+FUNCTION(libera_gpu_work_fluid2d_waits, LiberaResult, const LiberaFluid2DSettings*, LiberaGpuWorkFluid2DState*, uint32_t, uint32_t, uint32_t*);
 FUNCTION(libera_fluid2d_pace, LiberaResult, const LiberaFluid2DSettings*, LiberaGpuWorkFluid2DState*, uint64_t, double*, uint32_t*);
 FUNCTION(libera_fluid3d_pace, LiberaResult, const LiberaFluid3DSettings*, LiberaGpuWorkFluid3DState*, uint64_t, double*, uint32_t*);
 FUNCTION(libera_fluids_finished, void);

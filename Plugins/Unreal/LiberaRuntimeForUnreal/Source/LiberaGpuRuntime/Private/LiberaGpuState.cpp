@@ -81,8 +81,10 @@ void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, doubl
     using namespace liberafx::gpu_work;
     auto frame = Fluid2DFrame{};
     if (!makeFluid2DFrame(FluidSettings, delta, frame)) return;
-    const auto needed = fluid2DNeedsStep(FluidWork, FluidSettings, FluidField ? FluidField->Source->readers() : 0u, FluidField && FluidField->Source->takeLost());
-    if (!needed) return;
+    const auto readers = FluidField ? FluidField->Source->readers() : 0u;
+    if (!fluid2DNeedsStep(FluidWork, FluidSettings, readers, FluidField && FluidField->Source->takeLost())) return;
+    const auto whole = bFluidTextureWhole.load();
+    if (delta > 0 && fluid2DWaitsForMap(FluidWork, FluidSettings, readers, whole)) return;
     if (FluidFields.Num() != kLbFluid2DFields || !FluidFields[0])
     {
         // #123: the grids and outputs come from the pool (an idle set after Prewarm or a previous play).
@@ -127,7 +129,7 @@ void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, doubl
     step.raw = image(FluidFieldOutput);
     step.color = image(FluidColorOutput);
     if (auto* texture = FluidTexture.GetReference()) step.sourceMap = give({nullptr, nullptr, texture});
-    step.sourceMapWhole = bFluidTextureWhole.load() || FluidSettings.model != 4 ? 1 : 0;
+    step.sourceMapWhole = whole || FluidSettings.model != 4 ? 1 : 0;
     if (FluidSettings.pushedBy >= 0 && !worldFields.IsEmpty())
         step.worldFields = give({AddLiberaGpuWorldFieldWords(graph, worldFields, 0, FluidSettings.inLoop != 0, TEXT("LiberaFluid.WorldFields"), step.worldFieldWords)});
     // Fluid Field (field-kinds.md §7.1): the coarse grids for its readers.

@@ -115,7 +115,9 @@ static_assert(sizeof(LiberaGpuWorkFluid2DState) == sizeof(work::Fluid2DWork) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkFluid2DState, work::Fluid2DWork, time) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkFluid2DState, work::Fluid2DWork, discarded) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkFluid2DState, work::Fluid2DWork, owed) &&
-    LIBERA_SAME_FIELD(LiberaGpuWorkFluid2DState, work::Fluid2DWork, ticket));
+    LIBERA_SAME_FIELD(LiberaGpuWorkFluid2DState, work::Fluid2DWork, ticket) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkFluid2DState, work::Fluid2DWork, partly) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkFluid2DState, work::Fluid2DWork, waited));
 #undef LIBERA_SAME_FIELD
 static_assert(LIBERA_GPU_WORK_MODULE_FLUID3D == static_cast<int>(work::Module::Fluid3D) &&
     LIBERA_GPU_WORK_MODULE_FLUID3D_SURFACE_EVENTS == static_cast<int>(work::Module::Fluid3DSurfaceEvents) &&
@@ -935,6 +937,18 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_fluid2d_needs_step(const Libera
     auto memory = work::Fluid2DWork{};
     std::memcpy(&memory, state, sizeof memory);
     *outNeeds = work::fluid2DNeedsStep(memory, known, readers, lost != 0) ? 1 : 0;
+    std::memcpy(state, &memory, sizeof memory);
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_fluid2d_waits(const LiberaFluid2DSettings* settings, LiberaGpuWorkFluid2DState* state,
+    uint32_t readers, uint32_t whole, uint32_t* outWaits)
+{
+    auto known = liberafx::gpu::Fluid2DSettings{};
+    if (!state || !outWaits || whole > 1 || !interop_fluid_detail::read(settings, known)) return LIBERA_INVALID_ARGUMENT;
+    auto memory = work::Fluid2DWork{};
+    std::memcpy(&memory, state, sizeof memory);
+    *outWaits = work::fluid2DWaitsForMap(memory, known, readers, whole != 0) ? 1 : 0;
     std::memcpy(state, &memory, sizeof memory);
     return LIBERA_OK;
 }

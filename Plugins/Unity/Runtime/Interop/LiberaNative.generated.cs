@@ -1933,6 +1933,7 @@ namespace LiberaFx
         internal uint started, served;
         internal double time, discarded, owed;
         internal ulong ticket;
+        internal uint partly, waited;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -4553,6 +4554,8 @@ namespace LiberaFx
         internal static extern NativeResult libera_gpu_work_topology_sizes(NativeGpuWorkTopology* topology, ref NativeGpuWorkTopologySizes outSizes);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_gpu_work_fluid2d_needs_step(NativeFluid2DSettings* settings, ref NativeGpuWorkFluid2DState inOutState, uint readers, uint lost, out uint outNeeds);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_gpu_work_fluid2d_waits(NativeFluid2DSettings* settings, ref NativeGpuWorkFluid2DState inOutState, uint readers, uint whole, out uint outWaits);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_fluid2d_pace(NativeFluid2DSettings* settings, ref NativeGpuWorkFluid2DState inOutState, ulong picture, ref double inOutDelta, out uint outHeld);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

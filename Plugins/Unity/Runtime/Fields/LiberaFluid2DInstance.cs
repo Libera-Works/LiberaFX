@@ -18,6 +18,7 @@ namespace LiberaFx.Unity
         // A Flow Map (model 4): its texture.
         private readonly Texture sourceMap;
         private bool askedForWhole;
+        private uint sourceMapWhole; // 1: in the last step
         private readonly uint seed; // of the effect instance
         private ComputeBuffer worldFieldData;
         private LiberaStillWords worldFieldSent;
@@ -155,9 +156,16 @@ namespace LiberaFx.Unity
             if (delta == 0) return;
             // A Flow Map stands still: it is made once for each of its readers. One that went away and comes back is served again.
             var native = settings.Native();
-            NativeDescriptions.Require(LiberaNative.libera_gpu_work_fluid2d_needs_step(&native, ref state, FluidField?.Source.State.readers ?? 0,
+            var readers = FluidField?.Source.State.readers ?? 0;
+            NativeDescriptions.Require(LiberaNative.libera_gpu_work_fluid2d_needs_step(&native, ref state, readers,
                 FluidField != null && FluidField.Source.TakeLost() ? 1u : 0u, out var needed), "libera_gpu_work_fluid2d_needs_step");
             if (needed == 0) return;
+            if (settings.ModelId == 4)
+            {
+                sourceMapWhole = SourceMapIsWhole() ? 1u : 0u;
+                NativeDescriptions.Require(LiberaNative.libera_gpu_work_fluid2d_waits(&native, ref state, readers, sourceMapWhole, out var waits), "libera_gpu_work_fluid2d_waits");
+                if (waits != 0) return;
+            }
             NativeDescriptions.Require(LiberaNative.libera_fluid2d_pace(&native, ref state, LiberaFluidPictures.Now, ref delta, out var held), "libera_fluid2d_pace");
             HeldBack |= held != 0;
             if (held != 0 && delta == 0) return; // it waits. A Flow Map is also made while the effect is paused
@@ -190,7 +198,7 @@ namespace LiberaFx.Unity
                 if (settings.ModelId == 4)
                 {
                     item.sourceMap = LiberaGpuWork.Give(sourceMap);
-                    item.sourceMapWhole = delta > 0 && SourceMapIsWhole() ? 1u : 0u;
+                    item.sourceMapWhole = sourceMapWhole;
                     item.sourceMapFromBottom = 1; // Unity's textures start at the bottom, a Flow Map at the first row of the picture
                 }
                 // Fluid Field: once per frame while a Field collects the tags, the coarse grids for its readers. Core knows those on the CPU.
