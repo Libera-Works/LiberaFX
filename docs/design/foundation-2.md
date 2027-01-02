@@ -141,6 +141,15 @@ One entry is one object of the engine's scene.
 - Lights and decals of the engine: an entry of their own kind with place and values. The engine makes its light or decal from it.
 - Procedural Textures and fluids: their pictures are buffers and textures of the frame; the step is compute.
 
+#### 2.3.1 The opening for a faster way of an engine's own (user, 2027-01-02)
+
+Core decides and the plugin carries out. Where one engine really needs a faster way, it does not get a second logic beside Core's. Core has one opening for it, and the code stands in the plugin:
+
+- A plugin may **take** a kind of entry (for example "instances of one mesh"). Core then hands it the same finished entries, with their rows, order and boxes, and the plugin draws them in its own way.
+- Nothing is taken at first. All three plugins must work with every opening left empty, and an own engine never has to fill one.
+- What is taken changes how something is drawn, never what: the same picture, the same numbers. The shared questions run with it and without it.
+- An opening is made when somebody fills it, and its commit says what it gains. None is made in advance. The exact form in the C API comes with F5.
+
 ### 2.4 What an own engine writes
 
 | Stage | It writes | Limit, lines |
@@ -166,10 +175,13 @@ Lines away are the estimates of the survey, made by reading. They are the upper 
 | F2 | Values of a step and of the emitter in Core (1, 2) | 1,000 | 750 | 450 | medium to high: threads, fixed steps |
 | F3 | Read-backs with a tag, field cells, constraints, topology settings (5, 6, 7). Done: Unity 1,010 lines, Godot 1,150, Unreal 880; Unreal's constraint and topology settings went with F1 | 590 | 940 | 920 | low |
 | F4 | One frame and one compute list; the queues of the pools (10). What it really is after F2 and F3, with a count: section 2.11 | 70 | 410 | 130 | medium |
-| F5 | Draw list: **trial with sprites** (3, 8) | 1,080 | 840 | 1,060 | medium, the hottest path |
+| F5 | Draw list: **sprites first** (3, 8) | 1,080 | 840 | 1,060 | medium, the hottest path |
 | F6 | Draw list: models, ribbons, metaballs, decals, lights; views (11, #571) | not estimated | | | medium |
 | F7 | Fluids (4) | 150 | 310 | 700 | medium |
 | F8 | Example engine and its limits, `docs/site/custom-engine.md` | – | – | – | low |
+
+**No stop rule for speed any more** (user, 2027-01-02, takes the place of the next two paragraphs where they speak of time, and of point 11 of section 6): the draw list goes in without a measurement, for sprites and then for the rest,
+because one clean way is worth more. Picture, numbers and allocations are checked as before. Its speed is read once at the end, with everything else. Where it must be faster, the opening of section 2.3.1 is the place.
 
 **Stop rule of F5:** one engine first (Unreal: its CPU side is the most sensitive). If the sprites of the benchmark scenes get slower than what the measurement can tell apart, or the sprite code of the engine
 does not come under 500 lines, we stop and look at the design again. F6 starts only after that.
