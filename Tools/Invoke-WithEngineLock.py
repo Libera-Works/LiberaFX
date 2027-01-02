@@ -119,6 +119,7 @@ def main() -> int:
                         help='build folders: when their programs change while this waits or runs, it ends with 5, as another build was tested')
     parser.add_argument('--status', action='store_true')
     options = parser.parse_args(words[:cut])
+    os.environ.setdefault('LIBERAFX_WARNINGS_AS_ERRORS', '1')   # as CI: a warning that only CI refuses has made main red (2027-01-03)
     if options.status:
         show_status(options.engine)
         return 0

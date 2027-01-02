@@ -59,6 +59,23 @@ Notes the next release must carry (#562, one Particle card, and #581; remove thi
 - A project with a line that cannot be read opens again: the line is a closed card, as it was meant (broken since batch 17).
 - **An Enum Select reads the output that its wire comes from** (#648). An Enum Select whose case or default is wired from an output other than the first one of a node, such as Y of Break Vector 3, now gives that output. Before, it gave the first output (X). Export such effects again.
 - **The file of a project's own node is read strictly** (#648): a word in it that LIBERA FX does not know, or a value that cannot be, is an error that names the file and the nearest word. Before, it was ignored without a message. Such a file can now also say what the node is for the rest of the program: `births`, `passes` and `space`. The hints of the editor and the end of an effect then count with it.
+- **Tethers** (#174): a Constraint Solver or Constrain Points has *Tether links* and *Tether Length*, the largest distance that two points may have. A rope or a cloth no longer sags longer and longer under its weight; points may still come nearer.
+- **Custom Topology reads the Age, the Life and the Normalized Age of a point** (#98), for CPU and GPU particles, so a line can get thinner where its particles are old.
+- **Random nodes in a Custom Topology of CPU particles give each point its own value** (#416). Before, every point got the same one.
+- **The World Field node has a Position** (#520): it reads the Field at another place than that of the particle. Not connected, it is the particle as before.
+- **A World Field with Forget 0 keeps the particles that stay inside** (#654). Before, it forgot all of them in every frame.
+- **New steps of a Procedural Model** (#192): the shape *Rounded Box*, *Part* (the steps after it change only the chosen triangles) and *Keep Part* (the others go).
+- **A Sweep along several curves takes its radius, twist, start and end from the attributes of each curve** (#657), so the branches of one model differ.
+- **Letters of a Text** (#540): pairs such as AV stand closer, letters of joined scripts such as Arabic join and run from right to left, and *Vertical* writes lines that go down. A new text has *Pairs* on. A saved text keeps its places.
+- **The curve editor says that a Curve reads 0 to 1** (#531), and can bring the wire into that range.
+- **An effect plays without a Procedural Texture that the renderer cannot make** (#645): Unreal below Shader Model 5, Godot's Compatibility and Unity without compute shaders. Its material reads transparent black, and the log names the card once. Before, the whole effect was refused.
+- **A renderer card of a project is drawn in Unreal too** (#302), not only in Unity and Godot.
+- **The third Field and more that are dropped on a Composite Field join it in one step** (#346).
+- **A reroute dot pulls a wire for its input to the left, and a Graph Group takes its wires with it** (#358).
+- **Two templates make a figure of dots or of lines from one text** (#530): *File > New from template > Figure from a formula*.
+- **A game reads an effect when its asset is loaded, on a thread of its own** (#589), in every engine, so the first start waits for less.
+- **Unity makes fewer objects while effects come and go** (#388): a start and a stop of an effect that played before make 3 instead of 22.
+- **Godot builds no model of a CPU particle that nobody sees** (#605), and runs the Render Graph of a draw that two cameras see twice, not three times (#303).
 
 ### GitHub prerelease body template
 
