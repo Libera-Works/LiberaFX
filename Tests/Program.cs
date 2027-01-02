@@ -299,6 +299,12 @@ internal static class Program
             LiberaFx.Tests.GeometryValueTests.Run();
             return;
         }
+        if (args is ["--branches"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.BranchTests.Run();
+            return;
+        }
         if (args is ["--procedural-resources"])
         {
             InitializeIsolatedUi();

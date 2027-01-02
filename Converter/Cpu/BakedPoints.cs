@@ -84,6 +84,9 @@ public interface IBakedPointSource
     /// <summary>The node kind of the card.</summary>
     string Kind { get; }
 
+    /// <summary>The card takes another card: <see cref="PointSetTable.Alone"/> puts it into its child graph, where the other members find it.</summary>
+    bool TakesSource => false;
+
     /// <summary>What Emit from Shape may pick: points, or also places along its lines or on its faces. Asked often: it must be quick.</summary>
     ShapeAbility Ability(GraphNodeSnapshot node);
 
@@ -100,7 +103,8 @@ public static class BakedPointSources
     public static IReadOnlyList<IBakedPointSource> All { get; } =
     [
         new Services.PointSets.Files.PointFileCard(),
-        TextPointSource.Instance
+        TextPointSource.Instance,
+        BranchPointSource.Instance
     ];
 
     public static IBakedPointSource? Find(string kind) => All.FirstOrDefault(source => source.Kind == kind);
