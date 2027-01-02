@@ -220,6 +220,7 @@ public:
     uint32 GetPlayNumber() const;
     // A play that has no package: Loading until Refuse or Stop.
     ELiberaRuntimeResult PlayWithoutPackage();
+    void LetGoOfAssets(); // the play has stopped: what it was started with may go, if nothing else holds it (#135); StartPackage gives it anew
     // The play cannot go on, or could not start: the state is Failed, and On Error comes with the frame.
     ELiberaRuntimeResult Fail(ELiberaRuntimeResult result);
     // From 0; goes on when paused; nothing when it plays already. Loading (LiberaEffectPlayStart.cpp) is Ok.
