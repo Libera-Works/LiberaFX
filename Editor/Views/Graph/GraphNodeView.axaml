@@ -599,6 +599,10 @@
                                           Click="OnAddImageClick"
                                           ToolTip.Tip="{DynamicResource Text.Panels.EmbedCommentImage}"
                                           AutomationProperties.Name="{DynamicResource Text.Panels.EmbedCommentImage}" />
+                        <viewsControls:IconButton x:Name="MakeFigureButton" DockPanel.Dock="Right" Icon="Spline" Padding="5,0"
+                                          Click="OnMakeFigureClick"
+                                          ToolTip.Tip="{DynamicResource Text.Comments.MakeFigure}"
+                                          AutomationProperties.Name="{DynamicResource Text.Comments.MakeFigure}" />
                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center"
                                    Foreground="{DynamicResource EffectForegroundBrush}" />
                     </DockPanel>
@@ -610,12 +614,14 @@
                     <viewsControls:CommentMarkupView x:Name="CommentPreview" Margin="8" IsVisible="False"
                                              Text="{Binding CommentText}" Format="{Binding CommentStyle}"
                                              TaskChanged="OnCommentTaskChanged" />
-                    <StackPanel Grid.Column="1" MaxWidth="{Binding CommentPictureWidth}" Margin="4">
-                        <Image x:Name="EmbeddedImage" MaxHeight="{Binding CommentPictureHeight}"
+                    <DockPanel Grid.Column="1" Margin="4">
+                        <Image x:Name="EmbeddedImage" DockPanel.Dock="Top" MaxWidth="{Binding CommentPictureWidth}" MaxHeight="{Binding CommentPictureHeight}"
                                Stretch="Uniform" IsHitTestVisible="False" />
-                        <TextBlock x:Name="ImageStatus" TextWrapping="Wrap" FontSize="{DynamicResource EditorTinyFontSize}"
+                        <TextBlock x:Name="ImageStatus" DockPanel.Dock="Top" IsVisible="{Binding Text, RelativeSource={RelativeSource Self}, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" MaxWidth="{Binding CommentPictureWidth}" TextWrapping="Wrap" FontSize="{DynamicResource EditorTinyFontSize}"
                                    Foreground="{DynamicResource EffectMutedForegroundBrush}" />
-                    </StackPanel>
+                        <viewsGraph:CommentFigureView x:Name="Figures" Width="{Binding CommentPictureWidth}" VerticalAlignment="Top" IsVisible="False" IsHitTestVisible="False"
+                                                      AutomationProperties.Name="{DynamicResource Text.Comments.Figure}" />
+                    </DockPanel>
                 </Grid>
                 <Border Grid.Row="2" Width="20" Height="20" HorizontalAlignment="Right"
                         Background="Transparent" Cursor="BottomRightCorner"

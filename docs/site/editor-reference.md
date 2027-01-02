@@ -242,6 +242,15 @@ A card shows a small picture of what it works with, so you see a wrong choice at
 
 The picture button in the header of a card folds or opens the pictures of all cards of that kind. **Procedural Texture**, **Procedural Material** and **Procedural Model** count as one kind, so one click folds them all. The editor remembers this for you; the project does not change. Pictures show time 0 and do not move. Instead of a picture you may read **Not found** (no Point Set has this name), **No source yet**, or **Known while playing** (for example live particles or points from the game).
 
+#### Figures in a comment {#comment-figures}
+
+A comment can hold an image, and a figure that LIBERA FX draws: lines, points, arrows, words and the course of a formula. A figure is kept as data. It has the colours of your theme and stays sharp at every zoom.
+
+- **From the cards:** put the comment around the cards and click **Make a figure of the curves and shapes in this frame** in its header. F-Curves share one figure over their seconds, other curves share one from 0 to 1, and each shape or path gets one of its own; there are up to four. The figure shows the cards as they were at that moment; click again after a change.
+- **With an AI assistant:** ask for it, for example "explain this frame and draw how the alpha goes on". The assistant says what to draw (`libera_comment_set_figure`), and LIBERA FX draws it.
+
+One **Undo** takes a figure back. The bin in the header removes the image, and when there is none, the figure.
+
 #### Show only the inputs in use {#folded-inputs}
 
 A card with four or more unused inputs has a button with three lines in its header. Press it and the card shows only the inputs that have a wire or a value other than their default; the last line says how many are left out, for example **16 more**. Press that line, or the button again, to see all inputs. While you draw a wire, the card offers all its inputs, so you can still connect a folded one. The project remembers which cards are folded. Folding changes only the look of the card: values, wires and the package stay the same.
