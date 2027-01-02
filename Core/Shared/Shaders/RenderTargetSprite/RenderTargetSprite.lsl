@@ -2,7 +2,7 @@
 // instance, drawn into a render target slot's per-view texture. The quad's uv has a top-left origin (u along
 // Right, v against Up), as the engine sprite quads. The slot's depth test discards fragments behind the scene.
 // The shade function (LiberaRenderTargetSpriteShade) comes from the backend's snippet: the engine's procedural
-// material evaluator, or the instance colour when the renderer has no procedural program.
+// material evaluator. Every such sprite has a Procedural Material; the host draws nothing until its program is there.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 LIBERA_DECLARATIONS
 

@@ -10,6 +10,7 @@
 #include "SceneInterface.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include "liberafx/engine/Fields/LbFluid3DLight.h"
+#include "liberafx/engine/Renderer/LbRibbonUv.h"
 
 namespace
 {
@@ -301,7 +302,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpuTopologyMaterial(const liberafx:
     if (draw.material == "builtin:procedural-material")
     {
         if (!draw.proceduralMaterial) return Fail(TEXT("A procedural GPU ribbon needs its Procedural Material."));
-        entry.bRibbonRepeat = draw.uvMode == LIBERA_RIBBON_UV_TILE || draw.uvMode == LIBERA_RIBBON_UV_TILE_WORLD;
+        entry.bRibbonRepeat = liberafx::ribbon::tiled(draw.uvMode);
         entry.Sprite.ProceduralMaterial = IdText(*draw.proceduralMaterial);
         auto error = FString{};
         const auto surface = LiberaProcedural::Surface(definition.Procedural, entry.Sprite.ProceduralMaterial);

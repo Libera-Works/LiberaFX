@@ -19,8 +19,7 @@ namespace LiberaFx.Unity
     {
         static readonly int InstancesId = Shader.PropertyToID("_Instances"), CustomId = Shader.PropertyToID("_Custom"),
             ViewProjectionId = Shader.PropertyToID("_ViewProjection"), OriginId = Shader.PropertyToID("_Origin"),
-            InfoId = Shader.PropertyToID("_Info"), ProgramInfoId = Shader.PropertyToID("_ProgramInfo"),
-            OptionsId = Shader.PropertyToID("_Options"), DepthMapId = Shader.PropertyToID("_DepthMap");
+            InfoId = Shader.PropertyToID("_Info"), OptionsId = Shader.PropertyToID("_Options"), DepthMapId = Shader.PropertyToID("_DepthMap");
 
         static Shader shader;
 
@@ -83,7 +82,6 @@ namespace LiberaFx.Unity
             properties.SetMatrix(ViewProjectionId, viewProjection);
             properties.SetVector(OriginId, Vector4.zero);
             properties.SetVector(InfoId, new Vector4(instanceCount, 4, particlesPerPart, (depthTest ? 1 : 0) | (particleValues ? 2 : 0)));
-            properties.SetVector(ProgramInfoId, new Vector4(1, 0, 0, 0));
             // Depth sign +1: a larger device z is nearer (reversed z).
             properties.SetVector(OptionsId, new Vector4(procedural.FragmentTime, (float)procedural.definition.emission, SystemInfo.usesReversedZBuffer ? 1 : -1, procedural.definition.Surface));
             properties.SetVector(DepthMapId, new Vector4(1f / slotSize.x, 1f / slotSize.y, 0, 0));

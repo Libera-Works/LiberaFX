@@ -3,8 +3,6 @@
 // particle values texture (6 texels per particle).
 vec4 LiberaRenderTargetSpriteShade(SpriteVaryings varyings)
 {
-    uvec4 program = pc.ProgramInfo;
-    if (program.x == 0u) return varyings.color;
     ParticleMaterialValues particle;
     particle.index = float(varyings.index);
     particle.color = varyings.color;

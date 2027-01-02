@@ -37,7 +37,7 @@
     // x instance count, y CustomStride, z particles per part (the particle index of instance i is i % z when
     // CustomStride is 4), w flags: 1 depth test, 2 particle values texture bound.
     { "name": "Info", "type": "uint4" },
-    // Procedural program: x one more than the steps (0 = no program: the instance colour), y the result (the bits of a signed number),
+    // Procedural program: x one more than the steps, y the result (the bits of a signed number),
     // z custom attribute count, w custom attribute texture width.
     { "name": "ProgramInfo", "type": "uint4" },
     // x material time, y emission, z depth sign (+1: larger device z is nearer, as Unreal's and Godot's reversed z),
@@ -85,7 +85,7 @@
         "unity": {
           "declareResources": false,
           "before": "snippets/unity-shade.hlsl",
-          "constants": { "Info": "((uint4)_Info)", "ProgramInfo": "((uint4)_ProgramInfo)" },
+          "constants": { "Info": "((uint4)_Info)" },
           "samples": { "SceneDepth": "_CameraDepthTexture.SampleLevel(sampler_point_clamp,{0},{1})" }
         }
       },
