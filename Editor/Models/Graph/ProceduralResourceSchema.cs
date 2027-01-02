@@ -168,7 +168,7 @@ public static class ProceduralResourceSchema
     public static readonly string[] ModifierNames = ["Twist", "Bend", "Taper", "Wave", "Swirl", "Noise", "Round",
         "Inflate", "Transform", "Mirror", "Array", "Subdivide", "Solidify"];
     /// <summary>What a node of a picture is called where a message names it: the name that its author gave it, or else that of its kind.</summary>
-    public static string NodeName(uint kind, string? name) => !string.IsNullOrWhiteSpace(name) ? name.Trim() : GraphNodeDefinition.Find(new("Image" + PixelNames[kind]))?.Name ?? PixelNames[kind];
+    public static string NodeName(uint kind, string? name) => !string.IsNullOrWhiteSpace(name) ? name.Trim() : ProceduralPixelGraph.Definition(kind)?.Name ?? PixelNames[kind];
 
     public static readonly string[] PixelNames = ["UV", "Constant", "Time", "TransformUV", "Linear", "Radial", "Ring",
         "Stripes", "Checker",
@@ -659,12 +659,12 @@ public static class ProceduralResourceSchema
 
     /// <summary>The label of an image node's value: that of its node file, which the canvas, the stack and the pins share.</summary>
     public static string PixelLabelKey(uint kind, string name) =>
-        GraphNodeDefinition.Find(new("Image" + PixelNames[kind]))?.Parameters.FirstOrDefault(parameter => parameter.Id == ProceduralGraph.ParameterId(name))?.DisplayNameKey
+        ProceduralPixelGraph.Definition(kind)?.Parameters.FirstOrDefault(parameter => parameter.Id == ProceduralGraph.ParameterId(name))?.DisplayNameKey
         ?? ParameterLabelKey(false, name);
 
     /// <summary>The label where <see cref="PixelLabelKey"/> has no text: the name in the node file, as every graph shows it.</summary>
     public static string PixelLabelName(uint kind, string name) =>
-        GraphNodeDefinition.Find(new("Image" + PixelNames[kind]))?.Parameters.FirstOrDefault(parameter => parameter.Id == ProceduralGraph.ParameterId(name))?.Name ?? name;
+        ProceduralPixelGraph.Definition(kind)?.Parameters.FirstOrDefault(parameter => parameter.Id == ProceduralGraph.ParameterId(name))?.Name ?? name;
 
     public static string? PixelParameterName(int kind, int index)
     {

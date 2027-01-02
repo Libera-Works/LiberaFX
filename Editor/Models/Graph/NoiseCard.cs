@@ -6,11 +6,11 @@ namespace LiberaFx.Models.Graph;
 /// </summary>
 public static class NoiseCard
 {
-    public const string Kind = "ImageNoise", CurlKind = "ImageCurlNoise", KindParameter = "noise", StretchParameter = "stretch";
+    public const string KindParameter = "noise", StretchParameter = "stretch";
     /// <summary>The kinds as the shader counts them (PixelNoise.lsl); the last two are made from other steps.</summary>
     public const int Value = 1, Simplex = 3, WorleyF1 = 4, VoronoiBorders = 7, Gabor = 8, Fbm = 9, Turbulence = 10, Ridged = 11, VoronoiCells = 12, Blue = 13;
     /// <summary>The kinds in the order of the picture list.</summary>
-    public static IReadOnlyList<string> Kinds => GraphNodeDefinition.Find(new(Kind))!.Parameters
+    public static IReadOnlyList<string> Kinds => ProceduralPixelGraph.Definition(ProceduralResourceSchema.NoiseKind)!.Parameters
         .Single(parameter => parameter.Id == KindParameter).Editor!.Choices!.Select(choice => choice.Value).ToArray();
 
     public static bool Has(uint kind) => kind is ProceduralResourceSchema.NoiseKind or ProceduralResourceSchema.CurlNoiseKind;

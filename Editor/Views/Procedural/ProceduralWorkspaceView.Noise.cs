@@ -15,7 +15,7 @@ public sealed partial class ProceduralWorkspaceView
     private void PictureCardInspector(Panel stage, int slot, ProceduralRecipe r)
     {
         var op = r.Operations[slot];
-        var definition = GraphNodeDefinition.Find(new("Image" + ProceduralResourceSchema.PixelNames[op.Kind]))!;
+        var definition = ImageNode(op.Kind);
         var texts = LocalizationService.Shared;
         if (_cardPictureStage != op.Id) _cardPicture.Show(null);
         _cardPictureStage = op.Id;
