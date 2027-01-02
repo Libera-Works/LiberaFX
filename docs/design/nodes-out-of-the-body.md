@@ -44,7 +44,7 @@ length of the files. Each file has one class, by the larger files that were read
 | **Operators of the GPU and their handlers** | 31 | 470 | a handler stays; a list of operators in the body becomes a field of the operator (step 7) |
 
 1,288 of the places in the last six rows name one of the compiler's own cards (section 3.3). Without those, and without an operator in the file of its own handler, **3,605 places in 254 files** are left: that is what the limit of step 1 counts.
-After step 2a the limit is 2,868 places in 250 files.
+After step 2b the limit is 2,862 places in 250 files.
 No role fits 92 places in 33 files: steps that place maths nodes, the card of a curve (ask "has a curve"), pictures by `"Image" + name` (ask for the operator), the preview's text.
 
 ### 1.1 The roles
@@ -395,7 +395,7 @@ Each lands alone and is green by itself. This is the one place for the order of 
 | **0** | **The early trial** (7.1), the repairs of the review, the count of passes, the fixtures, every standard module as a file. **Done** | | | | |
 | **1** | **The limit**: `Tools/Test-NodeNames.py` is red for a new name of a node in the body. **Done** | – | red on planted names | 6 | 400 |
 | **2a** | **The list of ids goes.** Definitions are found in their folder; each says its place in the lists itself (`"order"`; 2110 comes before 2120, and a new node takes a number between). Only lists that a user sees follow it: calls, words and types do not (tried). **Done** | 1 | B | 7 | 650 |
-| 2b | 11 nodes have their bare id as their kind (Color, Compare, Engine Texture …). They get their name | 2a | B | 6 | 60 |
+| 2b | 11 nodes had their bare id as their kind (Color, Compare, Engine Texture …). They have their name now. **Done** | 2a | B | 6 | 60 |
 | **3** | **The loader knows all words** of [node-roles.md](node-roles.md) and refuses an unknown one. First users: `internal`, `sink`, `listed` | 2a | B; the sets equal the old lists | 2, 140 definitions | 250 |
 | 4a | Role: names a thing | 3 | B | 47 | 350 |
 | 4b | Roles: renderer, from, collects | 3 | B | 33 | 220 |

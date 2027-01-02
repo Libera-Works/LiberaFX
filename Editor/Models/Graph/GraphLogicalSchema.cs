@@ -44,10 +44,10 @@ public static class GraphLogicalSchema
     public static readonly IReadOnlyList<string> GateOutputPortIds =
         Array.AsReadOnly(new[] { PulseOutput, SignalOutput });
 
-    public static bool IsCompare(GraphNodeKind kind) => kind.Value == CompareTypeId.ToString("D");
-    public static bool IsAnd(GraphNodeKind kind) => kind.Value == SignalAndTypeId.ToString("D");
-    public static bool IsOr(GraphNodeKind kind) => kind.Value == SignalOrTypeId.ToString("D");
-    public static bool IsSignalToNumber(GraphNodeKind kind) => kind.Value == SignalToNumberTypeId.ToString("D");
+    public static bool IsCompare(GraphNodeKind kind) => kind.Value == CompareKind;
+    public static bool IsAnd(GraphNodeKind kind) => kind.Value == SignalAndKind;
+    public static bool IsOr(GraphNodeKind kind) => kind.Value == SignalOrKind;
+    public static bool IsSignalToNumber(GraphNodeKind kind) => kind.Value == SignalToNumberKind;
     public static bool IsLoopClock(GraphNodeKind kind) => kind.Value == "LoopClock";
     public static bool IsQualityBranch(GraphNodeKind kind) => kind.Value == "QualityBranch";
     public static bool IsEmissionBurst(GraphNodeDefinition definition) => definition.TypeName == "EmissionBurst";

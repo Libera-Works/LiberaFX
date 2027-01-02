@@ -138,8 +138,7 @@ public sealed partial class VfxProgram
                 "SpawnOutputVector2" => node with { Kind = GraphNodeKind.FloatX2 },
                 "SpawnOutputVector3" => node with { Kind = GraphNodeKind.FloatX3 },
                 "SpawnOutputVector4" => node with { Kind = GraphNodeKind.FloatX4 },
-                "SpawnOutputColor" => node with { Kind = GraphNodeDefinition.All.Single(item =>
-                    item.TypeName == "Color" && item.Namespace == "LiberaFx").Kind },
+                "SpawnOutputColor" => node with { Kind = new GraphNodeKind("Color") },
                 "SpawnInputSignal" or "SpawnOutputSignal" => node with { Kind = GraphNodeKind.Signal },
                 _ => node.ChildGraph is { } child && node.Kind != GraphNodeKind.SpawnableGroup &&
                     !GpuParticleEditorService.IsGpu(node.Kind) ? node with { ChildGraph = LowerLifecycle(child, hasLife) } : node
@@ -277,7 +276,7 @@ public sealed partial class VfxProgram
             "Multiply" => VfxOpcode.Multiply, "Divide" => VfxOpcode.Divide,
             "FloatX2" or "SpawnInputVector2" => VfxOpcode.Vector2, "FloatX3" or "SpawnInputVector3" => VfxOpcode.Vector3,
             "FloatX4" or "SpawnInputVector4" => VfxOpcode.Vector4,
-            "Color" or "SpawnInputColor" or "554aaa8a-74a0-4620-9e28-d1e7bd20ffda" => VfxOpcode.Color,
+            "Color" or "SpawnInputColor" => VfxOpcode.Color,
             "AddVector2" => VfxOpcode.AddVector2, "SubtractVector2" => VfxOpcode.SubtractVector2,
             "MultiplyVector2" => VfxOpcode.MultiplyVector2, "DivideVector2" => VfxOpcode.DivideVector2,
             "AddVector3" => VfxOpcode.AddVector3, "SubtractVector3" => VfxOpcode.SubtractVector3,

@@ -115,8 +115,7 @@ public static class FixedChoiceLowering
     {
         var kind = type switch
         {
-            "Float" or "FloatX2" or "FloatX3" or "FloatX4" or "Bool" => type,
-            "Color" => GraphNodeDefinition.All.Single(item => item.TypeName == "Color" && item.Namespace == "LiberaFx").Kind.Value,
+            "Float" or "FloatX2" or "FloatX3" or "FloatX4" or "Bool" or "Color" => type,
             _ => "Reroute" // a Matrix or a Point Set: no number of its own
         };
         var passes = kind == "Reroute";

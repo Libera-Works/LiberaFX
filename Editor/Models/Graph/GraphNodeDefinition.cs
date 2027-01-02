@@ -133,10 +133,6 @@ public sealed record GraphNodeDefinition(
     }
     public static IReadOnlyDictionary<GraphNodeKind, GraphNodeDefinition> ByKind => Index.ByKind;
     public static GraphNodeDefinition? Find(GraphNodeKind kind) => Index.ByKind.GetValueOrDefault(kind);
-    /// <summary>Standard nodes whose kind is their id, and that is what files hold. They stand behind the others, by name.</summary>
-    private static readonly HashSet<string> KindIsId = ["Color", "Compare", "EngineMaterial", "EngineModel", "EngineTexture", "GpuParticleDecalRenderer",
-        "GpuParticleLightRenderer", "GpuParticleMetaballRenderer", "SignalAnd", "SignalOr", "SignalToNumber"];
-
     private static readonly List<string> Warnings = [];
     private static readonly object RegistryLock = new();
     private static IReadOnlyList<GraphNodeDefinition> _all = LoadAll();
@@ -688,7 +684,7 @@ public sealed record GraphNodeDefinition(
         if (cards.Count > 0) RendererParameters.Add(parameters, cards);
         if (node.PixelOperator is not null) parameters.Add(ProceduralGraph.Exposure());
         if (ProceduralGeometryGraph.PinStageOf(node.GeometryOperator) is not null) parameters.Add(ProceduralGraph.Exposure());
-        var kind = new GraphNodeKind(isStandard && !KindIsId.Contains(node.Kind!) ? node.Kind! : node.TypeId.ToString("D"));
+        var kind = new GraphNodeKind(isStandard ? node.Kind! : node.TypeId.ToString("D"));
         var definition = new GraphNodeDefinition(kind, node.TypeId, node.Namespace, node.Name, node.PortType, category, node.Group)
         {
             TypeName = node.Kind!,
