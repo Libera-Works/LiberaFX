@@ -32,7 +32,9 @@ MISSING = re.compile(r'.*(DllNotFound|EntryPointNotFound|MissingMethod|TypeLoadE
 
 SHADERS = '^Warning: Shader warning in'   # the editor says these when it compiles a shader
 KNOWN = SHADERS
-PIPELINES = r'^Warning: (Shader Graph|Warning in Graph) at Packages/com\.unity\.(render-pipelines\.|shadergraph/)'   # Unity of its own graphs, in a project that has URP and HDRP
+# Unity of its own graphs, and of the jobs with which it reads its packages for the search, in a project that has URP and HDRP.
+PIPELINES = (r'^Warning: (?:(?:Shader Graph|Warning in Graph) at Packages/com\.unity\.(?:render-pipelines\.|shadergraph/)'
+             r'|\[Worker\d+\] (?:Internal: There are remaining Allocations on the JobTempAlloc|To Debug, run app with -diag-job-temp-memory-leak-validation))')
 SCENE = 'Editor/FinishedGameScene.cs'   # it needs the editor part of the plugin
 BUILTIN = 'Decal Renderers need the Universal Render Pipeline'
 
