@@ -21,8 +21,8 @@
   they are the height, which can be negative) or `pointSet` (a spline; a factor, use 1). `segments` go along the
   profile and `sides` (3 to 128) round the axis; `sweepDegrees` below 360 is a slice, `flipped` turns the faces.
   `radiusOrHeight`, `twist`, `start` and `end` can be pins. Sample `DirectDomeBurst`.
-- **Fill** (`GeometryFill`) starts a branch too and makes a flat surface inside closed lines: `pointSet`, then `pointSet2` to
-  `pointSet4` in that order (an empty one ends the list), each a Procedural Spline or a Text with `points` `curves`; an
+- **Fill** (`GeometryFill`) starts a branch too and makes a flat surface inside closed lines: `pointSet`, a
+  Procedural Spline, a Text with `points` `curves`, or several lines from a Join Lines node ([point-sets.md](point-sets.md)); an
   Engine Spline is refused. `holes` `byDirection` (an inner line that runs the other way is a hole) or `everyInnerLine`;
   `precision` in metres; `innerPoints` with `distance` for a surface that bends. A `GeometrySolidify` after it gives thickness.
   Letters of a Text are filled one by one: UV1 is the place in the letter, and the faces carry `Letter`, `Line`, `LetterPlace`

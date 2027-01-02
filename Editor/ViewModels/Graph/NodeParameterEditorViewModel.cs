@@ -161,7 +161,7 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
 
     // A Point Set Sample / Point Set Info's Point Set: one of the Attribute Graph's Point Set Outputs.
     private bool IsPointSetChoice => _exposed is null && _node.Definition.TypeName is "PointSet" or "PointSetSample" or "EmitFromShape" or "PointSetInfo" or "PointSetCount" or "BurstPerEvent" or "EventOfParticle" or "PointSetCurveSample" or "PointSetCurveFollow" or ProceduralGeometryGraph.CopyKind or ProceduralGeometryGraph.SweepKind or ProceduralGeometryGraph.RevolveKind or ProceduralGeometryGraph.MeshKind or ProceduralGeometryGraph.FillKind or PictureLineSource.Kind or "TopologySurfaceEdges" && Id == "pointSet" ||
-        _exposed is null && (_node.Definition.TypeName == "PointSetSample" && Id == "fitTo" || _node.Definition.TypeName == ProceduralGeometryGraph.FillKind && ProceduralGeometryGraph.MoreLines.Contains(Id));
+        _exposed is null && _node.Definition.TypeName == "PointSetSample" && Id == "fitTo";
 
     // #225, #359: Render Particle Custom and the attribute cards of a CPU stage name one of their particle's attributes.
     private bool IsAttributeChoice => _exposed is null && (RenderParticleCustomSchema.Is(_node.Definition.Kind) || ParticleAttributeSchema.IsUse(_node.Definition.Kind)) &&
@@ -258,8 +258,8 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
             {
                 if (value.EnabledWhen is not { } condition) return true;
                 var dependency = _node.Definition.Parameters.FirstOrDefault(item => item.Id == condition.Parameter);
-                // A switch that this choice does not have counts as off, and a name that is not shown as empty.
-                return dependency is not null && condition.IsMet(_node.GetParameterValue(dependency)) && (dependency.Type != "bool" && !condition.Negate || IsMet(dependency));
+                // A switch that this choice does not have counts as off.
+                return dependency is not null && condition.IsMet(_node.GetParameterValue(dependency)) && (dependency.Type != "bool" || IsMet(dependency));
             }
             return IsMet(_definition);
         }

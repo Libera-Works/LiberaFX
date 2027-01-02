@@ -53,6 +53,8 @@
   the vertices (points only; to emit anywhere on the faces keep the vertices and pick Surface). `values` in the answer
   lists the other numbers of the file (intensity, flow): pass those you want as `values` ("intensity", or
   "Glow=intensity" for another name) and read them with Read Point Attribute (`PointSetReadAttribute`).
+- **Join Lines** (`PointSetJoinLines`): inputs `lines1` to `lines8`, output `points`; one Point Set with the lines of Procedural Splines, Texts
+  with `points` `curves`, Branches or other Join Lines, in the order of the inputs. A ring and its hole for one Fill, or a few strokes for one Sweep.
 - Lines that branch (#657): a **Branches** node (`PointSetBranches`) between a Procedural Spline, a Text with `points` curves or another Branches
   and the Point Set Output: lightning, cracks, roots, trees, veins. `levels`, `count`, `from`, `to`, `angle`, `around` sides|turn|random,
   `plane` upright|ground, `length`, `lengthCurve`, `width`, `kinks`, `kinkSize`, `smooth`, `pull`, `random`, `seed`, `variants`. Each line has

@@ -59,7 +59,7 @@ internal static class GeometryGraphTests
                 }
             nodes.Add(Node(kind + 2, "Geometry" + ProceduralResourceSchema.ModifierNames[kind], [.. saved]));
             wires.Add(Wire(kind + 1, kind + 2));
-            modifiers.Add(new() { Id = Id(kind + 2), Kind = kind, Flags = kind == 9 ? 11u : 3u, Values = values });
+            modifiers.Add(new() { Id = Id(kind + 2), Kind = kind, Flags = kind == 9 ? 11u : 3u, SmoothBelow = kind == 12 ? 30u : 0, Values = values });
         }
         nodes.Add(Node(99, "GeometryResult"));
         wires.Add(Wire(nodes.Count - 1, 99));

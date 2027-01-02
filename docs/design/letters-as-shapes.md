@@ -28,7 +28,7 @@ Text (Points: Curves) -> Point Set 'Word' -> Fill -> Solidify -> any modifier ->
 - The knots of the curves have them too, so a particle that runs along an outline knows its letter.
 - Only attributes that something reads go into the package, as for points: 16 bytes a letter, not a point.
 - `Outline` and `Along` stay attributes of points. On a face they have no meaning, and along a curve there are Curve and U.
-- Several Point Sets in one Fill: lines without parts are one surface together; each letter of a Text beside them stays alone and has its values; the others read 0.
+- Letters and other lines in one Fill, by [Join Lines](join-lines.md): each letter stays alone and has its values; lines without parts that come in one after the other are one surface together, and read 0.
 - Limits stay: 256 letters, 65,536 points for one model. *Precision* decides how many points a letter has; a letter of 1 m has about 100 points at 0.002 m.
 
 ## Which places it touches, and why

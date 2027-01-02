@@ -4834,10 +4834,7 @@ Each line has attributes: Level (0 for the lines that came in), Width (1 there),
 - **Outputs:** Geometry `value`: `Geometry`
 - **Usable in:** Procedural Model
 - **Settings and defaults:**
-  - Lines (A Fill takes the lines of 4 Point Sets. For more lines: the Curves of a Text, or a second Fill and a Merge.) `pointSet` (`string`): `""`
-  - Lines 2 `pointSet2` (`string`): `""`
-  - Lines 3 `pointSet3` (`string`): `""`
-  - Lines 4 `pointSet4` (`string`): `""`
+  - Lines `pointSet` (`string`): `""`
   - Holes `holes` (`string`): `"byDirection"`
   - Precision `precision` (`float`): `0.002`
   - Inner points `innerPoints` (`bool`): `false`

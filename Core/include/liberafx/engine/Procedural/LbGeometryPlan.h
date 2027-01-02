@@ -140,8 +140,8 @@ struct MeshRule {
     // What describeMesh finds in the set. All 0: not known yet, as in a packet; create refuses that.
     std::uint32_t points = 0, triangles = 0, columns = 0; // columns: one more than the last user column
     std::uint32_t edges = 0, boundary = 0, places = 0;
-    // Not 0: a bit for each of the points handed over that hold lines (Points::curve), and the mesh is the surface inside all of
-    // them together (#651, docs/design/fill.md); the slot is 0 then. Else everything from here on is 0.
+    // 1: the slot holds lines (Points::curve), and the mesh is the surface inside them (#651, docs/design/fill.md).
+    // Else everything from here on is 0.
     std::uint32_t fill = 0;
     std::uint32_t everyInnerLine = 0; // 1: each line inside another one turns inside and outside round; 0: only one of the other direction
     std::uint32_t flip = 0;
@@ -234,9 +234,9 @@ struct FillNotes {
     std::uint32_t hiddenLines = 0; // inside the surface, and no hole
 };
 
-// The surface inside the lines of these curve sets together, in this order, by the fill members of the rule. describeMesh gives the counts of it. As long as
+// The surface inside the lines of a curve set, by the fill members of the rule. describeMesh gives the counts of it. As long as
 // somebody holds it, the same lines with the same settings give the same one without work: hold it until create has the plan.
-LIBERA_RUNTIME_CORE_API Result fillCurves(const point_set::PointSet* const* sets, std::uint32_t count, const MeshRule& rule,
+LIBERA_RUNTIME_CORE_API Result fillCurves(const point_set::PointSet& lines, const MeshRule& rule,
     std::shared_ptr<const point_set::PointSet>& mesh, FillNotes& notes) noexcept;
 
 // Fills strips, closed, corners and columns. InvalidArgument for a set that is not a curve. A moving Sweep follows the first curve alone.

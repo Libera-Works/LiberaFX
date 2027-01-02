@@ -453,6 +453,16 @@ Every edit is written to the node's Knots. A selected knot shows its frame: norm
 
 [![The Point Set viewer on a Procedural Spline: the curve with its knots, the frame at the selected knot, and the knot table](images/editor/point-set-curve-viewer-en.png)](images/editor/point-set-curve-viewer-en.png)
 
+### Several lines in one Point Set {#join-lines}
+
+A Procedural Spline is one line. **Join Lines** puts the lines of up to eight cards into one Point Set: Procedural Splines, a [Text](#text) with curves, [Branches](branches.md), or another Join Lines. Wire a line in, and the next input appears.
+
+* The lines are not connected to each other. Each one stays open or closed, and keeps its corners or its smooth bends.
+* They come in the order of the inputs. **Curve number** counts them from 0 in Sample Curve and Follow Curve.
+* They keep their attributes, such as `Letter` or `Width`. A line without them has 0, and 1 for `Width` and `Span`.
+
+Use it for a ring and its hole in a [Fill](procedural-resources.md#fill), for a sign drawn with a few strokes and one [Sweep](procedural-resources.md#sweep), or to let branches grow on several lines at once. An Engine Spline, which the game can move, cannot be joined.
+
 ### A Field along a curve
 
 A **Derived Field** with **From** set to **Curve** reads a curve Point Set as a Field: particles within its **Radius** are pulled toward the line (**Strength**), pushed along it (**Flow**) and turned around it (**Swirl**). Add its **Force** to the particles' Velocity, like any Field, to make a wind tunnel along a path. See [Fields](fields.md).

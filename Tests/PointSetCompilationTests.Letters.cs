@@ -60,10 +60,10 @@ internal static partial class PointSetCompilationTests
         Require(PointSetLibraryColumns.Of(payload).TakeLast(4).SequenceEqual(parts.Attributes), "A library tells the attributes of its letters.");
 
         // The quiet note: letters that overlap are no lines without a hole.
-        Require(SurfaceFillNotes.Ask([curve], new())[..3].SequenceEqual([0u, 0u, 0u]), "A word has nothing to say.");
+        Require(SurfaceFillNotes.Ask(curve, new())[..3].SequenceEqual([0u, 0u, 0u]), "A word has nothing to say.");
         float[] Square(float half) => [.. new[] { (-half, -half), (half, -half), (half, half), (-half, half) }.SelectMany(corner => new float[] { corner.Item1, corner.Item2, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, 0, 1, 1, 1 })];
         var heap = new ProceduralCurve(ProceduralCurve.Bezier, true, [.. Square(1), .. Square(.3f)]) { Strips = [(4, true), (4, true)] };
-        Require(SurfaceFillNotes.Ask([heap], new())[2] == 1 && SurfaceFillNotes.Ask([heap with { Parts = new([1, 1], []) }], new())[2] == 0, "Each letter is filled alone.");
+        Require(SurfaceFillNotes.Ask(heap, new())[2] == 1 && SurfaceFillNotes.Ask(heap with { Parts = new([1, 1], []) }, new())[2] == 0, "Each letter is filled alone.");
 
         // Drawn: front, back and sides; UV1 is the place in the letter.
         var drawn = SpawnableGroupPackage.Compile(ModelInPlanTests.Effect(Solid(), ("Word", Word("curves"))));

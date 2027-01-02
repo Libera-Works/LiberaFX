@@ -4834,10 +4834,7 @@ title: 標準ノード図鑑
 - **出力:** ジオメトリ `value`: `Geometry`
 - **使える場所:** Procedural Model
 - **設定と既定値:**
-  - 線（塗りつぶしが受け取る Point Set は 4 つまでです。もっと多くの線には、テキストの曲線か、2 つ目の塗りつぶしと結合を使います。） `pointSet` (`string`): `""`
-  - 線 2 `pointSet2` (`string`): `""`
-  - 線 3 `pointSet3` (`string`): `""`
-  - 線 4 `pointSet4` (`string`): `""`
+  - 線 `pointSet` (`string`): `""`
   - 穴 `holes` (`string`): `"byDirection"`
   - 精度 `precision` (`float`): `0.002`
   - 内側にも点を置く `innerPoints` (`bool`): `false`

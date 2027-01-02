@@ -455,6 +455,16 @@ Select につないだ形は、すべてパッケージに入ります。**Locat
 
 [![Procedural Spline の Point Set ビューアー：曲線と通る点、選んだ通る点のフレーム、通る点の表](../images/editor/point-set-curve-viewer-ja.png)](../images/editor/point-set-curve-viewer-ja.png)
 
+### 何本かの線を 1 つの Point Set にする {#join-lines}
+
+Procedural Spline 1 枚は、線 1 本です。**Join Lines** は、最大 8 枚のカードの線を 1 つの Point Set にまとめます。つなげるのは、Procedural Spline、曲線にした [Text](#text)、[Branches](branches.md)、もう 1 枚の Join Lines です。1 本つなぐと、次の入力が出ます。
+
+* 線どうしはつながりません。閉じた線は閉じたまま、開いた線は開いたままです。角も、なめらかな曲がりも変わりません。
+* 順番は入力の順です。Sample Curve と Follow Curve の **Curve number** では、0 から数えます。
+* `Letter` や `Width` などの属性も残ります。属性のない線では 0 になり、`Width` と `Span` だけは 1 です。
+
+[塗りつぶし](procedural-resources.md#fill) の外側の輪と穴、何本かの線を 1 枚の [Sweep](procedural-resources.md#sweep) で描くマーク、何本もの線に一度に枝を生やすときなどに使います。ゲームが動かせる Engine Spline はつなげません。
+
 <a id="a-field-along-a-curve"></a>
 ### 曲線に沿った Field
 

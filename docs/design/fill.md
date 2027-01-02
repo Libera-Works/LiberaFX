@@ -5,7 +5,7 @@ Builds on the [geometry plan](geometry-plan.md), [spline Point Sets](spline-poin
 
 ## In short
 
-- **Fill** is a node of the Geometry graph. It takes closed lines from up to 4 Point Sets, and gives one flat mesh with holes.
+- **Fill** is a node of the Geometry graph. It takes the closed lines of one Point Set, and gives one flat mesh with holes.
 - The result is an ordinary model: Solidify gives it thickness, Bend and Twist deform it, every renderer draws it, particles start on it, and a hit shape can be baked from it.
 - It knows nothing of letters. A Text that gives *Curves* is one source of lines, a Procedural Spline is another.
 
@@ -44,8 +44,8 @@ The names of cards appear in messages only for a limit, a number that is not fin
 
 - **Parts.** Lines can come in parts, a letter each. Each part is filled alone: two letters that overlap stay two surfaces, equal letters get equal triangles, and the
   grid of a long text stays fine. Without parts all lines are one part.
-- **Several Point Sets.** A Procedural Spline is one line in a set of its own, so the card takes more than one: *Lines 2* shows when *Lines* is set, and so on, as the
-  inputs of a Merge. All their lines are filled together, and the kinds of curve can differ. Only the card knows the number 4; the plan takes a list.
+- **Lines of several cards.** A Procedural Spline is one line in a set of its own. [Join Lines](join-lines.md) makes one set of them, so the card, the plan and the quiet note
+  know one set. (The card had four choices for some hours. They went away before anybody used them.)
 - **Settings on the card:** Lines, Holes (By direction), Precision (0.002 m), Inner points (off), Distance (0.05 m), Flip (off). Nothing else.
 
 **With thickness.** Solidify has *Smooth below* (30 degrees), for every mesh: where the border turns by no more, the side faces share their normal, so a round letter has a round side and a
@@ -53,7 +53,7 @@ square keeps its corners. The corners are chosen once, from the mesh as it is wh
 
 ## Where it runs
 
-- **Core only.** The step is that of a Point Set with one setting more: its mesh is made from the lines of the sets and not copied from one. Everything after it is the same
+- **Core only.** The step is that of a Point Set with one setting more: its mesh is made from the lines of the set and not copied from it. Everything after it is the same
   code. The quiet note of the card asks Core too (`libera_point_set_fill_preview`). No plugin gets code for it.
 - **Once**, when the plan is built, and once for all copies of an effect: lines that stand still are filled at load and the mesh is shared by all instances. Modifiers after it can move in every frame.
 - **Lines that move** are refused at first, with a message: a new shape can have another number of triangles, and a plan has a fixed number. Later they can keep the triangles of their first

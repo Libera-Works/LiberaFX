@@ -4779,7 +4779,7 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_point_set_curve_handles(float* knots, uint count, uint closed);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_point_set_fill_preview(float* knots, uint count, uint* stripKnots, byte* stripFlags, uint strips, uint* setStrips, uint* setTypes, uint sets, uint everyInnerLine, float precision, float distance, uint* outResult);
+        internal static extern NativeResult libera_point_set_fill_preview(float* knots, uint count, uint* stripKnots, byte* stripFlags, uint strips, uint type, uint everyInnerLine, float precision, float distance, uint* outResult);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_point_set_attributes_preview(byte* rule, uint ruleBytes, float* vertices, uint count, float* colors, float* normals);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

@@ -94,10 +94,9 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_point_set_curve_previ
 /* The handles with which a Bezier curve goes where the Catmull-Rom curve (type 1) through these knots goes: arrive and leave are written into
    the knots, 16 floats each; the ends of an open curve keep their outer one. The only place that knows the smooth curve's rule is Core. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_point_set_curve_handles(float knots[], uint32_t count, uint32_t closed);
-/* #651 what a Fill makes of the lines of its curve sets together, for the editor. knots: 16 floats each; stripKnots and stripFlags (LIBERA_FILL_STRIP_*): one a
-   line; setStrips and setTypes: the lines of each set and how they curve (0 Bezier, 1 Catmull-Rom).
-   distance 0: no points inside. outResult: what is wrong (LIBERA_FILL_*), lines that are joined by a straight edge, lines inside
-   the surface that make no hole, points, triangles. */
+/* #651 what a Fill makes of the lines of a curve set, for the editor. knots: 16 floats each; stripKnots and stripFlags (LIBERA_FILL_STRIP_*): one a line;
+   type: 0 Bezier, 1 Catmull-Rom; distance 0: no points inside. outResult: what is wrong (LIBERA_FILL_*), lines that are joined by a straight
+   edge, lines inside the surface that make no hole, points, triangles. */
 #define LIBERA_FILL_OK 0u
 #define LIBERA_FILL_NOT_CURVES 1u
 #define LIBERA_FILL_NOT_FINITE 2u
@@ -108,7 +107,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_point_set_curve_handl
 #define LIBERA_FILL_STRIP_PART 2u
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_point_set_fill_preview(
     const float* knots, uint32_t count, const uint32_t* stripKnots, const uint8_t* stripFlags, uint32_t strips,
-    const uint32_t* setStrips, const uint32_t* setTypes, uint32_t sets, uint32_t everyInnerLine, float precision, float distance, uint32_t outResult[5]);
+    uint32_t type, uint32_t everyInnerLine, float precision, float distance, uint32_t outResult[5]);
 /* #106 Point Attributes preview (editor viewer; no host): runs an LFPA rule (the compiled per-point graph) over count
    Core vertices (18 floats each: position 3, normal 3, tangent 4, uv0 2, uv1 2, color 4) and writes count RGBA colours,
    as the runtime does when it builds the Point Set. normals (may be null) gets 3 floats a point: the Normals that the rule writes,

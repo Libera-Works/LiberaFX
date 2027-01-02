@@ -2270,6 +2270,7 @@
       "summary": "#657: a Branches card puts lines on the lines of a spline or a text, with attributes for width and growth; a Sweep takes values for each line.",
       "paths": [
         "docs/design/branches.md",
+        "docs/design/join-lines.md",
         "docs/site/branches.md",
         "docs/site/ja/branches.md",
         "Converter/Cpu/BranchCurves.cs",
