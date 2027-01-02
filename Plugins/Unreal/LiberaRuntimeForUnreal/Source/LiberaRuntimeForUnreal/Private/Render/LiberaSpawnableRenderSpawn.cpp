@@ -71,7 +71,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
     const auto ownerMatrix = FMatrix44f(Owner.EffectToHostMatrix().GetTransposed());
     instance->Procedural = MakeUnique<FLiberaProceduralScope>();
     auto proceduralError = FString{};
-    if (!instance->Procedural->Create(Owner, instance->Definition->Procedural, proceduralError))
+    if (!instance->Procedural->Create(Owner, instance->Definition->Procedural, EffectName(), proceduralError))
     {
         return Fail(proceduralError);
     }

@@ -7,6 +7,8 @@
 #include <cmath>
 #include <cstring>
 #include <map>
+#include <mutex>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -270,6 +272,21 @@ auto assetName(const ProceduralResource& resource) -> std::string
     for (auto& letter : out)
         if (static_cast<unsigned char>(letter) < ' ' || letter == 0x7F || kLbRefused.find(letter) != std::string_view::npos) letter = '_';
     return out;
+}
+
+auto pictureLeftOut(std::string_view effect, std::string_view node, std::string_view card, bool changes) -> std::string
+{
+    {
+        static auto lock = std::mutex{};
+        static auto told = std::set<std::string, std::less<>>{};
+        const auto guard = std::lock_guard{lock};
+        if (!told.emplace(node).second) return {};
+    }
+    return std::string(effect) + ": the Procedural Texture '" + std::string(card.empty() ? std::string_view{"Texture"} : card) +
+        "' is left out: this renderer cannot make a picture while the game runs. Its materials read black, fully transparent, in its place, "
+        "and the rest of the effect plays. " + (changes
+            ? "A texture without time and without connected inputs gets a file when the effect is imported, and plays from it."
+            : "Import the effect again: that makes a file for this texture, and it plays from it.");
 }
 
 auto findProcedural(const RenderDescription& description, const Id& nodeId) -> const ProceduralResource*

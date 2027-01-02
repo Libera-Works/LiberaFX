@@ -47,7 +47,8 @@ namespace LiberaFx.Unity.Editor
                 TwoEffects(original, changed);
                 Settings(original);
                 NoIdentity(original);
-                Debug.Log("PASS: textures of an effect as assets: first import, reimport, move, change, edit, deletion, two effects, settings, replacement.");
+                WithoutPictures(original);
+                Debug.Log("PASS: textures of an effect as assets: first import, reimport, move, change, edit, deletion, two effects, settings, replacement, a device without pictures.");
             }
             finally
             {
@@ -248,6 +249,53 @@ namespace LiberaFx.Unity.Editor
             Clear();
             Import(Effect, WithId(original, Guid.Empty));
             Require(Files() == 0 && Bound(Effect) == null, "An effect without an id keeps its textures inside.");
+        }
+
+        // #645: a device that cannot make the picture, and no file: the effect plays, its material reads nothing in its place, and the log names the
+        // card once. Only an import, which has to make the picture, fails.
+        private static void WithoutPictures(byte[] original)
+        {
+            var told = new System.Collections.Generic.List<string>();
+            void Hear(string text, string stack, LogType type) { if (text.Contains("is left out")) told.Add(text); }
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
+            var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
+            var owner = new GameObject("Without pictures");
+            Application.logMessageReceived += Hear;
+            LiberaProceduralNative.noPictures = true;
+            try
+            {
+                asset.SetPackageBytes(original);
+                owner.SetActive(false);
+                var effect = owner.AddComponent<LiberaFxEffect>();
+                Require(effect.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, "Configure: " + effect.LastError);
+                owner.SetActive(true);
+                for (var play = 0; play < 2; ++play)
+                {
+                    Require(effect.Play() == NativeResult.Ok && effect.AdvancePreview(.1) == NativeResult.Ok, "An effect plays without its picture: " + effect.LastError);
+                    effect.Stop();
+                }
+                Require(told.Count == 1 && told[0].StartsWith("LIBERA FX: Without pictures: the Procedural Texture 'Slash Procedural Texture' is left out"),
+                    "The log names the card once: " + string.Join(" | ", told));
+
+                using var host = new NativeSpawnableHost(original);
+                Require(host.GetRootPayload(SpawnableTemplatePayloadKind.RenderConfiguration, out var render) == NativeResult.Ok, "Render configuration.");
+                using var description = LiberaFxProceduralDescription.Read(render);
+                var texture = description.resources.Single(item => item.kind == "ProceduralTexture");
+                var refused = false;
+                try { new LiberaFxProceduralResource(description, texture).Dispose(); }
+                catch (NotSupportedException) { refused = true; }
+                Require(refused, "An import must not take nothing for the picture.");
+                LiberaProceduralNative.LeaveOutPictures(description, "");
+                Require(Pixels(texture.file).All(pixel => pixel == Color.clear), "In the place of the picture is black, fully transparent.");
+            }
+            finally
+            {
+                LiberaProceduralNative.noPictures = false;
+                Application.logMessageReceived -= Hear;
+                UnityEngine.Object.DestroyImmediate(owner);
+                UnityEngine.Object.DestroyImmediate(asset);
+                UnityEngine.Object.DestroyImmediate(bindings);
+            }
         }
 
         // The picture that a scope draws: with the asset, it is the asset; without, the effect's own bake. Both are equal.

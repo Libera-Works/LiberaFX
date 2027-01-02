@@ -38,10 +38,8 @@ struct FLiberaProceduralScope::FImpl
         liberafx::procedural_adapter::Identity Key;
         std::shared_ptr<FResource> RetainedDependencies[LIBERA_PIXEL_MAX_TEXTURES];
         TUniquePtr<liberafx::procedural_adapter::Resource> Native;
-        // The evaluated texture. A material's is made on the first request (GetResourceTexture, or a texture that reads
-        // it): a draw that runs the program in its pixels never needs it (#300).
+        // The evaluated texture. A material has none: a draw runs its program in the pixels (#300).
         TUniquePtr<FLiberaProceduralGpu> Gpu;
-        bool bRunsGpuPrograms = true; // #391: else only a file can show a texture
         TStrongObjectPtr<UTexture> File; // #357: the asset that shows the texture instead; then there is no Gpu
         UTexture* Texture() const { return File.IsValid() ? File.Get() : Gpu ? Gpu->GetTexture() : nullptr; }
         bool bModel = false;
@@ -113,12 +111,6 @@ struct FLiberaProceduralScope::FImpl
     static bool EnsureTexture(FResource& resource, FString& error)
     {
         if (resource.Gpu || resource.File.IsValid()) return true;
-        if (!resource.bRunsGpuPrograms)
-        {
-            error = TEXT("A Procedural Texture that no file shows needs Shader Model 5, and this game runs with the mobile renderer. ")
-                TEXT("Use a texture without time and without connected inputs, and import the effect again.");
-            return false;
-        }
         UTexture* textures[LIBERA_PIXEL_MAX_TEXTURES]{};
         for (auto i = 0; i < LIBERA_PIXEL_MAX_TEXTURES; ++i)
         {
@@ -146,7 +138,7 @@ struct FLiberaProceduralScope::FImpl
 FLiberaProceduralScope::FLiberaProceduralScope() : Impl(MakeUnique<FImpl>()) {}
 FLiberaProceduralScope::~FLiberaProceduralScope() = default;
 bool FLiberaProceduralScope::Create(FLiberaEffectPlay& owner,
-    const TSharedPtr<FLiberaProceduralDefinition>& definition, FString& error)
+    const TSharedPtr<FLiberaProceduralDefinition>& definition, const FString& effect, FString& error)
 {
     Impl->Definition = definition;
     if (!definition || (definition->Resources.empty() && definition->Animations.empty()))
@@ -228,7 +220,12 @@ bool FLiberaProceduralScope::Create(FLiberaEffectPlay& owner,
             resource->Key = key;
             resource->Basis = basis;
             resource->File.Reset(data.File.Get());
-            resource->bRunsGpuPrograms = LiberaRunsGpuPrograms(owner.GetWorld());
+            if (phase == 1 && !data.File.IsValid() && !LiberaRunsGpuPrograms(owner.GetWorld()))
+            {
+                resource->File.Reset(LiberaProceduralMaterial::ClearTexture()); // #645: Core says what is left out
+                const auto line = liberafx::draw::pictureLeftOut(TCHAR_TO_UTF8(*effect), TCHAR_TO_UTF8(*id), data.Native.name, data.Identity.empty());
+                if (!line.empty()) UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: %s"), UTF8_TO_TCHAR(line.c_str()));
+            }
             resource->Native = MakeUnique<liberafx::procedural_adapter::Resource>(data.Native);
             if (resource->Native->initialize() != LIBERA_OK)
             {
@@ -410,26 +407,6 @@ bool FLiberaProceduralScope::BindMaterial(const FString& resourceId, UMaterialIn
         material->SetTextureParameterValue(LiberaProceduralMaterial::TextureParameter(slot), binding.Textures[slot]);
     }
     return true;
-}
-
-UTexture* FLiberaProceduralScope::GetResourceTexture(const FString& resourceId) const
-{
-    if (!Impl || resourceId.IsEmpty())
-    {
-        return nullptr;
-    }
-    const auto found = Impl->Resources.find(resourceId);
-    if (found == Impl->Resources.end() || !found->second || found->second->bModel)
-    {
-        return nullptr;
-    }
-    auto error = FString{};
-    if (!FImpl::EnsureTexture(*found->second, error))
-    {
-        UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: a Procedural Material's texture: %s"), *error);
-        return nullptr;
-    }
-    return found->second->Texture();
 }
 
 UStaticMesh* FLiberaProceduralScope::GetModelMesh(const FString& resourceId, FString& error)

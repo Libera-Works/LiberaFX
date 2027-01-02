@@ -5,7 +5,7 @@ extends SceneTree
 # - material-right.lfxp and material-dye.lfxp: a Procedural Material that reads the velocity or the colour of a fluid.
 # - generated-ribbon.lfxp: a ribbon that shows a fluid's texture. It plays, and the ribbon is not drawn (not white).
 # - liberafx_renderer_check.gd: what the importers say, for each renderer of a project.
-# - CpuFountain.lfxp and ToonFlame.lfxp: a still texture, and one that moves as well.
+# - CpuFountain.lfxp and ToonFlame.lfxp: a still texture, and one that moves as well. #645: without files both play, without the pictures.
 # Fixtures: LiberaFx.Tests --emitter-delta-fixtures, --fluid-2d-fixtures and --particle-sample-fixtures.
 const RendererCheck := preload("res://liberafx_renderer_check.gd")
 var own := PackedStringArray([RendererCheck.OWN])
@@ -63,6 +63,10 @@ func run() -> void:
 	said = RendererCheck.problem("res://a.lfxp", FileAccess.get_file_as_bytes("res://HitFlash.lfxp"), own, {})
 	check(said.contains("its post process and procedural textures (Glow_texture)."), "post process, and the texture that moves: " + said)
 	textures()
+	for file: String in ["CpuFountain.lfxp", "ToonFlame.lfxp"]:
+		var effect: Node = await play(file)
+		check(int(effect.call("get_statistics")["cpu_particles"]) > 0, file + ": its particles live without the picture")
+		effect.free()
 	if failures == 0:
 		print("PASS: Compatibility leaves the GPU parts out")
 	quit(1 if failures > 0 else 0)
@@ -87,7 +91,7 @@ func places() -> void:
 	check(RendererCheck.places(COMPATIBILITY, COMPATIBILITY, COMPATIBILITY, ["Web"]) == own, "Compatibility everywhere")
 
 
-# A still and a moving texture: named while no file shows them, and then the effect does not start.
+# A still and a moving texture: named while no file shows them, with what an author sees then.
 func textures() -> void:
 	for file: String in ["CpuFountain.lfxp", "ToonFlame.lfxp"]:
 		var bytes := FileAccess.get_file_as_bytes("res://" + file)
@@ -96,7 +100,7 @@ func textures() -> void:
 			files["procedural:%s:%s" % [texture["node"], texture["content"]]] = PlaceholderTexture2D.new()
 		check(not files.is_empty(), file + " has a still texture")
 		var said := RendererCheck.problem("res://a.lfxp", bytes, own, {})
-		check(said.contains("procedural textures (") and said.contains("does not start"), file + ": " + said)
+		check(said.contains("procedural textures (") and said.contains("read black, fully transparent, in its place"), file + ": " + said)
 		said = RendererCheck.problem("res://a.lfxp", bytes, own, files)
 		check(said.is_empty() == (file == "CpuFountain.lfxp"), file + " with files for the still ones: " + said)
 

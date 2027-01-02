@@ -181,6 +181,24 @@ static void makeProgram(Resource& resource)
     resource.programTexture = std::make_shared<Ref<ImageTexture>>(ImageTexture::create_from_image(programImage(constant)));
     programs.insert(key, resource.programTexture);
 }
+// One texture of one pixel for every player while any holds it (#265: materials that agree batch; a texture is compared by identity). Held by
+// the players only, so it goes with the last of them. kept: its id.
+static auto onePixel(std::uint64_t& kept, const Color& color) -> Ref<ImageTexture>
+{
+    auto texture = Ref<ImageTexture>(Object::cast_to<ImageTexture>(ObjectDB::get_instance(kept)));
+    if (texture.is_valid()) return texture;
+    auto image = Image::create(1, 1, false, Image::FORMAT_RGBA8);
+    image->fill(color);
+    texture = ImageTexture::create_from_image(image);
+    kept = texture->get_instance_id();
+    return texture;
+}
+// What a material reads in place of a picture that is not there: of a fluid (#488) or of a Procedural Texture (#645).
+static auto noPicture() -> Ref<ImageTexture>
+{
+    static auto kept = std::uint64_t{};
+    return onePixel(kept, Color(0, 0, 0, 0));
+}
 // The evaluated texture of resource, made now when nothing asked before.
 static auto ensureTexture(Resource& resource) -> bool
 {
@@ -246,7 +264,7 @@ struct ProceduralPackageRenderer::Impl
     godot::Node3D* owner = nullptr;
     CoordinateBasis basis = CoordinateBasis::godot();
     godot::Ref<godot::ImageTexture> white;
-    godot::Ref<godot::ImageTexture> black; // #488: a fluid without a picture; made when a material needs it
+    godot::Ref<godot::ImageTexture> black; // noPicture, once a material needs it
     FluidPicture fluidPicture;
     scene_environment::Fog fog; // in this frame
     SpawnableHost* host = nullptr;
@@ -331,6 +349,12 @@ auto ProceduralPackageRenderer::Impl::create(const Definition& definition, const
             auto& resource = *retainedResource;
             resource.key = key;
             resource.file = data.file;
+            if (phase == 1 && resource.file.is_null() && !RenderingServer::get_singleton()->get_rendering_device())
+            {
+                resource.file = noPicture(); // #645: Core says what is left out
+                if (const auto line = draw::pictureLeftOut(effectName, id, data.native.name, data.identity.empty()); !line.empty())
+                    UtilityFunctions::push_warning(String("LIBERA FX: ") + String::utf8(line.c_str()));
+            }
             if (data.animation)
             {
                 if (const auto made = makeAnimation(*data.animation, basis, resource); made != Result::Ok) return made;
@@ -425,17 +449,8 @@ auto ProceduralPackageRenderer::attach(Node3D& owner, const CoordinateBasis& bas
 {
     impl_->owner = &owner;
     impl_->basis = basis;
-    // One white texture for every player while any holds it (#265: materials that agree batch; a texture is compared
-    // by identity). Held by the players only, so it goes with the last of them.
-    static auto whiteId = std::uint64_t{};
-    auto white = Ref<ImageTexture>(Object::cast_to<ImageTexture>(ObjectDB::get_instance(whiteId)));
-    if (white.is_null())
-    {
-        auto image = Image::create(1, 1, false, Image::FORMAT_RGBA8); image->fill(Color(1, 1, 1, 1));
-        white = ImageTexture::create_from_image(image);
-        whiteId = white->get_instance_id();
-    }
-    impl_->white = white;
+    static auto white = std::uint64_t{};
+    impl_->white = onePixel(white, Color(1, 1, 1, 1));
     impl_->host = &host;
     impl_->effectName = effectName;
     return impl_->create(impl_->rootDefinition, {}, 0, 0, error);
@@ -637,8 +652,7 @@ auto ProceduralPackageRenderer::bindMaterial(const std::uint8_t* container, std:
             auto picture = impl_->fluidPicture ? impl_->fluidPicture(fluid.producer, target, instance, fluid.output) : godot::Ref<godot::Texture2D>{};
             if (picture.is_null())
             {
-                // No flow and no colour. White would be a wind.
-                if (impl_->black.is_null()) impl_->black = godot::ImageTexture::create_from_image(godot::Image::create(1, 1, false, godot::Image::FORMAT_RGBA8));
+                if (impl_->black.is_null()) impl_->black = procedural_godot::noPicture(); // no flow and no colour: white would be a wind
                 picture = impl_->black;
             }
             material->set_shader_parameter(names.texture(fluid.slot), picture);

@@ -4238,6 +4238,8 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_render_description_procedural_asset_name(IntPtr description, uint index, byte* destination, ulong capacity, out ulong outByteCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_render_description_procedural_left_out(IntPtr description, uint index, byte* effect, byte* text, uint capacity, out uint outBytes);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_procedural_adapter_create(IntPtr description, uint index, out IntPtr outAdapter);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern void libera_procedural_adapter_destroy(IntPtr adapter);
