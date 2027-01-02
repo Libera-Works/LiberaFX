@@ -9,7 +9,11 @@ from liberatools.engine_tests import LIMITED, Record, Scene, View, must
 
 PARTS = {'red': (1, 0, 0, 1), 'green': (0, 1, 0, 1), 'blue': (0, 0, 1, 1), 'white': (1, 1, 1, 1)}   # from the left, then from the top
 NORMALS = {'towards U': (.8, .5), 'towards V': (.5, .8), 'against U': (.2, .5), 'against V': (.5, .2)}
-FLAT = [colour for row in range(64) for colour in (list(PARTS.values())[row // 32 * 2],) * 32 + (list(PARTS.values())[row // 32 * 2 + 1],) * 32]
+
+
+def _flat(parts: list) -> tuple:
+    """The four parts, each 32 texels wide, so that a pixel in the middle of one has nothing of the others."""
+    return 64, [parts[row // 32 * 2 + column // 32] for row in range(64) for column in range(64)]
 
 
 def _scene(name: str, texels: tuple, metres: float = 3, asset: str = 'T_Light', **how) -> Scene:
@@ -20,9 +24,9 @@ def _scene(name: str, texels: tuple, metres: float = 3, asset: str = 'T_Light', 
 SCENES = {
     'texture': _scene('', tuple(PARTS.values())), 'render texture': _scene('', tuple(PARTS.values()), painted=True),
     'repeat': _scene('', tuple(PARTS.values())), 'stop': _scene('-stop', tuple(PARTS.values())),
-    'small': _scene('-small', (64, FLAT), 9, 'T_Small', mips=True),
-    'normal': _scene('-normal', tuple((*way, 0, 1) for way in NORMALS.values()), asset='T_Normal', numbers=True),
-    'normal up': _scene('-normal-up', tuple((*way, 0, 1) for way in NORMALS.values()), asset='T_Normal', numbers=True)}
+    'small': _scene('-small', _flat(list(PARTS.values())), 9, 'T_Small', mips=True),
+    'normal': _scene('-normal', _flat([(*way, 0, 1) for way in NORMALS.values()]), asset='T_Normal', numbers=True),
+    'normal up': _scene('-normal-up', _flat([(*way, 0, 1) for way in NORMALS.values()]), asset='T_Normal', numbers=True)}
 
 
 def _lit(name: str, picture) -> tuple[int, int, int, int]:

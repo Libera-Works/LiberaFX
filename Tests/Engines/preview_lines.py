@@ -15,8 +15,8 @@ def count(picture, color) -> int:
     return sum(color(texels[first] / 255, texels[first + 1] / 255, texels[first + 2] / 255) for first in range(0, len(texels), 3))
 
 
-def green(red, green, blue): return green > .5 and green > red + .2 and green > blue + .2
-def red(red, green, blue): return red > .5 and red > green + .3 and red > blue + .3
+def is_green(red, green, blue): return green > .5 and green > red + .2 and green > blue + .2
+def is_red(red, green, blue): return red > .5 and red > green + .3 and red > blue + .3
 
 
 def check(records: dict[str, Record]) -> None:
@@ -39,6 +39,6 @@ def check(records: dict[str, Record]) -> None:
         for place in ((0, .2, 0), (0, -.7, 0)):
             must(max(forces.at(place)) < .1, f'{side}: the line of force is where it must not be, at {place}')
         rope, links, order = (records[f'{side}-{name}'].pictures['end'] for name in ('rope', 'links', 'order'))
-        must(count(links, green) > count(rope, green) + 100, f'{side}: no green link along the rope')
-        for name, color in (('green', green), ('red', red)):
+        must(count(links, is_green) > count(rope, is_green) + 100, f'{side}: no green link along the rope')
+        for name, color in (('green', is_green), ('red', is_red)):
             must(count(order, color) > count(rope, color) + 50, f'{side}: the order of the points has no {name} end')
