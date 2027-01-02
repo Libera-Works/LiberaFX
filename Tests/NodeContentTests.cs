@@ -31,6 +31,7 @@ internal static class NodeContentTests
 
     public static void Run()
     {
+        HintsOfferWhatIsOffered();
         EveryContentIsRight();
         SameAsByHand();
         ContentFoldTests.Run();
@@ -314,6 +315,42 @@ internal static class NodeContentTests
         try { action(); }
         catch (InvalidDataException error) { return error.Message; }
         throw new InvalidOperationException("Content of nodes: a mistake is not refused.");
+    }
+
+    /// <summary>
+    /// "Did you mean …?" names a call that the one who writes the text is offered: in a Code node and in a user's node never an internal node, which can go with the next version. The content
+    /// of a standard node may use those, so there the hint may name them.
+    /// </summary>
+    private static void HintsOfferWhatIsOffered()
+    {
+        // The nodes that a word could stand for: a hint leaves out the long names and what no text can have.
+        var calls = EffectCalls.All.Where(call => !call.StartsWith("LiberaFx.", StringComparison.Ordinal) && CodeText.Refusal(EffectCalls.Find(call)!) is null).ToArray();
+        var hidden = calls.Where(call => EffectCalls.Find(call)!.IsInternalRuntime).ToArray();
+        Require(hidden.Length > 20 && hidden.Contains("mathRuntimeFastSin"), $"The test finds {hidden.Length} internal calls.");
+        static string? Meant(string message) => System.Text.RegularExpressions.Regex.Match(message, @"Did you mean `?([\w.]+)`?\?") is { Success: true } hint ? hint.Groups[1].Value : null;
+        static GraphNodeDefinition User(string content) => Made(content, "", "");
+        var wrong = new List<string>();
+        foreach (var call in hidden)
+        {
+            var text = $"output Value = {call}x()";
+            var said = new[]
+            {
+                ("a Code node", string.Join("\n", CodeText.Read(text, Guid.NewGuid()).Problems.Select(problem => problem.Message))),
+                ("a user's node", string.Join("\n", ContentReading.Check(User(text))))
+            };
+            foreach (var (place, message) in said)
+                if (!message.Contains($"There is no call '{call}x'", StringComparison.Ordinal) || Meant(message) is { } meant && EffectCalls.Find(meant) is not { IsInternalRuntime: false }) wrong.Add($"{place}: {message}");
+            var standard = string.Join("\n", ContentReading.Check(User(text) with { Namespace = "LiberaFx" }));
+            if (Meant(standard) is null) wrong.Add($"a standard node, {call}: {standard}");
+        }
+        Require(wrong.Count == 0, $"{wrong.Count} hints are wrong:\n{string.Join("\n", wrong.Take(12))}");
+        // The others are offered as before, in a picture too.
+        foreach (var (message, call) in new[]
+        {
+            (string.Join("", CodeText.Read("output y = clmp(1)", Guid.NewGuid()).Problems), "clamp"), (string.Join("", ContentReading.Check(User("output Value = clmp(1)"))), "clamp"),
+            (string.Join("", CodeText.Read("output y = image.sine()", Guid.NewGuid(), place: NodePlace.ProceduralTexture).Problems), "image.sin")
+        })
+            Require(Meant(message) == call, $"{call} is not offered: {message}");
     }
 
     private static void MistakesNameTheirLine()
