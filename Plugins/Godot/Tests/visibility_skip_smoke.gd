@@ -96,6 +96,7 @@ func run() -> void:
 	await process_frame
 	await metaball_views()
 	await ribbon()
+	await model()
 
 	if failures == 0:
 		print("PASS: Godot skips render data of draws outside the camera's view and resumes when seen")
@@ -188,6 +189,46 @@ func ribbon() -> void:
 	check(back[0] != seen[0], "ribbon: the strip built last would be an old one")
 	for player in players:
 		player.stop()
+
+
+# #605: an ordinary model is in the mirrored MultiMesh, because Godot's axes turn the handedness round; on a mirrored owner it is in the plain
+# one. A Procedural Model is always drawn on the CPU path, also where there is compute.
+func model() -> void:
+	for side in [1.0, -1.0]:
+		var viewport := SubViewport.new()
+		viewport.size = Vector2i(160, 120)
+		viewport.world_3d = World3D.new()
+		root.add_child(viewport)
+		var camera := Camera3D.new()
+		camera.far = 100.0
+		viewport.add_child(camera)
+		camera.make_current()
+		var owner := Node3D.new()
+		owner.scale = Vector3(side, 1, 1)
+		viewport.add_child(owner)
+		var player: Variant = ClassDB.instantiate("LiberaFxEffect")
+		owner.add_child(player)
+		if player._play_package(FileAccess.get_file_as_bytes("res://surface-cpu-model-opaque.lfxp")) != 0 or not player.is_playing():
+			check(false, "surface-cpu-model-opaque.lfxp plays")
+			return
+		player.set_process_internal(false)
+		camera.look_at_from_position(Vector3(0, 2, 20), Vector3(0, 2, 0))
+		await frames(player, 90)
+		var seen: Dictionary = player.get_render_stats()
+		check(int(seen.cpu_mirrored_model_members) > 0 if side > 0 else int(seen.cpu_mirrored_model_members) == 0,
+			"model, owner %s: which MultiMesh has it (%s)" % [side, seen.cpu_mirrored_model_members])
+		check(states(player) == ["drawn"] and int(seen.cpu_draws) == 1, "model, owner %s: in view: drawn (%s, %s draws)" % [side, states(player), seen.cpu_draws])
+		camera.look_at_from_position(Vector3(0, 2, 20), Vector3(0, 2, 40))
+		await frames(player, 8)
+		var away: Dictionary = player.get_render_stats()
+		print("model, owner ", side, " out of view: ", states(player), ", ", int(away.draw_builds) - int(seen.draw_builds), " of 8 built")
+		check(states(player) == ["skipped (not visible)"] and int(away.draw_skips) > int(seen.draw_skips), "model, owner %s: out of view: not built" % side)
+		camera.look_at_from_position(Vector3(0, 2, 20), Vector3(0, 2, 0))
+		await frames(player, 1)
+		var back: Dictionary = player.get_render_stats()
+		check(states(player) == ["drawn"] and int(back.draw_builds) == int(away.draw_builds) + 1, "model, owner %s: built in the first frame back in view" % side)
+		player.stop()
+		viewport.queue_free()
 
 
 func frames(player: Variant, count: int) -> void:

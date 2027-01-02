@@ -1553,6 +1553,10 @@
         {
           "from": "draw-order/per-view-chain-ribbon.lfxp",
           "to": "per-view-chain-ribbon.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-cpu-model-opaque.lfxp",
+          "to": "surface-cpu-model-opaque.lfxp"
         }
       ],
       "repoFiles": [],

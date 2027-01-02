@@ -58,7 +58,9 @@ auto PackageRenderRenderer::updateCpuBounds(CpuParticleRenderInstance& renderabl
     }
     // Each MultiMesh's bounds in its own instance space (the mirrored one's members are mirrored too), then the
     // package box (bounds.md): Fixed replaces the measured box, Auto pads it.
-    const auto fit = [&renderable, this](const godot::PackedFloat32Array& buffer, std::uint32_t count,
+    auto drawn = godot::AABB{}; // #605: both, in the space of the plain one
+    auto some = false;
+    const auto fit = [&](const godot::PackedFloat32Array& buffer, std::uint32_t count,
         const OwnedRenderingRid& multiMesh, const godot::Transform3D& space) {
     auto measured = godot::AABB{};
     const auto measure = !renderable.bounds.present || !renderable.bounds.fixed;
@@ -96,7 +98,9 @@ auto PackageRenderRenderer::updateCpuBounds(CpuParticleRenderInstance& renderabl
             return false;
         }
         server->multimesh_set_custom_aabb(multiMesh.get(), measured);
-        if (&multiMesh == &renderable.multiMesh) renderable.cullBox = measured;
+        const auto here = &multiMesh == &renderable.multiMesh ? measured : kMirror.xform(measured);
+        drawn = some ? drawn.merge(here) : here;
+        some = true;
     }
     return true;
     };
@@ -106,6 +110,7 @@ auto PackageRenderRenderer::updateCpuBounds(CpuParticleRenderInstance& renderabl
     {
         return false;
     }
+    if (some) renderable.cullBox = drawn;
     renderable.boundsBasis = basis;
     return true;
 }
@@ -1023,7 +1028,7 @@ auto PackageRenderRenderer::buildCpuDraw(const SpawnableScope& scope, const CpuP
     const CpuParticleRenderInstance& renderable, bool lodOff) -> bool
 {
     auto seen = true;
-    if (!renderable.renderTarget && !renderable.layer && renderable.hasPlaced && (draw.metaball || renderable.activeCount > 0))
+    if (!renderable.renderTarget && !renderable.layer && renderable.hasPlaced && (draw.metaball || renderable.activeCount + renderable.mirrorCount > 0))
         seen = visibility_.sees(renderable.cullBox, renderable.placed);
     const auto* container = scope.kind == SpawnableScopeKind::Instance ? scope.containerId : nullptr;
     const auto kind = draw.metaball ? 3u : draw.model ? 2u : 1u;

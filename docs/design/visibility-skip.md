@@ -85,6 +85,7 @@ GPU cards without a Fixed box (older packages) cover the world and are never cul
   two CPU sprite cards; real RHI. `Libera.Runtime.VisibilityLateRender` holds the render thread back by 0 to 3 frames: in view every frame is
   built, out of view one in eight; also new primitives in view, no view at all, two views, slow motion, a pause and a wall in front.
 - Godot: `visibility_skip_smoke` (headless): camera turned away and back. `second_view_smoke`: two viewports of one world, the player's camera looks away and the other one sees it.
+  A CPU model on an ordinary and on a mirrored owner (#605): Godot keeps mirrored models in a second MultiMesh, and the box is around both.
 - Ribbons (#487): each of the three has a part with `per-view-chain-ribbon.lfxp`. In Godot and Unity the first frame back equals the one of an effect
   that never skips. Native: `liberafx_interop_adapters_tests` (a strip built late is the strip built at once).
 - Unity: `LiberaVisibilitySkipVerification.Run` (built-in pipeline): camera turned away and back; the first frame back shows the particles of now; two views in one frame each show the card as built for them.
