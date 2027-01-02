@@ -75,7 +75,6 @@ private:
     // The settings, with texts of our own.
     std::string hello_, path_;
     std::uint32_t flags_ = 0;
-    std::size_t maximumMessage_ = 0;
     LiberaLivePreviewEngine engine_{};
 
     std::uint32_t state_ = LIBERA_LIVE_PREVIEW_DISCONNECTED;

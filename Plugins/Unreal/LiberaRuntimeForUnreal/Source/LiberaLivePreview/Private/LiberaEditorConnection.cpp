@@ -186,7 +186,6 @@ bool FLiberaEditorConnectionState::Create()
     settings.structSize = sizeof(settings);
     settings.engine = "Unreal";
     settings.previewCapability = "unrealPackagePreview";
-    settings.maximumMessage = FLiberaEditorTransport::MaximumMessage;
 #if WITH_EDITOR
     const char* const capabilities[] = {"values", "statistics", "assets", "thumbnails", "resourceIdentity"};
     settings.role = "editor";

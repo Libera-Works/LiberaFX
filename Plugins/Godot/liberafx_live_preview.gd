@@ -12,7 +12,6 @@ signal preview_signal_dispatched(node_id: String, sequence: int)
 const PackagePreview := preload("liberafx_package_preview.gd")
 const ResourceAdapter := preload("liberafx_resource_adapter.gd")
 const PreviewPictures := preload("liberafx_preview_pictures.gd")
-const MAX_PACKET_BYTES := 16 * 1024 * 1024
 const OUTBOUND_BYTES := 2 * 1024 * 1024
 const BUSY := 5 # LIBERA_BUSY
 ## As in liberafx/LivePreview.h.
@@ -208,7 +207,7 @@ func _on_socket_open(id: int, url: String, certificate: String, token: String) -
 	if trust.load_from_string(certificate.strip_edges()) != OK:
 		return false
 	var socket := WebSocketPeer.new()
-	socket.inbound_buffer_size = MAX_PACKET_BYTES
+	socket.inbound_buffer_size = _connection.get_maximum_message()
 	socket.max_queued_packets = 8
 	socket.outbound_buffer_size = OUTBOUND_BYTES # a reply with pictures or a mesh is up to 1 MiB
 	socket.handshake_headers = PackedStringArray(["X-LiberaFx-Preview-Token: " + token])

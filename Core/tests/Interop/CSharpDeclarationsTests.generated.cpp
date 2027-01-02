@@ -3551,7 +3551,7 @@ static_assert(offsetof(LiberaPreviewInvitation, reserved) == 394, "LiberaPreview
 FUNCTION(libera_preview_parse_invitation, LiberaResult, const char*, uint64_t, LiberaPreviewInvitation*, char*, uint64_t);
 FUNCTION(libera_preview_validate_live_restart, LiberaResult, const uint8_t*, uint64_t);
 FUNCTION(libera_session_validate_live_restart, LiberaResult, const uint8_t*, uint64_t);
-static_assert(sizeof(LiberaLivePreviewSettings) == (sizeof(void*) == 8 ? 96 : 64), "LiberaLivePreviewSettings");
+static_assert(sizeof(LiberaLivePreviewSettings) == (sizeof(void*) == 8 ? 88 : 52), "LiberaLivePreviewSettings");
 static_assert(offsetof(LiberaLivePreviewSettings, structSize) == 0, "LiberaLivePreviewSettings.structSize");
 static_assert(offsetof(LiberaLivePreviewSettings, flags) == 4, "LiberaLivePreviewSettings.flags");
 static_assert(offsetof(LiberaLivePreviewSettings, engine) == 8, "LiberaLivePreviewSettings.engine");
@@ -3559,13 +3559,12 @@ static_assert(offsetof(LiberaLivePreviewSettings, previewCapability) == (sizeof(
 static_assert(offsetof(LiberaLivePreviewSettings, capabilities) == (sizeof(void*) == 8 ? 24 : 16), "LiberaLivePreviewSettings.capabilities");
 static_assert(offsetof(LiberaLivePreviewSettings, capabilityCount) == (sizeof(void*) == 8 ? 32 : 20), "LiberaLivePreviewSettings.capabilityCount");
 static_assert(offsetof(LiberaLivePreviewSettings, reserved) == (sizeof(void*) == 8 ? 36 : 24), "LiberaLivePreviewSettings.reserved");
-static_assert(offsetof(LiberaLivePreviewSettings, maximumMessage) == (sizeof(void*) == 8 ? 40 : 32), "LiberaLivePreviewSettings.maximumMessage");
-static_assert(offsetof(LiberaLivePreviewSettings, role) == (sizeof(void*) == 8 ? 48 : 40), "LiberaLivePreviewSettings.role");
-static_assert(offsetof(LiberaLivePreviewSettings, viewerName) == (sizeof(void*) == 8 ? 56 : 44), "LiberaLivePreviewSettings.viewerName");
-static_assert(offsetof(LiberaLivePreviewSettings, viewerId) == (sizeof(void*) == 8 ? 64 : 48), "LiberaLivePreviewSettings.viewerId");
-static_assert(offsetof(LiberaLivePreviewSettings, engineVersion) == (sizeof(void*) == 8 ? 72 : 52), "LiberaLivePreviewSettings.engineVersion");
-static_assert(offsetof(LiberaLivePreviewSettings, platform) == (sizeof(void*) == 8 ? 80 : 56), "LiberaLivePreviewSettings.platform");
-static_assert(offsetof(LiberaLivePreviewSettings, renderer) == (sizeof(void*) == 8 ? 88 : 60), "LiberaLivePreviewSettings.renderer");
+static_assert(offsetof(LiberaLivePreviewSettings, role) == (sizeof(void*) == 8 ? 40 : 28), "LiberaLivePreviewSettings.role");
+static_assert(offsetof(LiberaLivePreviewSettings, viewerName) == (sizeof(void*) == 8 ? 48 : 32), "LiberaLivePreviewSettings.viewerName");
+static_assert(offsetof(LiberaLivePreviewSettings, viewerId) == (sizeof(void*) == 8 ? 56 : 36), "LiberaLivePreviewSettings.viewerId");
+static_assert(offsetof(LiberaLivePreviewSettings, engineVersion) == (sizeof(void*) == 8 ? 64 : 40), "LiberaLivePreviewSettings.engineVersion");
+static_assert(offsetof(LiberaLivePreviewSettings, platform) == (sizeof(void*) == 8 ? 72 : 44), "LiberaLivePreviewSettings.platform");
+static_assert(offsetof(LiberaLivePreviewSettings, renderer) == (sizeof(void*) == 8 ? 80 : 48), "LiberaLivePreviewSettings.renderer");
 static_assert(sizeof(LiberaLivePreviewValue) == 40, "LiberaLivePreviewValue");
 static_assert(offsetof(LiberaLivePreviewValue, componentCount) == 0, "LiberaLivePreviewValue.componentCount");
 static_assert(offsetof(LiberaLivePreviewValue, reserved) == 4, "LiberaLivePreviewValue.reserved");

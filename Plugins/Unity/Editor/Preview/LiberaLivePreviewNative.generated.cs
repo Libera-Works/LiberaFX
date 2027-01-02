@@ -18,7 +18,6 @@ namespace LiberaFx
         internal byte* engine, previewCapability;
         internal byte** capabilities;
         internal uint capabilityCount, reserved;
-        internal ulong maximumMessage;
         internal byte* role, viewerName, viewerId, engineVersion, platform, renderer;
     }
 
@@ -175,6 +174,7 @@ namespace LiberaFx
         internal const int LIBERA_LIVE_PREVIEW_BAD_MESSAGE = 10;
         internal const int LIBERA_LIVE_PREVIEW_NEEDS_CERTIFICATE = 1;
         internal const int LIBERA_LIVE_PREVIEW_THIS_COMPUTER_ONLY = 2;
+        internal const int LIBERA_LIVE_PREVIEW_MAXIMUM_MESSAGE = 134217776;
 
         // liberafx/LivePreview.h
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

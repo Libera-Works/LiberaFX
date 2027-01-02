@@ -48,7 +48,7 @@ namespace LiberaFx.Unity
     /// </summary>
     internal sealed unsafe class LiberaFxLivePreview : IDisposable
     {
-        internal const int MaximumMessage = 16 * 1024 * 1024;
+        internal const int MaximumMessage = Api.LIBERA_LIVE_PREVIEW_MAXIMUM_MESSAGE;
         internal const int MaximumText = 1024 * 1024; // what LIBERA FX takes from an engine
 
         internal enum State { Disconnected, Searching, Choose, Connecting, Connected, Reconnecting }
@@ -118,7 +118,7 @@ namespace LiberaFx.Unity
                         structSize = (uint)sizeof(NativeLivePreviewSettings), engine = memory.Text("Unity"),
                         previewCapability = memory.Text(preview != null ? "unityPackagePreview" : null),
                         capabilities = memory.Texts(capabilities), capabilityCount = (uint)capabilities.Length,
-                        maximumMessage = MaximumMessage, viewerName = memory.Text("Unity Editor"),
+                        viewerName = memory.Text("Unity Editor"),
                         renderer = memory.Text(LiberaFxGraphics.RendererId())
                     };
                     var engine = new NativeLivePreviewEngine

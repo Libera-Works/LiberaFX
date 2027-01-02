@@ -10,8 +10,6 @@
 class FLiberaEditorTransport final
 {
 public:
-	static constexpr uint64 MaximumMessage = 128ull * 1024ull * 1024ull + 48ull;
-
 	FLiberaEditorTransport(LiberaLivePreviewHandle preview, uint64 socket);
 	~FLiberaEditorTransport();
 	FLiberaEditorTransport(const FLiberaEditorTransport&) = delete;
