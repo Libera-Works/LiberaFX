@@ -402,7 +402,8 @@ internal static class NodeContentTests
     private static void MistakesInTheKernels()
     {
         const string wrong = "takes a number on 'octaves' in a GPU kernel, not a computed value.";
-        var node = Made("Start : input Scalar\nhalf = Start * 0.5\noutput Value = fbm(position: (0, 1, 2), octaves: Start, gain: half)");
+        var node = Made("Start : input Scalar\nhalf = Start * 0.5\noutput Value = fbm(position: (0, 1, 2), octaves: Start, gain: half)",
+            more: "\"places\": { \"default\": \"usable\", \"gpuRender\": \"usable\" },"); // without it the file of the node itself says that it is not for the GPU
         var line = $"'first' ({node.Name}, line 3 of its content): ";
         static (string Text, Guid Node, IReadOnlyList<Guid> Path) Said(GraphSnapshot graph)
         {
