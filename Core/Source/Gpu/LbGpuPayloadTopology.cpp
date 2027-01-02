@@ -90,7 +90,7 @@ auto topologyDraw(const BlockReader& in, const blocks::GpuTopologyDrawRecord& en
     if (const auto* problem = draw::detail::viewDependenceProblem(entry.viewDependent, true, false)) // #285
         return reader.fail(where + ".viewDependent", problem);
     draw.viewDependent = entry.viewDependent;
-    if (!whole(entry.links, 0, 2, draw.links)) return reader.fail(where + ".links", "expected 0, 1 (Stretch) or 2 (Bend)");
+    if (!whole(entry.links, 0, 3, draw.links)) return reader.fail(where + ".links", "expected 0, 1 (Stretch), 2 (Bend) or 3 (Tether)");
     if (!whole(entry.constraint, 0, 7, draw.constraint) || !whole(entry.group, 0, 7, draw.group))
         return reader.fail(where + ".constraint", "expected the index of a Constraint and the number of Constraints that run before");
 

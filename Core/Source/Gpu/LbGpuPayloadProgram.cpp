@@ -46,6 +46,7 @@ auto constraint(const BlockReader& in, const blocks::GpuConstraintRecord& values
         shapesOk = shapesOk && (kind == 0 || kind == 1 || kind == 2 || kind == 5 || kind == 6);
     }
     if (!shapesOk || !real(values.collideRadius, 0, maxFloat, c.collideRadius) || !real(values.collideFriction, 0, 1, c.collideFriction) ||
+        !real(values.tetherLength, 0, maxFloat, c.tetherLength) || c.tetherLength == 0 ||
         !whole(values.iterations, 1, 32, c.iterations) || !whole(values.substeps, 1, 8, c.substeps) ||
         !real(values.compliance, 0, maxFloat, c.compliance) || !real(values.bendCompliance, 0, maxFloat, c.bendCompliance) ||
         !real(values.damping, 0, 1, c.damping) || !real(values.breakStretch, 0, maxFloat, c.breakStretch) ||
@@ -53,7 +54,7 @@ auto constraint(const BlockReader& in, const blocks::GpuConstraintRecord& values
         !words(values.linkOffset, 8, c.linkOffset) || !words(values.restOffset, 8, c.restOffset) || !words(values.invMassOffset, 1, c.invMassOffset) ||
         !optional(values.restScaleOffset, c.restScaleOffset) || !optional(values.tensionOffset, c.tensionOffset))
         return in.fail(where, "1-32 iterations, 1-8 substeps, damping 0-1, break stretch 0 or above 1, at "
-            "most 8 shapes, collide radius 0 or more, collide friction 0-1, and solver words inside the particle");
+            "most 8 shapes, collide radius 0 or more, collide friction 0-1, tether length above 0, and solver words inside the particle");
     out = c;
     return true;
 }
@@ -101,7 +102,7 @@ auto contentHash(const BlockReader& in, const blocks::GpuProgramRecord& record, 
     {
         number(item.iterations);
         number(item.substeps);
-        for (const auto value : {item.compliance, item.bendCompliance, item.damping, item.breakStretch, item.collideRadius, item.collideFriction}) real(value);
+        for (const auto value : {item.compliance, item.bendCompliance, item.damping, item.breakStretch, item.collideRadius, item.collideFriction, item.tetherLength}) real(value);
         const auto shapes = in.rows(item.shapes);
         number(static_cast<std::uint32_t>(shapes.size()));
         for (const auto& shape : shapes)
@@ -137,7 +138,7 @@ auto constraints(const BlockReader& in, const blocks::GpuMetadataRecord& metadat
     return true;
 }
 
-// #193: every Constraint has Stretch link topologies (Bend ones are optional); link topologies belong to a program with
+// #193: every Constraint has Stretch link topologies (Bend and Tether ones are optional); link topologies belong to a program with
 // constraints only, and none of them is also a Point Set publish.
 auto constraintLinks(Reader& reader, const std::string& where, const Program& program) -> bool
 {

@@ -10,7 +10,10 @@
   a particle through it. Nothing is wired to a Constraint from Update, and its graph holds no math.
 - The solver builds no links: `stretchTopology` names a ◆ of a Topology card ABOVE it in the same Connect (Source →
   Chain / Custom Topology (Link To) / Spatial … → Topology Output; Merge combines rules; Trail and Radial are refused)
-  and every pair it joins is a link; optional `bendTopology` names a second, softer one (`bendCompliance`). The
+  and every pair it joins is a link; optional `bendTopology` names a second, softer one (`bendCompliance`).
+  Optional `tetherTopology` names pairs that only may not go farther apart than `tetherLength` (1) times the distance
+  they were joined at: Custom Topology with Link To = 0 ties a rope to its pinned first particle, so it does not
+  stretch at few iterations. The
   Topologies above a Constraint join the particles at the places where the step began (or where the Constraint above
   left them); ribbons draw every ◆ at the final places, so drawing needs no second Topology below. Problems
   `NoTopology` and `Below` have a way out: action `repair`.
@@ -41,7 +44,7 @@
 ## Points without particles
 
 - Constraints without particles: put **Constrain Points** (`PointSetConstrain`) between a Point Set's source and its
-  Point Set Output in the Attribute graph (`stretchTopology`/`bendTopology` name ◆ topologies whose Source is that
+  Point Set Output in the Attribute graph (`stretchTopology`/`bendTopology`/`tetherTopology` name ◆ topologies whose Source is that
   Point Set, e.g. closed Point Order; `gravity` vector3 plus the solver settings; `field` names a ◇ Field whose Force
   times `fieldStrength` is added to gravity). The Constraint then owns the points and publishes the constrained set
   under the set's name. Point Attributes Float columns `InvMass` (0 pins), `RestScale` and `Tension` (written) are

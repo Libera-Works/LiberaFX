@@ -6,7 +6,7 @@ namespace LiberaFx.Services.Gpu;
 
 /// <summary>
 /// #193 stage C, #469 (docs/design/constraint-domain.md): the Constraint cards of a GPU particle's Connect. Their settings become
-/// the program's Constraints; the ◆ names they pick (Stretch, and optionally Bend) are built over the system's own particles as
+/// the program's Constraints; the ◆ names they pick (Stretch, and optionally Bend and Tether) are built over the system's own particles as
 /// extra publish-only topology draws marked <see cref="GpuTopologyDraw.Links"/>, once for each Constraint that uses them: the
 /// engine builds each with the identify bit at the place of its card, then GpuConstraint's Reset / Gather / Link kernels turn the
 /// built segments into the particles' link slots. A merged topology builds one draw a branch.
@@ -14,7 +14,7 @@ namespace LiberaFx.Services.Gpu;
 public static class GpuConstraintLinks
 {
     /// <summary>
-    /// Compile-time only: one parameter a link route, "liberafxConstraintLinks.{stretch|bend}.{constraint}.{group}.{index}", its value the
+    /// Compile-time only: one parameter a link route, "liberafxConstraintLinks.{stretch|bend|tether}.{constraint}.{group}.{index}", its value the
     /// route's JSON (the same text, and limit, as a lowered Ribbon renderer's route).
     /// </summary>
     public const string ParameterPrefix = "liberafxConstraintLinks.";
@@ -22,7 +22,9 @@ public static class GpuConstraintLinks
     public const int MaximumBranches = 8;
 
     // Group: how many Constraints run before the topology is built (GpuTopologyDraw.Group).
-    private sealed record Pending(string Route, bool Bend, int Constraint, int Group);
+    private sealed record Pending(string Route, int Kind, int Constraint, int Group);
+    // What the links do, in the order of GpuTopologyDraw.Links (from 1).
+    private static readonly string[] Kinds = ["stretch", "bend", "tether"];
 
     /// <summary>The state with the Constraints of the cards in <paramref name="child"/>, the graph of its GPU Particle.</summary>
     public static GpuEditorState WithCards(GpuEditorState state, GraphSnapshot? child, string name)
@@ -51,13 +53,14 @@ public static class GpuConstraintLinks
                 var groups = new Dictionary<string, int>(StringComparer.Ordinal);
                 foreach (var (name, group) in constraints.SelectMany((item, group) => item.Before.Select(name => (name, group))))
                     if (!groups.TryAdd(name, group)) throw TopologyLayer.SameName(name);
-                var links = constraints.SelectMany((item, index) => new[] { (Name: item.Settings.StretchTopology, Bend: false), (Name: item.Settings.BendTopology, Bend: true) }
+                var links = constraints.SelectMany((item, index) => new[] { item.Settings.StretchTopology, item.Settings.BendTopology, item.Settings.TetherTopology }
+                    .Select((name, kind) => (Name: name.Trim(), Kind: kind))
                     .Where(link => link.Name.Length > 0)
-                    .SelectMany(link => Routes(root, node, link.Name, link.Bend, table).Select(route => new Pending(route, link.Bend, index, groups[link.Name])))).ToArray();
+                    .SelectMany(link => Routes(root, node, link.Name, link.Kind, table).Select(route => new Pending(route, link.Kind, index, groups[link.Name])))).ToArray();
                 return node with
                 {
                     Parameters = (node.Parameters ?? []).Where(parameter => !parameter.Id.StartsWith(ParameterPrefix, StringComparison.Ordinal))
-                        .Concat(links.Select((link, index) => new NodeParameterSnapshot($"{ParameterPrefix}{(link.Bend ? "bend" : "stretch")}.{link.Constraint}.{link.Group}.{index}", "string",
+                        .Concat(links.Select((link, index) => new NodeParameterSnapshot($"{ParameterPrefix}{Kinds[link.Kind]}.{link.Constraint}.{link.Group}.{index}", "string",
                             JsonSerializer.SerializeToElement(link.Route)))).ToArray()
                 };
             }
@@ -75,9 +78,9 @@ public static class GpuConstraintLinks
         return changed ? graph with { Nodes = nodes } : graph;
     }
 
-    private static IEnumerable<string> Routes(GraphSnapshot root, GraphNodeSnapshot system, string name, bool bend, PointSetTable table)
+    private static IEnumerable<string> Routes(GraphSnapshot root, GraphNodeSnapshot system, string name, int kind, PointSetTable table)
     {
-        var role = bend ? "Bend" : "Stretch";
+        var role = kind switch { 0 => "Stretch", 1 => "Bend", _ => "Tether" };
         var branches = TopologyLayer.BranchCount(root, name);
         if (branches == 0)
             throw new InvalidDataException($"GPU particle '{system.Name}' Constraint Solver {role} links: there is no topology ◆ {name}. Pick one from this particle's Topology Graph.");
@@ -102,7 +105,7 @@ public static class GpuConstraintLinks
             {
                 var parts = parameter.Id[ParameterPrefix.Length..].Split('.');
                 int Part(int at) => int.Parse(parts[at], System.Globalization.CultureInfo.InvariantCulture);
-                return (Index: Part(3), Link: new Pending(parameter.Value.GetString()!, parts[0] == "bend", Part(1), Part(2)));
+                return (Index: Part(3), Link: new Pending(parameter.Value.GetString()!, Array.IndexOf(Kinds, parts[0]), Part(1), Part(2)));
             })
             .OrderBy(item => item.Index).Select(item => item.Link).ToArray();
         return links.Length == 0 ? null : links;
@@ -142,7 +145,7 @@ public static class GpuConstraintLinks
             JoinGroup = route.JoinGroup, JoinAttribute = route.JoinAttribute,
             Custom = route.GpuProgram,
             PublishOnly = true,
-            Links = link.Bend ? 2 : 1,
+            Links = link.Kind + 1,
             Constraint = link.Constraint,
             Group = link.Group
         };

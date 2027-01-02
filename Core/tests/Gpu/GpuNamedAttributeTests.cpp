@@ -139,7 +139,7 @@ static void solver()
         // The solver writes Velocity, so there are three fixed rows.
         return replace(program(gpu::kLbGpuParticleVelocityBit | rows, spawn, {}), R"("flow":)", R"("constraints":[{"stretchTopology":"Links",)"
             R"("bendTopology":"","iterations":8,"substeps":1,"compliance":0,"bendCompliance":0,"damping":0,"breakStretch":0,)" + offsets +
-            R"(,"scratchFloat4PerParticle":5,"linkWordsPerParticle":9,"collideRadius":0,"collideFriction":0,"shapes":[]}],"flow":)");
+            R"(,"scratchFloat4PerParticle":5,"linkWordsPerParticle":9,"collideRadius":0,"collideFriction":0,"tetherLength":1,"shapes":[]}],"flow":)");
     };
     const auto offsets = [](int link, int rest, int prev, int id, int invMass, int tension = -1) {
         const auto one = [](const char* name, int value) { return std::string("\"") + name + "\":" + std::to_string(value); };
@@ -172,7 +172,7 @@ static void solver()
     };
     for (const auto& [from, to] : {std::pair{"iterations\":8", "iterations\":9"}, std::pair{"substeps\":1", "substeps\":2"}, std::pair{"\"compliance\":0", "\"compliance\":1"},
              std::pair{"bendCompliance\":0", "bendCompliance\":1"}, std::pair{"damping\":0", "damping\":0.5"}, std::pair{"breakStretch\":2", "breakStretch\":3"},
-             std::pair{"collideRadius\":0", "collideRadius\":1"}, std::pair{"collideFriction\":0", "collideFriction\":0.5"}, std::pair{",[1,2,3,1,5,6,7,0]", ""}})
+             std::pair{"collideRadius\":0", "collideRadius\":1"}, std::pair{"collideFriction\":0", "collideFriction\":0.5"}, std::pair{"tetherLength\":1", "tetherLength\":2"}, std::pair{",[1,2,3,1,5,6,7,0]", ""}})
         counts(replace(first, from, to), __LINE__);
     const auto shape = std::vector<std::string>{"1", "2", "3", "1", "5", "6", "7", "0"};
     for (auto value = std::size_t{}; value < shape.size(); ++value)

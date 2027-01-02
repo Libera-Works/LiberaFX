@@ -219,8 +219,10 @@ internal static class PreviewLineCards
         var solvers = ParticleConnect.Constraints(card).Select(ParticleConnect.Solver).OfType<GraphNodeSnapshot>().ToArray();
         IEnumerable<string> Named(string parameter) => solvers.Select(solver => TopologyLayer.Text(solver, parameter)).Where(name => name.Length > 0);
         var stretch = Named(ParticleConnect.LinkParameters[0]).Distinct().Where(left.Takes).ToArray();
-        var bend = Named(ParticleConnect.LinkParameters[1]).Distinct().Except(stretch).Where(left.Takes);
-        return With(card, [.. stretch.Select(name => Ribbon(card, "link", name, .01, [.5, 1, .2, 1])), .. bend.Select(name => Ribbon(card, "link", name, .006, [.8, .4, 1, 1]))]);
+        var bend = Named(ParticleConnect.LinkParameters[1]).Distinct().Except(stretch).Where(left.Takes).ToArray();
+        var tethers = Named(ParticleConnect.LinkParameters[2]).Distinct().Except(stretch).Except(bend).Where(left.Takes);
+        return With(card, [.. stretch.Select(name => Ribbon(card, "link", name, .01, [.5, 1, .2, 1])), .. bend.Select(name => Ribbon(card, "link", name, .006, [.8, .4, 1, 1])),
+            .. tethers.Select(name => Ribbon(card, "link", name, .003, [1, .7, .2, 1]))]);
     }
 
     /// <summary>A line along each topology, green at its first point and red at its last.</summary>

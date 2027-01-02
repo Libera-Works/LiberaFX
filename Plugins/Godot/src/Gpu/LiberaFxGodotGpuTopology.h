@@ -66,7 +66,7 @@ struct GpuTopologyDraw {
     bool loop = false; // #186: the renderer's Loop (Build closes every strip of three or more points)
     // #140: built only to publish GPU Topology Points; never drawn (no node, no image).
     bool publishOnly = false;
-    // #193: a Constraint Solver link topology (publish-only): 1 Stretch, 2 Bend; built with the identify bit.
+    // #193: a Constraint Solver link topology (publish-only): 1 Stretch, 2 Bend, 3 Tether; built with the identify bit.
     std::uint32_t links = 0;
     std::uint32_t constraint = 0, group = 0; // #469: of one, the Constraint it feeds, and the Constraints that run before it is built
     // #181: the Ribbon renderer's Material pin as Core describes it and, once the player resolved it, the choice:

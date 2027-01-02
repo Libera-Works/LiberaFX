@@ -15,8 +15,8 @@ public static class ParticleConnect
     private const string HoistedParameter = "liberafxTopologies";
     public const string SolverKind = "CpuParticleConstraintSolver";
     public const string ShapeKind = "CpuParticleConstraintShape";
-    /// <summary>The solver's two choices of a ◆.</summary>
-    public static readonly string[] LinkParameters = ["stretchTopology", "bendTopology"];
+    /// <summary>The solver's choices of a ◆: what holds its length, what resists folding, and what goes no farther apart. Constrain Points has the same.</summary>
+    public static readonly string[] LinkParameters = ["stretchTopology", "bendTopology", "tetherTopology"];
 
     public enum Problem { None, NoTopology, Below, NotHere, NoPairs, NotChosen }
 
@@ -44,7 +44,7 @@ public static class ParticleConnect
     public static GraphNodeSnapshot? Solver(GraphNodeSnapshot constraint) =>
         constraint.ChildGraph?.Nodes.FirstOrDefault(node => IsSolver(node.Kind));
 
-    /// <summary>The ◆ names a Constraint card links with: Stretch, then Bend.</summary>
+    /// <summary>The ◆ names a Constraint card links with: Stretch, Bend, then Tether.</summary>
     public static IReadOnlyList<string> Links(GraphNodeSnapshot constraint) => Solver(constraint) is { } solver
         ? LinkParameters.Select(id => TopologyLayer.Text(solver, id)).Where(name => name.Length > 0).ToArray() : [];
 

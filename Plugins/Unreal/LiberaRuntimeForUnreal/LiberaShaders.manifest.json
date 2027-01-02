@@ -1192,8 +1192,8 @@
           "slot": -1
         },
         {
-          "name": "Reserved1",
-          "engineName": "LiberaGpuConstraintReserved1",
+          "name": "TetherLength",
+          "engineName": "LiberaGpuConstraintTetherLength",
           "slot": -1
         },
         {

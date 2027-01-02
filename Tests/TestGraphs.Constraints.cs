@@ -31,6 +31,7 @@ internal static partial class TestGraphs
                 ("offset", "float", shape.Offset), ("center", "vector3", shape.Center), ("radius", "float", shape.Radius), ("halfSize", "vector3", shape.HalfSize),
                 ("inside", "bool", shape.Inside))).ToList();
             shapes.Add(cards.Add(ParticleConnect.SolverKind, "Constraint Solver", ("stretchTopology", "string", settings.StretchTopology), ("bendTopology", "string", settings.BendTopology),
+                ("tetherTopology", "string", settings.TetherTopology), ("tetherLength", "float", settings.TetherLength),
                 ("iterations", "int", settings.Iterations), ("substeps", "int", settings.Substeps), ("compliance", "float", settings.Compliance),
                 ("bendCompliance", "float", settings.BendCompliance), ("damping", "float", settings.Damping), ("breakStretch", "float", settings.BreakStretch),
                 ("collideRadius", "float", settings.CollideRadius), ("collideFriction", "float", settings.CollideFriction)));

@@ -109,7 +109,7 @@
             {"name": "kind", "type": "enum:GpuFlowKind"},
             {"name": "kernelId", "type": "name", "absent": "", "max": 128}
           ]},
-        {"name": "GpuConstraint", "about": "A Constraint of the system, in the order they run.", "constant": {"scratchFloat4PerParticle": 5, "linkWordsPerParticle": 9}, "unread": ["stretchTopology", "bendTopology"],
+        {"name": "GpuConstraint", "about": "A Constraint of the system, in the order they run.", "constant": {"scratchFloat4PerParticle": 5, "linkWordsPerParticle": 9}, "unread": ["stretchTopology", "bendTopology", "tetherTopology"],
           "fields": [
             {"name": "iterations", "type": "u32"},
             {"name": "substeps", "type": "u32"},
@@ -119,6 +119,7 @@
             {"name": "breakStretch", "type": "f32"},
             {"name": "collideRadius", "type": "f32"},
             {"name": "collideFriction", "type": "f32"},
+            {"name": "tetherLength", "type": "f32"},
             {"name": "shapes", "type": "rows:GpuConstraintShape", "max": 8},
             {"name": "idOffset", "type": "u32"},
             {"name": "prevOffset", "type": "u32"},

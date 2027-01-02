@@ -28,7 +28,7 @@ namespace LiberaFx.Unity
         // #140: built only to publish Topology Points (LIBERA_GPU_TOPOLOGY_PUBLISH_ONLY); never drawn.
         public bool publishOnly;
         internal bool joins; // #524: its lists have kernels of gpu-topology-joined (LIBERA_GPU_TOPOLOGY_JOINS)
-        // #193: a Constraint Solver link topology (publish-only): 1 Stretch, 2 Bend; built with the identify bit.
+        // #193: a Constraint Solver link topology (publish-only): 1 Stretch, 2 Bend, 3 Tether; built with the identify bit.
         public uint links;
         public uint constraint, group; // #469: of one, the Constraint it feeds, and the Constraints that run before it is built
         public int surfaceSet = -1; // #479 Surface Edges: the Point Set of the scope whose edges join the particles

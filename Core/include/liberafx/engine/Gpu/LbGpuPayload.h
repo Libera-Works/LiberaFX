@@ -78,6 +78,8 @@ struct Constraints final {
     float compliance = 0, bendCompliance = 0.001f, damping = 0.01f, breakStretch = 0;
     // For all shapes: the metres a particle keeps from a surface, and the share of its sliding a substep takes.
     float collideRadius = 0, collideFriction = 0;
+    // The most a tether lets its particles go apart, as a share of the distance at which its topology joined them.
+    float tetherLength = 1;
     // Constraint Shapes, eight floats each, as GpuConstraint.lsl reads them: center and kind (0 Plane, 1 Sphere, 2 Box;
     // + 4 inside), then the size and 0.
     std::uint32_t shapeCount = 0;
@@ -183,7 +185,7 @@ struct TopologyDraw final {
     bool cameraFacing = true, crossRibbon = false;
     // #140: built only to publish GPU Topology Points (a pointSetPublishes entry names it); never drawn.
     bool publishOnly = false;
-    // #193: a Constraint Solver's link topology (publish-only, never drawn): 0 none, 1 Stretch links, 2 Bend links.
+    // #193: a Constraint Solver's link topology (publish-only, never drawn): 0 none, 1 Stretch links, 2 Bend links, 3 Tethers.
     std::uint32_t links = 0;
     // #469: of a link topology, the Constraint it feeds, and how many Constraints run before it is built (0: before Update; at most `constraint`).
     std::uint32_t constraint = 0, group = 0;

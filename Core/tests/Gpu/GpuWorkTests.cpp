@@ -327,6 +327,7 @@ int main()
 
     // A Constraint of 2 substeps and 3 iterations with shapes: 6 Solve passes that read them, then Finish, which does not.
     auto settings = work::ConstraintSettings{};
+    settings.tetherLength = 1.25f;
     settings.iterations = 3;
     settings.substeps = 2;
     settings.idOffset = 21;
@@ -358,7 +359,8 @@ int main()
         LIBERAFX_CHECK(word(list, dispatch, 0) == 100 && word(list, dispatch, 1) == 57 && word(list, dispatch, 2) == 21);
         LIBERAFX_CHECK(word(list, dispatch, 7) == work::kLbUnbound && word(list, dispatch, 10) == 3 && word(list, dispatch, 11) == 2);
         LIBERAFX_CHECK(number(dispatch, 15) == 0.5f && number(dispatch, 16) == 0.25f && number(dispatch, 17) == 0.25f && number(dispatch, 21) == 1.5f);
-        LIBERAFX_CHECK(word(list, dispatch, 22) == 1 && word(list, dispatch, 25) == 200 && word(list, dispatch, 26) == 51 && word(list, dispatch, 27) == 1);
+        LIBERAFX_CHECK(word(list, dispatch, 22) == 1 && word(list, dispatch, 25) == 200 && word(list, dispatch, 26) == 51 && word(list, dispatch, 27) == 1 &&
+            number(dispatch, 29) == 1.25f);
     }
     // Its links: Reset, one Gather for each topology with that topology's buffers, Link. No time passes in them.
     const work::ConstraintGather gathers[] = {{8, 9, 10, 640, 700, 0}, {11, 12, 13, 1, 2, 1}};

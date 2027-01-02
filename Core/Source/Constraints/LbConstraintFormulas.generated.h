@@ -107,6 +107,17 @@ template <typename Real> LIBERAFX_CONSTRAINT_INLINE Float3<Real> LiberaConstrain
     return x - (slide - normal * part) * share;
 }
 
+template <typename Real> LIBERAFX_CONSTRAINT_INLINE Float4<Real> LiberaConstraintTetherStep(const Float3<Real>& d, Real len, Real most, Real wi, Real wj, Real relaxation, Real multiplier) noexcept
+{
+    if (!(len > Real(0.0))) return Float4<Real>(Real(0.0), Real(0.0), Real(0.0), Real(0.0));
+    Real weight = wi + wj;
+    if (!(weight > Real(0.0))) return Float4<Real>(Real(0.0), Real(0.0), Real(0.0), Real(0.0));
+    Real next = min(multiplier + relaxation * (most - len) / weight, Real(0.0));
+    Real delta = next - multiplier;
+    if (!isfinite(delta)) return Float4<Real>(Real(0.0), Real(0.0), Real(0.0), Real(0.0));
+    return Float4<Real>((wi * delta) * d / len, delta);
+}
+
 template <typename Real> LIBERAFX_CONSTRAINT_INLINE Float4<Real> LiberaConstraintLinkStep(const Float3<Real>& d, Real len, Real rest, Real wi, Real wj, Real alpha, Real relaxation, Real multiplier) noexcept
 {
     if (!(len > Real(0.0))) return Float4<Real>(Real(0.0), Real(0.0), Real(0.0), Real(0.0));

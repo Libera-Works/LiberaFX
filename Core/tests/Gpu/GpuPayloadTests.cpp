@@ -646,7 +646,7 @@ void rules()
     rejects(withPrograms(R"("flow":)", R"("constraints":[{"stretchTopology":"Links","bendTopology":"",)"
         R"("iterations":8,"substeps":1,"compliance":0,"bendCompliance":0,"damping":0,"breakStretch":0,"plane":[0,0,0,0],"idOffset":0,)"
         R"("prevOffset":0,"linkOffset":0,"restOffset":0,"invMassOffset":0,"restScaleOffset":-1,"tensionOffset":-1,)"
-        R"("scratchFloat4PerParticle":5,"linkWordsPerParticle":9,"collideRadius":0,"collideFriction":0,"shapes":[]}],"flow":)"), "solver words");
+        R"("scratchFloat4PerParticle":5,"linkWordsPerParticle":9,"collideRadius":0,"collideFriction":0,"tetherLength":1,"shapes":[]}],"flow":)"), "solver words");
     for (const auto* wrong : {"{}", "[1]"})
         rejects(withPrograms(R"("flow":)", std::string(R"("constraints":)") + wrong + R"(,"flow":)"), "constraints is no");
     // #535: Scene Depth is the only texture of a program, and the packets say who reads it.

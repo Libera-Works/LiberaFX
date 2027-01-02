@@ -395,7 +395,7 @@ inline auto contentHash(const json::Value& delivery) -> std::string
     for (const auto& item : metadata["constraints"].items())
     {
         for (const auto* name : {"iterations", "substeps"}) number(item[name].number());
-        for (const auto* name : {"compliance", "bendCompliance", "damping", "breakStretch", "collideRadius", "collideFriction"}) real(item[name].number());
+        for (const auto* name : {"compliance", "bendCompliance", "damping", "breakStretch", "collideRadius", "collideFriction", "tetherLength"}) real(item[name].number());
         number(static_cast<double>(item["shapes"].size()));
         for (const auto& shape : item["shapes"].items())
             for (const auto& value : shape.items()) real(value.number());

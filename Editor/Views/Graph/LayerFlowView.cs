@@ -543,7 +543,7 @@ public sealed partial class LayerFlowView : GraphOverview
                 { ValueKind: JsonValueKind.String } value ? value.GetString()?.Trim() ?? "" : "";
             if (node.Definition.InputPorts is not null && node.Definition.PortType == "Constraint")
                 return LocalizationService.Shared.Get("Constraint.Shape." + Text("shape") switch { "sphere" => "Sphere", "box" => "Box", _ => "Plane" });
-            return string.Join(", ", new[] { "stretchTopology", "bendTopology" }.Select(Text).Where(name => name.Length > 0).Select(name => "◆ " + name));
+            return string.Join(", ", ParticleConnect.LinkParameters.Select(Text).Where(name => name.Length > 0).Select(name => "◆ " + name));
         }
         foreach (var id in new[] { "fieldName", "name", "source" })
             if (node.Parameters?.FirstOrDefault(parameter => parameter.Id == id)?.Value is { ValueKind: JsonValueKind.String } value &&

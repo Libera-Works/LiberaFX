@@ -417,7 +417,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_constraints(
     if (!item || constraint >= item->constraints.size()) return missing(payload);
     const auto& c = item->constraints[constraint];
     auto full = LiberaGpuConstraints{sizeof(LiberaGpuConstraints), c.iterations, c.substeps, c.compliance, c.bendCompliance,
-        c.damping, c.breakStretch, c.collideRadius, c.collideFriction, c.shapeCount, {}, c.idOffset, c.prevOffset, c.linkOffset,
+        c.damping, c.breakStretch, c.collideRadius, c.collideFriction, c.tetherLength, c.shapeCount, {}, c.idOffset, c.prevOffset, c.linkOffset,
         c.restOffset, c.invMassOffset, c.restScaleOffset, c.tensionOffset, c.scratchFloat4PerParticle, c.linkWordsPerParticle};
     std::copy(c.shapes.begin(), c.shapes.end(), full.shapes);
     return copyOut(full, constraints);
@@ -538,6 +538,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_topology(
         (draw->bounds ? LIBERA_GPU_TOPOLOGY_HAS_BOUNDS : 0u) | (draw->publishOnly ? LIBERA_GPU_TOPOLOGY_PUBLISH_ONLY : 0u) |
         (draw->proceduralMaterial ? LIBERA_GPU_TOPOLOGY_HAS_PROCEDURAL_MATERIAL : 0u) | (draw->loop ? LIBERA_GPU_TOPOLOGY_LOOP : 0u) |
         (draw->links != 0 ? LIBERA_GPU_TOPOLOGY_LINKS : 0u) | (draw->links == 2 ? LIBERA_GPU_TOPOLOGY_LINKS_BEND : 0u) |
+        (draw->links == 3 ? LIBERA_GPU_TOPOLOGY_LINKS_TETHER : 0u) |
         (draw->direct ? LIBERA_GPU_TOPOLOGY_DIRECT : 0u) | (draw->look ? LIBERA_GPU_TOPOLOGY_HAS_LOOK : 0u);
     if (draw->proceduralMaterial) std::memcpy(full.proceduralMaterial, draw->proceduralMaterial->data(), 16);
     full.materialCount = static_cast<std::uint32_t>(draw->materials.size());

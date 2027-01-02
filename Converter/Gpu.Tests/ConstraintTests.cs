@@ -17,6 +17,8 @@ internal static partial class Program
         Check(GpuCompiler.Validate(rope).Count == 0, "The rope sample validates.");
         Reject(rope with { Constraints = [rope.Constraints![0] with { StretchTopology = " " }] }, "ConstraintLinks");
         Reject(rope with { Constraints = [rope.Constraints![0] with { BendTopology = GpuConstraintSamples.Links }] }, "ConstraintBendTopology");
+        Reject(rope with { Constraints = [rope.Constraints![0] with { TetherTopology = GpuConstraintSamples.Links }] }, "ConstraintTetherTopology");
+        Reject(rope with { Constraints = [rope.Constraints![0] with { TetherLength = 0 }] }, "ConstraintTetherLength");
         Reject(rope with { Constraints = [rope.Constraints![0] with { Shapes = [new() { Normal = [0, 0, 0] }] }] }, "ConstraintShape");
         Reject(rope with { Constraints = [rope.Constraints![0] with { Shapes = [new() { Offset = double.NaN }] }] }, "ConstraintShape");
         Reject(rope with { Constraints = [rope.Constraints![0] with { Shapes = [new() { Shape = "cone" }] }] }, "ConstraintShape");
@@ -136,6 +138,29 @@ internal static partial class Program
         substepped.Run(120, 1f / 60);
         Check(substepped.WorstStretch() < 0.1f && substepped.AllFinite(), "Substeps with a small compliance converge.");
 
+        // Tethers (#174): every particle of a long rope of few iterations goes no farther from its pinned root than it was born.
+        ConstraintTwin Long(bool tethered, double length = 1, double? floor = null)
+        {
+            var source = GpuConstraintSamples.CreateRope(strand: 32, strands: 1);
+            var settings = source.Constraints![0] with { Iterations = 4, TetherTopology = tethered ? "Tethers" : "", TetherLength = length,
+                Shapes = floor is { } height ? [new() { Offset = height }] : [] };
+            var run = new ConstraintTwin(source with { Constraints = [settings] }, twin => ConstraintTwin.Unbroken(twin)
+                .Concat(tethered ? Enumerable.Range(1, 31).Select(k => (k, 0, 2)) : []));
+            run.Run(180, 1f / 60);
+            return run;
+        }
+        static float Reach(ConstraintTwin run) => Enumerable.Range(1, 31).Max(i => Vector3.Distance(run.Position(i), run.Position(0)) / (i * 0.1f));
+        var (free, held, slack) = (Long(false), Long(true), Long(true, 1.2));
+        Console.WriteLine($"  long rope, farthest from its root: {Reach(free):P1} without, {Reach(held):P1} with tethers, {Reach(slack):P1} with a Tether Length of 1.2");
+        Check(Reach(free) > 1.3f && Reach(held) < 1.03f && Reach(slack) is > 1.05f and < 1.23f, "Tethers hold the rope at their length.");
+        Check(held.AllFinite() && Vector3.Distance(held.Position(0), Vector3.Zero) < 1e-6f && held.LinkCount(0) == 1 && held.LinkCount(5) == 3 && held.LinkCount(1) == 2,
+            "The root of 31 tethers keeps its one Stretch link; a pair that is Stretch and Tether is Stretch.");
+        // A tether only pulls: a particle may come nearer.
+        var lying = Long(true, floor: -1);
+        var nearest = Enumerable.Range(2, 30).Min(i => Vector3.Distance(lying.Position(i), lying.Position(0)) / (i * 0.1f));
+        Console.WriteLine($"  over a floor: nearest {nearest:P1}");
+        Check(nearest < 0.99f && Reach(lying) < 1.03f, "Particles may be nearer to the root than their tethers are long.");
+
         // XPBD: with a soft compliance the multipliers converge to C = -alpha~ lambda, so the sag depends on the
         // compliance, not on the iteration count (the old averaged projection got stiffer with more iterations).
         float SoftSag(int iterations)
@@ -228,7 +253,7 @@ internal static partial class Program
         private readonly KernelGraph spawnKernel, updateKernel;
         private readonly IReadOnlyList<GpuConstraintMetadata> constraints;
         private GpuConstraintMetadata? constraint; // the one that runs
-        private readonly Func<ConstraintTwin, IEnumerable<(int A, int B, bool Bend)>>[] topologies; // one a Constraint
+        private readonly Func<ConstraintTwin, IEnumerable<(int A, int B, int Kind)>>[] topologies; // one a Constraint
         private readonly int capacity, stride;
         private readonly Dictionary<string, (int Offset, GpuType Type)> customs = new(StringComparer.Ordinal);
         private readonly Vector4[] positionAge, velocityLifetime, scratch;
@@ -237,7 +262,7 @@ internal static partial class Program
         private uint cursor, total, pendingBurst, firstNew = 1;
         private float time;
 
-        public ConstraintTwin(GpuProgram source, params Func<ConstraintTwin, IEnumerable<(int A, int B, bool Bend)>>[] topologies)
+        public ConstraintTwin(GpuProgram source, params Func<ConstraintTwin, IEnumerable<(int A, int B, int Kind)>>[] topologies)
         {
             var compiled = GpuCompiler.Compile(source);
             program = GpuConstraints.Lower(GpuGoalLowering.Lower(source));
@@ -260,11 +285,11 @@ internal static partial class Program
 
         /// <summary>The GPU Chain rule (GpuTopology.lsl): the next live slot in ring order (within 64) when it is younger
         /// (or the same age in a later slot), unless the segment is longer than ChainBreak.</summary>
-        public static IEnumerable<(int A, int B, bool Bend)> Chain(ConstraintTwin t) => ChainPairs(t, GpuConstraintSamples.ChainBreak);
+        public static IEnumerable<(int A, int B, int Kind)> Chain(ConstraintTwin t) => ChainPairs(t, GpuConstraintSamples.ChainBreak);
         /// <summary>A Chain that never breaks (a single soft rope may stretch past ChainBreak).</summary>
-        public static IEnumerable<(int A, int B, bool Bend)> Unbroken(ConstraintTwin t) => ChainPairs(t, 0);
+        public static IEnumerable<(int A, int B, int Kind)> Unbroken(ConstraintTwin t) => ChainPairs(t, 0);
 
-        private static IEnumerable<(int A, int B, bool Bend)> ChainPairs(ConstraintTwin t, double maxSegment)
+        private static IEnumerable<(int A, int B, int Kind)> ChainPairs(ConstraintTwin t, double maxSegment)
         {
             for (var s = 0; s < t.capacity; s++)
             {
@@ -274,23 +299,23 @@ internal static partial class Program
                     if (t.alive[(s + step) % t.capacity]) { next = (s + step) % t.capacity; break; }
                 if (next < 0 || next == s) continue;
                 var younger = t.positionAge[next].W < t.positionAge[s].W || (t.positionAge[next].W == t.positionAge[s].W && next > s);
-                if (younger && (maxSegment <= 0 || Vector3.Distance(t.Position(s), t.Position(next)) <= maxSegment)) yield return (s, next, false);
+                if (younger && (maxSegment <= 0 || Vector3.Distance(t.Position(s), t.Position(next)) <= maxSegment)) yield return (s, next, 0);
             }
         }
 
         /// <summary>The cloth's Custom Topologies on a burst (rank = slot): the next in the row and the one below (Stretch),
         /// the same two away (Bend).</summary>
-        public static Func<ConstraintTwin, IEnumerable<(int A, int B, bool Bend)>> Grid(int width) => t => Pairs(t, width);
+        public static Func<ConstraintTwin, IEnumerable<(int A, int B, int Kind)>> Grid(int width) => t => Pairs(t, width);
 
         /// <summary>Slots 0 and 1, 2 and 3, ... whatever their distance.</summary>
-        public static IEnumerable<(int A, int B, bool Bend)> PairLinks(ConstraintTwin t) => Enumerable.Range(0, t.capacity / 2).Select(k => (2 * k, 2 * k + 1, false));
-        private static IEnumerable<(int A, int B, bool Bend)> Pairs(ConstraintTwin t, int width)
+        public static IEnumerable<(int A, int B, int Kind)> PairLinks(ConstraintTwin t) => Enumerable.Range(0, t.capacity / 2).Select(k => (2 * k, 2 * k + 1, 0));
+        private static IEnumerable<(int A, int B, int Kind)> Pairs(ConstraintTwin t, int width)
         {
             for (var k = 0; k < t.capacity; k++)
                 foreach (var reach in new[] { 1, 2 })
                 {
-                    if (k % width + reach < width && k + reach < t.capacity && t.alive[k] && t.alive[k + reach]) yield return (k, k + reach, reach == 2);
-                    if (k + reach * width < t.capacity && t.alive[k] && t.alive[k + reach * width]) yield return (k, k + reach * width, reach == 2);
+                    if (k % width + reach < width && k + reach < t.capacity && t.alive[k] && t.alive[k + reach]) yield return (k, k + reach, reach - 1);
+                    if (k + reach * width < t.capacity && t.alive[k] && t.alive[k + reach * width]) yield return (k, k + reach * width, reach - 1);
                 }
         }
 
@@ -300,15 +325,15 @@ internal static partial class Program
         private uint LinkWord(int slot, int link) => custom[slot * stride + constraint!.LinkOffset + link];
         public long BoundId(int slot) => (long)custom[slot * stride + constraint!.IdOffset] - 1;
         /// <summary>The link slot of <paramref name="slot"/> whose partner is spawn id <paramref name="id"/>, or -1.</summary>
-        public int SlotOfId(int slot, long id) => Enumerable.Range(0, 8).FirstOrDefault(l => (LinkWord(slot, l) & ~GpuConstraints.BendBit) == id + 1, -1);
+        public int SlotOfId(int slot, long id) => Enumerable.Range(0, 8).FirstOrDefault(l => (LinkWord(slot, l) & GpuConstraints.LinkPartnerMask) == id + 1, -1);
         /// <summary>The link slot naming the particle in <paramref name="partner"/> (bound ids = slots in a burst), or -1.</summary>
         public int Slot(int slot, int partner) => SlotOfId(slot, BoundId(partner));
         public int LinkCount(int slot, int of = 0) => Enumerable.Range(0, 8).Count(l => custom[slot * stride + constraints[of].LinkOffset + l] != 0);
         /// <summary>The links that Constraint <paramref name="of"/> broke, each counted at the end with the lower spawn id (LiberaConstraintRecordBreak).</summary>
         public int BrokenLinks(int of) => Enumerable.Range(0, capacity).Sum(slot => Enumerable.Range(0, 8).Count(l =>
             BitConverter.UInt32BitsToSingle(custom[slot * stride + constraints[of].RestOffset + l]) == GpuConstraints.Broken &&
-            custom[slot * stride + constraints[of].IdOffset] < (custom[slot * stride + constraints[of].LinkOffset + l] & ~GpuConstraints.BendBit)));
-        public bool Bend(int slot, int partner) => Slot(slot, partner) is var l && l >= 0 && (LinkWord(slot, l) & GpuConstraints.BendBit) != 0;
+            custom[slot * stride + constraints[of].IdOffset] < (custom[slot * stride + constraints[of].LinkOffset + l] & GpuConstraints.LinkPartnerMask)));
+        public bool Bend(int slot, int partner) => Slot(slot, partner) is var l && l >= 0 && LinkWord(slot, l) >> GpuConstraints.LinkKindShift == 1;
         public void Kill(int slot) => alive[slot] = false;
         public bool AllFinite() => Enumerable.Range(0, capacity).All(i => !alive[i] || float.IsFinite(positionAge[i].X + positionAge[i].Y + positionAge[i].Z));
 
@@ -387,11 +412,11 @@ internal static partial class Program
         {
             links[0] = 0;
             for (var i = 0; i < capacity; i++) links[LinkRow(i)] = 0;
-            foreach (var (a, b, bend) in topologies[k](this))
+            foreach (var (a, b, kind) in topologies[k](this))
             {
-                var flag = bend ? GpuConstraints.BendBit : 0u;
-                Append(a, (uint)b | flag);
-                Append(b, (uint)a | flag);
+                var word = (uint)kind << GpuConstraints.LinkKindShift;
+                if (kind != 2 || InvMass(a) > 0) Append(a, (uint)b | word);
+                if (kind != 2 || InvMass(b) > 0) Append(b, (uint)a | word);
             }
             for (var i = 0; i < capacity; i++) Link(i);
         }
@@ -407,7 +432,7 @@ internal static partial class Program
         // The partner slot a link word names when that slot still holds the partner, else -1.
         private int PartnerSlot(uint word)
         {
-            var partner = (word & ~GpuConstraints.BendBit) - 1;
+            var partner = (word & GpuConstraints.LinkPartnerMask) - 1;
             var j = (int)(partner % (uint)capacity);
             return Holds(j, partner + 1) ? j : -1;
         }
@@ -424,23 +449,23 @@ internal static partial class Program
             var c = constraint!;
             if (!alive[i] || Word(i, c.IdOffset) == 0) return;
             var row = LinkRow(i);
-            var fresh = new List<(uint Id, uint Bend)>();
+            var fresh = new List<(uint Id, uint Kind)>();
             for (var e = 0; e < Math.Min(links[row], 8u); e++)
             {
                 var entry = links[row + 1 + e];
-                var slot = (int)(entry & ~GpuConstraints.BendBit);
+                var slot = (int)(entry & GpuConstraints.LinkPartnerMask);
                 if (slot >= capacity || slot == i || !alive[slot]) continue;
                 var partner = Word(slot, c.IdOffset);
-                if (partner != 0) fresh.Add((partner, entry >> 31));
+                if (partner != 0) fresh.Add((partner, entry >> GpuConstraints.LinkKindShift));
             }
-            var old = new List<(uint Id, uint Bend, float Length)>();
+            var old = new List<(uint Id, uint Kind, float Length)>();
             for (var k = 0; k < 8; k++)
             {
                 var word = LinkWord(i, k);
                 var rest = Rest(i, k);
-                var id = word & ~GpuConstraints.BendBit;
+                var id = word & GpuConstraints.LinkPartnerMask;
                 if (word == 0 || (rest < -1.5f && !Holds((int)((id - 1) % (uint)capacity), id))) continue;
-                old.Add((id, word >> 31, rest));
+                old.Add((id, word >> GpuConstraints.LinkKindShift, rest));
             }
             var picked = fresh.Select(f => f.Id).Concat(old.Where(o => o.Length < -1.5f).Select(o => o.Id)).Distinct().OrderBy(id => id).Take(8).ToArray();
             var degree = 0u;
@@ -452,13 +477,13 @@ internal static partial class Program
                 {
                     var id = picked[k];
                     var given = fresh.Where(f => f.Id == id).ToArray();
-                    var bend = given.Length > 0 ? given.Min(f => f.Bend) : 1u;
+                    var kind = given.Length > 0 ? given.Min(f => f.Kind) : 3u;
                     foreach (var o in old.Where(o => o.Id == id))
                     {
                         rest = o.Length;
-                        if (given.Length == 0) bend = o.Bend;
+                        if (given.Length == 0) kind = o.Kind;
                     }
-                    word = id | (bend << 31);
+                    word = id | (kind << GpuConstraints.LinkKindShift);
                     if (rest > -1.5f) degree++;
                     // A link of a particle born in this step rests at the distance of the birth places.
                     if (rest == GpuConstraints.NotCaptured && Math.Max(id, Word(i, c.IdOffset)) >= firstNew &&
@@ -591,13 +616,24 @@ internal static partial class Program
                 if (!solving) continue;
                 var d = xi - Source(j, pass);
                 var len = d.Length();
+                var kind = word >> GpuConstraints.LinkKindShift;
+                if (kind == 2)
+                {
+                    // LiberaConstraintTetherStep: the multiplier of all passes together only pulls.
+                    var weight = wi + InvMass(j);
+                    if (!(len > 0) || !(weight > 0)) continue;
+                    var total = MathF.Min(multipliers[link] + omega * (rest * (float)c.TetherLength - len) / weight, 0);
+                    sum += d * (wi * (total - multipliers[link]) / len);
+                    multipliers[link] = total;
+                    continue;
+                }
                 if (c.BreakStretch > 0 && len > rest * (float)c.BreakStretch)
                 {
                     Store(i, c.RestOffset + link, BitConverter.SingleToUInt32Bits(GpuConstraints.Broken));
                     continue;
                 }
                 if (!(len > 0)) continue;
-                var alpha = (float)((word & GpuConstraints.BendBit) != 0 ? c.BendCompliance : c.Compliance) * inverseH2;
+                var alpha = (float)(kind == 1 ? c.BendCompliance : c.Compliance) * inverseH2;
                 var denominator = wi + InvMass(j) + alpha;
                 if (!(denominator > 0)) continue;
                 var dlambda = omega * (-(len - rest) - alpha * multipliers[link]) / denominator;

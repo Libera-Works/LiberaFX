@@ -174,7 +174,7 @@ public sealed record GpuTopologyDraw(Guid NodeId, string Rule, int TrailPoints, 
     /// <summary>#140: built only for GPU Topology Points (a pointSetPublishes entry names it); never drawn.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool PublishOnly { get; init; }
-    /// <summary>#193: a Constraint Solver link topology (publish-only, no Point Set entry): 1 Stretch links, 2 Bend links.</summary>
+    /// <summary>#193: a Constraint Solver link topology (publish-only, no Point Set entry): 1 Stretch links, 2 Bend links, 3 Tethers.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int Links { get; init; }
     /// <summary>#469: of a link topology, the Constraint it feeds, and how many Constraints run before it is built (0: before Update).</summary>

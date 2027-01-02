@@ -338,7 +338,7 @@ struct ConstraintSettings { // of one Constraint, from the package
     std::uint32_t idOffset = 0, prevOffset = 0, restOffset = 0, invMassOffset = 0, linkOffset = 0; // words of the particle
     std::uint32_t restScaleOffset = kLbUnbound, tensionOffset = kLbUnbound;
     std::uint32_t shapeCount = 0;
-    float compliance = 0, bendCompliance = 0, damping = 0, breakStretch = 0, collideRadius = 0, collideFriction = 0;
+    float compliance = 0, bendCompliance = 0, damping = 0, breakStretch = 0, collideRadius = 0, collideFriction = 0, tetherLength = 1;
 };
 struct ConstraintStep {
     std::uint32_t structSize = sizeof(ConstraintStep);
@@ -359,7 +359,7 @@ struct ConstraintBuffers {
 struct ConstraintGather {
     std::uint32_t points = 0, segments = 0, counters = 0; // external buffers
     std::uint32_t segmentCapacity = 0, pointCapacity = 0;
-    std::uint32_t bend = 0;                               // 1: Bend links, 0: Stretch links
+    std::uint32_t kind = 0;                               // 0: Stretch links, 1: Bend links, 2: Tethers
 };
 
 // Of Constraint `constraint` of the program, which has it; and the break events for a step of `capacity` particles (ConstraintStep::breakEvents):

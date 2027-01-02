@@ -57,7 +57,7 @@ Keeps pulling joined particles back to the distance they had at first.
 | **Iterations**, **Substeps** | The rope sags under its own weight and jitters; light | The length holds firmly; heavier |
 | **Damping** | It swings on and on | It moves slowly, as if under water, and soon rests |
 
-**Tip:** start with a small Damping, about 0.01. At 0.2 even the fall becomes sluggish. When a long rope gets longer than it should, raise Substeps from 2 to 4.
+**Tip:** start with a small Damping, about 0.01. At 0.2 even the fall becomes sluggish. When a long rope gets longer than it should, raise Substeps from 2 to 4, or give it [tethers](constraints.md#tethers).
 
 More: [Settings of the Constraint Solver](constraints.md#solver)
 
