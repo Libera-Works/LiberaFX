@@ -7,6 +7,11 @@
 #include <cstring>
 #include <new>
 
+using namespace liberafx::interop_detail;
+
+// Defined with the CPU particle interop (LbInteropCpuParticles.cpp): a zero container and instance 0 select the root.
+auto readCpuParticleScope(const uint8_t containerId[16], uint64_t instanceId, liberafx::SpawnableScope& out) -> bool;
+
 struct LiberaDrawnPlaces {
     liberafx::DrawnPlaces places;
 };
