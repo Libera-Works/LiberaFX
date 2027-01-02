@@ -169,7 +169,7 @@ namespace LiberaFx.Unity.Editor
                     events.Add(item);
                     eventFrames.Add(Time.frameCount);
                 };
-                var invalidBindingResult = component.Play();
+                var invalidBindingResult = component.PlayBeforeShown();
                 Require(invalidBindingResult == NativeResult.InvalidArgument && events.Count == 0 &&
                     component.LastError != null &&
                     component.LastError.Contains("No Unity asset binding exists", StringComparison.Ordinal) &&
@@ -460,7 +460,7 @@ namespace LiberaFx.Unity.Editor
 
         private static void VerifyRejectedPreflight(string expectedDiagnostic)
         {
-            var result = component.Play();
+            var result = component.PlayBeforeShown();
             Require(result == NativeResult.InvalidArgument && component.LastError != null &&
                 component.LastError.Contains(expectedDiagnostic, StringComparison.Ordinal) && events.Count == 0 &&
                 component.GetTemplateCount(out _) == NativeResult.NotReady &&

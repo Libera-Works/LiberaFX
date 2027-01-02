@@ -23,7 +23,7 @@ namespace LiberaFx.Unity.Editor
         private static Camera testCamera;
         private static LiberaFxEffect component;
         private static LiberaFxUnityBindingAsset bindingsAsset;
-        private static Material cpuMaterial, gpuMaterial;
+        private static Material cpuMaterial;
         private static Mesh cubeMesh;
         private static LiberaGpuParticleRuntime zeroDeltaRuntime, rootGpuRuntimeAtEnd;
         private static LiberaGpuParticle[] zeroDeltaBaseline, pausedParticles;
@@ -284,14 +284,9 @@ namespace LiberaFx.Unity.Editor
             cubeMesh = primitive.GetComponent<MeshFilter>().sharedMesh;
             UnityEngine.Object.DestroyImmediate(primitive);
             var cpuShader = Shader.Find("Unlit/Color");
-            var gpuShader = Shader.Find("Libera/Sprite");
-            Require(cpuShader != null && cpuShader.isSupported &&
-                gpuShader != null && gpuShader.isSupported,
-                "CPU or GPU verification shader is missing or unsupported.");
+            Require(cpuShader != null && cpuShader.isSupported, "The verification shader is missing or unsupported.");
             cpuMaterial = new Material(cpuShader);
-            gpuMaterial = new Material(gpuShader) { enableInstancing = true };
-            Require(cpuMaterial.HasProperty("_Color") && gpuMaterial.HasProperty("_MainTex"),
-                "Verification materials do not expose required tint properties.");
+            Require(cpuMaterial.HasProperty("_Color"), "The verification material does not expose the required tint property.");
 
             bindingsAsset = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
             var settings = new SerializedObject(bindingsAsset);
@@ -385,7 +380,6 @@ namespace LiberaFx.Unity.Editor
             }
             if (bindingsAsset) UnityEngine.Object.DestroyImmediate(bindingsAsset);
             if (cpuMaterial) UnityEngine.Object.DestroyImmediate(cpuMaterial);
-            if (gpuMaterial) UnityEngine.Object.DestroyImmediate(gpuMaterial);
             if (ownsAssets)
             {
                 EditorSettings.enterPlayModeOptionsEnabled = SessionState.GetBool(ReloadOptionsKey, false);
