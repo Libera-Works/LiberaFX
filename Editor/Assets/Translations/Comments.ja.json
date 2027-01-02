@@ -1,4 +1,7 @@
 {
+  "Comments.Figure": "図",
+  "Comments.MakeFigure": "この枠の中のカーブと形から、図を作る",
+  "Comments.NothingToDraw": "この枠の中に、カーブや形のカードがありません。",
   "Comments.Format": "コメントの書式",
   "Comments.Text": "プレーンテキスト",
   "Comments.Markdown": "Markdown",

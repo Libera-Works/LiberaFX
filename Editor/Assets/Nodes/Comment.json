@@ -18,6 +18,7 @@
     { "id": "height", "name": "Height", "displayNameKey": "Editor.Parameter.Height", "type": "float", "defaultValue": 200 },
     { "id": "fontFamily", "name": "Font", "hint": "empty = default", "displayNameKey": "Editor.Parameter.CommentFont", "type": "string", "defaultValue": "", "editor": { "kind": "font" } },
     { "id": "fontSize", "name": "Font size", "hint": "0 = default", "displayNameKey": "Editor.Parameter.CommentFontSize", "type": "float", "defaultValue": 0 },
-    { "id": "image", "name": "Image", "displayNameKey": "Editor.Parameter.Image", "type": "commentImage", "defaultValue": "" }
+    { "id": "image", "name": "Image", "displayNameKey": "Editor.Parameter.Image", "type": "commentImage", "defaultValue": "" },
+    { "id": "figure", "name": "Figure", "type": "commentFigure", "defaultValue": "", "hidden": true }
   ]
 }

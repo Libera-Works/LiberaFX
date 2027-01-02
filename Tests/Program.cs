@@ -374,6 +374,12 @@ internal static class Program
             LiberaFx.Tests.PictureNodeTests.Run(args.Length > 1 ? args[1] : null);
             return;
         }
+        if (args is ["--comment-figures"] or ["--comment-figures", _]) // #362; with a folder it also saves its pictures there
+        {
+            InitializeIsolatedUi();
+            CommentFigureTests.Run(args.Length > 1 ? args[1] : null);
+            return;
+        }
         // #363; with a folder it also saves the pictures of the samples there.
         if (args is ["--reference-pictures"] or ["--reference-pictures", _])
         {

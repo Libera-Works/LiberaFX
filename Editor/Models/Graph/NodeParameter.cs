@@ -72,6 +72,7 @@ public static class NodeParameter
             if (!Convert.TryFromBase64String(text, bytes, out var length) || length > 512 * 1024) return false;
             return CommentImage.IsValid(bytes.AsSpan(0, length));
         }
+        if (type == CommentFigure.Type) return value.ValueKind == JsonValueKind.String && value.GetString()!.Length <= CommentFigure.MaximumLength;
         var maximumJsonLength = type is "spriteData" or CurveParameter.Type or ColorKeysParameter.Type or LineStripsParameter.Type ? 1_048_576 : 16384;
         if (type == SealedType) return value.ValueKind is JsonValueKind.Object or JsonValueKind.String; // a whole node with all that is in it (#564), or a line, as long as it was
         if (value.ValueKind is JsonValueKind.Undefined || value.GetRawText().Length > maximumJsonLength) return false;

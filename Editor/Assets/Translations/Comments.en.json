@@ -1,4 +1,7 @@
 {
+  "Comments.Figure": "Figure",
+  "Comments.MakeFigure": "Make a figure of the curves and shapes in this frame",
+  "Comments.NothingToDraw": "There is no card with a curve or a shape in this frame.",
   "Comments.Format": "Comment format",
   "Comments.Text": "Plain text",
   "Comments.Markdown": "Markdown",

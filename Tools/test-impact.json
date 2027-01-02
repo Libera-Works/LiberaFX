@@ -497,7 +497,7 @@
       "globs": [
         "Editor/App.axaml", "Editor/App.axaml.cs", "Editor/Program.cs", "Editor/ViewLocator.cs", "Editor/app.manifest",
         "Editor/Views/**", "Editor/ViewModels/**", "Editor/Models/*.cs", "Editor/Models/Appearance/**", "Editor/Models/Commands/**", "Editor/Models/Project/**",
-        "Tools/write-animated-glb.gd", "Tools/write-butterfly-glb.gd", "Tools/write-exr-pictures.gd", "Editor/Services/CardPictures/**", "Editor/Services/Language/**", "Editor/Services/Recovery/**", "Editor/Services/WholeFile.cs", "Editor/Services/Assets/**", "Editor/Services/Crash/**", "Editor/Services/Extensions/**", "Editor/Services/Mcp/**", "Editor/Services/Project/**", "Editor/Services/Settings/**",
+        "Tools/write-animated-glb.gd", "Tools/write-butterfly-glb.gd", "Tools/write-exr-pictures.gd", "Editor/Services/CardPictures/**", "Editor/Services/Figures/**", "Editor/Services/Language/**", "Editor/Services/Recovery/**", "Editor/Services/WholeFile.cs", "Editor/Services/Assets/**", "Editor/Services/Crash/**", "Editor/Services/Extensions/**", "Editor/Services/Mcp/**", "Editor/Services/Project/**", "Editor/Services/Settings/**",
         "SDK/LiberaFx.Extensions.Abstractions/**", "SDK/LiberaFx.Inspector.Abstractions/**", "Editor/Extensions/**", "Samples/**", "Skills/**",
         "Editor/Assets/ColorSchemes/**", "Editor/Assets/Brand/**", "Editor/Assets/Translations/**", "Editor/Assets/*.ico"
       ],
