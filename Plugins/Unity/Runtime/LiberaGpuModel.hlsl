@@ -10,7 +10,6 @@
 // and in the vertex function UNITY_SETUP_INSTANCE_ID(v) before using the object transform.
 // LiberaGpuModelCustomData() is then the particle's color (the GPU form of _LiberaCustomData,
 // white outside a GPU model draw). Dead slots have all-zero rows: their triangles collapse.
-// For XR that draws both eyes in one pass it also needs Unity's three stereo macros, as LiberaGpuModelUnlit.shader shows.
 #ifndef LIBERA_GPU_MODEL_INCLUDED
 #define LIBERA_GPU_MODEL_INCLUDED
 #include "LiberaInstanceLayout.generated.hlsl"

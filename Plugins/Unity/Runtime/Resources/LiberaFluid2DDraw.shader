@@ -28,14 +28,12 @@ Shader "Libera/Fluid 2D"
             TEXTURE2D(_LiberaFluidFields); SAMPLER(sampler_LiberaFluidFields);
             float4 _LiberaFluidFields_TexelSize;
             float _LiberaFluidModel, _LiberaFluidInitialDepth, _LiberaFluidIgnition, _ExposureCompensation;
-            struct appdata { float4 vertex : POSITION; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
-            struct v2f { float4 vertex : SV_POSITION; float2 uv : TEXCOORD0; float3 world : TEXCOORD1; float3 normal : TEXCOORD2; UNITY_VERTEX_OUTPUT_STEREO };
+            struct appdata { float4 vertex : POSITION; float2 uv : TEXCOORD0; };
+            struct v2f { float4 vertex : SV_POSITION; float2 uv : TEXCOORD0; float3 world : TEXCOORD1; float3 normal : TEXCOORD2; };
             float depthAt(float2 uv) { return SAMPLE_TEXTURE2D_LOD(_LiberaFluidFields, sampler_LiberaFluidFields, saturate(uv), 0).b; }
             v2f vert(appdata v)
             {
                 v2f o;
-                UNITY_SETUP_INSTANCE_ID(v);
-                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
                 float3 normal = float3(0, 0, 1);
                 if (_LiberaFluidModel > 1.5 && _LiberaFluidModel < 2.5)
                 {
@@ -52,7 +50,6 @@ Shader "Libera/Fluid 2D"
             }
             half4 frag(v2f i) : SV_Target
             {
-                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 // The look is the shader SDK module fluid-2d-shading (Unity's axes are those of the effect).
                 float4 dye = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv);
                 float4 field = SAMPLE_TEXTURE2D(_LiberaFluidFields, sampler_LiberaFluidFields, i.uv);
@@ -81,14 +78,12 @@ Shader "Libera/Fluid 2D"
             sampler2D _LiberaFluidFields;
             float4 _LiberaFluidFields_TexelSize;
             float _LiberaFluidModel, _LiberaFluidInitialDepth, _LiberaFluidIgnition, _ExposureCompensation;
-            struct appdata { float4 vertex : POSITION; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
-            struct v2f { float4 vertex : SV_POSITION; float2 uv : TEXCOORD0; float3 world : TEXCOORD1; float3 normal : TEXCOORD2; UNITY_VERTEX_OUTPUT_STEREO };
+            struct appdata { float4 vertex : POSITION; float2 uv : TEXCOORD0; };
+            struct v2f { float4 vertex : SV_POSITION; float2 uv : TEXCOORD0; float3 world : TEXCOORD1; float3 normal : TEXCOORD2; };
             float depthAt(float2 uv) { return tex2Dlod(_LiberaFluidFields, float4(saturate(uv), 0, 0)).b; }
             v2f vert(appdata v)
             {
                 v2f o;
-                UNITY_SETUP_INSTANCE_ID(v);
-                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
                 float3 normal = float3(0, 0, 1);
                 if (_LiberaFluidModel > 1.5 && _LiberaFluidModel < 2.5)
                 {
@@ -105,7 +100,6 @@ Shader "Libera/Fluid 2D"
             }
             half4 frag(v2f i) : SV_Target
             {
-                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 // The look is the shader SDK module fluid-2d-shading (Unity's axes are those of the effect).
                 float4 dye = tex2D(_MainTex, i.uv);
                 float4 field = tex2D(_LiberaFluidFields, i.uv);

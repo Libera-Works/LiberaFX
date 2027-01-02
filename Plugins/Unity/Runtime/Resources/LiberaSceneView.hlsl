@@ -10,13 +10,7 @@
 // render scale and dynamic resolution need no uv scaling (_ScreenParams is the unscaled size there).
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
 #else
-#if defined(UNITY_STEREO_INSTANCING_ENABLED) || defined(UNITY_STEREO_MULTIVIEW_ENABLED)
-Texture2DArray<float4> _CameraDepthTexture; // one picture for each eye
-#define LIBERA_EYE_UV(uv) float3(uv, unity_StereoEyeIndex)
-#else
 Texture2D<float4> _CameraDepthTexture;
-#define LIBERA_EYE_UV(uv) uv
-#endif
 SamplerState libera_point_clamp_sampler;
 #endif
 #include "LiberaSurface.hlsl"
@@ -44,7 +38,7 @@ float4 LiberaSceneView(float4 svPosition, float3 viewPosition)
         float raw = LoadSceneDepth(uint2(svPosition.xy));
 #else
         float2 uv = LiberaPicturePart(svPosition.xy / _ScreenParams.xy);
-        float raw = _CameraDepthTexture.SampleLevel(libera_point_clamp_sampler, LIBERA_EYE_UV(uv), 0).r;
+        float raw = _CameraDepthTexture.SampleLevel(libera_point_clamp_sampler, uv, 0).r;
 #endif
         float scene = 1.0 / (_ZBufferParams.z * raw + _ZBufferParams.w);
         if (unity_OrthoParams.w > 0.5) // without perspective the depth grows evenly from the near plane to the far one

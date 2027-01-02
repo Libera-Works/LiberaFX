@@ -15,8 +15,6 @@
 //
 // and UNITY_SETUP_INSTANCE_ID(v) in the vertex function before using the object transform (and in the
 // fragment function, with UNITY_VERTEX_INPUT_INSTANCE_ID passed on, to read the helpers there).
-// For XR that draws both eyes in one pass it also needs Unity's UNITY_VERTEX_OUTPUT_STEREO, UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o) and
-// UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i), as LiberaGpuModelUnlit.shader shows.
 // The helpers then read the instance's custom data:
 //   LiberaColor()                      channels 0-3, the Render Graph color
 //   LiberaChannel(c)                   one system channel 0-19

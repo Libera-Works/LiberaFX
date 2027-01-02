@@ -50,14 +50,12 @@ struct LiberaSpriteVaryings
     nointerpolation float2 particleIndex : TEXCOORD10; // the index and the local time (#300)
     float3 viewPosition : TEXCOORD11;
     nointerpolation float3 viewNormal : TEXCOORD12; // the quad has one
-    UNITY_VERTEX_OUTPUT_STEREO
 };
 
 LiberaSpriteVaryings LiberaSpriteVertex(LiberaSpriteAttributes v)
 {
     LiberaSpriteVaryings o = (LiberaSpriteVaryings)0;
     UNITY_SETUP_INSTANCE_ID(v);
-    UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
     o.position = LIBERA_SPRITE_CLIP(v.vertex.xyz);
     o.uv = v.uv;
     o.viewPosition = mul(UNITY_MATRIX_MV, float4(v.vertex.xyz, 1.0)).xyz;
@@ -116,7 +114,6 @@ float4 LiberaSpritePixel(LiberaSpriteVaryings i, float2 uv)
 
 float4 LiberaSpriteFragment(LiberaSpriteVaryings i) : SV_Target
 {
-    UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
     // A procedural material reads the flipbook itself (its Sprite Flipbook nodes, sprite-materials.md), as on
     // Unreal and Godot; it sees the quad uv with V = 0 at the top, as there (Unity's quad has V = 0 at the bottom).
     float4 pixel = LiberaSpritePixel(i, float2(i.uv.x, 1.0 - i.uv.y)) * i.color;
@@ -128,13 +125,11 @@ float4 LiberaSpriteFragment(LiberaSpriteVaryings i) : SV_Target
 // #343: the opaque scene's depth and normals, before it is shaded; only an opaque or masked material is there.
 half4 LiberaSpriteDepth(LiberaSpriteVaryings i) : SV_Target
 {
-    UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
     if (_LiberaSurface >= 0.0) LiberaSpriteFragment(i);
     return i.position.z;
 }
 half4 LiberaSpriteNormals(LiberaSpriteVaryings i) : SV_Target
 {
-    UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
     if (_LiberaSurface >= 0.0) LiberaSpriteFragment(i);
     return LiberaSurfaceNormal(i.viewPosition);
 }

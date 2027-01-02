@@ -67,9 +67,9 @@ namespace LiberaFx.Unity
                 writeArgs = glue.FindKernel("WriteArgs");
 
                 triTable = new ComputeBuffer(4096, sizeof(int));
-                meshArgs = new GraphicsBuffer(GraphicsBuffer.Target.IndirectArguments | GraphicsBuffer.Target.Structured, 2,
+                meshArgs = new GraphicsBuffer(GraphicsBuffer.Target.IndirectArguments | GraphicsBuffer.Target.Structured, 1,
                     GraphicsBuffer.IndirectDrawIndexedArgs.size);
-                meshArgs.SetData(new[] { new GraphicsBuffer.IndirectDrawIndexedArgs { instanceCount = 1 }, new GraphicsBuffer.IndirectDrawIndexedArgs { instanceCount = 2 } });
+                meshArgs.SetData(new[] { new GraphicsBuffer.IndirectDrawIndexedArgs { instanceCount = 1 } });
                 var table = new int[4096];
                 NativeResult result;
                 unsafe { fixed (int* target = table) result = LiberaNative.libera_metaball_tri_table(target, (uint)table.Length); }
@@ -157,7 +157,7 @@ namespace LiberaFx.Unity
                 receiveShadows = true
             };
             Place(worldBounds.center);
-            LiberaFxEyes.Draw(parameters, mesh, meshArgs);
+            Graphics.RenderMeshIndirect(parameters, mesh, meshArgs, 1, 0);
             DrawCount++;
         }
 

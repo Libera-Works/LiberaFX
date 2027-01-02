@@ -53,9 +53,9 @@ namespace LiberaFx.Unity
                 glue = LiberaComputeClone.Of(glueSource);
                 copyVertices = glue.FindKernel("CopyVertices");
                 writeArgs = glue.FindKernel("WriteArgs");
-                meshArgs = new GraphicsBuffer(GraphicsBuffer.Target.IndirectArguments | GraphicsBuffer.Target.Structured, 2,
+                meshArgs = new GraphicsBuffer(GraphicsBuffer.Target.IndirectArguments | GraphicsBuffer.Target.Structured, 1,
                     GraphicsBuffer.IndirectDrawIndexedArgs.size);
-                meshArgs.SetData(new[] { new GraphicsBuffer.IndirectDrawIndexedArgs { instanceCount = 1 }, new GraphicsBuffer.IndirectDrawIndexedArgs { instanceCount = 2 } });
+                meshArgs.SetData(new[] { new GraphicsBuffer.IndirectDrawIndexedArgs { instanceCount = 1 } });
                 mesh = new Mesh { name = "Libera FX GPU ribbon surface", hideFlags = HideFlags.DontSave };
                 mesh.vertexBufferTarget |= GraphicsBuffer.Target.Raw;
                 mesh.SetVertexBufferParams(MaxVertices, Layout);
@@ -133,7 +133,7 @@ namespace LiberaFx.Unity
                 receiveShadows = true
             };
             Place(worldBounds.center);
-            LiberaFxEyes.Draw(parameters, mesh, meshArgs);
+            Graphics.RenderMeshIndirect(parameters, mesh, meshArgs, 1, 0);
             DrawCount++;
         }
 

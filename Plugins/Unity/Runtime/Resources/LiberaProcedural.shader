@@ -98,10 +98,7 @@ Shader "Libera/Procedural"
 #if defined(LIBERA_RIBBON_STRIP)
                 return LiberaStripVertex(input, _Color);
 #else
-                Pixel output;
-                UNITY_SETUP_INSTANCE_ID(input);
-                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
-                output.position=UnityObjectToClipPos(input.position);
+                Pixel output; output.position=UnityObjectToClipPos(input.position);
                 output.view=UnityObjectToViewPos(input.position); output.normal=LiberaViewNormal(input.normal);
                 output.uv = LiberaMeshUv(input.uv); output.color = LiberaMeshColor(input.color) * _Color * LiberaDrawColor(input.liberaRow);
                 output.row = LiberaDrawRow(input.segment.x, input.liberaRow); output.place = input.segment.y; return output;
@@ -109,7 +106,6 @@ Shader "Libera/Procedural"
             }
             half4 frag(Pixel input) : SV_Target
             {
-                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
                 LiberaStripCut(input);
                 ParticleMaterialValues particle = LiberaDrawParticle(float2(input.row, input.place), input.color,
                     LiberaSceneView(input.position, input.view), input.normal, LiberaViewToward(input.view));

@@ -78,8 +78,8 @@ namespace LiberaFx.Unity
             {
                 next.SetData(data);
                 nextQuad = CreateQuad();
-                nextArgs = new ComputeBuffer(2, 5 * sizeof(uint), ComputeBufferType.IndirectArguments);
-                nextArgs.SetData(LiberaFxEyes.Arguments(nextQuad.Mesh.GetIndexCount(0), (uint)instanceCount, nextQuad.Mesh.GetIndexStart(0), nextQuad.Mesh.GetBaseVertex(0), 0));
+                nextArgs = new ComputeBuffer(1, 5 * sizeof(uint), ComputeBufferType.IndirectArguments);
+                nextArgs.SetData(new uint[] { nextQuad.Mesh.GetIndexCount(0), (uint)instanceCount, nextQuad.Mesh.GetIndexStart(0), nextQuad.Mesh.GetBaseVertex(0), 0 });
                 if (!gpuProgram.IsModel)
                 {
                     LiberaGpuModules.Sprite.Load(); // here, not in the first frame that draws
@@ -175,8 +175,8 @@ namespace LiberaFx.Unity
             LiberaFxLodFade.Apply(properties, material, camera, drawSort, transform); // #285
             bounds = SortedBounds(drawSort, bounds, camera, material);
             if (spriteMaterial.ReadsInstances)
-                LiberaFxEyes.Draw(presentation.quad, 0, drawSort.Prioritized(material), bounds, presentation.args, 0, properties, ShadowCastingMode.Off,
-                    gameObject.layer, camera);
+                Graphics.DrawMeshInstancedIndirect(presentation.quad, 0, drawSort.Prioritized(material), bounds, presentation.args, 0, properties,
+                    ShadowCastingMode.Off, true, gameObject.layer, camera);
             else if (Copies(presentation.quad, spriteInstances, SpriteInstanceCount, material) is { } mesh)
                 DrawCopies(mesh, 0, drawSort.Prioritized(material), bounds, properties, ShadowCastingMode.Off, gameObject.layer, camera);
             else return;

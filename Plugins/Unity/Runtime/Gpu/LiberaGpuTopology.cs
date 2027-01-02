@@ -96,7 +96,7 @@ namespace LiberaFx.Unity
         uint[] zeroCounters;
         readonly Material material;
         readonly MaterialPropertyBlock properties = new MaterialPropertyBlock();
-        GraphicsBuffer history, meta, points, segments, counters, args, eyeArgs, pointRows;
+        GraphicsBuffer history, meta, points, segments, counters, args, pointRows;
         readonly Vector4[] pointRowValues = new Vector4[3];
         int capacity;
         // #92: from simulation space to effect world, where topologies live.
@@ -291,22 +291,8 @@ namespace LiberaFx.Unity
             // The generated shader takes clip space from _ViewProjection (column vectors), not Unity's built-ins.
             var viewProjection = LiberaFxDrawView.Of(camera, out var preViewTranslation);
             Bind(camera, effectToWorld, viewProjection, preViewTranslation, draw.exposureCompensation);
-            // The shader of a ribbon without a material has one matrix, so it shows one eye.
-            var eyes = look != null && LiberaFxEyes.InOneDraw(camera);
-            Graphics.DrawProceduralIndirect(drawMaterial ? drawMaterial : Material, bounds, MeshTopology.Triangles, eyes ? EyeArguments() : args, eyes ? 0 : 16, camera, properties,
+            Graphics.DrawProceduralIndirect(drawMaterial ? drawMaterial : Material, bounds, MeshTopology.Triangles, args, 16, camera, properties,
                 ShadowCastingMode.Off, false, layer);
-        }
-
-        // #220: this frame's draw arguments with an instance for each eye.
-        GraphicsBuffer EyeArguments()
-        {
-            eyeArgs ??= new GraphicsBuffer(GraphicsBuffer.Target.IndirectArguments | GraphicsBuffer.Target.Structured, 4, 4);
-            var glue = Resources.Load<ComputeShader>("LiberaGpuMetaballMesh");
-            var kernel = glue.FindKernel("WriteEyes");
-            glue.SetBuffer(kernel, "_DrawArgs", counters);
-            glue.SetBuffer(kernel, "_EyeArgs", eyeArgs);
-            glue.Dispatch(kernel, 1, 1, 1);
-            return eyeArgs;
         }
 
         internal bool Built => built;
@@ -429,9 +415,9 @@ namespace LiberaFx.Unity
             ReleaseFurtherViews();
             interpolate?.Dispose();
             interpolate = null;
-            history?.Release(); meta?.Release(); points?.Release(); segments?.Release(); counters?.Release(); args?.Release(); eyeArgs?.Release();
+            history?.Release(); meta?.Release(); points?.Release(); segments?.Release(); counters?.Release(); args?.Release();
             customProgram?.Release(); ranks?.Release(); outputs?.Release();
-            history = meta = points = segments = counters = args = eyeArgs = null;
+            history = meta = points = segments = counters = args = null;
             customProgram = ranks = outputs = null;
             built = stepped = false;
         }

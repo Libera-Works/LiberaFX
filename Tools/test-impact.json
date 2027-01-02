@@ -186,7 +186,6 @@
         { "run": ["{python}", "Tools/Test-JsonReaders.py"] },
         { "run": ["{python}", "Tools/Test-ThreadLocals.py"] },
         { "run": ["{python}", "Tools/Test-SpriteShaders.py"] },
-        { "run": ["{python}", "Tools/Test-StereoShaders.py"] },
         { "run": ["{python}", "Tools/Test-SpriteShaders.py"] },
         { "run": ["{python}", "Tools/Test-PluginParts.py"] }
       ]

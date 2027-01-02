@@ -48,13 +48,11 @@ Shader "Libera/Procedural GPU Model"
                 UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Pixel { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; float3 view : TEXCOORD1;
                 nointerpolation float4 standard : TEXCOORD2; nointerpolation float4 custom0 : TEXCOORD3;
-                nointerpolation float4 custom1 : TEXCOORD4; nointerpolation float4 custom2 : TEXCOORD5; float3 normal : TEXCOORD6;
-                UNITY_VERTEX_OUTPUT_STEREO };
+                nointerpolation float4 custom1 : TEXCOORD4; nointerpolation float4 custom2 : TEXCOORD5; float3 normal : TEXCOORD6; };
             Pixel vert(Vertex input)
             {
                 UNITY_SETUP_INSTANCE_ID(input);
                 Pixel output;
-                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
                 float3 local = input.position.xyz;
 #if defined(LIBERA_MOVING)
                 LiberaMoveModel(LiberaParameterRead(float4(0, 0, 0, 0), 20u, float4(0, 0, 0, 0)).z, input.column, local, input.normal); // 20: kLbVertexAnimationChannel
@@ -66,7 +64,6 @@ Shader "Libera/Procedural GPU Model"
             }
             half4 frag(Pixel input) : SV_Target
             {
-                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
                 ParticleMaterialValues particle;
                 particle.standard=input.standard; particle.custom0=input.custom0; particle.custom1=input.custom1; particle.custom2=input.custom2;
                 particle.custom3=float4(0,0,0,0);
@@ -80,8 +77,8 @@ Shader "Libera/Procedural GPU Model"
                 return half4(LiberaFog(value.rgb * _Emission, input.view), LiberaSurfaceAlpha(value.a) * LiberaWater(input.position, input.view));
             }
             // #343: the opaque scene's depth and normals, before it is shaded; only an opaque or masked material is there.
-            half4 depth(Pixel input) : SV_Target { UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input); if (_LiberaSurface >= 0.0) frag(input); return input.position.z; }
-            half4 normals(Pixel input) : SV_Target { UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input); if (_LiberaSurface >= 0.0) frag(input); return LiberaSurfaceNormal(input.view); }
+            half4 depth(Pixel input) : SV_Target { if (_LiberaSurface >= 0.0) frag(input); return input.position.z; }
+            half4 normals(Pixel input) : SV_Target { if (_LiberaSurface >= 0.0) frag(input); return LiberaSurfaceNormal(input.view); }
         ENDHLSL
         Pass
         {
@@ -164,13 +161,11 @@ Shader "Libera/Procedural GPU Model"
                 UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Pixel { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; float3 view : TEXCOORD1;
                 nointerpolation float4 standard : TEXCOORD2; nointerpolation float4 custom0 : TEXCOORD3;
-                nointerpolation float4 custom1 : TEXCOORD4; nointerpolation float4 custom2 : TEXCOORD5; float3 normal : TEXCOORD6;
-                UNITY_VERTEX_OUTPUT_STEREO };
+                nointerpolation float4 custom1 : TEXCOORD4; nointerpolation float4 custom2 : TEXCOORD5; float3 normal : TEXCOORD6; };
             Pixel vert(Vertex input)
             {
                 UNITY_SETUP_INSTANCE_ID(input);
                 Pixel output;
-                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
 #if defined(LIBERA_MOVING)
                 LiberaMoveModel(LiberaParameterRead(float4(0, 0, 0, 0), 20u, float4(0, 0, 0, 0)).z, input.column, input.position.xyz, input.normal); // 20: kLbVertexAnimationChannel
 #endif
@@ -182,7 +177,6 @@ Shader "Libera/Procedural GPU Model"
             }
             half4 frag(Pixel input) : SV_Target
             {
-                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
                 ParticleMaterialValues particle;
                 particle.standard=input.standard; particle.custom0=input.custom0; particle.custom1=input.custom1; particle.custom2=input.custom2;
                 particle.custom3=float4(0,0,0,0);
