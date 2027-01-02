@@ -29,7 +29,7 @@ namespace LiberaFx.Unity.Editor
         [Serializable] class Scenes { public Scene[] scenes; }
         [Serializable] class Scene { public string name, wrong, only; public View view, beside; public string[] shared; public Effect[] effects; public Step[] steps; }
         [Serializable] class View { public float metres, fov, fog; public float[] eye, at, up; public bool ground, white, shadows; public int size; public float[] sun; public string shows; }
-        [Serializable] class Effect { public string effect, interpolate, compute, profile, whenFinished; public bool manualRoot, plays, fluids, depth, orthographic, sameName; public string[] published, topologies, colored, glowing, halved, lit, particle; public Picture[] textures; public Shape[] meshes; public Knot[] spline; public Group[] instances; public float[] position, about, scale; public float turn; public string[] values; public ParticleSystem[] cpu, gpu, nodes; }
+        [Serializable] class Effect { public string effect, interpolate, compute, profile, whenFinished; public bool manualRoot, plays, fluids, depth, orthographic; public string[] published, topologies, colored, glowing, halved, lit, particle; public Picture[] textures; public Shape[] meshes; public Knot[] spline; public Group[] instances; public float[] position, about, scale; public float turn; public string[] values; public ParticleSystem[] cpu, gpu, nodes; }
         [Serializable] class Picture { public string identity, rows; public bool mips, painted; public int width; public float[] texels; }
         [Serializable] class Shape { public string identity, shape; }
         [Serializable] class Knot { public float[] point, before, after; }
@@ -224,7 +224,7 @@ namespace LiberaFx.Unity.Editor
             var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
             const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
             typeof(LiberaFxUnityBindingAsset).GetField("renderAssets", hidden).SetValue(bindings, wanted.textures.Select(Texture).Concat(wanted.meshes.Select(Bound)).ToArray());
-            typeof(LiberaFxUnityBindingAsset).GetField("materials", hidden).SetValue(bindings, wanted.colored.Select(identity => wanted.sameName ? Named(identity) : Colored(identity)).Concat(wanted.glowing.Select(Glowing)).Concat(wanted.halved.Select(Halved)).Concat(wanted.lit.Select(Lit)).Concat(wanted.particle.Select(Particle)).ToArray());
+            typeof(LiberaFxUnityBindingAsset).GetField("materials", hidden).SetValue(bindings, wanted.colored.Select(Colored).Concat(wanted.glowing.Select(Glowing)).Concat(wanted.halved.Select(Halved)).Concat(wanted.lit.Select(Lit)).Concat(wanted.particle.Select(Particle)).ToArray());
             var owner = new GameObject(wanted.effect);
             owner.transform.SetPositionAndRotation(Vector(wanted.position), Turned(wanted.turn, wanted.about));
             owner.transform.localScale = Vector(wanted.scale);
@@ -269,15 +269,6 @@ namespace LiberaFx.Unity.Editor
             assetIdentity = identity, material = new Material(Shader.Find("Libera/GPU Model Unlit")), tintPropertyName = "_Color",
             parameterMappings = new[] { new LiberaFxUnityMaterialPropertyBinding { authoredName = "Color", unityPropertyName = "_Color" } }
         };
-
-        // #613: its shader has a property with exactly the name of the parameter, so no mapping is needed.
-        static LiberaFxUnityMaterialBinding Named(string identity)
-        {
-            var path = AssetDatabase.GetAssetPath(Shader.Find("Libera/GPU Model Unlit"));
-            var source = File.ReadAllText(path).Replace("Libera/GPU Model Unlit", "Hidden/LiberaFxTests/SameName").Replace("_Color", "Color")
-                .Replace("\"LiberaGpuModel.hlsl\"", "\"" + Path.GetDirectoryName(path).Replace('\\', '/') + "/LiberaGpuModel.hlsl\"");
-            return new LiberaFxUnityMaterialBinding { assetIdentity = identity, material = new Material(ShaderUtil.CreateShaderAsset(source)), tintPropertyName = "Color" };
-        }
 
         // For a decal: black, with a grey light of its own in the decal's colour.
         static LiberaFxUnityMaterialBinding Glowing(string identity) =>

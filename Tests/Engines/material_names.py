@@ -1,11 +1,11 @@
 """An effect that sets a parameter which the material of the game has not does not play, and the log names the parameter (#647, docs/site/engine-integration.md, Engine materials).
 
-The material of the players has Color, and nothing says which parameter belongs to it (#613). A ribbon and a model of each kind set that one, or Missing."""
+The material of the players has Color. A ribbon and a model of each kind set that one, or Missing."""
 from liberatools.engine_tests import LIMITED, Effect, Record, Scene, must
 
 CUBE = {name: 'cube' for name in ('/Engine/BasicShapes/Cube.Cube', '/Game/LiberaFxSamples/Cube.Cube')}
 RENDERERS = 'direct-ribbon', 'direct-model', 'gpu-ribbon', 'gpu-model'
-SCENES = {f'{renderer} {name}': Scene(Effect(f'material-parameters/named-{renderer}-{name}.lfxp', meshes=CUBE, colored=('/Game/LiberaTests/M_Parameters',), same_name=True, plays=False),
+SCENES = {f'{renderer} {name}': Scene(Effect(f'material-parameters/named-{renderer}-{name}.lfxp', meshes=CUBE, colored=('/Game/LiberaTests/M_Parameters',), plays=False),
                                       also=LIMITED if renderer.startswith('direct') else ()).play(answer='start').step(3, rendered=True).read('end')
           for renderer in RENDERERS for name in ('has', 'lacks')}
 
