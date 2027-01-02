@@ -11,7 +11,7 @@ namespace LiberaFx.Unity
         private readonly Transform owner;
         private readonly Action<Camera, Vector3> draw;
         private readonly ILiberaGpuStagedDraw stages; // #336: null for a draw without them (a fluid volume)
-        private readonly Func<string> renderView; // #128: the scope's Render View (null = Game)
+        private readonly Func<LiberaFxName> renderView; // #128: the scope's Render View (null = Game)
         private Camera requestedCamera;
         private Vector3 emitterPosition;
         private bool ready, disposed;
@@ -20,7 +20,7 @@ namespace LiberaFx.Unity
         private string told; // the last error of the draw
         // #336: what the stages have ready for stagedCamera; None once this system has drawn or its output has changed.
         internal LiberaGpuStagedState Staged { get; private set; }
-        internal LiberaGpuBillboardSubmission(Transform owner, Action<Camera, Vector3> draw, Func<string> renderView = null,
+        internal LiberaGpuBillboardSubmission(Transform owner, Action<Camera, Vector3> draw, Func<LiberaFxName> renderView = null,
             ILiberaGpuStagedDraw stages = null)
         {
             this.owner = owner;
@@ -127,7 +127,7 @@ namespace LiberaFx.Unity
             if (!ready || disposed || !camera || !owner || !owner.gameObject.activeInHierarchy ||
                 (camera.cullingMask & (1 << owner.gameObject.layer)) == 0 ||
                 !ReferenceEquals(requestedCamera, null) && requestedCamera != camera ||
-                !LiberaFxRenderViewFilter.Draws(camera, renderView?.Invoke()))
+                !LiberaFxRenderViewFilter.Draws(camera, renderView?.Invoke() ?? default))
             {
                 return false;
             }

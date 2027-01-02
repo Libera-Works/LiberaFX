@@ -46,7 +46,7 @@ namespace LiberaFx.Unity
         private ulong parentInstanceId;
         private string[] parentScopes;
         /// <summary>#128: the Render View this scope draws into.</summary>
-        internal string RenderView { get; private set; } = LiberaFxRenderViewFilter.Game;
+        internal LiberaFxName RenderView { get; private set; } = LiberaFxRenderViewFilter.Game;
         private Func<string, ulong, LiberaFxRenderScope> findScope;
         internal byte[] ContainerIdBytes => containerId;
         internal ulong InstanceId => instanceId;

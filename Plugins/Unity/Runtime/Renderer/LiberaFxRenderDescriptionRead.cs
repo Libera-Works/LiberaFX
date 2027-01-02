@@ -25,7 +25,7 @@ namespace LiberaFx.Unity
             internal byte[][] drawRows;
         }
 
-        private static unsafe DescribedDraw Describe(NativeRenderDescription description, uint index, string renderView,
+        private static unsafe DescribedDraw Describe(NativeRenderDescription description, uint index, LiberaFxName renderView,
             LiberaFxLodLevels levels)
         {
             var info = description.Draw(index);
@@ -122,7 +122,7 @@ namespace LiberaFx.Unity
         private LiberaFxLodLevels scopeLevels;
 
         private unsafe void ReadRender(byte[] bytes, Func<NativeRenderDescription> describe, LiberaFxGeneratedRenderTexturePayload[] generated, bool gpuParticles,
-            out string renderView, out LiberaFxPreparedCpuParticleRenderer[] cpuParticles, out string[] unmerged, out string[] missingRenderers, out List<LiberaFxRenderNodePayload> nodes)
+            out LiberaFxName renderView, out LiberaFxPreparedCpuParticleRenderer[] cpuParticles, out string[] unmerged, out string[] missingRenderers, out List<LiberaFxRenderNodePayload> nodes)
         {
             renderView = LiberaFxRenderViewFilter.Game;
             cpuParticles = Array.Empty<LiberaFxPreparedCpuParticleRenderer>();

@@ -415,7 +415,7 @@ namespace LiberaFx.Unity
 
         private void OnEnable()
         {
-            LiberaFxRenderViewFilter.RegisterMapper(this, true); // #128: mapped cameras draw their views
+            MapCameras(true); // #128: mapped cameras draw their views
             switchedOffByEnd = false;
             if (playOnEnable) Play();
         }
@@ -797,7 +797,7 @@ namespace LiberaFx.Unity
 
         private void OnDisable()
         {
-            LiberaFxRenderViewFilter.RegisterMapper(this, false);
+            MapCameras(false);
             ReleasePlayer(); // a failed effect stays Failed
         }
 
@@ -811,7 +811,7 @@ namespace LiberaFx.Unity
         internal void ReleaseInEditMode()
         {
             LiberaFxEditor.Current?.ReleasedInEditMode(this);
-            LiberaFxRenderViewFilter.RegisterMapper(this, false);
+            MapCameras(false);
             ReleaseEverything();
         }
 

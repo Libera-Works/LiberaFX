@@ -19,25 +19,43 @@ namespace LiberaFx.Unity
     {
         [SerializeField] private string[] views = Array.Empty<string>();
 
-        /// <summary>The Render View names this camera draws (letters, digits or '_', up to 32). Empty = Game.</summary>
+        private readonly List<ulong> numbers = new List<ulong>();
+
+        /// <summary>The Render View names this camera draws (letters, digits or '_', up to 32). Empty = Game. You get a copy: to change the
+        /// list, set it.</summary>
         public string[] Views
         {
-            get => views;
+            get => (string[])views.Clone();
             set
             {
-                views = value ?? Array.Empty<string>();
-                LiberaFxRenderViewFilter.Changed();
+                views = value == null ? Array.Empty<string>() : (string[])value.Clone();
+                OnValidate();
             }
         }
 
-        private void OnEnable() => LiberaFxRenderViewFilter.Register(this);
-        private void OnValidate() => LiberaFxRenderViewFilter.Changed();
+        /// <summary>The numbers of the valid names.</summary>
+        internal List<ulong> Numbers => numbers;
+
+        private void OnEnable()
+        {
+            OnValidate();
+            LiberaFxRenderViewFilter.Register(this);
+        }
+
+        private void OnValidate()
+        {
+            numbers.Clear();
+            foreach (var name in views)
+                if (LiberaFxRenderViewFilter.Valid(name)) numbers.Add(LiberaFxSharedNameList.Number(name));
+            LiberaFxRenderViewFilter.Changed();
+        }
+
         private void OnDisable() => LiberaFxRenderViewFilter.Unregister(this);
     }
 
     /// <summary>
-    /// Per-view drawing: the view lists of Unity's cameras (tags and effect mappings), which Core's Render View rules
-    /// (Renderer.h) match against a scope's Render View, the camera a scope evaluates its view-dependent
+    /// Per-view drawing: the view lists of Unity's cameras (tags and effect mappings), by the numbers of
+    /// their names (#388: no text is compared in a frame), the camera a scope evaluates its view-dependent
     /// parts for, and the log of a Render View no camera draws.
     /// </summary>
 #if UNITY_6000_5_OR_NEWER
@@ -45,38 +63,17 @@ namespace LiberaFx.Unity
 #endif
     internal static class LiberaFxRenderViewFilter
     {
-        internal const string Game = "Game";
+        internal static readonly LiberaFxName Game = LiberaFxSharedNameList.Name("Game");
 
         private static readonly List<LiberaFxRenderViews> tagged = new List<LiberaFxRenderViews>();
         private static readonly List<LiberaFxEffect> mappers = new List<LiberaFxEffect>();
-        // The view names one camera draws (tags + mappings), read again each frame and kept, so that a frame without a change allocates nothing (#388).
-        private sealed class CameraViews
-        {
-            internal Camera camera;
-            internal bool isListed;
-            internal readonly List<string> names = new List<string>();
-            private readonly List<string> written = new List<string>();
-            internal byte[] bytes; // as Core reads them (UTF-8, separated by ','); null: no valid name, so untagged (Game only)
-
-            internal void Write()
-            {
-                var same = names.Count == written.Count;
-                for (var index = 0; same && index < names.Count; ++index) same = names[index] == written[index];
-                if (same) return;
-                written.Clear();
-                written.AddRange(names);
-                bytes = names.Count == 0 ? null : NativeRenderViews.Utf8(string.Join(",", names));
-            }
-        }
-
-        // This frame's cameras with a list, in the order in which CameraFor asks them, and the same by camera.
-        private static readonly List<CameraViews> listed = new List<CameraViews>();
-        private static readonly Dictionary<Camera, CameraViews> known = new Dictionary<Camera, CameraViews>();
-        // The UTF-8 of each scope view asked for.
-        private static readonly Dictionary<string, byte[]> viewBytes = new Dictionary<string, byte[]>(StringComparer.Ordinal);
-        private static readonly Dictionary<string, (float drawn, bool reported)> uses =
-            new Dictionary<string, (float drawn, bool reported)>(StringComparer.Ordinal);
-        private static int builtFrame = -1;
+        // The cameras with a list, in the order in which CameraFor asks them, and the numbers of the views that each draws. Made again after
+        // a change only.
+        private static readonly List<Camera> listed = new List<Camera>();
+        private static readonly Dictionary<Camera, List<ulong>> known = new Dictionary<Camera, List<ulong>>();
+        private static readonly Stack<List<ulong>> spare = new Stack<List<ulong>>();
+        private static readonly Dictionary<ulong, (float drawn, bool reported)> uses = new Dictionary<ulong, (float drawn, bool reported)>();
+        private static bool built;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticState()
@@ -85,48 +82,48 @@ namespace LiberaFx.Unity
             mappers.Clear();
             listed.Clear();
             known.Clear();
-            viewBytes.Clear();
+            spare.Clear();
             uses.Clear();
-            builtFrame = -1;
+            built = false;
         }
 
         internal static void Register(LiberaFxRenderViews views)
         {
             if (!tagged.Contains(views)) tagged.Add(views);
-            builtFrame = -1;
+            built = false;
         }
 
-        /// <summary>A tag's list changed: rebuild the camera names on the next query.</summary>
-        internal static void Changed() => builtFrame = -1;
+        /// <summary>A tag's list changed: the next query makes the lists of the cameras again.</summary>
+        internal static void Changed() => built = false;
 
         internal static void Unregister(LiberaFxRenderViews views)
         {
             tagged.Remove(views);
-            builtFrame = -1;
+            built = false;
         }
 
-        /// <summary>An effect whose camera mapping (SetCameraView) may tag cameras.</summary>
+        /// <summary>An effect that maps cameras to views (SetCameraView), or whose mapping changed; active false: it has none, or it is off.</summary>
         internal static void RegisterMapper(LiberaFxEffect effect, bool active)
         {
             if (active) { if (!mappers.Contains(effect)) mappers.Add(effect); }
-            else mappers.Remove(effect);
-            builtFrame = -1;
+            else if (!mappers.Remove(effect)) return;
+            built = false;
         }
 
-        /// <summary>The scope's Render View: empty reads Game.</summary>
-        internal static string Effective(string view) => string.IsNullOrEmpty(view) ? Game : view;
+        /// <summary>The scope's Render View: "no name" reads Game.</summary>
+        internal static LiberaFxName Effective(LiberaFxName view) => view.Id == 0 && view.Text.Length == 0 ? Game : view;
 
         /// <summary>#579: while an effect is played for the driver, its camera: it draws every view.</summary>
         internal static Camera Rehearsal;
 
         /// <summary>Whether camera draws a scope whose Render View is view.</summary>
-        internal static bool Draws(Camera camera, string view)
+        internal static bool Draws(Camera camera, LiberaFxName view)
         {
             if (Rehearsal) return camera == Rehearsal;
             view = Effective(view);
             Build();
-            var list = camera && known.TryGetValue(camera, out var found) ? found.bytes : null;
-            var draws = NativeRenderViews.CameraDraws(ViewBytes(view), list);
+            // A name that Core refused has the number 0: no camera draws it.
+            var draws = camera && known.TryGetValue(camera, out var list) ? view.Id != 0 && list.Contains(view.Id) : view == Game;
             Note(view, draws);
             return draws;
         }
@@ -135,14 +132,13 @@ namespace LiberaFx.Unity
         /// The camera a scope that draws into view evaluates for (Render Graph view, ribbon facing, Camera bounds):
         /// for Game, fallback (the effect's camera); for another view, the first camera that draws it, else fallback.
         /// </summary>
-        internal static Camera CameraFor(string view, Camera fallback)
+        internal static Camera CameraFor(LiberaFxName view, Camera fallback)
         {
             view = Effective(view);
-            if (view == Game) return fallback;
+            if (view == Game || view.Id == 0) return fallback;
             Build();
-            var bytes = ViewBytes(view);
-            foreach (var views in listed)
-                if (views.bytes != null && views.camera && views.camera.isActiveAndEnabled && NativeRenderViews.CameraDraws(bytes, views.bytes)) return views.camera;
+            foreach (var camera in listed)
+                if (camera && camera.isActiveAndEnabled && known[camera].Contains(view.Id)) return camera;
             return fallback;
         }
 
@@ -153,7 +149,7 @@ namespace LiberaFx.Unity
         /// once: no camera gets a build of its own (a decal, a slot). While no camera is enabled it keeps the effect's last one, which the
         /// game may render by hand (Camera.Render).
         /// </summary>
-        internal static Camera EffectCamera(string view, Transform owner, uint viewDependent, Camera given = null, bool once = false)
+        internal static Camera EffectCamera(LiberaFxName view, Transform owner, uint viewDependent, Camera given = null, bool once = false)
         {
             if (given) return CameraFor(view, given);
             if (viewDependent == 0) return CameraFor(view, Camera.main);
@@ -163,64 +159,51 @@ namespace LiberaFx.Unity
             return CameraFor(view, camera || !once ? camera : effect.LastEffectCamera);
         }
 
-        private static byte[] ViewBytes(string view)
-        {
-            if (!viewBytes.TryGetValue(view, out var bytes)) viewBytes[view] = bytes = NativeRenderViews.Utf8(view);
-            return bytes;
-        }
-
         private static void Build()
         {
-            if (builtFrame == Time.frameCount) return;
-            builtFrame = Time.frameCount;
-            foreach (var views in listed)
-            {
-                views.names.Clear();
-                views.isListed = false;
-            }
+            if (built) return;
+            built = true;
             listed.Clear();
+            foreach (var list in known.Values)
+            {
+                list.Clear();
+                spare.Push(list);
+            }
+            known.Clear();
             for (var index = tagged.Count - 1; index >= 0; --index)
             {
                 var item = tagged[index];
                 if (!item) { tagged.RemoveAt(index); continue; }
-                var camera = item.GetComponent<Camera>();
-                if (!camera) continue;
-                var list = Names(camera);
-                foreach (var name in item.Views)
-                    if (Valid(name) && !list.Contains(name)) list.Add(name);
+                if (item.TryGetComponent<Camera>(out var camera))
+                    foreach (var number in item.Numbers) Add(camera, number);
             }
             for (var index = mappers.Count - 1; index >= 0; --index)
             {
                 var effect = mappers[index];
                 if (!effect) { mappers.RemoveAt(index); continue; }
-                effect.ForEachMappedView((name, camera) =>
-                {
-                    if (!camera || !Valid(name)) return;
-                    var list = Names(camera);
-                    if (!list.Contains(name)) list.Add(name);
-                });
+                foreach (var mapped in effect.MappedViews)
+                    if (mapped.Value.draws && mapped.Value.camera) Add(mapped.Value.camera, mapped.Key);
             }
-            foreach (var views in listed) views.Write();
-            if (known.Count == listed.Count) return;
-            known.Clear(); // of cameras that are gone or have no list any more
-            foreach (var views in listed) known.Add(views.camera, views);
         }
 
-        private static List<string> Names(Camera camera)
+        // A camera without a valid name has no list: it draws Game.
+        private static void Add(Camera camera, ulong number)
         {
-            if (!known.TryGetValue(camera, out var views)) known[camera] = views = new CameraViews { camera = camera };
-            if (!views.isListed) listed.Add(views);
-            views.isListed = true;
-            return views.names;
+            if (!known.TryGetValue(camera, out var list))
+            {
+                known.Add(camera, list = spare.Count > 0 ? spare.Pop() : new List<ulong>());
+                listed.Add(camera);
+            }
+            if (!list.Contains(number)) list.Add(number);
         }
 
         internal static bool Valid(string name) => NativeRenderViews.ValidName(name);
 
         // Logs once a Render View that no camera drew for LIBERA_RENDER_VIEW_UNSEEN_MS.
-        private static void Note(string view, bool drawn)
+        private static void Note(LiberaFxName view, bool drawn)
         {
             var now = Time.realtimeSinceStartup;
-            if (!uses.TryGetValue(view, out var use)) use = (now, false);
+            if (!uses.TryGetValue(view.Id, out var use)) use = (now, false);
             if (drawn) use = (now, false);
             else if (!use.reported && now - use.drawn > LiberaNative.LIBERA_RENDER_VIEW_UNSEEN_MS / 1000f)
             {
@@ -228,7 +211,7 @@ namespace LiberaFx.Unity
                 Debug.LogWarning($"LiberaFX: Render View '{view}' has no camera: no camera drew it for {LiberaNative.LIBERA_RENDER_VIEW_UNSEEN_MS / 1000} seconds. " +
                     "Add a Libera Render Views component listing it to a camera, or map one with SetCameraView.");
             }
-            uses[view] = use;
+            uses[view.Id] = use;
         }
     }
 }

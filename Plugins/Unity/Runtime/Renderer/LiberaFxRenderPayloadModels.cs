@@ -157,7 +157,7 @@ namespace LiberaFx.Unity
         // The scope's GPU container snapshots (GPU particle programs and fluids).
         public int gpuContainerCount;
         // #128: the Render View this scope draws into (Game by default).
-        public string renderView = LiberaFxRenderViewFilter.Game;
+        public LiberaFxName renderView = LiberaFxRenderViewFilter.Game;
         // Local Field: the scopes above this one, nearest first (null = the root); set when it reads ancestor fluids.
         public string[] parentScopes;
         public LiberaFxPreparedRenderNode[] renderNodes;
