@@ -21,9 +21,9 @@ public sealed class GraphSceneLayer : Control
     private static readonly Pen MajorGridPen = new(ThemeSettingsService.EditorBrush("GraphMajorGrid"), 1);
     private static readonly Pen ParameterConnectionPen = new(ThemeSettingsService.EditorBrush("GraphParameter"), 2);
     private static readonly Pen SignalConnectionPen = new(ThemeSettingsService.EditorBrush("GraphSignal"), 2);
-    private static readonly Pen SignalOrderPen = new(ThemeSettingsService.EditorBrush("GraphSignal"), 1);
-    private static readonly IBrush SignalOrderBackground = ThemeSettingsService.EditorBrush("CurveBackground");
-    private static readonly IBrush SignalOrderForeground = ThemeSettingsService.EditorBrush("GraphSignal");
+    private static readonly Pen SentSignalPen = new(ThemeSettingsService.EditorBrush("GraphSignal"), 1);
+    private static readonly IBrush SentSignalBackground = ThemeSettingsService.EditorBrush("CurveBackground");
+    private static readonly IBrush SentSignalForeground = ThemeSettingsService.EditorBrush("GraphSignal");
     private static readonly IBrush DebugBrush = ThemeSettingsService.EditorBrush("GraphSignal");
     private static readonly Pen DebugFlowPen = new(DebugBrush, 5);
     private static readonly Pen SelectedConnectionPen = new(ThemeSettingsService.EditorBrush("SelectionBorder"), 5);
@@ -153,9 +153,6 @@ public sealed class GraphSceneLayer : Control
         foreach (var wire in _workspace.ExpressionInputWires)
             DrawFormulaWire(context, new Point(wire.SourceNode.DisplayX, wire.SourceNode.DisplayY) + wire.SourceNode.OutputAnchor(wire.SourcePortId) + _graphOrigin,
                 new Point(wire.OwnerNode.DisplayX, wire.OwnerNode.DisplayY) + wire.OwnerNode.InputAnchor(wire.OwnerPortId) + _graphOrigin);
-        foreach (var connection in _workspace.Connections.Where(item =>
-                     item.SignalOrder > 0 && !item.Source.IsExpressionNode && !item.Target.IsExpressionNode))
-            DrawSignalOrder(context, connection);
         foreach (var node in _workspace.Nodes)
         {
             if (node.IsExpressionNode) continue;
@@ -196,9 +193,9 @@ public sealed class GraphSceneLayer : Control
     {
         if (justSent) context.DrawLine(DebugFlowPen, corner + new Vector(0, -4), corner + new Vector(width, -4));
         var text = new FormattedText(count.ToString("N0", CultureInfo.CurrentCulture), CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
-            Typeface.Default, 12, SignalOrderForeground);
+            Typeface.Default, 12, SentSignalForeground);
         var box = new Rect(corner.X + width - text.Width - 12, corner.Y - 28, text.Width + 12, 20);
-        context.DrawRectangle(SignalOrderBackground, SignalOrderPen, box, 10, 10);
+        context.DrawRectangle(SentSignalBackground, SentSignalPen, box, 10, 10);
         context.DrawText(text, box.TopLeft + new Vector(6, (20 - text.Height) / 2));
     }
 
@@ -341,24 +338,6 @@ public sealed class GraphSceneLayer : Control
             Clip(-dy, a.Y - rect.Top) && Clip(dy, rect.Bottom - a.Y);
     }
 
-    private void DrawSignalOrder(DrawingContext context, GraphConnectionViewModel connection)
-    {
-        var start = connection.StartPoint + _graphOrigin;
-        var end = connection.EndPoint + _graphOrigin;
-        var offset = Math.Max(48, Math.Abs(end.X - start.X) * 0.5);
-        const double t = 0.72;
-        var u = 1 - t;
-        var point = new Point(
-            u * u * u * start.X + 3 * u * u * t * (start.X + offset) +
-            3 * u * t * t * (end.X - offset) + t * t * t * end.X,
-            (u * u * u + 3 * u * u * t) * start.Y +
-            (3 * u * t * t + t * t * t) * end.Y);
-        var text = new FormattedText(connection.SignalOrder.ToString(CultureInfo.InvariantCulture),
-            CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface("Arial"), 10, SignalOrderForeground);
-        context.DrawEllipse(SignalOrderBackground, SignalOrderPen, point, Math.Max(8, text.Width / 2 + 4), 8);
-        context.DrawText(text, new Point(point.X - text.Width / 2, point.Y - text.Height / 2));
-    }
-
     // #621: a formula reads this card. The line is thin and dotted, and nobody can pull it off: it goes with the name in the text.
     private static readonly IPen FormulaPen = new Pen(ParameterConnectionPen.Brush, 1.25, new DashStyle([1, 3], 0), PenLineCap.Round);
 
@@ -461,7 +440,7 @@ public sealed class GraphSceneLayer : Control
     private void OnConnectionPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(GraphConnectionViewModel.StartPoint) or
-            nameof(GraphConnectionViewModel.EndPoint) or nameof(GraphConnectionViewModel.SignalOrder) or
+            nameof(GraphConnectionViewModel.EndPoint) or
             nameof(GraphConnectionViewModel.IsSelected))
         {
             if (GridOnly || DraggedOnly && _onlyConnections is null) return; // it draws no wire

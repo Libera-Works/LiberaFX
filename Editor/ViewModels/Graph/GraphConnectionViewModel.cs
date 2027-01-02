@@ -3,7 +3,6 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
-using LiberaFx.Services.Settings;
 
 namespace LiberaFx.ViewModels.Graph;
 
@@ -24,10 +23,6 @@ public sealed class GraphConnectionViewModel : ObservableObject
     private GraphConnectionSnapshot? _snapshot;
     /// <summary>A wire never changes, so this is the same object each time.</summary>
     internal GraphConnectionSnapshot Snapshot => _snapshot ??= new(Source.Id, Target.Id, TargetPortId, SourcePortId);
-    public int SignalOrder { get; private set; }
-    public int SignalOrderCount { get; private set; }
-    public string? SignalOrderHelp => SignalOrder == 0 ? null :
-        LocalizationService.Shared.Get("Editor.SignalExecutionOrderHelp");
 
     public double StartX => Source.DisplayX + Source.OutputAnchor(SourcePortId).X;
 
@@ -50,28 +45,11 @@ public sealed class GraphConnectionViewModel : ObservableObject
             var sourceLabel = SourcePortId is null ? "" : $" [{sourcePort?.Name ?? SourcePortId}]";
             var targetLabel = TargetPortId is null ? "" : $" [{targetPort?.Name ?? TargetPortId}]";
             var type = sourcePort?.PortType ?? Source.Definition.GetOutputPortType(SourcePortId) ?? Source.PortType;
-            var description = $"{Source.Name}{sourceLabel} → {Target.Name}{targetLabel} ({GraphNodeDefinition.DisplayPortType(type)})";
-            return SignalOrder == 0 ? description :
-                LocalizationService.Shared.Get("Editor.SignalExecutionOrder", SignalOrder, SignalOrderCount) + " — " + description;
+            return $"{Source.Name}{sourceLabel} → {Target.Name}{targetLabel} ({GraphNodeDefinition.DisplayPortType(type)})";
         }
     }
 
-    internal void SetSignalOrder(int order, int count)
-    {
-        if (SignalOrder == order && SignalOrderCount == count) return;
-        SignalOrder = order;
-        SignalOrderCount = count;
-        OnPropertyChanged(nameof(SignalOrder));
-        OnPropertyChanged(nameof(SignalOrderCount));
-        OnPropertyChanged(nameof(SignalOrderHelp));
-        OnPropertyChanged(nameof(Description));
-    }
-
-    internal void RefreshLocalizedText()
-    {
-        OnPropertyChanged(nameof(Description));
-        OnPropertyChanged(nameof(SignalOrderHelp));
-    }
+    internal void RefreshLocalizedText() => OnPropertyChanged(nameof(Description));
 
     public GraphConnectionViewModel(GraphNodeViewModel source, GraphNodeViewModel target,
         string? targetPortId = null, string? sourcePortId = null)

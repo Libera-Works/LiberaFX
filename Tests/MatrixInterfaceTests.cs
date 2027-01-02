@@ -167,10 +167,9 @@ internal static class MatrixInterfaceTests
             Connect(sequence, "then_1", secondTarget, "spawn");
             workspace.SelectNode(sequence);
             Pump();
-            Require(workspace.Connections.All(connection => connection.SignalOrder == 0) &&
-                graph.GetVisualDescendants().OfType<TextBlock>().Any(block =>
+            Require(graph.GetVisualDescendants().OfType<TextBlock>().Any(block =>
                     block.IsEffectivelyVisible && block.Text == text.Get("Editor.Sequence.Hint")),
-                "Signal execution order must be explicit in the localized Sequence node, not wire badges.");
+                "Signal execution order must be explicit in the localized Sequence node.");
             Capture("signal-sequence-ja.png");
             Require(workspace.History.Undo() && workspace.Connections.Count == 2 &&
                 workspace.History.Redo() && workspace.Connections.Count == 3,

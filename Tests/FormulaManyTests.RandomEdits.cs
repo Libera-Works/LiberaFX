@@ -185,7 +185,7 @@ internal static partial class FormulaManyTests
                 $"pins {string.Join(",", node.VisibleInputPorts.Select(port => port.Id))} > {string.Join(",", node.VisibleOutputPorts.Select(port => port.Id))} values {string.Join(",", node.InlineParameters.Select(row => $"{row.Id}={row.ValueText} {row.HasConnection} {row.IsInUse} {row.IsFormula} {row.FormulaText}"))} rows {node.VisibleInlineParameters.Count} at {node.X} {node.Y} wide {node.RenderedWidth} " +
                 $"card {string.Join(",", node.CardInputs.Select(row => row is GraphInputPortItem pin ? $"{pin.Port.Id} {pin.Port.PortType} '{pin.DisplayName}' '{pin.GroupHeader}' {pin.Parameter?.ValueText}" : row))} > {string.Join(",", node.VisibleOutputPorts)} " +
                 $"game {node.RunsGameCode} drawn {node.IsNotDrawn} {node.HasNotDrawnMark} {node.NotDrawnText} of {node.ExpressionOwner}"),
-            .. graph.Connections.Select(wire => $"wire {wire.Source.Id} {wire.SourcePortId} {wire.Target.Id} {wire.TargetPortId}: {wire.SignalOrder} of {wire.SignalOrderCount}").Order(StringComparer.Ordinal),
+            .. graph.Connections.Select(wire => $"wire {wire.Source.Id} {wire.SourcePortId} {wire.Target.Id} {wire.TargetPortId}").Order(StringComparer.Ordinal),
             .. graph.ExpressionInputWires.Select(wire => $"input {wire.SourceNode.Id} {wire.SourcePortId} {wire.OwnerNode.Id} {wire.OwnerPortId}").Order(StringComparer.Ordinal),
             .. graph.TypeProblems.Select(problem => $"{problem.Node.Id}: {problem.Message}")
         ];

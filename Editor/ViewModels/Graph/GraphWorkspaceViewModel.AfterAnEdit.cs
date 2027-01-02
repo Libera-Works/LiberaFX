@@ -45,12 +45,11 @@ public sealed partial class GraphWorkspaceViewModel
     internal bool IsInEdit => _edits > 0;
 
     private bool _wiresDue;
-    /// <summary>The numbers at the wires of a Signal and the wires that belong to a formula, for all wires of the graph.</summary>
+    /// <summary>The wires that are shown for the formulas, from all wires of the graph.</summary>
     private void RefreshWires()
     {
         _wiresDue = _edits > 0;
         if (_wiresDue) return;
-        RefreshSignalOrder();
         RefreshExpressionInputWires();
     }
 

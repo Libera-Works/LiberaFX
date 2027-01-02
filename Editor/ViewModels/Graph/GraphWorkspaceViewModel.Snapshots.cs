@@ -520,7 +520,6 @@ public sealed partial class GraphWorkspaceViewModel
     {
         RefreshAdvancedConnections();
         RefreshSelectedConnections();
-        RefreshSignalOrder();
         RefreshExpressionInputWires();
         RefreshTypeDiagnostics();
         RaiseFormulaNames(); // the rows were made before their graph was open

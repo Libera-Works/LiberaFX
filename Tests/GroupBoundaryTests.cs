@@ -80,9 +80,8 @@ internal static class GroupBoundaryTests
         var destroySequence = destroyGraph.CreateNode(GraphNodeKind.Sequence);
         if (!destroyGraph.TryConnectNodes(parent, destroySequence, out _, "signal", "destroy") ||
             !destroyGraph.TryConnectNodes(destroySequence, firstChild, out _, "spawn", "then_0") ||
-            !destroyGraph.TryConnectNodes(destroySequence, secondChild, out _, "spawn", "then_1") ||
-            destroyGraph.Connections.Any(connection => connection.SignalOrder != 0))
-            throw new InvalidOperationException("Host-routed Destroy must not be labeled as depth-first Signal dispatch.");
+            !destroyGraph.TryConnectNodes(destroySequence, secondChild, out _, "spawn", "then_1"))
+            throw new InvalidOperationException("Destroy must reach two groups through a Sequence.");
     }
 
     private static void VerifySignalFanout()
