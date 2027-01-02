@@ -168,7 +168,7 @@ auto recordDrawBox(RenderingDevice& device, GpuDrawBoxes& boxes, Emitter& emitte
     putNumbers(place.meshCentre, input.meshCentre);
     putNumbers(place.meshExtent, input.meshExtent);
     putNumbers(place.toBox, input.toBox[0]);
-    static thread_local auto builder = gpu_work::Builder{};
+    auto& builder = perThread<gpu_work::Builder>([] {});
     builder.reset();
     // The instances of this frame only: the rows past the live ones are old.
     auto live = gpu_work::IndirectGroups{};
@@ -196,7 +196,7 @@ auto recordStripBoxes(RenderingDevice& device, GpuDrawBoxes& boxes, Emitter& emi
         input.segments = topology.pointCapacity;
         input.halfWidth = static_cast<float>(place.meshExtent[0]);
         putNumbers(place.toBox, input.toBox[0]);
-        static thread_local auto builder = gpu_work::Builder{};
+        auto& builder = perThread<gpu_work::Builder>([] {});
         builder.reset();
         const auto box = gpu_work::addStripBox(builder, input, {0, 1, 2});
         const RID given[]{topology.points, topology.segments, topology.counters};

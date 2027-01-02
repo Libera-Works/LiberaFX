@@ -179,7 +179,7 @@ auto recordMetaball(RenderingDevice& device, const GpuMetaballPipelines& pipelin
     std::copy(rows.begin(), rows.end(), input.rows[0]);
     resources.work.lend(gpu_work::Module::Metaball, gpu::shaders::GpuMetaballSlot::DrawArgs, 4u * 4u, resources.drawArgs);
     resources.work.lend(gpu_work::Module::Metaball, gpu::shaders::GpuMetaballSlot::Vertices, std::uint64_t{resources.maxVertices} * 64u, resources.vertices);
-    static thread_local auto builder = gpu_work::Builder{};
+    auto& builder = perThread<gpu_work::Builder>([] {});
     builder.reset();
     if (gpu_work::addMetaballs(builder, input, {0, 1, 2}).vertices == gpu_work::kLbUnbound) return true;
     const RID given[]{particles.drawParticles(), particles.renderOutputs, resources.triTable};

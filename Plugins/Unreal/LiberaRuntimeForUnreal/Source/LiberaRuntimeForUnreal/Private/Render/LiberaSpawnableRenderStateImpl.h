@@ -312,14 +312,15 @@ inline bool LiberaParticleDrawOrder(const liberafx::ParticleSortSettings& settin
     const TArray<double>& outputs, int32 stride, int32 positionOffset, const TArray<liberafx::RenderParticle>& particles,
     int32 count, TArray<float>& keys, TArray<uint32>& order)
 {
-    // Draws are evaluated on the game thread: one work scratch reused by every renderer.
-    static thread_local TArray<uint32> work;
-    order.SetNumUninitialized(count);
+    // The room that the sort works in lies behind the order, in the draw's own array.
+    const auto words = static_cast<int32>(liberafx::particleSortWorkWords(settings, static_cast<std::size_t>(count)));
+    order.SetNumUninitialized(count + words + 1, EAllowShrinking::No);
     keys.SetNumUninitialized(count);
-    work.SetNumUninitialized(static_cast<int32>(liberafx::particleSortWorkWords(settings, static_cast<std::size_t>(count))) + 1);
-    return count == 0 || liberafx::sortParticles(settings, view, outputs.GetData(), static_cast<std::size_t>(stride),
+    const auto sorted = count == 0 || liberafx::sortParticles(settings, view, outputs.GetData(), static_cast<std::size_t>(stride),
         static_cast<std::size_t>(positionOffset), particles.GetData(), static_cast<std::size_t>(count), keys.GetData(),
-        work.GetData(), order.GetData()) == liberafx::Result::Ok;
+        order.GetData() + count, order.GetData()) == liberafx::Result::Ok;
+    order.SetNum(count, EAllowShrinking::No);
+    return sorted;
 }
 
 // #285: whether a draw's render data differs per view beyond its LOD Fade (which has its own groups, LiberaLodViews).

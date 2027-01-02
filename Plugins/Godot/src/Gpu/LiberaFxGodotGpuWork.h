@@ -19,6 +19,17 @@
 
 namespace liberafx::godot_adapter::gpu_detail {
 
+// Room that a place in the code keeps for its thread: auto& builder = perThread<gpu_work::Builder>([] {}); (the lambda names the place). It is
+// never freed: GCC on Windows runs the destructor of a thread_local after its memory is gone, and the two threads that record, the game's and
+// the one that draws, stay until the program ends.
+template <typename T, typename Place> auto perThread(Place) -> T&
+{
+    static thread_local T* kept = nullptr;
+    static_assert(std::is_trivially_destructible_v<decltype(kept)>);
+    if (!kept) kept = new T{};
+    return *kept;
+}
+
 struct GpuWorkKernel {
     const char *name, *source;
 };

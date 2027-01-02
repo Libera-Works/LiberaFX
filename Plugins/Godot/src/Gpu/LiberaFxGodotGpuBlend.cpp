@@ -26,7 +26,7 @@ auto recordRenderBlend(RenderingDevice& device, const GpuWorkPrograms& programs,
     if (!(blend >= 0 && blend < 1) || !resources.previousValid || !programs.ready())
         return device.buffer_copy(resources.particles, resources.drawnParticles, resources.particleBase * emitter.particleStride(), 0,
             bytes) == OK;
-    static thread_local auto builder = gpu_work::Builder{};
+    auto& builder = perThread<gpu_work::Builder>([] {});
     builder.reset();
     auto input = gpu_work::ParticleBlendInput{};
     input.capacity = emitter.capacity;

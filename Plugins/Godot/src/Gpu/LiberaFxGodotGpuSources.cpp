@@ -41,7 +41,7 @@ auto particleSources(const gpu_payload::Program& program) -> std::vector<GpuPart
 
 auto recordParticleSources(RenderingDevice& device, GpuWorkProgramSpan programs, Emitter& emitter) -> bool
 {
-    static thread_local auto builder = gpu_work::Builder{};
+    auto& builder = perThread<gpu_work::Builder>([] {});
     for (auto& item : emitter.fieldSources)
     {
         builder.reset();

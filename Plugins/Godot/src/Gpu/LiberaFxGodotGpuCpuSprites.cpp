@@ -177,7 +177,7 @@ void CpuSpriteGpu::State::recordReach(const RID& buffer, std::uint32_t instances
             input.unitsPerMetre = std::max(input.unitsPerMetre,
                 std::hypot(frame.instanceRows[row * 4], frame.instanceRows[row * 4 + 1], frame.instanceRows[row * 4 + 2]));
     }
-    static thread_local auto builder = gpu_work::Builder{};
+    auto& builder = perThread<gpu_work::Builder>([] {});
     builder.reset();
     const auto words = gpu_work::addReach(builder, input, 0, offset >= 0 ? 1u : gpu_work::kLbUnbound);
     const RID given[]{buffer, outputs};

@@ -22,7 +22,7 @@ void spriteInstanceRows(gpu_work::InstancesInput& input, const float* effectToHo
 auto recordInstances(RenderingDevice& device, const GpuWorkPrograms& programs, gpu_work::Module module, const gpu_work::InstancesInput& input,
     const GpuInstanceBuffers& buffers, GpuKeptBuffers& kept, std::int64_t* open) -> bool
 {
-    static thread_local auto builder = gpu_work::Builder{};
+    auto& builder = perThread<gpu_work::Builder>([] {});
     builder.reset();
     const auto indirect = buffers.groups.is_valid() ? gpu_work::IndirectGroups{5, buffers.groupsOffset} : gpu_work::IndirectGroups{};
     const auto names = gpu_work::InstanceBuffers{0, 1, 2, 3, 4};
@@ -49,7 +49,7 @@ auto reserveGraph(RenderingDevice& device, GpuKeptBuffers& kept, std::uint32_t c
 auto recordGraph(RenderingDevice& device, const GpuWorkPrograms& programs, const gpu_work::RenderGraphInput& input, const GpuGraphBuffers& buffers,
     GpuKeptBuffers& kept) -> bool
 {
-    static thread_local auto builder = gpu_work::Builder{};
+    auto& builder = perThread<gpu_work::Builder>([] {});
     builder.reset();
     const auto batch = buffers.segments.is_valid();
     if (batch) kept.lend(gpu_work::Module::RenderGraphBatch, GpuRenderBatchSlot::Outputs, buffers.outputBytes, buffers.outputs);

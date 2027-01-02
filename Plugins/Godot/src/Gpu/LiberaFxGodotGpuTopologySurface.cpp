@@ -41,7 +41,7 @@ auto setupTopologySurface(RenderingDevice& device, const GpuTopologyPipelines& p
 auto recordTopologySurfaces(RenderingDevice& device, const GpuTopologyPipelines& pipelines,
     const std::vector<GpuTopologyDraw>& draws, std::vector<GpuTopologyResources>& resources) -> bool
 {
-    static thread_local auto builder = gpu_work::Builder{};
+    auto& builder = perThread<gpu_work::Builder>([] {});
     for (auto index = std::size_t{}; index < draws.size() && index < resources.size(); ++index)
     {
         const auto& draw = draws[index];

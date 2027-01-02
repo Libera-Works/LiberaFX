@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""No thread_local of Core has a destructor: GCC on Windows runs it after the memory of the thread is gone, and the game crashes when a
+"""No thread_local of Core or a plugin has a destructor: GCC on Windows runs it after the memory of the thread is gone, and the game crashes when a
 thread ends.
 
 The compiler knows the type, so the proof stands in the code, in the same file as the variable:
     thread_local State state{};
     static_assert(std::is_trivially_destructible_v<decltype(state)>);
 This check refuses a thread_local without that line. What needs a destructor (a vector that keeps its memory) belongs to the object that the
-caller keeps.
+caller keeps; in the Godot plugin perThread (LiberaFxGodotGpuWork.h) keeps what belongs to a thread.
 
 Usage: python Tools/Test-ThreadLocals.py [repository root]"""
 import re
@@ -17,6 +17,9 @@ from liberatools.json_readers import C_COMMENT, CPP
 
 # Up to the initial value or the end; the name is the last word before it.
 DECLARED = re.compile(r'\bthread_local\b([^;={(\[]*)')
+
+
+PARTS = 'Core', 'Plugins'
 
 
 def names(text: str) -> list[str]:
@@ -51,7 +54,7 @@ def main() -> int:
     self_test()
     root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent
     count, faults = 0, []
-    for path in sorted((root / 'Core').rglob('*')):
+    for path in sorted(path for part in PARTS for path in (root / part).rglob('*')):
         if path.suffix.lower() not in CPP:
             continue
         text = path.read_text(encoding='utf-8', errors='replace')
@@ -68,7 +71,7 @@ def main() -> int:
         faults = ['none found']
         print('FAIL: no thread_local found in Core: is this the root of the repository?')
     else:
-        print(f'PASS: {count} thread_local variables in Core, and the compiler proves for each that it has no destructor')
+        print(f'PASS: {count} thread_local variables in Core and the plugins, and the compiler proves for each that it has no destructor')
     return 1 if faults else 0
 
 

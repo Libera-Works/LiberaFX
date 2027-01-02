@@ -186,7 +186,7 @@ auto recordLiveOrder(RenderingDevice& device, const GpuWorkPrograms& programs, E
     }
     if (!sorted && !live.order.is_valid()) live.order = device.storage_buffer_create(emitter.capacity * 8);
     if (!live.counts.is_valid() || (!sorted && !live.order.is_valid())) return false;
-    static thread_local auto builder = gpu_work::Builder{};
+    auto& builder = perThread<gpu_work::Builder>([] {});
     builder.reset();
     auto input = gpu_work::LiveInstancesInput{};
     input.capacity = emitter.capacity;
