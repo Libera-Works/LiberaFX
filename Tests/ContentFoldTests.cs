@@ -55,6 +55,7 @@ internal static class ContentFoldTests
             OneCardAndTwo(place);
             NoPairMore(place);
         }
+        CallsAhead();
         InAGroupOfAKernel();
         NumbersOfAKernel();
         CopiesOfAnEffect();
@@ -100,6 +101,23 @@ internal static class ContentFoldTests
         Require(without.Folded == 0 && with.Folded > 0 == Folds(place), $"{place}: {with.Folded} instructions became a number.");
         Require(with.Shared == without.Shared && with.Shared.Contains('>'), $"{place}: other values are calculated once than without the fold.");
         Require(!Folds(place) || with.Calculations.Count() < without.Calculations.Count(), $"{place}: {with.Calculations.Count()} instructions with the fold, {without.Calculations.Count()} without it.");
+    }
+
+    /// <summary>A call of a function that the catalogue lists under "ahead" is calculated too. A random number is not, nor a denormal result, nor a function of a card without a content.</summary>
+    private static void CallsAhead()
+    {
+        var ids = new[] { "first", "second", "large", "alone", "unread" }.ToDictionary(name => name, NodeContentTests.Given);
+        foreach (var place in NodeContentTests.Places.Where(place => place.File.Contains("CpuParticles", StringComparison.Ordinal)))
+        {
+            var seen = Compiled(NodeContentTests.Host(place, ["first = ContentTests.Ahead(a: NUMBER, b: 1)", "second = ContentTests.Ahead(a: NUMBER, b: -100)", "large = ContentTests.Ahead(a: NUMBER, b: 1000)", "alone = max(1, 3)", "unread = sqrt(NUMBER)", "readsFirst = first.root + first.drawn", "firstAndLarge = first + large", "final = vector3(firstAndLarge, second, alone)"], ids));
+            string Of(string card) => string.Join(" | ", seen.All.Select(program => string.Join(", ", program.After.Instructions.Where(item => !item.Is(IrFlags.Constant) && item.Node.Cards.Contains(ids[card].ToString("N")))
+                .Select(item => item.Operation.Op).Order())).Where(text => text.Length > 0).Distinct());
+            Require(Of("first") == "Add, Add, Add, CallParameter, CallParameter", $"{place}: the first card has {Of("first")}, and only its three sums and its two random numbers stay: nobody reads the second one, nor the root.");
+            Require(seen.Calculations.Any(item => item.Node.Id == ids["unread"].ToString("D")), $"{place}: a function of the author that nobody reads stays.");
+            Require(Of("second") == "Add, Add, Add, CallParameter, CallParameter", $"{place}: the second card has {Of("second")}, and its function with a denormal result stays too.");
+            Require(Of("large") == "Add, Add, Add, CallParameter, CallParameter", $"{place}: the third card has {Of("large")}, and its function that is too large stays too: it tells the author.");
+            Require(seen.Calculations.Any(item => item.Operation.Op == IrOp.CallParameter && item.Node.Cards.Count == 0 && item.Inputs.Count == 2 && item.Inputs.All(input => input.Value.Is(IrFlags.Constant))), $"{place}: a card without a content keeps its function.");
+        }
     }
 
     /// <summary>A Graph Group in a kernel is translated in a way of its own, and its nodes go into the kernel as text. The card inside is folded as in every other place.</summary>

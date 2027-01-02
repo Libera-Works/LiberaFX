@@ -218,7 +218,27 @@ def _cpu(node: _Node, entry: dict, cpu: dict, catalogue) -> dict:
     return {"operands": [operand[:2] for operand in node.operands], "forms": forms}
 
 
-def render_csharp(nodes: list[dict]) -> list[str]:
+def ahead(catalogue, known: dict) -> dict[str, bool]:
+    """The calls of which a fixed one may be calculated while a package is made ("ahead" of CallParameter), and whether a 0 among its results can stand for a wrong value, of which the author is told
+    ("aheadUnlessZero"). Each call needs an answer with its reason; one with "uses" has it there."""
+    call = next(entry for entry in catalogue.operations if entry["id"] == "CallParameter")["cpu"]
+    answers = {name: "uses" for entry in catalogue.operations for name in (item["node"] for item in entry.get("cpu", {}).get("nodes", []) if isinstance(item, dict) and "uses" in item)}
+    calls = {name for name, node in known.items() if (node.get("runtime") or {}).get("execution") == "parameter"}
+    for key in ("ahead", "aheadUnlessZero", "notAhead"):
+        for why, names in call[key].items():
+            for name in names:
+                where = f"Operations.json: CallParameter, {key}, '{name}'"
+                if name not in calls:
+                    raise Problem(f"{where}: no standard node with this name is a call{nearest(name, calls)}")
+                if name in answers:
+                    raise Problem(f"{where}: it has an answer already, in '{answers[name]}'")
+                answers[name] = why
+    for name in sorted(calls - answers.keys()):
+        raise Problem(f"Operations.json: CallParameter: '{name}' is a call and has no answer. Write it under 'ahead' when only its inputs decide its value (no state, no random number, nothing from outside), under 'aheadUnlessZero' when it also replaces a wrong value with 0, else under 'notAhead'")
+    return {name: key != "ahead" for key in ("ahead", "aheadUnlessZero") for names in call[key].values() for name in names}
+
+
+def render_csharp(nodes: list[dict], may_ahead: dict[str, bool]) -> list[str]:
     """The class VmNodes of Converter/Cpu/VmOperations.generated.cs."""
     def text(value) -> str:
         return "null" if value is None else f'"{value}"'
@@ -230,4 +250,6 @@ def render_csharp(nodes: list[dict]) -> list[str]:
         forms = ", ".join(f"VmOp.{form}" for form in node["forms"])
         uses = ", ".join(f"new(IrUseKind.{kind}{'' if name is None else f', {text(name)}'})" for kind, name in node["uses"])
         lines.append(f'        new("{node["kind"]}", new("{node["typeId"]}"), IrOp.{node["op"]}, [{operands}], [{forms}], [{uses}]),')
-    return [*lines, "    ];", "}"]
+    return [*lines, "    ];", "",
+            "    /// <summary>The type ids of the calls that may be calculated ahead (\"ahead\" in the catalogue). True: a 0 in the result can stand for a wrong value, of which the author is told in play.</summary>",
+            "    public static readonly Dictionary<Guid, bool> Ahead = new()", "    {", *(f'        [new("{type_id}")] = {str(zero).lower()},' for type_id, zero in may_ahead.items()), "    };", "}"]

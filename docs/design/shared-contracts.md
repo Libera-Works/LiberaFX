@@ -229,7 +229,7 @@ double   libera_random_unit(uint32_t seed, uint32_t sampleIndex, uint32_t stream
   a second digest there (400 random curves, weights out of range and slopes up to 1e4 included) shows the same bits
   as the C# expansion gave. `LbInteropMath.cpp` now includes `LbFloatPolicy.h` first, so both stay bit-exact under
   any compiler.
-- Constant folding in the #270 converter IR (pass 4) uses `libera_vm_evaluate`, in the editor and in the CLI alike.
+- Constant folding in the #270 converter IR (pass 4) uses `libera_vm_evaluate`, and `libera_builtin_node_evaluate` for a call that the catalogue lists under `ahead` (#648), in the editor and in the CLI alike.
 - The GPU interpreter's operand-only operations (`LiberaGpuPureOperation` in `GpuInterpreterCore.lsl`, with
   `GpuSupport.lsl`, `LiberaMath.lsl` and `Random.lsl`) are compiled **from the shader source** into `liberafx_native`
   and exposed as `libera_gpu_pure_operation` (`Core/Source/Gpu/`: `GpuReference.cmake` turns the shader text into C++

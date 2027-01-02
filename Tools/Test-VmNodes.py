@@ -103,6 +103,29 @@ class Nodes(unittest.TestCase):
         self.entry("Move")["cpu"]["nodes"][0] = 3
         self.refused("an entry is the name of a node")
 
+    def test_each_call_says_whether_it_may_be_calculated_ahead(self):
+        found = vm_nodes.ahead(self.catalogue, self.nodes)
+        self.assertTrue({"Max", "Fraction", "NormalizeVector3", "LengthVector3", "CrossVector3", "Lerp", "Step"} <= set(found))
+        self.assertEqual((found["Max"], found["Sqrt"]), (False, True))
+        self.assertFalse({"RandomFloat", "QuaternionSlerp", "QualityTier", "DeltaTime", "CpuParticlePosition", "EmitterRate"} & set(found))
+        call = self.entry("CallParameter")["cpu"]
+
+        def refused(*texts):
+            with self.assertRaises(vm_catalogue.Problem) as caught:
+                vm_nodes.ahead(self.catalogue, self.nodes)
+            for text in ("Operations.json: CallParameter", *texts):
+                self.assertIn(text, str(caught.exception))
+
+        self.nodes["NewCall"] = self.nodes["Max"]
+        refused("'NewCall' is a call and has no answer")
+        del self.nodes["NewCall"]
+        call["notAhead"]["random numbers"].append("Max")
+        refused("'Max': it has an answer already, in 'its inputs alone decide the value'")
+        call["notAhead"]["random numbers"][-1] = "CpuParticlePosition"
+        refused("it has an answer already, in 'uses'")
+        call["notAhead"]["random numbers"][-1] = "RandomFlat"
+        refused("The nearest known name is 'RandomFloat'")
+
 
 class GpuNodes(unittest.TestCase):
     """The nodes that are one operator of a GPU Render Graph."""

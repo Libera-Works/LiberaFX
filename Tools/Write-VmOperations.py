@@ -149,7 +149,7 @@ def ir_operation(entry) -> str:
     return f"new(IrOp.{entry['op']}, {entry['number']}, {ir_flags(entry['flags'])})"
 
 
-def render_csharp(catalogue, nodes) -> str:
+def render_csharp(catalogue, nodes, ahead) -> str:
     types, operations, system = catalogue.cpu_types(), catalogue.table, [entry["id"] for entry in catalogue.system]
     lines = [
         NOTE,
@@ -216,7 +216,7 @@ def render_csharp(catalogue, nodes) -> str:
               "",
               "    /// <summary>The type of Pyxis that a value of the VM has where nothing says more, by <see cref=\"VmType\"/>.</summary>",
               f"    internal static readonly IrType[] IrTypes = [IrType.None, {', '.join(f'IrType.{name}' for _, _, name in types)}];",
-              "}", *vm_nodes.render_csharp(nodes), ""]
+              "}", *vm_nodes.render_csharp(nodes, ahead), ""]
     return "\n".join(lines)
 
 
@@ -538,7 +538,7 @@ def main() -> int:
         picture_nodes = vm_nodes.read(catalogue, definitions, "picture")
     except (vm_catalogue.Problem, gpu_operators.Problem) as problem:
         raise SystemExit(str(problem)) from None
-    outputs = [(TARGET, render(catalogue)), (CSHARP_TARGET, render_csharp(catalogue, nodes)), (GPU_TARGET, render_gpu(catalogue)), (GPU_CSHARP_TARGET, render_gpu_csharp(catalogue)),
+    outputs = [(TARGET, render(catalogue)), (CSHARP_TARGET, render_csharp(catalogue, nodes, {definitions[name]["typeId"]: zero for name, zero in vm_nodes.ahead(catalogue, definitions).items()})), (GPU_TARGET, render_gpu(catalogue)), (GPU_CSHARP_TARGET, render_gpu_csharp(catalogue)),
                (GPU_OPERATORS_TARGET, operators), (IR_TARGET, render_ir(catalogue)), (PIXEL_TARGET, render_pixel(catalogue)),
                (PIXEL_CSHARP_TARGET, render_pixel_csharp(catalogue, picture_nodes)), (VELA_TARGET, render_vela_calls(catalogue)),
                (GPU_SHADER_TARGET, render_shader_names(catalogue.gpu, GPU_NAME, "pyxis", "op",

@@ -7,7 +7,7 @@ internal static class IrTests
     private static readonly IrOperation Constant = new(IrOp.None, 0, IrFlags.Constant), Lane = new(IrOp.None, 1, IrFlags.Lane), Read = new(IrOp.None, 2, IrFlags.ReadsParticle),
         Multiply = new(IrOp.None, 3, IrFlags.LaneByLane), Add = new(IrOp.None, 4, IrFlags.LaneByLane), MultiplyAdd = new(IrOp.None, 5, IrFlags.LaneByLane), Divide = new(IrOp.None, 6, IrFlags.LaneByLane),
         Signal = new(IrOp.None, 7, IrFlags.HasEffect), Store = new(IrOp.None, 8, IrFlags.HasEffect | IrFlags.NoValue), Event = new(IrOp.None, 9, IrFlags.HasEffect | IrFlags.Idempotent),
-        Offset = new(IrOp.None, 10, IrFlags.LaneByLane | IrFlags.PassesOn);
+        Offset = new(IrOp.None, 10, IrFlags.LaneByLane | IrFlags.PassesOn), Call = new(IrOp.None, 11, IrFlags.HasEffect | IrFlags.Ahead);
 
     private sealed class Maker
     {
@@ -78,7 +78,7 @@ internal static class IrTests
     // #648: two cards with a content, a card without one, and what may become a number.
     private static void NumbersOfOneCard()
     {
-        static uint[]? Calculate(IrInstruction item) => item.Operation == Multiply ? [item.Inputs[0].Value.Words![0] * item.Inputs[1].Value.Words![0]] : null;
+        static uint[]? Calculate(IrInstruction item) => item.Operation == Multiply || item.Operation == Call || item.Operation == Signal ? [item.Inputs[0].Value.Words![0] * item.Inputs[1].Value.Words![0]] : null;
         static void Fold(IrProgram program) => IrPasses.FoldConstants(program, Constant, Calculate, withinCard: true);
         static Maker Cards(Maker maker, params (string Card, string Lines)[] cards)
         {
@@ -99,6 +99,19 @@ internal static class IrTests
         Is("six five thirty w", "A card reads the number of another card, and keeps its own instruction", Cards(Chain(), ("a", "two three six"), ("b", "five thirty")), Fold, IrPasses.RemoveUnread);
         Is("two three six five thirty w", "Two cards without a content, with fixed numbers", Chain(), Fold, IrPasses.RemoveUnread);
         Is("two three six five thirty w", "One of its numbers comes from a card without a content", Cards(Chain(), ("a", "three six five thirty")), Fold, IrPasses.RemoveUnread);
+
+        // A call that may be calculated ahead is an effect in every other way: an equal one stays too. Unread it goes as a line of a content only.
+        Maker Calls(IrOperation call) => new Maker().Make("two", Constant, word: 2).Make("three", Constant, word: 3).Make("one", call, "two three").Make("other", call, "two three").Make("w", Store, "one");
+        Is("one w", "Calls of one card that may be calculated ahead", Cards(Calls(Call), ("a", "two three one other")), IrPasses.ShareEqual, Fold, IrPasses.RemoveUnread);
+        Is("two three one other w", "The same calls without a content", Calls(Call), IrPasses.ShareEqual, Fold, IrPasses.RemoveUnread);
+        Is("two three one other w", "Calls that may not", Cards(Calls(Signal), ("a", "two three one other")), IrPasses.ShareEqual, Fold, IrPasses.RemoveUnread);
+        Is("two three one other w", "The fold of a whole program does not ask", Cards(Calls(Call), ("a", "two three one other")), program => IrPasses.FoldConstants(program, Constant, Calculate));
+        foreach (var (call, card, expected) in new[] { (Call, "a", "x w"), (Call, "", "x first last w"), (Signal, "a", "x first last w") })
+            Is(expected, $"A chain of calls that nobody reads, card '{card}'", Cards(new Maker().Make("x", Read).Make("first", call, "x").Make("last", call, "first").Make("w", Store, "x"), card.Length == 0 ? [] : [(card, "first last")]), IrPasses.RemoveUnread);
+        var effect = Cards(Calls(Signal), ("a", "two three one other")).Program;
+        var number = effect.Copy();
+        number.Fold(number.Instructions[2], Constant, [6]);
+        Check(IrAccount.Compare(effect, number).Any(fault => fault.Contains("does more than calculate", StringComparison.Ordinal)), "An effect is never a number");
 
         // A number that is calculated here makes no two instructions equal that were not: the equal ones are found first.
         Maker Late() => Cards(new Maker().Make("x", Read).Make("two", Constant, word: 2).Make("three", Constant, word: 3).Make("product", Multiply, "two three").Make("six", Constant, word: 6)

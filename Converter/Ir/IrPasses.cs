@@ -28,7 +28,7 @@ public static class IrPasses
         for (var index = program.Instructions.Count - 1; index >= 0; index--)
         {
             var item = program.Instructions[index];
-            if (item.Is(roots)) read.Add(item);
+            if (item.Is(roots) && !MayGoUnread(item)) read.Add(item);
             if (read.Contains(item))
                 foreach (var input in item.Inputs) read.Add(input.Value);
         }
@@ -44,11 +44,17 @@ public static class IrPasses
     {
         foreach (var item in program.Instructions)
         {
-            if (item.Is(IrFlags.Constant | IrFlags.Lane | IrFlags.HasEffect | IrFlags.ReadsOutside | IrFlags.ReadsParticle) ||
+            if (item.Is(IrFlags.Constant | IrFlags.Lane) || !MayBeANumber(item) || !withinCard && item.Is(IrFlags.Ahead) ||
                 item.Inputs.Count == 0 || !item.Inputs.All(input => input.Value.Is(IrFlags.Constant)) || withinCard && !IsOfOneCard(item.Owners, item.Inputs.Select(input => input.Value.Owners)) || calculate(item) is not { } words) continue;
             program.Fold(item, constant, words);
         }
     }
+
+    /// <summary>A line of a content whose inputs alone decide its value: as a calculation, it goes when nobody reads it. The same as a card of the author stays.</summary>
+    internal static bool MayGoUnread(IrInstruction item) => item.Is(IrFlags.Ahead) && item.Node.Cards.Count > 0;
+
+    /// <summary>Whether its inputs alone decide its value, and it does nothing else.</summary>
+    internal static bool MayBeANumber(IrInstruction item) => !item.Is(IrFlags.ReadsOutside | IrFlags.ReadsParticle) && (!item.Is(IrFlags.HasEffect) || item.Is(IrFlags.Ahead));
 
     /// <summary>
     /// Whether an instruction and all that it reads belong to one card with a content. Where equal values of several cards are calculated once, it has to be so for each of them:

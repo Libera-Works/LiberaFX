@@ -22,7 +22,9 @@ public enum IrFlags
     /// <summary>It gives no value, so it needs no register: a write.</summary>
     NoValue = 256,
     /// <summary>With some inputs its value is one of them as it is (x + 0, x * 1). The target says when.</summary>
-    PassesOn = 512
+    PassesOn = 512,
+    /// <summary>Of an effect: only the inputs decide its value, so as a line of a content it may be calculated ahead, and goes when nobody reads it (#648). For everything else it stays an effect.</summary>
+    Ahead = 1024
 }
 
 /// <summary>An operation of the catalogue as one target has it. The CPU has a number for each combination of types, so two instructions of one operation can have two.</summary>

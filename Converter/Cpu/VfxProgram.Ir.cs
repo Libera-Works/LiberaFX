@@ -121,8 +121,9 @@ public sealed partial class VfxProgram
             }
             void Emit(IrOperation operation, IrType type, params uint[] words)
             {
-                row.Call = program.Add(pinned[index] ? operation with { Flags = operation.Flags | IrFlags.HasEffect } : operation, type, inputs, row.Node, row,
-                    [unchecked((uint)node.BranchGuardId), .. words], uses: [.. Uses(node, row, customById.TryGetValue(node.NodeId, out var made) ? made.TypeId : null, options)]);
+                Guid? called = customById.TryGetValue(node.NodeId, out var made) ? made.TypeId : null;
+                row.Call = program.Add(operation with { Flags = operation.Flags | (pinned[index] ? IrFlags.HasEffect : called is { } id && VmNodes.Ahead.ContainsKey(id) ? IrFlags.Ahead : IrFlags.None) }, type, inputs, row.Node, row,
+                    [unchecked((uint)node.BranchGuardId), .. words], uses: [.. Uses(node, row, called, options)]);
             }
             void Out(GraphValueType type, int field = 0) => row.Outputs.Add(new(VmTypeOf(type), ValueFlags(type), new(row.Call!, field)));
             void Table(VmOp op)

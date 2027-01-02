@@ -121,7 +121,7 @@ public sealed partial class VfxProgram
         {
             foreach (var (node, card) in cards)
                 if (ir.IndexById.TryGetValue(node, out var index)) ir.Rows[index].Node.Cards = [card];
-            IrPasses.FoldConstants(program, IrCatalogue.Cpu.Constant, CoreValues.Cpu, withinCard: true);
+            IrPasses.FoldConstants(program, IrCatalogue.Cpu.Constant, item => CoreValues.Cpu(item, ir.TypeRecords), withinCard: true);
         }
         IrPasses.RemoveUnread(program);
     }

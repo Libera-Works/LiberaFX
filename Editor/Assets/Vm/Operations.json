@@ -422,7 +422,47 @@
         {"node": "CpuParticleSpawnIndex", "uses": ["uniform spawnIndex"]}, {"node": "CpuParticleReadByIdScalar", "uses": ["reads others"]},
         {"node": "CpuParticleReadByIdVec2", "uses": ["reads others"]}, {"node": "CpuParticleReadByIdVec3", "uses": ["reads others"]},
         {"node": "CpuParticleReadByIdColor", "uses": ["reads others"]}, {"node": "CpuParticleReadByIdBool", "uses": ["reads others"]},
-        {"node": "CpuParticleNeighborScalar", "uses": ["reads others"]}, {"node": "CpuParticleNeighborVec3", "uses": ["reads others"]}, {"node": "CpuParticleNeighborBool", "uses": ["reads others"]} ], "number": 122, "operands": "node, type, dst, inputs...", "flags": ["hasEffect"]} },
+        {"node": "CpuParticleNeighborScalar", "uses": ["reads others"]}, {"node": "CpuParticleNeighborVec3", "uses": ["reads others"]}, {"node": "CpuParticleNeighborBool", "uses": ["reads others"]} ],
+        "ahead": {
+          "its inputs alone decide the value": [
+            "ATan", "ATan2", "Abs", "AbsVector2", "AbsVector3", "AbsVector4", "Ceil", "Clamp", "ComposeVector4", "Cos", "DegToRad", "Ease", "Fraction", "Max", "MaxVector2",
+            "MaxVector3", "MaxVector4", "Min", "MinVector2", "MinVector3", "MinVector4", "NormalizeDeg", "NormalizeRad", "NormalizeVector2", "NormalizeVector3", "NormalizeVector4",
+            "Round", "Saturate", "Sign", "Sin", "Step", "Truncate", "MathRuntimeFastATan2", "MathRuntimeFastCos", "MathRuntimeFastSin", "QuaternionCompose", "QuaternionConjugate",
+            "QuaternionFromEuler", "QuaternionMultiply" ] },
+        "aheadUnlessZero": {
+          "an input that is not allowed is told to the author, and the value is 0": [
+            "Floor", "Sqrt", "Smoothstep", "InverseLerp", "Modulo", "Log", "Log10", "MathRuntimeFastLog" ],
+          "a result that is too large is told to the author, and the value is 0": [
+            "CrossVector3", "DotVector2", "DotVector3", "DotVector4", "Exp", "Exp2", "LengthVector2", "LengthVector3", "LengthVector4", "Lerp", "LerpVector2", "LerpVector3",
+            "LerpVector4", "Mad", "Pow", "RadToDeg", "Tan", "MathRuntimeFastExp", "MathRuntimeFastPow", "MathRuntimeFastTan" ] },
+        "notAhead": {
+          "no input: it is a number already": [
+            "PI", "QuaternionIdentity", "TwoPI" ],
+          "random numbers": [
+            "CurlNoise", "Fbm", "GradientNoise", "RandomFloat", "RandomInSphere", "RandomInt", "RandomUnitSphere", "RandomVector3", "Turbulence" ],
+          "a time, or a state of the effect": [
+            "DeltaTime", "FinishStateActive", "FinishStateProgress", "FinishStateTime", "LifecycleRuntimeNormalizedAge", "LifecycleRuntimeRemaining", "RealDeltaTime",
+            "RealEffectAge", "RealInstanceAge", "RuntimeEffectAge" ],
+          "the quality that plays": [
+            "QualityTier", "Scalability" ],
+          "reads outside of the program": [
+            "CollideSceneDepth", "CpuParticleDeltaPosition", "CpuParticleEmitterRuntimeBox", "CpuParticleEmitterRuntimeCircle", "CpuParticleEmitterRuntimeDeltaRow0",
+            "CpuParticleEmitterRuntimeDeltaRow1", "CpuParticleEmitterRuntimeDeltaRow2", "CpuParticleEmitterRuntimeDeltaRow3", "CpuParticleEmitterRuntimeSphere",
+            "CpuParticleLocationRuntimeRead", "CpuParticlePathBool", "CpuParticlePathScalar", "CpuParticlePointSetRuntimeCount", "CpuParticlePointSetRuntimeCurveLocation",
+            "CpuParticlePointSetRuntimeCurveNumberLocation", "CpuParticlePointSetRuntimeRead1", "CpuParticlePointSetRuntimeRead2", "CpuParticlePointSetRuntimeRead3",
+            "CpuParticlePointSetRuntimeRead4", "CpuParticlePointSetRuntimeReadColor", "CpuParticlePointSetRuntimeSample", "CpuParticleWorldFieldColor",
+            "CpuParticleWorldFieldColorAt", "CpuParticleWorldFieldScalar", "CpuParticleWorldFieldScalarAt", "CpuParticleWorldFieldVec3", "CpuParticleWorldFieldVec3At", "EmitterRate",
+            "PointSetCount" ],
+          "only in a Render Graph of the GPU": [
+            "MatrixRuntimeDecomposePosition", "MatrixRuntimeDecomposeQuaternion", "MatrixRuntimeDecomposeRotation", "MatrixRuntimeDecomposeScale", "MatrixRuntimeDecomposeValid",
+            "MatrixRuntimeInverseRow0", "MatrixRuntimeInverseRow1", "MatrixRuntimeInverseRow2", "MatrixRuntimeInverseRow3", "MatrixRuntimeInverseValid",
+            "MatrixRuntimeOrderedTransformRow0", "MatrixRuntimeOrderedTransformRow1", "MatrixRuntimeOrderedTransformRow2", "MatrixRuntimeOrderedTransformRow3",
+            "MatrixRuntimeTransformRow0", "MatrixRuntimeTransformRow1", "MatrixRuntimeTransformRow2", "MatrixRuntimeTransformRow3" ],
+          "more than one result": [
+            "CollideBox", "CollidePlane", "CollideSphere" ],
+          "an input that is no rotation is told to the author, and the value does not show it": [
+            "QuaternionAxisAngle", "QuaternionInverse", "QuaternionNormalize", "QuaternionRotateVector", "QuaternionSlerp", "QuaternionToEuler" ] },
+        "number": 122, "operands": "node, type, dst, inputs...", "flags": ["hasEffect"]} },
     {"id": "CallSignal", "inputs": "inputs...: Any",
       "cpu": {"nodes": [
         {"node": "CpuParticleSetPosition", "uses": ["writes Position"]}, {"node": "CpuParticleSetVelocity", "uses": ["writes Velocity"]},
