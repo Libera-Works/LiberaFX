@@ -1,7 +1,9 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
+using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.LogicalTree;
@@ -28,7 +30,7 @@ public partial class GraphNodeView : UserControl
     private IconButton EditButton => Part<IconButton>("EditCommentButton")!;
     private Grid TextArea => Part<Grid>("CommentBody")!;
     private Image PictureView => Part<Image>("EmbeddedImage")!;
-    private CommentFigureView FigureView => Part<CommentFigureView>("Figures")!;
+    private CommentFigureView? FigureView => Part<CommentFigureView>("Figures");
     private TextBlock PictureStatus => Part<TextBlock>("ImageStatus")!;
 
     /// <summary>A named part of this card; null while the card does not have it.</summary>
@@ -41,7 +43,7 @@ public partial class GraphNodeView : UserControl
         _imageNode.PropertyChanged -= OnImageNodeChanged;
         _imageNode = null;
         PictureView.Source = null;
-        FigureView.Show([]);
+        FigureView?.Show([]);
         _figure = "";
         _commentBitmap?.Dispose();
         _commentBitmap = null;
@@ -208,12 +210,26 @@ public partial class GraphNodeView : UserControl
         var text = _imageNode?.Parameters?.FirstOrDefault(item => item.Id == CommentFigure.ParameterId)?.Value is { ValueKind: JsonValueKind.String } value ? value.GetString()! : "";
         if (text == _figure) return;
         _figure = text;
-        try { FigureView.Show(CommentFigure.Parse(text)); }
+        try
+        {
+            var figures = CommentFigure.Parse(text);
+            (figures.Count > 0 ? FigureView ?? MakeFigureView() : FigureView)?.Show(figures);
+        }
         catch (InvalidDataException error)
         {
-            FigureView.Show([]);
+            FigureView?.Show([]);
             SetImageStatus(null, error.Message);
         }
+    }
+
+    // Most comments have no figure, and a control costs time in each card. A LazyPart hears of a new figure later than this view does.
+    private CommentFigureView MakeFigureView()
+    {
+        var view = new CommentFigureView { Name = "Figures", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top, IsHitTestVisible = false };
+        view.Bind(WidthProperty, new Binding(nameof(GraphNodeViewModel.CommentPictureWidth)));
+        view.Bind(AutomationProperties.NameProperty, view.GetResourceObservable("Text.Comments.Figure"));
+        Part<DockPanel>("CommentPictures")!.Children.Add(view);
+        return view;
     }
 
     private async void OnMakeFigureClick(object? sender, RoutedEventArgs e)
