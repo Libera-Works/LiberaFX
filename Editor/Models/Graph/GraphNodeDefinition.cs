@@ -423,7 +423,7 @@ public sealed partial record GraphNodeDefinition(
         static NodeFile Copy(string name, Exception ex)
         {
             Trace.TraceWarning("Using embedded node definition for {0}: {1}", name, ex.Message);
-            Warnings.Add($"{name}.json: {ex.Message} (using built-in definition)");
+            Warnings.Add(CopyWarning(name, ex));
             using var stream = BuiltInAssets.Open("Nodes", name);
             return Named(name, () => ReadFile(stream));
         }
@@ -470,24 +470,6 @@ public sealed partial record GraphNodeDefinition(
             if (UnknownWord(item.Value, property.PropertyType, $"{path}.{item.Name}") is { } inside) return inside;
         }
         return null;
-    }
-
-    /// <summary>The file of a standard node. It may be changed, but it stays the same node: saved graphs and packages hold its id.</summary>
-    private static NodeFile ReadStandard(string path, string name)
-    {
-        var bytes = File.ReadAllBytes(path);
-        using var file = new MemoryStream(bytes);
-        var node = ReadFile(file);
-        using var stream = BuiltInAssets.Open("Nodes", name);
-        using var copy = new MemoryStream();
-        stream.CopyTo(copy);
-        if (bytes.AsSpan().SequenceEqual(copy.GetBuffer().AsSpan(0, (int)copy.Length))) return node;
-        copy.Position = 0;
-        var own = ReadFile(copy);
-        if ((node.TypeId, node.Namespace, node.Kind) != (own.TypeId, own.Namespace, own.Kind)) throw new InvalidDataException("The file holds another node.");
-        // What a standard node does is the same everywhere. A node of a project can do something else.
-        return node.ResultLine == own.ResultLine && (node.Content ?? []).SequenceEqual(own.Content ?? []) ? node
-            : throw new InvalidDataException("The \"content\" of a standard node cannot be changed. Write a node of the project.");
     }
 
     private static void AddDefinition(NodeFile node, List<GraphNodeDefinition> definitions, HashSet<Guid> ids, HashSet<string> names, bool isStandard = false)

@@ -1,3 +1,5 @@
+using System.IO;
+using System.Text.Json;
 using LiberaFx.Converter.Language;
 
 namespace LiberaFx.Models.Graph;
@@ -67,5 +69,36 @@ public sealed partial record GraphNodeDefinition
         foreach (var box in (node.Parameters ?? []).Where(item => item?.Id is { } id && any.Contains(id)))
             if (box.Type != "float") throw new InvalidDataException($"The number '{box.Id}' of a pin of the type Any is a \"float\".");
         return (new(node.Content.ToArray(), node.ResultLine), any);
+    }
+
+    private static string CopyWarning(string name, Exception ex) => $"{name}.json: {ex.Message} (using built-in definition)";
+
+    /// <summary>What the list of warnings says about this file of a standard node, or null when it is used.</summary>
+    internal static string? StandardWarning(string path, string name)
+    {
+        try
+        {
+            ReadStandard(path, name);
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException) { return CopyWarning(name, ex); }
+    }
+
+    /// <summary>The file of a standard node. It may be changed, but it stays the same node: saved graphs and packages hold its id.</summary>
+    private static NodeFile ReadStandard(string path, string name)
+    {
+        var bytes = File.ReadAllBytes(path);
+        using var file = new MemoryStream(bytes);
+        var node = ReadFile(file);
+        using var stream = BuiltInAssets.Open("Nodes", name);
+        using var copy = new MemoryStream();
+        stream.CopyTo(copy);
+        if (bytes.AsSpan().SequenceEqual(copy.GetBuffer().AsSpan(0, (int)copy.Length))) return node;
+        copy.Position = 0;
+        var own = ReadFile(copy);
+        if ((node.TypeId, node.Namespace, node.Kind) != (own.TypeId, own.Namespace, own.Kind)) throw new InvalidDataException("The file holds another node.");
+        // What a standard node does is the same everywhere. A node of a project can do something else.
+        return node.ResultLine == own.ResultLine && (node.Content ?? []).SequenceEqual(own.Content ?? []) ? node
+            : throw new InvalidDataException("The \"content\" of a standard node cannot be changed. Write a node of the project.");
     }
 }
