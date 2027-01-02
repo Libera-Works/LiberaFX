@@ -35,6 +35,36 @@
       "defaultValue": 4
     },
     {
+      "id": "minDistance",
+      "name": "Min Distance", "hint": "0 off",
+      "displayNameKey": "Topology.NeighbourMinDistance", "descriptionKey": "Topology.Help.NeighbourMinDistance",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "group",
+      "name": "Group",
+      "displayNameKey": "Topology.JoinAttribute", "descriptionKey": "Topology.Help.JoinAttribute",
+      "type": "string",
+      "defaultValue": "",
+      "editor": { "kind": "choices", "choices": [ { "value": "", "name": "(none)", "displayNameKey": "Topology.JoinAttribute.None" } ] }
+    },
+    {
+      "id": "joinGroup",
+      "name": "Connect",
+      "displayNameKey": "Topology.JoinGroup", "descriptionKey": "Topology.Help.JoinGroup",
+      "type": "string",
+      "defaultValue": "other",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          { "value": "other", "name": "Different groups only", "displayNameKey": "Topology.JoinGroup.Other" },
+          { "value": "same", "name": "The same group only", "displayNameKey": "Topology.JoinGroup.Same" }
+        ]
+      },
+      "enabledWhen": { "parameter": "group", "notEquals": "" }
+    },
+    {
       "id": "maxDistance",
       "name": "Reach", "hint": "0 unlimited",
       "displayNameKey": "Topology.MaxDistance",

@@ -253,6 +253,7 @@ public static class GpuPointSetSources
             Falloff = route.Falloff, Aggregate = route.Aggregate,
             Passes = route.Passes,
             BlendWeight = route.BlendWeight, IncludeSelf = route.IncludeSelf, FilterLength = route.FilterLength,
+            JoinGroup = route.JoinGroup, JoinAttribute = route.JoinAttribute,
             MaxLength = route.MaxLength, Curve = route.Curve,
             Custom = route.GpuProgram,
             PublishOnly = true

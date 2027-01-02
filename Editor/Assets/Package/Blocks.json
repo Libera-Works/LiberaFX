@@ -236,7 +236,10 @@
             {"name": "constraint", "type": "u32", "absent": 0},
             {"name": "group", "type": "u32", "absent": 0},
             {"name": "loop", "type": "bool", "absent": false},
-            {"name": "viewDependent", "type": "u32", "absent": 0}
+            {"name": "viewDependent", "type": "u32", "absent": 0},
+            {"name": "joinGroup", "type": "u32", "absent": 0},
+            {"name": "joinSlot", "type": "u32", "absent": 0},
+            {"name": "joinType", "type": "u32", "absent": 0}
           ]},
         {"name": "GpuPointValue", "about": "A particle value that the points of a ribbon hold: a scalar attribute, or a word of a named one.",
           "fields": [
@@ -802,6 +805,8 @@
             {"name": "closed", "type": "u32", "absent": 0},
             {"name": "tear", "type": "u32", "absent": 0},
             {"name": "surface", "type": "i32", "absent": -1},
+            {"name": "joinGroup", "type": "u32", "absent": 0},
+            {"name": "joinSlot", "type": "u32", "absent": 0},
             {"name": "program", "type": "data", "absent": ""}
           ]},
         {"name": "DrawMaterial", "about": "An engine material on a slot.",

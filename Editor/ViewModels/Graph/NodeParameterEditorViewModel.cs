@@ -102,7 +102,7 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
     public string BrowseResourceHint => LocalizationService.Shared.Get("Resources.BrowseParameter");
     public string RevealResourceHint => LocalizationService.Shared.Get("Resources.RevealParameter");
     public NodeParameterEditorDefinition? Editor => _definition.Editor;
-    public IReadOnlyList<NodeParameterChoice> StringChoices => IsVariableChoice ? VariableChoices() : IsAttributeChoice ? AttributeChoices() : IsTopologyChoice ? TopologyChoices() : IsFieldChoice ? FieldChoices() : IsPointSetChoice ? PointSetChoices() : IsEventSourceChoice ? EventSourceChoices() : IsEventNameChoice ? EventNameChoices() : IsSharedNameChoice ? SharedNameChoices() : (_definition.Editor?.Choices ?? [])
+    public IReadOnlyList<NodeParameterChoice> StringChoices => IsVariableChoice ? VariableChoices() : IsAttributeChoice ? AttributeChoices() : IsGroupChoice ? GroupChoices() : IsTopologyChoice ? TopologyChoices() : IsFieldChoice ? FieldChoices() : IsPointSetChoice ? PointSetChoices() : IsEventSourceChoice ? EventSourceChoices() : IsEventNameChoice ? EventNameChoices() : IsSharedNameChoice ? SharedNameChoices() : (_definition.Editor?.Choices ?? [])
         .Select(choice => choice with { Name = Id == MathPrecision.ParameterId && choice.Value.Length == 0 && MathPrecision.IsNode(_node.BaseDefinition.Kind)
             ? LocalizationService.Shared.Get("ScalarMath.Precision.ProjectIs", GraphNodeViewModel.MathPrecisionName(MathPrecision.Current))
             : LocalizationService.Shared.GetOrDefault(choice.DisplayNameKey, choice.Name) }).ToArray();
@@ -147,7 +147,7 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
     /// <summary>The names to choose from may be others now, though this parameter is the same.</summary>
     internal void RefreshNameChoices()
     {
-        if (IsVariableChoice || IsAttributeChoice || IsTopologyChoice || IsFieldChoice || IsPointSetChoice || IsEventSourceChoice)
+        if (IsVariableChoice || IsAttributeChoice || IsGroupChoice || IsTopologyChoice || IsFieldChoice || IsPointSetChoice || IsEventSourceChoice)
             OnPropertyChanged(nameof(StringChoices));
     }
 
@@ -188,6 +188,17 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
         var current = Value.ValueKind == JsonValueKind.String ? Value.GetString() ?? "" : "";
         if (choices.All(choice => choice.Value != current)) choices.Add(new(current, current)); // kept, so it can be seen and changed
         return choices;
+    }
+
+    // #524: the Group of a neighbour rule is an attribute of the particles that flow into it.
+    private bool IsGroupChoice => _exposed is null && Id == TopologyLayer.GroupParameter && TopologyLayer.IsNeighbourRule(_node.Definition.Kind);
+
+    private IReadOnlyList<NodeParameterChoice> GroupChoices()
+    {
+        var names = TopologyLayer.GroupAttributes(_graph.Document.CreateSnapshot(), _node.Id).ToList();
+        var current = Value.ValueKind == JsonValueKind.String ? Value.GetString() ?? "" : "";
+        if (current.Length > 0 && !names.Contains(current, StringComparer.Ordinal)) names.Add(current); // kept, so it can be seen and changed
+        return [new NodeParameterChoice("", LocalizationService.Shared.Get("Topology.JoinAttribute.None")), .. names.Select(name => new NodeParameterChoice(name, name))];
     }
 
     private IReadOnlyList<NodeParameterChoice> PointSetChoices()

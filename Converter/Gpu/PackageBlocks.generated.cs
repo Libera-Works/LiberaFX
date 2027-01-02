@@ -177,7 +177,7 @@ public static class PackageBlocks
             new("light", PackageFieldType.Row, 160) { Optional = true, Limit = 24 },
             new("model", PackageFieldType.Row, 168) { Optional = true, Limit = 25 },
         ]),
-        new("GpuTopologyDraw", 388,
+        new("GpuTopologyDraw", 400,
         [
             new("nodeId", PackageFieldType.Id, 0),
             new("rule", PackageFieldType.Enum, 16) { Choices = GpuTopologyRule },
@@ -230,6 +230,9 @@ public static class PackageBlocks
             new("group", PackageFieldType.U32, 376) { Absent = "0" },
             new("loop", PackageFieldType.Bool, 380) { Absent = "false" },
             new("viewDependent", PackageFieldType.U32, 384) { Absent = "0" },
+            new("joinGroup", PackageFieldType.U32, 388) { Absent = "0" },
+            new("joinSlot", PackageFieldType.U32, 392) { Absent = "0" },
+            new("joinType", PackageFieldType.U32, 396) { Absent = "0" },
         ]),
         new("GpuPointValue", 8,
         [
@@ -765,7 +768,7 @@ public static class PackageBlocks
             new("width", PackageFieldType.F32, 12),
             new("color", PackageFieldType.F32, 16) { Lanes = 4 },
         ]),
-        new("DrawTopology", 120,
+        new("DrawTopology", 128,
         [
             new("maxAge", PackageFieldType.F64, 0) { Absent = "0" },
             new("rule", PackageFieldType.Enum, 8) { Choices = DrawTopologyRule },
@@ -792,7 +795,9 @@ public static class PackageBlocks
             new("closed", PackageFieldType.U32, 100) { Absent = "0" },
             new("tear", PackageFieldType.U32, 104) { Absent = "0" },
             new("surface", PackageFieldType.I32, 108) { Absent = "-1" },
-            new("program", PackageFieldType.Bytes, 112) { Absent = "\"\"" },
+            new("joinGroup", PackageFieldType.U32, 112) { Absent = "0" },
+            new("joinSlot", PackageFieldType.U32, 116) { Absent = "0" },
+            new("program", PackageFieldType.Bytes, 120) { Absent = "\"\"" },
         ]),
         new("DrawMaterial", 8,
         [

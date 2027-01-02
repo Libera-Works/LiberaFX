@@ -587,6 +587,7 @@ public static partial class CpuParticleCompilation
         writer.Write(route.IncludeSelf ? 1u : 0u);
         writer.Write((float)route.FilterLength);
         writer.Write(route.Closed ? 1u : 0u);
+        if (rule is 3 or 4 or 5) writer.Write((uint)route.JoinGroup | (uint)route.JoinSlot << 2); // #524
         var program = string.IsNullOrEmpty(route.Program) ? [] : Convert.FromBase64String(route.Program);
         writer.Write(program.Length);
         writer.Write(program);

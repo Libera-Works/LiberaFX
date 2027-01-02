@@ -3,7 +3,14 @@ using LiberaFx.Converter.Gpu;
 namespace LiberaFx.Models.Graph;
 
 /// <summary>One lane of a GPU ribbon's points: the packet slot of an attribute (or of one word of it) and its scalar type.</summary>
-public sealed record GpuPointValue(int Slot, int Type);
+public sealed record GpuPointValue(int Slot, int Type)
+{
+    /// <summary>Where a component of a named attribute is in the compiled particle.</summary>
+    public static GpuPointValue Of(GpuParticleRecord stored, string name, int component) =>
+        stored.Named.TryGetValue(name, out var place)
+            ? new((int)GpuParticleLayout.NamedSlot + place.Word + component, place.Type <= GpuType.Bool ? (int)place.Type : (int)GpuType.Float)
+            : new(GpuRibbonValues.NotStored, (int)GpuType.Float);
+}
 
 /// <summary>
 /// #225, #507: the attributes of the particles that the points of a GPU ribbon carry (GpuShared/RibbonPointValues.lsl), a lane for
@@ -64,21 +71,16 @@ public sealed class GpuRibbonValues
     /// <summary>The lane of a component of an attribute, for the Render Graph.</summary>
     public int Lane(AttributeDeclaration attribute, int component)
     {
-        var value = Value(attribute.Id, component);
+        var value = GpuPointValue.Of(Stored, attribute.Id, component);
         var lane = _lanes.IndexOf(value);
         return lane >= 0 ? lane : Add(attribute.Id, component);
     }
-
-    private GpuPointValue Value(string name, int component) =>
-        Stored.Named.TryGetValue(name, out var place)
-            ? new((int)GpuParticleLayout.NamedSlot + place.Word + component, place.Type <= GpuType.Bool ? (int)place.Type : (int)GpuType.Float)
-            : new(NotStored, (int)GpuType.Float);
 
     private int Add(string name, int component)
     {
         if (_lanes.Count == Maximum)
             throw new InvalidDataException($"Ribbon renderer '{_ribbon}': the material and the Render Graph of a ribbon of GPU particles read at most {Maximum} numbers of the particle's attributes together. Read fewer.");
-        _lanes.Add(Value(name, component));
+        _lanes.Add(GpuPointValue.Of(Stored, name, component));
         return _lanes.Count - 1;
     }
 }
