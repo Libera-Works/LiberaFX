@@ -24,6 +24,6 @@ def check(records: dict[str, Record]) -> None:
                 must((other > 20 and blue == 0) if who == 'Game' else (blue > 20 and other == 0), text)
             else:
                 must(other == blue == 0 if who == 'Game' else other + blue > 20, text)
-    for name in FLUIDS:
+    for name in FLUIDS.keys() & records.keys():   # a renderer without moving textures plays neither
         game, minimap = (sum(value > .051 for value in pictures['drawn'].bright()) for pictures in (records[name].pictures, records[name].beside))
         must(game == 0 and minimap > 50, f'{name}, shown to the cameras of Minimap: {minimap} pixels there and {game} in Game')
