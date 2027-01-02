@@ -104,8 +104,15 @@ public static class BakedPointSources
     [
         new Services.PointSets.Files.PointFileCard(),
         TextPointSource.Instance,
-        BranchPointSource.Instance
+        BranchPointSource.Instance,
+        JoinedLines.Instance
     ];
+
+    /// <summary>The lines of a card that another card takes, as <see cref="PointSetTable.Alone"/> gives it.</summary>
+    internal static ProceduralCurve CurveOf(GraphNodeSnapshot card, string set, string reader) =>
+        (card.Kind.Value == PointSetTable.ProceduralSplineKind ? ProceduralSplineKnots.Read(card, set) : Find(card.Kind.Value)?.Curve(card, set)) ??
+        throw new InvalidDataException($"Point Set '{set}': '{reader}' takes lines, and '{card.Name}' has none that are known before the game runs. " +
+            "Connect a Procedural Spline, a Text with Points set to Curves, a Branches card or a Join Lines card directly.");
 
     public static IBakedPointSource? Find(string kind) => All.FirstOrDefault(source => source.Kind == kind);
 }

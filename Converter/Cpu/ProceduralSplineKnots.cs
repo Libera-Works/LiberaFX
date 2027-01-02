@@ -1,6 +1,8 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Native;
 
 namespace LiberaFx.Converter.Cpu;
 
@@ -18,6 +20,31 @@ public sealed record ProceduralCurve(byte Type, bool Closed, float[] Knots)
 
     /// <summary>#539 Which curves belong together, as the outlines of a letter, and the attributes of each part. Null: no parts.</summary>
     public CurveParts? Parts { get; init; }
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int Handles([In, Out] float[] knots, uint count, uint closed);
+
+    /// <summary>Gives the knots of one line the handles with which a Bezier curve goes where the smooth curve through them goes. Core knows that rule.</summary>
+    internal static void Smooth(float[] knots, bool closed)
+    {
+        if (CoreLibrary.Function<Handles>("libera_point_set_curve_handles")(knots, (uint)(knots.Length / KnotFloats), closed ? 1u : 0u) is not 0 and var status)
+            throw new InvalidDataException($"A line cannot be made smooth (result {status}).");
+    }
+
+    /// <summary>The same lines with handles, so that lines of both types can stand in one set.</summary>
+    public ProceduralCurve AsBezier()
+    {
+        if (Type == Bezier) return this;
+        var (all, first) = (new List<float>(Knots.Length), 0);
+        foreach (var (count, closed) in Strips ?? [(KnotCount, Closed)])
+        {
+            var knots = Knots.AsSpan(first * KnotFloats, count * KnotFloats).ToArray();
+            if (count > 1) Smooth(knots, closed);
+            all.AddRange(knots);
+            first += count;
+        }
+        return this with { Type = Bezier, Knots = [.. all] };
+    }
 
     /// <summary>#429 The knots between the ends of a curve where it turns by more than 15 degrees at once: a Sweep has one ring more in each.
     /// As PointSet::curveCorner finds them, which decides; here the limit can name the node.</summary>

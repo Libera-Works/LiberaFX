@@ -106,7 +106,7 @@ public sealed class PointSetViewerWindow : Window
     public CurvePreviewTable? CurveTable { get; private set; }
     // What the window was opened for: its lists and buttons are those of a curve or those of points.
     private bool IsCurve { get; }
-    private static bool ShowsCurve(GraphNodeSnapshot model) => model.Kind.Value == PointSetTable.ProceduralSplineKind || TextPointSource.IsText(model) && TextPointSource.IsCurves(model) || model.Kind.Value == BranchPointSource.BranchKind;
+    private static bool ShowsCurve(GraphNodeSnapshot model) => model.Kind.Value == PointSetTable.ProceduralSplineKind || TextPointSource.IsText(model) && TextPointSource.IsCurves(model) || model.Kind.Value is BranchPointSource.BranchKind or JoinedLines.JoinKind;
 
     private ProceduralCurve CurveOfModel() => BakedPointSources.Find(_model.Kind.Value) is { } card
         ? card.Curve(_model, _name) ?? throw new InvalidDataException(LocalizationService.Shared.Get("PointSet.Viewer.OpenAgain"))

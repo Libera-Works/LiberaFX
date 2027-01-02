@@ -141,6 +141,9 @@ struct CurveKnot final {
     float position[3], arrive[3], leave[3], up[3], roll, scale[3];
 };
 static_assert(sizeof(CurveKnot) == 16 * sizeof(float), "A knot is 16 floats.");
+// Writes arrive and leave so that a Bezier curve goes where the Catmull-Rom curve through these knots goes. The ends of an open
+// curve keep their outer handle. configureCurve uses the same rule.
+LIBERA_RUNTIME_CORE_API Result smoothHandles(CurveKnot* knots, std::uint32_t count, bool closed) noexcept;
 // Arc-length steps a segment (fixed), and the most knots a curve.
 inline constexpr std::uint32_t kLbCurveSteps = 32, kLbMaxCurveKnots = 65536, kLbCurveSegmentFloats = 13 + (kLbCurveSteps + 1) * 4;
 // A point on a curve: its frame (unit tangent, normal, binormal = tangent x normal) and the values along it.

@@ -5,7 +5,7 @@ using LiberaFx.Services.Bake;
 namespace LiberaFx.Converter.Cpu;
 
 /// <summary>
-/// The Branches card (#657, docs/design/branches.md): takes the curves of a Procedural Spline, a Text or another Branches card, and gives
+/// The Branches card (#657, docs/design/branches.md): takes the curves of a Procedural Spline, a Text, a Join Lines or another Branches card, and gives
 /// them with smaller lines that start on them. <see cref="PointSetTable.Alone"/> puts what it takes into its child graph.
 /// </summary>
 public sealed class BranchPointSource : IBakedPointSource
@@ -27,12 +27,7 @@ public sealed class BranchPointSource : IBakedPointSource
     public ProceduralCurve? Curve(GraphNodeSnapshot node, string set)
     {
         var given = node.ChildGraph?.Nodes.FirstOrDefault() ?? throw NoCurves(set);
-        var curve = given.Kind.Value == PointSetTable.ProceduralSplineKind ? ProceduralSplineKnots.Read(given, set)
-            : BakedPointSources.Find(given.Kind.Value)?.Curve(given, set);
-        if (curve is null)
-            throw new InvalidDataException($"Point Set '{set}': '{node.Name}' takes lines, and '{given.Name}' has none that are known before the game runs. " +
-                "Connect a Procedural Spline, a Text with Points set to Curves, or another Branches card directly.");
-        return BranchCurves.Grow(curve, Read(node, set), set);
+        return BranchCurves.Grow(BakedPointSources.CurveOf(given, set, node.Name), Read(node, set), set);
     }
 
     private static InvalidDataException NoCurves(string set) =>

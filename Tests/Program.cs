@@ -299,6 +299,12 @@ internal static class Program
             LiberaFx.Tests.GeometryValueTests.Run();
             return;
         }
+        if (args is ["--join-lines"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.JoinLinesTests.Run();
+            return;
+        }
         if (args is ["--branches"])
         {
             InitializeIsolatedUi();

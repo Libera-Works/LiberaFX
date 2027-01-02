@@ -48,6 +48,22 @@ LiberaResult LIBERA_INTEROP_CALL libera_point_set_curve_preview(
     catch (const std::bad_alloc&) { return LIBERA_INSUFFICIENT_WORK; }
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_point_set_curve_handles(float* knots, uint32_t count, uint32_t closed)
+{
+    using namespace liberafx::point_set;
+    if (!knots || count < 2 || count > kLbMaxCurveKnots || closed > 1) return LIBERA_INVALID_ARGUMENT;
+    try
+    {
+        auto parsed = std::vector<CurveKnot>(count);
+        static_assert(sizeof(CurveKnot) == sizeof(float) * 16);
+        std::memcpy(parsed.data(), knots, sizeof(CurveKnot) * count);
+        const auto result = smoothHandles(parsed.data(), count, closed != 0);
+        if (result == liberafx::Result::Ok) std::memcpy(knots, parsed.data(), sizeof(CurveKnot) * count);
+        return toLiberaResult(result);
+    }
+    catch (const std::bad_alloc&) { return LIBERA_INSUFFICIENT_WORK; }
+}
+
 // #106: the editor's Point Set viewer shows the colours a Point Attributes rule gives (LbPointRule.cpp).
 LiberaResult LIBERA_INTEROP_CALL libera_point_set_attributes_preview(
     const uint8_t* rule, uint32_t ruleBytes, const float* vertices, uint32_t count, float* colors)

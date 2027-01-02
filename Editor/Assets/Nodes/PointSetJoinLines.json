@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c74",
+  "namespace": "LiberaFx",
+  "kind": "PointSetJoinLines",
+  "name": "Join Lines",
+  "displayNameKey": "PointSet.Node.JoinLines",
+  "descriptionKey": "PointSet.Help.JoinLines",
+  "group": "Point Sets",
+  "groupNameKey": "PointSet.Group",
+  "portType": "Model",
+  "portCategory": "Parameter",
+  "places": {"attribute": "usable"},
+  "inputPorts": [
+    {"id": "lines1", "name": "Lines 1", "portType": "Model", "category": "Parameter", "displayNameKey": "JoinLines.Lines1"},
+    {"id": "lines2", "name": "Lines 2", "portType": "Model", "category": "Parameter", "displayNameKey": "JoinLines.Lines2"},
+    {"id": "lines3", "after": "lines2", "name": "Lines 3", "portType": "Model", "category": "Parameter", "displayNameKey": "JoinLines.Lines3"},
+    {"id": "lines4", "after": "lines3", "name": "Lines 4", "portType": "Model", "category": "Parameter", "displayNameKey": "JoinLines.Lines4"},
+    {"id": "lines5", "after": "lines4", "name": "Lines 5", "portType": "Model", "category": "Parameter", "displayNameKey": "JoinLines.Lines5"},
+    {"id": "lines6", "after": "lines5", "name": "Lines 6", "portType": "Model", "category": "Parameter", "displayNameKey": "JoinLines.Lines6"},
+    {"id": "lines7", "after": "lines6", "name": "Lines 7", "portType": "Model", "category": "Parameter", "displayNameKey": "JoinLines.Lines7"},
+    {"id": "lines8", "after": "lines7", "name": "Lines 8", "portType": "Model", "category": "Parameter", "displayNameKey": "JoinLines.Lines8"}
+  ],
+  "outputPorts": [
+    {"id": "points", "name": "Points", "portType": "Model", "category": "Parameter", "displayNameKey": "PointSet.Points"}
+  ],
+  "parameters": []
+}

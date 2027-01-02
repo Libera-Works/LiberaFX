@@ -86,6 +86,9 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_po
     LiberaSpawnableHostHandle host, const char* identity, uint32_t width, uint32_t height, const uint8_t* rgba, uint32_t srgb);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_point_set_curve_preview(
     const float* knots, uint32_t count, uint32_t type, uint32_t closed, float samples[], uint32_t capacity, uint32_t* outFloats);
+/* The handles with which a Bezier curve goes where the Catmull-Rom curve (type 1) through these knots goes: arrive and leave are written into
+   the knots, 16 floats each; the ends of an open curve keep their outer one. The only place that knows the smooth curve's rule is Core. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_point_set_curve_handles(float knots[], uint32_t count, uint32_t closed);
 /* #651 what a Fill makes of the lines of its curve sets together, for the editor. knots: 16 floats each; stripKnots and stripFlags (LIBERA_FILL_STRIP_*): one a
    line; setStrips and setTypes: the lines of each set and how they curve (0 Bezier, 1 Catmull-Rom).
    distance 0: no points inside. outResult: what is wrong (LIBERA_FILL_*), lines that are joined by a straight edge, lines inside

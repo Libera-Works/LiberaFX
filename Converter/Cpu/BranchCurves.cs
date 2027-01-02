@@ -35,8 +35,8 @@ public sealed record BranchRule
 /// </summary>
 public static class BranchCurves
 {
-    public static IReadOnlyList<string> Names { get; } = ["Level", WidthName, "Begin", "Span", "Variant", "Random"];
-    public const string WidthName = "Width";
+    public static IReadOnlyList<string> Names { get; } = ["Level", WidthName, "Begin", SpanName, "Variant", "Random"];
+    public const string WidthName = "Width", SpanName = "Span";
     private const int Level = 0, Width = 1, Begin = 2, Span = 3, Variant = 4, Number = 5;
     private const int Steps = 16; // of a part between two knots, for its length
 
@@ -153,13 +153,13 @@ public static class BranchCurves
         var partOf = (curve.Parts?.Strips ?? []).SelectMany((strips, part) => Enumerable.Repeat(part, strips)).ToArray();
         float[]? Known(int column) => curve.Parts?.Columns.FirstOrDefault(item => item.Name == Names[column] && !item.InPart)?.Values;
         var (levels, widths, begins, spans, variants) = (Known(Level), Known(Width), Known(Begin), Known(Span), Known(Variant));
+        curve = curve.AsBezier();
         foreach (var (count, closed) in curve.Strips ?? [(curve.KnotCount, curve.Closed)])
         {
             var knots = curve.Knots.AsSpan(first * ProceduralCurve.KnotFloats, count * ProceduralCurve.KnotFloats).ToArray();
             first += count;
             var number = strip++;
             if (count < 2) continue;
-            if (curve.Type == ProceduralCurve.CatmullRom) Smooth(knots, closed);
             var line = new Line(knots, closed);
             if (!(line.Length > 1e-9)) continue;
             var part = number < partOf.Length ? partOf[number] : -1;
@@ -249,7 +249,7 @@ public static class BranchCurves
             Put(knots, index, 9, front);
             knots.AsSpan(index * ProceduralCurve.KnotFloats + 13, 3).Fill(1);
         }
-        if (rule.Smooth) Smooth(knots, closed);
+        if (rule.Smooth) ProceduralCurve.Smooth(knots, closed);
         return new(knots, closed);
     }
 
@@ -257,30 +257,6 @@ public static class BranchCurves
     {
         var at = knot * ProceduralCurve.KnotFloats + offset;
         (knots[at], knots[at + 1], knots[at + 2]) = ((float)value.X, (float)value.Y, (float)value.Z);
-    }
-
-    /// <summary>The handles that make a Bezier curve of a centripetal Catmull-Rom one, as PointSet::configureCurve finds them (LbPointSetCurve.cpp).</summary>
-    private static void Smooth(float[] knots, bool closed)
-    {
-        var count = knots.Length / ProceduralCurve.KnotFloats;
-        V At(int knot) => new(knots[knot * ProceduralCurve.KnotFloats], knots[knot * ProceduralCurve.KnotFloats + 1], knots[knot * ProceduralCurve.KnotFloats + 2]);
-        for (var part = 0; part < (closed ? count : count - 1); part++)
-        {
-            var (a, b) = (At(part), At((part + 1) % count));
-            var before = closed || part > 0 ? At((part + count - 1) % count) : a * 2 - b;
-            var after = closed || part + 2 < count ? At((part + 2) % count) : b * 2 - a;
-            var (d01, d12, d23) = (Math.Sqrt((a - before).Size), Math.Sqrt((b - a).Size), Math.Sqrt((after - b).Size));
-            var (leave, arrive) = (default(V), default(V));
-            if (d12 >= 1e-9)
-            {
-                if (d01 < 1e-9) d01 = d12;
-                if (d23 < 1e-9) d23 = d12;
-                leave = ((a - before) * (1 / d01) - (b - before) * (1 / (d01 + d12)) + (b - a) * (1 / d12)) * (d12 / 3);
-                arrive = ((b - a) * (1 / d12) - (after - a) * (1 / (d12 + d23)) + (after - b) * (1 / d23)) * (-d12 / 3);
-            }
-            Put(knots, part, 6, leave);
-            Put(knots, (part + 1) % count, 3, arrive);
-        }
     }
 
     // A number of a place in the tree, and random numbers from it (SplitMix64).
