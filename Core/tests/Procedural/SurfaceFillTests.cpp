@@ -66,9 +66,15 @@ static auto distanceTo(const Lines& lines, const Point& p) -> double
 static auto near(double a, double b, double by = 1e-5) { return std::abs(a - b) < by; }
 
 // Fills and checks what is true for every surface; returns its area.
-static auto fill(Filler& filler, const Lines& lines, double spacing = 0) -> double
+static auto isInside(const Lines& lines, const Point& p, Holes holes)
 {
-    LIBERAFX_CHECK(filler.fill(lines.points.data(), lines.first.data(), lines.count(), spacing) == Outcome::Ok);
+    const auto turns = turnsRound(lines, p);
+    return holes == Holes::EveryInnerLine ? turns % 2 != 0 : turns != 0;
+}
+
+static auto fill(Filler& filler, const Lines& lines, double spacing = 0, Holes holes = Holes::ByDirection) -> double
+{
+    LIBERAFX_CHECK(filler.fill(lines.points.data(), lines.first.data(), lines.count(), spacing, holes) == Outcome::Ok);
     const auto& vertices = filler.vertices();
     auto area = 0.0, size = 0.0;
     for (const auto& p : lines.points) for (const auto& q : {lines.points.front()}) size = std::fmax(size, std::fmax(std::abs(p.x - q.x), std::abs(p.y - q.y)));
@@ -81,7 +87,7 @@ static auto fill(Filler& filler, const Lines& lines, double spacing = 0) -> doub
         LIBERAFX_CHECK(twice > -size * size * 1e-5);
         area += twice / 2;
         const auto middle = Point{(a.x + b.x + c.x) / 3, (a.y + b.y + c.y) / 3};
-        if (distanceTo(lines, middle) > size * 1e-5) LIBERAFX_CHECK(turnsRound(lines, middle) != 0);
+        if (distanceTo(lines, middle) > size * 1e-5) LIBERAFX_CHECK(isInside(lines, middle, holes));
         for (auto i = 0; i < 3; ++i)
         {
             used[triangle.corners[i]] = true;
@@ -100,7 +106,7 @@ static auto fill(Filler& filler, const Lines& lines, double spacing = 0) -> doub
 }
 
 // A place is in a triangle exactly when the lines turn round it.
-static void checkPlaces(const Filler& filler, const Lines& lines, double low, double high, int steps)
+static void checkPlaces(const Filler& filler, const Lines& lines, double low, double high, int steps, Holes holes = Holes::ByDirection)
 {
     for (auto row = 0; row < steps; ++row)
         for (auto column = 0; column < steps; ++column)
@@ -113,7 +119,7 @@ static void checkPlaces(const Filler& filler, const Lines& lines, double low, do
                 const auto &a = filler.vertices()[t.corners[0]].place, &b = filler.vertices()[t.corners[1]].place, &c = filler.vertices()[t.corners[2]].place;
                 inside += cross(a, b, p) >= 0 && cross(b, c, p) > 0 && cross(c, a, p) > 0 ? 1 : 0;
             }
-            LIBERAFX_CHECK((inside != 0) == (turnsRound(lines, p) != 0));
+            LIBERAFX_CHECK((inside != 0) == isInside(lines, p, holes));
             LIBERAFX_CHECK(inside <= 1);
         }
 }
@@ -163,6 +169,25 @@ static void holesAndIslands()
     LIBERAFX_CHECK(near(fill(filler, {box(0, 0, 4, true), box(1, 1, 1)}), 15));
     // A line inside that runs the same way is no hole.
     LIBERAFX_CHECK(near(fill(filler, {box(0, 0, 4), box(1, 1, 1)}), 16));
+}
+
+static void everyInnerLine()
+{
+    auto filler = Filler{};
+    const auto circles = Lines{ring(0, 0, 2, 64), ring(0, 0, 1, 64)};
+    const auto solid = fill(filler, circles);
+    LIBERAFX_CHECK(solid > 12 && filler.hiddenLines() == 1); // no hole, and somebody has to say so
+    const auto pierced = fill(filler, circles, 0, Holes::EveryInnerLine);
+    LIBERAFX_CHECK(near(pierced, solid * .75) && filler.hiddenLines() == 0);
+    // The direction changes nothing.
+    LIBERAFX_CHECK(near(fill(filler, {ring(0, 0, 2, 64), ring(0, 0, 1, 64, true)}), pierced) && filler.hiddenLines() == 0);
+    LIBERAFX_CHECK(near(fill(filler, {ring(0, 0, 2, 64, true), ring(0, 0, 1, 64)}, 0, Holes::EveryInnerLine), pierced));
+    // An island in the hole, and two boxes that overlap.
+    LIBERAFX_CHECK(near(fill(filler, {box(0, 0, 8), box(1, 1, 6), box(3, 3, 1)}, 0, Holes::EveryInnerLine), 29));
+    LIBERAFX_CHECK(near(fill(filler, {box(0, 0, 8), box(1, 1, 6), box(3, 3, 1)}), 64) && filler.hiddenLines() == 2);
+    LIBERAFX_CHECK(near(fill(filler, {box(0, 0, 2), box(1, 1, 2)}, 0, Holes::EveryInnerLine), 6));
+    LIBERAFX_CHECK(near(fill(filler, {box(0, 0, 2), box(1, 1, 2)}), 7) && filler.hiddenLines() == 0);
+    LIBERAFX_CHECK(fill(filler, {box(0, 0, 2), box(0, 0, 2)}, 0, Holes::EveryInnerLine) == 0 && filler.hiddenLines() == 0);
 }
 
 static void crossingAndTouching()
@@ -230,6 +255,8 @@ static void tangles()
         }
         (void)fill(filler, lines);
         checkPlaces(filler, lines, 0, 10, 24);
+        (void)fill(filler, lines, 0, Holes::EveryInnerLine);
+        checkPlaces(filler, lines, 0, 10, 24, Holes::EveryInnerLine);
     }
 }
 
@@ -294,6 +321,7 @@ static void memory()
 static auto run() -> int
 {
     holesAndIslands();
+    everyInnerLine();
     crossingAndTouching();
     pointsOnOneLineAndTinyEdges();
     tangles();

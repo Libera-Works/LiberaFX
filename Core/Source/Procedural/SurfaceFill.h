@@ -22,6 +22,11 @@ struct Triangle {
     std::uint32_t corners[3]; // counter-clockwise, X to the right and Y up
 };
 
+enum class Holes : std::uint32_t {
+    ByDirection,    // inside: the lines turn round the place in sum. A hole runs against its outline, as in a font
+    EveryInnerLine, // inside: an odd number of lines lies round the place, whatever their direction
+};
+
 enum class Outcome : std::uint32_t {
     Ok,        // also without a triangle: lines that enclose nothing
     NotFinite,
@@ -29,8 +34,8 @@ enum class Outcome : std::uint32_t {
     NoMemory,
 };
 
-// Fills lines that close by themselves: the last point of each joins its first one. A place is inside when the lines turn round
-// it in sum (the rule of fonts): a hole runs against its outline, parts that overlap in one direction are one surface.
+// Fills lines that close by themselves: the last point of each joins its first one. Parts that overlap in one direction are one
+// surface with Holes::ByDirection, and leave out what two of them cover with Holes::EveryInnerLine.
 //
 // All decisions are made in whole numbers on a grid of 2^20 steps, so that every compiler gives the same triangles. It is no
 // error when lines cross, touch, lie on each other or have no length.
@@ -40,10 +45,13 @@ class Filler final {
 public:
     // Line i has the points first[i] to first[i + 1]. spacing > 0 adds inner points about this far apart, and expects edge points that
     // are no farther apart. On an error the result is empty.
-    Outcome fill(const Point* points, const std::uint32_t* first, std::uint32_t lines, double spacing = 0) noexcept;
+    Outcome fill(const Point* points, const std::uint32_t* first, std::uint32_t lines, double spacing = 0, Holes holes = Holes::ByDirection) noexcept;
     const std::vector<Vertex>& vertices() const noexcept { return vertices_; }
     const std::vector<Triangle>& triangles() const noexcept { return triangles_; }
     std::uint32_t crossings() const noexcept { return crossings_; } // places where the lines cross between two points
+    // Lines with the surface on both sides of them: an author who wanted a hole there has to hear of it. One that touches the edge of the
+    // surface does not count.
+    std::uint32_t hiddenLines() const noexcept { return hidden_; }
 
 private:
     struct Place {
@@ -53,7 +61,7 @@ private:
     // the edge in that direction, less those against it. An edge with 0 is free to be exchanged.
     struct Cell {
         std::int32_t corners[3], next[3], turns[3];
-        std::int32_t inside; // the sum of the turns round it
+        std::int32_t inside; // the sum of the turns round it; after countTurns 0 or 1
     };
     struct Piece {
         std::int32_t from, to, turns;
@@ -63,6 +71,7 @@ private:
     };
 
     Outcome run(const Point* points, const std::uint32_t* first, std::uint32_t lines, double spacing);
+    void countHidden(const std::uint32_t* first, std::uint32_t lines);
     void clear();
     auto side(std::int32_t a, std::int32_t b, std::int32_t c) const -> std::int64_t; // > 0: c lies to the left of a to b
     auto inCircle(std::int32_t a, std::int32_t b, std::int32_t c, std::int32_t d) const -> bool;
@@ -92,7 +101,8 @@ private:
     Point origin_;
     double step_ = 1;
     std::int32_t last_ = 0;
-    std::uint32_t crossings_ = 0;
+    std::uint32_t crossings_ = 0, hidden_ = 0;
+    Holes holes_ = Holes::ByDirection;
 };
 
 }

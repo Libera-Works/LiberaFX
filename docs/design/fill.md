@@ -1,6 +1,6 @@
 # Fill: a surface over closed lines (#651)
 
-Status: design, 2027-01-02. The algorithm is in Core (`Core/Source/Procedural/SurfaceFill.*`). The node is not built.
+Status: design, agreed by the coordinator on 2027-01-02. The algorithm is in Core (`Core/Source/Procedural/SurfaceFill.*`). The node is not built.
 Builds on the [geometry plan](geometry-plan.md), [spline Point Sets](spline-point-sets.md) and [text points](text-points.md).
 
 ## In short
@@ -21,7 +21,13 @@ Builds on the [geometry plan](geometry-plan.md), [spline Point Sets](spline-poin
 | A line without length, or points all on one line | nothing, and no error |
 | A line that is not closed | its end is joined to its start by a straight edge, and the card says so |
 
-This is the rule of fonts: a place is inside when the lines turn round it in sum. The whole drawn the other way is the same surface. **No line stops the effect.**
+This is the rule of fonts, *Holes: By direction*: a place is inside when the lines turn round it in sum. The whole drawn the other way is the same surface.
+With ***Holes: Every inner line*** the direction does not count: a place is inside when an odd number of lines lies round it, so two circles give a ring, however they were drawn, and
+where two parts overlap there is a gap. It is another test of the same sum: each line changes it by one, so it is odd exactly when the number of lines is.
+
+When a line lies inside the surface and makes no hole, the card says so in one quiet note that names the setting: "A line inside another makes no hole here. Set Holes to Every inner line."
+
+**No line stops the effect.**
 The names of cards appear in messages only for a limit, a number that is not finite, and lines that enclose nothing.
 
 ## The mesh
@@ -38,7 +44,7 @@ The names of cards appear in messages only for a limit, a number that is not fin
 
 - **Parts.** Lines can come in parts, a letter each. Each part is filled alone: two letters that overlap stay two surfaces, equal letters get equal triangles, and the
   grid of a long text stays fine. Without parts all lines are one part.
-- **Settings on the card:** Lines, Precision (0.002 m), Inner points (off), Distance (0.05 m), Flip (off). Nothing else.
+- **Settings on the card:** Lines, Holes (By direction), Precision (0.002 m), Inner points (off), Distance (0.05 m), Flip (off). Nothing else.
 
 ## Where it runs
 
@@ -67,8 +73,8 @@ COSTTABLE
 ## Not in this part
 
 - **The letters themselves** (#539). They need the parts and the numbers of the letters, and no change of Fill.
-- **Smooth sides.** Solidify makes a hard edge at every point of the line, so a round letter with thickness shows flat facets on its side. Proposal: neighbouring side faces share
-  their normal when the edge turns by less than 30 degrees.
+- **Smooth sides.** Solidify makes a hard edge at every point of the line, so a round letter with thickness shows flat facets on its side. Solidify gets *Smooth below*
+  (30 degrees): side faces that turn by less share their normal. For every mesh, in a commit of its own.
 - Moving lines, a cap for an open Sweep, and the hit shape itself (#513).
 
 ## Tests

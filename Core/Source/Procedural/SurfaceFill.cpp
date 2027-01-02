@@ -47,7 +47,7 @@ void Filler::clear()
     places_.clear(); sources_.clear(); cellOf_.clear(); ids_.clear(); cells_.clear(); open_.clear(); pieces_.clear(); crossed_.clear();
     vertices_.clear(); triangles_.clear();
     last_ = 0;
-    crossings_ = 0;
+    crossings_ = hidden_ = 0;
 }
 
 auto Filler::side(std::int32_t a, std::int32_t b, std::int32_t c) const -> std::int64_t
@@ -359,6 +359,23 @@ void Filler::countTurns()
             open_.push_back({cell.next[i], 0});
         }
     }
+    // Each line changes the sum by 1 up or down, so the sum is odd exactly when the number of lines is.
+    for (auto& cell : cells_) cell.inside = (holes_ == Holes::EveryInnerLine ? cell.inside & 1 : cell.inside) != 0 ? 1 : 0;
+}
+
+void Filler::countHidden(const std::uint32_t* first, std::uint32_t lines)
+{
+    // For each place: 1 when it has the surface round it, 2 when it lies on the edge of the surface or outside.
+    numbers_.assign(places_.size(), 1);
+    for (const auto& cell : cells_)
+        if (cell.inside == 0)
+            for (const auto corner : cell.corners) numbers_[corner] = 2;
+    for (auto line = 0u; line < lines; ++line)
+    {
+        auto hidden = first[line + 1] - first[line] > 2;
+        for (auto i = first[line]; i < first[line + 1] && hidden; ++i) hidden = numbers_[ids_[i]] == 1;
+        hidden_ += hidden ? 1 : 0;
+    }
 }
 
 // Rows of points, every second one moved by half a step, no closer than 0.6 of the spacing to a point of the edge.
@@ -506,6 +523,7 @@ auto Filler::run(const Point* points, const std::uint32_t* first, std::uint32_t 
             }
         }
     countTurns();
+    countHidden(first, lines);
     for (auto cell = 0; cell < static_cast<std::int32_t>(cells_.size()); ++cell)
         for (auto i = 0; i < 3; ++i) open_.push_back({cell, i});
     settle();
@@ -518,12 +536,13 @@ auto Filler::run(const Point* points, const std::uint32_t* first, std::uint32_t 
     return Outcome::Ok;
 }
 
-auto Filler::fill(const Point* points, const std::uint32_t* first, std::uint32_t lines, double spacing) noexcept -> Outcome
+auto Filler::fill(const Point* points, const std::uint32_t* first, std::uint32_t lines, double spacing, Holes holes) noexcept -> Outcome
 {
     auto outcome = Outcome::NoMemory;
     try
     {
         clear();
+        holes_ = holes;
         outcome = run(points, first, lines, spacing);
     }
     catch (...)
@@ -533,6 +552,7 @@ auto Filler::fill(const Point* points, const std::uint32_t* first, std::uint32_t
     {
         vertices_.clear();
         triangles_.clear();
+        crossings_ = hidden_ = 0;
     }
     return outcome;
 }
