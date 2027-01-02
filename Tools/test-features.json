@@ -5281,6 +5281,8 @@
       "group": "render",
       "summary": "#300: a Sprite or Model Renderer's Render Output passes LIBERA FX's and the project's named material parameters with each instance (channels 16 and up), on the CPU and GPU paths, so engine materials read them and draws still merge. Shader files, the Libera Parameter nodes and the gpu-instance-parameters kernel.",
       "paths": [
+        "Converter/Cpu/PlainMaterials.cs",
+        "Editor/Models/Graph/CastShadows.cs",
         "Editor/Models/Graph/MaterialParameterPins.cs",
         "Editor/Models/Graph/ModelParticleValues.cs",
         "Editor/Models/Graph/MaterialParameters.cs",
