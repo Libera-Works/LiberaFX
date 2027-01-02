@@ -16,6 +16,7 @@ namespace LiberaFx.Tests;
 internal static class NodeContentTests
 {
     private static readonly string Folder = Path.Combine(GodotPackagePreviewTests.FindRepositoryRoot(), "Tests", "Fixtures");
+    internal static string Nodes => Path.Combine(Folder, "ContentNodes");
     private static IReadOnlyList<GraphNodeDefinition>? _nodes;
 
     private static GraphNodeDefinition Node(string name)
@@ -32,6 +33,7 @@ internal static class NodeContentTests
     {
         EveryContentIsRight();
         SameAsByHand();
+        ContentFoldTests.Run();
         EveryChoice();
         IdsAndOrder();
         MistakesNameTheirLine();
@@ -133,7 +135,7 @@ internal static class NodeContentTests
         "final = addVector3(bothSums, plain)"
     ];
 
-    private static readonly (string File, string Graph)[] Places =
+    internal static readonly (string File, string Graph)[] Places =
     [
         ("ContentInTheEffectGraph", "main"), ("ContentInCpuParticles", "Fountain/update"), ("ContentInCpuParticles", "Fountain/spawn"), ("ContentInGpuParticles", "GpuCurl100k/update"),
         ("ContentInGpuParticles", "GpuCurl100k/spawn"), ("ContentInACpuRenderGraph", "Fountain/proceduralGlow"), ("ContentInAGpuRenderGraph", "GpuCurl100k/gpuSpriteRenderer")
@@ -156,7 +158,7 @@ internal static class NodeContentTests
         return new GroupCompilationResolver([]).Resolve(read.Graph, "content.lfxproj") with { AssetId = read.Graph.AssetId };
     }
 
-    private static Guid Given(string name) => new(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(name)).AsSpan(0, 16));
+    internal static Guid Given(string name) => new(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(name)).AsSpan(0, 16));
 
     private static Dictionary<string, Guid> CardIds() => Cards.Select(line => line[..line.IndexOf(' ')]).ToDictionary(name => name, Given);
 
@@ -194,14 +196,25 @@ internal static class NodeContentTests
         return ids;
     }
 
-    private static byte[] Package(GraphSnapshot graph) => [.. EnginePackageExport.Compile(graph, "content").SelectMany(package => package.Bytes)]; // one for each engine
+    internal static byte[] Package(GraphSnapshot graph) => [.. EnginePackageExport.Compile(graph, "content").SelectMany(package => package.Bytes)]; // one for each engine
 
-    private static GraphSnapshot InOrder(GraphSnapshot graph, GraphSnapshot like)
+    /// <summary>The lines, each with its card, as a conversion has them.</summary>
+    internal static GraphSnapshot Marked(GraphSnapshot graph)
+    {
+        var owners = new Dictionary<Guid, NodeContent.Owner>();
+        graph = NodeContent.Expand(graph, owners);
+        return ContentCards.Mark(graph, owners);
+    }
+
+    internal static GraphSnapshot InOrder(GraphSnapshot graph, GraphSnapshot like)
     {
         var (places, wires) = (like.Nodes.Select((node, index) => (node, index)).ToDictionary(item => item.node.Id, item => item.index), like.Connections.Select((wire, index) => (wire, index)).ToDictionary(item => item.wire, item => item.index));
         return graph with
         {
-            Nodes = [.. graph.Nodes.OrderBy(node => places[node.Id]).Select(node => node.ChildGraph is { } child ? node with { ChildGraph = InOrder(child, like.Nodes[places[node.Id]].ChildGraph!) } : node)],
+            Nodes = [.. graph.Nodes.OrderBy(node => places[node.Id]).Select(node => node with
+            {
+                ContentCard = like.Nodes[places[node.Id]].ContentCard, ChildGraph = node.ChildGraph is { } child ? InOrder(child, like.Nodes[places[node.Id]].ChildGraph!) : null
+            })],
             Connections = [.. graph.Connections.OrderBy(wire => wires[wire])]
         };
     }
@@ -220,7 +233,10 @@ internal static class NodeContentTests
             var (made, wanted) = (Nodes(cards).Split('\n'), Nodes(hand).Split('\n'));
             Require(made.SequenceEqual(wanted), $"{place}: other nodes.\n  only from the cards:\n    {string.Join("\n    ", made.Except(wanted))}\n  only by hand:\n    {string.Join("\n    ", wanted.Except(made))}");
             // The order of the cards is that of the instructions in a kernel, so it has to be the same too.
-            Require(Package(cards).AsSpan().SequenceEqual(Package(InOrder(hand, NodeContent.Expand(cards)))), $"{place}: the package is another one than by hand.");
+            // The lines by hand are marked as those of a card, or what is fixed in them would stay an instruction (#648, step 5c).
+            Require(Package(cards).AsSpan().SequenceEqual(Package(InOrder(hand, Marked(cards)))), $"{place}: the package is another one than by hand.");
+            // Without the mark they are cards of their own, and keep each instruction.
+            Require(ContentFoldTests.Folds(place) != Package(cards).AsSpan().SequenceEqual(Package(InOrder(hand, NodeContent.Expand(cards)))), $"{place}: cards without a content have to keep their instructions.");
         }
         Console.WriteLine($"PASS a content is the same bytes as its lines by hand in {Places.Length} graphs");
     }
