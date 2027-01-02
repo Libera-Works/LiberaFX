@@ -209,6 +209,16 @@ void programs()
         const auto list = host::effectPrograms(host::EffectPlan(metaballs), {});
         LIBERAFX_CHECK(list.of(Module::Metaball) == (shapes ? 0b111101101u : 0b001111111u) && !list.has(Module::SpriteInstances));
     }
+    // #528: a smoke that a Field fills needs the kernel for it, and one without such a Field does not.
+    const auto smoke = [&](const char* entry) {
+        const auto filled = fixture::fluid3DScope("Smoke", "", entry);
+        auto own = data;
+        own.rootGpuBlock = blocks::test::gpuBlock(filled.containers, filled.programs);
+        return host::effectPrograms(host::EffectPlan(own), {}).of(Module::Fluid3D);
+    };
+    constexpr auto kLbFill = 1u << 17; // Fill in Fluid3D.shader.json
+    const auto empty = smoke(""), filled = smoke(R"(,"filledBy":4)");
+    LIBERAFX_CHECK(empty != 0 && (empty & kLbFill) == 0 && filled == (empty | kLbFill));
     data.fixedStepRate = 30;
     check(host::effectPrograms(host::EffectPlan(data), {}), true);
     data.templates.front().gpuBlock = data.rootGpuBlock; // what only a child has counts too

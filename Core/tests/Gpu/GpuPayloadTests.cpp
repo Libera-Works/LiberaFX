@@ -1020,16 +1020,7 @@ void fluidRules()
     }
     // #528 (docs/design/fluid-fill.md): a Fluid 3D with the shape of a Field. Only smoke has one, and a fluid that stands still is no Field.
     {
-        const auto volume = [&](const char* model, const char* settings, const char* entry) {
-            auto out = withPrograms(R"("automaticPlane":false}])", std::string(R"("automaticPlane":false}],"fluid3DPrograms":[{"nodeId":")") + row1 + R"(","settings":{"version":1,"model":")" + model +
-                R"(","width":16,"height":16,"depth":16,"domainWidth":1,"domainHeight":1,"domainDepth":1,"pressureIterations":10,"maximumStep":0.02,"maximumSubsteps":4,"velocityDissipation":0,)" +
-                R"("densityDissipation":0,"buoyancy":0,"vorticity":0,"sourceEnabled":true,"sourceSetsSpeed":true,"sourceX":0.5,"sourceY":0.5,"sourceZ":0.5,"sourceRadius":0.1,"sourceAmount":1,)" +
-                R"("sourceVelocityX":0,"sourceVelocityY":1,"sourceVelocityZ":0,"fuelBurnRate":1,"ignitionTemperature":0.5,"heatYield":1,"coolingRate":1,"sourceTemperature":1,"gravity":9.8,)" +
-                R"("initialWaterLevel":0.3,"maximumWaterSpeed":4,"colorR":1,"colorG":1,"colorB":1,"colorA":1,"absorption":1,"marchSteps":32,"emission":1,"foam":1,"publishThreshold":0.1)" +
-                settings + "}" + entry + "}]");
-            out.containers = replace(out.containers, "}]", R"(},{"id":")" + row1 + R"("}])");
-            return out;
-        };
+        const auto volume = [](const char* model, const char* settings, const char* entry) { return fluid3DScope(model, settings, entry); };
         auto payload = ScopePayload{};
         auto error = draw::DescribeError{};
         const auto shaped = read(volume("Smoke", R"(,"fillAmount":3,"fillErosion":0.5,"fillErosionSize":0.25,"still":true)", R"(,"filledBy":4)"), payload, &error);

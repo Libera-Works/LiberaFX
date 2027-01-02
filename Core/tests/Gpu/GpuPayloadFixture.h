@@ -209,4 +209,17 @@ inline auto metaballScope(const std::string& outputs, std::uint32_t stride) -> S
     out.programs = replace(out.programs, base64(renderPacket()), base64(renderPacket(0, stride)));
     return out;
 }
+// A Fluid 3D beside the other programs. settings and entry: more JSON in its settings and behind them.
+inline auto fluid3DScope(const std::string& model, const std::string& settings, const std::string& entry) -> Scope
+{
+    auto out = scope();
+    out.programs = replace(out.programs, R"("automaticPlane":false}])", std::string(R"("automaticPlane":false}],"fluid3DPrograms":[{"nodeId":")") + row1 + R"(","settings":{"version":1,"model":")" + model +
+        R"(","width":16,"height":16,"depth":16,"domainWidth":1,"domainHeight":1,"domainDepth":1,"pressureIterations":10,"maximumStep":0.02,"maximumSubsteps":4,"velocityDissipation":0,)" +
+        R"("densityDissipation":0,"buoyancy":0,"vorticity":0,"sourceEnabled":true,"sourceSetsSpeed":true,"sourceX":0.5,"sourceY":0.5,"sourceZ":0.5,"sourceRadius":0.1,"sourceAmount":1,)" +
+        R"("sourceVelocityX":0,"sourceVelocityY":1,"sourceVelocityZ":0,"fuelBurnRate":1,"ignitionTemperature":0.5,"heatYield":1,"coolingRate":1,"sourceTemperature":1,"gravity":9.8,)" +
+        R"("initialWaterLevel":0.3,"maximumWaterSpeed":4,"colorR":1,"colorG":1,"colorB":1,"colorA":1,"absorption":1,"marchSteps":32,"emission":1,"foam":1,"publishThreshold":0.1)" +
+        settings + "}" + entry + "}]");
+    out.containers = replace(out.containers, "}]", R"(},{"id":")" + row1 + R"("}])");
+    return out;
+}
 } // namespace liberafx_gpu_payload_fixture
