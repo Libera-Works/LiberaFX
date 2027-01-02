@@ -5,6 +5,7 @@
 #include "../TestCheck.h"
 
 #include <cstdio>
+#include <memory>
 #include <vector>
 
 namespace wf = liberafx::world_field;
@@ -72,6 +73,26 @@ int main()
     fluid.kind = wf::Kind::CollectFluids;
     fluid.radius = 1;
     LIBERAFX_CHECK(stamp(packed({fluid})) == 0);
+
+    // A shape that is a baked grid: its distances do not follow its row, and another grid is another Field.
+    auto data = liberafx::bake::Data{};
+    for (auto axis = 0; axis < 3; ++axis)
+    {
+        data.header.boxMin[axis] = -1;
+        data.header.boxSize[axis] = 2;
+        data.header.dims[axis] = 2;
+    }
+    data.header.channels = 1;
+    data.header.frames = 1;
+    data.values.assign(8, 0.5f);
+    auto baked = ball(0);
+    baked.sdfShapes[0].primitive = wf::SdfPrimitive::Grid;
+    baked.sdfShapes[0].grid = std::make_shared<liberafx::bake::Data>(data);
+    baked.sdfShapes[0].gridKey = 1;
+    auto other = baked;
+    other.sdfShapes[0].gridKey = 2;
+    LIBERAFX_CHECK(stamp(packed({baked})) != 0 && stamp(packed({baked})) == stamp(packed({baked}, 5)) && stamp(packed({baked})) != stamp(packed({other})));
+    LIBERAFX_CHECK(stamp(packed({baked}), 1) == 0); // its words behind the rows are no Field
 
     // Words that are not whole, or have no such Field.
     const auto words = packed({ball(0)});

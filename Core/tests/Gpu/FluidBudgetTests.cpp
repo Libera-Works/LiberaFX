@@ -84,6 +84,13 @@ auto byHand() -> void
     while (paceFluid(work, settings, kLbFrame, 2, budget).delta > 0) {}
     budget.finished();
     LIBERAFX_CHECK(paceFluid(work, settings, kLbFrame, 2, budget).delta > 0);
+    // A smoke that stands still is made once, so it never waits: no later step would make it.
+    while (paceFluid(work, settings, kLbFrame, 2, budget).delta > 0) {}
+    auto still = settings;
+    still.still = 1;
+    auto standing = gpu_work::Fluid3DWork{};
+    const auto made = paceFluid(standing, still, kLbFrame, 2, budget);
+    LIBERAFX_CHECK(made.delta == kLbFrame && !made.held);
 }
 
 // More fluids than there is room for: every one goes on, equally often, and a picture never gets more than the limit.

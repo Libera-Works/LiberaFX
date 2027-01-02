@@ -104,7 +104,7 @@ auto paceFluid(Fluid3DWork& work, const gpu::Fluid3DSettings& settings, double d
 {
     auto frame = gpu::Fluid3DFrame{};
     auto plan = gpu::Fluid3DPlan{};
-    if (!(delta > 0) || picture == 0 || !gpu::makeFluid3DFrame(settings, delta + work.owed, frame) || !gpu::makeFluid3DPlan(settings, plan)) return {delta, false};
+    if (!(delta > 0) || picture == 0 || settings.still != 0 || !gpu::makeFluid3DFrame(settings, delta + work.owed, frame) || !gpu::makeFluid3DPlan(settings, plan)) return {delta, false};
     return fluid_budget_detail::pace(work, delta, picture, budget, frame.substeps, gpu::fluid3DCellCount(settings) * plan.count,
         gpu::maximumStableFluid3DStep(settings));
 }

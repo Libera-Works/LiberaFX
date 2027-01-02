@@ -109,6 +109,7 @@ void addFluids(EffectPrograms& out, const gpu_payload::ScopePayload& scope)
         const auto add = [&](gpu::Fluid3DPass pass) { out.add(Module::Fluid3D, bit(static_cast<std::uint32_t>(pass))); };
         for (auto index = std::uint32_t{}; index < plan.count; ++index) add(plan.passes[index].pass);
         add(gpu::Fluid3DPass::Output);
+        if (fluid.settings.filledBy >= 0) add(gpu::Fluid3DPass::Fill);
         if (fluid.settings.model == 2) add(gpu::Fluid3DPass::InitializeWater);
         if (fluid.fieldSource) out.add(Module::Fluid3D, bit(10)); // Collect
         if (!fluid.field.tags.empty())

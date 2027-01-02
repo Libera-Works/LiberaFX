@@ -2,9 +2,9 @@
 #include "LbWorldFieldStamp.h"
 
 #include "LbWorldField.h"
+#include "liberafx/engine/Fields/LbWorldFieldPack.h"
 
 #include <bitset>
-#include <cstring>
 
 namespace liberafx::world_field {
 namespace world_field_stamp_detail {
@@ -28,17 +28,14 @@ struct Reader final
         return true;
     }
 
-    // The product of three counts in a row, whole numbers or floats. False: more than the words there are.
-    auto cells(std::uint64_t at, std::uint64_t& out, bool floats = false) const noexcept -> bool
+    // The product of three counts in a row. False: more than the words there are.
+    auto cells(std::uint64_t at, std::uint64_t& out) const noexcept -> bool
     {
         if (at + 3 > count) return false;
         out = 1;
         for (auto axis = 0; axis < 3; ++axis)
         {
-            auto cell = 0.0f;
-            std::memcpy(&cell, words + at + axis, sizeof cell);
-            if (floats && !(cell >= 1 && cell <= 4096)) return false;
-            out *= floats ? static_cast<std::uint64_t>(cell) : words[at + axis];
+            out *= words[at + axis];
             if (out > count) return false;
         }
         return true;
@@ -48,7 +45,7 @@ struct Reader final
     auto field(std::uint64_t index) noexcept -> bool
     {
         const auto base = kLbPackHeaderWords + kLbPackFieldWords * index;
-        if (index >= kLbMostFields || index >= words[1] || base + kLbPackFieldWords > count) return false;
+        if (index >= kLbMostFields || index >= (words[1] & world_field_pack::kLbFieldCountMask) || base + kLbPackFieldWords > count) return false;
         add(static_cast<std::uint32_t>(index));
         if (seen[index]) return true;
         seen.set(index);
@@ -81,9 +78,15 @@ struct Reader final
         case Kind::Sdf:
         {
             values(data);
-            if (static_cast<SdfSource>(row[1]) == SdfSource::Shapes) return block(row[5], 12 + std::uint64_t{row[4]} * 16);
-            auto size = std::uint64_t{};
-            return cells(std::uint64_t{row[5]} + 12 + 4, size, true) && block(row[5], 12 + 8 + size);
+            if (!block(row[5], 12 + std::uint64_t{row[4]} * 16)) return false;
+            // The distances of a grid stand elsewhere, and their key says which they are.
+            for (auto shape = std::uint32_t{}; shape < row[4]; ++shape)
+                if (words[row[5] + 12 + std::size_t{shape} * 16 + 3] != 0)
+                {
+                    add(world_field_pack::stillWords(words, count).key);
+                    break;
+                }
+            return true;
         }
         case Kind::Composite:
         {
