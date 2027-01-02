@@ -66,10 +66,10 @@ jobs:
       - name: The runtime of a plugin names nothing of the editor, the live game or the tests (#574)
         run: python3 Tools/Test-PluginParts.py
 
-  authoring-acceptance:
-    name: MCP authoring transitions (release gate)
+  authoring:
+    name: AI tools (MCP) and shader outputs
     runs-on: windows-2022
-    timeout-minutes: 60
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -77,7 +77,6 @@ jobs:
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           dotnet-version: '10.0.x'
-      # The fixture writer (#315) needs Python 3.12; the Windows image's own default is older.
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
@@ -91,7 +90,26 @@ jobs:
           dotnet run --project Tests/CommentImageSmokeTests.csproj -c Release -- --shader-sdk
           $env:LIBERAFX_DATA_ROOT = Join-Path $env:RUNNER_TEMP 'mcp-authoring-data'
           dotnet run --project Tests/CommentImageSmokeTests.csproj -c Release -- --mcp-authoring-transitions
-      - name: Compare batched CPU execution with the interpreter
+
+  memory-check:
+    # The native tests that read compiled effects, under AddressSanitizer: 30 to 45 minutes. Only in a run started by hand, which is how a
+    # release is built; a push to main runs every other job. Nothing waits for it, and a release needs the whole run green.
+    name: Memory check of the native tests (release)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: '10.0.x'
+      # The fixture writer (#315) needs Python 3.12; the Windows image's own default is older.
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Compare batched CPU execution with the interpreter, and run the fixture tests under AddressSanitizer
         shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
@@ -107,7 +125,7 @@ jobs:
           $build = Join-Path $env:RUNNER_TEMP 'cpu-batch-build'
           $plain = Join-Path $env:RUNNER_TEMP 'native-plain'
           $bin = Join-Path $env:RUNNER_TEMP 'test-bin'
-          dotnet run --project Tests/CommentImageSmokeTests.csproj -c Release --no-build -- --cpu-particles
+          dotnet run --project Tests/CommentImageSmokeTests.csproj -c Release -- --cpu-particles
           # The generators load the uninstrumented interop library; the ASan build below is only for the tests.
           dotnet build Tests/CommentImageSmokeTests.csproj -c Release -o $bin
           cmake -S Core -B $plain -DLIBERAFX_BUILD_INTEROP=ON
@@ -203,7 +221,7 @@ jobs:
 
   editor:
     name: ${{ matrix.name }}
-    needs: [version, authoring-acceptance]
+    needs: [version, authoring]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     strategy:
@@ -341,7 +359,7 @@ jobs:
 
   sdk:
     name: LiberaSDK
-    needs: [version, authoring-acceptance]
+    needs: [version, authoring]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -377,9 +395,9 @@ jobs:
 
   core-tests:
     # #305: Core's results are bit-identical on every platform, so its tests also run on the compilers the sdk job (Linux
-    # Clang) and authoring-acceptance (Windows MSVC) do not cover: GCC, and Apple Clang on arm64, where the compiler could
+    # Clang) and memory-check (Windows MSVC) do not cover: GCC, and Apple Clang on arm64, where the compiler could
     # fuse multiply and add. Release, as the products are built. Needs no other job, so it runs beside the long
-    # authoring-acceptance job and adds no time to the workflow.
+    # authoring job and adds no time to the workflow.
     name: Core tests (${{ matrix.name }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
@@ -410,7 +428,7 @@ jobs:
 
   unity-native:
     name: Unity native (${{ matrix.rid }})
-    needs: [version, authoring-acceptance]
+    needs: [version, authoring]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     strategy:
@@ -449,7 +467,7 @@ jobs:
 
   godot-native:
     name: Godot native (${{ matrix.rid }})
-    needs: [version, authoring-acceptance]
+    needs: [version, authoring]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     strategy:
@@ -495,7 +513,7 @@ jobs:
 
   adapters:
     name: LiberaFor${{ matrix.engine }}
-    needs: [version, authoring-acceptance, unity-native, godot-native]
+    needs: [version, authoring, unity-native, godot-native]
     runs-on: windows-2022
     timeout-minutes: 35
     strategy:
