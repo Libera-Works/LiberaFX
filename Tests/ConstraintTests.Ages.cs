@@ -51,9 +51,7 @@ public static partial class ConstraintTests
             new(link.Id, output.Id, "linkTo")
         ]);
         var rope = Rope(rule: TopologyLayer.CustomKind);
-        var ribbon = Node(GraphNodeDefinition.All.Single(item => item.TypeId == Guid.Parse(RibbonRendererCompiler.CpuTypeId)).TypeName, (TopologyLayer.DrawParameter, "string", RopeTopology));
-        rope = WithRule(rope);
-        return rope with { Nodes = [.. rope.Nodes, ribbon with { ChildGraph = RibbonRendererCompiler.DefaultRenderGraph(ribbon) }] };
+        return WithRule(rope);
 
         GraphSnapshot WithRule(GraphSnapshot graph) => graph with { Nodes = [.. graph.Nodes.Select(node =>
             node.Kind == TopologyLayer.CustomKind ? node with { ChildGraph = rule } : node.ChildGraph is { } child ? node with { ChildGraph = WithRule(child) } : node)] };
@@ -62,6 +60,8 @@ public static partial class ConstraintTests
     // The vertices of the ribbon after each of 31 frames.
     private static uint[] Drawn(GraphSnapshot rope)
     {
+        var ribbon = Node(GraphNodeDefinition.All.Single(item => item.TypeId == Guid.Parse(RibbonRendererCompiler.CpuTypeId)).TypeName, (TopologyLayer.DrawParameter, "string", RopeTopology));
+        rope = rope with { Nodes = [.. rope.Nodes, ribbon with { ChildGraph = RibbonRendererCompiler.DefaultRenderGraph(ribbon) }] };
         var package = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(rope));
         var bytes = SpawnableGroupPackageBinary.Serialize(package);
         var library = NativeLibrary.Load(LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath());
