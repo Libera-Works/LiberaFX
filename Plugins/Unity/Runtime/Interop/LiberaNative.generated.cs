@@ -869,7 +869,7 @@ namespace LiberaFx
         internal fixed float position[3];
         internal fixed float color[4];
         internal fixed float size[2];
-        internal float reserved;
+        internal float random;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]

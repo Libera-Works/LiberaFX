@@ -81,6 +81,7 @@ internal static class SystemSeedTests
             Require(Math.Abs(one.Places[index] - CoreValues.RandomUnit(CoreValues.ParticleSeed(system, one.Ids[index]), 5, 0)) < 1e-6, $"Particle {one.Ids[index]} has the shared rule's place.");
         var emission = 1 + 60 * CoreValues.RandomUnit(CoreValues.InstanceSystemSeed(0, one.Received), 6, GpuRandom.NodeSeedStream(7));
         Require(one.Places.Count == (int)emission, $"Emission makes {one.Places.Count} particles, the shared rule {emission}.");
+        Require(one.Randoms.Distinct().Count() == one.Randoms.Count && Different(one, five) && !one.Randoms.SequenceEqual(five.Randoms), "Each particle hands its own random value to a Custom Topology.");
         // #419: the number is there before the warm-up, which draws from the same one.
         var warm = Played(random, 5, 9, 1);
         Require(Same(warm, one) && Same(Played(random, 5, 9, 1), warm) && Different(Played(random, 5, 10, 1), warm), "A warm-up uses the number of the play, and repeats with it.");
@@ -133,7 +134,7 @@ internal static class SystemSeedTests
             Require(SystemSeedReaders.Of(quiet, sparks.Id).Count == 0 && SystemSeedReaders.SourceOf(quiet, points.Id) is null, "Nothing to say when nothing was to repeat.");
     }
 
-    internal sealed record Result(List<double> Places, List<ulong> Ids, uint Received);
+    internal sealed record Result(List<double> Places, List<ulong> Ids, List<double> Randoms, uint Received);
     internal static bool Same(Result a, Result b) => a.Places.SequenceEqual(b.Places);
     private static bool Different(Result a, Result b) => a.Places.Count != b.Places.Count && a.Places[0] != b.Places[0];
 
@@ -153,12 +154,13 @@ internal static class SystemSeedTests
             Check(Export<SystemSeed>("system_seed")(host, id, seed, out var received));
             Check(Export<Advance>("advance")(host, 0, 0));
             Check(Export<Count>("cpu_particle_count")(host, id, out var alive));
-            var result = new Result([], [], received);
+            var result = new Result([], [], [], received);
             for (uint index = 0; index < alive; index++)
             {
                 Check(Export<Particle>("cpu_particle_at")(host, id, index, memory));
                 result.Places.Add(CpuParticleSnapshotLayout.Lane(memory, 0));
                 result.Ids.Add((ulong)Marshal.ReadInt64(memory));
+                result.Randoms.Add(CpuParticleSnapshotLayout.Lane(memory, 9));
             }
             return result;
         }

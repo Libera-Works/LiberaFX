@@ -132,7 +132,7 @@ int main(int argc, char** argv)
                 {
                     auto snapshot = CpuParticleSnapshot{};
                     if (host->cpuParticleAt(id, particle, snapshot) != Result::Ok) throw std::runtime_error("A particle cannot be read.");
-                    snapshot.reserved = 0;
+                    snapshot.random = 0;
                     unsigned char bytes[sizeof(snapshot)];
                     std::memcpy(bytes, &snapshot, sizeof(snapshot));
                     for (const auto byte : bytes) hash = (hash ^ byte) * 1099511628211ull;

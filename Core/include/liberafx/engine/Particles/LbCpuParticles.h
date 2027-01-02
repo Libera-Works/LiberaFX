@@ -32,7 +32,7 @@ struct CpuParticleSnapshot final {
     float position[3]{};
     float color[4]{1, 1, 1, 1};
     float size[2]{1, 1};
-    float reserved = 0;
+    float random = 0; // #416: as RenderParticle::random
 };
 static_assert(sizeof(CpuParticleSnapshot) == 48);
 struct CpuParticleTiming final { double age = 0, life = 0; };

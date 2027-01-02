@@ -159,6 +159,7 @@ auto build(Rule& rule, const std::vector<LiberaCpuParticleSnapshot>& ordered, do
         std::copy_n(source.color, 4, target.color);
         std::copy_n(source.size, 2, target.size);
         target.id = source.id;
+        target.random = source.random; // #416: the Seed of its Random nodes
     }
     // Nearest Point searches are shared by the slots that ask for the same radius and direction.
     auto& found = rule.found;

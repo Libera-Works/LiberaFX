@@ -1077,7 +1077,7 @@ static_assert(offsetof(LiberaCpuParticleSnapshot, id) == 0, "LiberaCpuParticleSn
 static_assert(offsetof(LiberaCpuParticleSnapshot, position) == 8, "LiberaCpuParticleSnapshot.position");
 static_assert(offsetof(LiberaCpuParticleSnapshot, color) == 20, "LiberaCpuParticleSnapshot.color");
 static_assert(offsetof(LiberaCpuParticleSnapshot, size) == 36, "LiberaCpuParticleSnapshot.size");
-static_assert(offsetof(LiberaCpuParticleSnapshot, reserved) == 44, "LiberaCpuParticleSnapshot.reserved");
+static_assert(offsetof(LiberaCpuParticleSnapshot, random) == 44, "LiberaCpuParticleSnapshot.random");
 static_assert(sizeof(LiberaCpuParticleTiming) == 16, "LiberaCpuParticleTiming");
 static_assert(offsetof(LiberaCpuParticleTiming, age) == 0, "LiberaCpuParticleTiming.age");
 static_assert(offsetof(LiberaCpuParticleTiming, life) == 8, "LiberaCpuParticleTiming.life");
