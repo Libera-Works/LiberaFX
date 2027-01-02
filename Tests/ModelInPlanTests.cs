@@ -48,15 +48,17 @@ internal static class ModelInPlanTests
         new(ProceduralGraph.ParameterId(ProceduralResourceSchema.ModelParameterName(10, 0)!), "float", Json(5f)));
     private static GraphNodeSnapshot Mesh(string kind = PointSetTable.EngineMeshKind) => Node(kind, "Mesh", Text("mesh", Asset));
 
-    /// <summary>An effect that draws <paramref name="model"/>, with one Point Set for each source, in this order.</summary>
+    /// <summary>An effect that draws <paramref name="model"/>, with one Point Set for each source, in this order. A <see cref="JoinedLines"/> with cards in its child graph has them on its inputs.</summary>
     internal static GraphSnapshot Effect(GraphNodeSnapshot model, params (string Name, GraphNodeSnapshot Source)[] sets)
     {
         var petals = BundledSamples.Open("DirectPetals");
         var layer = GraphLayers.Find(LiberaFx.Tests.MeshSurfaceFixture.Create(), GraphLayer.Attribute)!;
         var outputs = sets.Select(set => Node(PointSetTable.OutputKind, set.Name, Text("name", set.Name))).ToArray();
+        var joined = sets.Where(set => set.Source.Kind.Value == JoinedLines.JoinKind).Select(set => set.Source).ToArray();
         layer = layer with
         {
-            ChildGraph = new([.. sets.Select(set => set.Source), .. outputs], [.. sets.Select((set, index) => new GraphConnectionSnapshot(set.Source.Id, outputs[index].Id, "model",
+            ChildGraph = new([.. sets.Select(set => joined.Contains(set.Source) ? set.Source with { ChildGraph = null } : set.Source), .. joined.SelectMany(join => join.ChildGraph!.Nodes), .. outputs],
+                [.. joined.SelectMany(join => join.ChildGraph!.Nodes.Select((card, index) => new GraphConnectionSnapshot(card.Id, join.Id, $"lines{index + 1}", "points"))), .. sets.Select((set, index) => new GraphConnectionSnapshot(set.Source.Id, outputs[index].Id, "model",
                 GraphNodeDefinition.Find(set.Source.Kind)!.OutputPorts?.FirstOrDefault()?.Id ?? "value"))])
         };
         // The wires go to pins of the flower.

@@ -345,12 +345,9 @@ static void surfaceOverLines()
     step.mesh.fill = 1;
     step.mesh.precision = .002f;
     LIBERAFX_CHECK(pointSetProblem(definition) == nullptr);
-    step.mesh.fill = 3; // a second set that is not listed, and then one
+    step.mesh.slot = 1; // a set that is not listed
     LIBERAFX_CHECK(pointSetProblem(definition) != nullptr);
-    definition.pointSets.push_back({5, "Hole"});
-    LIBERAFX_CHECK(pointSetProblem(definition) == nullptr);
-    definition.pointSets.pop_back();
-    step.mesh.fill = 1;
+    step.mesh.slot = 0;
     auto set = point_set::PointSet{};
     const auto points = ReadPoints([&](std::uint32_t, point_set::PointSet& out)
     {
@@ -385,10 +382,10 @@ static void surfaceOverLines()
         return bad.takeMessage();
     };
     lines({{0, 0}, {1, 0}, {2, 0}});
-    LIBERAFX_CHECK(message() == "The Procedural Model 'Plate' is not drawn: the lines of the Point Set 'Outline' enclose no surface.");
+    LIBERAFX_CHECK(message() == "The Procedural Model 'Plate' is not drawn: the Point Set 'Outline' has lines that enclose no surface.");
     definition.steps[0].mesh.distance = .01f;
     lines({{0, 0}, {5000, 0}, {0, 5000}});
-    LIBERAFX_CHECK(message().find("are too many to fill") != std::string::npos);
+    LIBERAFX_CHECK(message().find("has too many lines to fill") != std::string::npos);
     LIBERAFX_CHECK(set.configure(view) == Result::Ok);
     LIBERAFX_CHECK(message().find("it is not a spline") != std::string::npos);
 }

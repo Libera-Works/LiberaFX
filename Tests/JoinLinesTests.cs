@@ -46,8 +46,9 @@ internal static class JoinLinesTests
         foreach (var column in letters.Parts.Columns)
             Require(both.Parts.Columns.Single(item => item.Name == column.Name) is var same && same.Values.Take(column.Values.Length).SequenceEqual(column.Values) &&
                 same.Values.Skip(column.Values.Length).SequenceEqual(new float[4]), $"'{column.Name}' of the letters stays, and the line has 0.");
-        // Two lines that come in side by side without attributes stay together in a Fill beside a text.
-        Require(Joined(word, Line("Square", Square, true)).Parts!.Strips[^1] == 1, "One line, one part.");
+        // Lines without attributes that come in one after the other stay together, so one is a hole in the other.
+        Require(Joined(word, Line("Square", Square, true), Line("Hole", Triangle, true)).Parts!.Strips.SequenceEqual([.. letters.Parts.Strips, 2]), "A ring and its hole beside a text.");
+        Require(Joined(line, word, Line("Square", Square, true)).Parts!.Strips.SequenceEqual([1, .. letters.Parts.Strips, 1]), "Each keeps its place.");
 
         var (stem, branches) = (Line("Stem", Bow, false), Node(BranchPointSource.BranchKind, "Branches", Value("levels", "int", 1), Value("count", "int", 2), Value("kinks", "int", 0)));
         var (join, output) = (Node(JoinedLines.JoinKind, "Lines"), Output());

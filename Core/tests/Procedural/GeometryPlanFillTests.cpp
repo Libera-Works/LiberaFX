@@ -66,8 +66,7 @@ static auto filled(const PointSet& lines, const MeshRule& settings, FillNotes* n
 {
     auto mesh = Mesh{};
     auto found = FillNotes{};
-    const auto* one = &lines;
-    LIBERAFX_CHECK(fillCurves(&one, 1, settings, mesh, found) == Result::Ok && mesh && found.problem == FillProblem::None);
+    LIBERAFX_CHECK(fillCurves(lines, settings, mesh, found) == Result::Ok && mesh && found.problem == FillProblem::None);
     if (notes != nullptr)
     {
         *notes = found;
@@ -79,8 +78,7 @@ static auto refusal(const PointSet& lines, const MeshRule& settings) -> FillProb
 {
     auto mesh = Mesh{};
     auto notes = FillNotes{};
-    const auto* one = &lines;
-    LIBERAFX_CHECK(fillCurves(&one, 1, settings, mesh, notes) != Result::Ok && !mesh);
+    LIBERAFX_CHECK(fillCurves(lines, settings, mesh, notes) != Result::Ok && !mesh);
     return notes.problem;
 }
 
@@ -385,52 +383,6 @@ static void sharedByCopies()
     LIBERAFX_CHECK(filled(made, rule())->count(Domain::Point) == 4);
 }
 
-// Lines of several Point Sets are filled together: a circle of one and a square of the other kind of curve make a plate with a hole.
-static void severalSets()
-{
-    const auto outer = circle(2).set();
-    auto smooth = Shape{};
-    smooth.type = CurveType::CatmullRom;
-    const auto inner = smooth.line(square(.5f)).set();
-    auto every = rule();
-    every.fill = 1u << 1 | 1u << 3;
-    every.everyInnerLine = 1;
-    const PointSet* lines[]{&outer, &inner};
-    auto mesh = Mesh{};
-    auto notes = FillNotes{};
-    LIBERAFX_CHECK(fillCurves(lines, 2, every, mesh, notes) == Result::Ok && notes.hiddenLines == 0);
-    const auto hole = filled(inner, rule())->area();
-    LIBERAFX_CHECK(hole > 1 && near(mesh->area(), filled(outer, rule())->area() - hole, 1.e-3));
-    auto plain = every;
-    plain.everyInnerLine = 0;
-    auto whole = Mesh{};
-    LIBERAFX_CHECK(fillCurves(lines, 2, plain, whole, notes) == Result::Ok && notes.hiddenLines == 1);
-
-    auto plate = Step{};
-    plate.operation = Operation::PointSet;
-    plate.mesh = every;
-    LIBERAFX_CHECK(describeMesh(*mesh, plate.mesh) == Result::Ok && plate.mesh.fill == every.fill);
-    auto points = std::array<Points, 4>{};
-    points[1].curve = &outer;
-    auto plan = Plan{}, again = Plan{}, other = Plan{};
-    auto failure = Failure{};
-    LIBERAFX_CHECK(Plan::create(&plate, 1, {}, plan, &failure, points.data(), 4) == Result::InvalidArgument && failure.problem == Problem::Points);
-    points[3].curve = &inner;
-    LIBERAFX_CHECK(Plan::create(&plate, 1, {}, plan, &failure, points.data(), 3) == Result::InvalidArgument);
-    LIBERAFX_CHECK(Plan::create(&plate, 1, {}, plan, &failure, points.data(), 4) == Result::Ok);
-    auto one = Instance{}, two = Instance{}, three = Instance{};
-    LIBERAFX_CHECK(Instance::create(plan, one) == Result::Ok && one.view().indexCount == mesh->count(Domain::Primitive) * 3);
-    auto counts = Counts{};
-    LIBERAFX_CHECK(predict(&plate, 1, {}, counts) == Result::Ok && one.statistics().planBytes + one.statistics().instanceBytes <= counts.retainedBytes);
-    LIBERAFX_CHECK(Plan::create(&plate, 1, {}, again, &failure, points.data(), 4) == Result::Ok && Instance::create(again, two) == Result::Ok);
-    LIBERAFX_CHECK(one.view().definitionId == two.view().definitionId);
-    // The same numbers with another inner set are another plan.
-    const auto moved = smooth.set();
-    points[3].curve = &moved;
-    LIBERAFX_CHECK(Plan::create(&plate, 1, {}, other, &failure, points.data(), 4) == Result::Ok && Instance::create(other, three) == Result::Ok);
-    LIBERAFX_CHECK(one.view().definitionId != three.view().definitionId);
-}
-
 // #539: two letters that overlap. Each is filled alone, and every vertex knows its part, also on the sides of Solidify.
 static void parts()
 {
@@ -471,19 +423,6 @@ static void parts()
         LIBERAFX_CHECK(user(*mesh, 3, i)[0] == (second ? 1 : 0) && near(user(*mesh, 5, i)[0], x) && near(user(*mesh, 5, i)[1], (place[1] + 1) / 2));
         LIBERAFX_CHECK(near(own[0], x) && near(own[1], (1 - place[1]) / 2) && near(whole[0], (place[0] + 1) / 3.5));
     }
-    // Lines of another set beside them are one surface together and read 0.
-    const auto line = Shape{}.line(at(10)).line(at(11)).set();
-    const PointSet* both[]{&word, &line};
-    auto two = rule();
-    two.fill = 3;
-    auto mixed = Mesh{};
-    LIBERAFX_CHECK(fillCurves(both, 2, two, mixed, notes) == Result::Ok && near(mixed->area(), 7 + 6));
-    for (auto i = 0u; i < mixed->count(Domain::Point); ++i)
-    {
-        const auto x = read(*mixed, liberafx::point_set::Attribute::Position, i)[0];
-        LIBERAFX_CHECK(x < 5 || (user(*mixed, 3, i)[0] == 0 && user(*mixed, 5, i)[0] == 0));
-    }
-
     auto steps = std::vector<Step>{step(word, rule()), Step{}};
     LIBERAFX_CHECK(steps[0].mesh.columns == 6);
     steps[1].operation = Operation::Modifier;
@@ -552,7 +491,6 @@ int main()
     inAPlan();
     smoothSides();
     sharedByCopies();
-    severalSets();
     parts();
     wrongPoints();
     std::cout << "fill step: all tests passed" << std::endl;

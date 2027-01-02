@@ -15,16 +15,11 @@ public sealed record GeometryCopies(bool Align, uint Seed, float ScaleFrom, floa
     public int CenterColumn { get; init; } = -1;
 }
 
-/// <summary>A Point Set that a node reads, with its index in the table of the scope once the compiler has bound it, or -1.</summary>
-public sealed record PointSetRead(string Name, int Index = -1);
-
 /// <summary>The Point Set whose triangles a Point Set node starts from, or whose lines a Fill node fills ("" while none is chosen).</summary>
 public sealed record GeometryMesh(string PointSet)
 {
     /// <summary>What a Fill node sets, or null: the triangles of the set itself.</summary>
     public GeometryFill? Fill { get; init; }
-    /// <summary>The further Point Sets of a Fill; their lines are filled together with those of the first.</summary>
-    public IReadOnlyList<PointSetRead> More { get; init; } = [];
     /// <summary>Its index in the table of the scope, once the compiler has bound it (GeometryPointSetBinding).</summary>
     public int PointSetIndex { get; init; } = -1;
 }
@@ -44,8 +39,6 @@ public sealed record GeometryRow(Guid Id, GraphNodeKind Kind, string Name, IRead
     public string? PointSet => Sweep is { Path: GeometrySweep.PointSetPath } sweep ? sweep.PointSet : Mesh?.PointSet ?? Copies?.PointSet;
     /// <summary>Its index in the table of the scope, or -1.</summary>
     public int PointSetIndex => Sweep?.PointSetIndex ?? Mesh?.PointSetIndex ?? Copies?.PointSetIndex ?? -1;
-    /// <summary>Every Point Set that the node reads.</summary>
-    public IEnumerable<PointSetRead> PointSets => PointSet is { } first ? [new(first, PointSetIndex), .. Mesh?.More ?? []] : [];
     /// <summary>The name that was given to the node, or null.</summary>
     public string? CustomName => Name == GraphNodeDefinition.Find(Kind)?.Name || string.IsNullOrWhiteSpace(Name) ? null : Name;
 }
@@ -62,8 +55,6 @@ public static class ProceduralGeometryGraph
     public const int MaximumNodes = 64;
     public const string ShapeKind = "GeometryShape", MergeKind = "GeometryMerge", CopyKind = "GeometryCopyToPoints", SweepKind = "GeometrySweep", RevolveKind = "GeometryRevolve", MeshKind = "GeometryPointSet", FillKind = "GeometryFill";
     internal const string PointsPort = "points", PointsFrom = "pointsFrom", PointSet = "pointSet", PointSetIndex = "set", FromPointSet = "pointSet", Path = "path", Follows = "follows", PathCurves = "pathCurves", PathCorners = "pathCorners", CopyColumn = "copyColumn", CenterColumn = "centerColumn";
-    /// <summary>#651: the choices of a Fill that show one after another, as the inputs of a Merge, each with its hidden index. Only this card counts them; the plan takes a list.</summary>
-    internal static readonly string[] MoreLines = ["pointSet2", "pointSet3", "pointSet4"], MoreLinesIndex = ["set2", "set3", "set4"];
     /// <summary>The Point Sets one model can read: kLbMaxGeometryPointSets in LbGeometryPlan.h.</summary>
     public const int MaximumPointSets = 8;
     private const string ShapeOperator = "Shape", MergeOperator = "Merge", CopyOperator = "CopyToPoints", SweepOperator = "Sweep", RevolveOperator = "Revolve", MeshOperator = "PointSet", FillOperator = "Fill";
@@ -183,10 +174,10 @@ public static class ProceduralGeometryGraph
                 ? Swept(values).Pins(values.Node.Id, values.CustomName) : Modifier(values, Modifier(values.Node.Kind)!.Value))];
     }
 
-    /// <summary>The Point Sets that the steps read, each once with the first that reads it, in the order of the steps: their place is the slot of the plan.</summary>
-    internal static (GeometryRow Reader, PointSetRead Set)[] PointSetsOf(IReadOnlyList<GeometryRow> rows)
+    /// <summary>The steps that read a Point Set, one for each set, in the order of the steps: their place is the slot of the plan.</summary>
+    internal static GeometryRow[] PointSetRows(IReadOnlyList<GeometryRow> rows)
     {
-        var sets = rows.SelectMany(row => row.PointSets.Select(set => (Reader: row, Set: set))).DistinctBy(read => read.Set.Name, StringComparer.Ordinal).ToArray();
+        var sets = rows.Where(row => row.PointSet is not null).DistinctBy(row => row.PointSet, StringComparer.Ordinal).ToArray();
         return sets.Length <= MaximumPointSets ? sets
             : throw new InvalidDataException($"A Procedural Model can read {MaximumPointSets} Point Sets; it has {sets.Length}.");
     }
@@ -279,8 +270,7 @@ public static class ProceduralGeometryGraph
             .. copies.PointSet is { } set ? new[] { Value(PointsFrom, "string", FromPointSet), Value(PointSet, "string", set) } : []
         ]
         : row.Sweep is { } sweep ? sweep.Revolves ? RevolveValues(sweep, row.Kind) : Values(sweep, row.Kind)
-        : row.Mesh is { } mesh ? [Value(PointSet, "string", mesh.PointSet),
-            .. mesh.Fill is null ? [] : MoreLines.Select((id, number) => Value(id, "string", number < mesh.More.Count ? mesh.More[number].Name : "")), .. mesh.Fill?.Values() ?? []]
+        : row.Mesh is { } mesh ? [Value(PointSet, "string", mesh.PointSet), .. mesh.Fill?.Values() ?? []]
         : [];
 
     private static NodeParameterSnapshot[] RevolveValues(GeometrySweep sweep, GraphNodeKind kind) =>
@@ -384,7 +374,7 @@ public static class ProceduralGeometryGraph
             case MergeOperator: return row;
             case CopyOperator: return row with { Copies = Copies(values) };
             case MeshOperator: return row with { Mesh = Mesh(values) };
-            case FillOperator: return row with { Mesh = Mesh(values) with { Fill = Fill(values), More = More(values) } };
+            case FillOperator: return row with { Mesh = Mesh(values) with { Fill = Fill(values) } };
             case SweepOperator or RevolveOperator:
                 var sweep = Swept(values);
                 sweep.Validate(node.Name);
@@ -415,10 +405,6 @@ public static class ProceduralGeometryGraph
     });
 
     private static GeometryMesh Mesh(NodeValues values) => new(values.Text(PointSet).Trim()) { PointSetIndex = (int)values.Number(PointSetIndex) };
-
-    // A choice shows while the one above it is set, so the first that is empty is the end.
-    private static PointSetRead[] More(NodeValues values) => values.Text(PointSet).Trim().Length == 0 ? [] :
-        [.. MoreLines.Zip(MoreLinesIndex, (name, index) => new PointSetRead(values.Text(name).Trim(), (int)values.Number(index))).TakeWhile(set => set.Name.Length > 0)];
 
     private static GeometryFill Fill(NodeValues values)
     {

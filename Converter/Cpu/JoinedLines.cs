@@ -43,11 +43,19 @@ public sealed class JoinedLines : IBakedPointSource
 
     private static IReadOnlyList<(int Knots, bool Closed)> Strips(ProceduralCurve curve) => curve.Strips ?? [(curve.KnotCount, curve.Closed)];
 
-    // The attributes of all. Lines that have no parts are one part beside the letters of a text: a Fill keeps them together.
+    // The attributes of all. Lines that have no parts and come one after the other are one part beside the letters of a text, so a Fill makes
+    // a hole in one of them with the next.
     private static CurveParts? Parts(IReadOnlyList<(string Name, ProceduralCurve Curve)> given, string set)
     {
         if (given.All(item => item.Curve.Parts is null)) return null;
-        var parts = given.Select(item => item.Curve.Parts ?? new CurveParts([Strips(item.Curve).Count], [])).ToArray();
+        var parts = new List<CurveParts>();
+        for (var index = 0; index < given.Count; index++)
+        {
+            if (given[index].Curve.Parts is { } own) { parts.Add(own); continue; }
+            var lines = Strips(given[index].Curve).Count;
+            while (index + 1 < given.Count && given[index + 1].Curve.Parts is null) lines += Strips(given[++index].Curve).Count;
+            parts.Add(new([lines], []));
+        }
         var columns = new List<CurveParts.Column>();
         foreach (var same in parts.SelectMany(part => part.Columns).GroupBy(column => column.Name))
         {

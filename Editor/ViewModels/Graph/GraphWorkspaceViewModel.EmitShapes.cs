@@ -29,7 +29,7 @@ public sealed partial class GraphWorkspaceViewModel
     {
         name = name.Trim();
         int Count(GraphSnapshot graph) => graph.Nodes.Sum(node =>
-            (node.Parameters?.Any(value => PointSetChoices.IsName(value.Id) && value.Value.ValueKind == System.Text.Json.JsonValueKind.String &&
+            (node.Parameters?.Any(value => value.Id is "pointSet" or "fitTo" && value.Value.ValueKind == System.Text.Json.JsonValueKind.String &&
                 value.Value.GetString()?.Trim() == name) == true ||
              node.KindDomain == "GpuParticle" && GpuPointSets.Used(GpuParticleEditorService.ReadState(node).Program).Contains(name, StringComparer.Ordinal) ? 1 : 0) +
             (node.ChildGraph is { } child && !EffectNodeSchema.IsEffect(node) ? Count(child) : 0)); // a placed effect has names of its own
@@ -52,7 +52,7 @@ public sealed partial class GraphWorkspaceViewModel
             node = node with
             {
                 ChildGraph = node.ChildGraph is { } child && !EffectNodeSchema.IsEffect(node) ? Follow(child) : node.ChildGraph,
-                Parameters = node.Parameters?.Select(value => PointSetChoices.IsName(value.Id) && value.Value.ValueKind == System.Text.Json.JsonValueKind.String &&
+                Parameters = node.Parameters?.Select(value => value.Id is "pointSet" or "fitTo" && value.Value.ValueKind == System.Text.Json.JsonValueKind.String &&
                     New(value.Value.GetString()) is { } name ? value with { Value = System.Text.Json.JsonSerializer.SerializeToElement(name) } : value).ToArray()
             };
             if (node.KindDomain != "GpuParticle") return node;
