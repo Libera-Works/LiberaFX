@@ -8,6 +8,7 @@
   "descriptionKey": "Emission.Help.BurstPerEvent",
   "group": "Emission",
   "order": 1920,
+  "births": "finite",
   "portType": "Float",
   "portCategory": "Parameter",
   "places": { "emission": "usable" },

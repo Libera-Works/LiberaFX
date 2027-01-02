@@ -8,6 +8,8 @@
   "descriptionKey": "PointSet.Help.Count",
   "group": "Emitters",
   "order": 1910,
+  "births": "finite",
+  "birthsWhen": {"parameter": "domain", "equals": "events"},
   "groupNameKey": "Editor.NodeGroup.Emitters",
   "portType": "Float",
   "portCategory": "Parameter",

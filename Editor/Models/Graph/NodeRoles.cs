@@ -40,7 +40,7 @@ public sealed record NodeRoles(string? Draws = null, string? Collects = null, st
         if (node.Draws is not null && node.Renderer is not null) throw new InvalidDataException("\"draws\" is for the standard renderers. A project's own has \"renderer\".");
         if (node.Size is not (null or { Length: 2 }) || node.Size?.Any(side => !double.IsFinite(side)) == true) throw new InvalidDataException("\"size\" is a width and a height.");
         var roles = new NodeRoles(Word("draws", node.Draws, Drawings), Word("collects", node.Collects, Collections), Word("from", node.From, ["engine"]),
-            Word("births", node.Births, ["endless", "onSignal", "finite"]), birthsWhen, Word("space", node.Space, ["effect", "emitter"]), spaceWhen, node.SpaceUnlessWired,
+            Word("births", node.Births, [EmissionBirths.Endless, EmissionBirths.OnSignal, EmissionBirths.Finite]), birthsWhen, Word("space", node.Space, ["effect", "emitter"]), spaceWhen, node.SpaceUnlessWired,
             node.Size is { } size ? (size[0], size[1]) : null);
         return roles == None ? None : roles;
     }

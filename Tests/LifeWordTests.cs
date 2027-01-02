@@ -59,6 +59,23 @@ internal static class LifeWordTests
         })
         select $"{kind.TypeName}.{input.Id}>{output.Id}";
 
+    /// <summary>The same for the births of a project's nodes.</summary>
+    public static void ProjectBirths()
+    {
+        const string choice = ", \"parameters\": [{ \"id\": \"how\", \"name\": \"How\", \"type\": \"string\", \"defaultValue\": \"rate\", \"editor\": { \"kind\": \"choices\", \"choices\": [{ \"value\": \"rate\", \"name\": \"Rate\" }, { \"value\": \"once\", \"name\": \"Once\" }] } }]";
+        const string signal = "{ \"id\": \"go\", \"name\": \"Go\", \"portType\": \"Signal\", \"category\": \"Signal\" }", value = "{ \"id\": \"value\", \"name\": \"Value\" }";
+        var nodes = Project(("BirthsNone", "", "", value, ""), ("BirthsEndless", "\"births\": \"endless\",", "", value, ""), ("BirthsFinite", "\"births\": \"finite\",", "", value, ""),
+            ("BirthsWhen", "\"births\": \"finite\", \"birthsWhen\": { \"parameter\": \"how\", \"equals\": \"once\" },", "", value, choice), ("BirthsOnSignal", "\"births\": \"onSignal\",", signal, value, ""));
+        Same("Births of a project that are over", nodes.SelectMany(BornBy), "BirthsFinite BirthsOnSignal BirthsWhen.how=once");
+        var burst = nodes.Single(node => node.TypeName == "BirthsOnSignal");
+        bool After(string sender, string output) => Ends(stage =>
+        {
+            var (from, node) = (FinishFixtures.Node(sender), New(burst));
+            return ([from, node], [new(from.Id, node.Id, "go", output), new(node.Id, stage, null, "value")]);
+        });
+        if (!After("OnStart", "then") || After("LoopClock", "signal")) throw new InvalidOperationException("A burst of a project is over with its last Signal.");
+    }
+
     /// <summary>The node alone gives the number of births: is the emission over? Each value that is a choice is tried too.</summary>
     public static void Births() => Same("Births that are over by themselves", Standard.SelectMany(BornBy),
         "Add BurstPerEvent EmissionBurst Float Multiply PointSetCount.domain=events");

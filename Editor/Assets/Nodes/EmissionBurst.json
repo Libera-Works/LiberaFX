@@ -9,6 +9,7 @@
   "descriptionKey": "Emission.Help.Burst",
   "group": "Emission",
   "order": 1610,
+  "births": "onSignal",
   "portType": "Float",
   "portCategory": "Parameter",
   "places": { "emission": "usable" },

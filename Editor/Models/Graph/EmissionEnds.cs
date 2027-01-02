@@ -89,13 +89,15 @@ public static class EmissionEnds
             GraphNodeSnapshot? Total(GraphNodeSnapshot node, HashSet<Guid> path)
             {
                 var edges = _inputs[node.Id].ToArray();
+                switch (EmissionBirths.Of(node))
+                {
+                    case EmissionBirths.Finite: return null;
+                    case EmissionBirths.OnSignal: return Signal(node, null, []); // how many is read when the Signal comes, so it may be wired
+                }
                 switch (CpuParticleSchema.Name(node.Kind))
                 {
                     case "Float" when edges.Length == 0:
-                    case "EmitterRate" when edges.Length == 0 && Number(node, "rate") is 0 || Number(node, BurstTiming.Duration) > 0:
-                    case "BurstPerEvent":
-                    case "PointSetCount" when edges.Length == 0 && Text(node, "domain") == "events": return null;
-                    case "EmissionBurst": return Signal(node, null, []); // how many is read when the Signal comes, so it may be wired
+                    case "EmitterRate" when edges.Length == 0 && Number(node, "rate") is 0 || Number(node, BurstTiming.Duration) > 0: return null;
                     case "GroupOutputFloat" or "Add" or "Multiply":
                         if (!path.Add(node.Id)) return particle;
                         var reason = edges.Select(edge => _nodes.TryGetValue(edge.SourceNodeId, out var source) ? Total(source, path) : particle)
@@ -113,10 +115,13 @@ public static class EmissionEnds
             var kind = CpuParticleSchema.Name(node.Kind);
             if (kind is "OnStart" or "EmissionStart") return null;
             var ports = Through.Contains(kind) ? null : SignalPasses.Of(node.Kind, output);
+            // A burst of a project that passes no Signal on comes with each Signal too.
+            if (ports is { Count: 0 } && EmissionBirths.Of(node) == EmissionBirths.OnSignal)
+                ports = [.. (GraphNodeDefinition.Find(node.Kind)!.InputPorts ?? []).Where(port => port.Category == GraphPortCategory.Signal).Select(port => port.Id)];
             if (ports is { Count: 0 } || !path.Add(node.Id)) return node;
             var edges = _inputs[node.Id].Where(edge => ports is null || edge.TargetPortId is null || ports.Contains(edge.TargetPortId)).ToArray();
             // Nothing is wired to it: a burst never comes. A lowered Signal of the game looks like a Signal without a wire.
-            var reason = edges.Length == 0 && kind != "EmissionBurst" && !_stageInputs.Contains(node.Id) ? node
+            var reason = edges.Length == 0 && EmissionBirths.Of(node) != EmissionBirths.OnSignal && !_stageInputs.Contains(node.Id) ? node
                 : edges.Select(edge => _nodes.TryGetValue(edge.SourceNodeId, out var source) ? Signal(source, edge.SourcePortId, path) : node)
                     .FirstOrDefault(item => item is not null);
             path.Remove(node.Id);
