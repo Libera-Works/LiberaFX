@@ -42,6 +42,7 @@ internal static partial class TrialNodeTests
             SoftLimit(library);
             SwayInAPack(library);
             Ring(library);
+            Lean(library);
         }
         finally { NativeLibrary.Free(library); }
         Console.WriteLine("PASS the nodes of the trial");
@@ -53,6 +54,7 @@ internal static partial class TrialNodeTests
         foreach (var place in NodeContentTests.Places) look($"Soft Limit in {place}", NodeContentTests.Host(place, SoftLimitLines()));
         EachGraphOfSway(look);
         EachGraphOfRing(look);
+        EachGraphOfLean(look);
     }
 
     // ---- 1: a calculation of any width

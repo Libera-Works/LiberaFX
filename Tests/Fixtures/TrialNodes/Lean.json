@@ -1,0 +1,94 @@
+{
+  "schemaVersion": 1,
+  "typeId": "648e0000-0000-4000-8000-000000000905",
+  "namespace": "TrialNodes",
+  "kind": "Lean",
+  "name": "Lean",
+  "group": "Trial",
+  "portType": "FloatX3",
+  "portCategory": "Parameter",
+  "places": {
+    "default": "usable",
+    "gpuRender": "usable"
+  },
+  "inputPorts": [
+    {
+      "id": "right",
+      "name": "Right"
+    },
+    {
+      "id": "up",
+      "name": "Up"
+    },
+    {
+      "id": "wind",
+      "name": "Wind"
+    },
+    {
+      "id": "amount",
+      "name": "Amount",
+      "portType": "Float"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "right",
+      "name": "Right",
+      "type": "vector3",
+      "defaultValue": [
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "up",
+      "name": "Up",
+      "type": "vector3",
+      "defaultValue": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "id": "wind",
+      "name": "Wind",
+      "type": "vector3",
+      "defaultValue": [
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "amount",
+      "name": "Amount",
+      "type": "float",
+      "defaultValue": 0.5
+    }
+  ],
+  "outputPorts": [
+    {
+      "id": "right",
+      "name": "Right"
+    },
+    {
+      "id": "up",
+      "name": "Up"
+    }
+  ],
+  "resultLine": "side",
+  "content": [
+    "Right  : input Vector3",
+    "Up     : input Vector3",
+    "Wind   : input Vector3",
+    "Amount : input Scalar",
+    "",
+    "leaning = normalizeVector3(Up + Wind * Amount)",
+    "// The part of Right that is at a right angle to the new Up.",
+    "side = normalizeVector3(Right - leaning * dotVector3(Right, leaning))",
+    "output Right = side",
+    "output Up = leaning"
+  ]
+}
