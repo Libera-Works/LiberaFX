@@ -22,6 +22,33 @@ internal static class LifeWordTests
         "Branch.signal>whenFalse Branch.signal>whenTrue Delay.signal>then EmissionBurst.signal>signal QualityBranch.signal>whenFalse QualityBranch.signal>whenTrue Sequence.signal>then_0 Sequence.signal>then_1 " +
         "SignalAnd.a>signal SignalAnd.b>signal SignalCaptureVector4.signal>signal SignalOr.a>signal SignalOr.b>signal");
 
+    /// <summary>A node of a project with the word is asked as a standard one; without it, a Signal starts there.</summary>
+    public static void ProjectPasses()
+    {
+        const string go = "{ \"id\": \"go\", \"name\": \"Go\", \"portType\": \"Signal\", \"category\": \"Signal\" }, { \"id\": \"stop\", \"name\": \"Stop\", \"portType\": \"Signal\", \"category\": \"Signal\" }";
+        static string Out(string id, string word) => $"{{ \"id\": \"{id}\", \"name\": \"{id}\", \"portType\": \"Signal\", \"category\": \"Signal\"{word} }}";
+        Same("Nodes of a project that only pass a Signal on", Project(("PassesNone", "", go, Out("then", ""), ""),
+            ("PassesOne", "", go, Out("then", ", \"passes\": [\"go\"]") + ", " + Out("own", ""), "")).SelectMany(PassedBy), "PassesOne.go>then");
+    }
+
+    /// <summary>Definitions as a project has them, in files: name, words, inputs, outputs, and what follows.</summary>
+    private static IReadOnlyList<GraphNodeDefinition> Project(params (string Name, string Words, string Inputs, string Outputs, string More)[] nodes)
+    {
+        var folder = Directory.CreateTempSubdirectory("liberafx-life-words-").FullName;
+        try
+        {
+            foreach (var (name, words, inputs, outputs, more) in nodes)
+                File.WriteAllText(Path.Combine(folder, name + ".json"), $$"""
+                    { "schemaVersion": 1, "typeId": "{{Guid.NewGuid():D}}", "namespace": "LifeWords", "kind": "{{name}}", "name": "{{name}}", "group": "Words",
+                      "portType": "Float", "portCategory": "Parameter", {{words}} "inputPorts": [{{inputs}}]{{(outputs.Length == 0 ? "" : $", \"outputPorts\": [{outputs}]")}}{{more}} }
+                    """);
+            var loaded = GraphNodeDefinition.LoadDirectory(folder, out var warnings);
+            if (loaded.Count != nodes.Length || warnings.Count != 0) throw new InvalidOperationException("Nodes of a project: " + string.Join("; ", warnings));
+            return loaded;
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
     private static IEnumerable<string> PassedBy(GraphNodeDefinition kind) =>
         from input in kind.InputPorts ?? [] where input.Category == GraphPortCategory.Signal
         from output in kind.OutputPorts ?? [] where output.Category == GraphPortCategory.Signal

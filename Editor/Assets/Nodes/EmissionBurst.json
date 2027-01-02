@@ -35,7 +35,7 @@
       "category": "Parameter"
     },
     {
-      "id": "signal",
+      "id": "signal", "passes": ["signal"],
       "name": "Then",
       "portType": "Signal",
       "category": "Signal"

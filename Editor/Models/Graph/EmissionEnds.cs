@@ -14,14 +14,8 @@ public static class EmissionEnds
     /// <summary>A CPU or GPU particle whose emission may go on, and the node that is the reason (the particle itself for a rate).</summary>
     public sealed record Continuing(Guid ParticleId, GraphNodeSnapshot Reason);
 
-    // The ports that take a Signal; null is any port. A node that is not here is where the Signal comes from.
-    private static readonly Dictionary<string, string[]?> Passes = new()
-    {
-        ["Signal"] = null, ["Reroute"] = null, ["NamedRerouteDeclaration"] = null, ["NamedRerouteUsage"] = null,
-        ["GroupInputSignal"] = null, ["GroupOutputSignal"] = null,
-        ["Delay"] = ["signal"], ["Sequence"] = ["signal"], ["QualityBranch"] = ["signal"], ["Branch"] = ["signal"], ["SignalCaptureVector4"] = ["signal"],
-        ["SignalOr"] = ["a", "b"], ["SignalAnd"] = ["a", "b"], ["EmissionBurst"] = ["signal"]
-    };
+    // The compiler's own cards that pass any Signal on. Every other node says it at its outputs ("passes"); where none does, the Signal starts.
+    private static readonly HashSet<string> Through = ["Signal", "Reroute", "NamedRerouteDeclaration", "NamedRerouteUsage", "GroupInputSignal", "GroupOutputSignal"];
 
     public static IReadOnlyList<Continuing> Of(GraphSnapshot scope)
     {
@@ -101,7 +95,7 @@ public static class EmissionEnds
                     case "EmitterRate" when edges.Length == 0 && Number(node, "rate") is 0 || Number(node, BurstTiming.Duration) > 0:
                     case "BurstPerEvent":
                     case "PointSetCount" when edges.Length == 0 && Text(node, "domain") == "events": return null;
-                    case "EmissionBurst": return Signal(node, []); // how many is read when the Signal comes, so it may be wired
+                    case "EmissionBurst": return Signal(node, null, []); // how many is read when the Signal comes, so it may be wired
                     case "GroupOutputFloat" or "Add" or "Multiply":
                         if (!path.Add(node.Id)) return particle;
                         var reason = edges.Select(edge => _nodes.TryGetValue(edge.SourceNodeId, out var source) ? Total(source, path) : particle)
@@ -114,15 +108,16 @@ public static class EmissionEnds
         }
 
         // Null: a finite number of Signals comes out of this node.
-        private GraphNodeSnapshot? Signal(GraphNodeSnapshot node, HashSet<Guid> path)
+        private GraphNodeSnapshot? Signal(GraphNodeSnapshot node, string? output, HashSet<Guid> path)
         {
             var kind = CpuParticleSchema.Name(node.Kind);
             if (kind is "OnStart" or "EmissionStart") return null;
-            if (!Passes.TryGetValue(kind, out var ports) || !path.Add(node.Id)) return node;
+            var ports = Through.Contains(kind) ? null : SignalPasses.Of(node.Kind, output);
+            if (ports is { Count: 0 } || !path.Add(node.Id)) return node;
             var edges = _inputs[node.Id].Where(edge => ports is null || edge.TargetPortId is null || ports.Contains(edge.TargetPortId)).ToArray();
             // Nothing is wired to it: a burst never comes. A lowered Signal of the game looks like a Signal without a wire.
             var reason = edges.Length == 0 && kind != "EmissionBurst" && !_stageInputs.Contains(node.Id) ? node
-                : edges.Select(edge => _nodes.TryGetValue(edge.SourceNodeId, out var source) ? Signal(source, path) : node)
+                : edges.Select(edge => _nodes.TryGetValue(edge.SourceNodeId, out var source) ? Signal(source, edge.SourcePortId, path) : node)
                     .FirstOrDefault(item => item is not null);
             path.Remove(node.Id);
             return reason;

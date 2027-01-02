@@ -18,6 +18,6 @@
     { "id": "signal", "name": "Signal", "portType": "Signal", "category": "Signal" },
     { "id": "seconds", "name": "Seconds", "portType": "Float", "category": "Parameter", "defaultValue": 1 }
   ],
-  "outputPorts": [{ "id": "then", "name": "Then", "portType": "Signal", "category": "Signal" }],
+  "outputPorts": [{ "id": "then", "passes": ["signal"], "name": "Then", "portType": "Signal", "category": "Signal" }],
   "parameters": [{ "id": "seconds", "name": "Seconds", "displayNameKey": "Editor.Parameter.Seconds", "type": "float", "defaultValue": 1 }]
 }

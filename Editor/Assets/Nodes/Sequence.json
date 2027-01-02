@@ -17,8 +17,8 @@
     { "id": "signal", "name": "Signal", "portType": "Signal", "category": "Signal" }
   ],
   "outputPorts": [
-    { "id": "then_0", "name": "1", "portType": "Signal", "category": "Signal" },
-    { "id": "then_1", "name": "2", "portType": "Signal", "category": "Signal" }
+    { "id": "then_0", "passes": ["signal"], "name": "1", "portType": "Signal", "category": "Signal" },
+    { "id": "then_1", "passes": ["signal"], "name": "2", "portType": "Signal", "category": "Signal" }
   ],
   "parameters": [
     {

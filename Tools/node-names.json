@@ -515,7 +515,7 @@
   "Editor/Models/Graph/EaseSchema.cs": 1,
   "Editor/Models/Graph/EffectAgeHints.cs": 2,
   "Editor/Models/Graph/EffectPlaceLowering.cs": 9,
-  "Editor/Models/Graph/EmissionEnds.cs": 12,
+  "Editor/Models/Graph/EmissionEnds.cs": 7,
   "Editor/Models/Graph/EmitterMatrixHints.cs": 13,
   "Editor/Models/Graph/FieldLingerHints.cs": 1,
   "Editor/Models/Graph/FlowMapFieldSchema.cs": 2,
