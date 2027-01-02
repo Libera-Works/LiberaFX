@@ -81,7 +81,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
         }
         const auto localToWorld = connected ? drawTransform : ownerMatrix;
         if (!gpu->SetFluid2D(fluid.From->settings, static_cast<float>(fluid.From->sizeScale), localToWorld, visible, fluid.From->automaticPlane, ownerMatrix, fluid.Texture.Get()) ||
-            !gpu->SetFluidReads(PartOf(fluid.From, fluid.From->field)) || !gpu->Play())
+            !gpu->SetFluidReads(PartOf(fluid.From, fluid.From->field), {}, {}, static_cast<uint32>(seed)) || !gpu->Play())
             return Fail(TEXT("GPU fluid instance creation failed: ") + gpu->LastError);
         return JoinHost(*instance, *gpu, uint32(&fluid - instance->Definition->FluidPrograms.GetData()));
     };
@@ -207,6 +207,7 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnCpuBatch(FInstance& instance, cons
             ? instance.Gpu[sourceIndex]->GetFluidOutputTexture(binding.Output) : nullptr;
     };
     if (system.Light) return SpawnCpuLight(system, batch);
+    if (system.Project) return SpawnCpuProject(system, batch);
     if (system.bDecal || system.bMetaball)
     {
         if (system.bDecal ? !SpawnCpuDecal(system, batch) : !SpawnCpuMetaball(system, batch)) return false;

@@ -57,6 +57,15 @@ auto verifyFluid3DContract(const char* fixture) -> void
         for (const auto input : {pass.read0, pass.read1})
             requireFluid3D(input == Fluid3DField::None || (input != pass.write0 && input != pass.write1), "3D fluid read/write alias.");
     }
+    // #416: as in Fluid 2D, and with the same number.
+    auto noise = settings;
+    noise.instanceSeed = 5;
+    requireFluid3D(makeFluid3DNodes(noise) == makeFluid3DNodes(settings), "A noise with a fixed pattern follows the play.");
+    noise.forces[1].eachPlay = 1;
+    requireFluid3D(validFluid3DSettings(noise) && makeFluid3DNodes(noise)[1 * 4 + 1][1] == static_cast<float>(fluidNoiseSeed(noise.forces[1], 5)) &&
+        makeFluid3DNodes(noise)[1 * 4 + 1][1] != 7, "A noise with a pattern of its own at each play must follow the seed of the instance.");
+    noise.forces[1].eachPlay = 2;
+    requireFluid3D(!validFluid3DSettings(noise), "eachPlay is 0 or 1.");
     auto water = settings;
     water.model = 2;
     auto waterPlan = Fluid3DPlan{};

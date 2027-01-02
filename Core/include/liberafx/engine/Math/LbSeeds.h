@@ -45,6 +45,9 @@ inline constexpr auto kLbTrulyRandomDomain = seedOfName("LiberaFX.Runtime/Domain
 // The stream in which the number that a play took from the game's shared source reaches the Random nodes set to Shared.
 inline constexpr auto kLbNodeDomain = seedOfName("LiberaFX.Runtime/Domain.Node");
 
+// The stream in which the seed of an effect instance reaches the force noise of its fluids (LbFluid2D.h).
+inline constexpr auto kLbFluidDomain = seedOfName("LiberaFX.Runtime/Domain.Fluid");
+
 // What a domain receives of the seed above it. Seed 0 stays 0: with it every domain draws what it drew before it
 // received a seed.
 constexpr auto domainSeed(std::uint32_t seed, std::uint32_t domain) noexcept -> std::uint32_t

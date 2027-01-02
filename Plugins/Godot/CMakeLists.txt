@@ -133,6 +133,7 @@ add_library(liberafx_godot SHARED
     src/Gpu/LiberaFxGodotGpuWork.cpp
     src/Gpu/LiberaFxGodotGpuInstances.cpp
     src/Gpu/LiberaFxGodotGpuLive.cpp
+    src/Gpu/LiberaFxGodotGpuMirrored.cpp
     src/Gpu/LiberaFxGodotGpuMaterialParameters.cpp
     src/Gpu/LiberaFxGodotGpuBlend.cpp
     src/Gpu/LiberaFxGodotRaster.cpp

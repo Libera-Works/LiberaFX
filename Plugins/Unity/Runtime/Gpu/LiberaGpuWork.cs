@@ -38,10 +38,12 @@ namespace LiberaFx.Unity
         internal ComputeBuffer DrawArgs { get; set; }
         /// <summary>What AddBox or AddReach measured, to read back.</summary>
         internal ComputeBuffer Words { get; set; }
+        /// <summary>What AddMirrored found, to read back; null: that list did not look.</summary>
+        internal ComputeBuffer Seen { get; set; }
         // While work is asked for: its number, and the numbers of its Render Graph and its sort.
         internal uint owner, graph, sort;
 
-        internal void ForgetResults() => Rows = Order = Channels = DrawnSlots = Parameters = Vertices = DrawArgs = Words = null;
+        internal void ForgetResults() => Rows = Order = Channels = DrawnSlots = Parameters = Vertices = DrawArgs = Words = Seen = null;
 
         internal ComputeBuffer Get(in NativeGpuWorkResource wanted)
         {
@@ -86,6 +88,7 @@ namespace LiberaFx.Unity
         static NativeGpuWorkMetaballs[] metaballs = new NativeGpuWorkMetaballs[4];
         static NativeGpuWorkBox[] boxes = new NativeGpuWorkBox[4];
         static NativeGpuWorkReach[] reaches = new NativeGpuWorkReach[4];
+        static NativeGpuWorkMirrored[] mirrored = new NativeGpuWorkMirrored[4];
         static NativeGpuWorkPointSet[] pointSets = new NativeGpuWorkPointSet[4];
         static NativeGpuWorkInstall[] installs = new NativeGpuWorkInstall[4];
         static NativeGpuWorkConstraint[] constraints = new NativeGpuWorkConstraint[4];
@@ -127,7 +130,7 @@ namespace LiberaFx.Unity
         static AnyBuffer[] given = new AnyBuffer[64], buffers = new AnyBuffer[64];
         static uint[] values;
         static int graphCount, sortCount, instancesCount, parametersCount, blockCount, ownerCount, givenCount, blendCount, metaballsCount, boxCount,
-            reachCount, pointSetCount, installCount, constraintCount, linkCount, reduceCount, gatherCount,
+            reachCount, mirroredCount, pointSetCount, installCount, constraintCount, linkCount, reduceCount, gatherCount,
             topologyCount, topologyRenderCount, topologySurfaceCount, eventsClearCount, stepCount, pooledCount,
             fluid3DCount, fluid2DCount, lightsCount, lightCardCount, topologyFrameCount, fluid3DLightCount, proceduralCount;
         static ulong maker;
@@ -304,6 +307,17 @@ namespace LiberaFx.Unity
                 outputs = rows != null ? Give(rows) : NativeGpuWork.Unbound
             };
             return ref item;
+        }
+
+        /// <summary>Asks whether one of count models mirrors its mesh (#631); with to, moves those that do there. turn: counts the lists of this draw that
+        /// only look. kept.Seen has the word afterwards. After every box and reach of the same instances.</summary>
+        internal static void AddMirrored(LiberaGpuKeptBuffers kept, ComputeBuffer instances, ComputeBuffer to, int count, uint turn)
+        {
+            Next(ref mirrored, ref mirroredCount) = new NativeGpuWorkMirrored
+            {
+                structSize = (uint)sizeof(NativeGpuWorkMirrored), owner = Owner(kept), instances = Give(instances),
+                mirrored = to != null ? Give(to) : NativeGpuWork.Unbound, count = (uint)count, turn = turn, firstRow = 1
+            };
         }
 
         /// <summary>Asks for a Point Set in its region. source: null for the spray of a fluid, which only the GPU reads. The caller gives the
@@ -536,7 +550,7 @@ namespace LiberaFx.Unity
             Array.Clear(owners, 0, ownerCount);
             Array.Clear(given, 0, givenCount);
             graphCount = sortCount = instancesCount = parametersCount = blockCount = ownerCount = givenCount = 0;
-            blendCount = metaballsCount = boxCount = reachCount = 0;
+            blendCount = metaballsCount = boxCount = reachCount = mirroredCount = 0;
             pointSetCount = installCount = constraintCount = linkCount = reduceCount = gatherCount = 0;
             topologyCount = topologyRenderCount = topologySurfaceCount = 0;
             eventsClearCount = stepCount = pooledCount = fluid3DCount = fluid2DCount = 0;
@@ -545,7 +559,7 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>Nothing is asked for.</summary>
-        internal static bool Empty => graphCount + sortCount + instancesCount + parametersCount + blendCount + metaballsCount + boxCount + reachCount +
+        internal static bool Empty => graphCount + sortCount + instancesCount + parametersCount + blendCount + metaballsCount + boxCount + reachCount + mirroredCount +
             pointSetCount + installCount + constraintCount + reduceCount + gatherCount + topologyCount + topologyRenderCount + topologySurfaceCount +
             eventsClearCount + stepCount + pooledCount + fluid3DCount + fluid2DCount + lightsCount + topologyFrameCount + fluid3DLightCount + proceduralCount == 0;
 
@@ -578,6 +592,7 @@ namespace LiberaFx.Unity
                 fixed (NativeGpuWorkMetaballs* firstMetaballs = metaballs)
                 fixed (NativeGpuWorkBox* firstBox = boxes)
                 fixed (NativeGpuWorkReach* firstReach = reaches)
+                fixed (NativeGpuWorkMirrored* firstMirrored = mirrored)
                 fixed (NativeGpuWorkPointSet* firstPointSet = pointSets)
                 fixed (NativeGpuWorkInstall* firstInstall = installs)
                 fixed (NativeGpuWorkConstraint* firstConstraint = constraints)
@@ -625,7 +640,7 @@ namespace LiberaFx.Unity
                         instancesCount = (uint)instancesCount, instances = firstInstances, parametersCount = (uint)parametersCount, parameters = firstParameters,
                         graphCount = (uint)graphCount, graphs = firstGraph, blendCount = (uint)blendCount, blends = firstBlend,
                         metaballsCount = (uint)metaballsCount, metaballs = firstMetaballs, boxCount = (uint)boxCount, boxes = firstBox,
-                        reachCount = (uint)reachCount, reaches = firstReach,
+                        reachCount = (uint)reachCount, reaches = firstReach, mirroredCount = (uint)mirroredCount, mirrored = firstMirrored,
                         pointSetCount = (uint)pointSetCount, pointSets = firstPointSet, installCount = (uint)installCount, installs = firstInstall,
                         constraintCount = (uint)constraintCount, constraints = firstConstraint, reduceCount = (uint)reduceCount, reduces = firstReduce,
                         gatherCount = (uint)gatherCount, gathers = firstGather, topologyCount = (uint)topologyCount, topologies = firstTopology,
@@ -673,6 +688,7 @@ namespace LiberaFx.Unity
                     }
                     for (var index = 0; index < boxCount; ++index) owners[firstBox[index].owner].Words = Result(firstBox[index].words);
                     for (var index = 0; index < reachCount; ++index) owners[firstReach[index].owner].Words = Result(firstReach[index].words);
+                    for (var index = 0; index < mirroredCount; ++index) owners[firstMirrored[index].owner].Seen = Result(firstMirrored[index].seen);
                 }
             }
             finally

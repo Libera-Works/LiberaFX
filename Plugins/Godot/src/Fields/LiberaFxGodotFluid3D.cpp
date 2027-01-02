@@ -101,7 +101,8 @@ struct PackageFluid3DRenderer::Impl {
             if (!state->memory) return fail(detail, String::utf8(why.c_str()), Result::InsufficientWork);
         }
         state->program = program;
-        const auto result = bridge->allocate(program.settings, program.described, state->resources, detail);
+        state->program.settings.instanceSeed = program.instanceId == 0 ? host.instanceSeed() : program.instanceSeed;
+        const auto result = bridge->allocate(state->program.settings, program.described, state->resources, detail);
         if (result == fluid3d::kLbDroppedByPool)
         {
             host->fluidLeftOut(liberafx::gpu::fluidGridKey(program.settings), fluid_pool::capacity());
@@ -384,7 +385,7 @@ auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double
         const auto stepped = gpu_detail::fluidStepSeconds(host, state->program.containerId, state->program.instanceId, fixedStep, elapsed, delta,
             state->program.startTime);
         const auto lit = state->light.cells[0] != 0;
-        const auto seed = state->program.instanceId == 0 ? host.instanceSeed() : state->program.instanceSeed;
+        const auto seed = state->program.settings.instanceSeed;
         if (state->started && stepped <= 0)
         {
             if (lit && state->lightMade != state->light.version) impl_->makeLight(*state);

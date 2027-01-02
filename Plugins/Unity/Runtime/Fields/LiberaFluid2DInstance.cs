@@ -18,6 +18,7 @@ namespace LiberaFx.Unity
         // A Flow Map (model 4): its texture.
         private readonly Texture sourceMap;
         private bool askedForWhole;
+        private readonly uint seed; // of the effect instance
         private ComputeBuffer worldFieldData;
         private LiberaStillWords worldFieldSent;
         private int worldFieldWords;
@@ -59,13 +60,14 @@ namespace LiberaFx.Unity
         }
 
         internal LiberaFluid2DInstance(Transform owner, LiberaFxPreparedFluidProgram prepared,
-            LiberaFxRenderStatisticsCounter statistics, in LiberaGpuSourceScope scope = default, LiberaFxName renderView = default)
+            LiberaFxRenderStatisticsCounter statistics, uint seed = 0, in LiberaGpuSourceScope scope = default, LiberaFxName renderView = default)
         {
             this.owner = owner;
             // Identity until the scope places it: an unconnected Draw Matrix is the host world origin.
             sourceToWorld = Matrix4x4.identity;
             NodeId = prepared.nodeId;
             settings = prepared.settings;
+            this.seed = seed;
             fluidGrids = new LiberaFluidGridReader(settings.inLoop != 0);
             sizeScale = prepared.sizeScale;
             sourceMap = prepared.texture;
@@ -167,7 +169,7 @@ namespace LiberaFx.Unity
         private void Run(double delta, bool toGpu = false)
         {
             LiberaGpuWork.Clear(); // an exception may have left some
-            var native = settings.Native(); // read each time: settings stay live
+            var native = settings.Native(seed); // read each time: settings stay live
             var discarded = state.discarded;
             ref var item = ref LiberaGpuWork.AddFluid2D(work);
             fixed (NativeGpuWorkFluid2DState* kept = &state)

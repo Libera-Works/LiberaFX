@@ -98,13 +98,6 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const liberafx::host::EffectP
             definition.DebugDraws.push_back(item);
             continue;
         }
-        // #302 a project's own renderer: nothing registers one in Unreal yet, so its draw is left out, counted and named.
-        if (item.kind == draw::Kind::Project && item.project)
-        {
-            MissingRenderers.AddUnique(Text(item.project->name));
-            ++definition.MissingRenderers;
-            continue;
-        }
         if (item.kind == draw::Kind::RadialBlur) continue; // #556: SpawnableHost::radialBlurPoints gives its places
         if (item.kind == draw::Kind::Ribbon)
         {
@@ -153,6 +146,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const liberafx::host::EffectP
         const auto ok = item.kind == draw::Kind::Metaball ? ReadCpuMetaball(item, definition, particles)
             : item.kind == draw::Kind::Decal ? ReadCpuDecal(item, particles)
             : item.kind == draw::Kind::Light ? ReadCpuLight(item, particles)
+            : item.kind == draw::Kind::Project && item.project ? ReadCpuProject(item, particles)
             : item.kind == draw::Kind::Model ? ReadCpuModel(item, definition, particles)
             : item.kind == draw::Kind::Sprite ? ReadCpuSprite(item, definition, particles)
             : Fail(FString::Printf(TEXT("Unknown renderer kind %u."), static_cast<uint32>(item.kind))); // #302: never another kind

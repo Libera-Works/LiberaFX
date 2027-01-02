@@ -10,6 +10,7 @@
 #include "LiberaFxGodotGpuSort.h"
 #include "LiberaFxGodotGpuInstances.h"
 #include "LiberaFxGodotGpuLive.h"
+#include "LiberaFxGodotGpuMirrored.h"
 #include "LiberaFxGodotGpuDrawBox.h"
 #include "LiberaFxGodotGpuMaterialParameters.h"
 #include "LiberaFxGodotMaterialParameters.h"
@@ -180,6 +181,7 @@ struct GpuViewVariant {
     bool metaball = false;
     std::shared_ptr<material_parameters::Values> parameters; // #300, as EmitterResources'
     GpuParameterPass parameterPass;
+    GpuMirror mirror; // #631, as EmitterResources'
 };
 
 struct GpuPoolChunk; // LiberaFxGodotGpuPool.h
@@ -254,6 +256,7 @@ struct EmitterResources {
         swap(spriteChannelTexture, other.spriteChannelTexture);
         swap(parameters, other.parameters);
         swap(parameterPass, other.parameterPass);
+        swap(mirror, other.mirror);
         swap(materialShared, other.materialShared);
         swap(particleSort, other.particleSort);
         swap(live, other.live);
@@ -324,6 +327,7 @@ struct EmitterResources {
     // #168 the draw order (LiberaFxGodotGpuSort.cpp): the sorted table, the slot each sprite instance draws and its copy.
     GpuParticleSortResources particleSort;
     std::vector<GpuDrawBoxPass> drawBoxes; // #413 measured for an editor's preview: the particles' draw, then each topology's
+    GpuMirror mirror; // #631 the second draw of a Model Renderer, for the models that mirror their mesh
     GpuLiveResources live; // #295 only the live instances are drawn (LiberaFxGodotGpuLive.cpp)
     godot::RID fieldMappingStorage;
     godot::PackedByteArray fieldMappingData;

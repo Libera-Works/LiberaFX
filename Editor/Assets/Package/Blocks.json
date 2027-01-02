@@ -540,7 +540,8 @@
             {"name": "seed", "type": "u32"},
             {"name": "octaves", "type": "u32"},
             {"name": "roughness", "type": "f32"},
-            {"name": "animationSpeed", "type": "f32"}
+            {"name": "animationSpeed", "type": "f32"},
+            {"name": "eachPlay", "type": "bool", "absent": false}
           ]},
         {"name": "GpuFluidGrid", "about": "The coarse grid of a fluid that is a Field.",
           "fields": [

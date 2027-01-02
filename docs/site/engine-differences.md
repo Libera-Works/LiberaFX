@@ -17,7 +17,6 @@ project uses. What depends on the renderer is in
 | [The model's own space](material-parameters.md#model-space) in an Engine Material: CPU particles and Direct Draw | ✓\* | △ | ✓\* |
 | [GPU particle Constraints](gpu-particles.md#gpu-constraints) | ✓ | △ | △ |
 | [A node with a shader function](node-packs.md#own-shader-nodes) of the project | ✗\* | ✓ | ✓ |
-| [A renderer of your own](project-renderers.md): drawing code of the project | ✗\* | ✓ | ✓ |
 | [Effect statistics](limits-and-costs.md#read-the-numbers-in-an-engine): GPU slots, instances, vertices, fluid drops | △\* | △\* | ? |
 | [Render views](render-graph.md#render-view): each scope draws only into the cameras that draw its view | △ | △ | △ |
 | [Large worlds](large-worlds.md): drawing far from the world origin, camera-relative in double | ✓ | △ | △ |
@@ -356,11 +355,12 @@ table, look there.
   engine. A Unity material turns V for a flow of LIBERA FX on a sprite or an
   imported model; an Unreal or Godot material turns it for an image of the
   engine on a ribbon. See [UV](material-parameters.md#uv).
-* **Mirrored models:** a model with a negative scale shows its outside. Unreal
-  draws the mirrored models of a renderer in a draw of their own. For GPU
+* **Mirrored models:** a model with a negative scale shows its outside. Each
+  engine draws the mirrored models of a renderer in a draw of their own. For GPU
   particles it learns from the graphics card that there are some, so the first
-  ones are inside out for a few frames. In Unity and Godot a mirrored
-  model of a GPU particle stays inside out; use a double-sided material there.
+  ones are inside out for a few frames. In Unity an imported mesh needs
+  **Read/Write** in its import settings for this. Without it a mirrored model of
+  a GPU particle stays inside out, and the log says so once.
 * **Point Texture with an engine texture:** each engine sends the image's
   rows in the order its own UVs use (Unreal and Godot: top row at v = 0;
   Unity: bottom row at v = 0), so on an engine mesh the colours land where

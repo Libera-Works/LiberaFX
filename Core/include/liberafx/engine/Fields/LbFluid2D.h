@@ -1,5 +1,7 @@
 #pragma once
 
+#include "liberafx/engine/Math/LbSeeds.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -13,7 +15,15 @@ struct Fluid2DForceNode {
     std::uint32_t seed = 0, octaves = 3;
     std::uint32_t inputA = 0, inputB = 0;
     float roughness = 0.5f, animationSpeed = 0;
+    std::uint32_t eachPlay = 0; // 1, for a noise: seed is added to the seed of the effect instance (docs/design/game-seed.md)
 };
+
+// What the noise of a force starts from. The shaders hold it in a float, so it has 24 bits.
+template <typename Node>
+constexpr auto fluidNoiseSeed(const Node& node, std::uint32_t instanceSeed) noexcept -> std::uint32_t
+{
+    return node.eachPlay == 0 ? node.seed : (node.seed + math::domainSeed(instanceSeed, math::kLbFluidDomain)) & 0xffffffu;
+}
 
 // The fluids of an effect have at most this many steps one after the other (stepOrder).
 inline constexpr std::uint32_t kLbFluidSteps = 256;
@@ -66,6 +76,7 @@ struct Fluid2DSettings {
     float sourceRing = 0;
     // The drain takes drainStrength of the fluid in its middle away in a second, and the flow runs there; 0: none.
     float drainX = 0.5f, drainY = 0.5f, drainRadius = 0.1f, drainStrength = 0;
+    std::uint32_t instanceSeed = 0; // of the effect instance; the engine fills it in once, before the first step. For eachPlay.
 };
 
 enum class Fluid2DField : std::int32_t {
@@ -151,7 +162,7 @@ inline auto validFluid2DSettings(const Fluid2DSettings& settings) noexcept -> bo
         const auto& node = settings.forces[index];
         if (node.kind > 11 || node.inputA > index || node.inputB > index || !range(node.x, -1000, 1000) || !range(node.y, -1000, 1000) ||
             !range(node.strength, 0, 100) || !range(node.frequency, .001f, 1000) || node.seed > 16777215 ||
-            node.octaves < 1 || node.octaves > 8 || !range(node.roughness, 0, 1) || !range(node.animationSpeed, -100, 100))
+            node.octaves < 1 || node.octaves > 8 || !range(node.roughness, 0, 1) || !range(node.animationSpeed, -100, 100) || node.eachPlay > 1)
         {
             return false;
         }
@@ -316,7 +327,7 @@ inline auto makeFluid2DUniforms(const Fluid2DSettings& settings, float delta, do
     {
         const auto& node = settings.forces[index];
         uniforms.forceNodes[1 + index * 3] = {static_cast<float>(node.kind), node.x, node.y, node.strength};
-        uniforms.forceNodes[2 + index * 3] = {node.frequency, static_cast<float>(node.seed), static_cast<float>(node.octaves), node.roughness};
+        uniforms.forceNodes[2 + index * 3] = {node.frequency, static_cast<float>(fluidNoiseSeed(node, settings.instanceSeed)), static_cast<float>(node.octaves), node.roughness};
         auto output = node.kind < 3 || node.kind >= 7;
         for (auto other = 0u; other < settings.forceCount; ++other)
         {

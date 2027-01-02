@@ -184,6 +184,7 @@ typedef struct LiberaFluid2DForceNode {
     uint32_t seed, octaves;
     uint32_t inputA, inputB; /* 1-based earlier node, 0 = none */
     float roughness, animationSpeed;
+    uint32_t eachPlay; /* 1, for a noise: seed is added to instanceSeed of the settings */
 } LiberaFluid2DForceNode;
 
 typedef struct LiberaFluid2DSettings {
@@ -212,6 +213,7 @@ typedef struct LiberaFluid2DSettings {
     float fieldDepth; /* as a Field: how thick across its plane, in domain metres (0: any distance) */
     float sourceRing; /* the source pours on a ring with this radius, in domain metres, sourceRadius to both sides of it (0: in a circle) */
     float drainX, drainY, drainRadius, drainStrength; /* the drain: so much of the fluid in its middle goes away in a second (0: none) */
+    uint32_t instanceSeed; /* of the effect instance (libera_spawnable_host_instance_seed, or the seed of the Spawn event), for eachPlay. Keep it for the whole play */
 } LiberaFluid2DSettings;
 
 /* INVALID_ARGUMENT when a setting is out of range. */
@@ -225,6 +227,7 @@ typedef struct LiberaFluid3DForceNode {
     uint32_t seed, octaves;
     uint32_t inputA, inputB;
     float roughness, animationSpeed;
+    uint32_t eachPlay; /* as LiberaFluid2DForceNode's */
 } LiberaFluid3DForceNode;
 
 typedef struct LiberaFluid3DSettings {
@@ -259,6 +262,7 @@ typedef struct LiberaFluid3DSettings {
     int32_t filledBy;    /* the Field that gives a smoke its shape: Field table index, -1 for none */
     float fillAmount, fillErosion, fillErosionSize; /* the density where that Field is 1; how much noise eats from the edge (0..1); its size in metres */
     uint32_t still;      /* 1: only that shape. Nothing moves, and it is made again only when the shape changes */
+    uint32_t instanceSeed; /* as LiberaFluid2DSettings'; read by libera_fluid3d_nodes */
 } LiberaFluid3DSettings;
 
 /* The Fluid 3D force node buffer: four float4 per node (8). */

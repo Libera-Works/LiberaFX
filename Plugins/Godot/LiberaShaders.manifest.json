@@ -1576,6 +1576,43 @@
       ]
     },
     {
+      "module": "gpu-mirrored-models",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "src/Gpu/Shaders/LiberaGpuMirroredModels.h",
+      "sources": [
+        "src/Gpu/Shaders/LiberaGpuMirroredModels.cpp",
+        "src/Gpu/Modules/LiberaGpuMirroredModelsModule.generated.cpp"
+      ],
+      "bindings": [
+        {
+          "name": "Instances",
+          "engineName": "_Instances",
+          "slot": 0
+        },
+        {
+          "name": "Mirrored",
+          "engineName": "_Mirrored",
+          "slot": 1
+        },
+        {
+          "name": "Seen",
+          "engineName": "_Seen",
+          "slot": 2
+        },
+        {
+          "name": "InstanceCount",
+          "engineName": "pc.InstanceCount",
+          "slot": -1
+        },
+        {
+          "name": "FirstRow",
+          "engineName": "pc.FirstRow",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-model-instances",
       "moduleVersion": 3,
       "profile": "compute",

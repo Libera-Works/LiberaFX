@@ -177,8 +177,9 @@ struct PackageFluid2DRenderer::Impl {
         state->memory = host->takeGraphicsMemory(bytes, 0, effectName, &why);
         if (!state->memory) return error(detail, String::utf8(why.c_str()), Result::InsufficientWork);
         state->program = program;
+        state->program.settings.instanceSeed = program.instanceId == 0 ? host->instanceSeed() : program.instanceSeed;
         const auto map = steps(program) || program.texture.is_null() ? RID{} : program.texture->get_rid();
-        const auto result = bridge->allocate(program.settings, state->resources, detail, map);
+        const auto result = bridge->allocate(state->program.settings, state->resources, detail, map);
         if (result == kLbFluid2DDroppedByPool) {
             host->fluidLeftOut(liberafx::gpu::fluidGridKey(program.settings), fluid_pool::capacity());
             detail = String{};
@@ -481,6 +482,7 @@ auto PackageFluid2DRenderer::handleEvent(const SpawnableHostEvent& event, String
             auto program = source;
             program.containerId = containerId;
             program.instanceId = event.instanceId;
+            program.instanceSeed = static_cast<std::uint32_t>(event.seed);
             program.startTime = event.time;
             std::unique_ptr<FluidState> state;
             auto result = impl_->createState(program, state, detail);

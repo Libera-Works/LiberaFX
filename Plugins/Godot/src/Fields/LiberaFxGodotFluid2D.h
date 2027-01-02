@@ -50,6 +50,7 @@ struct Fluid2DProgram final {
     float sizeScale = 100.0f;
     bool hasMatrix = false;
     GeneratorInstanceId instanceId = 0;
+    std::uint32_t instanceSeed = 0; // of a spawned instance; the root's comes from the host
     double startTime = 0.0;
     bool automaticPlane = true;
     std::uint32_t layer = 1; // of its plane, as Fluid3DProgram's

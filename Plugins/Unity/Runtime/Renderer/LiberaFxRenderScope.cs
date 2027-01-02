@@ -212,7 +212,7 @@ namespace LiberaFx.Unity
                 foreach (var fluid in prepared.fluidPrograms ?? Array.Empty<LiberaFxPreparedFluidProgram>())
                 {
                     scope.memory.TakeFluid(fluid.payload, LiberaNative.LIBERA_GPU_SYSTEM_FLUID2D, fluid.index);
-                    try { scope.fluidPrograms.Add(new LiberaFluid2DInstance(renderParent, fluid, statistics, sources, scope.RenderView)); }
+                    try { scope.fluidPrograms.Add(new LiberaFluid2DInstance(renderParent, fluid, statistics, unchecked((uint)seed), sources, scope.RenderView)); }
                     catch (LiberaFluidGridDroppedException refused) { scope.memory.LeftOut(refused, true); }
                 }
                 foreach (var material in scope.proceduralOrder)

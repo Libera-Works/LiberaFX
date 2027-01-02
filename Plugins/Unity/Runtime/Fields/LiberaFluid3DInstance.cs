@@ -81,7 +81,7 @@ namespace LiberaFx.Unity
             DrawRows = prepared.drawMatrixRowNodeBytes;
             settings = prepared.settings;
             fluidGrids = new LiberaFluidGridReader(settings.inLoop != 0);
-            var native = settings.Native();
+            var native = settings.Native(seed);
             NativeDescriptions.Require(LiberaNative.libera_fluid3d_validate(&native), "libera_fluid3d_validate");
             surfaceEvents = new LiberaFluid3DSurfaceEvents[prepared.surfaceEvents.Length];
             try

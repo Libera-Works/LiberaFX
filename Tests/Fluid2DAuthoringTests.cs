@@ -31,6 +31,7 @@ internal static class Fluid2DAuthoringTests
         FluidInspectorRoutingTests.Run();
         VerifyFieldBindings();
         VerifyModelsAndDrawBindings();
+        EachPlay();
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
         var node = GpuParticleEditorService.Create(graph);
         var before = graph.CreateSnapshot();
@@ -115,7 +116,7 @@ internal static class Fluid2DAuthoringTests
                 Fluid2DCompiler.Parse(GpuParticleEditorService.Export(vm.State, "json")).Width == 24,
                 "Source exports must describe the selected simulation, not the dormant particle graph.");
             Require(GpuParticleEditorService.ExportMetadata(vm.State, "json") is Fluid2DExportMetadata
-                { Kind: "Fluid2D", ShaderModule: "fluid-2d", UniformBufferBytes: 608, RuntimeExecuted: false } &&
+                { Kind: "Fluid2D", ShaderModule: "fluid-2d", UniformBufferBytes: Fluid2DCompiler.UniformBytes, RuntimeExecuted: false } &&
                 ResourceAssignment.Targets(graph.GetNode(node.Id),
                     new EngineAsset("builtin:white", "White", "texture", "Core")).Count == 0,
                 "Fluid source metadata and resource assignment must not expose dormant particle resources.");
@@ -390,6 +391,46 @@ internal static class Fluid2DAuthoringTests
         LocalFieldTests.WriteFixture(directory);
         Fluid2DPlaceFixtures.Write(directory);
         ToonShadingTests.WriteFixture(directory);
+    }
+
+    // #416: the noise of a force says on its card whether each play has another pattern, and the package carries it.
+    public static void EachPlay()
+    {
+        foreach (var flat in new[] { true, false })
+        {
+            var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+            var fluid = flat ? GpuParticleEditorService.CreateFluid(graph, 0, 0) : GpuParticleEditorService.CreateFluid3D(graph, 0, 0);
+            var push = new Fluid2DForceNode { Id = Guid.NewGuid() };
+            var noise = new Fluid2DForceNode { Id = Guid.NewGuid(), Kind = Fluid2DForceKind.CurlNoise, Frequency = 3, Seed = 9 };
+            FluidEditing.Apply(graph, fluid.Id, flat
+                ? [new() { Action = "fluid-force-add", FluidForce = push }, new() { Action = "fluid-force-add", FluidForce = noise }]
+                : [new() { Action = "fluid3d-settings", Fluid3D = new() { Forces = [new() { Id = push.Id }, new() { Id = noise.Id, Kind = noise.Kind, Frequency = 3, Seed = 9 }] } }]);
+            var view = new FluidWorkspaceView();
+            view.Open(graph, fluid.Id);
+            var window = new Window { Width = 1440, Height = 840, Content = view };
+            window.Show();
+            try
+            {
+                Pump(window);
+                var box = view.GetLogicalDescendants().Concat(view.FindControl<StackPanel>("NodeInspector")!.GetLogicalDescendants()).OfType<CheckBox>().Distinct()
+                    .Single(control => control.Name == "FluidForceEachPlay"); // only the noise has it
+                Require(box.IsChecked == false, "A noise keeps its pattern until the author says otherwise.");
+                box.IsChecked = true;
+                Invoke(((StackPanel)box.Parent!).Children.OfType<Button>().First(button => button is not CheckBox)); // Apply
+                Pump(window);
+                var state = view.Workspace!.State;
+                var set = flat ? state.Fluid2D!.Forces!.Where(force => force.EachPlay).Select(force => (force.Id, force.Seed))
+                    : state.Fluid3D!.Forces!.Where(force => force.EachPlay).Select(force => (force.Id, force.Seed));
+                Require(set.SequenceEqual([(noise.Id, 9u)]), $"The check box of the noise in Fluid {(flat ? 2 : 3)}D must set it, and only it: {string.Join(", ", set)}. {view.FindControl<TextBlock>("Status")?.Text}");
+            }
+            finally
+            {
+                view.CloseWorkspace();
+                window.Close();
+            }
+            var block = UnityGpuFixtureExport.ScopeBlock(GpuProgramDeliveryService.CreateExecutablePayload(graph.CreateSnapshot()));
+            Require(Encoding.UTF8.GetString(PackageBlock.Read(PackageBlocks.GpuBlock, block)).Split("\"eachPlay\":true").Length == 2, "The package must carry the switch of the one noise.");
+        }
     }
 
     private static void VerifyModelsAndDrawBindings()

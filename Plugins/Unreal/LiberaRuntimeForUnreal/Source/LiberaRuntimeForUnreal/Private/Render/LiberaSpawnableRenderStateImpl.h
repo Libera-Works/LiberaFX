@@ -74,6 +74,7 @@
 #include "Transport/LiberaQualityContext.h"
 #include "LiberaLightCard.h"
 #include "liberafx/engine/Renderer/LbDrawnPlaces.h"
+#include "LiberaProjectDraws.h"
 #include "liberafx/engine/Renderer/LbLights.h"
 #include "liberafx/engine/Renderer/LbMetaballMemory.h"
 #include "liberafx/engine/Renderer/LbMetaballMesher.h"
@@ -152,6 +153,7 @@ struct FBatch
     // #171 CPU Decal Renderer: one engine decal per particle (LiberaSpawnableRenderCpuDecals.cpp).
     TUniquePtr<FLiberaDecalPool> Decals;
     FLiberaLightCard Light; // #150 CPU Light Renderer (LiberaSpawnableRenderCpuLights.cpp)
+    TUniquePtr<FLiberaProjectDrawOwner> Project; // #302 (LiberaSpawnableRenderProject.cpp)
     // #151 fix 2b: a CPU sprite drawn through the GPU sprite chain writes this compute primitive (capacity instances;
     // the CPU path's Primitive is hidden meanwhile, and the other way round).
     TUniquePtr<FLiberaNativeInstancedMeshPrimitive> GpuSpritePrimitive;
@@ -395,6 +397,8 @@ struct FCpuParticleDraw
     int32 DecalSlots[6]{};
     // #150 a CPU Light Renderer: Core makes the list of lights from this description.
     TSharedPtr<const liberafx::draw::Draw> Light;
+    // #302 a renderer of the project; Material and SpriteMaterial hold its Engine Material.
+    TSharedPtr<const liberafx::draw::Draw> Project;
 };
 
 struct FRibbonDraw
@@ -418,7 +422,6 @@ struct FDefinition
     TSharedPtr<FLiberaProceduralDefinition> Procedural;
     // Preview-only debug draws of the render configuration (Core's descriptions, configured per instance).
     std::vector<liberafx::draw::Draw> DebugDraws;
-    int32 MissingRenderers = 0; // #302: its draws whose renderer is not registered
     TArray<FCpuParticleDraw> CpuParticles;
     TArray<FRibbonDraw> Ribbons;
     bool bGpuParts = false; // GPU particles or a fluid, also where they do not run (#390)
@@ -633,7 +636,6 @@ struct FLiberaSpawnableRenderState::FImpl
     bool CheckInstancedUsage(FDraw& draw, const TCHAR* what);
     TArray<FString> NotDrawn;
     TArray<FString> Unmerged; // #300: Core's draw::Draw::unmerged of every scope (statistics)
-    TArray<FString> MissingRenderers; // #302: the project renderers of every scope that nobody registered
     TArray<TPair<std::string, uint32>> PlainSlots; // #647: the slots of models without a material
 
     bool ValidateGpuScope(const FInstance& instance, bool registered = true);
@@ -827,6 +829,20 @@ struct FLiberaSpawnableRenderState::FImpl
     bool ReadCpuLight(const liberafx::draw::Draw& description, FCpuParticleDraw& draw);
     bool SpawnCpuLight(const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch);
     bool UpdateCpuLight(FInstance& instance, const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch);
+    // #302 a project's own renderer (LiberaSpawnableRenderProject.cpp).
+    bool ReadCpuProject(const liberafx::draw::Draw& description, FCpuParticleDraw& draw);
+    bool SpawnCpuProject(const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch);
+    bool UpdateCpuProject(FInstance& instance, const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch);
+    static int32 MissingDraws(const FDefinition& definition, TArray<const liberafx::draw::ProjectRenderer*>* each = nullptr);
+    // For a draw that is made once for every view (lights, a project's renderer): a Render Graph that reads the camera follows one, as a
+    // decal's. What Read gives points into this object.
+    struct FHostView
+    {
+        std::array<double, 16> Matrix{};
+        std::array<double, 4> Projection{};
+        liberafx::draw::RendererFrameView Read(const FImpl& state, const FInstance& instance, const FCpuParticleDraw& system);
+    };
+    static liberafx::SpawnableScope ScopeOf(const FInstance& instance);
     // The same for GPU particles, by index of Definition->GpuModels.
     bool SpawnGpuLights(FInstance& instance, int32 index, const FDefinition::FGpuModel& model);
     bool UpdateGpuLights(FInstance& instance, int32 index, FLiberaGpuEffectRuntime& runtime, bool visible, const FMatrix& inverseView,

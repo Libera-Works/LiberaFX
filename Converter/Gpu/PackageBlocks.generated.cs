@@ -519,7 +519,7 @@ public static class PackageBlocks
             new("fireReach", PackageFieldType.F32, 84),
             new("effectLights", PackageFieldType.Bool, 88),
         ]),
-        new("GpuForce", 88,
+        new("GpuForce", 92,
         [
             new("id", PackageFieldType.Id, 0),
             new("inputA", PackageFieldType.Id, 16) { Optional = true },
@@ -534,6 +534,7 @@ public static class PackageBlocks
             new("octaves", PackageFieldType.U32, 76),
             new("roughness", PackageFieldType.F32, 80),
             new("animationSpeed", PackageFieldType.F32, 84),
+            new("eachPlay", PackageFieldType.Bool, 88) { Absent = "false" },
         ]),
         new("GpuFluidGrid", 24,
         [

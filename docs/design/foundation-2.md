@@ -136,6 +136,7 @@ One entry is one object of the engine's scene.
 | Material | one of ours (shader module and state) or an Engine Material (slot), its values as one block with the names from the package, its textures: file, generated picture, fluid, Render Target slot |
 | Where | matrix, box, order, cameras, target slot, fade of the level of detail, **mirrored** (the front side is the other one) |
 
+- **The mirrored models of GPU particles** (#631) have two entries, one of them `mirrored`. Until F6, each engine makes the second draw itself: Core's `gpu_work::addMirroredModels` looks for the first mirrored model in some of the lists (`GpuMirroredModels.lsl`, Look), the engine reads one word back, and from then on Split moves the mirrored ones to a second buffer of instances. Nobody pays for a second buffer before that. Unity draws it with a copy of the mesh whose triangles are turned, because a material of the user keeps its own Cull (`LiberaGpuParticleRuntime.Mirrored.cs`); Godot with a second MultiMesh below a mirrored node (`LiberaFxGodotGpuMirrored.cpp`). F6 keeps the kernels and removes these two files.
 - Core decides what is one draw. An engine may say "do not join" or "at most n"; that is a number in `limits`, not a second logic.
 - Not on the list, as decided before: passes over the whole picture (fake lights, blur, distortion, the volume of a fluid). They stay in the plugins and get their numbers from the frame.
 - Lights and decals of the engine: an entry of their own kind with place and values. The engine makes its light or decal from it.

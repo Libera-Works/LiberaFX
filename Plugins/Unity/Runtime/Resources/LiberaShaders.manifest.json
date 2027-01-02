@@ -1520,6 +1520,42 @@
       ]
     },
     {
+      "module": "gpu-mirrored-models",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Runtime/Resources/LiberaGpuMirroredModels.compute",
+      "sources": [
+        "Runtime/Gpu/Modules/LiberaGpuMirroredModelsModule.generated.cs"
+      ],
+      "bindings": [
+        {
+          "name": "Instances",
+          "engineName": "_Instances",
+          "slot": -1
+        },
+        {
+          "name": "Mirrored",
+          "engineName": "_Mirrored",
+          "slot": -1
+        },
+        {
+          "name": "Seen",
+          "engineName": "_Seen",
+          "slot": -1
+        },
+        {
+          "name": "InstanceCount",
+          "engineName": "_InstanceCount",
+          "slot": -1
+        },
+        {
+          "name": "FirstRow",
+          "engineName": "_FirstRow",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-model-instances",
       "moduleVersion": 3,
       "profile": "compute",

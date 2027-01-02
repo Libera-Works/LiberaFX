@@ -71,13 +71,17 @@ bool FLiberaGpuEffectRuntime::SetFluidReads(std::shared_ptr<const liberafx::gpu_
         LastError = TEXT("What others read of a fluid needs the configured fluid, before Play.");
         return false;
     }
-    if (FluidConfiguration) FluidConfiguration->FluidField = MoveTemp(field);
+    if (FluidConfiguration)
+    {
+        FluidConfiguration->FluidField = MoveTemp(field);
+        FluidConfiguration->Settings.instanceSeed = seed;
+    }
     else
     {
         Fluid3DConfiguration->FluidField = MoveTemp(field);
         Fluid3DConfiguration->Cells = MoveTemp(cells);
         Fluid3DConfiguration->SurfaceEvents = MoveTemp(events);
-        Fluid3DConfiguration->Seed = seed;
+        Fluid3DConfiguration->Seed = Fluid3DConfiguration->Settings.instanceSeed = seed;
     }
     return true;
 }

@@ -127,6 +127,7 @@ void copyForces(const Node* nodes, std::uint32_t count, LiberaGpuFluidForce* out
         force.inputB = node.inputB;
         force.roughness = node.roughness;
         force.animationSpeed = node.animationSpeed;
+        force.eachPlay = node.eachPlay;
     }
 }
 

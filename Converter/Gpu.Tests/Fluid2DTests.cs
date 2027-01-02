@@ -131,13 +131,14 @@ internal static partial class Program
         Run("cell force dependencies, masks and portable uniform layout", () =>
         {
             var position = new Fluid2DForceNode { Id = Guid.NewGuid(), Kind = Fluid2DForceKind.CellPosition };
-            var noise = new Fluid2DForceNode { Id = Guid.NewGuid(), Kind = Fluid2DForceKind.CurlNoise, InputA = position.Id };
+            var noise = new Fluid2DForceNode { Id = Guid.NewGuid(), Kind = Fluid2DForceKind.CurlNoise, InputA = position.Id, EachPlay = true };
             var density = new Fluid2DForceNode { Id = Guid.NewGuid(), Kind = Fluid2DForceKind.Density };
             var mask = new Fluid2DForceNode { Id = Guid.NewGuid(), Kind = Fluid2DForceKind.Multiply, InputA = noise.Id, InputB = density.Id };
             Fluid2DForceNode[] nodes = [position, noise, density, mask];
             var settings = new Fluid2DSettings { Forces = nodes };
             var parsed = Fluid2DCompiler.Parse(Fluid2DCompiler.Serialize(settings));
             Check(parsed.Forces!.SequenceEqual(nodes), "Force IDs, dependencies and field masks must survive persistence.");
+            Check(Fluid2DCompiler.Serialize(settings).Split("\"eachPlay\"").Length == 2, "Only a noise with another pattern at each play says so in the file.");
             var data = Fluid2DForceCompiler.Uniforms(nodes, 1.25);
             Check(data.Length == 100 && data[0] == 4 && data[1] == 1.25 && data[4 + 12 + 9] == 1 &&
                 data[4 + 36 + 9] == 2 && data[4 + 36 + 10] == 3 && data[4 + 36 + 11] == 1 &&

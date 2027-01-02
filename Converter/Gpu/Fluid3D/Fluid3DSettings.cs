@@ -25,6 +25,9 @@ public sealed record Fluid3DForceNode
     public uint Octaves { get; init; } = 3;
     public float Roughness { get; init; } = .5f;
     public float AnimationSpeed { get; init; }
+    /// <summary>A noise: <see cref="Seed"/> is added to the seed of the play, so each play has its own pattern.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool EachPlay { get; init; }
 }
 
 public enum Fluid3DLightSource { None, Scene, Own }
@@ -181,7 +184,7 @@ public static class Fluid3DCompiler
     public const int MaximumForceNodes = 8;
     // Nodes buffer: four float4 per force node.
     public const int NodeVectors = MaximumForceNodes * 4;
-    public const int ConstantFloats = 9 * 4 + 2 * 16;
+    public const int ConstantFloats = 10 * 4 + 2 * 16;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
