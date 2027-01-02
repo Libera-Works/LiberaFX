@@ -751,7 +751,7 @@ namespace LiberaFx.Unity
                 LastError = null;
                 foreach (var pair in plan.templates) templateDefinitions.Add(pair.Key, pair.Value);
                 SetUnmerged(plan); // #300
-                SetMissingRenderers(plan); // #302
+                SetProjectDraws(plan); // #302
                 CountMissingRenderers(candidate, plan.root);
                 SetNodePacks(plan); // #327
                 rootDefinition = plan.root;

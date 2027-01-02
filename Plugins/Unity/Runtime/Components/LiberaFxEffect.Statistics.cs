@@ -178,32 +178,40 @@ namespace LiberaFx.Unity
             unmerged = reasons.ToArray();
         }
 
-        private string[] missingRenderers = System.Array.Empty<string>(); // #302, of the played package
+        private readonly List<LiberaFxProjectDraw> projectDraws = new List<LiberaFxProjectDraw>(); // #302, of the played package, one of each name
         private static readonly HashSet<string> warnedRenderers = new HashSet<string>();
 
         [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ForgetWarnedRenderers() => warnedRenderers.Clear();
 
-        // Which project renderers nobody registered; warned once per name and run.
-        private void SetMissingRenderers(PlaybackPlan plan)
+        // Which renderers of the project have no code; warned once per name and run.
+        private void SetProjectDraws(PlaybackPlan plan)
         {
-            var names = new List<string>();
+            projectDraws.Clear();
             void Add(LiberaFxPreparedScope scope)
             {
-                foreach (var name in scope.missingRenderers) if (!names.Contains(name)) names.Add(name);
+                foreach (var draw in scope.projectDraws) if (!projectDraws.Exists(item => item.name == draw.name)) projectDraws.Add(draw);
             }
             Add(plan.root);
             foreach (var scope in plan.templates.Values) Add(scope);
-            missingRenderers = names.Count == 0 ? System.Array.Empty<string>() : names.ToArray();
-            foreach (var name in missingRenderers)
-                if (warnedRenderers.Add(name))
-                    Debug.LogWarning("LIBERA FX: Effect '" + this.name + "': no renderer '" + name + "' is registered, so its draw is left out.", this);
+            foreach (var draw in projectDraws)
+                if (LiberaRenderers.Find(draw) == null && warnedRenderers.Add(draw.name))
+                    Debug.LogWarning("LIBERA FX: Effect '" + name + "': " + LiberaRenderers.Missing(draw), this);
         }
 
-        // When a scope starts: its draws that were left out.
+        // Now: one can be registered while the effect plays.
+        private string[] MissingRenderers()
+        {
+            var missing = projectDraws.FindAll(draw => LiberaRenderers.Find(draw) == null);
+            return missing.Count == 0 ? System.Array.Empty<string>() : missing.ConvertAll(draw => draw.name).ToArray();
+        }
+
+        // When a scope starts: its draws that are left out.
         private static void CountMissingRenderers(NativeSpawnableHost current, LiberaFxPreparedScope scope)
         {
-            if (scope.missingRenderers.Length != 0) current.AddEngineCount(StatisticsInterop.RendererMissing, (ulong)scope.missingRenderers.Length);
+            var missing = 0ul;
+            foreach (var draw in scope.projectDraws) if (LiberaRenderers.Find(draw) == null) ++missing;
+            if (missing != 0) current.AddEngineCount(StatisticsInterop.RendererMissing, missing);
         }
 
         private LiberaFxNodePackUse[] nodePacks = System.Array.Empty<LiberaFxNodePackUse>(); // #327, of the played package, each once
@@ -258,7 +266,7 @@ namespace LiberaFx.Unity
                     GpuCapacity = GpuSlots(),
                     Instances = statistics.instances,
                     Unmerged = apart,
-                    MissingRenderers = missingRenderers,
+                    MissingRenderers = MissingRenderers(),
                     NodePacks = nodePacks,
                     SharedMaterials = LiberaFxSharedMaterials.Count + LiberaFxDecalColors.Count,
                     Counters = counters,
