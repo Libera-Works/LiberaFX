@@ -5,14 +5,14 @@ namespace LiberaFx.Services.CardPictures;
 /// <summary>#363: the row of a card with the pictures of what it refers to: when it is open at first, and how much room it takes.</summary>
 public static class PictureRow
 {
-    public const double Width = 96, PointsHeight = 64, ResultHeight = 96, NameHeight = 18, EngineHeight = 40, Gap = 6, Bottom = 8;
+    public const double Width = 96, PointsHeight = 64, ResultHeight = 96, NameHeight = 18, Gap = 6, Bottom = 8;
     /// <summary>The button in the header that folds the row.</summary>
     public const double Button = 30;
 
-    public static double Height(ReferencedKind kind) => kind switch { ReferencedKind.Procedural => ResultHeight, ReferencedKind.Engine => EngineHeight, _ => PointsHeight };
+    public static double Height(ReferencedKind kind) => kind == ReferencedKind.Procedural ? ResultHeight : PointsHeight;
 
     /// <summary>
-    /// Open on the card that makes a result, and on one that names a Point Set, because the name is all one sees there. Folded on a card
+    /// Open on the card that makes a result or holds an asset of the engine, and on one that names a Point Set, because the name is all one sees there. Folded on a card
     /// with only wires: what they come from is mostly beside it.
     /// </summary>
     public static bool IsOpenAtFirst(GraphNodeSnapshot node, IReadOnlyList<ReferencedResource> shown) =>

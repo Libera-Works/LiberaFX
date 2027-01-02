@@ -9,12 +9,19 @@ public sealed partial class GraphWorkspaceViewModel
     internal IReadOnlyDictionary<Guid, IReadOnlyList<ReferencedResource>> ReferencedByCards()
     {
         var root = _document.CreateSnapshot();
-        return GraphAt(root, _graphPath) is { } level ? ReferencedResources.Of(ScopeOf(root), level) : new Dictionary<Guid, IReadOnlyList<ReferencedResource>>();
+        if (GraphAt(root, _graphPath) is not { } level) return new Dictionary<Guid, IReadOnlyList<ReferencedResource>>();
+        var scope = ScopeOf(root);
+        return ReferencedResources.Of(scope, level).ToDictionary(card => card.Key,
+            card => (IReadOnlyList<ReferencedResource>)[.. card.Value.Select(shown => shown.WithAsset(scope.ResourceIdentities))]);
     }
 
     /// <summary>#363: the Point Set of this name, as the open graph sees it; null for an empty name.</summary>
-    internal ReferencedResource? ReferencedPointSet(string? name) =>
-        name?.Trim() is { Length: > 0 } trimmed ? ReferencedResources.PointSet(ScopeOf(_document.CreateSnapshot()), trimmed) : null;
+    internal ReferencedResource? ReferencedPointSet(string? name)
+    {
+        if (name?.Trim() is not { Length: > 0 } trimmed) return null;
+        var scope = ScopeOf(_document.CreateSnapshot());
+        return ReferencedResources.PointSet(scope, trimmed).WithAsset(scope.ResourceIdentities);
+    }
 
     /// <summary>#467: gives a picture of the open graph the lines of the Point Sets as they are now. Call the result away from the UI thread.</summary>
     internal Func<GraphNodeSnapshot, GraphNodeSnapshot> PictureLines() => ReferencedResources.PictureLines(ScopeOf(_document.CreateSnapshot()));

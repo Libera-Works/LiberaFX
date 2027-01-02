@@ -12,6 +12,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Project;
 using LiberaFx.Services.Settings;
@@ -134,6 +135,7 @@ public sealed partial class LayerFlowView : GraphOverview
         graph.Nodes.CollectionChanged += OnCollectionChanged;
         graph.Connections.CollectionChanged += OnCollectionChanged;
         Services.PointSets.PointSetCardStats.Changed += OnStatsChanged;
+        EngineThumbnails.Shared.Changed += OnStatsChanged;
         _savedFiles.Start();
     }
     private protected override void Leave(GraphWorkspaceViewModel graph)
@@ -141,6 +143,8 @@ public sealed partial class LayerFlowView : GraphOverview
         graph.Nodes.CollectionChanged -= OnCollectionChanged;
         graph.Connections.CollectionChanged -= OnCollectionChanged;
         Services.PointSets.PointSetCardStats.Changed -= OnStatsChanged;
+        EngineThumbnails.Shared.Changed -= OnStatsChanged;
+        EngineThumbnails.Shared.Ask(this, []);
         _savedFiles.Stop();
     }
 
@@ -203,6 +207,7 @@ public sealed partial class LayerFlowView : GraphOverview
         var focused = FocusedField();
         _canvas.Children.Clear();
         _positions.Clear();
+        _engineAssets.Clear();
         var snapshot = graph.IsAttributeLayer ? graph.CreateCurrentSnapshot() : null;
         // The nodes of a formula are on the card that has it.
         var cards = graph.Nodes.Where(node => !node.IsExpressionNode).ToArray();
@@ -235,6 +240,7 @@ public sealed partial class LayerFlowView : GraphOverview
         }
         foreach (var node in graph.Nodes)
             if (_positions.TryGetValue(node.Id, out var point)) _canvas.Children.Add(Card(graph, node, point, snapshot));
+        EngineThumbnails.Shared.Ask(this, _engineAssets);
         if (graph.Nodes.Count == 0)
         {
             var empty = new TextBlock { Text = text.Get("Layers.FlowEmpty"), Foreground = ThemeBrush("EffectMutedForegroundBrush") };
