@@ -6361,6 +6361,7 @@
         "Editor/Views/Controls/LazyParts.cs",
         "Editor/Services/Project/GraphPlanBlocks.cs",
         "Editor/Services/Project/GraphDivision.cs",
+        "Editor/Models/Graph/SelectedCards.cs",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Blocks.cs",
         "Tests/GraphDivisionTests.cs",
         "Editor/Services/Project/GraphFlowLayout.cs",
