@@ -9,9 +9,6 @@
         x:DataType="vmAssets:EngineAssetsWindowViewModel"
         Background="{DynamicResource EffectWindowBackgroundBrush}">
     <TabControl SelectedIndex="{Binding SelectedTab}" Padding="0">
-    <TabControl.Resources>
-        <x:Double x:Key="ExpanderMinHeight">28</x:Double>
-    </TabControl.Resources>
     <TabItem Header="{DynamicResource Text.Resources.Connected}">
     <Grid RowDefinitions="Auto,*,Auto" Margin="8,6" RowSpacing="6">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">

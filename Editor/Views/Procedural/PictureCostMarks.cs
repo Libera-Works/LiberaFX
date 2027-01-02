@@ -170,9 +170,6 @@ public sealed class PictureCostView : StackPanel
         if (cost.Textures is { } textures) Number("Textures", $"{textures.Count} / {textures.Maximum}");
         Number("Again", PictureNodeText.Get("Cost.Percent", PictureCostText.Percent(cost.ComputedAgain)));
         var details = new Expander { Name = "CostDetails", Header = PictureNodeText.Get("Cost.Details"), Content = numbers, IsExpanded = _detailsOpen, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Stretch };
-        // As tall as the rows above it.
-        details.Resources["ExpanderMinHeight"] = 30d;
-        details.Resources["ExpanderContentPadding"] = new Thickness(10, 6);
         details.PropertyChanged += (_, e) => { if (e.Property == Expander.IsExpandedProperty) _detailsOpen = details.IsExpanded; };
         ToolTip.SetTip(details, PictureNodeText.Get("Cost.DetailsHelp"));
         Children.Add(details);

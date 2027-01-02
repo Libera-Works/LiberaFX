@@ -35,7 +35,7 @@ internal static partial class CodeNodeTests
             }
             // The blocks of a group, with what they say.
             string Blocks() => string.Join(" | ", new[] { "SaveGroupButton", "GroupLockButton", "UnlinkGroupButton" }.Select(name => Part<IconButton>(shown.Inspector, name) is var button ? $"{name} {button.IsEffectivelyVisible} {button.IsEffectivelyEnabled}" : "")) +
-                $" | places {Part<Border>(shown.Inspector, "GroupPlacesCard").IsEffectivelyVisible}";
+                $" | places {Part<Expander>(shown.Inspector, "GroupPlaces").IsEffectivelyVisible}";
             void SameOpened(string when)
             {
                 graph.SelectNode(Card(graph));

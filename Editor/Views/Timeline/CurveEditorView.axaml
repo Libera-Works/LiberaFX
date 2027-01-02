@@ -103,8 +103,7 @@
                             <ItemsControl ItemsSource="{Binding FilteredChannelGroups}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate DataType="vmPanels:CurveChannelGroupViewModel">
-                                        <Expander IsExpanded="True" Margin="0,2" Padding="2"
-                                                  Background="Transparent" BorderThickness="0">
+                                        <Expander IsExpanded="True" Margin="0,2" Padding="2">
                                             <Expander.Header>
                                                 <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
                                                            FontSize="{DynamicResource EditorCaptionFontSize}"
