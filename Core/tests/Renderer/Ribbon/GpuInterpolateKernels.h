@@ -24,23 +24,15 @@ inline std::vector<float4> BuiltPoints; // the new points are the ones the draw 
 inline std::vector<uint> BuiltSegments, BuiltCounters, Segments, Counters, Starts;
 inline uint BuiltCapacity, PointCapacity, Pieces, Curve, Planes, ValueRows;
 inline float FilterLength;
-inline uint atomicAdd(uint& target, uint value)
-{
-    const auto old = target;
-    target += value;
-    return old;
-}
 #define LIBERA_DECLARATIONS
 #define LIBERA_KERNELS
 #define LIBERA_CONST(name) name
-#define LIBERA_ATOMIC_ADD(resource, index, value) atomicAdd(resource.at(index), (value))
 #include "GpuTopologyInterpolate.lsl.inl"
 #undef LIBERA_DECLARATIONS
 #undef LIBERA_KERNELS
 #undef LIBERA_CONST
-#undef LIBERA_ATOMIC_ADD
 
-// Runs Begin, Place, Fill and Sides on the built buffers. backwards: the threads in the other order, so the strips change places.
+// Runs Begin, Place, Fill and Sides on the built buffers. backwards: the threads in the other order, which changes nothing (#634).
 inline void run(uint pieces, uint curve, float filterLength = 0.0f, uint valueRows = 0u, bool backwards = false)
 {
     const auto poison = asfloat(0x7fc00000u);

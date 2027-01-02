@@ -14,6 +14,7 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuTopologyCustomParameters, )
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuTopologyCustomCounters)
     SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuTopologyCustomDrawn)
     SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuTopologyCustomPointValues)
+    SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuTopologyCustomPlaces)
     SHADER_PARAMETER(uint32, LiberaGpuTopologyCustomCapacity)
     SHADER_PARAMETER(uint32, LiberaGpuTopologyCustomPointCapacity)
     SHADER_PARAMETER(uint32, LiberaGpuTopologyCustomSegmentCapacity)
@@ -29,13 +30,14 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuTopologyCustomParameters, )
     SHADER_PARAMETER_ARRAY(FVector4f, LiberaGpuTopologyCustomInputs, [32])
     SHADER_PARAMETER_ARRAY(FVector4f, LiberaGpuTopologyCustomPointRows, [3])
     SHADER_PARAMETER(uint32, LiberaGpuTopologyCustomParticleLayout)
-    SHADER_PARAMETER(uint32, La57240b0LayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
+    SHADER_PARAMETER(uint32, L892020cfLayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
 END_SHADER_PARAMETER_STRUCT()
 
 LIBERA_GPU_STAGE_PASS(FLiberaGpuTopologyCustomStage, FLiberaGpuTopologyCustomParameters)
 
 LIBERA_GPU_WORK_KERNEL(LiberaGpuTopologyCustom, Rank, "/LiberaGpu/Private/LiberaGpuTopologyCustom.usf")
 LIBERA_GPU_WORK_KERNEL(LiberaGpuTopologyCustom, Evaluate, "/LiberaGpu/Private/LiberaGpuTopologyCustom.usf")
+LIBERA_GPU_WORK_KERNEL(LiberaGpuTopologyCustom, Count, "/LiberaGpu/Private/LiberaGpuTopologyCustom.usf")
 LIBERA_GPU_WORK_KERNEL(LiberaGpuTopologyCustom, Build, "/LiberaGpu/Private/LiberaGpuTopologyCustom.usf")
 
 const FLiberaGpuModule& LiberaGpuTopologyCustomModule()
@@ -58,6 +60,7 @@ const FLiberaGpuModule& LiberaGpuTopologyCustomModule()
             {STRUCT_OFFSET(FParameters, LiberaGpuTopologyCustomCounters), true, TEXT("LiberaGpu.TopologyCustom.Counters")},
             {STRUCT_OFFSET(FParameters, LiberaGpuTopologyCustomDrawn), false, TEXT("LiberaGpu.TopologyCustom.Drawn")},
             {STRUCT_OFFSET(FParameters, LiberaGpuTopologyCustomPointValues), false, TEXT("LiberaGpu.TopologyCustom.PointValues")},
+            {STRUCT_OFFSET(FParameters, LiberaGpuTopologyCustomPlaces), true, TEXT("LiberaGpu.TopologyCustom.Places")},
         };
         made.Copies = {
             {STRUCT_OFFSET(FParameters, LiberaGpuTopologyCustomCapacity), 0, 4},
@@ -80,6 +83,7 @@ const FLiberaGpuModule& LiberaGpuTopologyCustomModule()
         made.Kernels = {
             {&FLiberaGpuTopologyCustomRankWorkCS::GetStaticType(), TEXT("LiberaGpu.TopologyCustom.Rank")},
             {&FLiberaGpuTopologyCustomEvaluateWorkCS::GetStaticType(), TEXT("LiberaGpu.TopologyCustom.Evaluate")},
+            {&FLiberaGpuTopologyCustomCountWorkCS::GetStaticType(), TEXT("LiberaGpu.TopologyCustom.Count")},
             {&FLiberaGpuTopologyCustomBuildWorkCS::GetStaticType(), TEXT("LiberaGpu.TopologyCustom.Build")},
         };
         return made;

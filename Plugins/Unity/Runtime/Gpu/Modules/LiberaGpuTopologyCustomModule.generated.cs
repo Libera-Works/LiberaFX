@@ -4,8 +4,8 @@ namespace LiberaFx.Unity
     internal static partial class LiberaGpuModules
     {
         internal static readonly LiberaGpuModule TopologyCustom = new LiberaGpuModule("LiberaGpuTopologyCustom", 672,
-            new[] { "Rank", "Evaluate", "Build" },
-            new[] { "_Particles", "_Instructions", "_Registers", "_Ranks", "_Outputs", "_Points", "_Segments", "_Counters", "_Drawn", "_PointValues" },
+            new[] { "Rank", "Evaluate", "Count", "Build" },
+            new[] { "_Particles", "_Instructions", "_Registers", "_Ranks", "_Outputs", "_Points", "_Segments", "_Counters", "_Drawn", "_PointValues", "_Places" },
             new[]
             {
                 new LiberaGpuModule.Constant("_Capacity", false, 0, 4, false),

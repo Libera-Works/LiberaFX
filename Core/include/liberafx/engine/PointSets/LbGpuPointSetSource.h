@@ -57,7 +57,7 @@ inline constexpr std::uint64_t scratchWords(std::uint32_t slots, std::uint32_t s
 struct TopologyPoint final {
     float positionWidth[4], color[4], extra[4];
 };
-inline constexpr std::uint32_t kLbDroppedSegment = 0xffffffffu;
+inline constexpr std::uint32_t kLbDroppedSegment = 0x80000000u; // on the number of a segment that the Filter dropped
 
 // The particle's random value (UV0.y, material value standard[3], Render Particle Seed) from the particle's Seed, the
 // same on the CPU and the GPU (#213, math::kLbRandomParticleSample).

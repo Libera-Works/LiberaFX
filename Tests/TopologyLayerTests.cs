@@ -549,8 +549,8 @@ public static partial class TopologyLayerTests
         draw = GpuTopologyDraws(GpuParticles(Node(TopologyLayer.ShortestPathKind, Number("maxDistance", 9), Number("falloff", 1))), out _)
             .EnumerateArray().Single();
         Require(draw.GetProperty("rule").GetString() == "shortestPath" && draw.GetProperty("maxDistance").GetDouble() == 9 &&
-                draw.GetProperty("falloff").GetInt32() == 1 && draw.GetProperty("passes").GetInt32() == TopologyLayer.GpuShortestPathPasses,
-            "A GPU Shortest Path reaches the program with its relaxation passes.");
+                draw.GetProperty("falloff").GetInt32() == 1 && draw.GetProperty("passes").GetInt32() == 0,
+            "A GPU Shortest Path reaches the program; the number of its passes is Core's (#650).");
         draw = GpuTopologyDraws(GpuParticles(Node(TopologyLayer.PropagationKind, Number("passes", 3), Number("aggregate", 2))), out _)
             .EnumerateArray().Single();
         Require(draw.GetProperty("rule").GetString() == "propagation" && draw.GetProperty("passes").GetInt32() == 3 &&

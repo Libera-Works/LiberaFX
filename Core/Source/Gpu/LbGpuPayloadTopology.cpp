@@ -58,9 +58,9 @@ auto topologyDraw(const BlockReader& in, const blocks::GpuTopologyDrawRecord& en
         !whole(entry.aggregate, 0, 3, draw.aggregate) || !whole(entry.passes, 0, 255, draw.passes) || !real(entry.blendWeight, 0, 1, draw.blendWeight) ||
         !real(entry.filterLength, 0, 1e15f, draw.filterLength) ||
         (draw.neighbours() && (draw.radius <= 0 || draw.maxNeighbors < 1 || capacity > kLbMaxNeighbourCapacity)) ||
-        ((draw.rule == TopologyRule::ShortestPath || draw.rule == TopologyRule::Propagation) && draw.passes < 1) ||
+        (draw.rule == TopologyRule::Propagation && draw.passes < 1) ||
         (draw.rule == TopologyRule::Custom && capacity > kLbMaxNeighbourCapacity))
-        return reader.fail(where, "neighbour rules need a radius above 0, 1..64 neighbours, capacity up to 8192 and passes 1..255");
+        return reader.fail(where, "neighbour rules need a radius above 0, 1..64 neighbours, capacity up to 8192, and Propagation passes 1..255");
     const auto vector = [](const auto& values, auto& out) {
         std::copy(values.begin(), values.end(), out.begin());
         return std::all_of(values.begin(), values.end(), [](float value) { return within(value, -3.0e38f, 3.0e38f); });

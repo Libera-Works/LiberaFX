@@ -15,7 +15,7 @@ namespace lfx_topology_lsl::custom {
 #define LIBERA_DECLARATIONS                                                                \
     struct Context {                                                                       \
         std::vector<LiberaParticle> Particles, Drawn;                                      \
-        std::vector<uint> Ranks, Segments, Counters;                                       \
+        std::vector<uint> Ranks, Segments, Counters, Places;                               \
         std::vector<float> Outputs;                                                        \
         std::vector<float4> Points, PointRows;                                             \
         uint4 Layout{0, 1, 2, 0};                                                          \
@@ -35,6 +35,7 @@ namespace lfx_topology_lsl::custom {
 #define LIBERA_LOAD(resource, index) (g->resource.at(index))
 #define LIBERA_STORE(resource, index, value) (g->resource.at(index) = (value))
 #define LIBERA_ATOMIC_ADD(resource, index, value) lfx_topology_lsl::atomicAdd(g->resource.at(index), (value))
+#include "../../Shared/Shaders/GpuShared/GpuStripPlaces.lsl"
 #include "GpuTopologyCustomLinks.lsl.inl"
 #undef LIBERA_DECLARATIONS
 #undef LIBERA_KERNELS
@@ -111,6 +112,7 @@ struct Ribbon {
         }
         c.Drawn = c.Particles;
         std::fill(c.Counters.begin(), c.Counters.end(), 0u);
+        c.Places.assign(work::stripPlaceWords(input.capacity), 0);
         input.time = time;
         auto builder = work::Builder{};
         work::addTopology(builder, input, {});
@@ -159,7 +161,7 @@ auto settings(std::uint32_t rule, std::uint32_t capacity, std::uint32_t builtCap
     input.capacity = capacity;
     input.builtCapacity = builtCapacity;
     input.rule = rule;
-    input.passes = rule == 4 ? 32 : 3; // what the converter wrote for Shortest Path
+    input.passes = 3;
     input.trailPoints = 6;
     input.maxAge = 10;
     input.maxNeighbors = 4;
@@ -229,6 +231,7 @@ void customStripsInEveryOrder()
             c.Points.assign(c.PointCapacity * 3, float4());
             c.Segments.assign(capacity, 0);
             c.Counters.assign(8, 0);
+            c.Places.assign(work::stripPlaceWords(capacity), 0);
             c.PointRows = {float4(1, 0, 0, 0), float4(0, 1, 0, 0), float4(0, 0, 1, 0)};
             auto random = Random{5};
             for (auto slot = 0u; slot < capacity; ++slot)
@@ -248,6 +251,7 @@ void customStripsInEveryOrder()
                     kernel({order == 0 ? t : order == 1 ? capacity - 1 - t : (t * (order == 2 ? 77 : 133) + order) % capacity, 0, 0});
             };
             run(custom::RankMain);
+            run(custom::CountMain);
             run(custom::BuildMain);
 
             auto expected = std::vector<std::array<uint, 2>>{}; // the older and the younger end

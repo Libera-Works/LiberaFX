@@ -7,9 +7,10 @@ auto gpuTopologyCustomModule() -> const GpuWorkModule&
     static const GpuWorkKernel kernels[]{
         {"LiberaFX gpu-topology-custom Rank", liberafx::gpu::shaders::kLbGpuTopologyCustomRank},
         {"LiberaFX gpu-topology-custom Evaluate", liberafx::gpu::shaders::kLbGpuTopologyCustomEvaluate},
+        {"LiberaFX gpu-topology-custom Count", liberafx::gpu::shaders::kLbGpuTopologyCustomCount},
         {"LiberaFX gpu-topology-custom Build", liberafx::gpu::shaders::kLbGpuTopologyCustomBuild},
     };
-    static const GpuWorkModule made{kernels, 3, 10, 672, 660};
+    static const GpuWorkModule made{kernels, 4, 11, 672, 660};
     return made;
 }
 }

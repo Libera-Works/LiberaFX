@@ -1,7 +1,7 @@
 // #409: the Topology Graph's Interpolate on the GPU (docs/design/line-interpolation.md): puts points between the points
 // GpuTopology (or GpuTopologyCustom) built and writes a second set of points, segments and counters in the same layout, so
 // everything after it reads that set. The CPU twin is LbRibbonInterpolate.cpp. Begin starts the set, Place gives every
-// strip its place in it (the strips lie close together), Fill writes the points and the
+// strip its place in it (the strips lie close together, in the order of the built ones), Fill writes the points and the
 // segments, Sides the spare side directions (#301).
 // A link the Filter dropped stays dropped, its added points lie on its first point and no curve looks over it.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
@@ -108,12 +108,13 @@ void LiberaInterpolateStore(uint i, uint first, uint last, bool closed, uint sta
 
 LIBERA_KERNELS
 
-// The new set's counters: no points yet, every built segment in Pieces, and the draw's arguments (as GpuTopology's Args).
+// The new set's counters: every built segment in Pieces, a point more a strip, and the draw's arguments (as GpuTopology's Args).
 void BeginMain(uint3 id)
 {
     if (id.x != 0u) return;
-    uint segments = min(LIBERA_LOAD(BuiltCounters, 1u), LIBERA_CONST(BuiltCapacity)) * LIBERA_CONST(Pieces);
-    LIBERA_STORE(Counters, 0u, 0u);
+    uint built = min(LIBERA_LOAD(BuiltCounters, 1u), LIBERA_CONST(BuiltCapacity));
+    uint segments = built * LIBERA_CONST(Pieces);
+    LIBERA_STORE(Counters, 0u, segments + LiberaInterpolateBuilt() - built);
     LIBERA_STORE(Counters, 1u, segments);
     LIBERA_STORE(Counters, 2u, 0u);
     LIBERA_STORE(Counters, 3u, 0u);
@@ -123,17 +124,18 @@ void BeginMain(uint3 id)
     LIBERA_STORE(Counters, 7u, 0u);
 }
 
-// A strip's first point reserves the strip's new points and notes where they start.
+// One thread for a built segment: a strip's first one notes where the strip's new points start. A strip has a segment less than
+// points, so the strips before it are as many as the number of its first point is larger than that of its first segment.
 void PlaceMain(uint3 id)
 {
-    uint i = id.x;
+    uint segment = id.x;
+    if (segment >= min(LIBERA_LOAD(BuiltCounters, 1u), LIBERA_CONST(BuiltCapacity))) return;
+    uint i = LIBERA_LOAD(BuiltSegments, segment) & 2147483647u;
     uint first;
     uint last;
     bool closed;
     if (!LiberaInterpolateStrip(i, first, last, closed) || first != i) return;
-    uint count = (last - first) * LIBERA_CONST(Pieces) + 1u;
-    uint start = LIBERA_ATOMIC_ADD(Counters, 0u, count);
-    LIBERA_STORE(Starts, i, start + count > LIBERA_CONST(PointCapacity) ? 0xffffffffu : start);
+    LIBERA_STORE(Starts, i, segment * LIBERA_CONST(Pieces) + i - segment);
 }
 
 // One thread for a built point and for the built segment of the same number.
@@ -148,22 +150,16 @@ void FillMain(uint3 id)
     {
         uint start = LIBERA_LOAD(Starts, first);
         uint steps = i == last ? 1u : pieces;
-        if (start != 0xffffffffu)
-        {
-            LIBERA_LOOP for (uint step = 0u; step < steps; ++step)
-                LiberaInterpolateStore(i, first, last, closed, start, step);
-        }
+        LIBERA_LOOP for (uint step = 0u; step < steps; ++step)
+            LiberaInterpolateStore(i, first, last, closed, start, step);
     }
     if (i >= min(LIBERA_LOAD(BuiltCounters, 1u), LIBERA_CONST(BuiltCapacity))) return;
     uint a = LIBERA_LOAD(BuiltSegments, i);
-    uint from = 0xffffffffu;
-    if (a != 0xffffffffu && LiberaInterpolateStrip(a, first, last, closed))
-    {
-        uint start = LIBERA_LOAD(Starts, first);
-        if (start != 0xffffffffu) from = start + (a - first) * pieces;
-    }
+    uint from = 2147483648u; // bit 31: dropped
+    if (LiberaInterpolateStrip(a & 2147483647u, first, last, closed))
+        from = (a & 2147483648u) | (LIBERA_LOAD(Starts, first) + ((a & 2147483647u) - first) * pieces);
     LIBERA_LOOP for (uint piece = 0u; piece < pieces; ++piece)
-        LIBERA_STORE(Segments, i * pieces + piece, from == 0xffffffffu ? 0xffffffffu : from + piece);
+        LIBERA_STORE(Segments, i * pieces + piece, from + piece);
 }
 
 // One thread for a new strip (the one of the built strip's first point).
@@ -175,6 +171,5 @@ void SidesMain(uint3 id)
     bool closed;
     if (!LiberaInterpolateStrip(i, first, last, closed) || first != i) return;
     uint start = LIBERA_LOAD(Starts, i);
-    if (start == 0xffffffffu) return;
     LiberaRibbonStoreSpares(start, start + (last - first) * LIBERA_CONST(Pieces), closed, LIBERA_CONST(Curve) == 0u ? LIBERA_CONST(Pieces) : 1u);
 }

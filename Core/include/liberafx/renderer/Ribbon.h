@@ -343,7 +343,7 @@ enum {
     LIBERA_TOPOLOGY_COMPUTE_MAX_TRAIL_POINTS = 1 << 20,
     /* The kernels of gpu-topology, in dispatch-list order of use. */
     LIBERA_TOPOLOGY_KERNEL_TRAIL = 0, LIBERA_TOPOLOGY_KERNEL_NEIGHBORS = 1, LIBERA_TOPOLOGY_KERNEL_SEED = 2,
-    LIBERA_TOPOLOGY_KERNEL_RELAX = 3, LIBERA_TOPOLOGY_KERNEL_BUILD = 4,
+    LIBERA_TOPOLOGY_KERNEL_RELAX = 3, LIBERA_TOPOLOGY_KERNEL_COUNT = 4, LIBERA_TOPOLOGY_KERNEL_BUILD = 5,
     LIBERA_TOPOLOGY_COMPUTE_THREADS = 64, /* threads per group of every kernel */
     LIBERA_TOPOLOGY_COMPUTE_VERSION = 1   /* the gpu-topology module layout this header describes */
 };

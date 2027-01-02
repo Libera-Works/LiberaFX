@@ -637,8 +637,7 @@ void GatherMain(uint3 id)
     uint segments = min(LiberaGpuConstraintTopologyCounters[1u], LiberaGpuConstraintSegmentCapacity);
     if (s >= segments) return;
     uint first = LiberaGpuConstraintTopologySegments[s];
-    if (first == 0xffffffffu) return;
-    first = first & 2147483647u;
+    if (first >= 2147483648u) return; // dropped by the Filter
     if (first + 1u >= LiberaGpuConstraintPointCapacity) return;
     float sa = LiberaGpuConstraintTopologyPoints[first * 3u + 2u].y;
     float sb = LiberaGpuConstraintTopologyPoints[(first + 1u) * 3u + 2u].y;

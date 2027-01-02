@@ -374,7 +374,7 @@ LiberaTopologyCorner LiberaTopologyCornerAt(uint vertexId, float3 translation)
     LiberaTopologyStripCorner(vertexId, max(LiberaGpuTopologyDrawPlanes, 1u), segment, plane, end, right);
     if (segment >= min(LiberaGpuTopologyDrawCounters[1u], LiberaGpuTopologyDrawSegmentCapacity)) return v;
     uint a = LiberaGpuTopologyDrawSegments[segment];
-    if (a == 0xffffffffu) return v; // a segment the Filter dropped
+    if (a >= 2147483648u) return v; // a segment the Filter dropped
     uint i = a + end; // the corner's point
     float4 strip = LiberaGpuTopologyDrawPoints[i * 3u + 2u];
     uint first = LiberaTopologyStripFirst(strip);

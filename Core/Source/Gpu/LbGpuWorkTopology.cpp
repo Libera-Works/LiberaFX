@@ -8,10 +8,10 @@
 namespace liberafx::gpu_work {
 namespace gpu_work_detail {
 
-enum TopologyKernel : std::uint32_t { TrailKernel, NeighborsKernel, SeedKernel, RelaxKernel, BuildKernel, ArgsKernel };
+enum TopologyKernel : std::uint32_t { TrailKernel, NeighborsKernel, SeedKernel, RelaxKernel, CountKernel, BuildKernel, ArgsKernel };
 static_assert(TrailKernel == std::uint32_t{LIBERA_TOPOLOGY_KERNEL_TRAIL} && NeighborsKernel == std::uint32_t{LIBERA_TOPOLOGY_KERNEL_NEIGHBORS} &&
     SeedKernel == std::uint32_t{LIBERA_TOPOLOGY_KERNEL_SEED} && RelaxKernel == std::uint32_t{LIBERA_TOPOLOGY_KERNEL_RELAX} &&
-    BuildKernel == std::uint32_t{LIBERA_TOPOLOGY_KERNEL_BUILD});
+    CountKernel == std::uint32_t{LIBERA_TOPOLOGY_KERNEL_COUNT} && BuildKernel == std::uint32_t{LIBERA_TOPOLOGY_KERNEL_BUILD});
 
 // GpuTopology.shader.json has the constants of a CPU ribbon's frame.
 using TopologyConstants = LiberaTopologyComputeConstants;
@@ -59,11 +59,11 @@ static_assert(sizeof(TopologyRenderConstants) == 144 && sizeof(TopologySurfaceCo
 
 enum : std::uint32_t { TrailRule = 1, SpatialRule = 3, ShortestPathRule = 4, PropagationRule = 5, CustomRule = 7 };
 
-// The Rule constant: rule, metric, falloff, aggregate, include self, identify, passes and this relax pass.
+// The Rule constant: rule, metric, falloff, aggregate, include self, identify and this relax pass (Build: how many there were).
 auto packedRule(const TopologyInput& input, std::uint32_t pass) noexcept -> std::uint32_t
 {
     return input.rule | input.metric << 8 | input.falloff << 10 | input.aggregate << 12 | (input.includeSelf ? 1u : 0u) << 14 |
-        (input.links ? 1u : 0u) << 15 | (input.passes & 255u) << 16 | (pass & 255u) << 24;
+        (input.links ? 1u : 0u) << 15 | pass << 16;
 }
 
 // The registers of a program for so many threads; 0: there is no program, or it needs more than an effect may hold.
@@ -108,6 +108,14 @@ auto pointValueWords(Builder& builder, const TopologyInput& input) -> std::uint3
     return values;
 }
 
+// #634: GpuStripPlaces.lsl. Zeros: Count writes only the slots that build something.
+auto stripPlaces(Builder& builder, Module module, std::uint32_t slot, std::uint32_t capacity) -> std::uint32_t
+{
+    const auto places = made(builder, 4, stripPlaceWords(capacity), module, slot);
+    builder.resources[places].clear = 1;
+    return places;
+}
+
 void addCustom(Builder& builder, const TopologyInput& input, const TopologyBuffers& buffers, std::uint32_t pointValues)
 {
     constexpr auto module = Module::TopologyCustom;
@@ -130,7 +138,9 @@ void addCustom(Builder& builder, const TopologyInput& input, const TopologyBuffe
     const auto ranks = given(builder, buffers.ranks, module, 3), outputs = given(builder, buffers.outputs, module, 4);
     const auto points = given(builder, buffers.points, module, 5), segments = given(builder, buffers.segments, module, 6);
     const auto counters = given(builder, buffers.counters, module, 7), drawn = given(builder, buffers.drawn, module, 8);
-    const auto bound = bind(builder, {particles, program, values, ranks, outputs, points, segments, counters, drawn, pointValues});
+    const auto builds = input.stage != TopologyStage::Step;
+    const auto places = builds ? stripPlaces(builder, module, 10, input.capacity) : kLbUnbound;
+    const auto bound = bind(builder, {particles, program, values, ranks, outputs, points, segments, counters, drawn, pointValues, places});
     const auto data = append(builder.data, &constants, sizeof constants);
     const auto pass = [&](std::uint32_t kernel) {
         addDispatch(builder, module, kernel, Stage::None, kernel, bound, data, sizeof constants, groupsFor(input.capacity));
@@ -140,7 +150,9 @@ void addCustom(Builder& builder, const TopologyInput& input, const TopologyBuffe
         pass(0); // Rank
         pass(1); // Evaluate
     }
-    if (input.stage != TopologyStage::Step) pass(2); // Build
+    if (!builds) return;
+    pass(2); // Count
+    pass(3); // Build
 }
 
 void addInterpolate(Builder& builder, const TopologyInput& input, const TopologyBuffers& buffers)
@@ -165,15 +177,16 @@ struct TopologyPasses {
     std::uint32_t bound, step = 0;
 
     TopologyPasses(Builder& to, const TopologyConstants& values, const TopologyBuffers& buffers,
-        std::uint32_t pointValues) : builder(to), constants(values)
+        std::uint32_t pointValues, bool builds) : builder(to), constants(values)
     {
         const std::uint32_t externals[8] = {buffers.particles, buffers.history, buffers.meta, buffers.points, buffers.segments, buffers.counters,
             buffers.pointRows, buffers.drawn};
-        std::uint32_t slots[9];
+        std::uint32_t slots[10];
         for (auto slot = 0u; slot < 8; ++slot) slots[slot] = given(builder, externals[slot], module, slot);
         slots[8] = pointValues;
+        slots[9] = builds ? stripPlaces(builder, module, 9, values.capacity) : kLbUnbound;
         bound = static_cast<std::uint32_t>(builder.bindings.size());
-        builder.bindings.insert(builder.bindings.end(), slots, slots + 9);
+        builder.bindings.insert(builder.bindings.end(), slots, slots + 10);
     }
 
     void add(std::uint32_t kernel, std::uint32_t rule)
@@ -198,8 +211,8 @@ auto topologySizes(const TopologyInput& input) noexcept -> TopologySizes
     sizes.meta = trail || neighbours ? input.capacity : 1;
     sizes.points = input.builtCapacity * vectors;
     sizes.segments = input.builtCapacity;
-    // Shortest Path has the distance that each slot reached behind the 16 shared ones.
-    sizes.counters = neighbours ? 16 + input.capacity : 8;
+    // Shortest Path has the distance that each slot reached behind the 16 shared ones: what a pass reads, and what it writes.
+    sizes.counters = input.rule == ShortestPathRule ? 16 + 2 * input.capacity : neighbours ? 16 : 8;
     if (input.subdivisions > 1)
     {
         sizes.drawnPoints = sizes.points * input.subdivisions;
@@ -233,22 +246,25 @@ void addTopology(Builder& builder, const TopologyInput& input, const TopologyBuf
     std::memcpy(constants.tint, input.tint, sizeof constants.tint);
     const auto pointValues = pointValueWords(builder, input);
     if (input.rule == CustomRule) addCustom(builder, input, buffers, pointValues);
-    auto passes = TopologyPasses(builder, constants, buffers, pointValues);
+    const auto builds = input.stage != TopologyStage::Step;
+    auto passes = TopologyPasses(builder, constants, buffers, pointValues, builds && input.rule != CustomRule);
     const auto rule = packedRule(input, 0);
+    const auto relaxed = input.rule == ShortestPathRule ? shortestPathPasses(input.capacity) : input.rule == PropagationRule ? input.passes : 0;
     if (step && trail) passes.add(TrailKernel, rule);
     if (step && neighbours) passes.add(NeighborsKernel, rule);
     if (step && input.rule == ShortestPathRule) passes.add(SeedKernel, rule);
-    if (step && (input.rule == ShortestPathRule || input.rule == PropagationRule))
-        for (auto pass = 0u; pass < input.passes; ++pass) passes.add(RelaxKernel, packedRule(input, pass));
-    if (input.stage == TopologyStage::Step) return; // the frame builds and draws
-    if (input.rule != CustomRule) passes.add(BuildKernel, rule);
+    if (step)
+        for (auto pass = 0u; pass < relaxed; ++pass) passes.add(RelaxKernel, packedRule(input, pass));
+    if (!builds) return; // the frame builds and draws
+    if (input.rule != CustomRule)
+        for (const auto kernel : {CountKernel, BuildKernel}) passes.add(kernel, packedRule(input, relaxed));
     if (input.subdivisions > 1) addInterpolate(builder, input, buffers);
     else passes.add(ArgsKernel, rule);
 }
 
 void addTopologyFrame(Builder& builder, const LiberaTopologyComputeFrame& frame, const TopologyBuffers& buffers)
 {
-    auto passes = TopologyPasses(builder, frame.constants, buffers, noPointValues(builder));
+    auto passes = TopologyPasses(builder, frame.constants, buffers, noPointValues(builder), true);
     for (auto index = 0u; index < frame.dispatchCount; ++index)
         for (auto repeat = 0u; repeat < frame.dispatches[index].repeat; ++repeat) passes.add(frame.dispatches[index].kernel, frame.dispatches[index].rule);
 }

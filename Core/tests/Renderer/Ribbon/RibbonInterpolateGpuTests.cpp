@@ -56,7 +56,7 @@ std::vector<uint> build(const std::vector<Strip>& strips, float filter, uint row
             if (k == 0) continue;
             const auto at = kernels::BuiltPoints.size();
             kernels::BuiltSegments.push_back(filter > 0 && span(kernels::BuiltPoints[at - 6], kernels::BuiltPoints[at - 3]) > filter
-                ? 0xffffffffu : first + k - 1);
+                ? (first + k - 1) | 2147483648u : first + k - 1);
         }
     }
     const auto points = uint(kernels::BuiltPoints.size() / 3), segments = uint(kernels::BuiltSegments.size());
@@ -174,13 +174,9 @@ void check(const std::vector<Strip>& strips, float filter)
                         for (auto step = 0u; step < pieces; ++step)
                         {
                             const auto a = kernels::BuiltSegments[i], fine = kernels::Segments[i * pieces + step];
-                            if (a == 0xffffffffu)
-                            {
-                                LIBERAFX_CHECK(fine == a);
-                                continue;
-                            }
-                            const auto first = gr::LiberaTopologyStripFirst(kernels::BuiltPoints[a * 3 + 2]);
-                            LIBERAFX_CHECK(fine == kernels::Starts[first] + (a - first) * pieces + step);
+                            const auto at = a & 2147483647u, dropped = a & 2147483648u; // what the Filter dropped stays dropped
+                            const auto first = gr::LiberaTopologyStripFirst(kernels::BuiltPoints[at * 3 + 2]);
+                            LIBERAFX_CHECK(fine == ((kernels::Starts[first] + (at - first) * pieces + step) | dropped));
                         }
                 }
 }

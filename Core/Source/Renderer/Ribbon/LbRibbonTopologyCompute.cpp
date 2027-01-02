@@ -79,7 +79,7 @@ void finishFrame(LiberaRibbonTopologyCompute& state, const LiberaTopologyCompute
     frame.metaCount = std::max<std::uint32_t>(constants.capacity, 1);
     frame.pointCount = std::max<std::uint32_t>(pointCapacity * 3u, 3);
     frame.segmentCount = std::max<std::uint32_t>(pointCapacity, 1);
-    frame.counterCount = 16 + constants.capacity;
+    frame.counterCount = 16 + 2 * constants.capacity;
     frame.keepState = keepState ? 1u : 0u;
     frame.dispatchCount = constants.capacity ? static_cast<std::uint32_t>(state.dispatches.size()) : 0u;
     frame.dispatches = state.dispatches.data();
@@ -89,6 +89,12 @@ void finishFrame(LiberaRibbonTopologyCompute& state, const LiberaTopologyCompute
 void dispatch(LiberaRibbonTopologyCompute& state, std::uint32_t kernel, std::uint32_t rule, std::uint32_t repeat = 1)
 {
     if (repeat) state.dispatches.push_back({kernel, rule | kIdentify, repeat, 0});
+}
+
+void build(LiberaRibbonTopologyCompute& state, std::uint32_t rule)
+{
+    dispatch(state, LIBERA_TOPOLOGY_KERNEL_COUNT, rule);
+    dispatch(state, LIBERA_TOPOLOGY_KERNEL_BUILD, rule);
 }
 
 // Rules without history: the live particles in id (spawn) order in slots 0..n-1, slot k with age n-1-k.
@@ -134,37 +140,35 @@ auto prepareStateless(LiberaRibbonTopology& topology, const LiberaCpuParticleSna
         pointCapacity = desc.rule == LIBERA_RIBBON_TOPOLOGY_SHORTEST_PATH ? 2 * count : 2 * count * desc.maxNeighbors;
         if (desc.rule == LIBERA_RIBBON_TOPOLOGY_SHORTEST_PATH)
         {
-            // Relax n-1 times reaches every path; only the last pass (relax pass 1 of "2") records the farthest.
+            // n-1 passes reach every path, and a pass after the last change does nothing (#650).
             constants.neighbors[1] = desc.maxDistance;
-            const auto rule = desc.rule | (desc.metric << 8) | (desc.falloff << 10) | (2u << 16);
+            const auto rule = desc.rule | (desc.metric << 8) | (desc.falloff << 10);
             constants.rule = rule | kIdentify;
             dispatch(state, LIBERA_TOPOLOGY_KERNEL_NEIGHBORS, rule);
             dispatch(state, LIBERA_TOPOLOGY_KERNEL_SEED, rule);
-            const auto passes = std::max(1u, count - 1);
-            dispatch(state, LIBERA_TOPOLOGY_KERNEL_RELAX, rule, passes - 1);
-            dispatch(state, LIBERA_TOPOLOGY_KERNEL_RELAX, rule | (1u << 24));
-            dispatch(state, LIBERA_TOPOLOGY_KERNEL_BUILD, rule);
+            for (auto pass = 0u; pass + 1 < count; ++pass) dispatch(state, LIBERA_TOPOLOGY_KERNEL_RELAX, rule | (pass << 16));
+            build(state, rule);
         }
         else if (desc.rule == LIBERA_RIBBON_TOPOLOGY_PROPAGATION)
         {
             constants.neighbors[2] = desc.blendWeight;
-            const auto rule = desc.rule | (desc.aggregate << 12) | (desc.includeSelf << 14) | (desc.passes << 16);
+            const auto rule = desc.rule | (desc.aggregate << 12) | (desc.includeSelf << 14);
             constants.rule = rule | kIdentify;
             dispatch(state, LIBERA_TOPOLOGY_KERNEL_NEIGHBORS, rule);
             for (auto pass = 0u; pass < desc.passes; ++pass)
-                dispatch(state, LIBERA_TOPOLOGY_KERNEL_RELAX, rule | (pass << 24));
-            dispatch(state, LIBERA_TOPOLOGY_KERNEL_BUILD, rule);
+                dispatch(state, LIBERA_TOPOLOGY_KERNEL_RELAX, rule | (pass << 16));
+            build(state, rule | (desc.passes << 16)); // the colours of the last pass
         }
         else
         {
             dispatch(state, LIBERA_TOPOLOGY_KERNEL_NEIGHBORS, desc.rule);
-            dispatch(state, LIBERA_TOPOLOGY_KERNEL_BUILD, desc.rule);
+            build(state, desc.rule);
         }
         finishFrame(state, constants, history, pointCapacity, false);
         return LIBERA_TOPOLOGY_FALLBACK_NONE;
     }
     }
-    dispatch(state, LIBERA_TOPOLOGY_KERNEL_BUILD, desc.rule);
+    build(state, desc.rule);
     finishFrame(state, constants, history, pointCapacity, false);
     return LIBERA_TOPOLOGY_FALLBACK_NONE;
 }
@@ -273,7 +277,7 @@ auto prepareTrail(LiberaRibbonTopology& topology, double time, const LiberaCpuPa
     constants.reset = state.historyValid ? 0u : 1u;
     state.dispatches.clear();
     dispatch(state, LIBERA_TOPOLOGY_KERNEL_TRAIL, LIBERA_RIBBON_TOPOLOGY_TRAIL);
-    dispatch(state, LIBERA_TOPOLOGY_KERNEL_BUILD, LIBERA_RIBBON_TOPOLOGY_TRAIL);
+    build(state, LIBERA_RIBBON_TOPOLOGY_TRAIL);
     finishFrame(state, constants, capacity * desc.trailPoints * 3u, capacity * (desc.trailPoints + 1u), true);
     state.lastTime = time;
     state.started = true;

@@ -2230,6 +2230,11 @@
           "slot": -1
         },
         {
+          "name": "Places",
+          "engineName": "LiberaGpuTopologyCustomPlaces",
+          "slot": -1
+        },
+        {
           "name": "Capacity",
           "engineName": "LiberaGpuTopologyCustomCapacity",
           "slot": -1
@@ -2704,6 +2709,11 @@
         {
           "name": "PointValues",
           "engineName": "LiberaGpuTopologyPointValues",
+          "slot": -1
+        },
+        {
+          "name": "Places",
+          "engineName": "LiberaGpuTopologyPlaces",
           "slot": -1
         },
         {
