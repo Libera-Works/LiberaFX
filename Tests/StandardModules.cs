@@ -49,6 +49,7 @@ internal static class StandardModules
     public static readonly Guid BillboardId = new("b17b0000-0000-4000-8000-000000000004");
     public static readonly Guid SnowCrystalId = new("54200000-0000-4000-8000-000000000001");
     public static readonly Guid SnowCrystalLookId = new("54200000-0000-4000-8000-000000000002");
+    public static readonly Guid ToonShadingId = new("34600000-0000-4000-8000-000000000001");
 
     /// <summary>The enum WaveShape (Editor/Assets/Enums/WaveShape.json): Sine, Triangle, Square, Saw.</summary>
     public static readonly Guid WaveShapeType = new("e9778c40-209b-4ce8-918d-35c000000160");

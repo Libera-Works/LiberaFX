@@ -302,6 +302,30 @@ Two ready-made [groups](groups.md#where-a-group-can-be-used) in the Node List of
 
 Crystals are calculated once, on the first export: one or two seconds each with 162 cells. After that they come from the store.
 
+### Toon Shading {#toon-shading}
+
+A ready-made [group](groups.md#where-a-group-can-be-used) for flat tones of light and shadow with a clean edge. It looks a little towards the light: where the smoke is thicker here than there, the place is lit.
+
+**Use it for:** toon smoke, dust, clouds and ground smoke. It is the same node for a sprite and for a [fluid](fluid.md#toon).
+
+1. Wire how thick the smoke is at each place to **Density**: a noise, a picture, or a fluid.
+2. Wire **Color** to the Image Result.
+3. Set Blend of the material to **Masked** for a hard cut, or to **Alpha** for a soft one.
+
+| Setting | Small | Large |
+| --- | --- | --- |
+| **Steps** | 2: light and shadow | More tones between them, up to 8 |
+| **Light distance** | Thin shadows at the edges | Wide shadows, and large forms |
+| **Relief** | Flat | Every small change of the thickness becomes light or shadow |
+| **Cut out below** | The smoke reaches far | Only its thick middle is left |
+| **Edge softness** | Hard edges | Soft edges between the tones and at the cut |
+
+**Light angle** turns the light: 0 right, 90 above, 180 left. **Shadow color** and **Light color** are the two ends; the tones between them are mixed evenly. For tones of your own, wire **Light steps** to a [Color Ramp](#color-ramp) instead.
+
+**On a model:** leave **Density** empty and wire your own light, 0 to 1, to **Light**: [Surface Normal](#surface-normal) and a Dot with the direction to the light.
+
+**Cost:** it calculates the picture on Density twice. Make a large noise a texture first.
+
 ### Pixel Size {#pixel-size}
 
 Gives how much of the picture one pixel of the screen covers: X across, Y up. 1 divided by it is the size of the picture on the screen, in pixels.

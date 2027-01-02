@@ -108,6 +108,17 @@ What a Texture node gives for each output:
 * A **Sprite Flipbook** node cannot read a fluid, and a texture takes either a Procedural Texture or one fluid. The export stops and names the material.
 * Some graphics chips cannot smooth between the cells of `FieldOutput`. The bend then goes in small steps. A finer grid hides them. The same is true of Engine Materials.
 
+### A fluid in toon style {#toon}
+
+Four nodes in a Procedural Material give smoke in flat tones, for example ground smoke.
+
+1. Add a **TextureSample**, a **Channel**, and [Toon Shading](procedural.md#toon-shading), and wire them in this order to the Image Result. Set **Channel** to 2 (blue): that is the density. It goes to **Density**.
+2. Set Blend of the material to **Masked**.
+3. In the fluid's **Display** settings, bind `FieldOutput` to that texture of the material.
+4. Draw the material on a sprite. For smoke on the ground, lay the sprite down with the group **Flat on Ground**.
+
+**Cut out below** decides how much of the thin smoke goes. A larger **Source amount** makes denser smoke; raise the cut until the thin smoke is gone. **Color** of the fluid has no effect here; the two colors of Toon Shading do.
+
 ## Exposure compensation {#exposure-compensation}
 
 In Unreal, and in Unity with URP, the fluid's own plane and volume get darker and brighter with the camera's exposure, like everything else in the scene. **Exposure compensation** takes that out again:

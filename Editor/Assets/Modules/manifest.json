@@ -816,5 +816,30 @@
       { "itemId": "3af79063-77a7-c4ac-6a8f-2a93ff51c904", "nameKey": "Modules.SnowCrystalLook.Parameter.Crystals", "descriptionKey": "Modules.SnowCrystalLook.Parameter.Crystals.Description" },
       { "itemId": "2f5a07c5-9d04-5f00-5b0e-3f1b088f5047", "nameKey": "Modules.SnowCrystalLook.Parameter.Dot", "descriptionKey": "Modules.SnowCrystalLook.Parameter.Dot.Description" }
     ]
+  },
+  {
+    "id": "34600000-0000-4000-8000-000000000001",
+    "nameKey": "Modules.ToonShading.Name",
+    "descriptionKey": "Modules.ToonShading.Description",
+    "categoryKey": "Procedural.Group",
+    "phaseKey": "Modules.Phase.EachPixel",
+    "unitsKey": "Modules.Units.SnowCrystal",
+    "inputsKey": "Modules.Inputs.ToonShading",
+    "outputsKey": "Modules.Outputs.ToonShading",
+    "stateKey": "Modules.State.Stateless",
+    "backendKey": "Modules.Backend.GenericPortable",
+    "keywords": ["toon", "cel", "anime", "smoke", "fluid", "light", "shadow", "steps", "トゥーン", "アニメ", "煙", "流体", "光", "影", "段"],
+    "parameters": [
+      { "itemId": "18b6d701-817e-9b50-cd69-cb9be20d8919", "nameKey": "Modules.ToonShading.Parameter.Density", "descriptionKey": "Modules.ToonShading.Parameter.Density.Description" },
+      { "itemId": "8d442991-988c-6f90-b672-45800d0ef36c", "nameKey": "Modules.ToonShading.Parameter.Light", "descriptionKey": "Modules.ToonShading.Parameter.Light.Description" },
+      { "itemId": "20c5f4d2-730a-c6e9-52a5-526faa012f03", "nameKey": "Modules.ToonShading.Parameter.LightAngle", "descriptionKey": "Modules.ToonShading.Parameter.LightAngle.Description" },
+      { "itemId": "365e933b-6115-0e5c-00a0-b205e560d740", "nameKey": "Modules.ToonShading.Parameter.LightDistance", "descriptionKey": "Modules.ToonShading.Parameter.LightDistance.Description" },
+      { "itemId": "98b66481-c72e-8293-305c-130194bbeeb2", "nameKey": "Modules.ToonShading.Parameter.Relief", "descriptionKey": "Modules.ToonShading.Parameter.Relief.Description" },
+      { "itemId": "770f418a-bb81-834f-8879-4a6edc486578", "nameKey": "Modules.ToonShading.Parameter.Steps", "descriptionKey": "Modules.ToonShading.Parameter.Steps.Description" },
+      { "itemId": "8f38927d-3aa1-f874-292c-91977ba2ca70", "nameKey": "Modules.ToonShading.Parameter.EdgeSoftness", "descriptionKey": "Modules.ToonShading.Parameter.EdgeSoftness.Description" },
+      { "itemId": "ac17242e-ee04-2a70-092d-dd24ddff2326", "nameKey": "Modules.ToonShading.Parameter.CutOut", "descriptionKey": "Modules.ToonShading.Parameter.CutOut.Description" },
+      { "itemId": "a4172534-8d07-7143-d809-783b0eebb434", "nameKey": "Modules.ToonShading.Parameter.ShadowColor", "descriptionKey": "Modules.ToonShading.Parameter.ShadowColor.Description" },
+      { "itemId": "254772ac-57f6-056a-a0cf-dbd9c437512b", "nameKey": "Modules.ToonShading.Parameter.LightColor", "descriptionKey": "Modules.ToonShading.Parameter.LightColor.Description" }
+    ]
   }
 ]

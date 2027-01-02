@@ -70,7 +70,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
   - [Procedural (95)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (15)](#family-group-topology)
-- [Standard Group Modules (55)](#standard-modules)
+- [Standard Group Modules (56)](#standard-modules)
 
 <span id="category-control"></span>
 ## Flow and lifecycle
@@ -6954,3 +6954,24 @@ Light and colour for the crystals of Snow Crystal, for a Procedural Material. Wi
 - **Fresh ice:** How bright the edge is where the crystal grows now.
 - **Crystals:** The same number as Crystals of Snow Crystal.
 - **Soft dot below:** A crystal smaller than so many pixels is drawn as a soft dot, because its thin arms would glitter. 0: never.
+
+### Toon Shading
+
+Flat tones of light and shadow, and a clean cut, for toon smoke. One node for a sprite and for a fluid: wire how thick the smoke is to Density, and Color to the Result.
+
+- **Inputs:** Density, Light
+- **Outputs:** Color; Light steps, 0 to 1, for a Color Ramp of your own
+- **Phase:** Each pixel
+- **Units:** UV 0-1
+- **State:** Stateless. No hidden particle state, scheduler, or random seed.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+- **Density:** How thick the smoke is at each place. A picture, or the blue of FieldOutput of a fluid (Channel 2). Without a wire it is full everywhere.
+- **Light:** How much light falls on a place without relief: 0 shadow, 1 light. For a model, wire the Dot of Surface Normal and a direction.
+- **Light angle:** Where the light comes from in the picture, in degrees: 0 right, 90 above, 180 left.
+- **Light distance:** How far towards the light it looks for thicker smoke, as a part of the picture. More makes wider shadows.
+- **Relief:** How strongly the Density makes light and shadow. 0: flat.
+- **Steps:** How many tones there are from the shadow to the light.
+- **Edge softness:** How soft the edges of the tones and of the cut are. 0: hard.
+- **Cut out below:** Where the Density is lower, nothing is drawn.
+- **Shadow color:** The darkest tone. Its alpha is the opacity.
+- **Light color:** The brightest tone. Its alpha is the opacity.

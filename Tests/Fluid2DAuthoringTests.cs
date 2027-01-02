@@ -380,6 +380,7 @@ internal static class Fluid2DAuthoringTests
         }
         LocalFieldTests.WriteFixture(directory);
         Fluid2DPlaceFixtures.Write(directory);
+        ToonShadingTests.WriteFixture(directory);
     }
 
     private static void VerifyModelsAndDrawBindings()
