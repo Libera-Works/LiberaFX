@@ -263,10 +263,37 @@ void carried()
     LIBERAFX_CHECK(s.color[0] == 1 && s.color[1] == 1 && s.color[2] == 1 && s.color[3] == 1);
 }
 
+namespace {
+
+// Forget 0: one that stays inside keeps its first capture; one frame away is a new capture.
+void forgetAtOnce()
+{
+    auto definitions = std::vector<wf::Definition>{field()};
+    definitions[0].forget = 0;
+    auto memory = std::vector<wf::Memory>(1);
+    auto f = wf::Frame{};
+    int consumer = 0;
+    for (const auto time : {0.0, 0.1, 0.2})
+    {
+        frame(f, {{1, 10}});
+        f.bind(&consumer, 1, definitions, wf::kLbIdentity, time, &memory);
+        LIBERAFX_CHECK(memory[0].capturedOrder.size() == 1 && memory[0].capturedOrder[0] == 1 && memory[0].capturedAt[0] == 0);
+    }
+    frame(f, {{1, 30}});
+    f.bind(&consumer, 1, definitions, wf::kLbIdentity, 0.3, &memory);
+    LIBERAFX_CHECK(memory[0].entries.empty());
+    frame(f, {{1, 10}});
+    f.bind(&consumer, 1, definitions, wf::kLbIdentity, 0.4, &memory);
+    LIBERAFX_CHECK(memory[0].capturedOrder.size() == 1 && memory[0].capturedOrder[0] == 2 && memory[0].capturedAt[0] == 0.4);
+}
+
+} // namespace
+
 int main()
 {
     carried();
     capture();
+    forgetAtOnce();
     capturedColors();
     limits();
     packed();
