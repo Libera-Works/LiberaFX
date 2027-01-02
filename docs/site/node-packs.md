@@ -13,6 +13,7 @@ A **node pack** is a folder in your project with nodes of its own. Choose how to
 | Write it as | Works in | Needs |
 |---|---|---|
 | [A formula](#own-gpu-nodes) | every engine, on Particle cards (GPU and [CPU](#own-nodes-cpu)), and Render Graphs | a text file |
+| [Several lines](#own-node-files) | every engine, on the CPU and the GPU, in the places that you name | a text file for each node |
 | [C# code](#own-code-nodes) | every engine, on Particle cards on the GPU | a DLL that you build and allow |
 | [A shader function](#own-shader-nodes) | Godot and Unity, on Particle cards on the GPU | the project's shaders, written again after a change |
 
@@ -143,6 +144,49 @@ On the command line the permission is part of the command. Run it without `--tru
 ```
 LiberaFxConverter batch effects out --nodes nodes --project project.lfxsettings --trust-pack studio.nodes.code=<sha256>
 ```
+
+## A node with several lines {#own-node-files}
+
+A formula is one line. A node with several lines, such as one that uses a value twice or reads the particle, is a **node definition file** in the pack's folder `nodes`. It works in every engine, on the CPU and on the GPU, like a node of LIBERA FX. This one keeps a number below a limit without a hard edge:
+
+```json
+{
+  "schemaVersion": 1,
+  "typeId": "5b0d3a1e-8c5f-4f0e-9a53-2f4f5f2f6a10",
+  "namespace": "studio.nodes.fx",
+  "kind": "SoftLimit",
+  "name": "Soft Limit",
+  "group": "Studio",
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "places": { "default": "usable", "gpuRender": "usable", "gpuStage": "usable" },
+  "inputPorts": [
+    { "id": "number", "name": "Number" },
+    { "id": "limit", "name": "Limit" }
+  ],
+  "parameters": [
+    { "id": "number", "name": "Number", "type": "float", "defaultValue": 0 },
+    { "id": "limit", "name": "Limit", "type": "float", "defaultValue": 1 }
+  ],
+  "content": [
+    "Number : input Scalar",
+    "Limit : input Scalar",
+    "",
+    "size = max(Limit, 0.000001)",
+    "output Value = Number * size / (size + abs(Number))"
+  ]
+}
+```
+
+Save it as `nodes/SoftLimit.json` beside `liberafx-node-pack.json`. In the project this is, for example, `nodes/fx/nodes/SoftLimit.json`.
+
+- `content` has the lines, in the [text form of effects](carina.md). `Number : input Scalar` is the input with the id `number`. The name of an input or an output starts with a capital there.
+- `namespace` is the pack's `id`. An effect saves the node by it, so a missing pack can be named.
+- `typeId` is a UUID that no other node has. Two nodes with one `typeId` or one name are an error that shows both files. A content and a formula with one name are an error too.
+- `places` says where the node can be used. Leave out what does not fit.
+- A pack with such files needs no `operators`. Everything else about a pack is the same: untick it, and its nodes are gone too.
+- After a change in a file that was loaded before, start the editor again. The command line always reads the files as they are.
+- A project archive does not contain the node. It lists the pack, and you copy the pack's folder.
 
 ## The same node on CPU particles {#own-nodes-cpu}
 

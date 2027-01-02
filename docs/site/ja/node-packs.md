@@ -13,6 +13,7 @@ title: 自分のノードを作る
 | 書き方 | 使えるところ | 必要なもの |
 |---|---|---|
 | [数式](#own-gpu-nodes) | すべてのエンジンの Particle カード（GPU と [CPU](#own-nodes-cpu)）、Render Graph | テキストファイル |
+| [何行かのテキスト](#own-node-files) | すべてのエンジンの CPU と GPU（使える場所は自分で指定） | ノードごとに 1 つのテキストファイル |
 | [C# のコード](#own-code-nodes) | すべてのエンジンの GPU で動かす Particle カード | 自分でビルドし、実行を許可した DLL |
 | [シェーダー関数](#own-shader-nodes) | Godot と Unity の GPU で動かす Particle カード | プロジェクトのシェーダー（変えるたびに書き出し直す） |
 
@@ -143,6 +144,49 @@ DLL で作るノードは数式の中では使えません。持てるのは入�
 ```
 LiberaFxConverter batch effects out --nodes nodes --project project.lfxsettings --trust-pack studio.nodes.code=<sha256>
 ```
+
+## 何行かで書くノード {#own-node-files}
+
+数式は 1 行です。値を 2 回使う、パーティクルの値を読むなど、何行か必要なノードは、パックの `nodes` フォルダーに置く**ノード定義ファイル**として書きます。LIBERA FX のノードと同じように、すべてのエンジンの CPU と GPU で使えます。次の例は、数値をなめらかに上限より下に抑えます。
+
+```json
+{
+  "schemaVersion": 1,
+  "typeId": "5b0d3a1e-8c5f-4f0e-9a53-2f4f5f2f6a10",
+  "namespace": "studio.nodes.fx",
+  "kind": "SoftLimit",
+  "name": "Soft Limit",
+  "group": "Studio",
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "places": { "default": "usable", "gpuRender": "usable", "gpuStage": "usable" },
+  "inputPorts": [
+    { "id": "number", "name": "Number" },
+    { "id": "limit", "name": "Limit" }
+  ],
+  "parameters": [
+    { "id": "number", "name": "Number", "type": "float", "defaultValue": 0 },
+    { "id": "limit", "name": "Limit", "type": "float", "defaultValue": 1 }
+  ],
+  "content": [
+    "Number : input Scalar",
+    "Limit : input Scalar",
+    "",
+    "size = max(Limit, 0.000001)",
+    "output Value = Number * size / (size + abs(Number))"
+  ]
+}
+```
+
+`liberafx-node-pack.json` の隣の `nodes/SoftLimit.json` に保存します。プロジェクトの中では、たとえば `nodes/fx/nodes/SoftLimit.json` です。
+
+- `content` には、[エフェクトのテキスト形式](carina.md)で行を書きます。`Number : input Scalar` は、id が `number` の入力です。ここでは、入力と出力の名前を大文字で始めます。
+- `namespace` にはパックの `id` を書きます。エフェクトはこの名前でノードを保存するので、パックがないときに、どのパックかを表示できます。
+- `typeId` には、ほかのノードと重ならない UUID を書きます。`typeId` か名前が同じノードが 2 つあると、両方のファイルを示すエラーになります。`content` のあるノードと数式が同じ名前のときもエラーです。
+- `places` には、ノードを使える場所を書きます。合わない場所は書かないでください。
+- このファイルがあるパックでは、`operators` を省けます。ほかはこれまでのパックと同じです。チェックを外すと、このノードも使えなくなります。
+- 一度読み込んだファイルを変えたときは、エディターを起動し直してください。コマンドラインは、いつも今のファイルを読みます。
+- プロジェクトのアーカイブにこのノードは入りません。アーカイブにパックの名前が出るので、パックのフォルダーをコピーしてください。
 
 ## 同じノードを CPU パーティクルで使う {#own-nodes-cpu}
 

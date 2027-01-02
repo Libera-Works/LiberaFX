@@ -432,7 +432,8 @@ Each lands alone and is green by itself. This is the one place for the order of 
 | **7b** | The same for the GPU: `renderNodes` of the built-in operators is gone. In packs the word stays until 8a. **Done** | 7a | B | 9 | 650 |
 | **7c** | The same for the nodes of a picture that are exactly one step of their pins (13). `pixelOperator` and `geometryOperator` stay: they name the row of a recipe, not an operation, and already stand in one place, the node's file; the catalogue has no operations of models. A node with values, a condition or a second step stays in `PixelProgramCompiler.Make`. A new node still adds its name to `PixelNames`, whose order is the number of the row. **Done** | 7b | B | 8 | 150 |
 | 7d | Lists of operators in the body (`GpuLifetimeBound`, `NodePackCpu`, `GpuDsl`) become fields of an operator | 7b | B | 13 | 400 |
-| 8a | **Packs the same way**: `content` and the words; the second language of formulas goes; `upgrade` converts | 5a | tests of packs, B | 6 | 830 |
+| **8a, first part** | **Node files in the folder of a pack** (`nodes/*.json`), with `content` and the words, as a standard node has them. Written; its suites have not run yet | 5a | `--pack-node-files`, tests of packs, B | 9 | 110 |
+| 8a, the rest | The second language of formulas goes, and `upgrade` converts; a changed file without a new start of the editor; an input `Any` only from Vector2 on | the first part | tests of packs, B | 6 | 700 |
 | 8b | `Editor/Assets/Nodes` gets the file of a pack, if it costs nothing | 8a, 7b | B | 4 | 200 |
 | 8c | A handler for a graph: Repeats, Event of Particle, the writing of Follow Curve, the inside of a solid | 8a | B | 8 | 500 |
 | 8d | Names that others see go from `layout` to the code; the fluids' settings go to the card; the test without `layout` (6.1) | – | B, `upgrade` | 5 | 300 |
