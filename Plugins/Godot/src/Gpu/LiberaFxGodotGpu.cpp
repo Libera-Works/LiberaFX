@@ -765,7 +765,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         return dispatchResult;
     }
     for (auto& emitter : impl_->emitters)
-        if (emitter.decal) placeGpuDecals(emitter, *root); // #175: the newest rows that arrived
+        if (emitter.decal) placeGpuDecals(emitter, *root, host); // #175: the newest rows that arrived
     showLights(true);
     return Result::Ok;
 }

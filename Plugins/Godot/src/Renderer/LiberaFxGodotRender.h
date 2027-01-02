@@ -289,6 +289,7 @@ private:
         godot::Ref<godot::Texture2D> decalAlbedo, decalNormal, decalEmission;
         godot::Color decalTint{1, 1, 1, 1};
         std::uint64_t decalKey = 0; // #249 the decal set's LOD key (lod_views::nextDrawKey)
+        std::uint64_t decalsCounted = 0; // #546 decal_limit::isTurn
         // #150 a Light Renderer's lights.
         std::unique_ptr<liberafx::draw::LightCard> lights;
         std::shared_ptr<fake_lights::Set> fakeLights; // a card of Fake Lights: its share of the picture pass

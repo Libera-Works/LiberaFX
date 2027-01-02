@@ -90,7 +90,7 @@ Material ピンには、エンジンのデカール用に作った **Engine Mate
 
 ### Godot：Mobile と Compatibility では、1 つのメッシュに 8 枚まで {#eight-decals}
 
-Godot の **Mobile** と **Compatibility** のレンダラーは、**1 つのメッシュに 8 枚まで**しかデカールを描きません。残りは出ません。警告もありません。Forward+ には、メッシュごとのこの上限はありません。これは [Godot の決まり](https://docs.godotengine.org/en/stable/tutorials/3d/using_decals.html#limitations)で、すべてのエフェクトとシーンのデカールを合わせて数えます。
+Godot の **Mobile** と **Compatibility** のレンダラーは、**1 つのメッシュに 8 枚まで**しかデカールを描きません。残りは出ません。そのとき LIBERA FX は、最初に見つけたメッシュの名前を入れた警告を、ログに 1 回出します。調べるのは 1 秒に 1 回で、エフェクトのデカールが触れているメッシュだけです。Forward+ には、メッシュごとのこの上限はありません。これは [Godot の決まり](https://docs.godotengine.org/en/stable/tutorials/3d/using_decals.html#limitations)で、すべてのエフェクトとシーンのデカールを合わせて数えます。
 
 次のようにすると出せます。
 

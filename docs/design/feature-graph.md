@@ -24,7 +24,7 @@ To add a feature, add it to `Tools/test-features.json` with its files, dependenc
 run `python Tools/Write-FeatureGraph.py`.
 
 What the engines are asked is a table in each feature: a question is written once and every engine plays it, or it says why not
-([engine-tests.md](engine-tests.md)). 271 questions to the engines about 87 features: 147 written once for all, 124 by hand with a reason, 0 still to be shared; 44 time(s) an engine is not asked yet.
+([engine-tests.md](engine-tests.md)). 272 questions to the engines about 87 features: 148 written once for all, 124 by hand with a reason, 0 still to be shared; 44 time(s) an engine is not asked yet.
 
 ```mermaid
 flowchart LR
@@ -2249,7 +2249,7 @@ CPU / Direct / GPU Decal Renderer (#171, #175): a box per particle projected by 
 
 - Depends on: `render-graph`, `cpu-particles`, `gpu-particles`
 - Used by: `visual-checks`
-- Files: `Core/include/liberafx/engine/Renderer/LbDecalBox.h`, `Core/include/liberafx/renderer/Decal.h`, `Core/Source/Interop/LbInteropDecal.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Content/Materials/M_LiberaDecal*`, `Editor/Assets/Nodes/CpuParticleDecalRenderer.json`, `Editor/Assets/Nodes/GpuParticleDecalRenderer.json`, `Editor/Assets/Samples/GpuDecalLights.lfxproj`, `Plugins/Unity/Runtime/Renderer/Decal/LiberaFxDecalProjectors.cs`, `Plugins/Unity/Runtime/Renderer/Decal/LiberaFxDecalColors.cs`, `Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Decal.cs`, `Plugins/Unity/Editor/Tests/Renderer/Decal/LiberaFluidDecalVerification.cs`, `Plugins/Unity/Editor/Tests/Renderer/Decal/LiberaDecalPictureVerification.cs`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuDecals.h`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuDecals.cpp`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuRows.*`, `Plugins/Godot/Tests/decal_box_smoke.gd`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuDecalRows.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaDecalPictureTests.cpp`, `Editor/Models/Graph/DecalRenderer.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaDecalPool.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderCpuDecals.cpp`, `Plugins/Godot/src/Renderer/Decal/LiberaFxGodotCpuDecals.cpp`, `Plugins/Godot/src/Renderer/Decal/LiberaFxGodotDecalBox.*`, `Plugins/Unity/Runtime/Renderer/Decal/LiberaFxCpuDecalRenderer.cs`, `Tests/DecalFixtures.cs`, `Tests/GpuDecalRowFixture.cs`, `Tests/DecalRendererTests.cs`, `Core/tests/cmake/decal.cmake`, `Core/tests/Interop/InteropDecalTests.cpp`
+- Files: `Core/include/liberafx/engine/Renderer/LbDecalBox.h`, `Core/include/liberafx/renderer/Decal.h`, `Core/Source/Interop/LbInteropDecal.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Content/Materials/M_LiberaDecal*`, `Editor/Assets/Nodes/CpuParticleDecalRenderer.json`, `Editor/Assets/Nodes/GpuParticleDecalRenderer.json`, `Editor/Assets/Samples/GpuDecalLights.lfxproj`, `Plugins/Unity/Runtime/Renderer/Decal/LiberaFxDecalProjectors.cs`, `Plugins/Unity/Runtime/Renderer/Decal/LiberaFxDecalColors.cs`, `Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Decal.cs`, `Plugins/Unity/Editor/Tests/Renderer/Decal/LiberaFluidDecalVerification.cs`, `Plugins/Unity/Editor/Tests/Renderer/Decal/LiberaDecalPictureVerification.cs`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuDecals.h`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuDecals.cpp`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuRows.*`, `Plugins/Godot/Tests/decal_box_smoke.gd`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuDecalRows.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaDecalPictureTests.cpp`, `Editor/Models/Graph/DecalRenderer.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaDecalPool.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderCpuDecals.cpp`, `Plugins/Godot/src/Renderer/Decal/LiberaFxGodotCpuDecals.cpp`, `Plugins/Godot/src/Renderer/Decal/LiberaFxGodotDecalBox.*`, `Plugins/Godot/src/Renderer/Decal/LiberaFxGodotDecalLimit.*`, `Plugins/Unity/Runtime/Renderer/Decal/LiberaFxCpuDecalRenderer.cs`, `Tests/DecalFixtures.cs`, `Tests/GpuDecalRowFixture.cs`, `Tests/DecalRendererTests.cs`, `Core/tests/cmake/decal.cmake`, `Core/tests/Interop/InteropDecalTests.cpp`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
@@ -2269,6 +2269,7 @@ CPU / Direct / GPU Decal Renderer (#171, #175): a box per particle projected by 
 | `decal_mirrored` | the same test | the same test | the same test | [Tests/Engines/decal_mirrored.py](../../Tests/Engines/decal_mirrored.py) |
 | `decal_order` | the same test | the same test | the same test | [Tests/Engines/decal_order.py](../../Tests/Engines/decal_order.py) |
 | `decal_view` | the same test | the same test | the same test | [Tests/Engines/decal_view.py](../../Tests/Engines/decal_view.py) |
+| `decals_on_one_mesh` | the same test | the same test | the same test | [Tests/Engines/decals_on_one_mesh.py](../../Tests/Engines/decals_on_one_mesh.py) |
 
 #### Geometry Plan (`geometry-plan`)
 

@@ -3,6 +3,7 @@
 #include "LiberaFxGodotGpuDetail.h"
 #include "../Renderer/LiberaFxGodotLodViews.h"
 #include "../Renderer/Decal/LiberaFxGodotDecalBox.h"
+#include "../Renderer/Decal/LiberaFxGodotDecalLimit.h"
 
 #include <godot_cpp/classes/base_material3d.hpp>
 #include <godot_cpp/classes/node3d.hpp>
@@ -99,12 +100,13 @@ void placeRows(Emitter& emitter, Node3D& root, GpuDecalState& state)
 
 } // namespace gpu_decals_detail
 
-void placeGpuDecals(Emitter& emitter, Node3D& root)
+void placeGpuDecals(Emitter& emitter, Node3D& root, SpawnableHost& host)
 {
     const auto& shared = emitter.particleResources().decals;
     if (!shared) return;
     if (shared->lodKey == 0) shared->lodKey = lod_views::nextDrawKey();
     gpu_decals_detail::placeRows(emitter, root, *shared);
+    if (decal_limit::isTurn(shared->counted)) decal_limit::count(host, root, shared->placed.data(), shared->active);
     if (shared->active > 0)
         lod_views::warnDecalCameras(root, emitter.viewDependent, shared->lodKey, emitter.sort.viewLayer); // #285
 }

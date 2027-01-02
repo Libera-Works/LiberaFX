@@ -4889,6 +4889,7 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderCpuDecals.cpp",
         "Plugins/Godot/src/Renderer/Decal/LiberaFxGodotCpuDecals.cpp",
         "Plugins/Godot/src/Renderer/Decal/LiberaFxGodotDecalBox.*",
+        "Plugins/Godot/src/Renderer/Decal/LiberaFxGodotDecalLimit.*",
         "Plugins/Unity/Runtime/Renderer/Decal/LiberaFxCpuDecalRenderer.cs",
         "Tests/DecalFixtures.cs",
         "Tests/GpuDecalRowFixture.cs",
@@ -4914,7 +4915,8 @@
         "decal_glow": {},
         "decal_mirrored": {},
         "decal_order": {},
-        "decal_view": {}
+        "decal_view": {},
+        "decals_on_one_mesh": {}
       },
       "smoke": {
         "dotnet": ["--decal-renderer"],

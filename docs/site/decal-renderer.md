@@ -90,7 +90,7 @@ Some settings do not exist in every engine; see [Engine differences](engine-diff
 
 ### Godot: 8 decals on one mesh in Mobile and Compatibility {#eight-decals}
 
-Godot's **Mobile** and **Compatibility** renderers draw at most **8 decals on one mesh**. The others are missing, and nothing says so. Forward+ has no such limit for one mesh. This is a [rule of Godot](https://docs.godotengine.org/en/stable/tutorials/3d/using_decals.html#limitations) and counts the decals of all effects and of the scene together.
+Godot's **Mobile** and **Compatibility** renderers draw at most **8 decals on one mesh**. The others are missing. While that happens, LIBERA FX writes one warning into the log, which names the first such mesh; it looks once a second and counts only meshes that a decal of an effect touches. Forward+ has no such limit for one mesh. This is a [rule of Godot](https://docs.godotengine.org/en/stable/tutorials/3d/using_decals.html#limitations) and counts the decals of all effects and of the scene together.
 
 What helps:
 

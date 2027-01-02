@@ -251,4 +251,11 @@ void SpawnableHost::modelWithoutMaterial(std::string_view mesh, std::uint32_t sl
         ", so this part of it has a plain look. Give the model a material, or connect one to the Material pin of the Model Renderer.");
 }
 
+void SpawnableHost::decalsLeftOut(std::string_view mesh, std::uint32_t most)
+{
+    if (std::exchange(impl_->toldDecalsLeftOut, true)) return;
+    impl_->pointSetMessages.add("The mesh '" + std::string(mesh) + "' has more than " + std::to_string(most) + " decals, and this renderer draws at most " +
+        std::to_string(most) + " on one mesh, so some are missing. Split the mesh into smaller ones, or use fewer and larger decals.");
+}
+
 } // namespace liberafx
