@@ -105,7 +105,7 @@ public sealed partial class LayerFlowView
     // which mixes two and has a Weight.
     private static (DynamicPinGroupDefinition Group, int Count)? MoreFields(GraphNodeViewModel node) =>
         node.Definition.Kind.Value == WorldFieldTable.CompositeKind && node.BaseDefinition.DynamicPins is [var group] &&
-        !(node.Parameters.FirstOrDefault(item => item.Id == "operation")?.Value is { ValueKind: JsonValueKind.Number } operation &&
+        !(node.Parameters?.FirstOrDefault(item => item.Id == "operation")?.Value is { ValueKind: JsonValueKind.Number } operation &&
             operation.GetDouble() == (double)WorldFieldCompositeOperation.Blend) ? (group, DynamicPinSchema.Count(group, node.Parameters)) : null;
 
     /// <summary>Joins two cards of a Field graph, and says which number the wire gives.</summary>
