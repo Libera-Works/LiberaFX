@@ -122,7 +122,12 @@ internal static class PackNodeFileTests
                 ["src = vector3(NUMBER, 1, 0)", $"first = {node.QualifiedName}(a: src, b: NUMBER, part: 0.25)", $"final = {node.QualifiedName}(a: first, b: src)"],
                 new Dictionary<string, Guid> { ["src"] = NodeContentTests.Given("src"), ["first"] = NodeContentTests.Given("first"), ["final"] = NodeContentTests.Given("final") }));
             var (pack, tool) = (Said(own), Said(standard));
-            Require(pack.Count(line => line.Contains("first:", StringComparison.Ordinal)) > 0, $"{place}: no instruction is of the card.");
+            // B - A, and what is made of it with the part: at least two calculations of each card, without its numbers. One that lost its card is not among them.
+            foreach (var card in new[] { "first:", "final:" })
+            {
+                var count = pack.Count(line => line.Contains(card, StringComparison.Ordinal) && !line.EndsWith("()", StringComparison.Ordinal));
+                Require(count >= 2, $"{place}: {count} calculations are of the card {card}\n{string.Join("\n", pack)}");
+            }
             Require(pack.SequenceEqual(tool), $"{place}: the node of the pack gives other instructions than the same one as a standard node:\n{string.Join("\n", pack.Except(tool).Take(5))}\n  and\n{string.Join("\n", tool.Except(pack).Take(5))}");
         }
     }
@@ -135,7 +140,9 @@ internal static class PackNodeFileTests
         var cards = new[] { "src", "first", "final" }.ToDictionary(NodeContentTests.Given);
         var authored = NodeContentTests.Everything(graph).SelectMany(item => item.Nodes).Select(node => node.Id).ToHashSet();
         string Owner(IrNode node) => Regex.Replace(node.ToString(), "[0-9a-fA-F]{8}-?([0-9a-fA-F]{4}-?){3}[0-9a-fA-F]{12}", found => Guid.Parse(found.Value) is var id && owners.TryGetValue(id, out var line)
-            ? $"{cards.GetValueOrDefault(line.Card)}:{line.Line}" : cards.TryGetValue(id, out var card) ? card : authored.Contains(id) ? found.Value : "?"); // "?": a step made it from the id of a line
+            ? $"{cards.GetValueOrDefault(line.Card)}:{line.Line}" : cards.TryGetValue(id, out var card) ? card : authored.Contains(id) ? found.Value : "?") + // "?": a step made it from the id of a line
+            // The Spawn and Update of GPU particles name the stage as the node, and the card beside it.
+            string.Concat(node.Cards.Select(card => card.Length == 0 ? " no card" : $" {cards.GetValueOrDefault(Guid.Parse(card), card)}: the card"));
         var said = new List<string>();
         foreach (var program in ContentFoldTests.Compiled(graph).All.Select(item => item.After))
         {
@@ -182,7 +189,7 @@ internal static class PackNodeFileTests
         Require(profiles.SaveNodePack(profiles.Active.Id, project.Pack, true), profiles.Status);
         catalog.Refresh();
         Require(Offered() is not null, "The node comes back with its pack.");
-        Says(Refusal(() => NodeContent.Expand(wired)), "'part'", "FloatX3");
+        Says(Refusal(() => NodeContent.Expand(wired)), "input part", "FloatX3");
         SpawnableGroupPackage.Compile(effect);
 
         var changed = 0;
