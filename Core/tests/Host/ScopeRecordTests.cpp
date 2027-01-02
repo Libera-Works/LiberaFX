@@ -18,6 +18,7 @@
 #include <functional>
 #include <iterator>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <utility>
@@ -69,7 +70,10 @@ struct Live final { SpawnableScope scope{}; std::uint64_t seed = 0; double start
 
 auto systemsOf(const std::vector<std::uint8_t>& programs) -> std::vector<Id>
 {
-    static thread_local auto known = std::pair<std::vector<std::uint8_t>, std::vector<Id>>{};
+    // Shared by the threads, not thread_local: GCC on Windows runs the destructor of a thread_local after its memory is gone.
+    static auto mutex = std::mutex{};
+    static auto known = std::pair<std::vector<std::uint8_t>, std::vector<Id>>{};
+    const auto lock = std::lock_guard{mutex};
     if (programs == known.first) return known.second;
     auto nodeCount = std::size_t{};
     const auto* nodes = cpuEmitterNodes(nodeCount);
@@ -83,8 +87,8 @@ auto systemsOf(const std::vector<std::uint8_t>& programs) -> std::vector<Id>
 
 void particles(Trace& trace, SpawnableHost& host, const SpawnableScope& scope, const std::vector<std::uint8_t>& programs)
 {
-    static thread_local auto snapshots = std::vector<CpuParticleSnapshot>(kLbReadCapacity);
-    static thread_local auto timings = std::vector<CpuParticleTiming>(kLbReadCapacity);
+    auto snapshots = std::vector<CpuParticleSnapshot>(kLbReadCapacity);
+    auto timings = std::vector<CpuParticleTiming>(kLbReadCapacity);
     for (const auto& system : systemsOf(programs)) {
         auto written = std::size_t{};
         const auto result = host.cpuParticleRead(scope, system.data(), 0, snapshots.data(), timings.data(), kLbReadCapacity, written);
