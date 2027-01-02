@@ -486,7 +486,7 @@
 			<param index="0" name="asset_identity" type="String" />
 			<param index="1" name="mesh" type="Mesh" />
 			<description>
-				Gives the effect a mesh for the identity that its package names. Only while it is not playing. It goes before [member mesh_bindings].
+				Gives the effect a mesh for the identity that its package names. It goes before [member mesh_bindings]. While the effect plays, only an identity that has no mesh yet can get one: a Point Set gets its points then.
 			</description>
 		</method>
 		<method name="set_owner_matrix">

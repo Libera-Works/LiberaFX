@@ -7,9 +7,6 @@ namespace liberafx::godot_adapter {
 int LiberaFxEffect::set_mesh_binding(const String& identity, const Ref<Mesh>& mesh)
 {
     if (wrongThread("set_mesh_binding")) return code(Result::Busy);
-    if (playback_) {
-        return code(Result::Busy);
-    }
     if (!mesh.is_valid()) {
         return code(Result::InvalidArgument);
     }
@@ -22,6 +19,7 @@ int LiberaFxEffect::set_mesh_binding(const String& identity, const Ref<Mesh>& me
     if (key.empty() || key.size() > 512) {
         return code(Result::InvalidArgument);
     }
+    if (playback_ && meshBindings_.count(key)) return code(Result::Busy); // what plays keeps what it has; a mesh that was missing may come (#581)
     packageBindings_.erase({host::EngineAssetKind::Model, key}); // the game's own from now on
     meshBindings_[key] = mesh;
     return code(Result::Ok);
@@ -75,9 +73,6 @@ int LiberaFxEffect::clear_mesh_binding(const String& identity)
 int LiberaFxEffect::set_texture_binding(const String& identity, const Ref<Texture2D>& texture)
 {
     if (wrongThread("set_texture_binding")) return code(Result::Busy);
-    if (playback_) {
-        return code(Result::Busy);
-    }
     if (!texture.is_valid()) {
         return code(Result::InvalidArgument);
     }
@@ -90,6 +85,7 @@ int LiberaFxEffect::set_texture_binding(const String& identity, const Ref<Textur
     if (key.empty() || key.size() > 512) {
         return code(Result::InvalidArgument);
     }
+    if (playback_ && textureBindings_.count(key)) return code(Result::Busy);
     packageBindings_.erase({host::EngineAssetKind::Texture, key});
     textureBindings_[key] = texture;
     return code(Result::Ok);
