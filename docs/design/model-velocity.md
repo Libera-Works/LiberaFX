@@ -1,6 +1,7 @@
 # Velocity of model particles (#573)
 
-Status: written for Unreal, 2027-01-02, not built and not run yet. Unity and Godot: what their code does is below; nothing is built there.
+Status: written for Unreal, 2027-01-02, not built and not run yet. Unity and Godot: what they offer and the plan are below; nothing is
+written there.
 
 An engine's temporal anti-aliasing (TAA, TSR) and motion blur ask where a surface was in the frame before. Without an answer they take it
 for a surface that stands still: a moving opaque or masked model leaves a trail. Until now no model of a particle gave that answer.
@@ -14,6 +15,8 @@ for a surface that stands still: a moving opaque or masked model leaves a trail.
 - **Only the frame directly before counts.** After a gap (out of view, a skipped card) a model starts where it is now.
 - **A new particle starts where it is now.** So does one whose age went back, as after a restart.
 - **An effect that jumps** gives the true place before, as the engine's own meshes do.
+- **When the game says it openly** there is no velocity in that frame: the engine's own way to reset the velocity of an object that it
+  teleports, or a restart of the effect. Planned for the three engines; today only the restart, by the age, is in the rule.
 
 ## Who pays
 
@@ -45,23 +48,50 @@ Read in 5.8 and 5.9, which are the same here:
   the place of now. When the GPU writes them, that waits until the last write has run, so it comes up to two frames late.
 - A primitive that is made again (it grew, its material changed) has no table: no velocity for one frame.
 
-## Unity
+## What Unity and Godot offer
 
-Read, no picture taken: none of our shaders has a `MotionVectors` pass, and no `RenderParams` names a `motionVectorMode`. GPU models go
-through `Graphics.DrawMeshInstancedIndirect`, which has no argument for it. CPU models go through `Graphics.RenderMeshInstanced`; its
-instance data may have `prevObjectToWorld` (the documentation of Unity 6000.3), and we give plain matrices. So the trail is to be expected
-in URP and HDRP with TAA. The same rule would fit: `DrawnPlaces` for the matrices, a table for the shaders of our own, and a pass for them.
+Read in the code of URP 6000.3 and in Godot 4.7.2 and 4.8. No picture taken.
 
-## Godot
+| | Where the place before comes from | Costs when TAA and motion blur are off |
+| --- | --- | --- |
+| Unity, URP | a pass `MotionVectors` of the material's shader. URP runs it only when something asks for motion vectors, and only for opaque queues | nothing, if the table of places is written only for a camera that asks (`DepthTextureMode.MotionVectors`) |
+| Unity, Built-in | the same flag of the camera and the same mode of a draw; its pass is inside the engine, not read | as URP; to be measured |
+| Godot, Forward+ | a MultiMesh that the CPU fills: the engine keeps the buffer of the frame before and compares **by instance number**. One that the GPU fills: no place before | nothing, the second buffer is made only when a viewport asks |
+| Godot, Mobile and Compatibility | not read yet | |
 
-Read in the engine's source (`mesh_storage.cpp`, 4.7.2 and 4.8), no picture taken:
+## Unity: the plan
 
-- **CPU models** (`multimesh_set_buffer`): the engine keeps the buffer of the frame before and compares **by instance number**. That is right
-  while no particle dies and nothing is sorted. Otherwise two particles are taken for one, and the velocity is wrong for that frame.
-- **Models written on the GPU**: the second half of the buffer is made only by calls that set instances from the CPU. Ours write to the
-  buffer directly, so there is no place before: a trail is to be expected with TAA or FSR 2.
-- **To look at:** after such a call with TAA on, the drawn half alternates, and a direct write goes to the first half. A card that the CPU wrote
-  and that changes to the GPU without a new `multimesh_allocate_data` may then show old instances.
+None of our shaders has the pass today, and no draw names a `motionVectorMode`, so a trail is to be expected with TAA.
+
+- **CPU models that C# draws:** `RenderMesh` takes the matrix before, and the instance data of `RenderMeshInstanced` may have
+  `prevObjectToWorld`. Both work with any material that has the pass. `DrawnPlaces` gives the matrix, with the mode `Object`.
+- **GPU models:** `Graphics.DrawMeshInstancedIndirect` cannot name the mode. `Graphics.RenderMeshIndirect` can; whether our shaders'
+  procedural set-up works with it is to be tried first. Then our own shaders get the pass and read the table. A shader of the user's own with
+  `LiberaGpuModel.hlsl` needs the pass too, so the include must offer the place before.
+- **CPU models expanded on the GPU** are one mesh that stands still, drawn with any material. Only the engine can hand that material a
+  position before for each vertex, and it does so for skinned meshes. So such a material cannot have a right velocity on this way.
+
+## Godot: never wrong
+
+What Godot cannot do without a change of the engine: take a place before for each particle. The older half of the buffer is the engine's own,
+and a material cannot write a position before. So the goal is smaller: no velocity rather than a false one. Three are false today:
+
+- **After a death, a birth or sorting** of CPU models: two particles are taken for one. Plan: where there is a RenderingDevice, the CPU's
+  instances are written directly into the buffer (`multimesh_get_buffer_rd_rid`), as the GPU's are, so the engine never compares. Price: a
+  set that never changes loses a velocity that was right.
+- **The card's own movement.** The engine keeps the transform of the rendering instance of the frame before. Ours moves with its anchor,
+  while the models stand still in the world. Plan: `RenderingServer.instance_teleport`, which makes both equal, at each such move.
+- **A card that changes from the CPU to the GPU.** With TAA on, the drawn half of the buffer alternates, and our GPU write goes to the first
+  half. `multimesh_allocate_data` with the same size returns at once and does not reset that. So old instances may be drawn. Direct writes
+  alone remove this too, because the second half is then never made.
+
+## What the engines share
+
+- **The rule on the GPU** (same mark, not younger, drawn in the frame directly before) is written by hand in `LiberaGpuModelSceneWriter.usf`.
+  Unity needs the same, so it becomes a function in `Core/Shared/Shaders/GpuShared`, generated for each engine.
+- **The bookkeeping** (does the table follow the frame before; where an effect's slots begin in a batch) is the same too and goes to Core,
+  beside `LbDrawnPlaces.h`.
+- **Each engine's own:** how the place is handed over, and Unreal's rest pass, which only its kept instances need.
 
 ## Left over
 
