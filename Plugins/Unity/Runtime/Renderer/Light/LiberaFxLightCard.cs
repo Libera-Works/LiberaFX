@@ -34,9 +34,7 @@ namespace LiberaFx.Unity
         // What shares lights with the object: all scenes of the game, or one preview scene.
         internal static ulong World(GameObject owner)
         {
-#if UNITY_EDITOR
-            if (owner && UnityEditor.SceneManagement.EditorSceneManager.IsPreviewScene(owner.scene)) return 2ul + (uint)owner.scene.GetHashCode();
-#endif
+            if (owner && LiberaFxEditor.Current is { } editor && editor.IsPreviewScene(owner.scene)) return 2ul + (uint)owner.scene.GetHashCode();
             return 1;
         }
 
