@@ -432,7 +432,7 @@ def render_pixel(catalogue) -> str:
     return "\n".join(lines)
 
 
-def render_pixel_csharp(catalogue) -> str:
+def render_pixel_csharp(catalogue, nodes) -> str:
     lines = [NOTE, "using LiberaFx.Converter.Ir;", "", "namespace LiberaFx.Converter.Cpu;", "",
              "/// <summary>What a step of a picture does (LbPixelOperations.generated.h). A number below 1000 is the GPU's instruction and means the same, on four lanes.</summary>",
              "internal enum PixelStepKind", "{"]
@@ -443,7 +443,11 @@ def render_pixel_csharp(catalogue) -> str:
     lines += ["}", "", "internal static class PixelOperations", "{", "    /// <summary>The operation of Pyxis that a step is.</summary>",
               "    public static IrOperation Of(PixelStepKind kind) => kind switch", "    {"]
     lines += [f"        PixelStepKind.{entry['id']} => {ir_operation(entry)}," for entry in catalogue.pictures]
-    lines += ["        _ => throw new System.ArgumentOutOfRangeException(nameof(kind))", "    };", "}", ""]
+    lines += ["        _ => throw new System.ArgumentOutOfRangeException(nameof(kind))", "    };", "",
+              "    /// <summary>#648: the nodes that are exactly one step (\"nodes\" in the catalogue): the name of the row in ProceduralResourceSchema.PixelNames, the step, and the number of the pin for each operand.</summary>",
+              "    public static readonly (string Row, PixelStepKind Step, int[] Inputs)[] Nodes =", "    ["]
+    lines += [f'        ("{node["row"]}", PixelStepKind.{node["step"]}, [{", ".join(map(str, node["operands"]))}]),' for node in nodes]
+    lines += ["    ];", "}", ""]
     return "\n".join(lines)
 
 
@@ -531,11 +535,12 @@ def main() -> int:
         definitions = vm_nodes.definitions(NODES)
         nodes = vm_nodes.read(catalogue, definitions)
         operators = render_gpu_operators(catalogue, definitions)
+        picture_nodes = vm_nodes.read(catalogue, definitions, "picture")
     except (vm_catalogue.Problem, gpu_operators.Problem) as problem:
         raise SystemExit(str(problem)) from None
     outputs = [(TARGET, render(catalogue)), (CSHARP_TARGET, render_csharp(catalogue, nodes)), (GPU_TARGET, render_gpu(catalogue)), (GPU_CSHARP_TARGET, render_gpu_csharp(catalogue)),
                (GPU_OPERATORS_TARGET, operators), (IR_TARGET, render_ir(catalogue)), (PIXEL_TARGET, render_pixel(catalogue)),
-               (PIXEL_CSHARP_TARGET, render_pixel_csharp(catalogue)), (VELA_TARGET, render_vela_calls(catalogue)),
+               (PIXEL_CSHARP_TARGET, render_pixel_csharp(catalogue, picture_nodes)), (VELA_TARGET, render_vela_calls(catalogue)),
                (GPU_SHADER_TARGET, render_shader_names(catalogue.gpu, GPU_NAME, "pyxis", "op",
                 "// The operations of a GPU packet (LGPK): `op` of an instruction. The numbers stand in packages. A range (op >= .. && op <= ..) needs numbers without a gap.")),
                (PIXEL_SHADER_TARGET, render_shader_names([entry for entry in catalogue.pictures if not entry["atExport"]], PIXEL_NAME, "op", "number",

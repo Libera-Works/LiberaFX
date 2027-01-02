@@ -329,7 +329,7 @@ and target, and until then no share is shown. It is counted from the program tha
 ## 5. What is not one way yet
 
 Two things are needed so that a node is its definition. **The same content twice, for CPU and GPU** (Goal, Collide with Fields, And, Or, Xor, Not, Select): step 6b. On the GPU, Spring becomes an operation of the kernel text, which is
-then taken apart again. **Which operation a node is, in three places** (`cpu` in the catalogue with the custom nodes, `renderNodes` in `operators.json`, `pixelOperator`): step 7, one line `"nodes"` in the catalogue for all targets.
+then taken apart again. **Which operation a node is, in three places** (`cpu` in the catalogue with the custom nodes, `renderNodes` in `operators.json`, the cases of `PixelProgramCompiler.Make`): step 7, one line `"nodes"` in the catalogue for all targets.
 
 Later: content in pictures (piece 7 of [code-node.md](code-node.md), section 2.3), and Render Graphs as Vela. Left: operators of packs as Vela (they go with `lsl`); `GpuMatrix` for kernels written as text; the empty head of a picture's
 program; four channels for every value of a picture; 29 image nodes that are plain maths (joining them changes the files of users); the lowerings before Pyxis once for each target, which know the compiler's own cards only. Written
@@ -408,7 +408,7 @@ Each lands alone and is green by itself. This is the one place for the order of 
 | 6b | **Written once for both targets**: Spring, Arrive, Collide with Fields, logic, Scalability | 6a begun | I | | 900 |
 | **7a** | **The catalogue names the nodes of an operation** ([foundation-2.md](foundation-2.md), section 3.2): the tables of the CPU are gone. **Done** | 2a | B | 8 | 400 |
 | **7b** | The same for the GPU: `renderNodes` of the built-in operators is gone. In packs the word stays until 8a. **Done** | 7a | B | 9 | 650 |
-| 7c | The same for pictures and models, with `pixelOperator` | 7a | B | 4 | 150 |
+| **7c** | The same for the nodes of a picture that are exactly one step of their pins (13). `pixelOperator` and `geometryOperator` stay: they name the row of a recipe, not an operation, and already stand in one place, the node's file; the catalogue has no operations of models. A node with values, a condition or a second step stays in `PixelProgramCompiler.Make`. A new node still adds its name to `PixelNames`, whose order is the number of the row. **Done** | 7b | B | 8 | 150 |
 | 7d | Lists of operators in the body (`GpuLifetimeBound`, `NodePackCpu`, `GpuDsl`) become fields of an operator | 7b | B | 13 | 400 |
 | 8a | **Packs the same way**: `content` and the words; the second language of formulas goes; `upgrade` converts | 5a | tests of packs, B | 6 | 830 |
 | 8b | `Editor/Assets/Nodes` gets the file of a pack, if it costs nothing | 8a, 7b | B | 4 | 200 |

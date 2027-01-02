@@ -161,5 +161,46 @@ class GpuNodes(unittest.TestCase):
         self.assertFalse(set(formulas) & self.read().keys())
 
 
+class PictureNodes(unittest.TestCase):
+    """The nodes of a picture that are exactly one step."""
+    def setUp(self):
+        self.catalogue = copy.deepcopy(CATALOGUE)
+
+    def read(self, known=NODES):
+        return {node["kind"]: (node["row"], node["step"], node["operands"]) for node in vm_nodes.read(self.catalogue, known, "picture")}
+
+    def refused(self, name, item, text, known=NODES):
+        self.setUp()
+        entry = next(entry for entry in self.catalogue.operations if entry["id"] == name)
+        entry["picture"].setdefault("nodes", []).append(item)
+        with self.assertRaises(vm_catalogue.Problem) as caught:
+            self.read(known)
+        self.assertIn(f"Operations.json: {name}, picture, nodes", str(caught.exception))
+        self.assertIn(text, str(caught.exception))
+
+    def test_which_nodes_and_their_operands(self):
+        """Divide and Clamp are not here: a pin without a wire reads a value of the node. PictureMathsTests holds the order of their operands."""
+        self.assertEqual(self.read(), {
+            "ImageAdd": ("Add", "Add", [0, 1]), "ImageSubtract": ("Subtract", "Subtract", [0, 1]), "ImageMultiply": ("Multiply", "Multiply", [0, 1]), "ImageMin": ("Min", "Min", [0, 1]),
+            "ImageMax": ("Max", "Max", [0, 1]), "ImageAlphaMask": ("AlphaMask", "AlphaMask", [0, 1]), "ImageComposeVector4": ("ComposeVector4", "Compose", [0, 1, 2, 3]),
+            "ImageAbs": ("Abs", "Abs", [0]), "ImageFraction": ("Fraction", "Frac", [0]), "ImageSin": ("Sin", "Sin", [0]), "ImageCos": ("Cos", "Cos", [0]),
+            "ImageSaturate": ("Saturate", "Saturate", [0]), "ImageTime": ("Time", "Time", [])})
+
+    def test_wrong_entries(self):
+        for name, item, text in [("Divide", "ImageDivide", "the value 'b'"), ("Clamp", "ImageClamp", "the value 'b'"), ("Lerp", "ImageLerp", "the value 'blend'"), ("Cos", "ImageSin", "there twice"),
+                                 ("Sin", "ImageSinn", "nearest known name is 'ImageSin'"), ("Sqrt", "Sqrt", "no node of a picture"), ("Lerp", "ImagePolarUV", "has the value")]:
+            with self.subTest(item):
+                self.refused(name, item, text)
+        known = copy.deepcopy(NODES)
+        known["ImageNew"] = {**known["ImageAdd"], "kind": "ImageNew"}
+        self.refused("Sqrt", "ImageNew", "it gives 2 operands, and the step takes 1", known)
+
+    def test_a_new_node_needs_its_file_and_the_catalogue(self):
+        known = copy.deepcopy(NODES)
+        known["ImageSqrt"] = {**known["ImageSin"], "kind": "ImageSqrt", "pixelOperator": "libera.nodes.image/Sqrt"}
+        next(entry for entry in self.catalogue.operations if entry["id"] == "Sqrt")["picture"]["nodes"] = ["ImageSqrt"]
+        self.assertEqual(self.read(known)["ImageSqrt"], ("Sqrt", "Sqrt", [0]))
+
+
 if __name__ == "__main__":
     unittest.main()

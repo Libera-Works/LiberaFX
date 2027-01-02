@@ -9,7 +9,7 @@ import re
 FLAGS = ("laneByLane", "readsParticle", "readsOutside", "hasEffect", "idempotent", "constant", "lane", "noValue", "passesOn")
 KEYS = {"id", "inputs", "result", "flags", "comment", "nodes", "cpu", "gpu", "picture"}
 TARGET_KEYS = {"cpu": {"flags", "nodes", "forms", "group", "number", "operands", "as", "place"}, "gpu": {"flags", "nodes", "number", "name", "operator", "inPackets", "comment", "vela"},
-               "picture": {"flags", "number", "name", "comment", "place", "atExport"}}
+               "picture": {"flags", "nodes", "number", "name", "comment", "place", "atExport"}}
 MAX_CPU_INPUTS = MAX_CPU_OUTPUTS = 4
 IDENTIFIER = re.compile(r"[A-Z][A-Za-z0-9]*")
 VALUE = re.compile(r"(?:([A-Za-z][A-Za-z0-9]*)(\?|\.\.\.)?: )?([A-Z][A-Za-z0-9]*)")

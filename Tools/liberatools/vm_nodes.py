@@ -10,6 +10,7 @@ ENTRY_KEYS = {"node", "inputs", "uses"}
 SPACE = "LiberaFx"
 # What an entry says in "uses": the word, and its name in Converter/Ir (IrUseKind), before the name of what is read or written.
 USES = {"reads": "ReadsAttribute", "writes": "WritesAttribute", "uniform": "Uniform"}
+PICTURE = "libera.nodes.image/"  # before the name of the row in "pixelOperator" (ProceduralPixelGraph.OperatorPrefix)
 OTHERS = ("reads others", "ReadsOthers")
 # The type of the CPU's VM of a pin, and of a value.
 PINS = {"Float": "Float", "Bool": "Float", "Int32": "Int32", "FloatX2": "Float2", "FloatX3": "Float3", "FloatX4": "Float4", "Color": "Float4",
@@ -137,11 +138,13 @@ class _Node:
 
 def read(catalogue, known: dict, target: str = "cpu", operators: dict | None = None) -> list[dict]:
     """The nodes of a target in the order of the catalogue: kind, type id, operation, operands, the names of its instructions, uses.
-    For the GPU: kind, operator, operands. `operators` are those of Converter/Gpu.Nodes/operators.json, by name."""
+    For the GPU: kind, operator, operands. `operators` are those of Converter/Gpu.Nodes/operators.json, by name.
+    For a picture: kind, row (its "pixelOperator" without the pack), step, operands as the numbers of its pins."""
     found, owner = [], {}
     for entry in catalogue.operations:
         here = entry.get(target, {})
-        for part, where in ((entry.get("nodes", []) if target in entry else [], entry["id"]), (here.get("nodes", []), f"{entry['id']}, {target}")):
+        # The graph of a picture has nodes of its own, so those of the operation itself are only for the CPU and the GPU.
+        for part, where in ((entry.get("nodes", []) if target in entry and target != "picture" else [], entry["id"]), (here.get("nodes", []), f"{entry['id']}, {target}")):
             if not isinstance(part, list):
                 raise Problem(f"Operations.json: {where}: 'nodes' is a list")
             for item in part:
@@ -150,6 +153,9 @@ def read(catalogue, known: dict, target: str = "cpu", operators: dict | None = N
                 owner[node.name] = f"{where}, nodes"
                 if target == "gpu":
                     found.append({"kind": node.name, **_gpu(node, entry, catalogue, operators)})
+                    continue
+                if target == "picture":
+                    found.append({"kind": node.name, **_picture(node, entry, catalogue)})
                     continue
                 found.append({"kind": node.name, "typeId": node.node["typeId"], "op": entry["id"], "uses": node.uses, **_cpu(node, entry, here, catalogue)})
     return found
@@ -166,9 +172,30 @@ def _gpu(node: _Node, entry: dict, catalogue, operators: dict) -> dict:
     node.require(least <= len(node.operands) <= most, f"it gives {len(node.operands)} operands, and the operator takes {least if least == most else f'{least} to {most}'}")
     for (pin, value, kind), (operand, _, allowed) in zip(node.operands, catalogue.inputs(entry)):
         node.require(pin, f"'{value}' has no pin: the operands of the GPU are pins")
-        kind = {"Int32": "Int"}.get(kind, kind)
-        node.require(kind in catalogue.members(allowed, entry["id"]) or kind == "Float" and allowed in catalogue.families, f"the pin '{pin}' is {kind}, and the operand '{operand}' takes {allowed}")
+        _fits(node, pin, kind, operand, allowed, entry, catalogue)
     return {"op": name, "operands": [operand[:2] for operand in node.operands]}
+
+
+def _fits(node: _Node, pin: str, kind: str, operand: str, allowed: str, entry: dict, catalogue) -> None:
+    kind = {"Int32": "Int"}.get(kind, kind)
+    node.require(kind in catalogue.members(allowed, entry["id"]) or kind == "Float" and allowed in catalogue.families, f"the pin '{pin}' is {kind}, and the operand '{operand}' takes {allowed}")
+
+
+def _picture(node: _Node, entry: dict, catalogue) -> dict:
+    """A node of a picture that is exactly one step. One with values, a condition or a second step is made in PixelProgramCompiler.Make."""
+    row = node.node.get("pixelOperator") or ""
+    node.require(row.startswith(PICTURE), "it is no node of a picture ('pixelOperator')")
+    node.require("number" in entry["picture"], "a picture has no step for this operation")
+    node.require(not node.uses, "only a call of the CPU has 'uses'")
+    node.require(not node.values, f"it has the value '{next(iter(node.values), None)}', and a node that is one step has only pins")
+    node.require(len(node.results()) == 1, "a node that is one step has one result")
+    declared, pins = catalogue.inputs(entry), list(node.pins)
+    least = sum(not mark for _, mark, _ in declared)
+    node.require(least <= len(node.operands) <= len(declared), f"it gives {len(node.operands)} operands, and the step takes {least if least == len(declared) else f'{least} to {len(declared)}'}")
+    for (pin, _, kind), (operand, _, allowed) in zip(node.operands, declared):
+        if kind != "Float":  # one number stands in all four lanes
+            _fits(node, pin, kind, operand, allowed, entry, catalogue)
+    return {"row": row[len(PICTURE):], "step": entry["picture"].get("name", entry["id"]), "operands": [pins.index(pin) for pin, _, _ in node.operands]}
 
 
 def _cpu(node: _Node, entry: dict, cpu: dict, catalogue) -> dict:
