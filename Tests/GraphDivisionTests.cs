@@ -88,7 +88,7 @@ internal static class GraphDivisionTests
 
     private static void Readers()
     {
-        var (reader, left, right) = (Card("CpuParticleAttributesInput", "Particle"), Card("SubtractScalar", "Left"), Card("SubtractScalar", "Right"));
+        var (reader, left, right) = (Card("CpuParticleAttributesInput", "Particle"), Card("Subtract", "Left"), Card("Subtract", "Right"));
         var (one, two, three) = (Card("Comment", "One", 0, 0), Card("Comment", "Two", 0, 10), Card("Comment", "Three", 0, 20));
         var other = Card("Float", "Other");
         GraphSnapshot graph = new([reader, other, left, right, one, two, three],
