@@ -957,6 +957,37 @@ LiberaResult LIBERA_INTEROP_CALL libera_effect_plan_read_ahead(LiberaEffectPlanH
   return LIBERA_OK;
 }
 
+struct LiberaEffectAtLoad final {
+  std::shared_ptr<const void> reading;
+};
+
+LiberaResult LIBERA_INTEROP_CALL libera_effect_read_at_load(const uint8_t *bytes, uint64_t byteCount, const char *name, uint32_t imported, uint32_t pictures,
+    uint32_t includePreview, const char *renderer, const LiberaThreads *threads, LiberaEffectAtLoadHandle *outHandle) {
+  if (!outHandle) return LIBERA_INVALID_ARGUMENT;
+  *outHandle = nullptr;
+  if (!bytes || byteCount == 0 || byteCount > SIZE_MAX) return LIBERA_INVALID_ARGUMENT;
+  auto converted = liberafx::Threads{};
+  auto nodes = std::vector<liberafx::CustomNodeDescriptor>{};
+  const auto asked = guarded([&]() -> LiberaResult {
+    const auto registry = customNodeRegistry();
+    nodes.assign(registry.descriptors, registry.descriptors + registry.count);
+    return toThreads(threads, converted);
+  });
+  if (asked != LIBERA_OK) return asked;
+  try { // not under the lock of the handles: without threads the whole reading is here
+    auto handle = std::make_unique<LiberaEffectAtLoad>();
+    handle->reading = liberafx::host::processEffectPlans().readAtLoad(bytes, static_cast<std::size_t>(byteCount),
+        {name ? name : "", imported != 0, pictures != 0, includePreview != 0, renderer ? renderer : "", nodes.data(), nodes.size()}, converted);
+    if (!handle->reading) return LIBERA_OUT_OF_MEMORY;
+    *outHandle = handle.release();
+    return LIBERA_OK;
+  } catch (...) {
+    return LIBERA_OUT_OF_MEMORY;
+  }
+}
+
+void LIBERA_INTEROP_CALL libera_effect_at_load_release(LiberaEffectAtLoadHandle handle) { delete handle; }
+
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_deliveries(
     LiberaSpawnableHostHandle host, uint32_t *outMarks) {
   if (!outMarks)

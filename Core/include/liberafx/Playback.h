@@ -504,6 +504,17 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaThreads {
 /* #259: the threads pools of this cache prepared from now on use (NULL = none: everything on the owner thread). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_set_threads(LiberaPreparedCacheHandle cache,
     const LiberaThreads* threads);
+/* #589: call this when your engine loads the asset of an effect, so that no start reads it. One of your threads reads the plan (libera_effect_plan_hold)
+   and all that a start asks of it; with threads NULL, or none that takes a job, it is done now. Keep the handle with the asset and release it when the
+   asset goes or its bytes change, at any time: nothing waits, and a reading that has not begun is left out. A start that comes before the reading has
+   ended waits for the rest of it. What cannot be read is left to the start, which says why. The bytes are copied.
+   name (UTF-8, NULL: none): of the effect. imported: 1 for bytes that libera_effect_plan_hold_imported takes. pictures: 0 when this run draws
+   nothing. includePreview: the draws with those of the editor's preview. renderer: in use, for the Feature Level (NULL: level 0). */
+typedef struct LiberaEffectAtLoad* LiberaEffectAtLoadHandle;
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_read_at_load(
+    const uint8_t* bytes, uint64_t byteCount, const char* name, uint32_t imported, uint32_t pictures, uint32_t includePreview, const char* renderer,
+    const LiberaThreads* threads, LiberaEffectAtLoadHandle* outHandle);
+LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_effect_at_load_release(LiberaEffectAtLoadHandle handle);
 /* #259: libera_spawnable_host_pool_create (LiberaFX.h) with the game's threads (NULL = none). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_pool_create_ex(const uint8_t* bytes,
     uint64_t byteCount, const LiberaSpawnableHostPoolOptions* options, const LiberaThreads* threads,

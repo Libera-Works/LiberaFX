@@ -960,6 +960,8 @@ static_assert(offsetof(LiberaThreads, workerThreads) == (sizeof(void*) == 8 ? 24
 static_assert(offsetof(LiberaThreads, runInBackground) == (sizeof(void*) == 8 ? 32 : 24), "LiberaThreads.runInBackground");
 static_assert(offsetof(LiberaThreads, backgroundUser) == (sizeof(void*) == 8 ? 40 : 28), "LiberaThreads.backgroundUser");
 FUNCTION(libera_prepared_cache_set_threads, LiberaResult, LiberaPreparedCacheHandle, const LiberaThreads*);
+FUNCTION(libera_effect_read_at_load, LiberaResult, const uint8_t*, uint64_t, const char*, uint32_t, uint32_t, uint32_t, const char*, const LiberaThreads*, LiberaEffectAtLoadHandle*);
+FUNCTION(libera_effect_at_load_release, void, LiberaEffectAtLoadHandle);
 FUNCTION(libera_spawnable_host_pool_create_ex, LiberaResult, const uint8_t*, uint64_t, const LiberaSpawnableHostPoolOptions*, const LiberaThreads*, LiberaSpawnableHostPoolHandle*);
 static_assert(sizeof(LiberaEffectWorldOptions) == (sizeof(void*) == 8 ? 48 : 40), "LiberaEffectWorldOptions");
 static_assert(offsetof(LiberaEffectWorldOptions, structSize) == 0, "LiberaEffectWorldOptions.structSize");

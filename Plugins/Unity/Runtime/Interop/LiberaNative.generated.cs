@@ -3812,6 +3812,10 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_prepared_cache_set_threads(ulong cache, NativeThreads* threads);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_effect_read_at_load(byte* bytes, ulong byteCount, byte* name, uint imported, uint pictures, uint includePreview, byte* renderer, NativeThreads* threads, out IntPtr outHandle);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern void libera_effect_at_load_release(IntPtr handle);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_pool_create_ex(byte* bytes, ulong byteCount, NativeSpawnableHostPoolOptions* options, NativeThreads* threads, out ulong outPool);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_effect_world_create_ex(NativeEffectWorldOptions* options, out ulong outWorld);

@@ -11,6 +11,13 @@ endif()
 add_executable(liberafx_effect_plan_tests tests/Host/EffectPlanTests.cpp)
 target_link_libraries(liberafx_effect_plan_tests PRIVATE liberafx_block_writer liberafx_runtime)
 add_test(NAME liberafx_effect_plan_tests COMMAND liberafx_effect_plan_tests)
+# #589: the asset of an effect is loaded, and no start reads anything (its own counting operator new).
+add_executable(liberafx_plan_at_load_tests tests/Host/PlanAtLoadTests.cpp)
+target_link_libraries(liberafx_plan_at_load_tests PRIVATE liberafx_runtime Threads::Threads)
+if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
+    add_test(NAME liberafx_plan_at_load_tests COMMAND liberafx_plan_at_load_tests "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/cpu/cpu-particles.lfxp")
+    liberafx_fixture_tests(liberafx_plan_at_load_tests)
+endif()
 # #579: a play that shows everything once and that nobody hears.
 add_executable(liberafx_rehearsal_tests tests/Host/RehearsalTests.cpp)
 target_link_libraries(liberafx_rehearsal_tests PRIVATE liberafx_runtime)
