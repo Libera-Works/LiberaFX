@@ -47,7 +47,13 @@ LIBERA_EACH(Texture_#){uniform sampler2D _Texture_# : source_color, filter_linea
 }// A Procedural Texture has linear light in every renderer: source_color does nothing to its format. A picture of the project has sRGB
 // values, which the Compatibility renderer gives as they are stored: a bit for each slot with one (#647).
 uniform int libera_picture_slots = 0;
-vec4 LiberaPictureLight(vec4 value, int slot) { return ((libera_picture_slots>>slot)&1)!=0 ? vec4(LiberaLinear(value.rgb),value.a) : value; }
+// #423: a normal map has numbers, which source_color took for sRGB where the format has such a twin: a bit for each slot, to take it back.
+uniform int libera_number_slots = 0;
+vec4 LiberaPictureLight(vec4 value, int slot)
+{
+    if (((libera_number_slots>>slot)&1)!=0) return vec4(mix(value.rgb*12.92,1.055*pow(max(value.rgb,vec3(0.0)),vec3(0.416666667))-0.055,step(vec3(0.0031308),value.rgb)),value.a);
+    return ((libera_picture_slots>>slot)&1)!=0 ? vec4(LiberaLinear(value.rgb),value.a) : value;
+}
 // The rows of the program lie in a texture 256 wide.
 vec4 ReadPixelRow(uint row) { return texelFetch(pixel_program,ivec2(int(row&255u),int(row>>8u)),0); }
 // Soft particles (soft-particles.md): how far the scene's depth lies behind a fragment along the view axis, and the

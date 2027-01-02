@@ -16,7 +16,7 @@ internal sealed record FluidPicture(Guid Producer, string Output, uint Width, ui
     internal string Delivered => Output == Color ? Dye : Output;
 
     // Values of a Texture node beside its slot. They stay in the recipe of the package, from which a renderer's copy is compiled again.
-    private const int KindAt = 1, WidthAt = 2, HeightAt = 3;
+    internal const int KindAt = 1, WidthAt = 2, HeightAt = 3;
     private const float Raw = 1, Straight = 2;
 
     /// <summary>The pictures by the material and its pin, for the materials of these nodes.</summary>
@@ -58,7 +58,7 @@ internal sealed record FluidPicture(Guid Producer, string Output, uint Width, ui
         })]
     };
 
-    /// <summary>How a Texture node reads: null for a Procedural Texture.</summary>
+    /// <summary>How a Texture node reads: null for another picture than that of a fluid.</summary>
     internal static (uint Width, uint Height, bool Straight)? Reading(float[] values) =>
-        values[KindAt] == 0 ? null : ((uint)values[WidthAt], (uint)values[HeightAt], values[KindAt] == Straight);
+        values[KindAt] is not (Raw or Straight) ? null : ((uint)values[WidthAt], (uint)values[HeightAt], values[KindAt] == Straight);
 }

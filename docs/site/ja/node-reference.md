@@ -3002,13 +3002,15 @@ title: 標準ノード図鑑
 <span id="node-enginetexture"></span>
 #### エンジンテクスチャ
 
-`EngineTexture` — エンジン側のテクスチャアセット (対象エンジンごとに 1 つ) です。エンジンマテリアル や Renderer のマテリアルのテクスチャパラメーターのピン、または Procedural Material のテクスチャのピンへ接続します。
+`EngineTexture` — エンジン側のテクスチャアセット (対象エンジンごとに 1 つ) です。エンジンマテリアル や Renderer のマテリアルのテクスチャパラメーターのピン、または Procedural Material のテクスチャのピンへ接続します。 Procedural Material では、「端」で絵の外側を選びます (「止める」は端の色のまま)。「読み方」をノーマルマップにすると、絵を向きとして読みます。
 
 - **入力:** なし
 - **出力:** Texture `value`: `Texture`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 - **設定と既定値:**
   - Texture `assetPath` (`string`): `""`
+  - 端 `edge` (`string`): `"repeat"`
+  - 読み方 `readAs` (`string`): `"color"`
 
 <span id="node-vertexanimation"></span>
 #### 頂点アニメーション

@@ -16,6 +16,13 @@
     { "id": "value", "name": "Texture", "portType": "Texture", "category": "Parameter" }
   ],
   "parameters": [
-    { "id": "assetPath", "name": "Texture", "type": "string", "defaultValue": "" }
+    { "id": "assetPath", "name": "Texture", "type": "string", "defaultValue": "" },
+    { "id": "edge", "name": "Edge", "displayNameKey": "EngineTexture.Edge", "type": "string", "defaultValue": "repeat", "editor": { "kind": "choices", "choices": [
+      { "value": "repeat", "name": "Repeat", "displayNameKey": "EngineTexture.Edge.Repeat" },
+      { "value": "stop", "name": "Stop", "displayNameKey": "EngineTexture.Edge.Stop" } ] } },
+    { "id": "readAs", "name": "Read as", "displayNameKey": "EngineTexture.ReadAs", "type": "string", "defaultValue": "color", "editor": { "kind": "choices", "choices": [
+      { "value": "color", "name": "Colour", "displayNameKey": "EngineTexture.ReadAs.Color" },
+      { "value": "normalMap", "name": "Normal map (green down)", "displayNameKey": "EngineTexture.ReadAs.NormalMap" },
+      { "value": "normalMapGreenUp", "name": "Normal map (green up)", "displayNameKey": "EngineTexture.ReadAs.NormalMapGreenUp" } ] } }
   ]
 }

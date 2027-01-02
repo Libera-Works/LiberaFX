@@ -459,12 +459,16 @@ struct Seen final
     unsigned slot = 99, calls = 0;
     float u = -1, v = -1;
     LiberaResult result = LIBERA_OK;
+    float texel[4]{0.5f, 1.5f, 2.5f, 3.5f};
 };
 auto LIBERA_INTEROP_CALL picture(void* context, std::uint32_t slot, float u, float v, float rgba[4]) -> LiberaResult
 {
     auto& seen = *static_cast<Seen*>(context);
-    seen = {slot, seen.calls + 1, u, v, seen.result};
-    for (auto lane = 0; lane < 4; ++lane) rgba[lane] = 0.5f + static_cast<float>(lane);
+    seen.slot = slot;
+    ++seen.calls;
+    seen.u = u;
+    seen.v = v;
+    std::copy_n(seen.texel, 4, rgba);
     return seen.result;
 }
 void testPictures()
@@ -477,6 +481,19 @@ void testPictures()
     const auto slot = program.value(3);
     expect("Texture Sample", run(program.step(PixelOperation::TextureSample, 1, 0, slot), at), {0.5f, 1.5f, 2.5f, 3.5f});
     LIBERAFX_CHECK(seen.slot == 3 && seen.u == 1.25f && seen.v == 0.5f && seen.calls == 3);
+    // #423: beside the slot is how it is read. 1: a place outside stops at the edge. 2: a normal map, whose green points down; 4: up.
+    const auto reads = [&](float how, float x, float y) {
+        auto one = ProgramBuilder{};
+        seen.texel[0] = x;
+        seen.texel[1] = y;
+        return run(one.step(PixelOperation::TextureSample, 1, 0, one.value(3, how)), at);
+    };
+    reads(1, 0, 0);
+    LIBERAFX_CHECK(seen.u == 1 && seen.v == 0.5f);
+    expect("Normal map", reads(2, 0.8f, 0.5f), {0.8f, 0.5f, 0.9f, 1});
+    expect("Normal map, green down", reads(2, 0.5f, 0.9f), {0.5f, 0.9f, 0.8f, 1});
+    expect("Normal map, green up", reads(6, 0.5f, 0.9f), {0.5f, 0.1f, 0.8f, 1});
+    expect("A white picture is no direction", reads(6, 1, 1), {0.5f, 0.5f, 1, 1});
     seen.result = LIBERA_NON_FINITE;
     auto rgba = Row{};
     LIBERAFX_CHECK(trySample(program, at, rgba) == LIBERA_NON_FINITE);

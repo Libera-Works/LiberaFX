@@ -14,6 +14,7 @@ struct PixelProgramContext
 #define LIBERA_PICTURE_SAMPLER linearSampler
 #endif
 #endif
+float2 LiberaPictureSize(Texture2D picture) { uint width, height; picture.GetDimensions(width, height); return float2(width, height); }
 #if LIBERA_GPU_PARTICLE_CUSTOM
 StructuredBuffer<uint4> PixelParticles; // rows of 16 bytes
 uint PixelParticleRows; // of one particle

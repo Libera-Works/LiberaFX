@@ -211,7 +211,7 @@ auto valuesAreRight(const Program& program, const Step& step) -> bool
     case Op::Curl: return !b || seed(b + 2);
     case Op::DistortionRing: return !b || (within(b[0], 0, 2) && b[1] > 0 && b[1] <= 2);
     case Op::TextureSample:
-    case Op::SpriteFlipbook: return b && whole(b[0], 0, procedural::kPixelTextureSlots - 1);
+    case Op::SpriteFlipbook: return b && whole(b[0], 0, procedural::kPixelTextureSlots - 1) && whole(b[1], 0, 7);
     case Op::LastPicture:
         return a && whole(a[0], -procedural::kPixelMaximumRepeatOffset, procedural::kPixelMaximumRepeatOffset) && whole(a[1], -procedural::kPixelMaximumRepeatOffset, procedural::kPixelMaximumRepeatOffset);
     case Op::Swizzle: return b && whole(b[0], 0, 3) && whole(b[1], 0, 3) && whole(b[2], 0, 3) && whole(b[3], 0, 3);

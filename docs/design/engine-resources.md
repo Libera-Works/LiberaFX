@@ -57,6 +57,12 @@ holds one `ProjectResourceBinding` per engine project; a `ResourceUse` ties a no
   - A material samples with mipmaps (`LIBERA_SAMPLE_GRAD`): the slope of the UV is taken once for the whole program, before a flipbook
     chooses its cell, so a step to the next cell draws no line.
   - sRGB is the asset's own setting. Godot has none on a texture, so its shader turns the slots of pictures into light (`libera_picture_slots`).
+  - #423: the card says what is beyond the edge (Edge: repeat, stop) and what the texels are (Read as: colour, normal map with green down or
+    up). Both are in the program, in the constant row with the slot (`reading` in `PixelInterpreter.lsl`), so no engine needs a second sampler.
+    Stop: the place stays half a texel of the coarser mipmap in use away from the edge, and the sampler goes on to repeat. Normal map: two
+    numbers, the third is calculated; the result is as that of the Normal Map operation. Unity keeps X in the alpha of some formats
+    (`LIBERA_NORMAL_TEXEL`). Godot reads every picture as sRGB colours where the format can be, and its shader takes that back for a slot
+    of numbers (`libera_number_slots`, `ProceduralResource::normalMaps`). An Engine Material refuses such a card: its sampler is the engine's.
   - A Point Texture takes no Engine Texture on its Procedural Texture pin: Core reads those pixels, and the package has none.
 
 ## Point Set meshes
