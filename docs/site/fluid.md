@@ -119,6 +119,8 @@ Four nodes in a Procedural Material give smoke in flat tones, for example ground
 
 **Cut out below** decides how much of the thin smoke goes. A larger **Source amount** makes denser smoke; raise the cut until the thin smoke is gone. **Color** of the fluid has no effect here; the two colors of Toon Shading do.
 
+The sample `FluidToonGround` shows all of it: a ring of smoke that a drain draws inwards, flat on the ground. Ask AI Chat to add it.
+
 ## Exposure compensation {#exposure-compensation}
 
 In Unreal, and in Unity with URP, the fluid's own plane and volume get darker and brighter with the camera's exposure, like everything else in the scene. **Exposure compensation** takes that out again:
@@ -158,8 +160,11 @@ These samples are not files in `Assets/Samples`: ask AI Chat or an [MCP client](
 | Fluid3DFire | Burning fuel with temperature emission |
 | Fluid3DWater | A jet that falls into a pool of grid water for 8 seconds, then the pool calms down |
 | Fluid3DSpray | A jet that throws [spray](point-sets.md#spray-of-water) while it falls into a pool, for 6 seconds |
+| Fluid3DSprayFoam | The same jet with spray and [foam](point-sets.md#foam-of-water): drops that fly, and patches that lie on the water |
+| Fluid3DRockingTank | A closed tank whose water a [wind](#push-the-fluid-with-world-fields-wind) pushes to and fro; foam where the waves break |
 | Fluid3DParticles | GPU particles carried by the volume velocity, glowing by density |
 | Fluid3DThickSmoke | A dense puff of smoke, lit by the scene's main light, that ends by itself |
+| Fluid3DCloud | A cloud [with the shape of a Field](#filled-by) that stands still, lit by the scene |
 | Fluid3DExplosion | A burst of fire that lights its own smoke from inside, and ends by itself |
 | Fluid3DWorldField | A Field pulls the smoke in; the smoke is published as `Libera.Smoke` and seeker particles follow it |
 

@@ -152,7 +152,7 @@ internal static class FluidPicturesTests
             }
             requests.Add(request);
             foreach (var message in play(request))
-                Require(engine.Receive(sender, JsonSerializer.SerializeToUtf8Bytes(message)), "The message is taken.");
+                Require(engine.Receive(sender, JsonSerializer.SerializeToUtf8Bytes(message)), "The message is taken: " + JsonSerializer.Serialize(message)[..90]);
             return Task.CompletedTask;
         };
         telemetry.Connect(peer, 3, answers(peer), "127.0.0.1");

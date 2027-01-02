@@ -44,7 +44,7 @@ internal static partial class WorldFieldTests
         Require(made.GetProperty("still").GetBoolean() && made.GetProperty("fillAmount").GetSingle() == 10 && made.GetProperty("fillErosion").GetSingle() == .5f &&
             made.GetProperty("fillErosionSize").GetSingle() == .1f, "The shape's settings are in the package.");
         Expect(() => Filled([still], []), "stands still, but no Field fills it");
-        var tagged = still with { Parameters = GraphLayers.WithTags(still.Parameters!, ["Smoke"]) };
+        var tagged = still with { Parameters = [.. GraphLayers.WithTags(still.Parameters!, ["Smoke"])!, new(WorldFieldTable.WriteParameter, "bool", JsonSerializer.SerializeToElement(true))] };
         Expect(() => Filled([shape, ball, tagged], [into, Into(ball, tagged, FluidPushes.FillPin)]), "stands still, so it is no Field");
         var pool = State(PushedFluid("Pool", 3), Fluid3DPresets.Create(Fluid3DModel.Water, 16));
         Expect(() => Filled([shape, ball, pool], [into, Into(ball, pool, FluidPushes.FillPin)]), "which only smoke can be");

@@ -152,7 +152,7 @@ One limit of today stays: a GPU particle reads the fields of one Fluid 3D.
 2. **Unity and Unreal** (done), the dropped children in the statistics (done), *Add spray* (done; also the MCP tool `libera_add_spray`), the module *End in water*
    (done; it takes the *Density* of the World Field as a pin, because a module cannot name a fluid), the sample `Fluid3DSpray` (done; it is
    what *Add spray* makes).
-3. **Foam**: the second strength, the module *Stay on Water*, *Add foam* (written; `foam` of `libera_add_spray`). Open: the sample with both, after the look was tried.
+3. **Foam**: the second strength, the module *Stay on Water*, *Add foam* (written; `foam` of `libera_add_spray`). The samples `Fluid3DSprayFoam` (both) and `Fluid3DRockingTank` (foam alone) are written; their look is not tried.
 4. The times on the GPU, the limits page, docs EN and JA.
 
 What the design only supposed, and what step 1 does:

@@ -1,0 +1,578 @@
+{
+  "format": 1,
+  "assetId": "961c34d9-4351-562b-941c-320583980c1a",
+  "settings": {
+    "AutoDestroyWhenIdle": false
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "`Ground smoke` = particles(emitterMatrix: ownerMatrix, Material: `Toon smoke`, capacity: 1)",
+        "`Toon smoke` = material(resolution: 256, blend: 'masked', emission: 1, doubleSided: true)",
+        "ownerMatrix = ownerMatrix()",
+        "localField = localFieldLayer()"
+      ],
+      "layout": {
+        "Ground smoke": {"x":340,"y":45},
+        "Toon smoke": {"x":0,"y":138},
+        "ownerMatrix": {"x":0,"y":0},
+        "localField": {"x":0,"y":400}
+      },
+      "comments": [
+        {
+          "title": "Sample guide",
+          "x": 933,
+          "y": 0,
+          "values": {
+            "text": [
+              "FluidToonGround · smoke on the ground in flat tones",
+              "A Fluid 2D of 4 × 4 m that lies on the ground. Its source is a ring, and a drain in the middle draws the smoke inwards; Curl Noise makes it curl. The material Toon smoke reads how thick the smoke is (FieldOutput, blue) and the group Toon Shading gives it three flat tones and a clean cut. One sprite that lies on the ground shows it. Change Light angle, Steps and the two colors in Toon Shading; for dust around a landing, set Drain strength to 0.",
+              "地面に寝た 4 × 4 m の Fluid 2D です。ソースは輪で、真ん中の吸い込み口が煙を内側へ引き寄せ、Curl Noise がうずを作ります。マテリアル Toon smoke が煙の濃さ（FieldOutput の青）を読み、グループ「トゥーンシェーディング」が 3 段の平らな色と、きれいなふちを付けます。地面に寝かせたスプライト 1 枚で見せます。光の向き、段の数、2 つの色は、トゥーンシェーディングで変えられます。着地のほこりにするときは、吸い込む強さを 0 にします。"
+            ],
+            "width": 680,
+            "height": 240
+          }
+        }
+      ],
+      "ids": {
+        "Toon smoke": "34600000-5a30-4e00-8000-000000000001"
+      }
+    },
+    "Ground smoke": {
+      "code": [
+        "emission = emission()",
+        "spawn = particle.spawn()",
+        "update = particle.update()",
+        "Material : input Material",
+        "cpuSpriteRenderer = particle.spriteRenderer(material: Material)"
+      ],
+      "layout": {
+        "emission": {"x":0,"y":0},
+        "spawn": {"x":0,"y":276},
+        "update": {"x":0,"y":414},
+        "Material": {"x":0,"y":138},
+        "cpuSpriteRenderer": {"x":330,"y":120}
+      }
+    },
+    "Ground smoke/emission": {
+      "code": [
+        "emissionStart = emissionStart()",
+        "on emissionStart {",
+        "  initialBurst = burst(value: 1)",
+        "}",
+        "emitterRate = emitterRate(rate: 0)",
+        "add = emitterRate + initialBurst",
+        "output `Spawn requests` = add"
+      ],
+      "layout": {
+        "emissionStart": {"x":0,"y":162},
+        "initialBurst": {"x":330,"y":162},
+        "emitterRate": {"x":330,"y":0},
+        "add": {"x":782,"y":69},
+        "Spawn requests": {"x":1152,"y":69}
+      }
+    },
+    "Ground smoke/spawn": {
+      "code": [
+        "spawn = particle.stageEvent()",
+        "on spawn {",
+        "  particle.write(position: atTheEmitter, color: initializeParticle.Color2, size: initializeParticle.Size2, life: initializeParticle)",
+        "}",
+        "emitterInput = particle.emitterInput()",
+        "atTheEmitter = transformPoint(matrix: emitterInput, point: (0, 0.02, 0))",
+        "initializeParticle = group(`Life Min`: 1000000, `Life Max`: 1000000, Size: (4, 4), `Size Random`: 0, Color: (1, 1, 1, 1))"
+      ],
+      "data": {
+        "initializeParticle": {"GroupAsset":{"Id":"29000000-0000-4000-8000-000000000018","Revision":1,"Locked":true}}
+      },
+      "layout": {
+        "spawn": {"x":330,"y":0},
+        "write": {"x":790,"y":104},
+        "emitterInput": {"x":0,"y":138},
+        "atTheEmitter": {"x":330,"y":138},
+        "initializeParticle": {"x":330,"y":324}
+      }
+    },
+    "Ground smoke/spawn/initializeParticle": {
+      "code": [
+        "`Life Min` : input Scalar = 1",
+        "`Life Max` : input Scalar = 2",
+        "Size : input Vector2 = (0.2, 0.2)",
+        "`Size Random` : input Scalar = 0",
+        "Color : input Color = (1, 1, 1, 1)",
+        "`Rotation Min (deg)` : input Scalar = 0",
+        "`Rotation Max (deg)` : input Scalar = 0",
+        "Mass : input Scalar = 1",
+        "particleSeed = particle.read()",
+        "randomLife = randomScalar(seed: particleSeed.seed, sampleIndex: 1000, min: `Life Min`, max: `Life Max`)",
+        "sizeVariationLow = 1 - `Size Random`",
+        "sizeVariationHigh = 1 + `Size Random`",
+        "randomSizeScale = randomScalar(seed: particleSeed.seed, sampleIndex: 1001, min: sizeVariationLow, max: sizeVariationHigh)",
+        "startSize2 = scalarToVector2(randomSizeScale)",
+        "startSize = Size * startSize2",
+        "randomRotation = randomScalar(seed: particleSeed.seed, sampleIndex: 1002, min: `Rotation Min (deg)`, max: `Rotation Max (deg)`)",
+        "rotationRad = randomRotation * 0.017453292519943295",
+        "safeMass = max(Mass, 1E-06)",
+        "_1Mass = 1 / safeMass",
+        "output Life = randomLife",
+        "output Size2 = startSize",
+        "output Color2 = Color",
+        "output Rotation = rotationRad",
+        "output `Inverse Mass` = _1Mass"
+      ],
+      "settings": {
+        "ExposedItems": [
+          {
+            "Id": "2a619be2-ee79-b42c-fca0-9257dabf2fb0",
+            "Name": "Life Min",
+            "Description": "",
+            "Category": "Settings",
+            "Order": 0,
+            "Editor": "parameter",
+            "Targets": [{"Line":"Life Min","ParameterId":"value"}]
+          },
+          {
+            "Id": "f27a0d6c-8162-10e1-0781-137e0696c941",
+            "Name": "Life Max",
+            "Description": "",
+            "Category": "Settings",
+            "Order": 1,
+            "Editor": "parameter",
+            "Targets": [{"Line":"Life Max","ParameterId":"value"}]
+          },
+          {
+            "Id": "2851ae11-de7a-e365-482b-65717c3c86ce",
+            "Name": "Size",
+            "Description": "",
+            "Category": "Settings",
+            "Order": 2,
+            "Editor": "parameter",
+            "Targets": [{"Line":"Size","ParameterId":"value"}]
+          },
+          {
+            "Id": "6f234532-14df-76f6-f7fc-0e9f0f3b83e2",
+            "Name": "Size Random",
+            "Description": "",
+            "Category": "Settings",
+            "Order": 3,
+            "Editor": "parameter",
+            "Targets": [{"Line":"Size Random","ParameterId":"value"}]
+          },
+          {
+            "Id": "941ec3b1-6c94-2669-96a8-9e6a26ec2feb",
+            "Name": "Color",
+            "Description": "",
+            "Category": "Settings",
+            "Order": 4,
+            "Editor": "parameter",
+            "Targets": [{"Line":"Color","ParameterId":"value"}]
+          },
+          {
+            "Id": "54f03380-d28e-5cf0-61b6-69beddc06671",
+            "Name": "Rotation Min (deg)",
+            "Description": "",
+            "Category": "Settings",
+            "Order": 5,
+            "Editor": "parameter",
+            "Targets": [{"Line":"Rotation Min (deg)","ParameterId":"value"}]
+          },
+          {
+            "Id": "09895b43-b0d4-894b-66a0-411fcd6c2582",
+            "Name": "Rotation Max (deg)",
+            "Description": "",
+            "Category": "Settings",
+            "Order": 6,
+            "Editor": "parameter",
+            "Targets": [{"Line":"Rotation Max (deg)","ParameterId":"value"}]
+          },
+          {
+            "Id": "114cafce-1f53-6e02-c36d-8814b13d8abe",
+            "Name": "Mass",
+            "Description": "",
+            "Category": "Settings",
+            "Order": 7,
+            "Editor": "parameter",
+            "Targets": [{"Line":"Mass","ParameterId":"value"}]
+          }
+        ]
+      },
+      "layout": {
+        "Life Min": {"x":0,"y":1095},
+        "Life Max": {"x":0,"y":1233},
+        "Size": {"x":1070,"y":0},
+        "Size Random": {"x":0,"y":182},
+        "Color": {"x":0,"y":1386},
+        "Rotation Min (deg)": {"x":0,"y":668},
+        "Rotation Max (deg)": {"x":0,"y":806},
+        "Mass": {"x":0,"y":944},
+        "particleSeed": {"x":0,"y":320,"title":"Particle Seed"},
+        "randomLife": {"x":330,"y":1080,"title":"Random Life"},
+        "sizeVariationLow": {"x":330,"y":129,"title":"Size Variation Low"},
+        "sizeVariationHigh": {"x":330,"y":315,"title":"Size Variation High"},
+        "randomSizeScale": {"x":700,"y":138,"title":"Random Size Scale"},
+        "startSize2": {"x":1070,"y":138,"title":"Start Size ×2"},
+        "startSize": {"x":1447,"y":57,"title":"Start Size"},
+        "randomRotation": {"x":330,"y":599,"title":"Random Rotation"},
+        "rotationRad": {"x":700,"y":599,"title":"Rotation (rad)"},
+        "safeMass": {"x":330,"y":894,"title":"Safe Mass"},
+        "_1Mass": {"x":700,"y":846,"title":"1 / Mass"},
+        "Life": {"x":700,"y":1080},
+        "Size2": {"x":1817,"y":57,"title":"Size"},
+        "Color2": {"x":330,"y":1386,"title":"Color"},
+        "Rotation": {"x":1070,"y":599},
+        "Inverse Mass": {"x":1070,"y":846}
+      }
+    },
+    "Ground smoke/update": {
+      "code": [
+        "update = particle.stageEvent()",
+        "on update {",
+        "  particle.write(position: movedLikeTheOwner)",
+        "}",
+        "particle = particle.read()",
+        "emitterInput = particle.emitterInput()",
+        "movedLikeTheOwner = transformPoint(matrix: emitterInput.deltaMatrix, point: particle)"
+      ],
+      "layout": {
+        "update": {"x":330,"y":0},
+        "write": {"x":770,"y":39},
+        "particle": {"x":0,"y":258},
+        "emitterInput": {"x":0,"y":0},
+        "movedLikeTheOwner": {"x":330,"y":138}
+      }
+    },
+    "Ground smoke/cpuSpriteRenderer": {
+      "code": [
+        "renderParticle = render.particle()",
+        "flatOnGround = group(Rotation: renderParticle.rotation)",
+        "render.output(position: renderParticle, right: flatOnGround, up: flatOnGround.Up, size: renderParticle.size, color: renderParticle.color)"
+      ],
+      "data": {
+        "flatOnGround": {"GroupAsset":{"Id":"29000000-0000-4000-8000-000000000030","Revision":1,"Locked":true}}
+      },
+      "layout": {
+        "renderParticle": {"x":0,"y":0},
+        "flatOnGround": {"x":330,"y":42},
+        "output": {"x":660,"y":18}
+      }
+    },
+    "Ground smoke/cpuSpriteRenderer/flatOnGround": {
+      "code": [
+        "renderParticle = render.particle()",
+        "Rotation = groupInputScalar(value: renderParticle.rotation)",
+        "rollAxes = render.rollAxes(right: (1, 0, 0), up: (0, 0, 1), angle: Rotation)",
+        "output Right = rollAxes",
+        "output Up = rollAxes.up"
+      ],
+      "data": {
+        "Rotation": {"held":{"value":{"type":"float","value":0}}}
+      },
+      "layout": {
+        "renderParticle": {"x":0,"y":0,"title":"Render Particle"},
+        "Rotation": {"x":330,"y":186},
+        "rollAxes": {"x":660,"y":90,"title":"Roll Axes"},
+        "Right": {"x":1120,"y":33},
+        "Up": {"x":1120,"y":171}
+      }
+    },
+    "Toon smoke": {
+      "code": [
+        "uv = image.uv()",
+        "smokeOfTheFluid = image.textureSample(uv: uv, textureSlot: 0)",
+        "howThick = image.channel(smokeOfTheFluid, channel: 2)",
+        "toonShading = group(Density: howThick, `Light angle`: 120, `Light distance`: 0.03, Relief: 1.2, Steps: 3, `Edge softness`: 0.03, `Cut out below`: 0.35, `Shadow color`: (0.3, 0.27, 0.36, 1), `Light color`: (0.96, 0.9, 0.8, 1))",
+        "image.result(color: toonShading)"
+      ],
+      "data": {
+        "toonShading": {"GroupAsset":{"Id":"34600000-0000-4000-8000-000000000001","Revision":1,"Locked":true}}
+      },
+      "layout": {
+        "uv": {"x":0,"y":0},
+        "smokeOfTheFluid": {"x":330,"y":0},
+        "howThick": {"x":660,"y":0},
+        "toonShading": {"x":990,"y":0},
+        "result": {"x":1382,"y":0}
+      }
+    },
+    "Toon smoke/toonShading": {
+      "code": [
+        "Density : input Scalar = 1",
+        "Light : input Scalar = 0.5",
+        "`Light angle` : input Scalar = 120",
+        "`Light distance` : input Scalar = 0.05",
+        "Relief : input Scalar = 1",
+        "Steps : input Int = 3",
+        "`Edge softness` : input Scalar = 0.05",
+        "`Cut out below` : input Scalar = 0.3",
+        "`Shadow color` : input Color = (0.25, 0.27, 0.4, 1)",
+        "`Light color` : input Color = (1, 0.96, 0.9, 1)",
+        "degreesToRadians = image.constant(red: 0.017453292, green: 0.017453292, blue: 0.017453292, alpha: 0.017453292)",
+        "angle = image.multiply(`Light angle`, degreesToRadians)",
+        "right = image.cos(angle)",
+        "up = image.sin(angle)",
+        "minusOne = image.constant(red: -1, green: -1, blue: -1, alpha: -1)",
+        "down = image.multiply(up, minusOne)",
+        "direction = image.vector2(right, down)",
+        "offset = image.multiply(direction, `Light distance`)",
+        "middle = image.constant(red: 0.5, green: 0.5, blue: 0.5, alpha: 0.5)",
+        "map = image.add(offset, middle)",
+        "towardsTheLight = image.displace(picture: Density, map: map, strength: 1, readMapAs: 'vector')",
+        "thicker = image.subtract(Density, towardsTheLight)",
+        "reliefLight = image.multiply(thicker, Relief)",
+        "lit = image.add(Light, reliefLight)",
+        "lit0To1 = image.saturate(lit)",
+        "tones = image.multiply(lit0To1, Steps)",
+        "within = image.fraction(tones)",
+        "tone = image.subtract(tones, within)",
+        "smallest = image.constant(red: 0.001, green: 0.001, blue: 0.001, alpha: 0.001)",
+        "soft = image.max(`Edge softness`, smallest)",
+        "one = image.constant(red: 1, green: 1, blue: 1, alpha: 1)",
+        "toTheNext = image.subtract(within, one)",
+        "edge = image.divide(toTheNext, soft)",
+        "edgePlus1 = image.add(edge, one)",
+        "rise = image.saturate(edgePlus1)",
+        "softTone = image.add(tone, rise)",
+        "highest = image.subtract(Steps, one)",
+        "part = image.divide(softTone, highest)",
+        "stepped = image.saturate(part)",
+        "between = image.subtract(`Light color`, `Shadow color`)",
+        "more = image.multiply(between, stepped)",
+        "`color` = image.add(`Shadow color`, more)",
+        "above = image.subtract(Density, `Cut out below`)",
+        "cutEdge = image.divide(above, soft)",
+        "drawn = image.saturate(cutEdge)",
+        "shown = image.alphaMask(color: `color`, mask: drawn)",
+        "output Color = shown",
+        "output `Light steps` = stepped"
+      ],
+      "settings": {
+        "ExposedItems": [
+          {
+            "Id": "18b6d701-817e-9b50-cd69-cb9be20d8919",
+            "Name": "Density",
+            "Description": "How thick the smoke is at each place. A picture, or the blue of FieldOutput of a fluid (Channel 2). Without a wire it is full everywhere.",
+            "Category": "Toon",
+            "Order": 0,
+            "Editor": "parameter",
+            "Targets": [{"Line":"Density","ParameterId":"value"}]
+          },
+          {
+            "Id": "8d442991-988c-6f90-b672-45800d0ef36c",
+            "Name": "Light",
+            "Description": "How much light falls on a place without relief: 0 shadow, 1 light. For a model, wire the Dot of Surface Normal and a direction.",
+            "Category": "Toon",
+            "Order": 1,
+            "Editor": "parameter",
+            "Targets": [{"Line":"Light","ParameterId":"value"}],
+            "Minimum": 0,
+            "Maximum": 1
+          },
+          {
+            "Id": "20c5f4d2-730a-c6e9-52a5-526faa012f03",
+            "Name": "Light angle",
+            "Description": "Where the light comes from in the picture, in degrees: 0 right, 90 above, 180 left.",
+            "Category": "Toon",
+            "Order": 2,
+            "Editor": "parameter",
+            "Targets": [{"Line":"Light angle","ParameterId":"value"}],
+            "Minimum": -360,
+            "Maximum": 360
+          },
+          {
+            "Id": "365e933b-6115-0e5c-00a0-b205e560d740",
+            "Name": "Light distance",
+            "Description": "How far towards the light it looks for thicker smoke, as a part of the picture. More makes wider shadows.",
+            "Category": "Toon",
+            "Order": 3,
+            "Editor": "parameter",
+            "Targets": [{"Line":"Light distance","ParameterId":"value"}],
+            "Minimum": 0,
+            "Maximum": 1
+          },
+          {
+            "Id": "98b66481-c72e-8293-305c-130194bbeeb2",
+            "Name": "Relief",
+            "Description": "How strongly the Density makes light and shadow. 0: flat.",
+            "Category": "Toon",
+            "Order": 4,
+            "Editor": "parameter",
+            "Targets": [{"Line":"Relief","ParameterId":"value"}],
+            "Minimum": 0
+          },
+          {
+            "Id": "770f418a-bb81-834f-8879-4a6edc486578",
+            "Name": "Steps",
+            "Description": "How many tones there are from the shadow to the light.",
+            "Category": "Toon",
+            "Order": 5,
+            "Editor": "parameter",
+            "Targets": [{"Line":"Steps","ParameterId":"value"}],
+            "Minimum": 2,
+            "Maximum": 8
+          },
+          {
+            "Id": "8f38927d-3aa1-f874-292c-91977ba2ca70",
+            "Name": "Edge softness",
+            "Description": "How soft the edges of the tones and of the cut are. 0: hard.",
+            "Category": "Toon",
+            "Order": 6,
+            "Editor": "parameter",
+            "Targets": [{"Line":"Edge softness","ParameterId":"value"}],
+            "Minimum": 0,
+            "Maximum": 1
+          },
+          {
+            "Id": "ac17242e-ee04-2a70-092d-dd24ddff2326",
+            "Name": "Cut out below",
+            "Description": "Where the Density is lower, nothing is drawn.",
+            "Category": "Toon",
+            "Order": 7,
+            "Editor": "parameter",
+            "Targets": [{"Line":"Cut out below","ParameterId":"value"}],
+            "Minimum": 0
+          },
+          {
+            "Id": "a4172534-8d07-7143-d809-783b0eebb434",
+            "Name": "Shadow color",
+            "Description": "The darkest tone. Its alpha is the opacity.",
+            "Category": "Toon",
+            "Order": 8,
+            "Editor": "parameter",
+            "Targets": [{"Line":"Shadow color","ParameterId":"value"}]
+          },
+          {
+            "Id": "254772ac-57f6-056a-a0cf-dbd9c437512b",
+            "Name": "Light color",
+            "Description": "The brightest tone. Its alpha is the opacity.",
+            "Category": "Toon",
+            "Order": 9,
+            "Editor": "parameter",
+            "Targets": [{"Line":"Light color","ParameterId":"value"}]
+          }
+        ]
+      },
+      "layout": {
+        "Density": {"x":0,"y":396},
+        "Light": {"x":3010,"y":329},
+        "Light angle": {"x":0,"y":0},
+        "Light distance": {"x":1360,"y":410},
+        "Relief": {"x":2680,"y":620},
+        "Steps": {"x":3670,"y":644},
+        "Edge softness": {"x":0,"y":742},
+        "Cut out below": {"x":0,"y":547},
+        "Shadow color": {"x":6350,"y":433},
+        "Light color": {"x":6350,"y":295},
+        "degreesToRadians": {"x":0,"y":138,"title":"Degrees to radians"},
+        "angle": {"x":330,"y":74,"title":"Angle"},
+        "right": {"x":1030,"y":11,"title":"Right"},
+        "up": {"x":660,"y":137,"title":"Up"},
+        "minusOne": {"x":660,"y":395,"title":"-1"},
+        "down": {"x":1030,"y":269,"title":"Down"},
+        "direction": {"x":1360,"y":128,"title":"To the light"},
+        "offset": {"x":1690,"y":257,"title":"How far"},
+        "middle": {"x":1690,"y":539,"title":"Middle"},
+        "map": {"x":2020,"y":386,"title":"Map"},
+        "towardsTheLight": {"x":2350,"y":362,"title":"Density towards the light"},
+        "thicker": {"x":2680,"y":338,"title":"Thicker here"},
+        "reliefLight": {"x":3010,"y":467,"title":"Relief"},
+        "lit": {"x":3340,"y":386,"title":"Lit"},
+        "lit0To1": {"x":3670,"y":386,"title":"Lit, 0 to 1"},
+        "tones": {"x":4000,"y":419,"title":"Tones"},
+        "within": {"x":4330,"y":469,"title":"Within a tone"},
+        "tone": {"x":5690,"y":369,"title":"Tone"},
+        "smallest": {"x":0,"y":880,"title":"Smallest softness"},
+        "soft": {"x":330,"y":805,"title":"Softness"},
+        "one": {"x":4330,"y":727,"title":"1"},
+        "toTheNext": {"x":4660,"y":651,"title":"To the next tone"},
+        "edge": {"x":4990,"y":651,"title":"Edge"},
+        "edgePlus1": {"x":5360,"y":651,"title":"Edge + 1"},
+        "rise": {"x":5690,"y":651,"title":"Rise"},
+        "softTone": {"x":6020,"y":498,"title":"Tone with its edge"},
+        "highest": {"x":6020,"y":780,"title":"Highest tone"},
+        "part": {"x":6350,"y":627,"title":"Part of the light"},
+        "stepped": {"x":6720,"y":627,"title":"Steps of light"},
+        "between": {"x":6720,"y":345,"title":"Light - shadow"},
+        "more": {"x":7050,"y":409,"title":"More than the shadow"},
+        "color": {"x":7380,"y":397,"title":"Color"},
+        "above": {"x":330,"y":523,"title":"Above the cut"},
+        "cutEdge": {"x":660,"y":653,"title":"Edge of the cut"},
+        "drawn": {"x":1030,"y":622,"title":"Drawn"},
+        "shown": {"x":0,"y":1138,"title":"With the cut"},
+        "Color": {"x":330,"y":1125},
+        "Light steps": {"x":7050,"y":691}
+      }
+    },
+    "localField": {
+      "code": [
+        "`Smoke ring` = fluid2D(drawMatrix: lyingOnTheGround, gpuState: @)",
+        "lyingOnTheGround = transform(parent: ownerMatrix, rotation: (90, 0, 0))",
+        "ownerMatrix = ownerMatrix()"
+      ],
+      "data": {
+        "Smoke ring": {
+          "values": {
+            "gpuState": {
+              "type": "gpuState",
+              "value": {
+                "resourceAssetPaths": {},
+                "rendererSettings": {},
+                "fluid2D": {
+                  "version": 1,
+                  "width": 192,
+                  "height": 192,
+                  "domainWidth": 4,
+                  "domainHeight": 4,
+                  "pressureIterations": 40,
+                  "maximumStep": 0.016666668,
+                  "maximumSubsteps": 4,
+                  "velocityDissipation": 0.6,
+                  "densityDissipation": 0.7,
+                  "sourceEnabled": true,
+                  "sourceSetsSpeed": false,
+                  "sourceX": 0.5,
+                  "sourceY": 0.5,
+                  "sourceRadius": 0.14,
+                  "sourceRing": 1.35,
+                  "sourceDensity": 6,
+                  "sourceVelocityX": 0,
+                  "sourceVelocityY": 0,
+                  "buoyancy": 0,
+                  "vorticity": 2,
+                  "drainStrength": 1.5,
+                  "drainX": 0.5,
+                  "drainY": 0.5,
+                  "drainRadius": 0.35,
+                  "forces": [
+                    {
+                      "id": "34600000-0000-0000-0000-000000000001",
+                      "kind": "CurlNoise",
+                      "x": 0,
+                      "y": 0,
+                      "strength": 0.9,
+                      "frequency": 1.2,
+                      "seed": 11,
+                      "octaves": 3,
+                      "roughness": 0.5,
+                      "animationSpeed": 0.4
+                    }
+                  ],
+                  "colorR": 1,
+                  "colorG": 1,
+                  "colorB": 1,
+                  "colorA": 1
+                },
+                "fluidRenderer": {"material":"builtin:fluid-alpha","sizeScale":1},
+                "generatedConsumers": [{"targetNodeId":"34600000-5a30-4e00-8000-000000000001","parameterId":"texture0","outputId":"FieldOutput"}]
+              }
+            }
+          }
+        }
+      },
+      "layout": {
+        "Smoke ring": {"x":797,"y":0},
+        "lyingOnTheGround": {"x":330,"y":0},
+        "ownerMatrix": {"x":0,"y":0}
+      }
+    }
+  }
+}

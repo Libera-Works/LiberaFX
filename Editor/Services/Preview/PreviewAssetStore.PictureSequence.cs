@@ -19,6 +19,9 @@ public sealed partial class PreviewAssetStore
 
     public bool AnyDrawsPictureSequences => telemetry.Clients().Any(peer => Supports(peer.ClientId, PictureSequenceCapability));
 
+    // An engine can have one without the other: Unity draws sequences, and no pictures of the open effect.
+    private bool DrawsPictures(Guid peer) => Supports(peer, PicturesCapability) || Supports(peer, PictureSequenceCapability);
+
     public string? EngineOf(Guid peer) => telemetry.Clients(peer).SingleOrDefault()?.Engine;
 
     /// <summary>

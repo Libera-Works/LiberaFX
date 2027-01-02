@@ -1,0 +1,140 @@
+{
+  "format": 1,
+  "assetId": "085b834b-feed-55c4-8b5e-50457062beed",
+  "settings": {
+    "AutoDestroyWhenIdle": false
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "localField = localFieldLayer()"
+      ],
+      "layout": {
+        "localField": {"x":0,"y":0}
+      },
+      "comments": [
+        {
+          "title": "Sample guide",
+          "x": 390,
+          "y": 0,
+          "values": {
+            "text": [
+              "Fluid3DCloud · a cloud with the shape of a Field, lit by the scene",
+              "Five shapes melt into one surface: a flat bottom and four heaps. The SDF Field Cloud shape gives it to the smoke by Filled by, and Noise at the edge makes it ragged. Stands still is on, so nothing is simulated: the cloud is made once, and only drawing it costs time. Move a shape to change the cloud. Turn Stands still off, and it begins as this cloud and then drifts apart.",
+              "5 つの形が 1 つに溶け合います。平らな底と、4 つの盛り上がりです。SDF Field の Cloud shape が、その形を「満たす Field」で煙に渡します。「ふちのノイズ」で輪郭がほぐれます。「動かない」がオンなので流れは計算せず、煙を 1 回だけ作ります。かかるのは描く時間だけです。形を動かすと、雲の形が変わります。「動かない」を切ると、この形から始まって、ゆっくり崩れます。"
+            ],
+            "width": 680,
+            "height": 240
+          }
+        }
+      ]
+    },
+    "localField": {
+      "code": [
+        "Bottom = worldField.sdfShape(primitive: .Capsule, size: (0.2, 0.75, 0), center: (1.5, 0.45, 1), rotation: (0, 0, 90))",
+        "`Large heap` = worldField.sdfShape(previous: Bottom, primitive: .Sphere, operation: .SmoothUnion, smooth: 0.15, size: (0.38, 0, 0), center: (1.35, 0.75, 1))",
+        "`Heap on the right` = worldField.sdfShape(previous: `Large heap`, primitive: .Sphere, operation: .SmoothUnion, smooth: 0.15, size: (0.28, 0, 0), center: (1.9, 0.65, 0.9))",
+        "`Heap on the left` = worldField.sdfShape(previous: `Heap on the right`, primitive: .Sphere, operation: .SmoothUnion, smooth: 0.15, size: (0.22, 0, 0), center: (0.9, 0.58, 1.1))",
+        "`Heap in front` = worldField.sdfShape(previous: `Heap on the left`, primitive: .Sphere, operation: .SmoothUnion, smooth: 0.15, size: (0.24, 0, 0), center: (1.55, 0.55, 0.65))",
+        "`Cloud shape` = worldField.sdf(shapes: `Heap in front`, fieldName: 'Cloud shape', forceMode: .None, radius: 0.12, strength: 1)",
+        "Cloud = fluid3D(drawMatrix: ownerMatrix, filledBy: `Cloud shape`, gpuState: @)",
+        "ownerMatrix = ownerMatrix()"
+      ],
+      "data": {
+        "Cloud": {
+          "values": {
+            "gpuState": {
+              "type": "gpuState",
+              "value": {
+                "resourceAssetPaths": {},
+                "rendererSettings": {},
+                "fluid3D": {
+                  "version": 1,
+                  "model": "Smoke",
+                  "width": 96,
+                  "height": 48,
+                  "depth": 64,
+                  "domainWidth": 3,
+                  "domainHeight": 1.5,
+                  "domainDepth": 2,
+                  "pressureIterations": 30,
+                  "maximumStep": 0.016666668,
+                  "maximumSubsteps": 4,
+                  "velocityDissipation": 0,
+                  "densityDissipation": 0,
+                  "buoyancy": 0,
+                  "vorticity": 0,
+                  "sourceEnabled": false,
+                  "sourceSetsSpeed": true,
+                  "sourceX": 0.5,
+                  "sourceY": 0.148,
+                  "sourceZ": 0.5,
+                  "sourceRadius": 0.13,
+                  "sourceAmount": 10,
+                  "sourceVelocityX": 0,
+                  "sourceVelocityY": 1.4,
+                  "sourceVelocityZ": 0,
+                  "fuelBurnRate": 4,
+                  "ignitionTemperature": 0.5,
+                  "heatYield": 2,
+                  "coolingRate": 1,
+                  "sourceTemperature": 1,
+                  "gravity": 9.81,
+                  "initialWaterLevel": 0.3,
+                  "maximumWaterSpeed": 4,
+                  "colorR": 1,
+                  "colorG": 1,
+                  "colorB": 1,
+                  "colorA": 1,
+                  "absorption": 180,
+                  "marchSteps": 128,
+                  "emission": 1,
+                  "foam": 1,
+                  "publishThreshold": 0.1,
+                  "light": {
+                    "source": "Scene",
+                    "detail": "Fine",
+                    "directionX": 0.5,
+                    "directionY": 1,
+                    "directionZ": -0.3,
+                    "colorR": 1,
+                    "colorG": 1,
+                    "colorB": 1,
+                    "strength": 1,
+                    "ambientR": 0.2,
+                    "ambientG": 0.24,
+                    "ambientB": 0.3,
+                    "shadowStrength": 1,
+                    "shadowR": 0,
+                    "shadowG": 0,
+                    "shadowB": 0,
+                    "through": 0.3,
+                    "smokeR": 0.18,
+                    "smokeG": 0.17,
+                    "smokeB": 0.16,
+                    "fireStrength": 3,
+                    "fireReach": 0.4
+                  },
+                  "still": true,
+                  "fillAmount": 2,
+                  "fillErosion": 0.6,
+                  "fillErosionSize": 0.35
+                }
+              }
+            }
+          }
+        }
+      },
+      "layout": {
+        "Bottom": {"x":0,"y":138},
+        "Large heap": {"x":460,"y":138},
+        "Heap on the right": {"x":920,"y":138},
+        "Heap on the left": {"x":1380,"y":138},
+        "Heap in front": {"x":1840,"y":138},
+        "Cloud shape": {"x":2300,"y":138},
+        "Cloud": {"x":2760,"y":33},
+        "ownerMatrix": {"x":2300,"y":0}
+      }
+    }
+  }
+}

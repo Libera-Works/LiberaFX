@@ -23,6 +23,7 @@ internal static class SampleFiles
             var file = File.ReadAllBytes(path);
             var project = ProjectDocumentReader.LoadAsync(new MemoryStream(file)).GetAwaiter().GetResult();
             GraphValidator.ValidateDocument(project.Graph);
+            UnknownNodes.RequireNone(project.Graph); // a line that cannot be read is saved as it is, so the bytes do not show it
             var saved = ProjectDocumentWriter.Project(project.Graph, project.History?.Pack(), project.Dependencies, out _);
             count++;
             if (saved.AsSpan().SequenceEqual(file)) continue;
@@ -35,6 +36,7 @@ internal static class SampleFiles
                 var file = File.ReadAllBytes(path);
                 var saved = LiberaFx.Services.Assets.GroupAssetLibrary.SerializeAsset(LiberaFx.Services.Assets.GroupAssetLibrary.ReadAsset(new MemoryStream(file)));
                 count++;
+                UnknownNodes.RequireNone(LiberaFx.Services.Assets.GroupAssetLibrary.ReadAsset(new MemoryStream(file)).Graph);
                 if (saved.AsSpan().SequenceEqual(file)) continue;
                 other.Add(Path.GetFileName(path));
                 if (folder is not null) File.WriteAllBytes(path, saved);

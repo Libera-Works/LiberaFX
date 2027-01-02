@@ -1,0 +1,354 @@
+{
+  "format": 1,
+  "assetId": "25d59c85-a0b5-5a0e-a9ca-fb794f2dd79a",
+  "settings": {
+    "AutoDestroyWhenIdle": false
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "`Foam patches` = particles(emitterMatrix: ownerMatrix, `Particle Input Material`: `Foam material`, runsOn: .Gpu, capacity: 8192)",
+        "`Foam material` = material(resolution: 256, blend: 'alpha', emission: 1, doubleSided: true)",
+        "ownerMatrix = ownerMatrix()",
+        "localField = localFieldLayer()",
+        "attributeGraph = attributeLayer()"
+      ],
+      "layout": {
+        "Foam patches": {"x":363,"y":45},
+        "Foam material": {"x":0,"y":138},
+        "ownerMatrix": {"x":0,"y":0},
+        "localField": {"x":0,"y":400},
+        "attributeGraph": {"x":0,"y":538}
+      },
+      "comments": [
+        {
+          "title": "Sample guide",
+          "x": 956.4,
+          "y": 0,
+          "values": {
+            "text": [
+              "Fluid3DRockingTank · water that runs to and fro in a tank, with foam",
+              "The tank is closed: no water comes in and none goes out. Sideways is a wind that is the same everywhere in the tank, and To and fro turns its strength from one side to the other, as when somebody rocks the tank. The water answers strongest near its own beat; Beat and Strongest push are the two numbers to try. Where the waves break, Foam patches are born and go with the water. The box itself stays still; put a glass box of 2 × 1 × 1 m of your own around it.",
+              "水の出入りがない、閉じた水槽です。Sideways は水槽のどこでも同じ強さの風で、To and fro がその向きを左右に変えます。誰かが水槽を揺らした時と同じ動きになります。Beat（揺れの速さ）と Strongest push（押す強さ）を変えて試してください。水が持つ揺れの速さに近いほど、大きく揺れます。波が崩れる所で泡が生まれ、水と一緒に流れます。箱そのものは動きません。2 × 1 × 1 m のガラスの箱を、自分で周りに置いてください。"
+            ],
+            "width": 680,
+            "height": 240
+          }
+        }
+      ]
+    },
+    "Foam patches": {
+      "code": [
+        "emission = emission()",
+        "gpuSpriteRenderer = particle.spriteRenderer(material: `Particle Input Material`)",
+        "`Particle Input Material` : input Material",
+        "spawn = particle.spawn()",
+        "update = particle.update()"
+      ],
+      "layout": {
+        "emission": {"x":0,"y":0},
+        "gpuSpriteRenderer": {"x":330,"y":120},
+        "Particle Input Material": {"x":0,"y":138},
+        "spawn": {"x":0,"y":276},
+        "update": {"x":0,"y":414}
+      }
+    },
+    "Foam patches/emission": {
+      "code": [
+        "emissionStart = emissionStart()",
+        "on emissionStart {",
+        "  initialBurst = burst(value: 0)",
+        "}",
+        "emitterRate = emitterRate(rate: 0)",
+        "add = emitterRate + initialBurst",
+        "newFoamPoints = pointSet.count(pointSet: 'Foam', domain: 'events')",
+        "aPatchForEach = add + newFoamPoints",
+        "output `Spawn requests` = aPatchForEach"
+      ],
+      "layout": {
+        "emissionStart": {"x":0,"y":162},
+        "initialBurst": {"x":330,"y":162},
+        "emitterRate": {"x":330,"y":0},
+        "add": {"x":782,"y":69},
+        "newFoamPoints": {"x":782,"y":231},
+        "aPatchForEach": {"x":1152,"y":138},
+        "Spawn requests": {"x":1522,"y":138}
+      }
+    },
+    "Foam patches/gpuSpriteRenderer": {
+      "code": [
+        "renderParticle = render.particle()",
+        "lieOnTheWater = group(Rotation: renderParticle.rotation)",
+        "render.output(position: renderParticle, right: lieOnTheWater, up: lieOnTheWater.Up, size: renderParticle.size, color: renderParticle.color)"
+      ],
+      "data": {
+        "lieOnTheWater": {"GroupAsset":{"Id":"29000000-0000-4000-8000-000000000030","Revision":1,"Locked":true}}
+      },
+      "layout": {
+        "renderParticle": {"x":0,"y":0},
+        "lieOnTheWater": {"x":330,"y":42},
+        "output": {"x":663,"y":18}
+      }
+    },
+    "Foam patches/gpuSpriteRenderer/lieOnTheWater": {
+      "code": [
+        "renderParticle = render.particle()",
+        "Rotation = groupInputScalar(value: renderParticle.rotation)",
+        "rollAxes = render.rollAxes(right: (1, 0, 0), up: (0, 0, 1), angle: Rotation)",
+        "output Right = rollAxes",
+        "output Up = rollAxes.up"
+      ],
+      "data": {
+        "Rotation": {"held":{"value":{"type":"float","value":0}}}
+      },
+      "layout": {
+        "renderParticle": {"x":0,"y":0,"title":"Render Particle"},
+        "Rotation": {"x":330,"y":186},
+        "rollAxes": {"x":660,"y":90,"title":"Roll Axes"},
+        "Right": {"x":1120,"y":33},
+        "Up": {"x":1120,"y":171}
+      }
+    },
+    "Foam patches/spawn": {
+      "code": [
+        "spawn = particle.stageEvent()",
+        "on spawn {",
+        "  particle.write(position: atTheEmitter, velocity: withTheWater, color: foamWhite, size: size, life: life, rotation: turned)",
+        "}",
+        "particle = particle.read()",
+        "randomLife = randomScalar(seed: particle.seed, sampleIndex: 1)",
+        "randomSize = randomScalar(seed: particle.seed, sampleIndex: 2)",
+        "randomTurn = randomScalar(seed: particle.seed, sampleIndex: 3)",
+        "nearlyWhite = vector4(0.93, 0.97, 1, 0.9)",
+        "foamWhite = vector4ToColor(nearlyWhite)",
+        "life = lerp(1.5, 3.5, randomLife)",
+        "metres = lerp(0.0625, 0.14583, randomSize)",
+        "size = scalarToVector2(metres)",
+        "turned = randomTurn * 6.2831853",
+        "spawnIndex = particle.spawnIndex()",
+        "pointNumber = floor(spawnIndex)",
+        "foamPoint = pointSet.sample(index: pointNumber, pointSet: 'Foam', domain: 'vertex')",
+        "foamAt = pointSet.read(location: foamPoint)",
+        "emitterInput = particle.emitterInput()",
+        "atTheEmitter = transformPoint(matrix: emitterInput, point: foamAt)",
+        "speedOfTheWater = breakVector2(foamAt.UV1)",
+        "speed = scalarToVector3(speedOfTheWater)",
+        "withTheWater = foamAt.Normal * speed"
+      ],
+      "layout": {
+        "spawn": {"x":2140,"y":38},
+        "write": {"x":2580,"y":403},
+        "particle": {"x":1070,"y":726},
+        "randomLife": {"x":1770,"y":936},
+        "randomSize": {"x":1400,"y":798},
+        "randomTurn": {"x":1770,"y":1266},
+        "nearlyWhite": {"x":1770,"y":396},
+        "foamWhite": {"x":2140,"y":500},
+        "life": {"x":2140,"y":776},
+        "metres": {"x":1770,"y":702},
+        "size": {"x":2140,"y":638},
+        "turned": {"x":2140,"y":1010},
+        "spawnIndex": {"x":0,"y":200},
+        "pointNumber": {"x":330,"y":200},
+        "foamPoint": {"x":700,"y":182},
+        "foamAt": {"x":1070,"y":182},
+        "emitterInput": {"x":1770,"y":0},
+        "atTheEmitter": {"x":2140,"y":176},
+        "speedOfTheWater": {"x":1400,"y":258},
+        "speed": {"x":1770,"y":258},
+        "withTheWater": {"x":2140,"y":338}
+      }
+    },
+    "Foam patches/update": {
+      "code": [
+        "update = particle.stageEvent()",
+        "on update {",
+        "  particle.write(position: moved, velocity: stayOnWater, life: endsOutsideTheBox)",
+        "}",
+        "particle = particle.read()",
+        "water = particle.worldField(field: 'Tank')",
+        "stayOnWater = group(`Water Velocity`: water.velocity, Density: water.density)",
+        "step = scalarToVector3(particle.stepDelta)",
+        "way = stayOnWater * step",
+        "moved = particle + way",
+        "endsOutsideTheBox = particle.life * water.inside"
+      ],
+      "data": {
+        "stayOnWater": {"GroupAsset":{"Id":"39900000-0000-4000-8000-000000000001","Revision":1,"Locked":true}}
+      },
+      "layout": {
+        "update": {"x":1092,"y":143},
+        "write": {"x":1462,"y":223},
+        "particle": {"x":0,"y":330},
+        "water": {"x":0,"y":0},
+        "stayOnWater": {"x":330,"y":205},
+        "step": {"x":330,"y":421},
+        "way": {"x":722,"y":305},
+        "moved": {"x":1092,"y":281},
+        "endsOutsideTheBox": {"x":1092,"y":443}
+      }
+    },
+    "Foam patches/update/stayOnWater": {
+      "code": [
+        "`Water Velocity` : input Vector3 = (0, 0, 0)",
+        "Density : input Scalar = 0",
+        "`Hold Speed` : input Scalar = 0.5",
+        "partOfWater = saturate(Density)",
+        "twice = partOfWater * 2",
+        "underOrAbove = twice - 1",
+        "upOrDown = underOrAbove * `Hold Speed`",
+        "toTheSurface = vector3(0, upOrDown, 0)",
+        "withTheWater = `Water Velocity` + toTheSurface",
+        "output Velocity = withTheWater"
+      ],
+      "settings": {
+        "ExposedItems": [
+          {
+            "Id": "39900000-0000-4000-8000-0000000000a1",
+            "Name": "Hold Speed",
+            "Description": "",
+            "Category": "Settings",
+            "Order": 0,
+            "Editor": "parameter",
+            "Targets": [{"Line":"Hold Speed","ParameterId":"value"}]
+          }
+        ]
+      },
+      "layout": {
+        "Water Velocity": {"x":1482,"y":0},
+        "Density": {"x":0,"y":120},
+        "Hold Speed": {"x":742,"y":300},
+        "partOfWater": {"x":372,"y":120,"title":"Part of water"},
+        "twice": {"x":742,"y":120,"title":"Twice"},
+        "underOrAbove": {"x":1112,"y":120,"title":"Under or above"},
+        "upOrDown": {"x":1482,"y":180,"title":"Up or down"},
+        "toTheSurface": {"x":1852,"y":180,"title":"To the surface"},
+        "withTheWater": {"x":2222,"y":60,"title":"With the water"},
+        "Velocity": {"x":2592,"y":60}
+      }
+    },
+    "Foam material": {
+      "code": [
+        "seed = image.particleSeed()",
+        "ownPlaceInTheNoise = image.warpUV(offset: seed, amplitude: 9, center: 0.5)",
+        "aPartOfALargeNoise = image.transformUV(uv: ownPlaceInTheNoise, scaleU: 0.125, scaleV: 0.125, offsetU: 0, offsetV: 0, angle: 0, centerU: 0, centerV: 0)",
+        "fromTheHole = image.noise(uv: aPartOfALargeNoise, scaleU: 32, scaleV: 32, turnsU: 0, turnsV: 0, octaves: 1, gain: 0.5, noiseDistance: .Euclidean, angle: 0, frequency: 2, spread: 0, seconds: 10, noise: 'worleyF1', stretch: false, seed: 1)",
+        "age = image.particleNormalizedAge()",
+        "holeGrows = image.linear(uv: age, directionU: 1, directionV: 0, offset: -0.3)",
+        "outsideTheHole = fromTheHole - holeGrows",
+        "softEdgeOfTheHole = image.smoothstep(outsideTheHole, lower: 0, upper: 0.3)",
+        "fromTheMiddle = image.radial(centerU: 0.5, centerV: 0.5, scale: 2)",
+        "fromTheEdge = image.invert(fromTheMiddle)",
+        "roundPatch = image.smoothstep(fromTheEdge, lower: 0, upper: 0.5)",
+        "patchWithHoles = roundPatch * softEdgeOfTheHole",
+        "white = image.constant(red: 1, green: 1, blue: 1, alpha: 1)",
+        "foamPicture = image.alphaMask(color: white, mask: patchWithHoles)",
+        "image.result(color: foamPicture)"
+      ],
+      "layout": {
+        "seed": {"x":0,"y":343},
+        "ownPlaceInTheNoise": {"x":330,"y":319},
+        "aPartOfALargeNoise": {"x":660,"y":319},
+        "fromTheHole": {"x":990,"y":301},
+        "age": {"x":660,"y":601},
+        "holeGrows": {"x":990,"y":601},
+        "outsideTheHole": {"x":1320,"y":399},
+        "softEdgeOfTheHole": {"x":1650,"y":399},
+        "fromTheMiddle": {"x":990,"y":43},
+        "fromTheEdge": {"x":1320,"y":141},
+        "roundPatch": {"x":1650,"y":141},
+        "patchWithHoles": {"x":1980,"y":258},
+        "white": {"x":1980,"y":0},
+        "foamPicture": {"x":2310,"y":117},
+        "result": {"x":2640,"y":117}
+      }
+    },
+    "localField": {
+      "code": [
+        "Sideways = worldField.publishAttractor(strength: `Strongest push`, fieldName: 'Sideways', radius: 1, offset: (1, 0.5, 0.5), coreShape: .Box, extent: (4, 4, 4), forceMode: .Wind, direction: (1, 0, 0), timeShape: .Always)",
+        "time = time()",
+        "Beat = time * 2.7",
+        "`To and fro` = sin(Beat)",
+        "`Strongest push` = `To and fro` * 1.2",
+        "Tank = fluid3D(drawMatrix: ownerMatrix, pushedBy: Sideways, gpuState: @)",
+        "ownerMatrix = ownerMatrix()"
+      ],
+      "data": {
+        "Tank": {
+          "values": {
+            "gpuState": {
+              "type": "gpuState",
+              "value": {
+                "resourceAssetPaths": {},
+                "rendererSettings": {},
+                "fluid3D": {
+                  "version": 1,
+                  "model": "Water",
+                  "width": 96,
+                  "height": 48,
+                  "depth": 48,
+                  "domainWidth": 2,
+                  "domainHeight": 1,
+                  "domainDepth": 1,
+                  "pressureIterations": 30,
+                  "maximumStep": 0.016666668,
+                  "maximumSubsteps": 16,
+                  "velocityDissipation": 0,
+                  "densityDissipation": 0,
+                  "buoyancy": 0,
+                  "vorticity": 0,
+                  "sourceEnabled": false,
+                  "sourceSetsSpeed": true,
+                  "sourceX": 0.5,
+                  "sourceY": 0.8,
+                  "sourceZ": 0.5,
+                  "sourceRadius": 0.2,
+                  "sourceAmount": 1,
+                  "sourceVelocityX": 0,
+                  "sourceVelocityY": -3,
+                  "sourceVelocityZ": 0,
+                  "fuelBurnRate": 4,
+                  "ignitionTemperature": 0.5,
+                  "heatYield": 2,
+                  "coolingRate": 1,
+                  "sourceTemperature": 1,
+                  "gravity": 9.81,
+                  "initialWaterLevel": 0.4,
+                  "maximumWaterSpeed": 4,
+                  "colorR": 0.1,
+                  "colorG": 0.4,
+                  "colorB": 1,
+                  "colorA": 1,
+                  "absorption": 20,
+                  "marchSteps": 128,
+                  "emission": 1,
+                  "foam": 1,
+                  "publishThreshold": 0.1
+                }
+              }
+            }
+          }
+        }
+      },
+      "layout": {
+        "Sideways": {"x":1440,"y":138},
+        "time": {"x":0,"y":186},
+        "Beat": {"x":330,"y":186},
+        "To and fro": {"x":700,"y":168},
+        "Strongest push": {"x":1070,"y":186},
+        "Tank": {"x":1900,"y":57},
+        "ownerMatrix": {"x":1440,"y":0}
+      }
+    },
+    "attributeGraph": {
+      "code": [
+        "foam = pointSet.events(system: 'Tank', events: 'foam', amount: 3000, fromSpeed: 0.3)",
+        "pointSet.output(model: foam, name: 'Foam')"
+      ],
+      "layout": {
+        "foam": {"x":0,"y":0},
+        "output": {"x":330,"y":0}
+      }
+    }
+  }
+}

@@ -259,6 +259,5 @@ internal static class GraphDivisionTests
         return new(nodes, wires);
     }
 
-
     private static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
 }

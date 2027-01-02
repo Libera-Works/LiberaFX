@@ -401,7 +401,7 @@ public sealed partial class PreviewAssetStore(PreviewTelemetryStore telemetry)
             }
             else if (type is PicturesResult or PicturesPart)
             {
-                if (!DrawsPictures(peer)) return false;
+                if (!DrawsPictures(peer)) return false; // which of the two the request needs is asked below
             }
             else if (!Supports(peer)) return false;
             if (type == "render_status")
