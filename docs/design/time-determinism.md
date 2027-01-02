@@ -249,11 +249,20 @@ spawn place in the Play frame and frame N shows N engine deltas of motion.
 - **GPU particles (#562).** Core records the steps of the warm-up as it does those of a fixed step ("GPU per step" above), step 0 being the
   start with a delta of 0. The engine dispatches each GPU program once per step before its first draw. A scope that begins within the
   warm-up runs from its own first step.
+- **A heavy one goes on over several advances (#630).** Core alone decides it, from the package, so every engine and every computer cuts at the
+  same steps, also one without a graphics card. The work of a step is, for each GPU program of the effect and of its groups, the capacity and
+  4,096 for the dispatch (`kLbWarmupProgramWork`); one advance takes the steps that fit in `kLbWarmupWork`, at least one. An effect without GPU particles is never cut. In the meantime:
+  - `displayHidden()` is true, which the engines ask before they draw. The game is not told Hidden or Shown.
+  - The engine's time does not count: the effect begins when it is warm, and the rule above holds from there. `timeSnapshot().realTime` is the engine's time all the while.
+  - The warm-up keeps the owner of the start. When the owner has moved by then, the last part is not shown either, and the next step takes the way as one after a rest (no births along it).
+  - Signals that the game sends wait for its end. Input Properties do not: a new value counts from the next part on. Finish and Stop act at once.
+  - An Advance By is the game's own time: it takes all that is left, then its seconds.
+  - What the GPU sends back may arrive within the warm-up.
 - **Not in it:** fluids, which take one step at its end; what comes back from the GPU, which comes frames later (events, World Fields and
   Point Sets that GPU particles make for the CPU); and the history of Trail ribbons, which the drawing side keeps per drawn frame.
 - **Groups** have none: an instance that runs ahead would need its own time in the host's queue of Delays, which has one clock.
 - **Tests:** `--warmup` (every bundled effect, alone and in an effect world), `liberafx_cpu_particle_stage_time_tests`,
-  `liberafx_spawnable_package_version_tests`, and `Tests/Engines/effect_nodes.py` (CPU and GPU).
+  `liberafx_spawnable_package_version_tests`, `liberafx_gpu_frame_fixture_tests` (in parts the GPU gets the same steps as at once), and `Tests/Engines/effect_nodes.py` (CPU and GPU).
 
 ## Later
 

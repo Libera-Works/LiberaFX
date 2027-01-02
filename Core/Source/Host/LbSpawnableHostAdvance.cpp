@@ -188,18 +188,47 @@ auto SpawnableHost::advanceImpl(double at, double delta, bool effectWorld, bool 
   auto &host = *impl_;
   host.refusedSeconds = 0;
   if (host.warmedTicks != 0 && !allSteps && std::isfinite(at) && at >= 0)
-    at = ticks::secondsFromTicks(ticks::ticksFromSeconds(at) + host.warmedTicks);
+    at = ticks::secondsFromTicks(ticks::ticksFromSeconds(at) + host.warmedTicks - std::min(host.heldTicks, ticks::ticksFromSeconds(at)));
+  if (host.warmupGoesOn && (host.rootScope.finished || host.rootScope.stopped || host.rootScope.forced)) {
+    host.warmupGoesOn = false; // the game ended it meanwhile: its end is like that of any other
+    host.warmupOver = true;
+  }
+  if (host.failure == Result::Ok && !host.operationActive && !host.warmupGoesOn) host.warmupHides = false;
+  if (!host.warmupGoesOn && !host.warmupSignals.empty()) fireWarmupSignals();
   if (!host.warmupLeft()) return advanceFrameImpl(at, delta, effectWorld, allSteps);
   return warmUp(at, delta, effectWorld, allSteps);
+}
+
+// One that finds no room waits for the next advance; another refusal is that of the game's call.
+void SpawnableHost::fireWarmupSignals() {
+  auto &signals = impl_->warmupSignals;
+  auto done = std::size_t{};
+  for (; done < signals.size(); ++done) {
+    const auto &signal = signals[done];
+    if (fireGameSignalImpl(signal.name, signal.width ? signal.values.data() : nullptr, signal.width, signal.port) == Result::QueueRejected) break;
+  }
+  signals.erase(signals.begin(), signals.begin() + static_cast<std::ptrdiff_t>(done));
 }
 
 auto SpawnableHost::Impl::warmupTicks() const noexcept -> std::uint64_t {
   return ticks::ticksFromSeconds(packageData.warmupTime);
 }
 
+void SpawnableHost::Impl::readWarmupWork() {
+  const auto read = [this](const std::vector<std::uint8_t> &gpu, const std::vector<std::uint8_t> &render) {
+    auto payload = gpu_payload::ScopePayload{};
+    if (gpu.empty() || gpu_payload::readGpuPayload({gpu.data(), gpu.size(), render.data(), render.size()}, payload) != Result::Ok) return;
+    for (const auto &program : payload.programs) warmupStepWork += program.capacity + kLbWarmupProgramWork;
+  };
+  read(packageData.rootGpuBlock, packageData.rootRenderConfiguration);
+  for (const auto &entry : packageData.templates) read(entry.gpuBlock, entry.renderConfiguration);
+}
+
 // #419 (docs/design/time-determinism.md, "Warm-up"): the first advance starts the effect as always, then runs the
 // warm-up in steps like those of play, so at the engine's time t the effect is where it is at t + warm-up without one.
 // The owner, the game's values and the quality are those of the start, the time scale is 1 and nothing is sent out.
+// #630: one advance takes so many steps as warmupWorkPerAdvance allows, and the next goes on where it stopped. An Advance By
+// (allSteps) is the game's own time, so it takes all that is left and then its seconds.
 auto SpawnableHost::warmUp(double at, double delta, bool effectWorld, bool allSteps) -> Result {
   auto &host = *impl_;
   struct Quiet final {
@@ -222,24 +251,54 @@ auto SpawnableHost::warmUp(double at, double delta, bool effectWorld, bool allSt
     ~Plain() { host.timeScale = scale; host.gameFrozen = frozen; }
   };
   auto result = Result::Ok;
+  const auto goesOn = std::exchange(host.warmupGoesOn, false);
+  const auto clockNow = [&host]() noexcept { return host.packageData.fixedStepRate ? host.fixedInputTicks : host.realTicks; };
+  auto asked = std::uint64_t{};
+  if (goesOn) {
+    const auto wanted = std::isfinite(at) && at >= 0 ? ticks::ticksFromSeconds(at) : std::uint64_t{};
+    if (!std::isfinite(at) || !std::isfinite(delta) || delta < 0 || wanted < clockNow()) {
+      host.warmupGoesOn = true;
+      return Result::InvalidArgument;
+    }
+    asked = wanted - clockNow();
+  }
+  const auto owner = host.ownerMatrix;
+  const auto useOwner = [&host](const std::array<double, 16> &matrix) {
+    if (host.ownerMatrix == matrix) return;
+    host.ownerMatrix = matrix;
+    if (host.gameIo) (void)host.gameIo->setOwnerMatrix(matrix.data(), 16);
+  };
   {
     const auto quiet = Quiet{host};
-    result = advanceFrameImpl(at, delta, effectWorld, allSteps);
-    // #562: GPU programs run these steps one after the other when the engine gets to them, from the start of the effect on.
-    host.warmSteps = true;
-    if (host.packageData.fixedStepRate == 0) host.recordGpuBirths(0);
-    host.recordStepFields(host.fixedStepsLast);
-    host.recordFixedStep(0);
+    if (goesOn) {
+      host.gpuBirthRows.clear();
+      host.clearFixedSteps();
+      useOwner(host.warmOwner);
+    } else {
+      host.warmOwner = owner;
+      result = advanceFrameImpl(at, delta, effectWorld, allSteps);
+      // #562: GPU programs run these steps one after the other when the engine gets to them, from the start of the effect on.
+      host.warmSteps = true;
+      if (host.packageData.fixedStepRate == 0) host.recordGpuBirths(0);
+      host.recordStepFields(host.fixedStepsLast);
+      host.recordFixedStep(0);
+    }
     const auto plain = Plain{host};
     const auto rate = host.packageData.fixedStepRate ? host.packageData.fixedStepRate : host.packageData.warmupRate;
     const auto step = ticks::kLbTicksPerSecond / rate;
     // Work that waits (QueueRejected) goes on at the same time, as when an engine calls again.
     constexpr auto kLbRetries = 64;
+    const auto limit = host.options.warmupWorkPerAdvance;
+    auto stepsLeft = allSteps || limit == 0 || host.warmupStepWork == 0 ? std::numeric_limits<std::uint64_t>::max() :
+        std::max<std::uint64_t>(1, limit / host.warmupStepWork);
     while (result == Result::Ok && host.warmupLeft() && !host.rootScope.finished && !host.rootScope.stopped &&
            !host.rootScope.forced) {
+      if (stepsLeft-- == 0) {
+        host.warmupGoesOn = true;
+        break;
+      }
       const auto ticks = std::min<std::uint64_t>(step, host.warmupTicks() - host.warmedTicks);
-      const auto clock = host.packageData.fixedStepRate ? host.fixedInputTicks : host.realTicks;
-      const auto next = ticks::secondsFromTicks(clock + ticks), seconds = ticks::secondsFromTicks(ticks);
+      const auto next = ticks::secondsFromTicks(clockNow() + ticks), seconds = ticks::secondsFromTicks(ticks);
       host.warmedTicks += ticks;
       result = Result::QueueRejected;
       for (auto attempt = 0; result == Result::QueueRejected && attempt < kLbRetries; ++attempt)
@@ -251,8 +310,26 @@ auto SpawnableHost::warmUp(double at, double delta, bool effectWorld, bool allSt
       }
     }
   }
+  if (goesOn) useOwner(owner);
+  // The engines do not draw it before it is warm, nor in the frame in which it still stands where its owner was at the start.
+  host.warmupHides = host.warmupGoesOn || host.warmOwner != host.ownerMatrix;
+  if (!allSteps) host.heldTicks += asked;
+  if (host.warmupGoesOn) return result;
   host.warmWind = effectWorld && host.selfLinger && host.selfLinger->size() != 0;
   if (result == Result::Ok && host.gameIo && !host.rootScope.finished && !host.rootScope.forced) result = host.gameIo->publishProperties();
+  if (result == Result::Ok && !host.warmupSignals.empty()) fireWarmupSignals();
+  if (result == Result::Ok) host.noteStillOwner(); // its way meanwhile is none of the effect's
+  if (result != Result::Ok || !allSteps || asked == 0) return result;
+  host.warmupHides = false;
+  host.keepSteps = true; // the GPU runs them after those of the warm-up
+  const auto seconds = ticks::secondsFromTicks(asked);
+  result = advanceFrameImpl(ticks::secondsFromTicks(clockNow() + asked), seconds, effectWorld, true);
+  host.keepSteps = false;
+  if (host.packageData.fixedStepRate == 0 && result == Result::Ok) {
+    host.recordGpuBirths(host.fixedStepsLast);
+    host.recordStepFields(host.fixedStepsLast);
+    host.recordFixedStep(seconds);
+  }
   return result;
 }
 
@@ -278,7 +355,7 @@ auto SpawnableHost::advanceFrameImpl(double at, double delta, bool effectWorld, 
     if (const auto moved = moveBonePoints(seconds); moved != Result::Ok) return moved;
   }
   const auto fixed = impl_->packageData.fixedStepRate != 0;
-  if (!impl_->warmingUp) {
+  if (!impl_->warmingUp && !impl_->keepSteps) {
     impl_->gpuBirthRows.clear(); // #437
     impl_->clearFixedSteps();
     impl_->warmSteps = false;
@@ -293,7 +370,7 @@ auto SpawnableHost::advanceFrameImpl(double at, double delta, bool effectWorld, 
     return fixed ? advanceFixedImpl(at, delta, effectWorld, allSteps) : advanceStepImpl(at, delta, effectWorld);
   }();
   impl_->endCpuGroupFrame();
-  if (!fixed && result == Result::Ok && !impl_->warmingUp) impl_->recordGpuBirths(0);
+  if (!fixed && result == Result::Ok && !impl_->warmingUp && !impl_->keepSteps) impl_->recordGpuBirths(0);
   // A jump of the owner counts for the steps of one advance; without a step it waits for the next.
   if (result == Result::Ok && !still && (!fixed || impl_->fixedStepsLast != 0)) {
     impl_->gpuRested = impl_->gpuRested || impl_->wayShare == 0;
@@ -383,7 +460,7 @@ auto SpawnableHost::advanceFixedImpl(double at, double delta, bool effectWorld, 
     if (result == Result::Ok || result == Result::QueueRejected) {
       host.fixedPendingTicks -= stepTicks; // the step's clock moved; queued work finishes on the next advance
       host.recordGpuBirths(host.fixedStepsLast);
-      if (step + 1 != steps || host.warmingUp) host.recordStepFields(host.fixedStepsLast);
+      if (step + 1 != steps || host.warmingUp || host.keepSteps) host.recordStepFields(host.fixedStepsLast);
       host.recordFixedStep(stepSeconds);
       host.stepOwnerMatrix = host.ownerMatrix; // #283: the owner this step read
     }

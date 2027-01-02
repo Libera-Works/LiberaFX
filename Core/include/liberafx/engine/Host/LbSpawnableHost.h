@@ -94,6 +94,8 @@ enum class TopologyBackend : std::uint8_t { Parent = 0, ComputeOnly = 1 };
 
 // #257: the default and largest per-frame number of valued signal firings (SpawnableHostOptions).
 inline constexpr std::uint32_t kLbDefaultValuedSignalFiringsPerFrame = 256, kLbMaxValuedSignalFiringsPerFrame = 65536;
+// #630: the work of one step of a GPU program is its capacity and kLbWarmupProgramWork for its dispatch, however few particles it has.
+inline constexpr std::uint64_t kLbWarmupWork = 4 * 1024 * 1024, kLbWarmupProgramWork = 4096;
 struct SpawnableHostOptions final {
     std::size_t maxActivePerTemplate = kLbMaxInstancesPerGroup;
     std::size_t memoryBudgetBytesPerTemplate = 4 * 1024 * 1024;
@@ -133,6 +135,9 @@ struct SpawnableHostOptions final {
     // Property, State Signal, global value, game tag or post process value leaves it, and it
     // plays alone or in an EffectWorld that has rehearsals only: the world refuses the mixture.
     bool rehearsal = false;
+    // #630: how much of an Effect Warmup the GPU gets in one advance (kLbWarmupWork); the next advances go on with it, and the
+    // effect is not shown until it is warm. 0: all in the first. The engines leave it; tests change it.
+    std::uint64_t warmupWorkPerAdvance = kLbWarmupWork;
 };
 // #250: whether a new host interpolates the drawing of a fixed-step effect (SpawnableHost::setRenderInterpolation).
 inline constexpr bool kLbRenderInterpolationDefault = true;
@@ -461,7 +466,8 @@ public:
     const char* gameTag(std::size_t index) const noexcept; // null past the end
     bool matchesGameTags(const GameTagQuery& query) const noexcept;
     // Hidden by the game: the engines build and draw nothing; the simulation goes on unless frozen. displayHidden():
-    // hidden by the game or by the budget (budgetHidden), what the engines ask before they build or draw.
+    // hidden by the game, by the budget (budgetHidden) or by an Effect Warmup that is not at its end (#630), what the engines
+    // ask before they build or draw.
     Result setHidden(bool hidden) noexcept;
     bool hidden() const noexcept;
     bool displayHidden() const noexcept;
@@ -836,6 +842,7 @@ private:
     // #593: the Input Property at an index in the package's gameIoPorts.
     Result setGamePropertyAt(std::uint32_t port, const double* values, std::size_t width);
     // port: the Input Signal at that index, whose value was checked (#290, a global one); the name does not count then.
+    void fireWarmupSignals();
     Result fireGameSignalImpl(NameId name, const double* values, std::size_t width, std::size_t port = kLbByName);
     static constexpr auto kLbByName = static_cast<std::size_t>(-1);
     Result setHostQualityImpl(const HostQualitySnapshot& snapshot);

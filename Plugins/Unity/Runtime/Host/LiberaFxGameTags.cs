@@ -88,7 +88,7 @@ namespace LiberaFx.Unity
             hiddenFrame = -1;
         }
 
-        /// <summary>Whether the game hides the effect owning this transform (it or a parent), read from Core once a frame.</summary>
+        /// <summary>Whether the effect owning this transform (it or a parent) is hidden, by the game or by an Effect Warmup that goes on (#630), read from Core once a frame.</summary>
         internal static bool HiddenByGame(Transform owner)
         {
             if (playing.Count == 0) return false;
@@ -109,7 +109,8 @@ namespace LiberaFx.Unity
                 if (host == null) { gone.Add(component); continue; }
                 try
                 {
-                    if (LiberaNative.libera_spawnable_host_game_state(host.RuntimeHandle, out var flags) == NativeResult.Ok && (flags & 1u) != 0)
+                    if (LiberaNative.libera_spawnable_host_game_state(host.RuntimeHandle, out var flags) == NativeResult.Ok &&
+                        (flags & LiberaNative.LIBERA_GAME_STATE_DISPLAY_HIDDEN) != 0)
                         hiddenOwners.Add(component.transform);
                 }
                 catch (ObjectDisposedException) { gone.Add(component); }

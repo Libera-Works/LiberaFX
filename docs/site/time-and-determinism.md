@@ -42,7 +42,7 @@ root and set **Effect Warmup** in the Inspector. With a warmup of 3 s the
 effect shows at any time what it shows 3 s later without one: the same
 particles, groups, Delays and Life Time.
 
-* **All of it runs in the first frame**, in steps of 1 / **Subdivisions (FPS)**,
+* **It normally runs in the first frame**, in steps of 1 / **Subdivisions (FPS)**,
   or of the [fixed step](#fixed-step) when the effect has one. At most 1200
   steps are allowed (20 s at 60). An effect with 900 CPU
   particles needs about 3 ms for 3 s on a desktop PC.
@@ -51,8 +51,10 @@ particles, groups, Delays and Life Time.
 * **The game hears nothing of it.** Signals to the game that fall into the
   warmup are not sent. The owner stands at its starting place, and the game's
   values are those of the start. Fields of other effects are not felt yet.
-* **Particles on the GPU are warmed up too.** The GPU runs the same steps in the
-  first frame, so many steps of many particles make that frame long there as well.
+* **Particles on the GPU are warmed up too.** When that is a lot of work, such as
+  1200 steps, it goes on over the next few frames so that the game does not
+  stop. The effect is not shown until it is ready, and begins then. Signals that
+  you send in the meantime wait until then.
 * **Fluids are not warmed up.** They start at the beginning, and **Graph problems**
   names them. The same goes for the line of a **Trail** ribbon: it remembers only
   the frames that were drawn, so it grows from the start.

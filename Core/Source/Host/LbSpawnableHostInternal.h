@@ -856,7 +856,20 @@ struct SpawnableHost::Impl final {
   bool warmWind = false;  // selfLinger holds the wind of a warm-up that the effect world has not taken yet
   // Nothing goes to the game, and the World Fields are the effect's own.
   auto quiet() const noexcept -> bool { return warmingUp || options.rehearsal; }
-  auto warmupLeft() const noexcept -> bool { return !options.rehearsal && packageData.warmupTime > 0 && warmedTicks < warmupTicks(); }
+  // #630: a heavy warm-up goes on in the next advances. Until it ends, the engine's time does not count (heldTicks).
+  std::uint64_t warmupStepWork = 0, heldTicks = 0;
+  std::array<double, 16> warmOwner{}; // the owner of the start
+  bool warmupGoesOn = false, warmupOver = false, warmupHides = false, keepSteps = false;
+  auto warmupLeft() const noexcept -> bool { return !options.rehearsal && packageData.warmupTime > 0 && !warmupOver && warmedTicks < warmupTicks(); }
+  auto engineTicks(std::uint64_t own) const noexcept -> std::uint64_t { return own - warmedTicks + heldTicks; }
+  void readWarmupWork();
+  // What the game sends while it goes on comes at its end, as with a warm-up in one advance.
+  struct WaitingSignal final {
+    NameId name{};
+    std::array<double, 16> values{};
+    std::size_t width = 0, port = 0;
+  };
+  std::vector<WaitingSignal> warmupSignals;
   auto warmupTicks() const noexcept -> std::uint64_t;
   // What `real` more ticks give. Counts nothing: an advance that is refused after this may be tried again.
   auto effectTicksFor(std::uint64_t real) const noexcept -> std::uint64_t {

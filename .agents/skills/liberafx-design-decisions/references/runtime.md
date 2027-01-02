@@ -122,7 +122,7 @@
 
 ## Effect Warmup (#419, decided 2026-12-24 while the user slept, on their list to confirm)
 
-- **An effect with an Effect Warmup of W seconds shows at t what it shows at t + W without one.** The whole effect runs ahead, in Core, in its first frame. *Why:* the user moved the warm-up from the particle to the effect on 2026-12-02, but the package never carried it, so only the editor's preview had it. One warm-up for everything is exact; one per particle system cannot be (sub-emitters, Point Sets).
+- **An effect with an Effect Warmup of W seconds shows at t what it shows at t + W without one.** The whole effect runs ahead, in Core: in its first frame, and with a lot of GPU work in the first few, not shown until it is warm (#630). *Why:* the user moved the warm-up from the particle to the effect on 2026-12-02, but the package never carried it, so only the editor's preview had it. One warm-up for everything is exact; one per particle system cannot be (sub-emitters, Point Sets).
 - **The old Warmup of a CPU Particle is gone**, with its code in Core. Its 8 bytes in the package are reserved and 0.
 - **Nothing reaches the game during it**: no Signals, and Output Properties once at its end. *Why:* it lies in the past; its sounds would all come at once. The owner and the game's values are those of the start.
 - **A Spawnable Group has no warm-up of its own**: a value above 0 is refused with a message. An Effect node plays its effect from the beginning. *Why:* an instance that runs ahead needs a clock of its own in the host's one queue of Delays.

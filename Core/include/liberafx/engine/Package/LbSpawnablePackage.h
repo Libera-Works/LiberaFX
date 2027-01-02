@@ -324,7 +324,7 @@ struct SpawnablePackageDependency final {
 inline constexpr std::uint16_t kLbFixedStepRates[] = {30, 60, 120};
 inline constexpr std::uint8_t kLbFixedStepMaxStepsLimit = 16;
 inline constexpr std::uint8_t kLbFixedStepDefaultMaxSteps = 4;
-// #419: the most steps a warm-up may take, all in the effect's first frame (WarmupSettings.MaxSteps in the editor).
+// #419: the most steps a warm-up may take (WarmupSettings.MaxSteps in the editor).
 inline constexpr std::uint32_t kLbWarmupMaxSteps = 1200;
 inline constexpr std::uint16_t kLbWarmupMaxRate = 240;
 

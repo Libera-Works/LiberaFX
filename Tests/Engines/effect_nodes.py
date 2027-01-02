@@ -2,10 +2,11 @@
 
 Two Effect nodes play one effect: both end by themselves, then the effect does. Groups tell the game when they begin and end, in the steps that
 Core's own test says. With a Warmup of 210 steps an effect has the particles that it has without one 210 steps later, and particles on the GPU give the
-same picture (#562). Births follow places that the graph reads from Point Sets, step by step."""
+same picture (#562). One of 1,200 steps goes on over several frames: nothing is seen until it is warm, and then it is the same picture (#630). Births follow places that the graph reads from Point Sets, step by step."""
 from liberatools.engine_tests import Record, Scene, View, cell, must
 
 WARMUP, AFTER, STEPS = 210, 75, 39
+LONG, PARTS = 1200, 5   # the steps of warmup-gpu-long.lfxp, and the advances that Core takes for them (GpuFrameTests.cpp)
 SENT = {6: 'ask', 20: 'ring', 60: 'again'}
 HEARD = {6: 'answered', 12: 'innerGone', 16: 'played', 20: 'rang', 30: 'heldEnded', 36: 'outerGone', 41: 'afterGone', 65: 'lateGone'}   # scope-life.txt
 
@@ -35,7 +36,9 @@ for step in range(1, STEPS + 1):
 SCENES = {'two': Scene('effect-node/effect-node.lfxp').step(6).read('early').until_finished('end', 600).read('over'), 'life': life(),
           'without': counted('warmup-none', WARMUP + AFTER, WARMUP + 1), 'warmup': counted('warmup', AFTER), 'places': places,
           'gpu, without': Scene('effect-node/warmup-gpu-none.lfxp', view=View(10)).step(WARMUP + 5, rendered=True).picture('early').step(40, rendered=True).picture('late'),
-          'gpu, warmup': Scene('effect-node/warmup-gpu.lfxp', view=View(10)).step(5, rendered=True).picture('early').step(40, rendered=True).picture('late')}
+          'gpu, warmup': Scene('effect-node/warmup-gpu.lfxp', view=View(10)).step(5, rendered=True).picture('early').step(40, rendered=True).picture('late'),
+          'gpu, long without': Scene('effect-node/warmup-gpu-none.lfxp', view=View(10)).step(LONG + 30).step(10, rendered=True).picture('late'),
+          'gpu, long': Scene('effect-node/warmup-gpu-long.lfxp', view=View(10)).picture('cold').step(PARTS - 1 + 30).step(10, rendered=True).picture('late')}
 
 
 def particles(record: Record) -> dict[int, int]:
@@ -49,6 +52,12 @@ def check(records: dict[str, Record]) -> None:
             must(sum(value > .1 for value in plain) > 100, f'{when}: the particles on the GPU are drawn')
             other = sum(abs(one - two) > .05 for one, two in zip(plain, ahead))
             must(other <= 20, f'{when}: on the GPU {other} pixels are not as without a Warmup')
+        cold = records['gpu, long'].pictures['cold'].bright()
+        must(max(cold) - min(cold) < .05, 'a long Warmup shows nothing before it is warm')
+        plain, ahead = (records[scene].pictures['late'].bright() for scene in ('gpu, long without', 'gpu, long'))
+        must(sum(value > .1 for value in plain) > 100, 'after a long Warmup the particles on the GPU are drawn')
+        other = sum(abs(one - two) > .05 for one, two in zip(plain, ahead))
+        must(other <= 20, f'after a Warmup in {PARTS} frames {other} pixels are not as without one')
     if 'two' not in records: # Unity asks its second pipeline only for pictures
         return
     early, over = records['two']['early'], records['two']['over']

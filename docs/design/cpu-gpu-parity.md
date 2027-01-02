@@ -63,7 +63,7 @@ the first two of these; what is left:
 
 ### What a Warmup of GPU particles costs
 
-All steps go to the GPU in the first frame. Measured on 2026-12-31 (RX 6700 XT, Godot Forward+; ms; the longest frame after Play, from the third play on):
+Measured with all steps in the first frame, as it was until #630, on 2026-12-31 (RX 6700 XT, Godot Forward+; ms; the longest frame after Play, from the third play on):
 
 | Effect | Steps | Play, GPU particles | Longest frame, GPU particles | Play, CPU particles |
 | --- | --- | --- | --- | --- |
@@ -72,8 +72,8 @@ All steps go to the GPU in the first frame. Measured on 2026-12-31 (RX 6700 XT, 
 | WeatherRain | 20 s at 60 fps = 1200 (the limit) | 47 | 190 | not measured |
 | WeatherSnow | 20 s at 60 fps = 1200 (the limit) | 47 | 225 | not measured |
 
-An ordinary Warmup stays in one frame. Near the limit it is a visible hitch, and longer on a slower GPU: spreading it over frames is an issue of its own.
-Unity and Unreal are not measured.
+An ordinary Warmup stays in one frame. Near the limit of 1,200 steps that was a visible hitch, and longer on a slower GPU. Since #630 Core cuts a heavy one into parts, one for
+each advance, and the effect is shown when it is warm ([time-determinism.md](time-determinism.md), "Warm-up"). The size of a part is not yet measured in Unity and Unreal.
 
 ### Known limits of World Fields
 
