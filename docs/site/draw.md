@@ -104,6 +104,34 @@ Particles that come close melt into one smooth body.
 
 **Tip:** keep Voxel Size large while you work, and lower it at the end.
 
+<a id="metaball-fill"></a>
+
+#### Fill a space or a shape
+
+For water in a vessel, or a figure of slime, the body must have no holes. Choose the way by the shape:
+
+| To fill | Use | Balls |
+| --- | --- | --- |
+| a box, a capsule, a ring or a ball | **one** particle with that **Shape** and its **Size** ([Render Graph](render-graph.md#metaball-shapes)) | 1 |
+| a space made of a few of them | one such particle for each part; they melt into each other | a few |
+| a model | a **Point File** with [Points: Spread through the inside](point-sets.md#point-files-fill), and one ball on each point | 200 to 2,000 |
+
+Drops that fall into the body are more particles of the **same** system: give them the shape **Sphere**.
+
+**Balls in a model, step by step:**
+
+1. In the Attribute Graph, add a **Point File** with a closed model. Set **Points** to **Spread through the inside** and **Count** to 500.
+2. In the particle system, wire **Point Set Count** into **Initial Burst**, so that each point gets one particle.
+3. In Spawn, wire **Particle ID** into **Point Set Sample → Index**, with **Pick** on **Vertex**. Wire its Location into **Read Point Attributes**, and the Position through **Transform Point** with the emitter's matrix.
+4. In the Render Graph of the Metaball card, set **Radius** to 1.6 × the spacing of the points. The spacing is the cube root of (volume ÷ Count): 500 points in 10 litres (0.01 m³) are 0.027 m apart, so Radius is 0.043 m.
+5. Set **Voxel Size** to about half the spacing.
+
+* With an **Iso Level** of 0.5 and a weight of 1 this Radius leaves no hole. The surface lies up to half a spacing outside the model. More points follow the model more closely; fewer are rounder and cheaper.
+* **Few balls:** the points are in such an order that the first ones fill the model alone. Burst fewer particles and take the spacing of their number.
+* **A shape that moves:** do step 3 in **Update** too. The particles then stay in the shape when the effect moves or turns. To let the body wobble, add a noise to the Position there.
+* **A level that rises:** give a ball the Radius 0 while its height is above the level.
+* A model of the **engine** has no inside here, and a shape made in the editor only the places by chance of **Emit from Shape**. Use a file of it.
+
 <a id="water-magic"></a>
 
 #### A spell of water

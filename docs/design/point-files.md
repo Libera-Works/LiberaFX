@@ -85,6 +85,24 @@ the game has anyway stays an Engine Mesh: that one follows the engine's asset, t
 
 The count and the seed belong to the hash of the points only while they are spread, so points that were read before stay valid.
 
+### Spread through the inside (#658)
+
+For one body of metaballs without holes, and for particles that hold a shape from within.
+
+| Question | Decision |
+| --- | --- |
+| What was there | The inside of a shape card (*Emit from Shape*, Inside) is a place by chance: it leaves clumps and holes, and a model of a file has none at all. One metaball with a shape (#489) fills a box, a capsule or a ring by itself |
+| How even | Eight places for each point are drawn by chance inside. Then each point takes the place with the most room: the distance to the points before it, or twice the distance to the faces, as if a point stood behind them. In a cube the closest two points are 0.7 of a spacing apart, by chance alone 0.1 (a trial of this rule; the test measures it) |
+| A small number | The order goes from coarse to fine, so the first points alone fill the model as evenly |
+| Radius of the balls | 1.6 spacings (the cube root of volume ÷ count) leave no hole at an Iso Level of 0.5. Places by chance need 1.8 to 2.2, and their surface lies twice as far outside. The guide gives the rule; the card cannot know the radius |
+| What is inside | What the SDF bake calls inside (most of three rays cross the skin an odd number of times), so an SDF Field and the points of one file agree. Two parts that overlap are outside where they do |
+| What a point has | Normal, colour, UV and values of the nearest place of the skin |
+| How many | 1 to 100,000. More balls nobody draws, and each point looks at some hundred places |
+| Refused | No faces, or no inside: with the reason, and the card keeps its points |
+| Where | The editor, as for the surface. Core and the engines see ordinary baked points, and no node, kernel or plugin changes |
+
+Left out: the inside of an engine's model (its faces are only there in the game) and a spread inside of a shape card (its *Inside* is a formula without points).
+
 ### Names and types
 
 | Point Set | OBJ | PLY | glTF |

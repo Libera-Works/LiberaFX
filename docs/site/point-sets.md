@@ -105,7 +105,7 @@ Play the preview: the particles leave the sphere's surface. Set **Pick** to **Ve
 * **Offset** moves the place in the shape's own space. **Follow emitter** moves and turns the place with the effect.
 * **Location** is for **Read Point Attributes** (UV0, Color) and **Read Point Attribute** (your own attributes). A place inside a shape, or on the edge of a circle, has none.
 * **Normal** points outwards. For **Inside** it is the direction from the middle, for every solid. For the normal of the skin use **Surface**.
-* **Inside** fills every solid evenly by volume, also after a Twist, Taper or small Bend. It needs a middle that sees the whole skin: a torus, or a shape that is bent far, cannot be filled. A shape that changes while it plays, and one with a **Point Set Weight**, cannot be filled either.
+* **Inside** picks a place by chance, and every part of the solid gets its share by volume, also after a Twist, Taper or small Bend. It needs a middle that sees the whole skin: a torus, or a shape that is bent far, cannot be filled. A shape that changes while it plays, and one with a **Point Set Weight**, cannot be filled either. Places by chance leave small holes and clumps; for a body without holes see [Fill a space or a shape](draw.md#metaball-fill).
 * A circle with two different sizes is a stretched circle: **Edge** gives more places where it is narrow.
 
 What a shape cannot do stays in the list, grey, with the reason:
@@ -474,8 +474,8 @@ Try the sample `Assets/Samples/CpuPointFile.lfxproj` first: 2,400 particles rise
 | **Mirror left and right** | For a file from a left-handed tool. Turn it on when writing on the model reads backwards. |
 | **Origin** | Where the zero lies: as in the file, in the middle, or in the middle of the underside. A scan with map coordinates lies far from its zero: choose one of the last two. |
 | **Most points (cloud)** | A cloud with more points is thinned evenly to this number (100,000 at first). A model keeps all its points. |
-| **Points** | **Vertices of the file**, or **Spread over the surface**: a number of points that you choose, spread evenly over the faces of a model (below). |
-| **Count (spread)**, **Seed (spread)** | How many points are spread (10,000 at first, up to 1,000,000), and a number that spreads them another way. |
+| **Points** | **Vertices of the file**, or a number of points that you choose: **Spread over the surface** puts them evenly on the faces of a model, **Spread through the inside** fills a closed model evenly (both below). |
+| **Count (spread)**, **Seed (spread)** | How many points are spread (10,000 at first, up to 1,000,000, or 100,000 inside), and a number that spreads them another way. |
 | **Read when it is saved** | Reads the file again each time a tool saves it, while the Attribute Graph is open. Each time is one step of undo. Off at first. |
 
 What comes along:
@@ -498,6 +498,17 @@ The vertices of a model lie where the tool put them: many in the face, few on th
 * The same file, count and seed always give the same points. The size and the origin stay those of the model.
 * The Point Set has points only. Use **Vertex** in Point Set Sample, or **Points** in Emit from Shape. To emit anywhere on the faces, stay with **Vertices of the file** and use **Surface**: that needs no count and makes the project no larger.
 * A file without faces cannot be spread; the message says so and the card stays as it is.
+
+### Fill a model with points {#point-files-fill}
+
+**Points: Spread through the inside** puts a **Count** of points into the body of a model. Use it for a body of [metaballs](draw.md#metaball-fill), such as a figure of water, or for particles that hold a shape from within.
+
+* The points keep a distance from each other and from the faces. So there are no clumps and no holes, and no point stands on the skin.
+* **The first points alone fill the model too**, only farther apart. A system with fewer particles than points still has a whole body.
+* Each point has the normal, colour, UV and chosen values of the nearest place on the faces.
+* The same file, count and seed always give the same points. They have no faces: use **Vertex** in Point Set Sample, or **Points** in Emit from Shape.
+* The model must be closed, like one for 3D printing. A hollow in it stays empty. Where two parts of a model overlap counts as outside, as for an SDF Field: join the parts in the tool that wrote the file.
+* A model without an inside is refused with the reason, and the card stays as it is.
 
 ### Values of a file as attributes
 
