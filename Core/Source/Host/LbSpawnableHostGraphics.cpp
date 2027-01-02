@@ -518,7 +518,7 @@ struct SpawnableHost::Impl::GpuFrameMaker final {
     static void spawnDelta(const gpu::LbGpuEmitterDelta& before, const gpu::LbGpuEmitterDelta& now, double share, float* rows) noexcept
     {
         std::copy(now.rows.begin(), now.rows.end(), rows);
-        if (share >= 1) return;
+        if (share == 1) return;
         auto from = birth_spread::Matrix{}, to = birth_spread::Matrix{};
         std::copy(before.previous.begin(), before.previous.end(), from.begin());
         std::copy(now.previous.begin(), now.previous.end(), to.begin());

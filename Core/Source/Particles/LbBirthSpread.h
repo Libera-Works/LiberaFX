@@ -38,8 +38,8 @@ struct Way final {
 };
 auto makeWay(const Matrix& previous, const Matrix& current) noexcept -> Way;
 
-// #632: the Emitter Delta of Spawn: of the way of a step the last `share`, which is what the emitter goes in the time of the step. 1 or more
-// is the whole way, and 0 none: the identity.
+// #632: the Emitter Delta of Spawn: what the emitter goes in the time of a step, when `share` is that time by the time of its way. Less than 1:
+// the last part of the way; more: the way goes on straight behind its start; 0: none, the identity.
 struct Delta final {
     Matrix matrix{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     std::array<double, 3> position{};

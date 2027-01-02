@@ -117,7 +117,7 @@ A fast sword or projectile moves far in one frame. Particles of an **Emitter Rat
 
 * An emitter that **stands still** spreads its births over the time of the frame, as soon as two or more fall in one frame. Without this, all particles of a long frame would appear at once and end at once. Their place is the same; only their age differs.
 * A **Burst** belongs to one moment: its particles stay together.
-* Nothing is spread in the first step, in the first one after a stop (**When off: Stop**, or the budget), and in a frame in which the owner teleports.
+* Nothing is spread in the first step, in the first one after a stop (**When off: Stop**, or the budget), and in a frame in which the owner teleports. Births of that frame get no velocity from **Inherit Velocity** either.
 * Nor is anything spread over the way that the owner went while the effect stood still (a pause, a time scale of 0, frames of 0 seconds). <a id="births-after-an-engine-pause"></a>When the whole engine is paused and the effect gets no frame at all, LIBERA FX cannot see the pause. If your game moves the owner meanwhile, pause the effect itself too and resume it afterwards, or report the move as an [Owner Discontinuity](game-io.md#owner-discontinuity-cuts-switches-teleports).
 * The births follow the **Emitter Matrix** pin. When it is not connected, or Spawn does not use it, the emitter counts as standing still.
 * The place goes straight from frame to frame and the rotation turns evenly. When a graph moves the matrix with a jump (a curve that starts over, for example), the births lie on the way of that jump.

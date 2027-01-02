@@ -95,8 +95,8 @@ Built 2026-12-14.
     a step (`rootValue` / `childValue`, which every engine renderer uses) return C x the row's matrix, so the draw sits
     on the owner's present pose while its particles still interpolate in the owner's space. Reads inside steps, the
     per-step values (`fixedStepValue`) and the simulation never see it: bit-identical with or without it. Cost: off,
-    or no following draw, nothing; static owner or a frame that ran a step, one 16-double compare; a moving owner on a
-    frame without a step, one 4x4 inverse per host and a 4x4 x row per row read. Measured 2026-12-17 (owner-follow fixture, advance plus
+    or no following draw, nothing; static owner or a step that ends with the frame, one 16-double compare; a moving owner else
+    (a step reads the owner at its own time, #632), one 4x4 inverse per host and a 4x4 x row per row read. Measured 2026-12-17 (owner-follow fixture, advance plus
     reading its 8 rows, 144 fps, quiet machine): 0.0014-0.0021 ms per frame off, 0.0015-0.0022 static, 0.0020-0.0029
     moving, against 0.0015-0.0019 / 0.0015-0.0020 / 0.0019-0.0021 before #283: within the run-to-run noise. No new API: the engines' existing reads draw
     it. Not covered: a Draw Matrix built from part of the owner

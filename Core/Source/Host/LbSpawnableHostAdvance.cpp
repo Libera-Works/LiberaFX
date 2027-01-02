@@ -287,6 +287,7 @@ auto SpawnableHost::advanceFrameImpl(double at, double delta, bool effectWorld, 
       ticks::ticksFromSeconds(at) == (fixed ? impl_->fixedInputTicks : impl_->realTicks);
   const auto still = impl_->timeScale == 0 || noTime;
   if (std::exchange(impl_->resumed, false) || still) impl_->noteStillOwner();
+  if (impl_->ownerJumped) impl_->wayShare = 0;
   const auto result = [&] {
     auto ownerWay = Impl::OwnerWay{*impl_};
     return fixed ? advanceFixedImpl(at, delta, effectWorld, allSteps) : advanceStepImpl(at, delta, effectWorld);
@@ -340,34 +341,44 @@ auto SpawnableHost::advanceFixedImpl(double at, double delta, bool effectWorld, 
     }
     return result;
   }
+  const auto waited = host.fixedPendingTicks;
   const auto scaledTicks = host.takeEffectTicks(inputTicks - host.fixedInputTicks);
   host.fixedInputTicks = inputTicks;
   host.fixedInputDelta = delta;
   host.fixedPendingTicks += scaledTicks;
+  const auto frameTicks = host.fixedPendingTicks; // from the last step to this frame
   auto steps = host.fixedPendingTicks / stepTicks;
+  const auto wayTicks = steps * stepTicks;
   const auto maxSteps = static_cast<std::uint64_t>(host.packageData.fixedStepMaxSteps);
   if (steps > maxSteps && !allSteps) {
     const auto dropped = (steps - maxSteps) * stepTicks;
     host.fixedPendingTicks -= dropped;
     host.fixedDroppedTicks += dropped;
-    // #632: the steps share the whole way of the owner, so that births leave no gap, but it was not gone in their time alone.
-    host.wayShare = std::min(host.wayShare, static_cast<double>(maxSteps) / static_cast<double>(steps));
-    steps = maxSteps;
+    steps = maxSteps; // they share the whole way of the owner, so that births leave no gap
   }
   ScaleOne scale(host);
   // A step left work queued (QueueRejected): finish it at the same simulation time before stepping on.
   if (host.pendingPump) {
+    if (host.ownerWay) host.ownerWay->beforeTime = 1, host.ownerWay->ownerTime = 2, host.ownerWay->endTime = 0; // where that step read the owner
     const auto result = advanceStepImpl(ticks::secondsFromTicks(host.realTicks), 0, effectWorld);
     if (result != Result::Ok) return result;
   }
-  // #437: the steps of one advance share the owner's way since the last one.
+  // #437, #632: every step reads the owner at its own time, on the line between the frames.
+  const auto ahead = std::exchange(host.passedOwnerAhead, 0);
   if (host.ownerWay) {
-    host.ownerWay->from = host.rootScope.age;
-    host.ownerWay->to = host.rootScope.age + ticks::secondsFromTicks(steps * stepTicks);
+    auto &way = *host.ownerWay;
+    way.from = host.rootScope.age;
+    way.to = host.rootScope.age + ticks::secondsFromTicks(steps * stepTicks);
+    way.beginTime = static_cast<double>(ahead);
+    way.beforeTime = static_cast<double>(waited);
+    way.ownerTime = static_cast<double>(frameTicks);
+    way.endTime = static_cast<double>(wayTicks);
   }
   for (auto step = std::uint64_t{}; step < steps; ++step) {
     // #250: what the particles draw before the last step is the "previous step" render readers mix from.
     if (step + 1 == steps && host.renderInterpolation) host.captureRenderPrevious();
+    const auto covered = static_cast<double>(wayTicks) / static_cast<double>(steps) - (step == 0 ? static_cast<double>(ahead) : 0);
+    host.wayShare = host.ownerJumped || !(covered > 0) ? 0 : static_cast<double>(stepTicks) / covered;
     const auto result = advanceStepImpl(ticks::secondsFromTicks(host.realTicks + stepTicks), stepSeconds, effectWorld);
     if (result == Result::Ok || result == Result::QueueRejected) {
       host.fixedPendingTicks -= stepTicks; // the step's clock moved; queued work finishes on the next advance
@@ -381,6 +392,7 @@ auto SpawnableHost::advanceFixedImpl(double at, double delta, bool effectWorld, 
       return result;
     }
   }
+  if (steps == 0 || host.ownerJumped) host.passedOwnerAhead = host.ownerJumped ? host.fixedPendingTicks : ahead;
   host.updateOwnerCorrection();
   return Result::Ok;
 }

@@ -162,8 +162,8 @@ public:
     void tellsValuesTo(const SpawnablePackage& package, PointSetMessages* messages, const std::uint8_t* group) noexcept;
     void usePointSetMeshes(const std::shared_ptr<const PointSetMeshes>* slot, PointSetMessages* messages = nullptr) noexcept;
     // #437: where the host says that the owner jumped, so this step's births are not spread along its way (must outlive this world).
-    // wayShare: the part of the owner's way that belongs to the time of this step: less than 1 when time was dropped (#632), 0 when it went
-    // while the effect stood still. The Emitter Delta of Spawn is that part of it; Update has the whole.
+    // wayShare: the time of this step by the time in which the owner went its way (#632): 1, less when time was dropped, more after a jump, 0 in
+    // a jump and when it went while the effect stood still. The Emitter Delta of Spawn is the way of the step's own time; Update has the whole.
     // step: the number of the host's step that runs; the births of a system's first one are not spread over it (#624).
     void useEmitterJump(const bool* jumped, const double* wayShare, const std::uint64_t* step) noexcept;
     // Asset identities of this world's Engine Mesh Point Sets, in table order.

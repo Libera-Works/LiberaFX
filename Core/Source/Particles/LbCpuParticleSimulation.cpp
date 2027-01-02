@@ -272,7 +272,7 @@ auto System::tick(Instance& root, double time, bool emitting, bool jumped, doubl
                     currentMatrix[7] - prevEmitterMatrix[7],
                     currentMatrix[11] - prevEmitterMatrix[11]
                 };
-                if (wayShare < 1) birthDelta = birth_spread::lastPart(prevEmitterMatrix, currentMatrix, wayShare);
+                if (wayShare != 1) birthDelta = birth_spread::lastPart(prevEmitterMatrix, currentMatrix, wayShare);
                 prevEmitterMatrix = currentMatrix;
             }
         }
@@ -391,7 +391,7 @@ auto System::tick(Instance& root, double time, bool emitting, bool jumped, doubl
     phase_timers::Scope emissionPhase{phase_timers::Phase::Emission};
     // The particles that lived have followed the emitter by now. A Spawn that inherits the velocity must not take what the emitter went while
     // the effect rested, or in time that was dropped (#632), for the way of one step.
-    if (wayShare < 1 && emitterMotion)
+    if (wayShare != 1 && emitterMotion)
     {
         emitterMotion->delta = birthDelta.matrix;
         emitterMotion->deltaPosition = birthDelta.position;

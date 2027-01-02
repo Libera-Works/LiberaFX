@@ -79,13 +79,19 @@ void SpawnableHost::Impl::recordGpuBirths(std::uint32_t step) noexcept {
 }
 
 SpawnableHost::Impl::OwnerWay::OwnerWay(Impl &value) : host(value), owner(value.ownerMatrix) {
-  if (!host.started || host.ownerJumped) host.passedOwner = owner;
-  moved = host.gameIo && host.readsOwner() && owner != host.passedOwner;
+  if (!host.started || host.ownerJumped) {
+    host.passedOwner = host.frameOwner = owner;
+    host.passedOwnerAhead = host.fixedPendingTicks;
+  }
+  begin = host.passedOwner;
+  before = host.packageData.fixedStepRate ? host.frameOwner : begin;
+  moved = host.gameIo && host.readsOwner() && (owner != begin || owner != before);
   host.ownerWay = this;
 }
 
 SpawnableHost::Impl::OwnerWay::~OwnerWay() {
   if (host.ownerMatrix != owner) put(owner);
+  host.frameOwner = owner;
   host.ownerWay = nullptr;
 }
 
@@ -97,14 +103,16 @@ void SpawnableHost::Impl::OwnerWay::put(const std::array<double, 16> &matrix) no
 void SpawnableHost::Impl::OwnerWay::place(double at) noexcept {
   if (!moved) return;
   constexpr auto kLbEnd = 1 - 1e-9; // times are sums
-  const auto part = to > from ? (at - from) / (to - from) : 1.0;
-  if (part >= kLbEnd) {
+  const auto time = (to > from ? (at - from) / (to - from) : 1.0) * endTime;
+  if (time >= ownerTime * kLbEnd) {
     if (host.ownerMatrix != owner) put(owner);
   } else {
-    if (!made) way = birth_spread::makeWay(host.passedOwner, owner);
-    made = true;
+    const auto late = time >= beforeTime;
+    const auto start = late ? beforeTime : beginTime, end = late ? ownerTime : beforeTime;
+    auto &way = ways[late];
+    if (!std::exchange(made[late], true)) way = late ? birth_spread::makeWay(before, owner) : birth_spread::makeWay(begin, before);
     auto matrix = owner;
-    const auto rows = way.at(std::max(part, 0.0));
+    const auto rows = way.at(end > start ? std::max((time - start) / (end - start), 0.0) : 0.0);
     std::copy(rows.begin(), rows.end(), matrix.begin());
     put(matrix);
   }
