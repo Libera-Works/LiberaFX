@@ -51,7 +51,8 @@ func run() -> void:
 		var record := {"error": "", "reads": {}, "frames": {}, "answers": {}}
 		var warnings := Warnings.new()
 		OS.add_logger(warnings)
-		record["error"] = await play(scene, fixtures, record)
+		var wrong: Variant = await play(scene, fixtures, record)
+		record["error"] = wrong if wrong is String else "the script of the player stopped in this scene; its error is in the log"
 		OS.remove_logger(warnings)
 		record["told"] = warnings.told
 		record["errors"] = errors
@@ -74,8 +75,11 @@ func run() -> void:
 		camera.make_current()
 		ClassDB.class_call_static("LiberaFxQuality", "set_tier", -1)
 		var file := FileAccess.open(output.path_join(scene["name"] + ".json"), FileAccess.WRITE)
-		file.store_string(JSON.stringify(record, "", true, true))
-		file.close()
+		if file: # else this scene has no record and is red by itself; the others still play
+			file.store_string(JSON.stringify(record, "", true, true))
+			file.close()
+		else:
+			push_error("FAIL: the record of %s cannot be written: %s" % [scene["name"], error_string(FileAccess.get_open_error())])
 	print("PASS: ", scenes.size(), " scenes played")
 	quit(0)
 
@@ -340,6 +344,8 @@ void fragment() { ALBEDO = LiberaOutput(Color.rgb); }"
 					var image: Image = load("res://liberafx_test_capture.gd").save(seen.get_texture().get_image(), name)
 					image.convert(Image.FORMAT_RGB8)
 					var texels := FileAccess.open(folder.path_join(name + ".rgb"), FileAccess.WRITE)
+					if not texels:
+						return "Write the picture %s: %s" % [name, error_string(FileAccess.get_open_error())]
 					texels.store_buffer(image.get_data())
 					texels.close()
 			"look":
@@ -742,6 +748,8 @@ func keep_water(player: Variant, flat: bool, path: String) -> String:
 	for index in cells:
 		words.append_array([parts[start + index * 4], motion[index * 4], motion[index * 4 + 1]])
 	var kept := FileAccess.open(path, FileAccess.WRITE)
+	if not kept:
+		return "Write the water %s: %s" % [path, error_string(FileAccess.get_open_error())]
 	kept.store_buffer(PackedInt32Array([fields["width"], fields["height"], 1 if flat else fields["depth"]]).to_byte_array())
 	kept.store_buffer(words.to_byte_array())
 	kept.close()

@@ -155,8 +155,9 @@ namespace LiberaFx.Unity.Editor
                 Time.captureDeltaTime = 1f / 60;
                 LiberaFxQuality.Tier = -1;
                 LiberaGpuCopies.LoseNext = 0;
-                File.WriteAllText(Path.Combine(output, scene.name + ".json"),
-                    $"{{\"error\":{Quoted(wrong)},\"reads\":{{{reads}}},\"frames\":{{{counts}}},\"answers\":{{{answers}}},\"told\":[{string.Join(",", told.Select(Quoted))}],\"errors\":[{string.Join(",", errors.Select(Quoted))}]}}");
+                var record = $"{{\"error\":{Quoted(wrong)},\"reads\":{{{reads}}},\"frames\":{{{counts}}},\"answers\":{{{answers}}},\"told\":[{string.Join(",", told.Select(Quoted))}],\"errors\":[{string.Join(",", errors.Select(Quoted))}]}}";
+                try { File.WriteAllText(Path.Combine(output, scene.name + ".json"), record); }
+                catch (Exception error) { Debug.LogError($"The record of {scene.name} cannot be written: {error.Message}"); } // this scene is red by itself; the others still play
                 yield return null;
             }
         }

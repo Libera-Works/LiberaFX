@@ -716,6 +716,10 @@ def load(folder: Path) -> list[Test]:
         question = (module.__doc__ or '').strip().split('\n')[0]
         if not question or not module.SCENES:
             raise ValueError(f'{file.name}: a test needs its question in the first line of its text, and SCENES')
+        for name, scene in module.SCENES.items():
+            for word in (name, *(step['name'] for step in scene.steps if step['what'] in ('picture', 'water'))):
+                if set(word) & set('<>:"/\\|?*'):
+                    raise ValueError(f'{file.name}: the scene or picture {word!r} gives its name to a file')
         found.append(Test(file.stem, question, module.SCENES, module.check, getattr(module, 'WITHOUT', {}), getattr(module, 'APART', APART)))
     return found
 
