@@ -1805,7 +1805,7 @@ Bakes fields, flow maps, SDFs and point sets to files the runtime loads instead 
 
 - Depends on: `point-sets`, `text-points`
 - Used by: nothing
-- Files: `docs/design/branches.md`, `docs/site/branches.md`, `docs/site/ja/branches.md`, `Converter/Cpu/BranchCurves.cs`, `Converter/Cpu/BranchPointSource.cs`, `Editor/Assets/Nodes/PointSetBranches.json`, `Converter/Cpu/JoinedLines.cs`, `Editor/Assets/Nodes/PointSetJoinLines.json`, `Tests/JoinLinesTests.cs`, `Tests/BranchTests.cs`
+- Files: `docs/design/branches.md`, `docs/site/branches.md`, `docs/site/ja/branches.md`, `Converter/Cpu/BranchCurves.cs`, `Converter/Cpu/BranchPointSource.cs`, `Editor/Assets/Nodes/PointSetBranches.json`, `Converter/Cpu/JoinedLines.cs`, `Editor/Assets/Nodes/PointSetJoinLines.json`, `Tests/JoinLinesTests.cs`, `Tests/BranchCurveTests.cs`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |

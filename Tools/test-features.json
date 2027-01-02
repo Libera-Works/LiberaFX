@@ -2278,7 +2278,7 @@
         "Converter/Cpu/JoinedLines.cs",
         "Editor/Assets/Nodes/PointSetJoinLines.json",
         "Tests/JoinLinesTests.cs",
-        "Tests/BranchTests.cs"
+        "Tests/BranchCurveTests.cs"
       ],
       "dependsOn": ["point-sets", "text-points"],
       "smoke": { "dotnet": ["--branches", "--join-lines"] },

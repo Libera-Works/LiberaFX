@@ -308,7 +308,7 @@ internal static class Program
         if (args is ["--branches"])
         {
             InitializeIsolatedUi();
-            LiberaFx.Tests.BranchTests.Run();
+            LiberaFx.Tests.BranchCurveTests.Run();
             return;
         }
         if (args is ["--procedural-resources"])
