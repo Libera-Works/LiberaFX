@@ -152,6 +152,7 @@ bool FLiberaPreviewPicturesTest::RunTest(const FString&)
     pictures.Take(FString::Printf(TEXT("{\"type\":\"preview_pictures_cancel\",\"requestId\":\"%s\"}"), kLbId));
     TestTrue(TEXT("A cancel ends without a result"), !pictures.IsBusy() && reader.Done == -1 && reader.Pictures[0].Num() == 1);
     TestTrue(TEXT("A box without a size is refused"), pictures.Take(Question(package, -1)) && !pictures.IsBusy() && reader.Error.Contains(TEXT("Invalid")));
+    AddExpectedErrorPlain(TEXT("The package does not load"), EAutomationExpectedErrorFlags::Contains, 1);
     TestFalse(TEXT("A package that is none gives an error"), ask(Question({1, 2, 3}, 1.5), 0).Error.IsEmpty());
     return !HasAnyErrors();
 }
