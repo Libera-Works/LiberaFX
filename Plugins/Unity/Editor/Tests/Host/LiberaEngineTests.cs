@@ -139,8 +139,9 @@ namespace LiberaFx.Unity.Editor
                 bodies.Clear();
                 LiberaFxRuntimeProfile.Clear();
                 Time.fixedDeltaTime = .02f;
+                foreach (var asset in packages.Values) UnityEngine.Object.Destroy(asset); // after the effects above; the next scene loads its own
                 packages.Clear();
-                LiberaFxSharedSimulation.ClearPreparedPools(); // the packages of a scene stay
+                LiberaFxSharedSimulation.ClearPreparedPools();
                 if (scene.effects.Any(effect => effect.depth)) LiberaFxSceneDepth.Release();
                 Application.logMessageReceivedThreaded -= Hear;
                 if (seen)

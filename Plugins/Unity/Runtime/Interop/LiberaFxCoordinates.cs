@@ -55,13 +55,16 @@ namespace LiberaFx.Unity
         {
             if (values == null) throw new ArgumentNullException(nameof(values));
             var destination = new double[values.Length];
+            fixed (double* source = values, target = destination) Convert(kind, toHost, source, (uint)values.Length, target);
+            return destination;
+        }
+
+        internal unsafe void Convert(SpatialValueKind kind, bool toHost, double* source, uint count, double* target)
+        {
             NativeResult result;
             fixed (CoordinateBasis* basis = &this)
-            fixed (double* source = values, target = destination)
-                result = LiberaNative.libera_coordinate_convert((NativeCoordinateBasis*)basis, (uint)kind, toHost ? 1u : 0u, source,
-                    (uint)values.Length, target);
+                result = LiberaNative.libera_coordinate_convert((NativeCoordinateBasis*)basis, (uint)kind, toHost ? 1u : 0u, source, count, target);
             if (result != NativeResult.Ok) throw new ArgumentException("Invalid coordinate conversion: " + result);
-            return destination;
         }
     }
 }

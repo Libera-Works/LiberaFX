@@ -145,6 +145,7 @@ namespace LiberaFx.Unity
                 new LiberaFxSharedMaterials.Constant(DstBlendId, destination),
                 new LiberaFxSharedMaterials.Constant(SrcBlendAlphaId, (float)BlendMode.SrcAlpha),
                 new LiberaFxSharedMaterials.Constant(DstBlendAlphaId, destination));
+            material.renderQueue = (int)RenderQueue.Transparent; // the shader names no queue, and only a translucent draw is sorted (LiberaFxDrawSort)
         }
 
         // Core makes room for as many points as segments.

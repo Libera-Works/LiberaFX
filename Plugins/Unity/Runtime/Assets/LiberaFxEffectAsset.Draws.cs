@@ -15,13 +15,13 @@ namespace LiberaFx.Unity
         internal LiberaFxPreparedDraws DrawsForTest => draws;
 
         /// <summary>The draws of the package that host plays; the caller disposes them. played: this asset's package, as HoldPlan has it. renderView: what the game chose for the play, and
-        /// playView what comes of it. ownerName: for the log.</summary>
+        /// playView what comes of it. owner: for the log.</summary>
         internal LiberaFxPreparedDraws PreparedDraws(NativeSpawnableHost host, byte[] played, CoordinateBasis basis, string renderView,
-            LiberaFxName playView, string ownerName)
+            LiberaFxName playView, UnityEngine.Object owner)
         {
             if (draws != null && drawsBasis.Equals(basis) && drawsView == playView && drawInputs.Same(this)) return draws.Lease();
             LetGoOfDraws();
-            draws = LiberaFxPreparedDraws.Read(host, played, new LiberaFxUnityBindingLookup(null, this) { effectName = ownerName, playView = renderView });
+            draws = LiberaFxPreparedDraws.Read(host, played, new LiberaFxUnityBindingLookup(null, this) { effectName = owner.name, playView = renderView });
             drawsBasis = basis;
             drawsView = playView;
             drawInputs.Note(this); // after it, as it may have been the first to ask for the project's lists

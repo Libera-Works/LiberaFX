@@ -118,9 +118,10 @@ public static partial class TopologyLayerTests
                 Text(RendererBounds.ModeParameterId, RendererBounds.Fixed));
             return card with { ChildGraph = RibbonRendererCompiler.DefaultRenderGraph(card) };
         });
+        var emitter = GpuSamples.CreateEmitter(128);
         var state = new GpuEditorState
         {
-            Program = GpuSamples.CreateEmitter(128) with
+            Program = emitter with
             {
                 Id = system, InitialBurst = 0, SpawnRate = 0,
                 Kernels = [GpuDsl.Compile("""
@@ -129,9 +130,10 @@ public static partial class TopologyLayerTests
                     @Lifetime = 1000;
                     @Size = float2(0.1, 0.1);
                     @Color = float4(random(@Seed, 1u), random(@Seed, 2u), random(@Seed, 3u), 0.5);
-                    """, "spawn", KernelStage.Spawn), GpuDsl.Compile("@Position += @Velocity * dt;", "update", KernelStage.Update)]
-            },
-            RendererSettings = new() { ["renderStep"] = new(SizeScale: 1) }
+                    """, "spawn", KernelStage.Spawn), GpuDsl.Compile("@Position += @Velocity * dt;", "update", KernelStage.Update)],
+                // No sprites: they have no card here, so no place in the draw order, and the engine would choose between them and the first ribbon.
+                Flow = [.. emitter.Flow.Where(step => step.Kind != FlowKind.RenderSprite)]
+            }
         };
         var root = new GraphBuilder();
         var ribbons = root.AddChild("GpuParticle", system, new GraphSnapshot([ParticleEmission.Create(Guid.NewGuid(), 0, 100), .. cards], []),

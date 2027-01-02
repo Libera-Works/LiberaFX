@@ -434,13 +434,16 @@ namespace LiberaFx.Unity
             LiberaFxRuntimeProfile.Tier(ReadHostQuality()), ulong.MaxValue) is var kib && kib != ulong.MaxValue
                 ? Math.Min(ulong.MaxValue / 1024, kib) * 1024 : m_MemoryBudgetBytesPerTemplate <= 0 ? 0UL : (ulong)Math.Max(1024, m_MemoryBudgetBytesPerTemplate);
 
+        private bool broughtProfile;
         private void UseRuntimeProfile()
         {
             if (runtimeProfile == null)
             {
-                LiberaFxRuntimeProfile.Offer(null, (uint)GetHashCode(), "", out _); // what it brought before
+                if (broughtProfile) LiberaFxRuntimeProfile.Offer(null, (uint)GetHashCode(), "", out _);
+                broughtProfile = false;
                 return;
             }
+            broughtProfile = true;
             var result = LiberaFxRuntimeProfile.Offer(runtimeProfile.text, (uint)GetHashCode(), runtimeProfile.name, out var message); // the object identity
             if (result == NativeResult.Busy && message != "") Debug.LogWarning(message, this);
             else if (result != NativeResult.Ok && message != "") Debug.LogError(message, this);
@@ -725,7 +728,7 @@ namespace LiberaFx.Unity
                 // component are not its own, and those of a component can be of a level.
                 playView = LiberaFxDrawSort.ReadRenderView(null, RenderView); // #580
                 prepared = overridden || slots != 0 || engineBindings ? ReadDraws(candidate, packageBytes, overridden)
-                    : package.PreparedDraws(candidate, packageBytes, coordinateBasis, RenderView, playView, name);
+                    : package.PreparedDraws(candidate, packageBytes, coordinateBasis, RenderView, playView, this);
                 if (!ReferenceEquals(restingOf, prepared)) DropRestingScopes();
                 LiberaFxGraphics.WarnOfEmptyValues(candidate, package, this);
                 LiberaFxGraphics.WarnOfPipeline();

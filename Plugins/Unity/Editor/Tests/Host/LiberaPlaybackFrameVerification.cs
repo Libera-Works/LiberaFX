@@ -245,7 +245,8 @@ namespace LiberaFx.Unity.Editor
         static IEnumerator<object> ComesAndGoes()
         {
             const int ObjectsOfAPlay = 4, Frames = 90;
-            foreach (var file in new[] { "direct-sprite", "samples/FootstepDust", "samples/Fireworks" })
+            // A procedural resource of the dust has values that change, so its drawers are made anew (docs/design/limits-and-costs.md): only what it shows is asked.
+            foreach (var (file, stays) in new[] { ("direct-sprite", true), ("samples/FootstepDust", false), ("samples/Fireworks", true) })
             {
                 var effect = Place(file);
                 effect.Seed = 7;
@@ -267,21 +268,32 @@ namespace LiberaFx.Unity.Editor
                     }
                     Require(effect.RenderStatistics.activeSubmissions < 200, file + ": submissions pile up: " + effect.RenderStatistics.activeSubmissions);
                     effect.Stop();
-                    Require(effect.RestingScopesForTest > 0, file + ": no drawer stays for the next play.");
+                    Require(effect.RestingScopesForTest > 0 == stays, file + ": drawers that stay for the next play: " + effect.RestingScopesForTest);
                     yield return null; // a batch that it was in lets go in the next LateUpdate, before anything is drawn
                     Require(effect.RenderStatistics.activeSubmissions == 0, file + ": something is drawn after Stop.");
                 }
                 Require(lit > 1, file + " is seen: " + lit);
 
+                if (!stays) continue;
+
                 // The same once more, with every frame counted: the instances begin and end in them.
                 var resting = effect.RestingScopesForTest;
-                effect.Play();
                 var frameOf = new[] { LateUpdateOf(effect), LateUpdateOf(World()) };
                 Action frames = () =>
                 {
                     for (var frame = 0; frame < Frames; ++frame)
                         foreach (var each in frameOf) each();
                 };
+                if (effect != effects[0])
+                {
+                    // The draws that its instances share go when nothing is drawn at all (docs/design/draw-batching.md §5a), so another effect plays beside it.
+                    Require(effects[0].Play() == NativeResult.Ok, "The one beside it plays: " + effects[0].LastError);
+                    effect.Play();
+                    frames();
+                    effect.Stop();
+                    yield return null;
+                }
+                effect.Play();
                 var inFrames = LiberaManagedAllocations.Count(frames);
                 effect.Stop();
                 Require(effect.RestingScopesForTest == resting, file + ": drawers that stay: " + resting + ", then " + effect.RestingScopesForTest);
@@ -295,6 +307,8 @@ namespace LiberaFx.Unity.Editor
                 report += file + ": " + inFrames + " allocations in " + Frames + " frames with births and ends, " + inStart + " for a start and a stop\n";
                 Require(inFrames == 0, file + ": " + inFrames + " allocations in the frames of a play that is not the first.");
                 Require(inStart <= ObjectsOfAPlay, file + ": " + inStart + " allocations for a start and a stop.");
+
+                effects[0].Stop();
 
                 // Another effect on the same object: nothing of the last one stays.
                 effect.Package = effects[0].Package;
