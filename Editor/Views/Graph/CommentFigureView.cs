@@ -45,13 +45,13 @@ internal sealed class CommentFigureView : EditorCanvas
     protected override Size MeasureOverride(Size available)
     {
         var width = double.IsFinite(available.Width) ? available.Width : 160;
-        // All figures stay inside the comment: in a low one they are lower.
-        return new(width, _figures.Count == 0 ? 0 : Math.Min(available.Height, _figures.Count * (width * Shape + Gap) - Gap));
+        return new(width, _figures.Count == 0 ? 0 : _figures.Count * (width * Shape + Gap) - Gap);
     }
 
     public override void Render(DrawingContext context)
     {
         base.Render(context);
+        // In a low comment there is less room than they want: all stay inside, and are lower.
         var height = (Bounds.Height + Gap) / Math.Max(1, _figures.Count) - Gap;
         if (height < 4 * Room) return; // no room for a line
         for (var index = 0; index < _figures.Count; index++)
