@@ -256,6 +256,7 @@
 2 --emitter-input
 2 --energy-ball
 2 --engine-content
+2 --engine-plugins
 2 --expression-nodes
 2 --fixed-step
 2 --fixed-step-gpu

@@ -31,7 +31,13 @@ For Unreal, whose Core is compiled with the game and whose `.uplugin` lists no p
 
 Download the matching SDK from the latest [Preview release](https://github.com/Libera-Works/LiberaFX/releases).
 Use the editor, converter and SDK from the same release. Production playback and Live Preview use the compiled `.lfxp` package format. Preserve the editable `.lfxproj` and re-export it with the matching converter when updating an effect; renaming a file does not convert its contents. Unity import validation also requires the matching native plugin.
-Close the engine before installing. Extract the archive and copy only the
+
+**From the editor:** close the project in its engine, choose **File → Install into an Engine Project…** and the folder of your project, then press **Download**.
+The editor gets the plugin of its own version and lists the files that it will write. **Install** or **Update** writes them. A file that you changed is marked, and is replaced only
+when you agree; the old one stays in a backup folder in the project. At the end the window says what to do in the engine. Without internet, download the file from the table below
+on another computer and choose **Use a downloaded file…**. An editor that you built from source uses its own sources: Unreal gets a link to them, Unity and Godot a copy.
+
+**By hand:** close the engine before installing. Extract the archive and copy only the
 top-level install folder shown below. Each folder includes `VERSION.json`.
 
 | SDK download | Install folder in your project | Included runtime |
