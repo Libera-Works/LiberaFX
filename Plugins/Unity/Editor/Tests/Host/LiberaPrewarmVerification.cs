@@ -1,0 +1,209 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace LiberaFx.Unity.Editor
+{
+    /// <summary>
+    /// #579 Prewarm, of each shipped sample:
+    /// - it meets every kernel and every material of the CPU draws that one second of the sample uses, and every kernel that runs is in
+    ///   Core's list of programs. What it misses is named and is a failure. (That every system and every Spawnable Group is shown, also
+    ///   those that wait for a Signal, is Core's test RehearsalTests.)
+    /// - no camera of the game draws it, and afterwards the scene, its picture and the random numbers are as before. What a running game
+    ///   can notice is LiberaPrewarmSilenceVerification, in Play mode.
+    /// The time that it saves is the driver's, which keeps what it compiled on the disk: no test in the Editor can show that.
+    /// Env: LIBERAFX_UNITY_REFERENCE_FIXTURES (folder of samples).
+    /// Run LiberaFx.Unity.Editor.LiberaPrewarmVerification.Run (no -quit); it exits the Editor.
+    /// </summary>
+    public static class LiberaPrewarmVerification
+    {
+        static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "prewarm-verification.txt");
+        static readonly List<string> problems = new List<string>(), errors = new List<string>();
+        static readonly HashSet<string> drawn = new HashSet<string>(StringComparer.Ordinal);
+        static string report = "", playing = "";
+        static Camera game, view;
+        static int pictures;
+
+        public static void Run()
+        {
+            File.WriteAllText(ResultPath, "STARTED\n");
+            Exception failure = null;
+            var target = new RenderTexture(128, 72, 24);
+            Application.logMessageReceived += Listen;
+            Camera.onPreCull += Look;
+            LiberaFxRenderSubmission.Issued = (submission, _, _, _) => drawn.Add(submission.material.shader.name + " " +
+                string.Join(" ", submission.material.shaderKeywords.OrderBy(word => word, StringComparer.Ordinal)));
+            try
+            {
+                game = new GameObject("Game camera").AddComponent<Camera>();
+                game.enabled = false;
+                game.targetTexture = target;
+                game.transform.position = new Vector3(0, 1, -6);
+                view = LiberaFxPrewarm.MakeView(game);
+                var samples = Files("LIBERAFX_UNITY_REFERENCE_FIXTURES").ToArray();
+                var played = samples.Count(Compare);
+                report += played + " of " + samples.Length + " samples played\n";
+                if (played < samples.Length * 3 / 4) problems.Add("Only " + played + " of " + samples.Length + " samples played.");
+                Complete(samples.First(path => Path.GetFileName(path) == "GpuFireworks.lfxp"));
+            }
+            catch (Exception error) { failure = error; }
+            finally
+            {
+                Camera.onPreCull -= Look;
+                Application.logMessageReceived -= Listen;
+                LiberaFxRenderSubmission.Issued = null;
+            }
+            var good = failure == null && problems.Count == 0;
+            File.WriteAllText(ResultPath, (good ? "PASS: Unity Prewarm\n" : "FAIL: " + failure + "\n" + string.Join("\n", problems) + "\n") + report);
+            if (!good) Debug.LogError("Prewarm: " + failure + "\n" + string.Join("\n", problems));
+            EditorApplication.delayCall += () => LiberaVerification.End(good ? 0 : 1);
+        }
+
+        static IEnumerable<string> Files(string variable)
+        {
+            var folders = Environment.GetEnvironmentVariable(variable);
+            if (string.IsNullOrEmpty(folders)) throw new InvalidOperationException("Set " + variable + ".");
+            return folders.Split(';').SelectMany(folder => Directory.GetFiles(folder, "*.lfxp")).OrderBy(path => path, StringComparer.Ordinal);
+        }
+
+        static void Listen(string text, string stack, LogType type)
+        {
+            if (type == LogType.Error || type == LogType.Exception || type == LogType.Assert) errors.Add(text);
+        }
+
+        static LiberaFxEffectAsset Load(string path)
+        {
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
+            asset.name = Path.GetFileNameWithoutExtension(path);
+            asset.SetPackageBytes(File.ReadAllBytes(path));
+            return asset;
+        }
+
+        // What a script of the game could find while the hidden effect is there, asked from the one place that runs then: Unity's own camera event.
+        static void Look(Camera camera)
+        {
+            if (playing == "") return;
+            ++pictures;
+            if (camera != view) problems.Add(playing + ": the camera " + camera.name + " draws while the effect is played.");
+        }
+
+        static (int objects, string random, string picture) World()
+        {
+            game.Render();
+            var active = RenderTexture.active;
+            RenderTexture.active = game.targetTexture;
+            var pixels = new Texture2D(128, 72, TextureFormat.RGBA32, false);
+            pixels.ReadPixels(new Rect(0, 0, 128, 72), 0, 0);
+            RenderTexture.active = active;
+            var picture = Hash128.Compute(pixels.GetRawTextureData<byte>().ToArray()).ToString();
+            UnityEngine.Object.DestroyImmediate(pixels);
+            return (Resources.FindObjectsOfTypeAll<Transform>().Count(item => item.gameObject.scene.IsValid()), JsonUtility.ToJson(LiberaFxRandom.State), picture);
+        }
+
+        // Plays it as Prewarm does. False when it cannot play here (it needs assets that only its project has).
+        static bool Hidden(string path, out LiberaFxEffectAsset asset)
+        {
+            asset = Load(path);
+            var before = World();
+            var logged = errors.Count;
+            playing = asset.name;
+            pictures = 0;
+            var like = Owner(asset);
+            var problem = LiberaFxEffect.Rehearse(like, view);
+            playing = "";
+            UnityEngine.Object.DestroyImmediate(like.gameObject);
+            errors.RemoveRange(logged, errors.Count - logged); // the other verifications judge what a sample says
+            if (!before.Equals(World())) problems.Add(asset.name + ": the scene, the game's picture or its random numbers are others afterwards: " + before + ", " + World());
+            if (problem == null && pictures == 0) problems.Add(asset.name + ": nothing was drawn.");
+            return problem == null;
+        }
+
+        static bool Compare(string path)
+        {
+            drawn.Clear();
+            var start = Dispatches();
+            var played = Hidden(path, out var asset);
+            var shown = new HashSet<string>(drawn, StringComparer.Ordinal);
+            var warm = Ran(start);
+            var effect = Owner(asset);
+            var owner = effect.gameObject;
+            effect.EffectCameraOverride = game;
+            owner.SetActive(true);
+            var logged = errors.Count;
+            try
+            {
+                if (effect.Play() != NativeResult.Ok)
+                {
+                    if (played) problems.Add(asset.name + " does not play, but Prewarm says that it does.");
+                    return false;
+                }
+                if (!played) { problems.Add(asset.name + " plays, but not in Prewarm."); return true; }
+                drawn.Clear();
+                start = Dispatches();
+                for (var frame = 1; frame <= 30 && effect.AdvancePreview(frame / 30.0) == NativeResult.Ok; ++frame) game.Render();
+                var ran = Ran(start);
+                var list = LiberaFxEffect.KernelsOf(effect);
+                foreach (var (module, kernel) in ran)
+                {
+                    var name = "kernel " + kernel + " of " + LiberaGpuModules.All[module].Name;
+                    if ((list[module] >> kernel & 1) == 0) problems.Add(asset.name + " runs " + name + ", which Core's list of programs lacks.");
+                    else if (!warm.Contains((module, kernel))) report += asset.name + ": " + name + " runs from the list only\n";
+                }
+                foreach (var missing in drawn.Where(item => !shown.Contains(item))) problems.Add(asset.name + " draws with " + missing + ", which Prewarm does not meet.");
+                report += asset.name + ": " + ran.Count + " kernels, " + drawn.Count + " of " + shown.Count + " materials\n";
+                return true;
+            }
+            finally
+            {
+                errors.RemoveRange(logged, errors.Count - logged);
+                UnityEngine.Object.DestroyImmediate(owner);
+            }
+        }
+
+        static long[][] Dispatches() => Array.ConvertAll(LiberaGpuModules.All, module => (long[])module?.dispatches.Clone());
+
+        static HashSet<(int module, int kernel)> Ran(long[][] start)
+        {
+            var result = new HashSet<(int, int)>();
+            for (var module = 0; module < start.Length; ++module)
+                for (var kernel = 0; kernel < (start[module]?.Length ?? 0); ++kernel)
+                    if (LiberaGpuModules.All[module].dispatches[kernel] != start[module][kernel]) result.Add((module, kernel));
+            return result;
+        }
+
+        static void Complete(string path)
+        {
+            var effect = Owner(Load(path));
+            errors.Clear();
+            LiberaFxKernelRunner.finished.Clear();
+            var steps = new int[2];
+            for (var run = 0; run < 2; ++run)
+            {
+                var prewarm = new LiberaFxPrewarm();
+                for (var work = prewarm.Work(new[] { effect }, game); work.MoveNext();)
+                {
+                    ++steps[run];
+                    if (prewarm.Done == 1) AsyncGPUReadback.WaitAllRequests();
+                }
+                if (!prewarm.IsDone || prewarm.Error != null || prewarm.Done != 1) problems.Add(path + ": Prewarm ended with " + prewarm.Error + ", " + prewarm.Done + " done");
+            }
+            report += effect.name + ": " + steps[0] + " steps, then " + steps[1] + "\n";
+            if (steps[0] <= steps[1] + 1) problems.Add(path + ": a second Prewarm compiles again: " + steps[0] + " and " + steps[1] + " steps.");
+            foreach (var error in errors) problems.Add(path + ": Prewarm wrote an error: " + error);
+            UnityEngine.Object.DestroyImmediate(effect.gameObject);
+        }
+
+        static LiberaFxEffect Owner(LiberaFxEffectAsset asset)
+        {
+            var owner = new GameObject(asset.name);
+            owner.SetActive(false);
+            var effect = owner.AddComponent<LiberaFxEffect>();
+            effect.ConfigureForSession(asset, null, true);
+            return effect;
+        }
+    }
+}

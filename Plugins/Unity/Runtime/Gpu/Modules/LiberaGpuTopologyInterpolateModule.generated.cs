@@ -6,6 +6,7 @@ namespace LiberaFx.Unity
         internal static readonly LiberaGpuModule TopologyInterpolate = new LiberaGpuModule("LiberaGpuTopologyInterpolate", 32,
             new[] { "Begin", "Place", "Fill", "Sides" },
             new[] { "_BuiltPoints", "_BuiltSegments", "_BuiltCounters", "_Points", "_Segments", "_Counters", "_Starts" },
+            "b16 b4 b4 B16 B4 B4 B4",
             new[]
             {
                 new LiberaGpuModule.Constant("_BuiltCapacity", false, 0, 4, false),

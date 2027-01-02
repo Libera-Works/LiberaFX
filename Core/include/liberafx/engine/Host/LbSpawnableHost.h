@@ -128,6 +128,11 @@ struct SpawnableHostOptions final {
     std::vector<CustomNodePolicy> customNodePolicies;
     // #88: chosen when the host is created; read by the engines' Ribbon renderers (topologyBackend()).
     TopologyBackend topologyBackend = TopologyBackend::Parent;
+    // #579: the host plays so that the engine draws everything of the package once, for the graphics driver, and nobody hears it: each
+    // system has a few births in its first step, each Spawnable Group starts once with its owner, and there is no warm-up. No Signal,
+    // Property, State Signal, global value, game tag or post process value leaves it, and it
+    // plays alone or in an EffectWorld that has rehearsals only: the world refuses the mixture.
+    bool rehearsal = false;
 };
 // #250: whether a new host interpolates the drawing of a fixed-step effect (SpawnableHost::setRenderInterpolation).
 inline constexpr bool kLbRenderInterpolationDefault = true;

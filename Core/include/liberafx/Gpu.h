@@ -431,6 +431,22 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_gpu_pa
     LiberaSpawnableHostHandle host, uint32_t scope, uint32_t featureLevel, LiberaGpuPayloadHandle* outPayload,
     char* message, uint64_t messageCapacity);
 LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_gpu_payload_destroy(LiberaGpuPayloadHandle payload);
+/* #579: the compute programs that the effect of a host needs, in all of its scopes, to compile them while the game loads. outKernels has
+   one word for each module (GpuWork.h, LIBERA_GPU_WORK_MODULE_...), with a bit for each kernel; 0: not needed. It may have bits for more
+   kernels than there are. Draw shaders are the engine's. */
+enum {
+    LIBERA_GPU_PROGRAMS_CPU_DRAWS = 1,     /* the Render Graphs of CPU sprites and models run on the GPU */
+    LIBERA_GPU_PROGRAMS_BATCHES = 2,       /* and those of several effects in one dispatch */
+    LIBERA_GPU_PROGRAMS_CPU_TOPOLOGIES = 4 /* the ribbons of CPU particles are built on the GPU */
+};
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_gpu_programs(
+    LiberaSpawnableHostHandle host, uint32_t featureLevel, uint32_t options, uint32_t outKernels[], uint32_t count);
+/* #579: what a development build writes once for an effect asset that plays before its shaders were prepared. asset and call (what prepares
+   it in your engine) are UTF-8 with a NUL. outByteCount gets the size without a terminator, 0: the effect has nothing to compile;
+   destination null asks for the size only. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_unprepared_text(
+    LiberaSpawnableHostHandle host, uint32_t featureLevel, const char* asset, const char* call,
+    uint8_t destination[], uint64_t capacity, uint64_t* outByteCount);
 
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_info(
     LiberaGpuPayloadHandle payload, LiberaGpuPayloadInfo* outInfo);

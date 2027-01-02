@@ -53,10 +53,6 @@ struct GpuPointSetPipelines {
     auto create(godot::RenderingDevice& device, godot::String& error) -> Result;
 };
 
-// Render thread: compiles the pipelines when an emitter or a template publishes a Point Set.
-auto preparePointSetPipelines(godot::RenderingDevice& device, GpuPointSetPipelines& pipelines,
-    const std::vector<Emitter>& emitters, const std::vector<EmitterTemplate>& templates, godot::String& error) -> Result;
-
 // Render thread, after setupTopologies: a zeroed snapshot per publish of the emitter.
 auto setupPointSetPublishes(godot::RenderingDevice& device, const GpuPointSetPipelines& pipelines, Emitter& emitter,
     godot::String& error) -> Result;

@@ -67,11 +67,6 @@ auto makeShared(RenderingDevice& device, String& detail) -> std::shared_ptr<Shar
     return shared;
 }
 } // namespace procedural_gpu_detail
-auto createProceduralTextureProgram(RenderingDevice& device, String& detail) -> bool
-{
-    auto programs = gpu_detail::GpuWorkPrograms{};
-    return procedural_gpu_detail::program(device, programs, detail);
-}
 struct ProceduralGpu::State
 {
     Ref<detail::GpuRenderTaskQueue> queue;

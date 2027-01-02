@@ -454,7 +454,7 @@ namespace LiberaFx.Unity
         }
 
         // Call while loading, before actors start casting. Awake also prepares
-        // assigned scene effects, once per shared asset/options combination.
+        // assigned scene effects, once per shared asset/options combination. The shaders: LiberaFxPrewarm.
         public NativeResult Prewarm()
         {
             if (WrongThread(nameof(Prewarm))) return NativeResult.Busy;
@@ -709,7 +709,7 @@ namespace LiberaFx.Unity
                     return FailPlayback(acquired, "Prepared host acquisition failed.");
                 var profileTier = LiberaFxRuntimeProfile.Tier(ReadHostQuality());
                 if (candidate == null) candidate = new NativeSpawnableHost(packageBytes,
-                    MaxActiveInUse, MemoryBudgetInUse, LiberaFxTopology.Resolve(topologyBackend));
+                    MaxActiveInUse, MemoryBudgetInUse, LiberaFxTopology.Resolve(topologyBackend), rehearsal);
                 var clockSetup = candidate.SetTimeScale(manualPreviewTime ? 1 : timeScale);
                 if (clockSetup != NativeResult.Ok) throw new InvalidOperationException("Invalid effect Time Scale: " + clockSetup);
                 // #257: the profile's signalValuesPerFrame (prepared hosts come without profile limits; 256 otherwise).
@@ -775,6 +775,7 @@ namespace LiberaFx.Unity
                     return FailPlayback(result, result == NativeResult.UnsupportedBinary ? "The effect was exported by another version of LIBERA FX. Export it again."
                         : "Native Spawnable initialization failed: " + result + ".");
                 if (inGame) LiberaFxGlobals.WarnOfMismatches(this, current);
+                TellUnprepared(current);
                 rootRenderScope.Initialize(current);
                 frameInputsFrame = -1; // #449: an animation can still move the owner before the first step of this frame
                 stage.ApplyScopes(player);

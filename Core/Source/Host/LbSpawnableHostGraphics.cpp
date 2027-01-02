@@ -476,6 +476,7 @@ struct SpawnableHost::Impl::GpuFrameMaker final {
             return fail("The Emitter Matrix is not four rows of finite numbers.", entry);
         if (gpu.now_.births.frame() == 0) gpu.now_.seed = api.systemSeed(program.nodeId.data(), scopeSeed(entry)); // the game may set it until it plays
         auto born = gpu_spawn::SpawnStep{};
+        if (api.impl_->options.rehearsal && gpu.now_.births.frame() == 0) gpu.now_.births.addBurst(kLbRehearsalBirths, program.capacity);
         if (!gpu.now_.births.step(program.capacity, rate, std::min(entry.ran.delta, entry.ran.emissionSeconds), born))
             return fail("The Spawn Rate is not usable.", entry);
         values.capacity = program.capacity;

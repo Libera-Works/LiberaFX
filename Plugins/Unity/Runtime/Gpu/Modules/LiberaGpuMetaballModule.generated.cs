@@ -6,6 +6,7 @@ namespace LiberaFx.Unity
         internal static readonly LiberaGpuModule Metaball = new LiberaGpuModule("LiberaGpuMetaball", 96,
             new[] { "Clear", "ReduceBounds", "FinalizeBounds", "ClearGrid", "Splat", "March", "FinalizeDraw" },
             new[] { "_Particles", "_Outputs", "_TriTable", "_Bounds", "_Grid", "_DrawArgs", "_Vertices" },
+            "b16 b4 b4 B4 B4 B4 B64",
             new[]
             {
                 new LiberaGpuModule.Constant("_Capacity", false, 0, 4, false),

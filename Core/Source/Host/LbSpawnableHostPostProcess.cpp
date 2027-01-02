@@ -158,7 +158,7 @@ auto SpawnableHost::postProcessModules(const double hostCameraToWorld[16], const
     auto projection = std::array<double, 4>{};
     if (renderProjectionFromHost(impl_->coordinateBasis, hostProjection, projection.data()) != Result::Ok)
         return Result::InvalidArgument;
-    if (!impl_->gameIo) return Result::Ok;
+    if (!impl_->gameIo || impl_->options.rehearsal) return Result::Ok;
 
     auto asks = Asks{};
     if (const auto status = asks.read(*impl_->gameIo, impl_->coordinateBasis, hostCameraToWorld, projection.data(), impl_->ownerMatrix.data()); status != Result::Ok)
@@ -218,6 +218,7 @@ auto SpawnableHost::radialBlurPoints(const double hostCameraToWorld[16], const d
     if (!hostCameraToWorld || !hostProjection) return Result::InvalidArgument;
     auto camera = RadialBlurCamera{};
     if (renderProjectionFromHost(impl_->coordinateBasis, hostProjection, camera.projection.data()) != Result::Ok) return Result::InvalidArgument;
+    if (impl_->options.rehearsal) return Result::Ok;
     auto asks = Asks{};
     if (impl_->gameIo)
         if (const auto status = asks.read(*impl_->gameIo, impl_->coordinateBasis, hostCameraToWorld, camera.projection.data(), impl_->ownerMatrix.data()); status != Result::Ok)

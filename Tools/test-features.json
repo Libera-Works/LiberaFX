@@ -1626,6 +1626,14 @@
         "Plugins/Godot/src/Gpu/LiberaFxGodotComputeFiles.*",
         "Plugins/Godot/Tests/compute_files_smoke.gd",
         "Plugins/Godot/src/Gpu/LiberaFxGodotGpuPrograms.cpp",
+        "Core/Source/Host/LbEffectPrograms.cpp",
+        "Core/include/liberafx/engine/Host/LbEffectPrograms.h",
+        "Plugins/Unity/Runtime/Host/LiberaFxPrewarm.cs", "Plugins/Unity/Runtime/Universal/LiberaFxPrewarmTarget.cs",
+        "Plugins/Unity/Runtime/Components/LiberaFxEffect.Shaders.cs",
+        "Plugins/Unity/Runtime/Renderer/LiberaFxRenderScope.Shaders.cs",
+        "Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Shaders.cs",
+        "Plugins/Unity/Editor/Tests/Host/LiberaPrewarmVerification.cs",
+        "Plugins/Unity/Editor/Tests/Host/LiberaPrewarmSilenceVerification.cs",
         "Plugins/Godot/Tests/shader_cache_smoke.gd",
         "Plugins/Godot/Tests/gpu_start_programs_smoke.gd",
         "Plugins/Godot/src/Gpu/LiberaFxGodotGpu.h",
@@ -1708,8 +1716,9 @@
         },
         "shader_reuse": {
           "godot": ["compute_files_smoke", "shared_programs_smoke", "gpu_start_programs_smoke", "shader_cache_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaPrewarmVerification.Run", "LiberaFx.Unity.Editor.LiberaPrewarmSilenceVerification.Run"],
           "byHand": "what each engine allocates and frees",
-          "without": {"unity": "Godot compiles compute shaders itself", "unreal": "Godot compiles compute shaders itself"}
+          "without": {"unreal": "the plugin makes no shader ahead (#512)"}
         },
         "leftovers": {
           "godot": ["leftovers_smoke"],

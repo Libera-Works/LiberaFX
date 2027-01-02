@@ -6,6 +6,7 @@ namespace LiberaFx.Unity
         internal static readonly LiberaGpuModule FakeLightRows = new LiberaGpuModule("LiberaFakeLightRows", 96,
             new[] { "Collect", "Finish" },
             new[] { "_Outputs", "_Lights", "_Counts" },
+            "b4 B16 B4",
             new[]
             {
                 new LiberaGpuModule.Constant("_ToCamera0", true, 0, 16, false),

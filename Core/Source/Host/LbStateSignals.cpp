@@ -166,7 +166,7 @@ auto SpawnableHost::setStateSignals(std::shared_ptr<StateSignals> signals) noexc
 {
     auto& play = impl_->play;
     if (impl_->operationActive) return Result::Busy;
-    if (play.signals == signals) return Result::Ok;
+    if (play.signals == signals || impl_->options.rehearsal) return Result::Ok;
     if (signals)
         if (const auto result = signals->join(*this); result != Result::Ok) return result;
     if (play.signals) play.signals->leave(*this, GoneReason::None);

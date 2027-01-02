@@ -6,6 +6,7 @@ namespace LiberaFx.Unity
         internal static readonly LiberaGpuModule FieldReduce = new LiberaGpuModule("LiberaGpuFieldReduce", 16,
             new[] { "Reduce" },
             new[] { "_Particles", "_Cells" },
+            "b16 B4",
             new[]
             {
                 new LiberaGpuModule.Constant("_Capacity", false, 0, 4, false),

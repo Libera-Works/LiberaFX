@@ -150,8 +150,9 @@ internal static partial class ShaderSdkTests
         string Work(string backend) => shaders.Single(item => item.Module.Id == "gpu-particle-sort" && item.Backend.Id == backend).Output.Sources.Single().Content;
         Require(Work("unity").Contains("new LiberaGpuModule(\"LiberaGpuParticleSort\", 80,", StringComparison.Ordinal) &&
             Work("unity").Contains("new LiberaGpuModule.Constant(\"_Camera\", true, 48, 32, true)", StringComparison.Ordinal) &&
+            Work("unity").Contains("\"b16 b4 B8 b4 B4 B4\",", StringComparison.Ordinal) && // what a stand-in for each resource must be (#579)
             Work("unreal").Contains("LiberaGpuParticleSortCamera), 48, 32}", StringComparison.Ordinal) && Work("unreal").Contains("made.ConstantsSize = 80;", StringComparison.Ordinal),
-            "The module files of the sort name its constants at their offsets.");
+            "The module files of the sort name its constants at their offsets, and Unity's the kinds of its resources.");
         var godotSort = shaders.Single(item => item.Module.Id == "gpu-particle-sort" && item.Backend.Id == "godot");
         Require(godotSort.Output.Sources is [_, var table] && table.Content.Contains("made{kernels, 7, 6, 80, 80}", StringComparison.Ordinal) &&
             Regex.Matches(table.Content, @"::kLbGpuParticleSort(\w+)\}").Select(match => match.Groups[1].Value).SequenceEqual(godotSort.Module.Kernels.Select(kernel => kernel.Name)),

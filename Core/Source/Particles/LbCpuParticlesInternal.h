@@ -591,6 +591,7 @@ struct System final : ProgramTraits, SystemSettings {
     }
     // The scope's Point Sets (owned by the world); null when the package has none.
     PointSetLibrary* pointSets = nullptr;
+    bool rehearsal = false; // #579
     std::uint32_t seed = 0; // this instance's system Seed (#213: instanceSystemSeed(authoredSeed, instance seed))
     double remainder = 0, lastTotal = 0, lastTime = -1, stepDelta = 0;
     double frameDelta = 0;

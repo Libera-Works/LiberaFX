@@ -26,7 +26,7 @@ namespace LiberaFx.Unity
         /// <summary>A camera renders this frame (the submission callbacks note every camera they draw for).</summary>
         internal static void NoteRendering(Camera camera)
         {
-            if (camera && camera.cameraType != CameraType.Preview && camera.cameraType != CameraType.Reflection)
+            if (camera && camera != LiberaFxRenderViewFilter.Rehearsal && camera.cameraType != CameraType.Preview && camera.cameraType != CameraType.Reflection)
                 noted[camera.GetHashCode()] = (camera, Time.frameCount);  // the object identity; GetInstanceID is an error on Unity 7.0
         }
 

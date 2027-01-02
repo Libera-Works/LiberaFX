@@ -6,6 +6,7 @@ namespace LiberaFx.Unity
         internal static readonly LiberaGpuModule ParticleBlend = new LiberaGpuModule("LiberaGpuParticleBlend", 16,
             new[] { "Blend" },
             new[] { "_Particles", "_Previous", "_Drawn" },
+            "b16 b16 B16",
             new[]
             {
                 new LiberaGpuModule.Constant("_Capacity", false, 0, 4, false),

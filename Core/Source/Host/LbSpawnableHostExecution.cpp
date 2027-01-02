@@ -122,6 +122,7 @@ auto SpawnableHost::Impl::startRoot(double initialFrameDelta) -> Result {
   auto step = cpuStep(rootRef(), 0, initialFrameDelta);
   step.advance = true;
   result = stepWorld(rootRef(), step);
+  if (result == Result::Ok) result = rehearseGroups(nullptr, 0, 0);
   if (result != Result::Ok) {
     return result;
   }
@@ -226,6 +227,25 @@ auto SpawnableHost::Impl::spawnRoute(const CapturedRoute &captured, double at)
                                                captured.ownerTag, id);
   if (spawnResult != Result::Ok) return spawnResult;
 
+  return Result::Ok;
+}
+
+// #579: the groups in the graph of this owner (null: the effect's root), once each. What a Signal would bring keeps its default.
+auto SpawnableHost::Impl::rehearseGroups(const std::uint8_t *owner, std::uint64_t ownerTag, double at) -> Result {
+  if (!options.rehearsal) {
+    return Result::Ok;
+  }
+  for (auto &state : templates) {
+    const auto &parent = state->data->parentContainerId;
+    if (state->rehearsed || state->qualityStopped || (owner ? !parent || !sameId(parent->data(), owner) : parent.has_value())) {
+      continue;
+    }
+    state->rehearsed = true;
+    auto id = GeneratorInstanceId{};
+    if (const auto result = state->pool->spawnTagged(at, nullptr, 0, ownerTag, id); result != Result::Ok) {
+      return result;
+    }
+  }
   return Result::Ok;
 }
 
@@ -489,6 +509,10 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
         return result;
       }
     }
+    result = rehearseGroups(state.data->containerId.data(), scopeTag, event.startTime);
+    if (result != Result::Ok) {
+      return result;
+    }
     // The owner tag names the spawning scope; its instance id lets the host
     // reach the parent instance (0 = the effect root).
     auto ownerState = static_cast<TemplateState *>(nullptr);
@@ -698,7 +722,7 @@ auto SpawnableHost::Impl::pump(double at) -> Result {
         const auto *const from = findInstance(state, signal.instanceId);
         const auto sender = signal.sender ? signal.sender : from ? from->scopeTag : 0; // #352: the innermost instance
         for (auto index = std::size_t{};
-             !warmingUp && index < state.program.gameIoPortCount(); ++index) {
+             !quiet() && index < state.program.gameIoPortCount(); ++index) {
           auto port = ProgramGameIoPort{};
           if (!state.program.gameIoPort(index, port) ||
               port.kind !=
@@ -730,7 +754,7 @@ auto SpawnableHost::Impl::pump(double at) -> Result {
           }
           break;
         }
-        result = warmingUp ? Result::Ok
+        result = quiet() ? Result::Ok
                            : appendEvent(SpawnableHostEventKind::Signal, signal.containerId,
                                          signal.instanceId, signal.time, signal.seed,
                                          signal.nodeId);

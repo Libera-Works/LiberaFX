@@ -6,6 +6,7 @@ namespace LiberaFx.Unity
         internal static readonly LiberaGpuModule Fluid3DTexture = new LiberaGpuModule("LiberaFluid3DVolumeTexture", 16,
             new[] { "Copy" },
             new[] { "_Published", "_Fields", "_Heat" },
+            "b16 3w 3w",
             new[]
             {
                 new LiberaGpuModule.Constant("_Grid", false, 0, 16, false),

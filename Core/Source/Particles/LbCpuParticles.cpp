@@ -422,6 +422,11 @@ void CpuParticleWorld::useEmitterJump(const bool* jumped, const bool* rested, co
     impl_->hostStep = step;
 }
 
+void CpuParticleWorld::rehearse(bool on) noexcept
+{
+    for (const auto& system : impl_->systems) system->rehearsal = on;
+}
+
 void CpuParticleWorld::tellsValuesTo(const SpawnablePackage& package, PointSetMessages* messages, const std::uint8_t* group) noexcept
 {
     for (const auto& system : impl_->systems)

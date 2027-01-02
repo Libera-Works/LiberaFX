@@ -38,6 +38,8 @@ static_assert(sizeof(CpuParticleSnapshot) == 48);
 struct CpuParticleTiming final { double age = 0, life = 0; };
 // Ribbon topology sources at or above this read a Point Set (render config sourceKind "pointSet").
 inline constexpr std::size_t kLbPointSetTopologySource = 0x10000;
+// #579: enough for what needs several: the points of a trail or a rope, the corners of a surface.
+inline constexpr std::uint32_t kLbRehearsalBirths = 4;
 namespace point_set { class PointSet; struct SurfaceEdges; struct Texture; }
 // #103 Engine Mesh Point Sets: what the host was given, by asset identity. Immutable once
 // published; the host replaces the whole snapshot (and its revision) between steps.
@@ -165,6 +167,8 @@ public:
     // rested: that it jumped while the effect stood still. Then the Spawn of this step has no Emitter Delta; its Update has the whole.
     // step: the number of the host's step that runs; the births of a system's first one are not spread over it (#624).
     void useEmitterJump(const bool* jumped, const bool* rested, const std::uint64_t* step) noexcept;
+    // #579 (SpawnableHostOptions::rehearsal): each system has kLbRehearsalBirths at least in its first step, whatever its emission says.
+    void rehearse(bool on) noexcept;
     // Asset identities of this world's Engine Mesh Point Sets, in table order.
     std::vector<std::string> pointSetMeshIdentities() const;
     // #102 the Engine Texture identities the Point Sets' Point Attributes read.

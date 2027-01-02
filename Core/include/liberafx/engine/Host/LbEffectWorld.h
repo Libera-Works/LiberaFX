@@ -123,6 +123,8 @@ class LIBERA_RUNTIME_CORE_API EffectWorld final
     // Preflight all entries before executing any; reject duplicates and overflow.
     // Individual execution failures are reported in each frame's result.
     // worldDelta: this frame's seconds, by which the world's Fields age (Linger).
+    // InvalidArgument also when a rehearsal (SpawnableHostOptions::rehearsal) is to play in a world that has advanced an effect of the
+    // game, or the other way round, or both at once: a rehearsal plays in a world of its own, where the game cannot feel it.
     Result advance(EffectFrame *frames, std::size_t count, double worldDelta) noexcept;
     // #233 budget and significance (docs/design/quality-lod.md §8.3). Owner thread, between advances.
     // setViews: the positions of this frame's views (cameras), count x 3 in host coordinates (the same as

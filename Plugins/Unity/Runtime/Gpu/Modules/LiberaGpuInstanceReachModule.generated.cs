@@ -6,6 +6,7 @@ namespace LiberaFx.Unity
         internal static readonly LiberaGpuModule Reach = new LiberaGpuModule("LiberaGpuInstanceReach", 80,
             new[] { "Measure", "MeasureWorld" },
             new[] { "_Instances", "_Reach", "_Outputs" },
+            "B16 B4 b4",
             new[]
             {
                 new LiberaGpuModule.Constant("_InstanceCount", false, 0, 4, false),

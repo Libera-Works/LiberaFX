@@ -3,7 +3,7 @@
 #include <functional>
 #include <godot_cpp/classes/mesh.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
-#include "liberafx/engine/Host/LbEffectPlan.h"
+#include "liberafx/engine/Host/LbEffectPrograms.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "liberafx/engine/Gpu/LbGpuPayload.h"
 #include "LiberaFxGodotSprites.h"
@@ -61,10 +61,9 @@ public:
         const std::unordered_map<std::string, godot::Ref<godot::Texture2D>>& textureBindings,
         std::unique_ptr<PackageGpuRenderer>& out, godot::String& error, const ModelResolver& resolveModel = {},
         const SpriteMaterialResolver& resolveSpriteMaterial = {}, const std::string& effectName = {}) -> Result;
-    // #304: makes the compute programs (shared by every player) that create() of this package will need, without its
-    // buffers, so its first play does not compile. Main thread; nothing happens without a RenderingDevice or GPU particles.
-    static void prewarmPrograms(const host::EffectPlan& plan,
-        const std::unordered_map<std::string, godot::Ref<godot::Texture2D>>& textureBindings);
+    // #304: makes the compute programs (shared by every player) that the effect will need, by Core's list (#579), so its first play does
+    // not compile. batchDraws: its CPU sprites draw together with those of others. Main thread; nothing happens without a RenderingDevice.
+    static void prewarmPrograms(const host::EffectPlan& plan, bool batchDraws);
     ~PackageGpuRenderer();
     PackageGpuRenderer(const PackageGpuRenderer&) = delete;
     auto operator=(const PackageGpuRenderer&) -> PackageGpuRenderer& = delete;

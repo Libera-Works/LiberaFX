@@ -6,6 +6,7 @@ namespace LiberaFx.Unity
         internal static readonly LiberaGpuModule Fluid3DSurfaceEvents = new LiberaGpuModule("LiberaFluid3DSurfaceEvents", 128,
             new[] { "Spray" },
             new[] { "_Published", "_Records" },
+            "b16 B16",
             new[]
             {
                 new LiberaGpuModule.Constant("_DomainToEffect", true, 0, 64, false),

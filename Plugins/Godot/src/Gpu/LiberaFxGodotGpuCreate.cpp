@@ -222,7 +222,7 @@ auto PackageGpuRenderer::create(const host::EffectPlan& plan, SpawnableHost& hos
                 RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice::TEXTURE_USAGE_CAN_COPY_FROM_BIT, {}, blank);
             if (!impl->fieldSampler.is_valid() || !impl->emptyField.is_valid())
                 return fail(error, "Could not create native generated-field sampling bindings", Result::NotReady);
-            if (const auto made = impl->createPrograms(package.fixedStepRate != 0, error); made != Result::Ok) return made;
+            if (const auto made = impl->createPrograms(host::effectPrograms(plan, {level, false}), error); made != Result::Ok) return made;
             auto zero = PackedByteArray{};
             zero.resize(32);
             zero.fill(0);

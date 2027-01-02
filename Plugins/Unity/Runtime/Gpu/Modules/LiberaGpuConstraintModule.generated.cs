@@ -6,6 +6,7 @@ namespace LiberaFx.Unity
         internal static readonly LiberaGpuModule Constraint = new LiberaGpuModule("LiberaGpuConstraint", 128,
             new[] { "Begin", "Solve", "Finish", "Reset", "Gather", "Link" },
             new[] { "_Particles", "_Positions", "_Links", "_TopologyPoints", "_TopologySegments", "_TopologyCounters", "_Events" },
+            "B16 B16 B4 b16 b4 b4 B16",
             new[]
             {
                 new LiberaGpuModule.Constant("_Capacity", false, 0, 4, false),

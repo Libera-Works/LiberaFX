@@ -1,6 +1,7 @@
 #include "liberafx/engine/Host/LbEffectWorld.h"
 #include "LbCostTiming.h"
 #include "LbGlobalGameIoInternal.h"
+#include "LbSpawnableHostInternal.h"
 #include "../Fields/LbWorldField.h"
 #include "../Math/LbDeterministicMath.h"
 #include "../PointSets/LbSharedPointSetsInternal.h"
@@ -16,6 +17,7 @@
 #include <mutex>
 #include <string>
 #include <new>
+#include <optional>
 #include <thread>
 #include <vector>
 
@@ -74,6 +76,7 @@ struct EffectWorld::Impl final
     // #289: every host this world advanced and that is still alive (game-tag operations); reserved to maximumEffects.
     std::vector<SpawnableHost *> instances;
     std::unique_ptr<GlobalGameIoReader> globals; // #290
+    std::optional<bool> rehearses; // #579: as its first effect; the game and a rehearsal never share a world
     std::size_t madeFor = 0; // the maximumEffects of create
     void makeRoom(std::size_t effects)
     {
@@ -164,8 +167,11 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count, double world
         {
             return Result::InvalidArgument;
         }
+        if (frames[i].host->impl_->options.rehearsal != impl.rehearses.value_or(frames[0].host->impl_->options.rehearsal))
+            return Result::InvalidArgument;
         impl.unique[i] = frames[i].host;
     }
+    if (count) impl.rehearses = frames[0].host->impl_->options.rehearsal;
     std::sort(impl.unique.begin(), impl.unique.begin() + count, std::less<SpawnableHost *>{});
     for (auto i = std::size_t{1}; i < count; ++i)
     {

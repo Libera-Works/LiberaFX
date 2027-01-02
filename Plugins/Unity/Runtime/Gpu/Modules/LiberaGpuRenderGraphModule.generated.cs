@@ -6,6 +6,7 @@ namespace LiberaFx.Unity
         internal static readonly LiberaGpuModule Render = new LiberaGpuModule("LiberaGpuRenderGraph", 208,
             new[] { "Render" },
             new[] { "_Particles", "_Instructions", "_Registers", "_Outputs" },
+            "b16 b16 B4 B4",
             new[]
             {
                 new LiberaGpuModule.Constant("_Capacity", false, 0, 4, false),

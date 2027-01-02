@@ -10,7 +10,7 @@
 // moves members with a mirrored placement (negative determinant) to the mirrored MultiMesh, as the CPU path does.
 #pragma once
 
-#include "liberafx/engine/Host/LbEffectPlan.h"
+#include "liberafx/engine/Host/LbEffectPrograms.h"
 #include "liberafx/engine/Renderer/LbCpuSpriteGpu.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 #include "liberafx/engine/Host/LbRuntimeResult.h"
@@ -27,6 +27,7 @@
 #include <memory>
 #include <vector>
 
+namespace godot { class RenderingDevice; }
 namespace liberafx::godot_adapter::material_parameters {
 class Range;
 struct Layout;
@@ -39,10 +40,8 @@ namespace liberafx::godot_adapter::gpu_detail {
 auto cpuSpritesOnGpu() -> bool;
 void setCpuSpritesOnGpu(bool enabled);
 
-// #304: makes the compute programs (shared by every player) the package's CPU sprites and models draw with, so their first
-// draw does not compile: those of the chain, the sort and the model kernels when used, a batch's when batchDraws, and the
-// one that fills Procedural Textures. Main thread; nothing happens without a RenderingDevice.
-void prewarmCpuDrawPrograms(const host::EffectPlan& plan, bool batchDraws);
+// #304: the programs that CPU sprites and models draw with, also those that only Godot has. Render thread.
+auto prepareCpuDrawPrograms(godot::RenderingDevice& device, const host::EffectPrograms& uses, godot::String& error) -> Result;
 
 // What a CPU sprite draw needs on the GPU, fixed for its lifetime.
 struct CpuSpriteGpuConfig final {

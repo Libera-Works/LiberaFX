@@ -71,8 +71,6 @@ public:
     // #399: the waters' Point Sets of the running fluids, for recordPointSetPublishes of this frame. They live until the
     // render thread releases the fluid; one released before then has no records any more.
     auto pointSets() const -> std::vector<std::shared_ptr<fluid3d::SurfaceEvents>>;
-    // Whether a fluid here, or one that can be spawned, fills a Point Set.
-    auto fillsPointSets() const noexcept -> bool;
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
     // The first root volume: grid size, simulation time and its Published grid (two vectors per cell).
     auto testReadPublished(godot::Dictionary& out, godot::String& error) -> Result;

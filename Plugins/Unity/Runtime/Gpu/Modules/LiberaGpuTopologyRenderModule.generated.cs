@@ -6,6 +6,7 @@ namespace LiberaFx.Unity
         internal static readonly LiberaGpuModule TopologyRender = new LiberaGpuModule("LiberaGpuTopologyRender", 144,
             new[] { "Measure", "Evaluate", "Frame" },
             new[] { "_Points", "_Counters", "_Instructions", "_Registers", "_Outputs" },
+            "B16 b4 b16 B4 B4",
             new[]
             {
                 new LiberaGpuModule.Constant("_PointCapacity", false, 0, 4, false),

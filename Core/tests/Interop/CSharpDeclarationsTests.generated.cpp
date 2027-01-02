@@ -619,6 +619,8 @@ static_assert(offsetof(LiberaGpuAncestorProducer, container) == 28, "LiberaGpuAn
 FUNCTION(libera_gpu_payload_read, LiberaResult, const uint8_t*, uint64_t, const uint8_t*, uint64_t, uint32_t, LiberaGpuPayloadHandle*, char*, uint64_t);
 FUNCTION(libera_spawnable_host_gpu_payload, LiberaResult, LiberaSpawnableHostHandle, uint32_t, uint32_t, LiberaGpuPayloadHandle*, char*, uint64_t);
 FUNCTION(libera_gpu_payload_destroy, void, LiberaGpuPayloadHandle);
+FUNCTION(libera_spawnable_host_gpu_programs, LiberaResult, LiberaSpawnableHostHandle, uint32_t, uint32_t, uint32_t*, uint32_t);
+FUNCTION(libera_spawnable_host_unprepared_text, LiberaResult, LiberaSpawnableHostHandle, uint32_t, const char*, const char*, uint8_t*, uint64_t, uint64_t*);
 FUNCTION(libera_gpu_payload_info, LiberaResult, LiberaGpuPayloadHandle, LiberaGpuPayloadInfo*);
 FUNCTION(libera_gpu_payload_program, LiberaResult, LiberaGpuPayloadHandle, uint32_t, LiberaGpuProgramInfo*);
 FUNCTION(libera_gpu_batch_fallback_name, const char*, uint32_t);
@@ -914,7 +916,7 @@ static_assert(offsetof(LiberaSpawnableHostOptions, instructionBudget) == 20, "Li
 static_assert(offsetof(LiberaSpawnableHostOptions, cpuParticleBatching) == 24, "LiberaSpawnableHostOptions.cpuParticleBatching");
 static_assert(offsetof(LiberaSpawnableHostOptions, topologyBackend) == 28, "LiberaSpawnableHostOptions.topologyBackend");
 static_assert(offsetof(LiberaSpawnableHostOptions, lanes) == 32, "LiberaSpawnableHostOptions.lanes");
-static_assert(offsetof(LiberaSpawnableHostOptions, reserved) == 36, "LiberaSpawnableHostOptions.reserved");
+static_assert(offsetof(LiberaSpawnableHostOptions, rehearsal) == 36, "LiberaSpawnableHostOptions.rehearsal");
 static_assert(offsetof(LiberaSpawnableHostOptions, parallelFor) == 40, "LiberaSpawnableHostOptions.parallelFor");
 static_assert(offsetof(LiberaSpawnableHostOptions, parallelForUser) == (sizeof(void*) == 8 ? 48 : 44), "LiberaSpawnableHostOptions.parallelForUser");
 static_assert(offsetof(LiberaSpawnableHostOptions, workerThreads) == (sizeof(void*) == 8 ? 56 : 48), "LiberaSpawnableHostOptions.workerThreads");

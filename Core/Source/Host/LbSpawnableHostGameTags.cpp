@@ -83,6 +83,7 @@ auto SpawnableHost::gameTag(std::size_t index) const noexcept -> const char *
 
 auto SpawnableHost::matchesGameTags(const GameTagQuery &query) const noexcept -> bool
 {
+    if (impl_->options.rehearsal) return false;
     const auto &have = impl_->gameTags;
     if ((query.tagCount && !query.tags) || (query.excludeCount && !query.exclude)) return false;
     for (auto index = std::size_t{}; index < query.excludeCount; ++index)

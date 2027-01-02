@@ -6,9 +6,6 @@
 #include <memory>
 
 namespace liberafx::godot_adapter {
-// #304 render thread: the compute program every Procedural Texture is filled with, made once (sharedCompute).
-auto createProceduralTextureProgram(godot::RenderingDevice& device, godot::String& detail) -> bool;
-
 class ProceduralGpu final
 {
 public:

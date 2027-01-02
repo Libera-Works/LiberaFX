@@ -79,6 +79,7 @@ auto liberafx::interop_detail::toHostOptions(const LiberaSpawnableHostOptions *c
     if (c.instructionBudget) options.instructionBudget = c.instructionBudget;
     options.cpuParticleBatching = c.cpuParticleBatching != 0;
     options.topologyBackend = static_cast<liberafx::TopologyBackend>(c.topologyBackend);
+    options.rehearsal = c.rehearsal != 0;
     const auto threads = toThreads(c.lanes, reinterpret_cast<LiberaParallelFor>(c.parallelFor), c.parallelForUser,
                                    c.workerThreads, options.threads);
     if (threads != LIBERA_OK) return threads;

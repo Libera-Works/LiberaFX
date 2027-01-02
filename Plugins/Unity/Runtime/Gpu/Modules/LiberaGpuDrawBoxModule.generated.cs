@@ -6,6 +6,7 @@ namespace LiberaFx.Unity
         internal static readonly LiberaGpuModule DrawBox = new LiberaGpuModule("LiberaGpuDrawBox", 96,
             new[] { "Measure" },
             new[] { "_Instances", "_Box" },
+            "B16 B4",
             new[]
             {
                 new LiberaGpuModule.Constant("_InstanceCount", false, 0, 4, false),

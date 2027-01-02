@@ -842,9 +842,10 @@ namespace LiberaFx.Unity
         internal NativeSpawnableHost(ulong preparedHandle, Action returned = null) : base(preparedHandle, returned) { }
         // #88: a host with a topology backend (the other limits as in the constructor below).
         public NativeSpawnableHost(byte[] compiledPackage, uint maxActivePerTemplate, ulong memoryBudgetBytesPerTemplate,
-            LiberaFxTopologyBackend topologyBackend)
+            LiberaFxTopologyBackend topologyBackend, bool rehearsal = false)
             : base(compiledPackage, new NativeSpawnableHostOptions { maxActivePerTemplate = maxActivePerTemplate,
-                memoryBudgetBytesPerTemplate = memoryBudgetBytesPerTemplate, cpuParticleBatching = 1, topologyBackend = (uint)topologyBackend }) { }
+                memoryBudgetBytesPerTemplate = memoryBudgetBytesPerTemplate, cpuParticleBatching = 1, topologyBackend = (uint)topologyBackend,
+                rehearsal = rehearsal ? 1u : 0u }) { }
         public NativeSpawnableHost(byte[] compiledPackage, uint maxActivePerTemplate = 0,
             ulong memoryBudgetBytesPerTemplate = 0, uint eventCapacity = 128,
             uint instructionBudget = 10000)

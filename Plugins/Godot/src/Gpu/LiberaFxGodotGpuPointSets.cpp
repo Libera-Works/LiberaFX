@@ -46,16 +46,6 @@ auto GpuPointSetPipelines::create(RenderingDevice& device, String& error) -> Res
     return result;
 }
 
-auto preparePointSetPipelines(RenderingDevice& device, GpuPointSetPipelines& pipelines, const std::vector<Emitter>& emitters,
-    const std::vector<EmitterTemplate>& templates, String& error) -> Result
-{
-    const auto publishes = [](const EmitterConfig& config) { return !config.simulated().pointSetPublishes.empty(); };
-    const auto any = std::any_of(emitters.begin(), emitters.end(), publishes) ||
-        std::any_of(templates.begin(), templates.end(), [&](const auto& definition) {
-            return std::any_of(definition.emitters.begin(), definition.emitters.end(), publishes); });
-    return any && !pipelines.ready() ? pipelines.create(device, error) : Result::Ok;
-}
-
 auto setupPointSetPublishes(RenderingDevice& device, const GpuPointSetPipelines& pipelines, Emitter& emitter, String& error) -> Result
 {
     auto& out = emitter.particleResources().pointSetSnapshots;

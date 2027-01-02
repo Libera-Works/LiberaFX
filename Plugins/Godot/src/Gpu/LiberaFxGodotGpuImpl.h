@@ -110,8 +110,8 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
 
     void releaseResources(EmitterResources& emitter);
 
-    // Render thread (LiberaFxGodotGpuPrograms.cpp): the programs the emitters and templates need.
-    auto createPrograms(bool fixedStep, String& error) -> Result;
+    // Render thread (LiberaFxGodotGpuPrograms.cpp): the programs that the GPU particles of the effect need.
+    auto createPrograms(const host::EffectPrograms& uses, String& error) -> Result;
 
     // Main thread: what the CPU reads of the particles, known to the host before the frame, which places it; then, in each round, what came back.
     auto addSources(SpawnableHost& host, String& error) -> Result;

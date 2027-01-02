@@ -122,8 +122,10 @@ remain stable so retirement/reuse preserves observable order and particle IDs.
 `preparationWorkers` in its inspector. Assigned scene
 effects are prepared in `Awake`, once per package content/options combination.
 For dynamically configured effects, call `Prewarm()` during loading. It prepares
-hosts only: no shader is compiled, so the first show on a PC still stops for the
-driver (#579).
+hosts only. `LiberaFxPrewarm.Start(effects, camera)` compiles the shaders (#579), one
+kernel or one effect per frame: each compute kernel that Core names
+(`libera_spawnable_host_gpu_programs`) runs once, and then the effect plays once as a
+rehearsal (`LiberaSpawnableHostOptions.rehearsal`), which nobody in the game sees or hears.
 Unprepared and unsupported packages use ordinary host creation. A pool starts
 with 16 hosts and grows in chunks up to the profile's `preparedHostPool`
 (default 1024) within `preparedPoolMemoryMiB` (#153); past those it reports

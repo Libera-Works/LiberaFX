@@ -1,7 +1,6 @@
 // #151 fix 2b: CpuSpriteGpu's main-thread API (LiberaFxGodotGpuCpuSprites.h); the render-thread chain is
 // LiberaFxGodotGpuCpuSprites.cpp.
 #include "LiberaFxGodotGpuCpuSpritesState.h"
-#include "../Procedural/LiberaFxGodotProceduralGpu.h"
 #include "../Host/LiberaFxGodotGraphics.h"
 #include <godot_cpp/variant/utility_functions.hpp>
 
@@ -23,56 +22,18 @@ auto runAndWait(std::function<Result()> task, String& error) -> Result
 }
 } // namespace cpu_sprite_gpu_detail
 
-void prewarmCpuDrawPrograms(const host::EffectPlan& plan, bool batchDraws)
+auto prepareCpuDrawPrograms(RenderingDevice& device, const host::EffectPrograms& uses, String& error) -> Result
 {
-    auto* server = RenderingServer::get_singleton();
-    if (!server || !server->get_rendering_device()) return;
-    auto chain = false, textures = false, models = false, sorts = false, batches = false, values = false, parameters = false, worldPorts = false, worldOffset = false;
-    const auto level = featureLevel(plan.package()); // #391
-    const auto read = [&](std::size_t scope) {
-        auto shared = std::shared_ptr<const draw::RenderDescription>{};
-        // A configuration that cannot be read is left to play, which reports it.
-        if (plan.render(scope, level, shared, nullptr, false) != Result::Ok) return;
-        const auto& description = *shared;
-        textures |= std::any_of(description.procedural.begin(), description.procedural.end(),
-            [](const auto& resource) { return resource.kind == draw::ProceduralKind::Texture; });
-        if (!cpuSpritesOnGpu()) return;
-        for (const auto& described : description.draws)
-        {
-            const auto sprite = described.kind == draw::Kind::Sprite;
-            const auto model = described.kind == draw::Kind::Model && !described.proceduralModel; // a procedural one draws on the CPU path
-            if ((!sprite && !model) || !described.gpuRenderGraph || !described.gpuRenderGraph->program) continue;
-            chain = true;
-            parameters |= !described.materialParameters.empty(); // #300
-            worldPorts |= described.materialParameters.world();
-            worldOffset |= described.materialParameters.port(draw::kLbWorldOffsetChannel) >= 0;
-            models |= model;
-            sorts |= described.sortMode != ParticleSortMode::None;
-            // As PackageRenderRenderer::batchesCpuSprite: a graph without a Position output draws alone.
-            if (!sprite || !batchDraws || described.gpuRenderGraph->program->slots[0] < 0) continue;
-            batches = true;
-            values |= described.proceduralMaterial.has_value();
-        }
-    };
-    for (auto scope = std::size_t{}; scope < plan.scopes(); ++scope) read(scope);
-    if (!chain && !textures) return;
-    auto error = String{};
-    const auto result = runAndWait([&]() -> Result {
-        auto pipelines = Pipelines{}; // only names them: sharedCompute keeps the programs
-        pipelines.device = server->get_rendering_device();
-        if (!pipelines.device) return Result::NotReady;
-        auto made = Result::Ok;
-        if (textures && !createProceduralTextureProgram(*pipelines.device, error)) made = Result::NotReady;
-        if (made == Result::Ok && chain) made = pipelines.create(error);
-        if (made == Result::Ok && models) made = pipelines.createModel(error);
-        if (made == Result::Ok && sorts) made = pipelines.sort.create(*pipelines.device, gpu_work::Module::ParticleSort, error);
-        if (made == Result::Ok && batches) made = pipelines.createBatch(error);
-        if (made == Result::Ok && values) made = pipelines.createValues(error);
-        if (made == Result::Ok && parameters) made = prepareParameterPrograms(*pipelines.device, worldPorts, error);
-        if (made == Result::Ok && worldOffset && !pipelines.createReachWorld()) made = Result::NotReady;
-        return made;
-    }, error);
-    if (result != Result::Ok) UtilityFunctions::push_warning("Libera FX prewarm: ", error);
+    using gpu_work::Module;
+    if (!uses.has(Module::Reach)) return Result::Ok; // no CPU draw runs on the GPU
+    auto pipelines = Pipelines{}; // only names them: sharedCompute keeps the programs
+    pipelines.device = &device;
+    auto made = pipelines.create(error);
+    if (made == Result::Ok && uses.has(Module::ModelInstances)) made = pipelines.createModel(error);
+    if (made == Result::Ok && uses.has(Module::RenderGraphBatch)) made = pipelines.createValues(error);
+    if (made == Result::Ok && uses.has(Module::InstanceParameters))
+        made = prepareParameterPrograms(device, (uses.of(Module::InstanceParameters) & 2u) != 0, error);
+    return made;
 }
 
 CpuSpriteGpu::CpuSpriteGpu(CpuSpriteGpuConfig config) : state_(std::make_shared<State>())

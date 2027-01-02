@@ -6,6 +6,7 @@ namespace LiberaFx.Unity
         internal static readonly LiberaGpuModule Model = new LiberaGpuModule("LiberaGpuModelInstances", 144,
             new[] { "Instances" },
             new[] { "_Particles", "_Outputs", "_Instances", "_Order" },
+            "b16 b4 B16 b8",
             new[]
             {
                 new LiberaGpuModule.Constant("_Capacity", false, 0, 4, false),

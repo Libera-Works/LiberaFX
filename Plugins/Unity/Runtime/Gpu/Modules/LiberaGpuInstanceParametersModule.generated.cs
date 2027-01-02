@@ -6,6 +6,7 @@ namespace LiberaFx.Unity
         internal static readonly LiberaGpuModule Parameters = new LiberaGpuModule("LiberaGpuInstanceParameters", 752,
             new[] { "Write", "WriteWorld" },
             new[] { "_Outputs", "_Order", "_Channels" },
+            "b4 b8 B16",
             new[]
             {
                 new LiberaGpuModule.Constant("_Capacity", false, 0, 4, false),

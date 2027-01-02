@@ -6,6 +6,7 @@ namespace LiberaFx.Unity
         internal static readonly LiberaGpuModule ParticleSort = new LiberaGpuModule("LiberaGpuParticleSort", 80,
             new[] { "Keys", "Step", "Clear", "Digits", "Offsets", "Bases", "Scatter" },
             new[] { "_Particles", "_Outputs", "_Keys", "_Plan", "_Digits", "_Counts" },
+            "b16 b4 B8 b4 B4 B4",
             new[]
             {
                 new LiberaGpuModule.Constant("_Capacity", false, 0, 4, false),

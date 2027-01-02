@@ -6,6 +6,7 @@ namespace LiberaFx.Unity
         internal static readonly LiberaGpuModule TopologySurface = new LiberaGpuModule("LiberaGpuTopologySurface", 128,
             new[] { "Expand" },
             new[] { "_Points", "_Segments", "_Counters", "_DrawArgs", "_Vertices" },
+            "b16 b4 b4 B4 B64",
             new[]
             {
                 new LiberaGpuModule.Constant("_SimToHost", true, 0, 64, false),

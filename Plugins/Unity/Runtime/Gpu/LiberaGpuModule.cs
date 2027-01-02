@@ -38,6 +38,9 @@ namespace LiberaFx.Unity
         internal ComputeShader shader; // null before Load
         internal readonly int[] kernels; // of each kernel of the module, Unity's index
         internal readonly int[] slots;
+        /// <summary>Of each slot what a stand-in must be (#579): b16 / B16 a buffer that is read / written, by its stride; 2 / 3 a texture, 2w / 3w one
+        /// that is written; s a sampler.</summary>
+        internal readonly string[] kinds;
         internal readonly Constant[] constants;
         internal readonly int constantsSize;
         // While a list is recorded: the bindings each kernel has (its first in the list, -1: none yet), and the constants set last.
@@ -49,7 +52,7 @@ namespace LiberaFx.Unity
         // Where the shader comes from when it is not simply this resource of the package.
         internal Func<ComputeShader> find;
 
-        internal LiberaGpuModule(string resource, int constantsSize, string[] kernelNames, string[] slotNames, Constant[] constants)
+        internal LiberaGpuModule(string resource, int constantsSize, string[] kernelNames, string[] slotNames, string kinds, Constant[] constants)
         {
             this.resource = resource;
             this.kernelNames = kernelNames;
@@ -61,6 +64,7 @@ namespace LiberaFx.Unity
             dispatches = new long[kernelNames.Length];
             groups = new long[kernelNames.Length];
             slots = Array.ConvertAll(slotNames, Shader.PropertyToID);
+            this.kinds = kinds.Split(' ');
         }
 
         /// <summary>The package's own shader, not a copy (LiberaComputeClone): only the executor uses it, and each list sets everything.</summary>

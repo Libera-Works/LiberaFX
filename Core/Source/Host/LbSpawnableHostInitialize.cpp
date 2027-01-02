@@ -574,6 +574,7 @@ auto SpawnableHost::Impl::initialize() -> Result {
     }
     gameIo->setOwnerPlace(ownerMatrix.data());
     gameIo->growEvents(); // #376
+    gameIo->setSilent(options.rehearsal);
     lifecycle.emplace(*rootInstance, gameIo.get(), lifecycleStorage);
   } else {
     lifecycle.emplace(*rootInstance, nullptr, lifecycleStorage);

@@ -429,14 +429,6 @@ auto PackageFluid3DRenderer::pointSets() const -> std::vector<std::shared_ptr<fl
     return sets;
 }
 
-auto PackageFluid3DRenderer::fillsPointSets() const noexcept -> bool
-{
-    const auto fills = [](const Fluid3DProgram& program) { return !program.described->surfaceEvents.empty(); };
-    return std::any_of(impl_->active.begin(), impl_->active.end(), [&](const auto& state) { return fills(state->program); }) ||
-        std::any_of(impl_->templates.begin(), impl_->templates.end(), [&](const auto& definition) {
-            return std::any_of(definition.programs.begin(), definition.programs.end(), fills); });
-}
-
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
 void PackageFluid3DRenderer::testFluidTimes(Array& out) const
 {

@@ -6,6 +6,7 @@ namespace LiberaFx.Unity
         internal static readonly LiberaGpuModule Fluid3D = new LiberaGpuModule("LiberaFluid3D", 288,
             new[] { "Clear", "InitializeWater", "AdvectVelocity", "ApplyForces", "Divergence", "Jacobi", "ProjectVelocity", "AdvectState", "Publish", "Output", "Collect", "FieldGrid", "FieldGridGpu", "WaterSides", "MoveWater", "WaterNormal", "SharpenWater" },
             new[] { "_Read0", "_Read1", "_Write0", "_Write1", "_Nodes", "_Cells", "_WorldFieldData" },
+            "b16 b16 B16 B16 b16 B4 b4",
             new[]
             {
                 new LiberaGpuModule.Constant("_Grid", true, 0, 16, false),

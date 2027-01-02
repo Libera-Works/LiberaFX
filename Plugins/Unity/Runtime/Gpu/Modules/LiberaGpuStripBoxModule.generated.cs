@@ -6,6 +6,7 @@ namespace LiberaFx.Unity
         internal static readonly LiberaGpuModule StripBox = new LiberaGpuModule("LiberaGpuStripBox", 64,
             new[] { "Measure" },
             new[] { "_Points", "_Segments", "_Counters", "_Box" },
+            "b16 b4 b4 B4",
             new[]
             {
                 new LiberaGpuModule.Constant("_SegmentCapacity", false, 0, 4, false),

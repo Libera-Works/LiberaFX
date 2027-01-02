@@ -6,6 +6,7 @@ namespace LiberaFx.Unity
         internal static readonly LiberaGpuModule Procedural = new LiberaGpuModule("LiberaProcedural", 32,
             new[] { "Generate" },
             new[] { "_Rows", "_Output", "_Texture_0", "_Texture_1", "_Texture_2", "_Texture_3", "_Texture_4", "_Texture_5", "_Texture_6", "_Texture_7", "_Texture_8", "_Texture_9", "_Texture_10", "_Texture_11", "_LinearRepeat" },
+            "b16 2w 2 2 2 2 2 2 2 2 2 2 2 2 s",
             new[]
             {
                 new LiberaGpuModule.Constant("_StepCount", false, 0, 4, false),

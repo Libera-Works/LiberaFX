@@ -73,6 +73,8 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaEffectFrame {
    per frame; preflight errors execute nothing. Host handles may occur once.
    worldDelta (finite, >= 0): the seconds of this frame, by which the world's own Fields age (Linger). It does not
    depend on what a single effect catches up. In a frame without effects call libera_effect_world_pass_time.
+   LIBERA_INVALID_ARGUMENT also when a world would hold effects of the game and rehearsals (LiberaSpawnableHostOptions.rehearsal): a
+   rehearsal needs a world of its own.
    maximumEffects: 0 = 1024. workerThreads: a LiberaWorkerThreadsHandle (Playback.h, #251) or 0 for one thread. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_create(
     uint32_t maximumEffects, uint64_t workerThreads, LiberaEffectWorldHandle* outWorld);
@@ -382,7 +384,8 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaSpawnableHostOptions {
        own (a host in an effect world uses the world's threads); see LiberaEffectWorldOptions (Playback.h).
        Results are bit-identical for any value. */
     uint32_t lanes;            /* form A: 1 to 16 */
-    uint32_t reserved;
+    uint32_t rehearsal;        /* #579: 1: it plays only so that everything of the package is drawn once while the game loads: a few births
+                                  of each system, each Spawnable Group once, no warm-up, and nothing of it reaches the game */
     void* parallelFor;         /* form A: a LiberaParallelFor (Playback.h); NULL = none */
     void* parallelForUser;
     uint64_t workerThreads;    /* form B: a LiberaWorkerThreadsHandle; 0 = none */

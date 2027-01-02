@@ -116,9 +116,13 @@ namespace LiberaFx.Unity
         /// <summary>The scope's Render View: empty reads Game.</summary>
         internal static string Effective(string view) => string.IsNullOrEmpty(view) ? Game : view;
 
+        /// <summary>#579: while an effect is played for the driver, its camera: it draws every view.</summary>
+        internal static Camera Rehearsal;
+
         /// <summary>Whether camera draws a scope whose Render View is view.</summary>
         internal static bool Draws(Camera camera, string view)
         {
+            if (Rehearsal) return camera == Rehearsal;
             view = Effective(view);
             Build();
             var list = camera && known.TryGetValue(camera, out var found) ? found.bytes : null;

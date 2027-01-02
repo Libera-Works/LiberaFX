@@ -494,7 +494,7 @@ drawn far to near; particles with a Sort Mode are sorted together. Today this co
 
 | Engine | Prepare during loading | Configure before preparation |
 | --- | --- | --- |
-| Unity | Assigned scene effects prepare in `Awake`; call `Prewarm()` for dynamically assigned assets. It also reads the effect, so that the first `Play()` does not wait for that. This does not compile shaders: [the first show on a PC can stop the game](#first-show) for seconds. | `usePreparedHosts`, `preparedHostCapacity`, `preparationWorkers` on the `LiberaFxEffect` component. |
+| Unity | Assigned scene effects prepare in `Awake`; call `Prewarm()` for dynamically assigned assets. It also reads the effect, so that the first `Play()` does not wait for that. Compile the shaders in your loading screen with `LiberaFxPrewarm.Start` ([how](#first-show)). | `usePreparedHosts`, `preparedHostCapacity`, `preparationWorkers` on the `LiberaFxEffect` component. |
 | Unreal | Call `Prewarm` on the Libera Effect component while the game loads. Without it, the effect is read and its playback memory is created when it plays for the first time. It does not prepare shaders ([more](#first-show)). | **Use Prepared Hosts**, **Prepared Host Capacity** and **Preparation Workers** under `Libera Runtime\|Performance`. |
 | Godot | Assign **Package** and call `prewarm(capacity, workers)` on a `LiberaFxEffect` in the scene tree. | Reserve the needed concurrent playback count before `play()`. Normal processing shares simulation. `prewarm` also makes the compute shaders of GPU particles and of CPU sprites and models, which every effect then shares; without it the first `play()` makes them and the game waits. On Direct3D 12 call it for your GPU effects while the game loads ([why](#godot-first-gpu-play)). |
 
@@ -562,14 +562,50 @@ The graphics driver compiles a shader when it is used for the first time, and ke
 start of a game on a PC can stop when an effect appears for the first time, and again after an update of the driver or of
 the game's shaders. Preparing playbacks does not remove this stop.
 
-- **Unity:** measured in a built game on one PC (Direct3D 11 and 12): 1.4 to 8.5 seconds for the longest frame, 0.2 seconds
-  or less at the next start. `Prewarm()` changes nothing about it today.
+- **Unity:** `LiberaFxPrewarm.Start` compiles the shaders ahead, in your loading screen (below). Measured in a built game
+  on one PC (Direct3D 11 and 12): without it, the longest frame at the first show was 1 to 8.5 seconds; after it, the first
+  show was as smooth as at a later start of the game.
 - **Godot:** `prewarm()` makes the compute shaders ahead. What is left of the stop after it has not been measured on a PC
   that never ran the game.
 - **Unreal:** not measured yet.
 
-Until this is solved, play each effect once behind your loading screen, in view of a camera with the game's own render
+In Godot and Unreal, play each effect once behind your loading screen, in view of a camera with the game's own render
 settings.
+
+In Unity, give the loading screen all effects of the level, and the camera that will show them:
+
+```csharp
+IEnumerator Load(LiberaFxEffect[] effects, Camera gameCamera)
+{
+    var prewarm = LiberaFxPrewarm.Start(effects, gameCamera);
+    while (!prewarm.IsDone)
+    {
+        progressBar.value = prewarm.Progress; // prewarm.Done of prewarm.All effects
+        yield return null;
+    }
+    if (prewarm.Error != null) Debug.LogWarning(prewarm.Error);
+}
+```
+
+- The effects can be components in the scene or on prefabs. Each needs its asset.
+- It compiles one compute shader per frame, and then plays each effect for a moment into a tiny picture that nobody sees. Nothing of that
+  play reaches the game: no Signal, sound, game tag, light, post process value or World Field. Every system and every Spawnable Group is
+  shown, also those that wait for a Signal.
+- The loading screen moves between two steps and stands still while the driver compiles one shader. The largest one, which
+  simulates GPU particles, took 1.4 to 7 seconds on the PC measured.
+- The driver's work also depends on the format of the picture that it draws into (HDR, anti-aliasing). With a
+  camera of other settings, a short stop can stay at the first show. If you give none, the main camera is used, also while it is disabled.
+- After each step of that play it waits for the graphics card. If your game has asked for an `AsyncGPUReadback` of its own, the answer can
+  therefore come earlier than usual.
+- **Without a progress bar**, one line in a coroutine of the loading screen is enough: `yield return LiberaFxPrewarm.Start(effects, gameCamera);`
+- **Without a loading screen**, call it at the start of the game, in `Start()` of a script in the first scene: `LiberaFxPrewarm.Start(effects, gameCamera);`
+  On a PC that never ran the game, the picture then stands still for seconds soon after the start. A loading screen is better.
+- The component's `Prewarm()` prepares playback only. It compiles no shader.
+- **If you forget an effect**, it plays all the same. A development build then writes one warning for its asset.
+- **Not included:** what an effect draws only far away or at another quality tier, and the materials of post processes.
+- **How far this is checked:** every sample that comes with LIBERA FX, in a built game with Direct3D 12 and Mono, with the Built-in pipeline
+  and with URP: nothing was left to compile at the first show, as far as Unity reports its shader work. Direct3D 11 and IL2CPP have not
+  been run with all samples.
 
 ### Many small effects (bullets, hits, pickups)
 

@@ -402,8 +402,7 @@ int LiberaFxEffect::prewarmBytes(const PackedByteArray& bytes, int capacity, int
         // models (drawn through the GPU chain) and Procedural Textures; make them here, while the game loads.
         holdPlan(plan);
         plan->readAhead(featureLevel(plan->package()), false);
-        PackageGpuRenderer::prewarmPrograms(*plan, textureBindings_);
-        gpu_detail::prewarmCpuDrawPrograms(*plan, cpu_sprite_batches::enabled());
+        PackageGpuRenderer::prewarmPrograms(*plan, cpu_sprite_batches::enabled());
     }
     return code(result);
 }

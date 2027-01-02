@@ -157,6 +157,13 @@ namespace LiberaFx.Unity
             owner.globals = store;
             if (owner.world != 0) NativeInstance.Check(LiberaNative.libera_effect_world_set_global_io(owner.world, store));
         }
+        // #579: the running Prewarms, one after another, one step per frame.
+        private readonly Queue<IEnumerator<bool>> prewarms = new Queue<IEnumerator<bool>>();
+        internal static void Run(IEnumerator<bool> prewarm) => Ensure().prewarms.Enqueue(prewarm);
+        private void Update()
+        {
+            if (prewarms.Count != 0 && !prewarms.Peek().MoveNext()) prewarms.Dequeue();
+        }
         private void LateUpdate()
         {
             // #153: automatic shrinking of grown pools (off unless the profile sets preparedPoolIdleTrimSeconds).
@@ -328,6 +335,7 @@ namespace LiberaFx.Unity
         private void OnDestroy()
         {
             SceneManager.sceneLoaded -= SceneLoaded;
+            while (prewarms.Count != 0) prewarms.Dequeue().Dispose();
             if (world != 0) { LiberaNative.libera_effect_world_release(world); world = 0; }
             if (preparedCache != 0) { LiberaNative.libera_prepared_cache_release(preparedCache); preparedCache = 0; }
             if (instance == this) instance = null;

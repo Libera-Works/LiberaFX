@@ -1,9 +1,10 @@
 // #394: what a start reads from a package is read once and shared (LbEffectPlan.h), and a host made of a plan is the host
 // made of the package.
+#include "../Gpu/GpuPayloadFixture.h"
 #include "../Package/PackageBlockEncoder.h"
 #include "../Package/ScopeLifePackages.h"
 #include "../TestCheck.h"
-#include "liberafx/engine/Host/LbEffectPlan.h"
+#include "liberafx/engine/Host/LbEffectPrograms.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "liberafx/engine/Host/LbSpawnableHostPool.h"
 #include <iostream>
@@ -172,6 +173,37 @@ void places()
     for (auto index = plan.scopes(); index-- > 0;) // whichever is read first
         LIBERAFX_CHECK(plan.render(index, 0, render) == Result::Ok && render->draws.size() == 1 && render->draws[0].target.order == expected[index]);
 }
+
+// #579: the compute programs of an effect, for an engine that makes them while the game loads.
+void programs()
+{
+    using gpu_work::Module;
+    namespace fixture = liberafx_gpu_payload_fixture;
+    const auto none = host::effectPrograms(host::EffectPlan(package(R"("cpuParticles":[])")), {});
+    LIBERAFX_CHECK(none.kernels == decltype(none.kernels){});
+
+    // A sprite with a trail that is the source of a Field, and a fluid.
+    const auto scope = fixture::scope();
+    auto data = scope_life_packages::listening();
+    data.rootGpuBlock = blocks::test::gpuBlock(scope.containers, scope.programs);
+    data.rootRenderConfiguration = blocks::test::drawBlock(scope.render);
+    const auto check = [](const host::EffectPrograms& list, bool blends) {
+        for (const auto module : {Module::RenderGraph, Module::SpriteInstances, Module::LiveInstances, Module::TopologySurface, Module::FieldReduce, Module::Fluid2D})
+            LIBERAFX_CHECK(list.has(module));
+        for (const auto module : {Module::ModelInstances, Module::ParticleSort, Module::InstanceParameters, Module::RenderGraphBatch, Module::Reach, Module::Metaball,
+                 Module::Constraint, Module::FieldGather, Module::PointSetInstall, Module::TopologyInterpolate, Module::Fluid3D, Module::Procedural, Module::DrawBox})
+            LIBERAFX_CHECK(!list.has(module));
+        LIBERAFX_CHECK(list.of(Module::Particles) == 1u && list.of(Module::Topology) == (1u | 1u << 4 | 1u << 5)); // Simulate; Trail, Build and Args
+        LIBERAFX_CHECK(list.has(Module::ParticleBlend) == blends);
+    };
+    check(host::effectPrograms(host::EffectPlan(data), {}), false);
+    data.fixedStepRate = 30;
+    check(host::effectPrograms(host::EffectPlan(data), {}), true);
+    data.templates.front().gpuBlock = data.rootGpuBlock; // what only a child has counts too
+    data.templates.front().renderConfiguration = data.rootRenderConfiguration;
+    data.rootGpuBlock.clear();
+    check(host::effectPrograms(host::EffectPlan(data), {}), true);
+}
 } // namespace effect_plan_tests
 
 int main()
@@ -182,5 +214,6 @@ int main()
     effect_plan_tests::hosts();
     effect_plan_tests::ahead();
     effect_plan_tests::places();
+    effect_plan_tests::programs();
     std::cout << "Effect plans passed.\n";
 }

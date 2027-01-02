@@ -243,7 +243,8 @@ namespace LiberaFx.Unity
                 }
                 else
                 {
-                    commands.SetRenderTarget(pass.texture);
+                    // Without a word about depth Unity may bind the screen's, and each of the two is a pipeline of its own (#579).
+                    commands.SetRenderTarget(pass.texture, BuiltinRenderTextureType.None);
                     if (pass.clear) commands.ClearRenderTarget(false, true, pass.definition.Clear);
                 }
                 foreach (var draw in pass.draws) draw.Record(commands, pass, frame);

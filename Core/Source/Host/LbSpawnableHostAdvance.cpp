@@ -438,7 +438,7 @@ auto SpawnableHost::advanceStepImpl(double at, double delta, bool effectWorld) -
     }
   } selfFields;
   // A warm-up runs before the world's time does, so there too the effect is alone with its own Fields (#419).
-  if ((!effectWorld || host.warmingUp) && usesWorldFields()) {
+  if ((!effectWorld || host.quiet()) && usesWorldFields()) {
     selfFields.owner = this;
     if (!host.started) {
       host.startsAlone = this;

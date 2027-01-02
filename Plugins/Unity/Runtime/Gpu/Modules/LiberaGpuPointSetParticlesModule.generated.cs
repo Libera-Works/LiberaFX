@@ -6,6 +6,7 @@ namespace LiberaFx.Unity
         internal static readonly LiberaGpuModule PointSetParticles = new LiberaGpuModule("LiberaGpuPointSetParticles", 32,
             new[] { "Count", "Scan", "Write" },
             new[] { "_Particles", "_Region", "_Scratch" },
+            "b16 B4 B4",
             new[]
             {
                 new LiberaGpuModule.Constant("_Source", false, 0, 16, false),

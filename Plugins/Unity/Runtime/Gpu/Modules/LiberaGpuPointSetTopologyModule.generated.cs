@@ -6,6 +6,7 @@ namespace LiberaFx.Unity
         internal static readonly LiberaGpuModule PointSetTopology = new LiberaGpuModule("LiberaGpuPointSetTopology", 16,
             new[] { "Count", "Scan", "Write" },
             new[] { "_Points", "_Segments", "_Counters", "_Region", "_Scratch" },
+            "b16 b4 b4 B4 B4",
             new[]
             {
                 new LiberaGpuModule.Constant("_Source", false, 0, 16, false),

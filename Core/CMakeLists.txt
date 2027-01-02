@@ -153,7 +153,7 @@ add_library(liberafx_runtime STATIC
     Source/Host/LbSpawnableHostGraphics.cpp
     Source/Host/LbEffectWorld.cpp
     Source/Host/LbEffectWorldBudget.cpp Source/Host/LbThreads.cpp)
-target_sources(liberafx_runtime PRIVATE Source/Host/LbPreparedPlayback.cpp Source/Host/LbEffectPlan.cpp)
+target_sources(liberafx_runtime PRIVATE Source/Host/LbPreparedPlayback.cpp Source/Host/LbEffectPlan.cpp Source/Host/LbEffectPrograms.cpp)
 target_sources(liberafx_runtime PRIVATE Source/Renderer/Sprite/LbParticleSprite.cpp)
 target_sources(liberafx_runtime PRIVATE Source/Renderer/Ribbon/LbRibbonProfile.cpp)
 target_sources(liberafx_runtime PRIVATE Source/Topology/LbTopology.cpp)

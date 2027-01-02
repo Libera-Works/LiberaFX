@@ -424,6 +424,7 @@ auto System::tick(Instance& root, double time, bool emitting, bool jumped, bool 
         requested += burst;
         burst = 0;
     }
+    if (rehearsal && nextId == 1) requested = std::max(requested, static_cast<double>(std::min(kLbRehearsalBirths, capacity)));
     if (birthSpread) spreadStep(root, emitting, jumped, hostStep, plain);
     if (const auto room = std::min(static_cast<double>(capacity - live), value_notes::kLbMostBirths - static_cast<double>(nextId) + 1);
         requested > room)

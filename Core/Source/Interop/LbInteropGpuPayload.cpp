@@ -6,6 +6,7 @@
 #include "liberafx/engine/Gpu/LbGpuPayload.h"
 #include "liberafx/engine/Gpu/LbGpuBatch.h"
 #include "liberafx/engine/Gpu/LbGpuFrame.h"
+#include "liberafx/engine/Host/LbEffectPrograms.h"
 
 #include <algorithm>
 #include <cstring>
@@ -298,6 +299,43 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_gpu_payload(LiberaSpawnab
     if (const auto found = liberafx::interop_detail::hostPlan(host, plan); found != LIBERA_OK) return found;
     return handOut(outPayload, message, messageCapacity,
         [&](auto& shared, auto& error) { return plan->gpu(scope, featureLevel, shared, &error); });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_gpu_programs(LiberaSpawnableHostHandle host, uint32_t featureLevel, uint32_t options,
+    uint32_t outKernels[], uint32_t count)
+{
+    constexpr auto known = static_cast<std::uint32_t>(LIBERA_GPU_PROGRAMS_CPU_DRAWS | LIBERA_GPU_PROGRAMS_BATCHES | LIBERA_GPU_PROGRAMS_CPU_TOPOLOGIES);
+    if (!outKernels || count < liberafx::host::kLbProgramModules || (options & ~known) != 0 || featureLevel > liberafx::levels::kLbMaxFeatureLevel)
+        return LIBERA_INVALID_ARGUMENT;
+    auto plan = std::shared_ptr<const liberafx::host::EffectPlan>{};
+    if (const auto found = liberafx::interop_detail::hostPlan(host, plan); found != LIBERA_OK) return found;
+    try
+    {
+        const auto programs = liberafx::host::effectPrograms(*plan, {featureLevel, (options & LIBERA_GPU_PROGRAMS_CPU_DRAWS) != 0,
+            (options & LIBERA_GPU_PROGRAMS_BATCHES) != 0, (options & LIBERA_GPU_PROGRAMS_CPU_TOPOLOGIES) != 0});
+        std::fill(std::copy(programs.kernels.begin(), programs.kernels.end(), outKernels), outKernels + count, 0u);
+        return LIBERA_OK;
+    }
+    catch (...) { return LIBERA_OUT_OF_MEMORY; }
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_unprepared_text(LiberaSpawnableHostHandle host, uint32_t featureLevel, const char* asset,
+    const char* call, uint8_t* destination, uint64_t capacity, uint64_t* outByteCount)
+{
+    if (!asset || !call || !outByteCount || (!destination && capacity != 0) || featureLevel > liberafx::levels::kLbMaxFeatureLevel) return LIBERA_INVALID_ARGUMENT;
+    *outByteCount = 0;
+    auto plan = std::shared_ptr<const liberafx::host::EffectPlan>{};
+    if (const auto found = liberafx::interop_detail::hostPlan(host, plan); found != LIBERA_OK) return found;
+    try
+    {
+        const auto message = liberafx::host::unpreparedText(*plan, featureLevel, asset, call);
+        *outByteCount = message.size();
+        if (!destination) return LIBERA_OK;
+        if (capacity < message.size()) return LIBERA_INSUFFICIENT_WORK;
+        std::copy(message.begin(), message.end(), destination);
+        return LIBERA_OK;
+    }
+    catch (...) { return LIBERA_OUT_OF_MEMORY; }
 }
 
 void LIBERA_INTEROP_CALL libera_gpu_payload_destroy(LiberaGpuPayloadHandle payload)

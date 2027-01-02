@@ -6,6 +6,7 @@ namespace LiberaFx.Unity
         internal static readonly LiberaGpuModule Fluid3DLight = new LiberaGpuModule("LiberaFluid3DLight", 112,
             new[] { "Embers", "Light" },
             new[] { "_Fields", "_Heat", "_Embers", "_Linear", "_EmbersOut", "_LightGrid" },
+            "3 3 3 s 3w 3w",
             new[]
             {
                 new LiberaGpuModule.Constant("_Grid", true, 0, 16, false),

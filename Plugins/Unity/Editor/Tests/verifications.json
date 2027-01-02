@@ -176,6 +176,25 @@
       "timeoutSeconds": 600,
       "$comment": "#164: an effect on a bone Transform follows the bone, its rotation and the character's scale every frame."
     },
+    "LiberaFx.Unity.Editor.LiberaPrewarmVerification.Run": {
+      "group": true,
+      "loop": true,
+      "env": {
+        "LIBERAFX_UNITY_REFERENCE_FIXTURES": "{fixtures}/samples"
+      },
+      "draws": true,
+      "timeoutSeconds": 1200,
+      "$comment": "#579: Prewarm meets every kernel and material that the shipped samples use, and nobody sees its play."
+    },
+    "LiberaFx.Unity.Editor.LiberaPrewarmSilenceVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_LOUD_PACKAGES": "{fixtures}/samples/GpuFireworks.lfxp;{fixtures}/samples/SparkPortal.lfxp;{fixtures}/samples/GpuDecalLights.lfxp=decals;{fixtures}/visual-check/lights.lfxp=lights;{fixtures}/pp/post-process.lfxp=post process;{fixtures}/gameio/GlobalSignals.lfxp=Global Signals;{fixtures}/wf/aura.lfxp;{fixtures}/wf/gust-once.lfxp=World Fields",
+        "LIBERAFX_UNITY_LOUD_GLOBALS": "{fixtures}/gameio/GlobalSignals.lfxsettings"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "$comment": "#579: a running game does not notice the hidden play of Prewarm; each thing that it could notice is seen in a real play."
+    },
     "LiberaFx.Unity.Editor.LiberaThreadProviderVerification.Run": {
       "timed": true,
       "env": {

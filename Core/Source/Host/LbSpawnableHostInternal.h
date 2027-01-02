@@ -356,6 +356,7 @@ struct SpawnableHost::Impl final {
     world.tellsValuesTo(packageData, &pointSetMessages, group);
     world.usePointSetMeshes(&pointSetMeshes, &pointSetMessages);
     world.useEmitterJump(&ownerJumped, &ownerRested, &stepNumber);
+    world.rehearse(options.rehearsal);
   }
   struct InstanceInfo final : spawnable_host_detail::ScopeRecord {
     GeneratorInstanceId id = 0;
@@ -416,6 +417,7 @@ struct SpawnableHost::Impl final {
     // stopped since the last advance boundary (its instances were ended, spawns are dropped and counted).
     std::uint8_t stoppedTiers = 0;
     bool qualityStopped = false;
+    bool rehearsed = false; // #579: rehearseGroups has started it
     std::uint64_t qualitySkippedSpawns = 0;
     std::vector<std::uint64_t> sentSignals; // #352: per Game I/O port, by all instances since the effect started; empty without one
     // #290: a Destroy or a Signal of its instances is wired in the owner's graph, so they can start something there.
@@ -842,7 +844,9 @@ struct SpawnableHost::Impl final {
   bool warmingUp = false; // the first advance of an effect with a warm-up: nothing goes to the game
   bool warmSteps = false; // the steps of the last advance are those of a warm-up
   bool warmWind = false;  // selfLinger holds the wind of a warm-up that the effect world has not taken yet
-  auto warmupLeft() const noexcept -> bool { return packageData.warmupTime > 0 && warmedTicks < warmupTicks(); }
+  // Nothing goes to the game, and the World Fields are the effect's own.
+  auto quiet() const noexcept -> bool { return warmingUp || options.rehearsal; }
+  auto warmupLeft() const noexcept -> bool { return !options.rehearsal && packageData.warmupTime > 0 && warmedTicks < warmupTicks(); }
   auto warmupTicks() const noexcept -> std::uint64_t;
   // What `real` more ticks give. Counts nothing: an advance that is refused after this may be tried again.
   auto effectTicksFor(std::uint64_t real) const noexcept -> std::uint64_t {
@@ -1333,6 +1337,7 @@ struct SpawnableHost::Impl final {
                            const std::uint8_t nodeId[16], double at) -> Result;
   auto runInstanceSignal(TemplateState &state, InstanceInfo &instance, const std::uint8_t nodeId[16], double at) -> Result;
   auto spawnRoute(const CapturedRoute &captured, double at) -> Result;
+  auto rehearseGroups(const std::uint8_t *owner, std::uint64_t ownerTag, double at) -> Result;
   auto dispatchScheduled(double at) -> Result;
   auto dispatchDelaysAtFrameEnd(const ScopeRef &scope, double at) -> Result;
   double frameEnd = -1; // of the frame that advanceFrames runs

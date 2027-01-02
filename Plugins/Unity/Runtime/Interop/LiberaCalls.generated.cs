@@ -49,6 +49,30 @@ namespace LiberaFx.Unity
                 return LiberaNative.libera_spawnable_host_gpu_system_stopped(Host, containerIdAt, systemIdAt, out stopped);
         }
 
+        internal NativeResult GpuPrograms(uint featureLevel, uint options, uint[] outKernels, uint count)
+        {
+            fixed (uint* outKernelsAt = outKernels)
+                return LiberaNative.libera_spawnable_host_gpu_programs(Host, featureLevel, options, outKernelsAt, count);
+        }
+
+        internal NativeResult UnpreparedText(uint featureLevel, string asset, string call, out byte[] values)
+        {
+            values = Array.Empty<byte>();
+            fixed (byte* assetAt = Text(asset, stackalloc byte[LiberaFxPackageNames.TextRoom]))
+            fixed (byte* callAt = Text(call, stackalloc byte[LiberaFxPackageNames.TextRoom]))
+            {
+                var result = LiberaNative.libera_spawnable_host_unprepared_text(Host, featureLevel, assetAt, callAt, null, 0, out var size);
+                if (result != NativeResult.Ok && result != NativeResult.InsufficientWork) return result;
+                if (size == 0) return NativeResult.Ok;
+                if (size > int.MaxValue) return NativeResult.OutOfMemory;
+                var room = new byte[(int)size];
+                fixed (byte* roomAt = room)
+                    result = LiberaNative.libera_spawnable_host_unprepared_text(Host, featureLevel, assetAt, callAt, roomAt, size, out size);
+                if (result == NativeResult.Ok) values = room;
+                return result;
+            }
+        }
+
         internal NativeResult WorkerSafe(out uint safe)
         {
             return LiberaNative.libera_spawnable_host_worker_safe(Host, out safe);

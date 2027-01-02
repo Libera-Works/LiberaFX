@@ -6,6 +6,7 @@ namespace LiberaFx.Unity
         internal static readonly LiberaGpuModule PointSetInstall = new LiberaGpuModule("LiberaGpuPointSetInstall", 16,
             new[] { "Install" },
             new[] { "_Region", "_WorldField" },
+            "b4 B4",
             new[]
             {
                 new LiberaGpuModule.Constant("_Install", false, 0, 16, false),
