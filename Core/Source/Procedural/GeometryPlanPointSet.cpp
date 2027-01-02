@@ -126,7 +126,7 @@ Result describeMesh(const point_set::PointSet& set, MeshRule& rule) noexcept
             const auto topology = topologyOf(set);
             auto split = model::Stage{}, shell = model::Stage{};
             model::subdividedTopology(*topology, split);
-            model::solidifiedTopology(*topology, shell);
+            model::solidifiedTopology(*topology, nullptr, 0, shell);
             out.edges = static_cast<std::uint32_t>(split.edges.size());
             out.boundary = static_cast<std::uint32_t>(shell.edges.size());
             out.places = topology->weldCount;

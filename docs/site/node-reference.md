@@ -4972,6 +4972,7 @@ This reference covers 497 built-in authoring definitions. Some typed variants ar
   - Animate values `animated` (`bool`): `false`
   - Thickness `thickness` (`float`): `0.05`
   - Offset `offset` (`float`): `0`
+  - Smooth below (degrees) (The side is smooth where the border turns by no more than this, and has a hard edge where it turns by more. 0: every edge is hard.) `smoothBelow` (`int`): `30`
   - Use custom modifier center `customPivot` (`bool`): `false`
   - Center X `centerX` (`float`): `0`
   - Center Y `centerY` (`float`): `0`

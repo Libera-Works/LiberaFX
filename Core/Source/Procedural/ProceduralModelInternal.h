@@ -123,7 +123,9 @@ auto buildBase(const LiberaProceduralModelDescriptor& descriptor) -> Base;
 auto basePosition(const LiberaProceduralModelDescriptor& descriptor, const SourceSample& sample) -> Vec3;
 auto copiedTopology(const Topology& source, std::uint32_t copies, bool mirror) -> std::shared_ptr<const Topology>;
 auto subdividedTopology(const Topology& source, Stage& stage) -> std::shared_ptr<const Topology>;
-auto solidifiedTopology(const Topology& source, Stage& stage) -> std::shared_ptr<const Topology>;
+// Side faces share their normal where the border turns by up to smoothBelow degrees at these positions; null: every edge is hard.
+auto solidifiedTopology(const Topology& source, const Vec3* positions, std::uint32_t smoothBelow, Stage& stage)
+    -> std::shared_ptr<const Topology>;
 // `chosen` is the position of vertex pivotVertex, or null when the shape has no such vertex.
 auto resolvePivot(const LiberaProceduralModelDescriptor& descriptor, const Vec3* chosen,
     const Bounds& bounds, Vec3& pivot) -> LiberaResult;

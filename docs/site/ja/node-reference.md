@@ -4972,6 +4972,7 @@ title: 標準ノード図鑑
   - 値のアニメーションを許可 `animated` (`bool`): `false`
   - 厚み `thickness` (`float`): `0.05`
   - 内外の配分 `offset` (`float`): `0`
+  - なめらかにする角度（度）（ふちの曲がりがこの角度までなら側面をなめらかにし、それより大きければ角を立てます。0 なら、すべての角が立ちます。） `smoothBelow` (`int`): `30`
   - モディファイヤーの中心を指定 `customPivot` (`bool`): `false`
   - 中心 X `centerX` (`float`): `0`
   - 中心 Y `centerY` (`float`): `0`

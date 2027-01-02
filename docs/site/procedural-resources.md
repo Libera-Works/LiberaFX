@@ -264,7 +264,7 @@ The lines come from Point Sets of the Attribute Graph: a **Procedural Spline**, 
 1. Draw two closed Procedural Splines, one inside the other. Give each a Point Set Output.
 2. Choose the outer one in **Lines**. **Lines 2** appears. Choose the inner one there.
 3. Set **Holes** to **Every inner line**.
-4. Add **Solidify** after the Fill for thickness.
+4. Add **Solidify** after the Fill for thickness. **Smooth below** decides which corners of the side stay sharp: those that turn by more degrees.
 
 | Setting | What it does |
 | --- | --- |

@@ -1578,7 +1578,7 @@ static_assert(offsetof(LiberaProceduralModelModifier, axis) == 4, "LiberaProcedu
 static_assert(offsetof(LiberaProceduralModelModifier, flags) == 8, "LiberaProceduralModelModifier.flags");
 static_assert(offsetof(LiberaProceduralModelModifier, count) == 12, "LiberaProceduralModelModifier.count");
 static_assert(offsetof(LiberaProceduralModelModifier, seed) == 16, "LiberaProceduralModelModifier.seed");
-static_assert(offsetof(LiberaProceduralModelModifier, reserved0) == 20, "LiberaProceduralModelModifier.reserved0");
+static_assert(offsetof(LiberaProceduralModelModifier, smoothBelow) == 20, "LiberaProceduralModelModifier.smoothBelow");
 static_assert(offsetof(LiberaProceduralModelModifier, reserved1) == 24, "LiberaProceduralModelModifier.reserved1");
 static_assert(offsetof(LiberaProceduralModelModifier, reserved2) == 28, "LiberaProceduralModelModifier.reserved2");
 static_assert(offsetof(LiberaProceduralModelModifier, values) == 32, "LiberaProceduralModelModifier.values");

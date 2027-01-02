@@ -1204,7 +1204,7 @@ namespace LiberaFx
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeProceduralModelModifier
     {
-        internal uint kind, axis, flags, count, seed, reserved0, reserved1, reserved2;
+        internal uint kind, axis, flags, count, seed, smoothBelow, reserved1, reserved2;
         internal fixed float values[16];
     }
 

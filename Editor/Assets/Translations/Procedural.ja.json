@@ -184,6 +184,8 @@
   "Procedural.Axis": "軸",
   "Procedural.Count": "回数",
   "Procedural.Seed": "シード",
+  "Procedural.SmoothBelow": "なめらかにする角度（度）",
+  "Procedural.SmoothBelow.Hint": "ふちの曲がりがこの角度までなら側面をなめらかにし、それより大きければ角を立てます。0 なら、すべての角が立ちます。",
   "Procedural.CustomPivot": "モディファイヤーの中心を指定",
   "Procedural.KeepOriginal": "元の形も残す",
   "Procedural.RadialArray": "円形に並べる",

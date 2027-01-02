@@ -246,6 +246,7 @@ public sealed partial class ProceduralWorkspaceView
         if (m.Kind is 10 or 11) Number(stage, T("Count"), m.Count, v => Modify(row, x => x with { Count = Whole(v, 64) }), whole: (1, 64));
         if (m.Kind == 5) Number(stage, T("Parameter.Octaves"), m.Count, v => Modify(row, x => x with { Count = Whole(v, 8) }), whole: (1, 8));
         if (m.Kind == 5) Number(stage, T("Seed"), m.Seed, v => Modify(row, x => x with { Seed = Whole(v, 1000000, true) }), whole: (0, 1000000));
+        if (m.Kind == 12) Number(stage, T("SmoothBelow"), m.SmoothBelow, v => Modify(row, x => x with { SmoothBelow = Whole(v, 180, true) }), whole: (0, 180));
         Toggle(stage, "CustomPivot", (m.Flags & 2) != 0, b => Modify(row, x => x with { Flags = b ? x.Flags | 2u : x.Flags & ~2u }));
         if (m.Kind == 9) Toggle(stage, "KeepOriginal", (m.Flags & 8) != 0, b => Modify(row, x => x with { Flags = b ? x.Flags | 8u : x.Flags & ~8u }));
         if (m.Kind == 10) Toggle(stage, "RadialArray", (m.Flags & 4) != 0, b => Modify(row, x => x with { Flags = b ? x.Flags | 4u : x.Flags & ~4u }));

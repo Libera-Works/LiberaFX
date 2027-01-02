@@ -336,6 +336,7 @@ public static class ProceduralGeometryGraph
         Add("axis", "string", Axes[modifier.Axis]);
         Add("count", "int", (int)modifier.Count);
         Add("seed", "int", unchecked((int)modifier.Seed));
+        Add("smoothBelow", "int", (int)modifier.SmoothBelow);
         Add("keepOriginal", "bool", (modifier.Flags & KeepOriginal) != 0);
         Add("radial", "bool", (modifier.Flags & Radial) != 0);
         Add("customPivot", "bool", (modifier.Flags & CustomPivot) != 0);
@@ -502,6 +503,7 @@ public static class ProceduralGeometryGraph
             Count = values.Has("count") ? values.Count("count") : 1,
             // 32 bits without a sign, as in the packet.
             Seed = values.Has("seed") ? unchecked((uint)values.Whole("seed")) : 1,
+            SmoothBelow = values.Has("smoothBelow") ? values.Count("smoothBelow") : 0,
             Values = numbers
         };
     }

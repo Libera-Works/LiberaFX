@@ -184,6 +184,8 @@
   "Procedural.Axis": "Axis",
   "Procedural.Count": "Count",
   "Procedural.Seed": "Seed",
+  "Procedural.SmoothBelow": "Smooth below (degrees)",
+  "Procedural.SmoothBelow.Hint": "The side is smooth where the border turns by no more than this, and has a hard edge where it turns by more. 0: every edge is hard.",
   "Procedural.CustomPivot": "Use custom modifier center",
   "Procedural.KeepOriginal": "Keep original",
   "Procedural.RadialArray": "Radial array",

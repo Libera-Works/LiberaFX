@@ -48,6 +48,9 @@ The names of cards appear in messages only for a limit, a number that is not fin
   inputs of a Merge. All their lines are filled together, and the kinds of curve can differ. Only the card knows the number 4; the plan takes a list.
 - **Settings on the card:** Lines, Holes (By direction), Precision (0.002 m), Inner points (off), Distance (0.05 m), Flip (off). Nothing else.
 
+**With thickness.** Solidify has *Smooth below* (30 degrees), for every mesh: where the border turns by no more, the side faces share their normal, so a round letter has a round side and a
+square keeps its corners. The corners are chosen once, from the mesh as it is when the plan is built.
+
 ## Where it runs
 
 - **Core only.** The step is that of a Point Set with one setting more: its mesh is made from the lines of the sets and not copied from one. Everything after it is the same
@@ -87,8 +90,6 @@ A vertex of a model takes 72 bytes, so a letter is about 10 KB with its triangle
 ## Not in this part
 
 - **The letters themselves** (#539). They need the parts and the numbers of the letters, and no change of Fill.
-- **Smooth sides.** Solidify makes a hard edge at every point of the line, so a round letter with thickness shows flat facets on its side. Solidify gets *Smooth below*
-  (30 degrees): side faces that turn by less share their normal. For every mesh, in a commit of its own.
 - Moving lines, a cap for an open Sweep, and the hit shape itself (#513).
 
 ## Tests

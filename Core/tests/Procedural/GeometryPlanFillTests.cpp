@@ -314,6 +314,56 @@ static void inAPlan()
     LIBERAFX_CHECK(two.view().vertexCount == filled(lines, rule())->count(Domain::Point) + 8);
 }
 
+// Solidify: the side of a circle is round and the corners of a square stay sharp, with one setting.
+static void smoothSides()
+{
+    const auto solid = [](const PointSet& lines, std::uint32_t smoothBelow)
+    {
+        auto steps = std::vector<Step>{step(lines, rule(.05f)), Step{}};
+        steps[1].operation = Operation::Modifier;
+        steps[1].inputCount = 1;
+        steps[1].modifier.kind = LIBERA_MOD_SOLIDIFY;
+        steps[1].modifier.axis = 1;
+        steps[1].modifier.flags = LIBERA_MOD_ENABLED;
+        steps[1].modifier.count = 1;
+        steps[1].modifier.values[0] = .2f;
+        steps[1].modifier.smoothBelow = smoothBelow;
+        auto plan = Plan{};
+        return create(steps, lines, plan);
+    };
+    // The largest angle between a side normal and the way out from the middle, as 1 - cosine; the faces keep their normal.
+    const auto away = [](const Instance& instance)
+    {
+        const auto view = instance.view();
+        auto most = 0.0;
+        for (auto i = 0u; i < view.vertexCount; ++i)
+        {
+            const auto& v = view.vertices[i];
+            if (std::abs(v.normal[2]) < .5f)
+            {
+                const auto size = std::hypot(v.position[0], v.position[1]);
+                most = std::max(most, 1.0 - (v.normal[0] * v.position[0] + v.normal[1] * v.position[1]) / size);
+            }
+            else
+            {
+                LIBERAFX_CHECK(near(std::abs(v.normal[2]), 1));
+            }
+        }
+        return most;
+    };
+    const auto ring = circle(1).set();
+    const auto count = filled(ring, rule(.05f))->count(Domain::Point);
+    const auto half = 1 - std::cos(3.14159265358979 / count), turn = 360.0 / count;
+    std::cout << "round side: " << count << " corners of " << turn << " degrees" << std::endl;
+    const auto over = static_cast<std::uint32_t>(turn) + 2, under = static_cast<std::uint32_t>(turn) - 2;
+    LIBERAFX_CHECK(near(away(solid(ring, 0)), half, half * .2) && near(away(solid(ring, under)), half, half * .2));
+    LIBERAFX_CHECK(away(solid(ring, over)) < 1.e-4); // the corners are not quite even
+    LIBERAFX_CHECK(solid(ring, 0).view().vertexCount == solid(ring, over).view().vertexCount);
+    const auto box = Shape{}.line(square(1)).set();
+    const auto sharp = 1 - std::sqrt(.5);
+    LIBERAFX_CHECK(near(away(solid(box, 30)), sharp) && near(away(solid(box, 89)), sharp) && away(solid(box, 90)) < 1.e-5);
+}
+
 // Many copies of an effect fill once: while a plan lives, the same lines give the same surface, also through a copy of the set.
 static void sharedByCopies()
 {
@@ -409,6 +459,7 @@ int main()
     planes();
     refusals();
     inAPlan();
+    smoothSides();
     sharedByCopies();
     severalSets();
     wrongPoints();

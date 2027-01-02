@@ -200,7 +200,7 @@ internal static class GeometryPlanWriter
     private static void Write(BinaryWriter writer, ProceduralModifier modifier)
     {
         writer.Write((uint)modifier.Kind); writer.Write((uint)modifier.Axis); writer.Write(modifier.Flags); writer.Write(modifier.Count);
-        writer.Write(modifier.Seed); writer.Write(0u); writer.Write(0u); writer.Write(0u);
+        writer.Write(modifier.Seed); writer.Write(modifier.SmoothBelow); writer.Write(0u); writer.Write(0u);
         Write(writer, modifier.Values, 16);
     }
 
