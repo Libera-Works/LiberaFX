@@ -73,7 +73,7 @@ class Geometry final {
     std::vector<float> variantNormals_, variantDirections_;
     // #341: rows of the last update; particleRows_ as read, pointValues_ per strip point, the rest scratch.
     MaterialRows material_;
-    std::vector<float> particleRows_, pointValues_;
+    std::vector<float> particleRows_, pointValues_, groups_;
     std::vector<double> graphValues_; // #494: what the Render Graph reads of pointValues_, a row of customSlotCount per strip point
     std::vector<std::uint32_t> rings_;
     std::vector<LiberaSpriteVertex> quads_;
@@ -83,22 +83,35 @@ class Geometry final {
     std::uint32_t materialFloats_ = 0; // of them, the material's; 0: no material rows
     bool materialRows_ = true, pointValuesRead_ = false;
 
-    // #341: the values of the particles just read, to the topology its next update builds.
-    auto readValues(const ReadParticleValues& read, std::uint32_t count) -> LiberaResult
+    // A row of `stride` floats for each of the particles just read.
+    static auto readRows(const ReadParticleValues& read, std::uint32_t count, std::uint32_t stride, std::vector<float>& rows) -> LiberaResult
     {
-        if (particleRows_.size() < static_cast<std::size_t>(count) * valueFloats_)
-            particleRows_.resize(static_cast<std::size_t>(count) * valueFloats_);
+        if (rows.size() < static_cast<std::size_t>(count) * stride) rows.resize(static_cast<std::size_t>(count) * stride);
         auto first = 0u;
         while (first < count)
         {
             auto written = 0u;
-            const auto result = read(first, particleRows_.data() + static_cast<std::size_t>(first) * valueFloats_, count - first,
-                written);
+            const auto result = read(first, rows.data() + static_cast<std::size_t>(first) * stride, count - first, written);
             if (result != LIBERA_OK) return result;
             if (written == 0 || written > count - first) return LIBERA_INVALID_BINARY;
             first += written;
         }
-        return libera_ribbon_topology_set_values(topology_.get(), particleRows_.data(), count, valueFloats_);
+        return LIBERA_OK;
+    }
+
+    // #341: the values of those particles, to the topology its next update builds.
+    auto readValues(const ReadParticleValues& read, std::uint32_t count) -> LiberaResult
+    {
+        const auto result = readRows(read, count, valueFloats_, particleRows_);
+        return result == LIBERA_OK ? libera_ribbon_topology_set_values(topology_.get(), particleRows_.data(), count, valueFloats_) : result;
+    }
+
+    // #524: their groups, for a rule with a Join Group.
+    auto readGroups(const ReadParticleGroups& read, std::uint32_t count) -> LiberaResult
+    {
+        if (!read) return LIBERA_INVALID_ARGUMENT;
+        const auto result = readRows(read, count, 1, groups_);
+        return result == LIBERA_OK ? libera_ribbon_topology_set_groups(topology_.get(), groups_.data(), count) : result;
     }
 
     // #479: a Point Set's points have no age, life or custom values, but each has a random value of its own, so a link of theirs has one.
@@ -517,7 +530,7 @@ class Geometry final {
 
     auto updateParticles(const Definition& definition, const Read& read, const ReadParticles& readParticles,
                          const ReadParticleValues& readParticleValues, const ReadBrokenLinks& readBrokenLinks,
-                         const ReadSurface& readSurface, double time) -> LiberaResult
+                         const ReadSurface& readSurface, const ReadParticleGroups& readParticleGroups, double time) -> LiberaResult
     {
         if (created_ != LIBERA_OK) return created_;
         if (!readParticles) return LIBERA_INVALID_ARGUMENT;
@@ -546,6 +559,7 @@ class Geometry final {
         auto result = valueFloats_ ? definition.pointSet ? LiberaResult{LIBERA_OK} : readValues(readParticleValues, count)
             : definition.valueFloats() ? libera_ribbon_topology_set_values(topology_.get(), nullptr, 0, 0)
             : LiberaResult{LIBERA_OK};
+        if (result == LIBERA_OK && definition.topology.joinGroup != 0) result = readGroups(readParticleGroups, count);
         if (result != LIBERA_OK) return result;
         pending_.placed = false;
         if (definition.tear != 0)
@@ -801,7 +815,7 @@ public:
     auto update(const Definition& definition, HistoryScope& history, const Read& read, double time,
                 const Camera& camera, const ReadParticles& readParticles = {},
                 const ReadParticleValues& readParticleValues = {}, const ReadBrokenLinks& readBrokenLinks = {},
-                const ReadSurface& readSurface = {}) -> LiberaResult
+                const ReadSurface& readSurface = {}, const ReadParticleGroups& readParticleGroups = {}) -> LiberaResult
     {
         pending_.valid = false;
         if (!std::isfinite(time) || !valid(camera))
@@ -810,7 +824,7 @@ public:
         }
         if (definition.particles)
         {
-            const auto result = updateParticles(definition, read, readParticles, readParticleValues, readBrokenLinks, readSurface, time);
+            const auto result = updateParticles(definition, read, readParticles, readParticleValues, readBrokenLinks, readSurface, readParticleGroups, time);
             return result == LIBERA_OK ? finishUpdate(definition, read, time, camera) : result;
         }
         auto position = std::array<double, 4>{}, color = std::array<double, 4>{}, width = std::array<double, 4>{};

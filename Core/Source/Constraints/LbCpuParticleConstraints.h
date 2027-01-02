@@ -137,6 +137,7 @@ struct ConstraintSolver final {
     std::vector<std::uint32_t> order; // active slots, slot order
     // The live particles as a topology takes them, and those of the start of the step with their slots. Slot order.
     std::vector<CpuParticleSnapshot> linkInput, startInput;
+    std::vector<std::uint32_t> linkSlots; // of linkInput
     std::vector<std::uint32_t> startSlots;
 
     // The package's record: u8 `scaled`, u32 count, then for each Constraint u32 stretch source, stretch count, bend source

@@ -183,6 +183,7 @@ struct TopologyDraw final {
     float radius = 0, maxDistance = 0, blendWeight = 0, filterLength = 0;
     std::uint32_t maxNeighbors = 0, metric = 0, falloff = 0, aggregate = 0, passes = 0;
     bool includeSelf = false;
+    std::uint32_t joinGroup = 0; // #524 neighbour rules: which particles may be neighbours (gpu::gpuJoinGroup), 0 all
     float maxAge = 0, maxSegment = 0, tailWidth = 0, tailAlpha = 0, minDistance = 0, width = 1, sizeScale = 1;
     float maxLength = 0;      // #149 Trail: the tail is cut to this length (0 off); the kernels' Center.w
     std::int32_t surfaceSet = -1; // #479 Surface Edges: the Point Set of the scope whose edges join the particles

@@ -37,10 +37,11 @@ auto readF64(const std::uint8_t*& cursor, std::size_t& left, double& value) noex
     return true;
 }
 
-// A topology rule (LiberaRibbonTopologyDesc, field by field), validated by libera_ribbon_topology_create.
-auto readTopology(const std::uint8_t*& cursor, std::size_t& left, LiberaRibbonTopologyDesc& desc) noexcept -> bool {
+// A topology rule (LiberaRibbonTopologyDesc, field by field), validated by libera_ribbon_topology_create. A neighbour rule (3 to 5) ends
+// with a u32 (#524): LIBERA_RIBBON_JOIN_*, and from bit 2 the Custom slot that is the group.
+auto readTopology(const std::uint8_t*& cursor, std::size_t& left, LiberaRibbonTopologyDesc& desc, std::uint32_t& joinSlot) noexcept -> bool {
     float center[3]{};
-    const auto ok = readU32(cursor, left, desc.rule) && readU32(cursor, left, desc.trailPoints) &&
+    auto ok = readU32(cursor, left, desc.rule) && readU32(cursor, left, desc.trailPoints) &&
         readF64(cursor, left, desc.maxAge) && readF32(cursor, left, desc.maxSegment) && readU32(cursor, left, desc.maxParticles) &&
         readF32(cursor, left, desc.tailWidth) && readF32(cursor, left, desc.tailAlpha) && readF32(cursor, left, desc.minDistance) &&
         readU32(cursor, left, desc.subdivisions) && readF32(cursor, left, center[0]) && readF32(cursor, left, center[1]) &&
@@ -55,6 +56,13 @@ auto readTopology(const std::uint8_t*& cursor, std::size_t& left, LiberaRibbonTo
     desc.centerX = center[0];
     desc.centerY = center[1];
     desc.centerZ = center[2];
+    if (ok && desc.rule >= LIBERA_RIBBON_TOPOLOGY_SPATIAL && desc.rule <= LIBERA_RIBBON_TOPOLOGY_PROPAGATION)
+    {
+        auto join = std::uint32_t{};
+        ok = readU32(cursor, left, join);
+        desc.joinGroup = join & 3u;
+        joinSlot = join >> 2;
+    }
     return ok;
 }
 
@@ -573,8 +581,10 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
                        (source->topologyKind == 2 && source->topologyIndex >= count)) return Result::InvalidBinary;
             auto desc = LiberaRibbonTopologyDesc{};
             auto programLength = std::uint32_t{};
-            if (!readTopology(at, rest, desc) || !readU32(at, rest, programLength) || programLength > rest)
+            if (!readTopology(at, rest, desc, source->joinSlot) || !readU32(at, rest, programLength) || programLength > rest)
                 return Result::InvalidBinary;
+            source->joinsGroups = desc.joinGroup != 0;
+            if (source->joinsGroups && source->topologyKind != 0) return Result::InvalidBinary; // only particles have attributes
             if (libera_ribbon_topology_create(&desc, &source->topology) != LIBERA_OK) return Result::InvalidBinary;
             source->topologyMax = desc.maxParticles;
             if (programLength != 0 &&
@@ -1096,6 +1106,16 @@ auto CpuParticleWorld::Impl::buildPointSetTopology(const CpuParticleWorld& world
     if (const auto joined = pointSets->updateSurface(source); joined != Result::Ok) return joined;
     if (source.lineVelocity)
         if (const auto measured = measureLineVelocities(source, time); measured != Result::Ok) return measured;
+    if (source.joinsGroups)
+    {
+        source.groups.resize(input.size());
+        auto read = std::size_t{};
+        if (!input.empty())
+            if (const auto status = world.readMaterialCustom(source.system.data(), 0, &source.joinSlot, 1, source.groups.data(), input.size(), read);
+                status != Result::Ok || read != input.size()) return status != Result::Ok ? status : Result::InvalidBinary;
+        if (const auto status = libera_ribbon_topology_set_groups(source.topology, source.groups.data(), static_cast<std::uint32_t>(read));
+            status != LIBERA_OK) return static_cast<Result>(status);
+    }
     const auto status = libera_ribbon_topology_update(source.topology, time,
         reinterpret_cast<const LiberaCpuParticleSnapshot*>(input.data()), static_cast<std::uint32_t>(input.size()));
     if (status == LIBERA_INSUFFICIENT_WORK) return Result::InsufficientWork;

@@ -61,6 +61,13 @@ auto topologyDraw(const BlockReader& in, const blocks::GpuTopologyDrawRecord& en
         (draw.rule == TopologyRule::Propagation && draw.passes < 1) ||
         (draw.rule == TopologyRule::Custom && capacity > kLbMaxNeighbourCapacity))
         return reader.fail(where, "neighbour rules need a radius above 0, 1..64 neighbours, capacity up to 8192, and Propagation passes 1..255");
+    if (entry.joinGroup != 0) // #524
+    {
+        if (!draw.neighbours() || entry.joinGroup > LIBERA_RIBBON_JOIN_SAME_GROUP || entry.joinSlot > gpu::kLbGpuPointValueNone || entry.joinType > 3 ||
+            !gpu::validGpuPointValue(gpu::gpuPointValue(entry.joinSlot, entry.joinType), particleLayout))
+            return reader.fail(where + ".joinGroup", "a neighbour rule joins by the slot and the type of a scalar attribute");
+        draw.joinGroup = gpu::gpuJoinGroup(entry.joinGroup, entry.joinSlot, entry.joinType);
+    }
     const auto vector = [](const auto& values, auto& out) {
         std::copy(values.begin(), values.end(), out.begin());
         return std::all_of(values.begin(), values.end(), [](float value) { return within(value, -3.0e38f, 3.0e38f); });

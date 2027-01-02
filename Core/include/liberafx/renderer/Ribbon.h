@@ -181,7 +181,8 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_history_copy(
        particle (head), for example lines from a Field's center to what it
        captured. Like chain, trailPoints, maxAge, maxSegment and minDistance are 0.
    Neighbour rules: particles closer than radius are neighbours, each keeping its
-   maxNeighbors nearest (the union is symmetric).
+   maxNeighbors nearest (the union is symmetric). Those nearer than minDistance, and those that joinGroup
+   keeps apart, are no neighbours and take no place among the nearest (#524).
      rule 3 Spatial: one two-point strip per neighbour pair (older particle at the tail).
      rule 4 Shortest Path: from the oldest live particle (the seed) along neighbour
        edges, metric 0 euclidean or 1 hops, up to maxDistance (0: unlimited); one
@@ -211,7 +212,7 @@ typedef struct LiberaRibbonTopologyDesc {
     uint32_t maxParticles;  /* 1..65536: more live particles is an error */
     float tailWidth;        /* 0..1e6 width multiplier at the tail (1: constant) */
     float tailAlpha;        /* 0..1 alpha multiplier at the tail (1: constant) */
-    float minDistance;      /* trail: 0..1e6; chain: 0 */
+    float minDistance;      /* trail and neighbour rules: 0..1e6; others: 0 */
     uint32_t subdivisions;  /* pieces per link: 1..64 (1: no added points) */
     float centerX, centerY, centerZ; /* radial: finite; others: 0 */
     float radius;           /* neighbour rules: finite, 0 < radius <= 1e15 */
@@ -229,7 +230,10 @@ typedef struct LiberaRibbonTopologyDesc {
     uint32_t curve;         /* LIBERA_RIBBON_CURVE_*: where the points between two points lie; 0 with subdivisions 1 */
     uint32_t loop;          /* 0 or 1: the caller draws every strip with LIBERA_RIBBON_STRIP_CLOSED (the renderer's Loop), so
                                the added points round the join too. The strips' own flags do not change. */
+    uint32_t joinGroup;     /* neighbour rules (#524): LIBERA_RIBBON_JOIN_*, with libera_ribbon_topology_set_groups; others: 0 */
 } LiberaRibbonTopologyDesc;
+/* #524: which particles may be neighbours: all, those of another group, or those of the same group. */
+enum { LIBERA_RIBBON_JOIN_ALL = 0, LIBERA_RIBBON_JOIN_OTHER_GROUP = 1, LIBERA_RIBBON_JOIN_SAME_GROUP = 2 };
 /* #409: goes through every point; passes near them (the ends of an open strip stay); keeps the straight links. */
 enum { LIBERA_RIBBON_CURVE_CATMULL_ROM = 0, LIBERA_RIBBON_CURVE_B_SPLINE = 1, LIBERA_RIBBON_CURVE_LINEAR = 2,
     LIBERA_RIBBON_TOPOLOGY_MAX_SUBDIVISIONS = 64 };
@@ -267,6 +271,10 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_updat
 enum { LIBERA_RIBBON_TOPOLOGY_MAX_VALUE_FLOATS = 4096 };
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_set_values(
     LiberaRibbonTopologyHandle topology, const float* values, uint32_t count, uint32_t stride);
+/* #524: the group of each particle of the next update's array, a finite number; set again before every update of a topology with a
+   joinGroup. Two are of one group when the numbers are equal. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_set_groups(
+    LiberaRibbonTopologyHandle topology, const float* groups, uint32_t count);
 /* The last update's values, stride floats per point of libera_ribbon_topology_strips, in its order. floats is returned on
    insufficient work, and 0 when no values were set. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_point_values(

@@ -1419,7 +1419,7 @@ namespace LiberaFx
         internal float blendWeight;
         internal uint includeSelf;
         internal float filterLength, maxLength;
-        internal uint closed, curve, loop;
+        internal uint closed, curve, loop, joinGroup;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -1733,10 +1733,10 @@ namespace LiberaFx
     internal unsafe partial struct NativeGpuWorkTopology
     {
         internal uint structSize, owner, stage, capacity, particleLayout, builtCapacity, reset, rule, metric, falloff, aggregate, passes;
-        internal uint includeSelf, links, trailPoints, maxNeighbors, subdivisions, curve, crossRibbon, loop, valueRows, uvMode, particles;
-        internal uint drawn, pointRows, history, meta, points, segments, counters, drawnPoints, drawnSegments, drawnCounters, starts;
-        internal uint ranks, outputs, customProgram, customRegisters, customStride, customLinkTo, customWidth, customColor, customWrap;
-        internal uint customInputCount, pointValueCount;
+        internal uint includeSelf, links, trailPoints, maxNeighbors, subdivisions, curve, crossRibbon, loop, valueRows, uvMode, joinGroup;
+        internal uint particles, drawn, pointRows, history, meta, points, segments, counters, drawnPoints, drawnSegments, drawnCounters;
+        internal uint starts, ranks, outputs, customProgram, customRegisters, customStride, customLinkTo, customWidth, customColor;
+        internal uint customWrap, customInputCount, pointValueCount;
         internal float time, maxAge, minDistance, maxSegment, maxLength, tailWidth, tailAlpha, width, radius, maxDistance, blendWeight;
         internal float filterLength;
         internal fixed float uv[4];
@@ -3079,6 +3079,9 @@ namespace LiberaFx
         internal const int LIBERA_RIBBON_STRIP_CLOSED = 1;
         internal const int LIBERA_RIBBON_STRIP_FLAGS = 1;
         internal const int LIBERA_RIBBON_STRIP_TORN = 2;
+        internal const int LIBERA_RIBBON_JOIN_ALL = 0;
+        internal const int LIBERA_RIBBON_JOIN_OTHER_GROUP = 1;
+        internal const int LIBERA_RIBBON_JOIN_SAME_GROUP = 2;
         internal const int LIBERA_RIBBON_CURVE_CATMULL_ROM = 0;
         internal const int LIBERA_RIBBON_CURVE_B_SPLINE = 1;
         internal const int LIBERA_RIBBON_CURVE_LINEAR = 2;
@@ -4352,6 +4355,8 @@ namespace LiberaFx
         internal static extern NativeResult libera_ribbon_topology_update(IntPtr topology, double time, NativeCpuParticleSnapshot* particles, uint count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_ribbon_topology_set_values(IntPtr topology, float* values, uint count, uint stride);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_ribbon_topology_set_groups(IntPtr topology, float* groups, uint count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_ribbon_topology_point_values(IntPtr topology, float* values, uint capacity, out uint outFloats);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

@@ -24,7 +24,7 @@
 // source slot goes into lane y of its third vector (otherwise the spare side direction, #301) for the readback, as a float
 // value (exact below 2^24): small slot bits would be denormals, which some compilers flush on the way to memory.
 // Neighbour rules: TrailPoints is MaxNeighbors; Neighbors is (radius, reach,
-// blend, filter length); History holds per slot 16 vectors of neighbour slots
+// blend, filter length); MinDistance and Reset (the Join Group word) say which pairs may be neighbours (#524); History holds per slot 16 vectors of neighbour slots
 // (4 per vector) and 2 colours; Meta the list's last key (distance bits, slot),
 // its length and alive; Counters 2 the oldest age bits, 3 the seed (~slot),
 // 8 the farthest reached distance bits, 9 one more than the last relax pass that changed a distance, and from 16 on two
@@ -307,11 +307,29 @@ uint LiberaTopologyListed(uint slot, uint q)
     return asuint(lane == 0u ? packed.x : lane == 1u ? packed.y : lane == 2u ? packed.z : packed.w);
 }
 
-// Whether `other` (at distance d) is in `slot`'s list: within the radius and no later than its last key.
+// #524: what two particles compare to be of one group: the word of the attribute, with one zero for a Float.
+uint LiberaTopologyGroup(uint slot)
+{
+    uint group = LIBERA_CONST(Reset);
+    uint bits = LiberaRibbonParticleBits(LIBERA_LOAD(Particles, slot), slot, group & 65535u);
+    return ((group >> 16u) & 3u) == 0u && asfloat(bits) == 0.0 ? 0u : bits;
+}
+
+// Whether two particles at distance d may be neighbours: neither too far nor too near, and the Join Group lets them. Each rule that
+// asks for neighbours asks this, in its search and for its links. Core's twin: ribbon_topology::mayJoin (LbRibbonTopologyInternal.h).
+bool LiberaTopologyMayJoin(uint a, uint b, float d)
+{
+    if (d > LIBERA_CONST(Neighbors).x || d < LIBERA_CONST(MinDistance)) return false;
+    uint joins = LIBERA_CONST(Reset) >> 18u;
+    if (joins == 0u) return true; // a rule without groups loads no more than before
+    return (LiberaTopologyGroup(a) == LiberaTopologyGroup(b)) == (joins == 2u);
+}
+
+// Whether `other` (at distance d, and it may join) is in `slot`'s list: no later than its last key.
 bool LiberaTopologyInList(uint slot, uint other, float d)
 {
     uint4 meta = LIBERA_LOAD(Meta, slot);
-    if (meta.w == 0u || d > LIBERA_CONST(Neighbors).x) return false;
+    if (meta.w == 0u) return false;
     if (meta.z < LIBERA_CONST(TrailPoints)) return true;
     float last = asfloat(meta.x);
     return d < last || (d == last && other <= meta.y);
@@ -319,7 +337,7 @@ bool LiberaTopologyInList(uint slot, uint other, float d)
 
 bool LiberaTopologyEdge(uint a, uint b, float d)
 {
-    return LiberaTopologyInList(a, b, d) || LiberaTopologyInList(b, a, d);
+    return LiberaTopologyMayJoin(a, b, d) && (LiberaTopologyInList(a, b, d) || LiberaTopologyInList(b, a, d));
 }
 
 uint LiberaTopologySeed()
@@ -839,7 +857,7 @@ void BuildMain(uint3 id)
     if (LiberaTopologyMode(15u, 1u) == 0u) LiberaRibbonStoreSpares(first, first + stored - 1u, closed, 1u);
 }
 
-// Neighbour rules: each live particle's MaxNeighbors nearest within the radius (ties by slot).
+// Neighbour rules: each live particle's MaxNeighbors nearest of those that may join it (ties by slot).
 void NeighborsMain(uint3 id)
 {
     uint slot = id.x;
@@ -856,7 +874,7 @@ void NeighborsMain(uint3 id)
     {
         if (other == slot || !LiberaTopologyAlive(other)) continue;
         float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
-        if (d > radius) continue;
+        if (!LiberaTopologyMayJoin(slot, other, d)) continue;
         if (count == wanted && (d > nearest[count - 1u] || (d == nearest[count - 1u] && other > slots[count - 1u]))) continue;
         uint at = count < wanted ? count : wanted - 1u;
         if (count < wanted) count += 1u;

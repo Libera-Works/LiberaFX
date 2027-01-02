@@ -76,6 +76,12 @@ inline constexpr auto validGpuPointValue(std::uint32_t value, std::uint32_t layo
     const auto fixed = static_cast<std::uint32_t>(kLbGpuAttributeTypes.size());
     return slot == kLbGpuPointValueNone || (slot < fixed ? kLbGpuAttributeTypes[slot] == type : validGpuNamedWord(slot - fixed, 1u, layout));
 }
+// #524: the Join Group of a topology's neighbour rule as GpuTopology's constant: 0 none, else a point value with the mode
+// (LIBERA_RIBBON_JOIN_*) from bit 18.
+inline constexpr auto gpuJoinGroup(std::uint32_t mode, std::uint32_t slot, std::uint32_t type) -> std::uint32_t
+{
+    return mode == 0u ? 0u : gpuPointValue(slot, type) | mode << 18;
+}
 inline constexpr auto gpuPointValueRows(std::size_t values) -> std::uint32_t { return values ? 1u + (static_cast<std::uint32_t>(values) + 3u) / 4u : 0u; }
 inline constexpr auto gpuParticleStorageBytes(std::uint32_t capacity, std::uint32_t layout) -> std::uint64_t
 {

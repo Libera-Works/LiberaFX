@@ -3,6 +3,7 @@
 // Core sorts the strips into the CPU's order and styles them with the CPU's code, so the result is Parent's.
 #include "LbRibbonTopologyInternal.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
+#include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 #include "liberafx/engine/Renderer/LbRibbonAdapterDefinition.h"
 #include <algorithm>
 #include <cmath>
@@ -112,7 +113,9 @@ auto prepareStateless(LiberaRibbonTopology& topology, const LiberaCpuParticleSna
     state.slotIds.resize(count);
     for (auto slot = 0u; slot < count; ++slot)
     {
-        state.particles[slot] = record(*order[slot], static_cast<float>(count - 1 - slot), slot + 1);
+        // #524: these rules do not read the Seed, so it carries the group (-0 is the group 0).
+        const auto seed = desc.joinGroup == 0 ? slot + 1 : bitsOf(topology.scratch.groups[slot].second + 0.0f);
+        state.particles[slot] = record(*order[slot], static_cast<float>(count - 1 - slot), seed);
         state.slotIds[slot] = order[slot]->id;
     }
     state.dispatches.clear();
@@ -135,6 +138,8 @@ auto prepareStateless(LiberaRibbonTopology& topology, const LiberaCpuParticleSna
     {
         constants.trailPoints = desc.maxNeighbors;
         constants.neighbors[0] = desc.radius;
+        constants.minDistance = desc.minDistance;
+        constants.reset = liberafx::gpu::gpuJoinGroup(desc.joinGroup, liberafx::gpu::kLbGpuParticleSeedSlot, 2);
         history = 18 * count;
         // Each particle keeps at most maxNeighbors; the symmetric union has at most count x maxNeighbors pairs.
         pointCapacity = desc.rule == LIBERA_RIBBON_TOPOLOGY_SHORTEST_PATH ? 2 * count : 2 * count * desc.maxNeighbors;
@@ -346,6 +351,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_compute_prepare(LiberaRi
             return LIBERA_OK;
         }
         liberafx::ribbon_topology::mapValues(*topology, particles, count);
+        liberafx::ribbon_topology::mapGroups(*topology, particles, count);
         const auto reason = topology->desc.rule == LIBERA_RIBBON_TOPOLOGY_TRAIL
             ? prepareTrail(*topology, time, particles, count) : prepareStateless(*topology, particles, count);
         *outFallback = reason;

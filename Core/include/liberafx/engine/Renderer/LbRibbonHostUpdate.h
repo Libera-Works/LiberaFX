@@ -64,6 +64,15 @@ inline auto updateFromHost(Geometry& geometry, const Definition& definition, His
     const auto readSurface = [&from](std::shared_ptr<const point_set::SurfaceEdges>& edges) { // #479
         return hostResult(from.host.cpuSurfaceEdges(from.scope, static_cast<std::size_t>(from.definition.surface), edges));
     };
+    const auto readGroups = from.definition.topology.joinGroup != 0 // #524
+        ? ReadParticleGroups([&from](std::uint32_t first, float* output, std::uint32_t capacity, std::uint32_t& written) {
+              auto count = std::size_t{};
+              const auto result = from.host.cpuParticleReadMaterialCustom(from.scope, from.definition.source.data(), first,
+                  &from.definition.joinSlot, 1, output, capacity, count);
+              written = static_cast<std::uint32_t>(count);
+              return hostResult(result);
+          })
+        : ReadParticleGroups{};
     geometry.setQuality(quality); // #109
     if (definition.renderGraph && definition.renderGraph->readsTime()) // #562
     {
@@ -72,7 +81,7 @@ inline auto updateFromHost(Geometry& geometry, const Definition& definition, His
         geometry.setClock(clock);
     }
     geometry.setTopologyBackend(static_cast<std::uint32_t>(host.topologyBackend()));
-    return geometry.update(definition, history, hostRead(host, scope), time, camera, readParticles, readValues, readBrokenLinks, readSurface);
+    return geometry.update(definition, history, hostRead(host, scope), time, camera, readParticles, readValues, readBrokenLinks, readSurface, readGroups);
 }
 
 }

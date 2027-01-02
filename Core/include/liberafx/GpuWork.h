@@ -342,6 +342,7 @@ typedef struct LiberaGpuWorkTopology {
     uint32_t rule, metric, falloff, aggregate, passes, includeSelf, links, trailPoints, maxNeighbors;
     uint32_t subdivisions, curve;      /* 1 or more: the pieces of a link (Interpolate) */
     uint32_t crossRibbon, loop, valueRows, uvMode;
+    uint32_t joinGroup;                /* rules 3 to 5 (#524): 0 all; else slot | type << 16 of a scalar attribute | LIBERA_RIBBON_JOIN_... << 18 */
     /* External. drawn: the particles that the points show. pointRows: the rows of toEffect, then the surface of rule 9. counters are all zero
        before a step, and the first two before a frame. */
     uint32_t particles, drawn, pointRows, history, meta, points, segments, counters;

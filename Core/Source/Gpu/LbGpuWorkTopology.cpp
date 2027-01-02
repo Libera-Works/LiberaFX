@@ -239,8 +239,8 @@ void addTopology(Builder& builder, const TopologyInput& input, const TopologyBuf
     const auto trail = input.rule == TrailRule, neighbours = neighbourRule(input.rule);
     const auto step = input.stage != TopologyStage::Frame;
     auto constants = TopologyConstants{input.capacity, 0, trail ? input.trailPoints : neighbours ? input.maxNeighbors : 1, input.builtCapacity,
-        input.builtCapacity, planesOf(input) | (input.loop ? 256u : 0u) | input.valueRows << 9, input.uvMode, input.reset, input.time, input.maxAge,
-        input.minDistance, input.maxSegment, input.tailWidth, input.tailAlpha, input.width, input.particleLayout, {}, {},
+        input.builtCapacity, planesOf(input) | (input.loop ? 256u : 0u) | input.valueRows << 9, input.uvMode,
+        neighbours ? input.joinGroup : input.reset, input.time, input.maxAge, input.minDistance, input.maxSegment, input.tailWidth, input.tailAlpha, input.width, input.particleLayout, {}, {},
         {input.center[0], input.center[1], input.center[2], input.maxLength}, {input.radius, input.maxDistance, input.blendWeight, input.filterLength}};
     std::memcpy(constants.uv, input.uv, sizeof constants.uv);
     std::memcpy(constants.tint, input.tint, sizeof constants.tint);
@@ -332,6 +332,7 @@ auto topologyInput(const gpu_payload::TopologyDraw& from, std::uint32_t capacity
     out.uvMode = from.uvMode;
     out.maxAge = from.maxAge;
     out.minDistance = from.minDistance;
+    out.joinGroup = from.joinGroup;
     out.maxSegment = from.maxSegment;
     out.maxLength = from.maxLength;
     out.tailWidth = from.tailWidth;

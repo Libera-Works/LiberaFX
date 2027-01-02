@@ -1265,11 +1265,9 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 // nothing writes: 0. A named one comes from the last step, also when p is drawn between two (#277).
 // After GpuLayout.generated.lsl. Portable Libera shader source: see docs/design/shader-sdk.md.
 
-float LiberaRibbonPointLane(LiberaParticle p, uint source, uint lane)
+// The word of the particle in slot `source` at a packet slot.
+uint LiberaRibbonParticleBits(LiberaParticle p, uint source, uint slot)
 {
-    uint value = _PointValues[lane];
-    uint slot = value & 65535u;
-    uint kind = value >> 16u;
     uint bits = 0u;
     if (slot < LIBERA_PARTICLE_NAMED_SLOT)
     {
@@ -1281,6 +1279,14 @@ float LiberaRibbonPointLane(LiberaParticle p, uint source, uint lane)
         if (word / 4u < LiberaParticle_ROWS(pc.ParticleLayout))
             bits = LiberaParticleNamedGet(LiberaLoadRow__Particles(source,word / 4u), word % 4u, 0u).x;
     }
+    return bits;
+}
+
+float LiberaRibbonPointLane(LiberaParticle p, uint source, uint lane)
+{
+    uint value = _PointValues[lane];
+    uint kind = value >> 16u;
+    uint bits = LiberaRibbonParticleBits(p, source, value & 65535u);
     if (kind == 1u) return float(asint(bits));
     if (kind == 2u) return float(bits);
     if (kind == 3u) return bits != 0u ? 1.0 : 0.0;
@@ -1499,14 +1505,14 @@ uvec4 LiberaGpuLoadOperand(uint operand, uint stride, uint particle)
     if (operand == 0xffffffffu) return v;
     uint lanes = LiberaGpuLanes(LiberaGpuOperandType(operand));
     v.x = LiberaGpuOperandWord(operand, 0u, stride, particle);
-    if (lanes > 1u) v.y = LiberaGpuOperandWord(operand, 1u, stride, particle);
+)LFX"
+R"LFX(    if (lanes > 1u) v.y = LiberaGpuOperandWord(operand, 1u, stride, particle);
     if (lanes > 2u) v.z = LiberaGpuOperandWord(operand, 2u, stride, particle);
     if (lanes > 3u) v.w = LiberaGpuOperandWord(operand, 3u, stride, particle);
     return v;
 }
 
-)LFX"
-R"LFX(// Each thread reads only the words it wrote itself, so program order is enough (no barrier).
+// Each thread reads only the words it wrote itself, so program order is enough (no barrier).
 void LiberaGpuStoreResult(uint destination, uint type, uint stride, uint particle, uvec4 v)
 {
     if (destination == 0xffffffffu) return;
@@ -1717,14 +1723,14 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
 // the strip (Ratio). 3-Slice maps the head to U 0..headU, the tail to 1 - tailU..1
 // and stretches the body between them; a head and tail longer than the strip
 // together shrink proportionally. fallback is the U of a zero-length strip.
-float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
+)LFX"
+R"LFX(float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
 {
     if (mode == 1u || mode == 4u) return d / max(uv.x, 0.000001);
     if (!(total > 0.0)) return fallback;
     if (mode != 2u && mode != 3u) return d / total;
     float head = mode == 3u ? uv.x * total : uv.x;
-)LFX"
-R"LFX(    float tail = mode == 3u ? uv.y * total : uv.y;
+    float tail = mode == 3u ? uv.y * total : uv.y;
     float ends = head + tail;
     if (ends > total)
     {
@@ -2012,14 +2018,14 @@ void BuildMain(uvec3 id)
     uint i = id.x;
     uint capacity = pc.Capacity;
     if (i >= capacity || !LiberaCustomAlive(i)) return;
-    uint rank = LiberaCustomRank(i);
+)LFX"
+R"LFX(    uint rank = LiberaCustomRank(i);
     if (_Places[rank] == 0u) return;
     uint target = uint(LiberaCustomLink(i));
     uint other = _Ranks[capacity + target];
     // The older particle is the tail (along 1), the younger the head (along 0).
     uint tail = rank < target ? i : other;
-)LFX"
-R"LFX(    uint head = rank < target ? other : i;
+    uint head = rank < target ? other : i;
     float span = distance(LiberaParticleGetPosition(LiberaCustomDrawn(tail)), LiberaParticleGetPosition(LiberaCustomDrawn(head)));
     uint segment = LiberaStripPlacesBefore(rank).y;
     uint first = segment * 2u;
@@ -3300,11 +3306,9 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 // nothing writes: 0. A named one comes from the last step, also when p is drawn between two (#277).
 // After GpuLayout.generated.lsl. Portable Libera shader source: see docs/design/shader-sdk.md.
 
-float LiberaRibbonPointLane(LiberaParticle p, uint source, uint lane)
+// The word of the particle in slot `source` at a packet slot.
+uint LiberaRibbonParticleBits(LiberaParticle p, uint source, uint slot)
 {
-    uint value = _PointValues[lane];
-    uint slot = value & 65535u;
-    uint kind = value >> 16u;
     uint bits = 0u;
     if (slot < LIBERA_PARTICLE_NAMED_SLOT)
     {
@@ -3316,6 +3320,14 @@ float LiberaRibbonPointLane(LiberaParticle p, uint source, uint lane)
         if (word / 4u < LiberaParticle_ROWS(pc.ParticleLayout))
             bits = LiberaParticleNamedGet(LiberaLoadRow__Particles(source,word / 4u), word % 4u, 0u).x;
     }
+    return bits;
+}
+
+float LiberaRibbonPointLane(LiberaParticle p, uint source, uint lane)
+{
+    uint value = _PointValues[lane];
+    uint kind = value >> 16u;
+    uint bits = LiberaRibbonParticleBits(p, source, value & 65535u);
     if (kind == 1u) return float(asint(bits));
     if (kind == 2u) return float(bits);
     if (kind == 3u) return bits != 0u ? 1.0 : 0.0;
@@ -3534,14 +3546,14 @@ uvec4 LiberaGpuLoadOperand(uint operand, uint stride, uint particle)
     if (operand == 0xffffffffu) return v;
     uint lanes = LiberaGpuLanes(LiberaGpuOperandType(operand));
     v.x = LiberaGpuOperandWord(operand, 0u, stride, particle);
-    if (lanes > 1u) v.y = LiberaGpuOperandWord(operand, 1u, stride, particle);
+)LFX"
+R"LFX(    if (lanes > 1u) v.y = LiberaGpuOperandWord(operand, 1u, stride, particle);
     if (lanes > 2u) v.z = LiberaGpuOperandWord(operand, 2u, stride, particle);
     if (lanes > 3u) v.w = LiberaGpuOperandWord(operand, 3u, stride, particle);
     return v;
 }
 
-)LFX"
-R"LFX(// Each thread reads only the words it wrote itself, so program order is enough (no barrier).
+// Each thread reads only the words it wrote itself, so program order is enough (no barrier).
 void LiberaGpuStoreResult(uint destination, uint type, uint stride, uint particle, uvec4 v)
 {
     if (destination == 0xffffffffu) return;
@@ -3752,14 +3764,14 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
 // the strip (Ratio). 3-Slice maps the head to U 0..headU, the tail to 1 - tailU..1
 // and stretches the body between them; a head and tail longer than the strip
 // together shrink proportionally. fallback is the U of a zero-length strip.
-float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
+)LFX"
+R"LFX(float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
 {
     if (mode == 1u || mode == 4u) return d / max(uv.x, 0.000001);
     if (!(total > 0.0)) return fallback;
     if (mode != 2u && mode != 3u) return d / total;
     float head = mode == 3u ? uv.x * total : uv.x;
-)LFX"
-R"LFX(    float tail = mode == 3u ? uv.y * total : uv.y;
+    float tail = mode == 3u ? uv.y * total : uv.y;
     float ends = head + tail;
     if (ends > total)
     {
@@ -4047,14 +4059,14 @@ void BuildMain(uvec3 id)
     uint i = id.x;
     uint capacity = pc.Capacity;
     if (i >= capacity || !LiberaCustomAlive(i)) return;
-    uint rank = LiberaCustomRank(i);
+)LFX"
+R"LFX(    uint rank = LiberaCustomRank(i);
     if (_Places[rank] == 0u) return;
     uint target = uint(LiberaCustomLink(i));
     uint other = _Ranks[capacity + target];
     // The older particle is the tail (along 1), the younger the head (along 0).
     uint tail = rank < target ? i : other;
-)LFX"
-R"LFX(    uint head = rank < target ? other : i;
+    uint head = rank < target ? other : i;
     float span = distance(LiberaParticleGetPosition(LiberaCustomDrawn(tail)), LiberaParticleGetPosition(LiberaCustomDrawn(head)));
     uint segment = LiberaStripPlacesBefore(rank).y;
     uint first = segment * 2u;
@@ -5335,11 +5347,9 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 // nothing writes: 0. A named one comes from the last step, also when p is drawn between two (#277).
 // After GpuLayout.generated.lsl. Portable Libera shader source: see docs/design/shader-sdk.md.
 
-float LiberaRibbonPointLane(LiberaParticle p, uint source, uint lane)
+// The word of the particle in slot `source` at a packet slot.
+uint LiberaRibbonParticleBits(LiberaParticle p, uint source, uint slot)
 {
-    uint value = _PointValues[lane];
-    uint slot = value & 65535u;
-    uint kind = value >> 16u;
     uint bits = 0u;
     if (slot < LIBERA_PARTICLE_NAMED_SLOT)
     {
@@ -5351,6 +5361,14 @@ float LiberaRibbonPointLane(LiberaParticle p, uint source, uint lane)
         if (word / 4u < LiberaParticle_ROWS(pc.ParticleLayout))
             bits = LiberaParticleNamedGet(LiberaLoadRow__Particles(source,word / 4u), word % 4u, 0u).x;
     }
+    return bits;
+}
+
+float LiberaRibbonPointLane(LiberaParticle p, uint source, uint lane)
+{
+    uint value = _PointValues[lane];
+    uint kind = value >> 16u;
+    uint bits = LiberaRibbonParticleBits(p, source, value & 65535u);
     if (kind == 1u) return float(asint(bits));
     if (kind == 2u) return float(bits);
     if (kind == 3u) return bits != 0u ? 1.0 : 0.0;
@@ -5569,14 +5587,14 @@ uvec4 LiberaGpuLoadOperand(uint operand, uint stride, uint particle)
     if (operand == 0xffffffffu) return v;
     uint lanes = LiberaGpuLanes(LiberaGpuOperandType(operand));
     v.x = LiberaGpuOperandWord(operand, 0u, stride, particle);
-    if (lanes > 1u) v.y = LiberaGpuOperandWord(operand, 1u, stride, particle);
+)LFX"
+R"LFX(    if (lanes > 1u) v.y = LiberaGpuOperandWord(operand, 1u, stride, particle);
     if (lanes > 2u) v.z = LiberaGpuOperandWord(operand, 2u, stride, particle);
     if (lanes > 3u) v.w = LiberaGpuOperandWord(operand, 3u, stride, particle);
     return v;
 }
 
-)LFX"
-R"LFX(// Each thread reads only the words it wrote itself, so program order is enough (no barrier).
+// Each thread reads only the words it wrote itself, so program order is enough (no barrier).
 void LiberaGpuStoreResult(uint destination, uint type, uint stride, uint particle, uvec4 v)
 {
     if (destination == 0xffffffffu) return;
@@ -5787,14 +5805,14 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
 // the strip (Ratio). 3-Slice maps the head to U 0..headU, the tail to 1 - tailU..1
 // and stretches the body between them; a head and tail longer than the strip
 // together shrink proportionally. fallback is the U of a zero-length strip.
-float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
+)LFX"
+R"LFX(float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
 {
     if (mode == 1u || mode == 4u) return d / max(uv.x, 0.000001);
     if (!(total > 0.0)) return fallback;
     if (mode != 2u && mode != 3u) return d / total;
     float head = mode == 3u ? uv.x * total : uv.x;
-)LFX"
-R"LFX(    float tail = mode == 3u ? uv.y * total : uv.y;
+    float tail = mode == 3u ? uv.y * total : uv.y;
     float ends = head + tail;
     if (ends > total)
     {
@@ -6082,14 +6100,14 @@ void BuildMain(uvec3 id)
     uint i = id.x;
     uint capacity = pc.Capacity;
     if (i >= capacity || !LiberaCustomAlive(i)) return;
-    uint rank = LiberaCustomRank(i);
+)LFX"
+R"LFX(    uint rank = LiberaCustomRank(i);
     if (_Places[rank] == 0u) return;
     uint target = uint(LiberaCustomLink(i));
     uint other = _Ranks[capacity + target];
     // The older particle is the tail (along 1), the younger the head (along 0).
     uint tail = rank < target ? i : other;
-)LFX"
-R"LFX(    uint head = rank < target ? other : i;
+    uint head = rank < target ? other : i;
     float span = distance(LiberaParticleGetPosition(LiberaCustomDrawn(tail)), LiberaParticleGetPosition(LiberaCustomDrawn(head)));
     uint segment = LiberaStripPlacesBefore(rank).y;
     uint first = segment * 2u;
@@ -7370,11 +7388,9 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 // nothing writes: 0. A named one comes from the last step, also when p is drawn between two (#277).
 // After GpuLayout.generated.lsl. Portable Libera shader source: see docs/design/shader-sdk.md.
 
-float LiberaRibbonPointLane(LiberaParticle p, uint source, uint lane)
+// The word of the particle in slot `source` at a packet slot.
+uint LiberaRibbonParticleBits(LiberaParticle p, uint source, uint slot)
 {
-    uint value = _PointValues[lane];
-    uint slot = value & 65535u;
-    uint kind = value >> 16u;
     uint bits = 0u;
     if (slot < LIBERA_PARTICLE_NAMED_SLOT)
     {
@@ -7386,6 +7402,14 @@ float LiberaRibbonPointLane(LiberaParticle p, uint source, uint lane)
         if (word / 4u < LiberaParticle_ROWS(pc.ParticleLayout))
             bits = LiberaParticleNamedGet(LiberaLoadRow__Particles(source,word / 4u), word % 4u, 0u).x;
     }
+    return bits;
+}
+
+float LiberaRibbonPointLane(LiberaParticle p, uint source, uint lane)
+{
+    uint value = _PointValues[lane];
+    uint kind = value >> 16u;
+    uint bits = LiberaRibbonParticleBits(p, source, value & 65535u);
     if (kind == 1u) return float(asint(bits));
     if (kind == 2u) return float(bits);
     if (kind == 3u) return bits != 0u ? 1.0 : 0.0;
@@ -7604,14 +7628,14 @@ uvec4 LiberaGpuLoadOperand(uint operand, uint stride, uint particle)
     if (operand == 0xffffffffu) return v;
     uint lanes = LiberaGpuLanes(LiberaGpuOperandType(operand));
     v.x = LiberaGpuOperandWord(operand, 0u, stride, particle);
-    if (lanes > 1u) v.y = LiberaGpuOperandWord(operand, 1u, stride, particle);
+)LFX"
+R"LFX(    if (lanes > 1u) v.y = LiberaGpuOperandWord(operand, 1u, stride, particle);
     if (lanes > 2u) v.z = LiberaGpuOperandWord(operand, 2u, stride, particle);
     if (lanes > 3u) v.w = LiberaGpuOperandWord(operand, 3u, stride, particle);
     return v;
 }
 
-)LFX"
-R"LFX(// Each thread reads only the words it wrote itself, so program order is enough (no barrier).
+// Each thread reads only the words it wrote itself, so program order is enough (no barrier).
 void LiberaGpuStoreResult(uint destination, uint type, uint stride, uint particle, uvec4 v)
 {
     if (destination == 0xffffffffu) return;
@@ -7822,14 +7846,14 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
 // the strip (Ratio). 3-Slice maps the head to U 0..headU, the tail to 1 - tailU..1
 // and stretches the body between them; a head and tail longer than the strip
 // together shrink proportionally. fallback is the U of a zero-length strip.
-float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
+)LFX"
+R"LFX(float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
 {
     if (mode == 1u || mode == 4u) return d / max(uv.x, 0.000001);
     if (!(total > 0.0)) return fallback;
     if (mode != 2u && mode != 3u) return d / total;
     float head = mode == 3u ? uv.x * total : uv.x;
-)LFX"
-R"LFX(    float tail = mode == 3u ? uv.y * total : uv.y;
+    float tail = mode == 3u ? uv.y * total : uv.y;
     float ends = head + tail;
     if (ends > total)
     {
@@ -8117,14 +8141,14 @@ void BuildMain(uvec3 id)
     uint i = id.x;
     uint capacity = pc.Capacity;
     if (i >= capacity || !LiberaCustomAlive(i)) return;
-    uint rank = LiberaCustomRank(i);
+)LFX"
+R"LFX(    uint rank = LiberaCustomRank(i);
     if (_Places[rank] == 0u) return;
     uint target = uint(LiberaCustomLink(i));
     uint other = _Ranks[capacity + target];
     // The older particle is the tail (along 1), the younger the head (along 0).
     uint tail = rank < target ? i : other;
-)LFX"
-R"LFX(    uint head = rank < target ? other : i;
+    uint head = rank < target ? other : i;
     float span = distance(LiberaParticleGetPosition(LiberaCustomDrawn(tail)), LiberaParticleGetPosition(LiberaCustomDrawn(head)));
     uint segment = LiberaStripPlacesBefore(rank).y;
     uint first = segment * 2u;
