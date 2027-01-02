@@ -208,12 +208,14 @@ internal static class GraphFlowLayoutTests
             problems.AddRange(SnapshotLayout.Problems(graph.Nodes, graph.Connections).Select(problem => path + ": " + problem));
             // A graph in blocks: every card in a frame, and the frames beside each other.
             var framed = SnapshotLayout.Frames(graph.Nodes, graph.Connections);
-            var count = graph.Nodes.Count(node => node.Kind != GraphNodeKind.Comment && node.Kind.Value is not ("Reroute" or "NamedRerouteDeclaration" or "NamedRerouteUsage"));
+            var count = graph.Nodes.Count(node => node.Kind != GraphNodeKind.Comment && node.ExpressionOwner is null && node.Kind.Value is not ("Reroute" or "NamedRerouteDeclaration" or "NamedRerouteUsage"));
             if (count >= GraphPlanBlocks.Required && framed.Count == 0)
                 problems.Add($"{path}: {count} nodes and no blocks (comment frames and named reroutes, or Graph Groups in a stage of a GPU particle)");
             if (framed.Count > 0)
             {
-                foreach (var loose in graph.Nodes.Where(node => node.Kind != GraphNodeKind.Comment && !framed.ContainsKey(node.Id)))
+                // A card without a wire, as that of an Attribute Graph, belongs to no block and may stand by itself.
+                var wired = graph.Connections.SelectMany(wire => new[] { wire.SourceNodeId, wire.TargetNodeId }).ToHashSet();
+                foreach (var loose in graph.Nodes.Where(node => node.Kind != GraphNodeKind.Comment && node.ExpressionOwner is null && wired.Contains(node.Id) && !framed.ContainsKey(node.Id)))
                     problems.Add($"{path}: {loose.Name} is in no frame");
                 var areas = graph.Nodes.Where(node => framed.Values.Contains(node.Id)).Select(node => (node.Name, Area: new Rect(node.X, node.Y,
                     node.Parameters!.Single(value => value.Id == "width").Value.GetDouble(), node.Parameters!.Single(value => value.Id == "height").Value.GetDouble()))).ToArray();

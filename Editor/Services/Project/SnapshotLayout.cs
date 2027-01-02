@@ -17,9 +17,36 @@ internal static class SnapshotLayout
         return graph with { Nodes = Arrange(nodes, graph.Connections, Frames(nodes, graph.Connections)) };
     }
 
+    /// <summary>
+    /// The nodes that have a card. Those of a formula are not seen and take no room: their wires are those of the card whose pin has the formula.
+    /// </summary>
+    private static (IReadOnlyList<GraphNodeSnapshot> Cards, IReadOnlyList<GraphConnectionSnapshot> Wires) Seen(IReadOnlyList<GraphNodeSnapshot> all,
+        IReadOnlyList<GraphConnectionSnapshot> edges)
+    {
+        if (all.All(node => node.ExpressionOwner is null)) return (all, edges);
+        var byId = all.ToDictionary(node => node.Id);
+        var wires = new List<GraphConnectionSnapshot>();
+        foreach (var edge in edges)
+        {
+            if (byId.TryGetValue(edge.SourceNodeId, out var source) && source.ExpressionOwner is not null) continue;
+            var (target, port) = (edge.TargetNodeId, edge.TargetPortId);
+            for (var steps = 0; steps < byId.Count && byId.TryGetValue(target, out var node) && node.ExpressionOwner is { } owner; steps++) (target, port) = (owner.NodeId, owner.PortId);
+            wires.Add(edge with { TargetNodeId = target, TargetPortId = port });
+        }
+        return ([.. all.Where(node => node.ExpressionOwner is null)], wires);
+    }
+
+    private static GraphNodeSnapshot[] WithUnseen(IReadOnlyList<GraphNodeSnapshot> all, GraphNodeSnapshot[] placed)
+    {
+        if (placed.Length == all.Count) return placed;
+        var places = placed.ToDictionary(node => node.Id);
+        return [.. all.Select(node => places.GetValueOrDefault(node.Id, node))];
+    }
+
     /// <summary>Nodes on top of each other, and wires that go back to the left.</summary>
     public static IEnumerable<string> Problems(IReadOnlyList<GraphNodeSnapshot> all, IReadOnlyList<GraphConnectionSnapshot> edges)
     {
+        (all, edges) = Seen(all, edges);
         var cards = all.Where(node => node.Kind != GraphNodeKind.Comment).ToArray();
         var sizes = Sizes(cards, edges);
         for (var i = 0; i < cards.Length; i++)
@@ -45,6 +72,7 @@ internal static class SnapshotLayout
     /// <summary>The frames of a graph as it stands: each card that lies inside a comment, with that comment.</summary>
     public static IReadOnlyDictionary<Guid, Guid> Frames(IReadOnlyList<GraphNodeSnapshot> all, IReadOnlyList<GraphConnectionSnapshot> edges)
     {
+        (all, edges) = Seen(all, edges);
         var sizes = Sizes(all, edges);
         var frames = new Dictionary<Guid, Guid>();
         foreach (var comment in all.Where(node => node.Kind == GraphNodeKind.Comment))
@@ -64,14 +92,26 @@ internal static class SnapshotLayout
     public static GraphNodeSnapshot[] Arrange(IReadOnlyList<GraphNodeSnapshot> all, IReadOnlyList<GraphConnectionSnapshot> edges,
         IReadOnlyDictionary<Guid, Guid> frames)
     {
-        if (frames.Count == 0) return Arrange(all, edges);
+        var (cards, wires) = Seen(all, edges);
+        return WithUnseen(all, frames.Count == 0 ? Columns(cards, wires) : Blocks(cards, wires, frames));
+    }
+
+    public static GraphNodeSnapshot[] Arrange(IReadOnlyList<GraphNodeSnapshot> all, IReadOnlyList<GraphConnectionSnapshot> edges)
+    {
+        var (cards, wires) = Seen(all, edges);
+        return WithUnseen(all, Columns(cards, wires));
+    }
+
+    private static GraphNodeSnapshot[] Blocks(IReadOnlyList<GraphNodeSnapshot> all, IReadOnlyList<GraphConnectionSnapshot> edges,
+        IReadOnlyDictionary<Guid, Guid> frames)
+    {
         var sizes = Sizes(all, edges);
         var placed = new Dictionary<Guid, GraphNodeSnapshot>();
         var boxes = new List<GraphColumns.Box>();
         Guid Owner(Guid id) => frames.GetValueOrDefault(id, id);
         foreach (var frame in all.Where(node => frames.Values.Contains(node.Id)))
         {
-            var inside = Arrange(all.Where(node => Owner(node.Id) == frame.Id && node.Id != frame.Id).ToArray(),
+            var inside = Columns(all.Where(node => Owner(node.Id) == frame.Id && node.Id != frame.Id).ToArray(),
                 edges.Where(edge => Owner(edge.SourceNodeId) == frame.Id && Owner(edge.TargetNodeId) == frame.Id).ToArray());
             var top = FrameHeader + (Text(frame, "text") is { Length: > 0 } text ? (text.Count(c => c == '\n') + 1) * 20 + 20 : 0);
             foreach (var card in inside) placed[card.Id] = card with { X = card.X + FrameEdge, Y = card.Y + top };
@@ -104,7 +144,7 @@ internal static class SnapshotLayout
     private static double Number(GraphNodeSnapshot node, string id, double fallback) =>
         node.Parameters?.FirstOrDefault(value => value.Id == id)?.Value is { ValueKind: JsonValueKind.Number } number ? number.GetDouble() : fallback;
 
-    public static GraphNodeSnapshot[] Arrange(IReadOnlyList<GraphNodeSnapshot> all, IReadOnlyList<GraphConnectionSnapshot> edges)
+    private static GraphNodeSnapshot[] Columns(IReadOnlyList<GraphNodeSnapshot> all, IReadOnlyList<GraphConnectionSnapshot> edges)
     {
         var nodes = all.Where(node => node.Kind != GraphNodeKind.Comment).ToArray();
         var sizes = Sizes(nodes, edges);

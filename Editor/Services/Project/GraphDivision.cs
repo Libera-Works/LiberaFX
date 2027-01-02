@@ -120,25 +120,16 @@ internal static class GraphDivision
         }
     }
 
-    // The frames stand in the order in which they were drawn, from top to bottom, and the graph stays where it was. The nodes of
-    // a formula are not seen: their wires are those of their card.
+    // The frames stand in the order in which they were drawn, from top to bottom, and the graph stays where it was.
     private static GraphSnapshot Place(GraphSnapshot graph, IReadOnlyDictionary<Guid, Guid> block)
     {
         var byId = graph.Nodes.ToDictionary(node => node.Id);
         var seen = graph.Nodes.Where(node => node.ExpressionOwner is null).ToArray();
-        var wires = new List<GraphConnectionSnapshot>();
-        foreach (var wire in graph.Connections)
-        {
-            if (byId[wire.SourceNodeId].ExpressionOwner is not null) continue;
-            var (target, port) = (byId[wire.TargetNodeId], wire.TargetPortId);
-            for (var steps = 0; target.ExpressionOwner is { } owner && steps < byId.Count && byId.TryGetValue(owner.NodeId, out var card); steps++) (target, port) = (card, owner.PortId);
-            wires.Add(wire with { TargetNodeId = target.Id, TargetPortId = port });
-        }
         var drawn = block.Values.ToHashSet();
-        var order = seen.Where(node => drawn.Contains(node.Id)).OrderBy(node => node.Y).ThenBy(node => node.X).Concat(seen.Where(node => !drawn.Contains(node.Id))).ToArray();
-        var placed = SnapshotLayout.Arrange(order, wires, block.Where(pair => byId[pair.Key].ExpressionOwner is null).ToDictionary()).ToDictionary(node => node.Id);
+        var order = graph.Nodes.Where(node => drawn.Contains(node.Id)).OrderBy(node => node.Y).ThenBy(node => node.X).Concat(graph.Nodes.Where(node => !drawn.Contains(node.Id))).ToArray();
+        var placed = SnapshotLayout.Arrange(order, graph.Connections, block.Where(pair => byId[pair.Key].ExpressionOwner is null).ToDictionary()).ToDictionary(node => node.Id);
         var (x, y) = seen.Length == 0 ? (0, 0) : (seen.Min(node => node.X), seen.Min(node => node.Y));
-        return graph with { Nodes = [.. graph.Nodes.Select(node => placed.TryGetValue(node.Id, out var at) ? at with { X = at.X + x, Y = at.Y + y } : node)] };
+        return graph with { Nodes = [.. graph.Nodes.Select(node => placed.TryGetValue(node.Id, out var at) && node.ExpressionOwner is null ? at with { X = at.X + x, Y = at.Y + y } : node)] };
     }
 
     private static string Name(GraphNodeSnapshot node) =>
