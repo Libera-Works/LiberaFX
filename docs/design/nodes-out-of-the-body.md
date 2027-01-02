@@ -399,7 +399,7 @@ Each lands alone and is green by itself. This is the one place for the order of 
 | **3** | **The loader knows all words** of [node-roles.md](node-roles.md) and refuses an unknown one. First users: `internal`, `sink`, `listed`. **Done** | 2a | B; the sets equal the old lists | 2, 140 definitions | 250 |
 | 4a | Role: names a thing. **Done** | 3 | B | 47 | 350 |
 | 4b | Roles: renderer, from, collects. **Done** | 3 | B | 33 | 220 |
-| 4c | Size of a card, and the screens without a role | 3 | `--card-sizes`, B | 34 | 200 |
+| 4c | Size of a card, and the screens without a role. **Done** | 3 | `--card-sizes`, B | 34 | 200 |
 | 4d | births, passes, space. Last, as they decide hints and when an effect ends | 4a | B, a test for each word | 29 | 250 |
 | 5a | **Content in a definition**: settings and enums, the choice, defaults that read, `Any`, limits, the owner table, the live preview, the grammar on one page. No node uses it yet | 3 | B | 8 | 1,250 |
 | 5b | The tool that compares instructions in any order | – | finds a planted change | 2 | 250 |

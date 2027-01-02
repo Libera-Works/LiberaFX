@@ -94,7 +94,7 @@ public sealed partial class GraphWorkspaceViewModel
 
     public void SetCurve(GraphNodeViewModel node, FCurveSnapshot curve, string description)
     {
-        if (!Nodes.Contains(node) || node.Definition.Kind != GraphNodeKind.FloatFCurve || node.Curve is null)
+        if (!Nodes.Contains(node) || node.Curve is null)
         {
             throw new InvalidOperationException("Select an F-Curve node in this graph.");
         }

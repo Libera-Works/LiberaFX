@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using LiberaFx.Converter.Cpu;
 
 namespace LiberaFx.Models.Graph;
 
@@ -326,7 +327,7 @@ public static class GraphTypedMatrixLowering
                     edges.Add(edge with { SourceNodeId = sourceId, SourcePortId = sourcePort });
                     continue;
                 }
-                var leavesVm = target.Kind.Value is "DebugText" or "DebugModel" && edge.TargetPortId == "matrix" ||
+                var leavesVm = PreviewDebugDraw.IsDebugNode(target.Kind) && edge.TargetPortId == "matrix" ||
                     (target.Kind.Value is "GpuParticle" or "Fluid2D" or "Fluid3D" || CpuParticleSchema.IsContainer(target.Kind) ||
                      DirectDrawSchema.IsNode(target.Kind)) && edge.TargetPortId is "drawMatrix" or "emitterMatrix" ||
                     target.Kind.Value == "GpuParticle" && edge.TargetPortId == "discontinuityDelta";
@@ -342,7 +343,7 @@ public static class GraphTypedMatrixLowering
                     ("type", GraphMatrixTypes.TypeEnum, GraphMatrixTypes.TypeValue(matrixType)));
                 types[split.Id] = matrixType;
                 edges.Add(new(sourceId, split.Id, "matrix", sourcePort));
-                if (target.Kind.Value is "DebugText" or "DebugModel" && edge.TargetPortId == "matrix")
+                if (PreviewDebugDraw.IsDebugNode(target.Kind) && edge.TargetPortId == "matrix")
                 {
                     // The draw description reads the first value of a node, so each row is its own Float4 copy.
                     var copy = byName["LiberaFx.FloatX4"];

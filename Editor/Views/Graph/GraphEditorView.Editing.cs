@@ -8,6 +8,7 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Converter.Language;
 using LiberaFx.Services.Language;
 using LiberaFx.Services.Project;
 using LiberaFx.Services.Settings;
@@ -261,7 +262,7 @@ public partial class GraphEditorView : UserControl
         if (target.Kind.Value is "Reroute" or "NamedRerouteDeclaration")
             return true;
         var hasUnnamedInput = target.InputPorts is null && target.Kind != GraphNodeKind.Comment &&
-            target.Kind.Value is not ("Float" or "FloatX2" or "FloatX3" or "FloatX4" or "Int32" or "Bool" or "Signal");
+            !ConstantFormula.Is(target.Kind) && target.Kind != GraphNodeKind.Signal;
         var srcCategory = source.Definition.GetOutputPortCategory(sourcePortId);
         var srcType = source.Definition.GetOutputPortType(sourcePortId) ?? source.PortType;
         if (source.IsAnyReroute)

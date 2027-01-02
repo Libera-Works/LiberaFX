@@ -37,7 +37,7 @@ public static class GroupExposedItems
         parameter.EnabledWhen is null &&
         !(parameter.Id == "materialSchema" && RenderNodeSchema.IsRenderNode(definition)) &&
         !(RenderNodeSchema.IsRenderNode(definition) && RenderNodeSchema.TryGetMaterialSlot(parameter.Id, out _)) &&
-        (parameter.Type is "float" or "int" or "bool" or "string" or "vector2" or "vector3" or "vector4" or "color" or ColorKeysParameter.Type && !definition.Kind.Value.StartsWith("Image", StringComparison.Ordinal) ||
+        (parameter.Type is "float" or "int" or "bool" or "string" or "vector2" or "vector3" or "vector4" or "color" or ColorKeysParameter.Type && definition.PixelOperator is null ||
          GraphEnumDefinition.TryGetTypeId(parameter.Type, out _));
 
     public static void ValidateOverrides(IReadOnlyList<GroupInstanceValue>? values)
@@ -164,7 +164,7 @@ public static class GroupExposedItems
                         children[childIndex] = internalNode with { Parameters = parameters.AsReadOnly() };
                     }
                     else if (CurveChannels(item.Editor).Length != 0 &&
-                             component.Curve is { } curve && internalNode.Kind == GraphNodeKind.FloatFCurve)
+                             component.Curve is { } curve && internalNode.Curve is not null)
                         children[childIndex] = internalNode with { Curve = curve };
                     else throw new InvalidDataException($"Group exposed item '{item.Name}' has an incompatible target.");
                 }
