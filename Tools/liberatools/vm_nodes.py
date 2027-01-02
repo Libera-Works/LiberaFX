@@ -12,10 +12,15 @@ SPACE = "LiberaFx"
 USES = {"reads": "ReadsAttribute", "writes": "WritesAttribute", "uniform": "Uniform"}
 PICTURE = "libera.nodes.image/"  # before the name of the row in "pixelOperator" (ProceduralPixelGraph.OperatorPrefix)
 OTHERS = ("reads others", "ReadsOthers")
+# What a call of the CPU can name there: the attributes of a CPU particle (Custom: a channel by its number), and the numbers that Core gives.
+ATTRIBUTES = ("Position", "Velocity", "Color", "Size", "Lifetime", "Age", "Id", "Seed", "Custom")
+UNIFORMS = ("deltaTime", "spawnIndex")
+OUTPUT_LANES = ("x", "y", "z", "w")  # the pins of a node that gives the lanes of a vector
 # The type of the CPU's VM of a pin, and of a value.
 PINS = {"Float": "Float", "Bool": "Float", "Int32": "Int32", "FloatX2": "Float2", "FloatX3": "Float3", "FloatX4": "Float4", "Color": "Float4",
         "Matrix3x3": "Matrix3x3", "Matrix3x4": "Matrix3x4", "Matrix4x4": "Matrix4x4"}
 VALUES = {"float": "Float", "bool": "Float", "int": "Int32", "vector2": "Float2", "vector3": "Float3", "vector4": "Float4", "color": "Float4"}
+CALLS = {"CallParameter": "parameter", "CallSignal": "signal"}  # and the 'execution' of their nodes
 MATRICES = ("Matrix3x3", "Matrix3x4", "Matrix4x4")
 ANY_MATRIX = "Matrix"  # a pin that takes each of them
 LANES = "lanes"        # a text that chooses a lane for each lane of the result
@@ -110,7 +115,23 @@ class _Node:
             return OTHERS[1], None
         word, _, name = text.partition(" ")
         self.require(word in USES and name.isidentifier(), f"'{text}' in 'uses' is not '{OTHERS[0]}', and not one of {', '.join(USES)} with a name")
+        self.known(name, UNIFORMS if word == "uniform" else ATTRIBUTES, f"'uses' has an unknown name, '{name}'")
         return USES[word], name
+
+    def arrange(self, wanted: list[str]) -> bool:
+        """Operand i is the pin with the name of input i of the operation, wherever it stands in the node's file. An entry with "inputs" says the order itself. False: the names do not fit."""
+        names = [value if pin is None else pin for pin, value, _ in self.operands]
+        if len(names) < 2 or "inputs" in self.entry:
+            return True
+        if set(names) != set(wanted[:len(names)]):
+            return False
+        self.operands.sort(key=lambda operand: wanted.index(operand[1] if operand[0] is None else operand[0]))
+        return True
+
+    def outputs(self, wanted) -> None:
+        """Several outputs are found by their places, so their names must be those of the operation, in its order."""
+        names = [port["id"] for port in _numeric(self.node.get("outputPorts"))]
+        self.require(len(names) < 2 or tuple(names[:len(wanted)]) == tuple(wanted)[:len(names)], f"its outputs are {', '.join(names)}, and the operation gives {', '.join(wanted)}")
 
     def forms(self, all_forms: list[dict]) -> list[str]:
         """The instructions of the table that fit the types; a pin for any matrix leaves one for each type of matrix."""
@@ -142,6 +163,8 @@ def read(catalogue, known: dict, target: str = "cpu", operators: dict | None = N
     For a picture: kind, row (its "pixelOperator" without the pack), step, operands as the numbers of its pins."""
     found, owner = [], {}
     for entry in catalogue.operations:
+        if "nodes" in entry and "cpu" not in entry and "gpu" not in entry:
+            raise Problem(f"Operations.json: {entry['id']}: 'nodes' beside the targets is for the CPU and the GPU, which do not have this operation. The nodes of a picture stand under 'picture'")
         here = entry.get(target, {})
         # The graph of a picture has nodes of its own, so those of the operation itself are only for the CPU and the GPU.
         for part, where in ((entry.get("nodes", []) if target in entry and target != "picture" else [], entry["id"]), (here.get("nodes", []), f"{entry['id']}, {target}")):
@@ -151,13 +174,16 @@ def read(catalogue, known: dict, target: str = "cpu", operators: dict | None = N
                 node = _Node(f"{where}, nodes", item, known)
                 node.require(node.name not in owner, f"the node is there twice, also in {owner.get(node.name)}")
                 owner[node.name] = f"{where}, nodes"
+                wanted = [name for name, _, _ in catalogue.inputs(entry)]
+                named = (here.get("as") or entry["id"]) in CALLS or node.arrange(wanted)
                 if target == "gpu":
                     found.append({"kind": node.name, **_gpu(node, entry, catalogue, operators)})
-                    continue
-                if target == "picture":
+                elif target == "picture":
                     found.append({"kind": node.name, **_picture(node, entry, catalogue)})
-                    continue
-                found.append({"kind": node.name, "typeId": node.node["typeId"], "op": entry["id"], "uses": node.uses, **_cpu(node, entry, here, catalogue)})
+                else:
+                    found.append({"kind": node.name, "typeId": node.node["typeId"], "op": entry["id"], "uses": node.uses, **_cpu(node, entry, here, catalogue)})
+                # Last, as a mistake in the number or in the types of the operands says more.
+                node.require(named, f"its pins are {', '.join(node.pins)}, and the operation takes {', '.join(wanted)}: name the pins in that order in 'inputs'")
     return found
 
 
@@ -200,22 +226,59 @@ def _picture(node: _Node, entry: dict, catalogue) -> dict:
 
 def _cpu(node: _Node, entry: dict, cpu: dict, catalogue) -> dict:
     call = cpu.get("as") or entry["id"]
-    if call in ("CallParameter", "CallSignal"):
-        execution = {"CallParameter": "parameter", "CallSignal": "signal"}[call]
+    if call in CALLS:
+        execution = CALLS[call]
         node.require(node.runtime == execution, f"a call needs a node whose 'runtime' has the execution '{execution}'")
         node.require(node.uses and "inputs" not in node.entry, "a node with a 'runtime' is a call by its own file; here stand only its 'uses'")
+        reads = [name for kind, name in node.uses if kind == "ReadsAttribute"]
+        node.require(not reads or entry["id"] != "CallParameter", f"a call that gives the attribute '{next(iter(reads), None)}' stands under ReadAttribute")
         return {"operands": [], "forms": [call]}
     node.require(node.runtime is None, "a node with a 'runtime' is a call, and no operation of the table")
     node.require(not node.uses, "only a call has 'uses'")
     if "forms" in cpu:
         forms = node.forms([form for form in catalogue.table if form["op"] == entry["id"]])
+        given = next(form["outputs"] for form in catalogue.table if form["id"] == forms[0])
+        if len(given) > 1:
+            node.outputs([name for name, _ in given])
     else:
         declared = catalogue.inputs(entry)
         least, most = sum(not mark for _, mark, _ in declared), len(declared)
         node.require(least <= len(node.operands) <= most, f"it gives {len(node.operands)} operands, and the operation takes {least if least == most else f'{least} to {most}'}")
         node.require("number" in cpu or cpu.get("place"), "the CPU has no instruction for this operation")
         forms = [entry["id"]] if "number" in cpu else []
+        node.outputs(OUTPUT_LANES)
     return {"operands": [operand[:2] for operand in node.operands], "forms": forms}
+
+
+def check_calls(catalogue, known: dict) -> None:
+    """A call gives its pins to Core's function in the order of the node's file, and no name goes with them. So the catalogue has that order too ("pins"; behind '->' the outputs, when there are
+    several), and a pin that moves in the file is refused. Each call of a Signal also says what it uses, or why it has nothing to say ("noUses")."""
+    for operation, execution in CALLS.items():
+        call = next(entry for entry in catalogue.operations if entry["id"] == operation)["cpu"]
+        calls = {name: node for name, node in known.items() if (node.get("runtime") or {}).get("execution") == execution}
+        lines = {}
+        for key in ("pins", "noUses") if execution == "signal" else ("pins",):
+            lines[key] = {}
+            for line, names in call[key].items():
+                for name in names:
+                    where = f"Operations.json: {operation}, {key}, '{name}'"
+                    if name not in calls:
+                        raise Problem(f"{where}: no standard node with this name is such a call{nearest(name, calls)}")
+                    if name in lines[key]:
+                        raise Problem(f"{where}: it is there twice")
+                    lines[key][name] = line
+        for name, node in sorted(calls.items()):
+            inputs, outputs = ([port["id"] for port in _numeric(node.get(side))] for side in ("inputPorts", "outputPorts"))
+            order = ", ".join(inputs) + (f" -> {', '.join(outputs)}" if len(outputs) > 1 else "")
+            line = lines["pins"].get(name)
+            if line is None and max(len(inputs), len(outputs)) > 1:
+                raise Problem(f"Operations.json: {operation}, pins: '{name}' has no line. Write it under '{order}' when that is the order of Core's function")
+            if line not in (None, order):
+                raise Problem(f"Operations.json: {operation}, pins, '{name}': the line says {line}, and its file has {order}. Core's function takes them in the order of the file")
+        if execution == "signal":
+            used = {item["node"] for item in call["nodes"]}
+            for name in sorted(calls.keys() ^ (used | lines["noUses"].keys()) | used & lines["noUses"].keys()):
+                raise Problem(f"Operations.json: {operation}: '{name}' needs one answer: what it uses ('nodes'), or under 'noUses' why there is nothing to say")
 
 
 def ahead(catalogue, known: dict) -> dict[str, bool]:

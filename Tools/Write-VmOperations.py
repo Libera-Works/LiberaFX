@@ -535,6 +535,7 @@ def main() -> int:
         definitions = vm_nodes.definitions(NODES)
         nodes = vm_nodes.read(catalogue, definitions)
         operators = render_gpu_operators(catalogue, definitions)
+        vm_nodes.check_calls(catalogue, definitions)
         picture_nodes = vm_nodes.read(catalogue, definitions, "picture")
     except (vm_catalogue.Problem, gpu_operators.Problem) as problem:
         raise SystemExit(str(problem)) from None

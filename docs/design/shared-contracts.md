@@ -455,8 +455,10 @@ The CPU side stays on the custom node ABI.
   policy without naming either.
 - `renderGraph: true` (#320): a GPU Render Graph may use the operator.
 - The Render Graph nodes that are exactly one operator stand in the catalogue (#648), `"nodes"` in `gpu` of `Editor/Assets/Vm/Operations.json`, or `"nodes"` of the
-  operation itself when the CPU has the same nodes: as a node kind, or `{ "node", "inputs" }` when
-  the operator takes the node's input ports in another order. A node that is several operators is one entry in
+  operation itself when the CPU has the same nodes: as a node kind, or `{ "node", "inputs" }` with the
+  ports in the order of the operation when they have other ids than its inputs. The order of the ports in the node's file never
+  decides which operand is which: they are found by id, and what does not fit is refused. A call of the CPU takes them in that
+  order, so `"pins"` of the call has it too and a port that moves is refused (`Tools/liberatools/vm_nodes.py`). A node that is several operators is one entry in
   `Editor/Services/Gpu/GpuRenderGraph.Nodes.cs`. A new operator therefore needs no change in a switch of the Render Graph. A pack
   of a project still names its nodes in `renderNodes`.
 - **The JSON is not read at run time.** `Tools/Write-VmOperations.py` (`Tools/liberatools/gpu_operators.py`) turns it and the numbers
