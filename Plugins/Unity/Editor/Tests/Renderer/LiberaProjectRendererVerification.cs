@@ -130,8 +130,9 @@ namespace LiberaFx.Unity.Editor
                         Require(one.begun == 1 && one.drawn == 2 && one.ended == 0, $"Once begun, drawn each frame: {one.begun}, {one.drawn}, {one.ended}");
                     var root = Rings.All.Single(one => one.places.Length == 5);
                     var cell = Rings.All.Single(one => one.places.Length == 3);
+                    var row = root.places.OrderBy(place => place.x).ToArray(); // they come from far to near, so not in the order of their row
                     for (var index = 1; index < 5; ++index)
-                        Require(Mathf.Abs(Vector3.Distance(root.places[index - 1], root.places[index]) - 1) < 1e-3f, "The particles stand 1 m apart.");
+                        Require(Mathf.Abs(Vector3.Distance(row[index - 1], row[index]) - 1) < 1e-3f, "The particles stand 1 m apart.");
                     Require(Mathf.Abs(Vector3.Distance(cell.places[0], cell.places[2]) - 4) < 1e-3f, "The Draw Matrix applies: 2 m apart.");
                     Require(root.setup.Effect == effect, "The setup names the effect.");
                     Require(root.setup.Int("rings") == 3 && root.setup.Bool("filled") && root.setup.Text("label") == "A" &&
