@@ -23,6 +23,7 @@ public static class DynamicPinSchema
         group.NameTemplate
             .Replace("{0}", index.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
             .Replace("{A}", index < 26 ? ((char)('A' + index)).ToString() : (index + 1).ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
+            .Replace("{C}", ((char)('C' + index)).ToString(), StringComparison.Ordinal) // after fixed pins A and B
             .Replace("{1}", (index + 1).ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
 
     public static int Count(DynamicPinGroupDefinition group, IReadOnlyList<NodeParameterSnapshot>? parameters)

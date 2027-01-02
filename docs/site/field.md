@@ -123,7 +123,7 @@ More: [Field kinds](fields.md#field-kinds-combine-formulas-lines-moving-air-and-
 
 ### Composite Field {#composite}
 
-Joins two Fields into one: wire one into **A** and one into **B**.
+Joins Fields into one: wire one into **A** and one into **B**. Drop a third and a fourth on the same card.
 
 **Use it for:** several forces at once, or a force that works only in one area.
 

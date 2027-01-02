@@ -120,7 +120,7 @@ Besides collecting and publishing, the World Field graph can build Fields of its
 
 | Node | Does |
 |---|---|
-| **Composite Field** | Combines the two Fields wired to **A** and **B** (wire a Field node's output into them). **Add** sums the forces; **Multiply** masks A by B's Influence; **Blend** mixes A to B by **Blend**, or by the Influence of the Field wired to **Weight**. **By** takes the Density or the Temperature instead of the Influence there; **Max** / **Min** keep the one with the stronger / weaker Influence. To combine more Fields, wire a Composite into the next Composite's A (up to 8 in a chain). |
+| **Composite Field** | Combines the Fields wired to **A** and **B** (wire a Field node's output into them). Drop a third Field and more on the same card, and they join in the same way (**C**, **D** …). **Add** sums the forces; **Multiply** masks A by B's Influence; **Blend** mixes A to B by **Blend**, or by the Influence of the Field wired to **Weight**. **By** takes the Density or the Temperature instead of the Influence there; **Max** / **Min** keep the one with the stronger / weaker Influence. **Blend** takes only A and B. For another Operation, wire a Composite into the next Composite's A (at most 9 Fields in a chain). |
 | **Carry Field** | Another Field, moved along by a flow: see [A Field carried by a fluid](#carry-field). |
 | **Procedural Field** | A formula of the position, with no edge. **Noise**: curl noise (it swirls without piling up), with **Frequency**, **Octaves**, **Flow speed** and **Seed**; its Influence is a 0–1 noise. **Gradient**: 0 at **Offset** to 1 at Offset + **End**, pushing along End. **Radial**: pushes out from Offset, fading to 0 at **Radius** by the **Falloff** power. |
 | **Derived Field** | A Field read from lines the effect already has: a CPU particle system's particles joined in birth order (**Ribbon**), a topology's lines (**Topology**), or a curve Point Set (**Curve**: a Procedural Spline or an Engine Spline). It gives Distance, Direction, Along and Tangent of the nearest line within **Radius**, and a **Force** that pulls toward it (Direction × Strength × Influence). From a curve, **Flow** pushes along the line (Tangent × Flow) and **Swirl** turns around it ((Tangent × Direction) × Swirl). It reads at most 4,096 points: for Trails, particles × points per trail × the **Pieces per link** of an [Interpolate](particle-topology.md#interpolate). More are left out and counted (`fieldTruncations`). |
@@ -204,7 +204,7 @@ In the sample **FieldSmokeSwirl** the smoke has no motion of its own. Four Field
 | **Push** | Clears the smoke from the middle outward at 2.5 s. | Primitive Field; a negative Strength, **Delay** 2.5, **Growth** and **Shell** for a ring that runs outward |
 
 1. Add the four Fields in the World Field graph. Give each a **Field name**.
-2. Add them two at a time with **Composite Field** (Operation **Add**). The last one is named `Flow`.
+2. Add them with **Composite Field** (Operation **Add**) and name the result `Flow`. Drop all four on the one card. The sample uses three cards, one after the other, to show each sum.
 3. In the particles' Update, add **World Field**, choose `Flow`, and add Force × Step Delta to the velocity. **Drag** after it keeps the smoke from running away.
 
 The particles read only `Flow`, so you can add, remove or retime a force without opening them. Try it: set Push's Delay to 1, or Swirl's Direction to (0, -1, 0).

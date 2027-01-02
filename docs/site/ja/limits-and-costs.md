@@ -69,7 +69,7 @@ LIBERA FX は、エフェクトにどれだけコストがかかっているか�
 | `picture-line-pieces` | 本当の制約 | [線までの距離](procedural-resources.md#lines) ノード 1 つにつき、点から点までの線が 4,096 本まで |
 | `procedural-model-size` | 本当の制約 | [Procedural Model](procedural-resources.md#merge-and-copy-to-points) 1 つにつき 65,536 頂点、131,072 三角形まで。再生中に変わるモデルは 16,384 頂点、32,768 三角形まで。ノードは 64 個まで。メッセージにノードの名前が出ます |
 | `procedural-resources` | 一時的な制限 | スコープあたり 64 Procedural のリソース |
-| `composite-field-steps` | 一時的な制限 | Composite の連結は 8 段まで |
+| `composite-field-steps` | 一時的な制限 | Composite の連結は Field 9 つまで |
 | `render-config-size` | 一時的な制限 | スコープあたり 4 MiB のレンダー設定 |
 | `package-size` | 本当の制約 | 1 つのエフェクトにつき 512 MiB。エディタはこれより大きいパッケージを書き出さず、どのエンジンもインポートしません |
 | `gpu-particle-counts` | 未実装の機能 | 生きている GPU パーティクル数は読み戻さない |

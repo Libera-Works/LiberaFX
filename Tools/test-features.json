@@ -3022,7 +3022,7 @@
       ],
       "dependsOn": ["runtime-host", "vfx-program", "shader-sdk"],
       "tests": {
-        "dotnet": ["--world-fields"]
+        "dotnet": ["--world-fields", "--several-fields"]
       },
       "questions": {
         "world_field": {},

@@ -1821,6 +1821,13 @@ internal static class Program
             Console.WriteLine("Sequence dynamic pins, Signal cardinality, persistence, history, MCP and native execution passed.");
             return;
         }
+        if (args is ["--several-fields"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.WorldFieldTests.SeveralFields();
+            Console.WriteLine("More than two Fields on one Composite Field passed.");
+            return;
+        }
         if (args is ["--inspector-group"] or ["--inspector-group", _]) // with a folder: pictures of the Inspector of a group
         {
             InitializeIsolatedUi();

@@ -4151,9 +4151,9 @@ title: 標準ノード図鑑
 <span id="node-worldfieldcomposite"></span>
 #### Composite Field
 
-`WorldFieldComposite` — このグラフの 2 つの Field を合成します。A と B に Field ノードの出力をワイヤでつなぎます。Add は力を足します（影響度は強い方）。Multiply は A に B の影響度（「使う値」で密度か温度も選べます）を掛けるマスクです（Noise × Primitive の球 = 球の中だけの乱流）。Blend は Blend の値、または Weight につないだ Field の影響度・密度・温度で A から B へ混ぜます。Max / Min は影響度が強い方 / 弱い方を選びます。もっと多くの Field を合成するときは、Composite を次の Composite の A につなぎます（最大 8 段）。例: (Noise × Bounds) + Bounds で、球の中で渦を巻き、外へ出たものを引き戻します。
+`WorldFieldComposite` — このグラフの Field を合成します。A と B に Field ノードの出力をワイヤでつなぎます。3 つ目からの Field もカードにそのままドロップすれば、同じ演算で合わさります（C、D …）。Add は力を足します（影響度は強い方）。Multiply は A に B の影響度（「使う値」で密度か温度も選べます）を掛けるマスクです（Noise × Primitive の球 = 球の中だけの乱流）。Blend が使うのは A と B だけで、Blend の値、または Weight につないだ Field の影響度・密度・温度で A から B へ混ぜます。Max / Min は影響度が強い方 / 弱い方を選びます。別の演算も使うときは、Composite を次の Composite の A につなぎます（1 つの連結で Field は 9 つまで）。例: (Noise × Bounds) + Bounds で、球の中で渦を巻き、外へ出たものを引き戻します。
 
-- **入力:** A `a`: `Field`, B `b`: `Field`, 重み `weight`: `Field`, 混ぜ具合 `blend`: `Float`
+- **入力:** A `a`: `Field`, B `b`: `Field`, 重み `weight`: `Field`, 混ぜ具合 `blend`: `Float`, C, D, … `more0..6`: `Field`（動的 0〜7、既定 0）
 - **出力:** Field `field`: `Field`
 - **使える場所:** World Field、Local Field
 - **設定と既定値:**

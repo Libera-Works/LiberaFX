@@ -63,7 +63,7 @@ inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"picture-line-pieces", LimitClass::Constraint, "Lines of a Distance to Lines node", "4,096 pieces"},
     {"procedural-model-size", LimitClass::Constraint, "Size of a Procedural Model", "65,536 vertices and 131,072 triangles, or 16,384 and 32,768 when it changes while playing; 64 nodes"},
     {"procedural-resources", LimitClass::Temporary, "Procedural resources per scope", "64 procedural resources"},
-    {"composite-field-steps", LimitClass::Temporary, "Composite Field chain", "8 chained Composites"},
+    {"composite-field-steps", LimitClass::Temporary, "Composite Field chain", "9 Fields in one chain"},
     {"render-config-size", LimitClass::Temporary, "Render configuration size", "4 MiB per scope"},
     {"package-size", LimitClass::Constraint, "Package size", "512 MiB per effect"},
     {"gpu-particle-counts", LimitClass::Guard, "GPU particle live count", "Not read back"},
