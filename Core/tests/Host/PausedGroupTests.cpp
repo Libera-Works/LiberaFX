@@ -62,7 +62,7 @@ struct Work final
     std::uint32_t flags = 0;
     float blend = 0;
     std::vector<LiberaGpuWorkStepValues> steps;
-    std::vector<std::array<float, 35 * 4>> mappings;
+    std::vector<std::array<float, gpu::kLbGpuFieldMappingRowCount * 4>> mappings;
 };
 
 struct Frame final
@@ -183,7 +183,7 @@ private:
             auto& each = out.work[users_[static_cast<std::size_t>(made->systems[step.system].user)]];
             each.steps.push_back(step.values);
             each.steps.back().fieldMappings = nullptr; // compared below as numbers
-            std::copy_n(made->mappings + step.mappings, 35 * 4, each.mappings.emplace_back().begin());
+            std::copy_n(made->mappings + step.mappings, gpu::kLbGpuFieldMappingRowCount * 4, each.mappings.emplace_back().begin());
         }
         LIBERAFX_CHECK(frames_.give(made, made->number));
     }
@@ -320,7 +320,7 @@ void noBirthsOfThePause(const std::filesystem::path& file, const Names& names)
     const auto& work = after.work.at("held");
     LIBERAFX_CHECK(work.steps.size() == 1 && expected.work.at("held").steps.size() == 1);
     LIBERAFX_CHECK(work.steps[0].spawnTotal == expected.work.at("held").steps[0].spawnTotal);
-    for (auto row = 27 * 4; row < 35 * 4; ++row) LIBERAFX_CHECK(work.mappings[0][static_cast<std::size_t>(row)] == 0); // not spread
+    for (auto row = gpu::kLbGpuBirthRow * 4; row < (gpu::kLbGpuBirthRow + gpu::kLbGpuBirthRowCount) * 4; ++row) LIBERAFX_CHECK(work.mappings[0][static_cast<std::size_t>(row)] == 0); // not spread
     std::puts("PASS: no births for the time of the pause, and none along the way of its owner");
 }
 

@@ -772,7 +772,7 @@ int main()
         step.emitterSeed = 9;
         step.emitterPosition[1] = 6;
         step.emitterRows[3][2] = 7;
-        float mappings[28 * 4] = {};
+        float mappings[liberafx::gpu::kLbGpuFieldMappingRowCount * 4] = {};
         mappings[111] = 3;
         step.fieldMappings = mappings;
         auto buffers = work::ParticleStepBuffers{0, 2, 3, 4, 5, 6};
@@ -876,7 +876,7 @@ int main()
     }
     {
         // Slots 3 and 5 of a pool; slot 4 has no step.
-        float mappings[28 * 4] = {8};
+        float mappings[liberafx::gpu::kLbGpuFieldMappingRowCount * 4] = {8};
         auto one = work::ParticleStepInput{}, two = work::ParticleStepInput{};
         one.spawnCount = 70;
         one.deltaTime = 0.5f;
@@ -904,7 +904,7 @@ int main()
         const auto row = [&](std::uint32_t index) { auto value = std::uint32_t{}; std::memcpy(&value, list.data + rows.dataOffset + index * 4, 4); return value; };
         LIBERAFX_CHECK(rows.dataSize == 3 * 8 * 16 && row(1) == 70 && row(4) == 0x3f000000u && row(7) == 0x3f800000u);
         for (auto index = 32u; index < 60; ++index) LIBERAFX_CHECK(row(index) == 0); // not active
-        LIBERAFX_CHECK(row(64) == 30 && row(65) == 10 && row(64 + 28) == 80 && row(64 + 29) == 70); // its mappings, its first thread
+        LIBERAFX_CHECK(row(64) == 30 && row(65) == 10 && row(64 + 28) == 2 * liberafx::gpu::kLbGpuFieldMappingRowCount && row(64 + 29) == 70); // its mappings, its first thread
         const auto& maps = list.resources[list.bindings[update.bindings + 5]];
         auto value = 0.0f;
         std::memcpy(&value, list.data + maps.dataOffset + 56 * 16, 4);

@@ -188,6 +188,7 @@ void procedural(const char* path)
     for (auto index = 0u; index < count; ++index)
     {
         auto resource = LiberaProceduralResource{};
+        resource.structSize = sizeof(resource);
         require(libera_render_description_procedural(description, index, &resource) == LIBERA_OK);
         const auto texture = resource.kind == LIBERA_PROCEDURAL_KIND_TEXTURE;
         require(libera_render_description_procedural_left_out(description, index, "Fire", problem, sizeof(problem), &bytes) ==

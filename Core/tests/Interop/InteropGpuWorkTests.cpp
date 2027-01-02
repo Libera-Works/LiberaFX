@@ -2,6 +2,7 @@
 // steady frame, and the errors. What a sort's list holds is checked in tests/Gpu/GpuWorkTests.cpp.
 #include "../TestCheck.h"
 #include "liberafx/LiberaFX.h"
+#include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 #include "liberafx/engine/Fields/LbFluid2D.h"
 #include "liberafx/engine/Fields/LbFluid3D.h"
 #include "liberafx/engine/Fields/LbFluid3DEvents.h"
@@ -712,7 +713,7 @@ int main()
     {
         const auto none = LIBERA_GPU_WORK_UNBOUND;
         const auto cleared = LiberaGpuWorkEventsClear{sizeof(LiberaGpuWorkEventsClear), 1, 30, 128};
-        float mappings[28 * 4] = {};
+        float mappings[liberafx::gpu::kLbGpuFieldMappingRowCount * 4] = {};
         mappings[111] = 4;
         auto step = LiberaGpuWorkStep{};
         step.structSize = sizeof step;
@@ -745,7 +746,7 @@ int main()
     // What waits for the systems of a pool, in one list. System 1 copies, steps, steps again and mixes, system 0 only steps.
     {
         const auto none = LIBERA_GPU_WORK_UNBOUND;
-        float mappings[28 * 4] = {};
+        float mappings[liberafx::gpu::kLbGpuFieldMappingRowCount * 4] = {};
         mappings[0] = 5;
         LiberaGpuWorkPooled items[5]{};
         for (auto index = 0u; index < 5; ++index)
@@ -796,7 +797,7 @@ int main()
         items[3].shows = 9; // another texture: no batch any more once it is in the first round
         items[3].slot = 2;
         LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 1 + 2 + 2 + 1);
-        items[2].shows = 9;
+        items[2].shows = 8; // and a third one
         LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 1 + 2 * 3 + 1);
         const auto refused = [&](auto change) {
             const auto kept = items[2];

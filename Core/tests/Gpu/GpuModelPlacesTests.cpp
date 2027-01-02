@@ -27,7 +27,7 @@ auto stepOf(const work::List& list) -> Step
     auto step = Step{};
     if (list.dispatchCount != 1) return step;
     const auto& item = liberafx::test::checkedSlots(list).dispatches[0];
-    LIBERAFX_CHECK(item.module == 25 && item.kernel == 0 && item.stage == 6 && item.constantsSize == sizeof(Constants));
+    LIBERAFX_CHECK(item.module == static_cast<std::uint32_t>(work::Module::ModelPlaces) && item.kernel == 0 && item.stage == 6 && item.constantsSize == sizeof(Constants));
     std::memcpy(&step.constants, list.data + item.constants, sizeof(Constants));
     for (auto slot = 0u; slot < 7; ++slot) step.external[slot] = list.resources[list.bindings[item.bindings + slot]].external;
     step.made = true;
