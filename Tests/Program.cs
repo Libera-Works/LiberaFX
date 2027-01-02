@@ -859,6 +859,12 @@ internal static class Program
             LiberaFx.Tests.PyxisCount.Run(args.ElementAtOrDefault(1));
             return;
         }
+        if (args is ["--node-content"]) // #648
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.NodeContentTests.Run();
+            return;
+        }
         if (args is ["--ir-heads"])
         {
             InitializeIsolatedUi();

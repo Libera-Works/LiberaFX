@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "typeId": "648e0000-0000-4000-8000-000000000005",
+  "namespace": "ContentTests",
+  "kind": "Echo",
+  "name": "Echo",
+  "group": "Tests",
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "places": {
+    "default": "usable",
+    "gpuRender": "usable"
+  },
+  "inputPorts": [
+    {
+      "id": "value",
+      "name": "Value"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "value",
+      "name": "Value",
+      "type": "float",
+      "defaultValue": 0.0
+    }
+  ],
+  "content": [
+    "Value : input Scalar",
+    "value = Value",
+    "output Value = value"
+  ]
+}

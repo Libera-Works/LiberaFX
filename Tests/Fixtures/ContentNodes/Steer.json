@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "typeId": "648e0000-0000-4000-8000-000000000001",
+  "namespace": "ContentTests",
+  "kind": "Steer",
+  "name": "Steer",
+  "group": "Tests",
+  "portType": "FloatX3",
+  "portCategory": "Parameter",
+  "places": {
+    "default": "usable",
+    "gpuRender": "usable"
+  },
+  "inputPorts": [
+    {
+      "id": "start",
+      "name": "Start"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "start",
+      "name": "Start",
+      "type": "vector3",
+      "defaultValue": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "width",
+      "name": "Width",
+      "type": "float",
+      "defaultValue": 0.5
+    },
+    {
+      "id": "axis",
+      "name": "Axis",
+      "type": "enum:b0af61d2-29f6-4cc9-a71e-000000000205",
+      "defaultValue": 1
+    },
+    {
+      "id": "pivot",
+      "name": "Pivot",
+      "type": "enum:b0af61d2-29f6-4cc9-a71e-000000000206",
+      "defaultValue": 0
+    }
+  ],
+  "outputPorts": [
+    {
+      "id": "value",
+      "name": "Value"
+    },
+    {
+      "id": "length",
+      "name": "Length",
+      "portType": "Float"
+    }
+  ],
+  "resultLine": "place",
+  "content": [
+    "// A setting that is handed on, and one that is asked.",
+    "Start : input Vector3",
+    "Width : input Scalar",
+    "Axis  : setting",
+    "Pivot : setting",
+    "",
+    "length = Pivot == .Center ? 2 : 3",
+    "frame  = twoPointTransform(start: Start, end: (0, 2, 1), width: Width, lengthAxis: Axis, pivot: Pivot)",
+    "place  = transformPoint(matrix: frame, point: (0.1, 0.2, 0.3))",
+    "output Value  = place",
+    "output Length = length * Width"
+  ]
+}

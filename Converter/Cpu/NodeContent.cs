@@ -18,6 +18,9 @@ public static class NodeContent
     /// <param name="Line">"length", or "matrix/part" for a content inside.</param>
     public sealed record Owner(Guid Card, IReadOnlyList<Guid> Path, string CardName, string Where, string Line);
 
+    /// <summary>Nodes that one card can become, with the contents inside, as for the formula of a pack.</summary>
+    private const int Most = NodePackFormula.MaximumNodes;
+
     public static bool Is(GraphNodeKind kind) => GraphNodeDefinition.Find(kind) is { Content: not null };
     public static bool Contains(GraphSnapshot graph) => graph.Nodes.Any(node => Is(node.Kind) || node.ChildGraph is { } child && Contains(child));
 
@@ -74,8 +77,8 @@ public static class NodeContent
                 if (types is not null) card.Widen(now, types);
                 var made = card.Put(edges);
                 var author = owner?.Card ?? node.Id;
-                if ((count[author] = count.GetValueOrDefault(author) + made.Count) > CodeText.MaxCalculations)
-                    throw At(card.OwnerOf("", 1), $"The content is more than {CodeText.MaxCalculations} calculations, with the contents inside.");
+                if ((count[author] = count.GetValueOrDefault(author) + made.Count) > Most)
+                    throw At(card.OwnerOf("", 1), $"The content is more than {Most} calculations, with the contents inside.");
                 foreach (var line in made) inside[line.Id] = [.. open, definition];
                 next.AddRange(made);
             }
