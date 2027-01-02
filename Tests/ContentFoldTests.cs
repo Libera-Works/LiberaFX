@@ -16,7 +16,7 @@ namespace LiberaFx.Tests;
 /// </summary>
 internal static class ContentFoldTests
 {
-    private sealed class Programs : ICpuIrWatch, IGpuIrWatch
+    internal sealed class Programs : ICpuIrWatch, IGpuIrWatch
     {
         private readonly Lock _lock = new();
         public List<(IrProgram Before, IrProgram After)> All { get; } = [];
@@ -36,7 +36,7 @@ internal static class ContentFoldTests
         public string Shared => string.Join("|", All.Select(item => string.Join(",", item.After.Fates.Where(fate => fate.Value.Why == IrNodeState.Shared).OrderBy(fate => fate.Key).Select(fate => $"{fate.Key}>{fate.Value.By!.Id}"))));
     }
 
-    private static Programs Compiled(GraphSnapshot graph)
+    internal static Programs Compiled(GraphSnapshot graph)
     {
         var seen = new Programs();
         (VfxProgram.Watch, GpuIr.Watch) = (seen, seen);

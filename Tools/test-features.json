@@ -366,6 +366,7 @@
         "Tests/PolymorphicMathTests.cs",
         "Tests/UnknownNodeTests.cs",
         "Tests/NodePackTests.cs",
+        "Tests/PackNodeFileTests.cs",
         "Tests/NodePackCpuTests.cs",
         "Tests/NodePackSampleTests.cs",
         "Tests/NodePackHandlerSampleTests.cs",
@@ -386,7 +387,7 @@
       ],
       "dependsOn": [],
       "tests": {
-        "dotnet": ["--graph-type-diagnostics", "--whole-file", "--conversion-registry", "--unknown-nodes", "--node-packs", "--node-pack-cpu", "--node-pack-sample", "--node-pack-handler-sample", "--project-shader", "--tags", "--folder-watch", "--history-archives", "--undo-history-file", "--graph-layers", "--editor-checks", "--runtime-enum-branches"]
+        "dotnet": ["--graph-type-diagnostics", "--whole-file", "--conversion-registry", "--unknown-nodes", "--node-packs", "--pack-node-files", "--node-pack-cpu", "--node-pack-sample", "--node-pack-handler-sample", "--project-shader", "--tags", "--folder-watch", "--history-archives", "--undo-history-file", "--graph-layers", "--editor-checks", "--runtime-enum-branches"]
       },
       "smoke": {
         "dotnet": ["--graph-type-diagnostics", "--unknown-nodes"]
