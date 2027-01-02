@@ -23,6 +23,23 @@ internal static class FillNodeTests
         Console.WriteLine("Fill passed: its values, its step, its growing Point Sets, what it refuses, and the quiet note of a line that is open or makes no hole.");
     }
 
+    /// <summary>A round plate with a round hole and thickness, from two Procedural Splines: the engines draw it, and the pictures of the guide show it.</summary>
+    internal static GraphSnapshot Plate(out GraphNodeSnapshot model)
+    {
+        static GraphNodeSnapshot Circle(double radius) => Spline(true, "catmullRom",
+            [.. Enumerable.Range(0, 12).Select(index => (Math.Round(radius * Math.Cos(index * Math.PI / 6), 4), Math.Round(.8 + radius * Math.Sin(index * Math.PI / 6), 4)))]);
+        var fill = Node(ProceduralGeometryGraph.FillKind, "Plate", Value("pointSet", "string", Set), Value("pointSet2", "string", Inner), Value("holes", "string", "everyInnerLine"));
+        var (solid, result) = (Node("GeometrySolidify", "Thickness", Value("thickness", "float", .3f)), Node(ProceduralGeometryGraph.ResultKind, "Result"));
+        var gpu = GpuModelRendererTests.ProceduralSample(out _);
+        var made = gpu.Nodes.Single(node => ProceduralGraph.IsModel(node.Kind)) with
+        {
+            Name = "Plate", ChildGraph = new([fill, solid, result], [new(fill.Id, solid.Id, "geometry", "value"), new(solid.Id, result.Id, "geometry", "value")])
+        };
+        model = made;
+        var lines = GraphLayers.Find(ModelInPlanTests.Effect(made, (Set, Circle(1.5)), (Inner, Circle(.7))), GraphLayer.Attribute)!;
+        return gpu with { Nodes = [.. gpu.Nodes.Select(node => node.Id == made.Id ? made : node), lines] };
+    }
+
     private static NodeParameterSnapshot Value(string id, string type, object value) => new(id, type, JsonSerializer.SerializeToElement(value));
 
     private static GraphNodeSnapshot Node(string kind, string name, params NodeParameterSnapshot[] values)
