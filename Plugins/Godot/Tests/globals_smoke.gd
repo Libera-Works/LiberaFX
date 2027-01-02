@@ -6,7 +6,7 @@ extends SceneTree
 const PackageScript := preload("res://liberafx_package.gd")
 const STEP := 1.0 / 60.0
 const INVALID_ARGUMENT := 1
-const BUSY := 2
+const BUSY := 5
 const NODE_NOT_FOUND := 8
 
 var WIND := id(0x11)

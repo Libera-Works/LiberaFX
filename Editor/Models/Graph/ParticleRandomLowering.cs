@@ -60,6 +60,10 @@ public static class ParticleRandomLowering
     /// </summary>
     public static GraphSnapshot Lower(GraphSnapshot graph, NodePlace place)
     {
+        // #416: where a source of its own works, a lowering before this one has taken it away.
+        if (graph.Nodes.FirstOrDefault(node => IsRandom(node.Kind) && SystemSeedSetting.OfRandom(node) != SystemSeedSource.Effect) is { } chose)
+            throw NodeAvailability.NodeError($"'{chose.Name}': Random from works in the Effect Graph, a Spawnable Group, an Emission, and the Spawn and Update of a Particle. " +
+                "Make the number there and pass it on as an attribute of the particle.", chose.Id, []);
         var randoms = graph.Nodes.Where(node => IsRandom(node.Kind) &&
             !graph.Connections.Any(edge => edge.TargetNodeId == node.Id && edge.TargetPortId == "seed")).ToArray();
         if (randoms.Length == 0) return graph;

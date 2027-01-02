@@ -43,9 +43,9 @@ public sealed record SpawnableTemplate(Guid ContainerId, Guid SignalTypeId, byte
     // #180: an Effect node's template ends naturally once idle, like an effect root with End automatically when idle.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool EndWhenIdle { get; init; }
-    /// <summary>#416: every instance has this seed (header flag 32); null: each its own.</summary>
+    /// <summary>#416: where the seeds of its instances come from (header flag 32); null: each its own, from the play.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public uint? Seed { get; init; }
+    public PackageGroupSeed? Seed { get; init; }
     // #369: how long an Effect node's GPU particles can outlive emission (header flag 2048); null: it has none, or this
     // is an ordinary Spawnable Group, whose Destroy (natural) does not wait for them.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -139,6 +139,9 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     /// <summary>Something in the effect asks the game's shared source: a play takes one seed from it (header flag 131072).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool TakesSharedSeed { get; init; }
+    /// <summary>A system, a group or a Random node is Truly Random: a play takes one number from that source (header flag 1048576).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool TakesTrulyRandom { get; init; }
     /// <summary>#416: the CPU and GPU systems that do not follow the effect's seed, in the package's order.</summary>
     public IReadOnlyList<PackageSystemSeed> SystemSeeds { get; init; } = [];
     // #251: the static cost weight (header flag 128, thread-provider.md §6b): orders the effect on its first frames
@@ -227,7 +230,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         // #147: root-only; read before the lowering passes rebuild the root snapshot.
         var fixedStep = (Rate: graph.FixedStepRate, MaxSteps: graph.FixedStepMaxSteps);
         var seed = graph.Seed ?? SeedSetting.Default; // #416, read here as the fixed step
-        var groupSeeds = new Dictionary<Guid, uint>();
+        var draws = SystemSeedLowering.Draws(graph);
+        var groupSeeds = new Dictionary<Guid, PackageGroupSeed>();
         // #127: each scope's Render View, read from the authored document (the lowerings below rebuild scopes).
         var renderViews = RenderViews.Collect(graph);
         // #180: Effect node templates that end when idle, read from the authored document for the same reason.
@@ -240,9 +244,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             {
                 if (node.ChildGraph is not { } inner) continue;
                 if (node.Kind == GraphNodeKind.SpawnableGroup && inner.EndWhenIdle) endWhenIdle.Add(node.Id);
-                if (node.Kind == GraphNodeKind.SpawnableGroup && inner.Seed is { } typed)
-                    groupSeeds[node.Id] = typed.Source == SeedSource.Fixed ? typed.Number
-                        : throw new InvalidDataException($"The seed of '{node.Name}' can only be a number.");
+                if (node.Kind == GraphNodeKind.SpawnableGroup && PackageGroupSeed.Of(node) is { } own) groupSeeds[node.Id] = own;
                 if (node.Kind == GraphNodeKind.SpawnableGroup && (inner.ResourceIdentities?.Uses.Count > 0 || inner.ResourceIdentities?.ParameterUses.Count > 0)) ownBodies.Add(node.Id);
                 CollectEndWhenIdle(inner);
             }
@@ -266,6 +268,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         // number of a Field go with them, before any pass looks for names, variables, Game Inputs or Owner Matrix in the graphs of the effect.
         graph = LocalFieldLowering.Hoist(graph);
         graph = VariableLowering.Lower(graph); // #359, with the check of every variable of the document
+        graph = RandomSeedLowering.Lower(graph); // #416, while a card on the GPU still has its stages
         graph = RunsOnLowering.Lower(graph); // #562, while custom attributes have their names
         graph = ParticleAttributeLowering.Lower(graph); // #359, custom attributes of CPU particles from names to places
         // #290: global cards take the project's list and become one port per id. #369: cards inside groups and Effect nodes
@@ -564,7 +567,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                     OnDestroyNodeId = onDestroy.SingleOrDefault()?.Id,
                     DynamicEmissionKeepAlive = KeepsAlive(childBuild, gpuLifetime) || HasDynamicEmission(childBuild.CpuPrograms, childBuild.RenderConfiguration, childBuild.Graph),
                     EndWhenIdle = endWhenIdle.Contains(node.Id),
-                    Seed = groupSeeds.TryGetValue(node.Id, out var groupSeed) ? groupSeed : null,
+                    Seed = groupSeeds.GetValueOrDefault(node.Id),
                     OwnFields = OwnFields(node.Id),
                     FieldsAtMatrix = OwnFields(node.Id) && fieldsAtMatrix[node.Id]
                 });
@@ -611,7 +614,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             WarmupFps = graph.WarmupFps,
             Seed = seed.Source == SeedSource.Fixed ? seed.Number : 0,
             SeedSource = seed.Source,
-            TakesSharedSeed = seed.Source == SeedSource.Shared,
+            TakesSharedSeed = seed.Source == SeedSource.Shared || draws.Shared,
+            TakesTrulyRandom = draws.TrulyRandom,
             SystemSeeds = systemSeeds,
             FixedStepRate = fixedStep.Rate,
             FixedStepMaxSteps = fixedStep.MaxSteps,

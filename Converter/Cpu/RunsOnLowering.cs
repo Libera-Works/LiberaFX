@@ -48,7 +48,7 @@ public static class RunsOnLowering
         var refused = new List<(GraphNodeSnapshot, IReadOnlyList<Guid>, InvalidDataException)>();
         try
         {
-            var graph = VariableLowering.Lower(GroupExposedItems.Materialize(FixedChoiceLowering.Lower(GpuKernelGroups.Expand(ConstraintMatrixLowering.Lower(EventBurstLowering.Lower(document))))));
+            var graph = RandomSeedLowering.Lower(VariableLowering.Lower(GroupExposedItems.Materialize(FixedChoiceLowering.Lower(GpuKernelGroups.Expand(ConstraintMatrixLowering.Lower(EventBurstLowering.Lower(document)))))));
             return new(Visit(EffectNodeSchema.EachEffect(graph, (own, _) => EmitShapeLowering.Lower(own, RunsOnSetting.OnGpu)), [], (card, path, error) => refused.Add((card, path, error))), refused);
         }
         catch (Exception error) when (error is InvalidDataException or InvalidOperationException or KeyNotFoundException) { }
