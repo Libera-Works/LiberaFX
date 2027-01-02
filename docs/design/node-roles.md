@@ -107,3 +107,16 @@ In the steps of the plan: 1 is step 3; 2 is 4a and 4b; 3 is 4d.
 3. `births`, `passes` and `space` last. They decide about hints and about when an effect ends, so each needs its own tests.
 
 The safe defaults: no `births` counts as endless; no `passes` means that the Signal starts here; no `space` gives no hint away; a missing `sink` fails while the definitions load. Each step leaves every package of the samples the same bytes.
+
+## 8. What step 4c left, with a proposal for each
+
+No word was added for these. The places are those that the limit still counts.
+
+| Names | Where | Proposal |
+| --- | --- | --- |
+| Loop Clock, Force Current, Force Effect, Owner Discontinuity | `IdleEndHints.cs` (when an effect ends by itself) | They belong to the life of an effect, like On Start and Life Time (section 4). Count them as the compiler's own cards; no word |
+| Scalar F-Curve | `GraphValidator.cs:71`, `GraphNodeViewModel` (a new card gets its first curve) | It is one node, and the two places are the one that makes its curve and the one that checks it. They stay |
+| Add, Subtract, Multiply, Divide at the keys + − × ÷ | `GraphEditorView.Editing.cs` | The language has the same four signs (`EffectForm.Signs`). One table of signs for both, when step 7 gives the signs to the catalogue |
+| Add, Multiply, Divide that are read, not made | `EmissionEnds.cs:105`, `GpuEventSpawnLowering.cs:106-114`, `TextCapacityHints.cs:310` | They follow a sum or a product to its parts. The first goes with step 4d; for all three the question is "which operation", so the catalogue answers it after step 7 |
+| Geometry Shape | `GraphWorkspaceViewModel.Editing.cs:191,517` | What a new card begins with; stays |
+| Float and Int, one of them with Bool | `FixedChoiceLowering.cs:175`, `TextCapacityHints.cs:211,345` | One number each, without the vectors. They are own cards, so the limit does not count them; they stay |
