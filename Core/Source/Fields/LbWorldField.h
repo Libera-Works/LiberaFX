@@ -474,6 +474,7 @@ struct Binding final
     Kind kind = Kind::CollectParticles;
     double radius = 1;
     bool truncated = false;
+    std::size_t leftOut = 0; // CollectParticles: the points beyond Max Sources, when truncated
     // CollectParticles: world points in a uniform grid with cell size = radius.
     std::vector<double> points;
     std::array<double, 3> origin{};
@@ -596,6 +597,8 @@ struct Memory final
 inline constexpr std::size_t kLbMostSegmentsInReach = 4096;
 auto crowdedSegments(const Binding &binding) noexcept -> std::size_t;
 auto crowdedText(const Definition &definition, std::size_t segments) -> std::string;
+// What its author reads when a Collect Libera Particles, a Derived Field or a Line Velocity Field leaves points out (#559).
+auto leftOutText(const Definition &definition, std::size_t points) -> std::string;
 
 // A consumer's view: its bindings (one per definition, same order) and the
 // effect-to-world matrix used to move particle positions into world space.

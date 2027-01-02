@@ -469,13 +469,19 @@ auto capturedNow(const Memory &memory, const MemoryKey &key) noexcept -> const M
 } // namespace world_field_detail
 using namespace world_field_detail;
 
-// Whether a Collect Libera Particles definition of `instance` takes `source`; marks the source collected.
-static bool collects(const Definition &definition, const SourceSet &source, EffectId instance) noexcept
+// Whether a Collect Libera Particles definition of `instance` asks for `source`.
+static bool asksFor(const Definition &definition, const SourceSet &source, EffectId instance) noexcept
 {
     if (definition.excludeSelf && source.instance == instance) return false;
     if (definition.selfOnly && source.instance != instance) return false;
     if (!definition.selfOnly && source.tags->internalOnly()) return false;
-    if (!queryMatches(definition.mode, definition.queryTags, *source.tags)) return false;
+    return queryMatches(definition.mode, definition.queryTags, *source.tags);
+}
+
+// The same; marks the source collected.
+static bool collects(const Definition &definition, const SourceSet &source, EffectId instance) noexcept
+{
+    if (!asksFor(definition, source, instance)) return false;
     if (source.collected) *source.collected = true;
     return true;
 }
@@ -485,21 +491,39 @@ auto crowdedSegments(const Binding &binding) noexcept -> std::size_t
     return binding.kind == Kind::CollectParticles && binding.shape == Shape::Ribbon ? binding.polyline.mostInReach(kLbMostSegmentsInReach) : 0;
 }
 
-auto crowdedText(const Definition &definition, std::size_t segments) -> std::string
+// Writes the tags that an author chose, and Radius.
+static void writeSettings(std::ostringstream &text, const Definition &definition)
 {
-    auto text = std::ostringstream{};
-    text << "The World Field that reads ribbons with";
     auto named = false;
     for (std::size_t index = 0; index < definition.queryTags.size(); ++index)
     {
         const auto *tag = sharedText(definition.queryTags[index]);
-        if (!tag || std::string_view(tag).substr(0, 8) == "_libera.") continue; // the converter's own, for a Derived Field
+        if (!tag || TagList{std::string_view(tag)}.internalOnly()) continue; // the converter's own, for a Derived Field
         text << (named ? ", " : " the tag ") << tag;
         named = true;
     }
-    text << (named ? " and Radius " : " Radius ") << definition.radius << " has " << segments
+    text << (named ? " and Radius " : " Radius ") << definition.radius;
+}
+
+auto crowdedText(const Definition &definition, std::size_t segments) -> std::string
+{
+    auto text = std::ostringstream{};
+    text << "The World Field that reads ribbons with";
+    writeSettings(text, definition);
+    text << " has " << segments
          << " ribbon segments in reach of one place, and GPU particles read at most " << kLbMostSegmentsInReach
          << ". The effect plays on: that Field does nothing there. Make Radius smaller, or let the ribbons have fewer points.";
+    return text.str();
+}
+
+auto leftOutText(const Definition &definition, std::size_t points) -> std::string
+{
+    auto text = std::ostringstream{};
+    text << "The World Field that reads particles or lines with";
+    writeSettings(text, definition);
+    text << " takes at most " << definition.maxSources << " points, and left " << points << " out. The effect plays on without them. "
+         << (!definition.queryTags.internalOnly() ? "Raise Max particles of that Collect Libera Particles, or give the tag to fewer particles."
+                      : "Use fewer particles, fewer points for each Trail, or fewer Pieces per link of an Interpolate.");
     return text.str();
 }
 
@@ -520,6 +544,12 @@ const View *Frame::bind(const void *consumer, EffectId instance, const std::vect
         matched.clear();
         for (std::size_t source = 0; source < sourceCount_; ++source)
             if (collects(definition, sources_[source], instance)) matched.push_back(&sources_[source]);
+    };
+    const auto pointsAsked = [&](const Definition &definition) {
+        std::size_t points = 0;
+        for (std::size_t source = 0; source < sourceCount_; ++source)
+            if (asksFor(definition, sources_[source], instance)) points += sources_[source].points.size() / 3;
+        return points;
     };
     for (std::size_t index = 0; index < definitions.size(); ++index)
     {
@@ -553,6 +583,7 @@ const View *Frame::bind(const void *consumer, EffectId instance, const std::vect
         {
             match(definition);
             buildRibbon(binding, bindScratch_, definition.maxSources, definition.lineVelocity);
+            if (binding.truncated) binding.leftOut = pointsAsked(definition) - binding.points.size() / 3;
         }
         else if (definition.kind == Kind::CollectParticles)
         {
@@ -578,6 +609,7 @@ const View *Frame::bind(const void *consumer, EffectId instance, const std::vect
                     break;
                 }
             }
+            if (binding.truncated) binding.leftOut = pointsAsked(definition) - binding.points.size() / 3;
             buildGrid(binding, bindScratch_);
         }
         else if (definition.kind == Kind::CollectFields)
