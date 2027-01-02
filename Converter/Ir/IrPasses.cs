@@ -66,12 +66,15 @@ public static class IrPasses
 
     /// <summary>
     /// Calculates an equal value once: the later one goes, and its readers read the first. Equal means the operation, the type, the words bit by bit (-0 and 0
-    /// differ) and the inputs. Reads count as equal in one region only, and an effect only when it is <see cref="IrFlags.Idempotent"/>.
+    /// differ) and the inputs. Reads count as equal in one region only, and an effect only when it is <see cref="IrFlags.Idempotent"/>. One that others
+    /// follow (<see cref="IrFlags.Follows"/>) goes only when each of those goes with it: what the first one left is no longer there.
     /// </summary>
     public static void ShareEqual(IrProgram program)
     {
         var first = new Dictionary<IrInstruction, IrInstruction>(new SameValue());
-        Share(program, item => item.Is(IrFlags.HasEffect) && !item.Is(IrFlags.Idempotent) || first.TryAdd(item, item) ? null : first[item]);
+        var followers = program.Instructions.Where(item => item.Is(IrFlags.Follows)).ToLookup(item => item.Inputs[0].Value);
+        Share(program, item => item.Is(IrFlags.HasEffect) && !item.Is(IrFlags.Idempotent) || first.TryAdd(item, item) ||
+            !followers[item].All(own => followers[first[item]].Any(other => SameValue.SameWork(own, other))) ? null : first[item]);
     }
 
     /// <summary>

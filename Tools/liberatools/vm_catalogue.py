@@ -6,7 +6,7 @@ import json
 import re
 
 # What the converter's passes know about an operation: the flags of Converter/Ir/IrOperation.cs.
-FLAGS = ("laneByLane", "readsParticle", "readsOutside", "hasEffect", "idempotent", "constant", "lane", "noValue", "passesOn")
+FLAGS = ("laneByLane", "readsParticle", "readsOutside", "hasEffect", "idempotent", "constant", "lane", "noValue", "passesOn", "follows")
 KEYS = {"id", "inputs", "result", "flags", "comment", "cpu", "gpu", "picture"}
 TARGET_KEYS = {"cpu": {"flags", "forms", "group", "number", "operands", "as", "place"}, "gpu": {"flags", "number", "name", "operator", "inPackets", "comment", "vela"},
                "picture": {"flags", "number", "name", "comment", "place", "atExport"}}

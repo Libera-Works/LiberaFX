@@ -100,13 +100,14 @@ float3 LiberaGpuScenePoint(uint aux, float4 projection, float2 texel, float2 uv)
     return float3(ndc.x * spread / abs(projection.x), ndc.y * spread / abs(projection.y), depth);
 }
 
-LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, float3 effectPosition)
+LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, float3 effectPosition, bool skip)
 {
     LiberaSceneHit hit;
     hit.surface = effectPosition;
     hit.normal = float3(0.0, 0.0, 0.0);
     hit.distance = 1e6;
     hit.valid = false;
+    if (skip) return hit; // #521: the reader does not want it
     uint row = mapBase + aux * 4u;
     float4 position = float4(effectPosition, 1.0);
     float3 view = float3(dot(LIBERA_LOAD(FieldMappings, row), position), dot(LIBERA_LOAD(FieldMappings, row + 1u), position),
@@ -144,9 +145,9 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, float3 effectPosition
 }
 
 // Op 55: integer.x = 1 inside, 2 distance, 4 normal, 7 surface point; immediate.x = thickness.
-uint4 LiberaGpuSceneDepthRead(uint mapBase, uint aux, uint selector, float thickness, float3 effectPosition)
+uint4 LiberaGpuSceneDepthRead(uint mapBase, uint aux, uint selector, float thickness, float3 effectPosition, bool skip)
 {
-    LiberaSceneHit hit = LiberaGpuSceneDepth(mapBase, aux, effectPosition);
+    LiberaSceneHit hit = LiberaGpuSceneDepth(mapBase, aux, effectPosition, skip);
     if (selector == 1u) return asuint(float4(hit.valid && hit.distance < 0.0 && hit.distance > -thickness ? 1.0 : 0.0, 0.0, 0.0, 0.0));
     if (selector == 2u) return asuint(float4(hit.distance, 0.0, 0.0, 0.0));
     if (selector == 4u) return asuint(float4(hit.normal, 0.0));
@@ -157,7 +158,7 @@ uint4 LiberaGpuSceneDepthRead(uint mapBase, uint aux, uint selector, float thick
 // stepTime: the seconds that the particle has moved before this look (0 in Spawn).
 uint4 LiberaGpuSceneCollide(uint mapBase, uint aux, uint selector, float thickness, float3 position, float3 velocity, float3 settings, float stepTime)
 {
-    LiberaSceneHit hit = LiberaGpuSceneDepth(mapBase, aux, position);
+    LiberaSceneHit hit = LiberaGpuSceneDepth(mapBase, aux, position, false);
     float radius = max(settings.x, 0.0);
     // #175: contact and push-out along the surface normal (the plane through the surface point), as the CPU
     // Collide Scene Depth: a resting particle keeps its place along the surface.
@@ -471,6 +472,15 @@ float LiberaGpuEmitEvent(uint i, LiberaParticle p, float condition, uint name)
     return 0.0;
 }
 
+// World Field (#82 W6-1): one output of a Field at an effect-space position. #523: found keeps everything that the search gave, and the
+// other outputs of the same node take theirs from it (LiberaWorldFieldOutput). #521: with skip, no search runs.
+float4 LiberaGpuFieldRead(uint field, uint selector, float3 position, bool skip, inout LiberaWorldFieldSample found)
+{
+    if (skip) found = LiberaWorldFieldNothingNear(field, position);
+    else found = LiberaWorldFieldSearch(field, position);
+    return LiberaWorldFieldOutput(field, selector, found);
+}
+
 // i: the thread (its register words); at = ParticleBase + i its particle in Particles (#278 pools);
 // sim.local its index in its own ring.
 void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
@@ -535,6 +545,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
         if (LIBERA_LOAD(Instructions, 3u).x == 1u)
             LiberaParticleSetAge(p, LiberaParticleGetAge(p) + (LiberaGpuIsFinite(deltaTime) ? max(deltaTime, 0.0) : 0.0));
     }
+    LiberaWorldFieldSample found = LiberaWorldFieldEmptySample(); // what the last search of a World Field gave
     // BEGIN Program: a shader written from a program has its statements here (Converter/Gpu/GpuVela.cs).
     LIBERA_LOOP for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
     {
@@ -554,9 +565,10 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
         else if (op == LIBERA_OP_READ_ATTRIBUTE) result = LiberaGpuAttribute(p, aux, at, type);
         else if (op == LIBERA_OP_READ_UNIFORM) result = LiberaGpuParticleUniform(aux, integer, p, at, sim, deltaTime, birth, bornNow, part);
         else if (op == LIBERA_OP_WRITE_ATTRIBUTE) LiberaGpuStoreAttribute(p, aux, a, at, type);
-        // World Field (#82 W6-1): aux = Field index, integer.x = output selector; positions in effect space.
-        else if (op == LIBERA_OP_WORLD_FIELD) result = asuint(LiberaWorldFieldRead(aux, integer, asfloat(a).xyz));
-        else if (op == LIBERA_OP_SCENE_DEPTH) result = LiberaGpuSceneDepthRead(sim.mapBase, aux, integer, asfloat(d).x, asfloat(a).xyz);
+        // World Field: aux = Field index, integer = output selector.
+        else if (op == LIBERA_OP_WORLD_FIELD) result = asuint(LiberaGpuFieldRead(aux, integer, asfloat(a).xyz, b.x != 0u, found));
+        else if (op == LIBERA_OP_WORLD_FIELD_OUTPUT) result = asuint(LiberaWorldFieldOutput(aux, integer, found));
+        else if (op == LIBERA_OP_SCENE_DEPTH) result = LiberaGpuSceneDepthRead(sim.mapBase, aux, integer, asfloat(d).x, asfloat(a).xyz, b.x != 0u);
         else if (op == LIBERA_OP_SCENE_COLLIDE) result = LiberaGpuSceneCollide(sim.mapBase, aux, integer, asfloat(d).x, asfloat(a).xyz, asfloat(b).xyz, asfloat(c).xyz, LiberaGpuMovedTime(deltaTime));
         // Point Sets: aux = set, integer.x = domain or attribute, immediate.x = random stream.
         else if (op == LIBERA_OP_POINT_SET_SAMPLE) result = asuint(LiberaGpuPointSetPlace(aux, integer, asfloat(a).x, asfloat(b).x, asfloat(d).x, p, sim));

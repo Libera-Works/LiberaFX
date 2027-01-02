@@ -53,13 +53,13 @@ void compareNoise()
     }
 }
 
-// Asks for one part at a time and for everything, and compares that part with the former body's.
-void compareSample(const wf::View &view, std::size_t field, const double p[3])
+// Asks for one part at a time, for everything and for any parts together (#523), and compares them with the former body's.
+void compareSample(const wf::View &view, std::size_t field, const double p[3], std::uint32_t together)
 {
     const auto expected = ref::sample(view, field, p);
-    for (auto bit = 0; bit <= 13; ++bit)
+    for (auto bit = 0; bit <= 14; ++bit)
     {
-        const auto needs = bit == 13 ? static_cast<std::uint32_t>(wf::NeedAll) : 1u << bit;
+        const auto needs = bit == 14 ? together & wf::NeedAll : bit == 13 ? static_cast<std::uint32_t>(wf::NeedAll) : 1u << bit;
         const auto actual = wf::sample(view, field, p, needs);
         LIBERAFX_CHECK(actual.overBudget == expected.overBudget);
         const auto part = [&](std::uint32_t need, const auto &a, const auto &b) {
@@ -275,7 +275,7 @@ void compareFields()
                     wf::transformPoint(scene.view->inverse, &points[random.next() % (points.size() / 3) * 3], p);
                 }
             if (i == 2) p[0] = p[1] = p[2] = 0;
-            for (std::size_t field = 0; field < scene.definitions.size(); ++field) compareSample(*scene.view, field, p);
+            for (std::size_t field = 0; field < scene.definitions.size(); ++field) compareSample(*scene.view, field, p, random.next());
         }
     }
 }

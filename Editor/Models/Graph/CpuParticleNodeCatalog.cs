@@ -54,8 +54,7 @@ public static class CpuParticleNodeCatalog
             ("099", "CpuParticlePointSetRuntimeCurveLocation"), ("09a", "CpuParticlePointSetRuntimeRead1"),
             ("09b", "CpuParticlePointSetRuntimeCurveNumberLocation"),
             ("070", "CpuParticleWorldFieldScalar"), ("071", "CpuParticleWorldField"), ("072", "CpuParticleWorldFieldVec3"),
-            ("075", "CpuParticleWorldFieldColor"), // the next three: the same at a place that the graph gives (#562)
-            ("077", "CpuParticleWorldFieldScalarAt"), ("078", "CpuParticleWorldFieldVec3At"), ("079", "CpuParticleWorldFieldColorAt"),
+            ("075", "CpuParticleWorldFieldColor"), ("07a", "CpuParticleWorldFieldValues"), // several values of one search (#523)
             // #175 Collide Scene Depth: a Collision node that reads the engine's scene depth (CPU particle op 0x76).
             ("076", "CollideSceneDepth"),
             // Particle Goal (#99, docs/design/particle-goal.md): compile-time nodes lowered to math and custom channels.

@@ -1432,17 +1432,30 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
     return result;
 }
 
-// One output of Field `field` at an effect-space position. selector: 0 influence,
-// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
-// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
-vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+// Whether the table has Field `field`. Offsets come from the trusted native packer; only the header is checked.
+bool LiberaWorldFieldKnown(uint field)
 {
-    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    // Offsets come from the trusted native packer; only the header is checked here.
-    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+    return pc.WorldFieldWordCount >= 32u && LiberaWorldFieldWord(0u) == 0x3146574Cu &&
+        field < LiberaWorldFieldWord(1u);
+}
+
+// What a reader gets that does not want the Field (#521): as with nothing near (world_field::nothingNear), and no search runs.
+LiberaWorldFieldSample LiberaWorldFieldNothingNear(uint field, vec3 effectPosition)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field)) return s;
+    uint d = 32u + field * 24u;
+    if (LiberaWorldFieldWord(d) == 5u) d = 32u + LiberaWorldFieldWord(d + 6u) * 24u; // the first Field of a Composite
+    s.distance = LiberaWorldFieldFloat(d + 3u);
+    s.nearest = LiberaWorldFieldPoint(2u, effectPosition);
+    return s;
+}
+
+// Everything that Field `field` has at an effect-space position; LiberaWorldFieldOutput takes the outputs from it.
+LiberaWorldFieldSample LiberaWorldFieldSearch(uint field, vec3 effectPosition)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field)) return s;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
@@ -1465,7 +1478,6 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float share = abs(2.0 * phase - 1.0); // the weight of the second reading of a Carry
     float gain = 1.0 / sqrt(share * share + (1.0 - share) * (1.0 - share));
     vec3 flow = vec3(0.0, 0.0, 0.0);
-    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
     LiberaWorldFieldSample early = s;
     float t = 0.0;
     for (uint e = 0u; e < count; ++e)
@@ -1521,7 +1533,19 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             s = LiberaWorldFieldCombine(onto, r, op, t);
         }
     }
+    return s;
+}
 
+// One output of what LiberaWorldFieldSearch found in the same Field. selector: 0 influence,
+// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
+)LFX"
+R"LFX(// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
+// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
+vec4 LiberaWorldFieldOutput(uint field, uint selector, LiberaWorldFieldSample s)
+{
+    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
+    if (!LiberaWorldFieldKnown(field)) return zero;
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
     if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
     if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
@@ -1529,8 +1553,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
-)LFX"
-R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
         return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
     if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
@@ -1542,6 +1565,12 @@ R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 31u) return vec4(s.density, 0.0, 0.0, 0.0);
     if (selector == 32u) return vec4(s.temperature, 0.0, 0.0, 0.0);
     return zero;
+}
+
+// One output of Field `field` at an effect-space position.
+vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+{
+    return LiberaWorldFieldOutput(field, selector, LiberaWorldFieldSearch(field, effectPosition));
 }
 #endif
 
@@ -1780,7 +1809,8 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
     if (max(abs(position.x), abs(position.y)) > 1048576.0) return vec3(0, 0, 0);
     vec2 lower = floor(position), f = position - lower;
     ivec2 cell = ivec2(lower);
-    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+)LFX"
+R"LFX(    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec2 derivative = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     float a = LiberaFluidNoiseCorner(cell, seed), b = LiberaFluidNoiseCorner(cell + ivec2(1, 0), seed);
     float c = LiberaFluidNoiseCorner(cell + ivec2(0, 1), seed), d = LiberaFluidNoiseCorner(cell + ivec2(1, 1), seed);
@@ -1802,8 +1832,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
    for (int reset = 0; reset < 8; ++reset) values[reset] = vec2(0, 0);
     for (int node = 0; node < 8; ++node)
     {
-)LFX"
-R"LFX(        if (node >= count) break;
+        if (node >= count) break;
         vec4 info = rows[node * 3];
         vec4 noise = rows[1 + node * 3];
         vec4 animation = rows[2 + node * 3];
@@ -2004,7 +2033,8 @@ void AdvectDyeMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad1(cell).xy;
-    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+)LFX"
+R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
@@ -2032,8 +2062,7 @@ void AdvectDyeMain(uvec3 id)
     _Write0[index]=nextDye;
 }
 
-)LFX"
-R"LFX(// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
+// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
 void MoveWaterMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -2248,7 +2277,8 @@ void FieldGridMain(uvec3 id) { LiberaFluidReduce(id, 64, 32768); }
 void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
 
 // Model 4, a Flow Map: red and green (0.5 = no flow) are the velocity along the two axes, Force.xy what full means; Source.w is
-// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
+)LFX"
+R"LFX(// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
 void FlowMapMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -2277,8 +2307,7 @@ void RenderColorMain(uvec3 id)
     }
     else if (LiberaFluidModelId() == 2)
     {
-)LFX"
-R"LFX(        float height = max(dye.x, 0.0);
+        float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
@@ -3733,17 +3762,30 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
     return result;
 }
 
-// One output of Field `field` at an effect-space position. selector: 0 influence,
-// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
-// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
-vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+// Whether the table has Field `field`. Offsets come from the trusted native packer; only the header is checked.
+bool LiberaWorldFieldKnown(uint field)
 {
-    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    // Offsets come from the trusted native packer; only the header is checked here.
-    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+    return pc.WorldFieldWordCount >= 32u && LiberaWorldFieldWord(0u) == 0x3146574Cu &&
+        field < LiberaWorldFieldWord(1u);
+}
+
+// What a reader gets that does not want the Field (#521): as with nothing near (world_field::nothingNear), and no search runs.
+LiberaWorldFieldSample LiberaWorldFieldNothingNear(uint field, vec3 effectPosition)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field)) return s;
+    uint d = 32u + field * 24u;
+    if (LiberaWorldFieldWord(d) == 5u) d = 32u + LiberaWorldFieldWord(d + 6u) * 24u; // the first Field of a Composite
+    s.distance = LiberaWorldFieldFloat(d + 3u);
+    s.nearest = LiberaWorldFieldPoint(2u, effectPosition);
+    return s;
+}
+
+// Everything that Field `field` has at an effect-space position; LiberaWorldFieldOutput takes the outputs from it.
+LiberaWorldFieldSample LiberaWorldFieldSearch(uint field, vec3 effectPosition)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field)) return s;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
@@ -3766,7 +3808,6 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float share = abs(2.0 * phase - 1.0); // the weight of the second reading of a Carry
     float gain = 1.0 / sqrt(share * share + (1.0 - share) * (1.0 - share));
     vec3 flow = vec3(0.0, 0.0, 0.0);
-    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
     LiberaWorldFieldSample early = s;
     float t = 0.0;
     for (uint e = 0u; e < count; ++e)
@@ -3822,7 +3863,19 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             s = LiberaWorldFieldCombine(onto, r, op, t);
         }
     }
+    return s;
+}
 
+// One output of what LiberaWorldFieldSearch found in the same Field. selector: 0 influence,
+// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
+)LFX"
+R"LFX(// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
+// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
+vec4 LiberaWorldFieldOutput(uint field, uint selector, LiberaWorldFieldSample s)
+{
+    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
+    if (!LiberaWorldFieldKnown(field)) return zero;
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
     if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
     if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
@@ -3830,8 +3883,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
-)LFX"
-R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
         return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
     if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
@@ -3843,6 +3895,12 @@ R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 31u) return vec4(s.density, 0.0, 0.0, 0.0);
     if (selector == 32u) return vec4(s.temperature, 0.0, 0.0, 0.0);
     return zero;
+}
+
+// One output of Field `field` at an effect-space position.
+vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+{
+    return LiberaWorldFieldOutput(field, selector, LiberaWorldFieldSearch(field, effectPosition));
 }
 #endif
 
@@ -4081,7 +4139,8 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
     if (max(abs(position.x), abs(position.y)) > 1048576.0) return vec3(0, 0, 0);
     vec2 lower = floor(position), f = position - lower;
     ivec2 cell = ivec2(lower);
-    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+)LFX"
+R"LFX(    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec2 derivative = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     float a = LiberaFluidNoiseCorner(cell, seed), b = LiberaFluidNoiseCorner(cell + ivec2(1, 0), seed);
     float c = LiberaFluidNoiseCorner(cell + ivec2(0, 1), seed), d = LiberaFluidNoiseCorner(cell + ivec2(1, 1), seed);
@@ -4103,8 +4162,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
    for (int reset = 0; reset < 8; ++reset) values[reset] = vec2(0, 0);
     for (int node = 0; node < 8; ++node)
     {
-)LFX"
-R"LFX(        if (node >= count) break;
+        if (node >= count) break;
         vec4 info = rows[node * 3];
         vec4 noise = rows[1 + node * 3];
         vec4 animation = rows[2 + node * 3];
@@ -4305,7 +4363,8 @@ void AdvectDyeMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad1(cell).xy;
-    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+)LFX"
+R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
@@ -4333,8 +4392,7 @@ void AdvectDyeMain(uvec3 id)
     _Write0[index]=nextDye;
 }
 
-)LFX"
-R"LFX(// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
+// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
 void MoveWaterMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -4549,7 +4607,8 @@ void FieldGridMain(uvec3 id) { LiberaFluidReduce(id, 64, 32768); }
 void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
 
 // Model 4, a Flow Map: red and green (0.5 = no flow) are the velocity along the two axes, Force.xy what full means; Source.w is
-// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
+)LFX"
+R"LFX(// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
 void FlowMapMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -4578,8 +4637,7 @@ void RenderColorMain(uvec3 id)
     }
     else if (LiberaFluidModelId() == 2)
     {
-)LFX"
-R"LFX(        float height = max(dye.x, 0.0);
+        float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
@@ -6034,17 +6092,30 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
     return result;
 }
 
-// One output of Field `field` at an effect-space position. selector: 0 influence,
-// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
-// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
-vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+// Whether the table has Field `field`. Offsets come from the trusted native packer; only the header is checked.
+bool LiberaWorldFieldKnown(uint field)
 {
-    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    // Offsets come from the trusted native packer; only the header is checked here.
-    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+    return pc.WorldFieldWordCount >= 32u && LiberaWorldFieldWord(0u) == 0x3146574Cu &&
+        field < LiberaWorldFieldWord(1u);
+}
+
+// What a reader gets that does not want the Field (#521): as with nothing near (world_field::nothingNear), and no search runs.
+LiberaWorldFieldSample LiberaWorldFieldNothingNear(uint field, vec3 effectPosition)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field)) return s;
+    uint d = 32u + field * 24u;
+    if (LiberaWorldFieldWord(d) == 5u) d = 32u + LiberaWorldFieldWord(d + 6u) * 24u; // the first Field of a Composite
+    s.distance = LiberaWorldFieldFloat(d + 3u);
+    s.nearest = LiberaWorldFieldPoint(2u, effectPosition);
+    return s;
+}
+
+// Everything that Field `field` has at an effect-space position; LiberaWorldFieldOutput takes the outputs from it.
+LiberaWorldFieldSample LiberaWorldFieldSearch(uint field, vec3 effectPosition)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field)) return s;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
@@ -6067,7 +6138,6 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float share = abs(2.0 * phase - 1.0); // the weight of the second reading of a Carry
     float gain = 1.0 / sqrt(share * share + (1.0 - share) * (1.0 - share));
     vec3 flow = vec3(0.0, 0.0, 0.0);
-    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
     LiberaWorldFieldSample early = s;
     float t = 0.0;
     for (uint e = 0u; e < count; ++e)
@@ -6123,7 +6193,19 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             s = LiberaWorldFieldCombine(onto, r, op, t);
         }
     }
+    return s;
+}
 
+// One output of what LiberaWorldFieldSearch found in the same Field. selector: 0 influence,
+// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
+)LFX"
+R"LFX(// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
+// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
+vec4 LiberaWorldFieldOutput(uint field, uint selector, LiberaWorldFieldSample s)
+{
+    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
+    if (!LiberaWorldFieldKnown(field)) return zero;
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
     if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
     if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
@@ -6131,8 +6213,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
-)LFX"
-R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
         return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
     if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
@@ -6144,6 +6225,12 @@ R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 31u) return vec4(s.density, 0.0, 0.0, 0.0);
     if (selector == 32u) return vec4(s.temperature, 0.0, 0.0, 0.0);
     return zero;
+}
+
+// One output of Field `field` at an effect-space position.
+vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+{
+    return LiberaWorldFieldOutput(field, selector, LiberaWorldFieldSearch(field, effectPosition));
 }
 #endif
 
@@ -6382,7 +6469,8 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
     if (max(abs(position.x), abs(position.y)) > 1048576.0) return vec3(0, 0, 0);
     vec2 lower = floor(position), f = position - lower;
     ivec2 cell = ivec2(lower);
-    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+)LFX"
+R"LFX(    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec2 derivative = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     float a = LiberaFluidNoiseCorner(cell, seed), b = LiberaFluidNoiseCorner(cell + ivec2(1, 0), seed);
     float c = LiberaFluidNoiseCorner(cell + ivec2(0, 1), seed), d = LiberaFluidNoiseCorner(cell + ivec2(1, 1), seed);
@@ -6404,8 +6492,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
    for (int reset = 0; reset < 8; ++reset) values[reset] = vec2(0, 0);
     for (int node = 0; node < 8; ++node)
     {
-)LFX"
-R"LFX(        if (node >= count) break;
+        if (node >= count) break;
         vec4 info = rows[node * 3];
         vec4 noise = rows[1 + node * 3];
         vec4 animation = rows[2 + node * 3];
@@ -6606,7 +6693,8 @@ void AdvectDyeMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad1(cell).xy;
-    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+)LFX"
+R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
@@ -6634,8 +6722,7 @@ void AdvectDyeMain(uvec3 id)
     _Write0[index]=nextDye;
 }
 
-)LFX"
-R"LFX(// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
+// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
 void MoveWaterMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -6850,7 +6937,8 @@ void FieldGridMain(uvec3 id) { LiberaFluidReduce(id, 64, 32768); }
 void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
 
 // Model 4, a Flow Map: red and green (0.5 = no flow) are the velocity along the two axes, Force.xy what full means; Source.w is
-// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
+)LFX"
+R"LFX(// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
 void FlowMapMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -6879,8 +6967,7 @@ void RenderColorMain(uvec3 id)
     }
     else if (LiberaFluidModelId() == 2)
     {
-)LFX"
-R"LFX(        float height = max(dye.x, 0.0);
+        float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
@@ -8335,17 +8422,30 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
     return result;
 }
 
-// One output of Field `field` at an effect-space position. selector: 0 influence,
-// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
-// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
-vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+// Whether the table has Field `field`. Offsets come from the trusted native packer; only the header is checked.
+bool LiberaWorldFieldKnown(uint field)
 {
-    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    // Offsets come from the trusted native packer; only the header is checked here.
-    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+    return pc.WorldFieldWordCount >= 32u && LiberaWorldFieldWord(0u) == 0x3146574Cu &&
+        field < LiberaWorldFieldWord(1u);
+}
+
+// What a reader gets that does not want the Field (#521): as with nothing near (world_field::nothingNear), and no search runs.
+LiberaWorldFieldSample LiberaWorldFieldNothingNear(uint field, vec3 effectPosition)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field)) return s;
+    uint d = 32u + field * 24u;
+    if (LiberaWorldFieldWord(d) == 5u) d = 32u + LiberaWorldFieldWord(d + 6u) * 24u; // the first Field of a Composite
+    s.distance = LiberaWorldFieldFloat(d + 3u);
+    s.nearest = LiberaWorldFieldPoint(2u, effectPosition);
+    return s;
+}
+
+// Everything that Field `field` has at an effect-space position; LiberaWorldFieldOutput takes the outputs from it.
+LiberaWorldFieldSample LiberaWorldFieldSearch(uint field, vec3 effectPosition)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field)) return s;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
@@ -8368,7 +8468,6 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float share = abs(2.0 * phase - 1.0); // the weight of the second reading of a Carry
     float gain = 1.0 / sqrt(share * share + (1.0 - share) * (1.0 - share));
     vec3 flow = vec3(0.0, 0.0, 0.0);
-    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
     LiberaWorldFieldSample early = s;
     float t = 0.0;
     for (uint e = 0u; e < count; ++e)
@@ -8424,7 +8523,19 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             s = LiberaWorldFieldCombine(onto, r, op, t);
         }
     }
+    return s;
+}
 
+// One output of what LiberaWorldFieldSearch found in the same Field. selector: 0 influence,
+// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
+)LFX"
+R"LFX(// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
+// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
+vec4 LiberaWorldFieldOutput(uint field, uint selector, LiberaWorldFieldSample s)
+{
+    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
+    if (!LiberaWorldFieldKnown(field)) return zero;
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
     if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
     if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
@@ -8432,8 +8543,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
-)LFX"
-R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
         return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
     if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
@@ -8445,6 +8555,12 @@ R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 31u) return vec4(s.density, 0.0, 0.0, 0.0);
     if (selector == 32u) return vec4(s.temperature, 0.0, 0.0, 0.0);
     return zero;
+}
+
+// One output of Field `field` at an effect-space position.
+vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+{
+    return LiberaWorldFieldOutput(field, selector, LiberaWorldFieldSearch(field, effectPosition));
 }
 #endif
 
@@ -8683,7 +8799,8 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
     if (max(abs(position.x), abs(position.y)) > 1048576.0) return vec3(0, 0, 0);
     vec2 lower = floor(position), f = position - lower;
     ivec2 cell = ivec2(lower);
-    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+)LFX"
+R"LFX(    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec2 derivative = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     float a = LiberaFluidNoiseCorner(cell, seed), b = LiberaFluidNoiseCorner(cell + ivec2(1, 0), seed);
     float c = LiberaFluidNoiseCorner(cell + ivec2(0, 1), seed), d = LiberaFluidNoiseCorner(cell + ivec2(1, 1), seed);
@@ -8705,8 +8822,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
    for (int reset = 0; reset < 8; ++reset) values[reset] = vec2(0, 0);
     for (int node = 0; node < 8; ++node)
     {
-)LFX"
-R"LFX(        if (node >= count) break;
+        if (node >= count) break;
         vec4 info = rows[node * 3];
         vec4 noise = rows[1 + node * 3];
         vec4 animation = rows[2 + node * 3];
@@ -8907,7 +9023,8 @@ void AdvectDyeMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad1(cell).xy;
-    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+)LFX"
+R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
@@ -8935,8 +9052,7 @@ void AdvectDyeMain(uvec3 id)
     _Write0[index]=nextDye;
 }
 
-)LFX"
-R"LFX(// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
+// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
 void MoveWaterMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -9151,7 +9267,8 @@ void FieldGridMain(uvec3 id) { LiberaFluidReduce(id, 64, 32768); }
 void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
 
 // Model 4, a Flow Map: red and green (0.5 = no flow) are the velocity along the two axes, Force.xy what full means; Source.w is
-// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
+)LFX"
+R"LFX(// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
 void FlowMapMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -9180,8 +9297,7 @@ void RenderColorMain(uvec3 id)
     }
     else if (LiberaFluidModelId() == 2)
     {
-)LFX"
-R"LFX(        float height = max(dye.x, 0.0);
+        float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
@@ -10636,17 +10752,30 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
     return result;
 }
 
-// One output of Field `field` at an effect-space position. selector: 0 influence,
-// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
-// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
-vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+// Whether the table has Field `field`. Offsets come from the trusted native packer; only the header is checked.
+bool LiberaWorldFieldKnown(uint field)
 {
-    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    // Offsets come from the trusted native packer; only the header is checked here.
-    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+    return pc.WorldFieldWordCount >= 32u && LiberaWorldFieldWord(0u) == 0x3146574Cu &&
+        field < LiberaWorldFieldWord(1u);
+}
+
+// What a reader gets that does not want the Field (#521): as with nothing near (world_field::nothingNear), and no search runs.
+LiberaWorldFieldSample LiberaWorldFieldNothingNear(uint field, vec3 effectPosition)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field)) return s;
+    uint d = 32u + field * 24u;
+    if (LiberaWorldFieldWord(d) == 5u) d = 32u + LiberaWorldFieldWord(d + 6u) * 24u; // the first Field of a Composite
+    s.distance = LiberaWorldFieldFloat(d + 3u);
+    s.nearest = LiberaWorldFieldPoint(2u, effectPosition);
+    return s;
+}
+
+// Everything that Field `field` has at an effect-space position; LiberaWorldFieldOutput takes the outputs from it.
+LiberaWorldFieldSample LiberaWorldFieldSearch(uint field, vec3 effectPosition)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field)) return s;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
@@ -10669,7 +10798,6 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float share = abs(2.0 * phase - 1.0); // the weight of the second reading of a Carry
     float gain = 1.0 / sqrt(share * share + (1.0 - share) * (1.0 - share));
     vec3 flow = vec3(0.0, 0.0, 0.0);
-    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
     LiberaWorldFieldSample early = s;
     float t = 0.0;
     for (uint e = 0u; e < count; ++e)
@@ -10725,7 +10853,19 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             s = LiberaWorldFieldCombine(onto, r, op, t);
         }
     }
+    return s;
+}
 
+// One output of what LiberaWorldFieldSearch found in the same Field. selector: 0 influence,
+// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
+)LFX"
+R"LFX(// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
+// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
+vec4 LiberaWorldFieldOutput(uint field, uint selector, LiberaWorldFieldSample s)
+{
+    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
+    if (!LiberaWorldFieldKnown(field)) return zero;
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
     if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
     if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
@@ -10733,8 +10873,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
-)LFX"
-R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
         return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
     if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
@@ -10746,6 +10885,12 @@ R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 31u) return vec4(s.density, 0.0, 0.0, 0.0);
     if (selector == 32u) return vec4(s.temperature, 0.0, 0.0, 0.0);
     return zero;
+}
+
+// One output of Field `field` at an effect-space position.
+vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+{
+    return LiberaWorldFieldOutput(field, selector, LiberaWorldFieldSearch(field, effectPosition));
 }
 #endif
 
@@ -10984,7 +11129,8 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
     if (max(abs(position.x), abs(position.y)) > 1048576.0) return vec3(0, 0, 0);
     vec2 lower = floor(position), f = position - lower;
     ivec2 cell = ivec2(lower);
-    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+)LFX"
+R"LFX(    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec2 derivative = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     float a = LiberaFluidNoiseCorner(cell, seed), b = LiberaFluidNoiseCorner(cell + ivec2(1, 0), seed);
     float c = LiberaFluidNoiseCorner(cell + ivec2(0, 1), seed), d = LiberaFluidNoiseCorner(cell + ivec2(1, 1), seed);
@@ -11006,8 +11152,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
    for (int reset = 0; reset < 8; ++reset) values[reset] = vec2(0, 0);
     for (int node = 0; node < 8; ++node)
     {
-)LFX"
-R"LFX(        if (node >= count) break;
+        if (node >= count) break;
         vec4 info = rows[node * 3];
         vec4 noise = rows[1 + node * 3];
         vec4 animation = rows[2 + node * 3];
@@ -11208,7 +11353,8 @@ void AdvectDyeMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad1(cell).xy;
-    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+)LFX"
+R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
@@ -11236,8 +11382,7 @@ void AdvectDyeMain(uvec3 id)
     _Write0[index]=nextDye;
 }
 
-)LFX"
-R"LFX(// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
+// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
 void MoveWaterMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -11452,7 +11597,8 @@ void FieldGridMain(uvec3 id) { LiberaFluidReduce(id, 64, 32768); }
 void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
 
 // Model 4, a Flow Map: red and green (0.5 = no flow) are the velocity along the two axes, Force.xy what full means; Source.w is
-// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
+)LFX"
+R"LFX(// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
 void FlowMapMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -11481,8 +11627,7 @@ void RenderColorMain(uvec3 id)
     }
     else if (LiberaFluidModelId() == 2)
     {
-)LFX"
-R"LFX(        float height = max(dye.x, 0.0);
+        float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
@@ -12937,17 +13082,30 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
     return result;
 }
 
-// One output of Field `field` at an effect-space position. selector: 0 influence,
-// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
-// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
-vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+// Whether the table has Field `field`. Offsets come from the trusted native packer; only the header is checked.
+bool LiberaWorldFieldKnown(uint field)
 {
-    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    // Offsets come from the trusted native packer; only the header is checked here.
-    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+    return pc.WorldFieldWordCount >= 32u && LiberaWorldFieldWord(0u) == 0x3146574Cu &&
+        field < LiberaWorldFieldWord(1u);
+}
+
+// What a reader gets that does not want the Field (#521): as with nothing near (world_field::nothingNear), and no search runs.
+LiberaWorldFieldSample LiberaWorldFieldNothingNear(uint field, vec3 effectPosition)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field)) return s;
+    uint d = 32u + field * 24u;
+    if (LiberaWorldFieldWord(d) == 5u) d = 32u + LiberaWorldFieldWord(d + 6u) * 24u; // the first Field of a Composite
+    s.distance = LiberaWorldFieldFloat(d + 3u);
+    s.nearest = LiberaWorldFieldPoint(2u, effectPosition);
+    return s;
+}
+
+// Everything that Field `field` has at an effect-space position; LiberaWorldFieldOutput takes the outputs from it.
+LiberaWorldFieldSample LiberaWorldFieldSearch(uint field, vec3 effectPosition)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field)) return s;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
@@ -12970,7 +13128,6 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float share = abs(2.0 * phase - 1.0); // the weight of the second reading of a Carry
     float gain = 1.0 / sqrt(share * share + (1.0 - share) * (1.0 - share));
     vec3 flow = vec3(0.0, 0.0, 0.0);
-    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
     LiberaWorldFieldSample early = s;
     float t = 0.0;
     for (uint e = 0u; e < count; ++e)
@@ -13026,7 +13183,19 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             s = LiberaWorldFieldCombine(onto, r, op, t);
         }
     }
+    return s;
+}
 
+// One output of what LiberaWorldFieldSearch found in the same Field. selector: 0 influence,
+// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
+)LFX"
+R"LFX(// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
+// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
+vec4 LiberaWorldFieldOutput(uint field, uint selector, LiberaWorldFieldSample s)
+{
+    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
+    if (!LiberaWorldFieldKnown(field)) return zero;
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
     if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
     if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
@@ -13034,8 +13203,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
-)LFX"
-R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
         return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
     if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
@@ -13047,6 +13215,12 @@ R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 31u) return vec4(s.density, 0.0, 0.0, 0.0);
     if (selector == 32u) return vec4(s.temperature, 0.0, 0.0, 0.0);
     return zero;
+}
+
+// One output of Field `field` at an effect-space position.
+vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+{
+    return LiberaWorldFieldOutput(field, selector, LiberaWorldFieldSearch(field, effectPosition));
 }
 #endif
 
@@ -13285,7 +13459,8 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
     if (max(abs(position.x), abs(position.y)) > 1048576.0) return vec3(0, 0, 0);
     vec2 lower = floor(position), f = position - lower;
     ivec2 cell = ivec2(lower);
-    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+)LFX"
+R"LFX(    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec2 derivative = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     float a = LiberaFluidNoiseCorner(cell, seed), b = LiberaFluidNoiseCorner(cell + ivec2(1, 0), seed);
     float c = LiberaFluidNoiseCorner(cell + ivec2(0, 1), seed), d = LiberaFluidNoiseCorner(cell + ivec2(1, 1), seed);
@@ -13307,8 +13482,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
    for (int reset = 0; reset < 8; ++reset) values[reset] = vec2(0, 0);
     for (int node = 0; node < 8; ++node)
     {
-)LFX"
-R"LFX(        if (node >= count) break;
+        if (node >= count) break;
         vec4 info = rows[node * 3];
         vec4 noise = rows[1 + node * 3];
         vec4 animation = rows[2 + node * 3];
@@ -13509,7 +13683,8 @@ void AdvectDyeMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad1(cell).xy;
-    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+)LFX"
+R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
@@ -13537,8 +13712,7 @@ void AdvectDyeMain(uvec3 id)
     _Write0[index]=nextDye;
 }
 
-)LFX"
-R"LFX(// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
+// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
 void MoveWaterMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -13753,7 +13927,8 @@ void FieldGridMain(uvec3 id) { LiberaFluidReduce(id, 64, 32768); }
 void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
 
 // Model 4, a Flow Map: red and green (0.5 = no flow) are the velocity along the two axes, Force.xy what full means; Source.w is
-// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
+)LFX"
+R"LFX(// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
 void FlowMapMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -13782,8 +13957,7 @@ void RenderColorMain(uvec3 id)
     }
     else if (LiberaFluidModelId() == 2)
     {
-)LFX"
-R"LFX(        float height = max(dye.x, 0.0);
+        float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
@@ -15238,17 +15412,30 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
     return result;
 }
 
-// One output of Field `field` at an effect-space position. selector: 0 influence,
-// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
-// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
-vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+// Whether the table has Field `field`. Offsets come from the trusted native packer; only the header is checked.
+bool LiberaWorldFieldKnown(uint field)
 {
-    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    // Offsets come from the trusted native packer; only the header is checked here.
-    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+    return pc.WorldFieldWordCount >= 32u && LiberaWorldFieldWord(0u) == 0x3146574Cu &&
+        field < LiberaWorldFieldWord(1u);
+}
+
+// What a reader gets that does not want the Field (#521): as with nothing near (world_field::nothingNear), and no search runs.
+LiberaWorldFieldSample LiberaWorldFieldNothingNear(uint field, vec3 effectPosition)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field)) return s;
+    uint d = 32u + field * 24u;
+    if (LiberaWorldFieldWord(d) == 5u) d = 32u + LiberaWorldFieldWord(d + 6u) * 24u; // the first Field of a Composite
+    s.distance = LiberaWorldFieldFloat(d + 3u);
+    s.nearest = LiberaWorldFieldPoint(2u, effectPosition);
+    return s;
+}
+
+// Everything that Field `field` has at an effect-space position; LiberaWorldFieldOutput takes the outputs from it.
+LiberaWorldFieldSample LiberaWorldFieldSearch(uint field, vec3 effectPosition)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field)) return s;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
@@ -15271,7 +15458,6 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float share = abs(2.0 * phase - 1.0); // the weight of the second reading of a Carry
     float gain = 1.0 / sqrt(share * share + (1.0 - share) * (1.0 - share));
     vec3 flow = vec3(0.0, 0.0, 0.0);
-    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
     LiberaWorldFieldSample early = s;
     float t = 0.0;
     for (uint e = 0u; e < count; ++e)
@@ -15327,7 +15513,19 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             s = LiberaWorldFieldCombine(onto, r, op, t);
         }
     }
+    return s;
+}
 
+// One output of what LiberaWorldFieldSearch found in the same Field. selector: 0 influence,
+// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
+)LFX"
+R"LFX(// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
+// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
+vec4 LiberaWorldFieldOutput(uint field, uint selector, LiberaWorldFieldSample s)
+{
+    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
+    if (!LiberaWorldFieldKnown(field)) return zero;
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
     if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
     if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
@@ -15335,8 +15533,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
-)LFX"
-R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
         return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
     if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
@@ -15348,6 +15545,12 @@ R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 31u) return vec4(s.density, 0.0, 0.0, 0.0);
     if (selector == 32u) return vec4(s.temperature, 0.0, 0.0, 0.0);
     return zero;
+}
+
+// One output of Field `field` at an effect-space position.
+vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+{
+    return LiberaWorldFieldOutput(field, selector, LiberaWorldFieldSearch(field, effectPosition));
 }
 #endif
 
@@ -15586,7 +15789,8 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
     if (max(abs(position.x), abs(position.y)) > 1048576.0) return vec3(0, 0, 0);
     vec2 lower = floor(position), f = position - lower;
     ivec2 cell = ivec2(lower);
-    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+)LFX"
+R"LFX(    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec2 derivative = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     float a = LiberaFluidNoiseCorner(cell, seed), b = LiberaFluidNoiseCorner(cell + ivec2(1, 0), seed);
     float c = LiberaFluidNoiseCorner(cell + ivec2(0, 1), seed), d = LiberaFluidNoiseCorner(cell + ivec2(1, 1), seed);
@@ -15608,8 +15812,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
    for (int reset = 0; reset < 8; ++reset) values[reset] = vec2(0, 0);
     for (int node = 0; node < 8; ++node)
     {
-)LFX"
-R"LFX(        if (node >= count) break;
+        if (node >= count) break;
         vec4 info = rows[node * 3];
         vec4 noise = rows[1 + node * 3];
         vec4 animation = rows[2 + node * 3];
@@ -15810,7 +16013,8 @@ void AdvectDyeMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad1(cell).xy;
-    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+)LFX"
+R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
@@ -15838,8 +16042,7 @@ void AdvectDyeMain(uvec3 id)
     _Write0[index]=nextDye;
 }
 
-)LFX"
-R"LFX(// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
+// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
 void MoveWaterMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -16054,7 +16257,8 @@ void FieldGridMain(uvec3 id) { LiberaFluidReduce(id, 64, 32768); }
 void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
 
 // Model 4, a Flow Map: red and green (0.5 = no flow) are the velocity along the two axes, Force.xy what full means; Source.w is
-// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
+)LFX"
+R"LFX(// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
 void FlowMapMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -16083,8 +16287,7 @@ void RenderColorMain(uvec3 id)
     }
     else if (LiberaFluidModelId() == 2)
     {
-)LFX"
-R"LFX(        float height = max(dye.x, 0.0);
+        float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
@@ -17539,17 +17742,30 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
     return result;
 }
 
-// One output of Field `field` at an effect-space position. selector: 0 influence,
-// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
-// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
-vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+// Whether the table has Field `field`. Offsets come from the trusted native packer; only the header is checked.
+bool LiberaWorldFieldKnown(uint field)
 {
-    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    // Offsets come from the trusted native packer; only the header is checked here.
-    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+    return pc.WorldFieldWordCount >= 32u && LiberaWorldFieldWord(0u) == 0x3146574Cu &&
+        field < LiberaWorldFieldWord(1u);
+}
+
+// What a reader gets that does not want the Field (#521): as with nothing near (world_field::nothingNear), and no search runs.
+LiberaWorldFieldSample LiberaWorldFieldNothingNear(uint field, vec3 effectPosition)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field)) return s;
+    uint d = 32u + field * 24u;
+    if (LiberaWorldFieldWord(d) == 5u) d = 32u + LiberaWorldFieldWord(d + 6u) * 24u; // the first Field of a Composite
+    s.distance = LiberaWorldFieldFloat(d + 3u);
+    s.nearest = LiberaWorldFieldPoint(2u, effectPosition);
+    return s;
+}
+
+// Everything that Field `field` has at an effect-space position; LiberaWorldFieldOutput takes the outputs from it.
+LiberaWorldFieldSample LiberaWorldFieldSearch(uint field, vec3 effectPosition)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field)) return s;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
@@ -17572,7 +17788,6 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float share = abs(2.0 * phase - 1.0); // the weight of the second reading of a Carry
     float gain = 1.0 / sqrt(share * share + (1.0 - share) * (1.0 - share));
     vec3 flow = vec3(0.0, 0.0, 0.0);
-    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
     LiberaWorldFieldSample early = s;
     float t = 0.0;
     for (uint e = 0u; e < count; ++e)
@@ -17628,7 +17843,19 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             s = LiberaWorldFieldCombine(onto, r, op, t);
         }
     }
+    return s;
+}
 
+// One output of what LiberaWorldFieldSearch found in the same Field. selector: 0 influence,
+// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
+)LFX"
+R"LFX(// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
+// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
+vec4 LiberaWorldFieldOutput(uint field, uint selector, LiberaWorldFieldSample s)
+{
+    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
+    if (!LiberaWorldFieldKnown(field)) return zero;
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
     if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
     if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
@@ -17636,8 +17863,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
-)LFX"
-R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
         return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
     if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
@@ -17649,6 +17875,12 @@ R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 31u) return vec4(s.density, 0.0, 0.0, 0.0);
     if (selector == 32u) return vec4(s.temperature, 0.0, 0.0, 0.0);
     return zero;
+}
+
+// One output of Field `field` at an effect-space position.
+vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+{
+    return LiberaWorldFieldOutput(field, selector, LiberaWorldFieldSearch(field, effectPosition));
 }
 #endif
 
@@ -17887,7 +18119,8 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
     if (max(abs(position.x), abs(position.y)) > 1048576.0) return vec3(0, 0, 0);
     vec2 lower = floor(position), f = position - lower;
     ivec2 cell = ivec2(lower);
-    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+)LFX"
+R"LFX(    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec2 derivative = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     float a = LiberaFluidNoiseCorner(cell, seed), b = LiberaFluidNoiseCorner(cell + ivec2(1, 0), seed);
     float c = LiberaFluidNoiseCorner(cell + ivec2(0, 1), seed), d = LiberaFluidNoiseCorner(cell + ivec2(1, 1), seed);
@@ -17909,8 +18142,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
    for (int reset = 0; reset < 8; ++reset) values[reset] = vec2(0, 0);
     for (int node = 0; node < 8; ++node)
     {
-)LFX"
-R"LFX(        if (node >= count) break;
+        if (node >= count) break;
         vec4 info = rows[node * 3];
         vec4 noise = rows[1 + node * 3];
         vec4 animation = rows[2 + node * 3];
@@ -18111,7 +18343,8 @@ void AdvectDyeMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad1(cell).xy;
-    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+)LFX"
+R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
@@ -18139,8 +18372,7 @@ void AdvectDyeMain(uvec3 id)
     _Write0[index]=nextDye;
 }
 
-)LFX"
-R"LFX(// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
+// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
 void MoveWaterMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -18355,7 +18587,8 @@ void FieldGridMain(uvec3 id) { LiberaFluidReduce(id, 64, 32768); }
 void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
 
 // Model 4, a Flow Map: red and green (0.5 = no flow) are the velocity along the two axes, Force.xy what full means; Source.w is
-// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
+)LFX"
+R"LFX(// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
 void FlowMapMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -18384,8 +18617,7 @@ void RenderColorMain(uvec3 id)
     }
     else if (LiberaFluidModelId() == 2)
     {
-)LFX"
-R"LFX(        float height = max(dye.x, 0.0);
+        float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
@@ -19840,17 +20072,30 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
     return result;
 }
 
-// One output of Field `field` at an effect-space position. selector: 0 influence,
-// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
-// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
-vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+// Whether the table has Field `field`. Offsets come from the trusted native packer; only the header is checked.
+bool LiberaWorldFieldKnown(uint field)
 {
-    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    // Offsets come from the trusted native packer; only the header is checked here.
-    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+    return pc.WorldFieldWordCount >= 32u && LiberaWorldFieldWord(0u) == 0x3146574Cu &&
+        field < LiberaWorldFieldWord(1u);
+}
+
+// What a reader gets that does not want the Field (#521): as with nothing near (world_field::nothingNear), and no search runs.
+LiberaWorldFieldSample LiberaWorldFieldNothingNear(uint field, vec3 effectPosition)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field)) return s;
+    uint d = 32u + field * 24u;
+    if (LiberaWorldFieldWord(d) == 5u) d = 32u + LiberaWorldFieldWord(d + 6u) * 24u; // the first Field of a Composite
+    s.distance = LiberaWorldFieldFloat(d + 3u);
+    s.nearest = LiberaWorldFieldPoint(2u, effectPosition);
+    return s;
+}
+
+// Everything that Field `field` has at an effect-space position; LiberaWorldFieldOutput takes the outputs from it.
+LiberaWorldFieldSample LiberaWorldFieldSearch(uint field, vec3 effectPosition)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field)) return s;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
@@ -19873,7 +20118,6 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float share = abs(2.0 * phase - 1.0); // the weight of the second reading of a Carry
     float gain = 1.0 / sqrt(share * share + (1.0 - share) * (1.0 - share));
     vec3 flow = vec3(0.0, 0.0, 0.0);
-    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
     LiberaWorldFieldSample early = s;
     float t = 0.0;
     for (uint e = 0u; e < count; ++e)
@@ -19929,7 +20173,19 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             s = LiberaWorldFieldCombine(onto, r, op, t);
         }
     }
+    return s;
+}
 
+// One output of what LiberaWorldFieldSearch found in the same Field. selector: 0 influence,
+// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
+)LFX"
+R"LFX(// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
+// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
+vec4 LiberaWorldFieldOutput(uint field, uint selector, LiberaWorldFieldSample s)
+{
+    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
+    if (!LiberaWorldFieldKnown(field)) return zero;
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
     if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
     if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
@@ -19937,8 +20193,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
-)LFX"
-R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
         return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
     if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
@@ -19950,6 +20205,12 @@ R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 31u) return vec4(s.density, 0.0, 0.0, 0.0);
     if (selector == 32u) return vec4(s.temperature, 0.0, 0.0, 0.0);
     return zero;
+}
+
+// One output of Field `field` at an effect-space position.
+vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+{
+    return LiberaWorldFieldOutput(field, selector, LiberaWorldFieldSearch(field, effectPosition));
 }
 #endif
 
@@ -20188,7 +20449,8 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
     if (max(abs(position.x), abs(position.y)) > 1048576.0) return vec3(0, 0, 0);
     vec2 lower = floor(position), f = position - lower;
     ivec2 cell = ivec2(lower);
-    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+)LFX"
+R"LFX(    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec2 derivative = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     float a = LiberaFluidNoiseCorner(cell, seed), b = LiberaFluidNoiseCorner(cell + ivec2(1, 0), seed);
     float c = LiberaFluidNoiseCorner(cell + ivec2(0, 1), seed), d = LiberaFluidNoiseCorner(cell + ivec2(1, 1), seed);
@@ -20210,8 +20472,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
    for (int reset = 0; reset < 8; ++reset) values[reset] = vec2(0, 0);
     for (int node = 0; node < 8; ++node)
     {
-)LFX"
-R"LFX(        if (node >= count) break;
+        if (node >= count) break;
         vec4 info = rows[node * 3];
         vec4 noise = rows[1 + node * 3];
         vec4 animation = rows[2 + node * 3];
@@ -20412,7 +20673,8 @@ void AdvectDyeMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad1(cell).xy;
-    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+)LFX"
+R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
@@ -20440,8 +20702,7 @@ void AdvectDyeMain(uvec3 id)
     _Write0[index]=nextDye;
 }
 
-)LFX"
-R"LFX(// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
+// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
 void MoveWaterMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -20656,7 +20917,8 @@ void FieldGridMain(uvec3 id) { LiberaFluidReduce(id, 64, 32768); }
 void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
 
 // Model 4, a Flow Map: red and green (0.5 = no flow) are the velocity along the two axes, Force.xy what full means; Source.w is
-// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
+)LFX"
+R"LFX(// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
 void FlowMapMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -20685,8 +20947,7 @@ void RenderColorMain(uvec3 id)
     }
     else if (LiberaFluidModelId() == 2)
     {
-)LFX"
-R"LFX(        float height = max(dye.x, 0.0);
+        float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
@@ -22141,17 +22402,30 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
     return result;
 }
 
-// One output of Field `field` at an effect-space position. selector: 0 influence,
-// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
-// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
-vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+// Whether the table has Field `field`. Offsets come from the trusted native packer; only the header is checked.
+bool LiberaWorldFieldKnown(uint field)
 {
-    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    // Offsets come from the trusted native packer; only the header is checked here.
-    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+    return pc.WorldFieldWordCount >= 32u && LiberaWorldFieldWord(0u) == 0x3146574Cu &&
+        field < LiberaWorldFieldWord(1u);
+}
+
+// What a reader gets that does not want the Field (#521): as with nothing near (world_field::nothingNear), and no search runs.
+LiberaWorldFieldSample LiberaWorldFieldNothingNear(uint field, vec3 effectPosition)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field)) return s;
+    uint d = 32u + field * 24u;
+    if (LiberaWorldFieldWord(d) == 5u) d = 32u + LiberaWorldFieldWord(d + 6u) * 24u; // the first Field of a Composite
+    s.distance = LiberaWorldFieldFloat(d + 3u);
+    s.nearest = LiberaWorldFieldPoint(2u, effectPosition);
+    return s;
+}
+
+// Everything that Field `field` has at an effect-space position; LiberaWorldFieldOutput takes the outputs from it.
+LiberaWorldFieldSample LiberaWorldFieldSearch(uint field, vec3 effectPosition)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field)) return s;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
@@ -22174,7 +22448,6 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float share = abs(2.0 * phase - 1.0); // the weight of the second reading of a Carry
     float gain = 1.0 / sqrt(share * share + (1.0 - share) * (1.0 - share));
     vec3 flow = vec3(0.0, 0.0, 0.0);
-    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
     LiberaWorldFieldSample early = s;
     float t = 0.0;
     for (uint e = 0u; e < count; ++e)
@@ -22230,7 +22503,19 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             s = LiberaWorldFieldCombine(onto, r, op, t);
         }
     }
+    return s;
+}
 
+// One output of what LiberaWorldFieldSearch found in the same Field. selector: 0 influence,
+// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
+)LFX"
+R"LFX(// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
+// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
+vec4 LiberaWorldFieldOutput(uint field, uint selector, LiberaWorldFieldSample s)
+{
+    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
+    if (!LiberaWorldFieldKnown(field)) return zero;
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
     if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
     if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
@@ -22238,8 +22523,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
-)LFX"
-R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
         return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
     if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
@@ -22251,6 +22535,12 @@ R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 31u) return vec4(s.density, 0.0, 0.0, 0.0);
     if (selector == 32u) return vec4(s.temperature, 0.0, 0.0, 0.0);
     return zero;
+}
+
+// One output of Field `field` at an effect-space position.
+vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+{
+    return LiberaWorldFieldOutput(field, selector, LiberaWorldFieldSearch(field, effectPosition));
 }
 #endif
 
@@ -22489,7 +22779,8 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
     if (max(abs(position.x), abs(position.y)) > 1048576.0) return vec3(0, 0, 0);
     vec2 lower = floor(position), f = position - lower;
     ivec2 cell = ivec2(lower);
-    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+)LFX"
+R"LFX(    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec2 derivative = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     float a = LiberaFluidNoiseCorner(cell, seed), b = LiberaFluidNoiseCorner(cell + ivec2(1, 0), seed);
     float c = LiberaFluidNoiseCorner(cell + ivec2(0, 1), seed), d = LiberaFluidNoiseCorner(cell + ivec2(1, 1), seed);
@@ -22511,8 +22802,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
    for (int reset = 0; reset < 8; ++reset) values[reset] = vec2(0, 0);
     for (int node = 0; node < 8; ++node)
     {
-)LFX"
-R"LFX(        if (node >= count) break;
+        if (node >= count) break;
         vec4 info = rows[node * 3];
         vec4 noise = rows[1 + node * 3];
         vec4 animation = rows[2 + node * 3];
@@ -22713,7 +23003,8 @@ void AdvectDyeMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad1(cell).xy;
-    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+)LFX"
+R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
@@ -22741,8 +23032,7 @@ void AdvectDyeMain(uvec3 id)
     _Write0[index]=nextDye;
 }
 
-)LFX"
-R"LFX(// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
+// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
 void MoveWaterMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -22957,7 +23247,8 @@ void FieldGridMain(uvec3 id) { LiberaFluidReduce(id, 64, 32768); }
 void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
 
 // Model 4, a Flow Map: red and green (0.5 = no flow) are the velocity along the two axes, Force.xy what full means; Source.w is
-// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
+)LFX"
+R"LFX(// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
 void FlowMapMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -22986,8 +23277,7 @@ void RenderColorMain(uvec3 id)
     }
     else if (LiberaFluidModelId() == 2)
     {
-)LFX"
-R"LFX(        float height = max(dye.x, 0.0);
+        float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
@@ -24442,17 +24732,30 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
     return result;
 }
 
-// One output of Field `field` at an effect-space position. selector: 0 influence,
-// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
-// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
-vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+// Whether the table has Field `field`. Offsets come from the trusted native packer; only the header is checked.
+bool LiberaWorldFieldKnown(uint field)
 {
-    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    // Offsets come from the trusted native packer; only the header is checked here.
-    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+    return pc.WorldFieldWordCount >= 32u && LiberaWorldFieldWord(0u) == 0x3146574Cu &&
+        field < LiberaWorldFieldWord(1u);
+}
+
+// What a reader gets that does not want the Field (#521): as with nothing near (world_field::nothingNear), and no search runs.
+LiberaWorldFieldSample LiberaWorldFieldNothingNear(uint field, vec3 effectPosition)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field)) return s;
+    uint d = 32u + field * 24u;
+    if (LiberaWorldFieldWord(d) == 5u) d = 32u + LiberaWorldFieldWord(d + 6u) * 24u; // the first Field of a Composite
+    s.distance = LiberaWorldFieldFloat(d + 3u);
+    s.nearest = LiberaWorldFieldPoint(2u, effectPosition);
+    return s;
+}
+
+// Everything that Field `field` has at an effect-space position; LiberaWorldFieldOutput takes the outputs from it.
+LiberaWorldFieldSample LiberaWorldFieldSearch(uint field, vec3 effectPosition)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field)) return s;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
@@ -24475,7 +24778,6 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float share = abs(2.0 * phase - 1.0); // the weight of the second reading of a Carry
     float gain = 1.0 / sqrt(share * share + (1.0 - share) * (1.0 - share));
     vec3 flow = vec3(0.0, 0.0, 0.0);
-    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
     LiberaWorldFieldSample early = s;
     float t = 0.0;
     for (uint e = 0u; e < count; ++e)
@@ -24531,7 +24833,19 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             s = LiberaWorldFieldCombine(onto, r, op, t);
         }
     }
+    return s;
+}
 
+// One output of what LiberaWorldFieldSearch found in the same Field. selector: 0 influence,
+// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
+)LFX"
+R"LFX(// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
+// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
+vec4 LiberaWorldFieldOutput(uint field, uint selector, LiberaWorldFieldSample s)
+{
+    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
+    if (!LiberaWorldFieldKnown(field)) return zero;
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
     if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
     if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
@@ -24539,8 +24853,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
-)LFX"
-R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
         return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
     if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
@@ -24552,6 +24865,12 @@ R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 31u) return vec4(s.density, 0.0, 0.0, 0.0);
     if (selector == 32u) return vec4(s.temperature, 0.0, 0.0, 0.0);
     return zero;
+}
+
+// One output of Field `field` at an effect-space position.
+vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+{
+    return LiberaWorldFieldOutput(field, selector, LiberaWorldFieldSearch(field, effectPosition));
 }
 #endif
 
@@ -24790,7 +25109,8 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
     if (max(abs(position.x), abs(position.y)) > 1048576.0) return vec3(0, 0, 0);
     vec2 lower = floor(position), f = position - lower;
     ivec2 cell = ivec2(lower);
-    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+)LFX"
+R"LFX(    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec2 derivative = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     float a = LiberaFluidNoiseCorner(cell, seed), b = LiberaFluidNoiseCorner(cell + ivec2(1, 0), seed);
     float c = LiberaFluidNoiseCorner(cell + ivec2(0, 1), seed), d = LiberaFluidNoiseCorner(cell + ivec2(1, 1), seed);
@@ -24812,8 +25132,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
    for (int reset = 0; reset < 8; ++reset) values[reset] = vec2(0, 0);
     for (int node = 0; node < 8; ++node)
     {
-)LFX"
-R"LFX(        if (node >= count) break;
+        if (node >= count) break;
         vec4 info = rows[node * 3];
         vec4 noise = rows[1 + node * 3];
         vec4 animation = rows[2 + node * 3];
@@ -25014,7 +25333,8 @@ void AdvectDyeMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad1(cell).xy;
-    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+)LFX"
+R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
@@ -25042,8 +25362,7 @@ void AdvectDyeMain(uvec3 id)
     _Write0[index]=nextDye;
 }
 
-)LFX"
-R"LFX(// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
+// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
 void MoveWaterMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -25258,7 +25577,8 @@ void FieldGridMain(uvec3 id) { LiberaFluidReduce(id, 64, 32768); }
 void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
 
 // Model 4, a Flow Map: red and green (0.5 = no flow) are the velocity along the two axes, Force.xy what full means; Source.w is
-// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
+)LFX"
+R"LFX(// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
 void FlowMapMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -25287,8 +25607,7 @@ void RenderColorMain(uvec3 id)
     }
     else if (LiberaFluidModelId() == 2)
     {
-)LFX"
-R"LFX(        float height = max(dye.x, 0.0);
+        float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
@@ -26743,17 +27062,30 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
     return result;
 }
 
-// One output of Field `field` at an effect-space position. selector: 0 influence,
-// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
-// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
-vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+// Whether the table has Field `field`. Offsets come from the trusted native packer; only the header is checked.
+bool LiberaWorldFieldKnown(uint field)
 {
-    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    // Offsets come from the trusted native packer; only the header is checked here.
-    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+    return pc.WorldFieldWordCount >= 32u && LiberaWorldFieldWord(0u) == 0x3146574Cu &&
+        field < LiberaWorldFieldWord(1u);
+}
+
+// What a reader gets that does not want the Field (#521): as with nothing near (world_field::nothingNear), and no search runs.
+LiberaWorldFieldSample LiberaWorldFieldNothingNear(uint field, vec3 effectPosition)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field)) return s;
+    uint d = 32u + field * 24u;
+    if (LiberaWorldFieldWord(d) == 5u) d = 32u + LiberaWorldFieldWord(d + 6u) * 24u; // the first Field of a Composite
+    s.distance = LiberaWorldFieldFloat(d + 3u);
+    s.nearest = LiberaWorldFieldPoint(2u, effectPosition);
+    return s;
+}
+
+// Everything that Field `field` has at an effect-space position; LiberaWorldFieldOutput takes the outputs from it.
+LiberaWorldFieldSample LiberaWorldFieldSearch(uint field, vec3 effectPosition)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field)) return s;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
@@ -26776,7 +27108,6 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float share = abs(2.0 * phase - 1.0); // the weight of the second reading of a Carry
     float gain = 1.0 / sqrt(share * share + (1.0 - share) * (1.0 - share));
     vec3 flow = vec3(0.0, 0.0, 0.0);
-    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
     LiberaWorldFieldSample early = s;
     float t = 0.0;
     for (uint e = 0u; e < count; ++e)
@@ -26832,7 +27163,19 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             s = LiberaWorldFieldCombine(onto, r, op, t);
         }
     }
+    return s;
+}
 
+// One output of what LiberaWorldFieldSearch found in the same Field. selector: 0 influence,
+// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
+)LFX"
+R"LFX(// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
+// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
+vec4 LiberaWorldFieldOutput(uint field, uint selector, LiberaWorldFieldSample s)
+{
+    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
+    if (!LiberaWorldFieldKnown(field)) return zero;
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
     if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
     if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
@@ -26840,8 +27183,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
-)LFX"
-R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
         return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
     if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
@@ -26853,6 +27195,12 @@ R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 31u) return vec4(s.density, 0.0, 0.0, 0.0);
     if (selector == 32u) return vec4(s.temperature, 0.0, 0.0, 0.0);
     return zero;
+}
+
+// One output of Field `field` at an effect-space position.
+vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+{
+    return LiberaWorldFieldOutput(field, selector, LiberaWorldFieldSearch(field, effectPosition));
 }
 #endif
 
@@ -27091,7 +27439,8 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
     if (max(abs(position.x), abs(position.y)) > 1048576.0) return vec3(0, 0, 0);
     vec2 lower = floor(position), f = position - lower;
     ivec2 cell = ivec2(lower);
-    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+)LFX"
+R"LFX(    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec2 derivative = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     float a = LiberaFluidNoiseCorner(cell, seed), b = LiberaFluidNoiseCorner(cell + ivec2(1, 0), seed);
     float c = LiberaFluidNoiseCorner(cell + ivec2(0, 1), seed), d = LiberaFluidNoiseCorner(cell + ivec2(1, 1), seed);
@@ -27113,8 +27462,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
    for (int reset = 0; reset < 8; ++reset) values[reset] = vec2(0, 0);
     for (int node = 0; node < 8; ++node)
     {
-)LFX"
-R"LFX(        if (node >= count) break;
+        if (node >= count) break;
         vec4 info = rows[node * 3];
         vec4 noise = rows[1 + node * 3];
         vec4 animation = rows[2 + node * 3];
@@ -27315,7 +27663,8 @@ void AdvectDyeMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad1(cell).xy;
-    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+)LFX"
+R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
@@ -27343,8 +27692,7 @@ void AdvectDyeMain(uvec3 id)
     _Write0[index]=nextDye;
 }
 
-)LFX"
-R"LFX(// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
+// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
 void MoveWaterMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -27559,7 +27907,8 @@ void FieldGridMain(uvec3 id) { LiberaFluidReduce(id, 64, 32768); }
 void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
 
 // Model 4, a Flow Map: red and green (0.5 = no flow) are the velocity along the two axes, Force.xy what full means; Source.w is
-// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
+)LFX"
+R"LFX(// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
 void FlowMapMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -27588,8 +27937,7 @@ void RenderColorMain(uvec3 id)
     }
     else if (LiberaFluidModelId() == 2)
     {
-)LFX"
-R"LFX(        float height = max(dye.x, 0.0);
+        float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
@@ -29044,17 +29392,30 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
     return result;
 }
 
-// One output of Field `field` at an effect-space position. selector: 0 influence,
-// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
-// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
-vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+// Whether the table has Field `field`. Offsets come from the trusted native packer; only the header is checked.
+bool LiberaWorldFieldKnown(uint field)
 {
-    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    // Offsets come from the trusted native packer; only the header is checked here.
-    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+    return pc.WorldFieldWordCount >= 32u && LiberaWorldFieldWord(0u) == 0x3146574Cu &&
+        field < LiberaWorldFieldWord(1u);
+}
+
+// What a reader gets that does not want the Field (#521): as with nothing near (world_field::nothingNear), and no search runs.
+LiberaWorldFieldSample LiberaWorldFieldNothingNear(uint field, vec3 effectPosition)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field)) return s;
+    uint d = 32u + field * 24u;
+    if (LiberaWorldFieldWord(d) == 5u) d = 32u + LiberaWorldFieldWord(d + 6u) * 24u; // the first Field of a Composite
+    s.distance = LiberaWorldFieldFloat(d + 3u);
+    s.nearest = LiberaWorldFieldPoint(2u, effectPosition);
+    return s;
+}
+
+// Everything that Field `field` has at an effect-space position; LiberaWorldFieldOutput takes the outputs from it.
+LiberaWorldFieldSample LiberaWorldFieldSearch(uint field, vec3 effectPosition)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field)) return s;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
@@ -29077,7 +29438,6 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float share = abs(2.0 * phase - 1.0); // the weight of the second reading of a Carry
     float gain = 1.0 / sqrt(share * share + (1.0 - share) * (1.0 - share));
     vec3 flow = vec3(0.0, 0.0, 0.0);
-    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
     LiberaWorldFieldSample early = s;
     float t = 0.0;
     for (uint e = 0u; e < count; ++e)
@@ -29133,7 +29493,19 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             s = LiberaWorldFieldCombine(onto, r, op, t);
         }
     }
+    return s;
+}
 
+// One output of what LiberaWorldFieldSearch found in the same Field. selector: 0 influence,
+// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
+)LFX"
+R"LFX(// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
+// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
+vec4 LiberaWorldFieldOutput(uint field, uint selector, LiberaWorldFieldSample s)
+{
+    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
+    if (!LiberaWorldFieldKnown(field)) return zero;
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
     if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
     if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
@@ -29141,8 +29513,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
-)LFX"
-R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
         return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
     if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
@@ -29154,6 +29525,12 @@ R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 31u) return vec4(s.density, 0.0, 0.0, 0.0);
     if (selector == 32u) return vec4(s.temperature, 0.0, 0.0, 0.0);
     return zero;
+}
+
+// One output of Field `field` at an effect-space position.
+vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+{
+    return LiberaWorldFieldOutput(field, selector, LiberaWorldFieldSearch(field, effectPosition));
 }
 #endif
 
@@ -29392,7 +29769,8 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
     if (max(abs(position.x), abs(position.y)) > 1048576.0) return vec3(0, 0, 0);
     vec2 lower = floor(position), f = position - lower;
     ivec2 cell = ivec2(lower);
-    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+)LFX"
+R"LFX(    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec2 derivative = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     float a = LiberaFluidNoiseCorner(cell, seed), b = LiberaFluidNoiseCorner(cell + ivec2(1, 0), seed);
     float c = LiberaFluidNoiseCorner(cell + ivec2(0, 1), seed), d = LiberaFluidNoiseCorner(cell + ivec2(1, 1), seed);
@@ -29414,8 +29792,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
    for (int reset = 0; reset < 8; ++reset) values[reset] = vec2(0, 0);
     for (int node = 0; node < 8; ++node)
     {
-)LFX"
-R"LFX(        if (node >= count) break;
+        if (node >= count) break;
         vec4 info = rows[node * 3];
         vec4 noise = rows[1 + node * 3];
         vec4 animation = rows[2 + node * 3];
@@ -29616,7 +29993,8 @@ void AdvectDyeMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad1(cell).xy;
-    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+)LFX"
+R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
@@ -29644,8 +30022,7 @@ void AdvectDyeMain(uvec3 id)
     _Write0[index]=nextDye;
 }
 
-)LFX"
-R"LFX(// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
+// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
 void MoveWaterMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -29860,7 +30237,8 @@ void FieldGridMain(uvec3 id) { LiberaFluidReduce(id, 64, 32768); }
 void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
 
 // Model 4, a Flow Map: red and green (0.5 = no flow) are the velocity along the two axes, Force.xy what full means; Source.w is
-// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
+)LFX"
+R"LFX(// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
 void FlowMapMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -29889,8 +30267,7 @@ void RenderColorMain(uvec3 id)
     }
     else if (LiberaFluidModelId() == 2)
     {
-)LFX"
-R"LFX(        float height = max(dye.x, 0.0);
+        float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
@@ -31345,17 +31722,30 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
     return result;
 }
 
-// One output of Field `field` at an effect-space position. selector: 0 influence,
-// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
-// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
-vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+// Whether the table has Field `field`. Offsets come from the trusted native packer; only the header is checked.
+bool LiberaWorldFieldKnown(uint field)
 {
-    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    // Offsets come from the trusted native packer; only the header is checked here.
-    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+    return pc.WorldFieldWordCount >= 32u && LiberaWorldFieldWord(0u) == 0x3146574Cu &&
+        field < LiberaWorldFieldWord(1u);
+}
+
+// What a reader gets that does not want the Field (#521): as with nothing near (world_field::nothingNear), and no search runs.
+LiberaWorldFieldSample LiberaWorldFieldNothingNear(uint field, vec3 effectPosition)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field)) return s;
+    uint d = 32u + field * 24u;
+    if (LiberaWorldFieldWord(d) == 5u) d = 32u + LiberaWorldFieldWord(d + 6u) * 24u; // the first Field of a Composite
+    s.distance = LiberaWorldFieldFloat(d + 3u);
+    s.nearest = LiberaWorldFieldPoint(2u, effectPosition);
+    return s;
+}
+
+// Everything that Field `field` has at an effect-space position; LiberaWorldFieldOutput takes the outputs from it.
+LiberaWorldFieldSample LiberaWorldFieldSearch(uint field, vec3 effectPosition)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field)) return s;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
@@ -31378,7 +31768,6 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float share = abs(2.0 * phase - 1.0); // the weight of the second reading of a Carry
     float gain = 1.0 / sqrt(share * share + (1.0 - share) * (1.0 - share));
     vec3 flow = vec3(0.0, 0.0, 0.0);
-    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
     LiberaWorldFieldSample early = s;
     float t = 0.0;
     for (uint e = 0u; e < count; ++e)
@@ -31434,7 +31823,19 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             s = LiberaWorldFieldCombine(onto, r, op, t);
         }
     }
+    return s;
+}
 
+// One output of what LiberaWorldFieldSearch found in the same Field. selector: 0 influence,
+// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
+)LFX"
+R"LFX(// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
+// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
+vec4 LiberaWorldFieldOutput(uint field, uint selector, LiberaWorldFieldSample s)
+{
+    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
+    if (!LiberaWorldFieldKnown(field)) return zero;
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
     if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
     if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
@@ -31442,8 +31843,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
-)LFX"
-R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
         return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
     if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
@@ -31455,6 +31855,12 @@ R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 31u) return vec4(s.density, 0.0, 0.0, 0.0);
     if (selector == 32u) return vec4(s.temperature, 0.0, 0.0, 0.0);
     return zero;
+}
+
+// One output of Field `field` at an effect-space position.
+vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+{
+    return LiberaWorldFieldOutput(field, selector, LiberaWorldFieldSearch(field, effectPosition));
 }
 #endif
 
@@ -31693,7 +32099,8 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
     if (max(abs(position.x), abs(position.y)) > 1048576.0) return vec3(0, 0, 0);
     vec2 lower = floor(position), f = position - lower;
     ivec2 cell = ivec2(lower);
-    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+)LFX"
+R"LFX(    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec2 derivative = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     float a = LiberaFluidNoiseCorner(cell, seed), b = LiberaFluidNoiseCorner(cell + ivec2(1, 0), seed);
     float c = LiberaFluidNoiseCorner(cell + ivec2(0, 1), seed), d = LiberaFluidNoiseCorner(cell + ivec2(1, 1), seed);
@@ -31715,8 +32122,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
    for (int reset = 0; reset < 8; ++reset) values[reset] = vec2(0, 0);
     for (int node = 0; node < 8; ++node)
     {
-)LFX"
-R"LFX(        if (node >= count) break;
+        if (node >= count) break;
         vec4 info = rows[node * 3];
         vec4 noise = rows[1 + node * 3];
         vec4 animation = rows[2 + node * 3];
@@ -31917,7 +32323,8 @@ void AdvectDyeMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad1(cell).xy;
-    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+)LFX"
+R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
@@ -31945,8 +32352,7 @@ void AdvectDyeMain(uvec3 id)
     _Write0[index]=nextDye;
 }
 
-)LFX"
-R"LFX(// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
+// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
 void MoveWaterMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -32161,7 +32567,8 @@ void FieldGridMain(uvec3 id) { LiberaFluidReduce(id, 64, 32768); }
 void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
 
 // Model 4, a Flow Map: red and green (0.5 = no flow) are the velocity along the two axes, Force.xy what full means; Source.w is
-// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
+)LFX"
+R"LFX(// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
 void FlowMapMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -32190,8 +32597,7 @@ void RenderColorMain(uvec3 id)
     }
     else if (LiberaFluidModelId() == 2)
     {
-)LFX"
-R"LFX(        float height = max(dye.x, 0.0);
+        float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
@@ -33646,17 +34052,30 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
     return result;
 }
 
-// One output of Field `field` at an effect-space position. selector: 0 influence,
-// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
-// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
-vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+// Whether the table has Field `field`. Offsets come from the trusted native packer; only the header is checked.
+bool LiberaWorldFieldKnown(uint field)
 {
-    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    // Offsets come from the trusted native packer; only the header is checked here.
-    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+    return pc.WorldFieldWordCount >= 32u && LiberaWorldFieldWord(0u) == 0x3146574Cu &&
+        field < LiberaWorldFieldWord(1u);
+}
+
+// What a reader gets that does not want the Field (#521): as with nothing near (world_field::nothingNear), and no search runs.
+LiberaWorldFieldSample LiberaWorldFieldNothingNear(uint field, vec3 effectPosition)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field)) return s;
+    uint d = 32u + field * 24u;
+    if (LiberaWorldFieldWord(d) == 5u) d = 32u + LiberaWorldFieldWord(d + 6u) * 24u; // the first Field of a Composite
+    s.distance = LiberaWorldFieldFloat(d + 3u);
+    s.nearest = LiberaWorldFieldPoint(2u, effectPosition);
+    return s;
+}
+
+// Everything that Field `field` has at an effect-space position; LiberaWorldFieldOutput takes the outputs from it.
+LiberaWorldFieldSample LiberaWorldFieldSearch(uint field, vec3 effectPosition)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field)) return s;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
@@ -33679,7 +34098,6 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float share = abs(2.0 * phase - 1.0); // the weight of the second reading of a Carry
     float gain = 1.0 / sqrt(share * share + (1.0 - share) * (1.0 - share));
     vec3 flow = vec3(0.0, 0.0, 0.0);
-    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
     LiberaWorldFieldSample early = s;
     float t = 0.0;
     for (uint e = 0u; e < count; ++e)
@@ -33735,7 +34153,19 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             s = LiberaWorldFieldCombine(onto, r, op, t);
         }
     }
+    return s;
+}
 
+// One output of what LiberaWorldFieldSearch found in the same Field. selector: 0 influence,
+// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
+)LFX"
+R"LFX(// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
+// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
+vec4 LiberaWorldFieldOutput(uint field, uint selector, LiberaWorldFieldSample s)
+{
+    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
+    if (!LiberaWorldFieldKnown(field)) return zero;
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
     if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
     if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
@@ -33743,8 +34173,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
-)LFX"
-R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
         return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
     if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
@@ -33756,6 +34185,12 @@ R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 31u) return vec4(s.density, 0.0, 0.0, 0.0);
     if (selector == 32u) return vec4(s.temperature, 0.0, 0.0, 0.0);
     return zero;
+}
+
+// One output of Field `field` at an effect-space position.
+vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+{
+    return LiberaWorldFieldOutput(field, selector, LiberaWorldFieldSearch(field, effectPosition));
 }
 #endif
 
@@ -33994,7 +34429,8 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
     if (max(abs(position.x), abs(position.y)) > 1048576.0) return vec3(0, 0, 0);
     vec2 lower = floor(position), f = position - lower;
     ivec2 cell = ivec2(lower);
-    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+)LFX"
+R"LFX(    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec2 derivative = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     float a = LiberaFluidNoiseCorner(cell, seed), b = LiberaFluidNoiseCorner(cell + ivec2(1, 0), seed);
     float c = LiberaFluidNoiseCorner(cell + ivec2(0, 1), seed), d = LiberaFluidNoiseCorner(cell + ivec2(1, 1), seed);
@@ -34016,8 +34452,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
    for (int reset = 0; reset < 8; ++reset) values[reset] = vec2(0, 0);
     for (int node = 0; node < 8; ++node)
     {
-)LFX"
-R"LFX(        if (node >= count) break;
+        if (node >= count) break;
         vec4 info = rows[node * 3];
         vec4 noise = rows[1 + node * 3];
         vec4 animation = rows[2 + node * 3];
@@ -34218,7 +34653,8 @@ void AdvectDyeMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad1(cell).xy;
-    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+)LFX"
+R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
@@ -34246,8 +34682,7 @@ void AdvectDyeMain(uvec3 id)
     _Write0[index]=nextDye;
 }
 
-)LFX"
-R"LFX(// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
+// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
 void MoveWaterMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -34462,7 +34897,8 @@ void FieldGridMain(uvec3 id) { LiberaFluidReduce(id, 64, 32768); }
 void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
 
 // Model 4, a Flow Map: red and green (0.5 = no flow) are the velocity along the two axes, Force.xy what full means; Source.w is
-// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
+)LFX"
+R"LFX(// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
 void FlowMapMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -34491,8 +34927,7 @@ void RenderColorMain(uvec3 id)
     }
     else if (LiberaFluidModelId() == 2)
     {
-)LFX"
-R"LFX(        float height = max(dye.x, 0.0);
+        float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
@@ -35947,17 +36382,30 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
     return result;
 }
 
-// One output of Field `field` at an effect-space position. selector: 0 influence,
-// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
-// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
-vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+// Whether the table has Field `field`. Offsets come from the trusted native packer; only the header is checked.
+bool LiberaWorldFieldKnown(uint field)
 {
-    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    // Offsets come from the trusted native packer; only the header is checked here.
-    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+    return pc.WorldFieldWordCount >= 32u && LiberaWorldFieldWord(0u) == 0x3146574Cu &&
+        field < LiberaWorldFieldWord(1u);
+}
+
+// What a reader gets that does not want the Field (#521): as with nothing near (world_field::nothingNear), and no search runs.
+LiberaWorldFieldSample LiberaWorldFieldNothingNear(uint field, vec3 effectPosition)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field)) return s;
+    uint d = 32u + field * 24u;
+    if (LiberaWorldFieldWord(d) == 5u) d = 32u + LiberaWorldFieldWord(d + 6u) * 24u; // the first Field of a Composite
+    s.distance = LiberaWorldFieldFloat(d + 3u);
+    s.nearest = LiberaWorldFieldPoint(2u, effectPosition);
+    return s;
+}
+
+// Everything that Field `field` has at an effect-space position; LiberaWorldFieldOutput takes the outputs from it.
+LiberaWorldFieldSample LiberaWorldFieldSearch(uint field, vec3 effectPosition)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field)) return s;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
@@ -35980,7 +36428,6 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float share = abs(2.0 * phase - 1.0); // the weight of the second reading of a Carry
     float gain = 1.0 / sqrt(share * share + (1.0 - share) * (1.0 - share));
     vec3 flow = vec3(0.0, 0.0, 0.0);
-    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
     LiberaWorldFieldSample early = s;
     float t = 0.0;
     for (uint e = 0u; e < count; ++e)
@@ -36036,7 +36483,19 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             s = LiberaWorldFieldCombine(onto, r, op, t);
         }
     }
+    return s;
+}
 
+// One output of what LiberaWorldFieldSearch found in the same Field. selector: 0 influence,
+// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
+)LFX"
+R"LFX(// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
+// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
+vec4 LiberaWorldFieldOutput(uint field, uint selector, LiberaWorldFieldSample s)
+{
+    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
+    if (!LiberaWorldFieldKnown(field)) return zero;
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
     if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
     if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
@@ -36044,8 +36503,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
-)LFX"
-R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
         return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
     if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
@@ -36057,6 +36515,12 @@ R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 31u) return vec4(s.density, 0.0, 0.0, 0.0);
     if (selector == 32u) return vec4(s.temperature, 0.0, 0.0, 0.0);
     return zero;
+}
+
+// One output of Field `field` at an effect-space position.
+vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+{
+    return LiberaWorldFieldOutput(field, selector, LiberaWorldFieldSearch(field, effectPosition));
 }
 #endif
 
@@ -36295,7 +36759,8 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
     if (max(abs(position.x), abs(position.y)) > 1048576.0) return vec3(0, 0, 0);
     vec2 lower = floor(position), f = position - lower;
     ivec2 cell = ivec2(lower);
-    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+)LFX"
+R"LFX(    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec2 derivative = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     float a = LiberaFluidNoiseCorner(cell, seed), b = LiberaFluidNoiseCorner(cell + ivec2(1, 0), seed);
     float c = LiberaFluidNoiseCorner(cell + ivec2(0, 1), seed), d = LiberaFluidNoiseCorner(cell + ivec2(1, 1), seed);
@@ -36317,8 +36782,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
    for (int reset = 0; reset < 8; ++reset) values[reset] = vec2(0, 0);
     for (int node = 0; node < 8; ++node)
     {
-)LFX"
-R"LFX(        if (node >= count) break;
+        if (node >= count) break;
         vec4 info = rows[node * 3];
         vec4 noise = rows[1 + node * 3];
         vec4 animation = rows[2 + node * 3];
@@ -36519,7 +36983,8 @@ void AdvectDyeMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad1(cell).xy;
-    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+)LFX"
+R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
@@ -36547,8 +37012,7 @@ void AdvectDyeMain(uvec3 id)
     _Write0[index]=nextDye;
 }
 
-)LFX"
-R"LFX(// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
+// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
 void MoveWaterMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -36763,7 +37227,8 @@ void FieldGridMain(uvec3 id) { LiberaFluidReduce(id, 64, 32768); }
 void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
 
 // Model 4, a Flow Map: red and green (0.5 = no flow) are the velocity along the two axes, Force.xy what full means; Source.w is
-// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
+)LFX"
+R"LFX(// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
 void FlowMapMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -36792,8 +37257,7 @@ void RenderColorMain(uvec3 id)
     }
     else if (LiberaFluidModelId() == 2)
     {
-)LFX"
-R"LFX(        float height = max(dye.x, 0.0);
+        float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
@@ -38248,17 +38712,30 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
     return result;
 }
 
-// One output of Field `field` at an effect-space position. selector: 0 influence,
-// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
-// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
-vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+// Whether the table has Field `field`. Offsets come from the trusted native packer; only the header is checked.
+bool LiberaWorldFieldKnown(uint field)
 {
-    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    // Offsets come from the trusted native packer; only the header is checked here.
-    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+    return pc.WorldFieldWordCount >= 32u && LiberaWorldFieldWord(0u) == 0x3146574Cu &&
+        field < LiberaWorldFieldWord(1u);
+}
+
+// What a reader gets that does not want the Field (#521): as with nothing near (world_field::nothingNear), and no search runs.
+LiberaWorldFieldSample LiberaWorldFieldNothingNear(uint field, vec3 effectPosition)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field)) return s;
+    uint d = 32u + field * 24u;
+    if (LiberaWorldFieldWord(d) == 5u) d = 32u + LiberaWorldFieldWord(d + 6u) * 24u; // the first Field of a Composite
+    s.distance = LiberaWorldFieldFloat(d + 3u);
+    s.nearest = LiberaWorldFieldPoint(2u, effectPosition);
+    return s;
+}
+
+// Everything that Field `field` has at an effect-space position; LiberaWorldFieldOutput takes the outputs from it.
+LiberaWorldFieldSample LiberaWorldFieldSearch(uint field, vec3 effectPosition)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field)) return s;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
@@ -38281,7 +38758,6 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float share = abs(2.0 * phase - 1.0); // the weight of the second reading of a Carry
     float gain = 1.0 / sqrt(share * share + (1.0 - share) * (1.0 - share));
     vec3 flow = vec3(0.0, 0.0, 0.0);
-    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
     LiberaWorldFieldSample early = s;
     float t = 0.0;
     for (uint e = 0u; e < count; ++e)
@@ -38337,7 +38813,19 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             s = LiberaWorldFieldCombine(onto, r, op, t);
         }
     }
+    return s;
+}
 
+// One output of what LiberaWorldFieldSearch found in the same Field. selector: 0 influence,
+// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
+)LFX"
+R"LFX(// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
+// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
+vec4 LiberaWorldFieldOutput(uint field, uint selector, LiberaWorldFieldSample s)
+{
+    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
+    if (!LiberaWorldFieldKnown(field)) return zero;
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
     if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
     if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
@@ -38345,8 +38833,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
-)LFX"
-R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
         return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
     if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
@@ -38358,6 +38845,12 @@ R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 31u) return vec4(s.density, 0.0, 0.0, 0.0);
     if (selector == 32u) return vec4(s.temperature, 0.0, 0.0, 0.0);
     return zero;
+}
+
+// One output of Field `field` at an effect-space position.
+vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+{
+    return LiberaWorldFieldOutput(field, selector, LiberaWorldFieldSearch(field, effectPosition));
 }
 #endif
 
@@ -38596,7 +39089,8 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
     if (max(abs(position.x), abs(position.y)) > 1048576.0) return vec3(0, 0, 0);
     vec2 lower = floor(position), f = position - lower;
     ivec2 cell = ivec2(lower);
-    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+)LFX"
+R"LFX(    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec2 derivative = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     float a = LiberaFluidNoiseCorner(cell, seed), b = LiberaFluidNoiseCorner(cell + ivec2(1, 0), seed);
     float c = LiberaFluidNoiseCorner(cell + ivec2(0, 1), seed), d = LiberaFluidNoiseCorner(cell + ivec2(1, 1), seed);
@@ -38618,8 +39112,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
    for (int reset = 0; reset < 8; ++reset) values[reset] = vec2(0, 0);
     for (int node = 0; node < 8; ++node)
     {
-)LFX"
-R"LFX(        if (node >= count) break;
+        if (node >= count) break;
         vec4 info = rows[node * 3];
         vec4 noise = rows[1 + node * 3];
         vec4 animation = rows[2 + node * 3];
@@ -38820,7 +39313,8 @@ void AdvectDyeMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad1(cell).xy;
-    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+)LFX"
+R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
@@ -38848,8 +39342,7 @@ void AdvectDyeMain(uvec3 id)
     _Write0[index]=nextDye;
 }
 
-)LFX"
-R"LFX(// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
+// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
 void MoveWaterMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -39064,7 +39557,8 @@ void FieldGridMain(uvec3 id) { LiberaFluidReduce(id, 64, 32768); }
 void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
 
 // Model 4, a Flow Map: red and green (0.5 = no flow) are the velocity along the two axes, Force.xy what full means; Source.w is
-// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
+)LFX"
+R"LFX(// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
 void FlowMapMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -39093,8 +39587,7 @@ void RenderColorMain(uvec3 id)
     }
     else if (LiberaFluidModelId() == 2)
     {
-)LFX"
-R"LFX(        float height = max(dye.x, 0.0);
+        float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
@@ -40549,17 +41042,30 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
     return result;
 }
 
-// One output of Field `field` at an effect-space position. selector: 0 influence,
-// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
-// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
-vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+// Whether the table has Field `field`. Offsets come from the trusted native packer; only the header is checked.
+bool LiberaWorldFieldKnown(uint field)
 {
-    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    // Offsets come from the trusted native packer; only the header is checked here.
-    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+    return pc.WorldFieldWordCount >= 32u && LiberaWorldFieldWord(0u) == 0x3146574Cu &&
+        field < LiberaWorldFieldWord(1u);
+}
+
+// What a reader gets that does not want the Field (#521): as with nothing near (world_field::nothingNear), and no search runs.
+LiberaWorldFieldSample LiberaWorldFieldNothingNear(uint field, vec3 effectPosition)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field)) return s;
+    uint d = 32u + field * 24u;
+    if (LiberaWorldFieldWord(d) == 5u) d = 32u + LiberaWorldFieldWord(d + 6u) * 24u; // the first Field of a Composite
+    s.distance = LiberaWorldFieldFloat(d + 3u);
+    s.nearest = LiberaWorldFieldPoint(2u, effectPosition);
+    return s;
+}
+
+// Everything that Field `field` has at an effect-space position; LiberaWorldFieldOutput takes the outputs from it.
+LiberaWorldFieldSample LiberaWorldFieldSearch(uint field, vec3 effectPosition)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field)) return s;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
@@ -40582,7 +41088,6 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float share = abs(2.0 * phase - 1.0); // the weight of the second reading of a Carry
     float gain = 1.0 / sqrt(share * share + (1.0 - share) * (1.0 - share));
     vec3 flow = vec3(0.0, 0.0, 0.0);
-    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
     LiberaWorldFieldSample early = s;
     float t = 0.0;
     for (uint e = 0u; e < count; ++e)
@@ -40638,7 +41143,19 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             s = LiberaWorldFieldCombine(onto, r, op, t);
         }
     }
+    return s;
+}
 
+// One output of what LiberaWorldFieldSearch found in the same Field. selector: 0 influence,
+// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
+)LFX"
+R"LFX(// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
+// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
+vec4 LiberaWorldFieldOutput(uint field, uint selector, LiberaWorldFieldSample s)
+{
+    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
+    if (!LiberaWorldFieldKnown(field)) return zero;
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
     if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
     if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
@@ -40646,8 +41163,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
-)LFX"
-R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
         return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
     if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
@@ -40659,6 +41175,12 @@ R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 31u) return vec4(s.density, 0.0, 0.0, 0.0);
     if (selector == 32u) return vec4(s.temperature, 0.0, 0.0, 0.0);
     return zero;
+}
+
+// One output of Field `field` at an effect-space position.
+vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+{
+    return LiberaWorldFieldOutput(field, selector, LiberaWorldFieldSearch(field, effectPosition));
 }
 #endif
 
@@ -40897,7 +41419,8 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
     if (max(abs(position.x), abs(position.y)) > 1048576.0) return vec3(0, 0, 0);
     vec2 lower = floor(position), f = position - lower;
     ivec2 cell = ivec2(lower);
-    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+)LFX"
+R"LFX(    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec2 derivative = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     float a = LiberaFluidNoiseCorner(cell, seed), b = LiberaFluidNoiseCorner(cell + ivec2(1, 0), seed);
     float c = LiberaFluidNoiseCorner(cell + ivec2(0, 1), seed), d = LiberaFluidNoiseCorner(cell + ivec2(1, 1), seed);
@@ -40919,8 +41442,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
    for (int reset = 0; reset < 8; ++reset) values[reset] = vec2(0, 0);
     for (int node = 0; node < 8; ++node)
     {
-)LFX"
-R"LFX(        if (node >= count) break;
+        if (node >= count) break;
         vec4 info = rows[node * 3];
         vec4 noise = rows[1 + node * 3];
         vec4 animation = rows[2 + node * 3];
@@ -41121,7 +41643,8 @@ void AdvectDyeMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad1(cell).xy;
-    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+)LFX"
+R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
@@ -41149,8 +41672,7 @@ void AdvectDyeMain(uvec3 id)
     _Write0[index]=nextDye;
 }
 
-)LFX"
-R"LFX(// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
+// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
 void MoveWaterMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -41365,7 +41887,8 @@ void FieldGridMain(uvec3 id) { LiberaFluidReduce(id, 64, 32768); }
 void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
 
 // Model 4, a Flow Map: red and green (0.5 = no flow) are the velocity along the two axes, Force.xy what full means; Source.w is
-// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
+)LFX"
+R"LFX(// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
 void FlowMapMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -41394,8 +41917,7 @@ void RenderColorMain(uvec3 id)
     }
     else if (LiberaFluidModelId() == 2)
     {
-)LFX"
-R"LFX(        float height = max(dye.x, 0.0);
+        float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
@@ -42850,17 +43372,30 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
     return result;
 }
 
-// One output of Field `field` at an effect-space position. selector: 0 influence,
-// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
-// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
-// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
-vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+// Whether the table has Field `field`. Offsets come from the trusted native packer; only the header is checked.
+bool LiberaWorldFieldKnown(uint field)
 {
-    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    // Offsets come from the trusted native packer; only the header is checked here.
-    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
-        field >= LiberaWorldFieldWord(1u)) return zero;
+    return pc.WorldFieldWordCount >= 32u && LiberaWorldFieldWord(0u) == 0x3146574Cu &&
+        field < LiberaWorldFieldWord(1u);
+}
+
+// What a reader gets that does not want the Field (#521): as with nothing near (world_field::nothingNear), and no search runs.
+LiberaWorldFieldSample LiberaWorldFieldNothingNear(uint field, vec3 effectPosition)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field)) return s;
+    uint d = 32u + field * 24u;
+    if (LiberaWorldFieldWord(d) == 5u) d = 32u + LiberaWorldFieldWord(d + 6u) * 24u; // the first Field of a Composite
+    s.distance = LiberaWorldFieldFloat(d + 3u);
+    s.nearest = LiberaWorldFieldPoint(2u, effectPosition);
+    return s;
+}
+
+// Everything that Field `field` has at an effect-space position; LiberaWorldFieldOutput takes the outputs from it.
+LiberaWorldFieldSample LiberaWorldFieldSearch(uint field, vec3 effectPosition)
+{
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    if (!LiberaWorldFieldKnown(field)) return s;
     vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
     uint d = 32u + field * 24u;
     // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
@@ -42883,7 +43418,6 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     float share = abs(2.0 * phase - 1.0); // the weight of the second reading of a Carry
     float gain = 1.0 / sqrt(share * share + (1.0 - share) * (1.0 - share));
     vec3 flow = vec3(0.0, 0.0, 0.0);
-    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
     LiberaWorldFieldSample early = s;
     float t = 0.0;
     for (uint e = 0u; e < count; ++e)
@@ -42939,7 +43473,19 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             s = LiberaWorldFieldCombine(onto, r, op, t);
         }
     }
+    return s;
+}
 
+// One output of what LiberaWorldFieldSearch found in the same Field. selector: 0 influence,
+// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
+)LFX"
+R"LFX(// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
+// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
+vec4 LiberaWorldFieldOutput(uint field, uint selector, LiberaWorldFieldSample s)
+{
+    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
+    if (!LiberaWorldFieldKnown(field)) return zero;
     if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
     if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
     if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
@@ -42947,8 +43493,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
-)LFX"
-R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
         return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
     if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
@@ -42960,6 +43505,12 @@ R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 31u) return vec4(s.density, 0.0, 0.0, 0.0);
     if (selector == 32u) return vec4(s.temperature, 0.0, 0.0, 0.0);
     return zero;
+}
+
+// One output of Field `field` at an effect-space position.
+vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+{
+    return LiberaWorldFieldOutput(field, selector, LiberaWorldFieldSearch(field, effectPosition));
 }
 #endif
 
@@ -43198,7 +43749,8 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
     if (max(abs(position.x), abs(position.y)) > 1048576.0) return vec3(0, 0, 0);
     vec2 lower = floor(position), f = position - lower;
     ivec2 cell = ivec2(lower);
-    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+)LFX"
+R"LFX(    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec2 derivative = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     float a = LiberaFluidNoiseCorner(cell, seed), b = LiberaFluidNoiseCorner(cell + ivec2(1, 0), seed);
     float c = LiberaFluidNoiseCorner(cell + ivec2(0, 1), seed), d = LiberaFluidNoiseCorner(cell + ivec2(1, 1), seed);
@@ -43220,8 +43772,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
    for (int reset = 0; reset < 8; ++reset) values[reset] = vec2(0, 0);
     for (int node = 0; node < 8; ++node)
     {
-)LFX"
-R"LFX(        if (node >= count) break;
+        if (node >= count) break;
         vec4 info = rows[node * 3];
         vec4 noise = rows[1 + node * 3];
         vec4 animation = rows[2 + node * 3];
@@ -43422,7 +43973,8 @@ void AdvectDyeMain(uvec3 id)
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
     vec2 velocity = LiberaFluidLoad1(cell).xy;
-    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+)LFX"
+R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
@@ -43450,8 +44002,7 @@ void AdvectDyeMain(uvec3 id)
     _Write0[index]=nextDye;
 }
 
-)LFX"
-R"LFX(// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
+// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
 void MoveWaterMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -43666,7 +44217,8 @@ void FieldGridMain(uvec3 id) { LiberaFluidReduce(id, 64, 32768); }
 void FieldGridGpuMain(uvec3 id) { LiberaFluidReduce(id, 256, 262144); }
 
 // Model 4, a Flow Map: red and green (0.5 = no flow) are the velocity along the two axes, Force.xy what full means; Source.w is
-// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
+)LFX"
+R"LFX(// the density everywhere. V = 0 is the first row of the picture; an engine whose textures start at the bottom sets Reaction.x to 1.
 void FlowMapMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -43695,8 +44247,7 @@ void RenderColorMain(uvec3 id)
     }
     else if (LiberaFluidModelId() == 2)
     {
-)LFX"
-R"LFX(        float height = max(dye.x, 0.0);
+        float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);

@@ -164,6 +164,9 @@ public sealed record GpuNode
     /// <summary>#360, Graph Group: the pin of the group that each input is, as the editor names it (GroupBoundarySchema).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<string>? GroupPins { get; init; }
+    /// <summary>#523, World Field: the node of the graph that reads this output. Its outputs with the same inputs come from one search; null: a search of its own.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Search { get; init; }
     /// <summary>#395: the node that this one was made from; an author's node is its own. Not saved (<see cref="GpuOwners"/>).</summary>
     [JsonIgnore]
     public IrNode? Owner { get; init; }

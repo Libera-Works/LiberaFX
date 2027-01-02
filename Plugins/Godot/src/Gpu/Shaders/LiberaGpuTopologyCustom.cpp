@@ -1364,6 +1364,7 @@ vec4 LiberaRibbonPointLanes(LiberaParticle p, uint source, uint group)
 #define LIBERA_OP_EASE_SPEEDS 88u
 #define LIBERA_OP_MULTIPLY_THEN_ADD 89u
 #define LIBERA_OP_RANDOM_INTEGER 90u
+#define LIBERA_OP_WORLD_FIELD_OUTPUT 91u
 #endif
 
 #ifndef LIBERA_IMPORT_GPUINTERPRETERCORE
@@ -1500,12 +1501,12 @@ uvec4 LiberaGpuLoadOperand(uint operand, uint stride, uint particle)
     v.x = LiberaGpuOperandWord(operand, 0u, stride, particle);
     if (lanes > 1u) v.y = LiberaGpuOperandWord(operand, 1u, stride, particle);
     if (lanes > 2u) v.z = LiberaGpuOperandWord(operand, 2u, stride, particle);
-    if (lanes > 3u) v.w = LiberaGpuOperandWord(operand, 3u, stride, particle);
+)LFX"
+R"LFX(    if (lanes > 3u) v.w = LiberaGpuOperandWord(operand, 3u, stride, particle);
     return v;
 }
 
-)LFX"
-R"LFX(// Each thread reads only the words it wrote itself, so program order is enough (no barrier).
+// Each thread reads only the words it wrote itself, so program order is enough (no barrier).
 void LiberaGpuStoreResult(uint destination, uint type, uint stride, uint particle, uvec4 v)
 {
     if (destination == 0xffffffffu) return;
@@ -1720,10 +1721,10 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
 {
     if (mode == 1u || mode == 4u) return d / max(uv.x, 0.000001);
     if (!(total > 0.0)) return fallback;
-    if (mode != 2u && mode != 3u) return d / total;
-    float head = mode == 3u ? uv.x * total : uv.x;
 )LFX"
-R"LFX(    float tail = mode == 3u ? uv.y * total : uv.y;
+R"LFX(    if (mode != 2u && mode != 3u) return d / total;
+    float head = mode == 3u ? uv.x * total : uv.x;
+    float tail = mode == 3u ? uv.y * total : uv.y;
     float ends = head + tail;
     if (ends > total)
     {
@@ -3323,6 +3324,7 @@ vec4 LiberaRibbonPointLanes(LiberaParticle p, uint source, uint group)
 #define LIBERA_OP_EASE_SPEEDS 88u
 #define LIBERA_OP_MULTIPLY_THEN_ADD 89u
 #define LIBERA_OP_RANDOM_INTEGER 90u
+#define LIBERA_OP_WORLD_FIELD_OUTPUT 91u
 #endif
 
 #ifndef LIBERA_IMPORT_GPUINTERPRETERCORE
@@ -3459,12 +3461,12 @@ uvec4 LiberaGpuLoadOperand(uint operand, uint stride, uint particle)
     v.x = LiberaGpuOperandWord(operand, 0u, stride, particle);
     if (lanes > 1u) v.y = LiberaGpuOperandWord(operand, 1u, stride, particle);
     if (lanes > 2u) v.z = LiberaGpuOperandWord(operand, 2u, stride, particle);
-    if (lanes > 3u) v.w = LiberaGpuOperandWord(operand, 3u, stride, particle);
+)LFX"
+R"LFX(    if (lanes > 3u) v.w = LiberaGpuOperandWord(operand, 3u, stride, particle);
     return v;
 }
 
-)LFX"
-R"LFX(// Each thread reads only the words it wrote itself, so program order is enough (no barrier).
+// Each thread reads only the words it wrote itself, so program order is enough (no barrier).
 void LiberaGpuStoreResult(uint destination, uint type, uint stride, uint particle, uvec4 v)
 {
     if (destination == 0xffffffffu) return;
@@ -3679,10 +3681,10 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
 {
     if (mode == 1u || mode == 4u) return d / max(uv.x, 0.000001);
     if (!(total > 0.0)) return fallback;
-    if (mode != 2u && mode != 3u) return d / total;
-    float head = mode == 3u ? uv.x * total : uv.x;
 )LFX"
-R"LFX(    float tail = mode == 3u ? uv.y * total : uv.y;
+R"LFX(    if (mode != 2u && mode != 3u) return d / total;
+    float head = mode == 3u ? uv.x * total : uv.x;
+    float tail = mode == 3u ? uv.y * total : uv.y;
     float ends = head + tail;
     if (ends > total)
     {
@@ -5282,6 +5284,7 @@ vec4 LiberaRibbonPointLanes(LiberaParticle p, uint source, uint group)
 #define LIBERA_OP_EASE_SPEEDS 88u
 #define LIBERA_OP_MULTIPLY_THEN_ADD 89u
 #define LIBERA_OP_RANDOM_INTEGER 90u
+#define LIBERA_OP_WORLD_FIELD_OUTPUT 91u
 #endif
 
 #ifndef LIBERA_IMPORT_GPUINTERPRETERCORE
@@ -5418,12 +5421,12 @@ uvec4 LiberaGpuLoadOperand(uint operand, uint stride, uint particle)
     v.x = LiberaGpuOperandWord(operand, 0u, stride, particle);
     if (lanes > 1u) v.y = LiberaGpuOperandWord(operand, 1u, stride, particle);
     if (lanes > 2u) v.z = LiberaGpuOperandWord(operand, 2u, stride, particle);
-    if (lanes > 3u) v.w = LiberaGpuOperandWord(operand, 3u, stride, particle);
+)LFX"
+R"LFX(    if (lanes > 3u) v.w = LiberaGpuOperandWord(operand, 3u, stride, particle);
     return v;
 }
 
-)LFX"
-R"LFX(// Each thread reads only the words it wrote itself, so program order is enough (no barrier).
+// Each thread reads only the words it wrote itself, so program order is enough (no barrier).
 void LiberaGpuStoreResult(uint destination, uint type, uint stride, uint particle, uvec4 v)
 {
     if (destination == 0xffffffffu) return;
@@ -5638,10 +5641,10 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
 {
     if (mode == 1u || mode == 4u) return d / max(uv.x, 0.000001);
     if (!(total > 0.0)) return fallback;
-    if (mode != 2u && mode != 3u) return d / total;
-    float head = mode == 3u ? uv.x * total : uv.x;
 )LFX"
-R"LFX(    float tail = mode == 3u ? uv.y * total : uv.y;
+R"LFX(    if (mode != 2u && mode != 3u) return d / total;
+    float head = mode == 3u ? uv.x * total : uv.x;
+    float tail = mode == 3u ? uv.y * total : uv.y;
     float ends = head + tail;
     if (ends > total)
     {

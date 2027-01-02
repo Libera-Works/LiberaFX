@@ -53,7 +53,7 @@ public enum GpuOp
     ReadAttributeById = 46,
     ReadParticleFound = 47,
     Ease = 48,
-    /// <summary>World Field (#82 W6-1): a Field of the effect's Field Graph (Resource = Field name, ComponentIndex = output selector, as the CPU World Field) at a simulation-space position. Outputs: GpuWorldFields.</summary>
+    /// <summary>World Field (#82 W6-1): a Field of the effect's Field Graph (Resource = Field name, ComponentIndex = output selector, as the CPU World Field) at a simulation-space position; with skip, no search runs and nothing is near. Outputs: GpuWorldFields.</summary>
     WorldField = 54,
     /// <summary>Scene Depth (world-layers.md W7c): the engine's depth of what the camera sees, through the program's SceneDepth slot. Resource = Scene Depth Field name, Value = [thickness]; ComponentIndex 1 inside, 2 distance, 4 surface normal, 7 surface point (as World Field). Outputs: GpuSceneDepth.</summary>
     SceneDepth = 55,
@@ -239,10 +239,10 @@ public static partial class GpuOperationRegistry
             [In("y", GpuType.Float, 0), In("x", GpuType.Float, 1)], []),
         Op(GpuOp.FPow, "libera.nodes.gpu/FPow", "FPow", "fpow", 2, 2, TypePolicy.FloatBroadcast,
             [In("a", GpuType.Float, 0), In("b", GpuType.Float, 1)], []),
-        Op(GpuOp.WorldField, "libera.nodes.gpu/WorldField", "World Field", "worldField", 1, 1, TypePolicy.WorldField,
-            [In("in0", GpuType.Float3, 0)], []),
-        Op(GpuOp.SceneDepth, "libera.nodes.gpu/SceneDepth", "Scene Depth", "sceneDepth", 1, 1, TypePolicy.SceneDepth,
-            [In("position", GpuType.Float3, 0)], []),
+        Op(GpuOp.WorldField, "libera.nodes.gpu/WorldField", "World Field", "worldField", 1, 2, TypePolicy.WorldField,
+            [In("in0", GpuType.Float3, 0), In("skip", GpuType.Bool, 0, optional: true)], []),
+        Op(GpuOp.SceneDepth, "libera.nodes.gpu/SceneDepth", "Scene Depth", "sceneDepth", 1, 2, TypePolicy.SceneDepth,
+            [In("position", GpuType.Float3, 0), In("skip", GpuType.Bool, 0, optional: true)], []),
         Op(GpuOp.SceneCollide, "libera.nodes.gpu/SceneCollide", "Collide", "collide", 3, 3, TypePolicy.SceneCollide,
             [In("position", GpuType.Float3, 0), In("velocity", GpuType.Float3, 0), In("settings", GpuType.Float3, [0.05, 0.5, 0.1])], []),
         Op(GpuOp.PointSetSample, "libera.nodes.gpu/PointSetSample", "Point Set Sample", "pointSetSample", 1, 2, TypePolicy.PointSetSample,

@@ -26,14 +26,14 @@ constexpr auto kLbSelectConstant = std::uint64_t{1} << 62;
 // and their inputs, so a block may evaluate them in any order: custom channel and location reads, random
 // emitter shapes, the emitter delta rows, Read Particle By ID, Particle Path Position and Point Set reads; #151 part 2:
 // Spawn Index (0x29: the particle's ID against this step's first spawned ID), World Field reads (0x70, 0x72, 0x75:
-// the step's bound Field view at the particle's start-of-stage position; 0x77-0x79: at a place of the graph), Collide Scene Depth (0x76: the frame's depth
+// the step's bound Field view at the particle's start-of-stage position; 0x7A: several values of one search), Collide Scene Depth (0x76: the frame's depth
 // image) and Nearby Particles (0x67-0x69: the start-of-step snapshot).
 inline auto pureParticleOperation(std::uint32_t operation) noexcept -> bool
 {
     return operation == 0x19 || (operation >= 0x1A && operation <= 0x1D) || (operation >= 0x42 && operation <= 0x44) ||
            (operation >= 0x5c && operation <= 0x60) || operation == 0x6A || operation == 0x6B || operation == 0x6C ||
            operation == 0x90 || (operation >= 0x92 && operation <= 0x97) || operation == 0x99 || operation == 0x9a || operation == 0x9b ||
-           operation == 0x29 || operation == 0x70 || operation == 0x72 || operation == 0x75 || (operation >= 0x76 && operation <= 0x79) ||
+           operation == 0x29 || operation == 0x70 || operation == 0x72 || operation == 0x75 || operation == 0x76 || operation == 0x7A ||
            (operation >= 0x67 && operation <= 0x69);
 }
 

@@ -28,7 +28,7 @@ public static class GpuSdfCollide
             nodes.Add(new GpuNode
             {
                 Id = id, Op = op, Type = type, Inputs = inputs?.ToList() ?? [], Value = value?.ToList() ?? [], ComponentIndex = component,
-                Resource = resource, SourceSpan = collide.SourceSpan
+                Resource = resource, SourceSpan = collide.SourceSpan, Search = op == GpuOp.WorldField ? collide.Id : null
             });
             return id;
         }

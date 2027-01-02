@@ -209,6 +209,32 @@ void packets()
     instruction(2, 3, 0, 0, 4u, 4u, none);
     require(validWords() == Result::InvalidBinary);
 
+    // #521, #523: a World Field takes a Bool that skips it; another output follows the last search, of the same Field, and nothing else.
+    const auto field = [&](std::uint32_t n, std::uint32_t op, std::uint32_t dst, std::uint32_t a, std::uint32_t b, std::uint32_t row) {
+        instruction(n, op, 0, dst, a, b, none);
+        put(words, 64 + 32 * n + 24, row);
+    };
+    const auto boolConstant = floatConstant | 3u << 24; // 0 is a Bool as well
+    for (const auto skip : {none, boolConstant})
+    {
+        field(0, 54, 0, float3Constant, skip, 2);
+        field(1, 91, 1, 0u, none, 2);
+        field(2, 91, 2, 0u, none, 2);
+        require(validWords() == Result::Ok);
+    }
+    field(0, 54, 0, float3Constant, floatConstant, 2); // a Float is no Bool
+    require(validWords() == Result::InvalidBinary);
+    field(0, 54, 0, float3Constant, none, 2);
+    field(2, 91, 2, 0u, none, 3); // of another Field
+    require(validWords() == Result::InvalidBinary);
+    field(2, 91, 2, 1u, none, 2); // of no search
+    require(validWords() == Result::InvalidBinary);
+    field(1, 54, 1, float3Constant, none, 2);
+    field(2, 91, 2, 0u, none, 2); // another search came between
+    require(validWords() == Result::InvalidBinary);
+    field(2, 91, 2, 1u, none, 2);
+    require(validWords() == Result::Ok);
+
     // Read Point Attributes at a Float4 location: the built-in attributes have one type each, a user attribute (8..23, or
     // 0xffff when no set has it) is Float..Float4, bone indices and weights (24, 25) are Float4.
     auto read = kernel(spawnKernel, 0);

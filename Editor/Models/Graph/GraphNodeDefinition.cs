@@ -535,8 +535,7 @@ public sealed record GraphNodeDefinition(
          // #361: what Read Particle By ID becomes, one for each pin that is read.
          TypeName is "CpuParticleReadByIdScalar" or "CpuParticleReadByIdVec2" or "CpuParticleReadByIdVec3" or "CpuParticleReadByIdColor" ||
          TypeName is "CpuParticleReadByIdBool" or "CpuParticlePathScalar" or "CpuParticlePathBool" ||
-         TypeName is "CpuParticleWorldFieldScalar" or "CpuParticleWorldFieldVec3" or "CpuParticleWorldFieldColor" ||
-         TypeName is "CpuParticleWorldFieldScalarAt" or "CpuParticleWorldFieldVec3At" or "CpuParticleWorldFieldColorAt" ||
+         TypeName is "CpuParticleWorldFieldScalar" or "CpuParticleWorldFieldVec3" or "CpuParticleWorldFieldColor" or "CpuParticleWorldFieldValues" ||
          TypeName is PreviewMotionGraph.ContainerKind or GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind or GraphLayers.AttributeLayerKind or GraphLayers.ParticleConnectLayerKind or GraphLayers.ParticleTopologyLayerKind or GraphLayers.ParticleConstraintLayerKind or GraphLayers.LocalFieldLayerKind or GraphLayers.LocalTopologyLayerKind ||
          TypeName.StartsWith("CpuParticlePointSetRuntime", StringComparison.Ordinal) ||
          TypeName.StartsWith("CpuParticleLocationRuntime", StringComparison.Ordinal) ||

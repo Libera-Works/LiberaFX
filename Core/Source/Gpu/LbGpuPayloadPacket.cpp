@@ -154,7 +154,8 @@ auto arity(Op op, std::uint32_t type) noexcept -> std::uint32_t
         return 2;
     if ((op >= Op::Lerp && op <= Op::Remap) || op == Op::EaseSpeeds || op == Op::Mad) return 3;
     if ((op >= Op::Fbm && op <= Op::CurlNoise) || op == Op::DecomposeTransform || op == Op::RandomInteger) return 4; // RandomInteger(seed, sample, range, stream), #562: stream optional
-    if (op == Op::WorldField || op == Op::SceneDepth || op == Op::PointSetRead || op == Op::CurveLut) return 1;
+    if (op == Op::WorldField || op == Op::SceneDepth) return 2; // the place and, if wanted, a Bool that skips the read (#521)
+    if (op == Op::WorldFieldOutput || op == Op::PointSetRead || op == Op::CurveLut) return 1;
     if (op == Op::PointSetSample) return 2; // Point Set Sample(index, curve), #116: curve optional
     if (op == Op::PointSetCount) return 0;
     if (op == Op::EmitEvent) return 1;
@@ -200,6 +201,7 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
     auto words = Words(bytes + kHeader + std::size_t{kInstruction} * count, constantWords, registerWords);
     auto& writes = use.writes;
     auto stores = false, remembers = false;
+    auto search = kLbMissingRegister, searched = kLbMissingRegister; // the last World Field: where its value stands, and its Field
     auto ownCalls = std::map<std::string, std::set<std::string>>{}; // the calls of each project pack, once
     for (auto i = 0u; i < count; ++i)
     {
@@ -228,7 +230,7 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
                     return invalid("expected a Float4 immediate constant");
                 continue;
             }
-            if ((((op == Op::Random || op == Op::PointSetSample) && j > 0) || (op == Op::RandomInteger && j == 3)) && args[j] == detail::kLbMissingRegister) continue;
+            if ((((op == Op::Random || op == Op::PointSetSample || op == Op::WorldField || op == Op::SceneDepth) && j > 0) || (op == Op::RandomInteger && j == 3)) && args[j] == detail::kLbMissingRegister) continue;
             if ((j < operands && (!words.valid(args[j]) || !validConstants(words, args[j]))) ||
                 (j >= operands && args[j] != detail::kLbMissingRegister))
                 return invalid("invalid, stale or forward operand");
@@ -358,13 +360,21 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
             valid = aux <= 4 && type == (aux == 4 ? 6u : aux == 3 ? 0u : 5u);
             for (auto j = 0u; j < 4u; ++j) valid &= argType(j) == 6;
         }
-        else if (op == Op::WorldField)
+        else if (op == Op::WorldField || op == Op::WorldFieldOutput)
         {
-            // World Field: a Float3 effect-space position; aux = Field index, Integer0 = output selector
+            // World Field: a Float3 effect-space position and a Bool that skips it; aux = Field index, Integer0 = output selector
             // (4, 7, 10, 14, 20 Float3; 23 carried colour and 27 external shape channels (#100) Float4; 31 density, 32 temperature, #455).
             const auto selector = instruction.integer;
             const auto vector = selector == 4 || selector == 7 || selector == 10 || selector == 14 || selector == 20;
-            valid = aux < 4096u && argType(0) == 5 && type == (selector == 23 || selector == 27 ? 6u : vector ? 5u : 0u) &&
+            // #523 another output: a = the value of the last search, of the same Field.
+            if (op == Op::WorldField)
+            {
+                valid = argType(0) == 5 && (args[1] == kLbMissingRegister || argType(1) == 3);
+                search = dst;
+                searched = aux;
+            }
+            else valid = !isConstant(args[0]) && operandOffset(args[0]) == search && aux == searched;
+            valid = valid && aux < 4096u && type == (selector == 23 || selector == 27 ? 6u : vector ? 5u : 0u) &&
                 (selector <= 4 || selector == 7 || selector == 10 || selector == 13 || selector == 14 ||
                     (selector >= 17 && selector <= 20) || selector == 23 || selector == 27 || selector == 31 || selector == 32);
         }
@@ -409,7 +419,8 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
             const auto selector = instruction.integer;
             const auto vector = op == Op::SceneDepth ? selector == 4 || selector == 7 : selector <= 1;
             const auto thickness = constantFloat(3, 0);
-            valid = aux < kLbMaxResources && argType(0) == 5 && (op == Op::SceneDepth || (argType(1) == 5 && argType(2) == 5)) &&
+            valid = aux < kLbMaxResources && argType(0) == 5 &&
+                (op == Op::SceneDepth ? args[1] == kLbMissingRegister || argType(1) == 3 : argType(1) == 5 && argType(2) == 5) &&
                 (op == Op::SceneDepth ? selector == 1 || selector == 2 || selector == 4 || selector == 7 : selector <= 2) &&
                 type == (vector ? 5u : 0u) && std::isfinite(thickness) && thickness > 0.0f &&
                 constantWord(3, 1) == 0 && constantWord(3, 2) == 0 && constantWord(3, 3) == 0;
@@ -433,7 +444,7 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
         }
         if (!valid) return invalid("invalid operand type, attribute/uniform slot, or store");
         // The integer word belongs to the ops that read it.
-        const auto usesInteger = (op >= Op::WorldField && op <= Op::PointSetCount) || op == Op::ReadAttributeById || op == Op::ReadParticleFound || op == Op::EmitEvent || op == Op::CurveLut || (op == Op::ReadUniform && aux == 14);
+        const auto usesInteger = (op >= Op::WorldField && op <= Op::PointSetCount) || op == Op::WorldFieldOutput || op == Op::ReadAttributeById || op == Op::ReadParticleFound || op == Op::EmitEvent || op == Op::CurveLut || (op == Op::ReadUniform && aux == 14);
         if (!usesInteger && instruction.integer != 0) return invalid("nonzero inactive integer field");
         if (op != Op::WriteAttribute && !words.write(dst, type)) return invalid("invalid or misaligned destination word");
     }
