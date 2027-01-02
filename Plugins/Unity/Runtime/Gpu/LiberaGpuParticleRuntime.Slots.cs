@@ -14,6 +14,7 @@ namespace LiberaFx.Unity
         LiberaFxRenderTargetMeshDraw slotRenderer;
         // What PrepareSlotRenderer left for an Engine Material sprite's record: the quad and its indirect arguments.
         LiberaGpuParticleResources.Presentation slotPresentation;
+        Mesh slotCopies; // and of a sprite or a model whose shader does not read our rows (LiberaGpuParticleRuntime.Copies.cs)
 
         internal void ConfigureRenderTarget(LiberaFxDrawSort sort)
         {
@@ -34,6 +35,7 @@ namespace LiberaFx.Unity
             slotRenderer?.Dispose();
             slotRenderer = null;
             slotPresentation = null;
+            slotCopies = null;
         }
 
         // This camera's Render Graph, then the model instances, the metaball surface or the sprite instances.
@@ -52,6 +54,7 @@ namespace LiberaFx.Unity
                 if (gpuProgram.IsModel)
                 {
                     if (!ready && !DispatchModel(state, camera)) return false;
+                    slotCopies = ModelIsEmpty ? null : ModelCopies();
                 }
                 else if (gpuProgram.IsMetaball)
                 {
@@ -64,6 +67,8 @@ namespace LiberaFx.Unity
                     if (!ready && !DispatchSprites(state, consumer.Draw, camera)) return false;
                     BindSpriteProperties(state);
                     slotPresentation = consumer.Draw;
+                    if (!spriteMaterial.ReadsInstances &&
+                        (slotCopies = Copies(slotPresentation.quad, spriteInstances, SpriteInstanceCount, spriteMaterial.material)) == null) return false;
                 }
             }
             DrawCount++;
@@ -77,7 +82,8 @@ namespace LiberaFx.Unity
             else if (slotPresentation != null)
             {
                 var material = spriteMaterial.material;
-                commands.DrawMeshInstancedIndirect(slotPresentation.quad, 0, draw.Blended(material), draw.Pass(material),
+                if (slotCopies) commands.DrawMesh(slotCopies, Matrix4x4.identity, draw.Blended(material), 0, draw.Pass(material), properties);
+                else commands.DrawMeshInstancedIndirect(slotPresentation.quad, 0, draw.Blended(material), draw.Pass(material),
                     slotPresentation.args, 0, properties);
             }
         }

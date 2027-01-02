@@ -194,7 +194,11 @@ An Engine Material that cannot draw a batch's instances draws itself. Core canno
   `_LiberaReadsSpriteInstances`. Unity itself cannot tell: `Material.HasBuffer` is false for every shader, and its own particle shaders are instanced
   by a procedure too, with other rows. With a shader that does not say it, CPU and Direct Draw sprites get their places on the CPU and are drawn as
   Unity's own instances (`SetPlacedInstances`): each is where it belongs, in the material's own look, without the particle's colour and flipbook. The log
-  says it once for each shader, with the line to add.
+  says it once for each shader, with the line to add. The sprites of GPU particles have their places on the GPU only, so it writes a copy of the quad for
+  each into one mesh, which any shader draws (`LiberaGpuParticleRuntime.Copies.cs`). The same holds for the models of GPU particles when the shader has no
+  procedure for instances (`LiberaGpuModel.hlsl`; no property is needed there). What cannot be copied is not drawn, and the log says why: a Procedural
+  Model, a mesh that scripts cannot read, or more than 4 million vertices for all particles of the card. Unity's own particle shaders on a model of GPU
+  particles still draw nothing: they have a procedure, which reads other rows.
 - **Godot** (`PackageRenderRenderer::batchesCpuSprite`): the material must be a `ShaderMaterial`, because a batch draws with a copy of it.
 - **Unreal**: every material can, the instances carry their places.
 
