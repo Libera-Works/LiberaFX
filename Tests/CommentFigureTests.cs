@@ -130,13 +130,13 @@ internal static class CommentFigureTests
         try
         {
             Dispatcher.UIThread.RunJobs();
-            var figures = view.Part<CommentFigureView>("Figures")!;
             var status = view.Part<TextBlock>("ImageStatus")!;
-            Require(!figures.IsVisible, "A comment without a figure leaves room for one.");
+            Require(view.Part<CommentFigureView>("Figures") is null, "A comment without a figure has a control for one.");
             view.Part<IconButton>("MakeFigureButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Until(() => status.Text == LocalizationService.Shared.Get("Comments.NothingToDraw"), "A frame without curves does not say so.");
             Require(FigureOf(node) == "", "A frame without curves gets a figure.");
             graph.SetParameter(node, CommentFigure.ParameterId, JsonSerializer.SerializeToElement(Two));
+            var figures = view.Part<CommentFigureView>("Figures")!;
             Until(() => figures.Plots.Count == 1, "The plot does not come.");
             window.UpdateLayout();
             Require(figures.IsVisible && figures.Bounds.Width > 200 && figures.Bounds.Height > figures.Bounds.Width, $"Two figures stand one below the other: {figures.Bounds}.");

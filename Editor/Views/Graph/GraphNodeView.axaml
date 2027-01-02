@@ -614,13 +614,11 @@
                     <viewsControls:CommentMarkupView x:Name="CommentPreview" Margin="8" IsVisible="False"
                                              Text="{Binding CommentText}" Format="{Binding CommentStyle}"
                                              TaskChanged="OnCommentTaskChanged" />
-                    <DockPanel Grid.Column="1" Margin="4">
+                    <DockPanel x:Name="CommentPictures" Grid.Column="1" Margin="4">
                         <Image x:Name="EmbeddedImage" DockPanel.Dock="Top" MaxWidth="{Binding CommentPictureWidth}" MaxHeight="{Binding CommentPictureHeight}"
                                Stretch="Uniform" IsHitTestVisible="False" />
                         <TextBlock x:Name="ImageStatus" DockPanel.Dock="Top" IsVisible="{Binding Text, RelativeSource={RelativeSource Self}, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" MaxWidth="{Binding CommentPictureWidth}" TextWrapping="Wrap" FontSize="{DynamicResource EditorTinyFontSize}"
                                    Foreground="{DynamicResource EffectMutedForegroundBrush}" />
-                        <viewsGraph:CommentFigureView x:Name="Figures" Width="{Binding CommentPictureWidth}" VerticalAlignment="Top" IsVisible="False" IsHitTestVisible="False"
-                                                      AutomationProperties.Name="{DynamicResource Text.Comments.Figure}" />
                     </DockPanel>
                 </Grid>
                 <Border Grid.Row="2" Width="20" Height="20" HorizontalAlignment="Right"
