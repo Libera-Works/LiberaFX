@@ -10,10 +10,13 @@ FROM, TO = ((2, -1, 4), 40, (1, 2, 3)), ((-3, .5, 1), -63, (-1, 1, .5))
 JUMP = ((0, 3, 2), 52, (1, 0, 0))
 PARENT = ((-1, 1, -1), -23, (0, 0, 1))
 NONE = ((0, 0, 0), 0, (0, 1, 0))
-SCENES = {'jumps': Scene('emitter-delta/owner-jump.lfxp', manual_root=True, position=BEGIN[0], turn=BEGIN[1], about=BEGIN[2], gpu={'gpu': 0})
+# Both scenes name it: the engines would begin with cameras of their own, and URP is asked only what has one.
+FIRST = View(8, (0, 0, -20), up=(0, 1, 0))
+SCENES = {'jumps': Scene('emitter-delta/owner-jump.lfxp', manual_root=True, position=BEGIN[0], turn=BEGIN[1], about=BEGIN[2], gpu={'gpu': 0}, view=FIRST)
           .step(5).read('begin').report_discontinuity(FROM, TO, 7).step(5).read('told').place(*MOVED).step(5).read('moved')
           .place(*JUMP).report_jump(3).step(5).read('jumped').new_parent(*PARENT).step(5).read('parent'),
-          'near': Scene('emitter-delta/owner-jump.lfxp', manual_root=True, gpu={'gpu': 0}).step(5).other_camera(View(8, (0, 0, -19))).step(5).read('another camera')
+          'near': Scene('emitter-delta/owner-jump.lfxp', manual_root=True, gpu={'gpu': 0}, view=FIRST).step(5)
+          .other_camera(View(8, (0, 0, -19), up=(0, 1, 0))).step(5).read('another camera')
           .new_parent((0, 0, 0)).step(5).read('a parent').carry().step(5).read('its parent')}
 WANTED = {'begin': (0, 0, NONE, NONE), 'told': (1, 7, FROM, TO), 'moved': (1, 7, FROM, TO), 'jumped': (2, 3, MOVED, JUMP), 'parent': (3, REATTACH, JUMP, PARENT)}
 
