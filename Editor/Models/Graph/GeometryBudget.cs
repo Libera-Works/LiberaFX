@@ -2,10 +2,14 @@ namespace LiberaFx.Models.Graph;
 
 /// <summary>
 /// The vertices and triangles every node of a Procedural Model makes, against the limits of the runtime. The counts are
-/// those of GeometryPlanLayout.cpp, which checks them again; here the error names the node.
+/// those of GeometryPlanLayout.cpp, which checks them again; here the error names the node. The number of nodes has no limit
+/// of its own (#356): the memory that they keep has one.
 /// </summary>
 public static class GeometryBudget
 {
+    /// <summary>LIBERA_PROCEDURAL_MAX_WORK_BYTES, and the least that the runtime keeps: two Steps of LbGeometryPlan.h a node, and for each
+    /// vertex of a node that changes the position at the start and the one of now.</summary>
+    private const ulong MemoryBytes = 32 * 1024 * 1024, StepBytes = 2 * 992, MovingVertexBytes = 2 * 12;
     private const int Mirror = 9, Array = 10, Subdivide = 11, Solidify = 12;
 
     /// <summary>Edges, boundary and places (vertices that a seam splits count once) are upper bounds.</summary>
@@ -21,6 +25,7 @@ public static class GeometryBudget
     {
         var counts = new Counts[rows.Count];
         var changes = Changing(rows, wired);
+        var bytes = 0ul;
         for (var index = 0; index < rows.Count; index++)
         {
             var row = rows[index];
@@ -48,7 +53,14 @@ public static class GeometryBudget
                     Limit(row, counts[index], changes[index]);
                 }
             Limit(row, counts[index], changes[index]);
+            // A disabled modifier and a Merge of one geometry hand on what they get.
+            var passes = row.Modifier is { } modifier ? !Enabled(modifier) : row.Copies is null && row.Inputs.Count == 1;
+            bytes += StepBytes + (changes[index] && !passes ? counts[index].Vertices * MovingVertexBytes : 0);
         }
+        if (bytes > MemoryBytes)
+            throw new InvalidDataException(FormattableString.Invariant(
+                $"The {rows.Count:N0} nodes of the model keep {bytes / (1024.0 * 1024):N1} MiB{(changes[^1] ? ", most of it the points that change while playing" : "")}; a model can keep {MemoryBytes / (1024 * 1024)} MiB. Use fewer segments or fewer nodes.") +
+                LimitRegistry.Cite("procedural-model-size"));
     }
 
     /// <summary>For each row, whether its geometry changes while playing.</summary>

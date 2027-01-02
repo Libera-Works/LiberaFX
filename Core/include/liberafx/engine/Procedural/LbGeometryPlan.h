@@ -12,7 +12,8 @@
 #endif
 
 // #192 geometry plan: today's shapes and modifiers as steps of one graph with branches, Merge and groups. A plan is
-// built once and may be shared; an instance holds what moves. docs/design/geometry-plan.md has the rules.
+// built once and may be shared; an instance holds what moves. docs/design/geometry-plan.md has the rules. The number of
+// steps has no limit of its own: LIBERA_PROCEDURAL_MAX_WORK_BYTES counts what they keep (#356).
 //
 // Units are metres in the effect's local space. Same steps, same inputs: same bits on every engine.
 namespace liberafx::point_set {
@@ -21,7 +22,6 @@ class PointSet;
 
 namespace liberafx::geometry_plan {
 
-inline constexpr std::uint32_t kLbMaxGeometrySteps = 64; // one bit each in Statistics::lastSteps
 inline constexpr std::uint32_t kLbMaxGeometryInputs = 8;
 inline constexpr std::uint32_t kLbMaxGeometryGroups = 16;
 inline constexpr std::uint32_t kLbMaxGeometryPointSets = 8;
@@ -165,7 +165,7 @@ static_assert(std::is_trivially_copyable<Step>::value, "steps are compared and c
 
 enum class Problem : std::uint32_t {
     None,
-    Order,             // no steps, too many, or an input that is not an earlier step
+    Order,             // no steps, or an input that is not an earlier step
     Parameters,        // a value outside its range, or a member the operation does not use
     Group,             // no such group, or merged groups of different domains
     GroupOnPointCount, // a modifier that adds points takes no group: Keep, modify, then Merge
@@ -207,7 +207,6 @@ LIBERA_RUNTIME_CORE_API Result predict(const Step* steps, std::uint32_t count, c
 // with only the fields its operation uses. docs/design/geometry-plan.md has the list.
 inline constexpr std::uint32_t kLbGeometryPacketMagic = 0x5047464cu; // LFGP
 inline constexpr std::uint32_t kLbGeometryPacketVersion = 1;
-inline constexpr std::size_t kLbMaxGeometryPacketBytes = 12 * 1024;
 // A packet may come from anywhere: every count, input, group and number is checked before memory is taken, and the
 // steps are predicted. On an error `steps` and `counts` are unchanged.
 LIBERA_RUNTIME_CORE_API Result readPacket(const std::uint8_t* bytes, std::size_t size, std::vector<Step>& steps,
@@ -241,7 +240,6 @@ struct Group {
 struct Statistics {
     std::uint64_t planBytes = 0, instanceBytes = 0;
     std::uint64_t evaluations = 0, skipped = 0;
-    std::uint64_t lastSteps = 0; // bit i: the last evaluate worked out something of step i again
 };
 
 class LIBERA_RUNTIME_CORE_API Instance final {
@@ -269,6 +267,8 @@ public:
     const std::uint32_t* sections() const noexcept;
     const float* userColumn(std::uint32_t column) const noexcept;
     Statistics statistics() const noexcept;
+    // The last evaluate worked out something of this step again.
+    bool ran(std::uint32_t step) const noexcept;
 
 private:
     std::unique_ptr<InstanceData> data_;

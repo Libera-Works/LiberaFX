@@ -347,10 +347,18 @@ internal static class GeometryGraphTests
         var split = PetalGraph(256);
         Expect(split with { Nodes = [.. split.Nodes.Select(node => node.Id == Id(2) ? Node(2, "GeometrySubdivide", ("count", "int", 3)) : node)] },
             "'CopyToPoints4' makes ");
-        // A chain much longer than the stack of a thread is deep is an error text.
-        var count = 20000;
-        Expect(new([Node(1, "GeometryShape"), .. Enumerable.Range(2, count).Select(id => Node(id, "GeometryTwist")), Node(count + 2, "GeometryResult")],
-            [.. Enumerable.Range(1, count + 1).Select(id => Wire(id, id + 1))]), "The graph of a Procedural Model can have 64 nodes; it has 20001.");
+        // #356: the number of nodes has no limit of its own, and the steps come out in their order.
+        static GraphSnapshot Chain(int count) => new([Node(1, "GeometryShape"), .. Enumerable.Range(2, count).Select(id => Node(id, "GeometryTwist")), Node(count + 2, "GeometryResult")],
+            [.. Enumerable.Range(1, count + 1).Select(id => Wire(id, id + 1))]);
+        var packet = Encode(Chain(299));
+        Require(BitConverter.ToUInt32(packet, 8) == 300 && BitConverter.ToUInt32(packet, 12) == packet.Length, "A model of 300 nodes.");
+        // What they keep has one. A chain much longer than the stack of a thread is deep is an error text too.
+        Expect(Chain(20000), "The 20,001 nodes of the model keep 37.8 MiB; a model can keep 32 MiB.");
+        // 16,384 vertices that move keep 384 KiB in each node: 85 of them are too much, 80 are not.
+        static GeometryRow[] Moving(int count) => [new(Id(1), new("GeometryShape"), "Plane", [], new ProceduralRecipe { Shape = 14, SegmentsU = 127, SegmentsV = 127 }),
+            .. Enumerable.Range(0, count).Select(index => new GeometryRow(Id(index + 2), new("GeometryTwist"), "Twist", [index], Modifier: new ProceduralModifier { Kind = 0, Flags = 1 | 16, Count = 1 }))];
+        GeometryBudget.Check(Moving(80), _ => 0);
+        Require(Error(() => GeometryBudget.Check(Moving(86), _ => 0)).Contains("most of it the points that change while playing; a model can keep 32 MiB", StringComparison.Ordinal), "The memory of a model.");
     }
 
     private static void Expect(GraphSnapshot graph, string text)

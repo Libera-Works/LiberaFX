@@ -732,7 +732,9 @@ The local preview evaluates the resource recipe without an engine connection. Li
 
 ## Limits and resource behavior
 
-A model can have 63 modifiers (64 nodes with its shape). Static model output is bounded at
+The number of nodes in a model has no limit of its own. What its nodes keep in memory has one: 32 MiB. The
+heavy ones are the nodes that change while playing: each keeps 24 bytes for a vertex, so 384 KiB with 16,384
+vertices. Static model output is bounded at
 65,536 vertices / 131,072 triangles; animated output is bounded at 16,384
 vertices / 32,768 triangles. The model pivot resolves against the undeformed
 source shape and remains stable while modifiers animate.

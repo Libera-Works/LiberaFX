@@ -364,9 +364,9 @@
       "id": "procedural-model-size",
       "class": "constraint",
       "title": "Size of a Procedural Model",
-      "value": "65,536 vertices and 131,072 triangles, or 16,384 and 32,768 when it changes while playing; 64 nodes",
+      "value": "65,536 vertices and 131,072 triangles, or 16,384 and 32,768 when it changes while playing; 32 MiB of memory",
       "behavior": "compileError",
-      "description": "Each node of a Procedural Model is checked, and the message names the node. A model changes while playing when one of its pins has a wire, when a Speed moves it, or when it follows a spline of the game.",
+      "description": "Each node of a Procedural Model is checked, and the message names the node. The number of nodes has no limit of its own: what they keep in memory counts, above all the points of nodes that change while playing. A model changes while playing when one of its pins has a wire, when a Speed moves it, or when it follows a spline of the game.",
       "fix": "Use fewer segments or fewer copies, or two models."
     },
     {

@@ -442,7 +442,7 @@ that must be wired first. The editor hides the port until then. The converter re
 | Nothing is wired to the result | Wire a geometry node to 'Geometry Result'. |
 | An input is empty | 'Copy to Points' needs a geometry in its 'Points' input. |
 | A circle | 'Bend' reads its own value: the geometry nodes are wired in a circle. |
-| Too many steps | The graph of a Procedural Model can have 64 nodes; it has 70. |
+| Too much memory | The 90 nodes of the model keep 33.9 MiB, most of it the points that change while playing; a model can keep 32 MiB. Use fewer segments or fewer nodes. |
 | Too many vertices | 'Copy to Points' makes 81,920 vertices; a model that changes while playing can have 16,384. |
 | No Point Set chosen | 'Copy to Points' needs a Point Set: choose one from the Attribute Graph. |
 | Unknown Point Set | 'Copy to Points' reads the Point Set 'Ring', which this effect does not have. |

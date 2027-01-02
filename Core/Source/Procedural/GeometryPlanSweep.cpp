@@ -560,12 +560,12 @@ auto buildSweep(const SweepRule& rule, const GivenPoints& given, std::uint32_t s
     mesh.topology = std::move(topology);
     if (changes)
     {
-        auto repeats = std::vector<std::uint8_t>(uvs.size()); // not the caps, which come last in each curve
+        auto repeats = std::vector<RepeatStep>(uvs.size()); // not the caps, which come last in each curve
         auto rings = std::vector<Uv>(moves ? uvs.size() : 0);
         eachCurve(rule, *path, [&](const SweepRule& one, std::uint32_t, std::uint32_t first)
         {
             const auto count = (partsOf(one) + 1) * (rule.sides + 1);
-            std::fill_n(repeats.begin() + first, count, static_cast<std::uint8_t>(step + 1));
+            std::fill_n(repeats.begin() + first, count, static_cast<RepeatStep>(step + 1));
             for (auto i = 0u; moves && i < count; ++i)
             {
                 rings[first + i] = {static_cast<float>(firstRing + i / (rule.sides + 1)), 1.0f};
@@ -573,7 +573,7 @@ auto buildSweep(const SweepRule& rule, const GivenPoints& given, std::uint32_t s
             firstRing += partsOf(one) + 1;
         });
         mesh.rings = moves ? std::make_shared<const std::vector<Uv>>(std::move(rings)) : nullptr;
-        mesh.repeats = std::make_shared<const std::vector<std::uint8_t>>(std::move(repeats));
+        mesh.repeats = std::make_shared<const std::vector<RepeatStep>>(std::move(repeats));
     }
     mesh.uvs = std::make_shared<const std::vector<Uv>>(std::move(uvs));
     mesh.path = std::move(path);

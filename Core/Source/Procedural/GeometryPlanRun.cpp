@@ -625,6 +625,7 @@ void allocateScratch(const Layout& layout, Scratch& scratch)
     scratch.welds.resize(vertices);
     scratch.elements.resize(std::max(vertices, layout.maximumTriangles));
     scratch.ringV.resize(layout.rings);
+    scratch.repeats.resize(layout.steps.size());
 }
 
 void publishFixed(const Mesh& mesh, Published& out)
@@ -660,8 +661,7 @@ struct VertexColumns {
     }
 };
 
-void publish(const Layout& layout, const Mesh& mesh, const Values& values, const Repeats& repeats, bool indices, Scratch& scratch,
-    Published& out)
+void publish(const Layout& layout, const Mesh& mesh, const Values& values, bool indices, Scratch& scratch, Published& out)
 {
     const auto& topology = *mesh.topology;
     const auto* flips = values.flips;
@@ -677,7 +677,7 @@ void publish(const Layout& layout, const Mesh& mesh, const Values& values, const
             const auto ring = mesh.rings ? (*mesh.rings)[i] : Uv{};
             const auto y = static_cast<std::size_t>(ring[0]);
             const auto part = double{ring[0]} - static_cast<double>(y); // 0 on a ring, so that no ring after the last is read
-            const auto v = ring[1] == 0 ? (*mesh.uvs)[i][1] * repeats[from - 1] :
+            const auto v = ring[1] == 0 ? (*mesh.uvs)[i][1] * scratch.repeats[from - 1] :
                 part == 0 ? scratch.ringV[y] : scratch.ringV[y] * (1 - part) + scratch.ringV[y + 1] * part;
             out.vertices[i].uv[1] = out.vertices[i].uv2[1] = static_cast<float>(v);
         }

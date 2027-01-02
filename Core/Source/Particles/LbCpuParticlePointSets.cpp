@@ -655,7 +655,7 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
                 if (!readU32(at, rest, input.index) || input.index >= count || !readName(input.name)) return Result::InvalidBinary;
         }
         auto length = std::uint32_t{};
-        if (!readU32(at, rest, length) || length == 0 || length > geometry_plan::kLbMaxGeometryPacketBytes || length > rest)
+        if (!readU32(at, rest, length) || length == 0 || length > rest)
             return Result::InvalidBinary;
         auto source = std::make_unique<PointSetSource>();
         const auto* entry = at;

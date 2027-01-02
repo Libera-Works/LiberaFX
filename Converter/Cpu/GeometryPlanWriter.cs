@@ -88,7 +88,7 @@ internal static class GeometryPlanWriter
 {
     internal const uint Magic = 0x5047464c; // LFGP
     internal const uint Version = 1;
-    internal const int MaximumSteps = 64, MaximumInputs = 8, MaximumGroups = 16, MaximumBytes = 12 * 1024;
+    internal const int MaximumInputs = 8, MaximumGroups = 16;
     private const uint Tangents = 2, AnimatedBase = 8, AnimatedModifier = 16;
 
     /// <summary>The steps of a geometry graph, one for each row; <paramref name="wired"/> has a bit for each connected value of a node.</summary>
@@ -133,8 +133,7 @@ internal static class GeometryPlanWriter
 
     internal static byte[] Encode(IReadOnlyList<GeometryStep> steps)
     {
-        if (steps.Count is 0 or > MaximumSteps)
-            throw new InvalidDataException($"A procedural model needs 1 to {MaximumSteps} steps.");
+        if (steps.Count == 0) throw new InvalidDataException("A procedural model needs a step.");
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream, Encoding.UTF8, true);
         writer.Write(Magic);
@@ -142,8 +141,6 @@ internal static class GeometryPlanWriter
         writer.Write((uint)steps.Count);
         writer.Write(0u); // the size, below
         for (var index = 0; index < steps.Count; index++) Write(writer, steps[index], index);
-        if (stream.Length > MaximumBytes)
-            throw new InvalidDataException($"A procedural model's steps take more than {MaximumBytes} bytes.");
         writer.Seek(12, SeekOrigin.Begin);
         writer.Write((uint)stream.Length);
         return stream.ToArray();
