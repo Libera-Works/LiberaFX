@@ -8,7 +8,7 @@ import re
 # What the converter's passes know about an operation: the flags of Converter/Ir/IrOperation.cs.
 FLAGS = ("laneByLane", "readsParticle", "readsOutside", "hasEffect", "idempotent", "constant", "lane", "noValue", "passesOn", "follows")
 KEYS = {"id", "inputs", "result", "flags", "comment", "nodes", "cpu", "gpu", "picture"}
-TARGET_KEYS = {"cpu": {"flags", "nodes", "forms", "group", "number", "operands", "as", "place"}, "gpu": {"flags", "nodes", "number", "name", "operator", "inPackets", "comment", "vela"},
+TARGET_KEYS = {"cpu": {"flags", "nodes", "forms", "group", "number", "operands", "as", "place", "ahead", "aheadUnlessZero", "notAhead", "pins", "noUses"}, "gpu": {"flags", "nodes", "number", "name", "operator", "inPackets", "comment", "vela"},
                "picture": {"flags", "nodes", "number", "name", "comment", "place", "atExport"}}
 MAX_CPU_INPUTS = MAX_CPU_OUTPUTS = 4
 IDENTIFIER = re.compile(r"[A-Z][A-Za-z0-9]*")

@@ -69,17 +69,33 @@ public static class RunsOnProblems
         {
             if (found.Any(item => !item.Problem.Plays && item.Problem.Path.Contains(card.Id))) continue;
             var (node, at, start) = (card, path, $"'{card.Name}' cannot run on the GPU: ");
-            if (NodeAvailability.TryGetNode(error, out var id, out _) && id != card.Id && CodeText.Find(card.ChildGraph, id) is { } line)
+            var text = error.Message;
+            var other = NodeAvailability.TryGetNode(error, out var id, out var owners) && id != card.Id;
+            if (other && At(root, owners, id) is { } user && NodeContent.Is(user.Kind))
+            {
+                // The card whose content has the line: who shows the problem names the card, and the text the line.
+                (node, at) = (user, owners);
+                text = text.Replace(start, "", StringComparison.Ordinal);
+                var named = $"'{node.Name}' (";
+                if (text.StartsWith(named, StringComparison.Ordinal) && text.IndexOf("): ", StringComparison.Ordinal) is > 0 and var end) text = text[named.Length..end] + text[(end + 1)..];
+            }
+            else if (other && CodeText.Find(card.ChildGraph, id) is { } line)
             {
                 // The line of a Code node: who shows the problem says which one it is.
                 (node, at) = (line.Node, [.. path, card.Id, .. line.Path.SkipLast(1)]);
                 start += $"'{line.Card.Name}', line {line.Place.Line}: ";
             }
-            var text = error.Message.StartsWith(start, StringComparison.Ordinal) ? error.Message[start.Length..] : error.Message;
+            if (text.StartsWith(start, StringComparison.Ordinal)) text = text[start.Length..];
             var reason = new RunsOnReason("Kernel", text);
             found.Add((new(node, at, NodePlace.Effect, null) { Reason = reason }, reason));
         }
         return found;
+    }
+
+    private static GraphNodeSnapshot? At(GraphSnapshot? graph, IReadOnlyList<Guid> path, Guid id)
+    {
+        foreach (var owner in path) graph = graph?.Nodes.FirstOrDefault(node => node.Id == owner)?.ChildGraph;
+        return graph?.Nodes.FirstOrDefault(node => node.Id == id);
     }
 
     /// <summary>What the cards on the GPU take away from other cards of the document. Fast without such a card.</summary>

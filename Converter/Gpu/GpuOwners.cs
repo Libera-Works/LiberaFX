@@ -14,15 +14,15 @@ internal static class GpuOwners
     public static KernelGraph Declare(KernelGraph kernel)
     {
         var declared = new List<IrNode>(kernel.Declared ?? []);
-        IrNode Own(string id)
+        IrNode Own(string id, IReadOnlyList<string>? cards = null)
         {
-            var made = new IrNode(id, kernel.Id);
+            var made = new IrNode(id, kernel.Id) { Cards = cards ?? [] };
             declared.Add(made);
             return made;
         }
         return kernel with
         {
-            Nodes = kernel.Nodes.Select(node => node.Owner is null ? node with { Owner = Own(node.Id) } : node).ToList(),
+            Nodes = kernel.Nodes.Select(node => node.Owner is null ? node with { Owner = Own(node.Id, node.Cards) } : node).ToList(),
             Writes = kernel.Writes.Select(write => write.Owner is null ? write with { Owner = Own(write.Id) } : write).ToList(),
             Declared = declared
         };

@@ -25,9 +25,10 @@ public static class NodeAvailability
     private const string NodePathKey = "LiberaFx.NodePath";
 
     /// <summary>A compile error that points at a node: <see cref="TryGetNode"/> reads the node id and its graph path back.</summary>
-    public static InvalidDataException NodeError(string message, Guid nodeId, IReadOnlyList<Guid> path)
+    /// <param name="first">The error that this one says again at another place. It knows which node failed (<see cref="Marked"/>).</param>
+    public static InvalidDataException NodeError(string message, Guid nodeId, IReadOnlyList<Guid> path, Exception? first = null)
     {
-        var error = new InvalidDataException(message);
+        var error = new InvalidDataException(message, first);
         error.Data[NodeIdKey] = nodeId;
         error.Data[NodePathKey] = path.ToArray();
         return error;

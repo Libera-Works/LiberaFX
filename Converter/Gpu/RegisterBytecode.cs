@@ -101,6 +101,7 @@ public sealed class CompiledRegisterKernel
         GpuIr.Bind(kernel, encoding, record.Named, remembered);
         // Lowered nodes (Collide Shape, F-Curve, Goal) repeat constants and parts of a calculation.
         IrPasses.ShareEqual(program);
+        GpuIr.FoldContents(program); // after the equal ones: a number that is calculated here makes no two instructions equal that were not
         Instructions = program.Instructions;
         Head = program.Head;
         HeadOfResults = program.HeadOfResults();

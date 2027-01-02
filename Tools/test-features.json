@@ -376,6 +376,7 @@
         "Tests/PolymorphicMathTests.cs",
         "Tests/UnknownNodeTests.cs",
         "Tests/NodePackTests.cs",
+        "Tests/PackNodeFileTests.cs",
         "Tests/NodePackCpuTests.cs",
         "Tests/NodePackSampleTests.cs",
         "Tests/NodePackHandlerSampleTests.cs",
@@ -396,7 +397,7 @@
       ],
       "dependsOn": [],
       "tests": {
-        "dotnet": ["--graph-type-diagnostics", "--comment-figures", "--whole-file", "--conversion-registry", "--unknown-nodes", "--node-packs", "--node-pack-cpu", "--node-pack-sample", "--node-pack-handler-sample", "--project-shader", "--tags", "--folder-watch", "--history-archives", "--undo-history-file", "--graph-layers", "--editor-checks", "--runtime-enum-branches"]
+        "dotnet": ["--graph-type-diagnostics", "--comment-figures", "--whole-file", "--conversion-registry", "--unknown-nodes", "--node-packs", "--pack-node-files", "--node-pack-cpu", "--node-pack-sample", "--node-pack-handler-sample", "--project-shader", "--tags", "--folder-watch", "--history-archives", "--undo-history-file", "--graph-layers", "--editor-checks", "--runtime-enum-branches"]
       },
       "smoke": {
         "dotnet": ["--graph-type-diagnostics", "--unknown-nodes"]
@@ -1208,7 +1209,7 @@
         "Editor/Assets/Nodes/Select.json", "Editor/Assets/Nodes/LogicRuntimeSelect*.json", "Editor/Assets/Enums/SelectRange.json",
         "Editor/Models/Graph/SelectSchema.cs", "Converter/Cpu/SelectLowering.cs",
         "Editor/Assets/Nodes/Branch.json", "Editor/Assets/Nodes/LogicRuntimeBranchCondition.json", "Converter/Cpu/BranchLowering.cs",
-        "Tests/RuntimeEnumBranchTests.cs",
+        "Tests/RuntimeEnumBranchTests.cs", "Tests/EnumSelectOutputTests.cs", "Converter/Cpu/EnumSelectOutputs.cs",
         "Tests/AuthoredLifecycleTests.cs",
         "Tests/LifecycleAuthoringInterfaceTests.cs",
         "Tests/FireworksLifecycleTests.cs",
@@ -6680,15 +6681,21 @@
       "paths": [
         "Converter/Cpu/NodeContent.cs",
         "Converter/Cpu/ContentReading.cs",
+        "Converter/Cpu/ContentCards.cs",
+        "Converter/Cpu/CoreValues.cs",
         "Converter/Compiler/Language/ContentText.cs",
         "Editor/Models/Graph/GraphNodeDefinition.Content.cs",
         "Tests/NodeContentTests.cs",
+        "Tests/ContentFoldTests.cs",
         "Tests/Fixtures/ContentNodes/**",
+        "Tests/TrialNodeTests*.cs",
+        "Tests/Fixtures/TrialNodes/**",
+        "Tests/Fixtures/TrialPack/**",
         "docs/design/carina-grammar.md"
       ],
       "dependsOn": ["graph-model", "effect-language"],
       "tests": {
-        "dotnet": ["--node-content", "--ir-owners"]
+        "dotnet": ["--node-content", "--trial-nodes", "--ir-owners"]
       },
       "smoke": {
         "dotnet": ["--node-content"]

@@ -150,8 +150,9 @@ public sealed record GraphSnapshot(
             var b = right.Nodes[index];
             if (ignorePlaces) b = b with { X = a.X, Y = a.Y };
             if (!ids.TryAdd(a.Id, b.Id) ||
-                a with { Id = Guid.Empty, Curve = null, ChildGraph = null, Parameters = null, GroupOverrides = null, SignalKeys = null, ExpressionOwner = null, ReadsParameter = null } !=
-                b with { Id = Guid.Empty, Curve = null, ChildGraph = null, Parameters = null, GroupOverrides = null, SignalKeys = null, ExpressionOwner = null, ReadsParameter = null } ||
+                (a.ContentCard is null) != (b.ContentCard is null) ||
+                a with { Id = Guid.Empty, Curve = null, ChildGraph = null, Parameters = null, GroupOverrides = null, SignalKeys = null, ExpressionOwner = null, ReadsParameter = null, ContentCard = null } !=
+                b with { Id = Guid.Empty, Curve = null, ChildGraph = null, Parameters = null, GroupOverrides = null, SignalKeys = null, ExpressionOwner = null, ReadsParameter = null, ContentCard = null } ||
                 !SignalTimeline.Equal(a.SignalKeys, b.SignalKeys) ||
                 !ParametersEqual(a.Parameters, b.Parameters) ||
                 !GroupExposedItems.OverridesEqual(a.GroupOverrides, b.GroupOverrides, ignoreKeyIds: true) ||
@@ -218,6 +219,8 @@ public sealed record GraphNodeSnapshot(
     public ParameterReference? ReadsParameter { get; init; }
     /// <summary>#621: this node was a constant without inputs until its number became a formula. It keeps the look of that constant, and becomes it again.</summary>
     public GraphNodeKind? ConstantKind { get; init; }
+    /// <summary>#648, only while a package is made: the card of the author whose content this node is a line of (ContentCards).</summary>
+    [JsonIgnore] public Guid? ContentCard { get; init; }
     /// <summary>The node with these parameter values (id, type, value); its other parameters stay.</summary>
     internal GraphNodeSnapshot WithValues(params (string Id, string Type, object Value)[] values)
     {

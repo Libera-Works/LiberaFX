@@ -6,7 +6,7 @@
     "inputs and result: 'name: type'; '?' behind a name: may be missing; '...': any number of them. A type is one of 'types', or one of 'families': any type of it. Where an input names a family, a Float may stand for a wider value: it counts for each lane.",
     "flags: what the passes of the converter know about it (Converter/Ir/IrOperation.cs, IrFlags); without one, the inputs and settings alone decide the value. The flags of a target come on top.",
     "cpu (docs/design/vm-typed-values.md, bytecode.md): 'forms' are 'number Name: inputs -> results', one for each combination of types, each an instruction of the VM's table; several results are 'name: type' and lie in one record in their order. 'group' is the name of the operation in the table where it is another one than the id ([..] behind one form: of this form). 'number' and 'operands' are an instruction outside of the table; these follow the table. 'as': written as that instruction.",
-    "nodes (#648): the nodes that are this operation: those of the operation itself count for the CPU and the GPU where they have the operation (the graph of a picture has nodes of its own), those of a target come on top. An entry is the name of a standard node, or 'node' with 'inputs': its pins or values in the order of the operands. Without 'inputs' these are its pins in their order, or its 'value' when it has no pins. Which form it is follows from the types; nobody writes it. A node is there once for each target. 'uses', for a call: 'reads X', 'writes X', 'uniform x', 'reads others'. In 'gpu' they are the nodes that are one operator of the GPU, and every operand is a pin. In 'picture' they are the nodes of a picture that are exactly one step, whose operands are all pins. A node with a 'runtime' is a call by its own file, and stands here only when there are uses to say. Tools/liberatools/vm_nodes.py checks all this against Editor/Assets/Nodes.",
+    "nodes (#648): the nodes that are this operation: those of the operation itself count for the CPU and the GPU where they have the operation (the graph of a picture has nodes of its own), those of a target come on top. An entry is the name of a standard node, or 'node' with 'inputs': its pins or values in the order of the operands. Without 'inputs' each operand is the pin with the name of that input of the operation, wherever it stands in the node's file; other names are refused. A node with one pin needs no names, and one without a pin gives its 'value'. Which form it is follows from the types; nobody writes it. A node is there once for each target. 'uses', for a call: 'reads X', 'writes X', 'uniform x', 'reads others'. In 'gpu' they are the nodes that are one operator of the GPU, and every operand is a pin. In 'picture' they are the nodes of a picture that are exactly one step, whose operands are all pins. A node with a 'runtime' is a call by its own file, and stands here only when there are uses to say. Core's function takes the pins of a call in the order of that file, so 'pins' of the call has the order too: 'inputs', or 'inputs -> outputs' with several outputs, and the nodes that have it. 'noUses' has the reason why a call of a Signal uses nothing that has a name here. Tools/liberatools/vm_nodes.py checks all this against Editor/Assets/Nodes.",
     "gpu (docs/design/shared-contracts.md): 'name' is the name in packets and packs where it is not the id. The rest of an operator is in Converter/Gpu.Nodes/operators.json, by that name; 'operator': false is none of its own; 'inPackets': false is one that the packet encoder takes out.",
     "gpu, 'vela': 'what it gives: the call' of the function of Vela that calculates it (Tools/liberatools/vela_calls.py). A shader written from the program calls it, and the interpreter calls the same one. {float4 a}: the input a as a float4, a Float in each lane where the result is a vector, else 0 in the lanes that it does not have; {aux}, {integer}, {immediate} and {type}: the settings. A call that gives a float stands once for each lane of a vector. Of several lines the first one counts that gives the type and loses nothing of an input, else the first that has enough lanes. Without it, only the interpreter runs the operation.",
     "picture (docs/design/procedural-nodes.md): a step of a procedural texture or material, on four lanes. A number below 1000 is the GPU's and means the same. In the comments a, b, c and d are the inputs, t the rows of the table, in reading order, L the limit after each step.",
@@ -127,7 +127,7 @@
       "gpu": {"nodes": ["Cos"], "number": 8, "vela": "float: LiberaGpuCos({float a})"},
       "picture": {"nodes": ["ImageCos"], "number": 8} },
     {"id": "Clamp", "inputs": "value: Numbers, minimum: Numbers, maximum: Numbers", "result": "Numbers", "flags": ["laneByLane"],
-      "gpu": {"nodes": ["Clamp"], "number": 9, "vela": ["int: min(max({int a}, {int b}), {int c})", "uint: min(max({uint a}, {uint b}), {uint c})", "float: LiberaGpuClamp({float a}, {float b}, {float c})", "float4: LiberaGpuClamp({float4 a}, {float4 b}, {float4 c})"]},
+      "gpu": {"nodes": [{"node": "Clamp", "inputs": ["a", "b", "c"]}], "number": 9, "vela": ["int: min(max({int a}, {int b}), {int c})", "uint: min(max({uint a}, {uint b}), {uint c})", "float: LiberaGpuClamp({float a}, {float b}, {float c})", "float4: LiberaGpuClamp({float4 a}, {float4 b}, {float4 c})"]},
       "picture": {"number": 9} },
     {"id": "Min", "inputs": "a: Numbers, b: Numbers", "result": "Numbers", "flags": ["laneByLane"],
       "gpu": {"nodes": ["Min", "MinVector2", "MinVector3", "MinVector4"], "number": 10, "vela": ["int: min({int a}, {int b})", "uint: min({uint a}, {uint b})", "float: LiberaGpuMin({float a}, {float b})", "float4: LiberaGpuMin({float4 a}, {float4 b})"]},
@@ -140,7 +140,7 @@
     {"id": "Length", "inputs": "value: Vectors", "result": "Float",
       "gpu": {"nodes": ["LengthVector2", "LengthVector3", "LengthVector4"], "number": 13, "vela": "float: LiberaGpuLength({float4 a})"} },
     {"id": "Compose", "inputs": "x: Float, y: Float, z?: Float, w?: Float", "result": "Vectors",
-      "gpu": {"nodes": ["ComposeVector4"], "number": 14, "vela": ["float2: float2({float a}, {float b})", "float3: float3({float a}, {float b}, {float c})", "float4: float4({float a}, {float b}, {float c}, {float d})"]},
+      "gpu": {"nodes": [{"node": "ComposeVector4", "inputs": ["r", "g", "b", "a"]}], "number": 14, "vela": ["float2: float2({float a}, {float b})", "float3: float3({float a}, {float b}, {float c})", "float4: float4({float a}, {float b}, {float c}, {float d})"]},
       "picture": {"nodes": ["ImageComposeVector4"], "number": 1042, "comment": "(a.x, b.x, c.x, d.x)"} },
     {"id": "Select", "inputs": "condition: Bool, trueValue: Values, falseValue: Values", "result": "Values", "flags": ["laneByLane"],
       "gpu": {"number": 15, "vela": "same: {bool a} ? {same b} : {same c}"} },
@@ -189,7 +189,9 @@
       "gpu": {"nodes": ["Log"], "number": 29, "vela": "float: LiberaGpuLog({float a})"},
       "picture": {"number": 29} },
     {"id": "Lerp", "inputs": "a: Floats, b: Floats, amount: Floats", "result": "Floats", "flags": ["laneByLane"],
-      "gpu": {"nodes": ["Lerp", "LerpVector2", "LerpVector3", "LerpVector4"], "number": 30, "vela": "float: LiberaGpuLerp({float a}, {float b}, {float c})"},
+      "gpu": {"nodes": [
+        {"node": "Lerp", "inputs": ["a", "b", "c"]}, {"node": "LerpVector2", "inputs": ["a", "b", "c"]},
+        {"node": "LerpVector3", "inputs": ["a", "b", "c"]}, {"node": "LerpVector4", "inputs": ["a", "b", "c"]} ], "number": 30, "vela": "float: LiberaGpuLerp({float a}, {float b}, {float c})"},
       "picture": {"number": 30, "flags": ["passesOn"]} },
     {"id": "Smoothstep", "inputs": "edge0: Floats, edge1: Floats, value: Floats", "result": "Floats", "flags": ["laneByLane"],
       "gpu": {"nodes": [{"node": "Smoothstep", "inputs": ["b", "c", "a"]}], "number": 31, "vela": "float: LiberaGpuSmoothstep({float a}, {float b}, {float c})"},
@@ -263,7 +265,7 @@
       "gpu": {"nodes": ["MathRuntimeFastLog"], "number": 74, "vela": "float: LiberaGpuExtendedScalar(LIBERA_OP_F_LOG, {float a}, 0.0, 0.0, float2(0.0, 0.0), float2(0.0, 0.0))"} },
     {"id": "FAtan2", "inputs": "y: Floats, x: Floats", "result": "Floats", "flags": ["laneByLane"],
       "cpu": {"group": "FastFunction", "forms": ["107 FAtan2: Float, Float -> Float"]},
-      "gpu": {"nodes": ["MathRuntimeFastATan2", "ATan2"], "number": 75, "vela": "float: LiberaGpuExtendedScalar(LIBERA_OP_F_ATAN2, {float a}, {float b}, 0.0, float2(0.0, 0.0), float2(0.0, 0.0))"} },
+      "gpu": {"nodes": [{"node": "MathRuntimeFastATan2", "inputs": ["a", "b"]}, {"node": "ATan2", "inputs": ["a", "b"]}], "number": 75, "vela": "float: LiberaGpuExtendedScalar(LIBERA_OP_F_ATAN2, {float a}, {float b}, 0.0, float2(0.0, 0.0), float2(0.0, 0.0))"} },
     {"id": "FPow", "inputs": "a: Floats, b: Floats", "result": "Floats", "flags": ["laneByLane"],
       "cpu": {"group": "FastFunction", "forms": ["108 FPow: Float, Float -> Float"]},
       "gpu": {"nodes": ["MathRuntimeFastPow"], "number": 76, "vela": "float: LiberaGpuExtendedScalar(LIBERA_OP_F_POW, {float a}, {float b}, 0.0, float2(0.0, 0.0), float2(0.0, 0.0))"} },
@@ -277,7 +279,7 @@
     {"id": "RandomInteger", "inputs": "seed: UInt, sampleIndex: UInt, range: Float2, stream?: UInt", "result": "Float",
       "gpu": {"number": 90, "vela": "float: float(LiberaRandomInteger({whole a}, {whole b}, {uint d}, LiberaGpuWholeInt({float2 c}.x), LiberaGpuWholeInt({float2 c}.y)))"} },
     {"id": "MatrixMultiply", "inputs": "a: Matrices, b: Matrices", "result": "Matrices",
-      "cpu": {"nodes": ["MatrixMultiply"], "forms": [
+      "cpu": {"nodes": [{"node": "MatrixMultiply", "inputs": ["parent", "local"]}], "forms": [
         "27 MatrixMultiplyM33: Matrix3x3, Matrix3x3 -> Matrix3x3",
         "28 MatrixMultiplyM34: Matrix3x4, Matrix3x4 -> Matrix3x4",
         "29 MatrixMultiplyM44: Matrix, Matrix -> Matrix" ] } },
@@ -385,7 +387,7 @@
     {"id": "Int32ToFloat", "inputs": "value: Int", "result": "Float",
       "cpu": {"nodes": ["Int32ToFloat"], "group": "Convert", "forms": ["92 Int32ToFloat: Int -> Float"]} },
     {"id": "MatrixCompose", "inputs": "x: Float4, y: Float4, z: Float4, w?: Float4", "result": "Matrices",
-      "cpu": {"nodes": ["MatrixCompose"], "forms": [
+      "cpu": {"nodes": [{"node": "MatrixCompose", "inputs": ["row0", "row1", "row2", "row3"]}], "forms": [
         "93 ComposeMatrixM33: Float4, Float4, Float4 -> Matrix3x3",
         "94 ComposeMatrixM34: Float4, Float4, Float4 -> Matrix3x4",
         "95 ComposeMatrixM44: Float4, Float4, Float4, Float4 -> Matrix" ] } },
@@ -424,14 +426,104 @@
         {"node": "CpuParticleSpawnIndex", "uses": ["uniform spawnIndex"]}, {"node": "CpuParticleReadByIdScalar", "uses": ["reads others"]},
         {"node": "CpuParticleReadByIdVec2", "uses": ["reads others"]}, {"node": "CpuParticleReadByIdVec3", "uses": ["reads others"]},
         {"node": "CpuParticleReadByIdColor", "uses": ["reads others"]}, {"node": "CpuParticleReadByIdBool", "uses": ["reads others"]},
-        {"node": "CpuParticleNeighborScalar", "uses": ["reads others"]}, {"node": "CpuParticleNeighborVec3", "uses": ["reads others"]}, {"node": "CpuParticleNeighborBool", "uses": ["reads others"]} ], "number": 122, "operands": "node, type, dst, inputs...", "flags": ["hasEffect"]} },
+        {"node": "CpuParticleNeighborScalar", "uses": ["reads others"]}, {"node": "CpuParticleNeighborVec3", "uses": ["reads others"]}, {"node": "CpuParticleNeighborBool", "uses": ["reads others"]} ],
+        "pins": {
+          "a, b": [
+            "ATan2", "CrossVector3", "DotVector2", "DotVector3", "DotVector4", "Floor", "MathRuntimeFastATan2", "MathRuntimeFastPow", "Max", "MaxVector2", "MaxVector3",
+            "MaxVector4", "Min", "MinVector2", "MinVector3", "MinVector4", "Modulo", "Pow", "QuaternionMultiply", "Step" ],
+          "a, b, c": ["Clamp", "InverseLerp", "Lerp", "LerpVector2", "LerpVector3", "LerpVector4", "Mad", "Smoothstep"],
+          "position, velocity, radius, bounce, friction, center, halfSize, inside -> value, velocity, hit": ["CollideBox"],
+          "position, velocity, radius, bounce, friction, point, normal -> value, velocity, hit": ["CollidePlane"],
+          "position, velocity, radius, bounce, friction, thickness -> value, velocity, hit": ["CollideSceneDepth"],
+          "position, velocity, radius, bounce, friction, center, sphereRadius, inside -> value, velocity, hit": ["CollideSphere"],
+          "r, g, b, a": ["ComposeVector4"],
+          "center, extent -> value, normal": ["CpuParticleEmitterRuntimeBox"],
+          "center, radius -> value, normal": ["CpuParticleEmitterRuntimeCircle", "CpuParticleEmitterRuntimeSphere"],
+          "radius, limit, kind": ["CpuParticleNeighborBool", "CpuParticleNeighborScalar", "CpuParticleNeighborVec3"],
+          "set, domain": ["CpuParticlePointSetRuntimeCount"],
+          "set, value, mode, duration": ["CpuParticlePointSetRuntimeCurveLocation"],
+          "set, value, mode, duration, curve": ["CpuParticlePointSetRuntimeCurveNumberLocation"],
+          "location, attribute": [
+            "CpuParticlePointSetRuntimeRead1", "CpuParticlePointSetRuntimeRead2", "CpuParticlePointSetRuntimeRead3", "CpuParticlePointSetRuntimeRead4",
+            "CpuParticlePointSetRuntimeReadColor" ],
+          "set, domain, index, stream": ["CpuParticlePointSetRuntimeSample"],
+          "id, attr, slot": ["CpuParticleReadByIdBool", "CpuParticleReadByIdColor", "CpuParticleReadByIdScalar", "CpuParticleReadByIdVec2", "CpuParticleReadByIdVec3"],
+          "kind, field": ["CpuParticleWorldFieldColor", "CpuParticleWorldFieldScalar", "CpuParticleWorldFieldVec3"],
+          "kind, field, position": ["CpuParticleWorldFieldColorAt", "CpuParticleWorldFieldScalarAt", "CpuParticleWorldFieldVec3At"],
+          "position, seed, octaves, gain": ["CurlNoise", "Fbm", "Turbulence"],
+          "t, startSpeed, endSpeed": ["Ease"],
+          "position, seed": ["GradientNoise"],
+          "row0, row1, row2, row3": [
+            "MatrixRuntimeDecomposePosition", "MatrixRuntimeDecomposeQuaternion", "MatrixRuntimeDecomposeRotation", "MatrixRuntimeDecomposeScale", "MatrixRuntimeDecomposeValid",
+            "MatrixRuntimeInverseRow0", "MatrixRuntimeInverseRow1", "MatrixRuntimeInverseRow2", "MatrixRuntimeInverseRow3", "MatrixRuntimeInverseValid" ],
+          "position, rotation, scale, order": ["MatrixRuntimeOrderedTransformRow0", "MatrixRuntimeOrderedTransformRow1", "MatrixRuntimeOrderedTransformRow2", "MatrixRuntimeOrderedTransformRow3"],
+          "position, rotation, scale": ["MatrixRuntimeTransformRow0", "MatrixRuntimeTransformRow1", "MatrixRuntimeTransformRow2", "MatrixRuntimeTransformRow3"],
+          "axis, angle": ["QuaternionAxisAngle"],
+          "x, y, z, w": ["QuaternionCompose"],
+          "q, vector": ["QuaternionRotateVector"],
+          "a, b, t": ["QuaternionSlerp"],
+          "seed, sampleIndex, min, max, nodeSeed": ["RandomFloat", "RandomInt", "RandomVector3"],
+          "seed, sampleIndex, nodeSeed": ["RandomInSphere", "RandomUnitSphere"] },
+        "ahead": {
+          "its inputs alone decide the value": [
+            "ATan", "ATan2", "Abs", "AbsVector2", "AbsVector3", "AbsVector4", "Ceil", "Clamp", "ComposeVector4", "Cos", "DegToRad", "Ease", "Fraction", "Max", "MaxVector2",
+            "MaxVector3", "MaxVector4", "Min", "MinVector2", "MinVector3", "MinVector4", "NormalizeDeg", "NormalizeRad", "NormalizeVector2", "NormalizeVector3", "NormalizeVector4",
+            "Round", "Saturate", "Sign", "Sin", "Step", "Truncate", "MathRuntimeFastATan2", "MathRuntimeFastCos", "MathRuntimeFastSin", "QuaternionCompose", "QuaternionConjugate",
+            "QuaternionFromEuler", "QuaternionMultiply" ] },
+        "aheadUnlessZero": {
+          "an input that is not allowed is told to the author, and the value is 0": [
+            "Floor", "Sqrt", "Smoothstep", "InverseLerp", "Modulo", "Log", "Log10", "MathRuntimeFastLog" ],
+          "a result that is too large is told to the author, and the value is 0": [
+            "CrossVector3", "DotVector2", "DotVector3", "DotVector4", "Exp", "Exp2", "LengthVector2", "LengthVector3", "LengthVector4", "Lerp", "LerpVector2", "LerpVector3",
+            "LerpVector4", "Mad", "Pow", "RadToDeg", "Tan", "MathRuntimeFastExp", "MathRuntimeFastPow", "MathRuntimeFastTan" ] },
+        "notAhead": {
+          "no input: it is a number already": [
+            "PI", "QuaternionIdentity", "TwoPI" ],
+          "random numbers": [
+            "CurlNoise", "Fbm", "GradientNoise", "RandomFloat", "RandomInSphere", "RandomInt", "RandomUnitSphere", "RandomVector3", "Turbulence" ],
+          "a time, or a state of the effect": [
+            "DeltaTime", "FinishStateActive", "FinishStateProgress", "FinishStateTime", "LifecycleRuntimeNormalizedAge", "LifecycleRuntimeRemaining", "RealDeltaTime",
+            "RealEffectAge", "RealInstanceAge", "RuntimeEffectAge" ],
+          "the quality that plays": [
+            "QualityTier", "Scalability" ],
+          "reads outside of the program": [
+            "CollideSceneDepth", "CpuParticleDeltaPosition", "CpuParticleEmitterRuntimeBox", "CpuParticleEmitterRuntimeCircle", "CpuParticleEmitterRuntimeDeltaRow0",
+            "CpuParticleEmitterRuntimeDeltaRow1", "CpuParticleEmitterRuntimeDeltaRow2", "CpuParticleEmitterRuntimeDeltaRow3", "CpuParticleEmitterRuntimeSphere",
+            "CpuParticleLocationRuntimeRead", "CpuParticlePathBool", "CpuParticlePathScalar", "CpuParticlePointSetRuntimeCount", "CpuParticlePointSetRuntimeCurveLocation",
+            "CpuParticlePointSetRuntimeCurveNumberLocation", "CpuParticlePointSetRuntimeRead1", "CpuParticlePointSetRuntimeRead2", "CpuParticlePointSetRuntimeRead3",
+            "CpuParticlePointSetRuntimeRead4", "CpuParticlePointSetRuntimeReadColor", "CpuParticlePointSetRuntimeSample", "CpuParticleWorldFieldColor",
+            "CpuParticleWorldFieldColorAt", "CpuParticleWorldFieldScalar", "CpuParticleWorldFieldScalarAt", "CpuParticleWorldFieldVec3", "CpuParticleWorldFieldVec3At", "EmitterRate",
+            "PointSetCount" ],
+          "only in a Render Graph of the GPU": [
+            "MatrixRuntimeDecomposePosition", "MatrixRuntimeDecomposeQuaternion", "MatrixRuntimeDecomposeRotation", "MatrixRuntimeDecomposeScale", "MatrixRuntimeDecomposeValid",
+            "MatrixRuntimeInverseRow0", "MatrixRuntimeInverseRow1", "MatrixRuntimeInverseRow2", "MatrixRuntimeInverseRow3", "MatrixRuntimeInverseValid",
+            "MatrixRuntimeOrderedTransformRow0", "MatrixRuntimeOrderedTransformRow1", "MatrixRuntimeOrderedTransformRow2", "MatrixRuntimeOrderedTransformRow3",
+            "MatrixRuntimeTransformRow0", "MatrixRuntimeTransformRow1", "MatrixRuntimeTransformRow2", "MatrixRuntimeTransformRow3" ],
+          "more than one result": [
+            "CollideBox", "CollidePlane", "CollideSphere" ],
+          "an input that is no rotation is told to the author, and the value does not show it": [
+            "QuaternionAxisAngle", "QuaternionInverse", "QuaternionNormalize", "QuaternionRotateVector", "QuaternionSlerp", "QuaternionToEuler" ] },
+        "number": 122, "operands": "node, type, dst, inputs...", "flags": ["hasEffect"]} },
     {"id": "CallSignal", "inputs": "inputs...: Any",
       "cpu": {"nodes": [
         {"node": "CpuParticleSetPosition", "uses": ["writes Position"]}, {"node": "CpuParticleSetVelocity", "uses": ["writes Velocity"]},
         {"node": "CpuParticleSetColor", "uses": ["writes Color"]}, {"node": "CpuParticleSetSize", "uses": ["writes Size"]},
         {"node": "CpuParticleSetLife", "uses": ["writes Lifetime"]}, {"node": "CpuParticleSetAge", "uses": ["writes Age"]},
         {"node": "CpuParticleCustomWrite", "uses": ["writes Custom"]},
-        {"node": "CpuParticleMove", "uses": ["reads Position", "reads Velocity", "uniform deltaTime", "writes Position", "writes Velocity"]} ], "number": 123, "operands": "node, type, inputs...", "flags": ["hasEffect"]} },
+        {"node": "CpuParticleMove", "uses": ["reads Position", "reads Velocity", "uniform deltaTime", "writes Position", "writes Velocity"]} ],
+        "pins": {
+
+          "slot, value": ["CpuParticleCustomWrite", "CpuParticleLocationRuntimeWrite"] },
+
+        "noUses": {
+
+          "does nothing to a particle": ["CpuParticleEmitEvent", "CpuParticleStageEvent", "Delay", "GameIoRuntimeOutputSignal"],
+
+          "a state of the effect, no attribute": ["EnterEnd", "EnterLoop", "EnterStart", "ForceCurrent", "ForceEffect"],
+
+          "a Location that has no name here": ["CpuParticleLocationRuntimeWrite"] },
+
+        "number": 123, "operands": "node, type, inputs...", "flags": ["hasEffect"]} },
     {"id": "Logical", "inputs": "inputs...: Any", "result": "Any",
       "cpu": {"number": 124, "operands": "node, type, dst, inputs...", "flags": ["hasEffect"]} },
     {"id": "Parameter", "result": "Any", "flags": ["readsOutside"], "comment": "A number of a node that the host may set, or that an output names: it equals no other.",
@@ -491,7 +583,7 @@
     {"id": "Swizzle", "inputs": "a: Float4, b: Float4", "result": "Float4",
       "picture": {"number": 1041, "comment": "the lanes of a that b names (0 to 3)"} },
     {"id": "AlphaMask", "inputs": "a: Float4, b: Float4", "result": "Float4",
-      "picture": {"nodes": ["ImageAlphaMask"], "number": 1043, "comment": "a with alpha a.w * b.x"} },
+      "picture": {"nodes": [{"node": "ImageAlphaMask", "inputs": ["color", "mask"]}], "number": 1043, "comment": "a with alpha a.w * b.x"} },
     {"id": "NormalFromHeights", "inputs": "a: Float4, b: Float4, c: Float4, d: Float4", "result": "Float4",
       "picture": {"number": 1044, "comment": "the lanes x are heights: a at u - step, b at u + step, c at v - step, d at v + step; t (strength, flip Y). (normalize(-(b - a) * strength, (d - c) * strength * (flip Y >= 0.5 ? 1 : -1), 1) * 0.5 + 0.5, 1)"} },
     {"id": "OutputChannels", "inputs": "a?: Float4, b?: Float4, c?: Float4, d?: Float4", "result": "Float4",

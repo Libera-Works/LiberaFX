@@ -56,8 +56,8 @@ public static class ProjectArchive
         foreach (var node in dependencies.CustomNodes)
         {
             var source = GraphNodeDefinition.TryFind(node.Kind, out var definition) && !UnknownNodes.IsUnknown(definition!)
-                ? definition!.SourceFile : null;
-            if (source is null || !File.Exists(source)) { missing.Add($"custom node {node.QualifiedName}{(definition?.NodePack is { } pack ? $" (made from the node pack '{pack}': copy the pack's folder into nodes)" : "")}"); continue; }
+                && definition!.NodePack is null ? definition.SourceFile : null; // one file of a pack is no pack
+            if (source is null || !File.Exists(source)) { missing.Add($"custom node {node.QualifiedName}{(definition?.NodePack is { } pack ? $" (of the node pack '{pack}': copy the pack's folder into nodes)" : "")}"); continue; }
             source = Path.GetFullPath(source);
             if (nodeFiles.ContainsValue(source)) continue;
             var name = Path.GetFileName(source);

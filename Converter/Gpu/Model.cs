@@ -164,6 +164,9 @@ public sealed record GpuNode
     /// <summary>Further nodes that asked for the same value and got this one.</summary>
     [JsonIgnore]
     public IReadOnlyList<IrNode>? AlsoFor { get; init; }
+    /// <summary>#648: <see cref="IrNode.Cards"/> of its owners. A Graph Group's operators go into the kernel as text while a package is made, so it is written; no package has it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? Cards { get; init; }
 }
 public sealed record AttributeWrite(string Id, string Attribute, string Value, TextSpan? SourceSpan = null)
 {

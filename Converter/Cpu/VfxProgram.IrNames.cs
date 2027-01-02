@@ -37,6 +37,7 @@ public sealed partial class VfxProgram
         {
             if (item.Source is Constant number)
                 return number.Type == VmType.Int32 ? ((int)number.Values[0]).ToString(System.Globalization.CultureInfo.InvariantCulture) : IrText.Numbers(number.Values.Select(value => (float)value));
+            if (item.Is(IrFlags.Constant)) return item.Type == IrType.Int ? ((int)item.Words![1]).ToString(System.Globalization.CultureInfo.InvariantCulture) : IrText.Numbers(item.Words!.Skip(1).Select(BitConverter.UInt32BitsToSingle));
             if (item.Operation == IrCatalogue.Cpu.Component) return IrText.Lane((int)item.Words![0]);
             if (item.Source is not NodeRow row) return "";
             var guard = item.Words is [var words, ..] && words != uint.MaxValue ? $" in branch {words}" : "";

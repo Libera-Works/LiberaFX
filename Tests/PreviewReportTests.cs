@@ -67,6 +67,13 @@ internal static class PreviewReportTests
         var root = new GraphSnapshot([.. nodes, output], [.. edges, new(wrong.Id, output.Id, "value")]);
         PlaysOn("the effect", root, library, 1, wrong.Id, []);
 
+        // In a line of a content (#648): the author sees its card only.
+        var percent = NodeContentTests.Node("Percent");
+        var share = new GraphNodeSnapshot(Guid.NewGuid(), percent.Kind, "Wrong", 0, 0, percent.PortType, percent.PortCategory);
+        var clock = Node("Time");
+        output = Node("OutputProperty", Text("name", "Value"));
+        PlaysOn("a content", new([clock, share, output], [new(clock.Id, share.Id, "part"), new(share.Id, output.Id, "value")]), library, 0.5, share.Id, []);
+
         // In a group, in a group.
         (nodes, edges, wrong) = Dividing(0.5);
         output = Node("OutputProperty", Text("name", "Value"));

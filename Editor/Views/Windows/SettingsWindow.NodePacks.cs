@@ -109,7 +109,7 @@ public partial class SettingsWindow
             rows.Children.Add(used);
             if (pack.Comment.Length > 0) rows.Children.Add(new TextBlock { Text = pack.Comment, TextWrapping = TextWrapping.Wrap });
             Label(text.Get("NodePacks.Settings.Version", pack.Version));
-            Label(text.Get("NodePacks.Settings.Nodes", string.Join(", ", pack.Operators.Select(item => item.Descriptor.DisplayName))));
+            Label(text.Get("NodePacks.Settings.Nodes", string.Join(", ", pack.Operators.Select(item => item.Descriptor.DisplayName).Concat(pack.Nodes.Select(node => node.Name[(pack.Id.Length + 1)..])))));
             // #327: the pack is still used; the engine would refuse the effects that call the function.
             if (problem?.Pack == pack.Id)
                 Label(problem.Function.Length > 0 ? text.Get("NodePacks.Shader.Error", problem.Function, problem.File, problem.Line, problem.Message)

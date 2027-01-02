@@ -23,6 +23,7 @@ internal static class UnknownNodeTests
 
     public static void Run()
     {
+        ThePackFirst();
         // Author Float → Add(a) → Output Property, save, then turn the Float into a type nobody has installed.
         var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
         var source = workspace.CreateNode(GraphNodeKind.Float);
@@ -172,6 +173,71 @@ internal static class UnknownNodeTests
         }
         return graph with { Nodes = [.. graph.Nodes.Select(node => node != card ? node : card with
             { Parameters = [.. card.Parameters!.Select(item => item.Id == GpuParticleEditorService.ParameterId ? item with { Value = JsonSerializer.SerializeToElement(state) } : item)] })] };
+    }
+
+    /// <summary>
+    /// #648: a value by its position needs the pins of the node, which nobody knows without the definition. What is wrong is the pack and not the line, so the pack is named, whether
+    /// it is missing or off and however the values stand. A line of a node that is there, and one of no pack, keep their message.
+    /// </summary>
+    private static void ThePackFirst()
+    {
+        var root = Directory.CreateTempSubdirectory("liberafx-pack-first-").FullName;
+        static GraphSnapshot Opened(string line)
+        {
+            var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+            using var written = new MemoryStream();
+            new ProjectFileService().SaveAsync(written, workspace).GetAwaiter().GetResult();
+            var file = JsonNode.Parse(written.ToArray())!.AsObject();
+            file["graphs"] = new JsonObject { ["main"] = new JsonObject { ["code"] = new JsonArray("source = scalar(3)", line, "result = outputProperty(value: wave)") } };
+            return ProjectDocumentReader.LoadAsync(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(file.ToJsonString()))).GetAwaiter().GetResult().Graph;
+        }
+        static string Refused(GraphSnapshot graph)
+        {
+            try { UnknownNodes.RequireNone(graph); return ""; }
+            catch (InvalidDataException error) { return error.Message; }
+        }
+        try
+        {
+            File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(root, "waves")).FullName, "liberafx-node-pack.json"), """
+                { "schemaVersion": 1, "id": "studio.nodes.waves", "version": "1.0.0", "operators": [{ "id": "Wave", "typePolicy": "FloatBroadcast",
+                  "inputs": [{ "id": "a", "type": "Float" }, { "id": "b", "type": "Float" }], "graph": "a * b" }] }
+                """);
+            foreach (var isOff in new[] { false, true })
+            {
+                ProjectNodePacks.Use(isOff ? [root] : [], "studio", isOff ? ["studio.nodes.waves"] : null);
+                Require(ProjectNodePacks.Found.All(item => item.Error is null), "The pack of the test is refused: " + ProjectNodePacks.Found.FirstOrDefault()?.Error);
+                foreach (var values in new[] { "1, source", "source, 2", "source, source", "a: 1, b: source", "source, b: 2", "a: source, b: 2" })
+                {
+                    var line = $"wave = studio.nodes.waves.Wave({values})";
+                    var graph = Opened(line);
+                    var said = Refused(graph);
+                    Require(said.Contains("\"wave\"", StringComparison.Ordinal) && said.Contains("node pack 'studio.nodes.waves'", StringComparison.Ordinal) &&
+                        said.Contains(isOff ? "switched off in the project settings" : "not installed", StringComparison.Ordinal) && said.Contains("Install the node pack", StringComparison.Ordinal) &&
+                        !said.Contains("needs the name of its pin", StringComparison.Ordinal) && !said.Contains("Correct these lines", StringComparison.Ordinal), $"{line}, {(isOff ? "off" : "missing")}: {said}");
+                    // On the card too, and the line stays as it is.
+                    var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+                    workspace.InitializeFromSnapshot(graph);
+                    var card = workspace.Nodes.Single(node => node.IsUnknownNode);
+                    Require(card.UnknownNodeText.Contains("studio.nodes.waves", StringComparison.Ordinal) && !card.UnknownNodeText.Contains("name of its pin", StringComparison.Ordinal) &&
+                        card.UnknownNodeHelp == LocalizationService.Shared.Get("Editor.UnknownNode.Help"), $"{line}: the card says {card.UnknownNodeText} / {card.UnknownNodeHelp}");
+                    using var saved = new MemoryStream();
+                    new ProjectFileService().SaveAsync(saved, workspace).GetAwaiter().GetResult();
+                    Require(JsonNode.Parse(saved.ToArray())!["graphs"]!["main"]!["code"]!.AsArray().Any(item => item!.GetValue<string>() == line), $"{line} is another one after it was saved.");
+                }
+            }
+            foreach (var (line, reason) in new[] { ("wave = add(a: source, c: 2)", "This node has no c."), ("wave = Acme.GlowBoost(1, source)", "needs the name of its pin") })
+            {
+                var said = Refused(Opened(line));
+                Require(said.Contains(line, StringComparison.Ordinal) && said.Contains(reason, StringComparison.Ordinal) && said.Contains("Correct these lines", StringComparison.Ordinal) &&
+                    !said.Contains("node pack", StringComparison.Ordinal), $"{line}: {said}");
+            }
+        }
+        finally
+        {
+            ProjectNodePacks.Use([], null);
+            Directory.Delete(root, recursive: true);
+        }
+        Console.WriteLine("A node of a pack that is missing or off names its pack, however its values stand.");
     }
 
     /// <summary>The file of an effect with a GPU particle whose Update has the card of a node pack's operator Pulse.</summary>

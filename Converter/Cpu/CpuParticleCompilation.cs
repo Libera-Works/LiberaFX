@@ -290,7 +290,7 @@ public static partial class CpuParticleCompilation
                 // #270: distribution builds (bound inputs included: their nodes are pinned) run the converter IR passes.
                 var irPasses = options?.OptimizeCpuParticleKernels != false && options?.IncludePreviewDebugDraw != true;
                 var bytes = program.ToPackageBinary(new VfxEncodeOptions(ShareValues: irPasses && io.Count == 0,
-                    PinnedNodes: io.Select(port => port.NodeId).ToHashSet(), Optimize: irPasses));
+                    PinnedNodes: io.Select(port => port.NodeId).ToHashSet(), Optimize: irPasses, Cards: ContentCards.Of(lowered)));
                 writer.Write(bytes.Length);
                 writer.Write(bytes);
                 writer.Write(io.Count);

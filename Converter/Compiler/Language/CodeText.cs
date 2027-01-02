@@ -373,6 +373,11 @@ public static partial class CodeText
         return null;
     }
 
+    /// <summary>The calls that a hint may offer to the one who writes this text: what its lists offer, and for the content of a standard node the internal nodes too (#648).</summary>
+    /// <param name="content">The node whose content the text is; null for a Code node.</param>
+    internal static IEnumerable<string> Offered(ContentText? content) => EffectCalls.All.Where(call => !call.StartsWith("LiberaFx.", StringComparison.Ordinal) &&
+        EffectCalls.Find(call) is { } node && Refusal(node) is null && (content?.IsStandard == true || !node.IsInternalRuntime && !GraphConversionRegistry.IsNeverListed(node.Kind)));
+
     /// <summary>Why a node cannot be called in the text; null when it can.</summary>
     internal static string? Refusal(GraphNodeDefinition definition)
     {

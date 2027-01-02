@@ -277,7 +277,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         graph = ConstraintMatrixLowering.Lower(graph); // #461, before anything asks what reads the owner
         if (NodeContent.Contains(graph)) // #648, before any step that knows a node by its name
         {
-            graph = NodeContent.Expand(graph, owners);
+            graph = ContentCards.Mark(NodeContent.Expand(graph, owners), owners);
             NodeAvailability.RequireUsable(graph);
         }
         graph = Services.Gpu.GpuKernelGroups.Expand(graph); // #360, the Graph Groups in the kernels of GPU Particles

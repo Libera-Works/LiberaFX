@@ -47,7 +47,7 @@ REVIEWED = {
     # --stage-trial-fixtures reads all, so when the producer runs it, its projects go into READ_ANYWAY.
     'Tests/KernelConversionTests.cs': 1, 'Tests/RunsOnTests.cs': 1, 'Tests/StageTrialTests.cs': 1,
     'Tests/MaterialParameterFixtures.cs': 1, 'Tests/NodeAvailabilityTests.cs': 1, 'Tests/NodeContentTests.cs': 1, 'Tests/RenderParticleCustomTests.cs': 2,
-    'Tests/NodePackSampleTests.cs': 1, 'Tests/ProjectShaderTests.cs': 3, 'Tests/ShaderSdkTests.cs': 5, 'Tests/ThirdPartyNoticesTests.cs': 3,
+    'Tests/NodePackSampleTests.cs': 1, 'Tests/PackNodeFileTests.cs': 1, 'Tests/ProjectShaderTests.cs': 3, 'Tests/ShaderSdkTests.cs': 5, 'Tests/ThirdPartyNoticesTests.cs': 3,
     'Tests/EditorDocumentationCapture.cs': 1, 'Tests/ParticleParityTests.cs': 2,
     'Tests/CheckedInGpuProgramTests.cs': 1, 'Tests/ShippedSampleTests.cs': 4,
     'Converter/Gpu.Tests/MathNoiseTests.cs': 1}   # compared without arguments only; the producer runs --export

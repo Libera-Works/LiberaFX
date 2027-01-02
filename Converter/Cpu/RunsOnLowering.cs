@@ -141,7 +141,7 @@ public static class RunsOnLowering
             var text = $"'{card.Name}' cannot run on the GPU: {CodeText.Where(card.ChildGraph, error)}{error.Message}";
             // #612: a line of a Code node is found in its text.
             throw NodeAvailability.Marked(error) is { } node && CodeText.Find(card.ChildGraph, node) is { } line
-                ? NodeAvailability.NodeError(text, node, [.. path, card.Id, .. line.Path.SkipLast(1)]) : NodeAvailability.NodeError(text, card.Id, path);
+                ? NodeAvailability.NodeError(text, node, [.. path, card.Id, .. line.Path.SkipLast(1)], error) : NodeAvailability.NodeError(text, card.Id, path, error);
         }
     }
 

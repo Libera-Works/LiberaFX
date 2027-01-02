@@ -34,6 +34,7 @@ public static partial class GpuRenderGraph
             foreach (var node in order)
             {
                 var definition = GraphNodeDefinition.ByKind[node.Kind];
+                _card = node.ContentCard?.ToString("N");
                 if (sources.TryGetValue(node.Id, out var source)) { Of(node).Output(Coerce(source.Node, Of(node).Type)); continue; }
                 if (!IsCompare(node) && IsSignal(node, definition)) continue;
                 var t = Of(node);
@@ -41,6 +42,7 @@ public static partial class GpuRenderGraph
                 else Translate(t, definition);
             }
 
+            _card = null;
             // The cards that write, in the order the Signal reaches them. Every value was read before: the last write stays.
             var written = new Dictionary<string, string>(StringComparer.Ordinal);
             void Write(string attribute, GpuType type, string value, string? condition)

@@ -9,6 +9,11 @@ public sealed class IrNode(string id, string place = "", bool fromStep = false)
     public string Id { get; } = id;
     public string Place { get; } = place;
     public bool FromStep { get; } = fromStep;
+    /// <summary>
+    /// #648: the cards of the author whose contents it is a line of, for <see cref="IrPasses.FoldConstants"/>. Empty for a card without a content. One that stands for the nodes of
+    /// several has each of them, and "" for a card without a content.
+    /// </summary>
+    public IReadOnlyList<string> Cards { get; set; } = [];
     /// <summary>What became of a node that gave no instruction, written by the step that lowered it.</summary>
     public IrNodeState? Lowered { get; set; }
     public override string ToString() => Place.Length == 0 ? Id : $"{Place}/{Id}";
@@ -65,6 +70,9 @@ public sealed class IrInstruction
     /// <summary>Fills the words from <see cref="Source"/>.</summary>
     public void Bind(uint[] words) => Words = Words is null ? words : throw new InvalidOperationException("The words of an instruction are bound once.");
     public bool Is(IrFlags flag) => Operation.Is(flag);
+
+    /// <summary>The nodes that calculate this value.</summary>
+    internal IEnumerable<IrNode> Owners => SharedBy.Prepend(Node);
 }
 
 /// <summary>Why an instruction is gone. The pass that takes it away writes it.</summary>

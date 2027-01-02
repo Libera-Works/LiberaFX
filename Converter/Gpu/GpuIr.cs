@@ -32,6 +32,18 @@ internal static class GpuIr
     /// <summary>For the tests: sees every kernel that this flow of control compiles.</summary>
     public static IGpuIrWatch? Watch { get => Watching.Value; set => Watching.Value = value; }
 
+    /// <summary>#648: an operation with known inputs, in exact bits, or null where drivers may differ. Core has it, which this library does not know: whoever names cards
+    /// (<see cref="IrNode.Cards"/>) sets it.</summary>
+    internal static Func<IrInstruction, uint[]?>? Calculate { get; set; }
+
+    /// <summary>The fixed part of a card's own content is a number. A kernel without such a card stays as it is.</summary>
+    public static void FoldContents(IrProgram program)
+    {
+        if (program.Instructions.All(item => item.Node.Cards.Count == 0)) return;
+        IrPasses.FoldConstants(program, Operation(GpuInstructionOpcode.Constant), Calculate ?? throw new InvalidOperationException("A kernel names the card of a content, but nothing here can calculate for the GPU."), withinCard: true);
+        IrPasses.RemoveUnread(program);
+    }
+
     public static IrOperation Operation(GpuInstructionOpcode opcode) =>
         // An operator of a project is only its result.
         (uint)opcode < GpuBuiltInPack.Instructions.Length ? GpuBuiltInPack.Instructions[(uint)opcode] : new(IrOp.None, (uint)opcode, IrFlags.None);

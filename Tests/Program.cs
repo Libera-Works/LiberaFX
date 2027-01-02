@@ -908,6 +908,18 @@ internal static class Program
             LiberaFx.Tests.PyxisCount.Run(args.ElementAtOrDefault(1));
             return;
         }
+        if (args is ["--pack-node-files"]) // #648, step 8a
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.PackNodeFileTests.Run();
+            return;
+        }
+        if (args is ["--trial-nodes"]) // #648, step 9
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.TrialNodeTests.Run();
+            return;
+        }
         if (args is ["--node-content"] or ["--node-content", "time"]) // #648
         {
             InitializeIsolatedUi();
@@ -1736,6 +1748,7 @@ internal static class Program
                 throw new ArgumentException("Use isolated absolute data/fixture paths for runtime Enum checks.");
             AppBuilder.Configure<App>().UsePlatformDetect().SetupWithoutStarting();
             LiberaFx.Tests.RuntimeEnumBranchTests.Run(args.Length == 2 ? args[1] : null);
+            LiberaFx.Tests.EnumSelectOutputTests.Run();
             LiberaFx.Tests.EnumCatalogTests.Run();
             return;
         }

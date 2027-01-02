@@ -135,6 +135,7 @@ public static class ProjectNodePacks
                     ? state.Trusts(here) ? $"'{name}' needs '{dll.Name}' of node pack '{pack}', which cannot be used: {state.DllError(pack)}."
                         : $"'{name}' needs '{dll.Name}' of node pack '{pack}', which is not trusted with its present content. A DLL is a program that runs on this computer; " +
                           $"allow it only when you know where it comes from. Editor: Settings, Node Packs. Command line: --trust-pack {pack}={dll.Hash}"
+                : here.Nodes.FirstOrDefault(node => node.Name == name.Replace('/', '.')) is { } file ? $"'{file.Name}' of node pack '{pack}' cannot be used: {file.File} has a mistake, or the effect was opened before the file was there."
                 : $"'{name}' is not an operator of pack '{pack}' {here.Version}.";
         // A refused file may be the pack that is missed; its own message says what to repair.
         var refused = string.Concat(found.Where(item => item.Error is not null).Select(item => " " + item.Error));

@@ -30,9 +30,12 @@ A pack is a folder. The folder name has no meaning; the `id` inside counts.
     liberafx-node-pack.json       the definition: who it is, and its operators
     StudioNodes.dll               optional, one at most (#325, §9)
     shaders/*.lsl                 optional (#326)
+    nodes/*.json                  optional: node definitions of the pack (#648)
 ```
 
-Node definitions are read only from the top of the node folder today, so pack folders beside them disturb nothing.
+**Node definitions of a pack (#648, step 8a, first part).** They lie in the sub-folder `nodes`, because a DLL may have `.json` files of its own beside it. `namespace` is the pack's `id`, so the name that an effect saves tells the
+pack, also when it is missing. `NodePackFile` reads what tells the nodes apart (`namespace`, `kind`, `typeId`) and refuses the whole pack for a mistake there. `PackNodes.Load` reads the rest, for the editor and the command line; a
+mistake there takes away one node in the editor and stops the command line. A pack with node files needs no `operators`. The files are in the hash of the pack's content. They need no permission: they are data, and only a DLL runs.
 
 ```json
 {

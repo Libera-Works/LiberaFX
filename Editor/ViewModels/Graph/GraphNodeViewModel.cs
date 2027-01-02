@@ -186,10 +186,11 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     /// <summary>#117: a node whose definition is missing; kept whole, shown with its original type, cannot be exported.</summary>
     public bool IsUnknownNode => UnknownNodes.IsUnknown(BaseDefinition);
     public string UnknownNodeText => !IsUnknownNode ? string.Empty :
-        IsUnreadLine ? LocalizationService.Shared.Get("Editor.UnreadLine.Label", UnknownNodes.AboutUnreadLine(_parameters).Text, UnknownNodes.AboutUnreadLine(_parameters).Reason) :
+        IsUnreadLine ? LocalizationService.Shared.Get("Editor.UnreadLine.Label", UnknownNodes.AboutUnreadLine(_parameters).Text,
+            UnknownNodes.UnreadPack(_parameters) is { } pack ? MissingOperatorTexts.Problem(pack) : UnknownNodes.AboutUnreadLine(_parameters).Reason) :
         !IsSealedNode ? LocalizationService.Shared.Get("Editor.UnknownNode.Label", BaseDefinition.Kind.Value) + (UnknownNodes.PackProblem(BaseDefinition.Kind) is { } problem ? "\n" + MissingOperatorTexts.Problem(problem) : "") :
         LocalizationService.Shared.Get("Editor.SealedNode.Label", UnknownNodes.AboutSealed(_parameters).Version, UnknownNodes.AboutSealed(_parameters).Reason);
-    public string UnknownNodeHelp => !IsUnknownNode ? string.Empty : LocalizationService.Shared.Get(IsUnreadLine ? "Editor.UnreadLine.Help" : IsSealedNode ? "Editor.SealedNode.Help" : "Editor.UnknownNode.Help");
+    public string UnknownNodeHelp => !IsUnknownNode ? string.Empty : LocalizationService.Shared.Get(IsUnreadLine && UnknownNodes.UnreadPack(_parameters) is null ? "Editor.UnreadLine.Help" : IsSealedNode ? "Editor.SealedNode.Help" : "Editor.UnknownNode.Help");
     private bool IsUnreadLine => UnknownNodes.IsUnreadLine(BaseDefinition.Kind);
     private bool IsSealedNode => UnknownNodes.IsSealed(BaseDefinition.Kind);
     public IBrush UnknownNodeBrush => ThemeSettingsService.EditorBrush("GraphSignal");

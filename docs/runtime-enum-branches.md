@@ -21,6 +21,11 @@ retained while inactive. Its `Enum Branch Time` clock advances only while the
 branch is active; ordinary `Time`, the parent instance lifetime, and already
 spawned child instances remain global and continue independently.
 
+A case or the default can take any output of a node, such as Y of Break Vector 3.
+The record of an Enum Select names only nodes, and Core reads the first output
+of each. So for another output the converter puts a move in front
+(`Converter/Cpu/EnumSelectOutputs.cs`, tested in `Tests/EnumSelectOutputTests.cs`).
+
 Changing the Enum does not synthesize lifecycle Enter/Destroy/Reset events.
 Selecting the same value again does not reset state. Reinitializing the native
 Instance clears branch clocks and node state.

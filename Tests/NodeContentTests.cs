@@ -16,9 +16,10 @@ namespace LiberaFx.Tests;
 internal static class NodeContentTests
 {
     private static readonly string Folder = Path.Combine(GodotPackagePreviewTests.FindRepositoryRoot(), "Tests", "Fixtures");
+    internal static string Nodes => Path.Combine(Folder, "ContentNodes");
     private static IReadOnlyList<GraphNodeDefinition>? _nodes;
 
-    private static GraphNodeDefinition Node(string name)
+    internal static GraphNodeDefinition Node(string name)
     {
         if (_nodes is null)
         {
@@ -30,11 +31,14 @@ internal static class NodeContentTests
 
     public static void Run()
     {
+        HintsOfferWhatIsOffered();
         EveryContentIsRight();
         SameAsByHand();
+        ContentFoldTests.Run();
         EveryChoice();
         IdsAndOrder();
         MistakesNameTheirLine();
+        MistakesInTheKernels();
         FilesAreChecked();
         LivePreview();
         WatchedOutputs();
@@ -133,7 +137,7 @@ internal static class NodeContentTests
         "final = addVector3(bothSums, plain)"
     ];
 
-    private static readonly (string File, string Graph)[] Places =
+    internal static readonly (string File, string Graph)[] Places =
     [
         ("ContentInTheEffectGraph", "main"), ("ContentInCpuParticles", "Fountain/update"), ("ContentInCpuParticles", "Fountain/spawn"), ("ContentInGpuParticles", "GpuCurl100k/update"),
         ("ContentInGpuParticles", "GpuCurl100k/spawn"), ("ContentInACpuRenderGraph", "Fountain/proceduralGlow"), ("ContentInAGpuRenderGraph", "GpuCurl100k/gpuSpriteRenderer")
@@ -156,7 +160,7 @@ internal static class NodeContentTests
         return new GroupCompilationResolver([]).Resolve(read.Graph, "content.lfxproj") with { AssetId = read.Graph.AssetId };
     }
 
-    private static Guid Given(string name) => new(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(name)).AsSpan(0, 16));
+    internal static Guid Given(string name) => new(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(name)).AsSpan(0, 16));
 
     private static Dictionary<string, Guid> CardIds() => Cards.Select(line => line[..line.IndexOf(' ')]).ToDictionary(name => name, Given);
 
@@ -194,14 +198,25 @@ internal static class NodeContentTests
         return ids;
     }
 
-    private static byte[] Package(GraphSnapshot graph) => [.. EnginePackageExport.Compile(graph, "content").SelectMany(package => package.Bytes)]; // one for each engine
+    internal static byte[] Package(GraphSnapshot graph) => [.. EnginePackageExport.Compile(graph, "content").SelectMany(package => package.Bytes)]; // one for each engine
 
-    private static GraphSnapshot InOrder(GraphSnapshot graph, GraphSnapshot like)
+    /// <summary>The lines, each with its card, as a conversion has them.</summary>
+    internal static GraphSnapshot Marked(GraphSnapshot graph)
+    {
+        var owners = new Dictionary<Guid, NodeContent.Owner>();
+        graph = NodeContent.Expand(graph, owners);
+        return ContentCards.Mark(graph, owners);
+    }
+
+    internal static GraphSnapshot InOrder(GraphSnapshot graph, GraphSnapshot like)
     {
         var (places, wires) = (like.Nodes.Select((node, index) => (node, index)).ToDictionary(item => item.node.Id, item => item.index), like.Connections.Select((wire, index) => (wire, index)).ToDictionary(item => item.wire, item => item.index));
         return graph with
         {
-            Nodes = [.. graph.Nodes.OrderBy(node => places[node.Id]).Select(node => node.ChildGraph is { } child ? node with { ChildGraph = InOrder(child, like.Nodes[places[node.Id]].ChildGraph!) } : node)],
+            Nodes = [.. graph.Nodes.OrderBy(node => places[node.Id]).Select(node => node with
+            {
+                ContentCard = like.Nodes[places[node.Id]].ContentCard, ChildGraph = node.ChildGraph is { } child ? InOrder(child, like.Nodes[places[node.Id]].ChildGraph!) : null
+            })],
             Connections = [.. graph.Connections.OrderBy(wire => wires[wire])]
         };
     }
@@ -220,7 +235,13 @@ internal static class NodeContentTests
             var (made, wanted) = (Nodes(cards).Split('\n'), Nodes(hand).Split('\n'));
             Require(made.SequenceEqual(wanted), $"{place}: other nodes.\n  only from the cards:\n    {string.Join("\n    ", made.Except(wanted))}\n  only by hand:\n    {string.Join("\n    ", wanted.Except(made))}");
             // The order of the cards is that of the instructions in a kernel, so it has to be the same too.
-            Require(Package(cards).AsSpan().SequenceEqual(Package(InOrder(hand, NodeContent.Expand(cards)))), $"{place}: the package is another one than by hand.");
+            // The lines by hand are marked as those of a card, or what is fixed in them would stay an instruction (#648, step 5c).
+            Require(Package(cards).AsSpan().SequenceEqual(Package(InOrder(hand, Marked(cards)))), $"{place}: the package is another one than by hand.");
+            foreach (var engine in EnginePackageExport.Compile(cards, "content"))
+                if (SpawnableGroupPackageBinary.Deserialize(engine.Bytes).RootGpuPrograms is { Length: > 0 } programs)
+                    Require(!System.Text.Encoding.UTF8.GetString(programs).Contains("\"cards\"", StringComparison.OrdinalIgnoreCase), $"{place}: the mark of the cards is in a package.");
+            // Without the mark they are cards of their own, and keep each instruction.
+            Require(ContentFoldTests.Folds(place) != Package(cards).AsSpan().SequenceEqual(Package(InOrder(hand, NodeContent.Expand(cards)))), $"{place}: cards without a content have to keep their instructions.");
         }
         Console.WriteLine($"PASS a content is the same bytes as its lines by hand in {Places.Length} graphs");
     }
@@ -294,6 +315,42 @@ internal static class NodeContentTests
         try { action(); }
         catch (InvalidDataException error) { return error.Message; }
         throw new InvalidOperationException("Content of nodes: a mistake is not refused.");
+    }
+
+    /// <summary>
+    /// "Did you mean …?" names a call that the one who writes the text is offered: in a Code node and in a user's node never an internal node, which can go with the next version. The content
+    /// of a standard node may use those, so there the hint may name them.
+    /// </summary>
+    private static void HintsOfferWhatIsOffered()
+    {
+        // The nodes that a word could stand for: a hint leaves out the long names and what no text can have.
+        var calls = EffectCalls.All.Where(call => !call.StartsWith("LiberaFx.", StringComparison.Ordinal) && CodeText.Refusal(EffectCalls.Find(call)!) is null).ToArray();
+        var hidden = calls.Where(call => EffectCalls.Find(call)!.IsInternalRuntime).ToArray();
+        Require(hidden.Length > 20 && hidden.Contains("mathRuntimeFastSin"), $"The test finds {hidden.Length} internal calls.");
+        static string? Meant(string message) => System.Text.RegularExpressions.Regex.Match(message, @"Did you mean `?([\w.]+)`?\?") is { Success: true } hint ? hint.Groups[1].Value : null;
+        static GraphNodeDefinition User(string content) => Made(content, "", "");
+        var wrong = new List<string>();
+        foreach (var call in hidden)
+        {
+            var text = $"output Value = {call}x()";
+            var said = new[]
+            {
+                ("a Code node", string.Join("\n", CodeText.Read(text, Guid.NewGuid()).Problems.Select(problem => problem.Message))),
+                ("a user's node", string.Join("\n", ContentReading.Check(User(text))))
+            };
+            foreach (var (place, message) in said)
+                if (!message.Contains($"There is no call '{call}x'", StringComparison.Ordinal) || Meant(message) is { } meant && EffectCalls.Find(meant) is not { IsInternalRuntime: false }) wrong.Add($"{place}: {message}");
+            var standard = string.Join("\n", ContentReading.Check(User(text) with { Namespace = "LiberaFx" }));
+            if (Meant(standard) is null) wrong.Add($"a standard node, {call}: {standard}");
+        }
+        Require(wrong.Count == 0, $"{wrong.Count} hints are wrong:\n{string.Join("\n", wrong.Take(12))}");
+        // The others are offered as before, in a picture too.
+        foreach (var (message, call) in new[]
+        {
+            (string.Join("", CodeText.Read("output y = clmp(1)", Guid.NewGuid()).Problems), "clamp"), (string.Join("", ContentReading.Check(User("output Value = clmp(1)"))), "clamp"),
+            (string.Join("", CodeText.Read("output y = image.sine()", Guid.NewGuid(), place: NodePlace.ProceduralTexture).Problems), "image.sin")
+        })
+            Require(Meant(message) == call, $"{call} is not offered: {message}");
     }
 
     private static void MistakesNameTheirLine()
@@ -376,6 +433,92 @@ internal static class NodeContentTests
         var clock = Made("output Value = particle.read().age", "", "");
         var place = Refusal(() => SpawnableGroupPackage.Compile(Alone(Card(clock), null)));
         Require(place.StartsWith($"'Beam' ({clock.Name}, line 1 of its content): ", StringComparison.Ordinal), place);
+    }
+
+    /// <summary>What only the step that makes the kernels finds is said at the card of the author too, with its line: in a Spawn or Update, in a group there, and in a group that a kernel calls.</summary>
+    private static void MistakesInTheKernels()
+    {
+        const string wrong = "takes a number on 'octaves' in a GPU kernel, not a computed value.";
+        var node = Made("Start : input Scalar\nhalf = Start * 0.5\noutput Value = fbm(position: (0, 1, 2), octaves: Start, gain: half)",
+            more: "\"places\": { \"default\": \"usable\", \"gpuRender\": \"usable\" },"); // without it the file of the node itself says that it is not for the GPU
+        var line = $"'first' ({node.Name}, line 3 of its content): ";
+        static (string Text, Guid Node, IReadOnlyList<Guid> Path) Said(GraphSnapshot graph)
+        {
+            try { SpawnableGroupPackage.Compile(graph); }
+            catch (InvalidDataException error) { return NodeAvailability.TryGetNode(error, out var id, out var path) ? (error.Message, id, path) : (error.Message, Guid.Empty, []); }
+            throw new InvalidOperationException("A mistake in a kernel is not refused.");
+        }
+        static int Times(string text, string part) => text.Split(part).Length - 1;
+        static Guid[]? To(GraphSnapshot graph, Guid id) => graph.Nodes.Any(item => item.Id == id) ? []
+            : graph.Nodes.Select(item => item.ChildGraph is { } child && To(child, id) is { } path ? [item.Id, .. path] : (Guid[]?)null).FirstOrDefault(path => path is not null);
+        static GraphSnapshot Changed(GraphSnapshot graph, Guid id, Func<GraphSnapshot, GraphSnapshot> change) => graph.Nodes.Any(item => item.Id == id) ? change(graph)
+            : graph with { Nodes = [.. graph.Nodes.Select(item => item.ChildGraph is { } child ? item with { ChildGraph = Changed(child, id, change) } : item)] };
+        // The card in a group of its own, with the wires that it had.
+        static GraphSnapshot Grouped(GraphSnapshot graph, Guid id)
+        {
+            var (card, input, output) = (graph.Nodes.Single(item => item.Id == id), ValueLogicTests.Node("GroupInputFloat"), ValueLogicTests.Node("GroupOutputFloat"));
+            var port = graph.Connections.First(wire => wire.SourceNodeId == id).SourcePortId;
+            var group = ValueLogicTests.Node("GraphGroup") with { ChildGraph = new([input, card, output], [new(input.Id, id, "start"), new(id, output.Id, null, port)]) };
+            return graph with
+            {
+                Nodes = [.. graph.Nodes.Where(item => item.Id != id), group],
+                Connections = [.. graph.Connections.Select(wire => wire.TargetNodeId == id ? wire with { TargetNodeId = group.Id, TargetPortId = GroupBoundarySchema.InputPortId(input.Id) }
+                    : wire.SourceNodeId == id ? wire with { SourceNodeId = group.Id, SourcePortId = GroupBoundarySchema.OutputPortId(output.Id) } : wire)]
+            };
+        }
+        var id = Given("first");
+        var ids = new Dictionary<string, Guid> { ["first"] = id };
+        foreach (var place in Places.Where(place => place.File == "ContentInGpuParticles"))
+        {
+            var content = Host(place, [$"first = ContentTests.{node.TypeName}(start: NUMBER)", "final = vector3(first, 1, 2)"], ids);
+            foreach (var (name, graph) in new[] { (place.Graph, content), (place.Graph + ", in a group", Changed(content, id, graph => Grouped(graph, id))) })
+            {
+                var (text, at, path) = Said(graph);
+                var particle = graph.Nodes.Single(RunsOnSetting.OnGpu);
+                Require(text.StartsWith($"{line}'{particle.Name}' cannot run on the GPU: ", StringComparison.Ordinal) && text.EndsWith(wrong, StringComparison.Ordinal), $"{name}: {text}");
+                Require(Times(text, "cannot run on the GPU") == 1 && Times(text, wrong) == 1 && Times(text, line) == 1, $"{name} says it twice: {text}");
+                Require(at == id && path.SequenceEqual(To(graph, id)!), $"{name}: the mistake is at {at}, in {string.Join("/", path)}.");
+                // The editor finds it without a conversion, and marks the card.
+                var seen = RunsOnProblems.All(graph);
+                Require(seen is [var problem] && problem.Problem.Node.Id == id && problem.Problem.Path.SequenceEqual(path), $"{name}: the editor marks {string.Join(", ", seen.Select(item => item.Problem.Node.Name))}.");
+                var said = seen[0].Reason.English;
+                Require(said.StartsWith($"{node.Name}, line 3 of its content: ", StringComparison.Ordinal) && said.EndsWith(wrong, StringComparison.Ordinal) && !said.Contains("cannot run on the GPU", StringComparison.Ordinal), $"{name}, in the editor: {said}");
+            }
+            // A node of the author keeps its text and its place.
+            var plain = Host(place, ["first = fbm(position: (0, 1, 2), octaves: NUMBER)", "final = vector3(first, 1, 2)"], ids);
+            var (own, where, above) = Said(plain);
+            var card = plain.Nodes.Single(RunsOnSetting.OnGpu);
+            Require(own == $"'{card.Name}' cannot run on the GPU: 'first' {wrong}" && where == card.Id && above.Count == 0, $"{place}, a plain node: {own}");
+            Require(RunsOnProblems.All(plain) is [var only] && only.Problem.Node.Id == card.Id && only.Reason.English == $"'first' {wrong}", $"{place}: the editor says something else of a plain node.");
+        }
+
+        // A kernel of a GPU particle calls a group.
+        foreach (var right in new[] { false, true })
+        {
+            var used = right ? Node("Mix") : node;
+            var pin = right ? "a" : "start";
+            var (input, output) = (ValueLogicTests.Node("GroupInputFloat"), ValueLogicTests.Node("GroupOutputFloat"));
+            var card = new GraphNodeSnapshot(id, used.Kind, "first", 0, 0, used.PortType, used.PortCategory);
+            var group = ValueLogicTests.Node("GraphGroup") with { ChildGraph = new([input, card, output], [new(input.Id, id, pin), new(id, output.Id, null, used.OutputPorts?[0].Id)]) };
+            var particle = GpuKernelGroupTests.Particle((group, input, output), true);
+            var seen = LiberaFx.Services.Gpu.GpuParticleEditorService.Diagnostics(LiberaFx.Services.Gpu.GpuParticleEditorService.ReadState(particle), particle.ChildGraph);
+            if (right)
+            {
+                Require(seen.Count == 0, "A right content in a group of a kernel: " + string.Join("; ", seen.Select(item => item.Message)));
+                continue;
+            }
+            var (text, at, path) = Said(new([particle], []));
+            Require(text.StartsWith(line, StringComparison.Ordinal) && text.EndsWith(wrong, StringComparison.Ordinal) && Times(text, wrong) == 1 && Times(text, line) == 1, "A group of a kernel: " + text);
+            Require(at == id && path.SequenceEqual([particle.Id, group.Id]), $"A group of a kernel: the mistake is at {at}, in {string.Join("/", path)}.");
+            Require(seen is [var problem] && problem.Message.StartsWith(line, StringComparison.Ordinal) && problem.Message.EndsWith(wrong, StringComparison.Ordinal), "A group of a kernel, in the editor: " + string.Join("; ", seen.Select(item => item.Message)));
+            // And with a node of the author instead.
+            var fbm = ValueLogicTests.Node("Fbm") with { Name = "plain" };
+            var other = group with { ChildGraph = new([input, fbm, output], [new(input.Id, fbm.Id, "octaves"), new(fbm.Id, output.Id, null, "value")]) };
+            var whole = GpuKernelGroupTests.Particle((other, input, output), true);
+            var message = $"Graph Group '{other.Name}' in the kernel 'update': 'plain' {wrong}";
+            Require(Said(new([whole], [])) is var (said, no, _) && said == $"'{whole.Name}': {message}" && no == Guid.Empty, "A plain node in a group of a kernel: " + Said(new([whole], [])).Text);
+            Require(LiberaFx.Services.Gpu.GpuParticleEditorService.Diagnostics(LiberaFx.Services.Gpu.GpuParticleEditorService.ReadState(whole), whole.ChildGraph) is [var own] && own.Message == message, "The editor says something else of a plain node in a group of a kernel.");
+        }
     }
 
     private static void FilesAreChecked()

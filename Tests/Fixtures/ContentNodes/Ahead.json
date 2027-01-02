@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "typeId": "648e0000-0000-4000-8000-0000000000a1",
+  "namespace": "ContentTests",
+  "kind": "Ahead",
+  "name": "Ahead",
+  "group": "Tests",
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "places": {
+    "default": "usable"
+  },
+  "inputPorts": [
+    {
+      "id": "a",
+      "name": "A"
+    },
+    {
+      "id": "b",
+      "name": "B"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "a",
+      "name": "A",
+      "type": "float",
+      "defaultValue": 0.0
+    },
+    {
+      "id": "b",
+      "name": "B",
+      "type": "float",
+      "defaultValue": 0.0
+    }
+  ],
+  "content": [
+    "A : input Scalar",
+    "B : input Scalar",
+    "",
+    "// A function of numbers, a random number of the same numbers, and a function whose result can be a denormal number.",
+    "least  = max(B, 3)",
+    "chance = randomScalar(min: B, max: 3)",
+    "great  = exp(B)",
+    "sum    = least + chance",
+    "both   = sum + great",
+    "output Value = A + both",
+    "output Root  = sqrt(A)",
+    "output Drawn = randomScalar(min: A, max: 3)"
+  ],
+  "outputPorts": [
+    {
+      "id": "value",
+      "name": "Value"
+    },
+    {
+      "id": "root",
+      "name": "Root"
+    },
+    {
+      "id": "drawn",
+      "name": "Drawn"
+    }
+  ]
+}
