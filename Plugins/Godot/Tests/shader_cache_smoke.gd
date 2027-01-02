@@ -128,6 +128,12 @@ func run() -> void:
 	var all: Dictionary = launchers[0].call("_test_shader_cache")
 	print("shader_cache_smoke: 1000 ElementHits players: created in %.1f ms, first frame %.1f ms, frame of 1000 hits %.1f ms; compiles %d -> %d, hits %d -> %d" %
 		[create_ms, frame_ms, hit_ms, one.compiles, all.compiles, one.hits, all.hits])
+	# #617: Direct3D 12 has room for a fixed number of descriptors. Of 1000 hits in one frame the first draws itself and the others share its
+	# batch, so they make no uniform sets of their own (four each before).
+	print("shader_cache_smoke: uniform sets for the 1000 hits: %d, refused %d" % [all.uniform_sets - one.uniform_sets, all.uniform_sets_refused])
+	check(int(all.uniform_sets) - int(one.uniform_sets) < 200, "the hits of a batch make no uniform sets of their own (%d)" %
+		(int(all.uniform_sets) - int(one.uniform_sets)))
+	check(int(all.uniform_sets_refused) == 0, "every uniform set is made (%d refused)" % all.uniform_sets_refused)
 	check(int(all.compiles) == int(one.compiles), "998 more ElementHits players compile no shader (%d new)" %
 		(int(all.compiles) - int(one.compiles)))
 	if failures == 0:

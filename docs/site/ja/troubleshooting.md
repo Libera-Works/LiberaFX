@@ -120,6 +120,16 @@ Unity は、以前の起動で使った Direct3D 12 のパイプラインを `%T
 * このファイルを消して、ゲームをもう一度起動してください。次の起動で違うものを表示すると、また起きることがあります。
 * または、**Project Settings > Player > Other Settings > Graphics APIs for Windows** で Direct3D 11 を先頭にしてください。
 
+## Godot の Direct3D 12 で「not enough room in the RESOURCES descriptor heap」と出る {#godot-descriptors}
+
+Direct3D 12 で動く Godot では、シェーダーが読むものを置く場所の数が決まっていて、ゲーム全体で分け合います。とても多くの
+エフェクトを同時に出すと場所が足りなくなり、一部のエフェクトが描かれません。そのとき LIBERA FX は出力に一度だけ知らせます。
+
+* **Project Settings > Rendering > Rendering Device > D3D12 > Max Resource Descriptors** を増やし（たとえば 65536 から 262144）、
+  プロジェクトを起動し直してください。この設定は **Advanced Settings** をオンにすると表示されます。
+* 同じ見た目のエフェクトは描画をまとめるので、1 つあたりはほとんど場所を使いません。プロジェクト設定
+  `libera_fx/render/batch_draws` はオンのままにしてください。
+
 ## カメラを戻したとき、エフェクトが 1 フレーム遅れて見える
 
 2 フレーム続けてどのカメラにも描かれなかった描画カードは省かれます（シミュレーションは続きます）。戻った最初の 1 フレームは、

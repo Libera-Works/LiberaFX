@@ -87,6 +87,12 @@ struct Collect final {
     const void* world;
     bool batching;
 };
+// #617: whether a draw of this GPU program is in the world that is collecting, now or at its last flush: then a new one most likely shares a
+// batch and joins at once, without buffers, uniform sets and a material of its own. When it does not (another view, another value of the
+// material), a batch of one draws it for one frame. Main thread.
+auto company(const void* program) -> bool;
+// Whether a draw of this GPU program was made before, and remembers it while the program lives. Main thread.
+auto known(const std::shared_ptr<const liberafx::draw::CpuSpriteGpuProgram>& program) -> bool;
 // Registers or refreshes member for the current collection. Main thread.
 void submit(const std::shared_ptr<Member>& member);
 // Marks member's batch to rebuild (its visibility changed outside a collection). Main thread.

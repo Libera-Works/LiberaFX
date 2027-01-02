@@ -127,6 +127,15 @@ shader in that file is used with other render states only, for example another b
 * Delete the file and start the game again. It can come back when the game shows other things in its next start.
 * Or put Direct3D 11 first in **Project Settings > Player > Other Settings > Graphics APIs for Windows**.
 
+## Godot with Direct3D 12 says "not enough room in the RESOURCES descriptor heap" {#godot-descriptors}
+
+Godot has room for a fixed number of shader resources when it runs with Direct3D 12, and your whole game shares it. With very many effects
+at the same time the room can run out, and some effects are not drawn. LIBERA FX says so once in the output.
+
+* Raise **Project Settings > Rendering > Rendering Device > D3D12 > Max Resource Descriptors**, for example from 65536 to 262144, and start the
+  project again. The setting is shown when **Advanced Settings** is on.
+* Effects that look the same share their draws, and then need almost nothing each. Keep the project setting `libera_fx/render/batch_draws` on.
+
 ## An effect looks one frame behind when the camera turns back to it
 
 Renderer cards that no camera drew for 2 frames are skipped (the simulation keeps running), and the first frame back

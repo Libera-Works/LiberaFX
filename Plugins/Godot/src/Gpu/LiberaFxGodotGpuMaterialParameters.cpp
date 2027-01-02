@@ -74,7 +74,7 @@ struct ParameterStore final {
         auto bindings = TypedArray<RDUniform>{};
         bindings.append(storageUniform(0, source));
         bindings.append(imageUniform(1, image));
-        return device->uniform_set_create(bindings, copyShader, 0);
+        return raster::uniformSet(*device, bindings, copyShader);
     }
 
     // One scratch buffer for every draw: each one's passes are done with it before the next one's write it.

@@ -223,7 +223,7 @@ void LiberaSceneDepthEffect::_render_callback(int32_t type, RenderData* data)
     auto bindings = TypedArray<RDUniform>{};
     bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 0, sampler_, depth));
     bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_IMAGE, 1, kLbSceneDepth().texture));
-    const auto set = rd->uniform_set_create(bindings, shader_, 0);
+    const auto set = raster::uniformSet(*rd, bindings, shader_);
     if (!set.is_valid()) return;
     auto constants = PackedByteArray{};
     constants.resize(48);
@@ -270,7 +270,7 @@ void LiberaSceneDepthEffect::recordCpuCopy(RenderingDevice& rd, const RID& depth
     auto bindings = TypedArray<RDUniform>{};
     bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 0, sampler_, depth));
     bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_IMAGE, 1, copy.texture));
-    const auto set = rd.uniform_set_create(bindings, shader_, 0);
+    const auto set = raster::uniformSet(rd, bindings, shader_);
     if (!set.is_valid()) return;
     auto constants = PackedByteArray{};
     constants.resize(48);

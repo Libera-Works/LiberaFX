@@ -113,7 +113,7 @@ auto bindSurfacePublish(RenderingDevice& device, const RID& shader, GpuMetaballR
     publish.append(gpu_runtime_detail::storageUniform(0, out.vertices));
     publish.append(gpu_runtime_detail::storageUniform(1, out.drawArgs));
     publish.append(gpu_runtime_detail::imageUniform(2, out.output));
-    return device.uniform_set_create(publish, shader, 0);
+    return raster::uniformSet(device, publish, shader);
 }
 
 void recordSurfacePublish(RenderingDevice& device, std::int64_t list, const RID& pipeline, const RID& uniforms,

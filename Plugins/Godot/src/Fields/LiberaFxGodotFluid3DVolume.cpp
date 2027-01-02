@@ -131,7 +131,7 @@ auto framebuffer(RenderingDevice& rd, const RID& wanted, RID& target, RID& own) 
 
 void drawBox(RenderingDevice& rd, const RID& target, const RID& pipelineRid, const RID& shader, const TypedArray<RDUniform>& bindings, Vector2i size)
 {
-    const auto set = rd.uniform_set_create(bindings, shader, 0);
+    const auto set = raster::uniformSet(rd, bindings, shader);
     if (!set.is_valid()) return;
     const auto list = rd.draw_list_begin(target, 0, PackedColorArray(), 1.0, 0, Rect2(0, 0, size.x, size.y));
     rd.draw_list_bind_render_pipeline(list, pipelineRid);

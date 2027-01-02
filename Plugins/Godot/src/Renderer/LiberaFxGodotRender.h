@@ -302,6 +302,7 @@ private:
         // #300: what each instance gives its material; null when the material does not include parameters.gdshaderinc.
         std::unique_ptr<material_parameters::Values> parameters;
         bool materialShared = false; // the sprite's material is every effect's: nothing is set on it
+        bool materialWaits = false;  // #617: the quad gets the sprite's material when it draws itself (drawsItself)
         double vertexReach = 0; // #375: the CPU path's longest World Offset, host units
         std::vector<std::uint32_t> mirroredParticles; // a CPU model's, whose values come after the plain ones
         // #285: the MultiMesh's RenderingDevice buffer the slot pass reads, fetched again when the MultiMesh grows.
@@ -314,6 +315,15 @@ private:
         bool skipped = false; // this frame built nothing (off or unseen)
         std::uint32_t cameraMask = 0; // #303 split per camera: the layer bit of the camera it is built for, else 0
         bool cameraSplit = false; // #285 split per camera: this instance shows to group 0's camera only
+
+        // Godot holds 19 descriptors for the material of a Procedural Material's sprite from the moment when something draws with it, so
+        // a draw that a batch draws from its first frame on never gives its quad the material.
+        void drawsItself()
+        {
+            if (!materialWaits) return;
+            quad->set_material(drawMaterial);
+            materialWaits = false;
+        }
     };
     // #249: the key LOD and LOD Fade use for a CPU draw (its instance, or a group copy's draw).
     static auto materialReadsLodFade(const CpuParticleDraw& draw, const CpuParticleRenderInstance& renderable) -> bool; // #285

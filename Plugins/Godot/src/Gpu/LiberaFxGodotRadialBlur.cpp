@@ -133,7 +133,7 @@ auto draw(RD& rd, RenderSceneBuffersRD& buffers, const RenderSceneData& scene, c
         auto bindings = TypedArray<RDUniform>{};
         bindings.append(raster::uniform(RD::UNIFORM_TYPE_STORAGE_BUFFER, 0, state().points));
         bindings.append(raster::uniform(RD::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 1, state().sampler, depth.is_valid() ? depth : buffers.get_color_layer(0, false)));
-        const auto set = rd.uniform_set_create(bindings, state().shader, 0);
+        const auto set = raster::uniformSet(rd, bindings, state().shader);
         if (set.is_valid())
         {
             const float constants[12] = {1.0f / float(small.x), 1.0f / float(small.y), float(size.x) / float(size.y), 1, read[0], read[1], read[2], read[3], 1, 1, 0, 0};

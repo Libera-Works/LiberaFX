@@ -210,7 +210,7 @@ auto setupTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipeli
         publish.append(gpu_runtime_detail::storageUniform(1, topology.segments));
         publish.append(gpu_runtime_detail::storageUniform(2, topology.counters));
         publish.append(gpu_runtime_detail::imageUniform(3, topology.output));
-        topology.publish = device.uniform_set_create(publish, pipelines.publishShader, 0);
+        topology.publish = raster::uniformSet(device, publish, pipelines.publishShader);
         if (!topology.publish.is_valid()) return fail(error, "Could not bind GPU topology buffers", Result::NotReady);
         if (draw.rendered())
         {

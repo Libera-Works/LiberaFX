@@ -96,7 +96,7 @@ auto draw(RenderingDevice& rd, std::size_t number, const RID& from, const RID& t
     bindings.append(sampled(0, state.sampler, from));
     bindings.append(sampled(1, state.sampler, reads.buffer.is_valid() ? reads.buffer : from)); // every pass declares them, and Godot wants every binding
     bindings.append(sampled(2, state.nearest, reads.depth.is_valid() ? reads.depth : from));
-    const auto set = rd.uniform_set_create(bindings, pass.shader, 0);
+    const auto set = raster::uniformSet(rd, bindings, pass.shader);
     const auto size = rd.texture_get_format(to);
     const auto ready = pipeline.is_valid() && set.is_valid() && size.is_valid();
     if (ready)

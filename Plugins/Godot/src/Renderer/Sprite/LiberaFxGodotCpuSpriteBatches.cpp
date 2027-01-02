@@ -108,6 +108,7 @@ struct World final {
     std::vector<std::shared_ptr<Member>> live;
     std::vector<draw_batches::Member> described;
     std::vector<std::uint8_t> needed;
+    std::vector<const void*> programs, programsBefore; // the GPU programs of the draws since the last flush, and of those before it
     bool dirty = false;
 };
 
@@ -233,6 +234,28 @@ void submit(const std::shared_ptr<Member>& member)
         world.members.push_back(member);
     }
     member->serial = ++state.serial;
+    const void* program = member->sprites ? member->sprites->config().program.get() : nullptr;
+    if (program && std::find(world.programs.begin(), world.programs.end(), program) == world.programs.end()) world.programs.push_back(program);
+}
+
+auto company(const void* program) -> bool
+{
+    const auto& state = registry();
+    const auto found = state.worlds.find(state.collecting);
+    if (!program || found == state.worlds.end()) return false;
+    const auto in = [program](const std::vector<const void*>& programs) { return std::find(programs.begin(), programs.end(), program) != programs.end(); };
+    return in(found->second.programs) || in(found->second.programsBefore);
+}
+
+auto known(const std::shared_ptr<const liberafx::draw::CpuSpriteGpuProgram>& program) -> bool
+{
+    static auto programs = std::vector<std::weak_ptr<const liberafx::draw::CpuSpriteGpuProgram>>{};
+    if (!program) return false;
+    for (const auto& one : programs)
+        if (!one.owner_before(program) && !program.owner_before(one)) return true;
+    programs.erase(std::remove_if(programs.begin(), programs.end(), [](const auto& one) { return one.expired(); }), programs.end());
+    programs.push_back(program);
+    return false;
 }
 
 void touch(Member& member)
@@ -251,6 +274,8 @@ void flush(const void* worldKey)
     if (found == state.worlds.end()) return;
     auto& world = found->second;
     world.dirty = false;
+    world.programsBefore.swap(world.programs);
+    world.programs.clear();
     auto* server = godot::RenderingServer::get_singleton();
     if (!server) return;
     // The live members by key, in submission order.

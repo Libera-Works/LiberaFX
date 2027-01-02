@@ -44,15 +44,6 @@ auto PackageRenderRenderer::updateCpuSpriteOnGpu(SpawnableHost& host, const Spaw
     const auto& program = *draw.gpuProgram;
     const auto parts = gpu.parts();
     const auto count = static_cast<std::uint32_t>(sourceCount);
-    auto error = godot::String{};
-    if (gpu.reserve(count, error) != Result::Ok)
-    {
-        // The device refused the buffers: this renderer draws on the CPU path from the next frame on.
-        godot::UtilityFunctions::push_warning(draw.model ? "LiberaFX: CPU model stays on the CPU path: "
-            : "LiberaFX: CPU sprite stays on the CPU path: ", error);
-        renderable.gpuSprites.reset();
-        return Result::Ok;
-    }
     // #265: a batch member lets go of its last frame first (the batch built from it is already queued), so the frame
     // is free again once the render thread has drawn it: takeFrame reuses it instead of making a new one every frame.
     if (renderable.batchMember) renderable.batchMember->frame.reset();
@@ -120,10 +111,23 @@ auto PackageRenderRenderer::updateCpuSpriteOnGpu(SpawnableHost& host, const Spaw
         }
     }
     // #265: in the shared world's completion the draw joins its world's batch instead of drawing alone.
-    // A member alone in its key at the last flush (or new) draws itself and only enrols: a batch of one would cost
-    // more than the plain draw (as #274's group of one).
+    // A member alone in its key at the last flush draws itself and only enrols: a batch of one would cost more than the plain draw (as
+    // #274's group of one). A new one joins at once when the world has a draw of the same program (#617), else it draws itself too.
     if (batchDrawsCpuSprite(draw, renderable))
         return submitCpuSpriteBatchMember(host, draw, renderable, sourceCount, effectToInstance, reachEstimate, frame, false);
+    // #617: the chain's buffers and uniform sets only now, for a draw that draws itself.
+    auto error = godot::String{};
+    if (gpu.refused() || gpu.reserve(count, error) != Result::Ok)
+    {
+        // The device refused them: this renderer draws on the CPU path from the next frame on. For a uniform set the reason has been said.
+        if (!error.is_empty())
+            godot::UtilityFunctions::push_warning(draw.model ? "LiberaFX: CPU model stays on the CPU path: "
+                : "LiberaFX: CPU sprite stays on the CPU path: ", error);
+        renderable.batchMember.reset();
+        renderable.gpuSprites.reset();
+        return Result::Ok;
+    }
+    renderable.drawsItself();
     if (renderable.batchMember && renderable.batchMember->drawn) gpu.bound.valid = false; // a batch drew it last frame
     if (batchesCpuSprite(draw, renderable))
     {
@@ -252,7 +256,8 @@ auto PackageRenderRenderer::batchesCpuSprite(const CpuParticleDraw& draw, const 
 
 auto PackageRenderRenderer::batchDrawsCpuSprite(const CpuParticleDraw& draw, const CpuParticleRenderInstance& renderable) const -> bool
 {
-    return renderable.batchMember && !renderable.batchMember->alone && batchesCpuSprite(draw, renderable);
+    return batchesCpuSprite(draw, renderable) &&
+        (renderable.batchMember ? !renderable.batchMember->alone : cpu_sprite_batches::company(draw.gpuProgram.get()));
 }
 
 auto PackageRenderRenderer::submitCpuSpriteBatchMember(SpawnableHost& host, const CpuParticleDraw& draw,
