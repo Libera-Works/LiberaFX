@@ -103,12 +103,13 @@ internal static partial class WorldFieldTests
         return Staying(Reader("Leaf", fields with { Nodes = [.. fields.Nodes, heads] }, "Carry", ("velocity", "x"), ("velocity", "y"), ("influence", null), ("count", null)));
     }
 
-    private static GraphSnapshot LineReader(bool velocity)
+    // heads 24 (#559): a point a frame for each head, so the lines pass the 4096 points of a Derived Field after 171 frames.
+    private static GraphSnapshot LineReader(bool velocity, int heads = 2)
     {
         var field = velocity ? Kind(WorldFieldTable.LineVelocityKind, "Speed", ("topology", LineTopology))
             : Kind("WorldFieldDerived", "Speed", ("source", 1d), ("topology", LineTopology));
         var fields = Fields([field]);
-        fields = fields with { Nodes = [.. fields.Nodes, TrailHeads("Heads", LineTopology, 2, [0, 0, 0], [0, 5, 0], [2, 0, 0], fasterById: true, [0, 0, 0])] };
+        fields = fields with { Nodes = [.. fields.Nodes, TrailHeads("Heads", LineTopology, heads, [0, 0, 0], [0, 5, 0], [2, 0, 0], fasterById: true, [0, 0, 0])] };
         return Staying(Reader("Leaf", fields, "Speed", ("force", "x"), ("force", "y"), ("influence", null), ("count", null)));
     }
 

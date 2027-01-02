@@ -365,6 +365,7 @@ internal static partial class WorldFieldTests
         foreach (var velocity in new[] { false, true })
             File.WriteAllBytes(Path.Combine(directory, velocity ? "line-velocity.lfxp" : "line-derived.lfxp"),
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(LineReader(velocity))));
+        File.WriteAllBytes(Path.Combine(directory, "line-dropped.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(LineReader(false, heads: 24))));
         foreach (var crowded in new[] { false, true })
             File.WriteAllBytes(Path.Combine(directory, crowded ? "line-crowded.lfxp" : "line-carry.lfxp"),
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(LineCarry(crowded))));
