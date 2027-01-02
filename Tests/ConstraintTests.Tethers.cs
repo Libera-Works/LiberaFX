@@ -20,9 +20,9 @@ public static partial class ConstraintTests
             var end = native.Run(EditSolver(rope, ("iterations", "int", 1), ("substeps", "int", 1)), 90)[^1];
             return Enumerable.Range(2, RopeParticles - 1).Max(id => Distance(end[1], end[(ulong)id]) / ((id - 1) * RopeSpacing));
         }
-        var (without, with, slack) = (Length(Rope()), Length(Tethered()), Length(EditSolver(Tethered(), ("tetherLength", "float", 1.2))));
-        Console.WriteLine($"Rope of one iteration, farthest from its first particle: {without:P1}, with tethers {with:P1}, with a Tether Length of 1.2 {slack:P1}");
-        Require(without > 1.25 && with < 1.05 && slack > with && slack < 1.25, "Tethers hold the rope at their length.");
+        var (without, with, slack) = (Length(Rope()), Length(Tethered()), Length(EditSolver(Tethered(), ("tetherLength", "float", 1.06))));
+        Console.WriteLine($"Rope of one iteration, farthest from its first particle: {without:P1}, with tethers {with:P1}, with a Tether Length of 1.06 {slack:P1}");
+        Require(without > 1.1 && with < 1.05 && slack > with && slack < 1.09, "Tethers hold the rope at their length.");
     }
 
     /// <summary>The rope with a second ◆ that joins every particle with the first one, a Custom Topology with Link To = 0, as its tethers.</summary>

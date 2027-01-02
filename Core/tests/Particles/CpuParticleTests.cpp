@@ -86,8 +86,8 @@ void constraintWithoutSetsTest()
 {
     const auto plain = payload(8, 3, 0);
     auto list = Bytes{0}; // no RestScale channel
-    for (const auto value : {1u, 0u, 1u, 0xffffffffu, 0u, 8u, 1u}) u32(list, value); // one Constraint: Stretch = set 0, no Bend, 8 iterations, 1 substep
-    for (const auto value : {0.0, 0.0, 0.0, 0.0, 0.0, 0.0}) number(list, value);
+    for (const auto value : {1u, 0u, 1u, 0xffffffffu, 0u, 0xffffffffu, 0u, 8u, 1u}) u32(list, value); // one Constraint: Stretch = set 0, no Bend, no Tethers, 8 iterations, 1 substep
+    for (const auto value : {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0}) number(list, value); // the last one: Tether Length
     u32(list, 0); // no topology of the step
     u32(list, 0); // no Constraint Shape
     auto parsed = cpu_particle_detail::ConstraintSolver{};
