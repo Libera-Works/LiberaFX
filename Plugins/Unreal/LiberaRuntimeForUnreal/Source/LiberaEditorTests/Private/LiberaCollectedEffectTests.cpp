@@ -2,6 +2,8 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/Texture.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestWorld.h"
 #include "Misc/CommandLine.h"
@@ -15,6 +17,8 @@
 // docs/design/unreal-one-component.md, risk 1: an effect that is over is collected, with everything that its play has made: components, package,
 // materials, meshes and textures. What a scene primitive or a light still holds would stay, so this also says that they are gone. Each row plays
 // twice: what the plugin and the engine keep for the next play (shipped materials, pools) is made in the first and is no finding.
+// The models and pictures that the plays of an effect share belong to its asset, which holds them until it is collected itself: they go in
+// the collection after that one. Everything else goes in the first.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaCollectedEffectTest, "Libera.Runtime.EffectIsCollected",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -33,7 +37,15 @@ static TSet<FObjectKey> Objects()
     return all;
 }
 
-// Plays the package once in a world of its own. The objects that it made and that are still there after a collection, by class and name.
+// A model or a picture, or a part of one.
+static bool IsShared(const UObject& object)
+{
+    for (const auto* part = &object; part; part = part->GetOuter())
+        if (part->IsA<UStaticMesh>() || part->IsA<UTexture>()) return true;
+    return false;
+}
+
+// Plays the package once in a world of its own. The objects that it made and that are still there after they had to go, by class and name.
 static TArray<FString> Left(FAutomationTestBase& test, const FString& file, EEnd end)
 {
     CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
@@ -104,10 +116,13 @@ static TArray<FString> Left(FAutomationTestBase& test, const FString& file, EEnd
         instance->RemoveFromRoot();
     }
     FlushRenderingCommands();
-    CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
     auto left = TArray<FString>{};
-    for (const auto& [object, name] : made)
-        if (object.Get(true)) left.Add(name);
+    for (const auto mayShare : {true, false})
+    {
+        CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
+        for (const auto& [object, name] : made)
+            if (const auto* there = object.Get(true); there && !(mayShare && IsShared(*there))) left.Add(name + (mayShare ? TEXT(" (after the first collection)") : TEXT(" (after the second collection)")));
+    }
     return left;
 }
 }
