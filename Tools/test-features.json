@@ -6503,6 +6503,8 @@
         "Tests/InlineGroupInterfaceTests.cs",
         "Tests/GroupExposedSchemaTests.cs",
         "Tests/GroupExposedInterfaceTests.cs",
+        "Tests/InspectorGroupTests.cs",
+        "Editor/ViewModels/Graph/ExposedValueName.cs",
         "Tests/GroupLibraryTests.cs",
         "Tests/GroupCompilationTests.cs",
         "Tests/LinkedStandardModuleTests.cs",
@@ -6514,9 +6516,9 @@
         "Editor/Assets/Nodes/GraphGroup.json"
       ],
       "dependsOn": ["graph-model", "vfx-program", "graph-editor"],
-      "ui": ["--inline-groups-ui", "--group-exposed-schema", "--standard-modules-ui"],
+      "ui": ["--inline-groups-ui", "--group-exposed-schema", "--inspector-group", "--standard-modules-ui"],
       "tests": {
-        "dotnet": ["--boundary-types", "--group-inputs", "--group-places", "--kernel-groups", "--wave", "--inline-groups", "--inline-groups-ui", "--group-exposed-schema", "--standard-modules", "--standard-modules-ui", "--billboard-groups", "--common-modules", "--linked-standard-modules", "--editor-checks"]
+        "dotnet": ["--boundary-types", "--group-inputs", "--group-places", "--kernel-groups", "--wave", "--inline-groups", "--inline-groups-ui", "--group-exposed-schema", "--inspector-group", "--standard-modules", "--standard-modules-ui", "--billboard-groups", "--common-modules", "--linked-standard-modules", "--editor-checks"]
       },
       "smoke": {
         "dotnet": ["--inline-groups", "--group-exposed-schema"]

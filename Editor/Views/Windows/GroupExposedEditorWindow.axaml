@@ -10,11 +10,7 @@
     <Grid RowDefinitions="*,Auto" Margin="16">
         <ScrollViewer>
             <StackPanel Spacing="6" Margin="0,0,10,0">
-                <ComboBox x:Name="ItemSelector" HorizontalAlignment="Stretch" SelectionChanged="OnItemChanged">
-                    <ComboBox.ItemTemplate>
-                        <DataTemplate><TextBlock Text="{ReflectionBinding Name}" /></DataTemplate>
-                    </ComboBox.ItemTemplate>
-                </ComboBox>
+                <ComboBox x:Name="ItemSelector" HorizontalAlignment="Stretch" SelectionChanged="OnItemChanged" />
                 <TextBlock Text="{DynamicResource Text.Panels.ExposedName}" />
                 <TextBox x:Name="NameField" MaxLength="200" />
                 <TextBlock Text="{DynamicResource Text.Panels.ExposedDescription}" />

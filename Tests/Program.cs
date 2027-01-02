@@ -1815,6 +1815,13 @@ internal static class Program
             Console.WriteLine("Sequence dynamic pins, Signal cardinality, persistence, history, MCP and native execution passed.");
             return;
         }
+        if (args is ["--inspector-group"] or ["--inspector-group", _]) // with a folder: pictures of the Inspector of a group
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.InspectorGroupTests.Run(args.Length == 2 ? args[1] : null);
+            Console.WriteLine("The Inspector of a group: the names of its values, where it can be used, and what is folded passed.");
+            return;
+        }
         if (args is ["--group-exposed-schema"])
         {
             if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")))

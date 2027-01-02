@@ -773,13 +773,9 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
                 assetBrowser: _assetBrowser));
         }
         if (_node.ChildGraph is not { } child) return;
-        foreach (var item in (child.ExposedItems ?? []).OrderBy(item => item.Order))
+        var above = "";
+        foreach (var (item, displayName, descriptionKey, heading) in ExposedValueName.Of(graph, selectedNode))
         {
-            var itemMetadata = _node.GroupAsset is { } groupReference
-                ? _graph.GroupAssets?.Metadata(groupReference.Id)?.Parameters
-                    .FirstOrDefault(parameter => parameter.ItemId == item.Id)
-                : null;
-            var displayName = LocalizationService.Shared.GetOrDefault(itemMetadata?.NameKey, item.Name);
             if (GroupExposedItems.CurveChannels(item.Editor).Length != 0)
             {
                 if (item.Targets.Any(target => !child.Nodes.Any(node => node.Id == target.NodeId &&
@@ -819,8 +815,9 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
                 _ => definition.Editor
             };
             var display = definition with { Name = displayName, DisplayNameKey = null, Hint = null, DefaultValue = initial.Clone(), Editor = editor, Advanced = false };
-            Parameters.Add(new NodeParameterEditorViewModel(graph, selectedNode, display, item, IsCurrentTarget,
-                itemMetadata?.DescriptionKey, _assetBrowser));
+            Parameters.Add(new NodeParameterEditorViewModel(graph, selectedNode, display, item, IsCurrentTarget, descriptionKey, _assetBrowser)
+                { Heading = heading == above ? "" : heading });
+            above = heading;
         }
         OnPropertyChanged(nameof(GroupExposedDiagnostics));
     }

@@ -200,8 +200,16 @@ public sealed class ParameterEditorHost : ContentControl
         Grid.SetRow(status, 1);
         Grid.SetColumn(missing, 1);
         Grid.SetRow(missing, 2);
-        Content = shell;
+        Content = parameter.Heading.Length == 0 ? shell : new StackPanel { Children = { Heading(parameter.Heading), shell } };
         RefreshLocalizedLabels(editorKind);
+    }
+
+    private static TextBlock Heading(string name)
+    {
+        var heading = new TextBlock { Name = "ParameterHeading", Text = name, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 8, 0, 2), Classes = { "quiet-text" } };
+        heading.Bind(TextBlock.FontSizeProperty, new DynamicResourceExtension("EditorCaptionFontSize"));
+        ToolTip.SetTip(heading, name);
+        return heading;
     }
 
     private static Control CreateMissingAssetRow(NodeParameterEditorViewModel parameter)
