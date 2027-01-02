@@ -64,6 +64,7 @@ public static class MetaballRendererTests
         }
         File.WriteAllBytes(Path.Combine(directory, "shared-metaball.lfxp"), EffectBinary.Compile(SharedSample()));
         File.WriteAllBytes(Path.Combine(directory, "gpu-metaball-engine.lfxp"), EffectBinary.Compile(GpuEngineMaterialSample()));
+        MetaballShapeTests.WriteFixtures(directory);
     }
 
     // #499: two CPU Metaball Renderers with the same values on one system: an engine builds and sends one surface for both.
@@ -103,6 +104,7 @@ public static class MetaballRendererTests
 
     public static void Run()
     {
+        MetaballShapeTests.Run();
         // 1. CPU Metaball Renderer
         var cpuGraph = CpuSample(out var system);
         var cpuDef = GraphNodeDefinition.All.Single(d => d.Namespace == "LiberaFx" && d.TypeName == "CpuParticleMetaballRenderer");

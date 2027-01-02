@@ -1649,7 +1649,7 @@ namespace LiberaFx
     internal unsafe partial struct NativeGpuWorkMetaballs
     {
         internal uint structSize, owner, particles, outputs, triangleTable, count, particleBase, particleLayout, outputStride, position;
-        internal uint right, up, color, maxGridResolution, maxVertices;
+        internal uint right, up, color, shape, maxGridResolution, maxVertices;
         internal float isoLevel, voxelSize;
         internal fixed float rows[12];
         internal uint vertices, drawArgs;
@@ -4864,13 +4864,13 @@ namespace LiberaFx
 
         // liberafx/renderer/Metaball.h
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_metaball_build(float* spheres, uint count, float isoLevel, float voxelSize, int maxGridResolution, float* vertices, uint vertexCapacity, out uint outVertexCount);
+        internal static extern NativeResult libera_metaball_build(float* spheres, float* shapes, uint count, float isoLevel, float voxelSize, int maxGridResolution, float* vertices, uint vertexCapacity, out uint outVertexCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_metaball_memory_create(out IntPtr outMemory);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern void libera_metaball_memory_destroy(IntPtr memory);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_metaball_memory_must_build(IntPtr memory, float* spheres, uint count, float isoLevel, float voxelSize, int maxGridResolution, double* place, uint placeCount, out uint outMustBuild);
+        internal static extern NativeResult libera_metaball_memory_must_build(IntPtr memory, float* spheres, float* shapes, uint count, float isoLevel, float voxelSize, int maxGridResolution, double* place, uint placeCount, out uint outMustBuild);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_metaball_memory_built(IntPtr memory);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

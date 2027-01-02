@@ -308,10 +308,11 @@ struct Draw final {
     // The Render Graph each particle (or ribbon point) is evaluated with; null when the renderer has none.
     std::shared_ptr<const RenderGraphProgram> renderGraph;
     std::vector<std::uint8_t> renderGraphBytes; // the same program as LFRG bytes (C ABI hosts load it themselves)
-    // Offsets (in the Render Graph's output floats) of the outputs this kind requires, in this order; -1 past them.
+    // Offsets (in the Render Graph's output floats) of the outputs this kind requires, in this order; -1 past them. A Metaball
+    // without shapes has -1 in slot 4.
     //   Sprite:   position 3, right 3, up 3, size 2, color 4
     //   Model:    position 3, xAxis 3, yAxis 3, zAxis 3, scale 3, color 4
-    //   Metaball: position 3, radius 1, weight 1, color 4
+    //   Metaball: position 3, radius 1, weight 1, color 4; with shapes (#489) shape 1, and size 3, melt 1, xAxis 3, yAxis 3, zAxis 3 right after it
     //   Decal:    position 3, xAxis 3, yAxis 3, zAxis 3, size 3, color 4 (the box projects along -yAxis; size in
     //             metres is width X, projection depth Y, length Z)
     //   Light:    position 3, color 4, brightness 1, radius 1

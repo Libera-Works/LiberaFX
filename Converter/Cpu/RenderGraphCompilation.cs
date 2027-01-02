@@ -101,6 +101,7 @@ public static class RenderGraphCompilation
     {
         RenderGraphSchema.Validate(renderer);
         if (requireUsable) RenderGraphSchema.RequireUsable(renderer);
+        renderer = MetaballRenderer.WithoutUnusedShape(renderer);
         var contract = RenderGraphSchema.Contract(renderer);
         var graph = GroupBoundaryLowering.Lower(RerouteLowering.Lower(renderer.ChildGraph!));
         graph = graph with { Nodes = graph.Nodes.Where(node => node.Kind != GraphNodeKind.Comment).ToArray() };

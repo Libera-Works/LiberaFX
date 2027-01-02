@@ -9,6 +9,8 @@ extern const char* const kLbGpuMetaballClearGrid;
 extern const char* const kLbGpuMetaballSplat;
 extern const char* const kLbGpuMetaballMarch;
 extern const char* const kLbGpuMetaballFinalizeDraw;
+extern const char* const kLbGpuMetaballReduceShapeBounds;
+extern const char* const kLbGpuMetaballSplatShapes;
 // The place of each resource in the module.
 enum class GpuMetaballSlot : unsigned { Particles, Outputs, TriTable, Bounds, Grid, DrawArgs, Vertices };
 }

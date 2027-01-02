@@ -200,6 +200,15 @@ void programs()
     auto strips = host::EffectProgramOptions{};
     strips.stripPixels = true; // #647: for a Procedural Material; this ribbon has an Engine Material, which needs the surface everywhere
     check(host::effectPrograms(host::EffectPlan(data), strips), false);
+    // #489: metaballs need the kernels of balls or those of shapes, never both.
+    for (const auto shapes : {false, true})
+    {
+        const auto melted = shapes ? fixture::metaballScope(fixture::metaballOutputs + fixture::metaballShapeOutputs, 23) : fixture::metaballScope(fixture::metaballOutputs, 9);
+        auto metaballs = data;
+        metaballs.rootGpuBlock = blocks::test::gpuBlock(melted.containers, melted.programs);
+        const auto list = host::effectPrograms(host::EffectPlan(metaballs), {});
+        LIBERAFX_CHECK(list.of(Module::Metaball) == (shapes ? 0b111101101u : 0b001111111u) && !list.has(Module::SpriteInstances));
+    }
     data.fixedStepRate = 30;
     check(host::effectPrograms(host::EffectPlan(data), {}), true);
     data.templates.front().gpuBlock = data.rootGpuBlock; // what only a child has counts too

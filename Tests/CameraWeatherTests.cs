@@ -74,7 +74,7 @@ internal static partial class CameraWeatherTests
             Connections = [.. graph.Connections.Where(edge => edge.TargetNodeId != output.Id || edge.TargetPortId is not ("position" or "size")),
                 new(wrap.Id, output.Id, "position", "position"), new(wrap.Id, fadeSize.Id, "a", "fade")]
         };
-        if (RenderGraphSchema.Contract(renderer.Kind).Find("size") is not null)
+        if (RenderGraphSchema.Contract(renderer.Kind).Find("size") is { PortType: "FloatX2" })
             graph = graph with { Connections = [.. graph.Connections, new(fadeSize.Id, output.Id, "size", null)] };
         return new GraphNodeSnapshot(Guid.NewGuid(), renderer.Kind, "Rain", 0, 0, renderer.PortType, renderer.PortCategory, ChildGraph: graph);
     }

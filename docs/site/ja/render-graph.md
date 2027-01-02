@@ -208,6 +208,22 @@ Model が[Vertex Animation](vertex-animation.md)の間は、**Model Renderer**�
 頂点カラーはリニアの光です。0〜1 しか使えない場合が 2 つあります。Unreal のモバイルレンダラーと、Godot で
 `LIBERA_METABALL_VERTEX` を呼ばない Engine Material です（[エンジンのマテリアル](engine-integration.md#engine-materials)）。
 
+<a id="metaball-shapes"></a>
+
+**箱・カプセル・輪。** カードの **形**（Shape）で、すべてのパーティクルの形を変えます。出力の **形** につなぐと、パーティクルごとに選べます。このとき、次の出力も使います。
+
+| 出力 | 型 | 空間 | 既定値 |
+|---|---|---|---|
+| 形 (Shape) | Float | — | カードの形：0 球、1 箱、2 カプセル、3 輪 |
+| Size | Vector3 | — | 0.5, 0.5, 0.5 |
+| 溶け合う幅 (Melt Width) | Float | Length | 0.1 |
+| X 軸・Y 軸・Z 軸 | Vector3 | Direction | 1, 0, 0 · 0, 1, 0 · 0, 0, 1 |
+
+* **Size** は、形を囲む箱の全体の大きさ（メートル）です。カプセルは Y 方向に立ち、Y が長さ、X が直径です。輪は水平で、X が外側の直径、Y が太さ（X の 3 分の 1 まで）です。
+* **軸** が形の向きを決め、軸の長さが Size に掛かります。新しいカードでは、パーティクルの Orientation につながっています。
+* **溶け合う幅** は、表面からどこまで離れた相手に届くかです。**Voxel Size** より小さくはなりません。すき間が溶け合う幅の半分くらいになると、2 つの形は 1 つにつながります。
+* **球** は半径だけを使います。すべてのパーティクルが球なら、この計算はまったく行いません。
+
 <a id="decal-contract"></a>
 
 ## Decal の契約

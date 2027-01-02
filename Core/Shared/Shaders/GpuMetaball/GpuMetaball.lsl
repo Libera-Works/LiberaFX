@@ -35,6 +35,18 @@ void LiberaMetaballAtomicMax(uint index, float value)
     LIBERA_ATOMIC_MAX(Bounds, index, LiberaMetaballEncodeOrdered(value));
 }
 
+// The bounds take in a particle that reaches this far along each axis.
+void LiberaMetaballGrow(float3 pos, float3 reach)
+{
+    LiberaMetaballAtomicMin(0u, pos.x - reach.x);
+    LiberaMetaballAtomicMin(1u, pos.y - reach.y);
+    LiberaMetaballAtomicMin(2u, pos.z - reach.z);
+    LiberaMetaballAtomicMax(3u, pos.x + reach.x);
+    LiberaMetaballAtomicMax(4u, pos.y + reach.y);
+    LiberaMetaballAtomicMax(5u, pos.z + reach.z);
+    LIBERA_ATOMIC_ADD(Bounds, 6u, 1u);
+}
+
 float3 LiberaMetaballOutput3(uint row, uint slot)
 {
     return float3(LIBERA_LOAD(Outputs, row + slot), LIBERA_LOAD(Outputs, row + slot + 1u), LIBERA_LOAD(Outputs, row + slot + 2u));
@@ -67,6 +79,25 @@ bool LiberaMetaballActive(uint row, uint4 slots)
         radius > 0.0 && weight > 0.0;
 }
 
+// The shape of a particle (MetaballShape.lsl): fourteen floats of its row, in the order that Core checks.
+LiberaMetaballShape LiberaMetaballRowShape(uint row, uint radius)
+{
+    uint at = row + LIBERA_CONST(ShapeSlot);
+    return LiberaMetaballShapeOf(LIBERA_LOAD(Outputs, row + radius), LIBERA_LOAD(Outputs, at), LiberaMetaballOutput3(at, 1u), LIBERA_LOAD(Outputs, at + 4u),
+        LiberaMetaballOutput3(at, 5u), LiberaMetaballOutput3(at, 8u), LiberaMetaballOutput3(at, 11u), LIBERA_CONST(VoxelSize));
+}
+
+// As LiberaMetaballActive. Only a Sphere needs its Radius.
+bool LiberaMetaballShapeActive(uint row, uint4 slots)
+{
+    uint at = row + LIBERA_CONST(ShapeSlot);
+    float weight = LIBERA_LOAD(Outputs, row + slots.z);
+    return LiberaMetaballFinite3(LiberaMetaballOutput3(row, slots.x)) && isfinite(LIBERA_LOAD(Outputs, row + slots.y)) && isfinite(weight) && weight > 0.0 &&
+        LiberaMetaballFinite4(LiberaMetaballOutput4(row, slots.w)) && LiberaMetaballFinite4(LiberaMetaballOutput4(at, 0u)) && isfinite(LIBERA_LOAD(Outputs, at + 4u)) &&
+        LiberaMetaballFinite3(LiberaMetaballOutput3(at, 5u)) && LiberaMetaballFinite3(LiberaMetaballOutput3(at, 8u)) && LiberaMetaballFinite3(LiberaMetaballOutput3(at, 11u)) &&
+        LiberaMetaballShapeExists(LiberaMetaballRowShape(row, slots.y));
+}
+
 // The grid keeps colour times density as signed fixed point (two's complement in its uint words): a colour can be above 1 and below 0 (#567).
 float4 LiberaMetaballGridColor(uint cell, float density)
 {
@@ -77,9 +108,24 @@ float4 LiberaMetaballGridColor(uint cell, float density)
         float(int(LIBERA_LOAD(Grid, cell * 5u + 4u)))) / (4096.0 * density);
 }
 
+uint LiberaMetaballDensity(float f)
+{
+    return uint(clamp(f * 4096.0, 0.0, 65536.0 * 4096.0));
+}
+
 uint LiberaMetaballFixed(float value)
 {
     return uint(int(clamp(value * 4096.0, -65536.0 * 4096.0, 65536.0 * 4096.0)));
+}
+
+// What a particle adds at a point of the grid (its first word): the field f, and df, the same in fixed point.
+void LiberaMetaballAdd(uint at, uint df, float f, float4 color)
+{
+    LIBERA_ATOMIC_ADD(Grid, at, df);
+    LIBERA_ATOMIC_ADD(Grid, at + 1u, LiberaMetaballFixed(f * color.x));
+    LIBERA_ATOMIC_ADD(Grid, at + 2u, LiberaMetaballFixed(f * color.y));
+    LIBERA_ATOMIC_ADD(Grid, at + 3u, LiberaMetaballFixed(f * color.z));
+    LIBERA_ATOMIC_ADD(Grid, at + 4u, LiberaMetaballFixed(f * color.w));
 }
 
 uint LiberaMetaballGridIndex(uint x, uint y, uint z, uint nx, uint ny)
@@ -211,13 +257,7 @@ void ReduceBoundsMain(uint3 id)
     float3 pos = LiberaMetaballOutput3(row, slots.x);
     float radius = LIBERA_LOAD(Outputs, row + slots.y);
 
-    LiberaMetaballAtomicMin(0u, pos.x - radius);
-    LiberaMetaballAtomicMin(1u, pos.y - radius);
-    LiberaMetaballAtomicMin(2u, pos.z - radius);
-    LiberaMetaballAtomicMax(3u, pos.x + radius);
-    LiberaMetaballAtomicMax(4u, pos.y + radius);
-    LiberaMetaballAtomicMax(5u, pos.z + radius);
-    LIBERA_ATOMIC_ADD(Bounds, 6u, 1u);
+    LiberaMetaballGrow(pos, float3(radius, radius, radius));
 }
 
 void FinalizeBoundsMain(uint3 id)
@@ -319,14 +359,9 @@ void SplatMain(uint3 id)
                 if (d2 >= 1.0) continue;
                 float q = 1.0 - d2;
                 float f = weight * q * q * q;
-                uint df = uint(clamp(f * 4096.0, 0.0, 65536.0 * 4096.0));
+                uint df = LiberaMetaballDensity(f);
                 if (df == 0u) continue;
-                uint idx = LiberaMetaballGridIndex(uint(x), uint(y), uint(z), nx, ny) * 5u;
-                LIBERA_ATOMIC_ADD(Grid, idx, df);
-                LIBERA_ATOMIC_ADD(Grid, idx + 1u, LiberaMetaballFixed(f * color.x));
-                LIBERA_ATOMIC_ADD(Grid, idx + 2u, LiberaMetaballFixed(f * color.y));
-                LIBERA_ATOMIC_ADD(Grid, idx + 3u, LiberaMetaballFixed(f * color.z));
-                LIBERA_ATOMIC_ADD(Grid, idx + 4u, LiberaMetaballFixed(f * color.w));
+                LiberaMetaballAdd(LiberaMetaballGridIndex(uint(x), uint(y), uint(z), nx, ny) * 5u, df, f, color);
             }
         }
     }
@@ -382,4 +417,55 @@ void FinalizeDrawMain(uint3 id)
     uint written = LIBERA_CONST(MaxVertices) - LIBERA_CONST(MaxVertices) % 3u;
     uint reserved = LIBERA_LOAD(DrawArgs, 0u);
     LIBERA_STORE(DrawArgs, 0u, min(reserved, written));
+}
+
+// In place of ReduceBounds and Splat when the rows have shapes, so that balls pay nothing for them.
+void ReduceShapeBoundsMain(uint3 id)
+{
+    uint i = id.x;
+    if (i >= LIBERA_CONST(Capacity)) return;
+    LiberaParticle p = LIBERA_LOAD(Particles, LIBERA_CONST(ParticleBase) + i);
+    if (!LiberaParticleGetAlive(p)) return;
+    uint row = i * LIBERA_CONST(OutputStride);
+    uint4 slots = LIBERA_CONST(Slots);
+    if (!LiberaMetaballShapeActive(row, slots)) return;
+    LiberaMetaballGrow(LiberaMetaballOutput3(row, slots.x), LiberaMetaballShapeReach(LiberaMetaballRowShape(row, slots.y)));
+}
+
+void SplatShapesMain(uint3 id)
+{
+    uint i = id.x;
+    if (i >= LIBERA_CONST(Capacity)) return;
+    uint nx = LIBERA_LOAD(Bounds, 8u);
+    uint ny = LIBERA_LOAD(Bounds, 9u);
+    uint nz = LIBERA_LOAD(Bounds, 10u);
+    if (nx < 2u || ny < 2u || nz < 2u) return;
+
+    LiberaParticle p = LIBERA_LOAD(Particles, LIBERA_CONST(ParticleBase) + i);
+    if (!LiberaParticleGetAlive(p)) return;
+    uint row = i * LIBERA_CONST(OutputStride);
+    uint4 slots = LIBERA_CONST(Slots);
+    if (!LiberaMetaballShapeActive(row, slots)) return;
+    LiberaMetaballShape shape = LiberaMetaballRowShape(row, slots.y);
+    float3 reach = LiberaMetaballShapeReach(shape);
+    float weight = LIBERA_LOAD(Outputs, row + slots.z);
+    float4 color = LiberaMetaballOutput4(row, slots.w);
+    float core = LIBERA_CONST(ShapeCore);
+    float voxel = asfloat(LIBERA_LOAD(Bounds, 7u));
+    // The grid's first point from the middle of the shape.
+    float3 from = float3(
+        asfloat(LIBERA_LOAD(Bounds, 11u)),
+        asfloat(LIBERA_LOAD(Bounds, 12u)),
+        asfloat(LIBERA_LOAD(Bounds, 13u))) - LiberaMetaballOutput3(row, slots.x);
+    int3 first = max(int3(floor((-reach - from) / voxel)), int3(0, 0, 0));
+    int3 last = min(int3(ceil((reach - from) / voxel)), int3(int(nx) - 1, int(ny) - 1, int(nz) - 1));
+    for (int z = first.z; z <= last.z; ++z)
+        for (int y = first.y; y <= last.y; ++y)
+            for (int x = first.x; x <= last.x; ++x)
+            {
+                float f = weight * LiberaMetaballShapeField(shape, from + float3(float(x), float(y), float(z)) * voxel, core);
+                uint df = LiberaMetaballDensity(f);
+                if (df == 0u) continue;
+                LiberaMetaballAdd(LiberaMetaballGridIndex(uint(x), uint(y), uint(z), nx, ny) * 5u, df, f, color);
+            }
 }

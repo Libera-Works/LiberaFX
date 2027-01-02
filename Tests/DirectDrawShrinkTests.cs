@@ -175,8 +175,11 @@ internal static class DirectDrawShrinkTests
             } };
             foreach (var (renderer, width, height) in new[] { (plain, slot == "size" ? drawScale : .25, drawScale), (own, 3d, .5) })
             {
-                var draw = Node(DirectDrawSchema.KindName) with { ChildGraph = new([renderer], []) };
-                var lowered = DirectDrawSchema.Lower(new([draw], [])).Nodes.Single().ChildGraph!.Nodes.Single(node => node.Id == renderer.Id);
+                GraphNodeSnapshot Lowered(GraphNodeSnapshot card) => DirectDrawSchema.Lower(new([Node(DirectDrawSchema.KindName) with { ChildGraph = new([card], []) }], []))
+                    .Nodes.Single().ChildGraph!.Nodes.Single(node => node.Id == card.Id);
+                var lowered = Lowered(renderer);
+                var boxes = slot == "size" ? null
+                    : Lowered(renderer with { Parameters = [new("shape", "string", JsonSerializer.SerializeToElement("box"))] });
                 if (slot == "size")
                 {
                     // The engines still know the sprite's reach on the CPU: its bounds, the draws they skip and the sort centre need it.
@@ -195,6 +198,11 @@ internal static class DirectDrawShrinkTests
                         for (var lane = 0; lane < expected.Length; lane++)
                             Require(Math.Abs(size[lane] - expected[lane]) < 1e-9, $"{kind} {slot} {lane} at scale {string.Join(",", scale)}: {size[lane]}, not {expected[lane]}.");
                         Require(Values(renderer)[0] == width, $"{kind}: a particle system's Draw Matrix does not size its particles.");
+                        if (boxes is null) continue;
+                        // #489: how far a shape melts grows with the Draw Matrix too; its Size does with the lengths of its axes.
+                        var melt = Evaluate(boxes, matrix, drawScale, "melt", create, context, evaluate, destroy)[0];
+                        Require(Math.Abs(melt - .1 * scale.Max(Math.Abs)) < 1e-9, $"{kind} melt at scale {string.Join(",", scale)}: {melt}.");
+                        Require(Evaluate(boxes, matrix, drawScale, "shape", create, context, evaluate, destroy)[0] == 1, $"{kind}: a box has the number 1.");
                     }
             }
         }

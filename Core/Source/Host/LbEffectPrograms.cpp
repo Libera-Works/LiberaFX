@@ -17,6 +17,14 @@ void addParameters(EffectPrograms& out, const draw::MaterialParameters& paramete
     if (!parameters.empty()) out.add(Module::InstanceParameters, bit(parameters.world() ? 1 : 0));
 }
 
+// The steps of addMetaballs: balls have a ReduceBounds and a Splat, and shapes (#489) have others. An effect pays at its load for what it shows.
+void addMetaballs(EffectPrograms& out, bool shapes)
+{
+    enum : std::uint32_t { Clear, ReduceBounds, FinalizeBounds, ClearGrid, Splat, March, FinalizeDraw, ReduceShapeBounds, SplatShapes };
+    out.add(Module::Metaball, bit(Clear) | bit(FinalizeBounds) | bit(ClearGrid) | bit(March) | bit(FinalizeDraw) |
+        (shapes ? bit(ReduceShapeBounds) | bit(SplatShapes) : bit(ReduceBounds) | bit(Splat)));
+}
+
 void addPointSet(EffectPrograms& out, const gpu_payload::PointSetPublish& set)
 {
     out.add(set.topology == gpu_payload::kLbNoTopologyDraw ? Module::PointSetParticles : Module::PointSetTopology);
@@ -64,7 +72,7 @@ void addProgram(EffectPrograms& out, const gpu_payload::Program& program, bool f
         {
         case gpu_payload::RendererKind::Sprite: out.add(Module::SpriteInstances); out.add(Module::LiveInstances); break;
         case gpu_payload::RendererKind::Model: out.add(Module::ModelInstances); out.add(Module::LiveInstances); break;
-        case gpu_payload::RendererKind::Metaball: out.add(Module::Metaball); break;
+        case gpu_payload::RendererKind::Metaball: addMetaballs(out, renderer.renderGraph.slots[4] > 0); break;
         case gpu_payload::RendererKind::Decal: break; // the engine reads its rows
         case gpu_payload::RendererKind::Light:
             if (renderer.light.type == draw::LightType::Fake) out.add(Module::FakeLightRows);

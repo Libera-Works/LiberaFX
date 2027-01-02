@@ -1,13 +1,13 @@
 {
   // GPU Metaball Renderer (docs/design/metaball-renderer.md): extracts an iso-surface triangle
-  // mesh from GPU particles' Render Graph outputs (position, radius, weight, color) using
+  // mesh from GPU particles' Render Graph outputs (position, radius, weight, color; a shape) using
   // Marching Cubes with zero CPU readback.
   "schemaVersion": 1,
   "id": "gpu-metaball",
   "version": 2,
   "prefix": "LiberaGpuMetaball",
   "source": "GpuMetaball.lsl",
-  "imports": [ "../GpuShared/GpuLayout.generated.lsl" ],
+  "imports": [ "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/Shapes.lsl", "MetaballShape.lsl" ],
   "resources": [
     { "name": "Particles", "kind": "buffer", "type": "LiberaParticle", "rows": true, "layout": "ParticleLayout" },
     { "name": "Outputs", "kind": "buffer", "type": "float" },
@@ -38,7 +38,11 @@
     // Vertices capacity; hosts pass a multiple of 3.
     { "name": "MaxVertices", "type": "uint" },
     // 0-2: effect world to host world affine rows.
-    { "name": "Rows", "type": "float4", "arrayLength": 3 }
+    { "name": "Rows", "type": "float4", "arrayLength": 3 },
+    // Where the fourteen floats of a shape start in a row (shape, size, melt, xAxis, yAxis, zAxis), and the constant of their field
+    // (docs/design/metaball-shapes.md). Only the two kernels for shapes read them.
+    { "name": "ShapeSlot", "type": "uint" },
+    { "name": "ShapeCore", "type": "float" }
   ],
   "kernels": [
     { "name": "Clear", "threads": [1, 1, 1] },
@@ -47,7 +51,9 @@
     { "name": "ClearGrid", "threads": [64, 1, 1] },
     { "name": "Splat", "threads": [64, 1, 1] },
     { "name": "March", "threads": [4, 4, 4] },
-    { "name": "FinalizeDraw", "threads": [1, 1, 1] }
+    { "name": "FinalizeDraw", "threads": [1, 1, 1] },
+    { "name": "ReduceShapeBounds", "threads": [64, 1, 1] },
+    { "name": "SplatShapes", "threads": [64, 1, 1] }
   ],
   "profiles": {
     "compute": {

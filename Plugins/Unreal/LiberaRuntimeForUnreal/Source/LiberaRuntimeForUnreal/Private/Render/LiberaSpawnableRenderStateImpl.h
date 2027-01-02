@@ -387,7 +387,7 @@ struct FCpuParticleDraw
     float MetaballIsoLevel = 0.5f;
     float MetaballVoxelSize = 0.1f;
     int32 MetaballMaxGridResolution = 48;
-    int32 MetaballSlots[4]{};
+    int32 MetaballSlots[5]{}; // the last: where a shape starts, -1 for balls
     // #171 a CPU Decal Renderer: engine decals placed by its Render Graph (position, xAxis, yAxis, zAxis, size,
     // color); Material holds its Engine Material (the engine's default decal material when none).
     bool bDecal = false;

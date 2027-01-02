@@ -2880,13 +2880,14 @@ title: 標準ノード図鑑
 <span id="node-cpuparticlemetaballrenderer"></span>
 #### CPU Metaball Renderer
 
-`CpuParticleMetaballRenderer` — 生存している CPU パーティクル（Direct Draw では 1 点）を Marching Cubes で滑らかな 3D メタボールメッシュとして描画します。Material ピンに エンジンマテリアル または Procedural Material を接続できます（未接続なら、カメラを向いた所ほど明るい面）。パーティクルの色は頂点カラーとして表面で滑らかにブレンドされます。「影を落とす」をオンにすると、不透明（Opaque）かマスク（Masked）のマテリアルが影を落とします（最初はオフ）。
+`CpuParticleMetaballRenderer` — 生存している CPU パーティクル（Direct Draw では 1 点）を Marching Cubes で滑らかな 3D メタボールメッシュとして描画します。Material ピンに エンジンマテリアル または Procedural Material を接続できます（未接続なら、カメラを向いた所ほど明るい面）。パーティクルの色は頂点カラーとして表面で滑らかにブレンドされます。「影を落とす」をオンにすると、不透明（Opaque）かマスク（Masked）のマテリアルが影を落とします（最初はオフ）。形で、すべてのパーティクルを箱・カプセル・輪にできます。Render Graph の出力形（0 球、1 箱、2 カプセル、3 輪）につなぐとパーティクルごとに選べて、違う形どうしが溶け合います。サイズは形を囲む箱の全体の大きさ（メートル。カプセルは Y 方向に立ち、輪は水平で Y が太さ）、3 つの軸が向き、溶け合う幅は表面からどこまで離れた相手と溶け合うか（1 ボクセルサイズ以上）です。球は半径だけを使います。
 
 - **入力:** Material `material`: `Material`
 - **出力:** なし
 - **使える場所:** パーティクル直下
 - **エンジンに必要な機能:** CPU のメタボール（[レンダラーごとの表](engine-differences.md#renderers)）
 - **設定と既定値:**
+  - 形 `shape` (`string`): `"sphere"`
   - Iso Level `isoLevel` (`float`): `0.5`
   - Voxel Size `voxelSize` (`float`): `0.1`
   - Max Grid Resolution `maxGridResolution` (`int`): `48`

@@ -9,7 +9,7 @@
   "prefix": "LiberaFluid3D",
   "source": "Fluid3D.lsl",
   // Pushed by (fluid-fields.md §6) reads the packed World Field bindings of W6-1.
-  "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/GradientNoise.lsl", "../WorldField/WorldField.lsl" ],
+  "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/GradientNoise.lsl", "../GpuShared/Shapes.lsl", "../WorldField/WorldField.lsl" ],
   "resources": [
     { "name": "Read0", "kind": "buffer", "type": "float4" },
     { "name": "Read1", "kind": "buffer", "type": "float4" },

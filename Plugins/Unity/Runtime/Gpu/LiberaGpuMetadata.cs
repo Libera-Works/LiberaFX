@@ -59,8 +59,8 @@ namespace LiberaFx.Unity
         // A GPU Model Renderer: float offsets of position, xAxis, yAxis, zAxis, scale and color instead. Its model and
         // materials come from the renderer binding; it has no texture.
         internal readonly int[] modelSlots = new int[6];
-        // A GPU Metaball Renderer: float offsets of position, radius, weight, color.
-        internal readonly int[] metaballSlots = new int[4];
+        // A GPU Metaball Renderer: float offsets of position, radius, weight, color, and of a shape (-1: balls).
+        internal readonly int[] metaballSlots = new int[5];
         // #175 a GPU Decal Renderer: float offsets of position, xAxis, yAxis, zAxis, size and color; its rows are read
         // back and placed as URP decals (LiberaGpuParticleRuntime.Decal.cs).
         internal readonly int[] decalSlots = new int[6];

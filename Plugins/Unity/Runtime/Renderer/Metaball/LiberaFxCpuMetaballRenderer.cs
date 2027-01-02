@@ -7,7 +7,7 @@ using UnityEngine.Rendering;
 namespace LiberaFx.Unity
 {
     // A CPU Metaball Renderer (docs/design/metaball-renderer.md): every frame the Render Graph gives each live
-    // particle a sphere (position, radius, weight, color) in effect world, Core's Marching Cubes mesher
+    // particle a sphere (position, radius, weight, color; #489 a shape) in effect world, Core's Marching Cubes mesher
     // (libera_metaball_memory_build) builds the surface, and the triangles are written to one Unity Mesh in Unity
     // world space (effect world through the coordinate basis; winding kept when the basis mirrors). The mesh is
     // drawn by one submission with the card's material (LiberaFxMetaballMaterialInstance). All buffers are
@@ -38,6 +38,8 @@ namespace LiberaFx.Unity
         private readonly LiberaFxRenderStatisticsCounter statistics;
         private readonly LiberaFxRenderGraph renderGraph;
         private readonly int positionSlot, radiusSlot, weightSlot, colorSlot;
+        private readonly int shapeSlot; // where a shape starts in a row (Core checked it); -1: all are balls
+        private const int ShapeFloats = 14;
         private readonly LiberaFxMetaballMaterialInstance material;
         private readonly LiberaFxDrawPropertyState propertyState;
         private readonly LiberaFxRenderSubmission submission;
@@ -45,7 +47,7 @@ namespace LiberaFx.Unity
         private Mesh mesh;
         private NativeRenderParticle[] renderParticles = Array.Empty<NativeRenderParticle>();
         private double[] renderCustom = Array.Empty<double>(), renderOutputs = Array.Empty<double>();
-        private float[] spheres = Array.Empty<float>();
+        private float[] spheres = Array.Empty<float>(), shapes; // shapes: null for balls
         private float[] coreVertices = Array.Empty<float>();
         private Vertex[] vertices = Array.Empty<Vertex>();
         private uint[] indices = Array.Empty<uint>();
@@ -71,6 +73,7 @@ namespace LiberaFx.Unity
                 radiusSlot = renderGraph.Require("radius", 1);
                 weightSlot = renderGraph.Require("weight", 1);
                 colorSlot = renderGraph.Require("color", 4);
+                shapeSlot = renderGraph.Optional("shape", 1);
                 material = new LiberaFxMetaballMaterialInstance(definition.metaballMaterial,
                     proceduralResources, resolveGenerated);
                 mesh = new Mesh { name = "Libera FX metaball surface " + definition.nodeId, hideFlags = HideFlags.DontSave };
@@ -127,6 +130,7 @@ namespace LiberaFx.Unity
                     ref renderParticles, ref renderCustom, customStride);
                 LiberaFxReusedArrays.Grow(ref renderOutputs, checked(total * renderGraph.Stride));
                 LiberaFxReusedArrays.Grow(ref spheres, checked(total * 9));
+                if (shapeSlot >= 0 && (shapes == null || shapes.Length < total * ShapeFloats)) shapes = new float[checked(total * ShapeFloats)];
                 renderGraph.SetContext(drawMatrix, definition.drawScale);
                 // #285: the camera this copy is built for, when the card is split per camera; else the Render View's (#128).
                 var own = LiberaFxLodViews.BuildCamera(definition.sort, parent);
@@ -141,12 +145,15 @@ namespace LiberaFx.Unity
                     var row = index * stride;
                     var radius = renderOutputs[row + radiusSlot];
                     var weight = renderOutputs[row + weightSlot];
-                    if (!Finite(radius) || !Finite(weight) || radius <= 0 || weight == 0) continue;
+                    if (!Finite(radius) || !Finite(weight) || (shapeSlot < 0 && radius <= 0) || weight == 0) continue;
                     var o = sphereCount * 9;
                     var finite = true;
                     for (var lane = 0; lane < 3; ++lane) finite &= Finite(renderOutputs[row + positionSlot + lane]);
                     for (var lane = 0; lane < 4; ++lane) finite &= Finite(renderOutputs[row + colorSlot + lane]);
+                    for (var lane = 0; shapeSlot >= 0 && lane < ShapeFloats; ++lane) finite &= Finite(renderOutputs[row + shapeSlot + lane]);
                     if (!finite) continue;
+                    for (var lane = 0; shapeSlot >= 0 && lane < ShapeFloats; ++lane)
+                        shapes[sphereCount * ShapeFloats + lane] = (float)renderOutputs[row + shapeSlot + lane];
                     for (var lane = 0; lane < 3; ++lane) spheres[o + lane] = (float)renderOutputs[row + positionSlot + lane];
                     spheres[o + 3] = (float)radius;
                     spheres[o + 4] = (float)weight;
@@ -157,7 +164,7 @@ namespace LiberaFx.Unity
             ActiveParticles = total;
             // #492: balls at rest keep their surface. Its vertices have the basis in them.
             for (var lane = 0; lane < 16; ++lane) place[lane] = effectToWorld[lane];
-            var changed = memory.MustBuild(spheres, sphereCount, definition, place);
+            var changed = memory.MustBuild(spheres, shapes, sphereCount, definition, place);
             if (changed || lender != null && lender.version != lentVersion)
             {
                 // #499: an earlier card of the scope with the same surface (colour and Distortion of one system) lends its mesh.

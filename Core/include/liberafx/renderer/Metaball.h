@@ -25,19 +25,21 @@ extern "C" {
    spheres: count x 9 floats (position 3, radius, weight, color 4). Writes the triangle list (three vertices a
    triangle, no index buffer), 12 floats a vertex: position 3, normal 3, uv 2, color 4, in the spheres' space.
    *outVertexCount is the vertex count; LIBERA_INSUFFICIENT_WORK when vertices is null or vertexCapacity (vertices)
-   is smaller (nothing written). maxGridResolution is clamped to 8..96. */
+   is smaller (nothing written). maxGridResolution is clamped to 8..96.
+   shapes (#489, docs/design/metaball-shapes.md): null (all are balls), or count x 14 floats, the values of the Render Graph from
+   renderSlots[4] on: shape (0 Sphere, 1 Box, 2 Capsule, 3 Ring), size 3, melt, xAxis 3, yAxis 3, zAxis 3. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_metaball_build(
-    const float* spheres, uint32_t count, float isoLevel, float voxelSize, int32_t maxGridResolution,
+    const float* spheres, const float* shapes, uint32_t count, float isoLevel, float voxelSize, int32_t maxGridResolution,
     float vertices[], uint32_t vertexCapacity, uint32_t* outVertexCount);
 /* What a CPU metaball surface was last built from (#492): balls at rest keep the mesh they have. One handle for each
-   surface. must_build compares the balls (as in libera_metaball_build), the settings and place (placeCount doubles: what
+   surface. must_build compares the balls and shapes (as in libera_metaball_build), the settings and place (placeCount doubles: what
    else the host works into the vertices, such as its basis; may be null with 0) with the last ones by their bits, and
    *mustBuild is 0 when all are the same and built was called for them. Call built once the host has the mesh. */
 typedef struct LiberaMetaballMemory* LiberaMetaballMemoryHandle;
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_metaball_memory_create(LiberaMetaballMemoryHandle* outMemory);
 LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_metaball_memory_destroy(LiberaMetaballMemoryHandle memory);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_metaball_memory_must_build(LiberaMetaballMemoryHandle memory,
-    const float* spheres, uint32_t count, float isoLevel, float voxelSize, int32_t maxGridResolution,
+    const float* spheres, const float* shapes, uint32_t count, float isoLevel, float voxelSize, int32_t maxGridResolution,
     const double* place, uint32_t placeCount, uint32_t* outMustBuild);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_metaball_memory_built(LiberaMetaballMemoryHandle memory);
 /* #499. The surface of the last must_build, with vertices that its triangles share: build makes it and gives its size, read

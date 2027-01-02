@@ -298,6 +298,7 @@ void addMetaballs(work::Builder& builder, const LiberaGpuWorkInputs& inputs, Lib
     input.rightSlot = item.right;
     input.upSlot = item.up;
     input.colorSlot = item.color;
+    input.shapeSlot = item.shape;
     input.maxGridResolution = item.maxGridResolution;
     input.maxVertices = item.maxVertices;
     input.isoLevel = item.isoLevel;

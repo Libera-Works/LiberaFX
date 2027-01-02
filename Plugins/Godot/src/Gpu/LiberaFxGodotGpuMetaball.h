@@ -32,7 +32,7 @@ struct GpuMetaballPipelines {
     godot::RID publishShader, publishPipeline;
 
     auto ready() const -> bool { return publishPipeline.is_valid(); }
-    auto create(godot::RenderingDevice& device, godot::String& error) -> Result;
+    auto create(godot::RenderingDevice& device, std::uint32_t kernels, godot::String& error) -> Result; // kernels: a bit for each (EffectPrograms)
 };
 
 // One emitter's surface: DrawArgs (4 uint), Vertices (maxVertices x 64 bytes), TriTable (4096 int), the published image, and what the

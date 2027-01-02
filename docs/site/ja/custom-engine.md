@@ -430,7 +430,7 @@ Renderer の種類ごとにエンジンの描画経路へ渡します。
 | Sprite | 単位四角形 1 枚のインスタンス描画 | チャンネル 0〜3 が色、続けてフリップブックデータ（`cur/next/blend`）。テクスチャは Renderer ではなく必ずマテリアルから渡します。 |
 | Model | エンジンメッシュのインスタンス | Render Graph の色とカスタム値をインスタンス別カスタムデータとして渡します。 |
 | Ribbon | 三角形ストリップ | `libera_ribbon_generate` が点から帯を作り、`ribbon_adapter::HistoryScope` がインスタンスごとの履歴を保持します（[独自ホストでのリボン形状](engine-integration.md#ribbon-geometry-in-a-custom-host)）。 |
-| Metaball | 表面メッシュ | `libera_metaball_build`。`libera_metaball_memory_must_build` で変化のない玉を省き、`libera_metaball_memory_build` と `libera_metaball_memory_read` で `libera_metaball_memory_set_threads` 上の共有頂点・インデックス付きメッシュを受け取り、`libera_metaball_memory_same` で別 Renderer と共有できます。 |
+| Metaball | 表面メッシュ | `libera_metaball_build`。Render Graph に出力 `shape` がなければすべて球なので、`shapes` は null です。あるときは玉ごとに、行のその出力から 14 個の float を渡します。`libera_metaball_memory_must_build` で変化のない玉を省き、`libera_metaball_memory_build` と `libera_metaball_memory_read` で `libera_metaball_memory_set_threads` 上の共有頂点・インデックス付きメッシュを受け取り、`libera_metaball_memory_same` で別 Renderer と共有できます。 |
 | Fluid、ポストプロセス、レンダーターゲット | テクスチャと全画面パス | 任意です。最初はなしで始めてください。 |
 
 - **順番とカリング**：Core の描画順キーとビューごとの規則（`LbRenderViews.h`、`LbDrawVisibility.h`、[Draw Order](draw-order.md)）をエンジンのソーターとカラーへ渡し、見えない描画は可視性 API で省きます。
@@ -571,7 +571,7 @@ while (rb < list.readbackCount)
 | `reduces`、`gathers` | `LiberaGpuWorkFieldReduce`、`LiberaGpuWorkFieldGather` | GPU Particle からの粗い World Field セルと Particle Field グリッド |
 | `blends` | `LiberaGpuWorkBlend` | 固定ステップエフェクトの直前 2 ステップ間の補間 |
 | `graphs`、`sorts`、`instances`、`parameters` | `LiberaGpuWorkGraph`、`LiberaGpuWorkSort`、`LiberaGpuWorkInstances`、`LiberaGpuWorkParameters` | カメラごとの Render Graph 行、描画順ソート、スプライト・モデルのインスタンス変換、マテリアルパラメーター |
-| `metaballs` | `LiberaGpuWorkMetaballs` | 融合面の三角形リストと間接描画引数（`libera_metaball_tri_table`） |
+| `metaballs` | `LiberaGpuWorkMetaballs` | 融合面の三角形リストと間接描画引数（`libera_metaball_tri_table`）。`shape` は Render Graph のスロット 4、-1 のときは 0 |
 | `boxes`、`reaches` | `LiberaGpuWorkBox`、`LiberaGpuWorkReach` | 実測の描画バウンズ（`libera_drawn_box_add`）と到達範囲・最大 World Offset の読み戻し |
 | `lights` | `LiberaGpuWorkLights` | CPU パーティクルのフェイクライト（`libera_fake_light_rows`）の後ろに続く GPU パーティクルの Light Renderer のフェイクライト |
 | `procedurals` | `LiberaGpuWorkProcedural` | Procedural Texture の 1 帯（複数行）のベイク。長いベイクは `libera_procedural_pixel_bake_lines` で複数の帯に分け、1 帯ごとに 1 回の呼び出しと 1 回の送信で実行 |

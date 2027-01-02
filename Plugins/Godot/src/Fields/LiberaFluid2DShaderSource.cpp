@@ -628,6 +628,34 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
 }
 #endif
 
+#ifndef LIBERA_IMPORT_SHAPES
+#define LIBERA_IMPORT_SHAPES
+// The distance functions of LIBERA FX, one for each shape: the SDF Field on the GPU (WorldField.lsl) and metaballs on the GPU and the CPU
+// (GpuMetaball/MetaballShape.lsl; docs/design/metaball-shapes.md). No bindings. After a change run
+// cmake -P Core/Source/Renderer/Metaball/MetaballShapeCpp.cmake.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// The signed distance (negative inside) from p, in the space of the shape. 0 Sphere: size.x the radius. 1 Box: size the half edges. 2 Capsule along Y:
+// size.x the radius, size.y half the line between the centres of its caps. 3 Ring in the XZ plane: size.x the radius of its line, size.y that of
+// the tube. 4 Plane: below Y = 0 is inside.
+float LiberaShapeDistance(uint shape, vec3 p, vec3 size)
+{
+    if (shape == 0u) return length(p) - size.x;
+    if (shape == 1u)
+    {
+        vec3 q = abs(p) - size;
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+    }
+    if (shape == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (shape == 3u)
+    {
+        float ring = length(vec2(p.x, p.z)) - size.x;
+        return length(vec2(ring, p.y)) - size.y;
+    }
+    return p.y;
+}
+#endif
+
 #ifndef LIBERA_IMPORT_WORLDFIELD
 #define LIBERA_IMPORT_WORLDFIELD
 
@@ -765,7 +793,8 @@ vec2 LiberaWorldFieldUnpackDensity(uint word)
 vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
-    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+)LFX"
+R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -787,8 +816,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
    for (uint corner = 0u; corner < 8u; ++corner)
     {
         ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
-)LFX"
-R"LFX(        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
             (corner & 4u) != 0u ? f.z : 1.0 - f.z);
         uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
         uint at = cells + cellIndex * 4u;
@@ -807,23 +835,6 @@ R"LFX(        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
-{
-    if (primitive == 0u) return length(p) - size.x;
-    if (primitive == 1u)
-    {
-        vec3 q = abs(p) - size;
-        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
-    }
-    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
-    if (primitive == 3u)
-    {
-        float ring = length(vec2(p.x, p.z)) - size.x;
-        return length(vec2(ring, p.y)) - size.y;
-    }
-    return p.y;
-}
-
 float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
 {
     if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
@@ -858,7 +869,7 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
             vec3 axis = -rotation.xyz;
             vec3 t = 2.0 * cross(axis, v);
             vec3 local = v + rotation.w * t + cross(axis, t);
-            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
+            float d = LiberaShapeDistance(uint(LiberaWorldFieldFloat(s + 1u)), local,
                 LiberaWorldFieldFloat3(s + 12u));
             distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
                 LiberaWorldFieldFloat(s + 2u));
@@ -1033,7 +1044,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     uint index = LiberaWorldFieldWord(cellItems + item);
                     vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
                     vec3 delta = q - p;
-                    float squared = dot(delta, delta);
+)LFX"
+R"LFX(                    float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
                     if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
@@ -1049,8 +1061,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
             carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
                 float(packedColor >> 24u)) / 255.0;
-)LFX"
-R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
+            uint capture = LiberaWorldFieldWord(d + 16u);
             if ((flags & 1u) != 0u)
             {
                 uint rank = LiberaWorldFieldWord(capture + nearestIndex * 2u);
@@ -1282,7 +1293,8 @@ R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
             inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
             found = inside;
             distanceOut = inside > 0.5 ? 0.0 : radius;
-        }
+)LFX"
+R"LFX(        }
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
         worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
@@ -1294,8 +1306,7 @@ R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
         vec3 q = LiberaWorldFieldPoint(data, p);
         float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
-)LFX"
-R"LFX(        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
+        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
         float local = 0.0;
         vec3 plus = vec3(0.0, 0.0, 0.0);
         vec3 minus = vec3(0.0, 0.0, 0.0);
@@ -1518,7 +1529,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             else if (op == 1u) t = answer;
             LiberaWorldFieldSample onto = s;
             if (mixes) onto = early;
-            s = LiberaWorldFieldCombine(onto, r, op, t);
+)LFX"
+R"LFX(            s = LiberaWorldFieldCombine(onto, r, op, t);
         }
     }
 
@@ -1529,8 +1541,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
-)LFX"
-R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
         return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
     if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
@@ -1790,7 +1801,8 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
 }
 vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
 {
-    vec2 position = ((vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy - vec2(0.5, 0.5)) * pc.Domain.xy;
+)LFX"
+R"LFX(    vec2 position = ((vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy - vec2(0.5, 0.5)) * pc.Domain.xy;
     vec2 total = vec2(0, 0);
     int count = int(pc.ForceNodes[0].x);
     vec2 values[8];
@@ -1802,8 +1814,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
    for (int reset = 0; reset < 8; ++reset) values[reset] = vec2(0, 0);
     for (int node = 0; node < 8; ++node)
     {
-)LFX"
-R"LFX(        if (node >= count) break;
+        if (node >= count) break;
         vec4 info = rows[node * 3];
         vec4 noise = rows[1 + node * 3];
         vec4 animation = rows[2 + node * 3];
@@ -2015,7 +2026,8 @@ void AdvectDyeMain(uvec3 id)
         chemistry.y = mix(chemistry.y, pc.Model.w, clamp(injection, 0.0, 1.0));
         chemistry.x += injection;
         float ignition = clamp((chemistry.y - pc.Reaction.y) / max(pc.Reaction.y, 0.000001), 0.0, 1.0);
-        float burnt = chemistry.x * (1.0 - LiberaMathExp(-pc.Reaction.x * ignition * pc.Grid.z));
+)LFX"
+R"LFX(        float burnt = chemistry.x * (1.0 - LiberaMathExp(-pc.Reaction.x * ignition * pc.Grid.z));
         chemistry.x -= burnt;
         chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * LiberaMathExp(-pc.Reaction.w * pc.Grid.z);
         chemistry.z = (chemistry.z + burnt) * densityDecay;
@@ -2032,8 +2044,7 @@ void AdvectDyeMain(uvec3 id)
     _Write0[index]=nextDye;
 }
 
-)LFX"
-R"LFX(// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
+// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
 void MoveWaterMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -2258,7 +2269,8 @@ void FlowMapMain(uvec3 id)
     vec2 flow = textureLod(_SourceMap,uv,float(0.0)).xy * 2.0 - 1.0;
     bool finite = isfinite(flow.x) && isfinite(flow.y);
     _Write0[index]=finite ? vec4(flow * pc.Force.xy, 0.0, 0.0) : vec4(0.0, 0.0, 0.0, 0.0);
-    _Write1[index]=vec4(0.0, 0.0, 0.0, pc.Source.w);
+)LFX"
+R"LFX(    _Write1[index]=vec4(0.0, 0.0, 0.0, pc.Source.w);
 }
 
 void RenderColorMain(uvec3 id)
@@ -2277,8 +2289,7 @@ void RenderColorMain(uvec3 id)
     }
     else if (LiberaFluidModelId() == 2)
     {
-)LFX"
-R"LFX(        float height = max(dye.x, 0.0);
+        float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
@@ -2929,6 +2940,34 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
 }
 #endif
 
+#ifndef LIBERA_IMPORT_SHAPES
+#define LIBERA_IMPORT_SHAPES
+// The distance functions of LIBERA FX, one for each shape: the SDF Field on the GPU (WorldField.lsl) and metaballs on the GPU and the CPU
+// (GpuMetaball/MetaballShape.lsl; docs/design/metaball-shapes.md). No bindings. After a change run
+// cmake -P Core/Source/Renderer/Metaball/MetaballShapeCpp.cmake.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// The signed distance (negative inside) from p, in the space of the shape. 0 Sphere: size.x the radius. 1 Box: size the half edges. 2 Capsule along Y:
+// size.x the radius, size.y half the line between the centres of its caps. 3 Ring in the XZ plane: size.x the radius of its line, size.y that of
+// the tube. 4 Plane: below Y = 0 is inside.
+float LiberaShapeDistance(uint shape, vec3 p, vec3 size)
+{
+    if (shape == 0u) return length(p) - size.x;
+    if (shape == 1u)
+    {
+        vec3 q = abs(p) - size;
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+    }
+    if (shape == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (shape == 3u)
+    {
+        float ring = length(vec2(p.x, p.z)) - size.x;
+        return length(vec2(ring, p.y)) - size.y;
+    }
+    return p.y;
+}
+#endif
+
 #ifndef LIBERA_IMPORT_WORLDFIELD
 #define LIBERA_IMPORT_WORLDFIELD
 
@@ -3066,7 +3105,8 @@ vec2 LiberaWorldFieldUnpackDensity(uint word)
 vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
-    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+)LFX"
+R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -3088,8 +3128,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
    for (uint corner = 0u; corner < 8u; ++corner)
     {
         ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
-)LFX"
-R"LFX(        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
             (corner & 4u) != 0u ? f.z : 1.0 - f.z);
         uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
         uint at = cells + cellIndex * 4u;
@@ -3108,23 +3147,6 @@ R"LFX(        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
-{
-    if (primitive == 0u) return length(p) - size.x;
-    if (primitive == 1u)
-    {
-        vec3 q = abs(p) - size;
-        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
-    }
-    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
-    if (primitive == 3u)
-    {
-        float ring = length(vec2(p.x, p.z)) - size.x;
-        return length(vec2(ring, p.y)) - size.y;
-    }
-    return p.y;
-}
-
 float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
 {
     if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
@@ -3159,7 +3181,7 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
             vec3 axis = -rotation.xyz;
             vec3 t = 2.0 * cross(axis, v);
             vec3 local = v + rotation.w * t + cross(axis, t);
-            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
+            float d = LiberaShapeDistance(uint(LiberaWorldFieldFloat(s + 1u)), local,
                 LiberaWorldFieldFloat3(s + 12u));
             distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
                 LiberaWorldFieldFloat(s + 2u));
@@ -3334,7 +3356,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     uint index = LiberaWorldFieldWord(cellItems + item);
                     vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
                     vec3 delta = q - p;
-                    float squared = dot(delta, delta);
+)LFX"
+R"LFX(                    float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
                     if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
@@ -3350,8 +3373,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
             carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
                 float(packedColor >> 24u)) / 255.0;
-)LFX"
-R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
+            uint capture = LiberaWorldFieldWord(d + 16u);
             if ((flags & 1u) != 0u)
             {
                 uint rank = LiberaWorldFieldWord(capture + nearestIndex * 2u);
@@ -3583,7 +3605,8 @@ R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
             inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
             found = inside;
             distanceOut = inside > 0.5 ? 0.0 : radius;
-        }
+)LFX"
+R"LFX(        }
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
         worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
@@ -3595,8 +3618,7 @@ R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
         vec3 q = LiberaWorldFieldPoint(data, p);
         float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
-)LFX"
-R"LFX(        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
+        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
         float local = 0.0;
         vec3 plus = vec3(0.0, 0.0, 0.0);
         vec3 minus = vec3(0.0, 0.0, 0.0);
@@ -3819,7 +3841,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             else if (op == 1u) t = answer;
             LiberaWorldFieldSample onto = s;
             if (mixes) onto = early;
-            s = LiberaWorldFieldCombine(onto, r, op, t);
+)LFX"
+R"LFX(            s = LiberaWorldFieldCombine(onto, r, op, t);
         }
     }
 
@@ -3830,8 +3853,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
-)LFX"
-R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
         return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
     if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
@@ -4091,7 +4113,8 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
 }
 vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
 {
-    vec2 position = ((vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy - vec2(0.5, 0.5)) * pc.Domain.xy;
+)LFX"
+R"LFX(    vec2 position = ((vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy - vec2(0.5, 0.5)) * pc.Domain.xy;
     vec2 total = vec2(0, 0);
     int count = int(pc.ForceNodes[0].x);
     vec2 values[8];
@@ -4103,8 +4126,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
    for (int reset = 0; reset < 8; ++reset) values[reset] = vec2(0, 0);
     for (int node = 0; node < 8; ++node)
     {
-)LFX"
-R"LFX(        if (node >= count) break;
+        if (node >= count) break;
         vec4 info = rows[node * 3];
         vec4 noise = rows[1 + node * 3];
         vec4 animation = rows[2 + node * 3];
@@ -4316,7 +4338,8 @@ void AdvectDyeMain(uvec3 id)
         chemistry.y = mix(chemistry.y, pc.Model.w, clamp(injection, 0.0, 1.0));
         chemistry.x += injection;
         float ignition = clamp((chemistry.y - pc.Reaction.y) / max(pc.Reaction.y, 0.000001), 0.0, 1.0);
-        float burnt = chemistry.x * (1.0 - LiberaMathExp(-pc.Reaction.x * ignition * pc.Grid.z));
+)LFX"
+R"LFX(        float burnt = chemistry.x * (1.0 - LiberaMathExp(-pc.Reaction.x * ignition * pc.Grid.z));
         chemistry.x -= burnt;
         chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * LiberaMathExp(-pc.Reaction.w * pc.Grid.z);
         chemistry.z = (chemistry.z + burnt) * densityDecay;
@@ -4333,8 +4356,7 @@ void AdvectDyeMain(uvec3 id)
     _Write0[index]=nextDye;
 }
 
-)LFX"
-R"LFX(// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
+// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
 void MoveWaterMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -4559,7 +4581,8 @@ void FlowMapMain(uvec3 id)
     vec2 flow = textureLod(_SourceMap,uv,float(0.0)).xy * 2.0 - 1.0;
     bool finite = isfinite(flow.x) && isfinite(flow.y);
     _Write0[index]=finite ? vec4(flow * pc.Force.xy, 0.0, 0.0) : vec4(0.0, 0.0, 0.0, 0.0);
-    _Write1[index]=vec4(0.0, 0.0, 0.0, pc.Source.w);
+)LFX"
+R"LFX(    _Write1[index]=vec4(0.0, 0.0, 0.0, pc.Source.w);
 }
 
 void RenderColorMain(uvec3 id)
@@ -4578,8 +4601,7 @@ void RenderColorMain(uvec3 id)
     }
     else if (LiberaFluidModelId() == 2)
     {
-)LFX"
-R"LFX(        float height = max(dye.x, 0.0);
+        float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
@@ -5230,6 +5252,34 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
 }
 #endif
 
+#ifndef LIBERA_IMPORT_SHAPES
+#define LIBERA_IMPORT_SHAPES
+// The distance functions of LIBERA FX, one for each shape: the SDF Field on the GPU (WorldField.lsl) and metaballs on the GPU and the CPU
+// (GpuMetaball/MetaballShape.lsl; docs/design/metaball-shapes.md). No bindings. After a change run
+// cmake -P Core/Source/Renderer/Metaball/MetaballShapeCpp.cmake.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// The signed distance (negative inside) from p, in the space of the shape. 0 Sphere: size.x the radius. 1 Box: size the half edges. 2 Capsule along Y:
+// size.x the radius, size.y half the line between the centres of its caps. 3 Ring in the XZ plane: size.x the radius of its line, size.y that of
+// the tube. 4 Plane: below Y = 0 is inside.
+float LiberaShapeDistance(uint shape, vec3 p, vec3 size)
+{
+    if (shape == 0u) return length(p) - size.x;
+    if (shape == 1u)
+    {
+        vec3 q = abs(p) - size;
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+    }
+    if (shape == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (shape == 3u)
+    {
+        float ring = length(vec2(p.x, p.z)) - size.x;
+        return length(vec2(ring, p.y)) - size.y;
+    }
+    return p.y;
+}
+#endif
+
 #ifndef LIBERA_IMPORT_WORLDFIELD
 #define LIBERA_IMPORT_WORLDFIELD
 
@@ -5367,7 +5417,8 @@ vec2 LiberaWorldFieldUnpackDensity(uint word)
 vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
-    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+)LFX"
+R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -5389,8 +5440,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
    for (uint corner = 0u; corner < 8u; ++corner)
     {
         ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
-)LFX"
-R"LFX(        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
             (corner & 4u) != 0u ? f.z : 1.0 - f.z);
         uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
         uint at = cells + cellIndex * 4u;
@@ -5409,23 +5459,6 @@ R"LFX(        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
-{
-    if (primitive == 0u) return length(p) - size.x;
-    if (primitive == 1u)
-    {
-        vec3 q = abs(p) - size;
-        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
-    }
-    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
-    if (primitive == 3u)
-    {
-        float ring = length(vec2(p.x, p.z)) - size.x;
-        return length(vec2(ring, p.y)) - size.y;
-    }
-    return p.y;
-}
-
 float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
 {
     if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
@@ -5460,7 +5493,7 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
             vec3 axis = -rotation.xyz;
             vec3 t = 2.0 * cross(axis, v);
             vec3 local = v + rotation.w * t + cross(axis, t);
-            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
+            float d = LiberaShapeDistance(uint(LiberaWorldFieldFloat(s + 1u)), local,
                 LiberaWorldFieldFloat3(s + 12u));
             distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
                 LiberaWorldFieldFloat(s + 2u));
@@ -5635,7 +5668,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     uint index = LiberaWorldFieldWord(cellItems + item);
                     vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
                     vec3 delta = q - p;
-                    float squared = dot(delta, delta);
+)LFX"
+R"LFX(                    float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
                     if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
@@ -5651,8 +5685,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
             carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
                 float(packedColor >> 24u)) / 255.0;
-)LFX"
-R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
+            uint capture = LiberaWorldFieldWord(d + 16u);
             if ((flags & 1u) != 0u)
             {
                 uint rank = LiberaWorldFieldWord(capture + nearestIndex * 2u);
@@ -5884,7 +5917,8 @@ R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
             inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
             found = inside;
             distanceOut = inside > 0.5 ? 0.0 : radius;
-        }
+)LFX"
+R"LFX(        }
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
         worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
@@ -5896,8 +5930,7 @@ R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
         vec3 q = LiberaWorldFieldPoint(data, p);
         float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
-)LFX"
-R"LFX(        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
+        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
         float local = 0.0;
         vec3 plus = vec3(0.0, 0.0, 0.0);
         vec3 minus = vec3(0.0, 0.0, 0.0);
@@ -6120,7 +6153,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             else if (op == 1u) t = answer;
             LiberaWorldFieldSample onto = s;
             if (mixes) onto = early;
-            s = LiberaWorldFieldCombine(onto, r, op, t);
+)LFX"
+R"LFX(            s = LiberaWorldFieldCombine(onto, r, op, t);
         }
     }
 
@@ -6131,8 +6165,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
-)LFX"
-R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
         return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
     if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
@@ -6392,7 +6425,8 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
 }
 vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
 {
-    vec2 position = ((vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy - vec2(0.5, 0.5)) * pc.Domain.xy;
+)LFX"
+R"LFX(    vec2 position = ((vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy - vec2(0.5, 0.5)) * pc.Domain.xy;
     vec2 total = vec2(0, 0);
     int count = int(pc.ForceNodes[0].x);
     vec2 values[8];
@@ -6404,8 +6438,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
    for (int reset = 0; reset < 8; ++reset) values[reset] = vec2(0, 0);
     for (int node = 0; node < 8; ++node)
     {
-)LFX"
-R"LFX(        if (node >= count) break;
+        if (node >= count) break;
         vec4 info = rows[node * 3];
         vec4 noise = rows[1 + node * 3];
         vec4 animation = rows[2 + node * 3];
@@ -6617,7 +6650,8 @@ void AdvectDyeMain(uvec3 id)
         chemistry.y = mix(chemistry.y, pc.Model.w, clamp(injection, 0.0, 1.0));
         chemistry.x += injection;
         float ignition = clamp((chemistry.y - pc.Reaction.y) / max(pc.Reaction.y, 0.000001), 0.0, 1.0);
-        float burnt = chemistry.x * (1.0 - LiberaMathExp(-pc.Reaction.x * ignition * pc.Grid.z));
+)LFX"
+R"LFX(        float burnt = chemistry.x * (1.0 - LiberaMathExp(-pc.Reaction.x * ignition * pc.Grid.z));
         chemistry.x -= burnt;
         chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * LiberaMathExp(-pc.Reaction.w * pc.Grid.z);
         chemistry.z = (chemistry.z + burnt) * densityDecay;
@@ -6634,8 +6668,7 @@ void AdvectDyeMain(uvec3 id)
     _Write0[index]=nextDye;
 }
 
-)LFX"
-R"LFX(// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
+// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
 void MoveWaterMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -6860,7 +6893,8 @@ void FlowMapMain(uvec3 id)
     vec2 flow = textureLod(_SourceMap,uv,float(0.0)).xy * 2.0 - 1.0;
     bool finite = isfinite(flow.x) && isfinite(flow.y);
     _Write0[index]=finite ? vec4(flow * pc.Force.xy, 0.0, 0.0) : vec4(0.0, 0.0, 0.0, 0.0);
-    _Write1[index]=vec4(0.0, 0.0, 0.0, pc.Source.w);
+)LFX"
+R"LFX(    _Write1[index]=vec4(0.0, 0.0, 0.0, pc.Source.w);
 }
 
 void RenderColorMain(uvec3 id)
@@ -6879,8 +6913,7 @@ void RenderColorMain(uvec3 id)
     }
     else if (LiberaFluidModelId() == 2)
     {
-)LFX"
-R"LFX(        float height = max(dye.x, 0.0);
+        float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
@@ -7531,6 +7564,34 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
 }
 #endif
 
+#ifndef LIBERA_IMPORT_SHAPES
+#define LIBERA_IMPORT_SHAPES
+// The distance functions of LIBERA FX, one for each shape: the SDF Field on the GPU (WorldField.lsl) and metaballs on the GPU and the CPU
+// (GpuMetaball/MetaballShape.lsl; docs/design/metaball-shapes.md). No bindings. After a change run
+// cmake -P Core/Source/Renderer/Metaball/MetaballShapeCpp.cmake.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// The signed distance (negative inside) from p, in the space of the shape. 0 Sphere: size.x the radius. 1 Box: size the half edges. 2 Capsule along Y:
+// size.x the radius, size.y half the line between the centres of its caps. 3 Ring in the XZ plane: size.x the radius of its line, size.y that of
+// the tube. 4 Plane: below Y = 0 is inside.
+float LiberaShapeDistance(uint shape, vec3 p, vec3 size)
+{
+    if (shape == 0u) return length(p) - size.x;
+    if (shape == 1u)
+    {
+        vec3 q = abs(p) - size;
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+    }
+    if (shape == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (shape == 3u)
+    {
+        float ring = length(vec2(p.x, p.z)) - size.x;
+        return length(vec2(ring, p.y)) - size.y;
+    }
+    return p.y;
+}
+#endif
+
 #ifndef LIBERA_IMPORT_WORLDFIELD
 #define LIBERA_IMPORT_WORLDFIELD
 
@@ -7668,7 +7729,8 @@ vec2 LiberaWorldFieldUnpackDensity(uint word)
 vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
-    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+)LFX"
+R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -7690,8 +7752,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
    for (uint corner = 0u; corner < 8u; ++corner)
     {
         ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
-)LFX"
-R"LFX(        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
             (corner & 4u) != 0u ? f.z : 1.0 - f.z);
         uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
         uint at = cells + cellIndex * 4u;
@@ -7710,23 +7771,6 @@ R"LFX(        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
-{
-    if (primitive == 0u) return length(p) - size.x;
-    if (primitive == 1u)
-    {
-        vec3 q = abs(p) - size;
-        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
-    }
-    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
-    if (primitive == 3u)
-    {
-        float ring = length(vec2(p.x, p.z)) - size.x;
-        return length(vec2(ring, p.y)) - size.y;
-    }
-    return p.y;
-}
-
 float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
 {
     if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
@@ -7761,7 +7805,7 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
             vec3 axis = -rotation.xyz;
             vec3 t = 2.0 * cross(axis, v);
             vec3 local = v + rotation.w * t + cross(axis, t);
-            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
+            float d = LiberaShapeDistance(uint(LiberaWorldFieldFloat(s + 1u)), local,
                 LiberaWorldFieldFloat3(s + 12u));
             distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
                 LiberaWorldFieldFloat(s + 2u));
@@ -7936,7 +7980,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     uint index = LiberaWorldFieldWord(cellItems + item);
                     vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
                     vec3 delta = q - p;
-                    float squared = dot(delta, delta);
+)LFX"
+R"LFX(                    float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
                     if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
@@ -7952,8 +7997,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
             carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
                 float(packedColor >> 24u)) / 255.0;
-)LFX"
-R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
+            uint capture = LiberaWorldFieldWord(d + 16u);
             if ((flags & 1u) != 0u)
             {
                 uint rank = LiberaWorldFieldWord(capture + nearestIndex * 2u);
@@ -8185,7 +8229,8 @@ R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
             inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
             found = inside;
             distanceOut = inside > 0.5 ? 0.0 : radius;
-        }
+)LFX"
+R"LFX(        }
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
         worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
@@ -8197,8 +8242,7 @@ R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
         vec3 q = LiberaWorldFieldPoint(data, p);
         float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
-)LFX"
-R"LFX(        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
+        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
         float local = 0.0;
         vec3 plus = vec3(0.0, 0.0, 0.0);
         vec3 minus = vec3(0.0, 0.0, 0.0);
@@ -8421,7 +8465,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             else if (op == 1u) t = answer;
             LiberaWorldFieldSample onto = s;
             if (mixes) onto = early;
-            s = LiberaWorldFieldCombine(onto, r, op, t);
+)LFX"
+R"LFX(            s = LiberaWorldFieldCombine(onto, r, op, t);
         }
     }
 
@@ -8432,8 +8477,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
-)LFX"
-R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
         return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
     if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
@@ -8693,7 +8737,8 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
 }
 vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
 {
-    vec2 position = ((vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy - vec2(0.5, 0.5)) * pc.Domain.xy;
+)LFX"
+R"LFX(    vec2 position = ((vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy - vec2(0.5, 0.5)) * pc.Domain.xy;
     vec2 total = vec2(0, 0);
     int count = int(pc.ForceNodes[0].x);
     vec2 values[8];
@@ -8705,8 +8750,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
    for (int reset = 0; reset < 8; ++reset) values[reset] = vec2(0, 0);
     for (int node = 0; node < 8; ++node)
     {
-)LFX"
-R"LFX(        if (node >= count) break;
+        if (node >= count) break;
         vec4 info = rows[node * 3];
         vec4 noise = rows[1 + node * 3];
         vec4 animation = rows[2 + node * 3];
@@ -8918,7 +8962,8 @@ void AdvectDyeMain(uvec3 id)
         chemistry.y = mix(chemistry.y, pc.Model.w, clamp(injection, 0.0, 1.0));
         chemistry.x += injection;
         float ignition = clamp((chemistry.y - pc.Reaction.y) / max(pc.Reaction.y, 0.000001), 0.0, 1.0);
-        float burnt = chemistry.x * (1.0 - LiberaMathExp(-pc.Reaction.x * ignition * pc.Grid.z));
+)LFX"
+R"LFX(        float burnt = chemistry.x * (1.0 - LiberaMathExp(-pc.Reaction.x * ignition * pc.Grid.z));
         chemistry.x -= burnt;
         chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * LiberaMathExp(-pc.Reaction.w * pc.Grid.z);
         chemistry.z = (chemistry.z + burnt) * densityDecay;
@@ -8935,8 +8980,7 @@ void AdvectDyeMain(uvec3 id)
     _Write0[index]=nextDye;
 }
 
-)LFX"
-R"LFX(// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
+// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
 void MoveWaterMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -9161,7 +9205,8 @@ void FlowMapMain(uvec3 id)
     vec2 flow = textureLod(_SourceMap,uv,float(0.0)).xy * 2.0 - 1.0;
     bool finite = isfinite(flow.x) && isfinite(flow.y);
     _Write0[index]=finite ? vec4(flow * pc.Force.xy, 0.0, 0.0) : vec4(0.0, 0.0, 0.0, 0.0);
-    _Write1[index]=vec4(0.0, 0.0, 0.0, pc.Source.w);
+)LFX"
+R"LFX(    _Write1[index]=vec4(0.0, 0.0, 0.0, pc.Source.w);
 }
 
 void RenderColorMain(uvec3 id)
@@ -9180,8 +9225,7 @@ void RenderColorMain(uvec3 id)
     }
     else if (LiberaFluidModelId() == 2)
     {
-)LFX"
-R"LFX(        float height = max(dye.x, 0.0);
+        float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
@@ -9832,6 +9876,34 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
 }
 #endif
 
+#ifndef LIBERA_IMPORT_SHAPES
+#define LIBERA_IMPORT_SHAPES
+// The distance functions of LIBERA FX, one for each shape: the SDF Field on the GPU (WorldField.lsl) and metaballs on the GPU and the CPU
+// (GpuMetaball/MetaballShape.lsl; docs/design/metaball-shapes.md). No bindings. After a change run
+// cmake -P Core/Source/Renderer/Metaball/MetaballShapeCpp.cmake.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// The signed distance (negative inside) from p, in the space of the shape. 0 Sphere: size.x the radius. 1 Box: size the half edges. 2 Capsule along Y:
+// size.x the radius, size.y half the line between the centres of its caps. 3 Ring in the XZ plane: size.x the radius of its line, size.y that of
+// the tube. 4 Plane: below Y = 0 is inside.
+float LiberaShapeDistance(uint shape, vec3 p, vec3 size)
+{
+    if (shape == 0u) return length(p) - size.x;
+    if (shape == 1u)
+    {
+        vec3 q = abs(p) - size;
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+    }
+    if (shape == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (shape == 3u)
+    {
+        float ring = length(vec2(p.x, p.z)) - size.x;
+        return length(vec2(ring, p.y)) - size.y;
+    }
+    return p.y;
+}
+#endif
+
 #ifndef LIBERA_IMPORT_WORLDFIELD
 #define LIBERA_IMPORT_WORLDFIELD
 
@@ -9969,7 +10041,8 @@ vec2 LiberaWorldFieldUnpackDensity(uint word)
 vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
-    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+)LFX"
+R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -9991,8 +10064,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
    for (uint corner = 0u; corner < 8u; ++corner)
     {
         ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
-)LFX"
-R"LFX(        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
             (corner & 4u) != 0u ? f.z : 1.0 - f.z);
         uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
         uint at = cells + cellIndex * 4u;
@@ -10011,23 +10083,6 @@ R"LFX(        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
-{
-    if (primitive == 0u) return length(p) - size.x;
-    if (primitive == 1u)
-    {
-        vec3 q = abs(p) - size;
-        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
-    }
-    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
-    if (primitive == 3u)
-    {
-        float ring = length(vec2(p.x, p.z)) - size.x;
-        return length(vec2(ring, p.y)) - size.y;
-    }
-    return p.y;
-}
-
 float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
 {
     if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
@@ -10062,7 +10117,7 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
             vec3 axis = -rotation.xyz;
             vec3 t = 2.0 * cross(axis, v);
             vec3 local = v + rotation.w * t + cross(axis, t);
-            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
+            float d = LiberaShapeDistance(uint(LiberaWorldFieldFloat(s + 1u)), local,
                 LiberaWorldFieldFloat3(s + 12u));
             distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
                 LiberaWorldFieldFloat(s + 2u));
@@ -10237,7 +10292,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     uint index = LiberaWorldFieldWord(cellItems + item);
                     vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
                     vec3 delta = q - p;
-                    float squared = dot(delta, delta);
+)LFX"
+R"LFX(                    float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
                     if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
@@ -10253,8 +10309,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
             carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
                 float(packedColor >> 24u)) / 255.0;
-)LFX"
-R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
+            uint capture = LiberaWorldFieldWord(d + 16u);
             if ((flags & 1u) != 0u)
             {
                 uint rank = LiberaWorldFieldWord(capture + nearestIndex * 2u);
@@ -10486,7 +10541,8 @@ R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
             inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
             found = inside;
             distanceOut = inside > 0.5 ? 0.0 : radius;
-        }
+)LFX"
+R"LFX(        }
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
         worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
@@ -10498,8 +10554,7 @@ R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
         vec3 q = LiberaWorldFieldPoint(data, p);
         float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
-)LFX"
-R"LFX(        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
+        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
         float local = 0.0;
         vec3 plus = vec3(0.0, 0.0, 0.0);
         vec3 minus = vec3(0.0, 0.0, 0.0);
@@ -10722,7 +10777,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             else if (op == 1u) t = answer;
             LiberaWorldFieldSample onto = s;
             if (mixes) onto = early;
-            s = LiberaWorldFieldCombine(onto, r, op, t);
+)LFX"
+R"LFX(            s = LiberaWorldFieldCombine(onto, r, op, t);
         }
     }
 
@@ -10733,8 +10789,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
-)LFX"
-R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
         return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
     if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
@@ -10994,7 +11049,8 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
 }
 vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
 {
-    vec2 position = ((vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy - vec2(0.5, 0.5)) * pc.Domain.xy;
+)LFX"
+R"LFX(    vec2 position = ((vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy - vec2(0.5, 0.5)) * pc.Domain.xy;
     vec2 total = vec2(0, 0);
     int count = int(pc.ForceNodes[0].x);
     vec2 values[8];
@@ -11006,8 +11062,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
    for (int reset = 0; reset < 8; ++reset) values[reset] = vec2(0, 0);
     for (int node = 0; node < 8; ++node)
     {
-)LFX"
-R"LFX(        if (node >= count) break;
+        if (node >= count) break;
         vec4 info = rows[node * 3];
         vec4 noise = rows[1 + node * 3];
         vec4 animation = rows[2 + node * 3];
@@ -11219,7 +11274,8 @@ void AdvectDyeMain(uvec3 id)
         chemistry.y = mix(chemistry.y, pc.Model.w, clamp(injection, 0.0, 1.0));
         chemistry.x += injection;
         float ignition = clamp((chemistry.y - pc.Reaction.y) / max(pc.Reaction.y, 0.000001), 0.0, 1.0);
-        float burnt = chemistry.x * (1.0 - LiberaMathExp(-pc.Reaction.x * ignition * pc.Grid.z));
+)LFX"
+R"LFX(        float burnt = chemistry.x * (1.0 - LiberaMathExp(-pc.Reaction.x * ignition * pc.Grid.z));
         chemistry.x -= burnt;
         chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * LiberaMathExp(-pc.Reaction.w * pc.Grid.z);
         chemistry.z = (chemistry.z + burnt) * densityDecay;
@@ -11236,8 +11292,7 @@ void AdvectDyeMain(uvec3 id)
     _Write0[index]=nextDye;
 }
 
-)LFX"
-R"LFX(// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
+// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
 void MoveWaterMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -11462,7 +11517,8 @@ void FlowMapMain(uvec3 id)
     vec2 flow = textureLod(_SourceMap,uv,float(0.0)).xy * 2.0 - 1.0;
     bool finite = isfinite(flow.x) && isfinite(flow.y);
     _Write0[index]=finite ? vec4(flow * pc.Force.xy, 0.0, 0.0) : vec4(0.0, 0.0, 0.0, 0.0);
-    _Write1[index]=vec4(0.0, 0.0, 0.0, pc.Source.w);
+)LFX"
+R"LFX(    _Write1[index]=vec4(0.0, 0.0, 0.0, pc.Source.w);
 }
 
 void RenderColorMain(uvec3 id)
@@ -11481,8 +11537,7 @@ void RenderColorMain(uvec3 id)
     }
     else if (LiberaFluidModelId() == 2)
     {
-)LFX"
-R"LFX(        float height = max(dye.x, 0.0);
+        float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
@@ -12133,6 +12188,34 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
 }
 #endif
 
+#ifndef LIBERA_IMPORT_SHAPES
+#define LIBERA_IMPORT_SHAPES
+// The distance functions of LIBERA FX, one for each shape: the SDF Field on the GPU (WorldField.lsl) and metaballs on the GPU and the CPU
+// (GpuMetaball/MetaballShape.lsl; docs/design/metaball-shapes.md). No bindings. After a change run
+// cmake -P Core/Source/Renderer/Metaball/MetaballShapeCpp.cmake.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// The signed distance (negative inside) from p, in the space of the shape. 0 Sphere: size.x the radius. 1 Box: size the half edges. 2 Capsule along Y:
+// size.x the radius, size.y half the line between the centres of its caps. 3 Ring in the XZ plane: size.x the radius of its line, size.y that of
+// the tube. 4 Plane: below Y = 0 is inside.
+float LiberaShapeDistance(uint shape, vec3 p, vec3 size)
+{
+    if (shape == 0u) return length(p) - size.x;
+    if (shape == 1u)
+    {
+        vec3 q = abs(p) - size;
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+    }
+    if (shape == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (shape == 3u)
+    {
+        float ring = length(vec2(p.x, p.z)) - size.x;
+        return length(vec2(ring, p.y)) - size.y;
+    }
+    return p.y;
+}
+#endif
+
 #ifndef LIBERA_IMPORT_WORLDFIELD
 #define LIBERA_IMPORT_WORLDFIELD
 
@@ -12270,7 +12353,8 @@ vec2 LiberaWorldFieldUnpackDensity(uint word)
 vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
-    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+)LFX"
+R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -12292,8 +12376,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
    for (uint corner = 0u; corner < 8u; ++corner)
     {
         ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
-)LFX"
-R"LFX(        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
             (corner & 4u) != 0u ? f.z : 1.0 - f.z);
         uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
         uint at = cells + cellIndex * 4u;
@@ -12312,23 +12395,6 @@ R"LFX(        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
-{
-    if (primitive == 0u) return length(p) - size.x;
-    if (primitive == 1u)
-    {
-        vec3 q = abs(p) - size;
-        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
-    }
-    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
-    if (primitive == 3u)
-    {
-        float ring = length(vec2(p.x, p.z)) - size.x;
-        return length(vec2(ring, p.y)) - size.y;
-    }
-    return p.y;
-}
-
 float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
 {
     if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
@@ -12363,7 +12429,7 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
             vec3 axis = -rotation.xyz;
             vec3 t = 2.0 * cross(axis, v);
             vec3 local = v + rotation.w * t + cross(axis, t);
-            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
+            float d = LiberaShapeDistance(uint(LiberaWorldFieldFloat(s + 1u)), local,
                 LiberaWorldFieldFloat3(s + 12u));
             distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
                 LiberaWorldFieldFloat(s + 2u));
@@ -12538,7 +12604,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     uint index = LiberaWorldFieldWord(cellItems + item);
                     vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
                     vec3 delta = q - p;
-                    float squared = dot(delta, delta);
+)LFX"
+R"LFX(                    float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
                     if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
@@ -12554,8 +12621,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
             carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
                 float(packedColor >> 24u)) / 255.0;
-)LFX"
-R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
+            uint capture = LiberaWorldFieldWord(d + 16u);
             if ((flags & 1u) != 0u)
             {
                 uint rank = LiberaWorldFieldWord(capture + nearestIndex * 2u);
@@ -12787,7 +12853,8 @@ R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
             inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
             found = inside;
             distanceOut = inside > 0.5 ? 0.0 : radius;
-        }
+)LFX"
+R"LFX(        }
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
         worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
@@ -12799,8 +12866,7 @@ R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
         vec3 q = LiberaWorldFieldPoint(data, p);
         float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
-)LFX"
-R"LFX(        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
+        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
         float local = 0.0;
         vec3 plus = vec3(0.0, 0.0, 0.0);
         vec3 minus = vec3(0.0, 0.0, 0.0);
@@ -13023,7 +13089,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             else if (op == 1u) t = answer;
             LiberaWorldFieldSample onto = s;
             if (mixes) onto = early;
-            s = LiberaWorldFieldCombine(onto, r, op, t);
+)LFX"
+R"LFX(            s = LiberaWorldFieldCombine(onto, r, op, t);
         }
     }
 
@@ -13034,8 +13101,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
-)LFX"
-R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
         return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
     if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
@@ -13295,7 +13361,8 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
 }
 vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
 {
-    vec2 position = ((vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy - vec2(0.5, 0.5)) * pc.Domain.xy;
+)LFX"
+R"LFX(    vec2 position = ((vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy - vec2(0.5, 0.5)) * pc.Domain.xy;
     vec2 total = vec2(0, 0);
     int count = int(pc.ForceNodes[0].x);
     vec2 values[8];
@@ -13307,8 +13374,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
    for (int reset = 0; reset < 8; ++reset) values[reset] = vec2(0, 0);
     for (int node = 0; node < 8; ++node)
     {
-)LFX"
-R"LFX(        if (node >= count) break;
+        if (node >= count) break;
         vec4 info = rows[node * 3];
         vec4 noise = rows[1 + node * 3];
         vec4 animation = rows[2 + node * 3];
@@ -13520,7 +13586,8 @@ void AdvectDyeMain(uvec3 id)
         chemistry.y = mix(chemistry.y, pc.Model.w, clamp(injection, 0.0, 1.0));
         chemistry.x += injection;
         float ignition = clamp((chemistry.y - pc.Reaction.y) / max(pc.Reaction.y, 0.000001), 0.0, 1.0);
-        float burnt = chemistry.x * (1.0 - LiberaMathExp(-pc.Reaction.x * ignition * pc.Grid.z));
+)LFX"
+R"LFX(        float burnt = chemistry.x * (1.0 - LiberaMathExp(-pc.Reaction.x * ignition * pc.Grid.z));
         chemistry.x -= burnt;
         chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * LiberaMathExp(-pc.Reaction.w * pc.Grid.z);
         chemistry.z = (chemistry.z + burnt) * densityDecay;
@@ -13537,8 +13604,7 @@ void AdvectDyeMain(uvec3 id)
     _Write0[index]=nextDye;
 }
 
-)LFX"
-R"LFX(// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
+// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
 void MoveWaterMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -13763,7 +13829,8 @@ void FlowMapMain(uvec3 id)
     vec2 flow = textureLod(_SourceMap,uv,float(0.0)).xy * 2.0 - 1.0;
     bool finite = isfinite(flow.x) && isfinite(flow.y);
     _Write0[index]=finite ? vec4(flow * pc.Force.xy, 0.0, 0.0) : vec4(0.0, 0.0, 0.0, 0.0);
-    _Write1[index]=vec4(0.0, 0.0, 0.0, pc.Source.w);
+)LFX"
+R"LFX(    _Write1[index]=vec4(0.0, 0.0, 0.0, pc.Source.w);
 }
 
 void RenderColorMain(uvec3 id)
@@ -13782,8 +13849,7 @@ void RenderColorMain(uvec3 id)
     }
     else if (LiberaFluidModelId() == 2)
     {
-)LFX"
-R"LFX(        float height = max(dye.x, 0.0);
+        float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
@@ -14434,6 +14500,34 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
 }
 #endif
 
+#ifndef LIBERA_IMPORT_SHAPES
+#define LIBERA_IMPORT_SHAPES
+// The distance functions of LIBERA FX, one for each shape: the SDF Field on the GPU (WorldField.lsl) and metaballs on the GPU and the CPU
+// (GpuMetaball/MetaballShape.lsl; docs/design/metaball-shapes.md). No bindings. After a change run
+// cmake -P Core/Source/Renderer/Metaball/MetaballShapeCpp.cmake.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// The signed distance (negative inside) from p, in the space of the shape. 0 Sphere: size.x the radius. 1 Box: size the half edges. 2 Capsule along Y:
+// size.x the radius, size.y half the line between the centres of its caps. 3 Ring in the XZ plane: size.x the radius of its line, size.y that of
+// the tube. 4 Plane: below Y = 0 is inside.
+float LiberaShapeDistance(uint shape, vec3 p, vec3 size)
+{
+    if (shape == 0u) return length(p) - size.x;
+    if (shape == 1u)
+    {
+        vec3 q = abs(p) - size;
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+    }
+    if (shape == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (shape == 3u)
+    {
+        float ring = length(vec2(p.x, p.z)) - size.x;
+        return length(vec2(ring, p.y)) - size.y;
+    }
+    return p.y;
+}
+#endif
+
 #ifndef LIBERA_IMPORT_WORLDFIELD
 #define LIBERA_IMPORT_WORLDFIELD
 
@@ -14571,7 +14665,8 @@ vec2 LiberaWorldFieldUnpackDensity(uint word)
 vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
-    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+)LFX"
+R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -14593,8 +14688,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
    for (uint corner = 0u; corner < 8u; ++corner)
     {
         ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
-)LFX"
-R"LFX(        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
             (corner & 4u) != 0u ? f.z : 1.0 - f.z);
         uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
         uint at = cells + cellIndex * 4u;
@@ -14613,23 +14707,6 @@ R"LFX(        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
-{
-    if (primitive == 0u) return length(p) - size.x;
-    if (primitive == 1u)
-    {
-        vec3 q = abs(p) - size;
-        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
-    }
-    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
-    if (primitive == 3u)
-    {
-        float ring = length(vec2(p.x, p.z)) - size.x;
-        return length(vec2(ring, p.y)) - size.y;
-    }
-    return p.y;
-}
-
 float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
 {
     if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
@@ -14664,7 +14741,7 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
             vec3 axis = -rotation.xyz;
             vec3 t = 2.0 * cross(axis, v);
             vec3 local = v + rotation.w * t + cross(axis, t);
-            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
+            float d = LiberaShapeDistance(uint(LiberaWorldFieldFloat(s + 1u)), local,
                 LiberaWorldFieldFloat3(s + 12u));
             distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
                 LiberaWorldFieldFloat(s + 2u));
@@ -14839,7 +14916,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     uint index = LiberaWorldFieldWord(cellItems + item);
                     vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
                     vec3 delta = q - p;
-                    float squared = dot(delta, delta);
+)LFX"
+R"LFX(                    float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
                     if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
@@ -14855,8 +14933,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
             carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
                 float(packedColor >> 24u)) / 255.0;
-)LFX"
-R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
+            uint capture = LiberaWorldFieldWord(d + 16u);
             if ((flags & 1u) != 0u)
             {
                 uint rank = LiberaWorldFieldWord(capture + nearestIndex * 2u);
@@ -15088,7 +15165,8 @@ R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
             inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
             found = inside;
             distanceOut = inside > 0.5 ? 0.0 : radius;
-        }
+)LFX"
+R"LFX(        }
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
         worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
@@ -15100,8 +15178,7 @@ R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
         vec3 q = LiberaWorldFieldPoint(data, p);
         float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
-)LFX"
-R"LFX(        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
+        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
         float local = 0.0;
         vec3 plus = vec3(0.0, 0.0, 0.0);
         vec3 minus = vec3(0.0, 0.0, 0.0);
@@ -15324,7 +15401,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             else if (op == 1u) t = answer;
             LiberaWorldFieldSample onto = s;
             if (mixes) onto = early;
-            s = LiberaWorldFieldCombine(onto, r, op, t);
+)LFX"
+R"LFX(            s = LiberaWorldFieldCombine(onto, r, op, t);
         }
     }
 
@@ -15335,8 +15413,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
-)LFX"
-R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
         return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
     if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
@@ -15596,7 +15673,8 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
 }
 vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
 {
-    vec2 position = ((vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy - vec2(0.5, 0.5)) * pc.Domain.xy;
+)LFX"
+R"LFX(    vec2 position = ((vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy - vec2(0.5, 0.5)) * pc.Domain.xy;
     vec2 total = vec2(0, 0);
     int count = int(pc.ForceNodes[0].x);
     vec2 values[8];
@@ -15608,8 +15686,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
    for (int reset = 0; reset < 8; ++reset) values[reset] = vec2(0, 0);
     for (int node = 0; node < 8; ++node)
     {
-)LFX"
-R"LFX(        if (node >= count) break;
+        if (node >= count) break;
         vec4 info = rows[node * 3];
         vec4 noise = rows[1 + node * 3];
         vec4 animation = rows[2 + node * 3];
@@ -15821,7 +15898,8 @@ void AdvectDyeMain(uvec3 id)
         chemistry.y = mix(chemistry.y, pc.Model.w, clamp(injection, 0.0, 1.0));
         chemistry.x += injection;
         float ignition = clamp((chemistry.y - pc.Reaction.y) / max(pc.Reaction.y, 0.000001), 0.0, 1.0);
-        float burnt = chemistry.x * (1.0 - LiberaMathExp(-pc.Reaction.x * ignition * pc.Grid.z));
+)LFX"
+R"LFX(        float burnt = chemistry.x * (1.0 - LiberaMathExp(-pc.Reaction.x * ignition * pc.Grid.z));
         chemistry.x -= burnt;
         chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * LiberaMathExp(-pc.Reaction.w * pc.Grid.z);
         chemistry.z = (chemistry.z + burnt) * densityDecay;
@@ -15838,8 +15916,7 @@ void AdvectDyeMain(uvec3 id)
     _Write0[index]=nextDye;
 }
 
-)LFX"
-R"LFX(// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
+// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
 void MoveWaterMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -16064,7 +16141,8 @@ void FlowMapMain(uvec3 id)
     vec2 flow = textureLod(_SourceMap,uv,float(0.0)).xy * 2.0 - 1.0;
     bool finite = isfinite(flow.x) && isfinite(flow.y);
     _Write0[index]=finite ? vec4(flow * pc.Force.xy, 0.0, 0.0) : vec4(0.0, 0.0, 0.0, 0.0);
-    _Write1[index]=vec4(0.0, 0.0, 0.0, pc.Source.w);
+)LFX"
+R"LFX(    _Write1[index]=vec4(0.0, 0.0, 0.0, pc.Source.w);
 }
 
 void RenderColorMain(uvec3 id)
@@ -16083,8 +16161,7 @@ void RenderColorMain(uvec3 id)
     }
     else if (LiberaFluidModelId() == 2)
     {
-)LFX"
-R"LFX(        float height = max(dye.x, 0.0);
+        float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
@@ -16735,6 +16812,34 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
 }
 #endif
 
+#ifndef LIBERA_IMPORT_SHAPES
+#define LIBERA_IMPORT_SHAPES
+// The distance functions of LIBERA FX, one for each shape: the SDF Field on the GPU (WorldField.lsl) and metaballs on the GPU and the CPU
+// (GpuMetaball/MetaballShape.lsl; docs/design/metaball-shapes.md). No bindings. After a change run
+// cmake -P Core/Source/Renderer/Metaball/MetaballShapeCpp.cmake.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// The signed distance (negative inside) from p, in the space of the shape. 0 Sphere: size.x the radius. 1 Box: size the half edges. 2 Capsule along Y:
+// size.x the radius, size.y half the line between the centres of its caps. 3 Ring in the XZ plane: size.x the radius of its line, size.y that of
+// the tube. 4 Plane: below Y = 0 is inside.
+float LiberaShapeDistance(uint shape, vec3 p, vec3 size)
+{
+    if (shape == 0u) return length(p) - size.x;
+    if (shape == 1u)
+    {
+        vec3 q = abs(p) - size;
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+    }
+    if (shape == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (shape == 3u)
+    {
+        float ring = length(vec2(p.x, p.z)) - size.x;
+        return length(vec2(ring, p.y)) - size.y;
+    }
+    return p.y;
+}
+#endif
+
 #ifndef LIBERA_IMPORT_WORLDFIELD
 #define LIBERA_IMPORT_WORLDFIELD
 
@@ -16872,7 +16977,8 @@ vec2 LiberaWorldFieldUnpackDensity(uint word)
 vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
-    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+)LFX"
+R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -16894,8 +17000,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
    for (uint corner = 0u; corner < 8u; ++corner)
     {
         ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
-)LFX"
-R"LFX(        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
             (corner & 4u) != 0u ? f.z : 1.0 - f.z);
         uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
         uint at = cells + cellIndex * 4u;
@@ -16914,23 +17019,6 @@ R"LFX(        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
-{
-    if (primitive == 0u) return length(p) - size.x;
-    if (primitive == 1u)
-    {
-        vec3 q = abs(p) - size;
-        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
-    }
-    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
-    if (primitive == 3u)
-    {
-        float ring = length(vec2(p.x, p.z)) - size.x;
-        return length(vec2(ring, p.y)) - size.y;
-    }
-    return p.y;
-}
-
 float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
 {
     if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
@@ -16965,7 +17053,7 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
             vec3 axis = -rotation.xyz;
             vec3 t = 2.0 * cross(axis, v);
             vec3 local = v + rotation.w * t + cross(axis, t);
-            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
+            float d = LiberaShapeDistance(uint(LiberaWorldFieldFloat(s + 1u)), local,
                 LiberaWorldFieldFloat3(s + 12u));
             distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
                 LiberaWorldFieldFloat(s + 2u));
@@ -17140,7 +17228,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     uint index = LiberaWorldFieldWord(cellItems + item);
                     vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
                     vec3 delta = q - p;
-                    float squared = dot(delta, delta);
+)LFX"
+R"LFX(                    float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
                     if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
@@ -17156,8 +17245,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
             carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
                 float(packedColor >> 24u)) / 255.0;
-)LFX"
-R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
+            uint capture = LiberaWorldFieldWord(d + 16u);
             if ((flags & 1u) != 0u)
             {
                 uint rank = LiberaWorldFieldWord(capture + nearestIndex * 2u);
@@ -17389,7 +17477,8 @@ R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
             inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
             found = inside;
             distanceOut = inside > 0.5 ? 0.0 : radius;
-        }
+)LFX"
+R"LFX(        }
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
         worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
@@ -17401,8 +17490,7 @@ R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
         vec3 q = LiberaWorldFieldPoint(data, p);
         float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
-)LFX"
-R"LFX(        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
+        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
         float local = 0.0;
         vec3 plus = vec3(0.0, 0.0, 0.0);
         vec3 minus = vec3(0.0, 0.0, 0.0);
@@ -17625,7 +17713,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             else if (op == 1u) t = answer;
             LiberaWorldFieldSample onto = s;
             if (mixes) onto = early;
-            s = LiberaWorldFieldCombine(onto, r, op, t);
+)LFX"
+R"LFX(            s = LiberaWorldFieldCombine(onto, r, op, t);
         }
     }
 
@@ -17636,8 +17725,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
-)LFX"
-R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
         return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
     if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
@@ -17897,7 +17985,8 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
 }
 vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
 {
-    vec2 position = ((vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy - vec2(0.5, 0.5)) * pc.Domain.xy;
+)LFX"
+R"LFX(    vec2 position = ((vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy - vec2(0.5, 0.5)) * pc.Domain.xy;
     vec2 total = vec2(0, 0);
     int count = int(pc.ForceNodes[0].x);
     vec2 values[8];
@@ -17909,8 +17998,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
    for (int reset = 0; reset < 8; ++reset) values[reset] = vec2(0, 0);
     for (int node = 0; node < 8; ++node)
     {
-)LFX"
-R"LFX(        if (node >= count) break;
+        if (node >= count) break;
         vec4 info = rows[node * 3];
         vec4 noise = rows[1 + node * 3];
         vec4 animation = rows[2 + node * 3];
@@ -18122,7 +18210,8 @@ void AdvectDyeMain(uvec3 id)
         chemistry.y = mix(chemistry.y, pc.Model.w, clamp(injection, 0.0, 1.0));
         chemistry.x += injection;
         float ignition = clamp((chemistry.y - pc.Reaction.y) / max(pc.Reaction.y, 0.000001), 0.0, 1.0);
-        float burnt = chemistry.x * (1.0 - LiberaMathExp(-pc.Reaction.x * ignition * pc.Grid.z));
+)LFX"
+R"LFX(        float burnt = chemistry.x * (1.0 - LiberaMathExp(-pc.Reaction.x * ignition * pc.Grid.z));
         chemistry.x -= burnt;
         chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * LiberaMathExp(-pc.Reaction.w * pc.Grid.z);
         chemistry.z = (chemistry.z + burnt) * densityDecay;
@@ -18139,8 +18228,7 @@ void AdvectDyeMain(uvec3 id)
     _Write0[index]=nextDye;
 }
 
-)LFX"
-R"LFX(// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
+// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
 void MoveWaterMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -18365,7 +18453,8 @@ void FlowMapMain(uvec3 id)
     vec2 flow = textureLod(_SourceMap,uv,float(0.0)).xy * 2.0 - 1.0;
     bool finite = isfinite(flow.x) && isfinite(flow.y);
     _Write0[index]=finite ? vec4(flow * pc.Force.xy, 0.0, 0.0) : vec4(0.0, 0.0, 0.0, 0.0);
-    _Write1[index]=vec4(0.0, 0.0, 0.0, pc.Source.w);
+)LFX"
+R"LFX(    _Write1[index]=vec4(0.0, 0.0, 0.0, pc.Source.w);
 }
 
 void RenderColorMain(uvec3 id)
@@ -18384,8 +18473,7 @@ void RenderColorMain(uvec3 id)
     }
     else if (LiberaFluidModelId() == 2)
     {
-)LFX"
-R"LFX(        float height = max(dye.x, 0.0);
+        float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
@@ -19036,6 +19124,34 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
 }
 #endif
 
+#ifndef LIBERA_IMPORT_SHAPES
+#define LIBERA_IMPORT_SHAPES
+// The distance functions of LIBERA FX, one for each shape: the SDF Field on the GPU (WorldField.lsl) and metaballs on the GPU and the CPU
+// (GpuMetaball/MetaballShape.lsl; docs/design/metaball-shapes.md). No bindings. After a change run
+// cmake -P Core/Source/Renderer/Metaball/MetaballShapeCpp.cmake.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// The signed distance (negative inside) from p, in the space of the shape. 0 Sphere: size.x the radius. 1 Box: size the half edges. 2 Capsule along Y:
+// size.x the radius, size.y half the line between the centres of its caps. 3 Ring in the XZ plane: size.x the radius of its line, size.y that of
+// the tube. 4 Plane: below Y = 0 is inside.
+float LiberaShapeDistance(uint shape, vec3 p, vec3 size)
+{
+    if (shape == 0u) return length(p) - size.x;
+    if (shape == 1u)
+    {
+        vec3 q = abs(p) - size;
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+    }
+    if (shape == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (shape == 3u)
+    {
+        float ring = length(vec2(p.x, p.z)) - size.x;
+        return length(vec2(ring, p.y)) - size.y;
+    }
+    return p.y;
+}
+#endif
+
 #ifndef LIBERA_IMPORT_WORLDFIELD
 #define LIBERA_IMPORT_WORLDFIELD
 
@@ -19173,7 +19289,8 @@ vec2 LiberaWorldFieldUnpackDensity(uint word)
 vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
-    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+)LFX"
+R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -19195,8 +19312,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
    for (uint corner = 0u; corner < 8u; ++corner)
     {
         ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
-)LFX"
-R"LFX(        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
             (corner & 4u) != 0u ? f.z : 1.0 - f.z);
         uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
         uint at = cells + cellIndex * 4u;
@@ -19215,23 +19331,6 @@ R"LFX(        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
-{
-    if (primitive == 0u) return length(p) - size.x;
-    if (primitive == 1u)
-    {
-        vec3 q = abs(p) - size;
-        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
-    }
-    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
-    if (primitive == 3u)
-    {
-        float ring = length(vec2(p.x, p.z)) - size.x;
-        return length(vec2(ring, p.y)) - size.y;
-    }
-    return p.y;
-}
-
 float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
 {
     if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
@@ -19266,7 +19365,7 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
             vec3 axis = -rotation.xyz;
             vec3 t = 2.0 * cross(axis, v);
             vec3 local = v + rotation.w * t + cross(axis, t);
-            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
+            float d = LiberaShapeDistance(uint(LiberaWorldFieldFloat(s + 1u)), local,
                 LiberaWorldFieldFloat3(s + 12u));
             distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
                 LiberaWorldFieldFloat(s + 2u));
@@ -19441,7 +19540,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     uint index = LiberaWorldFieldWord(cellItems + item);
                     vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
                     vec3 delta = q - p;
-                    float squared = dot(delta, delta);
+)LFX"
+R"LFX(                    float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
                     if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
@@ -19457,8 +19557,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
             carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
                 float(packedColor >> 24u)) / 255.0;
-)LFX"
-R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
+            uint capture = LiberaWorldFieldWord(d + 16u);
             if ((flags & 1u) != 0u)
             {
                 uint rank = LiberaWorldFieldWord(capture + nearestIndex * 2u);
@@ -19690,7 +19789,8 @@ R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
             inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
             found = inside;
             distanceOut = inside > 0.5 ? 0.0 : radius;
-        }
+)LFX"
+R"LFX(        }
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
         worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
@@ -19702,8 +19802,7 @@ R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
         vec3 q = LiberaWorldFieldPoint(data, p);
         float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
-)LFX"
-R"LFX(        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
+        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
         float local = 0.0;
         vec3 plus = vec3(0.0, 0.0, 0.0);
         vec3 minus = vec3(0.0, 0.0, 0.0);
@@ -19926,7 +20025,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             else if (op == 1u) t = answer;
             LiberaWorldFieldSample onto = s;
             if (mixes) onto = early;
-            s = LiberaWorldFieldCombine(onto, r, op, t);
+)LFX"
+R"LFX(            s = LiberaWorldFieldCombine(onto, r, op, t);
         }
     }
 
@@ -19937,8 +20037,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
-)LFX"
-R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
         return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
     if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
@@ -20198,7 +20297,8 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
 }
 vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
 {
-    vec2 position = ((vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy - vec2(0.5, 0.5)) * pc.Domain.xy;
+)LFX"
+R"LFX(    vec2 position = ((vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy - vec2(0.5, 0.5)) * pc.Domain.xy;
     vec2 total = vec2(0, 0);
     int count = int(pc.ForceNodes[0].x);
     vec2 values[8];
@@ -20210,8 +20310,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
    for (int reset = 0; reset < 8; ++reset) values[reset] = vec2(0, 0);
     for (int node = 0; node < 8; ++node)
     {
-)LFX"
-R"LFX(        if (node >= count) break;
+        if (node >= count) break;
         vec4 info = rows[node * 3];
         vec4 noise = rows[1 + node * 3];
         vec4 animation = rows[2 + node * 3];
@@ -20423,7 +20522,8 @@ void AdvectDyeMain(uvec3 id)
         chemistry.y = mix(chemistry.y, pc.Model.w, clamp(injection, 0.0, 1.0));
         chemistry.x += injection;
         float ignition = clamp((chemistry.y - pc.Reaction.y) / max(pc.Reaction.y, 0.000001), 0.0, 1.0);
-        float burnt = chemistry.x * (1.0 - LiberaMathExp(-pc.Reaction.x * ignition * pc.Grid.z));
+)LFX"
+R"LFX(        float burnt = chemistry.x * (1.0 - LiberaMathExp(-pc.Reaction.x * ignition * pc.Grid.z));
         chemistry.x -= burnt;
         chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * LiberaMathExp(-pc.Reaction.w * pc.Grid.z);
         chemistry.z = (chemistry.z + burnt) * densityDecay;
@@ -20440,8 +20540,7 @@ void AdvectDyeMain(uvec3 id)
     _Write0[index]=nextDye;
 }
 
-)LFX"
-R"LFX(// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
+// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
 void MoveWaterMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -20666,7 +20765,8 @@ void FlowMapMain(uvec3 id)
     vec2 flow = textureLod(_SourceMap,uv,float(0.0)).xy * 2.0 - 1.0;
     bool finite = isfinite(flow.x) && isfinite(flow.y);
     _Write0[index]=finite ? vec4(flow * pc.Force.xy, 0.0, 0.0) : vec4(0.0, 0.0, 0.0, 0.0);
-    _Write1[index]=vec4(0.0, 0.0, 0.0, pc.Source.w);
+)LFX"
+R"LFX(    _Write1[index]=vec4(0.0, 0.0, 0.0, pc.Source.w);
 }
 
 void RenderColorMain(uvec3 id)
@@ -20685,8 +20785,7 @@ void RenderColorMain(uvec3 id)
     }
     else if (LiberaFluidModelId() == 2)
     {
-)LFX"
-R"LFX(        float height = max(dye.x, 0.0);
+        float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
@@ -21337,6 +21436,34 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
 }
 #endif
 
+#ifndef LIBERA_IMPORT_SHAPES
+#define LIBERA_IMPORT_SHAPES
+// The distance functions of LIBERA FX, one for each shape: the SDF Field on the GPU (WorldField.lsl) and metaballs on the GPU and the CPU
+// (GpuMetaball/MetaballShape.lsl; docs/design/metaball-shapes.md). No bindings. After a change run
+// cmake -P Core/Source/Renderer/Metaball/MetaballShapeCpp.cmake.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// The signed distance (negative inside) from p, in the space of the shape. 0 Sphere: size.x the radius. 1 Box: size the half edges. 2 Capsule along Y:
+// size.x the radius, size.y half the line between the centres of its caps. 3 Ring in the XZ plane: size.x the radius of its line, size.y that of
+// the tube. 4 Plane: below Y = 0 is inside.
+float LiberaShapeDistance(uint shape, vec3 p, vec3 size)
+{
+    if (shape == 0u) return length(p) - size.x;
+    if (shape == 1u)
+    {
+        vec3 q = abs(p) - size;
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+    }
+    if (shape == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (shape == 3u)
+    {
+        float ring = length(vec2(p.x, p.z)) - size.x;
+        return length(vec2(ring, p.y)) - size.y;
+    }
+    return p.y;
+}
+#endif
+
 #ifndef LIBERA_IMPORT_WORLDFIELD
 #define LIBERA_IMPORT_WORLDFIELD
 
@@ -21474,7 +21601,8 @@ vec2 LiberaWorldFieldUnpackDensity(uint word)
 vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
-    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+)LFX"
+R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -21496,8 +21624,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
    for (uint corner = 0u; corner < 8u; ++corner)
     {
         ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
-)LFX"
-R"LFX(        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
             (corner & 4u) != 0u ? f.z : 1.0 - f.z);
         uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
         uint at = cells + cellIndex * 4u;
@@ -21516,23 +21643,6 @@ R"LFX(        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
-{
-    if (primitive == 0u) return length(p) - size.x;
-    if (primitive == 1u)
-    {
-        vec3 q = abs(p) - size;
-        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
-    }
-    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
-    if (primitive == 3u)
-    {
-        float ring = length(vec2(p.x, p.z)) - size.x;
-        return length(vec2(ring, p.y)) - size.y;
-    }
-    return p.y;
-}
-
 float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
 {
     if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
@@ -21567,7 +21677,7 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
             vec3 axis = -rotation.xyz;
             vec3 t = 2.0 * cross(axis, v);
             vec3 local = v + rotation.w * t + cross(axis, t);
-            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
+            float d = LiberaShapeDistance(uint(LiberaWorldFieldFloat(s + 1u)), local,
                 LiberaWorldFieldFloat3(s + 12u));
             distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
                 LiberaWorldFieldFloat(s + 2u));
@@ -21742,7 +21852,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     uint index = LiberaWorldFieldWord(cellItems + item);
                     vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
                     vec3 delta = q - p;
-                    float squared = dot(delta, delta);
+)LFX"
+R"LFX(                    float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
                     if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
@@ -21758,8 +21869,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
             carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
                 float(packedColor >> 24u)) / 255.0;
-)LFX"
-R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
+            uint capture = LiberaWorldFieldWord(d + 16u);
             if ((flags & 1u) != 0u)
             {
                 uint rank = LiberaWorldFieldWord(capture + nearestIndex * 2u);
@@ -21991,7 +22101,8 @@ R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
             inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
             found = inside;
             distanceOut = inside > 0.5 ? 0.0 : radius;
-        }
+)LFX"
+R"LFX(        }
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
         worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
@@ -22003,8 +22114,7 @@ R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
         vec3 q = LiberaWorldFieldPoint(data, p);
         float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
-)LFX"
-R"LFX(        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
+        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
         float local = 0.0;
         vec3 plus = vec3(0.0, 0.0, 0.0);
         vec3 minus = vec3(0.0, 0.0, 0.0);
@@ -22227,7 +22337,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             else if (op == 1u) t = answer;
             LiberaWorldFieldSample onto = s;
             if (mixes) onto = early;
-            s = LiberaWorldFieldCombine(onto, r, op, t);
+)LFX"
+R"LFX(            s = LiberaWorldFieldCombine(onto, r, op, t);
         }
     }
 
@@ -22238,8 +22349,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
-)LFX"
-R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
         return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
     if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
@@ -22499,7 +22609,8 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
 }
 vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
 {
-    vec2 position = ((vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy - vec2(0.5, 0.5)) * pc.Domain.xy;
+)LFX"
+R"LFX(    vec2 position = ((vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy - vec2(0.5, 0.5)) * pc.Domain.xy;
     vec2 total = vec2(0, 0);
     int count = int(pc.ForceNodes[0].x);
     vec2 values[8];
@@ -22511,8 +22622,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
    for (int reset = 0; reset < 8; ++reset) values[reset] = vec2(0, 0);
     for (int node = 0; node < 8; ++node)
     {
-)LFX"
-R"LFX(        if (node >= count) break;
+        if (node >= count) break;
         vec4 info = rows[node * 3];
         vec4 noise = rows[1 + node * 3];
         vec4 animation = rows[2 + node * 3];
@@ -22724,7 +22834,8 @@ void AdvectDyeMain(uvec3 id)
         chemistry.y = mix(chemistry.y, pc.Model.w, clamp(injection, 0.0, 1.0));
         chemistry.x += injection;
         float ignition = clamp((chemistry.y - pc.Reaction.y) / max(pc.Reaction.y, 0.000001), 0.0, 1.0);
-        float burnt = chemistry.x * (1.0 - LiberaMathExp(-pc.Reaction.x * ignition * pc.Grid.z));
+)LFX"
+R"LFX(        float burnt = chemistry.x * (1.0 - LiberaMathExp(-pc.Reaction.x * ignition * pc.Grid.z));
         chemistry.x -= burnt;
         chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * LiberaMathExp(-pc.Reaction.w * pc.Grid.z);
         chemistry.z = (chemistry.z + burnt) * densityDecay;
@@ -22741,8 +22852,7 @@ void AdvectDyeMain(uvec3 id)
     _Write0[index]=nextDye;
 }
 
-)LFX"
-R"LFX(// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
+// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
 void MoveWaterMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -22967,7 +23077,8 @@ void FlowMapMain(uvec3 id)
     vec2 flow = textureLod(_SourceMap,uv,float(0.0)).xy * 2.0 - 1.0;
     bool finite = isfinite(flow.x) && isfinite(flow.y);
     _Write0[index]=finite ? vec4(flow * pc.Force.xy, 0.0, 0.0) : vec4(0.0, 0.0, 0.0, 0.0);
-    _Write1[index]=vec4(0.0, 0.0, 0.0, pc.Source.w);
+)LFX"
+R"LFX(    _Write1[index]=vec4(0.0, 0.0, 0.0, pc.Source.w);
 }
 
 void RenderColorMain(uvec3 id)
@@ -22986,8 +23097,7 @@ void RenderColorMain(uvec3 id)
     }
     else if (LiberaFluidModelId() == 2)
     {
-)LFX"
-R"LFX(        float height = max(dye.x, 0.0);
+        float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
@@ -23638,6 +23748,34 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
 }
 #endif
 
+#ifndef LIBERA_IMPORT_SHAPES
+#define LIBERA_IMPORT_SHAPES
+// The distance functions of LIBERA FX, one for each shape: the SDF Field on the GPU (WorldField.lsl) and metaballs on the GPU and the CPU
+// (GpuMetaball/MetaballShape.lsl; docs/design/metaball-shapes.md). No bindings. After a change run
+// cmake -P Core/Source/Renderer/Metaball/MetaballShapeCpp.cmake.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// The signed distance (negative inside) from p, in the space of the shape. 0 Sphere: size.x the radius. 1 Box: size the half edges. 2 Capsule along Y:
+// size.x the radius, size.y half the line between the centres of its caps. 3 Ring in the XZ plane: size.x the radius of its line, size.y that of
+// the tube. 4 Plane: below Y = 0 is inside.
+float LiberaShapeDistance(uint shape, vec3 p, vec3 size)
+{
+    if (shape == 0u) return length(p) - size.x;
+    if (shape == 1u)
+    {
+        vec3 q = abs(p) - size;
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+    }
+    if (shape == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (shape == 3u)
+    {
+        float ring = length(vec2(p.x, p.z)) - size.x;
+        return length(vec2(ring, p.y)) - size.y;
+    }
+    return p.y;
+}
+#endif
+
 #ifndef LIBERA_IMPORT_WORLDFIELD
 #define LIBERA_IMPORT_WORLDFIELD
 
@@ -23775,7 +23913,8 @@ vec2 LiberaWorldFieldUnpackDensity(uint word)
 vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
-    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+)LFX"
+R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -23797,8 +23936,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
    for (uint corner = 0u; corner < 8u; ++corner)
     {
         ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
-)LFX"
-R"LFX(        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
             (corner & 4u) != 0u ? f.z : 1.0 - f.z);
         uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
         uint at = cells + cellIndex * 4u;
@@ -23817,23 +23955,6 @@ R"LFX(        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
-{
-    if (primitive == 0u) return length(p) - size.x;
-    if (primitive == 1u)
-    {
-        vec3 q = abs(p) - size;
-        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
-    }
-    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
-    if (primitive == 3u)
-    {
-        float ring = length(vec2(p.x, p.z)) - size.x;
-        return length(vec2(ring, p.y)) - size.y;
-    }
-    return p.y;
-}
-
 float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
 {
     if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
@@ -23868,7 +23989,7 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
             vec3 axis = -rotation.xyz;
             vec3 t = 2.0 * cross(axis, v);
             vec3 local = v + rotation.w * t + cross(axis, t);
-            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
+            float d = LiberaShapeDistance(uint(LiberaWorldFieldFloat(s + 1u)), local,
                 LiberaWorldFieldFloat3(s + 12u));
             distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
                 LiberaWorldFieldFloat(s + 2u));
@@ -24043,7 +24164,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     uint index = LiberaWorldFieldWord(cellItems + item);
                     vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
                     vec3 delta = q - p;
-                    float squared = dot(delta, delta);
+)LFX"
+R"LFX(                    float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
                     if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
@@ -24059,8 +24181,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
             carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
                 float(packedColor >> 24u)) / 255.0;
-)LFX"
-R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
+            uint capture = LiberaWorldFieldWord(d + 16u);
             if ((flags & 1u) != 0u)
             {
                 uint rank = LiberaWorldFieldWord(capture + nearestIndex * 2u);
@@ -24292,7 +24413,8 @@ R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
             inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
             found = inside;
             distanceOut = inside > 0.5 ? 0.0 : radius;
-        }
+)LFX"
+R"LFX(        }
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
         worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
@@ -24304,8 +24426,7 @@ R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
         vec3 q = LiberaWorldFieldPoint(data, p);
         float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
-)LFX"
-R"LFX(        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
+        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
         float local = 0.0;
         vec3 plus = vec3(0.0, 0.0, 0.0);
         vec3 minus = vec3(0.0, 0.0, 0.0);
@@ -24528,7 +24649,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             else if (op == 1u) t = answer;
             LiberaWorldFieldSample onto = s;
             if (mixes) onto = early;
-            s = LiberaWorldFieldCombine(onto, r, op, t);
+)LFX"
+R"LFX(            s = LiberaWorldFieldCombine(onto, r, op, t);
         }
     }
 
@@ -24539,8 +24661,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
-)LFX"
-R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
         return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
     if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
@@ -24800,7 +24921,8 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
 }
 vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
 {
-    vec2 position = ((vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy - vec2(0.5, 0.5)) * pc.Domain.xy;
+)LFX"
+R"LFX(    vec2 position = ((vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy - vec2(0.5, 0.5)) * pc.Domain.xy;
     vec2 total = vec2(0, 0);
     int count = int(pc.ForceNodes[0].x);
     vec2 values[8];
@@ -24812,8 +24934,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
    for (int reset = 0; reset < 8; ++reset) values[reset] = vec2(0, 0);
     for (int node = 0; node < 8; ++node)
     {
-)LFX"
-R"LFX(        if (node >= count) break;
+        if (node >= count) break;
         vec4 info = rows[node * 3];
         vec4 noise = rows[1 + node * 3];
         vec4 animation = rows[2 + node * 3];
@@ -25025,7 +25146,8 @@ void AdvectDyeMain(uvec3 id)
         chemistry.y = mix(chemistry.y, pc.Model.w, clamp(injection, 0.0, 1.0));
         chemistry.x += injection;
         float ignition = clamp((chemistry.y - pc.Reaction.y) / max(pc.Reaction.y, 0.000001), 0.0, 1.0);
-        float burnt = chemistry.x * (1.0 - LiberaMathExp(-pc.Reaction.x * ignition * pc.Grid.z));
+)LFX"
+R"LFX(        float burnt = chemistry.x * (1.0 - LiberaMathExp(-pc.Reaction.x * ignition * pc.Grid.z));
         chemistry.x -= burnt;
         chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * LiberaMathExp(-pc.Reaction.w * pc.Grid.z);
         chemistry.z = (chemistry.z + burnt) * densityDecay;
@@ -25042,8 +25164,7 @@ void AdvectDyeMain(uvec3 id)
     _Write0[index]=nextDye;
 }
 
-)LFX"
-R"LFX(// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
+// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
 void MoveWaterMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -25268,7 +25389,8 @@ void FlowMapMain(uvec3 id)
     vec2 flow = textureLod(_SourceMap,uv,float(0.0)).xy * 2.0 - 1.0;
     bool finite = isfinite(flow.x) && isfinite(flow.y);
     _Write0[index]=finite ? vec4(flow * pc.Force.xy, 0.0, 0.0) : vec4(0.0, 0.0, 0.0, 0.0);
-    _Write1[index]=vec4(0.0, 0.0, 0.0, pc.Source.w);
+)LFX"
+R"LFX(    _Write1[index]=vec4(0.0, 0.0, 0.0, pc.Source.w);
 }
 
 void RenderColorMain(uvec3 id)
@@ -25287,8 +25409,7 @@ void RenderColorMain(uvec3 id)
     }
     else if (LiberaFluidModelId() == 2)
     {
-)LFX"
-R"LFX(        float height = max(dye.x, 0.0);
+        float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
@@ -25939,6 +26060,34 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
 }
 #endif
 
+#ifndef LIBERA_IMPORT_SHAPES
+#define LIBERA_IMPORT_SHAPES
+// The distance functions of LIBERA FX, one for each shape: the SDF Field on the GPU (WorldField.lsl) and metaballs on the GPU and the CPU
+// (GpuMetaball/MetaballShape.lsl; docs/design/metaball-shapes.md). No bindings. After a change run
+// cmake -P Core/Source/Renderer/Metaball/MetaballShapeCpp.cmake.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// The signed distance (negative inside) from p, in the space of the shape. 0 Sphere: size.x the radius. 1 Box: size the half edges. 2 Capsule along Y:
+// size.x the radius, size.y half the line between the centres of its caps. 3 Ring in the XZ plane: size.x the radius of its line, size.y that of
+// the tube. 4 Plane: below Y = 0 is inside.
+float LiberaShapeDistance(uint shape, vec3 p, vec3 size)
+{
+    if (shape == 0u) return length(p) - size.x;
+    if (shape == 1u)
+    {
+        vec3 q = abs(p) - size;
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+    }
+    if (shape == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (shape == 3u)
+    {
+        float ring = length(vec2(p.x, p.z)) - size.x;
+        return length(vec2(ring, p.y)) - size.y;
+    }
+    return p.y;
+}
+#endif
+
 #ifndef LIBERA_IMPORT_WORLDFIELD
 #define LIBERA_IMPORT_WORLDFIELD
 
@@ -26076,7 +26225,8 @@ vec2 LiberaWorldFieldUnpackDensity(uint word)
 vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
-    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+)LFX"
+R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -26098,8 +26248,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
    for (uint corner = 0u; corner < 8u; ++corner)
     {
         ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
-)LFX"
-R"LFX(        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
             (corner & 4u) != 0u ? f.z : 1.0 - f.z);
         uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
         uint at = cells + cellIndex * 4u;
@@ -26118,23 +26267,6 @@ R"LFX(        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
-{
-    if (primitive == 0u) return length(p) - size.x;
-    if (primitive == 1u)
-    {
-        vec3 q = abs(p) - size;
-        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
-    }
-    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
-    if (primitive == 3u)
-    {
-        float ring = length(vec2(p.x, p.z)) - size.x;
-        return length(vec2(ring, p.y)) - size.y;
-    }
-    return p.y;
-}
-
 float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
 {
     if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
@@ -26169,7 +26301,7 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
             vec3 axis = -rotation.xyz;
             vec3 t = 2.0 * cross(axis, v);
             vec3 local = v + rotation.w * t + cross(axis, t);
-            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
+            float d = LiberaShapeDistance(uint(LiberaWorldFieldFloat(s + 1u)), local,
                 LiberaWorldFieldFloat3(s + 12u));
             distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
                 LiberaWorldFieldFloat(s + 2u));
@@ -26344,7 +26476,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     uint index = LiberaWorldFieldWord(cellItems + item);
                     vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
                     vec3 delta = q - p;
-                    float squared = dot(delta, delta);
+)LFX"
+R"LFX(                    float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
                     if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
@@ -26360,8 +26493,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
             carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
                 float(packedColor >> 24u)) / 255.0;
-)LFX"
-R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
+            uint capture = LiberaWorldFieldWord(d + 16u);
             if ((flags & 1u) != 0u)
             {
                 uint rank = LiberaWorldFieldWord(capture + nearestIndex * 2u);
@@ -26593,7 +26725,8 @@ R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
             inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
             found = inside;
             distanceOut = inside > 0.5 ? 0.0 : radius;
-        }
+)LFX"
+R"LFX(        }
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
         worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
@@ -26605,8 +26738,7 @@ R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
         vec3 q = LiberaWorldFieldPoint(data, p);
         float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
-)LFX"
-R"LFX(        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
+        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
         float local = 0.0;
         vec3 plus = vec3(0.0, 0.0, 0.0);
         vec3 minus = vec3(0.0, 0.0, 0.0);
@@ -26829,7 +26961,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             else if (op == 1u) t = answer;
             LiberaWorldFieldSample onto = s;
             if (mixes) onto = early;
-            s = LiberaWorldFieldCombine(onto, r, op, t);
+)LFX"
+R"LFX(            s = LiberaWorldFieldCombine(onto, r, op, t);
         }
     }
 
@@ -26840,8 +26973,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
-)LFX"
-R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
         return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
     if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
@@ -27101,7 +27233,8 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
 }
 vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
 {
-    vec2 position = ((vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy - vec2(0.5, 0.5)) * pc.Domain.xy;
+)LFX"
+R"LFX(    vec2 position = ((vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy - vec2(0.5, 0.5)) * pc.Domain.xy;
     vec2 total = vec2(0, 0);
     int count = int(pc.ForceNodes[0].x);
     vec2 values[8];
@@ -27113,8 +27246,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
    for (int reset = 0; reset < 8; ++reset) values[reset] = vec2(0, 0);
     for (int node = 0; node < 8; ++node)
     {
-)LFX"
-R"LFX(        if (node >= count) break;
+        if (node >= count) break;
         vec4 info = rows[node * 3];
         vec4 noise = rows[1 + node * 3];
         vec4 animation = rows[2 + node * 3];
@@ -27326,7 +27458,8 @@ void AdvectDyeMain(uvec3 id)
         chemistry.y = mix(chemistry.y, pc.Model.w, clamp(injection, 0.0, 1.0));
         chemistry.x += injection;
         float ignition = clamp((chemistry.y - pc.Reaction.y) / max(pc.Reaction.y, 0.000001), 0.0, 1.0);
-        float burnt = chemistry.x * (1.0 - LiberaMathExp(-pc.Reaction.x * ignition * pc.Grid.z));
+)LFX"
+R"LFX(        float burnt = chemistry.x * (1.0 - LiberaMathExp(-pc.Reaction.x * ignition * pc.Grid.z));
         chemistry.x -= burnt;
         chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * LiberaMathExp(-pc.Reaction.w * pc.Grid.z);
         chemistry.z = (chemistry.z + burnt) * densityDecay;
@@ -27343,8 +27476,7 @@ void AdvectDyeMain(uvec3 id)
     _Write0[index]=nextDye;
 }
 
-)LFX"
-R"LFX(// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
+// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
 void MoveWaterMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -27569,7 +27701,8 @@ void FlowMapMain(uvec3 id)
     vec2 flow = textureLod(_SourceMap,uv,float(0.0)).xy * 2.0 - 1.0;
     bool finite = isfinite(flow.x) && isfinite(flow.y);
     _Write0[index]=finite ? vec4(flow * pc.Force.xy, 0.0, 0.0) : vec4(0.0, 0.0, 0.0, 0.0);
-    _Write1[index]=vec4(0.0, 0.0, 0.0, pc.Source.w);
+)LFX"
+R"LFX(    _Write1[index]=vec4(0.0, 0.0, 0.0, pc.Source.w);
 }
 
 void RenderColorMain(uvec3 id)
@@ -27588,8 +27721,7 @@ void RenderColorMain(uvec3 id)
     }
     else if (LiberaFluidModelId() == 2)
     {
-)LFX"
-R"LFX(        float height = max(dye.x, 0.0);
+        float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
@@ -28240,6 +28372,34 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
 }
 #endif
 
+#ifndef LIBERA_IMPORT_SHAPES
+#define LIBERA_IMPORT_SHAPES
+// The distance functions of LIBERA FX, one for each shape: the SDF Field on the GPU (WorldField.lsl) and metaballs on the GPU and the CPU
+// (GpuMetaball/MetaballShape.lsl; docs/design/metaball-shapes.md). No bindings. After a change run
+// cmake -P Core/Source/Renderer/Metaball/MetaballShapeCpp.cmake.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// The signed distance (negative inside) from p, in the space of the shape. 0 Sphere: size.x the radius. 1 Box: size the half edges. 2 Capsule along Y:
+// size.x the radius, size.y half the line between the centres of its caps. 3 Ring in the XZ plane: size.x the radius of its line, size.y that of
+// the tube. 4 Plane: below Y = 0 is inside.
+float LiberaShapeDistance(uint shape, vec3 p, vec3 size)
+{
+    if (shape == 0u) return length(p) - size.x;
+    if (shape == 1u)
+    {
+        vec3 q = abs(p) - size;
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+    }
+    if (shape == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (shape == 3u)
+    {
+        float ring = length(vec2(p.x, p.z)) - size.x;
+        return length(vec2(ring, p.y)) - size.y;
+    }
+    return p.y;
+}
+#endif
+
 #ifndef LIBERA_IMPORT_WORLDFIELD
 #define LIBERA_IMPORT_WORLDFIELD
 
@@ -28377,7 +28537,8 @@ vec2 LiberaWorldFieldUnpackDensity(uint word)
 vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
-    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+)LFX"
+R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -28399,8 +28560,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
    for (uint corner = 0u; corner < 8u; ++corner)
     {
         ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
-)LFX"
-R"LFX(        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
             (corner & 4u) != 0u ? f.z : 1.0 - f.z);
         uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
         uint at = cells + cellIndex * 4u;
@@ -28419,23 +28579,6 @@ R"LFX(        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
-{
-    if (primitive == 0u) return length(p) - size.x;
-    if (primitive == 1u)
-    {
-        vec3 q = abs(p) - size;
-        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
-    }
-    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
-    if (primitive == 3u)
-    {
-        float ring = length(vec2(p.x, p.z)) - size.x;
-        return length(vec2(ring, p.y)) - size.y;
-    }
-    return p.y;
-}
-
 float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
 {
     if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
@@ -28470,7 +28613,7 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
             vec3 axis = -rotation.xyz;
             vec3 t = 2.0 * cross(axis, v);
             vec3 local = v + rotation.w * t + cross(axis, t);
-            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
+            float d = LiberaShapeDistance(uint(LiberaWorldFieldFloat(s + 1u)), local,
                 LiberaWorldFieldFloat3(s + 12u));
             distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
                 LiberaWorldFieldFloat(s + 2u));
@@ -28645,7 +28788,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     uint index = LiberaWorldFieldWord(cellItems + item);
                     vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
                     vec3 delta = q - p;
-                    float squared = dot(delta, delta);
+)LFX"
+R"LFX(                    float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
                     if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
@@ -28661,8 +28805,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
             carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
                 float(packedColor >> 24u)) / 255.0;
-)LFX"
-R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
+            uint capture = LiberaWorldFieldWord(d + 16u);
             if ((flags & 1u) != 0u)
             {
                 uint rank = LiberaWorldFieldWord(capture + nearestIndex * 2u);
@@ -28894,7 +29037,8 @@ R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
             inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
             found = inside;
             distanceOut = inside > 0.5 ? 0.0 : radius;
-        }
+)LFX"
+R"LFX(        }
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
         worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
@@ -28906,8 +29050,7 @@ R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
         vec3 q = LiberaWorldFieldPoint(data, p);
         float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
-)LFX"
-R"LFX(        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
+        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
         float local = 0.0;
         vec3 plus = vec3(0.0, 0.0, 0.0);
         vec3 minus = vec3(0.0, 0.0, 0.0);
@@ -29130,7 +29273,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             else if (op == 1u) t = answer;
             LiberaWorldFieldSample onto = s;
             if (mixes) onto = early;
-            s = LiberaWorldFieldCombine(onto, r, op, t);
+)LFX"
+R"LFX(            s = LiberaWorldFieldCombine(onto, r, op, t);
         }
     }
 
@@ -29141,8 +29285,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
-)LFX"
-R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
         return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
     if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
@@ -29402,7 +29545,8 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
 }
 vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
 {
-    vec2 position = ((vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy - vec2(0.5, 0.5)) * pc.Domain.xy;
+)LFX"
+R"LFX(    vec2 position = ((vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy - vec2(0.5, 0.5)) * pc.Domain.xy;
     vec2 total = vec2(0, 0);
     int count = int(pc.ForceNodes[0].x);
     vec2 values[8];
@@ -29414,8 +29558,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
    for (int reset = 0; reset < 8; ++reset) values[reset] = vec2(0, 0);
     for (int node = 0; node < 8; ++node)
     {
-)LFX"
-R"LFX(        if (node >= count) break;
+        if (node >= count) break;
         vec4 info = rows[node * 3];
         vec4 noise = rows[1 + node * 3];
         vec4 animation = rows[2 + node * 3];
@@ -29627,7 +29770,8 @@ void AdvectDyeMain(uvec3 id)
         chemistry.y = mix(chemistry.y, pc.Model.w, clamp(injection, 0.0, 1.0));
         chemistry.x += injection;
         float ignition = clamp((chemistry.y - pc.Reaction.y) / max(pc.Reaction.y, 0.000001), 0.0, 1.0);
-        float burnt = chemistry.x * (1.0 - LiberaMathExp(-pc.Reaction.x * ignition * pc.Grid.z));
+)LFX"
+R"LFX(        float burnt = chemistry.x * (1.0 - LiberaMathExp(-pc.Reaction.x * ignition * pc.Grid.z));
         chemistry.x -= burnt;
         chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * LiberaMathExp(-pc.Reaction.w * pc.Grid.z);
         chemistry.z = (chemistry.z + burnt) * densityDecay;
@@ -29644,8 +29788,7 @@ void AdvectDyeMain(uvec3 id)
     _Write0[index]=nextDye;
 }
 
-)LFX"
-R"LFX(// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
+// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
 void MoveWaterMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -29870,7 +30013,8 @@ void FlowMapMain(uvec3 id)
     vec2 flow = textureLod(_SourceMap,uv,float(0.0)).xy * 2.0 - 1.0;
     bool finite = isfinite(flow.x) && isfinite(flow.y);
     _Write0[index]=finite ? vec4(flow * pc.Force.xy, 0.0, 0.0) : vec4(0.0, 0.0, 0.0, 0.0);
-    _Write1[index]=vec4(0.0, 0.0, 0.0, pc.Source.w);
+)LFX"
+R"LFX(    _Write1[index]=vec4(0.0, 0.0, 0.0, pc.Source.w);
 }
 
 void RenderColorMain(uvec3 id)
@@ -29889,8 +30033,7 @@ void RenderColorMain(uvec3 id)
     }
     else if (LiberaFluidModelId() == 2)
     {
-)LFX"
-R"LFX(        float height = max(dye.x, 0.0);
+        float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
@@ -30541,6 +30684,34 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
 }
 #endif
 
+#ifndef LIBERA_IMPORT_SHAPES
+#define LIBERA_IMPORT_SHAPES
+// The distance functions of LIBERA FX, one for each shape: the SDF Field on the GPU (WorldField.lsl) and metaballs on the GPU and the CPU
+// (GpuMetaball/MetaballShape.lsl; docs/design/metaball-shapes.md). No bindings. After a change run
+// cmake -P Core/Source/Renderer/Metaball/MetaballShapeCpp.cmake.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// The signed distance (negative inside) from p, in the space of the shape. 0 Sphere: size.x the radius. 1 Box: size the half edges. 2 Capsule along Y:
+// size.x the radius, size.y half the line between the centres of its caps. 3 Ring in the XZ plane: size.x the radius of its line, size.y that of
+// the tube. 4 Plane: below Y = 0 is inside.
+float LiberaShapeDistance(uint shape, vec3 p, vec3 size)
+{
+    if (shape == 0u) return length(p) - size.x;
+    if (shape == 1u)
+    {
+        vec3 q = abs(p) - size;
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+    }
+    if (shape == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (shape == 3u)
+    {
+        float ring = length(vec2(p.x, p.z)) - size.x;
+        return length(vec2(ring, p.y)) - size.y;
+    }
+    return p.y;
+}
+#endif
+
 #ifndef LIBERA_IMPORT_WORLDFIELD
 #define LIBERA_IMPORT_WORLDFIELD
 
@@ -30678,7 +30849,8 @@ vec2 LiberaWorldFieldUnpackDensity(uint word)
 vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
-    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+)LFX"
+R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -30700,8 +30872,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
    for (uint corner = 0u; corner < 8u; ++corner)
     {
         ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
-)LFX"
-R"LFX(        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
             (corner & 4u) != 0u ? f.z : 1.0 - f.z);
         uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
         uint at = cells + cellIndex * 4u;
@@ -30720,23 +30891,6 @@ R"LFX(        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
-{
-    if (primitive == 0u) return length(p) - size.x;
-    if (primitive == 1u)
-    {
-        vec3 q = abs(p) - size;
-        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
-    }
-    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
-    if (primitive == 3u)
-    {
-        float ring = length(vec2(p.x, p.z)) - size.x;
-        return length(vec2(ring, p.y)) - size.y;
-    }
-    return p.y;
-}
-
 float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
 {
     if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
@@ -30771,7 +30925,7 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
             vec3 axis = -rotation.xyz;
             vec3 t = 2.0 * cross(axis, v);
             vec3 local = v + rotation.w * t + cross(axis, t);
-            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
+            float d = LiberaShapeDistance(uint(LiberaWorldFieldFloat(s + 1u)), local,
                 LiberaWorldFieldFloat3(s + 12u));
             distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
                 LiberaWorldFieldFloat(s + 2u));
@@ -30946,7 +31100,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     uint index = LiberaWorldFieldWord(cellItems + item);
                     vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
                     vec3 delta = q - p;
-                    float squared = dot(delta, delta);
+)LFX"
+R"LFX(                    float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
                     if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
@@ -30962,8 +31117,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
             carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
                 float(packedColor >> 24u)) / 255.0;
-)LFX"
-R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
+            uint capture = LiberaWorldFieldWord(d + 16u);
             if ((flags & 1u) != 0u)
             {
                 uint rank = LiberaWorldFieldWord(capture + nearestIndex * 2u);
@@ -31195,7 +31349,8 @@ R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
             inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
             found = inside;
             distanceOut = inside > 0.5 ? 0.0 : radius;
-        }
+)LFX"
+R"LFX(        }
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
         worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
@@ -31207,8 +31362,7 @@ R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
         vec3 q = LiberaWorldFieldPoint(data, p);
         float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
-)LFX"
-R"LFX(        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
+        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
         float local = 0.0;
         vec3 plus = vec3(0.0, 0.0, 0.0);
         vec3 minus = vec3(0.0, 0.0, 0.0);
@@ -31431,7 +31585,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             else if (op == 1u) t = answer;
             LiberaWorldFieldSample onto = s;
             if (mixes) onto = early;
-            s = LiberaWorldFieldCombine(onto, r, op, t);
+)LFX"
+R"LFX(            s = LiberaWorldFieldCombine(onto, r, op, t);
         }
     }
 
@@ -31442,8 +31597,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
-)LFX"
-R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
         return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
     if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
@@ -31703,7 +31857,8 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
 }
 vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
 {
-    vec2 position = ((vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy - vec2(0.5, 0.5)) * pc.Domain.xy;
+)LFX"
+R"LFX(    vec2 position = ((vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy - vec2(0.5, 0.5)) * pc.Domain.xy;
     vec2 total = vec2(0, 0);
     int count = int(pc.ForceNodes[0].x);
     vec2 values[8];
@@ -31715,8 +31870,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
    for (int reset = 0; reset < 8; ++reset) values[reset] = vec2(0, 0);
     for (int node = 0; node < 8; ++node)
     {
-)LFX"
-R"LFX(        if (node >= count) break;
+        if (node >= count) break;
         vec4 info = rows[node * 3];
         vec4 noise = rows[1 + node * 3];
         vec4 animation = rows[2 + node * 3];
@@ -31928,7 +32082,8 @@ void AdvectDyeMain(uvec3 id)
         chemistry.y = mix(chemistry.y, pc.Model.w, clamp(injection, 0.0, 1.0));
         chemistry.x += injection;
         float ignition = clamp((chemistry.y - pc.Reaction.y) / max(pc.Reaction.y, 0.000001), 0.0, 1.0);
-        float burnt = chemistry.x * (1.0 - LiberaMathExp(-pc.Reaction.x * ignition * pc.Grid.z));
+)LFX"
+R"LFX(        float burnt = chemistry.x * (1.0 - LiberaMathExp(-pc.Reaction.x * ignition * pc.Grid.z));
         chemistry.x -= burnt;
         chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * LiberaMathExp(-pc.Reaction.w * pc.Grid.z);
         chemistry.z = (chemistry.z + burnt) * densityDecay;
@@ -31945,8 +32100,7 @@ void AdvectDyeMain(uvec3 id)
     _Write0[index]=nextDye;
 }
 
-)LFX"
-R"LFX(// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
+// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
 void MoveWaterMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -32171,7 +32325,8 @@ void FlowMapMain(uvec3 id)
     vec2 flow = textureLod(_SourceMap,uv,float(0.0)).xy * 2.0 - 1.0;
     bool finite = isfinite(flow.x) && isfinite(flow.y);
     _Write0[index]=finite ? vec4(flow * pc.Force.xy, 0.0, 0.0) : vec4(0.0, 0.0, 0.0, 0.0);
-    _Write1[index]=vec4(0.0, 0.0, 0.0, pc.Source.w);
+)LFX"
+R"LFX(    _Write1[index]=vec4(0.0, 0.0, 0.0, pc.Source.w);
 }
 
 void RenderColorMain(uvec3 id)
@@ -32190,8 +32345,7 @@ void RenderColorMain(uvec3 id)
     }
     else if (LiberaFluidModelId() == 2)
     {
-)LFX"
-R"LFX(        float height = max(dye.x, 0.0);
+        float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
@@ -32842,6 +32996,34 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
 }
 #endif
 
+#ifndef LIBERA_IMPORT_SHAPES
+#define LIBERA_IMPORT_SHAPES
+// The distance functions of LIBERA FX, one for each shape: the SDF Field on the GPU (WorldField.lsl) and metaballs on the GPU and the CPU
+// (GpuMetaball/MetaballShape.lsl; docs/design/metaball-shapes.md). No bindings. After a change run
+// cmake -P Core/Source/Renderer/Metaball/MetaballShapeCpp.cmake.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// The signed distance (negative inside) from p, in the space of the shape. 0 Sphere: size.x the radius. 1 Box: size the half edges. 2 Capsule along Y:
+// size.x the radius, size.y half the line between the centres of its caps. 3 Ring in the XZ plane: size.x the radius of its line, size.y that of
+// the tube. 4 Plane: below Y = 0 is inside.
+float LiberaShapeDistance(uint shape, vec3 p, vec3 size)
+{
+    if (shape == 0u) return length(p) - size.x;
+    if (shape == 1u)
+    {
+        vec3 q = abs(p) - size;
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+    }
+    if (shape == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (shape == 3u)
+    {
+        float ring = length(vec2(p.x, p.z)) - size.x;
+        return length(vec2(ring, p.y)) - size.y;
+    }
+    return p.y;
+}
+#endif
+
 #ifndef LIBERA_IMPORT_WORLDFIELD
 #define LIBERA_IMPORT_WORLDFIELD
 
@@ -32979,7 +33161,8 @@ vec2 LiberaWorldFieldUnpackDensity(uint word)
 vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
-    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+)LFX"
+R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -33001,8 +33184,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
    for (uint corner = 0u; corner < 8u; ++corner)
     {
         ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
-)LFX"
-R"LFX(        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
             (corner & 4u) != 0u ? f.z : 1.0 - f.z);
         uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
         uint at = cells + cellIndex * 4u;
@@ -33021,23 +33203,6 @@ R"LFX(        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
-{
-    if (primitive == 0u) return length(p) - size.x;
-    if (primitive == 1u)
-    {
-        vec3 q = abs(p) - size;
-        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
-    }
-    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
-    if (primitive == 3u)
-    {
-        float ring = length(vec2(p.x, p.z)) - size.x;
-        return length(vec2(ring, p.y)) - size.y;
-    }
-    return p.y;
-}
-
 float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
 {
     if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
@@ -33072,7 +33237,7 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
             vec3 axis = -rotation.xyz;
             vec3 t = 2.0 * cross(axis, v);
             vec3 local = v + rotation.w * t + cross(axis, t);
-            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
+            float d = LiberaShapeDistance(uint(LiberaWorldFieldFloat(s + 1u)), local,
                 LiberaWorldFieldFloat3(s + 12u));
             distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
                 LiberaWorldFieldFloat(s + 2u));
@@ -33247,7 +33412,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     uint index = LiberaWorldFieldWord(cellItems + item);
                     vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
                     vec3 delta = q - p;
-                    float squared = dot(delta, delta);
+)LFX"
+R"LFX(                    float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
                     if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
@@ -33263,8 +33429,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
             carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
                 float(packedColor >> 24u)) / 255.0;
-)LFX"
-R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
+            uint capture = LiberaWorldFieldWord(d + 16u);
             if ((flags & 1u) != 0u)
             {
                 uint rank = LiberaWorldFieldWord(capture + nearestIndex * 2u);
@@ -33496,7 +33661,8 @@ R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
             inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
             found = inside;
             distanceOut = inside > 0.5 ? 0.0 : radius;
-        }
+)LFX"
+R"LFX(        }
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
         worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
@@ -33508,8 +33674,7 @@ R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
         vec3 q = LiberaWorldFieldPoint(data, p);
         float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
-)LFX"
-R"LFX(        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
+        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
         float local = 0.0;
         vec3 plus = vec3(0.0, 0.0, 0.0);
         vec3 minus = vec3(0.0, 0.0, 0.0);
@@ -33732,7 +33897,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             else if (op == 1u) t = answer;
             LiberaWorldFieldSample onto = s;
             if (mixes) onto = early;
-            s = LiberaWorldFieldCombine(onto, r, op, t);
+)LFX"
+R"LFX(            s = LiberaWorldFieldCombine(onto, r, op, t);
         }
     }
 
@@ -33743,8 +33909,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
-)LFX"
-R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
         return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
     if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
@@ -34004,7 +34169,8 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
 }
 vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
 {
-    vec2 position = ((vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy - vec2(0.5, 0.5)) * pc.Domain.xy;
+)LFX"
+R"LFX(    vec2 position = ((vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy - vec2(0.5, 0.5)) * pc.Domain.xy;
     vec2 total = vec2(0, 0);
     int count = int(pc.ForceNodes[0].x);
     vec2 values[8];
@@ -34016,8 +34182,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
    for (int reset = 0; reset < 8; ++reset) values[reset] = vec2(0, 0);
     for (int node = 0; node < 8; ++node)
     {
-)LFX"
-R"LFX(        if (node >= count) break;
+        if (node >= count) break;
         vec4 info = rows[node * 3];
         vec4 noise = rows[1 + node * 3];
         vec4 animation = rows[2 + node * 3];
@@ -34229,7 +34394,8 @@ void AdvectDyeMain(uvec3 id)
         chemistry.y = mix(chemistry.y, pc.Model.w, clamp(injection, 0.0, 1.0));
         chemistry.x += injection;
         float ignition = clamp((chemistry.y - pc.Reaction.y) / max(pc.Reaction.y, 0.000001), 0.0, 1.0);
-        float burnt = chemistry.x * (1.0 - LiberaMathExp(-pc.Reaction.x * ignition * pc.Grid.z));
+)LFX"
+R"LFX(        float burnt = chemistry.x * (1.0 - LiberaMathExp(-pc.Reaction.x * ignition * pc.Grid.z));
         chemistry.x -= burnt;
         chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * LiberaMathExp(-pc.Reaction.w * pc.Grid.z);
         chemistry.z = (chemistry.z + burnt) * densityDecay;
@@ -34246,8 +34412,7 @@ void AdvectDyeMain(uvec3 id)
     _Write0[index]=nextDye;
 }
 
-)LFX"
-R"LFX(// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
+// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
 void MoveWaterMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -34472,7 +34637,8 @@ void FlowMapMain(uvec3 id)
     vec2 flow = textureLod(_SourceMap,uv,float(0.0)).xy * 2.0 - 1.0;
     bool finite = isfinite(flow.x) && isfinite(flow.y);
     _Write0[index]=finite ? vec4(flow * pc.Force.xy, 0.0, 0.0) : vec4(0.0, 0.0, 0.0, 0.0);
-    _Write1[index]=vec4(0.0, 0.0, 0.0, pc.Source.w);
+)LFX"
+R"LFX(    _Write1[index]=vec4(0.0, 0.0, 0.0, pc.Source.w);
 }
 
 void RenderColorMain(uvec3 id)
@@ -34491,8 +34657,7 @@ void RenderColorMain(uvec3 id)
     }
     else if (LiberaFluidModelId() == 2)
     {
-)LFX"
-R"LFX(        float height = max(dye.x, 0.0);
+        float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
@@ -35143,6 +35308,34 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
 }
 #endif
 
+#ifndef LIBERA_IMPORT_SHAPES
+#define LIBERA_IMPORT_SHAPES
+// The distance functions of LIBERA FX, one for each shape: the SDF Field on the GPU (WorldField.lsl) and metaballs on the GPU and the CPU
+// (GpuMetaball/MetaballShape.lsl; docs/design/metaball-shapes.md). No bindings. After a change run
+// cmake -P Core/Source/Renderer/Metaball/MetaballShapeCpp.cmake.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// The signed distance (negative inside) from p, in the space of the shape. 0 Sphere: size.x the radius. 1 Box: size the half edges. 2 Capsule along Y:
+// size.x the radius, size.y half the line between the centres of its caps. 3 Ring in the XZ plane: size.x the radius of its line, size.y that of
+// the tube. 4 Plane: below Y = 0 is inside.
+float LiberaShapeDistance(uint shape, vec3 p, vec3 size)
+{
+    if (shape == 0u) return length(p) - size.x;
+    if (shape == 1u)
+    {
+        vec3 q = abs(p) - size;
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+    }
+    if (shape == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (shape == 3u)
+    {
+        float ring = length(vec2(p.x, p.z)) - size.x;
+        return length(vec2(ring, p.y)) - size.y;
+    }
+    return p.y;
+}
+#endif
+
 #ifndef LIBERA_IMPORT_WORLDFIELD
 #define LIBERA_IMPORT_WORLDFIELD
 
@@ -35280,7 +35473,8 @@ vec2 LiberaWorldFieldUnpackDensity(uint word)
 vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
-    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+)LFX"
+R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -35302,8 +35496,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
    for (uint corner = 0u; corner < 8u; ++corner)
     {
         ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
-)LFX"
-R"LFX(        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
             (corner & 4u) != 0u ? f.z : 1.0 - f.z);
         uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
         uint at = cells + cellIndex * 4u;
@@ -35322,23 +35515,6 @@ R"LFX(        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
-{
-    if (primitive == 0u) return length(p) - size.x;
-    if (primitive == 1u)
-    {
-        vec3 q = abs(p) - size;
-        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
-    }
-    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
-    if (primitive == 3u)
-    {
-        float ring = length(vec2(p.x, p.z)) - size.x;
-        return length(vec2(ring, p.y)) - size.y;
-    }
-    return p.y;
-}
-
 float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
 {
     if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
@@ -35373,7 +35549,7 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
             vec3 axis = -rotation.xyz;
             vec3 t = 2.0 * cross(axis, v);
             vec3 local = v + rotation.w * t + cross(axis, t);
-            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
+            float d = LiberaShapeDistance(uint(LiberaWorldFieldFloat(s + 1u)), local,
                 LiberaWorldFieldFloat3(s + 12u));
             distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
                 LiberaWorldFieldFloat(s + 2u));
@@ -35548,7 +35724,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     uint index = LiberaWorldFieldWord(cellItems + item);
                     vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
                     vec3 delta = q - p;
-                    float squared = dot(delta, delta);
+)LFX"
+R"LFX(                    float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
                     if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
@@ -35564,8 +35741,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
             carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
                 float(packedColor >> 24u)) / 255.0;
-)LFX"
-R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
+            uint capture = LiberaWorldFieldWord(d + 16u);
             if ((flags & 1u) != 0u)
             {
                 uint rank = LiberaWorldFieldWord(capture + nearestIndex * 2u);
@@ -35797,7 +35973,8 @@ R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
             inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
             found = inside;
             distanceOut = inside > 0.5 ? 0.0 : radius;
-        }
+)LFX"
+R"LFX(        }
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
         worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
@@ -35809,8 +35986,7 @@ R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
         vec3 q = LiberaWorldFieldPoint(data, p);
         float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
-)LFX"
-R"LFX(        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
+        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
         float local = 0.0;
         vec3 plus = vec3(0.0, 0.0, 0.0);
         vec3 minus = vec3(0.0, 0.0, 0.0);
@@ -36033,7 +36209,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             else if (op == 1u) t = answer;
             LiberaWorldFieldSample onto = s;
             if (mixes) onto = early;
-            s = LiberaWorldFieldCombine(onto, r, op, t);
+)LFX"
+R"LFX(            s = LiberaWorldFieldCombine(onto, r, op, t);
         }
     }
 
@@ -36044,8 +36221,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
-)LFX"
-R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
         return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
     if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
@@ -36305,7 +36481,8 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
 }
 vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
 {
-    vec2 position = ((vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy - vec2(0.5, 0.5)) * pc.Domain.xy;
+)LFX"
+R"LFX(    vec2 position = ((vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy - vec2(0.5, 0.5)) * pc.Domain.xy;
     vec2 total = vec2(0, 0);
     int count = int(pc.ForceNodes[0].x);
     vec2 values[8];
@@ -36317,8 +36494,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
    for (int reset = 0; reset < 8; ++reset) values[reset] = vec2(0, 0);
     for (int node = 0; node < 8; ++node)
     {
-)LFX"
-R"LFX(        if (node >= count) break;
+        if (node >= count) break;
         vec4 info = rows[node * 3];
         vec4 noise = rows[1 + node * 3];
         vec4 animation = rows[2 + node * 3];
@@ -36530,7 +36706,8 @@ void AdvectDyeMain(uvec3 id)
         chemistry.y = mix(chemistry.y, pc.Model.w, clamp(injection, 0.0, 1.0));
         chemistry.x += injection;
         float ignition = clamp((chemistry.y - pc.Reaction.y) / max(pc.Reaction.y, 0.000001), 0.0, 1.0);
-        float burnt = chemistry.x * (1.0 - LiberaMathExp(-pc.Reaction.x * ignition * pc.Grid.z));
+)LFX"
+R"LFX(        float burnt = chemistry.x * (1.0 - LiberaMathExp(-pc.Reaction.x * ignition * pc.Grid.z));
         chemistry.x -= burnt;
         chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * LiberaMathExp(-pc.Reaction.w * pc.Grid.z);
         chemistry.z = (chemistry.z + burnt) * densityDecay;
@@ -36547,8 +36724,7 @@ void AdvectDyeMain(uvec3 id)
     _Write0[index]=nextDye;
 }
 
-)LFX"
-R"LFX(// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
+// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
 void MoveWaterMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -36773,7 +36949,8 @@ void FlowMapMain(uvec3 id)
     vec2 flow = textureLod(_SourceMap,uv,float(0.0)).xy * 2.0 - 1.0;
     bool finite = isfinite(flow.x) && isfinite(flow.y);
     _Write0[index]=finite ? vec4(flow * pc.Force.xy, 0.0, 0.0) : vec4(0.0, 0.0, 0.0, 0.0);
-    _Write1[index]=vec4(0.0, 0.0, 0.0, pc.Source.w);
+)LFX"
+R"LFX(    _Write1[index]=vec4(0.0, 0.0, 0.0, pc.Source.w);
 }
 
 void RenderColorMain(uvec3 id)
@@ -36792,8 +36969,7 @@ void RenderColorMain(uvec3 id)
     }
     else if (LiberaFluidModelId() == 2)
     {
-)LFX"
-R"LFX(        float height = max(dye.x, 0.0);
+        float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
@@ -37444,6 +37620,34 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
 }
 #endif
 
+#ifndef LIBERA_IMPORT_SHAPES
+#define LIBERA_IMPORT_SHAPES
+// The distance functions of LIBERA FX, one for each shape: the SDF Field on the GPU (WorldField.lsl) and metaballs on the GPU and the CPU
+// (GpuMetaball/MetaballShape.lsl; docs/design/metaball-shapes.md). No bindings. After a change run
+// cmake -P Core/Source/Renderer/Metaball/MetaballShapeCpp.cmake.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// The signed distance (negative inside) from p, in the space of the shape. 0 Sphere: size.x the radius. 1 Box: size the half edges. 2 Capsule along Y:
+// size.x the radius, size.y half the line between the centres of its caps. 3 Ring in the XZ plane: size.x the radius of its line, size.y that of
+// the tube. 4 Plane: below Y = 0 is inside.
+float LiberaShapeDistance(uint shape, vec3 p, vec3 size)
+{
+    if (shape == 0u) return length(p) - size.x;
+    if (shape == 1u)
+    {
+        vec3 q = abs(p) - size;
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+    }
+    if (shape == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (shape == 3u)
+    {
+        float ring = length(vec2(p.x, p.z)) - size.x;
+        return length(vec2(ring, p.y)) - size.y;
+    }
+    return p.y;
+}
+#endif
+
 #ifndef LIBERA_IMPORT_WORLDFIELD
 #define LIBERA_IMPORT_WORLDFIELD
 
@@ -37581,7 +37785,8 @@ vec2 LiberaWorldFieldUnpackDensity(uint word)
 vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
-    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+)LFX"
+R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -37603,8 +37808,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
    for (uint corner = 0u; corner < 8u; ++corner)
     {
         ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
-)LFX"
-R"LFX(        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
             (corner & 4u) != 0u ? f.z : 1.0 - f.z);
         uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
         uint at = cells + cellIndex * 4u;
@@ -37623,23 +37827,6 @@ R"LFX(        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
-{
-    if (primitive == 0u) return length(p) - size.x;
-    if (primitive == 1u)
-    {
-        vec3 q = abs(p) - size;
-        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
-    }
-    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
-    if (primitive == 3u)
-    {
-        float ring = length(vec2(p.x, p.z)) - size.x;
-        return length(vec2(ring, p.y)) - size.y;
-    }
-    return p.y;
-}
-
 float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
 {
     if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
@@ -37674,7 +37861,7 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
             vec3 axis = -rotation.xyz;
             vec3 t = 2.0 * cross(axis, v);
             vec3 local = v + rotation.w * t + cross(axis, t);
-            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
+            float d = LiberaShapeDistance(uint(LiberaWorldFieldFloat(s + 1u)), local,
                 LiberaWorldFieldFloat3(s + 12u));
             distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
                 LiberaWorldFieldFloat(s + 2u));
@@ -37849,7 +38036,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     uint index = LiberaWorldFieldWord(cellItems + item);
                     vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
                     vec3 delta = q - p;
-                    float squared = dot(delta, delta);
+)LFX"
+R"LFX(                    float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
                     if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
@@ -37865,8 +38053,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
             carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
                 float(packedColor >> 24u)) / 255.0;
-)LFX"
-R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
+            uint capture = LiberaWorldFieldWord(d + 16u);
             if ((flags & 1u) != 0u)
             {
                 uint rank = LiberaWorldFieldWord(capture + nearestIndex * 2u);
@@ -38098,7 +38285,8 @@ R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
             inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
             found = inside;
             distanceOut = inside > 0.5 ? 0.0 : radius;
-        }
+)LFX"
+R"LFX(        }
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
         worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
@@ -38110,8 +38298,7 @@ R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
         vec3 q = LiberaWorldFieldPoint(data, p);
         float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
-)LFX"
-R"LFX(        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
+        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
         float local = 0.0;
         vec3 plus = vec3(0.0, 0.0, 0.0);
         vec3 minus = vec3(0.0, 0.0, 0.0);
@@ -38334,7 +38521,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             else if (op == 1u) t = answer;
             LiberaWorldFieldSample onto = s;
             if (mixes) onto = early;
-            s = LiberaWorldFieldCombine(onto, r, op, t);
+)LFX"
+R"LFX(            s = LiberaWorldFieldCombine(onto, r, op, t);
         }
     }
 
@@ -38345,8 +38533,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
-)LFX"
-R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
         return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
     if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
@@ -38606,7 +38793,8 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
 }
 vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
 {
-    vec2 position = ((vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy - vec2(0.5, 0.5)) * pc.Domain.xy;
+)LFX"
+R"LFX(    vec2 position = ((vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy - vec2(0.5, 0.5)) * pc.Domain.xy;
     vec2 total = vec2(0, 0);
     int count = int(pc.ForceNodes[0].x);
     vec2 values[8];
@@ -38618,8 +38806,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
    for (int reset = 0; reset < 8; ++reset) values[reset] = vec2(0, 0);
     for (int node = 0; node < 8; ++node)
     {
-)LFX"
-R"LFX(        if (node >= count) break;
+        if (node >= count) break;
         vec4 info = rows[node * 3];
         vec4 noise = rows[1 + node * 3];
         vec4 animation = rows[2 + node * 3];
@@ -38831,7 +39018,8 @@ void AdvectDyeMain(uvec3 id)
         chemistry.y = mix(chemistry.y, pc.Model.w, clamp(injection, 0.0, 1.0));
         chemistry.x += injection;
         float ignition = clamp((chemistry.y - pc.Reaction.y) / max(pc.Reaction.y, 0.000001), 0.0, 1.0);
-        float burnt = chemistry.x * (1.0 - LiberaMathExp(-pc.Reaction.x * ignition * pc.Grid.z));
+)LFX"
+R"LFX(        float burnt = chemistry.x * (1.0 - LiberaMathExp(-pc.Reaction.x * ignition * pc.Grid.z));
         chemistry.x -= burnt;
         chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * LiberaMathExp(-pc.Reaction.w * pc.Grid.z);
         chemistry.z = (chemistry.z + burnt) * densityDecay;
@@ -38848,8 +39036,7 @@ void AdvectDyeMain(uvec3 id)
     _Write0[index]=nextDye;
 }
 
-)LFX"
-R"LFX(// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
+// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
 void MoveWaterMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -39074,7 +39261,8 @@ void FlowMapMain(uvec3 id)
     vec2 flow = textureLod(_SourceMap,uv,float(0.0)).xy * 2.0 - 1.0;
     bool finite = isfinite(flow.x) && isfinite(flow.y);
     _Write0[index]=finite ? vec4(flow * pc.Force.xy, 0.0, 0.0) : vec4(0.0, 0.0, 0.0, 0.0);
-    _Write1[index]=vec4(0.0, 0.0, 0.0, pc.Source.w);
+)LFX"
+R"LFX(    _Write1[index]=vec4(0.0, 0.0, 0.0, pc.Source.w);
 }
 
 void RenderColorMain(uvec3 id)
@@ -39093,8 +39281,7 @@ void RenderColorMain(uvec3 id)
     }
     else if (LiberaFluidModelId() == 2)
     {
-)LFX"
-R"LFX(        float height = max(dye.x, 0.0);
+        float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
@@ -39745,6 +39932,34 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
 }
 #endif
 
+#ifndef LIBERA_IMPORT_SHAPES
+#define LIBERA_IMPORT_SHAPES
+// The distance functions of LIBERA FX, one for each shape: the SDF Field on the GPU (WorldField.lsl) and metaballs on the GPU and the CPU
+// (GpuMetaball/MetaballShape.lsl; docs/design/metaball-shapes.md). No bindings. After a change run
+// cmake -P Core/Source/Renderer/Metaball/MetaballShapeCpp.cmake.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// The signed distance (negative inside) from p, in the space of the shape. 0 Sphere: size.x the radius. 1 Box: size the half edges. 2 Capsule along Y:
+// size.x the radius, size.y half the line between the centres of its caps. 3 Ring in the XZ plane: size.x the radius of its line, size.y that of
+// the tube. 4 Plane: below Y = 0 is inside.
+float LiberaShapeDistance(uint shape, vec3 p, vec3 size)
+{
+    if (shape == 0u) return length(p) - size.x;
+    if (shape == 1u)
+    {
+        vec3 q = abs(p) - size;
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+    }
+    if (shape == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (shape == 3u)
+    {
+        float ring = length(vec2(p.x, p.z)) - size.x;
+        return length(vec2(ring, p.y)) - size.y;
+    }
+    return p.y;
+}
+#endif
+
 #ifndef LIBERA_IMPORT_WORLDFIELD
 #define LIBERA_IMPORT_WORLDFIELD
 
@@ -39882,7 +40097,8 @@ vec2 LiberaWorldFieldUnpackDensity(uint word)
 vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
-    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+)LFX"
+R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -39904,8 +40120,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
    for (uint corner = 0u; corner < 8u; ++corner)
     {
         ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
-)LFX"
-R"LFX(        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
             (corner & 4u) != 0u ? f.z : 1.0 - f.z);
         uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
         uint at = cells + cellIndex * 4u;
@@ -39924,23 +40139,6 @@ R"LFX(        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
-{
-    if (primitive == 0u) return length(p) - size.x;
-    if (primitive == 1u)
-    {
-        vec3 q = abs(p) - size;
-        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
-    }
-    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
-    if (primitive == 3u)
-    {
-        float ring = length(vec2(p.x, p.z)) - size.x;
-        return length(vec2(ring, p.y)) - size.y;
-    }
-    return p.y;
-}
-
 float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
 {
     if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
@@ -39975,7 +40173,7 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
             vec3 axis = -rotation.xyz;
             vec3 t = 2.0 * cross(axis, v);
             vec3 local = v + rotation.w * t + cross(axis, t);
-            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
+            float d = LiberaShapeDistance(uint(LiberaWorldFieldFloat(s + 1u)), local,
                 LiberaWorldFieldFloat3(s + 12u));
             distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
                 LiberaWorldFieldFloat(s + 2u));
@@ -40150,7 +40348,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     uint index = LiberaWorldFieldWord(cellItems + item);
                     vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
                     vec3 delta = q - p;
-                    float squared = dot(delta, delta);
+)LFX"
+R"LFX(                    float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
                     if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
@@ -40166,8 +40365,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
             carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
                 float(packedColor >> 24u)) / 255.0;
-)LFX"
-R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
+            uint capture = LiberaWorldFieldWord(d + 16u);
             if ((flags & 1u) != 0u)
             {
                 uint rank = LiberaWorldFieldWord(capture + nearestIndex * 2u);
@@ -40399,7 +40597,8 @@ R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
             inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
             found = inside;
             distanceOut = inside > 0.5 ? 0.0 : radius;
-        }
+)LFX"
+R"LFX(        }
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
         worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
@@ -40411,8 +40610,7 @@ R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
         vec3 q = LiberaWorldFieldPoint(data, p);
         float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
-)LFX"
-R"LFX(        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
+        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
         float local = 0.0;
         vec3 plus = vec3(0.0, 0.0, 0.0);
         vec3 minus = vec3(0.0, 0.0, 0.0);
@@ -40635,7 +40833,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             else if (op == 1u) t = answer;
             LiberaWorldFieldSample onto = s;
             if (mixes) onto = early;
-            s = LiberaWorldFieldCombine(onto, r, op, t);
+)LFX"
+R"LFX(            s = LiberaWorldFieldCombine(onto, r, op, t);
         }
     }
 
@@ -40646,8 +40845,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
-)LFX"
-R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
         return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
     if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
@@ -40907,7 +41105,8 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
 }
 vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
 {
-    vec2 position = ((vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy - vec2(0.5, 0.5)) * pc.Domain.xy;
+)LFX"
+R"LFX(    vec2 position = ((vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy - vec2(0.5, 0.5)) * pc.Domain.xy;
     vec2 total = vec2(0, 0);
     int count = int(pc.ForceNodes[0].x);
     vec2 values[8];
@@ -40919,8 +41118,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
    for (int reset = 0; reset < 8; ++reset) values[reset] = vec2(0, 0);
     for (int node = 0; node < 8; ++node)
     {
-)LFX"
-R"LFX(        if (node >= count) break;
+        if (node >= count) break;
         vec4 info = rows[node * 3];
         vec4 noise = rows[1 + node * 3];
         vec4 animation = rows[2 + node * 3];
@@ -41132,7 +41330,8 @@ void AdvectDyeMain(uvec3 id)
         chemistry.y = mix(chemistry.y, pc.Model.w, clamp(injection, 0.0, 1.0));
         chemistry.x += injection;
         float ignition = clamp((chemistry.y - pc.Reaction.y) / max(pc.Reaction.y, 0.000001), 0.0, 1.0);
-        float burnt = chemistry.x * (1.0 - LiberaMathExp(-pc.Reaction.x * ignition * pc.Grid.z));
+)LFX"
+R"LFX(        float burnt = chemistry.x * (1.0 - LiberaMathExp(-pc.Reaction.x * ignition * pc.Grid.z));
         chemistry.x -= burnt;
         chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * LiberaMathExp(-pc.Reaction.w * pc.Grid.z);
         chemistry.z = (chemistry.z + burnt) * densityDecay;
@@ -41149,8 +41348,7 @@ void AdvectDyeMain(uvec3 id)
     _Write0[index]=nextDye;
 }
 
-)LFX"
-R"LFX(// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
+// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
 void MoveWaterMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -41375,7 +41573,8 @@ void FlowMapMain(uvec3 id)
     vec2 flow = textureLod(_SourceMap,uv,float(0.0)).xy * 2.0 - 1.0;
     bool finite = isfinite(flow.x) && isfinite(flow.y);
     _Write0[index]=finite ? vec4(flow * pc.Force.xy, 0.0, 0.0) : vec4(0.0, 0.0, 0.0, 0.0);
-    _Write1[index]=vec4(0.0, 0.0, 0.0, pc.Source.w);
+)LFX"
+R"LFX(    _Write1[index]=vec4(0.0, 0.0, 0.0, pc.Source.w);
 }
 
 void RenderColorMain(uvec3 id)
@@ -41394,8 +41593,7 @@ void RenderColorMain(uvec3 id)
     }
     else if (LiberaFluidModelId() == 2)
     {
-)LFX"
-R"LFX(        float height = max(dye.x, 0.0);
+        float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);
@@ -42046,6 +42244,34 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
 }
 #endif
 
+#ifndef LIBERA_IMPORT_SHAPES
+#define LIBERA_IMPORT_SHAPES
+// The distance functions of LIBERA FX, one for each shape: the SDF Field on the GPU (WorldField.lsl) and metaballs on the GPU and the CPU
+// (GpuMetaball/MetaballShape.lsl; docs/design/metaball-shapes.md). No bindings. After a change run
+// cmake -P Core/Source/Renderer/Metaball/MetaballShapeCpp.cmake.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// The signed distance (negative inside) from p, in the space of the shape. 0 Sphere: size.x the radius. 1 Box: size the half edges. 2 Capsule along Y:
+// size.x the radius, size.y half the line between the centres of its caps. 3 Ring in the XZ plane: size.x the radius of its line, size.y that of
+// the tube. 4 Plane: below Y = 0 is inside.
+float LiberaShapeDistance(uint shape, vec3 p, vec3 size)
+{
+    if (shape == 0u) return length(p) - size.x;
+    if (shape == 1u)
+    {
+        vec3 q = abs(p) - size;
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+    }
+    if (shape == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (shape == 3u)
+    {
+        float ring = length(vec2(p.x, p.z)) - size.x;
+        return length(vec2(ring, p.y)) - size.y;
+    }
+    return p.y;
+}
+#endif
+
 #ifndef LIBERA_IMPORT_WORLDFIELD
 #define LIBERA_IMPORT_WORLDFIELD
 
@@ -42183,7 +42409,8 @@ vec2 LiberaWorldFieldUnpackDensity(uint word)
 vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
-    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+)LFX"
+R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -42205,8 +42432,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
    for (uint corner = 0u; corner < 8u; ++corner)
     {
         ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
-)LFX"
-R"LFX(        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
             (corner & 4u) != 0u ? f.z : 1.0 - f.z);
         uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
         uint at = cells + cellIndex * 4u;
@@ -42225,23 +42451,6 @@ R"LFX(        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
-{
-    if (primitive == 0u) return length(p) - size.x;
-    if (primitive == 1u)
-    {
-        vec3 q = abs(p) - size;
-        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
-    }
-    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
-    if (primitive == 3u)
-    {
-        float ring = length(vec2(p.x, p.z)) - size.x;
-        return length(vec2(ring, p.y)) - size.y;
-    }
-    return p.y;
-}
-
 float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
 {
     if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
@@ -42276,7 +42485,7 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
             vec3 axis = -rotation.xyz;
             vec3 t = 2.0 * cross(axis, v);
             vec3 local = v + rotation.w * t + cross(axis, t);
-            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
+            float d = LiberaShapeDistance(uint(LiberaWorldFieldFloat(s + 1u)), local,
                 LiberaWorldFieldFloat3(s + 12u));
             distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
                 LiberaWorldFieldFloat(s + 2u));
@@ -42451,7 +42660,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     uint index = LiberaWorldFieldWord(cellItems + item);
                     vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
                     vec3 delta = q - p;
-                    float squared = dot(delta, delta);
+)LFX"
+R"LFX(                    float squared = dot(delta, delta);
                     if (squared > radius * radius) continue;
                     found += 1.0;
                     if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
@@ -42467,8 +42677,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
             carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
                 float(packedColor >> 24u)) / 255.0;
-)LFX"
-R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
+            uint capture = LiberaWorldFieldWord(d + 16u);
             if ((flags & 1u) != 0u)
             {
                 uint rank = LiberaWorldFieldWord(capture + nearestIndex * 2u);
@@ -42700,7 +42909,8 @@ R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
             inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
             found = inside;
             distanceOut = inside > 0.5 ? 0.0 : radius;
-        }
+)LFX"
+R"LFX(        }
         float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
         worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
@@ -42712,8 +42922,7 @@ R"LFX(            uint capture = LiberaWorldFieldWord(d + 16u);
         vec3 q = LiberaWorldFieldPoint(data, p);
         float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
         // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
-)LFX"
-R"LFX(        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
+        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
         float local = 0.0;
         vec3 plus = vec3(0.0, 0.0, 0.0);
         vec3 minus = vec3(0.0, 0.0, 0.0);
@@ -42936,7 +43145,8 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
             else if (op == 1u) t = answer;
             LiberaWorldFieldSample onto = s;
             if (mixes) onto = early;
-            s = LiberaWorldFieldCombine(onto, r, op, t);
+)LFX"
+R"LFX(            s = LiberaWorldFieldCombine(onto, r, op, t);
         }
     }
 
@@ -42947,8 +43157,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
     if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
     if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
-)LFX"
-R"LFX(    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
     if (selector == 14u)
         return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
     if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
@@ -43208,7 +43417,8 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
 }
 vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
 {
-    vec2 position = ((vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy - vec2(0.5, 0.5)) * pc.Domain.xy;
+)LFX"
+R"LFX(    vec2 position = ((vec2(cell) + vec2(0.5, 0.5)) / pc.Grid.xy - vec2(0.5, 0.5)) * pc.Domain.xy;
     vec2 total = vec2(0, 0);
     int count = int(pc.ForceNodes[0].x);
     vec2 values[8];
@@ -43220,8 +43430,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
    for (int reset = 0; reset < 8; ++reset) values[reset] = vec2(0, 0);
     for (int node = 0; node < 8; ++node)
     {
-)LFX"
-R"LFX(        if (node >= count) break;
+        if (node >= count) break;
         vec4 info = rows[node * 3];
         vec4 noise = rows[1 + node * 3];
         vec4 animation = rows[2 + node * 3];
@@ -43433,7 +43642,8 @@ void AdvectDyeMain(uvec3 id)
         chemistry.y = mix(chemistry.y, pc.Model.w, clamp(injection, 0.0, 1.0));
         chemistry.x += injection;
         float ignition = clamp((chemistry.y - pc.Reaction.y) / max(pc.Reaction.y, 0.000001), 0.0, 1.0);
-        float burnt = chemistry.x * (1.0 - LiberaMathExp(-pc.Reaction.x * ignition * pc.Grid.z));
+)LFX"
+R"LFX(        float burnt = chemistry.x * (1.0 - LiberaMathExp(-pc.Reaction.x * ignition * pc.Grid.z));
         chemistry.x -= burnt;
         chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * LiberaMathExp(-pc.Reaction.w * pc.Grid.z);
         chemistry.z = (chemistry.z + burnt) * densityDecay;
@@ -43450,8 +43660,7 @@ void AdvectDyeMain(uvec3 id)
     _Write0[index]=nextDye;
 }
 
-)LFX"
-R"LFX(// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
+// Side-view water in place of AdvectDye. Read0 dye, Read1 the velocity on the sides; Write0 dye scratch. The source fills no cell above 1.
 void MoveWaterMain(uvec3 id)
 {
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
@@ -43676,7 +43885,8 @@ void FlowMapMain(uvec3 id)
     vec2 flow = textureLod(_SourceMap,uv,float(0.0)).xy * 2.0 - 1.0;
     bool finite = isfinite(flow.x) && isfinite(flow.y);
     _Write0[index]=finite ? vec4(flow * pc.Force.xy, 0.0, 0.0) : vec4(0.0, 0.0, 0.0, 0.0);
-    _Write1[index]=vec4(0.0, 0.0, 0.0, pc.Source.w);
+)LFX"
+R"LFX(    _Write1[index]=vec4(0.0, 0.0, 0.0, pc.Source.w);
 }
 
 void RenderColorMain(uvec3 id)
@@ -43695,8 +43905,7 @@ void RenderColorMain(uvec3 id)
     }
     else if (LiberaFluidModelId() == 2)
     {
-)LFX"
-R"LFX(        float height = max(dye.x, 0.0);
+        float height = max(dye.x, 0.0);
         float shade = clamp(0.65 + (height - pc.Model.z) / max(pc.Model.z, 0.0001), 0.0, 1.0);
         alpha = (1.0 - LiberaMathExp(-height * 4.0)) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * shade * alpha, alpha);

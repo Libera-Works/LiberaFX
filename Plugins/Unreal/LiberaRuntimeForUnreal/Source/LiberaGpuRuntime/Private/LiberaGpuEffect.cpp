@@ -71,6 +71,7 @@ bool RenderStep(const lbgpu::Renderer& renderer, FLiberaGpuFlowStep& step)
         step.RenderRightSlot = slots[1]; // radius
         step.RenderUpSlot = slots[2];    // weight
         step.RenderColorSlot = slots[3];
+        step.RenderShapeSlot = FMath::Max(slots[4], 0);
         step.MetaballIsoLevel = static_cast<float>(renderer.metaball.isoLevel);
         step.MetaballVoxelSize = static_cast<float>(renderer.metaball.voxelSize);
         step.MetaballMaxGridResolution = static_cast<int32>(renderer.metaball.maxGridResolution);

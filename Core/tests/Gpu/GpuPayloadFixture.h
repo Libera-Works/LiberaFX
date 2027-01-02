@@ -176,4 +176,18 @@ inline auto programScope(const std::string& delivery) -> Scope
         R"({"type":"render_config","sortGroups":[{"globalOrder":0},{"globalOrder":-5}]})"};
 }
 
+// A Metaball Renderer in the place of the sprite (#489). outputs: metaballOutputs, for shapes with metaballShapeOutputs behind them.
+inline const std::string metaballOutputs = R"([{"id":"position","offset":0,"width":3},{"id":"radius","offset":3,"width":1},)"
+    R"({"id":"weight","offset":4,"width":1},{"id":"color","offset":5,"width":4})";
+inline const std::string metaballShapeOutputs = R"(,{"id":"shape","offset":9,"width":1},{"id":"size","offset":10,"width":3},{"id":"melt","offset":13,"width":1},)"
+    R"({"id":"xAxis","offset":14,"width":3},{"id":"yAxis","offset":17,"width":3},{"id":"zAxis","offset":20,"width":3})";
+inline auto metaballScope(const std::string& outputs, std::uint32_t stride) -> Scope
+{
+    auto out = scope();
+    out.programs = replace(out.programs, R"("renderer":"builtin:sprite")", R"("renderer":"builtin:metaball","metaball":{"isoLevel":0.5,"voxelSize":0.1,"maxGridResolution":48})");
+    out.programs = replace(out.programs, R"("frameBlend":true)", R"("frameBlend":false)");
+    out.programs = replace(out.programs, R"("stride":16,"outputs":)" + spriteOutputs, R"("stride":)" + std::to_string(stride) + R"(,"outputs":)" + outputs + "]");
+    out.programs = replace(out.programs, base64(renderPacket()), base64(renderPacket(0, stride)));
+    return out;
+}
 } // namespace liberafx_gpu_payload_fixture

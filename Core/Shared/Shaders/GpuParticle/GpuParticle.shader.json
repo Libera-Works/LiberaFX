@@ -15,7 +15,7 @@
   "fingerprint": true,
   "prefix": "LiberaGpu",
   "source": "GpuParticle.lsl",
-  "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/VmFormulas.generated.lsl", "../GpuShared/GradientNoise.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/GpuOperations.generated.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../WorldField/WorldField.lsl", "../PointSet/PointSet.lsl" ],
+  "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/VmFormulas.generated.lsl", "../GpuShared/GradientNoise.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/GpuOperations.generated.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../GpuShared/Shapes.lsl", "../WorldField/WorldField.lsl", "../PointSet/PointSet.lsl" ],
   "resources": [
     // The fixed attributes, then the rows of the program's named ones (Instructions[3].y is the layout word).
     { "name": "Particles", "kind": "rwBuffer", "type": "LiberaParticle", "rows": true, "layout": "Instructions[3].y" },

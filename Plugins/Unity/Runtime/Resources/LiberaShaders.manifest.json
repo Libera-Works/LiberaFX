@@ -1375,6 +1375,16 @@
           "name": "Rows",
           "engineName": "_Rows",
           "slot": -1
+        },
+        {
+          "name": "ShapeSlot",
+          "engineName": "_ShapeSlot",
+          "slot": -1
+        },
+        {
+          "name": "ShapeCore",
+          "engineName": "_ShapeCore",
+          "slot": -1
         }
       ]
     },
@@ -1566,7 +1576,7 @@
       "moduleVersion": 10,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuParticle.compute",
-      "textHash": "53c6b0ffed158dadf4c1c7b418b17c020ab3e2403cb1e8c0a35af155166f7a1f",
+      "textHash": "605f9a50c95e4a5a192d4230075e4ac280ac3c4e2dfb757907853027c1001e5e",
       "sources": [
         "Runtime/Resources/LiberaGpuParticleD3D12.compute",
         "Runtime/Gpu/Modules/LiberaGpuParticleModule.generated.cs"

@@ -12,8 +12,10 @@ auto gpuMetaballModule() -> const GpuWorkModule&
         {"LiberaFX gpu-metaball Splat", liberafx::gpu::shaders::kLbGpuMetaballSplat},
         {"LiberaFX gpu-metaball March", liberafx::gpu::shaders::kLbGpuMetaballMarch},
         {"LiberaFX gpu-metaball FinalizeDraw", liberafx::gpu::shaders::kLbGpuMetaballFinalizeDraw},
+        {"LiberaFX gpu-metaball ReduceShapeBounds", liberafx::gpu::shaders::kLbGpuMetaballReduceShapeBounds},
+        {"LiberaFX gpu-metaball SplatShapes", liberafx::gpu::shaders::kLbGpuMetaballSplatShapes},
     };
-    static const GpuWorkModule made{kernels, 7, 7, 96, 96};
+    static const GpuWorkModule made{kernels, 9, 7, 112, 104};
     return made;
 }
 }

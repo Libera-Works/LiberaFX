@@ -1,4 +1,5 @@
 #include "../../Math/LbFloat4.h"
+#include "LbMetaballShape.h"
 #include "liberafx/engine/Renderer/LbMetaballMesher.h"
 
 #include <algorithm>
@@ -316,10 +317,26 @@ constexpr int kCornerOffset[8][3] = {
 // infinite grid coordinate to int is undefined behaviour.
 bool IsActive(const Sphere& s) {
     return std::isfinite(s.position[0]) && std::isfinite(s.position[1]) && std::isfinite(s.position[2]) &&
-        std::isfinite(s.radius) && std::isfinite(s.weight) &&
+        std::isfinite(s.weight) &&
         std::isfinite(s.color[0]) && std::isfinite(s.color[1]) && std::isfinite(s.color[2]) && std::isfinite(s.color[3]) &&
-        s.radius > 0.0f && s.weight > 0.0f;
+        s.weight > 0.0f;
 }
+
+// What the surface is made of. `shapes` is empty for balls alone: they pay nothing for the others (#489).
+struct Balls {
+    const Sphere* spheres;
+    std::size_t count;
+    std::vector<shape_rule::Ready> shapes;
+    float core = 0.0f;
+
+    bool active(std::size_t i) const {
+        const auto& s = spheres[i];
+        return IsActive(s) && (shapes.empty() ? std::isfinite(s.radius) && s.radius > 0.0f : shapes[i].exists);
+    }
+    // null: a ball
+    const shape_rule::Ready* shape(std::size_t i) const { return shapes.empty() || shapes[i].kind == 0 ? nullptr : &shapes[i]; }
+    float reach(std::size_t i, int axis) const { return shapes.empty() ? spheres[i].radius : shapes[i].reach[axis]; }
+};
 
 // The grid of points over the balls. Its points are kept in bricks of 8 x 8 x 8, and only bricks that a ball reaches exist
 // (#499): everywhere else the field is 0 and no triangle can be.
@@ -341,8 +358,8 @@ struct Grid {
     }
 };
 
-bool MakeGrid(const Sphere* spheres, std::size_t count, const Settings& settings, Grid& grid) {
-    if (!spheres || count == 0 || !std::isfinite(settings.isoLevel) || !std::isfinite(settings.voxelSize) ||
+bool MakeGrid(const Balls& balls, const Settings& settings, Grid& grid) {
+    if (!balls.spheres || balls.count == 0 || !std::isfinite(settings.isoLevel) || !std::isfinite(settings.voxelSize) ||
         settings.isoLevel <= 0.0f || settings.voxelSize <= 0.0f) {
         return false;
     }
@@ -350,13 +367,13 @@ bool MakeGrid(const Sphere* spheres, std::size_t count, const Settings& settings
     float minP[3]{std::numeric_limits<float>::max(), std::numeric_limits<float>::max(), std::numeric_limits<float>::max()};
     float maxP[3]{std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest()};
     bool anyActive = false;
-    for (std::size_t i = 0; i < count; ++i) {
-        const auto& s = spheres[i];
-        if (!IsActive(s)) continue;
+    for (std::size_t i = 0; i < balls.count; ++i) {
+        const auto& s = balls.spheres[i];
+        if (!balls.active(i)) continue;
         anyActive = true;
         for (int a = 0; a < 3; ++a) {
-            minP[a] = std::min(minP[a], s.position[a] - s.radius);
-            maxP[a] = std::max(maxP[a], s.position[a] + s.radius);
+            minP[a] = std::min(minP[a], s.position[a] - balls.reach(i, a));
+            maxP[a] = std::max(maxP[a], s.position[a] + balls.reach(i, a));
         }
     }
     if (!anyActive) return false;
@@ -389,6 +406,16 @@ void SquaredDistances(const Grid& grid, const Sphere& s, int axis, std::int32_t 
     }
 }
 
+// The points of a brick along one axis, from the ball's centre.
+void Offsets(const Grid& grid, const Sphere& s, int axis, std::int32_t brick, float (&out)[kBrick]) {
+    for (std::int32_t i = 0; i < kBrick; ++i) out[i] = grid.coordinate(axis, brick * kBrick + i) - s.position[axis];
+}
+
+// False when the shape reaches no point within `around` of the middle of a brick, or of a row of it. Its distance grows no faster than the way to it.
+bool Reaches(const shape_rule::Ready& shape, const float (&middle)[3], float around) {
+    return shape_rule::distance(shape, middle) < shape.melt + around;
+}
+
 // A brick's row of 8 points.
 struct Row8 {
     math::Float4 half[2];
@@ -412,22 +439,24 @@ struct Bricks {
     std::unique_ptr<float[]> color;        // 4 x kBrickPoints a brick, one channel after the other; only next to the surface
 };
 
-void FindBricks(const Sphere* spheres, std::size_t count, const Grid& grid, Bricks& out) {
+void FindBricks(const Balls& balls, const Grid& grid, Bricks& out) {
     struct Reach { std::uint32_t brick, ball; };
     std::vector<Reach> reaches;
     std::vector<std::uint32_t> counts(grid.brickAt(0, 0, grid.bricks[2]), 0u);
     float nearest[3][kMaxAxis / kBrick]{};
-    for (std::size_t i = 0; i < count; ++i) {
-        const auto& s = spheres[i];
-        if (!IsActive(s)) continue;
+    const float half = 0.5f * static_cast<float>(kBrick - 1) * grid.voxel; // from the middle of a brick to its outer points
+    for (std::size_t i = 0; i < balls.count; ++i) {
+        const auto& s = balls.spheres[i];
+        if (!balls.active(i)) continue;
+        const auto* shape = balls.shape(i);
         const float invR2 = 1.0f / (s.radius * s.radius);
         std::int32_t first[3], last[3];
         for (int a = 0; a < 3; ++a) {
-            const auto low = std::max<std::int32_t>(0, static_cast<std::int32_t>(std::floor((s.position[a] - s.radius - grid.origin[a]) / grid.voxel)));
-            const auto high = std::min<std::int32_t>(grid.size[a] - 1, static_cast<std::int32_t>(std::ceil((s.position[a] + s.radius - grid.origin[a]) / grid.voxel)));
+            const auto low = std::max<std::int32_t>(0, static_cast<std::int32_t>(std::floor((s.position[a] - balls.reach(i, a) - grid.origin[a]) / grid.voxel)));
+            const auto high = std::min<std::int32_t>(grid.size[a] - 1, static_cast<std::int32_t>(std::ceil((s.position[a] + balls.reach(i, a) - grid.origin[a]) / grid.voxel)));
             first[a] = low / kBrick;
             last[a] = high / kBrick;
-            for (std::int32_t b = first[a]; b <= last[a]; ++b) {
+            for (std::int32_t b = first[a]; !shape && b <= last[a]; ++b) {
                 float d2[kBrick];
                 SquaredDistances(grid, s, a, b, d2);
                 nearest[a][b] = *std::min_element(d2, d2 + kBrick);
@@ -436,8 +465,13 @@ void FindBricks(const Sphere* spheres, std::size_t count, const Grid& grid, Bric
         for (std::int32_t z = first[2]; z <= last[2]; ++z)
             for (std::int32_t y = first[1]; y <= last[1]; ++y)
                 for (std::int32_t x = first[0]; x <= last[0]; ++x) {
+                    if (shape) {
+                        const float middle[3]{grid.coordinate(0, x * kBrick) + half - s.position[0], grid.coordinate(1, y * kBrick) + half - s.position[1],
+                            grid.coordinate(2, z * kBrick) + half - s.position[2]};
+                        if (!Reaches(*shape, middle, half * 1.7321f)) continue;
+                    }
                     // The same sum as for a point, of the least of each axis: no point of the brick is nearer.
-                    if (!((nearest[0][x] + nearest[1][y] + nearest[2][z]) * invR2 < 1.0f)) continue;
+                    else if (!((nearest[0][x] + nearest[1][y] + nearest[2][z]) * invR2 < 1.0f)) continue;
                     const auto brick = static_cast<std::uint32_t>(grid.brickAt(x, y, z));
                     reaches.push_back({brick, static_cast<std::uint32_t>(i)});
                     ++counts[brick];
@@ -461,10 +495,26 @@ void FindBricks(const Sphere* spheres, std::size_t count, const Grid& grid, Bric
 
 // add(row, field, ball) for each row of the brick that the ball reaches; rows(row) says which rows are asked for.
 template <typename Rows, typename Add>
-void ForBallRows(const Sphere* spheres, const Grid& grid, const Bricks& bricks, std::size_t brick, Rows&& rows, Add&& add) {
+void ForBallRows(const Balls& balls, const Grid& grid, const Bricks& bricks, std::size_t brick, Rows&& rows, Add&& add) {
     const auto& place = bricks.places[brick];
     for (std::uint32_t b = bricks.firstBall[brick]; b < bricks.firstBall[brick + 1]; ++b) {
-        const auto& s = spheres[bricks.balls[b]];
+        const auto& s = balls.spheres[bricks.balls[b]];
+        if (const auto* shape = balls.shape(bricks.balls[b])) {
+            float dx[kBrick], dy[kBrick], dz[kBrick], values[kBrick];
+            Offsets(grid, s, 0, place.x, dx);
+            Offsets(grid, s, 1, place.y, dy);
+            Offsets(grid, s, 2, place.z, dz);
+            const float half = 0.5f * static_cast<float>(kBrick - 1) * grid.voxel;
+            for (std::int32_t row = 0; row < kBrickRows; ++row) {
+                const float y = dy[row % kBrick], z = dz[row / kBrick];
+                if (!rows(row) || !Reaches(*shape, {dx[0] + half, y, z}, half * 1.0001f)) continue;
+                shape_rule::fieldRow(*shape, dx, y, z, balls.core, values);
+                auto field = Row8::load(values);
+                for (auto& part : field.half) part = part * math::Float4::all(s.weight);
+                add(row, field, s);
+            }
+            continue;
+        }
         const float invR2 = 1.0f / (s.radius * s.radius);
         float dx2[kBrick], dy2[kBrick], dz2[kBrick];
         SquaredDistances(grid, s, 0, place.x, dx2);
@@ -638,12 +688,17 @@ const int* TriTable() {
     return &kTriTable[0][0];
 }
 
-Mesh BuildMesh(const Sphere* spheres, std::size_t count, const Settings& settings, const Threads& gameThreads) {
+Mesh BuildMesh(const Sphere* spheres, std::size_t count, const Settings& settings, const Threads& gameThreads, const Shape* shapes) {
     Mesh mesh;
     Grid grid;
-    if (!MakeGrid(spheres, count, settings, grid)) return mesh;
+    Balls balls{spheres, count, {}, SurfaceCore(settings.isoLevel)};
+    if (spheres && shapes) {
+        balls.shapes.reserve(count);
+        for (std::size_t i = 0; i < count; ++i) balls.shapes.push_back(shape_rule::ready(shapes[i], spheres[i].radius, settings.voxelSize));
+    }
+    if (!MakeGrid(balls, settings, grid)) return mesh;
     Bricks bricks;
-    FindBricks(spheres, count, grid, bricks);
+    FindBricks(balls, grid, bricks);
     const auto brickCount = bricks.places.size();
     // A small surface is done before other threads wake up.
     const auto threads = bricks.balls.size() < kThreadedReaches ? Threads{} : gameThreads;
@@ -660,7 +715,7 @@ Mesh BuildMesh(const Sphere* spheres, std::size_t count, const Settings& setting
     ForEach(threads, brickCount, [&](std::size_t brick) {
         float* density = bricks.density.get() + brick * kBrickPoints;
         std::fill_n(density, kBrickPoints, 0.0f);
-        ForBallRows(spheres, grid, bricks, brick, [](std::int32_t) { return true; },
+        ForBallRows(balls, grid, bricks, brick, [](std::int32_t) { return true; },
             [&](std::int32_t row, const Row8& field, const Sphere&) { AddRow(density + row * kBrick, field, math::Float4::all(1.0f)); });
         for (std::int32_t row = 0; row < kBrickRows; ++row) {
             unsigned bits = 0;
@@ -704,7 +759,7 @@ Mesh BuildMesh(const Sphere* spheres, std::size_t count, const Settings& setting
         float* color = bricks.color.get() + brick * kBrickPoints * 4;
         for (std::int32_t row = 0; row < kBrickRows; ++row)
             for (int c = 0; (asked >> row & 1u) != 0 && c < 4; ++c) std::fill_n(color + c * kBrickPoints + row * kBrick, kBrick, 0.0f);
-        ForBallRows(spheres, grid, bricks, brick, [asked](std::int32_t row) { return (asked >> row & 1u) != 0; },
+        ForBallRows(balls, grid, bricks, brick, [asked](std::int32_t row) { return (asked >> row & 1u) != 0; },
             [&](std::int32_t row, const Row8& field, const Sphere& s) {
                 for (int c = 0; c < 4; ++c) AddRow(color + c * kBrickPoints + row * kBrick, field, math::Float4::all(s.color[c]));
             });

@@ -191,6 +191,7 @@ bool FLiberaGpuEffectRuntime::WriteMetaballSurface(const TSharedPtr<FLiberaGpuMe
                 input.rightSlot = uint32(step->RenderRightSlot);
                 input.upSlot = uint32(step->RenderUpSlot);
                 input.colorSlot = uint32(step->RenderColorSlot);
+                input.shapeSlot = uint32(step->RenderShapeSlot);
                 input.maxGridResolution = uint32(FMath::Max(step->MetaballMaxGridResolution, 0));
                 input.maxVertices = maxVertices;
                 input.isoLevel = step->MetaballIsoLevel;

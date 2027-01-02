@@ -19,7 +19,7 @@ int main() {
         0.0f, 0.0f, 0.0f, 0.5f, 1.0f, 0.2f, 0.8f, 0.4f, 1.0f,
         nan, 0.0f, 0.0f, 0.5f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
     uint32_t count = 0;
-    LIBERAFX_CHECK(libera_metaball_build(spheres, 2, 0.5f, 0.1f, 32, nullptr, 0, &count) == LIBERA_INSUFFICIENT_WORK);
+    LIBERAFX_CHECK(libera_metaball_build(spheres, nullptr, 2, 0.5f, 0.1f, 32, nullptr, 0, &count) == LIBERA_INSUFFICIENT_WORK);
     LIBERAFX_CHECK(count > 0 && count % 3 == 0);
 
     liberafx::metaball::Sphere sphere{{0.0f, 0.0f, 0.0f}, 0.5f, 1.0f, {0.2f, 0.8f, 0.4f, 1.0f}};
@@ -28,7 +28,7 @@ int main() {
 
     std::vector<float> vertices(static_cast<std::size_t>(count) * 12);
     uint32_t written = 0;
-    LIBERAFX_CHECK(libera_metaball_build(spheres, 2, 0.5f, 0.1f, 32, vertices.data(), count, &written) == LIBERA_OK);
+    LIBERAFX_CHECK(libera_metaball_build(spheres, nullptr, 2, 0.5f, 0.1f, 32, vertices.data(), count, &written) == LIBERA_OK);
     LIBERAFX_CHECK(written == count);
     for (uint32_t i = 0; i < count; ++i) {
         const float* v = vertices.data() + static_cast<std::size_t>(i) * 12;
@@ -37,23 +37,23 @@ int main() {
         LIBERAFX_CHECK(v[6] == r.uv[0] && v[7] == r.uv[1]);
         for (int c = 0; c < 4; ++c) LIBERAFX_CHECK(v[8 + c] == r.color[c]);
     }
-    LIBERAFX_CHECK(libera_metaball_build(nullptr, 0, 0.5f, 0.1f, 32, nullptr, 0, &written) == LIBERA_OK && written == 0);
-    LIBERAFX_CHECK(libera_metaball_build(spheres, 1, 0.5f, 0.1f, 32, nullptr, 0, nullptr) == LIBERA_INVALID_ARGUMENT);
+    LIBERAFX_CHECK(libera_metaball_build(nullptr, nullptr, 0, 0.5f, 0.1f, 32, nullptr, 0, &written) == LIBERA_OK && written == 0);
+    LIBERAFX_CHECK(libera_metaball_build(spheres, nullptr, 1, 0.5f, 0.1f, 32, nullptr, 0, nullptr) == LIBERA_INVALID_ARGUMENT);
     LiberaMetaballMemoryHandle memory = nullptr;
     LIBERAFX_CHECK(libera_metaball_memory_create(nullptr) == LIBERA_INVALID_ARGUMENT);
     LIBERAFX_CHECK(libera_metaball_memory_create(&memory) == LIBERA_OK && memory);
     const double place[2]{1.0, 2.0};
     uint32_t must = 7;
     const auto ask = [&](const float* balls, uint32_t ballCount, float iso) {
-        LIBERAFX_CHECK(libera_metaball_memory_must_build(memory, balls, ballCount, iso, 0.1f, 32, place, 2, &must) == LIBERA_OK);
+        LIBERAFX_CHECK(libera_metaball_memory_must_build(memory, balls, nullptr, ballCount, iso, 0.1f, 32, place, 2, &must) == LIBERA_OK);
         return must;
     };
     LIBERAFX_CHECK(ask(spheres, 2, 0.5f) == 1 && ask(spheres, 2, 0.5f) == 1); // the mesh never came to the host
     LIBERAFX_CHECK(libera_metaball_memory_built(memory) == LIBERA_OK);
     LIBERAFX_CHECK(ask(spheres, 2, 0.5f) == 0 && ask(spheres, 1, 0.5f) == 1);
     LIBERAFX_CHECK(libera_metaball_memory_built(memory) == LIBERA_OK && ask(spheres, 1, 0.5f) == 0 && ask(spheres, 1, 0.6f) == 1);
-    LIBERAFX_CHECK(libera_metaball_memory_must_build(nullptr, spheres, 1, 0.5f, 0.1f, 32, nullptr, 0, &must) == LIBERA_INVALID_HANDLE);
-    LIBERAFX_CHECK(libera_metaball_memory_must_build(memory, nullptr, 1, 0.5f, 0.1f, 32, nullptr, 0, &must) == LIBERA_INVALID_ARGUMENT);
+    LIBERAFX_CHECK(libera_metaball_memory_must_build(nullptr, spheres, nullptr, 1, 0.5f, 0.1f, 32, nullptr, 0, &must) == LIBERA_INVALID_HANDLE);
+    LIBERAFX_CHECK(libera_metaball_memory_must_build(memory, nullptr, nullptr, 1, 0.5f, 0.1f, 32, nullptr, 0, &must) == LIBERA_INVALID_ARGUMENT);
     LIBERAFX_CHECK(libera_metaball_memory_built(nullptr) == LIBERA_INVALID_HANDLE);
 
     // #499: the surface with shared vertices, its threads, and the question whether two surfaces are the same.
@@ -74,13 +74,29 @@ int main() {
     LiberaMetaballMemoryHandle other = nullptr;
     uint32_t same = 7;
     LIBERAFX_CHECK(libera_metaball_memory_create(&other) == LIBERA_OK);
-    LIBERAFX_CHECK(libera_metaball_memory_must_build(other, spheres, 2, 0.5f, 0.1f, 32, place, 2, &must) == LIBERA_OK);
+    LIBERAFX_CHECK(libera_metaball_memory_must_build(other, spheres, nullptr, 2, 0.5f, 0.1f, 32, place, 2, &must) == LIBERA_OK);
     LIBERAFX_CHECK(libera_metaball_memory_same(memory, other, &same) == LIBERA_OK && same == 0); // the other has no mesh yet
     LIBERAFX_CHECK(libera_metaball_memory_built(other) == LIBERA_OK);
     LIBERAFX_CHECK(libera_metaball_memory_same(memory, other, &same) == LIBERA_OK && same == 1);
     LIBERAFX_CHECK(ask(spheres, 1, 0.5f) == 1 && libera_metaball_memory_same(memory, other, &same) == LIBERA_OK && same == 0);
     LIBERAFX_CHECK(libera_metaball_memory_same(memory, nullptr, &same) == LIBERA_INVALID_HANDLE);
     LIBERAFX_CHECK(libera_metaball_memory_build(nullptr, &vertexCount, &indexCount) == LIBERA_INVALID_HANDLE);
+    // #489: fourteen floats for each ball say that it is a box, a capsule or a ring.
+    const float shapes[28]{1, 0.6f, 0.4f, 0.5f, 0.1f, 1, 0, 0, 0, 1, 0, 0, 0, 1};
+    liberafx::metaball::Shape shape{1, {0.6f, 0.4f, 0.5f}, 0.1f};
+    const auto box = liberafx::metaball::BuildMesh(&sphere, 1, liberafx::metaball::Settings{0.5f, 0.1f, 32}, {}, &shape);
+    LIBERAFX_CHECK(libera_metaball_build(spheres, shapes, 1, 0.5f, 0.1f, 32, nullptr, 0, &count) == LIBERA_INSUFFICIENT_WORK && count == box.indices.size());
+    vertices.resize(static_cast<std::size_t>(count) * 12);
+    LIBERAFX_CHECK(libera_metaball_build(spheres, shapes, 1, 0.5f, 0.1f, 32, vertices.data(), count, &written) == LIBERA_OK && written == count);
+    for (uint32_t i = 0; i < count; ++i)
+        for (int a = 0; a < 3; ++a) LIBERAFX_CHECK(vertices[static_cast<std::size_t>(i) * 12 + a] == box.vertices[box.indices[i]].position[a]);
+    const auto shaped = [&](const float* given) {
+        LIBERAFX_CHECK(libera_metaball_memory_must_build(other, spheres, given, 1, 0.5f, 0.1f, 32, nullptr, 0, &must) == LIBERA_OK);
+        return must;
+    };
+    LIBERAFX_CHECK(shaped(nullptr) == 1 && libera_metaball_memory_built(other) == LIBERA_OK && shaped(nullptr) == 0 && shaped(shapes) == 1);
+    LIBERAFX_CHECK(libera_metaball_memory_build(other, &vertexCount, &indexCount) == LIBERA_OK);
+    LIBERAFX_CHECK(vertexCount == box.vertices.size() && indexCount == box.indices.size());
     libera_metaball_memory_destroy(other);
     libera_metaball_memory_destroy(memory);
     libera_metaball_memory_destroy(nullptr);
