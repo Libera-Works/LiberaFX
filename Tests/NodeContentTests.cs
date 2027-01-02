@@ -235,6 +235,9 @@ internal static class NodeContentTests
             // The order of the cards is that of the instructions in a kernel, so it has to be the same too.
             // The lines by hand are marked as those of a card, or what is fixed in them would stay an instruction (#648, step 5c).
             Require(Package(cards).AsSpan().SequenceEqual(Package(InOrder(hand, Marked(cards)))), $"{place}: the package is another one than by hand.");
+            foreach (var engine in EnginePackageExport.Compile(cards, "content"))
+                if (SpawnableGroupPackageBinary.Deserialize(engine.Bytes).RootGpuPrograms is { Length: > 0 } programs)
+                    Require(!System.Text.Encoding.UTF8.GetString(programs).Contains("\"cards\"", StringComparison.OrdinalIgnoreCase), $"{place}: the mark of the cards is in a package.");
             // Without the mark they are cards of their own, and keep each instruction.
             Require(ContentFoldTests.Folds(place) != Package(cards).AsSpan().SequenceEqual(Package(InOrder(hand, NodeContent.Expand(cards)))), $"{place}: cards without a content have to keep their instructions.");
         }

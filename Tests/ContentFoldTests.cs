@@ -23,12 +23,14 @@ internal static class ContentFoldTests
         private void Add(IrProgram before, IrProgram after) { lock (_lock) All.Add((before, after)); }
         public void Translated(VfxProgram program, IReadOnlyList<GraphNodeSnapshot> nodes, IReadOnlyList<GraphConnectionSnapshot> wires,
             Func<IReadOnlyList<GraphNodeSnapshot>, IReadOnlyList<GraphConnectionSnapshot>, VfxProgram> compile) { }
-        public void Encoded(VfxProgram program, CpuIrTrace trace, byte[] bytes) => Add(trace.Before, trace.After);
+        public void Encoded(VfxProgram program, CpuIrTrace trace, byte[] bytes) { lock (_lock) OnCpu += trace.After.Folded.Count; Add(trace.Before, trace.After); }
         public void Lowered(KernelGraph before, KernelGraph after, Func<KernelGraph, KernelGraph> lower) { }
         public void Translated(IrNode node, IReadOnlyList<GpuNode> kernel, IReadOnlyList<GpuNode> alone) { }
         public void Compiled(GpuIrTrace trace) => Add(trace.Before, trace.After);
 
         public IEnumerable<IrInstruction> Calculations => All.SelectMany(item => item.After.Instructions).Where(item => !item.Is(IrFlags.Constant));
+        /// <summary>Of <see cref="Folded"/>, those in programs of the CPU.</summary>
+        public int OnCpu { get; private set; }
         public int Folded => All.Sum(item => item.After.Folded.Count);
         /// <summary>Which instruction stands for which other one, in every program.</summary>
         public string Shared => string.Join("|", All.Select(item => string.Join(",", item.After.Fates.Where(fate => fate.Value.Why == IrNodeState.Shared).OrderBy(fate => fate.Key).Select(fate => $"{fate.Key}>{fate.Value.By!.Id}"))));
@@ -43,7 +45,8 @@ internal static class ContentFoldTests
         return seen;
     }
 
-    internal static bool Folds((string File, string Graph) place) => !place.File.Contains("EffectGraph", StringComparison.Ordinal) && !place.File.Contains("ACpuRenderGraph", StringComparison.Ordinal);
+    /// <summary>A Render Graph of the CPU has a program of the CPU, whose numbers stay live, and the same as a kernel of the GPU, where the fixed part of a content is a number.</summary>
+    internal static bool Folds((string File, string Graph) place) => !place.File.Contains("EffectGraph", StringComparison.Ordinal);
 
     public static void Run()
     {
@@ -77,6 +80,7 @@ internal static class ContentFoldTests
             return;
         }
         Require(seen.Folded == 3 * seen.All.Count(item => item.After.Folded.Count > 0) && seen.Folded > 0, $"{place}: {seen.Folded} instructions became a number, not the three of the first card in each program.");
+        Require(seen.OnCpu == (place.File.Contains("CpuParticles", StringComparison.Ordinal) ? seen.Folded : 0), $"{place}: {seen.OnCpu} of {seen.Folded} numbers are in programs of the CPU.");
         Require(Of("first") == 0, $"{place}: the first card has {Of("first")} instructions, though all of it is fixed.");
         Require(Of("second") > 0 && Of("second") % 3 == 0, $"{place}: the second card reads another one, and has {Of("second")} instructions instead of three.");
         var two = seen.All.Sum(item => item.After.Instructions.Count(made => made.Node.Cards.Count == 0 && !made.Is(IrFlags.Constant) && made.Operation.Op == IrOp.Multiply && made.Inputs is [{ Value: { } sum }, { Value: { } number }] &&
@@ -112,7 +116,7 @@ internal static class ContentFoldTests
             foreach (var (file, graph) in NodeContentTests.Places.Where(Folds).DistinctBy(place => place.File))
             {
                 var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
-                workspace.InitializeFromSnapshot(NodeContentTests.Host((file, graph), ["final = ContentTests.Mix(a: (1, 2, 3), b: (3, 2, 1), part: 0.5)"]));
+                workspace.InitializeFromSnapshot(NodeContentTests.Host((file, graph), ["half = ContentTests.Mix(a: 1, b: 3, part: 0.5)", "final = vector3(half, 1, 2)"]));
                 using var project = new MemoryStream();
                 new ProjectFileService().SaveAsync(project, workspace).GetAwaiter().GetResult();
                 var input = Directory.CreateDirectory(Path.Combine(folder, file)).FullName;

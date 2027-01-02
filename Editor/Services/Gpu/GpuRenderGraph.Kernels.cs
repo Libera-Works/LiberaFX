@@ -25,6 +25,7 @@ public static partial class GpuRenderGraph
             foreach (var node in Order(graph, out var incoming))
             {
                 var definition = GraphNodeDefinition.ByKind[node.Kind];
+                _card = node.ContentCard?.ToString("N");
                 var translation = new Translation(this, definition, node, PortType(node.PortType, node.Name), incoming[node.Id], values);
                 if (sources.TryGetValue(node.Id, out var source))
                     translation.Output(source.Type == GpuType.Bool ? Emit(GpuOp.Select, GpuType.Float, [source.Node, Scalar(1), Scalar(0)])

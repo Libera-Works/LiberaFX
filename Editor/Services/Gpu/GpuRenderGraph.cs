@@ -326,6 +326,7 @@ public static partial class GpuRenderGraph
         private readonly Dictionary<string, int> _shared = new(StringComparer.Ordinal); // the place of an operator in _nodes
         private readonly List<IrNode> _declared = [];
         private IrNode? _owner; // #395: the node whose values are being made, for its operators
+        private string? _card; // #648: the card whose content that node is a line of; the stages and groups of a kernel have it without an owner
         private bool _emitted;
         private int _first;
 
@@ -339,23 +340,20 @@ public static partial class GpuRenderGraph
                 var made = _nodes[place];
                 // The other node said the same: the account counts both (IrProgram.AddTwin).
                 if (_owner is not null && made.Owner != _owner && made.AlsoFor?.Contains(_owner) != true)
-                    _nodes[place] = made with { AlsoFor = [.. made.AlsoFor ?? [], _owner], Cards = CardsOf(made.Cards, _owner) };
+                    _nodes[place] = made = made with { AlsoFor = [.. made.AlsoFor ?? [], _owner] };
+                if ((made.Cards is not null || _card is not null) && !(made.Cards ?? [""]).Contains(_card ?? "")) _nodes[place] = made with { Cards = [.. made.Cards ?? [""], _card ?? ""] };
                 return made.Id;
             }
             var id = NextId();
             _nodes.Add(new GpuNode
             {
                 Id = id, Op = op, Type = type, Inputs = [.. inputs ?? []], Value = [.. value ?? []],
-                Attribute = attribute, Uniform = uniform, ComponentIndex = component, Owner = _owner, Cards = _owner?.Cards is { Count: > 0 } cards ? cards : null
+                Attribute = attribute, Uniform = uniform, ComponentIndex = component, Owner = _owner, Cards = _card is null ? null : [_card] // a card without a content is "" beside one that has a content
             });
             _types[id] = type;
             _shared[key] = _nodes.Count - 1;
             return id;
         }
-
-        // #648: a card without a content counts as "" beside one that has a content.
-        private static IReadOnlyList<string>? CardsOf(IReadOnlyList<string>? before, IrNode further) => before is null && further.Cards.Count == 0 ? null
-            : [.. (before ?? [""]).Union(further.Cards.Count == 0 ? [""] : further.Cards)];
 
         private string NextId() => $"{kernelPrefix ?? "r"}{_first + _nodes.Count:D5}";
         private string Constant(GpuType type, params double[] values) => Emit(GpuOp.Constant, type, value: values);
@@ -699,7 +697,8 @@ public static partial class GpuRenderGraph
         /// <summary>#395: what <paramref name="make"/> makes is of this node. One that makes nothing passes a value on as it is, or gives none.</summary>
         private void Own(GraphNodeSnapshot node, Dictionary<(Guid, string), string> values, Action make)
         {
-            _declared.Add(_owner = new(node.Id.ToString("D"), renderer.Id.ToString("D")) { Cards = node.ContentCard is { } card ? [card.ToString("N")] : [] });
+            _card = node.ContentCard?.ToString("N");
+            _declared.Add(_owner = new(node.Id.ToString("D"), renderer.Id.ToString("D")) { Cards = _card is null ? [] : [_card] });
             _emitted = false;
             make();
             if (!_emitted) _owner.Lowered = values.Keys.Any(key => key.Item1 == node.Id) ? IrNodeState.Place : IrNodeState.Unread;
