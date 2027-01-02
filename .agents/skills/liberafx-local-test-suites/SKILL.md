@@ -157,7 +157,7 @@ The full pass takes tens of minutes. During development, run only the suites a c
     - `editor` (`Editor/ViewModels/**`): the .NET tests of the owning features and the .NET smoke tests of their dependents; no ctest or engine tests.
     - compiler and runtime (everything else, including `Editor/Models/**`, `Editor/Services/**`, `Editor/Assets/Nodes/**`, `Core/**`, `Plugins/**`): all tests of the owning features, and the smoke tests of every feature that depends on them.
     - `tests` (`Tests/**`, #649): all tests of the owning features, and the .NET switches whose block in `Tests/Program.cs` calls a class of the file. Not the dependents: nothing of the product reads a test.
-  - **A lane's selection is smaller than the landing run** (#649): the landing and the run before main play everything (`--all`), a lane what its change can break.
+  - **A lane's selection is smaller than the landing run** (#649): the landing plays every suite without an engine, the run before main what changed since the last green engine run (user, 2027-01-02), a lane what its change can break, and the run before a release everything.
     - A deleted file runs the tests of the features that owned it at the base.
     - A Core file of `ownership.everything` runs the .NET smoke test of every feature, not every .NET test, since .NET reaches Core only through the native library; ctest and the engines run everything as before. So `--check` wants a .NET smoke test in every feature with .NET tests.
     - `reads` names the .NET tests that read files of other features (the scan of the Core sources, the past projects), each with its reason. A new test that searches files it does not own needs a line there.
