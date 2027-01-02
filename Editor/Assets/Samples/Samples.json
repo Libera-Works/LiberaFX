@@ -79,6 +79,7 @@
       "CpuPointSetFireworks": { "en": "Fireworks that open to a star: each rocket's end starts a burst.", "ja": "星の形に開く花火。ロケットが消えた所から、火花が生まれます。", "pages": ["point-sets"], "picture": 2 },
       "CpuMeshSurface": { "en": "Particles that are born on the surface of a model.", "ja": "モデルの表面から生まれる粒。", "pages": ["point-sets"], "picture": 2, "function": true },
       "CpuPointAttributes": { "en": "Particles take their colour and size from the point on which they are born.", "ja": "生まれた点が持つ色と大きさを、粒が受け取ります。", "pages": ["point-sets", "attribute"], "picture": 2, "function": true },
+      "CpuPointNormals": { "en": "Two spheres of the same shape. On one the points have another Normal, so its sparks fly round the axis and not outward.", "ja": "同じ形の球が 2 つ。片方は点の Normal を書き換えてあり、火花が外ではなく、軸のまわりを回る向きへ飛びます。", "pages": ["point-sets", "attribute"], "picture": 2, "function": true },
       "CpuPointSetTopology": { "en": "A ball and a ring whose points are joined by lines.", "ja": "点を線で結んだ、球と輪。", "pages": ["particle-topology", "topology"], "picture": 2 },
       "CpuScanDome": { "en": "A dome of points and lines opens around the player, sways and goes.", "ja": "点と線のドームがプレイヤーのまわりに開き、ゆれて、消えます。", "pages": ["particle-topology"], "picture": 2 },
       "CpuCurveSweep": { "en": "Particles that are born along a curve, one place after the other.", "ja": "曲線に沿って、順番に生まれる粒。", "pages": ["point-sets"], "picture": 2, "function": true },
