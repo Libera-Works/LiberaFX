@@ -576,6 +576,7 @@ void flush(const void* worldKey)
         server->multimesh_set_custom_aabb(batch.multiMesh.get(), box);
         server->multimesh_set_visible_instances(batch.multiMesh.get(), static_cast<std::int32_t>(total * parts));
         server->instance_set_transform(batch.instance.get(), godot::Transform3D(godot::Basis(), centroid));
+        draw_order::jumped(batch.instance.get());
         draw_order::applyInstance(batch.instance.get(), first.sort, first.unitsPerMetre, &centroid, first.tier);
         if (first.cameraMask != 0) server->instance_set_layer_mask(batch.instance.get(), first.cameraMask);
         server->instance_set_visible(batch.instance.get(), true);

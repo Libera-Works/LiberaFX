@@ -89,6 +89,12 @@ auto place(const godot::Transform3D& draw, const godot::Vector3& anchor) -> Plac
 // so nothing far from the world origin is subtracted in real_t.
 auto placeRelative(const godot::Transform3D& relative, const godot::Vector3& anchor) -> Placement;
 
+// #573: puts an instance at its place. The place follows the sort anchor while what is drawn stays where it is in the world, so
+// Godot must not take the way from the place before for a movement: it would be a false velocity for TAA and motion blur.
+// A node that was moved already takes jumped alone.
+void moveInstance(const godot::RID& instance, const godot::Transform3D& from, const godot::Transform3D& to);
+void jumped(const godot::RID& instance);
+
 // The sort offset and origin sorting of a RenderingServer instance or of a node, and the Render View layer (#128).
 // #146/#185: with anchor (the instance origin, Godot units) a Framebuffer draw also gets its LOD view layers at tier
 // (lod_views::layerMask; -1 = High); call it every frame for limited draws.

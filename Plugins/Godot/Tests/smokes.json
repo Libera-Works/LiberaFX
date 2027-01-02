@@ -13,6 +13,36 @@
   ],
   "schemaVersion": 1,
   "smokes": {
+    "model_velocity_smoke": {
+      "$comment": "#573: models never have a false velocity (the engine's velocity texture, read by a CompositorEffect), and a card that changes from CPU to GPU drawing shows its models. Forward+ alone has motion vectors.",
+      "files": [
+        {
+          "from": "material-parameters/surface-cpu-model-opaque.lfxp",
+          "to": "surface-cpu-model-opaque.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-cpu-model-masked.lfxp",
+          "to": "surface-cpu-model-masked.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-gpu-model-opaque.lfxp",
+          "to": "surface-gpu-model-opaque.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-gpu-model-masked.lfxp",
+          "to": "surface-gpu-model-masked.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": true,
+      "testHooks": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 240
+    },
     "radial_blur_smoke": {
       "files": [
         {

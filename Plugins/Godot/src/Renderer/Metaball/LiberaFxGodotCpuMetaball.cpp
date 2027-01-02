@@ -166,7 +166,7 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
             surfacePlacement); placed != Result::Ok)
         return placed;
     // Draw order (sort-order.md): the instance sits at the sort anchor; the surface's vertices shift into it.
-    server->instance_set_transform(renderable.instance.get(), surfacePlacement.instance);
+    draw_order::moveInstance(renderable.instance.get(), renderable.placed, surfacePlacement.instance);
     const auto quality = host.hostQuality(); // #146/#185 LOD view layers of a limited draw, every frame
     if (renderable.fadeKey == 0) // #249 a group's copy gets its group's cameras from updateCpuParticles
         draw_order::applyInstance(renderable.instance.get(), draw.sort, host.coordinateBasis().unitsPerMetre,

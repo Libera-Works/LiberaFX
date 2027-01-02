@@ -35,25 +35,9 @@ inline auto allocateInstances(godot::RenderingServer& server, const godot::RID& 
     server.multimesh_allocate_data(multiMesh, count, godot::RenderingServer::MULTIMESH_TRANSFORM_3D, needsInstanceColor(), true);
 }
 
-inline auto setInstances(godot::RenderingServer& server, const godot::RID& multiMesh, const godot::PackedFloat32Array& values) -> void
-{
-    if (!needsInstanceColor())
-    {
-        server.multimesh_set_buffer(multiMesh, values);
-        return;
-    }
-    const auto count = values.size() / 16;
-    auto colored = godot::PackedFloat32Array{};
-    colored.resize(count * 20);
-    const auto* from = values.ptr();
-    auto* to = colored.ptrw();
-    for (std::int64_t index = 0; index < count; ++index, from += 16)
-    {
-        to = std::copy_n(from, 12, to);
-        to = std::fill_n(to, 4, 1.0f);
-        to = std::copy_n(from + 12, 4, to);
-    }
-    server.multimesh_set_buffer(multiMesh, colored);
-}
+// #573: written into the MultiMesh's buffer directly where there is a render device. Through multimesh_set_buffer Godot would
+// keep the instances of the frame before and compare by number, so a death or the sorting gave a model the velocity of two different
+// particles; and it would draw from the other half of a doubled buffer, which the GPU's own writes never reach.
+void setInstances(godot::RenderingServer& server, const godot::RID& multiMesh, const InstanceRows& rows);
 
 } // namespace liberafx::godot_adapter::render_detail

@@ -101,18 +101,13 @@ static_assert(gpu::kLbInstanceTransform0 == 0 && gpu::kLbInstanceTransform2 == 2
 
 void allocateInstances(const GpuLiveResources& live, MultiMesh& multiMesh)
 {
-    const auto count = multiMesh.get_instance_count();
-    if (live.enabled)
-    {
-        // The resource has no indirect flag; the server's allocation (zeroed) replaces the resource's.
-        if (auto* server = RenderingServer::get_singleton())
-            server->multimesh_allocate_data(multiMesh.get_rid(), count, RenderingServer::MULTIMESH_TRANSFORM_3D, false, true, true);
-        return;
-    }
-    auto zero = PackedFloat32Array{};
-    zero.resize(static_cast<std::int64_t>(count) * gpu::kLbInstanceBytes / sizeof(float));
-    zero.fill(0.0f);
-    multiMesh.set_buffer(zero);
+    // Godot's allocation is zeroed. Nothing of it may be set from the CPU: with TAA on, Godot then draws from the second half of a
+    // doubled buffer (#573), and the kernels write the first.
+    if (!live.enabled) return;
+    // The resource has no indirect flag; the server's allocation replaces the resource's.
+    if (auto* server = RenderingServer::get_singleton())
+        server->multimesh_allocate_data(multiMesh.get_rid(), multiMesh.get_instance_count(), RenderingServer::MULTIMESH_TRANSFORM_3D,
+            false, true, true);
 }
 
 void decideLive(const Emitter& emitter, const Ref<Mesh>& mesh, GpuLiveResources& live)
