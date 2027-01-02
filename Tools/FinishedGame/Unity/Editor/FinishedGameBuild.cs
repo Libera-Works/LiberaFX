@@ -57,7 +57,11 @@ public static partial class FinishedGameBuild
         var target = NamedBuildTarget.Standalone;
         var il2cpp = Setting("BACKEND") == "il2cpp";
         PlayerSettings.SetScriptingBackend(target, il2cpp ? ScriptingImplementation.IL2CPP : ScriptingImplementation.Mono2x);
+#if UNITY_7000_0_OR_NEWER // it has no Low
+        PlayerSettings.SetManagedStrippingLevel(target, il2cpp ? ManagedStrippingLevel.High : ManagedStrippingLevel.Minimal);
+#else
         PlayerSettings.SetManagedStrippingLevel(target, il2cpp ? ManagedStrippingLevel.High : ManagedStrippingLevel.Low);
+#endif
         PlayerSettings.runInBackground = true;
         PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
         PlayerSettings.defaultScreenWidth = 960;
