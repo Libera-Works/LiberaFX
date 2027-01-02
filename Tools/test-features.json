@@ -5739,11 +5739,11 @@
         "effect_camera": {},
         "effect_camera_decal": {},
         "per_view_saves_work": {
+          "godot": ["second_view_smoke"],
           "unity": ["LiberaFx.Unity.Editor.LiberaPerViewVerification.Run"],
           "unreal": ["Libera.Runtime.PerView"],
           "byHand": "counts how often a plugin reads the particles, its own materials and its warnings when two cameras draw: no picture shows it",
-          "without": {},
-          "open": {"godot": "one build for two cameras"}
+          "without": {}
         },
         "no_camera": {
           "unreal": ["Libera.Runtime.NoCamera"],

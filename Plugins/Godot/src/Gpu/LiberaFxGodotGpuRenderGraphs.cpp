@@ -18,6 +18,7 @@ auto recordRenderGraph(RenderingDevice& device, const gpu_detail::GpuWorkProgram
 {
     auto& resourceOwner = emitter.particleResources();
     if (!resourceOwner.renderStorage.is_valid()) return true;
+    countGpuGraph();
     auto input = gpu_work::RenderGraphInput{};
     input.count = emitter.capacity;
     input.particleBase = resourceOwner.drawBase(); // #278

@@ -615,6 +615,12 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
                     return fail(error, "Could not publish GPU particle presentation", Result::NotReady);
                 continue;
             }
+            if (!recordLiveOrder(device, impl_->livePrograms, emitter)) // #295
+                return fail(error, "Could not count the live GPU instances", Result::NotReady);
+            // #285, #303: the further cameras of a draw that reads the camera. They come first, so the rows and the order that stay are
+            // those of the draw's own camera, and its Render Graph runs once.
+            if (!emitter.viewCameras.empty() && !impl_->recordViewVariants(device, emitter))
+                return fail(error, "Could not write the GPU instances of a further camera", Result::NotReady);
             if (!recordRenderGraph(device, impl_->graphPrograms, emitter))
             {
                 return fail(error, "Could not evaluate the GPU Render Graph", Result::NotReady);
@@ -639,8 +645,6 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             {
                 return fail(error, "Could not sort the GPU particles", Result::NotReady);
             }
-            if (!recordLiveOrder(device, impl_->livePrograms, emitter)) // #295
-                return fail(error, "Could not count the live GPU instances", Result::NotReady);
             if (!recordModelInstances(device, impl_->modelPrograms, emitter))
             {
                 return fail(error, "Could not write the GPU model instances", Result::NotReady);
@@ -651,9 +655,8 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             }
             if (impl_->drawBoxes && drawnStep && !recordDrawBox(device, *impl_->drawBoxes, emitter, error)) // #413
                 return fail(error, "Could not measure the GPU instances", Result::NotReady);
-            // #285 the further cameras of a draw that reads the camera, or whose material sees other LOD Fades.
-            if (!impl_->recordViewVariants(device, emitter))
-                return fail(error, "Could not write the GPU instances of a further camera", Result::NotReady);
+            if (emitter.viewCameras.empty() && !impl_->recordViewVariants(device, emitter)) // other LOD Fades: these read the rows above
+                return fail(error, "Could not write the GPU instances of another LOD Fade", Result::NotReady);
             if (emitter.live.readsState && !publishParticleTexture(device, impl_->publishPipeline, emitter))
             {
                 return fail(error, "Could not publish GPU particle presentation", Result::NotReady);

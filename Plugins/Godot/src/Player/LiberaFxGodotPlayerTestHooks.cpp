@@ -68,6 +68,7 @@ Dictionary LiberaFxEffect::_test_gpu_dispatch_counts()
     out["dispatches"] = static_cast<std::int64_t>(counts.dispatches);
     out["uploads"] = static_cast<std::int64_t>(counts.uploads);
     out["groups"] = static_cast<std::int64_t>(counts.groups);
+    out["graphs"] = static_cast<std::int64_t>(counts.graphs);
     return out;
 }
 

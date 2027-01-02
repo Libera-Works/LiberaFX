@@ -392,8 +392,8 @@ particles with one view came from that order.
   second view. For the CPU particles 0.4 ms of it is the effect update (the Render Graph runs again) and 1.4 ms the
   rest of the frame (0.4 ms of GPU time); for the GPU particles 0.06 ms is the update and 2.5 ms the rest (0.9 ms of GPU
   time).
-- Possible saving, not tried: run the second view's Render Graph and sort dispatches of all effects in one batched pass
-  instead of one set per effect. The render thread's share is not split further yet, so its gain is unknown.
+- This table is older than the shared stages of #336, which do the Render Graphs, sorts and instances of all effects **and all views** in shared
+  passes. What a second view of GPU particles costs since then is not measured: camera-views.md, "The second view (#303)".
 
 Godot 4.8, ms per frame, mean of four medians, before = batch/11 without #285 (c44b9ee24), after = batch/11 (ba7577518):
 

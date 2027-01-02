@@ -2,8 +2,8 @@
 // hook, so each group of cameras past the first gets a node of its own (shown to that group's camera layers only) with
 // its own MultiMesh and instance resources. Two kinds of groups:
 //   - a draw that reads the camera has one per camera that draws it; present runs its Render Graph, sort and instance
-//     pass once more with that camera's view. Group 0 is the emitter's own node; its Render Graph runs again last, so its
-//     outputs are what later passes (publish) read.
+//     pass once more with that camera's view. Group 0 is the emitter's own node; its passes run after those of the others, so its
+//     outputs are what later passes (publish, the lights) read.
 //   - a draw whose material reads LOD Fade (quality-lod.md §8.2.9) has one per value its cameras see, while they differ:
 //     only the instance pass runs again, and each node's material gets its group's value.
 #include "../Renderer/LiberaFxGodotLodFadeMaterial.h"
@@ -305,9 +305,8 @@ auto PackageGpuRenderer::Impl::recordViewVariants(godot::RenderingDevice& device
             recordSpriteInstances(device, spritePrograms, channelShader, channelPipeline, emitter);
         swapPresentation(resources, variant);
     }
-    // Group 0 again: the outputs later passes read are the emitter's own.
     if (!emitter.viewGroupRows.empty()) useView(emitter, emitter.viewGroupRows.front());
-    return ok && (!perCamera || recordRenderGraph(device, graphPrograms, emitter));
+    return ok;
 }
 
 void PackageGpuRenderer::Impl::releaseViewVariants(EmitterResources& resources)
