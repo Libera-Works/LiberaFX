@@ -55,9 +55,27 @@ internal static partial class PointSetCompilationTests
         }
         var bare = Bytes(writer => (curve with { Parts = null }).Write(writer)).Length;
         int Size(params string[] reads) => Bytes(writer => curve.Write(writer, "Word", [new("Other", 1), .. parts.Attributes], reads.ToHashSet())).Length - bare;
-        Require(Size() == 4 + 6 * 4 + 1 && Size("Letter") == Size() + 2 + 6 * 16 && Size("Letter", "LetterCenter") == Size() + 2 * (2 + 6 * 16), "An attribute costs 16 bytes a letter, and only when something reads it.");
+        Require(Size() == 4 + 6 * 4 + 2 && Size("Letter") == Size() + 3 + 6 * 16 && Size("Letter", "LetterCenter") == Size() + 2 * (3 + 6 * 16), "An attribute costs 16 bytes a letter, and only when something reads it.");
         var payload = Bytes(writer => { writer.Write((byte)5); curve.Write(writer); });
         Require(PointSetLibraryColumns.Of(payload).TakeLast(4).SequenceEqual(parts.Attributes), "A library tells the attributes of its letters.");
+        // #356: as many as one wants, with the numbers of an effect and with the names of a library.
+        foreach (var count in new[] { 127, 128, 200, 300 })
+        {
+            var many = curve with { Parts = new(parts.Strips, [.. Enumerable.Range(0, count).Select(index => new CurveParts.Column($"Value{index}", 1, false, new float[6 * 4]))]) };
+            var own = many.Parts!.Attributes;
+            var record = Bytes(writer => many.Write(writer, "Word", own, own.Select(column => column.Name).ToHashSet()));
+            var at = bare + 4 + 6 * 4;
+            Require(record.Length == at + 2 + count * (3 + 6 * 16) && record[at] + record[at + 1] * 256 == count, $"{count} attributes of letters in an effect.");
+            Require(PointSetLibraryColumns.Of(Bytes(writer => { writer.Write((byte)5); many.Write(writer); })).TakeLast(count).SequenceEqual(own), $"{count} attributes of letters in a library.");
+        }
+
+        var crowd = curve with { Parts = new(parts.Strips, [.. Enumerable.Range(0, PointAttributeColumns.MaximumColumns + 1).Select(index => new CurveParts.Column($"Value{index}", 1, false, new float[6 * 4]))]) };
+        try
+        {
+            Bytes(writer => crowd.Write(writer));
+            Require(false, "More attributes than a Point Set can have are refused.");
+        }
+        catch (InvalidDataException error) when (error.Message.Contains("'Value0'")) { }
 
         // The quiet note: letters that overlap are no lines without a hole.
         Require(SurfaceFillNotes.Ask(curve, new())[..3].SequenceEqual([0u, 0u, 0u]), "A word has nothing to say.");
@@ -101,7 +119,7 @@ internal static partial class PointSetCompilationTests
         var header = Bytes(writer => { writer.Write(6); foreach (var strips in parts.Strips) writer.Write(strips); });
         var start = package.AsSpan().IndexOf(header);
         Require(start > 0 && package[start + header.Length] == 1, "The package holds the parts with the one attribute that is read.");
-        foreach (var (at, value) in new[] { (0, 0), (0, 5), (0, 255), (4, 0), (4, 200), (header.Length, 127), (header.Length + 2, 0), (header.Length + 2, 5) })
+        foreach (var (at, value) in new[] { (0, 0), (0, 5), (0, 255), (4, 0), (4, 200), (header.Length, 127), (header.Length + 1, 1), (header.Length + 4, 0), (header.Length + 4, 5) })
         {
             var damaged = package.ToArray();
             damaged[start + at] = (byte)value;

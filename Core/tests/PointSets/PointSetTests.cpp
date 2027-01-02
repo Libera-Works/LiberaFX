@@ -44,6 +44,53 @@ auto modelTable(const std::vector<std::uint8_t>& definition) {
     return table;
 }
 
+// #539 and #356: the attributes of the parts of a curve, as many as one wants, with the numbers of an effect and with the names of a library.
+void manyPartColumns() {
+    const auto load = [](cpu_particle_detail::PointSetLibrary& library, std::uint32_t columns, bool named) {
+        auto table = std::vector<std::uint8_t>{'L', 'F', 'P', 'S', 1, 0, 0, 0, 0, 5}; // one set, no flags, a curve
+        const auto put = [&](std::uint32_t value, int bytes) {
+            for (auto index = 0; index < bytes; ++index) table.push_back(static_cast<std::uint8_t>(value >> index * 8));
+        };
+        const auto number = [&](float value) {
+            auto bits = std::uint32_t{};
+            std::memcpy(&bits, &value, 4);
+            put(bits, 4);
+        };
+        put(1, 1); // Catmull-Rom
+        put(4, 1); // open, with parts
+        put(2, 4);
+        for (auto knot = 0; knot < 2; ++knot)
+            for (auto value = 0; value < 16; ++value) number(value == 0 ? static_cast<float>(knot) : value == 10 || value > 12 ? 1.0f : 0.0f); // up and scale
+        put(1, 4); // one part
+        put(1, 4); // of one strip
+        put(columns | (named ? 0x8000u : 0u), 2);
+        for (auto column = 0u; column < columns; ++column) {
+            if (named) {
+                const auto name = "V" + std::to_string(column);
+                put(static_cast<std::uint32_t>(name.size()), 1);
+                table.insert(table.end(), name.begin(), name.end());
+            }
+            else put(column, 2);
+            put(1, 1);
+            for (auto lane = 0; lane < 4; ++lane) number(lane == 0 ? static_cast<float>(column) : 0.0f);
+        }
+        put(0, 4); // tags
+        put(0, 1); // not weighted
+        put(0, 4); // no rule
+        put(0, 2); // not sorted, not constrained
+        return library.load(table);
+    };
+    for (const auto count : {1u, 127u, 128u, 200u, 300u}) {
+        auto library = cpu_particle_detail::PointSetLibrary{}, names = cpu_particle_detail::PointSetLibrary{};
+        LIBERAFX_CHECK(load(library, count, false) == Result::Ok && library.sources.size() == 1);
+        const auto* columns = library.sources[0]->set->userColumns();
+        LIBERAFX_CHECK(columns && columns->size() == count && columns->back().size() == 8 && columns->back()[0] == static_cast<float>(count - 1) &&
+            columns->back()[4] == static_cast<float>(count - 1));
+        // Names that the effect does not read are left out, each one to its end.
+        LIBERAFX_CHECK(load(names, count, true) == Result::Ok && names.sources.size() == 1 && !names.sources[0]->set->hasUserColumn(0));
+    }
+}
+
 void models() {
     auto wave = LiberaProceduralModelModifier{};
     wave.kind = LIBERA_MOD_WAVE; wave.axis = 1; wave.flags = LIBERA_MOD_ENABLED; wave.count = 1;
@@ -809,4 +856,5 @@ int main() {
         LIBERAFX_CHECK(user.configure(view(tri, {0, 1, 2})) == Result::Ok && !user.hasUserColumn(2)); // a new mesh clears them
     }
     writtenNormals();
+    manyPartColumns();
 }

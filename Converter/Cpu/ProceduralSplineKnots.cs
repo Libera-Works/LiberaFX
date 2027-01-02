@@ -141,6 +141,8 @@ public sealed record CurveParts(IReadOnlyList<int> Strips, IReadOnlyList<CurvePa
     internal void Write(BinaryWriter writer, string set, IReadOnlyList<PointAttributeColumns.Column>? scope, IReadOnlySet<string>? reads)
     {
         var kept = scope is null ? Columns : [.. Columns.Where(column => reads!.Contains(column.Name))];
+        if (kept.Count > PointAttributeColumns.MaximumColumns)
+            throw new InvalidDataException($"A curve has {kept.Count} attributes, from '{kept[0].Name}' to '{kept[^1].Name}'. A Point Set can have {PointAttributeColumns.MaximumColumns}.");
         writer.Write(Strips.Count);
         foreach (var strips in Strips) writer.Write(strips);
         writer.Write((ushort)(kept.Count | (scope is null ? ByName : 0)));
