@@ -6441,7 +6441,6 @@ Builds a world-facing transform. Connect an explicit world point, or the Transla
 - **Mesh Up Axis:** Mesh-local up axis; keep it perpendicular to Local Forward. Default is +Z.
 - **Mesh Scale:** Nonuniform mesh-local scale. Negative components deliberately flip the corresponding facing axis.
 - **Mesh Pivot:** Mesh-local point mapped onto World Position.
-- **Degeneracy Tolerance:** Positive minimum distance/axis threshold, clamped to at least 1e-12. Invalid orientation returns a zero matrix.
 
 ### Sphere Glow Texture
 

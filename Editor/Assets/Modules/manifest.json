@@ -159,8 +159,7 @@
       { "itemId": "f79d6437-541e-f20c-9565-72864bf3f424", "nameKey": "Modules.Billboard.Parameter.LocalForward.Name", "descriptionKey": "Modules.Billboard.Parameter.LocalForward.Description" },
       { "itemId": "b975b609-d854-7ed6-a29b-f3fefc3af85b", "nameKey": "Modules.Billboard.Parameter.LocalUp.Name", "descriptionKey": "Modules.Billboard.Parameter.LocalUp.Description" },
       { "itemId": "1079d223-d8fc-3f4b-abd7-f2fb896ac7b2", "nameKey": "Modules.Billboard.Parameter.Scale.Name", "descriptionKey": "Modules.Billboard.Parameter.Scale.Description" },
-      { "itemId": "1ad78f76-5e88-041c-fff4-32ac6ff381ee", "nameKey": "Modules.Billboard.Parameter.Pivot.Name", "descriptionKey": "Modules.Billboard.Parameter.Pivot.Description" },
-      { "itemId": "6bc8048a-a39f-47d7-8eb5-7098691880ee", "nameKey": "Modules.Billboard.Parameter.Tolerance.Name", "descriptionKey": "Modules.Billboard.Parameter.Tolerance.Description" }
+      { "itemId": "1ad78f76-5e88-041c-fff4-32ac6ff381ee", "nameKey": "Modules.Billboard.Parameter.Pivot.Name", "descriptionKey": "Modules.Billboard.Parameter.Pivot.Description" }
     ]
   },
   {

@@ -74,8 +74,6 @@
   "Modules.Billboard.Parameter.Scale.Description": "Nonuniform mesh-local scale. Negative components deliberately flip the corresponding facing axis.",
   "Modules.Billboard.Parameter.Pivot.Name": "Mesh Pivot",
   "Modules.Billboard.Parameter.Pivot.Description": "Mesh-local point mapped onto [[Modules.Billboard.Parameter.Position.Name]].",
-  "Modules.Billboard.Parameter.Tolerance.Name": "Degeneracy Tolerance",
-  "Modules.Billboard.Parameter.Tolerance.Description": "Positive minimum distance/axis threshold, clamped to at least 1e-12. Invalid orientation returns a zero matrix.",
   "Modules.Backend.GenericPortable": "Generic graph bytecode / portable C++ Core. Host rendering is separate.",
   "Modules.Backend.GenericCurve": "Portable C++ Core and converter curve bytecode.",
   "Modules.SphereGlowTexture.Name": "Sphere Glow Texture",

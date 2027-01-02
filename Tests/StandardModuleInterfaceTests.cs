@@ -76,8 +76,8 @@ internal static class StandardModuleInterfaceTests
             var assetId = group.GroupAsset!.Id;
             workspace.SelectNode(group);
             Pump(window);
-            Require(pane.IsStandardGroup && pane.Parameters.Count == 9 && !pane.CanCloneGroup,
-                "A fresh project's actual inspector must show nine published fields and disable cloning without a project library.");
+            Require(pane.IsStandardGroup && pane.Parameters.Count == 8 && !pane.CanCloneGroup,
+                "A fresh project's actual inspector must show eight published fields and disable cloning without a project library.");
             var view = editor.GetVisualDescendants().OfType<GraphNodeView>().Single();
             Require(view.GetVisualDescendants().OfType<Border>().Count(border => border.Tag is GraphOutputPortDefinition) == 2,
                 "World Matrix and Valid must be actual visible output pins.");
@@ -112,7 +112,7 @@ internal static class StandardModuleInterfaceTests
                 workspace.EnterGraph(workspace.GetNode(id)), "The actual Clone button must produce an editable independent project asset.");
             File.WriteAllText(Path.Combine(directory, "module-ui-observations.json"), JsonSerializer.Serialize(new
             {
-                nativeSearchDragDrop = true, visibleMatrixAndValidPins = true, publishedFields = 9,
+                nativeSearchDragDrop = true, visibleMatrixAndValidPins = true, publishedFields = 8,
                 lockedInstanceEditable = true, undoRedo = true, localizedSearchAndDescriptions = true,
                 explicitClone = true
             }));
