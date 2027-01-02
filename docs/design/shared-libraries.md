@@ -103,8 +103,8 @@ count × {
   overrides and every engine see one form. A Vertex Animation keeps the key of its entry of kind 3. An unknown key, a kind mismatch
   or an unused entry is `InvalidBinary`.
 - A Point Set table entry whose source is a library writes source kind 17 + the 16-byte key; Core reads the entry's
-  payload as that source (§5.2). Then come the user columns that the effect reads from it: u8 count, and for each its
-  name (u8 length, ASCII) and u8 its place in the scope. The payload names the columns of its points (#447), so it is
+  payload as that source (§5.2). Then come the user columns that the effect reads from it: u16 count, and for each its
+  name (u8 length, ASCII) and u16 its place in the scope. The payload names the columns of its points (#447), so it is
   the same for each effect, though the places are not.
 - The C# reader (`SpawnableGroupPackageBinary.Read`) expands the same way, so editor tools see full data.
 
@@ -149,7 +149,7 @@ engine loads it with the effect; nothing to do in the engines. No soft option.
 
 - **One file per library output.** Export writes each soft library Point Set Output as its own small file
   (`.lfxpts`, signature `LFPT`, format version 1: library id, library name, output name, kind 2, revision, the
-  attribute columns the output gives, the Point Set source payload). Columns: u8 count, per column u8 width (1..4
+  attribute columns the output gives, the Point Set source payload). Columns: u16 count, per column u8 width (1..4
   floats), u8 name length, ASCII name; the built-in columns its source stores (Procedural Model / Engine Mesh:
   Position, Normal, Tangent, UV0, UV1, Color; Procedural Spline: those and Binormal, Scale; frozen points: Position,
   Normal, UV0, Color), then the columns that its points bring (the Letter of a Text, the values of a Point File). Loose files are named `<Library>.<Output>.<engine>.lfxpts`. The effect package does not

@@ -13,9 +13,10 @@ public static partial class PointAttributeColumns
 {
     public const string Parameter = "pointAttributes";
     public const string PinPrefix = "attr_";
-    // Runtime attribute numbers 0..7 are the built-in columns (Position … Color, Binormal, Scale).
-    public const int FirstColumn = 8;
-    public const int MaximumColumns = 16;
+    // Runtime attribute numbers 0..7 are the built-in columns (Position … Color, Binormal, Scale), 8 and 9 the bones of a skin.
+    public const int FirstColumn = LiberaFx.Converter.Gpu.GpuPointSets.FirstUserColumn;
+    /// <summary>The numbers that the runtime has for the columns of an effect (Core kLbMaxUserColumns). A column costs 16 bytes a point.</summary>
+    public const int MaximumColumns = LiberaFx.Converter.Gpu.GpuPointSets.MaximumUserColumns;
     public const int MaximumNameLength = 64;
 
     public static IReadOnlyList<string> BuiltIn { get; } = ["Position", "Normal", "Tangent", "UV0", "UV1", "Color", "Binormal", "Scale"];
@@ -70,8 +71,6 @@ public static partial class PointAttributeColumns
                 throw new InvalidDataException($"Attribute '{name}' is declared twice.");
             columns.Add(new Column(name, width));
         }
-        if (columns.Count > MaximumColumns)
-            throw new InvalidDataException($"A Point Attributes card declares at most {MaximumColumns} attributes.");
         return columns;
     }
 

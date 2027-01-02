@@ -96,12 +96,13 @@ auto load(const void* bytes, std::size_t size) -> std::shared_ptr<Rule>
     if (RenderGraphProgram::load(cursor, programSize, rule->program) != Result::Ok) return nullptr;
     cursor += programSize;
     const auto& program = *rule->program;
-    // #107 user columns: u8 count, then u8 column, u8 width, u32 offset each; nothing may follow.
-    std::uint8_t columnCount = 0;
-    if (!read(cursor, end, columnCount) || columnCount > point_set::kLbMaxUserColumns) return nullptr;
+    // #107 user columns: u16 count, then u16 column, u8 width, u32 offset each; nothing may follow.
+    std::uint16_t columnCount = 0;
+    if (!read(cursor, end, columnCount)) return nullptr;
     for (auto index = 0u; index < columnCount; ++index)
     {
-        std::uint8_t column = 0, width = 0;
+        std::uint16_t column = 0;
+        std::uint8_t width = 0;
         std::uint32_t offset = 0;
         if (!read(cursor, end, column) || !read(cursor, end, width) || !read(cursor, end, offset) ||
             column >= point_set::kLbMaxUserColumns || width < 1 || width > 4 || std::size_t{offset} + width > program.stride())
@@ -328,10 +329,9 @@ auto apply(Rule& rule, point_set::PointSet& set, const Textures* textures) -> Re
         if (!run(rule, vertices.data(), count, colors.data(), user.empty() ? nullptr : user.data())) return Result::InvalidBinary;
         if (const auto status = set.setColors(colors.data(), count); status != Result::Ok) return status;
         if (rule.columns.empty()) return Result::Ok;
-        std::vector<std::vector<float>> columns(point_set::kLbMaxUserColumns);
         // #201: columns the set already has (a shared Point Set's attributes) stay unless the rule writes them.
-        if (const auto* existing = set.userColumns())
-            for (auto c = std::size_t{}; c < existing->size() && c < columns.size(); ++c) columns[c] = (*existing)[c];
+        auto columns = set.userColumns() ? *set.userColumns() : std::vector<std::vector<float>>{};
+        for (const auto& column : rule.columns) columns.resize(std::max(columns.size(), column.column + std::size_t{1}));
         for (auto c = std::size_t{}; c < rule.columns.size(); ++c)
         {
             const auto* first = user.data() + c * std::size_t{count} * 4;

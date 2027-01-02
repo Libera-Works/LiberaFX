@@ -810,10 +810,11 @@ void PointSet::appendGpu(std::vector<std::uint32_t>& out, std::uint32_t block, s
     header[11] = (g.lines || g.curve ? 1u : 0u) | (skinned() ? 2u : 0u) | (g.curve ? 8u : 0u);
     if (g.curve) appendGpuCurve(out, block, header);
     if (user_ && std::any_of(user_->begin(), user_->end(), [](const auto& column) { return !column.empty(); })) {
-        // #107: a table of kLbMaxUserColumns offsets (0 = no such column), then the columns, 4 floats a point.
+        // #107: a table, which is a count and as many offsets (0 = no such column), then the columns, 4 floats a point.
         header[24] = offset();
+        out.push_back(static_cast<std::uint32_t>(user_->size()));
         const auto table = out.size();
-        out.resize(out.size() + kLbMaxUserColumns);
+        out.resize(out.size() + user_->size());
         for (auto column = std::size_t{}; column < user_->size(); ++column) {
             if ((*user_)[column].empty()) continue;
             out[table + column] = offset();
@@ -882,7 +883,10 @@ auto packGpu(const PointSet* const* sets, std::size_t count, std::vector<std::ui
         if (reserved(index) && reservations[index].userColumns != 0) {
             // #193: the table of user columns is uploaded; the GPU writes only the columns it points at.
             header[24] = static_cast<std::uint32_t>(out.size() - block);
-            out.resize(out.size() + kLbMaxUserColumns);
+            const auto& columns = reservations[index].columns;
+            const auto length = *std::max_element(columns, columns + reservations[index].userColumns) + 1;
+            out.push_back(length);
+            out.resize(out.size() + length);
         }
         std::copy_n(header, kLbGpuSetWords, out.begin() + block + 1 + kLbGpuSetWords * index);
     }
@@ -897,7 +901,7 @@ auto packGpu(const PointSet* const* sets, std::size_t count, std::vector<std::ui
         header[8] = start + gpu_point_set::kLbPointWords * r.points;
         header[9] = header[8] + 3 * r.primitives;
         header[11] = (r.lines ? 1u : 0u) | kLbGpuPublishedFlag;
-        for (auto own = 0u; own < r.userColumns; ++own) out[block + header[24] + r.columns[own]] = header[8] + gpu_point_set::kLbUserColumnWords * r.points * own;
+        for (auto own = 0u; own < r.userColumns; ++own) out[block + header[24] + 1 + r.columns[own]] = header[8] + gpu_point_set::kLbUserColumnWords * r.points * own;
         out.resize(out.size() + gpu_point_set::regionWords(r.points, r.primitives, r.userColumns));
         out[block + start - gpu_point_set::kLbRegionHeaderWords + 3] = r.points;
         out[block + start - gpu_point_set::kLbRegionHeaderWords + 4] = r.primitives;

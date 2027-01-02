@@ -384,10 +384,15 @@ static auto groupBytes(const Node& node, std::uint32_t mask) -> std::uint64_t
     return bytes;
 }
 
-// Some node has columns of its own beside a shape's.
-static auto hasColumns(const Layout& layout) -> bool
+// The most user columns that a mesh of the plan has.
+static auto userColumns(const Step* steps, std::uint32_t stepCount) -> std::uint64_t
 {
-    return std::any_of(layout.nodes.begin(), layout.nodes.end(), [](const Node& node) { return node.columnBytes != 0; });
+    auto out = std::uint32_t{};
+    for (auto i = 0u; i < stepCount; ++i)
+    {
+        out = std::max(out, steps[i].mesh.columns);
+    }
+    return out;
 }
 
 static auto retainedBytes(const Layout& layout, const Step* steps, std::uint32_t stepCount) -> std::uint64_t
@@ -395,7 +400,7 @@ static auto retainedBytes(const Layout& layout, const Step* steps, std::uint32_t
     // A step: the plan's and the instance's, whether it is needed, its mark and its repeats.
     auto bytes = std::uint64_t{stepCount} * (2 * sizeof(Step) + 2 + sizeof(double)) + sizeof(PlanData) + sizeof(InstanceData) +
         layout.nodes.size() * (sizeof(Node) + sizeof(Mesh) + 2 * sizeof(Buffers) + 2 * sizeof(Values) + sizeof(Changes) +
-            2 * sizeof(GivenPoints) + (hasColumns(layout) ? 2 * kLbMaxGeometryColumns * sizeof(Shared<Rgba>) : 0));
+            2 * sizeof(GivenPoints) + 2 * userColumns(steps, stepCount) * sizeof(Shared<Rgba>));
     const auto& result = layout.nodes[layout.result];
     for (const auto& node : layout.nodes)
     {

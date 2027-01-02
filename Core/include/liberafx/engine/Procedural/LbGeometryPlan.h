@@ -127,7 +127,6 @@ struct SweepRule {
 // The mesh of a Point Set as it is at create: positions, normals, UV0, UV1, colours, user columns and the number of the
 // material section of each triangle. Its pivot is its origin. The normals are kept while no step moves a point; after that
 // they are made from the triangles, with a hard edge where vertices at one place had different normals.
-inline constexpr std::uint32_t kLbMaxGeometryColumns = 16;
 struct MeshRule {
     std::uint32_t slot = 0; // which of the points handed over
     // What describeMesh finds in the set. All 0: not known yet, as in a packet; create refuses that.

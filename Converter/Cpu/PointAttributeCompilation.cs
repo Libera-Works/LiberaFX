@@ -69,15 +69,15 @@ public static class PointAttributeCompilation
             }
             writer.Write(program.Binary.Length);
             writer.Write(program.Binary);
-            // #107 user columns: u8 count, then per column u8 scope column, u8 width (1..4), u32 offset of its
+            // #107 user columns: u16 count, then per column u16 scope column, u8 width (1..4), u32 offset of its
             // value in the program's output row.
-            writer.Write((byte)declared.Count);
+            writer.Write((ushort)declared.Count);
             foreach (var column in declared)
             {
                 var index = scope.ToList().FindIndex(item => item.Name == column.Name);
                 if (index < 0) throw new InvalidDataException($"Attribute '{column.Name}' is missing from the scope's column list.");
                 var binding = program.Outputs.Single(output => output.Id == column.PinId);
-                writer.Write((byte)index);
+                writer.Write((ushort)index);
                 writer.Write((byte)column.Width);
                 writer.Write((uint)binding.Offset);
             }

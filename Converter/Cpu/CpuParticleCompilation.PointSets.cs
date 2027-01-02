@@ -14,7 +14,7 @@ public static partial class CpuParticleCompilation
     internal const int LocationSlotPending = -2;
 
     // 6 Binormal and 7 Scale read a curve's frame and knot scale (#105); other sets give normal x tangent and 1.
-    // 8 BoneIndices and 9 BoneWeights (#101) are runtime attributes 24 and 25 (after the user columns).
+    // 8 BoneIndices and 9 BoneWeights (#101): a skinned set's four bones and weights. The place here is the runtime attribute.
     private static readonly string[] AttributeColumns = ["Position", "Normal", "Tangent", "UV0", "UV1", "Color", "Binormal", "Scale", "BoneIndices", "BoneWeights"];
 
     private static GraphNodeSnapshot RuntimeNode(string kind, Guid id, GraphNodeSnapshot near, params (string Id, double Value)[] values)
@@ -220,7 +220,7 @@ public static partial class CpuParticleCompilation
                             _ => "CpuParticlePointSetRuntimeReadColor"
                         };
                         var id = PointSetId(node.Id, port);
-                        nodes.Add(RuntimeNode(kind, id, node, ("attribute", column >= 8 ? 24 + column - 8 : column)));
+                        nodes.Add(RuntimeNode(kind, id, node, ("attribute", column)));
                         edges.Add(location with { TargetNodeId = id, TargetPortId = "location" });
                         foreach (var edge in outgoing) edges[edges.IndexOf(edge)] = edge with { SourceNodeId = id, SourcePortId = "value" };
                     }
@@ -305,31 +305,28 @@ public static partial class CpuParticleCompilation
                     }
                     else if (set.Shared is { } shared)
                     {
-                        // 12 Shared Points (#201): u8 names, each u32 length + UTF-8; u8 attributes, each u32 length +
-                        // UTF-8 + u8: the user column, and the conversion (#367) in the high four bits (Core LbCpuParticlePointSets.cpp).
-                        if (shared.Columns.Any(item => item.Column >= PointAttributeColumns.MaximumColumns))
-                            throw new InvalidDataException($"Point Set '{set.Name}': the Point Sets declare more than {PointAttributeColumns.MaximumColumns} attributes in all.");
+                        // 12 Shared Points (#201): u8 names, each u32 length + UTF-8; u16 attributes, each u32 length +
+                        // UTF-8 + u16: the user column, and u8: the conversion (#367) (Core LbCpuParticlePointSets.cpp).
                         source_.Write((byte)12);
                         source_.Write((byte)shared.Names.Count);
                         foreach (var item in shared.Names) WriteText(source_, item);
-                        source_.Write((byte)shared.Columns.Count);
+                        source_.Write((ushort)shared.Columns.Count);
                         foreach (var (attribute, column, conversion) in shared.Columns)
                         {
                             WriteText(source_, attribute);
-                            source_.Write((byte)(column | conversion << 4));
+                            source_.Write((ushort)column);
+                            source_.Write((byte)conversion);
                         }
                     }
                     else if (set.Bones is { } bones)
                     {
-                        // 16 Bones and sockets (#165): u32 length + UTF-8 slot, the same for the list; u8 the columns of Alive, Group, Rotation
-                        // and Velocity (255: nothing reads it); u8 1 for the absolute rotation.
+                        // 16 Bones and sockets (#165): u32 length + UTF-8 slot, the same for the list; u16 the columns of Alive, Group, Rotation
+                        // and Velocity (65535: nothing reads it); u8 1 for the absolute rotation.
                         int?[] filled = [bones.AliveColumn, bones.GroupColumn, bones.RotationColumn, bones.VelocityColumn];
-                        if (filled.Max() >= PointAttributeColumns.MaximumColumns)
-                            throw new InvalidDataException($"Point Set '{set.Name}': the Point Sets declare more than {PointAttributeColumns.MaximumColumns} attributes in all.");
                         source_.Write((byte)16);
                         WriteText(source_, set.PointSlot!);
                         WriteText(source_, bones.List);
-                        foreach (var column in filled) source_.Write((byte)(column ?? 255));
+                        foreach (var column in filled) source_.Write((ushort)(column ?? ushort.MaxValue));
                         source_.Write((byte)(bones.Absolute ? 1 : 0));
                     }
                     else if (set.PointSlot is { } pointSlot)
@@ -384,11 +381,11 @@ public static partial class CpuParticleCompilation
                     }
                     else if (set.BrokenOf >= 0)
                     {
-                        // 14 Broken links of a constrained Point Set (#193): u32 its index, u8 the columns of PointA and PointB.
+                        // 14 Broken links of a constrained Point Set (#193): u32 its index, u16 the columns of PointA and PointB.
                         source_.Write((byte)14);
                         source_.Write((uint)set.BrokenOf);
-                        source_.Write((byte)set.EndColumns.A);
-                        source_.Write((byte)set.EndColumns.B);
+                        source_.Write((ushort)set.EndColumns.A);
+                        source_.Write((ushort)set.EndColumns.B);
                     }
                     else if (set.Spray is not null)
                     {
@@ -405,9 +402,9 @@ public static partial class CpuParticleCompilation
                     else if (set.ParticleSystem is { } name)
                     {
                         // 1 CPU Particle Points (the system's id), 9 GPU Particle Points (#140: u32 points, u8 flags; #175 also
-                        // GPU Event Points: the program publishes them from its Events buffer; flag 2, #193: broken links, then u8 the
+                        // GPU Event Points: the program publishes them from its Events buffer; flag 2, #193: broken links, then u16 the
                         // columns of PointA and PointB), 11 #152 Event Points (u8 event
-                        // kinds, the system's id; for broken links, #193, also u8 the columns of PointA and PointB).
+                        // kinds, the system's id; for broken links, #193, also u16 the columns of PointA and PointB).
                         var source = Services.Gpu.GpuPointSetSources.ParticleSource(scope, name, set.Name);
                         if (Services.Gpu.GpuPointSetSources.IsGpuSystem(source))
                         {
@@ -418,8 +415,8 @@ public static partial class CpuParticleCompilation
                             source_.Write((byte)((set.CpuRead ? 1 : 0) | (links ? 2 : 0)));
                             if (links)
                             {
-                                source_.Write((byte)set.EndColumns.A);
-                                source_.Write((byte)set.EndColumns.B);
+                                source_.Write((ushort)set.EndColumns.A);
+                                source_.Write((ushort)set.EndColumns.B);
                             }
                             else StoredValues(source_, set);
                         }
@@ -437,8 +434,8 @@ public static partial class CpuParticleCompilation
                             GuidId(source_, source.Id);
                             if (set.Events == PointSetTable.BrokenEvents)
                             {
-                                source_.Write((byte)set.EndColumns.A);
-                                source_.Write((byte)set.EndColumns.B);
+                                source_.Write((ushort)set.EndColumns.A);
+                                source_.Write((ushort)set.EndColumns.B);
                             }
                             else StoredValues(source_, set);
                         }

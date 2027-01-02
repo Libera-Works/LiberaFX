@@ -426,11 +426,13 @@ Result Registry::build(const void* host, const Read& read, const double origin[3
                 for (auto a = std::size_t{}; a < read.attributes.size(); ++a) sources[n][a] = sourceOf(*name, read.attributes[a].name);
         const auto count = static_cast<std::uint32_t>(view.slots.size());
         auto vertices = std::vector<LiberaProceduralModelVertex>(count);
-        auto columns = std::vector<std::vector<float>>(point_set::kLbMaxUserColumns);
+        static_assert(kLbMaxSharedAttributes + 1 == point_set::kLbMaxUserColumns);
+        auto columns = std::vector<std::vector<float>>{};
         for (const auto& attribute : read.attributes)
         {
             if (attribute.conversion == AttributeConversion::Normal) continue;
             if (attribute.column >= point_set::kLbMaxUserColumns) return Result::InvalidArgument;
+            columns.resize(std::max(columns.size(), attribute.column + std::size_t{1}));
             columns[attribute.column].assign(std::size_t{count} * 4, 0.0f);
         }
         // Points of one publisher follow each other, so the map of its basis is seldom built again.

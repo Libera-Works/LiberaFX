@@ -115,9 +115,9 @@ internal static class VelaFields
         for (var set = 0; set < source[block]; ++set)
         {
             var header = block + 1 + set * 26;
-            var (points, table) = ((int)source[header], words.Count);
+            var (points, table) = ((int)source[header], words.Count + 1);
             words[header + 24] = Here();
-            words.AddRange(new uint[16]);
+            words.AddRange([4, 0, 0, 0, 0]);
             for (var column = 0; column < 4; ++column)
             {
                 words[table + column] = Here();

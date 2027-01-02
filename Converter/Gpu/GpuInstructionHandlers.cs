@@ -163,9 +163,7 @@ internal static class GpuInstructionHandlers
             // An unbound user attribute (#107) gets a column no set has, so it reads zeros.
             var column = node.ComponentIndex is { } component ? (uint)component : 0xffffu;
             if (node.Op == GpuOp.PointSetRead)
-                // #101: the built-in Bone Indices / Bone Weights reads are runtime columns 24 / 25 (after the user columns).
-                return new(Integer: node.Resource is null && node.ComponentIndex is { } bone && GpuPointSets.IsBoneAttribute(bone)
-                    ? (uint)GpuPointSets.RuntimeColumn(bone) : column);
+                return new(Integer: column);
             var value = node.Op == GpuOp.PointSetSample && node.Value.Count > 0 ? (float)node.Value[0] : 0f;
             return new(encoding.PointSet(node.Resource!), column, new(value, 0, 0, 0));
         }
@@ -178,7 +176,7 @@ internal static class GpuInstructionHandlers
             var selector = n.ComponentIndex ?? -1;
             if (GpuPointSets.IsUserRead(n))
             {
-                // #107: a user attribute by name, bound to runtime attribute 8 + k per scope (unbound: none yet).
+                // #107: a user attribute by name, bound to runtime attribute FirstUserColumn + k per scope (unbound: none yet).
                 if (string.IsNullOrWhiteSpace(n.Resource))
                     check.Error(n, "PointSetAttribute", "Read Point Attribute needs an attribute name.", "resource");
                 else if (!GpuPointSets.IsUserType(n.Type))

@@ -171,7 +171,7 @@ int main(int argc, char** argv)
     file.insert(file.end(), {2, 0, 0, 0});
     for (auto i = 0; i < 8; ++i) file.push_back(i == 0 ? 3 : 0);
     // Columns: Position (Float3), Size (Float).
-    file.insert(file.end(), {2, 3, 8});
+    file.insert(file.end(), {2, 0, 3, 8});
     for (const auto c : std::string("Position")) file.push_back(static_cast<std::uint8_t>(c));
     file.insert(file.end(), {1, 4});
     for (const auto c : std::string("Size")) file.push_back(static_cast<std::uint8_t>(c));

@@ -257,11 +257,14 @@ void runTable()
     table.push_back(2);
     appendText(table, "SM_Chandelier_A/Candles");
     appendText(table, "SM_Chandelier_B/Candles");
-    table.push_back(2);
+    const auto column = [&](std::uint8_t low, std::uint8_t high, std::uint8_t conversion) { table.insert(table.end(), {low, high, conversion}); };
+    table.insert(table.end(), {2, 0}); // u16 attributes
     appendText(table, "Flame");
-    table.push_back(0);
+    const auto columnAt = table.size();
+    column(0, 0, 0);
     appendText(table, kLbSharedAliveAttribute);
-    table.push_back(1);
+    const auto aliveAt = table.size();
+    column(1, 0, 0);
     appendU32(table, 0); // tags
     table.push_back(0);  // not weighted
     appendU32(table, 0); // no rule
@@ -273,26 +276,28 @@ void runTable()
     LIBERAFX_CHECK(library.sources[0]->sharedNames.size() == 2 && library.sources[0]->sharedAttributes[1].column == 1);
     LIBERAFX_CHECK(library.sources[0]->key == pointSetSharedKey(sharedName(library.sources[0]->slot)));
     LIBERAFX_CHECK(library.sources[0]->sharedAttributes[0].conversion == AttributeConversion::None);
-    // #367: the conversion is in the high four bits of Flame's column byte; one that does not exist is not a package.
+    // #367: the conversion is behind Flame's column; one that does not exist is not a package.
     const auto plainKey = library.sources[0]->slot;
-    const auto columnAt = table.size() - 12 - 1 - 4 - std::strlen(kLbSharedAliveAttribute);
-    LIBERAFX_CHECK(table[columnAt + 1 + 4] == 'A' && table[columnAt] == 0);
     auto meant = table;
-    meant[columnAt] = 2 << 4 | 5;
+    meant[columnAt] = 5;
+    meant[columnAt + 1] = 1; // #356: column 261
+    meant[columnAt + 2] = 2;
     auto vectors = cpu_particle_detail::PointSetLibrary{};
     LIBERAFX_CHECK(vectors.load(meant) == Result::Ok);
-    LIBERAFX_CHECK(vectors.sources[0]->sharedAttributes[0].column == 5 &&
+    LIBERAFX_CHECK(vectors.sources[0]->sharedAttributes[0].column == 261 &&
                    vectors.sources[0]->sharedAttributes[0].conversion == AttributeConversion::Velocity && vectors.sources[0]->slot != plainKey);
     // A Normal goes into the point's own normal: its column number says nothing, so it may be Alive's.
-    meant[columnAt] = 1 << 4 | 1;
+    meant[columnAt] = 1;
+    meant[columnAt + 1] = 0;
+    meant[columnAt + 2] = 1;
     auto normals = cpu_particle_detail::PointSetLibrary{};
     LIBERAFX_CHECK(normals.load(meant) == Result::Ok);
-    meant[columnAt] = 5 << 4;
+    meant[columnAt + 2] = 5;
     auto unknown = cpu_particle_detail::PointSetLibrary{};
     LIBERAFX_CHECK(unknown.load(meant) == Result::InvalidBinary);
     // The same column twice, or an invalid name, is not a package.
     auto twice = table;
-    twice[twice.size() - 12] = 0; // Alive's column, the same as Flame's
+    twice[aliveAt] = 0; // Alive's column, the same as Flame's
     auto broken = cpu_particle_detail::PointSetLibrary{};
     LIBERAFX_CHECK(broken.load(twice) == Result::InvalidBinary);
 }
@@ -492,6 +497,15 @@ void runWorld()
     LIBERAFX_CHECK(world->sharedPointStats("SM_Chandelier_A/Candles", stats) == Result::Ok && stats.points == 2 && stats.publishers == 1);
     LIBERAFX_CHECK(world->removeSharedPointPublisher(1) == Result::Ok);
     LIBERAFX_CHECK(world->sharedPointStats("SM_Chandelier_A/Candles", stats) == Result::Ok && stats.publishers == 0);
+    // #356: a name carries as many attributes as one wants.
+    auto texts = std::vector<std::string>{};
+    for (auto index = 0; index < 40; ++index) texts.push_back("A" + std::to_string(index));
+    auto many = std::vector<const char*>{};
+    for (const auto& text : texts) many.push_back(text.c_str());
+    const auto manyValues = std::vector<float>(40 * 4, 1.0f);
+    LIBERAFX_CHECK(world->setSharedPointSchema("Wide", many.data(), many.size(), true) == Result::Ok);
+    LIBERAFX_CHECK(world->setSharedPoints(2, "Wide", positions, ids, 1, many.data(), many.size(), manyValues.data(), basis) == Result::Ok);
+    LIBERAFX_CHECK(world->sharedPointStats("Wide", stats) == Result::Ok && stats.publishers == 1 && stats.rejectedPublishers == 0);
     LIBERAFX_CHECK(world->setSharedPoints(1, nullptr, positions, ids, 1, nullptr, 0, nullptr, basis) == Result::InvalidArgument);
     // An effect with no shared reads still advances (nothing to hand over).
     auto frames = std::vector<EffectFrame>{};

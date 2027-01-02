@@ -139,7 +139,7 @@ auto RenderGraphProgram::load(const void* bytes, std::size_t size,
     if ((viewRows != 0 && viewRows != 15) || (drawRows != 0 && drawRows != 15)) return Result::InvalidBinary;
 
     const auto outputCount = reader.read<std::uint32_t>();
-    if (!reader.ok || outputCount == 0 || outputCount > kLbMaximumOutputs) return Result::InvalidBinary;
+    if (!reader.ok || outputCount == 0 || outputCount > (size - reader.offset) / kLbOutputBytes) return Result::InvalidBinary;
     impl->outputs.resize(outputCount);
     auto expected = std::uint32_t{};
     for (auto& binding : impl->outputs) {

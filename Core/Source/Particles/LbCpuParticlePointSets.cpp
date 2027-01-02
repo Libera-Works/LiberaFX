@@ -110,11 +110,18 @@ auto readSort(const std::uint8_t*& cursor, std::size_t& left, PointSetSource& so
     return true;
 }
 
-// Broken links: the user columns (0-based, two different ones) PointA and PointB go into.
-auto readEnds(const std::uint8_t*& cursor, std::size_t& left, PointSetSource& source) -> bool {
+auto readU16(const std::uint8_t*& cursor, std::size_t& left, std::uint32_t& value) -> bool {
     if (left < 2) return false;
-    for (auto& column : source.endColumns) column = *cursor++;
+    value = std::uint32_t{cursor[0]} | std::uint32_t{cursor[1]} << 8;
+    cursor += 2;
     left -= 2;
+    return true;
+}
+
+// Broken links: the user columns (0-based, two different ones, a u16 each) PointA and PointB go into.
+auto readEnds(const std::uint8_t*& cursor, std::size_t& left, PointSetSource& source) -> bool {
+    for (auto& column : source.endColumns)
+        if (!readU16(cursor, left, column)) return false;
     return source.endColumns[0] != source.endColumns[1] && std::max(source.endColumns[0], source.endColumns[1]) < point_set::kLbMaxUserColumns;
 }
 
@@ -268,10 +275,10 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
     struct Place
     {
         std::string name;
-        std::uint8_t column = 0;
+        std::uint32_t column = 0;
     };
     auto places = std::vector<Place>{};
-    constexpr auto kLbColumnsByName = std::uint8_t{255};
+    constexpr auto kLbColumnsByName = std::uint32_t{0xffff};
     auto readEntry = [&](std::uint8_t kind, const std::uint8_t*& at, std::size_t& rest, const std::uint8_t*& suffix,
                          std::size_t& suffixLeft) -> Result {
         if (kind == 9 || kind == 10) {
@@ -327,22 +334,20 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
                     static_cast<std::uint32_t>(data.indices.size()), static_cast<std::uint8_t>(data.primitive), *built);
                 status != Result::Ok)
                 return status == Result::InsufficientWork ? status : Result::InvalidBinary;
-            if (rest < 1) return Result::InvalidBinary;
-            const auto byName = *at == kLbColumnsByName;
-            if (!byName && (*at != data.columns.size() || rest - 1 < *at)) return Result::InvalidBinary;
-            const auto named = byName ? std::size_t{} : std::size_t{*at};
-            ++at;
-            --rest;
+            auto named = std::uint32_t{};
+            if (!readU16(at, rest, named)) return Result::InvalidBinary;
+            const auto byName = named == kLbColumnsByName;
+            if (!byName && named != data.columns.size()) return Result::InvalidBinary;
             auto columns = std::vector<std::vector<float>>{};
             for (auto c = std::size_t{}; c < data.columns.size(); ++c) {
-                auto column = std::size_t{};
+                auto column = std::uint32_t{};
                 if (byName) {
                     const auto place = std::find_if(places.begin(), places.end(), [&](const Place& item) { return item.name == data.columns[c].name; });
                     if (place == places.end()) continue; // this effect does not read it
                     column = place->column;
                     places.erase(place);
                 }
-                else column = at[c];
+                else if (!readU16(at, rest, column)) return Result::InvalidBinary;
                 if (column >= point_set::kLbMaxUserColumns) return Result::InvalidBinary;
                 if (columns.size() <= column) columns.resize(column + 1);
                 if (!columns[column].empty()) return Result::InvalidBinary; // two names for one column
@@ -351,8 +356,6 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
                 for (auto point = std::size_t{}; point < data.header.dims[0]; ++point)
                     std::copy_n(given.values.data() + point * given.width, given.width, columns[column].data() + point * 4);
             }
-            at += named;
-            rest -= named;
             if (!columns.empty())
                 if (const auto status = built->setUserColumns(std::move(columns)); status != Result::Ok) return status;
             if (!readSuffix(suffix, suffixLeft, *source)) return Result::InvalidBinary;
@@ -416,8 +419,8 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
         }
         if (kind == 12) {
             // #201 Shared Points (docs/design/shared-point-sets.md): u8 names (1..64), each a u32-length UTF-8 shared
-            // name; u8 attributes (0..16), each a u32-length UTF-8 name and a u8: the user column in the low four bits, the
-            // conversion (#367, shared_points::AttributeConversion) in the high four. Empty until the shared
+            // name; u16 attributes, each a u32-length UTF-8 name, a u16 user column and a u8 conversion
+            // (#367, shared_points::AttributeConversion). Empty until the shared
             // effect world supplies the gathered points.
             auto source = std::make_unique<PointSetSource>();
             source->engineMesh = true;
@@ -443,17 +446,15 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
                 key += '\x1e';
                 source->sharedNames.push_back(sharedName(name));
             }
-            if (rest < 1 || *at > point_set::kLbMaxUserColumns) return Result::InvalidBinary;
-            const auto attributes = *at;
-            ++at;
-            --rest;
+            auto attributes = std::uint32_t{};
+            if (!readU16(at, rest, attributes)) return Result::InvalidBinary;
             key += '\x1d';
             for (auto a = 0u; a < attributes; ++a) {
                 auto name = std::string{};
-                if (!readText(name) || rest < 1 || (*at >> 4) >= shared_points::kLbAttributeConversions) return Result::InvalidBinary;
-                const auto column = static_cast<std::uint32_t>(*at & 15);
-                const auto conversion = static_cast<shared_points::AttributeConversion>(*at >> 4);
-                static_assert(point_set::kLbMaxUserColumns == 16, "a user column fits four bits");
+                auto column = std::uint32_t{};
+                if (!readText(name) || !readU16(at, rest, column) || column >= point_set::kLbMaxUserColumns || rest < 1 ||
+                    *at >= shared_points::kLbAttributeConversions) return Result::InvalidBinary;
+                const auto conversion = static_cast<shared_points::AttributeConversion>(*at);
                 ++at;
                 --rest;
                 const auto id = sharedName(name);
@@ -461,7 +462,7 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
                     if ((id && other.name == id) || (other.column == column && other.conversion != shared_points::AttributeConversion::Normal &&
                             conversion != shared_points::AttributeConversion::Normal)) return Result::InvalidBinary;
                 key += name + '=' + std::to_string(column);
-                if (conversion != shared_points::AttributeConversion::None) key += ':' + std::to_string(*(at - 1) >> 4);
+                if (conversion != shared_points::AttributeConversion::None) key += ':' + std::to_string(static_cast<std::uint32_t>(conversion));
                 key += ';';
                 source->sharedAttributes.push_back({id, column, conversion});
             }
@@ -475,8 +476,8 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
             return Result::Ok;
         }
         if (kind == 16) {
-            // #165 Bones and sockets (docs/design/bones.md): u32-length UTF-8 slot; u32-length UTF-8 list, which may be empty; u8
-            // the user columns of Alive, Group, Rotation and Velocity (the last two 255 when nothing reads them); u8 1 for the
+            // #165 Bones and sockets (docs/design/bones.md): u32-length UTF-8 slot; u32-length UTF-8 list, which may be empty; u16
+            // the user columns of Alive, Group, Rotation and Velocity (the last two 65535 when nothing reads them); u8 1 for the
             // absolute rotation, 0 for the turn since the rest pose. Empty until the engine gives the bones of its character.
             auto source = std::make_unique<PointSetSource>();
             source->engineMesh = true;
@@ -490,17 +491,18 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
                 return true;
             };
             auto& bones = source->bones;
-            if (!readText(bones.slot, 1, 1024) || !readText(bones.list, 0, bone_points::kLbMaxListBytes) || rest < 5 ||
-                at[0] >= point_set::kLbMaxUserColumns || at[1] >= point_set::kLbMaxUserColumns || at[4] > 1)
-                return Result::InvalidBinary;
+            if (!readText(bones.slot, 1, 1024) || !readText(bones.list, 0, bone_points::kLbMaxListBytes)) return Result::InvalidBinary;
+            std::uint32_t columns[4] = {};
             for (auto column = 0; column < 4; ++column) {
-                if (at[column] != bone_points::kLbNoColumn && at[column] >= point_set::kLbMaxUserColumns) return Result::InvalidBinary;
-                for (auto other = 0; other < column; ++other)
-                    if (at[column] == at[other] && at[column] != bone_points::kLbNoColumn) return Result::InvalidBinary;
+                if (!readU16(at, rest, columns[column])) return Result::InvalidBinary;
+                const auto none = column >= 2 && columns[column] == bone_points::kLbNoColumn;
+                if (!none && (columns[column] >= point_set::kLbMaxUserColumns || std::find(columns, columns + column, columns[column]) != columns + column))
+                    return Result::InvalidBinary;
             }
-            bones.columns = {at[0], at[1], at[2], at[3], at[4] == 1};
-            at += 5;
-            rest -= 5;
+            if (rest < 1 || *at > 1) return Result::InvalidBinary;
+            bones.columns = {columns[0], columns[1], columns[2], columns[3], *at == 1};
+            ++at;
+            --rest;
             source->slot = bones.slot;
             bones.name = sharedName(bones.slot);
             source->key = bone_points::setKey(bones);
@@ -594,7 +596,7 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
             return Result::Ok;
         }
         if (kind == 14) {
-            // 14 #193 Broken links of a constrained Point Set: u32 its index, u8 the user columns of PointA and PointB.
+            // 14 #193 Broken links of a constrained Point Set: u32 its index, u16 the user columns of PointA and PointB.
             auto source = std::make_unique<PointSetSource>();
             if (!readU32(at, rest, source->brokenOf) || !readEnds(at, rest, *source)) return Result::InvalidBinary;
             source->events = kLbEventBroken;
@@ -717,18 +719,17 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
             std::copy_n(cursor, 16, key.begin());
             cursor += 16;
             left -= 16;
-            // Then u8 count and, for each column of its points that the effect reads, u8 length, the name and u8 the user column.
-            if (left < 1) return Result::InvalidBinary;
-            places.resize(*cursor);
-            ++cursor;
-            --left;
+            // Then u16 count and, for each column of its points that the effect reads, u8 length, the name and u16 the user column.
+            auto named = std::uint32_t{};
+            if (!readU16(cursor, left, named)) return Result::InvalidBinary;
+            places.resize(named);
             for (auto& place : places) {
                 const auto length = left < 1 ? std::size_t{} : std::size_t{*cursor};
-                if (length == 0 || left < length + 2) return Result::InvalidBinary;
+                if (length == 0 || left < length + 1) return Result::InvalidBinary;
                 place.name.assign(reinterpret_cast<const char*>(cursor + 1), length);
-                place.column = cursor[length + 1];
-                cursor += length + 2;
-                left -= length + 2;
+                cursor += length + 1;
+                left -= length + 1;
+                if (!readU16(cursor, left, place.column)) return Result::InvalidBinary;
             }
             auto payload = package_libraries::find(key);
             // A soft library the engine has not registered yet: the world does not start.

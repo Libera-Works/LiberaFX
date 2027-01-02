@@ -204,7 +204,7 @@ without a copy or a second model of a mesh.
 
 | Part | Content |
 | --- | --- |
-| Points | Position, Normal, Tangent, UV0, UV1, Color, and up to 16 named columns |
+| Points | Position, Normal, Tangent, UV0, UV1, Color, and named columns |
 | Primitives | Triangles. Curves are lists of points in order, as in [curve Point Sets](spline-point-sets.md) |
 | Groups | A named 0/1 column on points or primitives. Modifiers take an optional group name |
 | Two change numbers | One for **shape of the mesh** (which points join), one for **values**. A bend changes only values |

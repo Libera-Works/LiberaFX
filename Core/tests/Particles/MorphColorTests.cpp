@@ -180,7 +180,7 @@ void sharedPicture(const std::filesystem::path& directory) {
     auto length = std::uint32_t{};
     const auto program = first + 4 * slotBytes;
     std::memcpy(&length, &bytes[program], 4);
-    const auto table = program + 4 + length; // no user columns, one texture, procedural, its length, its bytes
+    const auto table = program + 5 + length; // no user columns (a u16), one texture, procedural, its length, its bytes
     LIBERAFX_CHECK(bytes.size() > table + 7 && bytes[table] == 0 && bytes[table + 1] == 1 && bytes[table + 2] == 0);
     std::memcpy(&length, &bytes[table + 3], 4);
     LIBERAFX_CHECK(bytes.size() == table + 7 + length);

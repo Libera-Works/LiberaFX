@@ -93,10 +93,10 @@ auto readName(const std::uint8_t* bytes, std::size_t size, std::size_t& at, std:
 // The attribute column list (shared-libraries.md §5.4); names unique.
 auto readColumns(const std::uint8_t* bytes, std::size_t size, std::size_t& at, std::vector<LibraryColumn>& out) -> bool
 {
-    if (size - at < 1 || bytes[at] > kLbLibraryMaxColumns) return false;
-    const auto count = bytes[at++];
+    if (size - at < 2) return false;
+    const auto count = std::uint32_t{bytes[at]} | std::uint32_t{bytes[at + 1]} << 8;
+    at += 2;
     out.clear();
-    out.reserve(count);
     for (auto index = 0u; index < count; ++index)
     {
         if (size - at < 2) return false;

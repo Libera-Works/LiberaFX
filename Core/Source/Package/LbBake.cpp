@@ -98,7 +98,6 @@ bool readColumns(const std::uint8_t* at, std::uint64_t left, std::uint32_t point
     const auto count = load<std::uint32_t>(at);
     at += 4;
     left -= 4;
-    if (count > kLbMaxPointColumns) return false;
     for (auto index = 0u; index < count; ++index)
     {
         if (left < 4) return false;
@@ -263,7 +262,6 @@ auto writePoints(const Header& header, const float* values, std::size_t count, P
         indexCount > 3 * kLbMaxCells) return Result::InvalidArgument;
     for (std::size_t i = 0; i < indexCount; ++i)
         if (indices[i] >= h.dims[0]) return Result::InvalidArgument;
-    if (columns.size() > kLbMaxPointColumns) return Result::InvalidArgument;
     for (const auto& column : columns)
         if (!validColumnName(column.name) || column.width < 1 || column.width > 4 ||
             column.values.size() != std::size_t{h.dims[0]} * column.width ||
