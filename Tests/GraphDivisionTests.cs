@@ -142,7 +142,7 @@ internal static class GraphDivisionTests
         for (var index = 1; index < cards.Length; index++) Require(graph.TryConnectNodes(cards[index - 1], cards[index], out _, "a"), "Fixture wiring failed.");
         var before = graph.CreateSnapshot();
         string Id(int index) => cards[index].Id.ToString();
-        JsonElement Divide(params LiberaFxMcpGraphBlock[] blocks) => JsonDocument.Parse(LiberaFxMcpTools.DivideGraph(provider, blocks).GetAwaiter().GetResult()).RootElement;
+        JsonElement Divide(params LiberaFxMcpGraphBlock[] blocks) => JsonDocument.Parse(ConversionOpeningTests.Wait(LiberaFxMcpTools.DivideGraph(provider, blocks))).RootElement;
         var made = Divide(new("In", [Id(0), Id(1)], "What comes in."), new("Out", [Id(2)]));
         Require(made.GetProperty("frames").EnumerateArray().Select(frame => frame.GetProperty("title").GetString()).SequenceEqual(["In", "Out"]) &&
             made.GetProperty("values").GetArrayLength() == 1 && made.GetProperty("outside").GetInt32() == 1, "The answer names the frames, the values between them and the cards outside.");
@@ -154,7 +154,7 @@ internal static class GraphDivisionTests
         Require(graph.History.Undo() && GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()), "The division of the tool is one undo step.");
 
         // A graph that grows card by card is told at 15 cards.
-        string Create() => LiberaFxMcpTools.CreateNode(provider, "Add").GetAwaiter().GetResult();
+        string Create() => ConversionOpeningTests.Wait(LiberaFxMcpTools.CreateNode(provider, "Add"));
         for (var count = graph.Nodes.Count + 1; count <= 16; count++)
             Require(Create().Contains("libera_graph_divide", StringComparison.Ordinal) == (count == 15), $"The hint comes at 15 cards, not at {count}.");
     }
