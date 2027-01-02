@@ -5714,9 +5714,21 @@
       "id": "drawn-places",
       "title": "Where a model was in the frame before",
       "group": "render",
-      "summary": "#573 the place of each opaque or masked model of a particle in the frame before, for temporal anti-aliasing and motion blur (docs/design/model-velocity.md): one rule by particle, not by draw order, on the CPU and in the scene writer of Unreal.",
+      "summary": "#573 the place of each opaque or masked model of a particle in the frame before, for temporal anti-aliasing and motion blur (docs/design/model-velocity.md): one rule by particle, not by draw order, in Core for the CPU and the GPU; Godot has no velocity rather than a false one.",
       "paths": [
         "Core/include/liberafx/engine/Renderer/LbDrawnPlaces.h",
+        "Core/Shared/Shaders/GpuModelPlaces/**",
+        "Core/Source/Gpu/LbGpuWorkModelPlaces.cpp",
+        "Core/Source/Interop/LbInteropModelPlaces.cpp",
+        "Core/Source/Interop/LbInteropGpuWorkPlaces.h",
+        "Plugins/Unity/Runtime/Renderer/Model/LiberaModelVelocity.cs",
+        "Plugins/Unity/Runtime/Resources/LiberaModelVelocity.*",
+        "Plugins/Unity/Editor/Tests/Renderer/LiberaModelVelocityVerification.cs",
+        "Plugins/Unity/Editor/Tests/Renderer/LiberaFxVelocityVerification.shader",
+        "Plugins/Godot/src/Renderer/LiberaFxGodotRenderConfig.cpp",
+        "Plugins/Godot/src/Renderer/LiberaFxGodotDrawOrder.*",
+        "Plugins/Godot/src/Gpu/LiberaFxGodotGpuLive.*",
+        "Plugins/Godot/Tests/model_velocity_smoke.gd",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Gpu/LiberaGpuModelPlaces.h",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuModelPlaces.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuModelRest.usf",
@@ -5727,13 +5739,14 @@
       ],
       "dependsOn": ["bounds"],
       "smoke": {
-        "ctest": ["liberafx_drawn_places_tests"]
+        "ctest": ["liberafx_drawn_places_tests", "liberafx_gpu_model_places_tests"]
       },
       "questions": {
         "model_velocity": {
           "unreal": ["Libera.Runtime.Rendering.ModelVelocity", "Libera.Render.ModelVelocity"],
-          "byHand": "it reads the velocity texture of the engine",
-          "open": {"godot": "models have a place before only by their number in the draw", "unity": "models give no motion vectors"}
+          "unity": ["LiberaFx.Unity.Editor.LiberaModelVelocityVerification.Run"],
+          "godot": ["model_velocity_smoke"],
+          "byHand": "it reads the velocity texture of the engine"
         }
       }
     },

@@ -24,7 +24,7 @@ To add a feature, add it to `Tools/test-features.json` with its files, dependenc
 run `python Tools/Write-FeatureGraph.py`.
 
 What the engines are asked is a table in each feature: a question is written once and every engine plays it, or it says why not
-([engine-tests.md](engine-tests.md)). 269 questions to the engines about 88 features: 144 written once for all, 125 by hand with a reason, 0 still to be shared; 46 time(s) an engine is not asked yet.
+([engine-tests.md](engine-tests.md)). 269 questions to the engines about 88 features: 144 written once for all, 125 by hand with a reason, 0 still to be shared; 44 time(s) an engine is not asked yet.
 
 ```mermaid
 flowchart LR
@@ -2451,19 +2451,19 @@ Also asks: `visibility_skip`
 
 #### Where a model was in the frame before (`drawn-places`)
 
-#573 the place of each opaque or masked model of a particle in the frame before, for temporal anti-aliasing and motion blur (docs/design/model-velocity.md): one rule by particle, not by draw order, on the CPU and in the scene writer of Unreal.
+#573 the place of each opaque or masked model of a particle in the frame before, for temporal anti-aliasing and motion blur (docs/design/model-velocity.md): one rule by particle, not by draw order, in Core for the CPU and the GPU; Godot has no velocity rather than a false one.
 
 - Depends on: `bounds`
 - Used by: nothing
-- Files: `Core/include/liberafx/engine/Renderer/LbDrawnPlaces.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Gpu/LiberaGpuModelPlaces.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuModelPlaces.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuModelRest.usf`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuModelSceneWriter.usf`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaNativeRenderPrimitives.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaModelVelocityTests.cpp`, `docs/design/model-velocity.md`, `Core/tests/cmake/drawn-places.cmake`, `Core/tests/Renderer/DrawnPlacesTests.cpp`
+- Files: `Core/include/liberafx/engine/Renderer/LbDrawnPlaces.h`, `Core/Shared/Shaders/GpuModelPlaces/**`, `Core/Source/Gpu/LbGpuWorkModelPlaces.cpp`, `Core/Source/Interop/LbInteropModelPlaces.cpp`, `Core/Source/Interop/LbInteropGpuWorkPlaces.h`, `Plugins/Unity/Runtime/Renderer/Model/LiberaModelVelocity.cs`, `Plugins/Unity/Runtime/Resources/LiberaModelVelocity.*`, `Plugins/Unity/Editor/Tests/Renderer/LiberaModelVelocityVerification.cs`, `Plugins/Unity/Editor/Tests/Renderer/LiberaFxVelocityVerification.shader`, `Plugins/Godot/src/Renderer/LiberaFxGodotRenderConfig.cpp`, `Plugins/Godot/src/Renderer/LiberaFxGodotDrawOrder.*`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuLive.*`, `Plugins/Godot/Tests/model_velocity_smoke.gd`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Gpu/LiberaGpuModelPlaces.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuModelPlaces.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuModelRest.usf`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuModelSceneWriter.usf`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaNativeRenderPrimitives.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaModelVelocityTests.cpp`, `docs/design/model-velocity.md`, `Core/tests/cmake/drawn-places.cmake`, `Core/tests/Renderer/DrawnPlacesTests.cpp`, `Core/tests/Gpu/GpuModelPlacesTests.cpp`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Native | ctest | `liberafx_drawn_places_tests` (smoke) |
+| Native | ctest | `liberafx_drawn_places_tests` (smoke), `liberafx_gpu_model_places_tests` (smoke) |
 
 | Asked in the engines | Godot | Unity | Unreal | Written |
 | --- | --- | --- | --- | --- |
-| `model_velocity` | **not asked yet**: models have a place before only by their number in the draw | **not asked yet**: models give no motion vectors | `Libera.Runtime.Rendering.ModelVelocity`, `Libera.Render.ModelVelocity` | by hand: it reads the velocity texture of the engine |
+| `model_velocity` | `model_velocity_smoke` | `LiberaModelVelocityVerification.Run` | `Libera.Runtime.Rendering.ModelVelocity`, `Libera.Render.ModelVelocity` | by hand: it reads the velocity texture of the engine |
 
 #### Renderer Bounds (`bounds`)
 
