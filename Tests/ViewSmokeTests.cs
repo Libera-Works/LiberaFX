@@ -372,9 +372,9 @@ internal static class ViewSmokeTests
             debugDrawCheck.IsChecked = !initial;
             Dispatcher.UIThread.RunJobs();
             Require(main.IncludePreviewDebugDraw != initial, "PreviewPaneView checkbox did not update IncludePreviewDebugDraw.");
-            foreach (var check in pane.GetVisualDescendants().OfType<CheckBox>().Skip(1).Take(2)) check.IsChecked = true; // #510
+            foreach (var check in pane.GetVisualDescendants().OfType<CheckBox>().Skip(1).Take(5)) check.IsChecked = true; // #510
             Dispatcher.UIThread.RunJobs();
-            Require(main is { ShowParticleSpeed: true, ShowCollisionShapes: true }, "The two switches of the lines did not reach the preview.");
+            Require(main is { ShowParticleSpeed: true, ShowParticleForces: true, ShowCollisionShapes: true, ShowConstraintLinks: true, ShowPointOrder: true }, "The five switches of the lines did not reach the preview.");
 
             connHost.Show();
             Dispatcher.UIThread.RunJobs();

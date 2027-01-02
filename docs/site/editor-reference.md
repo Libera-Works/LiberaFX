@@ -540,8 +540,7 @@ connecting, check the target and transfer status before diagnosing an invisible
 effect as a graph problem. See [Engine integration](engine-integration.md) for
 engine setup.
 
-**Show the speed of particles** and **Show collision shapes** answer "why does it move like this?" while an engine shows
-the preview:
+Five switches draw lines over the effect while an engine shows the preview. They answer "why does it move like this?":
 
 - **Speed** is a blue line from each particle along its **Velocity**, as long as its way in the next 0.1 seconds. A particle
   without a line has a Velocity of 0: a goal or a Position that is set moves it. A system with a **Capacity** above 1,024 shows
@@ -550,8 +549,16 @@ the preview:
   particles meet them. A particle stops its **Radius** before the line. Of a plane you see 4 × 4 m around its **Point**, and its
   **Normal**. When a stage works out a shape's place or size, or a plane's Normal comes over a wire, there is no outline, and the
   panel names the card.
+- **Forces** are pink lines along the change of each particle's Velocity in the last step: gravity, Fields, Constraints and walls together.
+  Gravity has a line of about half a metre; no line is longer than 2 m.
+- **Links of Constraints** are green for Stretch and purple for Bend. A broken link has no line.
+- **The order of points** is a line along each topology, green at its first point and red at its last. If the effect's own ribbon covers
+  it, hide that ribbon with the eye.
 
-Both work for particles on the CPU and on the GPU, in all three engines. They are off at every start, are not saved, and are in no
+A GPU particle builds at most 8 topologies, and has limited room for attributes. If there is none left for a line, the effect plays
+without it, and the panel names what has no line.
+
+They work for particles on the CPU and on the GPU, in all three engines. They are off at every start, are not saved, and are in no
 export. A system that is hidden in the preview has no lines.
 
 **Show sent Signals** answers "was the Signal sent at all?" while an engine shows the preview. Each **Output Signal** card

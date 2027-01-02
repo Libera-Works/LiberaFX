@@ -26,6 +26,13 @@ internal static unsafe class PreviewLineTests
                 File.WriteAllBytes(Path.Combine(packages, name + ".lfxp"), Bytes(Compile(graph, Both)));
                 File.WriteAllBytes(Path.Combine(packages, name + "-off.lfxp"), Bytes(Compile(graph, PreviewLines.None)));
             }
+            var rope = BundledSamples.Open("CpuConstraintRope");
+            foreach (var (name, graph, hanging) in new[] { ("cpu", Standing(pulled: true), rope), ("gpu", OnGpu(Standing(pulled: true)), OnGpu(rope)) })
+            {
+                File.WriteAllBytes(Path.Combine(packages, name + "-forces.lfxp"), Bytes(Compile(graph, PreviewLines.Forces)));
+                foreach (var (part, lines) in new[] { ("rope", PreviewLines.None), ("links", PreviewLines.Links), ("order", PreviewLines.Order) })
+                    File.WriteAllBytes(Path.Combine(packages, name + "-" + part + ".lfxp"), Bytes(Compile(hanging, lines)));
+            }
             return;
         }
         Cards();
@@ -52,6 +59,7 @@ internal static unsafe class PreviewLineTests
         }
         Outlines();
         Topologies();
+        Forces();
     }
 
     /// <summary>Links and the order of points are ribbons along the topologies that are there.</summary>
@@ -86,6 +94,38 @@ internal static unsafe class PreviewLineTests
         // A GPU particle also builds topologies that only its solver or a Point Set reads.
         static int Drawn(SpawnableGroupPackage package) => Ribbons(package).Count +
             Gpu(package).Sum(program => (program!["delivery"]!["topologyDraws"] as JsonArray)?.Count(draw => draw!["publishOnly"]?.GetValue<bool>() != true) ?? 0);
+    }
+
+    /// <summary>A line of force needs room in the particle; without it the effect plays as before, and the card is named.</summary>
+    private static void Forces()
+    {
+        foreach (var (name, sample) in new[] { ("sparks", CollideFixtures.Sparks()), ("the cloth", BundledSamples.Open("CpuConstraintCloth")) })
+            foreach (var graph in new[] { sample, OnGpu(sample) })
+            {
+                Require(Sprites(Compile(graph, PreviewLines.Forces)) == Sprites(Compile(graph, PreviewLines.None)) + 1 && PreviewLineCards.Undrawn(graph, PreviewLines.Forces).Forces.Count == 0, name + ": one draw more shows the forces.");
+                Require(Bytes(Compile(graph, PreviewLines.Forces)).SequenceEqual(Bytes(Compile(graph, PreviewLines.Forces))), name + ": two compiles give the same lines of force.");
+            }
+        // 24 vectors, all of them written, are the most of a GPU particle without Constraints; one more has no line.
+        var sparks = OnGpu(CollideFixtures.Sparks());
+        Require(Sprites(Compile(Full(sparks, 24), PreviewLines.Forces)) == Sprites(Compile(Full(sparks, 24), PreviewLines.None)) + 1, "A full GPU particle still has room for the line.");
+        var over = Full(sparks, 25);
+        Require(Bytes(Compile(over, PreviewLines.Forces)).SequenceEqual(Bytes(Compile(over, PreviewLines.None))) && PreviewLineCards.Undrawn(over, PreviewLines.Forces).Forces.Count == 1,
+            "A GPU particle without room has no line of force, plays as before and is named.");
+
+        static GraphSnapshot Full(GraphSnapshot graph, int vectors)
+        {
+            var attributes = Enumerable.Range(0, vectors).Select(index => new ParticleAttribute("own" + index, "FloatX3")).ToArray();
+            graph = Changed(graph, (_, node) => node, stage =>
+            {
+                var start = stage.Nodes.Single(node => Name(node) == "CpuParticleStageEvent");
+                var self = Of("CpuParticleAttributesInput", start) with { Id = Guid.NewGuid() };
+                var sets = attributes.Select(attribute => Of("CpuParticleSetAttribute", start, ("attribute", "string", attribute.Name), ("type", "string", attribute.Type)) with { Id = Guid.NewGuid() }).ToArray();
+                var chain = sets.Select((set, index) => new GraphConnectionSnapshot(index == 0 ? start.Id : sets[index - 1].Id, set.Id, "signal", "then"));
+                return new([.. stage.Nodes, self, .. sets], [.. stage.Connections.Select(edge => edge.SourceNodeId == start.Id ? edge with { SourceNodeId = sets[^1].Id, SourcePortId = "then" } : edge),
+                    .. chain, .. sets.Select(set => new GraphConnectionSnapshot(self.Id, set.Id, "value", "velocity"))]);
+            });
+            return graph with { Nodes = [.. graph.Nodes.Select(node => CpuParticleSchema.IsContainer(node.Kind) ? ParticleAttributeSchema.Synchronize(node with { Parameters = ParticleAttributeSchema.WithList(node.Parameters, attributes) }, attributes) : node)] };
+        }
     }
 
     private static void Outlines()
@@ -296,7 +336,7 @@ internal static unsafe class PreviewLineTests
     }
 
     /// <summary>A particle that stands at the origin with a Velocity of 20 m/s up, in a box of 3 m around (0, 1, 0). Its own sprite has no size.</summary>
-    private static GraphSnapshot Standing()
+    private static GraphSnapshot Standing(bool pulled = false)
     {
         var spawn = new GraphBuilder();
         var born = spawn.Add("CpuParticleAttributesOutput", "Spawn output");
@@ -310,7 +350,13 @@ internal static unsafe class PreviewLineTests
         update.Wire(update.Add("CpuParticleStageEvent", "Update"), output, "signal", "then");
         foreach (var port in new[] { "position", "velocity" }) update.Wire(self, room, port, port);
         update.Wire(room, output, "position", "value");
-        update.Wire(room, output, "velocity", "velocity");
+        if (pulled)
+        {
+            var pull = update.Add("CpuParticleIntegrateMotion", "Gravity", ("acceleration", "vector3", new double[] { 0, -9.81, 0 }));
+            foreach (var (port, from) in new[] { ("position", "position"), ("velocity", "velocity"), ("delta", "stepDelta") }) update.Wire(self, pull, port, from);
+            update.Wire(pull, output, "velocity", "velocity"); // its Position stays, so the line can be looked for
+        }
+        else update.Wire(room, output, "velocity", "velocity");
         var particle = new GraphBuilder();
         particle.AddChild("ParticleEmission", "Emission", ParticleEmission.Create(Guid.NewGuid(), 0, 1).ChildGraph!);
         particle.AddChild("CpuParticleSpawn", "Spawn", spawn.Graph);

@@ -21,7 +21,6 @@ internal static class PreviewLineCards
     public const double PerAcceleration = 0.05;
     /// <summary>No line of force is longer: a wall gives back a whole speed in one step.</summary>
     public const double Longest = 2;
-    private const int Room = 64; // numbers of the author's own attributes; above it a GPU particle may have no place for four more
     /// <summary>About as many lines of one system are drawn when it is full.</summary>
     public const int Most = 1024;
     private const double Slim = 0.04; // the width of a line of speed, of its length
@@ -33,17 +32,17 @@ internal static class PreviewLineCards
     public static GraphSnapshot Add(GraphSnapshot graph, PreviewLines lines, IReadOnlySet<Guid>? hidden) =>
         lines == PreviewLines.None ? graph : Visit(graph, lines, hidden ?? new HashSet<Guid>(), new(graph, lines));
 
-    /// <summary>What has no line though it is switched on: Collide cards whose shape the stage calculates for each particle, and topologies for which a GPU particle has no room.</summary>
-    public static (IReadOnlyList<string> Shapes, IReadOnlyList<string> Topologies) Undrawn(GraphSnapshot document, PreviewLines lines, IReadOnlySet<Guid>? hidden = null)
+    /// <summary>What has no line though it is switched on: Collide cards whose shape the stage calculates for each particle, topologies for which a GPU particle has no room, and particles that cannot keep their last Velocity.</summary>
+    public static (IReadOnlyList<string> Shapes, IReadOnlyList<string> Topologies, IReadOnlyList<string> Forces) Undrawn(GraphSnapshot document, PreviewLines lines, IReadOnlySet<Guid>? hidden = null)
     {
         try
         {
             var graph = VariableLowering.Lower(GroupExposedItems.Materialize(FixedChoiceLowering.Lower(document)));
             var left = new Left(graph, lines);
             Visit(graph, lines, hidden ?? new HashSet<Guid>(), left);
-            return (left.Shapes, left.Topologies);
+            return (left.Shapes, left.Topologies, left.Forces);
         }
-        catch (Exception error) when (error is InvalidDataException or InvalidOperationException or KeyNotFoundException) { return ([], []); } // the compiler tells what is wrong with the graph
+        catch (Exception error) when (error is InvalidDataException or InvalidOperationException or KeyNotFoundException) { return ([], [], []); } // the compiler tells what is wrong with the graph
     }
 
     /// <summary>
@@ -61,6 +60,7 @@ internal static class PreviewLineCards
 
         public List<string> Shapes { get; } = [];
         public List<string> Topologies { get; } = [];
+        public List<string> Forces { get; } = [];
 
         public Left(GraphSnapshot root, PreviewLines lines)
         {
@@ -114,7 +114,7 @@ internal static class PreviewLineCards
             if (!CpuParticleSchema.IsContainer(node.Kind)) { nodes.Add(node with { ChildGraph = Visit(child, lines, hidden, left) }); continue; }
             if (hidden.Contains(node.Id)) { nodes.Add(node); continue; }
             if (lines.HasFlag(PreviewLines.Shapes)) Shapes(scope, node, added, edges, left.Shapes);
-            var card = lines.HasFlag(PreviewLines.Forces) ? Forces(node) : node;
+            var card = lines.HasFlag(PreviewLines.Forces) ? Forces(node, left) : node;
             if (lines.HasFlag(PreviewLines.Speed)) card = With(card, Speed(node));
             if (lines.HasFlag(PreviewLines.Links)) card = Links(card, left);
             if (lines.HasFlag(PreviewLines.Order)) card = Order(card, ParticleConnect.Topologies(node).SelectMany(ParticleConnect.Names).Union(Drawn(child)), left, added, edges);
@@ -131,13 +131,16 @@ internal static class PreviewLineCards
     /// A line along the change of the Velocity in the last step: everything that pushed the particle, a Constraint and a wall too. The Update of this
     /// copy of the card keeps the Velocity that it began with, and the length of its step, in two attributes behind the author's own.
     /// </summary>
-    private static GraphNodeSnapshot Forces(GraphNodeSnapshot card)
+    private static GraphNodeSnapshot Forces(GraphNodeSnapshot card, Left left)
     {
         const string before = Space + ".velocity", step = Space + ".step";
         var attributes = ParticleAttributeSchema.Read(card.Parameters);
         if (card.ChildGraph!.Nodes.FirstOrDefault(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleUpdate") is not { ChildGraph: { } update } stage ||
-            update.Nodes.FirstOrDefault(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleStageEvent") is not { } start ||
-            ParticleAttributeSchema.Layout(attributes).Count > Room) return card;
+            update.Nodes.FirstOrDefault(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleStageEvent") is not { } start || !HasRoom(card, attributes))
+        {
+            left.Forces.Add(card.Name);
+            return card;
+        }
         var (nodes, edges) = (update.Nodes.ToList(), update.Connections.ToList());
         var b = new CameraLoweringBuilder(Space, stage, nodes, edges);
         var self = b.Node("CpuParticleAttributesInput", "self");
@@ -168,6 +171,11 @@ internal static class PreviewLineCards
             return Scaled(line, "way", all, line.Op("Divide", "cut", ("a", longest), ("b", line.Op("Max", "far", ("a", longest), ("b", line.Op("LengthVector3", "pushed", ("a", all)))))));
         }));
     }
+
+    // A GPU particle has 512 bytes (the limit gpu-particle-stride): 16 numbers are its own, each Constraint takes 16, and four more go to the line. The rest is
+    // counted with a loss of a quarter, which three numbers in a row of four can have.
+    private static bool HasRoom(GraphNodeSnapshot card, IReadOnlyList<ParticleAttribute> attributes) =>
+        !RunsOnSetting.IsOnGpu(card) || ParticleAttributeSchema.Layout(attributes).Count <= 72 - 16 * ParticleConnect.Constraints(card).Count();
 
     private static CameraLoweringBuilder.Source Scaled(CameraLoweringBuilder b, string role, CameraLoweringBuilder.Source vector, CameraLoweringBuilder.Source by) =>
         b.Op("MultiplyVector3", role, ("a", vector), ("b", b.Op("ScalarToVector3", role + ".by", ("a", by))));

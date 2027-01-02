@@ -10,5 +10,6 @@
   "PreviewLines.LinksHelp": "Draws the links that the Constraints hold: green for Stretch, purple for Bend. A broken link has no line. In the live preview only: it is off at every start, is not saved, and is in no export.",
   "PreviewLines.Order": "Show the order of points",
   "PreviewLines.OrderHelp": "Draws a line along every topology of a particle system or a Ribbon Renderer: green at its first point, red at its last. In the live preview only: it is off at every start, is not saved, and is in no export.",
-  "PreviewLines.NoRoom": "No line, because a GPU particle builds at most 8 topologies: {0}"
+  "PreviewLines.NoRoom": "No line, because a GPU particle builds at most 8 topologies: {0}",
+  "PreviewLines.NoForces": "No lines of force, because the particle has no room for its last Velocity, or no Update: {0}"
 }

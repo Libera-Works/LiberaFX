@@ -38,8 +38,8 @@ public partial class MainViewModel
     internal void NameUndrawnLines(GraphSnapshot graph)
     {
         if (PreviewLines == PreviewLines.None) { UndrawnLines = ""; return; }
-        var (shapes, topologies) = PreviewLineCards.Undrawn(graph, PreviewLines);
-        UndrawnLines = string.Join(Environment.NewLine, new[] { ("PreviewLines.Undrawn", shapes), ("PreviewLines.NoRoom", topologies) }.Where(item => item.Item2.Count > 0)
+        var (shapes, topologies, forces) = PreviewLineCards.Undrawn(graph, PreviewLines);
+        UndrawnLines = string.Join(Environment.NewLine, new[] { ("PreviewLines.Undrawn", shapes), ("PreviewLines.NoRoom", topologies), ("PreviewLines.NoForces", forces) }.Where(item => item.Item2.Count > 0)
             .Select(item => string.Format(LocalizationService.Shared.Get(item.Item1), string.Join(", ", item.Item2.Distinct()))));
     }
 

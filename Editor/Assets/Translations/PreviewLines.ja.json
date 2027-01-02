@@ -10,5 +10,6 @@
   "PreviewLines.LinksHelp": "Constraint が保っているつながりを線で描きます。緑が Stretch、紫が Bend です。切れたつながりには線がありません。ライブプレビューだけのもので、起動するたびにオフに戻り、保存されず、書き出しにも入りません。",
   "PreviewLines.Order": "点の順番を表示",
   "PreviewLines.OrderHelp": "パーティクルシステムと Ribbon Renderer のトポロジーに沿って線を引きます。最初の点が緑、最後の点が赤です。ライブプレビューだけのもので、起動するたびにオフに戻り、保存されず、書き出しにも入りません。",
-  "PreviewLines.NoRoom": "GPU の粒が作れるトポロジーは 8 つまでなので、線を出せません: {0}"
+  "PreviewLines.NoRoom": "GPU の粒が作れるトポロジーは 8 つまでなので、線を出せません: {0}",
+  "PreviewLines.NoForces": "前の Velocity を覚える場所か Update がないので、力の線を出せません: {0}"
 }
