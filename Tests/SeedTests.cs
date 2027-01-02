@@ -78,10 +78,10 @@ internal static class SeedTests
         }
         Require(Refused(() => SpawnableGroupPackage.Compile(Child(graph, new(SystemSeedSource.Shared)))), "Shared is a choice of Random nodes, not of a group.");
         Require(Refused(() => SpawnableGroupPackage.Compile(Child(graph, new(SystemSeedSource.Fixed), 1.5))), "The seed of a group is a whole number.");
-        // A truly random group without the flag that says so.
+        // A truly random group without the flag that says so. `read` looks at the header alone; that Core refuses the package is in SpawnablePackageVersionTests.
         var lost = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(Child(graph, new(SystemSeedSource.TrulyRandom))));
         BitConverter.GetBytes(BitConverter.ToUInt32(lost, 20) & ~TakesTrulyRandom).CopyTo(lost, 20);
-        Require(Refused(() => SpawnableGroupPackageBinary.Deserialize(lost)) && read(lost, (ulong)lost.Length, out _, out _, out _) != 0, "A truly random group needs the header flag.");
+        Require(Refused(() => SpawnableGroupPackageBinary.Deserialize(lost)), "A truly random group needs the header flag.");
     }
 
     // An effect inside has numbers of its own that change with the play's seed, unless one is typed for it.
