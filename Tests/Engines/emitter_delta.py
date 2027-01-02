@@ -15,9 +15,10 @@ WAY = .25   # of the emitter in a sixtieth of a second, metres
 
 def long_frame(**turning) -> Scene:
     """The births of the long frame are those that 'after' has and 'before' has not; 'later' is one step on.
-    Those of 'still' were born before the emitter moved; its quarter of a step keeps every frame clear of the edge of a step."""
+    Those of 'still' were born before the emitter moved, or in the step in which its way began, a quarter of which lies before it: that quarter keeps
+    every frame clear of the edge of a step."""
     return Scene('spread-births/stopped-births-fixed.lfxp', manual_root=True, interpolate=False, position=(1, 2, 3), cpu=('inherit',), gpu={'gpuInherit': 512},
-                 names='spread-births/stopped-births.txt').step().step(seconds=1 / 240).read('still').step(12, move=(WAY, 0, 0), **turning).read('before') \
+                 names='spread-births/stopped-births.txt').step().step(seconds=1 / 240).step(move=(WAY, 0, 0), **turning).read('still').step(11, move=(WAY, 0, 0), **turning).read('before') \
         .step(seconds=1, move=(WAY * 60, 0, 0), **{name: value * 60 if name == 'turn' else value for name, value in turning.items()}).read('after') \
         .step(move=(WAY, 0, 0), **turning).read('later')
 
