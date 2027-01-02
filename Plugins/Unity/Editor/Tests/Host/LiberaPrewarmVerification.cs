@@ -209,7 +209,7 @@ namespace LiberaFx.Unity.Editor
 
         // A wall 3 m behind the effect, in the last picture of its rehearsal: dark where the effect with Cast Shadows stands in the light. The
         // ball is 0.11 m in radius (a particle's 0.25 m at the Iso Level 0.5), so the picture is larger than Prewarm's own of 16 texels: here
-        // one is 4 cm at the wall. In Built-in a wall half a metre behind the ball gets no shadow from it.
+        // one is 4 cm at the wall. Red is compared: in Built-in the wall is so bright that its blue is 1 with and without a shadow.
         static void Shadows(RenderPipelineAsset pipeline)
         {
             var before = GraphicsSettings.defaultRenderPipeline;
@@ -232,8 +232,8 @@ namespace LiberaFx.Unity.Editor
                     var off = Picture(eye, "surface-" + renderer + "-opaque");
                     var on = Picture(eye, "shadow-" + renderer + "-opaque");
                     var ball = on.Count(color => color.g > .2f && color.g > color.r * 2); // the wall is white
-                    var deepest = off.Zip(on, (without, with) => without.maxColorComponent - with.maxColorComponent).Max();
-                    var dark = off.Zip(on, (without, with) => without.maxColorComponent - with.maxColorComponent > .05f).Count(shade => shade);
+                    var deepest = off.Zip(on, (without, with) => without.r - with.r).Max();
+                    var dark = off.Zip(on, (without, with) => without.r - with.r > .05f).Count(shade => shade);
                     var name = (pipeline ? "URP" : "Built-in") + ", a " + renderer;
                     report += name + ": " + ball + " texels, its shadow " + dark + ", at most " + deepest.ToString("F3") + " darker\n";
                     if (ball == 0) problems.Add(name + ": Prewarm does not draw it.");
