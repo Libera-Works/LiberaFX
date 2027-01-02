@@ -69,7 +69,7 @@ internal static class VertexAnimationCard
     public static GraphNodeSnapshot Read(GraphNodeSnapshot node, string? folder, string library)
     {
         var file = File(node);
-        if (file.Length == 0) return With(node, (DataParameter, NodeParameter.BakedDataType, ""), (InfoParameter, "string", ""));
+        if (file.Length == 0) return node.WithValues((DataParameter, NodeParameter.BakedDataType, ""), (InfoParameter, "string", ""));
         if (Text(node, PlacesParameter).Trim().Length > 0) return Finished(node, folder, library);
         var (model, hash) = VertexAnimationSource.Get(PointSets.Files.PointFileCard.FullPath(file, folder));
         return With(node, model, hash, library);
@@ -131,11 +131,11 @@ internal static class VertexAnimationCard
         var bytes = VertexAnimationFile.Make(frames, source, library);
         using var made = VertexAnimationFile.Read(bytes, library);
         var info = describe(made.Info);
-        return With(node, (DataParameter, NodeParameter.BakedDataType, Convert.ToBase64String(bytes)), (InfoParameter, "string", JsonSerializer.Serialize(info, Json)));
+        return node.WithValues((DataParameter, NodeParameter.BakedDataType, Convert.ToBase64String(bytes)), (InfoParameter, "string", JsonSerializer.Serialize(info, Json)));
     }
 
     /// <summary>The card with another file; the animation is the first one of it, and textures of the old file do not belong to it.</summary>
-    public static GraphNodeSnapshot WithFile(GraphNodeSnapshot node, string file) => WithTextures(With(node, (FileParameter, "string", file), (ClipParameter, "string", "")), []);
+    public static GraphNodeSnapshot WithFile(GraphNodeSnapshot node, string file) => WithTextures(node.WithValues((FileParameter, "string", file), (ClipParameter, "string", "")), []);
 
     /// <summary>
     /// The card with the finished textures of its model, none to two. The name tells which one holds the rotations or normals; the author
@@ -149,13 +149,13 @@ internal static class VertexAnimationCard
         var sorted = textures.Order(StringComparer.OrdinalIgnoreCase).OrderBy(file => Turns(file) || Has(file, "norm", "nrm")).ToArray();
         // An empty card stays as it was made.
         if (sorted.Length == 0 && Text(node, PlacesParameter).Length == 0) return node;
-        return With(node, (PlacesParameter, "string", sorted.ElementAtOrDefault(0) ?? ""), (SecondParameter, "string", sorted.ElementAtOrDefault(1) ?? ""),
+        return node.WithValues((PlacesParameter, "string", sorted.ElementAtOrDefault(0) ?? ""), (SecondParameter, "string", sorted.ElementAtOrDefault(1) ?? ""),
             (MovementParameter, "string", sorted.Length == 2 && Turns(sorted[1]) ? "pieces" : "vertices"), (FramesParameter, "int", 0),
             (LowParameter, "float", 0), (HighParameter, "float", 0), (LayoutParameter, "string", "auto"));
     }
 
     /// <summary>The card whose copies start together, or each at its own place of the loop.</summary>
-    public static GraphNodeSnapshot WithStart(GraphNodeSnapshot node, bool random) => With(node, (StartParameter, "string", random ? "random" : "together"));
+    public static GraphNodeSnapshot WithStart(GraphNodeSnapshot node, bool random) => node.WithValues((StartParameter, "string", random ? "random" : "together"));
 
     /// <summary>
     /// The picture of the card: the frame in the middle of the movement, because the first one of a breaking box shows a whole box.
@@ -170,19 +170,6 @@ internal static class VertexAnimationCard
 
     private static string Text(GraphNodeSnapshot node, string id) =>
         PointSetTable.EffectiveValue(node, id) is { ValueKind: JsonValueKind.String } value ? value.GetString() ?? "" : "";
-
-    internal static GraphNodeSnapshot With(GraphNodeSnapshot node, params (string Id, string Type, object Value)[] values)
-    {
-        var parameters = node.Parameters?.ToList() ?? [];
-        foreach (var (id, type, value) in values)
-        {
-            var updated = new NodeParameterSnapshot(id, type, JsonSerializer.SerializeToElement(value));
-            var index = parameters.FindIndex(parameter => parameter.Id == id);
-            if (index < 0) parameters.Add(updated);
-            else parameters[index] = updated;
-        }
-        return node with { Parameters = parameters };
-    }
 }
 
 /// <summary>The last file that was read, so that another frame rate does not read it from the disk again.</summary>

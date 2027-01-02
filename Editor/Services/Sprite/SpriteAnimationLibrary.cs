@@ -136,19 +136,8 @@ public static class SpriteAnimationLibrary
     }
 
     /// <summary>A loader over library folders (the first that has the asset); null when none has it.</summary>
-    public static Func<Guid, SpriteAnimationAsset?> Loader(IEnumerable<string> directories)
-    {
-        var stores = directories.Where(directory => !string.IsNullOrWhiteSpace(directory))
-            .Select(directory => Store(Path.GetFullPath(directory))).ToArray();
-        var cache = new Dictionary<Guid, SpriteAnimationAsset>();
-        return id =>
-        {
-            if (cache.TryGetValue(id, out var found)) return found;
-            foreach (var store in stores)
-                if (store.Exists(id)) return cache[id] = store.Load(id);
-            throw new InvalidDataException($"Sprite Animation library asset {id} was not found. Set the library folder, or use the embedded copies.");
-        };
-    }
+    public static Func<Guid, SpriteAnimationAsset?> Loader(IEnumerable<string> directories) =>
+        LibraryAssetStore<SpriteAnimationAsset>.Loader(directories, Store, "Sprite Animation");
 
     private static bool IsCpuSprite(GraphNodeKind kind) => CpuParticleSchema.Name(kind) == "CpuParticleSpriteDraw";
 

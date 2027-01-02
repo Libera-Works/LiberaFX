@@ -29,58 +29,80 @@ public sealed class LibraryMcpTools
     {
         if (kind is not ("sprite" or "points")) throw new McpException("kind must be sprite or points.");
         if (kind == "points") return await Points(documents, action, nodeId, id, name, output, load);
-        if (action is not ("list" or "save" or "link" or "unlink" or "lock" or "unlock"))
-            throw new McpException("action must be list, save, link, unlink, lock or unlock.");
-        if (action == "list") await await ChatMcpExecution.InvokeAsync(() => documents.RefreshDependenciesAsync());
-        var graph = ProjectDependencyService.Shared.Graph;
-        return await ChatMcpExecution.InvokeAsync(() =>
+        return await InLibrary(documents, action, (directory, graph) =>
         {
-            var directory = documents.TeamProfiles.Active.GroupDirectory;
-            if (string.IsNullOrWhiteSpace(directory))
-                throw new McpException("Set the Group library directory (Settings / Project / Projects and Folders) first; library assets are kept there.");
-            var store = SpriteAnimationLibrary.Store(Path.GetFullPath(directory));
-            try
+            var store = SpriteAnimationLibrary.Store(directory);
+            switch (action)
             {
-                switch (action)
+                case "save":
                 {
-                    case "save":
-                    {
-                        var (workspace, node) = Node(documents, nodeId);
-                        var asset = ParticleSpriteAuthoring.SaveAsLibrary(workspace, node, store, string.IsNullOrWhiteSpace(name) ? node.Name : name);
-                        return JsonSerializer.Serialize(new { saved = Row(asset, graph) });
-                    }
-                    case "link":
-                    {
-                        var (workspace, node) = Node(documents, nodeId);
-                        var asset = store.Load(Id(id));
-                        ParticleSpriteAuthoring.UseLibrary(workspace, node, asset);
-                        return JsonSerializer.Serialize(new { linked = Row(asset, graph) });
-                    }
-                    case "unlink":
-                    {
-                        var (workspace, node) = Node(documents, nodeId);
-                        ParticleSpriteAuthoring.MakeLocal(workspace, node);
-                        return JsonSerializer.Serialize(new { local = true });
-                    }
-                    case "lock" or "unlock":
-                        return JsonSerializer.Serialize(new { asset = Row(store.SetLocked(Id(id), action == "lock"), graph) });
-                    default:
-                        var assets = store.LoadAll(out var warnings);
-                        return JsonSerializer.Serialize(new { assets = assets.Select(asset => Row(asset, graph)), warnings, incomplete = graph.Incomplete });
+                    var (workspace, node) = Node(documents, nodeId);
+                    var asset = ParticleSpriteAuthoring.SaveAsLibrary(workspace, node, store, string.IsNullOrWhiteSpace(name) ? node.Name : name);
+                    return JsonSerializer.Serialize(new { saved = Row(asset, graph) });
                 }
-            }
-            catch (Exception ex) when (ex is InvalidOperationException or InvalidDataException or IOException or UnauthorizedAccessException)
-            {
-                throw new McpException(ex.Message);
+                case "link":
+                {
+                    var (workspace, node) = Node(documents, nodeId);
+                    var asset = store.Load(Id(id));
+                    ParticleSpriteAuthoring.UseLibrary(workspace, node, asset);
+                    return JsonSerializer.Serialize(new { linked = Row(asset, graph) });
+                }
+                case "unlink":
+                {
+                    var (workspace, node) = Node(documents, nodeId);
+                    ParticleSpriteAuthoring.MakeLocal(workspace, node);
+                    return JsonSerializer.Serialize(new { local = true });
+                }
+                case "lock" or "unlock":
+                    return JsonSerializer.Serialize(new { asset = Row(store.SetLocked(Id(id), action == "lock"), graph) });
+                default:
+                    var assets = store.LoadAll(out var warnings);
+                    return JsonSerializer.Serialize(new { assets = assets.Select(asset => Row(asset, graph)), warnings, incomplete = graph.Incomplete });
             }
         });
     }
 
     private static async Task<string> Points(MainViewModel documents, string action, string? nodeId, string? id, string? name, string? output, string load)
     {
+        if (load is not ("hard" or "soft")) throw new McpException("load must be hard or soft.");
+        return await InLibrary(documents, action, (directory, graph) =>
+        {
+            var store = PointSetLibrary.Store(directory);
+            var workspace = documents.ActiveGraphProvider.Graph;
+            ViewModels.Graph.GraphNodeViewModel FindNode() =>
+                Guid.TryParse(nodeId, out var key) && workspace.Nodes.FirstOrDefault(node => node.Id == key) is { } found
+                    ? found : throw new McpException($"No node '{nodeId}' in the active graph.");
+            switch (action)
+            {
+                case "save":
+                {
+                    var node = FindNode();
+                    var asset = workspace.SavePointSetLibrary(node, string.IsNullOrWhiteSpace(name) ? node.Name : name, store);
+                    return JsonSerializer.Serialize(new { saved = PointsRow(asset, graph) });
+                }
+                case "link":
+                {
+                    var asset = store.Load(Id(id));
+                    workspace.UsePointSetLibrary(FindNode(), asset, output ?? asset.Outputs[0], load == "soft");
+                    return JsonSerializer.Serialize(new { linked = PointsRow(asset, graph) });
+                }
+                case "unlink":
+                    workspace.MakePointSetLibraryLocal(FindNode());
+                    return JsonSerializer.Serialize(new { local = true });
+                case "lock" or "unlock":
+                    return JsonSerializer.Serialize(new { asset = PointsRow(store.SetLocked(Id(id), action == "lock"), graph) });
+                default:
+                    var assets = store.LoadAll(out var warnings);
+                    return JsonSerializer.Serialize(new { assets = assets.Select(asset => PointsRow(asset, graph)), warnings, incomplete = graph.Incomplete });
+            }
+        });
+    }
+
+    // What both kinds of asset share: the actions, the folder and what is told to the caller.
+    private static async Task<string> InLibrary(MainViewModel documents, string action, Func<string, DependencyGraph, string> answer)
+    {
         if (action is not ("list" or "save" or "link" or "unlink" or "lock" or "unlock"))
             throw new McpException("action must be list, save, link, unlink, lock or unlock.");
-        if (load is not ("hard" or "soft")) throw new McpException("load must be hard or soft.");
         if (action == "list") await await ChatMcpExecution.InvokeAsync(() => documents.RefreshDependenciesAsync());
         var graph = ProjectDependencyService.Shared.Graph;
         return await ChatMcpExecution.InvokeAsync(() =>
@@ -88,37 +110,7 @@ public sealed class LibraryMcpTools
             var directory = documents.TeamProfiles.Active.GroupDirectory;
             if (string.IsNullOrWhiteSpace(directory))
                 throw new McpException("Set the Group library directory (Settings / Project / Projects and Folders) first; library assets are kept there.");
-            var store = PointSetLibrary.Store(Path.GetFullPath(directory));
-            try
-            {
-                var workspace = documents.ActiveGraphProvider.Graph;
-                ViewModels.Graph.GraphNodeViewModel FindNode() =>
-                    Guid.TryParse(nodeId, out var key) && workspace.Nodes.FirstOrDefault(node => node.Id == key) is { } found
-                        ? found : throw new McpException($"No node '{nodeId}' in the active graph.");
-                switch (action)
-                {
-                    case "save":
-                    {
-                        var node = FindNode();
-                        var asset = workspace.SavePointSetLibrary(node, string.IsNullOrWhiteSpace(name) ? node.Name : name, store);
-                        return JsonSerializer.Serialize(new { saved = PointsRow(asset, graph) });
-                    }
-                    case "link":
-                    {
-                        var asset = store.Load(Id(id));
-                        workspace.UsePointSetLibrary(FindNode(), asset, output ?? asset.Outputs[0], load == "soft");
-                        return JsonSerializer.Serialize(new { linked = PointsRow(asset, graph) });
-                    }
-                    case "unlink":
-                        workspace.MakePointSetLibraryLocal(FindNode());
-                        return JsonSerializer.Serialize(new { local = true });
-                    case "lock" or "unlock":
-                        return JsonSerializer.Serialize(new { asset = PointsRow(store.SetLocked(Id(id), action == "lock"), graph) });
-                    default:
-                        var assets = store.LoadAll(out var warnings);
-                        return JsonSerializer.Serialize(new { assets = assets.Select(asset => PointsRow(asset, graph)), warnings, incomplete = graph.Incomplete });
-                }
-            }
+            try { return answer(Path.GetFullPath(directory), graph); }
             catch (Exception ex) when (ex is InvalidOperationException or InvalidDataException or IOException or UnauthorizedAccessException)
             {
                 throw new McpException(ex.Message);

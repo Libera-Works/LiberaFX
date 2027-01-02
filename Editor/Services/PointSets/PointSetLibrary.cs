@@ -185,19 +185,8 @@ public static class PointSetLibrary
     }
 
     /// <summary>A loader over library folders (the first that has the asset); throws when none has it.</summary>
-    public static Func<Guid, PointSetLibraryAsset?> Loader(IEnumerable<string> directories)
-    {
-        var stores = directories.Where(directory => !string.IsNullOrWhiteSpace(directory))
-            .Select(directory => Store(Path.GetFullPath(directory))).ToArray();
-        var cache = new Dictionary<Guid, PointSetLibraryAsset>();
-        return id =>
-        {
-            if (cache.TryGetValue(id, out var found)) return found;
-            foreach (var store in stores)
-                if (store.Exists(id)) return cache[id] = store.Load(id);
-            throw new InvalidDataException($"Point Set library asset {id} was not found. Set the library folder, or use the embedded copies.");
-        };
-    }
+    public static Func<Guid, PointSetLibraryAsset?> Loader(IEnumerable<string> directories) =>
+        LibraryAssetStore<PointSetLibraryAsset>.Loader(directories, Store, "Point Set");
 
     // ---- lowering ----
 

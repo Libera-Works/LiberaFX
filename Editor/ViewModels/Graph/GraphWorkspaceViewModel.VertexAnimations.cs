@@ -33,7 +33,7 @@ public sealed partial class GraphWorkspaceViewModel
         }
         if (textures is not null)
             card = VertexAnimationCard.WithTextures(card, [.. textures.Select(texture => PointFileCard.StoredPath(PointFileCard.FullPath(texture, folder), folder))]);
-        card = VertexAnimationCard.With(card, settings);
+        card = card.WithValues(settings);
         if (VertexAnimationCard.File(card).Length == 0) throw new InvalidOperationException(text.Get("VertexAnimation.Choose"));
         var library = PreviewNativeLibrary.ResolveLibraryPath();
         var read = await Task.Run(() => VertexAnimationCard.Read(card, folder, library));

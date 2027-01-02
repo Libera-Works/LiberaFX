@@ -107,7 +107,7 @@ public sealed class PointFileCard : IBakedPointSource
     };
 
     /// <summary>The card with other settings; its points still belong to the old ones until <see cref="Read"/>.</summary>
-    public static GraphNodeSnapshot With(GraphNodeSnapshot node, string file, PointFileSettings settings) => With(node,
+    public static GraphNodeSnapshot With(GraphNodeSnapshot node, string file, PointFileSettings settings) => node.WithValues(
         (FileParameter, "string", file), (UpParameter, "string", PointFileSettings.AxisName(settings.Up)), (FrontParameter, "string", PointFileSettings.AxisName(settings.Front)),
         (UnitParameter, "float", settings.MetresPerUnit), (MirrorParameter, "bool", settings.Mirror),
         (OriginParameter, "string", settings.Origin.ToString().ToLowerInvariant()), (MostPointsParameter, "int", settings.MostPoints), (ValuesParameter, "string", PointFilePick.Text(settings.Picks)),
@@ -124,9 +124,9 @@ public sealed class PointFileCard : IBakedPointSource
         if (same && !PointFiles.IsFbx(file)) return node;
         var start = PointFileSettings.Start(Where(file), file);
         if (same && System.IO.File.Exists(Where(before)) && PointFileSettings.Start(Where(before), before) == start) return node;
-        node = With(node, (UpParameter, "string", PointFileSettings.AxisName(start.Up)), (FrontParameter, "string", PointFileSettings.AxisName(start.Front)));
+        node = node.WithValues((UpParameter, "string", PointFileSettings.AxisName(start.Up)), (FrontParameter, "string", PointFileSettings.AxisName(start.Front)));
         // Only a file that says its unit changes it, and the one after such a file.
-        return PointFiles.SaysAxes(file) || PointFiles.SaysAxes(before) ? With(node, (UnitParameter, "float", start.MetresPerUnit), (MirrorParameter, "bool", start.Mirror)) : node;
+        return PointFiles.SaysAxes(file) || PointFiles.SaysAxes(before) ? node.WithValues((UnitParameter, "float", start.MetresPerUnit), (MirrorParameter, "bool", start.Mirror)) : node;
 
         string? Where(string path)
         {
@@ -145,7 +145,7 @@ public sealed class PointFileCard : IBakedPointSource
         var other = changed == UpParameter ? FrontParameter : UpParameter;
         var (now, still, old) = (Axis(node, changed), Axis(node, other), Axis(before, changed));
         var along = PointFileSettings.Along(now, still, old);
-        return along == still ? node : With(node, (other, "string", PointFileSettings.AxisName(along)));
+        return along == still ? node : node.WithValues((other, "string", PointFileSettings.AxisName(along)));
     }
 
     /// <summary>
@@ -156,14 +156,14 @@ public sealed class PointFileCard : IBakedPointSource
     public static GraphNodeSnapshot Read(GraphNodeSnapshot node, string? folder, bool other = false)
     {
         var file = File(node);
-        if (file.Length == 0) return With(node, (DataParameter, NodeParameter.BakedDataType, ""), (InfoParameter, "string", ""));
+        if (file.Length == 0) return node.WithValues((DataParameter, NodeParameter.BakedDataType, ""), (InfoParameter, "string", ""));
         var settings = ReadSettings(node);
         var (data, hash) = PointFileCache.Get(FullPath(file, folder), PointFileImport.Wanted(settings));
         if (other)
         {
             var picks = settings.Picks.Where(pick => data.Values.Any(value => value.Name == pick.Value && (PointFilePick.ReservedWidth(pick.Name) ?? value.Width) == value.Width));
             settings = settings with { Values = PointFilePick.Text(picks) };
-            node = With(node, (ValuesParameter, "string", settings.Values));
+            node = node.WithValues((ValuesParameter, "string", settings.Values));
         }
         return With(node, PointFileImport.Points(data, hash, settings));
     }
@@ -174,7 +174,7 @@ public sealed class PointFileCard : IBakedPointSource
         var info = new PointFileInfo(result.FileHash, result.Points, result.InFile, result.Dropped, result.Triangles, result.Lines, result.Ability.ToString(), result.Size,
             [.. result.Unread.Take(MaxUnread).Select(name => name.Length > 40 ? name[..40] + "…" : name)],
             [.. result.Values.Select(value => new PointFileInfoValue(value.Name, value.Width))], result.UnsureFaces, result.Moves);
-        return With(node, (DataParameter, NodeParameter.BakedDataType, Convert.ToBase64String(result.Bytes)), (InfoParameter, "string", JsonSerializer.Serialize(info, Json)));
+        return node.WithValues((DataParameter, NodeParameter.BakedDataType, Convert.ToBase64String(result.Bytes)), (InfoParameter, "string", JsonSerializer.Serialize(info, Json)));
     }
 
     public static string FullPath(string file, string? folder)
@@ -199,19 +199,6 @@ public sealed class PointFileCard : IBakedPointSource
 
     private static string Text(GraphNodeSnapshot node, string id) =>
         PointSetTable.EffectiveValue(node, id) is { ValueKind: JsonValueKind.String } value ? value.GetString() ?? "" : "";
-
-    private static GraphNodeSnapshot With(GraphNodeSnapshot node, params (string Id, string Type, object Value)[] values)
-    {
-        var parameters = node.Parameters?.ToList() ?? [];
-        foreach (var (id, type, value) in values)
-        {
-            var updated = new NodeParameterSnapshot(id, type, JsonSerializer.SerializeToElement(value));
-            var index = parameters.FindIndex(parameter => parameter.Id == id);
-            if (index < 0) parameters.Add(updated);
-            else parameters[index] = updated;
-        }
-        return node with { Parameters = parameters };
-    }
 }
 
 /// <summary>

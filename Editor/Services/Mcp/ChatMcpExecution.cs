@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Security.Cryptography;
+using System.Text.Json;
 using Avalonia.Threading;
 using LiberaFx.Models.Graph;
 using LiberaFx.ViewModels.Graph;
@@ -40,6 +41,14 @@ public static class ChatMcpExecution
             return lease.Execute(action);
         });
     }
+
+    /// <summary>What a tool answers, as JSON. A wrong argument and a refused edit are told to the caller.</summary>
+    internal static Task<string> AnswerAsync(Func<object> action) => InvokeAsync(() =>
+    {
+        try { return JsonSerializer.Serialize(action(), JsonSerializerOptions.Web); }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or InvalidDataException)
+        { throw new McpException(ex.Message); }
+    });
 
     public static Lease Capture(ActiveGraphProvider graphs)
     {

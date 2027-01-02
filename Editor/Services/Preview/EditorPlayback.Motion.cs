@@ -182,7 +182,7 @@ public sealed partial class EditorPlayback
     /// <summary>Moves the owner while dragging on the motion pad. Not a document edit.</summary>
     public void DragTo(PreviewPoint point)
     {
-        point = new(Clamp(point.X), Clamp(point.Y), Clamp(point.Z));
+        point = PreviewMotion.InsideLimit(point);
         _dragging = true;
         if (_dragPosition == point) return;
         _dragPosition = point;
@@ -313,9 +313,6 @@ public sealed partial class EditorPlayback
         OnPropertyChanged(nameof(DragReleaseOptions));
         OnPropertyChanged(nameof(PathEndOptions));
     }
-
-    private static double Clamp(double value) =>
-        double.IsFinite(value) ? Math.Clamp(value, -PreviewMotion.PositionLimit, PreviewMotion.PositionLimit) : 0;
 
     public static string FormatPoints(IReadOnlyList<PreviewPoint> points) => string.Join("\n", points.Select(point =>
         string.Join(", ", new[] { point.X, point.Y, point.Z }.Select(lane => lane.ToString("0.###", CultureInfo.InvariantCulture)))));

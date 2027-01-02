@@ -218,6 +218,20 @@ public sealed record GraphNodeSnapshot(
     public ParameterReference? ReadsParameter { get; init; }
     /// <summary>#621: this node was a constant without inputs until its number became a formula. It keeps the look of that constant, and becomes it again.</summary>
     public GraphNodeKind? ConstantKind { get; init; }
+    /// <summary>The node with these parameter values (id, type, value); its other parameters stay.</summary>
+    internal GraphNodeSnapshot WithValues(params (string Id, string Type, object Value)[] values)
+    {
+        var parameters = Parameters?.ToList() ?? [];
+        foreach (var (id, type, value) in values)
+        {
+            var updated = new NodeParameterSnapshot(id, type, JsonSerializer.SerializeToElement(value));
+            var index = parameters.FindIndex(parameter => parameter.Id == id);
+            if (index < 0) parameters.Add(updated);
+            else parameters[index] = updated;
+        }
+        return this with { Parameters = parameters };
+    }
+
     public string KindDomain => Services.Gpu.GpuParticleEditorService.IsGpu(Kind) ? "GpuParticle" : "Cpu";
 }
 

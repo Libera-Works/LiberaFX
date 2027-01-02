@@ -55,6 +55,20 @@ public sealed class LibraryAssetStore<TAsset> where TAsset : class, ILibraryAsse
 
     public string LibraryDirectory => _directory;
 
+    /// <summary>Loads from the first of the folders that has the asset, each asset once; throws when none has it.</summary>
+    internal static Func<Guid, TAsset?> Loader(IEnumerable<string> directories, Func<string, LibraryAssetStore<TAsset>> open, string kind)
+    {
+        var stores = directories.Where(directory => !string.IsNullOrWhiteSpace(directory)).Select(directory => open(Path.GetFullPath(directory))).ToArray();
+        var cache = new Dictionary<Guid, TAsset>();
+        return id =>
+        {
+            if (cache.TryGetValue(id, out var found)) return found;
+            foreach (var store in stores)
+                if (store.Exists(id)) return cache[id] = store.Load(id);
+            throw new InvalidDataException($"{kind} library asset {id} was not found. Set the library folder, or use the embedded copies.");
+        };
+    }
+
     public IReadOnlyList<TAsset> LoadAll(out IReadOnlyList<string> warnings)
     {
         var assets = new List<TAsset>();

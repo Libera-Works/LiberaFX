@@ -63,7 +63,8 @@ public static class PreviewMotionEvaluator
     {
         var cos = Math.Cos(yaw);
         var sin = Math.Sin(yaw);
-        return [cos, 0, sin, Clamp(place.X), 0, 1, 0, Clamp(place.Y), -sin, 0, cos, Clamp(place.Z), 0, 0, 0, 1];
+        place = PreviewMotion.InsideLimit(place);
+        return [cos, 0, sin, place.X, 0, 1, 0, place.Y, -sin, 0, cos, place.Z, 0, 0, 0, 1];
     }
 
     /// <summary>A matrix whose forward (+Z) points along <paramref name="direction"/>, up (+Y) as close to world up as
@@ -79,11 +80,9 @@ public static class PreviewMotionEvaluator
         if (rightLength < 1e-6) return Yawed(place, 0);
         right = (right.X / rightLength, 0, right.Z / rightLength);
         var up = (X: f.Y * right.Z - f.Z * right.Y, Y: f.Z * right.X - f.X * right.Z, Z: f.X * right.Y - f.Y * right.X);
-        return [right.X, up.X, f.X, Clamp(place.X), right.Y, up.Y, f.Y, Clamp(place.Y), right.Z, up.Z, f.Z, Clamp(place.Z), 0, 0, 0, 1];
+        place = PreviewMotion.InsideLimit(place);
+        return [right.X, up.X, f.X, place.X, right.Y, up.Y, f.Y, place.Y, right.Z, up.Z, f.Z, place.Z, 0, 0, 0, 1];
     }
-
-    private static double Clamp(double value) =>
-        double.IsFinite(value) ? Math.Clamp(value, -PreviewMotion.PositionLimit, PreviewMotion.PositionLimit) : 0;
 
     /// <summary>The place on the path after <paramref name="seconds"/> at the path speed. Loop goes round the closed
     /// path; PingPong goes to the last point and back.</summary>

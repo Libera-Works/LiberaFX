@@ -28,6 +28,13 @@ public sealed record PreviewMotion
     public const int MaxPathPoints = 64;
     public const int MaxInstances = 64;
 
+    /// <summary>The place with each coordinate within the limit; 0 for one that is no number.</summary>
+    internal static PreviewPoint InsideLimit(PreviewPoint place)
+    {
+        static double Inside(double value) => double.IsFinite(value) ? Math.Clamp(value, -PositionLimit, PositionLimit) : 0;
+        return new(Inside(place.X), Inside(place.Y), Inside(place.Z));
+    }
+
     public PreviewMotionKind Kind { get; init; }
     /// <summary>Circle and Sphere: the orbit radius in metres.</summary>
     public double Radius { get; init; } = 2;

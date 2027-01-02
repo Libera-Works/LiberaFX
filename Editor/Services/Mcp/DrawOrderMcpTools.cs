@@ -1,8 +1,6 @@
 using System.ComponentModel;
-using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.ViewModels.Graph;
-using ModelContextProtocol;
 using ModelContextProtocol.Server;
 
 namespace LiberaFx.Services.Mcp;
@@ -12,12 +10,10 @@ namespace LiberaFx.Services.Mcp;
 [McpServerToolType]
 public sealed class DrawOrderMcpTools
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-
     [McpServerTool(Name = "libera_draw_order", ReadOnly = true, OpenWorld = false)]
     [Description("Read the active effect's Draw Stack: for the effect root (scopeId null) and each Spawnable Group its Sort Groups and sections, each with its renderer cards in draw order (first = drawn first, behind): rendererId, owner, card, sortGroup, sortOrder. In the help: how scopes and Global Order sort against other effects.")]
     [McpToolHelp("Read the active effect's Draw Stack (Draw Order card on the root overview). Scopes: the effect root (scopeId null) and each Spawnable Group (scopeId = its node id), each with its Sort Groups ({name, globalOrder}) and sections: one per Sort Group under the Framebuffer, one per Render Texture slot. Each section lists its renderer cards in draw order (first = drawn first, behind): rendererId, owner (the CPU/GPU Particle or Direct Draw holding it), card, and the stored sortGroup / sortOrder. Order is per scope (the root sorts at the owner, each Spawnable instance at its Instance Matrix position); Global Order (-128..127) maps to the engine's sort priority against other effects.")]
-    public static Task<string> Read(ActiveGraphProvider graphs) => Execute(() => Describe(graphs.Graph));
+    public static Task<string> Read(ActiveGraphProvider graphs) => ChatMcpExecution.AnswerAsync(() => Describe(graphs.Graph));
 
     [McpServerTool(Name = "libera_draw_order_move", Destructive = false, OpenWorld = false)]
     [Description("Move a renderer card in the Draw Stack as one undoable edit: to position index (0 = drawn first) of its section. Under the Framebuffer, groupIndex moves it into another Sort Group of its scope (omit to stay). A renderer never leaves its scope or its Target (set the Target with the hidden renderTarget parameter). Returns the updated Draw Stack.")]
@@ -25,7 +21,7 @@ public sealed class DrawOrderMcpTools
         [Description("The renderer node's GUID (rendererId from libera_draw_order).")] string rendererId,
         [Description("Position inside the destination section, 0 = first.")] int index,
         [Description("Sort Group index of the scope (Framebuffer renderers only); omit to keep the current group.")] int? groupIndex = null) =>
-        Execute(() =>
+        ChatMcpExecution.AnswerAsync(() =>
         {
             var graph = graphs.Graph;
             var id = Guid.TryParse(rendererId, out var parsed) ? parsed : throw new ArgumentException("rendererId must be a GUID.");
@@ -42,7 +38,7 @@ public sealed class DrawOrderMcpTools
         [Description("The Sort Group's index in the scope (rename, globalOrder, remove).")] int index = 0,
         [Description("New name for rename.")] string? name = null,
         [Description("Global Order for globalOrder.")] int globalOrder = 0) =>
-        Execute(() =>
+        ChatMcpExecution.AnswerAsync(() =>
         {
             var graph = graphs.Graph;
             Guid? scope = scopeId is null ? null : Guid.TryParse(scopeId, out var parsed) ? parsed : throw new ArgumentException("scopeId must be a GUID.");
@@ -93,12 +89,4 @@ public sealed class DrawOrderMcpTools
             })
         })
     }).ToArray();
-
-    private static async Task<string> Execute(Func<object> action) =>
-        await ChatMcpExecution.InvokeAsync(() =>
-        {
-            try { return JsonSerializer.Serialize(action(), JsonOptions); }
-            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or InvalidDataException)
-            { throw new McpException(ex.Message); }
-        });
 }
