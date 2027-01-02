@@ -945,7 +945,7 @@
         "Editor/ViewModels/Panels/NodePropertiesPaneViewModel.Effect.cs",
         "Tests/ManyGroupsFixture.cs",
         "Tests/EffectNodeTests.cs",
-        "Tests/EffectNodeEndTests.cs", "Tests/EffectNodePlayTests.cs", "Tests/EffectNodeLateTests.cs", "Editor/Models/Graph/EffectAgeHints.cs", "Tests/InnerOnDestroyTests.cs", "Tests/InnerParticleSignalTests.cs", "Tests/RootDelayTests.cs",
+        "Tests/EffectNodeEndTests.cs", "Tests/EffectNodePlayTests.cs", "Tests/EffectNodeLateTests.cs", "Editor/Models/Graph/EffectAgeHints.cs", "Converter/Cpu/RibbonTrails.cs", "Tests/TrailEndTests.cs", "Tests/InnerOnDestroyTests.cs", "Tests/InnerParticleSignalTests.cs", "Tests/RootDelayTests.cs",
         "Tests/PlacedPicturesFixture.cs", "Tests/ScopeDrawsFixture.cs", "Tests/ScopeLifeFixture.cs", "Tests/ScopeFixtureTests.cs",
         "docs/design/effect-node.md",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaScopeTestScene.h"
