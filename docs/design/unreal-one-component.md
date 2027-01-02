@@ -12,7 +12,7 @@ Status: accepted 2027-01-01; steps 0 to 7 are written. The text below describes 
 ## What the inner one does for itself
 | Matter | Today | With one component |
 |---|---|---|
-| Change of the package | The same inner object stays. What plays goes on with the package it was started with; the next Restart takes the new one. | The play keeps what Play has fixed: package, asset bindings, real time. Everything else is read from the component. |
+| Change of the package | The same inner object stays. What plays goes on with the package it was started with; the next Restart takes the new one. | The play keeps what Play has fixed: package, asset bindings, real time. Only a mesh or texture that a Point Set still lacks is taken from the component's bindings while it plays (#581). Everything else is read from the component. |
 | Tick | The public one ticks and calls the inner one; the inner tick is switched off after every frame. | One tick. |
 | Tick group | The inner one sets its own group to PostUpdateWork for CPU particles. In a game this does nothing, because it does not tick itself. | The lines go. The order in a game does not change. |
 | Ticks on or off | Two functions that answer each other (Follow, SyncPackageState, Mirrors). | One function. |

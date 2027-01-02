@@ -186,6 +186,7 @@ bool FLiberaAssetKeepsTest::RunTest(const FString&)
         StepFrame(*level, *stays, 1.0f / 30);
         goes->GetOwner()->Destroy();
         Collect(*level);
+        StepFrame(*level, *stays, 1.0f / 30); // a host is used again when the frame that it was drawn in is over (Player::releaseHost)
         TestTrue(TEXT("The other world trims the pools"), ULiberaPreparedPoolLibrary::TrimPreparedPools(world, 1));
         auto trimmed = FLiberaPreparedPoolStatistics{};
         ULiberaPreparedPoolLibrary::GetPreparedPoolStatistics(world, trimmed);
