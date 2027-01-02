@@ -195,10 +195,15 @@ effects at one point. Two effects then also mix, place by place: the first draws
   the others.
 - *Separate draws, Unreal:* the translucent sort key is priority, distance and the mesh's number in its primitive. Equal keys go by the number of the
   instancing bucket, and what is still equal by a sort that is not stable (`FCompareFMeshDrawCommands`). None of them says which is older.
-- *Separate draws, Unity and Godot:* neither engine documents an order for equal distances.
+- *Separate draws, Unity and Godot:* neither engine documents an order for equal distances. Measured on 2027-01-02 with two different
+  effects of two cards each, played in the same frame, seen 4 and 34 steps later: in Godot (Forward+, Mobile) the one played first lay over the other; in Unity's built-in pipeline
+  the one played second; in URP the same effect lay on top in both orders. In each of these an effect stayed together. Unreal (Deferred) mixed the two: of the
+  first cards the one of the effect played first lay on top, of the second cards the one of the effect played second.
 
-**Proposal:** later over earlier, as in the Draw Stack. Of two instances, the one born later is drawn over; of two effects, the one started later, and
-then an effect stays together instead of mixing with the other.
+**Decided (2027-01-02):** the later play lies on top, and no draw is added for it: in a shared draw the members lie in the order of their plays, and the shared draws keep the order of the Draw Stack. Core does it with the
+draw list (F5, then F6 and G4), not the plugins before; until then the answers above are a known difference between the engines.
+
+Of two instances, the one born later is drawn over; of two effects, the one started later, and where they share no draw an effect stays together instead of mixing with the other.
 
 **Would Core's draw list (`draw-list.md`) give it for nothing?** No, but it is the place for it, and no plugin would change:
 

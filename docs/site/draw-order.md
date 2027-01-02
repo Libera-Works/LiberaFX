@@ -44,7 +44,9 @@ The Draw Stack is one list for the whole document:
 
 - **Scopes.** The effect itself and each Spawnable Group are separate scopes,
   because every Spawnable instance is sorted on its own. A renderer moves
-  only inside its scope.
+  only inside its scope. At one place, the effect's own draws come before
+  (behind) those of its Spawnable Groups; to turn that round, change the
+  **Global Order** of a [Sort Group](#sort-groups-and-global-order).
 - **Entries are renderer cards**, not nodes: a particle with a Sprite and a
   Ribbon renderer has two entries, and they can sit apart. Each entry shows
   the name of the node that holds it (the **Particle** card or **Direct Draw**) and its card.
