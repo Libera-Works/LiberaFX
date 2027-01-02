@@ -24,6 +24,7 @@
 #include "Render/LiberaCpuSpriteBatches.h"
 #include "Render/LiberaDrawViews.h"
 #include "Render/LiberaGraphics.h"
+#include "Render/LiberaProjectDraws.h"
 #include "Render/LiberaSpawnableRenderState.h"
 #include "Gpu/LiberaGpuEffectRuntime.h"
 #include "HAL/IConsoleManager.h"
@@ -521,6 +522,7 @@ class FWorlds
         for (auto part = 0; part < static_cast<int32>(LiberaHandoffTimings::EStage::Count); ++part)
             state->Timings.Stages[part] = LiberaHandoffTimings::Seconds(static_cast<LiberaHandoffTimings::EStage>(part));
         state->Timings.Wait = state->WaitSeconds;
+        FLiberaProjectDraw::CallWaiting(); // #302: the project's code may destroy an effect, or this world
         stage->Tell(); // last: a handler may end this world
         (void)stage->Native()->endFrame();
         stage->FrameIsTold();

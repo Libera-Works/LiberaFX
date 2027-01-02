@@ -10,7 +10,7 @@ title: Your Own Renderer
 
 An artist adds your card to a Particle or Direct Draw. LIBERA FX gives your code the living particles once a frame, as arrays. You draw them with whatever your engine has.
 
-It works in **Unity and Godot**, for particles on the **CPU** and for Direct Draw. In Unreal the card is left out for now.
+It works in Unreal, Unity and Godot, for particles on the **CPU** and for Direct Draw.
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
@@ -43,6 +43,7 @@ Put a JSON file into the **Project node definitions directory** (**Settings > Pr
 
 ## 2. The code in Unity {#unity}
 
+<!-- code: Plugins/Unity/Editor/Tests/Renderer/LiberaProjectRendererSample.cs -->
 ```csharp
 using LiberaFx.Unity;
 using UnityEngine;
@@ -83,8 +84,10 @@ For the preview outside Play mode, register in `[InitializeOnLoadMethod]` too.
 
 ## 3. The code in Godot {#godot}
 
+`rings.gd`:
+
+<!-- code: Plugins/Godot/Tests/project_renderer/rings.gd -->
 ```gdscript
-class_name Rings
 extends LiberaRenderer
 
 var items: Array[MeshInstance3D] = []
@@ -107,12 +110,72 @@ func _draw(frame: LiberaRendererFrame) -> void:
 
 Register it once, in an autoload:
 
+<!-- code: Plugins/Godot/Tests/project_renderer/register.gd -->
 ```gdscript
+extends Node
+
 func _enter_tree() -> void:
-	LiberaRenderers.register("studio.renderers.fx/Rings", "7d0a3c52-5b1e-4c55-9a0e-3f6f2b8f4a11", Rings.new)
+	LiberaRenderers.register("studio.renderers.fx/Rings", "7d0a3c52-5b1e-4c55-9a0e-3f6f2b8f4a11", preload("res://rings.gd").new)
 ```
 
 For the preview in the editor, make both scripts `@tool`.
+
+## 4. The code in Unreal {#unreal}
+
+Add `LiberaRuntimeForUnreal` to the dependencies in your module's `Build.cs`. This is C++ only.
+
+<!-- code: Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaProjectRendererSample.cpp -->
+```cpp
+#include "Render/LiberaRenderers.h"
+
+#include "Components/SceneComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "GameFramework/Actor.h"
+#include "Materials/MaterialInterface.h"
+
+class FRings final : public ILiberaRenderer
+{
+    TArray<TWeakObjectPtr<UStaticMeshComponent>> Items;
+
+public:
+    void Begin(const FLiberaRendererSetup& Setup) override
+    {
+        auto* Parent = Setup.Parent.Get();
+        auto* Mesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+        for (auto Index = 0; Index < 64; ++Index)
+        {
+            auto* Item = NewObject<UStaticMeshComponent>(Parent->GetOwner(), NAME_None, RF_Transient);
+            Item->SetStaticMesh(Mesh);
+            if (Setup.Material.IsValid()) Item->SetMaterial(0, Setup.Material.Get());
+            Item->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Item->SetupAttachment(Parent);
+            Item->RegisterComponent();
+            Items.Add(Item);
+        }
+    }
+
+    void Draw(const FLiberaRendererFrame& Frame) override
+    {
+        const auto Places = Frame.Column<FVector3f>(TEXT("position"));
+        for (auto Index = 0; Index < Items.Num(); ++Index)
+        {
+            auto* Item = Items[Index].Get();
+            if (!Item) continue;
+            Item->SetVisibility(Index < Places.Num());
+            if (Index < Places.Num()) Item->SetRelativeLocation(FVector(Places[Index]));
+        }
+    }
+};
+
+void RegisterRings()
+{
+    FLiberaRenderers::Register(TEXT("studio.renderers.fx/Rings"), TEXT("7d0a3c52-5b1e-4c55-9a0e-3f6f2b8f4a11"),
+        [] { return MakeUnique<FRings>(); });
+}
+```
+
+Call `RegisterRings()` in your module's `StartupModule`, and `FLiberaRenderers::Unregister` with the same name in `ShutdownModule`. For the preview in the editor nothing else is needed.
 
 ## What your code gets {#frame}
 

@@ -135,6 +135,21 @@ _MENU_TAG, _MENU_PATH = re.compile(r'<(/?)MenuItem\b([^>]*?)(/?)>', re.DOTALL), 
 _ENGINE_MENUS = {'Window → LIBERA FX', 'Window → LIBERA FX Preview', 'Edit → Plugins'}
 
 
+def other_code(repository: Path) -> list[str]:
+    """One line for each code block of the site under <!-- code: path --> that is not in that file word for word: a test of the engine
+    compiles the file, so the guide shows what works."""
+    found, site = [], repository / 'docs/site'
+    for page in sorted([*site.glob('*.md'), *(site / 'ja').glob('*.md')]):
+        shown, text = page.relative_to(repository).as_posix(), page.read_text(encoding='utf-8-sig')
+        for path, block in re.findall(r'<!-- code: (\S+) -->[ \t]*(?:\n```\w*\n(.*?)^```)?', text, re.DOTALL | re.MULTILINE):
+            source = repository / path
+            if not source.is_file():
+                found.append(f'{shown}: no file {path}')
+            elif not block or block not in source.read_text(encoding='utf-8-sig'):
+                found.append(f'{shown}: the code block is not in {path} as it stands')
+    return found
+
+
 def read_translations(directory: Path, language: str, node_language: str | None = None) -> dict[str, str]:
     """Loads translations for one language and resolves [[key]] node references once in node_language (non-recursive)."""
     def catalog(lang: str) -> dict[str, str]:

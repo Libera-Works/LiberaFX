@@ -134,6 +134,15 @@ def anchors(root: Path) -> None:
     check(len(found) == 2 and '#gone in a.md' in ' '.join(found) and '5-five} begins with a digit' in ' '.join(found), f'Anchors: links to sections: {found}')
 
 
+def code(root: Path) -> None:
+    page = 'text\n\n<!-- code: src/a.cs -->\n```csharp\nclass A\n{\n}\n```\n'
+    write(root, {'src/a.cs': '// note\nclass A\n{\n}\n', 'docs/site/a.md': page, 'docs/site/ja/a.md': page})
+    check(doc_links.other_code(root) == [], f'Code: the same as the file: {doc_links.other_code(root)}')
+    write(root, {'docs/site/a.md': page.replace('class A', 'class B'), 'docs/site/b.md': page.replace('a.cs', 'gone.cs'), 'docs/site/ja/a.md': '<!-- code: src/a.cs -->\n\ntext\n'})
+    found = doc_links.other_code(root)
+    check(len(found) == 3 and 'docs/site/b.md: no file src/gone.cs' in found, f'Code: other code, no file, no block: {found}')
+
+
 def gallery(root: Path) -> None:
     """The page of the samples: a sample without a text or a picture, a picture that is too large, and a page that is not written again fail."""
     entry = {'en': 'A dot.', 'ja': '点。', 'pages': ['a']}
@@ -371,7 +380,7 @@ def site(root: Path) -> None:
 def main() -> int:
     root = Path(tempfile.mkdtemp(prefix='liberafx-documentation-', dir=paths.scratch_root()))
     try:
-        for case in (links, menus, translation_references, guides, anchors, gallery, engine_marks, screenshots, private_capture, site):
+        for case in (links, menus, translation_references, guides, anchors, code, gallery, engine_marks, screenshots, private_capture, site):
             (root / case.__name__ / 'x').mkdir(parents=True)
             case(root / case.__name__ / 'x')
     finally:

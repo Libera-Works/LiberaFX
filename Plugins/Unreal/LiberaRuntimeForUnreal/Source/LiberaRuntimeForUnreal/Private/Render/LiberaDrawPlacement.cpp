@@ -104,6 +104,14 @@ bool LiberaDrawPlacement::OwnerFrame(const UObject* owner, FVector& anchor, FMat
     return !anchor.ContainsNaN() && !effectToWorld.ContainsNaN();
 }
 
+bool LiberaDrawPlacement::OwnerToWorld(const UObject* owner, liberafx::host::HostTransform& out)
+{
+    auto world = FMatrix::Identity;
+    if (!OwnerWorld(PlayOf(owner), world)) return false;
+    out = CoreMatrix(world);
+    return true;
+}
+
 bool LiberaDrawPlacement::AnchorFrame(const UObject* owner, const FLiberaInstanceAnchor* instance, FVector& anchor,
     FMatrix& effectToWorld)
 {

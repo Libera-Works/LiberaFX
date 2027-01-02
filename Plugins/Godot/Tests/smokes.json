@@ -2169,7 +2169,16 @@
           "to": "project-renderer.decal.lfxp"
         }
       ],
-      "repoFiles": [],
+      "repoFiles": [
+        {
+          "from": "Plugins/Godot/Tests/project_renderer/rings.gd",
+          "to": "rings.gd"
+        },
+        {
+          "from": "Plugins/Godot/Tests/project_renderer/register.gd",
+          "to": "register.gd"
+        }
+      ],
       "renderers": [
         "mobile",
         "forward_plus"

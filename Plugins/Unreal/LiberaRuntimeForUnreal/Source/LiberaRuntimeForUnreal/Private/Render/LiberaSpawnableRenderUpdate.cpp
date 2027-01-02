@@ -184,8 +184,8 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time)
                 hasPrimitive |= part.Primitive.IsValid() || part.GpuSpritePrimitive.IsValid() || part.MetaballPrimitive.IsValid() ||
                     (part.BatchMember && part.BatchMember->DrawnBy); // #265
             });
-            // #171 decals are engine components and #150 lights are none that the renderer stamps: always build them.
-            if (!ShouldBuildDraw(*instance, system.Id, system.Light ? 7 : system.bDecal ? 6 : system.bMetaball ? 3 : system.bModel ? 2 : 1,
+            // #171 decals are engine components and #150 lights and #302 draws of the project are none that the renderer stamps: always build them.
+            if (!ShouldBuildDraw(*instance, system.Id, system.Project ? 8 : system.Light ? 7 : system.bDecal ? 6 : system.bMetaball ? 3 : system.bModel ? 2 : 1,
                     LastRenderTime(batch), !system.TargetSlot.IsNone() || !hasPrimitive || system.bDecal,
                     // #236/#254: slot draws follow LOD themselves (DrawnAnywhere); a decal no view draws builds nothing.
                     !system.TargetSlot.IsNone() ? liberafx::levels::kLbNoLevels : system.Placement.LodEntry))
@@ -193,6 +193,12 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time)
                 if (system.bDecal && batch.Decals) batch.Decals->Show(0, false); // #254 its decals are not drawn either
                 batch.Light.Hide();
                 batch.Picture = 0;
+                if (batch.Project) batch.Project->Draw->Hide();
+                continue;
+            }
+            if (system.Project)
+            {
+                if (!UpdateCpuProject(*instance, system, batch)) return false;
                 continue;
             }
             // #515: its scope stands still: what was built last is what is drawn.

@@ -147,6 +147,14 @@ namespace LiberaFx.Unity.Editor
                     Require(Rings.All.All(one => one.ended == 1), "Unregistered: every draw has ended.");
                 });
 
+                LiberaRenderers.Register(Renderer, TypeId, () => new global::Rings()); // the guide's sample
+                Play(directory, effect =>
+                {
+                    Step(effect, 1);
+                    Require(effect.GetComponentsInChildren<MeshRenderer>().Count(item => item.sharedMaterial && item.name == "Sphere") == 8,
+                        "The sample of the guide shows a sphere for each of the 5 and 3 particles.");
+                });
+
                 Rings.All.Clear();
                 Register();
                 global::Unity.Collections.NativeArray<float> kept = default;
