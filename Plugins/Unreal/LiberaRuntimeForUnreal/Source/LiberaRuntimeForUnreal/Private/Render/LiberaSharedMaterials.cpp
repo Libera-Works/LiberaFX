@@ -13,14 +13,6 @@ static TArray<TWeakObjectPtr<UMaterialInstanceDynamic>>& Shared()
     return shared;
 }
 
-#if WITH_DEV_AUTOMATION_TESTS
-static TMap<TWeakObjectPtr<UMaterialInstanceDynamic>, FValues>& MadeWith()
-{
-    static TMap<TWeakObjectPtr<UMaterialInstanceDynamic>, FValues> made;
-    return made;
-}
-#endif
-
 // The makers give their parameters in one fixed order, so equal sets are equal arrays.
 template <typename TParameter, typename TList>
 static bool Same(const TArray<TParameter>& left, const TList& right)
@@ -48,13 +40,7 @@ UMaterialInstanceDynamic* Share(const FValues& values)
         else if (Has(*candidate, values)) return candidate;
     }
     auto* made = Make(values);
-    if (!made) return nullptr;
-    shared.Emplace(made);
-#if WITH_DEV_AUTOMATION_TESTS
-    for (auto item = MadeWith().CreateIterator(); item; ++item)
-        if (!item->Key.IsValid()) item.RemoveCurrent();
-    MadeWith().Add(made, values);
-#endif
+    if (made) shared.Emplace(made);
     return made;
 }
 
@@ -81,14 +67,4 @@ const TArray<TWeakObjectPtr<UMaterialInstanceDynamic>>& Live()
     shared.RemoveAllSwap([](const auto& item) { return !item.IsValid(); });
     return shared;
 }
-
-#if WITH_DEV_AUTOMATION_TESTS
-TArray<UMaterialInstanceDynamic*> Changed()
-{
-    auto changed = TArray<UMaterialInstanceDynamic*>{};
-    for (const auto& item : MadeWith())
-        if (auto* material = item.Key.Get(); material && !Has(*material, item.Value)) changed.Add(material);
-    return changed;
-}
-#endif
 }

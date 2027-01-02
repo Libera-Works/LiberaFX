@@ -47,9 +47,4 @@ LIBERARUNTIMEFORUNREAL_API UMaterialInstanceDynamic* Own(const UMaterialInstance
 
 // The shared instances alive.
 LIBERARUNTIMEFORUNREAL_API const TArray<TWeakObjectPtr<UMaterialInstanceDynamic>>& Live();
-
-#if WITH_DEV_AUTOMATION_TESTS
-// The shared instances alive that no longer have the values they were made with: each is a fault.
-LIBERARUNTIMEFORUNREAL_API TArray<UMaterialInstanceDynamic*> Changed();
-#endif
 }

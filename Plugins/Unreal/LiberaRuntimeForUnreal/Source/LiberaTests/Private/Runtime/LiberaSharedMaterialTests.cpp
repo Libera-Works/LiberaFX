@@ -33,6 +33,50 @@ int32 Materials()
     for (TObjectIterator<UMaterialInstanceDynamic> material; material; ++material) ++count;
     return count;
 }
+
+// What each shared instance held when the test first saw it. A change after that is found here. One before it is found by the
+// number of shared instances: the next Share of the same values no longer finds the changed one and makes another.
+class FSeen
+{
+public:
+    // Keeps the values of the shared instances that are not known yet.
+    void Look()
+    {
+        for (const auto& item : LiberaSharedMaterials::Live())
+            if (!Known.Contains(item)) Known.Add(item, FHeld(*item));
+    }
+
+    // The instances alive that no longer hold what they held: each is a fault.
+    TArray<UMaterialInstanceDynamic*> Changed() const
+    {
+        auto changed = TArray<UMaterialInstanceDynamic*>{};
+        for (const auto& item : Known)
+            if (auto* material = item.Key.Get(); material && !item.Value.IsIn(*material)) changed.Add(material);
+        return changed;
+    }
+
+private:
+    struct FHeld
+    {
+        explicit FHeld(const UMaterialInstanceDynamic& material)
+            : Parent(material.Parent), Scalars(material.ScalarParameterValues), Vectors(material.VectorParameterValues),
+              Doubles(material.DoubleVectorParameterValues), Textures(material.TextureParameterValues) {}
+
+        bool IsIn(const UMaterialInstanceDynamic& material) const
+        {
+            return material.Parent == Parent && material.ScalarParameterValues == Scalars && material.VectorParameterValues == Vectors &&
+                material.DoubleVectorParameterValues == Doubles && material.TextureParameterValues == Textures;
+        }
+
+        const UMaterialInterface* Parent; // only compared
+        TArray<FScalarParameterValue> Scalars;
+        TArray<FVectorParameterValue> Vectors;
+        TArray<FDoubleVectorParameterValue> Doubles;
+        TArray<FTextureParameterValue> Textures;
+    };
+
+    TMap<TWeakObjectPtr<UMaterialInstanceDynamic>, FHeld> Known;
+};
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaSharedMaterialTest, "Libera.Render.SharedMaterials",
@@ -74,9 +118,15 @@ bool FLiberaSharedMaterialTest::RunTest(const FString&)
 
     auto alone = TStrongObjectPtr<UMaterialInstanceDynamic>(LiberaSharedMaterials::Make(values(0.25f)));
     TestTrue(TEXT("One made for a draw alone is not the shared one, and is not found"), alone.Get() != first.Get() && make(0.25f) == first.Get());
-    TestTrue(TEXT("No shared instance has changed"), LiberaSharedMaterials::Changed().IsEmpty());
+    auto seen = LiberaSharedMaterialTests::FSeen{};
+    seen.Look();
+    TestTrue(TEXT("No shared instance has changed"), seen.Changed().IsEmpty());
     other->SetScalarParameterValue(TEXT("LiberaSharedTest"), 2.0f);
-    TestTrue(TEXT("A change of a shared instance is noticed"), LiberaSharedMaterials::Changed() == TArray<UMaterialInstanceDynamic*>{other.Get()});
+    seen.Look();
+    TestTrue(TEXT("A change of a shared instance is noticed"), seen.Changed() == TArray<UMaterialInstanceDynamic*>{other.Get()});
+    auto again = TStrongObjectPtr<UMaterialInstanceDynamic>(make(0.5f));
+    TestTrue(TEXT("The changed one is no longer found: the same values make another"), again.Get() != other.Get());
+    TestEqual(TEXT("So a change shows in the number too"), LiberaSharedMaterials::Live().Num(), before + 3);
 
     alone.Reset();
     own.Reset();
@@ -84,6 +134,7 @@ bool FLiberaSharedMaterialTest::RunTest(const FString&)
     first.Reset();
     second.Reset();
     other.Reset();
+    again.Reset();
     CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
     TestEqual(TEXT("Unused instances are collected"), LiberaSharedMaterials::Live().Num(), before);
     TestFalse(TEXT("And their texture with them"), texture.IsValid());
@@ -126,6 +177,7 @@ bool FLiberaSharedMaterialEffectsTest::RunTest(const FString&)
         if (!TestTrue(FString(TEXT("Read ")) + name, FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, FString(name) + TEXT(".lfxp")))) ||
             !TestEqual(FString(TEXT("Accept ")) + name, package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) continue;
         auto shared = 0;
+        auto seen = LiberaSharedMaterialTests::FSeen{};
         ULiberaEffectComponent* effects[2]{};
         for (auto index = 0; index < 2; ++index)
         {
@@ -139,13 +191,18 @@ bool FLiberaSharedMaterialEffectsTest::RunTest(const FString&)
             effect->RegisterComponent();
             const auto played = effect->Play();
             TestEqual(FString(name) + TEXT(" plays: ") + effect->LastError, played, ELiberaRuntimeResult::Ok);
+            seen.Look();
             for (auto frame = 0; frame < 3; ++frame)
                 for (auto* each : effects)
-                    if (each) StepFrame(*world, *each, 1.0f / 30);
+                    if (each)
+                    {
+                        StepFrame(*world, *each, 1.0f / 30);
+                        seen.Look();
+                    }
             if (index == 0) shared = LiberaSharedMaterials::Live().Num();
         }
         TestEqual(FString(name) + TEXT(": the second effect adds no shared material"), LiberaSharedMaterials::Live().Num(), shared);
-        for (const auto* material : LiberaSharedMaterials::Changed())
+        for (const auto* material : seen.Changed())
             AddError(FString::Printf(TEXT("%s: an effect has changed a shared material of %s"), name, *GetPathNameSafe(material->Parent)));
         for (auto* effect : effects) effect->GetOwner()->Destroy();
     }
