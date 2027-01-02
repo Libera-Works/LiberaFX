@@ -53,6 +53,11 @@
   the vertices (points only; to emit anywhere on the faces keep the vertices and pick Surface). `values` in the answer
   lists the other numbers of the file (intensity, flow): pass those you want as `values` ("intensity", or
   "Glow=intensity" for another name) and read them with Read Point Attribute (`PointSetReadAttribute`).
+- Points in rows and columns (#358): **Point Grid** (`PointSetGrid`) as the Point Set's source, for a cloth, a floor of
+  lights, a wall or a block. Never make a grid from Particle ID with divide, floor and modulo. `columns`, `rows`,
+  `layers`, `spacing` in metres, `stands` floor|wall; centred on the origin, at most 65,536 points, no triangles. Point
+  index = column, then row, then layer, and particle i takes point i: Point Set Sample on vertices with Births before
+  (Particle ID - 1). Read Point Attribute gives `Column`, `Row`, `Layer` (Float, from 0).
 - Words of particles (#116): a **Text** node (`PointSetText`) as the Point Set's source in the Attribute Graph; start
   from `CpuTextBurst`. Set `text`, `font` (a family name, a font file, "" = the editor's Inter), `secondFont` (for the
   letters that the first one lacks) and `weight` like any parameter: the card takes the letters from the font at once,

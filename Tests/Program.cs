@@ -1044,6 +1044,11 @@ internal static class Program
             LiberaFx.Tests.TextPointTests.Run(args.Length > 1 ? args[1] : null);
             return;
         }
+        if (args is ["--point-grid"])
+        {
+            LiberaFx.Tests.PointGridTests.Run();
+            return;
+        }
         if (args is ["--text-default-fixture", var textNodeFile])
         {
             InitializeIsolatedUi();

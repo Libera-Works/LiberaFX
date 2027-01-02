@@ -17,7 +17,7 @@ public sealed partial class GraphWorkspaceViewModel
         if (GraphAt(_document._rootSnapshot, _graphPath) is null) yield break;
         var root = ReplaceGraph(_document._rootSnapshot, _graphPath, 0, level);
         _textCapacityAttributes = GraphLayers.Find(root, GraphLayer.Attribute)?.ChildGraph;
-        if (!TextCapacityHints.HasParticles(level) || !TextCapacityHints.HasText(root)) yield break;
+        if (!TextCapacityHints.HasParticles(level) || !TextCapacityHints.HasCountedPoints(root)) yield break;
         foreach (var found in TextCapacityHints.Of(root))
         {
             if (found.Path.Count <= _graphPath.Count || !found.Path.Take(_graphPath.Count).SequenceEqual(_graphPath) ||

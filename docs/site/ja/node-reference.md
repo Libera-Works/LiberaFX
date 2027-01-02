@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 496 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 497 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -65,7 +65,7 @@ title: 標準ノード図鑑
   - [Flow (3)](#family-group-flow)
   - [ノイズ (4)](#family-group-noise)
   - [Point Attributes (3)](#family-group-point-attributes)
-  - [Point Set (16)](#family-group-point-sets)
+  - [Point Set (17)](#family-group-point-sets)
   - [プレビュー (1)](#family-group-preview)
   - [Procedural (95)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
@@ -4591,6 +4591,22 @@ title: 標準ノード図鑑
   - 数（散らすとき） `count` (`int`): `10000`
   - シード（散らすとき） `seed` (`int`): `0`
   - 保存されたら読み直す `readOnSave` (`bool`): `false`
+
+<span id="node-pointsetgrid"></span>
+#### Point Grid
+
+`PointSetGrid` — 点を列・行・段に並べた格子です。原点が中心で、となりの点との距離は「間隔」（メートル）です。「床」では行が +Z へ進み、段は上へ重なります。「壁」では行が上から下へ進み、段は +Z を向いて見る人から遠ざかる方へ重なります。番号は行に沿って進み、次の行、次の段へと続きます。Read Point Attribute で、粒ごとの Column（列）、Row（行）、Layer（段）が 0 からの番号で読めます。UV0 は、行に沿って 0 から 1、最初の行から最後の行へ 0 から 1 です。点は 65,536 個までです。点 1 つに粒 1 つを出すには、Point Set Count をバーストにつなぎます。例：Point Grid（14 列、10 行）→ Point Set Output「Cloth」。Spawn で Point Set Sample「Cloth」の Index に Particle ID をつなぐと、粒ごとの位置になります。
+
+- **入力:** 定義上の既定ピン: `Model`
+- **出力:** 点 `points`: `Model`
+- **使える場所:** Attribute
+- **検索でも見つかる語:** `rows`, `columns`, `array`, `lattice`, `格子`, `グリッド`, `整列`, `列`, `行`
+- **設定と既定値:**
+  - 列 `columns` (`int`): `10`
+  - 行 `rows` (`int`): `10`
+  - 段 `layers` (`int`): `1`
+  - 間隔 `spacing` (`float`): `0.2`
+  - 置き方 `stands` (`string`): `"floor"`
 
 <span id="node-pointsetoutput"></span>
 #### Point Set Output

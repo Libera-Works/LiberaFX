@@ -2253,6 +2253,25 @@
       }
     },
     {
+      "id": "point-grid",
+      "title": "Point Grid",
+      "group": "geometry",
+      "summary": "#358: points in columns, rows and layers as a Point Set source, and the samples that start from it.",
+      "paths": [
+        "Converter/Cpu/GridPointSource.cs",
+        "Editor/Assets/Nodes/PointSetGrid.json",
+        "Editor/Assets/Samples/CpuConstraintCloth.lfxproj",
+        "Editor/Assets/Samples/CpuConstraintClothOnBall.lfxproj",
+        "Editor/Assets/Samples/GpuDecalLights.lfxproj",
+        "Tests/PointGridTests.cs"
+      ],
+      "dependsOn": ["point-sets"],
+      "smoke": { "dotnet": ["--point-grid"] },
+      "tests": {
+        "dotnet": ["--point-grid", "--text-capacity-hints", "--particle-samples", "--emit-shapes", "--constraints"]
+      }
+    },
+    {
       "id": "text-points",
       "title": "Text as points",
       "group": "geometry",

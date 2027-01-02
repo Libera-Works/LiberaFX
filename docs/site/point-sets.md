@@ -30,6 +30,7 @@ The points come from the node wired into the Point Set Output's **Source**:
 | **Procedural Spline** | A curve made in the editor; see [Use a curve](#use-a-curve). |
 | **Point File** | The points of an OBJ, PLY, glTF or FBX file: a model or a scanned cloud; see [Use the points of a file](#point-files). |
 | **Text** | The letters of a text; see [Particles form words](#text). |
+| **Point Grid** | Points in columns, rows and layers, without triangles; see [Points in rows and columns](#point-grid). |
 | **Engine Mesh** / **Skeletal Mesh** | A static or skinned mesh of the game engine; see [Use engine meshes](#use-engine-meshes). |
 | **Engine Spline** | Splines of the game engine, by slot; see [Curves from the engine](#curves-from-the-engine). |
 | **External Points** | Any list of points the game sends, by slot (enemies, hits, waypoints), without triangles; see [Points from the game](#points-from-the-game). |
@@ -451,6 +452,21 @@ A **Derived Field** with **From** set to **Curve** reads a curve Point Set as a 
 * In Unreal, Unity, and Godot, assign spline components/containers (`Spline Slots` or `Path3D`) on the effect object or via game code (see [SDK and runtime reference](engine-integration.md)).
 * The engine sends a spline again whenever it changes, so splines that move or are edited while playing work. Until a spline arrives its Point Set is empty and nothing is emitted from it.
 * When the points of a Point Set, or the lines between them, come out at a place that is no number or too far away to calculate with, the effect plays on with the ones of the step before, and the log says so once.
+
+## Points in rows and columns {#point-grid}
+
+**Point Grid** is for a cloth, a floor of lights, a wall of dots or a block of particles. No arithmetic is needed.
+
+1. In the **Attribute Graph**, choose **Add Node → Point Grid** and wire it into a **Point Set Output**.
+2. Set **Columns**, **Rows**, **Layers** and the **Spacing** in metres. The grid is centred on the origin.
+3. **Stands** chooses a **Floor** or a **Wall**. On a floor the rows go away from you (+Z) and the layers go up. On a wall the first point is at the top left.
+4. For one particle for each point, use **Point Set Count**, as in [One particle per point](#one-particle-per-point).
+
+The points go along a row, then to the next row, then to the next layer. Each point knows its place: **Read Point Attribute** gives `Column`, `Row` and `Layer`, counted from 0. So Row = 0 is the edge of a cloth to pin. UV0 goes from 0 to 1 over the grid.
+
+A grid has at most 65,536 points. If you need faces, use the **Plane** of a **Procedural Model**.
+
+The samples **CpuConstraintCloth**, **CpuConstraintClothOnBall** and **GpuDecalLights** start from a Point Grid.
 
 ## Use the points of a file {#point-files}
 
