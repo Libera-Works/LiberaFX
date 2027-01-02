@@ -125,7 +125,7 @@ internal static class TextPointTests
         var node = Node(Letters("O O", Frame, new TextCurves.Letter(" ", TextLetterState.Drawn, 1024, [])), ("size", "float", 2d), ("points", "string", "curves"));
         var curve = TextPointSource.Instance.Curve(node, "Word")!;
         Require(curve is { Type: ProceduralCurve.Bezier, KnotCount: 16 } && curve.Strips!.SequenceEqual(Enumerable.Repeat((4, true), 4)), "Two letters of two outlines are four closed curves; the space has none.");
-        Require(TextPointSource.Instance.Points(node, "Word").Columns.Count == 0, "Curves have no attributes of letters.");
+        Require(TextPointSource.Instance.Points(node, "Word").Columns.Count == 0, "The curves are no points; their attributes come with them (Curve).");
         var points = Points(Node(Letters("O O", Frame, new TextCurves.Letter(" ", TextLetterState.Drawn, 1024, [])), ("size", "float", 2d), ("points", "string", "outline"), ("spacing", "float", .05)));
         for (var knot = 0; knot < curve.KnotCount; knot++)
         {

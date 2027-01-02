@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Models.Graph;
 using LiberaFx.Services.Preview;
 
 namespace LiberaFx.Services.PointSets;

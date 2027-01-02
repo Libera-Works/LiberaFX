@@ -41,6 +41,10 @@
   - Holes follow the direction of the lines by default, as in a font; *Every inner line* is the other choice, and a card says quietly when an inner line makes no hole (*why:* letters need the first, and nobody who draws two circles thinks of their direction).
   - The card takes up to 4 Point Sets, each choice showing when the one above is set; the plan takes a list (*why:* a Procedural Spline is one line in a set. A card that joins lines into one set is the more general part and can follow).
   - Lines that the game moves are refused (*why:* the number of triangles could change).
+- **Letters as faces and solids** (#539; decided by recommendation, 2027-01-02; `docs/design/letters-as-shapes.md`):
+  - The chain is Text (Curves), Fill, Solidify; no node or setting of its own (*why:* one way to make letters).
+  - Neighbouring curves of a set can be a part with values for the whole part; a Fill fills each part alone and hands the values on (*why:* letters that overlap must not cut each other, and the next source with parts touches only its own card).
+  - UV0 is the place in the whole text, UV1 the place in the letter. Only attributes that something reads go into the package.
 - **Solidify: Smooth below** (#651; coordinator, 2027-01-02): 30 degrees by default, for every mesh; the corners are chosen when the model is built (*why:* a round plate had a side of flat facets, and the index list must not change while playing).
 - **Twist has a Speed** (#192; user, 2026-12-20): degrees per second, 0 by default, a pin like the Speed of Wave. It adds the same turn at every place, so the twist travels along the axis and never gets tighter (*why:* a band whose edge-on places run along it, without turning the whole effect).
 - **Geometry graphs of a Procedural Model: the order** (#192; user, 2026-12-20; `docs/design/procedural-nodes.md` §8, P6): Merge and Copy to Points first, then Sweep, then Point Compute (*why:* the first two work with every shape of today, so they give the most new looks for the least work).

@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Text.Json;
+using LiberaFx.Models.Graph;
 
 namespace LiberaFx.Converter.Cpu;
 

@@ -97,6 +97,16 @@ internal static partial class PointSetCompilationTests
         graph = ReadPlace(graph with { Nodes = [.. graph.Nodes.Select(node => node.Id == layer.Id ? layer : node)] }, "LetterCenter");
         T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
         var package = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
+        // Parts that do not fit the curves, or an attribute without a width, are a broken package.
+        var header = Bytes(writer => { writer.Write(6); foreach (var strips in parts.Strips) writer.Write(strips); });
+        var start = package.AsSpan().IndexOf(header);
+        Require(start > 0 && package[start + header.Length] == 1, "The package holds the parts with the one attribute that is read.");
+        foreach (var (at, value) in new[] { (0, 0), (0, 5), (0, 255), (4, 0), (4, 200), (header.Length, 127), (header.Length + 2, 0), (header.Length + 2, 5) })
+        {
+            var damaged = package.ToArray();
+            damaged[start + at] = (byte)value;
+            Require(Export<Create>("libera_spawnable_host_create")(damaged, (ulong)damaged.Length, 32, 64 * 1024 * 1024, 4096, 10000, out _) != 0, $"Byte {at} of the parts as {value} is refused.");
+        }
         Check(Export<Create>("libera_spawnable_host_create")(package, (ulong)package.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
         var memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
         try
