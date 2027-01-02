@@ -48,6 +48,21 @@ namespace LiberaFx.Unity
             return all;
         }
 
+        // The sprites and model copies of CPU particles that the last frame drew.
+        private ulong DrawnInstances()
+        {
+            static ulong Of(LiberaFxRenderScope scope)
+            {
+                var drawn = 0ul;
+                for (var index = 0; scope != null && index < scope.CpuRenderersForDiagnostics.Count; ++index)
+                    drawn += (ulong)scope.CpuRenderersForDiagnostics[index].Drawn;
+                return drawn;
+            }
+            var all = Of(rootRenderScope);
+            foreach (var scope in instanceScopes) all += Of(scope);
+            return all;
+        }
+
         // After the frame.
         private void ReportStatistics(NativeSpawnableHost current)
         {
@@ -57,7 +72,7 @@ namespace LiberaFx.Unity
         // What only Unity knows of this play, into the host: before anybody reads the statistics.
         private void CollectStatistics(NativeInstance.NativeSpawnableHostBase current)
         {
-            current.ReportEngineStatistics(new NativeEngineStatistics { gpuCapacity = GpuSlots() }); // the quality budget counts it (#233)
+            current.ReportEngineStatistics(new NativeEngineStatistics { gpuCapacity = GpuSlots(), instances = DrawnInstances() }); // the quality budget counts it (#233)
             drawVisibility.Totals(out _, out var skipped, out _);
             if (skipped < reportedVisibilitySkips) reportedVisibilitySkips = 0;
             current.AddEngineCount(StatisticsInterop.VisibilitySkips, skipped - reportedVisibilitySkips);
@@ -242,7 +257,6 @@ namespace LiberaFx.Unity
                     CpuBytes = statistics.cpuBytes,
                     GpuCapacity = GpuSlots(),
                     Instances = statistics.instances,
-                    RenderBytes = statistics.renderBytes,
                     Unmerged = apart,
                     MissingRenderers = missingRenderers,
                     NodePacks = nodePacks,

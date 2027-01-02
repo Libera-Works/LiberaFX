@@ -372,6 +372,7 @@ namespace LiberaFx.Unity
             foreach (var cpuParticleRenderer in cpuParticleRenderers)
             {
                 // #135: the simulation ran; skip the card's render data when no camera saw it for 2 frames.
+                cpuParticleRenderer.Drawn = 0;
                 var seen = cpuParticleRenderer.TakeSeen();
                 var visibilityKey = LiberaFxDrawVisibility.Key(cpuParticleRenderer.NodeIdBytes, rootScope ? null : containerId, instanceId,
                     cpuParticleRenderer.VisibilityKindIndex);

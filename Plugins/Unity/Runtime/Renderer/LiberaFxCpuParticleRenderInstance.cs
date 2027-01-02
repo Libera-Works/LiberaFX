@@ -107,6 +107,8 @@ namespace LiberaFx.Unity
             else LiberaFxLodFade.Mark(Material, definition.sort);
         }
         internal int InstanceCount => submission?.proceduralInstances ?? 0;
+        // The sprites or model copies of the last frame; the scope sets 0 before each, as not every frame builds the card.
+        internal int Drawn { get; set; }
         // Draw order and bounds from the package (#130, #133).
         internal LiberaFxDrawSort Sort => definition.sort;
 
@@ -198,6 +200,7 @@ namespace LiberaFx.Unity
             if (modelRenderer != null)
             {
                 modelRenderer.Update(host, containerId, instanceId);
+                Drawn = modelRenderer.Drawn;
                 return;
             }
             if (metaballRenderer != null)
@@ -226,6 +229,7 @@ namespace LiberaFx.Unity
                 if (slotDraw != null) slotDraw.active = false;
                 return;
             }
+            Drawn = checked((int)count * parts);
             spriteMaterial.Refresh(propertyState.block);
             var procedural = spriteMaterial.procedural != null;
             var extraCount = Math.Max(0, (definition.materialCustomSlots?.Length ?? 0) - 16);

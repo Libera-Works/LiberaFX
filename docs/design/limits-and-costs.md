@@ -49,7 +49,7 @@ enum in `LbStatistics.h` (static_assert against the generated count) and the C e
   template instance, merged per system id; retired scopes keep their drops and truncations. Advance time is measured
   around `advanceImpl` (last, max, total, count). Pool reuse resets everything.
 - `reportEngineStatistics(EngineStatistics)`: gauges of the last frame (GPU capacity and bytes, GPU time when valid,
-  vertices, instances, render bytes), replaced by each report.
+  vertices, drawn instances, and in Unreal render bytes), replaced by each report.
 - `addEngineCount(counter, n)`: only engine counters; runtime counters return InvalidArgument.
 - `takeStatisticsTurn()`: when an engine collects these two and looks for losses to warn about, asked once a frame. It costs a few
   comparisons, where collecting in Unreal took 1.3 µs for every effect in every frame, and nobody read it. True in the first frame,

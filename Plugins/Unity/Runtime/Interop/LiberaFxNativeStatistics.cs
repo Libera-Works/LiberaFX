@@ -64,9 +64,8 @@ namespace LiberaFx.Unity
         public ulong CpuBytes { get; internal set; }
         /// <summary>GPU particle slots (the live GPU count is not read back: limit gpu-particle-counts).</summary>
         public ulong GpuCapacity { get; internal set; }
-        /// <summary>Sprite and model instances submitted in the last frame.</summary>
+        /// <summary>Sprites and model copies of CPU particles drawn in the last frame.</summary>
         public ulong Instances { get; internal set; }
-        public ulong RenderBytes { get; internal set; }
         /// <summary>#300: renderers whose material is this effect's own, so their draws do not merge with the same effect's
         /// other instances, and why (an engine material parameter animated by the graph).</summary>
         public IReadOnlyList<string> Unmerged { get; internal set; } = Array.Empty<string>();

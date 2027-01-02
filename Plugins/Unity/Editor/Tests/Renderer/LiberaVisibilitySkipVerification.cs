@@ -74,12 +74,14 @@ namespace LiberaFx.Unity.Editor
                 Debug.Log($"VISIBILITY in view: built {now.built}, skipped {now.skipped} ({States()})");
                 Require(now.built - seen.built == 8 && now.skipped == seen.skipped, "in view: both cards must build every frame.");
                 Require(States().Contains("drawn") && !States().Contains("skipped"), "in view: state drawn.");
+                Require(component.Statistics.Instances == 2, $"in view: two sprites are drawn, and {component.Statistics.Instances} told.");
 
                 cameraObject.transform.LookAt(new Vector3(0, 0.3f, -20));
                 Frames(8);
                 var away = Counts();
                 Debug.Log($"VISIBILITY out of view: built {away.built}, skipped {away.skipped}, skipping {away.skipping} ({States()})");
                 Require(away.skipped - now.skipped >= 8, "out of view: the skip count must increase.");
+                Require(component.Statistics.Instances == 0, $"out of view: nothing is drawn, and {component.Statistics.Instances} told.");
                 Require(away.skipping == 2 && States().Contains("skipped (not visible)"), "out of view: both cards skipped (not visible).");
 
                 cameraObject.transform.LookAt(Vector3.zero);

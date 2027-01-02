@@ -135,6 +135,7 @@ namespace LiberaFx.Unity
                 ref renderParticles, ref renderCustom, customStride);
         }
 
+        internal int Drawn { get; private set; } // the copies of the last Update
         internal void Update(NativeInstance.NativeSpawnableHostBase host, byte[] containerId, ulong instanceId)
         {
             if (disposed || !parent) throw new ObjectDisposedException(nameof(LiberaFxCpuModelRenderer));
@@ -144,6 +145,7 @@ namespace LiberaFx.Unity
             var total = (int)count;
             if (waitingModel != null && !waitingModel.Empty) waitingModel = null;
             if (waitingModel != null) total = 0; // nothing to draw yet
+            Drawn = total;
             // Effect world is the host world under the coordinate basis, relative to O (#144 stage 5); an unconnected Draw Matrix is identity
             // (the owner's transform is applied only when the graph wires Owner Matrix).
             var effectToWorld = host.EffectToHostMatrix();
