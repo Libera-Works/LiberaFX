@@ -111,7 +111,9 @@ namespace LiberaFx.Unity
             var moving = Velocity(host, containerId, instanceId, total);
             gpu.Velocity = moving;
             gpu.PutElsewhere = host.PutElsewhere;
-            if (moving == null && JoinsBatch()) // #573: a batch has no motion vectors
+            // #573: a batch has no motion vectors. With temporal anti-aliasing or motion blur a camera asks for them in every frame, so then
+            // nothing is batched here (#332): to be measured.
+            if (moving == null && JoinsBatch())
             {
                 var member = batchMember ??= new LiberaFxCpuSpriteBatches.Member { sprites = gpu, model = this, material = materials[0] };
                 member.SetFrame(definition, parent, statistics, renderParticles, total, renderCustom, customStride, camera, view, gpuProjection,
