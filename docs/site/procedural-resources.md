@@ -647,6 +647,44 @@ whatever its number of corners, and a star has a tip above.
 **Polar UV** gives the angle around a center and the distance from it as a UV. Put it before a Noise for rays, or before Stripes for rings.
 Whole numbers across meet at the seam.
 
+### Let shapes melt into each other {#melt}
+
+**Max** of two shapes leaves a sharp fold where they meet. Liquid, clouds and toon smoke need a round one. Three lines in a [Code node](code-node.md#picture) do it.
+
+1. Add a **Code** node in the graph of the texture or material and write:
+
+```text
+A    : input Scalar = 0
+B    : input Scalar = 0
+Melt : input Scalar = 0.4
+
+near = max(Melt - abs(A - B), 0) / max(Melt, 0.0001)
+
+output Distance = max(A, B) + near * near * Melt / 4
+```
+
+2. Connect the **Distance** of two **Shape** nodes to **A** and **B**.
+3. Connect the output to **Smoothstep** or **Color Ramp**. The edge of the melted shape is at 0.
+
+**Melt** says how near the two distances must be to flow together. 0 is the same as Max. For a third shape, use the node again behind the first one.
+When your distance is *lower* inside, write `min(A, B) -` in place of `max(A, B) +`.
+
+**Many round drops or puffs** need no Shape nodes. Each one adds a hill, and the edge is where the sum is 1:
+
+```text
+// Six puffs in a row
+Cloud = sum 6 {
+    x = 0.2 + index * 0.12
+    y = 0.55 + 0.08 * sin(index * 2.4)
+    away = image.length(image.uv - vector2(x, y))
+    0.004 / (away * away + 0.001)
+}
+
+output Shape = smoothstep(Cloud, 0.9, 1.1)
+```
+
+Write `sin(index * 2.4 + time)` and the puffs bob up and down. Each puff is calculated for every pixel, so use this in a Procedural Texture when it stands still.
+
 ### Hexagons on a sphere {#tiles-on-a-sphere}
 
 The other tiles shrink to nothing at the poles of a ball. **Hexagons on a sphere** does not: all tiles have nearly one size.
