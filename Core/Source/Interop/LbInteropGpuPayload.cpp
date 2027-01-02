@@ -304,7 +304,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_gpu_payload(LiberaSpawnab
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_gpu_programs(LiberaSpawnableHostHandle host, uint32_t featureLevel, uint32_t options,
     uint32_t outKernels[], uint32_t count)
 {
-    constexpr auto known = static_cast<std::uint32_t>(LIBERA_GPU_PROGRAMS_CPU_DRAWS | LIBERA_GPU_PROGRAMS_BATCHES | LIBERA_GPU_PROGRAMS_CPU_TOPOLOGIES);
+    constexpr auto known = static_cast<std::uint32_t>(LIBERA_GPU_PROGRAMS_CPU_DRAWS | LIBERA_GPU_PROGRAMS_BATCHES | LIBERA_GPU_PROGRAMS_CPU_TOPOLOGIES |
+        LIBERA_GPU_PROGRAMS_STRIP_PIXELS);
     if (!outKernels || count < liberafx::host::kLbProgramModules || (options & ~known) != 0 || featureLevel > liberafx::levels::kLbMaxFeatureLevel)
         return LIBERA_INVALID_ARGUMENT;
     auto plan = std::shared_ptr<const liberafx::host::EffectPlan>{};
@@ -312,7 +313,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_gpu_programs(LiberaSpawna
     try
     {
         const auto programs = liberafx::host::effectPrograms(*plan, {featureLevel, (options & LIBERA_GPU_PROGRAMS_CPU_DRAWS) != 0,
-            (options & LIBERA_GPU_PROGRAMS_BATCHES) != 0, (options & LIBERA_GPU_PROGRAMS_CPU_TOPOLOGIES) != 0});
+            (options & LIBERA_GPU_PROGRAMS_BATCHES) != 0, (options & LIBERA_GPU_PROGRAMS_CPU_TOPOLOGIES) != 0,
+            (options & LIBERA_GPU_PROGRAMS_STRIP_PIXELS) != 0});
         std::fill(std::copy(programs.kernels.begin(), programs.kernels.end(), outKernels), outKernels + count, 0u);
         return LIBERA_OK;
     }

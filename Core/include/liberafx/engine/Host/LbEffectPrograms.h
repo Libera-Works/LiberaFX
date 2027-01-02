@@ -23,6 +23,7 @@ struct EffectProgramOptions final
     bool cpuDraws = true;      // the Render Graphs of CPU sprites and models run on the GPU
     bool batches = true;       // the sprites of several effects run in one dispatch
     bool cpuTopologies = false; // the ribbons of CPU particles are built on the GPU
+    bool stripPixels = false;   // #647: a Procedural Material runs in the pixels of a GPU ribbon's strip, not on a surface made of it
 };
 
 struct EffectPrograms final

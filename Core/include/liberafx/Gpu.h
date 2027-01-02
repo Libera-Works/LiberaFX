@@ -437,7 +437,8 @@ LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_gpu_payload_destroy(LiberaGpu
 enum {
     LIBERA_GPU_PROGRAMS_CPU_DRAWS = 1,     /* the Render Graphs of CPU sprites and models run on the GPU */
     LIBERA_GPU_PROGRAMS_BATCHES = 2,       /* and those of several effects in one dispatch */
-    LIBERA_GPU_PROGRAMS_CPU_TOPOLOGIES = 4 /* the ribbons of CPU particles are built on the GPU */
+    LIBERA_GPU_PROGRAMS_CPU_TOPOLOGIES = 4, /* the ribbons of CPU particles are built on the GPU */
+    LIBERA_GPU_PROGRAMS_STRIP_PIXELS = 8   /* a Procedural Material runs in the pixels of a GPU ribbon's strip, not on a surface made of it */
 };
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_gpu_programs(
     LiberaSpawnableHostHandle host, uint32_t featureLevel, uint32_t options, uint32_t outKernels[], uint32_t count);

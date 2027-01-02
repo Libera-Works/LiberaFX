@@ -180,7 +180,8 @@
       "group": true,
       "loop": true,
       "env": {
-        "LIBERAFX_UNITY_REFERENCE_FIXTURES": "{fixtures}/samples"
+        "LIBERAFX_UNITY_REFERENCE_FIXTURES": "{fixtures}/samples",
+        "LIBERAFX_MATERIAL_PARAMETER_FIXTURES": "{fixtures}/material-parameters"
       },
       "draws": true,
       "timeoutSeconds": 1200,

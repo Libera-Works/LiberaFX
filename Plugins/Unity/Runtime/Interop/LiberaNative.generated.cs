@@ -2862,6 +2862,7 @@ namespace LiberaFx
         internal const int LIBERA_GPU_PROGRAMS_CPU_DRAWS = 1;
         internal const int LIBERA_GPU_PROGRAMS_BATCHES = 2;
         internal const int LIBERA_GPU_PROGRAMS_CPU_TOPOLOGIES = 4;
+        internal const int LIBERA_GPU_PROGRAMS_STRIP_PIXELS = 8;
 
         // liberafx/Package.h
         internal const int LIBERA_PACKAGE_NEEDS_GPU_PARTICLES = 1;

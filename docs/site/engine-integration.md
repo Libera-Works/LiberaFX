@@ -595,6 +595,9 @@ IEnumerator Load(LiberaFxEffect[] effects, Camera gameCamera)
   simulates GPU particles, took 1.4 to 7 seconds on the PC measured.
 - The driver's work also depends on the format of the picture that it draws into (HDR, anti-aliasing). With a
   camera of other settings, a short stop can stay at the first show. If you give none, the main camera is used, also while it is disabled.
+- The driver's work also depends on the fog and the light of the scene. Prewarm takes the fog of the active scene: if the level has fog, set
+  the same `RenderSettings.fog` and `fogMode` in the loading screen. Without a light that casts shadows, each effect is also drawn once with a
+  sun, for the shadows that it casts and receives. The shadows of spot and point lights are not prepared.
 - After each step of that play it waits for the graphics card. If your game has asked for an `AsyncGPUReadback` of its own, the answer can
   therefore come earlier than usual.
 - **Without a progress bar**, one line in a coroutine of the loading screen is enough: `yield return LiberaFxPrewarm.Start(effects, gameCamera);`

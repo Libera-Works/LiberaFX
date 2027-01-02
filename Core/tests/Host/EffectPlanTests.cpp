@@ -197,6 +197,9 @@ void programs()
         LIBERAFX_CHECK(list.has(Module::ParticleBlend) == blends);
     };
     check(host::effectPrograms(host::EffectPlan(data), {}), false);
+    auto strips = host::EffectProgramOptions{};
+    strips.stripPixels = true; // #647: for a Procedural Material; this ribbon has an Engine Material, which needs the surface everywhere
+    check(host::effectPrograms(host::EffectPlan(data), strips), false);
     data.fixedStepRate = 30;
     check(host::effectPrograms(host::EffectPlan(data), {}), true);
     data.templates.front().gpuBlock = data.rootGpuBlock; // what only a child has counts too

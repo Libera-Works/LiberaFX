@@ -15,8 +15,9 @@ namespace LiberaFx.Unity.Editor
     ///   those that wait for a Signal, is Core's test RehearsalTests.)
     /// - no camera of the game draws it, and afterwards the scene, its picture and the random numbers are as before. What a running game
     ///   can notice is LiberaPrewarmSilenceVerification, in Play mode.
+    /// - without a sun in the scene it shows once the shadows that an effect casts (#647), in both pipelines.
     /// The time that it saves is the driver's, which keeps what it compiled on the disk: no test in the Editor can show that.
-    /// Env: LIBERAFX_UNITY_REFERENCE_FIXTURES (folder of samples).
+    /// Env: LIBERAFX_UNITY_REFERENCE_FIXTURES (folder of samples), LIBERAFX_MATERIAL_PARAMETER_FIXTURES.
     /// Run LiberaFx.Unity.Editor.LiberaPrewarmVerification.Run (no -quit); it exits the Editor.
     /// </summary>
     public static class LiberaPrewarmVerification
@@ -49,6 +50,7 @@ namespace LiberaFx.Unity.Editor
                 report += played + " of " + samples.Length + " samples played\n";
                 if (played < samples.Length * 3 / 4) problems.Add("Only " + played + " of " + samples.Length + " samples played.");
                 Complete(samples.First(path => Path.GetFileName(path) == "GpuFireworks.lfxp"));
+                foreach (var pipeline in new[] { null, LiberaVisualScene.SavedUrp() }.Distinct()) Shadows(pipeline);
             }
             catch (Exception error) { failure = error; }
             finally
@@ -154,6 +156,13 @@ namespace LiberaFx.Unity.Editor
                     else if (!warm.Contains((module, kernel))) report += asset.name + ": " + name + " runs from the list only\n";
                 }
                 foreach (var missing in drawn.Where(item => !shown.Contains(item))) problems.Add(asset.name + " draws with " + missing + ", which Prewarm does not meet.");
+                // A kernel that nobody runs costs the loading screen up to seconds.
+                for (var module = 0; module < list.Length; ++module)
+                {
+                    if (list[module] == 0 || LiberaGpuModules.All[module] == null || warm.Concat(ran).Any(kernel => kernel.module == module)) continue;
+                    var name = asset.name + ": Core's list names " + LiberaGpuModules.All[module].Name + ", which does not run";
+                    if (LiberaGpuModules.All[module] == LiberaGpuModules.TopologySurface) problems.Add(name); else report += name + "\n";
+                }
                 report += asset.name + ": " + ran.Count + " kernels, " + drawn.Count + " of " + shown.Count + " materials\n";
                 return true;
             }
@@ -195,6 +204,57 @@ namespace LiberaFx.Unity.Editor
             if (steps[0] <= steps[1] + 1) problems.Add(path + ": a second Prewarm compiles again: " + steps[0] + " and " + steps[1] + " steps.");
             foreach (var error in errors) problems.Add(path + ": Prewarm wrote an error: " + error);
             UnityEngine.Object.DestroyImmediate(effect.gameObject);
+        }
+
+        // A wall behind the effect, in the last picture of its rehearsal: dark where the effect with Cast Shadows stands in the light.
+        static void Shadows(RenderPipelineAsset pipeline)
+        {
+            var before = GraphicsSettings.defaultRenderPipeline;
+            LiberaVisualScene.UsePipeline(pipeline);
+            var suns = UnityEngine.Object.FindObjectsByType<Light>(FindObjectsSortMode.None).Where(light => light.enabled).ToArray();
+            foreach (var sun in suns) sun.enabled = false;
+            var eye = LiberaFxPrewarm.MakeView(game);
+            var wall = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            try
+            {
+                wall.layer = LiberaFxPrewarm.Layer;
+                wall.transform.SetPositionAndRotation(eye.transform.position + eye.transform.forward * 8, eye.transform.rotation);
+                wall.transform.localScale = Vector3.one * 40;
+                foreach (var renderer in new[] { "direct-metaball", "cpu-metaball", "gpu-metaball" })
+                {
+                    var dark = Brightness(eye, "surface-" + renderer + "-opaque").Zip(Brightness(eye, "shadow-" + renderer + "-opaque"), (off, on) => off - on > .1f).Count(shade => shade);
+                    var name = (pipeline ? "URP" : "Built-in") + ", shadow of a " + renderer;
+                    report += name + ": " + dark + " of 256 texels\n";
+                    if (dark == 0) problems.Add(name + ": Prewarm does not draw it.");
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(wall);
+                var target = eye.targetTexture;
+                UnityEngine.Object.DestroyImmediate(eye.gameObject);
+                UnityEngine.Object.DestroyImmediate(target);
+                foreach (var sun in suns) sun.enabled = true;
+                LiberaVisualScene.UsePipeline(before);
+            }
+        }
+
+        static float[] Brightness(Camera eye, string name)
+        {
+            var effect = Owner(Load(Path.Combine(Environment.GetEnvironmentVariable("LIBERAFX_MATERIAL_PARAMETER_FIXTURES"), name + ".lfxp")));
+            if (LiberaFxEffect.Rehearse(effect, eye) is { } problem) problems.Add(problem);
+            UnityEngine.Object.DestroyImmediate(effect.gameObject);
+            var flat = RenderTexture.GetTemporary(16, 16, 0, RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear);
+            Graphics.Blit(eye.targetTexture, flat); // without its samples
+            var active = RenderTexture.active;
+            RenderTexture.active = flat;
+            var pixels = new Texture2D(16, 16, TextureFormat.RGBAFloat, false, true);
+            pixels.ReadPixels(new Rect(0, 0, 16, 16), 0, 0);
+            RenderTexture.active = active;
+            RenderTexture.ReleaseTemporary(flat);
+            var result = pixels.GetPixels().Select(color => color.maxColorComponent).ToArray();
+            UnityEngine.Object.DestroyImmediate(pixels);
+            return result;
         }
 
         static LiberaFxEffect Owner(LiberaFxEffectAsset asset)

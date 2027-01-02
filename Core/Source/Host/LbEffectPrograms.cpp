@@ -23,7 +23,7 @@ void addPointSet(EffectPrograms& out, const gpu_payload::PointSetPublish& set)
     out.add(Module::PointSetInstall);
 }
 
-void addTopology(EffectPrograms& out, const gpu_payload::TopologyDraw& draw)
+void addTopology(EffectPrograms& out, const gpu_payload::TopologyDraw& draw, const EffectProgramOptions& options)
 {
     using gpu_payload::TopologyRule;
     enum : std::uint32_t { Trail, Neighbors, Seed, Relax, Build, Args };
@@ -38,10 +38,10 @@ void addTopology(EffectPrograms& out, const gpu_payload::TopologyDraw& draw)
     if (draw.custom) out.add(Module::TopologyCustom);
     if (draw.subdivisions > 1) out.add(Module::TopologyInterpolate);
     if (draw.renderGraph) out.add(Module::TopologyRender);
-    if (!draw.publishOnly && draw.material != "builtin:default-ribbon") out.add(Module::TopologySurface);
+    if (!draw.publishOnly && draw.surface() && !(options.stripPixels && draw.proceduralMaterial)) out.add(Module::TopologySurface);
 }
 
-void addProgram(EffectPrograms& out, const gpu_payload::Program& program, bool fixedStep)
+void addProgram(EffectPrograms& out, const gpu_payload::Program& program, bool fixedStep, const EffectProgramOptions& options)
 {
     enum : std::uint32_t { Simulate, ClearEvents, PrepareSpawn };
     out.add(Module::Particles, bit(Simulate) | (program.eventSpawn ? bit(PrepareSpawn) : 0u));
@@ -54,7 +54,7 @@ void addProgram(EffectPrograms& out, const gpu_payload::Program& program, bool f
         addPointSet(out, set);
         if (set.events != 0) out.add(Module::Particles, bit(ClearEvents));
     }
-    for (const auto& draw : program.topologyDraws) addTopology(out, draw);
+    for (const auto& draw : program.topologyDraws) addTopology(out, draw, options);
     for (const auto& renderer : program.renderers)
     {
         out.add(Module::RenderGraph);
@@ -143,7 +143,7 @@ auto effectPrograms(const EffectPlan& plan, const EffectProgramOptions& options)
         if (plan.render(scope, options.featureLevel, render, nullptr, false) == Result::Ok) effect_programs_detail::addDraws(out, *render, options);
         auto gpu = std::shared_ptr<const gpu_payload::ScopePayload>{};
         if (plan.gpu(scope, options.featureLevel, gpu) != Result::Ok) continue;
-        for (const auto& program : gpu->programs) effect_programs_detail::addProgram(out, program, plan.package().fixedStepRate != 0);
+        for (const auto& program : gpu->programs) effect_programs_detail::addProgram(out, program, plan.package().fixedStepRate != 0, options);
         effect_programs_detail::addFluids(out, *gpu);
     }
     return out;

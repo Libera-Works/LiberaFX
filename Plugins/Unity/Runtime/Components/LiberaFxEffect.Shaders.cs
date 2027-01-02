@@ -23,7 +23,8 @@ namespace LiberaFx.Unity
             var found = new uint[LiberaGpuModules.All.Length];
             if (!effect || !effect.package || effect.package.PackageBytes is not { Length: > 0 } bytes) return found;
             var options = (LiberaFxCpuSpriteGpu.Enabled ? LiberaNative.LIBERA_GPU_PROGRAMS_CPU_DRAWS : 0) | (LiberaFxCpuSpriteBatches.Enabled ? LiberaNative.LIBERA_GPU_PROGRAMS_BATCHES : 0) |
-                (LiberaFxTopology.Resolve(effect.topologyBackend) == LiberaFxTopologyBackend.ComputeOnly ? LiberaNative.LIBERA_GPU_PROGRAMS_CPU_TOPOLOGIES : 0);
+                (LiberaFxTopology.Resolve(effect.topologyBackend) == LiberaFxTopologyBackend.ComputeOnly ? LiberaNative.LIBERA_GPU_PROGRAMS_CPU_TOPOLOGIES : 0) |
+                LiberaNative.LIBERA_GPU_PROGRAMS_STRIP_PIXELS; // LiberaGpuTopology
             try
             {
                 using var host = new NativeSpawnableHost(LiberaFxDevelopment.PlayedPackage(bytes));
@@ -32,6 +33,12 @@ namespace LiberaFx.Unity
             }
             catch (System.Exception) { } // Rehearse says why
             return found;
+        }
+
+        private static bool HasSun()
+        {
+            foreach (var light in Light.GetLights(LightType.Directional, LiberaFxPrewarm.Layer)) if (light.shadows != LightShadows.None) return true;
+            return false;
         }
 
         /// <summary>Plays a copy for a tenth of a second in front of a camera that nobody sees, from its start to its end in this call: no
@@ -62,6 +69,17 @@ namespace LiberaFx.Unity
                     view.Render();
                     // The rows of GPU decals and lights come back frames later, when this play is over: the next step has them.
                     if (SystemInfo.supportsAsyncGPUReadback) UnityEngine.Rendering.AsyncGPUReadback.WaitAllRequests();
+                }
+                // A loading screen has no sun: once more with one, for the shadows that the effect casts and receives (#647).
+                if (result == NativeResult.Ok && !HasSun())
+                {
+                    var sun = new GameObject { hideFlags = HideFlags.HideAndDontSave }.AddComponent<Light>();
+                    sun.transform.SetParent(holder.transform, false);
+                    sun.type = LightType.Directional;
+                    sun.shadows = LightShadows.Soft;
+                    sun.cullingMask = 1 << LiberaFxPrewarm.Layer;
+                    sun.transform.rotation = view.transform.rotation * Quaternion.Euler(30, 30, 0);
+                    view.Render();
                 }
                 if (result == NativeResult.Ok) effect.package.TellOnce(ShadersPrepared);
                 return result == NativeResult.Ok ? null : effect.name + ": " + (hidden.LastError ?? result.ToString());
