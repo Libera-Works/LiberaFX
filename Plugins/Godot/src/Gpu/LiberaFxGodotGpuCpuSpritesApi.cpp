@@ -82,6 +82,11 @@ void CpuSpriteGpu::submit(const RID& multiMesh, std::shared_ptr<const CpuSpriteG
     enqueue([state, multiMesh, mirrorMultiMesh, frame]() { state->record(multiMesh, mirrorMultiMesh, *frame, state); });
 }
 
+auto CpuSpriteGpu::refused() const -> bool
+{
+    return state_->refused;
+}
+
 auto CpuSpriteGpu::mirrored() const -> bool
 {
     return !state_->mirrorRead || state_->mirrored;

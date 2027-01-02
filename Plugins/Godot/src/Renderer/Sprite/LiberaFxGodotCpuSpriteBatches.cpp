@@ -245,6 +245,17 @@ void submit(const std::shared_ptr<Member>& member)
     member->serial = ++state.serial;
 }
 
+auto known(const std::shared_ptr<const liberafx::draw::CpuSpriteGpuProgram>& program) -> bool
+{
+    static auto programs = std::vector<std::weak_ptr<const liberafx::draw::CpuSpriteGpuProgram>>{};
+    if (!program) return false;
+    for (const auto& one : programs)
+        if (!one.owner_before(program) && !program.owner_before(one)) return true;
+    programs.erase(std::remove_if(programs.begin(), programs.end(), [](const auto& one) { return one.expired(); }), programs.end());
+    programs.push_back(program);
+    return false;
+}
+
 void touch(Member& member)
 {
     auto& state = registry();

@@ -162,6 +162,9 @@ Dictionary LiberaFxEffect::_test_shader_cache()
     out["entries"] = static_cast<std::int64_t>(shaderCacheEntries()); // #385
     out["programs"] = static_cast<std::int64_t>(sharedComputeCreated()); // #304: compute shaders + pipelines made
     out["programs_reused"] = static_cast<std::int64_t>(sharedComputeReused());
+    const auto sets = raster::uniformSets(); // #617
+    out["uniform_sets"] = static_cast<std::int64_t>(sets.made);
+    out["uniform_sets_refused"] = static_cast<std::int64_t>(sets.refused);
     const auto files = compute_files::counts(); // #311
     out["files_read"] = static_cast<std::int64_t>(files.read);
     out["files_written"] = static_cast<std::int64_t>(files.written);

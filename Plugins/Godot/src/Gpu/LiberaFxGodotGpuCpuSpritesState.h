@@ -2,6 +2,7 @@
 // LiberaFxGodotGpuCpuSprites.cpp (the render-thread chain) and LiberaFxGodotGpuCpuSpritesApi.cpp (the main-thread API).
 #pragma once
 #include "LiberaFxGodotGpuCpuSprites.h"
+#include "LiberaFxGodotRaster.h"
 #include "LiberaFxGodotShaderCache.h"
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotGpuInstances.h"
@@ -162,6 +163,7 @@ struct CpuSpriteGpu::State final {
     GpuKeptBuffers reachWork; // #310, #574
     RID reachWord;            // the reduced reach (two words), which reachWork keeps
     std::atomic<bool> mirrorPending{false}, mirrorRead{false}, mirrored{false};
+    std::atomic<bool> refused{false}; // #617: Godot did not make one of its uniform sets
     GpuParticleSortResources sort;
     GpuParameterPass parameterPass; // #300
     // #265 batch frames: the members' segments and each particle's member, grown by powers of two (members: segments).
@@ -247,7 +249,7 @@ struct CpuSpriteGpu::State final {
         auto bindings = TypedArray<RDUniform>{};
         bindings.append(storageUniform(0, valuesBuffer));
         bindings.append(imageUniform(1, valuesImage));
-        valuesUniforms = device->uniform_set_create(bindings, pipelines->valuesShader, 0);
+        valuesUniforms = raster::uniformSet(*device, bindings, pipelines->valuesShader);
         if (!valuesUniforms.is_valid()) return fail(error, "Could not bind the CPU sprite batch values", Result::InsufficientWork);
         valuesCapacity = size;
         return Result::Ok;
@@ -358,16 +360,17 @@ struct CpuSpriteGpu::State final {
             !sort.slotImage.is_valid() || !segmentOf.is_valid() || !sort.prepare(*device, sorted(), size) ||
             !reserveGraph(*device, graphWork, size, program.registers))
             return fail(error, "Could not allocate the CPU sprite GPU buffers", Result::InsufficientWork);
+        capacity = size;
+        if (config.model || !config.channelImage) return Result::Ok; // nothing reads the channel texture
         auto channelBindings = TypedArray<RDUniform>{};
         channelBindings.append(storageUniform(0, spriteCustom));
         channelBindings.append(imageUniform(1, channels));
         channelBindings.append(storageUniform(2, sort.drawnSlots));
         channelBindings.append(imageUniform(3, sort.slotImage));
-        channelUniforms = device->uniform_set_create(channelBindings, pipelines->channelShader, 0);
-        if (!channelUniforms.is_valid())
-            return fail(error, "Could not bind the CPU sprite GPU buffers", Result::NotReady);
-        capacity = size;
-        return Result::Ok;
+        channelUniforms = raster::uniformSet(*device, channelBindings, pipelines->channelShader);
+        if (channelUniforms.is_valid()) return Result::Ok;
+        capacity = 0;
+        return fail(error, "Could not bind the CPU sprite GPU buffers", Result::NotReady);
     }
 
     // #265 render thread: room for members segments, and the batch Render Graph.
@@ -396,7 +399,7 @@ struct CpuSpriteGpu::State final {
         bindings.append(storageUniform(0, buffer));
         bindings.append(storageUniform(1, mirror));
         bindings.append(storageUniform(2, mirrorSeen));
-        mirrorUniforms = device->uniform_set_create(bindings, pipelines->mirrorShader, 0);
+        mirrorUniforms = raster::uniformSet(*device, bindings, pipelines->mirrorShader);
         const auto bound = mirrorUniforms.is_valid();
         boundBuffer = bound ? buffer : RID{};
         boundMirror = bound ? mirror : RID{};
@@ -405,6 +408,8 @@ struct CpuSpriteGpu::State final {
 
     // Render thread: the frame's Render Graph, sort, instances and channels.
     void record(const RID& multiMesh, const RID& mirrorMultiMesh, const CpuSpriteGpuFrame& frame,
+        const std::shared_ptr<State>& self);
+    void recordFrame(const RID& multiMesh, const RID& mirrorMultiMesh, const CpuSpriteGpuFrame& frame,
         const std::shared_ptr<State>& self);
     // What the two instance kernels have in common, and their pass; the compute list stays open.
     auto recordInstancePass(gpu_work::InstancesInput& input, const RID& buffer, const CpuSpriteGpuFrame& frame, bool sortedFrame) -> std::int64_t;

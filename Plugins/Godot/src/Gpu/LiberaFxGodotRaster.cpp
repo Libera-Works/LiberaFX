@@ -2,6 +2,7 @@
 
 #include "LiberaFxGodotShaderCache.h"
 
+#include <godot_cpp/classes/project_settings.hpp>
 #include <godot_cpp/classes/rd_pipeline_color_blend_state_attachment.hpp>
 #include <godot_cpp/classes/rd_pipeline_depth_stencil_state.hpp>
 #include <godot_cpp/classes/rd_pipeline_multisample_state.hpp>
@@ -11,6 +12,9 @@
 #include <godot_cpp/classes/rd_texture_view.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/variant/typed_array.hpp>
+#include <godot_cpp/variant/utility_functions.hpp>
+
+#include <atomic>
 
 namespace liberafx::godot_adapter::raster {
 
@@ -121,6 +125,36 @@ auto uniform(Device::UniformType type, std::int32_t binding, const RID& a, const
     value->add_id(a);
     if (b.is_valid()) value->add_id(b);
     return value;
+}
+
+namespace raster_detail {
+std::atomic<std::uint64_t> setsMade{0}, setsRefused{0}; // a test reads them on the main thread
+}
+
+auto uniformSet(Device& device, const TypedArray<RDUniform>& uniforms, const RID& shader) -> RID
+{
+    const auto set = device.uniform_set_create(uniforms, shader, 0);
+    if (set.is_valid())
+    {
+        ++raster_detail::setsMade;
+        return set;
+    }
+    if (raster_detail::setsRefused++ != 0) return set;
+    const auto* server = RenderingServer::get_singleton();
+    if (server && server->get_current_rendering_driver_name() == "d3d12")
+    {
+        constexpr auto setting = "rendering/rendering_device/d3d12/max_resource_descriptors";
+        const auto now = ProjectSettings::get_singleton()->get_setting(setting);
+        UtilityFunctions::push_error("LIBERA FX: some effects are not drawn. If Godot says above that the RESOURCES descriptor heap has no room, raise the project setting ",
+            setting, " (now ", now, ", at most 1000000) and start the project again. This is said once.");
+    }
+    else UtilityFunctions::push_error("LIBERA FX: some effects are not drawn: Godot did not make a uniform set, and says why above. This is said once.");
+    return set;
+}
+
+auto uniformSets() -> UniformSets
+{
+    return {raster_detail::setsMade.load(), raster_detail::setsRefused.load()};
 }
 
 } // namespace liberafx::godot_adapter::raster

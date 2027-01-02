@@ -261,7 +261,7 @@ struct Pass final {
             uniforms.append(binding == Lights ? raster::uniform(RD::UNIFORM_TYPE_STORAGE_BUFFER, binding, given)
                 : raster::uniform(RD::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, binding, sampler, given));
         }
-        const auto set = rd.uniform_set_create(uniforms, made, 0);
+        const auto set = raster::uniformSet(rd, uniforms, made);
         if (!state.is_valid() || !set.is_valid()) return fail("a pass was not made.");
         auto colors = PackedColorArray{};
         if (clear) colors.append(Color(0, 0, 0, 0));

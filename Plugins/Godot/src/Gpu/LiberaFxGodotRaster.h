@@ -8,6 +8,7 @@
 #include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/rid.hpp>
 #include <godot_cpp/variant/string.hpp>
+#include <godot_cpp/variant/typed_array.hpp>
 
 #include <cstdint>
 
@@ -48,5 +49,12 @@ auto texture(Device& device, Device::DataFormat format, std::int64_t usage, cons
 
 // b: the texture of a sampler (a) with its texture.
 auto uniform(Device::UniformType type, std::int32_t binding, const godot::RID& a, const godot::RID& b = {}) -> godot::Ref<godot::RDUniform>;
+
+// #617: every uniform set of LIBERA FX is made here. On Direct3D 12 a project has room for a fixed number of descriptors; the first set that
+// is not made names the project setting for it. Empty: the draw or the step that needs it does not happen.
+auto uniformSet(Device& device, const godot::TypedArray<godot::RDUniform>& uniforms, const godot::RID& shader) -> godot::RID;
+// Since the process began. Render thread, as the sets.
+struct UniformSets final { std::uint64_t made = 0, refused = 0; };
+auto uniformSets() -> UniformSets;
 
 } // namespace liberafx::godot_adapter::raster

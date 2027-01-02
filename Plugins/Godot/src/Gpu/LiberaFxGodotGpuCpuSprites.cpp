@@ -199,6 +199,14 @@ void CpuSpriteGpu::State::recordReach(const RID& buffer, std::uint32_t instances
 void CpuSpriteGpu::State::record(const RID& multiMesh, const RID& mirrorMultiMesh, const CpuSpriteGpuFrame& frame,
     const std::shared_ptr<State>& self)
 {
+    const auto before = raster::uniformSets().refused;
+    recordFrame(multiMesh, mirrorMultiMesh, frame, self);
+    if (raster::uniformSets().refused != before) refused = true;
+}
+
+void CpuSpriteGpu::State::recordFrame(const RID& multiMesh, const RID& mirrorMultiMesh, const CpuSpriteGpuFrame& frame,
+    const std::shared_ptr<State>& self)
+{
     auto* server = RenderingServer::get_singleton();
     if (!device || !server || capacity < frame.count || frame.count == 0) return;
     const auto& program = *config.program->program;

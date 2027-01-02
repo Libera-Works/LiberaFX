@@ -4289,7 +4289,7 @@
         "Plugins/Godot/src/Gpu/LiberaFxGodotGpuBatchUploads.h",
         "Plugins/Godot/src/Renderer/Sprite/LiberaFxGodotCpuSpritesGpu.cpp",
         "Plugins/Godot/src/Renderer/Sprite/LiberaFxGodotCpuSpriteBatches.*",
-        "Plugins/Godot/Tests/draw_batching_smoke.gd",
+        "Plugins/Godot/Tests/draw_batching_smoke.gd", "Plugins/Godot/Tests/descriptor_room_smoke.gd", "Plugins/Godot/Tests/descriptor_room_override.cfg",
         "Plugins/Godot/Tests/draw_batching_timing_smoke.gd",
         "Plugins/Unity/Runtime/Renderer/Sprite/LiberaFxCpuSpriteBatches.cs",
         "Plugins/Unity/Runtime/Interop/LiberaFxNativeDrawBatches.cs",
@@ -4353,7 +4353,7 @@
           "byHand": "it counts the work and reads the buffers of each engine; the picture is the same"
         },
         "draw_batching": {
-          "godot": ["draw_batching_smoke"],
+          "godot": ["draw_batching_smoke", "descriptor_room_smoke"],
           "unity": ["LiberaFx.Unity.Editor.LiberaDrawBatchingVerification.Run"],
           "unreal": ["Libera.Runtime.DrawBatching"],
           "byHand": "shaders and draws that each plugin writes for its engine"

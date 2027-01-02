@@ -186,7 +186,7 @@ auto GpuKeptBuffers::uniforms(RenderingDevice& device, const RID& shader, std::v
         ++binding;
     }
     if (parameters.is_valid()) bindings.append(raster::uniform(RenderingDevice::UNIFORM_TYPE_UNIFORM_BUFFER, binding, parameters));
-    const auto made = device.uniform_set_create(bindings, shader, 0);
+    const auto made = raster::uniformSet(device, bindings, shader);
     if (made.is_valid()) sets.push_back({shader, made, parameters, buffers});
     return made;
 }

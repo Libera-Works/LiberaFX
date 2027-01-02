@@ -394,7 +394,7 @@ static auto setupPresentation(RenderingDevice& device, const RID& publishShader,
     bindings.append(imageUniform(1, resourceOwner.output));
     bindings.append(storageUniform(5, resourceOwner.renderOutputs));
     bindings.append(imageUniform(6, resourceOwner.renderOutput));
-    resourceOwner.publishUniforms = device.uniform_set_create(bindings, publishShader, 0);
+    resourceOwner.publishUniforms = raster::uniformSet(device, bindings, publishShader);
     if (!resourceOwner.publishUniforms.is_valid())
     {
         return fail(error, "Could not bind GPU particle presentation texture", Result::NotReady);

@@ -385,6 +385,31 @@ textures) and with 12; the middle one of three rounds on a quiet machine (2026-1
 The rounds of one row differ by up to 0.003 ms. A material that reads more than 4 textures was not timed. In Unreal the compiler (Shader Model 5) needs 2 to 6 % more
 time for a material shader, and the shader has about 100 instructions more.
 
+### Descriptors in Godot with Direct3D 12 (#617)
+
+Godot 4.8 has one descriptor heap for everything that a shader reads: 65,536 places, the project setting
+`rendering/rendering_device/d3d12/max_resource_descriptors` (512 to 1,000,000, read at the start). A uniform set takes one place for each buffer,
+texture and image until it is freed, and a push constant takes none. Vulkan and Metal have no such number. A set that finds no room is not
+made, and what needs it is not drawn.
+
+Read from the source of Godot 4.8 and counted in ours, not measured. A CPU sprite that draws itself:
+
+| Uniform set | Places | When |
+| --- | --- | --- |
+| Render Graph | 5 | with its first frame |
+| instances | 8 | with its first frame |
+| channels | 4 | only when a material of its own reads them (models and shared materials do not, since #617) |
+| reach, for the bounds | 3 | unless the bounds are Fixed |
+| Godot's set of the material | 19 for a Procedural Material: its values, 12 pictures, 6 tables | only when the draw draws itself (since #617) |
+| Godot's set of the MultiMesh | 1 | when it is first visible |
+
+That is 40, so about 1,600 such effects at most, and fewer while sets of the last frames wait to be freed. None of them is made for each
+frame, and none for each view, except for a draw that is split per camera. A batch takes the same once for all of its members (6 in the place
+of 5 for the Render Graph, and 2 more for the particle values), and its members take the 1 of their MultiMesh at most.
+
+`raster::uniformSet` is the one place that makes uniform sets. The first one that Godot refuses is told with the project setting. A CPU
+sprite or model whose set was refused goes on with the CPU path, which needs only the material's set.
+
 ## Engines
 
 | | Unreal | Unity | Godot |
