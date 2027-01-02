@@ -65,6 +65,7 @@ func run() -> void:
 	# The resource gets other bytes, and then goes: what was read for it goes too.
 	package.package_bytes = PackedByteArray()
 	check(package.plan == null, "other bytes, and the plan is still held")
+	await process_frame # the last play of it is let go in the frame after its node
 	package = loaded(bytes)
 	check(await wait_for(before + 2), "the package of a resource that went was still held")
 	package = null

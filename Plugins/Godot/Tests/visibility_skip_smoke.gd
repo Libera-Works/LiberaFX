@@ -191,8 +191,8 @@ func ribbon() -> void:
 		player.stop()
 
 
-# #605: an ordinary model is in the mirrored MultiMesh, because Godot's axes turn the handedness round; on a mirrored owner it is in the plain
-# one. A Procedural Model is always drawn on the CPU path, also where there is compute.
+# #605: an ordinary model is in the mirrored MultiMesh, because Godot's axes turn the handedness round; a mirrored owner
+# turns the instance, not the model in it, so it is in the same one. A Procedural Model is always drawn on the CPU path, also where there is compute.
 func model() -> void:
 	for side in [1.0, -1.0]:
 		var viewport := SubViewport.new()
@@ -215,7 +215,7 @@ func model() -> void:
 		camera.look_at_from_position(Vector3(0, 2, 20), Vector3(0, 2, 0))
 		await frames(player, 90)
 		var seen: Dictionary = player.get_render_stats()
-		check(int(seen.cpu_mirrored_model_members) > 0 if side > 0 else int(seen.cpu_mirrored_model_members) == 0,
+		check(int(seen.cpu_mirrored_model_members) > 0,
 			"model, owner %s: which MultiMesh has it (%s)" % [side, seen.cpu_mirrored_model_members])
 		check(states(player) == ["drawn"] and int(seen.cpu_draws) == 1, "model, owner %s: in view: drawn (%s, %s draws)" % [side, states(player), seen.cpu_draws])
 		camera.look_at_from_position(Vector3(0, 2, 20), Vector3(0, 2, 40))
