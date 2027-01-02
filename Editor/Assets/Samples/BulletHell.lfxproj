@@ -14,16 +14,16 @@
         "attributeGraph = attributeLayer()"
       ],
       "layout": {
-        "Bullets": {"x":679,"y":45},
+        "Bullets": {"x":766,"y":45},
         "Bullets texture": {"x":0,"y":138},
-        "Bullets material": {"x":349,"y":138},
-        "ownerMatrix": {"x":349,"y":0,"title":"Owner Matrix"},
+        "Bullets material": {"x":379,"y":138},
+        "ownerMatrix": {"x":379,"y":0,"title":"Owner Matrix"},
         "attributeGraph": {"x":0,"y":386,"title":"Attribute Graph"}
       },
       "comments": [
         {
           "title": "Sample guide",
-          "x": 1272,
+          "x": 1358.8,
           "y": 0,
           "values": {
             "text": [
@@ -185,10 +185,10 @@
         "image.result(color: imageSaturate)"
       ],
       "layout": {
-        "imageRadial": {"x":80,"y":80,"title":"Image Radial"},
-        "imageInvert": {"x":380,"y":80,"title":"Image Invert"},
-        "imageSaturate": {"x":680,"y":80,"title":"Image Saturate"},
-        "result": {"x":980,"y":80,"title":"Image Result"}
+        "imageRadial": {"x":0,"y":0,"title":"Image Radial"},
+        "imageInvert": {"x":330,"y":0,"title":"Image Invert"},
+        "imageSaturate": {"x":660,"y":0,"title":"Image Saturate"},
+        "result": {"x":990,"y":0,"title":"Image Result"}
       },
       "ids": {
         "imageRadial": "076ec15e-2bf3-2ea1-9e14-e9daf75a15fe",
@@ -203,8 +203,8 @@
         "image.result(color: imageTextureSample)"
       ],
       "layout": {
-        "imageTextureSample": {"x":80,"y":80,"title":"Image Texture Sample"},
-        "result": {"x":380,"y":80,"title":"Image Result"}
+        "imageTextureSample": {"x":0,"y":0,"title":"Image Texture Sample"},
+        "result": {"x":330,"y":0,"title":"Image Result"}
       },
       "ids": {
         "imageTextureSample": "31953185-6d95-5312-3d80-d34cd40954d2",

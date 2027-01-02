@@ -285,7 +285,7 @@
         "safeMass": {"x":330,"y":894,"title":"Safe Mass"},
         "_1Mass": {"x":700,"y":846,"title":"1 / Mass"},
         "Life": {"x":700,"y":1080},
-        "Size2": {"x":1824,"y":57,"title":"Size"},
+        "Size2": {"x":1817,"y":57,"title":"Size"},
         "Color2": {"x":330,"y":1386,"title":"Color"},
         "Rotation": {"x":1070,"y":599},
         "Inverse Mass": {"x":1070,"y":846}
@@ -403,7 +403,7 @@
         "clamp0": {"x":1070,"y":138,"title":"Clamp >= 0"},
         "scaleVector": {"x":1440,"y":138,"title":"Scale Vector"},
         "dampedVelocity": {"x":1887,"y":57,"title":"Damped Velocity"},
-        "Velocity2": {"x":2334,"y":57,"title":"Velocity"}
+        "Velocity2": {"x":2257,"y":57,"title":"Velocity"}
       },
       "ids": {
         "Velocity": "01c5b31d-2851-3b2a-01e9-7cac24c4c46f",
@@ -512,7 +512,7 @@
         "sizeScale": {"x":2192,"y":292,"title":"Size Scale"},
         "sizeOverLife2": {"x":2562,"y":292,"title":"Size over Life ×2"},
         "sizeOverLife": {"x":2939,"y":211,"title":"Size over Life"},
-        "Size2": {"x":3316,"y":211,"title":"Size"}
+        "Size2": {"x":3309,"y":211,"title":"Size"}
       },
       "ids": {
         "Size": "2bc8bb32-8781-4896-b909-0e89b11676a0",
@@ -1213,7 +1213,7 @@
         "safeMass": {"x":330,"y":894,"title":"Safe Mass"},
         "_1Mass": {"x":700,"y":846,"title":"1 / Mass"},
         "Life": {"x":700,"y":1080},
-        "Size2": {"x":1824,"y":57,"title":"Size"},
+        "Size2": {"x":1817,"y":57,"title":"Size"},
         "Color2": {"x":330,"y":1386,"title":"Color"},
         "Rotation": {"x":1070,"y":599},
         "Inverse Mass": {"x":1070,"y":846}
@@ -1333,7 +1333,7 @@
         "clamp0": {"x":1070,"y":138,"title":"Clamp >= 0"},
         "scaleVector": {"x":1440,"y":138,"title":"Scale Vector"},
         "dampedVelocity": {"x":1887,"y":57,"title":"Damped Velocity"},
-        "Velocity2": {"x":2334,"y":57,"title":"Velocity"}
+        "Velocity2": {"x":2257,"y":57,"title":"Velocity"}
       },
       "ids": {
         "Velocity": "0846c4b4-4e5b-a842-cf77-2f4400075cb7",
@@ -1442,7 +1442,7 @@
         "sizeScale": {"x":2192,"y":292,"title":"Size Scale"},
         "sizeOverLife2": {"x":2562,"y":292,"title":"Size over Life ×2"},
         "sizeOverLife": {"x":2939,"y":211,"title":"Size over Life"},
-        "Size2": {"x":3316,"y":211,"title":"Size"}
+        "Size2": {"x":3309,"y":211,"title":"Size"}
       },
       "ids": {
         "Size": "2fba0141-4237-dd3f-4f68-be969b7453da",
@@ -2283,7 +2283,7 @@
         "safeMass": {"x":330,"y":894,"title":"Safe Mass"},
         "_1Mass": {"x":700,"y":846,"title":"1 / Mass"},
         "Life": {"x":700,"y":1080},
-        "Size2": {"x":1824,"y":57,"title":"Size"},
+        "Size2": {"x":1817,"y":57,"title":"Size"},
         "Color2": {"x":330,"y":1386,"title":"Color"},
         "Rotation": {"x":1070,"y":599},
         "Inverse Mass": {"x":1070,"y":846}
@@ -2398,7 +2398,7 @@
         "clamp0": {"x":1070,"y":138,"title":"Clamp >= 0"},
         "scaleVector": {"x":1440,"y":138,"title":"Scale Vector"},
         "dampedVelocity": {"x":1887,"y":57,"title":"Damped Velocity"},
-        "Velocity2": {"x":2334,"y":57,"title":"Velocity"}
+        "Velocity2": {"x":2257,"y":57,"title":"Velocity"}
       },
       "ids": {
         "Velocity": "3db869f9-f983-248a-1d09-658f406a0e5c",
@@ -2507,7 +2507,7 @@
         "sizeScale": {"x":2192,"y":292,"title":"Size Scale"},
         "sizeOverLife2": {"x":2562,"y":292,"title":"Size over Life ×2"},
         "sizeOverLife": {"x":2939,"y":211,"title":"Size over Life"},
-        "Size2": {"x":3316,"y":211,"title":"Size"}
+        "Size2": {"x":3309,"y":211,"title":"Size"}
       },
       "ids": {
         "Size": "f5dc278f-78bd-1bdc-9840-a0befef6fd19",
@@ -2976,7 +2976,7 @@
         "safeMass": {"x":330,"y":894,"title":"Safe Mass"},
         "_1Mass": {"x":700,"y":846,"title":"1 / Mass"},
         "Life": {"x":700,"y":1080},
-        "Size2": {"x":1824,"y":57,"title":"Size"},
+        "Size2": {"x":1817,"y":57,"title":"Size"},
         "Color2": {"x":330,"y":1386,"title":"Color"},
         "Rotation": {"x":1070,"y":599},
         "Inverse Mass": {"x":1070,"y":846}
@@ -3096,7 +3096,7 @@
         "clamp0": {"x":1070,"y":138,"title":"Clamp >= 0"},
         "scaleVector": {"x":1440,"y":138,"title":"Scale Vector"},
         "dampedVelocity": {"x":1887,"y":57,"title":"Damped Velocity"},
-        "Velocity2": {"x":2334,"y":57,"title":"Velocity"}
+        "Velocity2": {"x":2257,"y":57,"title":"Velocity"}
       },
       "ids": {
         "Velocity": "e4848bff-7de1-3ff6-ac64-e8a040d037a6",
@@ -3205,7 +3205,7 @@
         "sizeScale": {"x":2192,"y":292,"title":"Size Scale"},
         "sizeOverLife2": {"x":2562,"y":292,"title":"Size over Life ×2"},
         "sizeOverLife": {"x":2939,"y":211,"title":"Size over Life"},
-        "Size2": {"x":3316,"y":211,"title":"Size"}
+        "Size2": {"x":3309,"y":211,"title":"Size"}
       },
       "ids": {
         "Size": "73eb40b0-eb16-10de-0966-9184696fda4e",
@@ -3695,7 +3695,7 @@
         "safeMass": {"x":330,"y":894,"title":"Safe Mass"},
         "_1Mass": {"x":700,"y":846,"title":"1 / Mass"},
         "Life": {"x":700,"y":1080},
-        "Size2": {"x":1824,"y":57,"title":"Size"},
+        "Size2": {"x":1817,"y":57,"title":"Size"},
         "Color2": {"x":330,"y":1386,"title":"Color"},
         "Rotation": {"x":1070,"y":599},
         "Inverse Mass": {"x":1070,"y":846}
@@ -3819,7 +3819,7 @@
         "clamp0": {"x":1070,"y":138,"title":"Clamp >= 0"},
         "scaleVector": {"x":1440,"y":138,"title":"Scale Vector"},
         "dampedVelocity": {"x":1887,"y":57,"title":"Damped Velocity"},
-        "Velocity2": {"x":2334,"y":57,"title":"Velocity"}
+        "Velocity2": {"x":2257,"y":57,"title":"Velocity"}
       },
       "ids": {
         "Velocity": "d3102bd9-7275-1c8a-8a43-3ccef958acdc",
@@ -3907,25 +3907,25 @@
       },
       "layout": {
         "Position": {"x":330,"y":0},
-        "Velocity": {"x":2111,"y":260},
+        "Velocity": {"x":1957,"y":260},
         "Strength": {"x":777,"y":526},
         "Frequency": {"x":0,"y":100},
         "Flow Speed": {"x":0,"y":376},
-        "Octaves": {"x":1224,"y":445},
-        "Seed": {"x":1224,"y":307},
+        "Octaves": {"x":1147,"y":445},
+        "Seed": {"x":1147,"y":307},
         "Delta": {"x":777,"y":664},
         "frequencyVector": {"x":330,"y":138,"title":"Frequency Vector"},
         "positionFrequency": {"x":777,"y":76,"title":"Position * Frequency"},
         "particleAge": {"x":0,"y":238,"title":"Particle Age"},
         "ageFlowSpeed": {"x":330,"y":276,"title":"Age * Flow Speed"},
         "flowVector": {"x":777,"y":238,"title":"Flow Vector"},
-        "noisePosition": {"x":1224,"y":145,"title":"Noise Position"},
-        "curlNoise": {"x":1671,"y":294,"title":"Curl Noise"},
-        "strengthDelta": {"x":1224,"y":583,"title":"Strength * Delta"},
-        "amountVector": {"x":1671,"y":528,"title":"Amount Vector"},
-        "noiseDeltaVelocity": {"x":2111,"y":398,"title":"Noise Delta Velocity"},
-        "velocityNoise": {"x":2558,"y":318,"title":"Velocity + Noise"},
-        "Velocity2": {"x":3005,"y":318,"title":"Velocity"}
+        "noisePosition": {"x":1147,"y":145,"title":"Noise Position"},
+        "curlNoise": {"x":1517,"y":294,"title":"Curl Noise"},
+        "strengthDelta": {"x":1147,"y":583,"title":"Strength * Delta"},
+        "amountVector": {"x":1517,"y":528,"title":"Amount Vector"},
+        "noiseDeltaVelocity": {"x":1957,"y":398,"title":"Noise Delta Velocity"},
+        "velocityNoise": {"x":2404,"y":318,"title":"Velocity + Noise"},
+        "Velocity2": {"x":2774,"y":318,"title":"Velocity"}
       },
       "ids": {
         "Position": "564cf277-f4e6-193b-d32d-dc5bed410e84",
@@ -4045,7 +4045,7 @@
         "sizeScale": {"x":2192,"y":292,"title":"Size Scale"},
         "sizeOverLife2": {"x":2562,"y":292,"title":"Size over Life ×2"},
         "sizeOverLife": {"x":2939,"y":211,"title":"Size over Life"},
-        "Size2": {"x":3316,"y":211,"title":"Size"}
+        "Size2": {"x":3309,"y":211,"title":"Size"}
       },
       "ids": {
         "Size": "aa93c7bf-1a8c-fceb-c9ba-9d553b4d493d",

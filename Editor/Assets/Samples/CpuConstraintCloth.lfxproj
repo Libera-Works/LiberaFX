@@ -186,7 +186,7 @@
         "gravityWind": {"held":{"b":{"type":"float","value":0}}}
       },
       "layout": {
-        "update": {"x":3669,"y":0,"title":"Update"},
+        "update": {"x":3592,"y":0,"title":"Update"},
         "particleAttributes": {"x":0,"y":120,"title":"Particle attributes"},
         "gravityWind": {"x":2522,"y":129,"title":"Gravity + wind"},
         "positionLanes": {"x":342,"y":144,"title":"Position lanes"},
@@ -199,8 +199,8 @@
         "forceXYZ": {"x":2892,"y":129,"title":"Force (XYZ)"},
         "invMass": {"x":2892,"y":267,"title":"InvMass"},
         "pinnedParticlesFeelNoForce": {"x":3222,"y":186,"title":"Pinned particles feel no force"},
-        "velocityForce": {"x":3669,"y":138,"title":"Velocity + force"},
-        "write": {"x":4131,"y":39,"title":"Update output"}
+        "velocityForce": {"x":3592,"y":138,"title":"Velocity + force"},
+        "write": {"x":4054,"y":39,"title":"Update output"}
       },
       "ids": {
         "update": "22ee231d-94c3-4133-8783-d1221f16c206",

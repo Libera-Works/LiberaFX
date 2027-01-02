@@ -292,7 +292,7 @@
         "safeMass": {"x":330,"y":894,"title":"Safe Mass"},
         "_1Mass": {"x":700,"y":846,"title":"1 / Mass"},
         "Life": {"x":700,"y":1080},
-        "Size2": {"x":1824,"y":57,"title":"Size"},
+        "Size2": {"x":1817,"y":57,"title":"Size"},
         "Color2": {"x":330,"y":1386,"title":"Color"},
         "Rotation": {"x":1070,"y":599},
         "Inverse Mass": {"x":1070,"y":846}
@@ -415,7 +415,7 @@
         "clamp0": {"x":1070,"y":138,"title":"Clamp >= 0"},
         "scaleVector": {"x":1440,"y":138,"title":"Scale Vector"},
         "dampedVelocity": {"x":1887,"y":57,"title":"Damped Velocity"},
-        "Velocity2": {"x":2334,"y":57,"title":"Velocity"}
+        "Velocity2": {"x":2257,"y":57,"title":"Velocity"}
       },
       "ids": {
         "Velocity": "64d36700-2fd4-cb4b-91a5-1ff8a842bdab",
@@ -503,25 +503,25 @@
       },
       "layout": {
         "Position": {"x":330,"y":0},
-        "Velocity": {"x":2111,"y":260},
+        "Velocity": {"x":1957,"y":260},
         "Strength": {"x":777,"y":526},
         "Frequency": {"x":0,"y":100},
         "Flow Speed": {"x":0,"y":376},
-        "Octaves": {"x":1224,"y":445},
-        "Seed": {"x":1224,"y":307},
+        "Octaves": {"x":1147,"y":445},
+        "Seed": {"x":1147,"y":307},
         "Delta": {"x":777,"y":664},
         "frequencyVector": {"x":330,"y":138,"title":"Frequency Vector"},
         "positionFrequency": {"x":777,"y":76,"title":"Position * Frequency"},
         "particleAge": {"x":0,"y":238,"title":"Particle Age"},
         "ageFlowSpeed": {"x":330,"y":276,"title":"Age * Flow Speed"},
         "flowVector": {"x":777,"y":238,"title":"Flow Vector"},
-        "noisePosition": {"x":1224,"y":145,"title":"Noise Position"},
-        "curlNoise": {"x":1671,"y":294,"title":"Curl Noise"},
-        "strengthDelta": {"x":1224,"y":583,"title":"Strength * Delta"},
-        "amountVector": {"x":1671,"y":528,"title":"Amount Vector"},
-        "noiseDeltaVelocity": {"x":2111,"y":398,"title":"Noise Delta Velocity"},
-        "velocityNoise": {"x":2558,"y":318,"title":"Velocity + Noise"},
-        "Velocity2": {"x":3005,"y":318,"title":"Velocity"}
+        "noisePosition": {"x":1147,"y":145,"title":"Noise Position"},
+        "curlNoise": {"x":1517,"y":294,"title":"Curl Noise"},
+        "strengthDelta": {"x":1147,"y":583,"title":"Strength * Delta"},
+        "amountVector": {"x":1517,"y":528,"title":"Amount Vector"},
+        "noiseDeltaVelocity": {"x":1957,"y":398,"title":"Noise Delta Velocity"},
+        "velocityNoise": {"x":2404,"y":318,"title":"Velocity + Noise"},
+        "Velocity2": {"x":2774,"y":318,"title":"Velocity"}
       },
       "ids": {
         "Position": "c49a1b17-dd47-ecf4-7475-97e3b45be806",
@@ -641,7 +641,7 @@
         "sizeScale": {"x":2192,"y":292,"title":"Size Scale"},
         "sizeOverLife2": {"x":2562,"y":292,"title":"Size over Life ×2"},
         "sizeOverLife": {"x":2939,"y":211,"title":"Size over Life"},
-        "Size2": {"x":3316,"y":211,"title":"Size"}
+        "Size2": {"x":3309,"y":211,"title":"Size"}
       },
       "ids": {
         "Size": "90f12d02-52c0-e409-4bfd-828b60fb9caf",
@@ -1168,7 +1168,7 @@
         "safeMass": {"x":330,"y":894,"title":"Safe Mass"},
         "_1Mass": {"x":700,"y":846,"title":"1 / Mass"},
         "Life": {"x":700,"y":1080},
-        "Size2": {"x":1824,"y":57,"title":"Size"},
+        "Size2": {"x":1817,"y":57,"title":"Size"},
         "Color2": {"x":330,"y":1386,"title":"Color"},
         "Rotation": {"x":1070,"y":599},
         "Inverse Mass": {"x":1070,"y":846}
@@ -1291,7 +1291,7 @@
         "clamp0": {"x":1070,"y":138,"title":"Clamp >= 0"},
         "scaleVector": {"x":1440,"y":138,"title":"Scale Vector"},
         "dampedVelocity": {"x":1887,"y":57,"title":"Damped Velocity"},
-        "Velocity2": {"x":2334,"y":57,"title":"Velocity"}
+        "Velocity2": {"x":2257,"y":57,"title":"Velocity"}
       },
       "ids": {
         "Velocity": "16980e0c-9d54-1f0b-aa88-ae4675892087",
@@ -1379,25 +1379,25 @@
       },
       "layout": {
         "Position": {"x":330,"y":0},
-        "Velocity": {"x":2111,"y":260},
+        "Velocity": {"x":1957,"y":260},
         "Strength": {"x":777,"y":526},
         "Frequency": {"x":0,"y":100},
         "Flow Speed": {"x":0,"y":376},
-        "Octaves": {"x":1224,"y":445},
-        "Seed": {"x":1224,"y":307},
+        "Octaves": {"x":1147,"y":445},
+        "Seed": {"x":1147,"y":307},
         "Delta": {"x":777,"y":664},
         "frequencyVector": {"x":330,"y":138,"title":"Frequency Vector"},
         "positionFrequency": {"x":777,"y":76,"title":"Position * Frequency"},
         "particleAge": {"x":0,"y":238,"title":"Particle Age"},
         "ageFlowSpeed": {"x":330,"y":276,"title":"Age * Flow Speed"},
         "flowVector": {"x":777,"y":238,"title":"Flow Vector"},
-        "noisePosition": {"x":1224,"y":145,"title":"Noise Position"},
-        "curlNoise": {"x":1671,"y":294,"title":"Curl Noise"},
-        "strengthDelta": {"x":1224,"y":583,"title":"Strength * Delta"},
-        "amountVector": {"x":1671,"y":528,"title":"Amount Vector"},
-        "noiseDeltaVelocity": {"x":2111,"y":398,"title":"Noise Delta Velocity"},
-        "velocityNoise": {"x":2558,"y":318,"title":"Velocity + Noise"},
-        "Velocity2": {"x":3005,"y":318,"title":"Velocity"}
+        "noisePosition": {"x":1147,"y":145,"title":"Noise Position"},
+        "curlNoise": {"x":1517,"y":294,"title":"Curl Noise"},
+        "strengthDelta": {"x":1147,"y":583,"title":"Strength * Delta"},
+        "amountVector": {"x":1517,"y":528,"title":"Amount Vector"},
+        "noiseDeltaVelocity": {"x":1957,"y":398,"title":"Noise Delta Velocity"},
+        "velocityNoise": {"x":2404,"y":318,"title":"Velocity + Noise"},
+        "Velocity2": {"x":2774,"y":318,"title":"Velocity"}
       },
       "ids": {
         "Position": "9246568c-6144-cf20-d541-3a0455f02f08",
@@ -1517,7 +1517,7 @@
         "sizeScale": {"x":2192,"y":292,"title":"Size Scale"},
         "sizeOverLife2": {"x":2562,"y":292,"title":"Size over Life ×2"},
         "sizeOverLife": {"x":2939,"y":211,"title":"Size over Life"},
-        "Size2": {"x":3316,"y":211,"title":"Size"}
+        "Size2": {"x":3309,"y":211,"title":"Size"}
       },
       "ids": {
         "Size": "55b3e8ea-8b14-9c60-54ef-f06e966df5a5",

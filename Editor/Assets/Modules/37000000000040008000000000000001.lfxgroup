@@ -89,7 +89,7 @@
         "`End Complete (no implicit destruction)` = groupOutputSignal(endComplete)"
       ],
       "layout": {
-        "instancePhase": {"x":1370,"y":0,"title":"Instance Phase"},
+        "instancePhase": {"x":1410,"y":0,"title":"Instance Phase"},
         "phaseTime": {"x":0,"y":312,"title":"Phase Time"},
         "Start Length": {"x":0,"y":124},
         "Loop Length": {"x":330,"y":574},
@@ -99,18 +99,18 @@
         "End Length": {"x":0,"y":450},
         "End Request (Loop only)": {"x":330,"y":988},
         "startComplete": {"x":330,"y":100,"title":"Start Complete"},
-        "enterLoop": {"x":660,"y":135,"title":"Enter Loop"},
-        "loopClock": {"x":660,"y":687,"title":"Loop Clock"},
-        "enterEnd": {"x":1370,"y":711,"title":"Enter End"},
+        "enterLoop": {"x":700,"y":135,"title":"Enter Loop"},
+        "loopClock": {"x":700,"y":687,"title":"Loop Clock"},
+        "enterEnd": {"x":1410,"y":711,"title":"Enter End"},
         "endComplete": {"x":330,"y":406,"title":"End Complete"},
-        "startCompleteFlag": {"x":660,"y":273,"title":"Start Complete Flag"},
-        "startData": {"x":1370,"y":138,"title":"Start Data"},
-        "endCompleteFlag": {"x":660,"y":549,"title":"End Complete Flag"},
-        "endData": {"x":1370,"y":396,"title":"End Data"},
-        "activePhaseOnly": {"x":1740,"y":146,"title":"Active Phase Only"},
-        "Time / Index / Boundaries / Complete": {"x":2267,"y":146},
+        "startCompleteFlag": {"x":700,"y":273,"title":"Start Complete Flag"},
+        "startData": {"x":1410,"y":138,"title":"Start Data"},
+        "endCompleteFlag": {"x":700,"y":549,"title":"End Complete Flag"},
+        "endData": {"x":1410,"y":396,"title":"End Data"},
+        "activePhaseOnly": {"x":1780,"y":146,"title":"Active Phase Only"},
+        "Time / Index / Boundaries / Complete": {"x":2307,"y":146},
         "Phase Time": {"x":330,"y":268},
-        "End Complete (no implicit destruction)": {"x":660,"y":411}
+        "End Complete (no implicit destruction)": {"x":700,"y":411}
       },
       "ids": {
         "instancePhase": "37010000-0000-4000-8000-000000000001",

@@ -136,9 +136,9 @@
         "proceduralGlow = particle.spriteRenderer(material: Material)"
       ],
       "layout": {
-        "emission": {"x":0,"y":-148,"title":"Emission"},
-        "spawn": {"x":0,"y":0,"title":"Spawn"},
-        "update": {"x":0,"y":276,"title":"Update"},
+        "emission": {"x":0,"y":0,"title":"Emission"},
+        "spawn": {"x":0,"y":276,"title":"Spawn"},
+        "update": {"x":0,"y":414,"title":"Update"},
         "Material": {"x":0,"y":138},
         "proceduralGlow": {"x":330,"y":120,"title":"Procedural glow"}
       },
@@ -161,11 +161,11 @@
         "output `Spawn requests` = add"
       ],
       "layout": {
-        "emissionStart": {"x":40,"y":320,"title":"Emission Start"},
-        "initialBurst": {"x":520,"y":300,"title":"Initial Burst"},
-        "emitterRate": {"x":520,"y":40,"title":"Emitter Rate"},
-        "add": {"x":1100,"y":100,"title":"Add"},
-        "Spawn requests": {"x":1600,"y":100}
+        "emissionStart": {"x":0,"y":162,"title":"Emission Start"},
+        "initialBurst": {"x":330,"y":162,"title":"Initial Burst"},
+        "emitterRate": {"x":330,"y":0,"title":"Emitter Rate"},
+        "add": {"x":782,"y":69,"title":"Add"},
+        "Spawn requests": {"x":1152,"y":69}
       },
       "ids": {
         "emissionStart": "98a18629-4a10-e777-98e0-205d1da9d6bc",

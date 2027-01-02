@@ -56,18 +56,18 @@
       ],
       "layout": {
         "Position": {"x":0,"y":348},
-        "Velocity": {"x":1334,"y":281},
+        "Velocity": {"x":1257,"y":281},
         "Point": {"x":0,"y":486},
         "Speed Min": {"x":0,"y":624},
         "Speed Max": {"x":0,"y":762},
         "particleSeed": {"x":0,"y":0,"title":"Particle Seed"},
         "positionPoint": {"x":447,"y":350,"title":"Position - Point"},
-        "outward": {"x":894,"y":362,"title":"Outward"},
+        "outward": {"x":817,"y":362,"title":"Outward"},
         "randomSpeed": {"x":447,"y":512,"title":"Random Speed"},
-        "outwardVelocity3": {"x":894,"y":500,"title":"Outward Velocity ×3"},
-        "outwardVelocity": {"x":1334,"y":419,"title":"Outward Velocity"},
-        "velocityOutward": {"x":1781,"y":338,"title":"Velocity + Outward"},
-        "Velocity2": {"x":2228,"y":338,"title":"Velocity"}
+        "outwardVelocity3": {"x":817,"y":500,"title":"Outward Velocity ×3"},
+        "outwardVelocity": {"x":1257,"y":419,"title":"Outward Velocity"},
+        "velocityOutward": {"x":1704,"y":338,"title":"Velocity + Outward"},
+        "Velocity2": {"x":2074,"y":338,"title":"Velocity"}
       },
       "ids": {
         "Position": "33f3b616-ff06-beb7-6107-047fb980dc22",

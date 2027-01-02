@@ -100,12 +100,12 @@
         "radialBlur = particle.radialBlurRenderer()"
       ],
       "layout": {
-        "emission": {"x":0,"y":-148,"title":"Emission"},
-        "spawn": {"x":0,"y":0,"title":"Spawn"},
-        "update": {"x":0,"y":276,"title":"Update"},
-        "Material": {"x":0,"y":138},
-        "flash": {"x":424,"y":120,"title":"Flash"},
-        "radialBlur": {"x":0,"y":414,"title":"Radial blur"}
+        "emission": {"x":0,"y":0,"title":"Emission"},
+        "spawn": {"x":0,"y":138,"title":"Spawn"},
+        "update": {"x":0,"y":414,"title":"Update"},
+        "Material": {"x":0,"y":276},
+        "flash": {"x":424,"y":258,"title":"Flash"},
+        "radialBlur": {"x":0,"y":552,"title":"Radial blur"}
       },
       "ids": {
         "emission": "be5f114c-e803-80b0-d7ce-04dd9d06841d",
@@ -127,11 +127,11 @@
         "output `Spawn requests` = add"
       ],
       "layout": {
-        "emissionStart": {"x":40,"y":320,"title":"Emission Start"},
-        "initialBurst": {"x":520,"y":300,"title":"Initial Burst"},
-        "emitterRate": {"x":520,"y":40,"title":"Emitter Rate"},
-        "add": {"x":1100,"y":100,"title":"Add"},
-        "Spawn requests": {"x":1600,"y":100}
+        "emissionStart": {"x":0,"y":162,"title":"Emission Start"},
+        "initialBurst": {"x":330,"y":162,"title":"Initial Burst"},
+        "emitterRate": {"x":330,"y":0,"title":"Emitter Rate"},
+        "add": {"x":782,"y":69,"title":"Add"},
+        "Spawn requests": {"x":1152,"y":69}
       },
       "ids": {
         "emissionStart": "fdff1f46-656d-b7cb-97b1-b1262f9c11f4",
@@ -201,16 +201,16 @@
       ],
       "layout": {
         "facing": {"x":1030,"y":0,"title":"Facing"},
-        "rollAxes": {"x":1557,"y":32,"title":"Roll Axes"},
+        "rollAxes": {"x":1490,"y":32,"title":"Roll Axes"},
         "renderParticle": {"x":0,"y":128,"title":"Render Particle"},
-        "output": {"x":1997,"y":146,"title":"Render Output"},
+        "output": {"x":1930,"y":146,"title":"Render Output"},
         "_1NormalizedAge": {"x":330,"y":368,"title":"1 − Normalized Age"},
         "taper2": {"x":1030,"y":258,"title":"Taper ×2"},
-        "widthAlongTheTrail": {"x":1557,"y":218,"title":"Width along the trail"},
+        "widthAlongTheTrail": {"x":1490,"y":218,"title":"Width along the trail"},
         "colourAsVector": {"x":700,"y":339,"title":"Colour as vector"},
         "fade4": {"x":700,"y":477,"title":"Fade ×4"},
         "colourAlongTheTrail": {"x":1030,"y":396,"title":"Colour along the trail"},
-        "fadedColour": {"x":1557,"y":380,"title":"Faded colour"}
+        "fadedColour": {"x":1490,"y":380,"title":"Faded colour"}
       },
       "ids": {
         "facing": "6563a552-4fc5-400f-8a55-17a9ac837cec",
@@ -271,12 +271,12 @@
         "radialBlur = particle.radialBlurRenderer()"
       ],
       "layout": {
-        "emission": {"x":0,"y":-148,"title":"Emission"},
-        "spawn": {"x":0,"y":0,"title":"Spawn"},
-        "update": {"x":0,"y":276,"title":"Update"},
-        "Material": {"x":0,"y":138},
-        "flash": {"x":424,"y":120,"title":"Flash"},
-        "radialBlur": {"x":0,"y":414,"title":"Radial blur"}
+        "emission": {"x":0,"y":0,"title":"Emission"},
+        "spawn": {"x":0,"y":138,"title":"Spawn"},
+        "update": {"x":0,"y":414,"title":"Update"},
+        "Material": {"x":0,"y":276},
+        "flash": {"x":424,"y":258,"title":"Flash"},
+        "radialBlur": {"x":0,"y":552,"title":"Radial blur"}
       },
       "ids": {
         "emission": "2e453372-667b-f3ea-7a68-2fa21cc0d20f",
@@ -298,11 +298,11 @@
         "output `Spawn requests` = add"
       ],
       "layout": {
-        "emissionStart": {"x":40,"y":320,"title":"Emission Start"},
-        "initialBurst": {"x":520,"y":300,"title":"Initial Burst"},
-        "emitterRate": {"x":520,"y":40,"title":"Emitter Rate"},
-        "add": {"x":1100,"y":100,"title":"Add"},
-        "Spawn requests": {"x":1600,"y":100}
+        "emissionStart": {"x":0,"y":162,"title":"Emission Start"},
+        "initialBurst": {"x":330,"y":162,"title":"Initial Burst"},
+        "emitterRate": {"x":330,"y":0,"title":"Emitter Rate"},
+        "add": {"x":782,"y":69,"title":"Add"},
+        "Spawn requests": {"x":1152,"y":69}
       },
       "ids": {
         "emissionStart": "508b8c00-440b-3201-2bcc-08e762fd08f9",
@@ -372,16 +372,16 @@
       ],
       "layout": {
         "facing": {"x":1030,"y":0,"title":"Facing"},
-        "rollAxes": {"x":1557,"y":32,"title":"Roll Axes"},
+        "rollAxes": {"x":1490,"y":32,"title":"Roll Axes"},
         "renderParticle": {"x":0,"y":128,"title":"Render Particle"},
-        "output": {"x":1997,"y":146,"title":"Render Output"},
+        "output": {"x":1930,"y":146,"title":"Render Output"},
         "_1NormalizedAge": {"x":330,"y":368,"title":"1 − Normalized Age"},
         "taper2": {"x":1030,"y":258,"title":"Taper ×2"},
-        "widthAlongTheTrail": {"x":1557,"y":218,"title":"Width along the trail"},
+        "widthAlongTheTrail": {"x":1490,"y":218,"title":"Width along the trail"},
         "colourAsVector": {"x":700,"y":339,"title":"Colour as vector"},
         "fade4": {"x":700,"y":477,"title":"Fade ×4"},
         "colourAlongTheTrail": {"x":1030,"y":396,"title":"Colour along the trail"},
-        "fadedColour": {"x":1557,"y":380,"title":"Faded colour"}
+        "fadedColour": {"x":1490,"y":380,"title":"Faded colour"}
       },
       "ids": {
         "facing": "67976bd1-bed4-455e-96b6-ac29b8935fd6",
@@ -441,9 +441,9 @@
         "proceduralGlow = particle.spriteRenderer(material: Material)"
       ],
       "layout": {
-        "emission": {"x":0,"y":-148,"title":"Emission"},
-        "spawn": {"x":0,"y":0,"title":"Spawn"},
-        "update": {"x":0,"y":276,"title":"Update"},
+        "emission": {"x":0,"y":0,"title":"Emission"},
+        "spawn": {"x":0,"y":276,"title":"Spawn"},
+        "update": {"x":0,"y":414,"title":"Update"},
         "Material": {"x":0,"y":138},
         "proceduralGlow": {"x":330,"y":120,"title":"Procedural glow"}
       },
@@ -466,11 +466,11 @@
         "output `Spawn requests` = add"
       ],
       "layout": {
-        "emissionStart": {"x":40,"y":320,"title":"Emission Start"},
-        "initialBurst": {"x":520,"y":300,"title":"Initial Burst"},
-        "emitterRate": {"x":520,"y":40,"title":"Emitter Rate"},
-        "add": {"x":1100,"y":100,"title":"Add"},
-        "Spawn requests": {"x":1600,"y":100}
+        "emissionStart": {"x":0,"y":162,"title":"Emission Start"},
+        "initialBurst": {"x":330,"y":162,"title":"Initial Burst"},
+        "emitterRate": {"x":330,"y":0,"title":"Emitter Rate"},
+        "add": {"x":782,"y":69,"title":"Add"},
+        "Spawn requests": {"x":1152,"y":69}
       },
       "ids": {
         "emissionStart": "915badb2-337a-b93a-1141-36eaeb14539c",

@@ -91,7 +91,7 @@
         "speedScale": {"x":1997,"y":138,"title":"Speed Scale"},
         "sizeBySpeed2": {"x":2367,"y":138,"title":"Size by Speed ×2"},
         "sizeBySpeed": {"x":2744,"y":57,"title":"Size by Speed"},
-        "Size2": {"x":3121,"y":57,"title":"Size"}
+        "Size2": {"x":3114,"y":57,"title":"Size"}
       },
       "ids": {
         "Velocity": "053b1d7e-b4bb-760f-c0d5-4ae6ea3c283a",

@@ -171,20 +171,20 @@
         "particleColor = vector4ToColor(tint)"
       ],
       "layout": {
-        "update": {"x":2955,"y":0,"title":"Update"},
+        "update": {"x":2801,"y":0,"title":"Update"},
         "particleAttributes": {"x":0,"y":100,"title":"Particle attributes"},
         "hand": {"x":342,"y":308,"title":"Hand"},
         "step": {"x":342,"y":170,"title":"Step"},
         "forceStep": {"x":672,"y":190,"title":"Force × step"},
-        "velocityForce": {"x":1119,"y":166,"title":"Velocity + force"},
-        "drag": {"x":1566,"y":166,"title":"Drag"},
-        "move": {"x":2033,"y":142,"title":"Move"},
-        "write": {"x":3422,"y":104,"title":"Update output"},
-        "backOnTheGlass": {"x":2515,"y":138,"title":"Back on the glass"},
-        "glassRadius": {"x":2955,"y":138,"title":"Glass radius"},
-        "glowNearTheHand": {"x":2033,"y":468,"title":"Glow near the hand"},
-        "tint": {"x":2515,"y":324,"title":"Tint"},
-        "particleColor": {"x":2955,"y":324,"title":"Particle color"}
+        "velocityForce": {"x":1042,"y":166,"title":"Velocity + force"},
+        "drag": {"x":1412,"y":166,"title":"Drag"},
+        "move": {"x":1879,"y":142,"title":"Move"},
+        "write": {"x":3268,"y":104,"title":"Update output"},
+        "backOnTheGlass": {"x":2361,"y":138,"title":"Back on the glass"},
+        "glassRadius": {"x":2801,"y":138,"title":"Glass radius"},
+        "glowNearTheHand": {"x":1879,"y":468,"title":"Glow near the hand"},
+        "tint": {"x":2361,"y":324,"title":"Tint"},
+        "particleColor": {"x":2801,"y":324,"title":"Particle color"}
       },
       "ids": {
         "update": "7c8df2ba-8527-48bc-9605-f65a80c05747",
@@ -275,17 +275,17 @@
         "renderView": {"x":0,"y":609,"title":"Render View"},
         "matrixAxes": {"x":330,"y":609,"title":"Matrix Axes"},
         "renderParticle": {"x":0,"y":3,"title":"Render Particle"},
-        "output": {"x":2578,"y":186,"title":"Render Output"},
+        "output": {"x":2347,"y":186,"title":"Render Output"},
         "bendsForEachMeter": {"x":330,"y":0,"title":"Bends for each meter"},
         "movesOn": {"x":330,"y":186,"title":"Moves on"},
         "time": {"x":0,"y":351,"title":"Time"},
         "placeInTheNoise": {"x":797,"y":81,"title":"Place in the noise"},
-        "curlNoise": {"x":1244,"y":81,"title":"Curl noise"},
+        "curlNoise": {"x":1167,"y":81,"title":"Curl noise"},
         "n": {"x":330,"y":387,"title":"n²"},
         "nN0AtBothEnds": {"x":797,"y":363,"title":"n − n²: 0 at both ends"},
-        "share": {"x":1244,"y":363,"title":"Share"},
-        "awayFromTheLine": {"x":1684,"y":210,"title":"Away from the line"},
-        "wanderingPoint": {"x":2131,"y":186,"title":"Wandering point"}
+        "share": {"x":1167,"y":363,"title":"Share"},
+        "awayFromTheLine": {"x":1607,"y":210,"title":"Away from the line"},
+        "wanderingPoint": {"x":1977,"y":186,"title":"Wandering point"}
       },
       "ids": {
         "renderView": "abd2e15e-20eb-4c2c-8807-9731af7a5335",

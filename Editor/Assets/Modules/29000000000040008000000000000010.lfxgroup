@@ -59,7 +59,7 @@
         "sampleRadius": {"x":1464,"y":329,"title":"Sample Radius"},
         "radiusVector": {"x":1834,"y":329,"title":"Radius Vector"},
         "localPosition": {"x":2164,"y":305,"title":"Local Position"},
-        "Position": {"x":2611,"y":305},
+        "Position": {"x":2534,"y":305},
         "Normal": {"x":722,"y":626}
       },
       "ids": {

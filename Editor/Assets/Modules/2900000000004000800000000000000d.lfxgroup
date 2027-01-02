@@ -45,10 +45,10 @@
         "Center": {"x":0,"y":138},
         "Speed": {"x":447,"y":219},
         "positionCenter": {"x":447,"y":57,"title":"Position - Center"},
-        "outwardDirection": {"x":894,"y":69,"title":"Outward Direction"},
-        "speedVector": {"x":894,"y":207,"title":"Speed Vector"},
-        "radialVelocity": {"x":1334,"y":126,"title":"Radial Velocity"},
-        "Velocity": {"x":1781,"y":126}
+        "outwardDirection": {"x":817,"y":69,"title":"Outward Direction"},
+        "speedVector": {"x":817,"y":207,"title":"Speed Vector"},
+        "radialVelocity": {"x":1257,"y":126,"title":"Radial Velocity"},
+        "Velocity": {"x":1627,"y":126}
       },
       "ids": {
         "Position": "ba6fe40f-04ad-fc73-12da-fa98f0a70152",

@@ -21,7 +21,7 @@
         "attributeGraph = attributeLayer()"
       ],
       "layout": {
-        "Blade": {"x":3051,"y":215},
+        "Blade": {"x":2974,"y":215},
         "Sparks from the blade": {"x":890,"y":19},
         "Sparks from the blade texture": {"x":0,"y":0},
         "Sparks from the blade material": {"x":430,"y":67},
@@ -29,18 +29,18 @@
         "whereTheBladeIs": {"x":0,"y":248,"title":"Where the blade is"},
         "tipInTheFrameBefore": {"x":890,"y":361,"title":"Tip in the frame before"},
         "wayOfTheTip": {"x":1423,"y":337,"title":"Way of the tip"},
-        "lengthOfTheWay": {"x":1870,"y":349,"title":"Length of the way"},
-        "timeOfTheFrame": {"x":1870,"y":487,"title":"Time of the frame"},
+        "lengthOfTheWay": {"x":1793,"y":349,"title":"Length of the way"},
+        "timeOfTheFrame": {"x":1793,"y":487,"title":"Time of the frame"},
         "deltaTime": {"x":1423,"y":499,"title":"Delta Time"},
-        "speedOfTheTip": {"x":2310,"y":406,"title":"Speed of the tip"},
-        "strengthOfTheTrail": {"x":2680,"y":406,"title":"Strength of the trail"},
-        "Blade material": {"x":2680,"y":144},
+        "speedOfTheTip": {"x":2233,"y":406,"title":"Speed of the tip"},
+        "strengthOfTheTrail": {"x":2603,"y":406,"title":"Strength of the trail"},
+        "Blade material": {"x":2603,"y":144},
         "attributeGraph": {"x":0,"y":386,"title":"Attribute Graph"}
       },
       "comments": [
         {
           "title": "Sample guide",
-          "x": 3644.2,
+          "x": 3567.2,
           "y": 0,
           "values": {
             "text": [
@@ -321,7 +321,7 @@
         "safeMass": {"x":330,"y":894,"title":"Safe Mass"},
         "_1Mass": {"x":700,"y":846,"title":"1 / Mass"},
         "Life": {"x":700,"y":1080},
-        "Size2": {"x":1824,"y":57,"title":"Size"},
+        "Size2": {"x":1817,"y":57,"title":"Size"},
         "Color2": {"x":330,"y":1386,"title":"Color"},
         "Rotation": {"x":1070,"y":599},
         "Inverse Mass": {"x":1070,"y":846}
@@ -464,7 +464,7 @@
         "clamp0": {"x":1070,"y":138,"title":"Clamp >= 0"},
         "scaleVector": {"x":1440,"y":138,"title":"Scale Vector"},
         "dampedVelocity": {"x":1887,"y":57,"title":"Damped Velocity"},
-        "Velocity2": {"x":2334,"y":57,"title":"Velocity"}
+        "Velocity2": {"x":2257,"y":57,"title":"Velocity"}
       },
       "ids": {
         "Velocity": "1db5fcee-3138-aecd-a0b0-c6b4ad2abb9d",
@@ -573,7 +573,7 @@
         "sizeScale": {"x":2192,"y":292,"title":"Size Scale"},
         "sizeOverLife2": {"x":2562,"y":292,"title":"Size over Life ×2"},
         "sizeOverLife": {"x":2939,"y":211,"title":"Size over Life"},
-        "Size2": {"x":3316,"y":211,"title":"Size"}
+        "Size2": {"x":3309,"y":211,"title":"Size"}
       },
       "ids": {
         "Size": "61b5f472-c750-2469-8a81-425adcf5842c",
@@ -1106,7 +1106,7 @@
         "safeMass": {"x":330,"y":894,"title":"Safe Mass"},
         "_1Mass": {"x":700,"y":846,"title":"1 / Mass"},
         "Life": {"x":700,"y":1080},
-        "Size2": {"x":1824,"y":57,"title":"Size"},
+        "Size2": {"x":1817,"y":57,"title":"Size"},
         "Color2": {"x":330,"y":1386,"title":"Color"},
         "Rotation": {"x":1070,"y":599},
         "Inverse Mass": {"x":1070,"y":846}
@@ -1225,7 +1225,7 @@
         "clamp0": {"x":1070,"y":138,"title":"Clamp >= 0"},
         "scaleVector": {"x":1440,"y":138,"title":"Scale Vector"},
         "dampedVelocity": {"x":1887,"y":57,"title":"Damped Velocity"},
-        "Velocity2": {"x":2334,"y":57,"title":"Velocity"}
+        "Velocity2": {"x":2257,"y":57,"title":"Velocity"}
       },
       "ids": {
         "Velocity": "fac3b704-f118-78f4-ca9a-333e02a87a31",
@@ -1334,7 +1334,7 @@
         "sizeScale": {"x":2192,"y":292,"title":"Size Scale"},
         "sizeOverLife2": {"x":2562,"y":292,"title":"Size over Life ×2"},
         "sizeOverLife": {"x":2939,"y":211,"title":"Size over Life"},
-        "Size2": {"x":3316,"y":211,"title":"Size"}
+        "Size2": {"x":3309,"y":211,"title":"Size"}
       },
       "ids": {
         "Size": "a97c8200-f2a0-a19b-2c0c-44bdadb1f66b",

@@ -82,8 +82,8 @@
         "Right": {"x":1677,"y":75},
         "Up": {"x":1677,"y":213},
         "Size2": {"x":2417,"y":464,"title":"Size"},
-        "positionBack": {"x":3564,"y":312,"title":"Position - back"},
-        "Position2": {"x":4011,"y":312,"title":"Position"}
+        "positionBack": {"x":3487,"y":312,"title":"Position - back"},
+        "Position2": {"x":3857,"y":312,"title":"Position"}
       },
       "ids": {
         "renderParticle": "f0390a4a-b9a0-e733-f3ff-4151f9c12929",

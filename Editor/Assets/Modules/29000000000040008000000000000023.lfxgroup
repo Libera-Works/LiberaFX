@@ -56,7 +56,7 @@
         "dampen01": {"x":1627,"y":243,"title":"Dampen 0-1"},
         "limitedVelocity3": {"x":2367,"y":90,"title":"Limited Velocity ×3"},
         "limitedVelocity": {"x":2697,"y":66,"title":"Limited Velocity"},
-        "Velocity2": {"x":3144,"y":66,"title":"Velocity"}
+        "Velocity2": {"x":3067,"y":66,"title":"Velocity"}
       },
       "ids": {
         "Velocity": "d090ff36-70c6-facc-d4d7-c2593dcae9a5",

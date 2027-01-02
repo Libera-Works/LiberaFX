@@ -41,7 +41,7 @@
         "time": {"x":371,"y":201,"title":"Time"},
         "notWhileItShallStay": {"x":1111,"y":177,"title":"Not while it shall stay"},
         "theTimeIsOver": {"x":1481,"y":177,"title":"The time is over"},
-        "enterEnd": {"x":1811,"y":201,"title":"Enter End"},
+        "enterEnd": {"x":1851,"y":201,"title":"Enter End"},
         "wayInThePhaseEnd": {"x":360,"y":996,"title":"Way in the phase End"},
         "phaseTime": {"x":30,"y":996,"title":"Phase Time"},
         "onlyInEnd": {"x":730,"y":891,"title":"Only in End"},
@@ -49,27 +49,27 @@
         "theTimeOrFinish": {"x":1060,"y":810,"title":"The time or Finish"},
         "finishState": {"x":730,"y":705,"title":"Finish State"},
         "gone0To1": {"x":1430,"y":810,"title":"Gone, 0 to 1"},
-        "growsAsItGoes": {"x":2580,"y":550,"title":"Grows as it goes"},
-        "size3": {"x":2950,"y":550,"title":"Size ×3"},
-        "atTheOwner": {"x":3280,"y":406,"title":"At the owner"},
-        "ownerMatrix": {"x":2950,"y":412,"title":"Owner Matrix"},
-        "lines": {"x":3747,"y":253,"title":"Lines"},
-        "Material of the lines": {"x":3280,"y":120},
-        "Material of the joints": {"x":3280,"y":664},
-        "Joints": {"x":3747,"y":467},
+        "growsAsItGoes": {"x":2620,"y":550,"title":"Grows as it goes"},
+        "size3": {"x":2990,"y":550,"title":"Size ×3"},
+        "atTheOwner": {"x":3320,"y":406,"title":"At the owner"},
+        "ownerMatrix": {"x":2990,"y":412,"title":"Owner Matrix"},
+        "lines": {"x":3787,"y":253,"title":"Lines"},
+        "Material of the lines": {"x":3320,"y":120},
+        "Material of the joints": {"x":3320,"y":664},
+        "Joints": {"x":3787,"y":467},
         "Gone, 0 to 1": {
           "x": 1800,
           "y": 810,
           "title": "Named Reroute Declaration",
-          "uses": [{"x":2231,"y":544,"to":["growsAsItGoes.a","Material of the lines.gone.directionU","Material of the joints.gone.directionU","Joints.update.Gone"]}]
+          "uses": [{"x":2271,"y":544,"to":["growsAsItGoes.a","Material of the lines.gone.directionU","Material of the joints.gone.directionU","Joints.update.Gone"]}]
         },
-        "attributeGraph": {"x":2231,"y":192,"title":"Attribute Graph"},
+        "attributeGraph": {"x":2271,"y":192,"title":"Attribute Graph"},
         "worldTopology": {"x":30,"y":201,"title":"World Topology"}
       },
       "comments": [
         {
           "title": "Sample guide",
-          "x": 4370,
+          "x": 4410,
           "y": 0,
           "values": {
             "text": [
@@ -92,7 +92,7 @@
               "When the time is over, the effect enters the phase End. With Stay Until Finished on, it does not.",
               "時間が来ると、フェーズが End に変わります。Stay Until Finished がオンの間は変わりません。"
             ],
-            "width": 2081,
+            "width": 2121,
             "height": 525
           }
         },
@@ -111,7 +111,7 @@
         },
         {
           "title": "Drawing",
-          "x": 2201,
+          "x": 2241,
           "y": 0,
           "values": {"text":["Both renderers get the same Draw Matrix and the same Gone.","2 つのレンダラーに、同じ Draw Matrix と同じ Gone を渡します。"],"width":2019,"height":950}
         }
@@ -317,9 +317,9 @@
         "sway": {"x":10172,"y":704,"title":"Sway"},
         "size3": {"x":9802,"y":512,"title":"Size ×3"},
         "onTheDome": {"x":10172,"y":518,"title":"On the dome"},
-        "placeNow": {"x":10639,"y":599,"title":"Place now"},
-        "renderContext": {"x":10639,"y":461,"title":"Render Context"},
-        "inTheWorld": {"x":11086,"y":518,"title":"In the world"},
+        "placeNow": {"x":10542,"y":599,"title":"Place now"},
+        "renderContext": {"x":10542,"y":461,"title":"Render Context"},
+        "inTheWorld": {"x":10912,"y":518,"title":"In the world"},
         "opened": {"x":9450,"y":2091,"title":"Opened"},
         "calmAfterTheOpening": {"x":9820,"y":2100,"title":"Calm after the opening"},
         "wavesOfLightBendPlace": {"x":7032,"y":2439,"title":"Waves of light: bend: place"},
@@ -341,25 +341,25 @@
         "camera": {"x":12420,"y":818,"title":"Camera"},
         "renderView": {"x":12090,"y":818,"title":"Render View"},
         "fromTheCamera": {"x":12880,"y":912,"title":"From the camera"},
-        "metresToTheCamera": {"x":13327,"y":912,"title":"Metres to the camera"},
-        "farEnough": {"x":13767,"y":468,"title":"Far enough"},
-        "fadesNearIt": {"x":14227,"y":450,"title":"Fades near it"},
-        "notRightBeforeTheCamera": {"x":14597,"y":467,"title":"Not right before the camera"},
-        "thinnest": {"x":13767,"y":888,"title":"Thinnest"},
-        "thickest": {"x":13767,"y":1074,"title":"Thickest"},
-        "notTooThinNotTooThick": {"x":14227,"y":846,"title":"Not too thin, not too thick"},
+        "metresToTheCamera": {"x":13250,"y":912,"title":"Metres to the camera"},
+        "farEnough": {"x":13690,"y":468,"title":"Far enough"},
+        "fadesNearIt": {"x":14150,"y":450,"title":"Fades near it"},
+        "notRightBeforeTheCamera": {"x":14520,"y":467,"title":"Not right before the camera"},
+        "thinnest": {"x":13690,"y":888,"title":"Thinnest"},
+        "thickest": {"x":13690,"y":1074,"title":"Thickest"},
+        "notTooThinNotTooThick": {"x":14150,"y":846,"title":"Not too thin, not too thick"},
         "random2FromTheDirection": {"x":12420,"y":608,"title":"Random 2: from the direction"},
         "random2Wave": {"x":12880,"y":660,"title":"Random 2: wave"},
-        "random2": {"x":13327,"y":678,"title":"Random 2"},
-        "hasLights": {"x":13767,"y":702,"title":"Has lights"},
-        "partOfTheWidth": {"x":14227,"y":612,"title":"Part of the width"},
-        "random1FromTheDirection": {"x":13767,"y":120,"title":"Random 1: from the direction"},
-        "random1Wave": {"x":14227,"y":215,"title":"Random 1: wave"},
-        "random1": {"x":14597,"y":233,"title":"Random 1"},
-        "numbersForTheMaterial": {"x":14967,"y":437,"title":"Numbers for the material"},
-        "asAColor": {"x":15337,"y":437,"title":"As a color"},
-        "widthOfTheStrip": {"x":14597,"y":791,"title":"Width of the strip"},
-        "width": {"x":14967,"y":737,"title":"Width"},
+        "random2": {"x":13250,"y":678,"title":"Random 2"},
+        "hasLights": {"x":13690,"y":702,"title":"Has lights"},
+        "partOfTheWidth": {"x":14150,"y":612,"title":"Part of the width"},
+        "random1FromTheDirection": {"x":13690,"y":120,"title":"Random 1: from the direction"},
+        "random1Wave": {"x":14150,"y":215,"title":"Random 1: wave"},
+        "random1": {"x":14520,"y":233,"title":"Random 1"},
+        "numbersForTheMaterial": {"x":14890,"y":437,"title":"Numbers for the material"},
+        "asAColor": {"x":15260,"y":437,"title":"As a color"},
+        "widthOfTheStrip": {"x":14520,"y":791,"title":"Width of the strip"},
+        "width": {"x":14890,"y":737,"title":"Width"},
         "Time": {
           "x": 900,
           "y": 195,
@@ -372,13 +372,13 @@
         "Fast, then slower and slower": {"x":6282,"y":120,"title":"Named Reroute Declaration","uses":[{"x":9062,"y":749,"to":["onlyWhenOpen.a","size3.value"]}]},
         "Way, 0 to 1": {"x":4802,"y":378,"title":"Named Reroute Declaration","uses":[{"x":10190,"y":2391,"to":["afterTheStart.value"]}]},
         "Leads or follows": {"x":3692,"y":196,"title":"Named Reroute Declaration","uses":[{"x":6702,"y":1797,"to":["whichPatchGoesLater.a"]}]},
-        "In the world": {"x":11526,"y":518,"title":"Named Reroute Declaration","uses":[{"x":12420,"y":1028,"to":["fromTheCamera.a"]}]},
-        "Never 0": {"x":11670,"y":2286,"title":"Named Reroute Declaration","uses":[{"x":13767,"y":330,"to":["fadesNearIt.a"]}]},
-        "Which patch goes later": {"x":7492,"y":1797,"title":"Named Reroute Declaration","uses":[{"x":14597,"y":653,"to":["numbersForTheMaterial.a"]}]},
-        "renderView2": {"x":15757,"y":120,"title":"Render View"},
-        "matrixAxes": {"x":16119,"y":120,"title":"Matrix Axes"},
+        "In the world": {"x":11352,"y":518,"title":"Named Reroute Declaration","uses":[{"x":12420,"y":1028,"to":["fromTheCamera.a"]}]},
+        "Never 0": {"x":11670,"y":2286,"title":"Named Reroute Declaration","uses":[{"x":13690,"y":330,"to":["fadesNearIt.a"]}]},
+        "Which patch goes later": {"x":7492,"y":1797,"title":"Named Reroute Declaration","uses":[{"x":14520,"y":653,"to":["numbersForTheMaterial.a"]}]},
+        "renderView2": {"x":15680,"y":120,"title":"Render View"},
+        "matrixAxes": {"x":16042,"y":120,"title":"Matrix Axes"},
         "renderParticle": {"x":30,"y":120,"title":"Render Particle"},
-        "output": {"x":15757,"y":282,"title":"Render Output"}
+        "output": {"x":15680,"y":282,"title":"Render Output"}
       },
       "comments": [
         {
@@ -387,7 +387,7 @@
           "y": 0,
           "values": {"text":["What the renderer knows of each point. Every block reads it.","点ごとにレンダラーが持つ値です。どのブロックもここから読みます。"],"width":420,"height":516}
         },
-        {"title":"Drawn","x":15727,"y":0,"values":{"text":["What is drawn.","描かれるものです。"],"width":679,"height":538}},
+        {"title":"Drawn","x":15650,"y":0,"values":{"text":["What is drawn.","描かれるものです。"],"width":679,"height":538}},
         {
           "title": "Opens",
           "x": 540,
@@ -410,7 +410,7 @@
               "The slow sway: bent waves of the place of rest and of the time, nothing else. Lines and joints have the same nodes, so they stay together.",
               "ゆっくりしたうねり。休む場所と時間だけで決まる、曲がった波です。線と結び目に同じノードがあるので、離れません。"
             ],
-            "width": 5124,
+            "width": 4950,
             "height": 1617
           }
         },
@@ -429,7 +429,7 @@
               "The color carries numbers for the material: a random value of the link, which comes from its direction, the light, the part of the width that is drawn, and how late the patch goes dark.",
               "色は、マテリアルに渡す数です。線の向きから作った乱数、明るさ、描く幅の割合、そのまとまりが暗くなる順番が入っています。"
             ],
-            "width": 3547,
+            "width": 3470,
             "height": 1260
           }
         }
@@ -1135,9 +1135,9 @@
         "sway": {"x":10172,"y":704,"title":"Sway"},
         "size3": {"x":9802,"y":512,"title":"Size ×3"},
         "onTheDome": {"x":10172,"y":518,"title":"On the dome"},
-        "placeNow": {"x":10639,"y":599,"title":"Place now"},
-        "renderContext": {"x":10639,"y":461,"title":"Render Context"},
-        "inTheWorld": {"x":11086,"y":518,"title":"In the world"},
+        "placeNow": {"x":10542,"y":599,"title":"Place now"},
+        "renderContext": {"x":10542,"y":461,"title":"Render Context"},
+        "inTheWorld": {"x":10912,"y":518,"title":"In the world"},
         "opened": {"x":9450,"y":2091,"title":"Opened"},
         "calmAfterTheOpening": {"x":9820,"y":2100,"title":"Calm after the opening"},
         "wavesOfLightBendPlace": {"x":7032,"y":2439,"title":"Waves of light: bend: place"},
@@ -1209,7 +1209,7 @@
               "The slow sway: bent waves of the place of rest and of the time, nothing else. Lines and joints have the same nodes, so they stay together.",
               "ゆっくりしたうねり。休む場所と時間だけで決まる、曲がった波です。線と結び目に同じノードがあるので、離れません。"
             ],
-            "width": 4794,
+            "width": 4620,
             "height": 1617
           }
         },

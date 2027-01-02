@@ -43,9 +43,9 @@
         "unitBoxV4": {"x":700,"y":306,"title":"Unit Box V4"},
         "unitBox": {"x":1070,"y":306,"title":"Unit Box"},
         "localPosition": {"x":1517,"y":363,"title":"Local Position"},
-        "boxNormal": {"x":1964,"y":294,"title":"Box Normal"},
-        "Position": {"x":1964,"y":432},
-        "Normal": {"x":2404,"y":294}
+        "boxNormal": {"x":1887,"y":294,"title":"Box Normal"},
+        "Position": {"x":1887,"y":432},
+        "Normal": {"x":2327,"y":294}
       },
       "ids": {
         "Size": "53102b03-4591-c17c-975e-a3d3073423f3",

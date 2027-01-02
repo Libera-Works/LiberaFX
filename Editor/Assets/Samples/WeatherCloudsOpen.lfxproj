@@ -18,9 +18,9 @@
         "`Small cloud` = particles(emitterMatrix: ownerMatrix, Material: `Low cloud material`, capacity: 1)"
       ],
       "layout": {
-        "Tall cloud": {"x":30,"y":616,"reroute":{"x":378,"y":616,"uses":[{"x":798,"y":463,"to":["Opening cloud material.texture0"]}]}},
-        "Low cloud": {"x":30,"y":120,"reroute":{"x":378,"y":120,"uses":[{"x":798,"y":120,"to":["Low cloud material.texture0"]}]}},
-        "Cloud noise": {"x":30,"y":368,"reroute":{"x":378,"y":368,"uses":[{"x":798,"y":258,"to":["Low cloud material.texture1"]}]}},
+        "Tall cloud": {"x":30,"y":120,"reroute":{"x":378,"y":120,"uses":[{"x":798,"y":463,"to":["Opening cloud material.texture0"]}]}},
+        "Low cloud": {"x":30,"y":368,"reroute":{"x":378,"y":368,"uses":[{"x":798,"y":120,"to":["Low cloud material.texture0"]}]}},
+        "Cloud noise": {"x":30,"y":616,"reroute":{"x":378,"y":616,"uses":[{"x":798,"y":258,"to":["Low cloud material.texture1"]}]}},
         "Low cloud material": {"x":1128,"y":177,"reroute":{"x":1558,"y":177,"uses":[{"x":1978,"y":261,"to":["Cloud far behind.Material","Small cloud.Material"]}]}},
         "Opening cloud material": {"x":1128,"y":463,"reroute":{"x":1558,"y":463,"uses":[{"x":1978,"y":664,"to":["Cloud.Material"]}]}},
         "ownerMatrix": {"x":1978,"y":399,"title":"Owner Matrix"},
@@ -1612,7 +1612,7 @@
         "safeMass": {"x":330,"y":894,"title":"Safe Mass"},
         "_1Mass": {"x":700,"y":846,"title":"1 / Mass"},
         "Life": {"x":700,"y":1080},
-        "Size2": {"x":1824,"y":57,"title":"Size"},
+        "Size2": {"x":1817,"y":57,"title":"Size"},
         "Color2": {"x":330,"y":1386,"title":"Color"},
         "Rotation": {"x":1070,"y":599},
         "Inverse Mass": {"x":1070,"y":846}
@@ -1892,7 +1892,7 @@
         "safeMass": {"x":330,"y":894,"title":"Safe Mass"},
         "_1Mass": {"x":700,"y":846,"title":"1 / Mass"},
         "Life": {"x":700,"y":1080},
-        "Size2": {"x":1824,"y":57,"title":"Size"},
+        "Size2": {"x":1817,"y":57,"title":"Size"},
         "Color2": {"x":330,"y":1386,"title":"Color"},
         "Rotation": {"x":1070,"y":599},
         "Inverse Mass": {"x":1070,"y":846}
@@ -2225,7 +2225,7 @@
         "safeMass": {"x":330,"y":894,"title":"Safe Mass"},
         "_1Mass": {"x":700,"y":846,"title":"1 / Mass"},
         "Life": {"x":700,"y":1080},
-        "Size2": {"x":1824,"y":57,"title":"Size"},
+        "Size2": {"x":1817,"y":57,"title":"Size"},
         "Color2": {"x":330,"y":1386,"title":"Color"},
         "Rotation": {"x":1070,"y":599},
         "Inverse Mass": {"x":1070,"y":846}

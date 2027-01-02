@@ -5,6 +5,9 @@ The modules are placed first, because the samples hold copies of them. Ids, valu
 frames and the named reroutes of a module's copy can get new ids. The test program compares each effect with
 the old one before it writes, and a second pass must write nothing. Running it again changes nothing.
 
+The effects of the node packs in Samples/ stay as they are: the test program does not have their nodes, and would
+place their cards by a wrong size. Lay these out in an editor that has the pack.
+
   python Tools/Relayout-Samples.py                       # builds the test program and writes the files of this checkout
   python Tools/Relayout-Samples.py --test-bin <folder>   # with a build of this checkout that is there; its copies of the files are renewed too
 """
@@ -25,8 +28,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--test-bin', type=Path, help='the output folder of a build of Tests/CommentImageSmokeTests.csproj')
     arguments = parser.parse_args()
-    folders = [SAMPLES, *sorted((REPOSITORY / 'Samples').glob('*/effects'))]
-    files = [*sorted(MODULES.glob('*.lfxgroup')), *(file for folder in folders for file in sorted(folder.glob('*.lfxproj')))]
+    files = [*sorted(MODULES.glob('*.lfxgroup')), *sorted(SAMPLES.glob('*.lfxproj'))]
     before = {file: file.read_bytes() for file in files}
     with tempfile.TemporaryDirectory(prefix='liberafx-relayout-', ignore_cleanup_errors=True) as scratch:
         output = arguments.test_bin.resolve() if arguments.test_bin else Path(scratch) / 'bin'
@@ -46,9 +48,8 @@ def main() -> int:
         # The program reads the modules beside it.
         for file in MODULES.glob('*.lfxgroup'):
             shutil.copy2(file, output / 'Assets/Modules' / file.name)
-        for folder in folders:
-            run('--relayout-samples', folder)
-        again = [line for folder in [MODULES, *folders] for line in run('--relayout-samples', folder).splitlines() if line.endswith(' graphs')]
+        run('--relayout-samples', SAMPLES)
+        again = [line for folder in [MODULES, SAMPLES] for line in run('--relayout-samples', folder).splitlines() if line.endswith(' graphs')]
         for file in SAMPLES.glob('*.lfxproj'):
             shutil.copy2(file, output / 'Assets/Samples' / file.name)
     changed = [file for file in files if file.read_bytes() != before[file]]

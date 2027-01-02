@@ -39,11 +39,11 @@
         "renderView": {"x":0,"y":0,"title":"Render View"},
         "viewAxes": {"x":330,"y":0,"title":"View Axes"},
         "cameraPosition": {"x":777,"y":124,"title":"Camera - Position"},
-        "towardCamera": {"x":1224,"y":136,"title":"Toward Camera"},
-        "offsetTowardCamera3": {"x":1224,"y":274,"title":"Offset Toward Camera ×3"},
-        "offsetTowardCamera": {"x":1664,"y":193,"title":"Offset Toward Camera"},
-        "offsetPosition": {"x":2111,"y":169,"title":"Offset Position"},
-        "Position2": {"x":2558,"y":169,"title":"Position"}
+        "towardCamera": {"x":1147,"y":136,"title":"Toward Camera"},
+        "offsetTowardCamera3": {"x":1147,"y":274,"title":"Offset Toward Camera ×3"},
+        "offsetTowardCamera": {"x":1587,"y":193,"title":"Offset Toward Camera"},
+        "offsetPosition": {"x":1957,"y":169,"title":"Offset Position"},
+        "Position2": {"x":2327,"y":169,"title":"Position"}
       },
       "ids": {
         "Position": "88018576-7b62-698f-4ee2-0e1dcdb9c8e4",

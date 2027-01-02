@@ -47,27 +47,27 @@
         "circleX": {"x":1459,"y":596,"title":"Circle x"},
         "circleYAndZ3": {"x":1089,"y":782,"title":"Circle y and z ×3"},
         "circleYAndZ": {"x":1459,"y":782,"title":"Circle y and z"},
-        "headPosition": {"x":2840,"y":789,"title":"Head position"},
+        "headPosition": {"x":2763,"y":789,"title":"Head position"},
         "circleBob": {"x":2393,"y":789,"title":"Circle + bob"},
         "bobY3": {"x":1459,"y":968,"title":"Bob y ×3"},
         "bobY": {"x":1926,"y":882,"title":"Bob y"},
-        "headPath": {"x":3307,"y":400,"title":"Head path"},
-        "trailRibbon": {"x":3854,"y":190,"title":"Trail ribbon"},
-        "Glowing line": {"x":3307,"y":138},
-        "atTheHead": {"x":3307,"y":914,"title":"At the head"},
-        "Head glow": {"x":3854,"y":635},
-        "Head glow texture": {"x":2840,"y":541},
-        "Head glow material": {"x":3307,"y":652},
-        "Trail sparks": {"x":3854,"y":1021},
-        "Trail sparks texture": {"x":2840,"y":1172},
-        "Trail sparks material": {"x":3307,"y":1172},
-        "ownerMatrix": {"x":3307,"y":0,"title":"Owner Matrix"},
+        "headPath": {"x":3230,"y":400,"title":"Head path"},
+        "trailRibbon": {"x":3777,"y":190,"title":"Trail ribbon"},
+        "Glowing line": {"x":3230,"y":138},
+        "atTheHead": {"x":3230,"y":914,"title":"At the head"},
+        "Head glow": {"x":3777,"y":635},
+        "Head glow texture": {"x":2763,"y":541},
+        "Head glow material": {"x":3230,"y":652},
+        "Trail sparks": {"x":3777,"y":1021},
+        "Trail sparks texture": {"x":2763,"y":1172},
+        "Trail sparks material": {"x":3230,"y":1172},
+        "ownerMatrix": {"x":3230,"y":0,"title":"Owner Matrix"},
         "attributeGraph": {"x":0,"y":1494,"title":"Attribute Graph"}
       },
       "comments": [
         {
           "title": "Sample guide",
-          "x": 4447,
+          "x": 4370,
           "y": 0,
           "values": {
             "text": [
@@ -148,17 +148,17 @@
         "renderView": {"x":0,"y":409,"title":"Render View"},
         "matrixAxes": {"x":330,"y":398,"title":"Matrix Axes"},
         "renderParticle": {"x":0,"y":61,"title":"Render Particle"},
-        "output": {"x":3001,"y":101,"title":"Render Output"},
+        "output": {"x":2844,"y":101,"title":"Render Output"},
         "_1NormalizedAge": {"x":330,"y":138,"title":"1 − Normalized Age"},
         "colorAsVector": {"x":700,"y":0,"title":"Color as vector"},
         "fade4": {"x":700,"y":138,"title":"Fade ×4"},
         "alphaAlongTheTrail": {"x":1070,"y":68,"title":"Alpha along the trail"},
-        "onlyTheAlpha": {"x":1597,"y":68,"title":"Only the alpha"},
-        "whiteTheMaterialHasTheColor": {"x":2144,"y":149,"title":"White, the material has the color"},
+        "onlyTheAlpha": {"x":1440,"y":68,"title":"Only the alpha"},
+        "whiteTheMaterialHasTheColor": {"x":1987,"y":149,"title":"White, the material has the color"},
         "fadeInBelowTheGlow": {"x":700,"y":276,"title":"Fade in below the glow"},
         "fadeIn4": {"x":1070,"y":254,"title":"Fade in ×4"},
-        "notTheAlpha": {"x":1597,"y":254,"title":"Not the alpha"},
-        "heatInTheAlpha": {"x":2671,"y":149,"title":"Heat in the alpha"}
+        "notTheAlpha": {"x":1440,"y":254,"title":"Not the alpha"},
+        "heatInTheAlpha": {"x":2514,"y":149,"title":"Heat in the alpha"}
       },
       "ids": {
         "renderView": "b0273505-b1c0-4e77-84cc-4c2e8defef01",
@@ -554,7 +554,7 @@
         "safeMass": {"x":330,"y":894,"title":"Safe Mass"},
         "_1Mass": {"x":700,"y":846,"title":"1 / Mass"},
         "Life": {"x":700,"y":1080},
-        "Size2": {"x":1824,"y":57,"title":"Size"},
+        "Size2": {"x":1817,"y":57,"title":"Size"},
         "Color2": {"x":330,"y":1386,"title":"Color"},
         "Rotation": {"x":1070,"y":599},
         "Inverse Mass": {"x":1070,"y":846}
@@ -669,7 +669,7 @@
         "clamp0": {"x":1070,"y":138,"title":"Clamp >= 0"},
         "scaleVector": {"x":1440,"y":138,"title":"Scale Vector"},
         "dampedVelocity": {"x":1887,"y":57,"title":"Damped Velocity"},
-        "Velocity2": {"x":2334,"y":57,"title":"Velocity"}
+        "Velocity2": {"x":2257,"y":57,"title":"Velocity"}
       },
       "ids": {
         "Velocity": "491b2742-d0ae-6722-8752-2e3f791d4e36",
@@ -778,7 +778,7 @@
         "sizeScale": {"x":2192,"y":292,"title":"Size Scale"},
         "sizeOverLife2": {"x":2562,"y":292,"title":"Size over Life ×2"},
         "sizeOverLife": {"x":2939,"y":211,"title":"Size over Life"},
-        "Size2": {"x":3316,"y":211,"title":"Size"}
+        "Size2": {"x":3309,"y":211,"title":"Size"}
       },
       "ids": {
         "Size": "e6510afe-9786-b32b-426d-a896f363c00c",
@@ -1281,7 +1281,7 @@
         "safeMass": {"x":330,"y":894,"title":"Safe Mass"},
         "_1Mass": {"x":700,"y":846,"title":"1 / Mass"},
         "Life": {"x":700,"y":1080},
-        "Size2": {"x":1824,"y":57,"title":"Size"},
+        "Size2": {"x":1817,"y":57,"title":"Size"},
         "Color2": {"x":330,"y":1386,"title":"Color"},
         "Rotation": {"x":1070,"y":599},
         "Inverse Mass": {"x":1070,"y":846}
@@ -1400,7 +1400,7 @@
         "clamp0": {"x":1070,"y":138,"title":"Clamp >= 0"},
         "scaleVector": {"x":1440,"y":138,"title":"Scale Vector"},
         "dampedVelocity": {"x":1887,"y":57,"title":"Damped Velocity"},
-        "Velocity2": {"x":2334,"y":57,"title":"Velocity"}
+        "Velocity2": {"x":2257,"y":57,"title":"Velocity"}
       },
       "ids": {
         "Velocity": "b977244e-8056-b0b8-7934-308e7d16896b",
@@ -1509,7 +1509,7 @@
         "sizeScale": {"x":2192,"y":292,"title":"Size Scale"},
         "sizeOverLife2": {"x":2562,"y":292,"title":"Size over Life ×2"},
         "sizeOverLife": {"x":2939,"y":211,"title":"Size over Life"},
-        "Size2": {"x":3316,"y":211,"title":"Size"}
+        "Size2": {"x":3309,"y":211,"title":"Size"}
       },
       "ids": {
         "Size": "c368f960-89f8-f6ae-fc9f-8554e9ae3618",

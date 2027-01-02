@@ -237,7 +237,7 @@
         "emitsAnEvent": {"x":2075,"y":823,"title":"Emits an event"},
         "hardHit": {"x":1698,"y":727,"title":"Hard hit"},
         "scalar": {"x":1698,"y":943,"title":"Scalar"},
-        "emitEvent": {"x":2405,"y":847,"title":"Emit Event"}
+        "emitEvent": {"x":2445,"y":847,"title":"Emit Event"}
       },
       "ids": {
         "update": "b07f5f88-42a1-9ab5-bb65-b34877e01ca8",
@@ -708,8 +708,8 @@
       "layout": {
         "eventsOfThisFrame": {"x":0,"y":24,"title":"Events of this frame"},
         "any": {"x":334,"y":0,"title":"Any?"},
-        "oneForEach": {"x":664,"y":24,"title":"One for each"},
-        "Spawn requests": {"x":1071,"y":24}
+        "oneForEach": {"x":704,"y":24,"title":"One for each"},
+        "Spawn requests": {"x":1111,"y":24}
       },
       "ids": {
         "eventsOfThisFrame": "8afd2a2b-ae12-4bf8-941d-6361fff6daa8",

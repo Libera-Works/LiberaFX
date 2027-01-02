@@ -49,10 +49,10 @@
         "clampScaleWeight": {"x":777,"y":324,"title":"Clamp Scale Weight"},
         "scaleWeightVector": {"x":1247,"y":259,"title":"Scale Weight Vector"},
         "scaleOffset": {"x":1247,"y":97,"title":"Scale Offset"},
-        "scaledOffset": {"x":1694,"y":166,"title":"Scaled Offset"},
-        "worldPosition": {"x":2141,"y":142,"title":"World Position"},
+        "scaledOffset": {"x":1617,"y":166,"title":"Scaled Offset"},
+        "worldPosition": {"x":1987,"y":142,"title":"World Position"},
         "worldVelocity": {"x":777,"y":619,"title":"World Velocity"},
-        "Position": {"x":2588,"y":142},
+        "Position": {"x":2357,"y":142},
         "Velocity": {"x":1247,"y":619}
       },
       "ids": {

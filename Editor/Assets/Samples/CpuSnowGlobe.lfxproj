@@ -640,8 +640,8 @@
         "drag": {"GroupAsset":{"Id":"29000000-0000-4000-8000-00000000000a","Revision":1,"Locked":true}}
       },
       "layout": {
-        "update": {"x":8375,"y":120,"title":"Update"},
-        "write": {"x":8857,"y":304,"title":"Update output"},
+        "update": {"x":8067,"y":120,"title":"Update"},
+        "write": {"x":8549,"y":304,"title":"Update output"},
         "Stirred": {"x":372,"y":1301},
         "Seconds": {"x":702,"y":2064},
         "place": {"x":372,"y":1115,"title":"Place"},
@@ -686,23 +686,23 @@
         "inEveryDirection": {"x":2574,"y":975,"title":"In every direction"},
         "whileItIsShaken": {"x":3041,"y":987,"title":"While it is shaken"},
         "allOfIt": {"x":3041,"y":1149,"title":"All of it"},
-        "sum": {"x":3488,"y":1056,"title":"Sum"},
-        "step": {"x":4697,"y":306,"title":"Step"},
-        "speedItGains": {"x":5027,"y":225,"title":"Speed it gains"},
-        "sum2": {"x":5474,"y":201,"title":"Sum"},
-        "drag": {"x":5921,"y":201,"title":"Drag"},
-        "move": {"x":6251,"y":177,"title":"Move"},
-        "snowOnTheGround": {"x":7893,"y":258,"title":"Snow on the ground"},
-        "glass": {"x":8375,"y":258,"title":"Glass"},
-        "outOfFocus": {"x":7153,"y":720,"title":"Out of focus"},
-        "fewer": {"x":7523,"y":708,"title":"Fewer"},
-        "outOfFocusInMetres": {"x":7893,"y":708,"title":"Out of focus: in metres"},
-        "asWideAsHigh": {"x":8375,"y":708,"title":"As wide as high"},
+        "sum": {"x":3411,"y":1056,"title":"Sum"},
+        "step": {"x":4543,"y":306,"title":"Step"},
+        "speedItGains": {"x":4873,"y":225,"title":"Speed it gains"},
+        "sum2": {"x":5243,"y":201,"title":"Sum"},
+        "drag": {"x":5613,"y":201,"title":"Drag"},
+        "move": {"x":5943,"y":177,"title":"Move"},
+        "snowOnTheGround": {"x":7585,"y":258,"title":"Snow on the ground"},
+        "glass": {"x":8067,"y":258,"title":"Glass"},
+        "outOfFocus": {"x":6845,"y":720,"title":"Out of focus"},
+        "fewer": {"x":7215,"y":708,"title":"Fewer"},
+        "outOfFocusInMetres": {"x":7585,"y":708,"title":"Out of focus: in metres"},
+        "asWideAsHigh": {"x":8067,"y":708,"title":"As wide as high"},
         "particleAttributes": {"x":30,"y":896,"title":"Particle attributes"},
-        "particleAttributes2": {"x":4355,"y":144,"title":"Particle attributes"},
-        "Sum": {"x":3935,"y":1056,"title":"Named Reroute Declaration","uses":[{"x":4697,"y":168,"to":["speedItGains.a"]}]},
-        "Move": {"x":6733,"y":120,"title":"Named Reroute Declaration","uses":[{"x":7523,"y":201,"to":["snowOnTheGround.position"]}]},
-        "Move (velocity)": {"x":6733,"y":258,"title":"Named Reroute Declaration","uses":[{"x":7523,"y":339,"to":["snowOnTheGround.velocity"]}]}
+        "particleAttributes2": {"x":4201,"y":144,"title":"Particle attributes"},
+        "Sum": {"x":3781,"y":1056,"title":"Named Reroute Declaration","uses":[{"x":4543,"y":168,"to":["speedItGains.a"]}]},
+        "Move": {"x":6425,"y":120,"title":"Named Reroute Declaration","uses":[{"x":7215,"y":201,"to":["snowOnTheGround.position"]}]},
+        "Move (velocity)": {"x":6425,"y":258,"title":"Named Reroute Declaration","uses":[{"x":7215,"y":339,"to":["snowOnTheGround.velocity"]}]}
       },
       "comments": [
         {
@@ -714,14 +714,14 @@
               "Slowly at all times, faster while the globe is shaken. The pull to the middle is what keeps a turning thing on its circle.",
               "いつもゆっくり、ゆれているあいだは速く回ります。中心への力が、円の上に保ちます。"
             ],
-            "width": 4205,
+            "width": 4051,
             "height": 2910
           }
         },
-        {"title":"Moves","x":4325,"y":0,"values":{"text":["The water brakes it.","水が動きをゆるめます。"],"width":2678,"height":492}},
+        {"title":"Moves","x":4171,"y":0,"values":{"text":["The water brakes it.","水が動きをゆるめます。"],"width":2524,"height":492}},
         {
           "title": "Stays in the globe",
-          "x": 7123,
+          "x": 6815,
           "y": 0,
           "values": {
             "text": [
@@ -833,7 +833,7 @@
         "clamp0": {"x":1070,"y":138,"title":"Clamp >= 0"},
         "scaleVector": {"x":1440,"y":138,"title":"Scale Vector"},
         "dampedVelocity": {"x":1887,"y":57,"title":"Damped Velocity"},
-        "Velocity2": {"x":2334,"y":57,"title":"Velocity"}
+        "Velocity2": {"x":2257,"y":57,"title":"Velocity"}
       },
       "ids": {
         "Velocity": "8420a05d-2d68-d92c-1bda-61960facf9a3",
@@ -935,7 +935,7 @@
       ],
       "layout": {
         "spawn": {"x":1577,"y":0,"title":"Spawn"},
-        "write": {"x":2024,"y":191,"title":"Spawn output"},
+        "write": {"x":1947,"y":191,"title":"Spawn output"},
         "anywhereInABall": {"x":740,"y":151,"title":"Anywhere in a ball"},
         "inTheGlass": {"x":1110,"y":151,"title":"In the glass"},
         "middleOfTheGlass": {"x":1110,"y":337,"title":"Middle of the glass"},
@@ -1002,35 +1002,35 @@
         "drag": {"GroupAsset":{"Id":"29000000-0000-4000-8000-00000000000a","Revision":1,"Locked":true}}
       },
       "layout": {
-        "update": {"x":8138,"y":120,"title":"Update"},
-        "write": {"x":8620,"y":159,"title":"Update output"},
+        "update": {"x":7753,"y":120,"title":"Update"},
+        "write": {"x":8235,"y":159,"title":"Update output"},
         "Stirred": {"x":30,"y":756},
-        "Seconds": {"x":30,"y":894,"reroute":{"x":497,"y":858,"uses":[{"x":1811,"y":120,"to":["sways.a"]}]}},
+        "Seconds": {"x":30,"y":894,"reroute":{"x":497,"y":858,"uses":[{"x":1657,"y":120,"to":["sways.a"]}]}},
         "flow": {"x":30,"y":120,"title":"Flow"},
         "aPushOfItsOwn": {"x":30,"y":402,"title":"A push of its own"},
         "sum": {"x":497,"y":414,"title":"Sum"},
         "inEveryDirection": {"x":497,"y":576,"title":"In every direction"},
-        "pushNow": {"x":944,"y":483,"title":"Push now"},
-        "fromSideToSide": {"x":2551,"y":288,"title":"From side to side"},
-        "sways": {"x":2181,"y":306,"title":"Sways"},
-        "swaysOwnSpeed": {"x":1811,"y":258,"title":"Sways: own speed"},
-        "swaysOwnStart": {"x":1811,"y":612,"title":"Sways: own start"},
-        "aLittle": {"x":2921,"y":306,"title":"A little"},
-        "weight": {"x":3291,"y":387,"title":"Weight"},
-        "ownWeight": {"x":2921,"y":492,"title":"Own weight"},
-        "sum2": {"x":3661,"y":306,"title":"Sum"},
-        "step": {"x":4870,"y":306,"title":"Step"},
-        "speedItGains": {"x":5200,"y":225,"title":"Speed it gains"},
-        "sum3": {"x":5647,"y":201,"title":"Sum"},
-        "drag": {"x":6094,"y":201,"title":"Drag"},
-        "move": {"x":6424,"y":177,"title":"Move"},
-        "snowOnTheGround": {"x":7656,"y":258,"title":"Snow on the ground"},
-        "glass": {"x":8138,"y":258,"title":"Glass"},
-        "Push now": {"x":1391,"y":483,"title":"Named Reroute Declaration","uses":[{"x":3291,"y":249,"to":["sum2.a"]}]},
-        "particleAttributes": {"x":4528,"y":144,"title":"Particle attributes"},
-        "Sum": {"x":4108,"y":306,"title":"Named Reroute Declaration","uses":[{"x":4870,"y":168,"to":["speedItGains.a"]}]},
-        "Move": {"x":6906,"y":120,"title":"Named Reroute Declaration","uses":[{"x":7326,"y":201,"to":["snowOnTheGround.position"]}]},
-        "Move (velocity)": {"x":6906,"y":258,"title":"Named Reroute Declaration","uses":[{"x":7326,"y":339,"to":["snowOnTheGround.velocity"]}]}
+        "pushNow": {"x":867,"y":483,"title":"Push now"},
+        "fromSideToSide": {"x":2397,"y":288,"title":"From side to side"},
+        "sways": {"x":2027,"y":306,"title":"Sways"},
+        "swaysOwnSpeed": {"x":1657,"y":258,"title":"Sways: own speed"},
+        "swaysOwnStart": {"x":1657,"y":612,"title":"Sways: own start"},
+        "aLittle": {"x":2767,"y":306,"title":"A little"},
+        "weight": {"x":3137,"y":387,"title":"Weight"},
+        "ownWeight": {"x":2767,"y":492,"title":"Own weight"},
+        "sum2": {"x":3507,"y":306,"title":"Sum"},
+        "step": {"x":4639,"y":306,"title":"Step"},
+        "speedItGains": {"x":4969,"y":225,"title":"Speed it gains"},
+        "sum3": {"x":5339,"y":201,"title":"Sum"},
+        "drag": {"x":5709,"y":201,"title":"Drag"},
+        "move": {"x":6039,"y":177,"title":"Move"},
+        "snowOnTheGround": {"x":7271,"y":258,"title":"Snow on the ground"},
+        "glass": {"x":7753,"y":258,"title":"Glass"},
+        "Push now": {"x":1237,"y":483,"title":"Named Reroute Declaration","uses":[{"x":3137,"y":249,"to":["sum2.a"]}]},
+        "particleAttributes": {"x":4297,"y":144,"title":"Particle attributes"},
+        "Sum": {"x":3877,"y":306,"title":"Named Reroute Declaration","uses":[{"x":4639,"y":168,"to":["speedItGains.a"]}]},
+        "Move": {"x":6521,"y":120,"title":"Named Reroute Declaration","uses":[{"x":6941,"y":201,"to":["snowOnTheGround.position"]}]},
+        "Move (velocity)": {"x":6521,"y":258,"title":"Named Reroute Declaration","uses":[{"x":6941,"y":339,"to":["snowOnTheGround.velocity"]}]}
       },
       "comments": [
         {
@@ -1042,20 +1042,20 @@
               "The Field pushes while the globe is shaken, and each flake also gets a push of its own, so that they fill the whole glass.",
               "ゆれているあいだ、Field が押します。雪ごとの力も加わるので、球の中いっぱいに広がります。"
             ],
-            "width": 1661,
+            "width": 1507,
             "height": 1032
           }
         },
         {
           "title": "Sinks",
-          "x": 1781,
+          "x": 1627,
           "y": 0,
-          "values": {"text":["Weight against drag: each flake at its own speed, and a little from side to side.","重さと抵抗のつり合いで、それぞれの速さで、少し横にゆれながら沈みます。"],"width":2597,"height":966}
+          "values": {"text":["Weight against drag: each flake at its own speed, and a little from side to side.","重さと抵抗のつり合いで、それぞれの速さで、少し横にゆれながら沈みます。"],"width":2520,"height":966}
         },
-        {"title":"Moves","x":4498,"y":0,"values":{"text":["The water brakes it.","水が動きをゆるめます。"],"width":2678,"height":492}},
+        {"title":"Moves","x":4267,"y":0,"values":{"text":["The water brakes it.","水が動きをゆるめます。"],"width":2524,"height":492}},
         {
           "title": "Stays in the globe",
-          "x": 7296,
+          "x": 6911,
           "y": 0,
           "values": {
             "text": [
@@ -1133,7 +1133,7 @@
         "clamp0": {"x":1070,"y":138,"title":"Clamp >= 0"},
         "scaleVector": {"x":1440,"y":138,"title":"Scale Vector"},
         "dampedVelocity": {"x":1887,"y":57,"title":"Damped Velocity"},
-        "Velocity2": {"x":2334,"y":57,"title":"Velocity"}
+        "Velocity2": {"x":2257,"y":57,"title":"Velocity"}
       },
       "ids": {
         "Velocity": "f0c2c27d-8807-9869-8099-60c1234a0bb8",
@@ -1267,7 +1267,7 @@
       ],
       "layout": {
         "spawn": {"x":837,"y":0,"title":"Spawn"},
-        "write": {"x":1284,"y":56,"title":"Spawn output"},
+        "write": {"x":1207,"y":56,"title":"Spawn output"},
         "anywhereInABall": {"x":0,"y":57,"title":"Anywhere in a ball"},
         "inTheGlass": {"x":370,"y":57,"title":"In the glass"},
         "middleOfTheGlass": {"x":370,"y":243,"title":"Middle of the glass"},
@@ -1393,10 +1393,10 @@
         }
       },
       "layout": {
-        "update": {"x":12154,"y":152,"title":"Update"},
-        "write": {"x":12524,"y":415,"title":"Update output"},
+        "update": {"x":11689,"y":152,"title":"Update"},
+        "write": {"x":12059,"y":415,"title":"Update output"},
         "Stirred": {"x":372,"y":1288},
-        "Seconds": {"x":30,"y":1488,"reroute":{"x":372,"y":1473,"uses":[{"x":8867,"y":1084,"to":["turns.a","tipsOver.a"]}]}},
+        "Seconds": {"x":30,"y":1488,"reroute":{"x":372,"y":1473,"uses":[{"x":8559,"y":1084,"to":["turns.a","tipsOver.a"]}]}},
         "place": {"x":372,"y":1102,"title":"Place"},
         "whereItBegan": {"x":372,"y":916,"title":"Where it began"},
         "slowAndFastWhenShaken": {"x":702,"y":1476,"title":"Slow, and fast when shaken"},
@@ -1439,45 +1439,45 @@
         "inEveryDirection": {"x":2574,"y":899,"title":"In every direction"},
         "whileItIsShaken": {"x":3041,"y":911,"title":"While it is shaken"},
         "allOfIt": {"x":3041,"y":1073,"title":"All of it"},
-        "sum": {"x":3488,"y":980,"title":"Sum"},
-        "step": {"x":4697,"y":306,"title":"Step"},
-        "speedItGains": {"x":5027,"y":225,"title":"Speed it gains"},
-        "sum2": {"x":5474,"y":201,"title":"Sum"},
-        "drag": {"x":5921,"y":201,"title":"Drag"},
-        "move": {"x":6251,"y":177,"title":"Move"},
-        "snowOnTheGround": {"x":7483,"y":177,"title":"Snow on the ground"},
-        "glass": {"x":7965,"y":177,"title":"Glass"},
-        "turns": {"x":12154,"y":866,"title":"Turns"},
-        "turnsOwnSpeed": {"x":11627,"y":807,"title":"Turns: own speed"},
-        "turnsOwnStart": {"x":11627,"y":1161,"title":"Turns: own start"},
-        "tipped": {"x":9607,"y":656,"title":"Tipped"},
-        "tipsOver": {"x":9237,"y":674,"title":"Tips over"},
-        "tipsOverOwnSpeed": {"x":8867,"y":376,"title":"Tips over: own speed"},
-        "tipsOverOwnStart": {"x":8867,"y":730,"title":"Tips over: own start"},
-        "frontOrBack": {"x":9977,"y":674,"title":"Front or back"},
-        "neverQuiteGone": {"x":11257,"y":674,"title":"Never quite gone"},
-        "length": {"x":9977,"y":942,"title":"Length"},
-        "fewer": {"x":10347,"y":942,"title":"Fewer"},
-        "fewer2": {"x":10717,"y":908,"title":"Fewer"},
-        "lengthInMetres": {"x":11257,"y":908,"title":"Length: in metres"},
-        "widthNow": {"x":11627,"y":645,"title":"Width now"},
-        "lengthAndWidth": {"x":12154,"y":704,"title":"Length and width"},
-        "catchesTheLight": {"x":10347,"y":474,"title":"Catches the light"},
-        "brighterWhenItFacesUs": {"x":10347,"y":708,"title":"Brighter when it faces us"},
-        "andTheFlash": {"x":10717,"y":500,"title":"And the flash"},
-        "tint": {"x":11257,"y":302,"title":"Tint"},
-        "whiteChampagneAmberAndAFewColours": {"x":10717,"y":266,"title":"White, champagne, amber and a few colours"},
-        "whichColour": {"x":10347,"y":120,"title":"Which colour"},
-        "brightnessNotTheOpacity": {"x":11257,"y":440,"title":"Brightness, not the opacity"},
-        "lightOnIt": {"x":11627,"y":483,"title":"Light on it"},
-        "colour": {"x":12154,"y":566,"title":"Colour"},
+        "sum": {"x":3411,"y":980,"title":"Sum"},
+        "step": {"x":4543,"y":306,"title":"Step"},
+        "speedItGains": {"x":4873,"y":225,"title":"Speed it gains"},
+        "sum2": {"x":5243,"y":201,"title":"Sum"},
+        "drag": {"x":5613,"y":201,"title":"Drag"},
+        "move": {"x":5943,"y":177,"title":"Move"},
+        "snowOnTheGround": {"x":7175,"y":177,"title":"Snow on the ground"},
+        "glass": {"x":7657,"y":177,"title":"Glass"},
+        "turns": {"x":11689,"y":866,"title":"Turns"},
+        "turnsOwnSpeed": {"x":11319,"y":807,"title":"Turns: own speed"},
+        "turnsOwnStart": {"x":11319,"y":1161,"title":"Turns: own start"},
+        "tipped": {"x":9299,"y":656,"title":"Tipped"},
+        "tipsOver": {"x":8929,"y":674,"title":"Tips over"},
+        "tipsOverOwnSpeed": {"x":8559,"y":376,"title":"Tips over: own speed"},
+        "tipsOverOwnStart": {"x":8559,"y":730,"title":"Tips over: own start"},
+        "frontOrBack": {"x":9669,"y":674,"title":"Front or back"},
+        "neverQuiteGone": {"x":10949,"y":674,"title":"Never quite gone"},
+        "length": {"x":9669,"y":942,"title":"Length"},
+        "fewer": {"x":10039,"y":942,"title":"Fewer"},
+        "fewer2": {"x":10409,"y":908,"title":"Fewer"},
+        "lengthInMetres": {"x":10949,"y":908,"title":"Length: in metres"},
+        "widthNow": {"x":11319,"y":645,"title":"Width now"},
+        "lengthAndWidth": {"x":11689,"y":704,"title":"Length and width"},
+        "catchesTheLight": {"x":10039,"y":474,"title":"Catches the light"},
+        "brighterWhenItFacesUs": {"x":10039,"y":708,"title":"Brighter when it faces us"},
+        "andTheFlash": {"x":10409,"y":500,"title":"And the flash"},
+        "tint": {"x":10949,"y":302,"title":"Tint"},
+        "whiteChampagneAmberAndAFewColours": {"x":10409,"y":266,"title":"White, champagne, amber and a few colours"},
+        "whichColour": {"x":10039,"y":120,"title":"Which colour"},
+        "brightnessNotTheOpacity": {"x":10949,"y":440,"title":"Brightness, not the opacity"},
+        "lightOnIt": {"x":11319,"y":483,"title":"Light on it"},
+        "colour": {"x":11689,"y":566,"title":"Colour"},
         "particleAttributes": {"x":30,"y":883,"title":"Particle attributes"},
-        "particleAttributes2": {"x":4355,"y":144,"title":"Particle attributes"},
-        "Sum": {"x":3935,"y":980,"title":"Named Reroute Declaration","uses":[{"x":4697,"y":168,"to":["speedItGains.a"]}]},
-        "Move": {"x":6733,"y":120,"title":"Named Reroute Declaration","uses":[{"x":7153,"y":120,"to":["snowOnTheGround.position"]}]},
-        "Move (velocity)": {"x":6733,"y":258,"title":"Named Reroute Declaration","uses":[{"x":7153,"y":258,"to":["snowOnTheGround.velocity"]}]},
-        "Glass": {"x":8447,"y":120,"title":"Named Reroute Declaration","uses":[{"x":12154,"y":290,"to":["write.position"]}]},
-        "Glass (velocity)": {"x":8447,"y":258,"title":"Named Reroute Declaration","uses":[{"x":12154,"y":428,"to":["write.velocity"]}]}
+        "particleAttributes2": {"x":4201,"y":144,"title":"Particle attributes"},
+        "Sum": {"x":3781,"y":980,"title":"Named Reroute Declaration","uses":[{"x":4543,"y":168,"to":["speedItGains.a"]}]},
+        "Move": {"x":6425,"y":120,"title":"Named Reroute Declaration","uses":[{"x":6845,"y":120,"to":["snowOnTheGround.position"]}]},
+        "Move (velocity)": {"x":6425,"y":258,"title":"Named Reroute Declaration","uses":[{"x":6845,"y":258,"to":["snowOnTheGround.velocity"]}]},
+        "Glass": {"x":8139,"y":120,"title":"Named Reroute Declaration","uses":[{"x":11689,"y":290,"to":["write.position"]}]},
+        "Glass (velocity)": {"x":8139,"y":258,"title":"Named Reroute Declaration","uses":[{"x":11689,"y":428,"to":["write.velocity"]}]}
       },
       "comments": [
         {
@@ -1489,14 +1489,14 @@
               "Slowly at all times, faster while the globe is shaken. The pull to the middle is what keeps a turning thing on its circle.",
               "いつもゆっくり、ゆれているあいだは速く回ります。中心への力が、円の上に保ちます。"
             ],
-            "width": 4205,
+            "width": 4051,
             "height": 2772
           }
         },
-        {"title":"Moves","x":4325,"y":0,"values":{"text":["The water brakes it.","水が動きをゆるめます。"],"width":2678,"height":492}},
+        {"title":"Moves","x":4171,"y":0,"values":{"text":["The water brakes it.","水が動きをゆるめます。"],"width":2524,"height":492}},
         {
           "title": "Stays in the globe",
-          "x": 7123,
+          "x": 6815,
           "y": 0,
           "values": {
             "text": [
@@ -1509,14 +1509,14 @@
         },
         {
           "title": "Tumbles",
-          "x": 8837,
+          "x": 8529,
           "y": 0,
           "values": {
             "text": [
               "A flat little piece. It turns in the picture and tips over: wide and bright when it faces us, a thin line from the side.",
               "平たい小さなかけらです。回りながら裏返ります。正面を向くと広く明るく、横からは細い線です。"
             ],
-            "width": 3957,
+            "width": 3800,
             "height": 1515
           }
         }
@@ -1643,7 +1643,7 @@
         "clamp0": {"x":1070,"y":138,"title":"Clamp >= 0"},
         "scaleVector": {"x":1440,"y":138,"title":"Scale Vector"},
         "dampedVelocity": {"x":1887,"y":57,"title":"Damped Velocity"},
-        "Velocity2": {"x":2334,"y":57,"title":"Velocity"}
+        "Velocity2": {"x":2257,"y":57,"title":"Velocity"}
       },
       "ids": {
         "Velocity": "5bcfe875-4f56-84f7-1b64-4435d9531ab7",
@@ -1969,7 +1969,7 @@
       ],
       "layout": {
         "spawn": {"x":837,"y":0,"title":"Spawn"},
-        "write": {"x":1284,"y":123,"title":"Spawn output"},
+        "write": {"x":1207,"y":123,"title":"Spawn output"},
         "anywhereInABall": {"x":0,"y":195,"title":"Anywhere in a ball"},
         "inTheGlass": {"x":370,"y":195,"title":"In the glass"},
         "middleOfTheGlass": {"x":370,"y":381,"title":"Middle of the glass"},
@@ -2072,10 +2072,10 @@
         "drag": {"GroupAsset":{"Id":"29000000-0000-4000-8000-00000000000a","Revision":1,"Locked":true}}
       },
       "layout": {
-        "update": {"x":11087,"y":135,"title":"Update"},
-        "write": {"x":11457,"y":331,"title":"Update output"},
+        "update": {"x":10779,"y":135,"title":"Update"},
+        "write": {"x":11149,"y":331,"title":"Update output"},
         "Stirred": {"x":372,"y":1288},
-        "Seconds": {"x":30,"y":1488,"reroute":{"x":372,"y":1473,"uses":[{"x":8867,"y":828,"to":["turns.a","tipsOver.a"]}]}},
+        "Seconds": {"x":30,"y":1488,"reroute":{"x":372,"y":1473,"uses":[{"x":8559,"y":828,"to":["turns.a","tipsOver.a"]}]}},
         "place": {"x":372,"y":1102,"title":"Place"},
         "whereItBegan": {"x":372,"y":916,"title":"Where it began"},
         "slowAndFastWhenShaken": {"x":702,"y":1476,"title":"Slow, and fast when shaken"},
@@ -2118,35 +2118,35 @@
         "inEveryDirection": {"x":2574,"y":899,"title":"In every direction"},
         "whileItIsShaken": {"x":3041,"y":911,"title":"While it is shaken"},
         "allOfIt": {"x":3041,"y":1073,"title":"All of it"},
-        "sum": {"x":3488,"y":980,"title":"Sum"},
-        "step": {"x":4697,"y":306,"title":"Step"},
-        "speedItGains": {"x":5027,"y":225,"title":"Speed it gains"},
-        "sum2": {"x":5474,"y":201,"title":"Sum"},
-        "drag": {"x":5921,"y":201,"title":"Drag"},
-        "move": {"x":6251,"y":177,"title":"Move"},
-        "snowOnTheGround": {"x":7483,"y":177,"title":"Snow on the ground"},
-        "glass": {"x":7965,"y":177,"title":"Glass"},
-        "turns": {"x":11087,"y":711,"title":"Turns"},
-        "turnsOwnSpeed": {"x":10717,"y":617,"title":"Turns: own speed"},
-        "turnsOwnStart": {"x":10717,"y":971,"title":"Turns: own start"},
-        "seenFromTheSide": {"x":9607,"y":380,"title":"Seen from the side"},
-        "tipsOver": {"x":9237,"y":398,"title":"Tips over"},
-        "tipsOverOwnSpeed": {"x":8867,"y":120,"title":"Tips over: own speed"},
-        "tipsOverOwnStart": {"x":8867,"y":474,"title":"Tips over: own start"},
-        "frontOrBack": {"x":9977,"y":398,"title":"Front or back"},
-        "neverQuiteGone": {"x":10347,"y":398,"title":"Never quite gone"},
-        "size": {"x":9607,"y":596,"title":"Size"},
-        "fewer": {"x":9977,"y":584,"title":"Fewer"},
-        "sizeInMetres": {"x":10347,"y":584,"title":"Size: in metres"},
-        "widthNow": {"x":10717,"y":455,"title":"Width now"},
-        "widthAndHeight": {"x":11087,"y":549,"title":"Width and height"},
+        "sum": {"x":3411,"y":980,"title":"Sum"},
+        "step": {"x":4543,"y":306,"title":"Step"},
+        "speedItGains": {"x":4873,"y":225,"title":"Speed it gains"},
+        "sum2": {"x":5243,"y":201,"title":"Sum"},
+        "drag": {"x":5613,"y":201,"title":"Drag"},
+        "move": {"x":5943,"y":177,"title":"Move"},
+        "snowOnTheGround": {"x":7175,"y":177,"title":"Snow on the ground"},
+        "glass": {"x":7657,"y":177,"title":"Glass"},
+        "turns": {"x":10779,"y":711,"title":"Turns"},
+        "turnsOwnSpeed": {"x":10409,"y":617,"title":"Turns: own speed"},
+        "turnsOwnStart": {"x":10409,"y":971,"title":"Turns: own start"},
+        "seenFromTheSide": {"x":9299,"y":380,"title":"Seen from the side"},
+        "tipsOver": {"x":8929,"y":398,"title":"Tips over"},
+        "tipsOverOwnSpeed": {"x":8559,"y":120,"title":"Tips over: own speed"},
+        "tipsOverOwnStart": {"x":8559,"y":474,"title":"Tips over: own start"},
+        "frontOrBack": {"x":9669,"y":398,"title":"Front or back"},
+        "neverQuiteGone": {"x":10039,"y":398,"title":"Never quite gone"},
+        "size": {"x":9299,"y":596,"title":"Size"},
+        "fewer": {"x":9669,"y":584,"title":"Fewer"},
+        "sizeInMetres": {"x":10039,"y":584,"title":"Size: in metres"},
+        "widthNow": {"x":10409,"y":455,"title":"Width now"},
+        "widthAndHeight": {"x":10779,"y":549,"title":"Width and height"},
         "particleAttributes": {"x":30,"y":883,"title":"Particle attributes"},
-        "particleAttributes2": {"x":4355,"y":144,"title":"Particle attributes"},
-        "Sum": {"x":3935,"y":980,"title":"Named Reroute Declaration","uses":[{"x":4697,"y":168,"to":["speedItGains.a"]}]},
-        "Move": {"x":6733,"y":120,"title":"Named Reroute Declaration","uses":[{"x":7153,"y":120,"to":["snowOnTheGround.position"]}]},
-        "Move (velocity)": {"x":6733,"y":258,"title":"Named Reroute Declaration","uses":[{"x":7153,"y":258,"to":["snowOnTheGround.velocity"]}]},
-        "Glass": {"x":8447,"y":120,"title":"Named Reroute Declaration","uses":[{"x":11087,"y":273,"to":["write.position"]}]},
-        "Glass (velocity)": {"x":8447,"y":258,"title":"Named Reroute Declaration","uses":[{"x":11087,"y":411,"to":["write.velocity"]}]}
+        "particleAttributes2": {"x":4201,"y":144,"title":"Particle attributes"},
+        "Sum": {"x":3781,"y":980,"title":"Named Reroute Declaration","uses":[{"x":4543,"y":168,"to":["speedItGains.a"]}]},
+        "Move": {"x":6425,"y":120,"title":"Named Reroute Declaration","uses":[{"x":6845,"y":120,"to":["snowOnTheGround.position"]}]},
+        "Move (velocity)": {"x":6425,"y":258,"title":"Named Reroute Declaration","uses":[{"x":6845,"y":258,"to":["snowOnTheGround.velocity"]}]},
+        "Glass": {"x":8139,"y":120,"title":"Named Reroute Declaration","uses":[{"x":10779,"y":273,"to":["write.position"]}]},
+        "Glass (velocity)": {"x":8139,"y":258,"title":"Named Reroute Declaration","uses":[{"x":10779,"y":411,"to":["write.velocity"]}]}
       },
       "comments": [
         {
@@ -2158,14 +2158,14 @@
               "Slowly at all times, faster while the globe is shaken. The pull to the middle is what keeps a turning thing on its circle.",
               "いつもゆっくり、ゆれているあいだは速く回ります。中心への力が、円の上に保ちます。"
             ],
-            "width": 4205,
+            "width": 4051,
             "height": 2772
           }
         },
-        {"title":"Moves","x":4325,"y":0,"values":{"text":["The water brakes it.","水が動きをゆるめます。"],"width":2678,"height":492}},
+        {"title":"Moves","x":4171,"y":0,"values":{"text":["The water brakes it.","水が動きをゆるめます。"],"width":2524,"height":492}},
         {
           "title": "Stays in the globe",
-          "x": 7123,
+          "x": 6815,
           "y": 0,
           "values": {
             "text": [
@@ -2178,7 +2178,7 @@
         },
         {
           "title": "Tumbles",
-          "x": 8837,
+          "x": 8529,
           "y": 0,
           "values": {"text":["It turns in the picture and round its own axis: seen from the side it is narrow.","画面の中で回りながら、自分の軸でも回ります。横から見ると細くなります。"],"width":2890,"height":1325}
         }
@@ -2295,7 +2295,7 @@
         "clamp0": {"x":1070,"y":138,"title":"Clamp >= 0"},
         "scaleVector": {"x":1440,"y":138,"title":"Scale Vector"},
         "dampedVelocity": {"x":1887,"y":57,"title":"Damped Velocity"},
-        "Velocity2": {"x":2334,"y":57,"title":"Velocity"}
+        "Velocity2": {"x":2257,"y":57,"title":"Velocity"}
       },
       "ids": {
         "Velocity": "ba7be1d8-4e3e-d5ba-a7c7-6380d6a9c6c9",
@@ -2527,7 +2527,7 @@
       ],
       "layout": {
         "spawn": {"x":837,"y":0,"title":"Spawn"},
-        "write": {"x":1284,"y":56,"title":"Spawn output"},
+        "write": {"x":1207,"y":56,"title":"Spawn output"},
         "anywhereInABall": {"x":0,"y":57,"title":"Anywhere in a ball"},
         "inTheGlass": {"x":370,"y":57,"title":"In the glass"},
         "middleOfTheGlass": {"x":370,"y":243,"title":"Middle of the glass"},
@@ -2651,10 +2651,10 @@
         }
       },
       "layout": {
-        "update": {"x":12526,"y":120,"title":"Update"},
-        "write": {"x":12856,"y":330,"title":"Update output"},
+        "update": {"x":12061,"y":120,"title":"Update"},
+        "write": {"x":12391,"y":330,"title":"Update output"},
         "Stirred": {"x":372,"y":1288},
-        "Seconds": {"x":30,"y":1488,"reroute":{"x":372,"y":1473,"uses":[{"x":9607,"y":362,"to":["turns.a"]}]}},
+        "Seconds": {"x":30,"y":1488,"reroute":{"x":372,"y":1473,"uses":[{"x":9299,"y":362,"to":["turns.a"]}]}},
         "place": {"x":372,"y":1102,"title":"Place"},
         "whereItBegan": {"x":372,"y":916,"title":"Where it began"},
         "slowAndFastWhenShaken": {"x":702,"y":1476,"title":"Slow, and fast when shaken"},
@@ -2697,43 +2697,43 @@
         "inEveryDirection": {"x":2574,"y":899,"title":"In every direction"},
         "whileItIsShaken": {"x":3041,"y":911,"title":"While it is shaken"},
         "allOfIt": {"x":3041,"y":1073,"title":"All of it"},
-        "sum": {"x":3488,"y":980,"title":"Sum"},
-        "step": {"x":4697,"y":306,"title":"Step"},
-        "speedItGains": {"x":5027,"y":225,"title":"Speed it gains"},
-        "sum2": {"x":5474,"y":201,"title":"Sum"},
-        "drag": {"x":5921,"y":201,"title":"Drag"},
-        "move": {"x":6251,"y":177,"title":"Move"},
-        "snowOnTheGround": {"x":7483,"y":177,"title":"Snow on the ground"},
-        "glass": {"x":7965,"y":177,"title":"Glass"},
-        "turnedToTheLight": {"x":10347,"y":636,"title":"Turned to the light"},
-        "turns": {"x":9977,"y":654,"title":"Turns"},
-        "turnsOwnSpeed": {"x":9607,"y":500,"title":"Turns: own speed"},
-        "turnsOwnStart": {"x":9607,"y":854,"title":"Turns: own start"},
-        "catchesTheLight": {"x":10719,"y":654,"title":"Catches the light"},
-        "largeWhileItFlashes": {"x":11999,"y":684,"title":"Large while it flashes"},
-        "howLarge": {"x":8867,"y":912,"title":"How large"},
-        "fewer": {"x":9237,"y":1208,"title":"Fewer"},
-        "fewer2": {"x":9607,"y":1208,"title":"Fewer"},
-        "fewer3": {"x":9977,"y":888,"title":"Fewer"},
-        "fewer4": {"x":10347,"y":888,"title":"Fewer"},
-        "fewer5": {"x":10719,"y":888,"title":"Fewer"},
-        "fewer6": {"x":11089,"y":834,"title":"Fewer"},
-        "howLargeInMetres": {"x":11629,"y":794,"title":"How large: in metres"},
-        "asWideAsHigh": {"x":12526,"y":672,"title":"As wide as high"},
-        "howBright": {"x":11089,"y":600,"title":"How bright"},
-        "tint": {"x":11629,"y":422,"title":"Tint"},
-        "whiteChampagneAmberAndAFewColours": {"x":11089,"y":366,"title":"White, champagne, amber and a few colours"},
-        "whichColour": {"x":10719,"y":300,"title":"Which colour"},
-        "brightnessNotTheOpacity": {"x":11629,"y":560,"title":"Brightness, not the opacity"},
-        "lightOnIt": {"x":11999,"y":522,"title":"Light on it"},
-        "colour": {"x":12526,"y":534,"title":"Colour"},
+        "sum": {"x":3411,"y":980,"title":"Sum"},
+        "step": {"x":4543,"y":306,"title":"Step"},
+        "speedItGains": {"x":4873,"y":225,"title":"Speed it gains"},
+        "sum2": {"x":5243,"y":201,"title":"Sum"},
+        "drag": {"x":5613,"y":201,"title":"Drag"},
+        "move": {"x":5943,"y":177,"title":"Move"},
+        "snowOnTheGround": {"x":7175,"y":177,"title":"Snow on the ground"},
+        "glass": {"x":7657,"y":177,"title":"Glass"},
+        "turnedToTheLight": {"x":10039,"y":636,"title":"Turned to the light"},
+        "turns": {"x":9669,"y":654,"title":"Turns"},
+        "turnsOwnSpeed": {"x":9299,"y":500,"title":"Turns: own speed"},
+        "turnsOwnStart": {"x":9299,"y":854,"title":"Turns: own start"},
+        "catchesTheLight": {"x":10411,"y":654,"title":"Catches the light"},
+        "largeWhileItFlashes": {"x":11691,"y":684,"title":"Large while it flashes"},
+        "howLarge": {"x":8559,"y":912,"title":"How large"},
+        "fewer": {"x":8929,"y":1208,"title":"Fewer"},
+        "fewer2": {"x":9299,"y":1208,"title":"Fewer"},
+        "fewer3": {"x":9669,"y":888,"title":"Fewer"},
+        "fewer4": {"x":10039,"y":888,"title":"Fewer"},
+        "fewer5": {"x":10411,"y":888,"title":"Fewer"},
+        "fewer6": {"x":10781,"y":834,"title":"Fewer"},
+        "howLargeInMetres": {"x":11321,"y":794,"title":"How large: in metres"},
+        "asWideAsHigh": {"x":12061,"y":672,"title":"As wide as high"},
+        "howBright": {"x":10781,"y":600,"title":"How bright"},
+        "tint": {"x":11321,"y":422,"title":"Tint"},
+        "whiteChampagneAmberAndAFewColours": {"x":10781,"y":366,"title":"White, champagne, amber and a few colours"},
+        "whichColour": {"x":10411,"y":300,"title":"Which colour"},
+        "brightnessNotTheOpacity": {"x":11321,"y":560,"title":"Brightness, not the opacity"},
+        "lightOnIt": {"x":11691,"y":522,"title":"Light on it"},
+        "colour": {"x":12061,"y":534,"title":"Colour"},
         "particleAttributes": {"x":30,"y":883,"title":"Particle attributes"},
-        "particleAttributes2": {"x":4355,"y":144,"title":"Particle attributes"},
-        "Sum": {"x":3935,"y":980,"title":"Named Reroute Declaration","uses":[{"x":4697,"y":168,"to":["speedItGains.a"]}]},
-        "Move": {"x":6733,"y":120,"title":"Named Reroute Declaration","uses":[{"x":7153,"y":120,"to":["snowOnTheGround.position"]}]},
-        "Move (velocity)": {"x":6733,"y":258,"title":"Named Reroute Declaration","uses":[{"x":7153,"y":258,"to":["snowOnTheGround.velocity"]}]},
-        "Glass": {"x":8447,"y":120,"title":"Named Reroute Declaration","uses":[{"x":12526,"y":258,"to":["write.position"]}]},
-        "Glass (velocity)": {"x":8447,"y":258,"title":"Named Reroute Declaration","uses":[{"x":12526,"y":396,"to":["write.velocity"]}]}
+        "particleAttributes2": {"x":4201,"y":144,"title":"Particle attributes"},
+        "Sum": {"x":3781,"y":980,"title":"Named Reroute Declaration","uses":[{"x":4543,"y":168,"to":["speedItGains.a"]}]},
+        "Move": {"x":6425,"y":120,"title":"Named Reroute Declaration","uses":[{"x":6845,"y":120,"to":["snowOnTheGround.position"]}]},
+        "Move (velocity)": {"x":6425,"y":258,"title":"Named Reroute Declaration","uses":[{"x":6845,"y":258,"to":["snowOnTheGround.velocity"]}]},
+        "Glass": {"x":8139,"y":120,"title":"Named Reroute Declaration","uses":[{"x":12061,"y":258,"to":["write.position"]}]},
+        "Glass (velocity)": {"x":8139,"y":258,"title":"Named Reroute Declaration","uses":[{"x":12061,"y":396,"to":["write.velocity"]}]}
       },
       "comments": [
         {
@@ -2745,14 +2745,14 @@
               "Slowly at all times, faster while the globe is shaken. The pull to the middle is what keeps a turning thing on its circle.",
               "いつもゆっくり、ゆれているあいだは速く回ります。中心への力が、円の上に保ちます。"
             ],
-            "width": 4205,
+            "width": 4051,
             "height": 2772
           }
         },
-        {"title":"Moves","x":4325,"y":0,"values":{"text":["The water brakes it.","水が動きをゆるめます。"],"width":2678,"height":492}},
+        {"title":"Moves","x":4171,"y":0,"values":{"text":["The water brakes it.","水が動きをゆるめます。"],"width":2524,"height":492}},
         {
           "title": "Stays in the globe",
-          "x": 7123,
+          "x": 6815,
           "y": 0,
           "values": {
             "text": [
@@ -2765,14 +2765,14 @@
         },
         {
           "title": "Flashes",
-          "x": 8837,
+          "x": 8529,
           "y": 0,
           "values": {
             "text": [
               "Each one turns at its own speed. It is bright only for the moment in which it catches the light, and then a star is seen at the brightest few.",
               "それぞれの速さで回ります。光を受けた一瞬だけ明るくなり、特に明るい少しだけが星の形に見えます。"
             ],
-            "width": 4289,
+            "width": 4132,
             "height": 1370
           }
         }
@@ -2897,7 +2897,7 @@
         "clamp0": {"x":1070,"y":138,"title":"Clamp >= 0"},
         "scaleVector": {"x":1440,"y":138,"title":"Scale Vector"},
         "dampedVelocity": {"x":1887,"y":57,"title":"Damped Velocity"},
-        "Velocity2": {"x":2334,"y":57,"title":"Velocity"}
+        "Velocity2": {"x":2257,"y":57,"title":"Velocity"}
       },
       "ids": {
         "Velocity": "b4eb5cc7-8623-debc-a7dd-46546b61b6b9",
@@ -3090,9 +3090,9 @@
         "_1Lifts": {"x":0,"y":0,"title":"1 Lifts"},
         "_2Turns": {"x":0,"y":594,"title":"2 Turns"},
         "_3Spreads": {"x":460,"y":529,"title":"3 Spreads"},
-        "_4Tears": {"x":987,"y":639,"title":"4 Tears"},
+        "_4Tears": {"x":920,"y":639,"title":"4 Tears"},
         "_12": {"x":460,"y":285,"title":"1 + 2"},
-        "_123": {"x":987,"y":395,"title":"1 + 2 + 3"},
+        "_123": {"x":920,"y":395,"title":"1 + 2 + 3"},
         "composite": {"x":1447,"y":505,"title":"All four: the snow reads this"}
       },
       "ids": {

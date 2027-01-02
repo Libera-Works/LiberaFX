@@ -43,7 +43,7 @@
         "speedVector": {"x":777,"y":138,"title":"Speed Vector"},
         "unitDirection": {"x":777,"y":0,"title":"Unit Direction"},
         "velocity": {"x":1217,"y":57,"title":"Velocity"},
-        "Velocity": {"x":1664,"y":57}
+        "Velocity": {"x":1587,"y":57}
       },
       "ids": {
         "Direction": "29030000-0000-4000-8000-000000000001",

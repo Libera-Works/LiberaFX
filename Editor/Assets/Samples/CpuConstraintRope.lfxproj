@@ -170,14 +170,14 @@
         "}"
       ],
       "layout": {
-        "update": {"x":1147,"y":80,"title":"Update"},
+        "update": {"x":1070,"y":80,"title":"Update"},
         "particleAttributes": {"x":0,"y":0,"title":"Particle attributes"},
         "gravity": {"x":0,"y":372,"title":"Gravity"},
         "forceXYZ": {"x":370,"y":208,"title":"Force (XYZ)"},
         "invMass": {"x":370,"y":346,"title":"InvMass"},
         "pinnedParticlesFeelNoForce": {"x":700,"y":266,"title":"Pinned particles feel no force"},
-        "velocityForce": {"x":1147,"y":218,"title":"Velocity + force"},
-        "write": {"x":1609,"y":118,"title":"Update output"}
+        "velocityForce": {"x":1070,"y":218,"title":"Velocity + force"},
+        "write": {"x":1532,"y":118,"title":"Update output"}
       },
       "ids": {
         "update": "85b10112-23be-4f8a-8974-b043af927896",

@@ -55,17 +55,17 @@
       ],
       "layout": {
         "Position": {"x":0,"y":93},
-        "Life": {"x":2074,"y":0},
+        "Life": {"x":1997,"y":0},
         "Center": {"x":0,"y":231},
-        "Radius": {"x":894,"y":12},
-        "Invert": {"x":1334,"y":231},
+        "Radius": {"x":817,"y":12},
+        "Invert": {"x":1257,"y":231},
         "positionCenter": {"x":447,"y":150,"title":"Position - Center"},
-        "distance": {"x":894,"y":150,"title":"Distance"},
-        "inside": {"x":1334,"y":69,"title":"Inside"},
-        "insideInvert": {"x":1704,"y":138,"title":"Inside - Invert"},
-        "kill": {"x":2074,"y":138,"title":"Kill"},
-        "lifeOr0": {"x":2444,"y":33,"title":"Life or 0"},
-        "Life2": {"x":2814,"y":33,"title":"Life"}
+        "distance": {"x":817,"y":150,"title":"Distance"},
+        "inside": {"x":1257,"y":69,"title":"Inside"},
+        "insideInvert": {"x":1627,"y":138,"title":"Inside - Invert"},
+        "kill": {"x":1997,"y":138,"title":"Kill"},
+        "lifeOr0": {"x":2367,"y":33,"title":"Life or 0"},
+        "Life2": {"x":2737,"y":33,"title":"Life"}
       },
       "ids": {
         "Position": "bd72b789-8d6b-0dea-fc3e-f7a5008c31cd",

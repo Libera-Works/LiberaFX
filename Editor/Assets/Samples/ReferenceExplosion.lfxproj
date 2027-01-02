@@ -337,18 +337,18 @@
       },
       "layout": {
         "Position": {"x":0,"y":348},
-        "Velocity": {"x":1334,"y":281},
+        "Velocity": {"x":1257,"y":281},
         "Point": {"x":0,"y":486},
         "Speed Min": {"x":0,"y":624},
         "Speed Max": {"x":0,"y":762},
         "particleSeed": {"x":0,"y":0,"title":"Particle Seed"},
         "positionPoint": {"x":447,"y":350,"title":"Position - Point"},
-        "outward": {"x":894,"y":362,"title":"Outward"},
+        "outward": {"x":817,"y":362,"title":"Outward"},
         "randomSpeed": {"x":447,"y":512,"title":"Random Speed"},
-        "outwardVelocity3": {"x":894,"y":500,"title":"Outward Velocity ×3"},
-        "outwardVelocity": {"x":1334,"y":419,"title":"Outward Velocity"},
-        "velocityOutward": {"x":1781,"y":338,"title":"Velocity + Outward"},
-        "Velocity2": {"x":2228,"y":338,"title":"Velocity"}
+        "outwardVelocity3": {"x":817,"y":500,"title":"Outward Velocity ×3"},
+        "outwardVelocity": {"x":1257,"y":419,"title":"Outward Velocity"},
+        "velocityOutward": {"x":1704,"y":338,"title":"Velocity + Outward"},
+        "Velocity2": {"x":2074,"y":338,"title":"Velocity"}
       },
       "ids": {
         "Position": "d5053b25-5523-7290-7d1a-e63a3e355a47",
@@ -490,7 +490,7 @@
         "safeMass": {"x":330,"y":894,"title":"Safe Mass"},
         "_1Mass": {"x":700,"y":846,"title":"1 / Mass"},
         "Life": {"x":700,"y":1080},
-        "Size2": {"x":1824,"y":57,"title":"Size"},
+        "Size2": {"x":1817,"y":57,"title":"Size"},
         "Color2": {"x":330,"y":1386,"title":"Color"},
         "Rotation": {"x":1070,"y":599},
         "Inverse Mass": {"x":1070,"y":846}
@@ -609,7 +609,7 @@
         "clamp0": {"x":1070,"y":138,"title":"Clamp >= 0"},
         "scaleVector": {"x":1440,"y":138,"title":"Scale Vector"},
         "dampedVelocity": {"x":1887,"y":57,"title":"Damped Velocity"},
-        "Velocity2": {"x":2334,"y":57,"title":"Velocity"}
+        "Velocity2": {"x":2257,"y":57,"title":"Velocity"}
       },
       "ids": {
         "Velocity": "da871d76-27eb-72be-da03-725d17602b6c",
@@ -718,7 +718,7 @@
         "sizeScale": {"x":2192,"y":292,"title":"Size Scale"},
         "sizeOverLife2": {"x":2562,"y":292,"title":"Size over Life ×2"},
         "sizeOverLife": {"x":2939,"y":211,"title":"Size over Life"},
-        "Size2": {"x":3316,"y":211,"title":"Size"}
+        "Size2": {"x":3309,"y":211,"title":"Size"}
       },
       "ids": {
         "Size": "94a5135b-b046-bec9-cc5c-969c470a234e",
@@ -1178,18 +1178,18 @@
       },
       "layout": {
         "Position": {"x":0,"y":348},
-        "Velocity": {"x":1334,"y":281},
+        "Velocity": {"x":1257,"y":281},
         "Point": {"x":0,"y":486},
         "Speed Min": {"x":0,"y":624},
         "Speed Max": {"x":0,"y":762},
         "particleSeed": {"x":0,"y":0,"title":"Particle Seed"},
         "positionPoint": {"x":447,"y":350,"title":"Position - Point"},
-        "outward": {"x":894,"y":362,"title":"Outward"},
+        "outward": {"x":817,"y":362,"title":"Outward"},
         "randomSpeed": {"x":447,"y":512,"title":"Random Speed"},
-        "outwardVelocity3": {"x":894,"y":500,"title":"Outward Velocity ×3"},
-        "outwardVelocity": {"x":1334,"y":419,"title":"Outward Velocity"},
-        "velocityOutward": {"x":1781,"y":338,"title":"Velocity + Outward"},
-        "Velocity2": {"x":2228,"y":338,"title":"Velocity"}
+        "outwardVelocity3": {"x":817,"y":500,"title":"Outward Velocity ×3"},
+        "outwardVelocity": {"x":1257,"y":419,"title":"Outward Velocity"},
+        "velocityOutward": {"x":1704,"y":338,"title":"Velocity + Outward"},
+        "Velocity2": {"x":2074,"y":338,"title":"Velocity"}
       },
       "ids": {
         "Position": "843e3402-4e27-c3cd-003b-f6b284525320",
@@ -1331,7 +1331,7 @@
         "safeMass": {"x":330,"y":894,"title":"Safe Mass"},
         "_1Mass": {"x":700,"y":846,"title":"1 / Mass"},
         "Life": {"x":700,"y":1080},
-        "Size2": {"x":1824,"y":57,"title":"Size"},
+        "Size2": {"x":1817,"y":57,"title":"Size"},
         "Color2": {"x":330,"y":1386,"title":"Color"},
         "Rotation": {"x":1070,"y":599},
         "Inverse Mass": {"x":1070,"y":846}
@@ -1446,7 +1446,7 @@
         "clamp0": {"x":1070,"y":138,"title":"Clamp >= 0"},
         "scaleVector": {"x":1440,"y":138,"title":"Scale Vector"},
         "dampedVelocity": {"x":1887,"y":57,"title":"Damped Velocity"},
-        "Velocity2": {"x":2334,"y":57,"title":"Velocity"}
+        "Velocity2": {"x":2257,"y":57,"title":"Velocity"}
       },
       "ids": {
         "Velocity": "3a84a863-5d04-c114-a561-e63f74d4e500",
@@ -1555,7 +1555,7 @@
         "sizeScale": {"x":2192,"y":292,"title":"Size Scale"},
         "sizeOverLife2": {"x":2562,"y":292,"title":"Size over Life ×2"},
         "sizeOverLife": {"x":2939,"y":211,"title":"Size over Life"},
-        "Size2": {"x":3316,"y":211,"title":"Size"}
+        "Size2": {"x":3309,"y":211,"title":"Size"}
       },
       "ids": {
         "Size": "b19aa9ac-08d5-d9c0-07e9-5039bbe8436e",
@@ -2083,7 +2083,7 @@
         "safeMass": {"x":330,"y":894,"title":"Safe Mass"},
         "_1Mass": {"x":700,"y":846,"title":"1 / Mass"},
         "Life": {"x":700,"y":1080},
-        "Size2": {"x":1824,"y":57,"title":"Size"},
+        "Size2": {"x":1817,"y":57,"title":"Size"},
         "Color2": {"x":330,"y":1386,"title":"Color"},
         "Rotation": {"x":1070,"y":599},
         "Inverse Mass": {"x":1070,"y":846}
@@ -2198,7 +2198,7 @@
         "clamp0": {"x":1070,"y":138,"title":"Clamp >= 0"},
         "scaleVector": {"x":1440,"y":138,"title":"Scale Vector"},
         "dampedVelocity": {"x":1887,"y":57,"title":"Damped Velocity"},
-        "Velocity2": {"x":2334,"y":57,"title":"Velocity"}
+        "Velocity2": {"x":2257,"y":57,"title":"Velocity"}
       },
       "ids": {
         "Velocity": "ad9fed30-0ab2-1071-f91e-4cb468c3473b",
@@ -2307,7 +2307,7 @@
         "sizeScale": {"x":2192,"y":292,"title":"Size Scale"},
         "sizeOverLife2": {"x":2562,"y":292,"title":"Size over Life ×2"},
         "sizeOverLife": {"x":2939,"y":211,"title":"Size over Life"},
-        "Size2": {"x":3316,"y":211,"title":"Size"}
+        "Size2": {"x":3309,"y":211,"title":"Size"}
       },
       "ids": {
         "Size": "2292890a-54d1-63c9-3507-6eeb372fa3a4",
@@ -2740,18 +2740,18 @@
       },
       "layout": {
         "Position": {"x":0,"y":348},
-        "Velocity": {"x":1334,"y":281},
+        "Velocity": {"x":1257,"y":281},
         "Point": {"x":0,"y":486},
         "Speed Min": {"x":0,"y":624},
         "Speed Max": {"x":0,"y":762},
         "particleSeed": {"x":0,"y":0,"title":"Particle Seed"},
         "positionPoint": {"x":447,"y":350,"title":"Position - Point"},
-        "outward": {"x":894,"y":362,"title":"Outward"},
+        "outward": {"x":817,"y":362,"title":"Outward"},
         "randomSpeed": {"x":447,"y":512,"title":"Random Speed"},
-        "outwardVelocity3": {"x":894,"y":500,"title":"Outward Velocity ×3"},
-        "outwardVelocity": {"x":1334,"y":419,"title":"Outward Velocity"},
-        "velocityOutward": {"x":1781,"y":338,"title":"Velocity + Outward"},
-        "Velocity2": {"x":2228,"y":338,"title":"Velocity"}
+        "outwardVelocity3": {"x":817,"y":500,"title":"Outward Velocity ×3"},
+        "outwardVelocity": {"x":1257,"y":419,"title":"Outward Velocity"},
+        "velocityOutward": {"x":1704,"y":338,"title":"Velocity + Outward"},
+        "Velocity2": {"x":2074,"y":338,"title":"Velocity"}
       },
       "ids": {
         "Position": "10659b61-24d7-dada-33d5-e62f0a8596cd",
@@ -2893,7 +2893,7 @@
         "safeMass": {"x":330,"y":894,"title":"Safe Mass"},
         "_1Mass": {"x":700,"y":846,"title":"1 / Mass"},
         "Life": {"x":700,"y":1080},
-        "Size2": {"x":1824,"y":57,"title":"Size"},
+        "Size2": {"x":1817,"y":57,"title":"Size"},
         "Color2": {"x":330,"y":1386,"title":"Color"},
         "Rotation": {"x":1070,"y":599},
         "Inverse Mass": {"x":1070,"y":846}
@@ -3012,7 +3012,7 @@
         "clamp0": {"x":1070,"y":138,"title":"Clamp >= 0"},
         "scaleVector": {"x":1440,"y":138,"title":"Scale Vector"},
         "dampedVelocity": {"x":1887,"y":57,"title":"Damped Velocity"},
-        "Velocity2": {"x":2334,"y":57,"title":"Velocity"}
+        "Velocity2": {"x":2257,"y":57,"title":"Velocity"}
       },
       "ids": {
         "Velocity": "22efdc80-60b7-8ce4-a13a-ec1c9cc94bb6",
@@ -3121,7 +3121,7 @@
         "sizeScale": {"x":2192,"y":292,"title":"Size Scale"},
         "sizeOverLife2": {"x":2562,"y":292,"title":"Size over Life ×2"},
         "sizeOverLife": {"x":2939,"y":211,"title":"Size over Life"},
-        "Size2": {"x":3316,"y":211,"title":"Size"}
+        "Size2": {"x":3309,"y":211,"title":"Size"}
       },
       "ids": {
         "Size": "31bcf06a-399d-ac5a-5613-9ec5f703f4c2",

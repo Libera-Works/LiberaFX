@@ -45,7 +45,7 @@
         "timeVector": {"x":700,"y":219,"title":"Time Vector"},
         "accelerationDelta": {"x":1147,"y":138,"title":"Acceleration Delta"},
         "nextVelocity": {"x":1594,"y":57,"title":"Next Velocity"},
-        "Next Velocity": {"x":2041,"y":57}
+        "Next Velocity": {"x":1964,"y":57}
       },
       "ids": {
         "Previous Velocity": "29020000-0000-4000-8000-000000000001",

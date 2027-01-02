@@ -263,7 +263,7 @@
         "safeMass": {"x":330,"y":894,"title":"Safe Mass"},
         "_1Mass": {"x":700,"y":846,"title":"1 / Mass"},
         "Life": {"x":700,"y":1080},
-        "Size2": {"x":1824,"y":57,"title":"Size"},
+        "Size2": {"x":1817,"y":57,"title":"Size"},
         "Color2": {"x":330,"y":1386,"title":"Color"},
         "Rotation": {"x":1070,"y":599},
         "Inverse Mass": {"x":1070,"y":846}
@@ -400,26 +400,26 @@
       },
       "layout": {
         "Position": {"x":0,"y":228},
-        "Velocity": {"x":3994,"y":0},
+        "Velocity": {"x":3917,"y":0},
         "Point": {"x":0,"y":90},
-        "Strength": {"x":2444,"y":93},
+        "Strength": {"x":2367,"y":93},
         "Radius": {"x":447,"y":356},
-        "Delta": {"x":2814,"y":312},
+        "Delta": {"x":2737,"y":312},
         "pointPosition": {"x":447,"y":147,"title":"Point - Position"},
-        "towardPoint": {"x":3554,"y":81,"title":"Toward Point"},
-        "distance": {"x":894,"y":213,"title":"Distance"},
-        "safeRadius": {"x":894,"y":351,"title":"Safe Radius"},
-        "_1DistanceRadius": {"x":1704,"y":222,"title":"1 - Distance / Radius"},
-        "distanceRadius": {"x":1334,"y":270,"title":"Distance / Radius"},
-        "falloff": {"x":2444,"y":231,"title":"Falloff"},
-        "falloffRamp": {"x":2074,"y":222,"title":"Falloff Ramp"},
-        "radiusOn": {"x":2074,"y":360,"title":"Radius On"},
-        "strengthFalloff": {"x":2814,"y":150,"title":"Strength × Falloff"},
-        "amount": {"x":3184,"y":219,"title":"Amount"},
-        "attraction3": {"x":3554,"y":219,"title":"Attraction ×3"},
-        "attraction": {"x":3994,"y":138,"title":"Attraction"},
-        "velocityAttraction": {"x":4441,"y":57,"title":"Velocity + Attraction"},
-        "Velocity2": {"x":4888,"y":57,"title":"Velocity"}
+        "towardPoint": {"x":3477,"y":81,"title":"Toward Point"},
+        "distance": {"x":817,"y":213,"title":"Distance"},
+        "safeRadius": {"x":817,"y":351,"title":"Safe Radius"},
+        "_1DistanceRadius": {"x":1627,"y":222,"title":"1 - Distance / Radius"},
+        "distanceRadius": {"x":1257,"y":270,"title":"Distance / Radius"},
+        "falloff": {"x":2367,"y":231,"title":"Falloff"},
+        "falloffRamp": {"x":1997,"y":222,"title":"Falloff Ramp"},
+        "radiusOn": {"x":1997,"y":360,"title":"Radius On"},
+        "strengthFalloff": {"x":2737,"y":150,"title":"Strength × Falloff"},
+        "amount": {"x":3107,"y":219,"title":"Amount"},
+        "attraction3": {"x":3477,"y":219,"title":"Attraction ×3"},
+        "attraction": {"x":3917,"y":138,"title":"Attraction"},
+        "velocityAttraction": {"x":4364,"y":57,"title":"Velocity + Attraction"},
+        "Velocity2": {"x":4734,"y":57,"title":"Velocity"}
       },
       "ids": {
         "Position": "8e2cfaf9-77e1-e104-055b-8ec799db8f65",
@@ -494,7 +494,7 @@
         "dampen01": {"x":1627,"y":243,"title":"Dampen 0-1"},
         "limitedVelocity3": {"x":2367,"y":90,"title":"Limited Velocity ×3"},
         "limitedVelocity": {"x":2697,"y":66,"title":"Limited Velocity"},
-        "Velocity2": {"x":3144,"y":66,"title":"Velocity"}
+        "Velocity2": {"x":3067,"y":66,"title":"Velocity"}
       },
       "ids": {
         "Velocity": "4ed2ad86-84c4-ca91-8d47-31bd1d8810bf",
@@ -562,7 +562,7 @@
         "extraStep3": {"x":1529,"y":328,"title":"Extra Step ×3"},
         "extraStep": {"x":1969,"y":224,"title":"Extra Step"},
         "positionExtra": {"x":2416,"y":142,"title":"Position + Extra"},
-        "Position2": {"x":2863,"y":142,"title":"Position"}
+        "Position2": {"x":2786,"y":142,"title":"Position"}
       },
       "ids": {
         "Position": "38a03396-a4a2-4d0e-e2d0-bd6c79592976",
@@ -892,7 +892,7 @@
         "sizeScale": {"x":2192,"y":292,"title":"Size Scale"},
         "sizeOverLife2": {"x":2562,"y":292,"title":"Size over Life ×2"},
         "sizeOverLife": {"x":2939,"y":211,"title":"Size over Life"},
-        "Size2": {"x":3316,"y":211,"title":"Size"}
+        "Size2": {"x":3309,"y":211,"title":"Size"}
       },
       "ids": {
         "Size": "ecbc8c39-b24f-d582-114d-4b59a8608dee",
@@ -1273,7 +1273,7 @@
         "safeMass": {"x":330,"y":894,"title":"Safe Mass"},
         "_1Mass": {"x":700,"y":846,"title":"1 / Mass"},
         "Life": {"x":700,"y":1080},
-        "Size2": {"x":1824,"y":57,"title":"Size"},
+        "Size2": {"x":1817,"y":57,"title":"Size"},
         "Color2": {"x":330,"y":1386,"title":"Color"},
         "Rotation": {"x":1070,"y":599},
         "Inverse Mass": {"x":1070,"y":846}
@@ -1408,7 +1408,7 @@
         "dampen01": {"x":1627,"y":243,"title":"Dampen 0-1"},
         "limitedVelocity3": {"x":2367,"y":90,"title":"Limited Velocity ×3"},
         "limitedVelocity": {"x":2697,"y":66,"title":"Limited Velocity"},
-        "Velocity2": {"x":3144,"y":66,"title":"Velocity"}
+        "Velocity2": {"x":3067,"y":66,"title":"Velocity"}
       },
       "ids": {
         "Velocity": "f5d4e483-5a6d-e0a1-3ee6-56083c496dfa",
@@ -1482,26 +1482,26 @@
       },
       "layout": {
         "Position": {"x":0,"y":228},
-        "Velocity": {"x":3994,"y":0},
+        "Velocity": {"x":3917,"y":0},
         "Point": {"x":0,"y":90},
-        "Strength": {"x":2444,"y":93},
+        "Strength": {"x":2367,"y":93},
         "Radius": {"x":447,"y":356},
-        "Delta": {"x":2814,"y":312},
+        "Delta": {"x":2737,"y":312},
         "pointPosition": {"x":447,"y":147,"title":"Point - Position"},
-        "towardPoint": {"x":3554,"y":81,"title":"Toward Point"},
-        "distance": {"x":894,"y":213,"title":"Distance"},
-        "safeRadius": {"x":894,"y":351,"title":"Safe Radius"},
-        "_1DistanceRadius": {"x":1704,"y":222,"title":"1 - Distance / Radius"},
-        "distanceRadius": {"x":1334,"y":270,"title":"Distance / Radius"},
-        "falloff": {"x":2444,"y":231,"title":"Falloff"},
-        "falloffRamp": {"x":2074,"y":222,"title":"Falloff Ramp"},
-        "radiusOn": {"x":2074,"y":360,"title":"Radius On"},
-        "strengthFalloff": {"x":2814,"y":150,"title":"Strength × Falloff"},
-        "amount": {"x":3184,"y":219,"title":"Amount"},
-        "attraction3": {"x":3554,"y":219,"title":"Attraction ×3"},
-        "attraction": {"x":3994,"y":138,"title":"Attraction"},
-        "velocityAttraction": {"x":4441,"y":57,"title":"Velocity + Attraction"},
-        "Velocity2": {"x":4888,"y":57,"title":"Velocity"}
+        "towardPoint": {"x":3477,"y":81,"title":"Toward Point"},
+        "distance": {"x":817,"y":213,"title":"Distance"},
+        "safeRadius": {"x":817,"y":351,"title":"Safe Radius"},
+        "_1DistanceRadius": {"x":1627,"y":222,"title":"1 - Distance / Radius"},
+        "distanceRadius": {"x":1257,"y":270,"title":"Distance / Radius"},
+        "falloff": {"x":2367,"y":231,"title":"Falloff"},
+        "falloffRamp": {"x":1997,"y":222,"title":"Falloff Ramp"},
+        "radiusOn": {"x":1997,"y":360,"title":"Radius On"},
+        "strengthFalloff": {"x":2737,"y":150,"title":"Strength × Falloff"},
+        "amount": {"x":3107,"y":219,"title":"Amount"},
+        "attraction3": {"x":3477,"y":219,"title":"Attraction ×3"},
+        "attraction": {"x":3917,"y":138,"title":"Attraction"},
+        "velocityAttraction": {"x":4364,"y":57,"title":"Velocity + Attraction"},
+        "Velocity2": {"x":4734,"y":57,"title":"Velocity"}
       },
       "ids": {
         "Position": "938187ca-02dd-86f8-6a41-8cbb8f10b849",
@@ -1578,7 +1578,7 @@
         "extraStep3": {"x":1529,"y":328,"title":"Extra Step ×3"},
         "extraStep": {"x":1969,"y":224,"title":"Extra Step"},
         "positionExtra": {"x":2416,"y":142,"title":"Position + Extra"},
-        "Position2": {"x":2863,"y":142,"title":"Position"}
+        "Position2": {"x":2786,"y":142,"title":"Position"}
       },
       "ids": {
         "Position": "28c7e299-1b5e-e566-36ad-c6717fd5a401",
@@ -1908,7 +1908,7 @@
         "sizeScale": {"x":2192,"y":292,"title":"Size Scale"},
         "sizeOverLife2": {"x":2562,"y":292,"title":"Size over Life ×2"},
         "sizeOverLife": {"x":2939,"y":211,"title":"Size over Life"},
-        "Size2": {"x":3316,"y":211,"title":"Size"}
+        "Size2": {"x":3309,"y":211,"title":"Size"}
       },
       "ids": {
         "Size": "9b561fb7-3935-2a25-1f80-578010191f66",

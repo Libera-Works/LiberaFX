@@ -386,7 +386,7 @@
         "safeMass": {"x":330,"y":894,"title":"Safe Mass"},
         "_1Mass": {"x":700,"y":846,"title":"1 / Mass"},
         "Life": {"x":700,"y":1080},
-        "Size2": {"x":1824,"y":57,"title":"Size"},
+        "Size2": {"x":1817,"y":57,"title":"Size"},
         "Color2": {"x":330,"y":1386,"title":"Color"},
         "Rotation": {"x":1070,"y":599},
         "Inverse Mass": {"x":1070,"y":846}
@@ -2958,7 +2958,7 @@
         "safeMass": {"x":330,"y":894,"title":"Safe Mass"},
         "_1Mass": {"x":700,"y":846,"title":"1 / Mass"},
         "Life": {"x":700,"y":1080},
-        "Size2": {"x":1824,"y":57,"title":"Size"},
+        "Size2": {"x":1817,"y":57,"title":"Size"},
         "Color2": {"x":330,"y":1386,"title":"Color"},
         "Rotation": {"x":1070,"y":599},
         "Inverse Mass": {"x":1070,"y":846}
@@ -3046,8 +3046,8 @@
         "sizeOverLife": {"GroupAsset":{"Id":"29000000-0000-4000-8000-00000000001b","Revision":1,"Locked":true}}
       },
       "layout": {
-        "update": {"x":5513,"y":120,"title":"Update"},
-        "write": {"x":5883,"y":225,"title":"Update output"},
+        "update": {"x":5352,"y":120,"title":"Update"},
+        "write": {"x":5722,"y":225,"title":"Update output"},
         "sway": {"x":1512,"y":786,"title":"Sway"},
         "toTheSide": {"x":1142,"y":729,"title":"To the side"},
         "toTheFront": {"x":1142,"y":915,"title":"To the front"},
@@ -3064,17 +3064,17 @@
         "windNow": {"x":1100,"y":2082,"title":"Wind now"},
         "comesAndGoes": {"x":730,"y":2064,"title":"Comes and goes"},
         "alongX": {"x":1470,"y":2082,"title":"Along X"},
-        "sum": {"x":3017,"y":468,"title":"Sum"},
-        "sum2": {"x":3464,"y":303,"title":"Sum"},
-        "move": {"x":3911,"y":279,"title":"Move"},
+        "sum": {"x":3010,"y":468,"title":"Sum"},
+        "sum2": {"x":3380,"y":303,"title":"Sum"},
+        "move": {"x":3750,"y":279,"title":"Move"},
         "turn": {"x":400,"y":2826,"title":"Turn"},
         "turnOwnPace": {"x":30,"y":2496,"title":"Turn: own pace"},
         "turnOwnStart": {"x":30,"y":2850,"title":"Turn: own start"},
-        "againstTheTurn": {"x":5143,"y":630,"title":"Against the turn"},
-        "light": {"x":5883,"y":581,"title":"Light"},
-        "across": {"x":5513,"y":534,"title":"Across"},
-        "up": {"x":5513,"y":690,"title":"Up"},
-        "setMaterial": {"x":6253,"y":400,"title":"Tell the material"},
+        "againstTheTurn": {"x":4982,"y":630,"title":"Against the turn"},
+        "light": {"x":5722,"y":581,"title":"Light"},
+        "across": {"x":5352,"y":534,"title":"Across"},
+        "up": {"x":5352,"y":690,"title":"Up"},
+        "setMaterial": {"x":6092,"y":400,"title":"Tell the material"},
         "howWide": {"x":1150,"y":3575,"title":"How wide"},
         "tumble": {"x":400,"y":3575,"title":"Tumble"},
         "tumbleOwnPace": {"x":30,"y":3552,"title":"Tumble: own pace"},
@@ -3084,13 +3084,13 @@
         "narrower": {"x":1520,"y":3575,"title":"Narrower"},
         "sizeNow": {"x":1890,"y":3443,"title":"Size now"},
         "particleAttributes": {"x":30,"y":120,"title":"Particle attributes"},
-        "Sway": {"x":1882,"y":786,"title":"Named Reroute Declaration","uses":[{"x":2687,"y":411,"to":["sum.a"]}]},
-        "Along X": {"x":1840,"y":2082,"title":"Named Reroute Declaration","uses":[{"x":2687,"y":549,"to":["sum.b"]}]},
-        "particleAttributes2": {"x":3017,"y":120,"title":"Particle attributes"},
-        "Move": {"x":4393,"y":279,"title":"Named Reroute Declaration","uses":[{"x":5513,"y":258,"to":["write.position"]}]},
+        "Sway": {"x":1882,"y":786,"title":"Named Reroute Declaration","uses":[{"x":2680,"y":411,"to":["sum.a"]}]},
+        "Along X": {"x":1840,"y":2082,"title":"Named Reroute Declaration","uses":[{"x":2680,"y":549,"to":["sum.b"]}]},
+        "particleAttributes2": {"x":3010,"y":120,"title":"Particle attributes"},
+        "Move": {"x":4232,"y":279,"title":"Named Reroute Declaration","uses":[{"x":5352,"y":258,"to":["write.position"]}]},
         "particleAttributes3": {"x":30,"y":3204,"title":"Particle attributes"},
-        "Turn": {"x":770,"y":2826,"title":"Named Reroute Declaration","uses":[{"x":4813,"y":544,"to":["write.rotation","againstTheTurn.b"]}]},
-        "Size now": {"x":2267,"y":3443,"title":"Named Reroute Declaration","uses":[{"x":5513,"y":396,"to":["write.size"]}]}
+        "Turn": {"x":770,"y":2826,"title":"Named Reroute Declaration","uses":[{"x":4652,"y":544,"to":["write.rotation","againstTheTurn.b"]}]},
+        "Size now": {"x":2260,"y":3443,"title":"Named Reroute Declaration","uses":[{"x":5352,"y":396,"to":["write.size"]}]}
       },
       "comments": [
         {
@@ -3105,16 +3105,16 @@
           "y": 1944,
           "values": {"text":["The same slow wind for all flakes. It never stops quite and never turns round.","すべての雪に同じ、ゆっくりした風です。止まらず、逆にも吹きません。"],"width":2110,"height":372}
         },
-        {"title":"Fall","x":2657,"y":0,"values":{"text":["Its own fall, with the sway and the wind.","自分の落ちる速さに、揺れと風を足します。"],"width":2006,"height":687}},
+        {"title":"Fall","x":2650,"y":0,"values":{"text":["Its own fall, with the sway and the wind.","自分の落ちる速さに、揺れと風を足します。"],"width":1852,"height":687}},
         {
           "title": "Turn",
           "x": 0,
           "y": 2376,
-          "values": {"text":["It turns in the picture, and gets narrow when it turns its edge to us.","画面の中で回り、横を向くと細くなります。"],"width":2537,"height":1884}
+          "values": {"text":["It turns in the picture, and gets narrow when it turns its edge to us.","画面の中で回り、横を向くと細くなります。"],"width":2530,"height":1884}
         },
         {
           "title": "Light",
-          "x": 4783,
+          "x": 4622,
           "y": 0,
           "values": {
             "text": [
@@ -3269,7 +3269,7 @@
         "sizeScale": {"x":2192,"y":292,"title":"Size Scale"},
         "sizeOverLife2": {"x":2562,"y":292,"title":"Size over Life ×2"},
         "sizeOverLife": {"x":2939,"y":211,"title":"Size over Life"},
-        "Size2": {"x":3316,"y":211,"title":"Size"}
+        "Size2": {"x":3309,"y":211,"title":"Size"}
       },
       "ids": {
         "Size": "3977b689-3a04-2841-c4df-e6536f14ba69",
@@ -3512,7 +3512,7 @@
         "safeMass": {"x":330,"y":894,"title":"Safe Mass"},
         "_1Mass": {"x":700,"y":846,"title":"1 / Mass"},
         "Life": {"x":700,"y":1080},
-        "Size2": {"x":1824,"y":57,"title":"Size"},
+        "Size2": {"x":1817,"y":57,"title":"Size"},
         "Color2": {"x":330,"y":1386,"title":"Color"},
         "Rotation": {"x":1070,"y":599},
         "Inverse Mass": {"x":1070,"y":846}
@@ -3600,9 +3600,9 @@
         "sizeOverLife": {"GroupAsset":{"Id":"29000000-0000-4000-8000-00000000001b","Revision":1,"Locked":true}}
       },
       "layout": {
-        "update": {"x":8260,"y":203,"title":"Update"},
-        "write": {"x":8637,"y":326,"title":"Update output"},
-        "particleAttributes": {"x":6400,"y":120,"title":"Particle attributes"},
+        "update": {"x":8106,"y":203,"title":"Update"},
+        "write": {"x":8476,"y":326,"title":"Update output"},
+        "particleAttributes": {"x":6246,"y":120,"title":"Particle attributes"},
         "sway": {"x":1512,"y":786,"title":"Sway"},
         "toTheSide": {"x":1142,"y":729,"title":"To the side"},
         "toTheFront": {"x":1142,"y":915,"title":"To the front"},
@@ -3620,31 +3620,31 @@
         "comesAndGoes": {"x":730,"y":2064,"title":"Comes and goes"},
         "alongX": {"x":1470,"y":2082,"title":"Along X"},
         "sum": {"x":2632,"y":468,"title":"Sum"},
-        "sum2": {"x":3079,"y":303,"title":"Sum"},
-        "move": {"x":3526,"y":279,"title":"Move"},
-        "ground": {"x":4758,"y":308,"title":"Ground"},
-        "hitTheGround": {"x":5240,"y":172,"title":"Hit the ground?"},
-        "half": {"x":4758,"y":120,"title":"Half"},
-        "emitEvent": {"x":5610,"y":196,"title":"Emit Event"},
-        "setLife": {"x":5940,"y":196,"title":"Life 0"},
-        "turn": {"x":8260,"y":641,"title":"Turn"},
-        "turnOwnPace": {"x":7890,"y":648,"title":"Turn: own pace"},
-        "turnOwnStart": {"x":7890,"y":1002,"title":"Turn: own start"},
-        "howWide": {"x":7520,"y":462,"title":"How wide"},
-        "tumble": {"x":6770,"y":462,"title":"Tumble"},
-        "tumbleOwnPace": {"x":6400,"y":468,"title":"Tumble: own pace"},
-        "tumbleOwnStart": {"x":6400,"y":822,"title":"Tumble: own start"},
-        "turnsItsEdgeToUs": {"x":7140,"y":444,"title":"Turns its edge to us"},
-        "sizeOverLife": {"x":7890,"y":222,"title":"Size over Life"},
-        "narrower": {"x":7890,"y":462,"title":"Narrower"},
-        "sizeNow": {"x":8260,"y":479,"title":"Size now"},
+        "sum2": {"x":3002,"y":303,"title":"Sum"},
+        "move": {"x":3372,"y":279,"title":"Move"},
+        "ground": {"x":4604,"y":308,"title":"Ground"},
+        "hitTheGround": {"x":5086,"y":172,"title":"Hit the ground?"},
+        "half": {"x":4604,"y":120,"title":"Half"},
+        "emitEvent": {"x":5456,"y":196,"title":"Emit Event"},
+        "setLife": {"x":5786,"y":196,"title":"Life 0"},
+        "turn": {"x":8106,"y":641,"title":"Turn"},
+        "turnOwnPace": {"x":7736,"y":648,"title":"Turn: own pace"},
+        "turnOwnStart": {"x":7736,"y":1002,"title":"Turn: own start"},
+        "howWide": {"x":7366,"y":462,"title":"How wide"},
+        "tumble": {"x":6616,"y":462,"title":"Tumble"},
+        "tumbleOwnPace": {"x":6246,"y":468,"title":"Tumble: own pace"},
+        "tumbleOwnStart": {"x":6246,"y":822,"title":"Tumble: own start"},
+        "turnsItsEdgeToUs": {"x":6986,"y":444,"title":"Turns its edge to us"},
+        "sizeOverLife": {"x":7736,"y":222,"title":"Size over Life"},
+        "narrower": {"x":7736,"y":462,"title":"Narrower"},
+        "sizeNow": {"x":8106,"y":479,"title":"Size now"},
         "particleAttributes2": {"x":30,"y":120,"title":"Particle attributes"},
         "Sway": {"x":1882,"y":786,"title":"Named Reroute Declaration","uses":[{"x":2302,"y":411,"to":["sum.a"]}]},
         "Along X": {"x":1840,"y":2082,"title":"Named Reroute Declaration","uses":[{"x":2302,"y":549,"to":["sum.b"]}]},
         "particleAttributes3": {"x":2632,"y":120,"title":"Particle attributes"},
-        "Move": {"x":4008,"y":222,"title":"Named Reroute Declaration","uses":[{"x":4428,"y":251,"to":["ground.position"]}]},
-        "Move (velocity)": {"x":4008,"y":360,"title":"Named Reroute Declaration","uses":[{"x":4428,"y":389,"to":["ground.velocity"]}]},
-        "Ground": {"x":5240,"y":340,"title":"Named Reroute Declaration","uses":[{"x":8260,"y":341,"to":["write.position"]}]}
+        "Move": {"x":3854,"y":222,"title":"Named Reroute Declaration","uses":[{"x":4274,"y":251,"to":["ground.position"]}]},
+        "Move (velocity)": {"x":3854,"y":360,"title":"Named Reroute Declaration","uses":[{"x":4274,"y":389,"to":["ground.velocity"]}]},
+        "Ground": {"x":5086,"y":340,"title":"Named Reroute Declaration","uses":[{"x":8106,"y":341,"to":["write.position"]}]}
       },
       "comments": [
         {
@@ -3659,10 +3659,10 @@
           "y": 1944,
           "values": {"text":["The same slow wind for all flakes. It never stops quite and never turns round.","すべての雪に同じ、ゆっくりした風です。止まらず、逆にも吹きません。"],"width":2110,"height":372}
         },
-        {"title":"Fall","x":2272,"y":0,"values":{"text":["Its own fall, with the sway and the wind.","自分の落ちる速さに、揺れと風を足します。"],"width":2006,"height":687}},
+        {"title":"Fall","x":2272,"y":0,"values":{"text":["Its own fall, with the sway and the wind.","自分の落ちる速さに、揺れと風を足します。"],"width":1852,"height":687}},
         {
           "title": "Hit the ground",
-          "x": 4398,
+          "x": 4244,
           "y": 0,
           "values": {
             "text": ["Collide Plane says when. Then Emit Event keeps the place, and Life 0 ends the particle.","Collide Plane が当たった時を教えます。Emit Event が場所を残し、Life 0 で粒を消します。"],
@@ -3672,9 +3672,9 @@
         },
         {
           "title": "Turn",
-          "x": 6370,
+          "x": 6216,
           "y": 0,
-          "values": {"text":["It turns in the picture, and gets narrow when it turns its edge to us.","画面の中で回り、横を向くと細くなります。"],"width":2537,"height":1356}
+          "values": {"text":["It turns in the picture, and gets narrow when it turns its edge to us.","画面の中で回り、横を向くと細くなります。"],"width":2530,"height":1356}
         }
       ],
       "ids": {
@@ -3820,7 +3820,7 @@
         "sizeScale": {"x":2192,"y":292,"title":"Size Scale"},
         "sizeOverLife2": {"x":2562,"y":292,"title":"Size over Life ×2"},
         "sizeOverLife": {"x":2939,"y":211,"title":"Size over Life"},
-        "Size2": {"x":3316,"y":211,"title":"Size"}
+        "Size2": {"x":3309,"y":211,"title":"Size"}
       },
       "ids": {
         "Size": "80a5c8ad-4194-9103-b62c-f08057642092",
@@ -4063,7 +4063,7 @@
         "safeMass": {"x":330,"y":894,"title":"Safe Mass"},
         "_1Mass": {"x":700,"y":846,"title":"1 / Mass"},
         "Life": {"x":700,"y":1080},
-        "Size2": {"x":1824,"y":57,"title":"Size"},
+        "Size2": {"x":1817,"y":57,"title":"Size"},
         "Color2": {"x":330,"y":1386,"title":"Color"},
         "Rotation": {"x":1070,"y":599},
         "Inverse Mass": {"x":1070,"y":846}
@@ -4142,9 +4142,9 @@
         "sizeOverLife": {"GroupAsset":{"Id":"29000000-0000-4000-8000-00000000001b","Revision":1,"Locked":true}}
       },
       "layout": {
-        "update": {"x":6288,"y":203,"title":"Update"},
-        "write": {"x":6665,"y":326,"title":"Update output"},
-        "particleAttributes": {"x":4428,"y":120,"title":"Particle attributes"},
+        "update": {"x":6134,"y":203,"title":"Update"},
+        "write": {"x":6504,"y":326,"title":"Update output"},
+        "particleAttributes": {"x":4274,"y":120,"title":"Particle attributes"},
         "sway": {"x":1512,"y":786,"title":"Sway"},
         "toTheSide": {"x":1142,"y":729,"title":"To the side"},
         "toTheFront": {"x":1142,"y":915,"title":"To the front"},
@@ -4162,24 +4162,24 @@
         "comesAndGoes": {"x":730,"y":2064,"title":"Comes and goes"},
         "alongX": {"x":1470,"y":2082,"title":"Along X"},
         "sum": {"x":2632,"y":468,"title":"Sum"},
-        "sum2": {"x":3079,"y":303,"title":"Sum"},
-        "move": {"x":3526,"y":279,"title":"Move"},
-        "turn": {"x":6288,"y":641,"title":"Turn"},
-        "turnOwnPace": {"x":5918,"y":648,"title":"Turn: own pace"},
-        "turnOwnStart": {"x":5918,"y":1002,"title":"Turn: own start"},
-        "howWide": {"x":5548,"y":462,"title":"How wide"},
-        "tumble": {"x":4798,"y":462,"title":"Tumble"},
-        "tumbleOwnPace": {"x":4428,"y":468,"title":"Tumble: own pace"},
-        "tumbleOwnStart": {"x":4428,"y":822,"title":"Tumble: own start"},
-        "turnsItsEdgeToUs": {"x":5168,"y":444,"title":"Turns its edge to us"},
-        "sizeOverLife": {"x":5918,"y":222,"title":"Size over Life"},
-        "narrower": {"x":5918,"y":462,"title":"Narrower"},
-        "sizeNow": {"x":6288,"y":479,"title":"Size now"},
+        "sum2": {"x":3002,"y":303,"title":"Sum"},
+        "move": {"x":3372,"y":279,"title":"Move"},
+        "turn": {"x":6134,"y":641,"title":"Turn"},
+        "turnOwnPace": {"x":5764,"y":648,"title":"Turn: own pace"},
+        "turnOwnStart": {"x":5764,"y":1002,"title":"Turn: own start"},
+        "howWide": {"x":5394,"y":462,"title":"How wide"},
+        "tumble": {"x":4644,"y":462,"title":"Tumble"},
+        "tumbleOwnPace": {"x":4274,"y":468,"title":"Tumble: own pace"},
+        "tumbleOwnStart": {"x":4274,"y":822,"title":"Tumble: own start"},
+        "turnsItsEdgeToUs": {"x":5014,"y":444,"title":"Turns its edge to us"},
+        "sizeOverLife": {"x":5764,"y":222,"title":"Size over Life"},
+        "narrower": {"x":5764,"y":462,"title":"Narrower"},
+        "sizeNow": {"x":6134,"y":479,"title":"Size now"},
         "particleAttributes2": {"x":30,"y":120,"title":"Particle attributes"},
         "Sway": {"x":1882,"y":786,"title":"Named Reroute Declaration","uses":[{"x":2302,"y":411,"to":["sum.a"]}]},
         "Along X": {"x":1840,"y":2082,"title":"Named Reroute Declaration","uses":[{"x":2302,"y":549,"to":["sum.b"]}]},
         "particleAttributes3": {"x":2632,"y":120,"title":"Particle attributes"},
-        "Move": {"x":4008,"y":279,"title":"Named Reroute Declaration","uses":[{"x":6288,"y":341,"to":["write.position"]}]}
+        "Move": {"x":3854,"y":279,"title":"Named Reroute Declaration","uses":[{"x":6134,"y":341,"to":["write.position"]}]}
       },
       "comments": [
         {
@@ -4194,12 +4194,12 @@
           "y": 1944,
           "values": {"text":["The same slow wind for all flakes. It never stops quite and never turns round.","すべての雪に同じ、ゆっくりした風です。止まらず、逆にも吹きません。"],"width":2110,"height":372}
         },
-        {"title":"Fall","x":2272,"y":0,"values":{"text":["Its own fall, with the sway and the wind.","自分の落ちる速さに、揺れと風を足します。"],"width":2006,"height":687}},
+        {"title":"Fall","x":2272,"y":0,"values":{"text":["Its own fall, with the sway and the wind.","自分の落ちる速さに、揺れと風を足します。"],"width":1852,"height":687}},
         {
           "title": "Turn",
-          "x": 4398,
+          "x": 4244,
           "y": 0,
-          "values": {"text":["It turns in the picture, and gets narrow when it turns its edge to us.","画面の中で回り、横を向くと細くなります。"],"width":2537,"height":1356}
+          "values": {"text":["It turns in the picture, and gets narrow when it turns its edge to us.","画面の中で回り、横を向くと細くなります。"],"width":2530,"height":1356}
         }
       ],
       "ids": {
@@ -4338,7 +4338,7 @@
         "sizeScale": {"x":2192,"y":292,"title":"Size Scale"},
         "sizeOverLife2": {"x":2562,"y":292,"title":"Size over Life ×2"},
         "sizeOverLife": {"x":2939,"y":211,"title":"Size over Life"},
-        "Size2": {"x":3316,"y":211,"title":"Size"}
+        "Size2": {"x":3309,"y":211,"title":"Size"}
       },
       "ids": {
         "Size": "f4074941-129c-f1d3-3a0e-dd92ea5456b4",
@@ -4622,7 +4622,7 @@
         "safeMass": {"x":330,"y":894,"title":"Safe Mass"},
         "_1Mass": {"x":700,"y":846,"title":"1 / Mass"},
         "Life": {"x":700,"y":1080},
-        "Size2": {"x":1824,"y":57,"title":"Size"},
+        "Size2": {"x":1817,"y":57,"title":"Size"},
         "Color2": {"x":330,"y":1386,"title":"Color"},
         "Rotation": {"x":1070,"y":599},
         "Inverse Mass": {"x":1070,"y":846}
@@ -4929,7 +4929,7 @@
         "safeMass": {"x":330,"y":894,"title":"Safe Mass"},
         "_1Mass": {"x":700,"y":846,"title":"1 / Mass"},
         "Life": {"x":700,"y":1080},
-        "Size2": {"x":1824,"y":57,"title":"Size"},
+        "Size2": {"x":1817,"y":57,"title":"Size"},
         "Color2": {"x":330,"y":1386,"title":"Color"},
         "Rotation": {"x":1070,"y":599},
         "Inverse Mass": {"x":1070,"y":846}
@@ -5102,7 +5102,7 @@
         "sizeScale": {"x":2192,"y":292,"title":"Size Scale"},
         "sizeOverLife2": {"x":2562,"y":292,"title":"Size over Life ×2"},
         "sizeOverLife": {"x":2939,"y":211,"title":"Size over Life"},
-        "Size2": {"x":3316,"y":211,"title":"Size"}
+        "Size2": {"x":3309,"y":211,"title":"Size"}
       },
       "ids": {
         "Size": "818be23b-8855-6b19-fbc3-94056fc37fa4",

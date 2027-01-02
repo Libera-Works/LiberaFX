@@ -69,7 +69,7 @@
         "amountVector": {"x":1334,"y":276,"title":"Amount Vector"},
         "vortexDeltaVelocity": {"x":1774,"y":195,"title":"Vortex Delta Velocity"},
         "velocityVortex": {"x":2221,"y":114,"title":"Velocity + Vortex"},
-        "Velocity2": {"x":2668,"y":114,"title":"Velocity"}
+        "Velocity2": {"x":2591,"y":114,"title":"Velocity"}
       },
       "ids": {
         "Position": "d79fbc39-5de5-c377-3280-15a1988abdcf",

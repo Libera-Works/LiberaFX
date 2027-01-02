@@ -99,11 +99,11 @@
         "`Cone Direction` = coneDirection"
       ],
       "layout": {
-        "Velocity": {"x":7638,"y":120},
+        "Velocity": {"x":7407,"y":120},
         "Direction": {"x":30,"y":1072},
         "Cone Angle (deg)": {"x":30,"y":468},
-        "Speed Min": {"x":6608,"y":395},
-        "Speed Max": {"x":6608,"y":533},
+        "Speed Min": {"x":6377,"y":395},
+        "Speed Max": {"x":6377,"y":533},
         "particleSeed": {"x":30,"y":120,"title":"Particle Seed"},
         "axis": {"x":477,"y":1072,"title":"Axis"},
         "coneAngleRad": {"x":360,"y":308,"title":"Cone Angle (rad)"},
@@ -131,22 +131,22 @@
         "acrossSide3": {"x":4517,"y":534,"title":"Across Side ×3"},
         "acrossSide": {"x":4847,"y":396,"title":"Across Side"},
         "acrossOther3": {"x":4847,"y":696,"title":"Across Other ×3"},
-        "acrossOther": {"x":5294,"y":540,"title":"Across Other"},
-        "alongSide": {"x":5294,"y":378,"title":"Along + Side"},
-        "coneDirection": {"x":5741,"y":447,"title":"Cone Direction"},
-        "randomSpeed": {"x":6938,"y":339,"title":"Random Speed"},
-        "coneVelocity3": {"x":7308,"y":339,"title":"Cone Velocity ×3"},
-        "coneVelocity": {"x":7638,"y":258,"title":"Cone Velocity"},
-        "velocityCone": {"x":8085,"y":177,"title":"Velocity + Cone"},
-        "Velocity2": {"x":8532,"y":177,"title":"Velocity"},
+        "acrossOther": {"x":5217,"y":540,"title":"Across Other"},
+        "alongSide": {"x":5217,"y":378,"title":"Along + Side"},
+        "coneDirection": {"x":5587,"y":447,"title":"Cone Direction"},
+        "randomSpeed": {"x":6707,"y":339,"title":"Random Speed"},
+        "coneVelocity3": {"x":7077,"y":339,"title":"Cone Velocity ×3"},
+        "coneVelocity": {"x":7407,"y":258,"title":"Cone Velocity"},
+        "velocityCone": {"x":7854,"y":177,"title":"Velocity + Cone"},
+        "Velocity2": {"x":8224,"y":177,"title":"Velocity"},
         "Cos Theta": {"x":1470,"y":534,"title":"Named Reroute Declaration","uses":[{"x":4187,"y":258,"to":["alongAxis3.value"]}]},
         "Axis": {"x":917,"y":1028,"title":"Named Reroute Declaration","uses":[{"x":4517,"y":120,"to":["alongAxis.a"]}]},
         "Across X": {"x":3320,"y":286,"title":"Named Reroute Declaration","uses":[{"x":4187,"y":534,"to":["acrossSide3.value"]}]},
         "Side": {"x":3327,"y":1162,"title":"Named Reroute Declaration","uses":[{"x":4517,"y":396,"to":["acrossSide.a"]}]},
         "Across Z": {"x":3320,"y":448,"title":"Named Reroute Declaration","uses":[{"x":4517,"y":696,"to":["acrossOther3.value"]}]},
         "Other Side": {"x":3767,"y":1000,"title":"Named Reroute Declaration","uses":[{"x":4847,"y":558,"to":["acrossOther.a"]}]},
-        "Particle Seed": {"x":360,"y":494,"title":"Named Reroute Declaration","uses":[{"x":6608,"y":257,"to":["randomSpeed.seed"]}]},
-        "Cone Direction": {"x":6188,"y":447,"title":"Named Reroute Declaration","uses":[{"x":7308,"y":201,"to":["coneVelocity.a"]}]}
+        "Particle Seed": {"x":360,"y":494,"title":"Named Reroute Declaration","uses":[{"x":6377,"y":257,"to":["randomSpeed.seed"]}]},
+        "Cone Direction": {"x":5957,"y":447,"title":"Named Reroute Declaration","uses":[{"x":7077,"y":201,"to":["coneVelocity.a"]}]}
       },
       "comments": [
         {
@@ -165,13 +165,13 @@
           "title": "Direction in the cone",
           "x": 4157,
           "y": 0,
-          "values": {"text":["So far along the axis and so far to its sides.","軸の向きと、横の 2 つの向きを足します。"],"width":2301,"height":834}
+          "values": {"text":["So far along the axis and so far to its sides.","軸の向きと、横の 2 つの向きを足します。"],"width":2070,"height":834}
         },
         {
           "title": "With a random speed",
-          "x": 6578,
+          "x": 6347,
           "y": 0,
-          "values": {"text":["Between Speed Min and Speed Max, added to the Velocity from before.","Speed Min から Speed Max の間の速さで、元の Velocity に足します。"],"width":2244,"height":671}
+          "values": {"text":["Between Speed Min and Speed Max, added to the Velocity from before.","Speed Min から Speed Max の間の速さで、元の Velocity に足します。"],"width":2167,"height":671}
         }
       ],
       "ids": {

@@ -249,17 +249,17 @@
         "renderView": {"x":0,"y":409,"title":"Render View"},
         "matrixAxes": {"x":330,"y":398,"title":"Matrix Axes"},
         "renderParticle": {"x":0,"y":61,"title":"Render Particle"},
-        "output": {"x":3001,"y":101,"title":"Render Output"},
+        "output": {"x":2844,"y":101,"title":"Render Output"},
         "_1NormalizedAge": {"x":330,"y":138,"title":"1 − Normalized Age"},
         "colorAsVector": {"x":700,"y":0,"title":"Color as vector"},
         "fade4": {"x":700,"y":138,"title":"Fade ×4"},
         "alphaAlongTheTrail": {"x":1070,"y":68,"title":"Alpha along the trail"},
-        "onlyTheAlpha": {"x":1597,"y":68,"title":"Only the alpha"},
-        "whiteTheMaterialHasTheColor": {"x":2144,"y":149,"title":"White, the material has the color"},
+        "onlyTheAlpha": {"x":1440,"y":68,"title":"Only the alpha"},
+        "whiteTheMaterialHasTheColor": {"x":1987,"y":149,"title":"White, the material has the color"},
         "fadeInBelowTheGlow": {"x":700,"y":276,"title":"Fade in below the glow"},
         "fadeIn4": {"x":1070,"y":254,"title":"Fade in ×4"},
-        "notTheAlpha": {"x":1597,"y":254,"title":"Not the alpha"},
-        "heatInTheAlpha": {"x":2671,"y":149,"title":"Heat in the alpha"}
+        "notTheAlpha": {"x":1440,"y":254,"title":"Not the alpha"},
+        "heatInTheAlpha": {"x":2514,"y":149,"title":"Heat in the alpha"}
       },
       "ids": {
         "renderView": "1ecb6fae-239a-40df-9d1b-2ebfad68e45e",

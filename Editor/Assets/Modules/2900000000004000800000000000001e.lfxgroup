@@ -58,7 +58,7 @@
         "extraStep3": {"x":1529,"y":328,"title":"Extra Step ×3"},
         "extraStep": {"x":1969,"y":224,"title":"Extra Step"},
         "positionExtra": {"x":2416,"y":142,"title":"Position + Extra"},
-        "Position2": {"x":2863,"y":142,"title":"Position"}
+        "Position2": {"x":2786,"y":142,"title":"Position"}
       },
       "ids": {
         "Position": "418a60ba-6847-c1dd-dca4-f964f4fe9351",

@@ -322,8 +322,8 @@
         "ground": {"x":1306,"y":326,"title":"Ground"},
         "hitTheGround": {"x":1788,"y":31,"title":"Hit the ground?"},
         "half": {"x":1306,"y":0,"title":"Half"},
-        "emitEvent": {"x":2118,"y":55,"title":"Emit Event"},
-        "setLife": {"x":2448,"y":55,"title":"Life 0"}
+        "emitEvent": {"x":2158,"y":55,"title":"Emit Event"},
+        "setLife": {"x":2488,"y":55,"title":"Life 0"}
       },
       "ids": {
         "update": "e183a823-93ec-4aed-ab95-053bf6deb5ab",

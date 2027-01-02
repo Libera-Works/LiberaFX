@@ -61,14 +61,14 @@
         "`Particle Input Material` : input Material"
       ],
       "layout": {
-        "emission": {"x":0,"y":-148,"title":"Emission"},
-        "spawn": {"x":0,"y":156,"title":"Spawn"},
-        "update": {"x":0,"y":432,"title":"Update"},
-        "Material": {"x":0,"y":18},
-        "proceduralGlow": {"x":330,"y":0,"title":"Procedural glow"},
-        "connect": {"x":0,"y":570,"title":"Connect"},
-        "cpuRibbonRenderer": {"x":330,"y":276,"title":"CPU Ribbon Renderer"},
-        "Particle Input Material": {"x":0,"y":294}
+        "emission": {"x":0,"y":0,"title":"Emission"},
+        "spawn": {"x":0,"y":276,"title":"Spawn"},
+        "update": {"x":0,"y":552,"title":"Update"},
+        "Material": {"x":0,"y":138},
+        "proceduralGlow": {"x":330,"y":120,"title":"Procedural glow"},
+        "connect": {"x":0,"y":690,"title":"Connect"},
+        "cpuRibbonRenderer": {"x":330,"y":396,"title":"CPU Ribbon Renderer"},
+        "Particle Input Material": {"x":0,"y":414}
       },
       "ids": {
         "emission": "12086637-baf7-ae52-5ed9-42084fc01e38",
@@ -92,11 +92,11 @@
         "output `Spawn requests` = add"
       ],
       "layout": {
-        "emissionStart": {"x":40,"y":320,"title":"Emission Start"},
-        "initialBurst": {"x":520,"y":300,"title":"Initial Burst"},
-        "emitterRate": {"x":520,"y":40,"title":"Emitter Rate"},
-        "add": {"x":1100,"y":100,"title":"Add"},
-        "Spawn requests": {"x":1600,"y":100}
+        "emissionStart": {"x":0,"y":162,"title":"Emission Start"},
+        "initialBurst": {"x":330,"y":162,"title":"Initial Burst"},
+        "emitterRate": {"x":330,"y":0,"title":"Emitter Rate"},
+        "add": {"x":782,"y":69,"title":"Add"},
+        "Spawn requests": {"x":1152,"y":69}
       },
       "ids": {
         "emissionStart": "24dbfa7f-f38b-b35d-1b39-18f471bcebf9",

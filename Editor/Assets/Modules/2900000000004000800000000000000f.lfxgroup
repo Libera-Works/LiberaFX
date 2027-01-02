@@ -41,9 +41,9 @@
         "clampFollowWeight": {"x":447,"y":326,"title":"Clamp Follow Weight"},
         "weightVector": {"x":887,"y":326,"title":"Weight Vector"},
         "deltaOffset": {"x":887,"y":164,"title":"Delta Offset"},
-        "weightedOffset": {"x":1334,"y":233,"title":"Weighted Offset"},
-        "followedPosition": {"x":1781,"y":209,"title":"Followed Position"},
-        "Position2": {"x":2228,"y":209,"title":"Position"}
+        "weightedOffset": {"x":1257,"y":233,"title":"Weighted Offset"},
+        "followedPosition": {"x":1627,"y":209,"title":"Followed Position"},
+        "Position2": {"x":1997,"y":209,"title":"Position"}
       },
       "ids": {
         "Position": "b243cce5-fd3b-d008-5a6e-e674c2558e99",

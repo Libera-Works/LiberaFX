@@ -131,7 +131,7 @@
         "facing": {"x":1770,"y":546,"title":"Facing"},
         "rollAxes": {"x":2230,"y":401,"title":"Roll Axes"},
         "renderParticle": {"x":1770,"y":198,"title":"Render Particle"},
-        "output": {"x":2677,"y":377,"title":"Render Output"},
+        "output": {"x":2670,"y":377,"title":"Render Output"},
         "projectionModeFovHeightAspectNear": {"x":330,"y":885,"title":"Projection (mode, fov / height, aspect, near)"},
         "renderView": {"x":0,"y":500,"title":"Render View"},
         "twiceTheNearDistance": {"x":660,"y":362,"title":"Twice the near distance"},

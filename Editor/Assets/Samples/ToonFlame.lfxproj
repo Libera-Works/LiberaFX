@@ -279,7 +279,7 @@
         "safeMass": {"x":330,"y":894,"title":"Safe Mass"},
         "_1Mass": {"x":700,"y":846,"title":"1 / Mass"},
         "Life": {"x":700,"y":1080},
-        "Size2": {"x":1824,"y":57,"title":"Size"},
+        "Size2": {"x":1817,"y":57,"title":"Size"},
         "Color2": {"x":330,"y":1386,"title":"Color"},
         "Rotation": {"x":1070,"y":599},
         "Inverse Mass": {"x":1070,"y":846}
@@ -397,7 +397,7 @@
         "clamp0": {"x":1070,"y":138,"title":"Clamp >= 0"},
         "scaleVector": {"x":1440,"y":138,"title":"Scale Vector"},
         "dampedVelocity": {"x":1887,"y":57,"title":"Damped Velocity"},
-        "Velocity2": {"x":2334,"y":57,"title":"Velocity"}
+        "Velocity2": {"x":2257,"y":57,"title":"Velocity"}
       },
       "ids": {
         "Velocity": "4c68e83c-6468-44fd-f329-a977195b71ac",
@@ -506,7 +506,7 @@
         "sizeScale": {"x":2192,"y":292,"title":"Size Scale"},
         "sizeOverLife2": {"x":2562,"y":292,"title":"Size over Life ×2"},
         "sizeOverLife": {"x":2939,"y":211,"title":"Size over Life"},
-        "Size2": {"x":3316,"y":211,"title":"Size"}
+        "Size2": {"x":3309,"y":211,"title":"Size"}
       },
       "ids": {
         "Size": "e0299d43-33d6-9178-cab1-34138abdd00b",
@@ -1193,7 +1193,7 @@
         "safeMass": {"x":330,"y":894,"title":"Safe Mass"},
         "_1Mass": {"x":700,"y":846,"title":"1 / Mass"},
         "Life": {"x":700,"y":1080},
-        "Size2": {"x":1824,"y":57,"title":"Size"},
+        "Size2": {"x":1817,"y":57,"title":"Size"},
         "Color2": {"x":330,"y":1386,"title":"Color"},
         "Rotation": {"x":1070,"y":599},
         "Inverse Mass": {"x":1070,"y":846}
@@ -1308,7 +1308,7 @@
         "clamp0": {"x":1070,"y":138,"title":"Clamp >= 0"},
         "scaleVector": {"x":1440,"y":138,"title":"Scale Vector"},
         "dampedVelocity": {"x":1887,"y":57,"title":"Damped Velocity"},
-        "Velocity2": {"x":2334,"y":57,"title":"Velocity"}
+        "Velocity2": {"x":2257,"y":57,"title":"Velocity"}
       },
       "ids": {
         "Velocity": "ea16c9b9-9824-124b-74ae-311eaa59c2f1",
@@ -1417,7 +1417,7 @@
         "sizeScale": {"x":2192,"y":292,"title":"Size Scale"},
         "sizeOverLife2": {"x":2562,"y":292,"title":"Size over Life ×2"},
         "sizeOverLife": {"x":2939,"y":211,"title":"Size over Life"},
-        "Size2": {"x":3316,"y":211,"title":"Size"}
+        "Size2": {"x":3309,"y":211,"title":"Size"}
       },
       "ids": {
         "Size": "e43d4e04-38a3-d1e2-18e2-71a476d53871",
@@ -2242,7 +2242,7 @@
         "safeMass": {"x":330,"y":894,"title":"Safe Mass"},
         "_1Mass": {"x":700,"y":846,"title":"1 / Mass"},
         "Life": {"x":700,"y":1080},
-        "Size2": {"x":1824,"y":57,"title":"Size"},
+        "Size2": {"x":1817,"y":57,"title":"Size"},
         "Color2": {"x":330,"y":1386,"title":"Color"},
         "Rotation": {"x":1070,"y":599},
         "Inverse Mass": {"x":1070,"y":846}
@@ -2357,7 +2357,7 @@
         "clamp0": {"x":1070,"y":138,"title":"Clamp >= 0"},
         "scaleVector": {"x":1440,"y":138,"title":"Scale Vector"},
         "dampedVelocity": {"x":1887,"y":57,"title":"Damped Velocity"},
-        "Velocity2": {"x":2334,"y":57,"title":"Velocity"}
+        "Velocity2": {"x":2257,"y":57,"title":"Velocity"}
       },
       "ids": {
         "Velocity": "c0897656-bd19-e4df-52d0-bc898554d33a",
@@ -2466,7 +2466,7 @@
         "sizeScale": {"x":2192,"y":292,"title":"Size Scale"},
         "sizeOverLife2": {"x":2562,"y":292,"title":"Size over Life ×2"},
         "sizeOverLife": {"x":2939,"y":211,"title":"Size over Life"},
-        "Size2": {"x":3316,"y":211,"title":"Size"}
+        "Size2": {"x":3309,"y":211,"title":"Size"}
       },
       "ids": {
         "Size": "39975bea-c461-861b-b221-b9f0263b53b0",
@@ -2935,7 +2935,7 @@
         "safeMass": {"x":330,"y":894,"title":"Safe Mass"},
         "_1Mass": {"x":700,"y":846,"title":"1 / Mass"},
         "Life": {"x":700,"y":1080},
-        "Size2": {"x":1824,"y":57,"title":"Size"},
+        "Size2": {"x":1817,"y":57,"title":"Size"},
         "Color2": {"x":330,"y":1386,"title":"Color"},
         "Rotation": {"x":1070,"y":599},
         "Inverse Mass": {"x":1070,"y":846}
@@ -3054,7 +3054,7 @@
         "clamp0": {"x":1070,"y":138,"title":"Clamp >= 0"},
         "scaleVector": {"x":1440,"y":138,"title":"Scale Vector"},
         "dampedVelocity": {"x":1887,"y":57,"title":"Damped Velocity"},
-        "Velocity2": {"x":2334,"y":57,"title":"Velocity"}
+        "Velocity2": {"x":2257,"y":57,"title":"Velocity"}
       },
       "ids": {
         "Velocity": "17cc669c-7a8f-04e0-c9f6-78d525f95dd2",
@@ -3142,25 +3142,25 @@
       },
       "layout": {
         "Position": {"x":330,"y":0},
-        "Velocity": {"x":2111,"y":260},
+        "Velocity": {"x":1957,"y":260},
         "Strength": {"x":777,"y":526},
         "Frequency": {"x":0,"y":100},
         "Flow Speed": {"x":0,"y":376},
-        "Octaves": {"x":1224,"y":445},
-        "Seed": {"x":1224,"y":307},
+        "Octaves": {"x":1147,"y":445},
+        "Seed": {"x":1147,"y":307},
         "Delta": {"x":777,"y":664},
         "frequencyVector": {"x":330,"y":138,"title":"Frequency Vector"},
         "positionFrequency": {"x":777,"y":76,"title":"Position * Frequency"},
         "particleAge": {"x":0,"y":238,"title":"Particle Age"},
         "ageFlowSpeed": {"x":330,"y":276,"title":"Age * Flow Speed"},
         "flowVector": {"x":777,"y":238,"title":"Flow Vector"},
-        "noisePosition": {"x":1224,"y":145,"title":"Noise Position"},
-        "curlNoise": {"x":1671,"y":294,"title":"Curl Noise"},
-        "strengthDelta": {"x":1224,"y":583,"title":"Strength * Delta"},
-        "amountVector": {"x":1671,"y":528,"title":"Amount Vector"},
-        "noiseDeltaVelocity": {"x":2111,"y":398,"title":"Noise Delta Velocity"},
-        "velocityNoise": {"x":2558,"y":318,"title":"Velocity + Noise"},
-        "Velocity2": {"x":3005,"y":318,"title":"Velocity"}
+        "noisePosition": {"x":1147,"y":145,"title":"Noise Position"},
+        "curlNoise": {"x":1517,"y":294,"title":"Curl Noise"},
+        "strengthDelta": {"x":1147,"y":583,"title":"Strength * Delta"},
+        "amountVector": {"x":1517,"y":528,"title":"Amount Vector"},
+        "noiseDeltaVelocity": {"x":1957,"y":398,"title":"Noise Delta Velocity"},
+        "velocityNoise": {"x":2404,"y":318,"title":"Velocity + Noise"},
+        "Velocity2": {"x":2774,"y":318,"title":"Velocity"}
       },
       "ids": {
         "Position": "b6d2cf27-0b10-eee1-e873-d2a0f49ee256",
@@ -3280,7 +3280,7 @@
         "sizeScale": {"x":2192,"y":292,"title":"Size Scale"},
         "sizeOverLife2": {"x":2562,"y":292,"title":"Size over Life ×2"},
         "sizeOverLife": {"x":2939,"y":211,"title":"Size over Life"},
-        "Size2": {"x":3316,"y":211,"title":"Size"}
+        "Size2": {"x":3309,"y":211,"title":"Size"}
       },
       "ids": {
         "Size": "f5f30e89-f1fc-bb59-bb31-dcfbfd7d7668",

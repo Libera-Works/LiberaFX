@@ -207,7 +207,7 @@
         "`local axes orthogonal` = localAxesOrthogonal"
       ],
       "layout": {
-        "Mode": {"x":924,"y":323},
+        "Mode": {"x":917,"y":323},
         "Position": {"x":30,"y":468,"reroute":{"x":477,"y":600,"uses":[{"x":5891,"y":678,"to":["worldColumn3.value"]}]}},
         "Target": {"x":30,"y":192},
         "World Up": {"x":30,"y":330,"reroute":{"x":477,"y":462,"uses":[{"x":4241,"y":225,"to":["worldUnitUp.a"]},{"x":7998,"y":258,"to":["worldUpValidLength.a"]}]}},
@@ -219,14 +219,14 @@
         "minimumTolerance": {"x":8328,"y":396,"title":"minimum tolerance"},
         "targetDirection": {"x":477,"y":258,"title":"target direction"},
         "unitWorldUp": {"x":477,"y":120,"title":"unit world up"},
-        "heightAlongWorldUp": {"x":924,"y":161,"title":"height along world up"},
-        "broadcastHeight": {"x":1364,"y":207,"title":"broadcast height"},
-        "verticalDirection": {"x":1711,"y":183,"title":"vertical direction"},
-        "axisLockedWeight": {"x":924,"y":461,"title":"axis locked weight"},
-        "projectionWeightByMode": {"x":1364,"y":345,"title":"projection weight by mode"},
-        "broadcastProjectionWeight": {"x":1711,"y":345,"title":"broadcast projection weight"},
-        "selectedVerticalDirection": {"x":2158,"y":252,"title":"selected vertical direction"},
-        "directionInUpPlane": {"x":2605,"y":228,"title":"direction in up plane"},
+        "heightAlongWorldUp": {"x":917,"y":161,"title":"height along world up"},
+        "broadcastHeight": {"x":1357,"y":207,"title":"broadcast height"},
+        "verticalDirection": {"x":1704,"y":183,"title":"vertical direction"},
+        "axisLockedWeight": {"x":917,"y":461,"title":"axis locked weight"},
+        "projectionWeightByMode": {"x":1357,"y":345,"title":"projection weight by mode"},
+        "broadcastProjectionWeight": {"x":1704,"y":345,"title":"broadcast projection weight"},
+        "selectedVerticalDirection": {"x":2074,"y":252,"title":"selected vertical direction"},
+        "directionInUpPlane": {"x":2444,"y":228,"title":"direction in up plane"},
         "worldForward": {"x":4571,"y":363,"title":"world: forward"},
         "worldUnitUp": {"x":4571,"y":225,"title":"world: unit up"},
         "worldCross": {"x":5011,"y":282,"title":"world: cross"},
@@ -286,7 +286,7 @@
         "worldFacing": {"x":14918,"y":177,"title":"world facing"},
         "negativePivot": {"x":477,"y":1844,"title":"negative pivot"},
         "scaledNegativePivot": {"x":944,"y":1913,"title":"scaled negative pivot"},
-        "localPivotAndScale": {"x":1391,"y":1889,"title":"local pivot and scale"},
+        "localPivotAndScale": {"x":1314,"y":1889,"title":"local pivot and scale"},
         "worldWithPivotAndScale": {"x":15288,"y":254,"title":"world with pivot and scale"},
         "unitLocalForward": {"x":11438,"y":120,"title":"unit local forward"},
         "unitLocalUp": {"x":11438,"y":258,"title":"unit local up"},
@@ -300,15 +300,15 @@
         "combinedValidity": {"x":15288,"y":538,"title":"combined validity"},
         "worldRows": {"x":15658,"y":254,"title":"world rows"},
         "validityRowMask": {"x":15658,"y":464,"title":"validity row mask"},
-        "finiteValidWorldMatrix": {"x":16515,"y":329,"title":"finite valid world matrix"},
+        "finiteValidWorldMatrix": {"x":16358,"y":329,"title":"finite valid world matrix"},
         "validWorldRow0": {"x":15988,"y":122,"title":"valid world row 0"},
         "validWorldRow1": {"x":15988,"y":284,"title":"valid world row 1"},
         "validWorldRow2": {"x":15988,"y":446,"title":"valid world row 2"},
         "validWorldRow3": {"x":15988,"y":608,"title":"valid world row 3"},
-        "World Matrix": {"x":17042,"y":329},
+        "World Matrix": {"x":16885,"y":329},
         "Valid": {"x":15658,"y":612},
         "direction in up plane": {
-          "x": 3052,
+          "x": 2814,
           "y": 228,
           "title": "Named Reroute Declaration",
           "uses": [{"x":4241,"y":363,"to":["worldForward.a"]},{"x":8328,"y":120,"to":["worldDirectionValidLength.a"]}]
@@ -323,7 +323,7 @@
         "local: cross": {"x":1357,"y":1283,"title":"Named Reroute Declaration","uses":[{"x":11108,"y":672,"to":["localCrossValidLength.a"]}]},
         "world: matrix": {"x":7578,"y":363,"title":"Named Reroute Declaration","uses":[{"x":14588,"y":120,"to":["worldFacing.parent"]}]},
         "inverse local axes": {"x":3821,"y":1161,"title":"Named Reroute Declaration","uses":[{"x":14588,"y":258,"to":["worldFacing.local"]}]},
-        "local pivot and scale": {"x":1858,"y":1889,"title":"Named Reroute Declaration","uses":[{"x":14918,"y":339,"to":["worldWithPivotAndScale.local"]}]},
+        "local pivot and scale": {"x":1781,"y":1889,"title":"Named Reroute Declaration","uses":[{"x":14918,"y":339,"to":["worldWithPivotAndScale.local"]}]},
         "world: valid": {"x":10688,"y":286,"title":"Named Reroute Declaration","uses":[{"x":14588,"y":420,"to":["bothFramesValid.a"]}]},
         "local: valid": {"x":13798,"y":447,"title":"Named Reroute Declaration","uses":[{"x":14588,"y":558,"to":["bothFramesValid.b"]}]},
         "local axes orthogonal": {"x":14168,"y":139,"title":"Named Reroute Declaration","uses":[{"x":14918,"y":639,"to":["combinedValidity.b"]}]}
@@ -338,7 +338,7 @@
               "From Position to Target. Mode can take the height along World Up out of it, so that the up axis stays.",
               "Position から Target への向きです。Mode によっては World Up の向きの高さを除き、上の軸を保ちます。"
             ],
-            "width": 3322,
+            "width": 3084,
             "height": 738
           }
         },
@@ -374,13 +374,13 @@
           "title": "Pivot and scale",
           "x": 0,
           "y": 1724,
-          "values": {"text":["The Pivot of the mesh comes to Position.","メッシュの Pivot が Position に来ます。"],"width":2128,"height":444}
+          "values": {"text":["The Pivot of the mesh comes to Position.","メッシュの Pivot が Position に来ます。"],"width":2051,"height":444}
         },
         {
           "title": "The matrix, or zero",
           "x": 14558,
           "y": 0,
-          "values": {"text":["All rows are 0 when something is not valid.","正しくないものがあれば、全部の行が 0 になります。"],"width":2754,"height":777}
+          "values": {"text":["All rows are 0 when something is not valid.","正しくないものがあれば、全部の行が 0 になります。"],"width":2597,"height":777}
         }
       ],
       "ids": {

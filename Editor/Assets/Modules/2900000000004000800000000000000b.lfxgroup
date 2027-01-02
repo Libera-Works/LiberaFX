@@ -37,7 +37,7 @@
         "deltaVector": {"x":330,"y":219,"title":"Delta Vector"},
         "gravityDelta": {"x":777,"y":138,"title":"Gravity * Delta"},
         "velocityGravityDelta": {"x":1224,"y":57,"title":"Velocity + Gravity * Delta"},
-        "Velocity2": {"x":1671,"y":57,"title":"Velocity"}
+        "Velocity2": {"x":1594,"y":57,"title":"Velocity"}
       },
       "ids": {
         "Velocity": "dff81466-bccf-18b4-ad3f-054498badf9e",

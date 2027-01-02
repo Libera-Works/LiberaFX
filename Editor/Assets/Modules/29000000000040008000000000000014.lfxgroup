@@ -54,7 +54,7 @@
         "offsetVector": {"x":1070,"y":219,"title":"Offset Vector"},
         "normalOffset": {"x":1517,"y":138,"title":"Normal Offset"},
         "shellPosition": {"x":1964,"y":57,"title":"Shell Position"},
-        "Position": {"x":2411,"y":57}
+        "Position": {"x":2334,"y":57}
       },
       "ids": {
         "Surface Position": "3d4795a0-55a0-cc0f-17e8-1602c3eb3c7f",
