@@ -39,7 +39,14 @@ internal static class EnginePluginTests
             Links();
             Checkout();
             OpenProjects();
-            Window(captures);
+            // The whole way in each language, so that no text is too long for its place.
+            var language = LocalizationService.Shared.SelectedLanguage;
+            foreach (var id in new[] { "en", "ja" })
+            {
+                LocalizationService.Shared.SelectedLanguage = LocalizationService.Shared.Languages.Single(item => item.Id == id);
+                Window(captures);
+            }
+            LocalizationService.Shared.SelectedLanguage = language;
             Console.WriteLine("Engine plugins: passed for made-up projects of the three engines.");
         }
         finally { (PluginDownload.Handler, EngineProject.Programs) = (handler, programs); }
