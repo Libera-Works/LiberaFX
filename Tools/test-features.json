@@ -2243,37 +2243,26 @@
       }
     },
     {
-      "id": "join-lines",
-      "title": "Several lines in one Point Set",
-      "group": "geometry",
-      "summary": "A Join Lines card makes one Point Set of the lines of splines, texts and branches; Core alone knows the smooth rule.",
-      "paths": [
-        "docs/design/join-lines.md",
-        "Converter/Cpu/JoinedLines.cs",
-        "Editor/Assets/Nodes/PointSetJoinLines.json",
-        "Tests/JoinLinesTests.cs"
-      ],
-      "dependsOn": ["point-sets", "text-points", "branches"],
-      "smoke": { "dotnet": ["--join-lines"] },
-      "tests": { "dotnet": ["--join-lines", "--branches", "--fill-node"] }
-    },
-    {
       "id": "branches",
       "title": "Lines that branch",
       "group": "geometry",
       "summary": "#657: a Branches card puts lines on the lines of a spline or a text, with attributes for width and growth; a Sweep takes values for each line.",
       "paths": [
         "docs/design/branches.md",
+        "docs/design/join-lines.md",
         "docs/site/branches.md",
         "docs/site/ja/branches.md",
         "Converter/Cpu/BranchCurves.cs",
         "Converter/Cpu/BranchPointSource.cs",
         "Editor/Assets/Nodes/PointSetBranches.json",
-        "Tests/BranchTests.cs"
+        "Converter/Cpu/JoinedLines.cs",
+        "Editor/Assets/Nodes/PointSetJoinLines.json",
+        "Tests/JoinLinesTests.cs",
+        "Tests/BranchCurveTests.cs"
       ],
       "dependsOn": ["point-sets", "text-points"],
-      "smoke": { "dotnet": ["--branches"] },
-      "tests": { "dotnet": ["--branches", "--geometry-values"] }
+      "smoke": { "dotnet": ["--branches", "--join-lines"] },
+      "tests": { "dotnet": ["--branches", "--join-lines", "--geometry-values"] }
     },
     {
       "id": "text-points",
@@ -2295,6 +2284,7 @@
         "Tests/TextPointTests.cs",
         "Tests/PointSetCompilationTests.Text.cs",
         "Tests/PointSetCompilationTests.Letters.cs",
+        "Editor/Services/PointSets/TextShaping.cs",
         "Editor/Models/Graph/TextCapacityHints.cs",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.TextCapacity.cs",
         "Tests/TextCapacityHintTests.cs"
@@ -4965,6 +4955,7 @@
         "Editor/Services/PointSets/SurfaceFillNotes.cs",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.FillNotes.cs",
         "Converter/Cpu/GeometryRules.cs",
+        "Converter/Cpu/GeometryCopyAttributes.cs",
         "Converter/Cpu/GeometryValueLowering.cs",
         "Tests/FillNodeTests.cs",
         "Tests/GeometryValueTests.cs",
