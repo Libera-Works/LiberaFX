@@ -22,6 +22,9 @@ internal static class DecalFixtures
     /// <summary>#647 Tests/Engines/decal_bright.py and decal_glow.py.</summary>
     internal static GraphSnapshot Grey(double light) => Decal("Grey", [2, 1, 2], [light, light, light], 1e6);
 
+    /// <summary>#647 2 m of one colour; two of them make the fixtures of Tests/Engines/decal_order.py.</summary>
+    internal static GraphSnapshot Flat(string name, double[] color) => Decal(name, [2, 1, 2], color, 1e6);
+
     private static GraphSnapshot Decal(string name, double[] size, double[] color, double fadeSeconds, bool material = false, double maxAngle = DecalRenderer.DefaultMaxAngle)
     {
         var root = new GraphBuilder();

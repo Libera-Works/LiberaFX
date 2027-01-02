@@ -92,7 +92,7 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnCpuDecal(const FCpuParticleDraw& s
     if (!system.RenderGraph || liberafx::RenderGraphEvaluator::create(system.RenderGraph, evaluator) != liberafx::Result::Ok)
         return Fail(TEXT("Could not create the CPU decal Render Graph evaluator."));
     batch.ModelEvaluator = std::move(evaluator);
-    batch.Decals = MakeUnique<FLiberaDecalPool>(*actor);
+    batch.Decals = MakeUnique<FLiberaDecalPool>(*actor, system.Placement.DecalOrder());
     return true;
 }
 

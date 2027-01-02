@@ -36,7 +36,7 @@ namespace LiberaFx.Unity.Editor
         [Serializable] class Group { public string role, node; public string[] values; }
         [Serializable] class ParticleSystem { public string role, node; public int capacity; }
         [Serializable] class Step { public string what, name; public int frames, of, tier; public bool onlyIds, on, rendered; public float seconds, turn; public float[] move, about; public double[] numbers;
-            public int kind; public float[] position; public View view; public Place[] ends; public float[] scale; public string source, shared, how, answer, role; public int index; public string[] tags; public float radius, strength; public float[] channels; public Numbers[] points; public Attribute[] attributes; public Knot[] knots; }
+            public int kind; public Shape[] meshes; public float[] position; public View view; public Place[] ends; public float[] scale; public string source, shared, how, answer, role; public int index; public string[] tags; public float radius, strength; public float[] channels; public Numbers[] points; public Attribute[] attributes; public Knot[] knots; }
         [Serializable] class Place { public float[] position, about; public float turn; }
         [Serializable] class Numbers { public float[] numbers; }
         [Serializable] class Attribute { public string name; public Numbers[] rows; }
@@ -259,8 +259,8 @@ namespace LiberaFx.Unity.Editor
 
         static LiberaFxUnityRenderAssetBinding Bound(Shape wanted) => new LiberaFxUnityRenderAssetBinding
         {
-            assetIdentity = wanted.identity, defaultMaterials = new[] { new Material(Shader.Find("Libera/GPU Model Unlit")) },
-            mesh = wanted.shape.EndsWith("cube") ? UnityEngine.Object.Instantiate(Resources.GetBuiltinResource<Mesh>("Cube.fbx")) : wanted.shape == "plane" ? Plane() : wanted.shape == "painted" ? Painted() : Cone(),
+            assetIdentity = wanted.identity, defaultMaterials = wanted.shape == "bare" ? Array.Empty<Material>() : new[] { new Material(Shader.Find("Libera/GPU Model Unlit")) },
+            mesh = wanted.shape.EndsWith("cube") || wanted.shape == "bare" ? UnityEngine.Object.Instantiate(Resources.GetBuiltinResource<Mesh>("Cube.fbx")) : wanted.shape == "plane" ? Plane() : wanted.shape == "painted" ? Painted() : Cone(),
         };
 
         // The model is white without a light, as its default material here.
@@ -446,6 +446,10 @@ namespace LiberaFx.Unity.Editor
                     case "place":
                         effect.transform.SetPositionAndRotation(Vector(step.position), Turned(step.turn, step.about));
                         if (step.scale.Length > 0) effect.transform.localScale = Vector(step.scale);
+                        break;
+                    case "giveMeshes":
+                        var given = (LiberaFxUnityBindingAsset)typeof(LiberaFxEffect).GetField("engineBindings", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(effect);
+                        typeof(LiberaFxUnityBindingAsset).GetField("renderAssets", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(given, given.RenderAssets.Concat(step.meshes.Select(Bound)).ToArray());
                         break;
                     case "reportJump": effect.ReportOwnerJump(step.kind); break;
                     case "reportDiscontinuity":

@@ -43,3 +43,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_decal_boxes(const LiberaDecalRows* rows,
     *outCount = rows->rows64 ? boxes(rows->rows64, *rows, outBoxes) : boxes(rows->rows32, *rows, outBoxes);
     return LIBERA_OK;
 }
+
+int32_t LIBERA_INTEROP_CALL libera_decal_sort_order(int32_t globalOrder, uint32_t order)
+{
+    return decal::sortOrder(globalOrder, order);
+}

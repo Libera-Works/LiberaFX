@@ -392,6 +392,16 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_message(
         return LIBERA_OK;
     });
 }
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_take_point_set_assets_turn(LiberaSpawnableHostHandle host, uint32_t* now)
+{
+    if (!now) return LIBERA_INVALID_ARGUMENT;
+    *now = 0;
+    return guardedSpawnable(host, [&]() -> LiberaResult
+    {
+        *now = findSpawnableHost(host)->takePointSetAssetsTurn() ? 1u : 0u;
+        return LIBERA_OK;
+    });
+}
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_texture_identities(
     LiberaSpawnableHostHandle host, char* buffer, uint32_t capacity, uint32_t* bytes, uint32_t* count)
 {

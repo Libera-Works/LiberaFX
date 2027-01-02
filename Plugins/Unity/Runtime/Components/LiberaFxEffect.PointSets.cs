@@ -33,6 +33,13 @@ namespace LiberaFx.Unity
             NativeInstance.Check(candidate.GetPointSetBoneSlots(out var boneLists));
             for (var index = 0; index + 1 < boneLists.Length; index += 2)
                 packageBoneSlots.Add(new BoneSlot { slot = boneLists[index], bones = boneLists[index + 1] });
+            SupplyPointSetAssets(candidate);
+        }
+
+        // Gives Core the meshes and textures that its Point Sets still need. What is not there, or cannot be read, is left out: Core names it
+        // once, the effect plays without it, and this runs again while something is missing (#581).
+        private void SupplyPointSetAssets(NativeInstance.NativeSpawnableHostBase candidate)
+        {
             NativeInstance.Check(candidate.GetPointSetMeshIdentities(out var identities));
             NativeInstance.Check(candidate.GetPointSetSkinnedMeshIdentities(out var skinnedIdentities));
             foreach (var identity in identities)
@@ -47,9 +54,7 @@ namespace LiberaFx.Unity
                 {
                     var renderers = GetComponentsInChildren<SkinnedMeshRenderer>(true);
                     renderer = Array.Find(renderers, item => mesh != null && item.sharedMesh == mesh) ?? (renderers.Length == 1 ? renderers[0] : null);
-                    if (renderer == null || renderer.sharedMesh == null)
-                        throw new InvalidOperationException("LiberaFx: Skeletal Mesh '" + identity +
-                            "' needs a Skinned Mesh Renderer with that mesh on the effect's object or its children.");
+                    if (renderer == null || renderer.sharedMesh == null) continue;
                     mesh = renderer.sharedMesh;
                 }
                 LiberaFxUnityPointSetMeshBake use = null;
@@ -62,16 +67,12 @@ namespace LiberaFx.Unity
                 }
                 else if (engineBindings != null)
                     use = Array.Find(engineBindings.PointSetMeshBakes, entry => entry.assetIdentity == identity);
-                if (use == null)
-                    throw new InvalidOperationException("LiberaFx: Engine Mesh '" + identity + "' needs a mesh in the binding asset's " +
-                        "render assets (in a player build: Read/Write enabled, or play the effect once in the editor to bake it).");
+                if (use == null || skinned && (use.boneCount <= 0 || use.bones.Length != use.vertices.Length / PointSetFloatsPerVertex * 4)) continue;
                 var result = candidate.SetPointSetMesh(identity, use.vertices, use.indices);
                 if (result == NativeResult.Ok && use.sectionFirst != null && use.sectionFirst.Length > 0)
                     result = candidate.SetPointSetMeshSections(identity, use.sectionFirst, use.sectionNames);
                 if (result == NativeResult.Ok && skinned)
                 {
-                    if (use.boneCount <= 0 || use.bones.Length != use.vertices.Length / PointSetFloatsPerVertex * 4)
-                        throw new InvalidOperationException("LiberaFx: Skeletal Mesh '" + identity + "' has no skin (bone weights).");
                     result = candidate.SetPointSetMeshSkin(identity, Array.ConvertAll(use.bones, bone => (ushort)bone), use.weights,
                         (uint)(use.vertices.Length / PointSetFloatsPerVertex), (uint)use.boneCount,
                         use.boneNames != null && use.boneNames.Length == use.boneCount ? use.boneNames : null);
@@ -82,12 +83,11 @@ namespace LiberaFx.Unity
                     {
                         var skin = new PointSetSkin { identity = LiberaFxSharedNameList.Number(identity), renderer = renderer, matrices = new float[use.boneCount * 12] };
                         if (morphCount > 0) { skin.frameWeights = use.morphFrameWeights; skin.morphWeights = new float[morphCount]; }
-                        pointSetSkins.Add(skin);
                         result = PublishPointSetPose(candidate, skin);
+                        if (result == NativeResult.Ok) pointSetSkins.Add(skin);
                     }
                 }
-                if (result != NativeResult.Ok)
-                    throw new InvalidOperationException("LiberaFx: Engine Mesh '" + identity + "' could not be used as a Point Set (" + result + ").");
+                if (result != NativeResult.Ok) NativeInstance.Check(candidate.SetPointSetMesh(identity, Array.Empty<float>(), Array.Empty<uint>()));
             }
             SupplyPointSetTextures(candidate);
         }
@@ -117,12 +117,7 @@ namespace LiberaFx.Unity
                         engineBindings.StorePointSetTextureBake(use);
                 }
                 else use = stored;
-                if (use == null)
-                    throw new InvalidOperationException("LiberaFx: Engine Texture '" + identity + "' (Point Texture) needs a texture in the binding " +
-                        "asset's render assets (in a player build: Read/Write enabled, or play the effect once in the editor to bake it).");
-                var result = candidate.SetPointSetTexture(identity, use.width, use.height, use.pixels, use.srgb);
-                if (result != NativeResult.Ok)
-                    throw new InvalidOperationException("LiberaFx: Engine Texture '" + identity + "' could not be read by Point Texture (" + result + ").");
+                if (use != null) NativeInstance.Check(candidate.SetPointSetTexture(identity, use.width, use.height, use.pixels, use.srgb));
             }
         }
 
@@ -177,6 +172,7 @@ namespace LiberaFx.Unity
         // Before every step: bone i's matrix takes mesh space (bind pose) to the posed bone, back in the renderer's space.
         private NativeResult PublishPointSetPoses(NativeInstance.NativeSpawnableHostBase current)
         {
+            if (current.TakePointSetAssetsTurn()) SupplyPointSetAssets(current);
             foreach (var skin in pointSetSkins)
             {
                 var result = PublishPointSetPose(current, skin);

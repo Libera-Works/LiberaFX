@@ -155,6 +155,23 @@ void PackageRenderRenderer::reportMissingRenderers(SpawnableHost& host, const go
     }
 }
 
+void PackageRenderRenderer::reportPlainSlots(SpawnableHost& host) const
+{
+    const auto report = [&](const std::vector<CpuParticleDraw>& draws)
+    {
+        for (const auto& draw : draws)
+        {
+            const auto mesh = draw.model && !draw.proceduralOnEngineModel() ? meshBindings_.find(draw.modelDraw.assetIdentity) : meshBindings_.end();
+            if (mesh == meshBindings_.end()) continue;
+            for (auto slot = 0; slot < mesh->second->get_surface_count(); ++slot)
+                if (draw.modelDraw.materials.count(slot) == 0 && mesh->second->surface_get_material(slot).is_null())
+                    host.modelWithoutMaterial(mesh->first, static_cast<std::uint32_t>(slot));
+        }
+    };
+    report(rootCpuParticles_);
+    for (const auto& item : templates_) report(item.cpuParticles);
+}
+
 auto PackageRenderRenderer::attach(godot::Node& owner, const CoordinateBasis& coordinates, SpawnableHost& host, const std::string& effectName,
     godot::String& error) -> Result
 {

@@ -197,9 +197,9 @@ So: **the Sphere card starts with 32 x 16**, twice the rows of 32 x 8 (whose tri
 
 | Engine | Where the mesh comes from | When it cannot be read |
 | --- | --- | --- |
-| Unreal | in the editor the imported mesh of LOD 0, baked into the component. In a cooked game the bake, or LOD 0 with *Allow CPU Access* | an error that names the binding and the bake; the effect does not start |
-| Unity | the mesh, if *Read/Write* is on or in the editor; otherwise a bake on the binding asset. Triangle submeshes only | an error that names both ways |
-| Godot | the mesh given with `set_mesh_binding`, triangle surfaces only | without a binding: an error, and the effect does not start |
+| Unreal | in the editor the imported mesh of LOD 0, baked into the component. In a cooked game the bake, or LOD 0 with *Allow CPU Access* | the Point Set is empty, and the log names it and the mesh (#581) |
+| Unity | the mesh, if *Read/Write* is on or in the editor; otherwise a bake on the binding asset. Triangle submeshes only | the same |
+| Godot | the mesh given with `set_mesh_binding`, triangle surfaces only | the same |
 
 | Size limit | Value |
 | --- | --- |

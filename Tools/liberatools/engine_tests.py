@@ -55,7 +55,7 @@ class Effect:
         are given. spline: the points of a
         closed Bezier curve of the engine on the owner, each (point, the handle that leaves it); the other handle points the other way (Scene.spline). fluids:
         every read has the fluids that Fields read, and what else of the graphics card comes back to the CPU. meshes: identity in the effect -> 'cube',
-        'cone' or 'plane', the shape of the engine, 1 m large, the cone with its tip up, the plane seen only from above; or 'painted': two strips of the ground, x from
+        'cone' or 'plane', the shape of the engine, 1 m large, the cone with its tip up, the plane seen only from above; or 'bare': the cube without a material; or 'painted': two strips of the ground, x from
         -.5 to -.1 with the vertex colour (.25, 0, 0, 1) and from .1 to .5 with (.5, .25, .75, 1). colored: the identities of Engine
         Materials that get one of the engine without light, which shows its parameter Color. glowing: of those that get one for a decal, black and with a grey
         light of its own. halved: of those that get one for a decal that shows only the left half of its picture. lit: of those that get a
@@ -327,6 +327,10 @@ class Scene:
 
     def play(self, of: int = 0, answer: str = '') -> 'Scene':
         return self._add('play', of=of, answer=answer)
+
+    def give_meshes(self, meshes: dict[str, str], of: int = 0) -> 'Scene':
+        """The game binds these meshes only now, while the effect plays: identity -> shape, as the meshes of Effect."""
+        return self._add('giveMeshes', meshes=[{'identity': identity, 'shape': shape} for identity, shape in meshes.items()], of=of)
 
     def profile(self, text: str, of: int = 0) -> 'Scene':
         """The component or node brings this platform profile from the next start on, or none."""

@@ -6,39 +6,83 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 
 // #103 Engine and Skeletal Mesh Point Sets and #105 Engine Splines / External Points: what the host supplies.
 namespace liberafx {
 
-std::vector<std::string> SpawnableHost::pointSetMeshIdentities() const
+namespace cpu_particle_host_point_sets_detail {
+auto everyIdentity(std::vector<PointSetAsset> assets) -> std::vector<std::string>
 {
     auto identities = std::vector<std::string>{};
-    auto add = [&](const CpuParticleWorld* world) {
-        if (!world) return;
-        for (auto& identity : world->pointSetMeshIdentities())
-            if (std::find(identities.begin(), identities.end(), identity) == identities.end()) identities.push_back(std::move(identity));
-    };
-    add(impl_->cpuParticles.get());
-    for (const auto& state : impl_->templates) add(state->cpuDescriptorWorld.get());
+    for (auto& asset : assets)
+        if (std::find(identities.begin(), identities.end(), asset.identity) == identities.end()) identities.push_back(std::move(asset.identity));
     return identities;
 }
 
-bool SpawnableHost::nextPointSetMessage(std::string& text, std::size_t most)
+auto missingText(const PointSetAsset& asset) -> std::string
 {
-    return nextNameClash(text, most) || impl_->pointSetMessages.next(text, most);
+    const auto begin = "The Point Set '" + asset.set + "' ";
+    if (asset.kind == PointSetAsset::Kind::Texture)
+        return begin + "reads the texture '" + asset.identity + "', which the game does not have. The effect plays on with 0 for what it reads there, until the texture comes.";
+    const auto skinned = asset.kind == PointSetAsset::Kind::SkinnedMesh;
+    return begin + "is empty: " + (skinned ? "the effect finds no skinned mesh '" : "the game has no mesh '") + asset.identity +
+        "' that can be read. The effect plays on, and the points come with the mesh.";
+}
+} // namespace cpu_particle_host_point_sets_detail
+using namespace cpu_particle_host_point_sets_detail;
+
+template <class Takes>
+auto SpawnableHost::Impl::pointSetAssets(const Takes& takes) const -> std::vector<PointSetAsset>
+{
+    auto assets = std::vector<PointSetAsset>{};
+    const auto add = [&](const CpuParticleWorld* world) {
+        if (!world) return;
+        for (auto& asset : world->pointSetAssets())
+            if (takes(asset)) assets.push_back(std::move(asset));
+    };
+    add(cpuParticles.get());
+    for (const auto& state : templates) add(state->cpuDescriptorWorld.get());
+    return assets;
+}
+
+auto SpawnableHost::Impl::lacks(const PointSetAsset& asset) const -> bool
+{
+    if (asset.kind == PointSetAsset::Kind::Texture)
+        return std::none_of(pointSetMeshes->textures.begin(), pointSetMeshes->textures.end(),
+            [&](const auto& item) { return item.first == asset.identity; });
+    const auto key = PointSetKey{sharedName(asset.identity)};
+    return std::none_of(pointSetMeshes->sets.begin(), pointSetMeshes->sets.end(),
+        [&](const auto& item) { return item.first == key && item.second && item.second->count(point_set::Domain::Point) != 0; });
+}
+
+std::vector<std::string> SpawnableHost::pointSetMeshIdentities() const
+{
+    return everyIdentity(impl_->pointSetAssets([&](const auto& asset) { return asset.kind != PointSetAsset::Kind::Texture && impl_->lacks(asset); }));
 }
 
 std::vector<std::string> SpawnableHost::pointSetTextureIdentities() const
 {
-    auto identities = std::vector<std::string>{};
-    auto add = [&](const CpuParticleWorld* world) {
-        if (!world) return;
-        for (auto& identity : world->pointSetTextureIdentities())
-            if (std::find(identities.begin(), identities.end(), identity) == identities.end()) identities.push_back(std::move(identity));
-    };
-    add(impl_->cpuParticles.get());
-    for (const auto& state : impl_->templates) add(state->cpuDescriptorWorld.get());
-    return identities;
+    return everyIdentity(impl_->pointSetAssets([&](const auto& asset) { return asset.kind == PointSetAsset::Kind::Texture && impl_->lacks(asset); }));
+}
+
+auto SpawnableHost::takePointSetAssetsTurn() -> bool
+{
+    auto& host = *impl_;
+    if (host.realElapsed < host.pointSetAssetsAt) return false;
+    const auto lacks = !host.pointSetAssets([&](const auto& asset) { return host.lacks(asset); }).empty();
+    host.pointSetAssetsAt = lacks ? host.realElapsed + Impl::kLbPointSetAssetSeconds : std::numeric_limits<double>::infinity();
+    return lacks;
+}
+
+bool SpawnableHost::nextPointSetMessage(std::string& text, std::size_t most)
+{
+    if (auto& host = *impl_; host.started && !host.toldPointSetAssets)
+    {
+        host.toldPointSetAssets = true;
+        for (const auto& asset : host.pointSetAssets([&](const auto& item) { return host.lacks(item); })) host.pointSetMessages.add(missingText(asset));
+    }
+    return nextNameClash(text, most) || impl_->pointSetMessages.next(text, most);
 }
 
 auto SpawnableHost::setPointSetTexture(const char* identity, std::uint32_t width, std::uint32_t height, const std::uint8_t* rgba,
@@ -135,7 +179,6 @@ bool mirrors(const CoordinateBasis& basis) noexcept
 // A name that a call gives as text. False: none, or too long.
 bool validText(const char* text) noexcept { return text && *text && std::strlen(text) <= 1024; }
 } // namespace cpu_particle_host_point_sets_detail
-using namespace cpu_particle_host_point_sets_detail;
 
 auto SpawnableHost::setPointSetMesh(const char* identity, const LiberaProceduralModelVertex* vertices, std::uint32_t vertexCount,
     const std::uint32_t* indices, std::uint32_t indexCount) noexcept -> Result
@@ -361,15 +404,7 @@ auto SpawnableHost::setPointSetPoints(NameId slot, const LiberaProceduralModelVe
 
 std::vector<std::string> SpawnableHost::pointSetSkinnedMeshIdentities() const
 {
-    auto identities = std::vector<std::string>{};
-    auto add = [&](const CpuParticleWorld* world) {
-        if (!world) return;
-        for (auto& identity : world->pointSetSkinnedMeshIdentities())
-            if (std::find(identities.begin(), identities.end(), identity) == identities.end()) identities.push_back(std::move(identity));
-    };
-    add(impl_->cpuParticles.get());
-    for (const auto& state : impl_->templates) add(state->cpuDescriptorWorld.get());
-    return identities;
+    return everyIdentity(impl_->pointSetAssets([](const auto& asset) { return asset.kind == PointSetAsset::Kind::SkinnedMesh; }));
 }
 
 auto SpawnableHost::setPointSetMeshSkin(const char* identity, const std::uint16_t* bones, const float* weights,

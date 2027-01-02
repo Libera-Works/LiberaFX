@@ -70,6 +70,8 @@ namespace LiberaFx.Unity
 
         internal readonly bool framebuffer;
         internal readonly int order, group, globalOrder;
+        /// <summary>#647: the sort order of a decal, Core's rule; the higher one covers the other.</summary>
+        internal int DecalOrder => LiberaNative.libera_decal_sort_order(globalOrder, (uint)order);
         internal readonly LiberaFxBoundsMode mode;
         internal readonly float padding;
         internal readonly Vector3 center, extent;

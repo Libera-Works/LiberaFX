@@ -707,6 +707,8 @@ private:
     std::vector<godot::ObjectID> boneAttachments_; // above this node, the outermost first
     // #103: gives the host every Engine Mesh its Point Sets need, from the mesh bindings.
     Result supplyPointSetMeshes(SpawnableHost& host) const;
+    Result supplyPointSetAssets(SpawnableHost& host) const;
+    Result supplyPointSetMesh(SpawnableHost& host, const std::string& identity, const godot::Ref<godot::Mesh>& mesh, bool skinned) const;
     Result supplyPointSetTextures(SpawnableHost& host) const;
     // #103 phase 5: each Skeletal Mesh Point Set's pose, before every advance (from updateCurrentCamera).
     Result publishPointSetPoses(SpawnableHost& host) const;

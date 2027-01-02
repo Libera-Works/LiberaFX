@@ -15,6 +15,7 @@ namespace LiberaFx.Unity
         internal readonly Dictionary<LiberaFxTemplateKey, LiberaFxPreparedScope> templates = new Dictionary<LiberaFxTemplateKey, LiberaFxPreparedScope>();
         internal string[] unmerged, missingRenderers; // of all scopes, each once (#300, #302)
         internal LiberaFxNodePackUse[] nodePacks; // #327
+        private List<(string mesh, uint slot)> plainSlots; // #647: LiberaFxUnityBindingLookup.plainSlots
         private readonly LiberaFxSpriteQuad quad = new LiberaFxSpriteQuad();
         private int uses = 1;
 
@@ -76,6 +77,13 @@ namespace LiberaFx.Unity
             unmerged = reasons.ToArray();
             missingRenderers = renderers.ToArray();
             nodePacks = packs.ToArray();
+            plainSlots = bindings.plainSlots;
+        }
+
+        /// <summary>Core has the sentence about them for the log, for each play.</summary>
+        internal void TellPlainSlots(NativeSpawnableHost host)
+        {
+            foreach (var (mesh, slot) in plainSlots) host.Core.ModelWithoutMaterial(mesh, slot);
         }
 
         private IEnumerable<LiberaFxPreparedScope> Scopes()

@@ -14,7 +14,6 @@
 #include <godot_cpp/classes/skin.hpp>
 #include <godot_cpp/classes/texture2d.hpp>
 #include <godot_cpp/classes/window.hpp>
-#include <godot_cpp/variant/utility_functions.hpp>
 
 namespace liberafx::godot_adapter {
 namespace {
@@ -62,6 +61,8 @@ bool skinMatrices(godot::MeshInstance3D& instance, std::uint32_t boneCount, std:
 
 Result LiberaFxEffect::publishPointSetPoses(SpawnableHost& host) const
 {
+    if (host.takePointSetAssetsTurn())
+        if (const auto result = supplyPointSetAssets(host); result != Result::Ok) return result;
     auto matrices = std::vector<float>{};
     auto morphWeights = std::vector<float>{};
     for (const auto& skin : pointSetSkins_) {
@@ -92,149 +93,151 @@ Result LiberaFxEffect::supplyPointSetMeshes(SpawnableHost& host) const
     packageBoneSlots_.clear();
     packageBoneSlotsRead_ = false;
     boneSlotEntriesRead_ = false;
+    return supplyPointSetAssets(host);
+}
+
+// Gives Core the meshes and textures that its Point Sets still need. What is not there, or cannot be read, is left out: Core names it once,
+// the effect plays without it, and this runs again while something is missing (#581).
+Result LiberaFxEffect::supplyPointSetAssets(SpawnableHost& host) const
+{
     const auto skinnedIdentities = host.pointSetSkinnedMeshIdentities();
     for (const auto& identity : host.pointSetMeshIdentities()) {
-        const auto skinned = std::find(skinnedIdentities.begin(), skinnedIdentities.end(), identity) != skinnedIdentities.end();
         const auto found = meshBindings_.find(identity);
-        if (found == meshBindings_.end() || !found->second.is_valid()) {
-            godot::UtilityFunctions::push_error(godot::String("Libera: Engine Mesh '") + godot::String::utf8(identity.c_str()) +
-                                                "' needs set_mesh_binding before play.");
-            return Result::NodeNotFound;
-        }
-        const auto& mesh = found->second;
-        auto vertices = std::vector<LiberaProceduralModelVertex>{};
-        auto indices = std::vector<std::uint32_t>{};
-        auto bones = std::vector<std::uint16_t>{};
-        auto weights = std::vector<float>{};
-        // Blend shapes (morphs, skinned meshes): per shape, 6 floats a vertex (position delta, normal delta).
-        const godot::Ref<godot::ArrayMesh> blendMesh = mesh;
-        const auto morphCount = skinned && blendMesh.is_valid() ? std::min<std::uint32_t>(static_cast<std::uint32_t>(blendMesh->get_blend_shape_count()), 256u) /* Core's morph limit */ : 0u;
-        auto morphs = std::vector<std::vector<float>>(morphCount);
-        // Sections (#101): each triangle surface, named by the surface name (the imported material's) or its material.
-        auto sectionFirst = std::vector<std::uint32_t>{};
-        auto sectionNames = std::string{};
-        for (auto surface = 0; surface < mesh->get_surface_count(); ++surface) {
-            const godot::Ref<godot::ArrayMesh> arrayMesh = mesh;
-            if (arrayMesh.is_valid() && arrayMesh->surface_get_primitive_type(surface) != godot::Mesh::PRIMITIVE_TRIANGLES) continue;
-            const auto arrays = mesh->surface_get_arrays(surface);
-            const godot::PackedVector3Array positions = arrays[godot::Mesh::ARRAY_VERTEX];
-            const godot::PackedVector3Array normals = arrays[godot::Mesh::ARRAY_NORMAL];
-            const godot::PackedFloat32Array tangents = arrays[godot::Mesh::ARRAY_TANGENT];
-            const godot::PackedVector2Array uv0 = arrays[godot::Mesh::ARRAY_TEX_UV];
-            const godot::PackedVector2Array uv1 = arrays[godot::Mesh::ARRAY_TEX_UV2];
-            const godot::PackedColorArray colors = arrays[godot::Mesh::ARRAY_COLOR];
-            const godot::PackedInt32Array surfaceIndices = arrays[godot::Mesh::ARRAY_INDEX];
-            const godot::PackedInt32Array surfaceBones = arrays[godot::Mesh::ARRAY_BONES];
-            const godot::PackedFloat32Array surfaceWeights = arrays[godot::Mesh::ARRAY_WEIGHTS];
-            const auto first = static_cast<std::uint32_t>(vertices.size());
-            const auto count = positions.size();
-            sectionFirst.push_back(static_cast<std::uint32_t>(indices.size() / 3));
-            auto sectionName = arrayMesh.is_valid() ? arrayMesh->surface_get_name(surface) : godot::String{};
-            if (const auto material = mesh->surface_get_material(surface); sectionName.is_empty() && material.is_valid())
-                sectionName = material->get_name();
-            sectionNames += sectionName.utf8().get_data();
-            sectionNames.push_back('\0');
-            if (morphCount > 0) {
-                // Blend shape arrays hold absolute positions and normals in either mode: delta = shape - base.
-                const auto shapes = arrayMesh->surface_get_blend_shape_arrays(surface);
-                for (auto shape = 0u; shape < morphCount; ++shape) {
-                    auto shapePositions = godot::PackedVector3Array{};
-                    auto shapeNormals = godot::PackedVector3Array{};
-                    if (static_cast<int64_t>(shape) < shapes.size()) {
-                        const godot::Array shapeArrays = shapes[shape];
-                        if (shapeArrays.size() > godot::Mesh::ARRAY_VERTEX) shapePositions = shapeArrays[godot::Mesh::ARRAY_VERTEX];
-                        if (shapeArrays.size() > godot::Mesh::ARRAY_NORMAL) shapeNormals = shapeArrays[godot::Mesh::ARRAY_NORMAL];
-                    }
-                    for (auto i = int64_t{0}; i < count; ++i) {
-                        const auto p = shapePositions.size() == count ? shapePositions[i] - positions[i] : godot::Vector3{};
-                        const auto n = shapeNormals.size() == count && normals.size() == count ? shapeNormals[i] - normals[i] : godot::Vector3{};
-                        morphs[shape].insert(morphs[shape].end(), {p.x, p.y, p.z, n.x, n.y, n.z});
-                    }
-                }
-            }
-            for (auto i = int64_t{0}; i < count; ++i) {
-                auto vertex = LiberaProceduralModelVertex{};
-                const auto p = positions[i];
-                vertex.position[0] = p.x; vertex.position[1] = p.y; vertex.position[2] = p.z;
-                const auto n = normals.size() == count ? normals[i] : godot::Vector3(0, 1, 0);
-                vertex.normal[0] = n.x; vertex.normal[1] = n.y; vertex.normal[2] = n.z;
-                if (tangents.size() == count * 4) {
-                    for (auto lane = 0; lane < 4; ++lane) vertex.tangent[lane] = tangents[i * 4 + lane];
-                } else {
-                    vertex.tangent[0] = 1; vertex.tangent[3] = 1;
-                }
-                if (uv0.size() == count) { vertex.uv[0] = uv0[i].x; vertex.uv[1] = uv0[i].y; }
-                if (uv1.size() == count) { vertex.uv2[0] = uv1[i].x; vertex.uv2[1] = uv1[i].y; }
-                const auto c = colors.size() == count ? colors[i] : godot::Color(1, 1, 1, 1);
-                vertex.color[0] = c.r; vertex.color[1] = c.g; vertex.color[2] = c.b; vertex.color[3] = c.a;
-                vertices.push_back(vertex);
-                if (skinned) {
-                    // 4 or 8 influences a vertex; the first four are the strongest.
-                    const auto per = count > 0 ? surfaceBones.size() / count : 0;
-                    for (auto lane = 0; lane < 4; ++lane) {
-                        const auto ok = per >= 4 && surfaceWeights.size() == surfaceBones.size();
-                        bones.push_back(ok ? static_cast<std::uint16_t>(surfaceBones[i * per + lane]) : 0);
-                        weights.push_back(ok ? surfaceWeights[i * per + lane] : 0.0f);
-                    }
-                }
-            }
-            if (surfaceIndices.size() > 0) {
-                for (auto i = int64_t{0}; i < surfaceIndices.size(); ++i) {
-                    if (surfaceIndices[i] < 0 || surfaceIndices[i] >= count) return Result::InvalidArgument;
-                    indices.push_back(first + static_cast<std::uint32_t>(surfaceIndices[i]));
-                }
-            } else {
-                for (auto i = int64_t{0}; i + 2 < count; i += 3)
-                    for (auto k = 0; k < 3; ++k) indices.push_back(first + static_cast<std::uint32_t>(i + k));
-            }
-        }
-        if (indices.empty()) {
-            godot::UtilityFunctions::push_error(godot::String("Libera: Engine Mesh '") + godot::String::utf8(identity.c_str()) +
-                                                "' has no triangles.");
-            return Result::InvalidArgument;
-        }
-        auto result = host.setPointSetMesh(identity.c_str(), vertices.data(), static_cast<std::uint32_t>(vertices.size()),
-                                           indices.data(), static_cast<std::uint32_t>(indices.size()));
-        if (result != Result::Ok) return result;
-        result = host.setPointSetMeshSections(identity.c_str(), sectionFirst.data(), static_cast<std::uint32_t>(sectionFirst.size()),
-                                              sectionNames.data(), static_cast<std::uint32_t>(sectionNames.size()));
-        if (result != Result::Ok) return result;
-        if (!skinned) continue;
-        if (morphCount > 0) {
-            auto flat = std::vector<float>{};
-            for (const auto& shape : morphs) flat.insert(flat.end(), shape.begin(), shape.end());
-            result = host.setPointSetMeshMorphs(identity.c_str(), flat.data(), static_cast<std::uint32_t>(vertices.size()), morphCount);
-            if (result != Result::Ok) return result;
-        }
-        auto* tree = get_tree();
-        auto* instance = findSkinnedInstance(get_parent(), mesh);
-        if (!instance && tree) instance = findSkinnedInstance(tree->get_root(), mesh);
-        auto* skeleton = instance ? godot::Object::cast_to<godot::Skeleton3D>(instance->get_node_or_null(instance->get_skeleton_path())) : nullptr;
-        if (!skeleton) {
-            godot::UtilityFunctions::push_error(godot::String("Libera: Skeletal Mesh '") + godot::String::utf8(identity.c_str()) +
-                                                "' needs a MeshInstance3D with that mesh and a Skeleton3D.");
-            return Result::NodeNotFound;
-        }
-        const auto skin = instance->get_skin();
-        const auto boneCount = static_cast<std::uint32_t>(skin.is_valid() ? skin->get_bind_count() : skeleton->get_bone_count());
-        // Bone names in bind order (bone groups in Point Set Weight): the bind's name, else its skeleton bone's.
-        auto names = std::string{};
-        for (auto bind = 0u; bind < boneCount; ++bind) {
-            auto boneName = godot::String{};
-            if (skin.is_valid()) {
-                boneName = godot::String(skin->get_bind_name(static_cast<int32_t>(bind)));
-                const auto bone = skin->get_bind_bone(static_cast<int32_t>(bind));
-                if (boneName.is_empty() && bone >= 0 && bone < skeleton->get_bone_count()) boneName = skeleton->get_bone_name(bone);
-            } else boneName = skeleton->get_bone_name(static_cast<int32_t>(bind));
-            names += boneName.utf8().get_data();
-            names.push_back('\0');
-        }
-        result = host.setPointSetMeshSkin(identity.c_str(), bones.data(), weights.data(), static_cast<std::uint32_t>(vertices.size()), boneCount,
-                                          names.data(), static_cast<std::uint32_t>(names.size()));
-        if (result != Result::Ok) return result;
-        pointSetSkins_.push_back(PointSetSkin{sharedName(identity), godot::ObjectID(instance->get_instance_id()), boneCount, morphCount});
+        if (found == meshBindings_.end() || !found->second.is_valid()) continue;
+        const auto skinned = std::find(skinnedIdentities.begin(), skinnedIdentities.end(), identity) != skinnedIdentities.end();
+        if (supplyPointSetMesh(host, identity, found->second, skinned) == Result::Ok) continue;
+        if (const auto result = host.setPointSetMesh(identity.c_str(), nullptr, 0, nullptr, 0); result != Result::Ok) return result;
     }
     return supplyPointSetTextures(host);
+}
+
+Result LiberaFxEffect::supplyPointSetMesh(SpawnableHost& host, const std::string& identity, const godot::Ref<godot::Mesh>& mesh, bool skinned) const
+{
+    // A skinned mesh is that of a MeshInstance3D with a Skeleton3D, near the effect or anywhere in the tree.
+    auto* tree = get_tree();
+    auto* instance = skinned ? findSkinnedInstance(get_parent(), mesh) : nullptr;
+    if (skinned && !instance && tree) instance = findSkinnedInstance(tree->get_root(), mesh);
+    auto* skeleton = instance ? godot::Object::cast_to<godot::Skeleton3D>(instance->get_node_or_null(instance->get_skeleton_path())) : nullptr;
+    if (skinned && !skeleton) return Result::NotReady;
+    auto vertices = std::vector<LiberaProceduralModelVertex>{};
+    auto indices = std::vector<std::uint32_t>{};
+    auto bones = std::vector<std::uint16_t>{};
+    auto weights = std::vector<float>{};
+    // Blend shapes (morphs, skinned meshes): per shape, 6 floats a vertex (position delta, normal delta).
+    const godot::Ref<godot::ArrayMesh> blendMesh = mesh;
+    const auto morphCount = skinned && blendMesh.is_valid() ? std::min<std::uint32_t>(static_cast<std::uint32_t>(blendMesh->get_blend_shape_count()), 256u) /* Core's morph limit */ : 0u;
+    auto morphs = std::vector<std::vector<float>>(morphCount);
+    // Sections (#101): each triangle surface, named by the surface name (the imported material's) or its material.
+    auto sectionFirst = std::vector<std::uint32_t>{};
+    auto sectionNames = std::string{};
+    for (auto surface = 0; surface < mesh->get_surface_count(); ++surface) {
+        const godot::Ref<godot::ArrayMesh> arrayMesh = mesh;
+        if (arrayMesh.is_valid() && arrayMesh->surface_get_primitive_type(surface) != godot::Mesh::PRIMITIVE_TRIANGLES) continue;
+        const auto arrays = mesh->surface_get_arrays(surface);
+        const godot::PackedVector3Array positions = arrays[godot::Mesh::ARRAY_VERTEX];
+        const godot::PackedVector3Array normals = arrays[godot::Mesh::ARRAY_NORMAL];
+        const godot::PackedFloat32Array tangents = arrays[godot::Mesh::ARRAY_TANGENT];
+        const godot::PackedVector2Array uv0 = arrays[godot::Mesh::ARRAY_TEX_UV];
+        const godot::PackedVector2Array uv1 = arrays[godot::Mesh::ARRAY_TEX_UV2];
+        const godot::PackedColorArray colors = arrays[godot::Mesh::ARRAY_COLOR];
+        const godot::PackedInt32Array surfaceIndices = arrays[godot::Mesh::ARRAY_INDEX];
+        const godot::PackedInt32Array surfaceBones = arrays[godot::Mesh::ARRAY_BONES];
+        const godot::PackedFloat32Array surfaceWeights = arrays[godot::Mesh::ARRAY_WEIGHTS];
+        const auto first = static_cast<std::uint32_t>(vertices.size());
+        const auto count = positions.size();
+        sectionFirst.push_back(static_cast<std::uint32_t>(indices.size() / 3));
+        auto sectionName = arrayMesh.is_valid() ? arrayMesh->surface_get_name(surface) : godot::String{};
+        if (const auto material = mesh->surface_get_material(surface); sectionName.is_empty() && material.is_valid())
+            sectionName = material->get_name();
+        sectionNames += sectionName.utf8().get_data();
+        sectionNames.push_back('\0');
+        if (morphCount > 0) {
+            // Blend shape arrays hold absolute positions and normals in either mode: delta = shape - base.
+            const auto shapes = arrayMesh->surface_get_blend_shape_arrays(surface);
+            for (auto shape = 0u; shape < morphCount; ++shape) {
+                auto shapePositions = godot::PackedVector3Array{};
+                auto shapeNormals = godot::PackedVector3Array{};
+                if (static_cast<int64_t>(shape) < shapes.size()) {
+                    const godot::Array shapeArrays = shapes[shape];
+                    if (shapeArrays.size() > godot::Mesh::ARRAY_VERTEX) shapePositions = shapeArrays[godot::Mesh::ARRAY_VERTEX];
+                    if (shapeArrays.size() > godot::Mesh::ARRAY_NORMAL) shapeNormals = shapeArrays[godot::Mesh::ARRAY_NORMAL];
+                }
+                for (auto i = int64_t{0}; i < count; ++i) {
+                    const auto p = shapePositions.size() == count ? shapePositions[i] - positions[i] : godot::Vector3{};
+                    const auto n = shapeNormals.size() == count && normals.size() == count ? shapeNormals[i] - normals[i] : godot::Vector3{};
+                    morphs[shape].insert(morphs[shape].end(), {p.x, p.y, p.z, n.x, n.y, n.z});
+                }
+            }
+        }
+        for (auto i = int64_t{0}; i < count; ++i) {
+            auto vertex = LiberaProceduralModelVertex{};
+            const auto p = positions[i];
+            vertex.position[0] = p.x; vertex.position[1] = p.y; vertex.position[2] = p.z;
+            const auto n = normals.size() == count ? normals[i] : godot::Vector3(0, 1, 0);
+            vertex.normal[0] = n.x; vertex.normal[1] = n.y; vertex.normal[2] = n.z;
+            if (tangents.size() == count * 4) {
+                for (auto lane = 0; lane < 4; ++lane) vertex.tangent[lane] = tangents[i * 4 + lane];
+            } else {
+                vertex.tangent[0] = 1; vertex.tangent[3] = 1;
+            }
+            if (uv0.size() == count) { vertex.uv[0] = uv0[i].x; vertex.uv[1] = uv0[i].y; }
+            if (uv1.size() == count) { vertex.uv2[0] = uv1[i].x; vertex.uv2[1] = uv1[i].y; }
+            const auto c = colors.size() == count ? colors[i] : godot::Color(1, 1, 1, 1);
+            vertex.color[0] = c.r; vertex.color[1] = c.g; vertex.color[2] = c.b; vertex.color[3] = c.a;
+            vertices.push_back(vertex);
+            if (skinned) {
+                // 4 or 8 influences a vertex; the first four are the strongest.
+                const auto per = count > 0 ? surfaceBones.size() / count : 0;
+                for (auto lane = 0; lane < 4; ++lane) {
+                    const auto ok = per >= 4 && surfaceWeights.size() == surfaceBones.size();
+                    bones.push_back(ok ? static_cast<std::uint16_t>(surfaceBones[i * per + lane]) : 0);
+                    weights.push_back(ok ? surfaceWeights[i * per + lane] : 0.0f);
+                }
+            }
+        }
+        if (surfaceIndices.size() > 0) {
+            for (auto i = int64_t{0}; i < surfaceIndices.size(); ++i) {
+                if (surfaceIndices[i] < 0 || surfaceIndices[i] >= count) return Result::InvalidArgument;
+                indices.push_back(first + static_cast<std::uint32_t>(surfaceIndices[i]));
+            }
+        } else {
+            for (auto i = int64_t{0}; i + 2 < count; i += 3)
+                for (auto k = 0; k < 3; ++k) indices.push_back(first + static_cast<std::uint32_t>(i + k));
+        }
+    }
+    if (indices.empty()) return Result::InvalidArgument;
+    auto result = host.setPointSetMesh(identity.c_str(), vertices.data(), static_cast<std::uint32_t>(vertices.size()),
+                                       indices.data(), static_cast<std::uint32_t>(indices.size()));
+    if (result != Result::Ok) return result;
+    result = host.setPointSetMeshSections(identity.c_str(), sectionFirst.data(), static_cast<std::uint32_t>(sectionFirst.size()),
+                                          sectionNames.data(), static_cast<std::uint32_t>(sectionNames.size()));
+    if (result != Result::Ok) return result;
+    if (!skinned) return Result::Ok;
+    if (morphCount > 0) {
+        auto flat = std::vector<float>{};
+        for (const auto& shape : morphs) flat.insert(flat.end(), shape.begin(), shape.end());
+        result = host.setPointSetMeshMorphs(identity.c_str(), flat.data(), static_cast<std::uint32_t>(vertices.size()), morphCount);
+        if (result != Result::Ok) return result;
+    }
+    const auto skin = instance->get_skin();
+    const auto boneCount = static_cast<std::uint32_t>(skin.is_valid() ? skin->get_bind_count() : skeleton->get_bone_count());
+    // Bone names in bind order (bone groups in Point Set Weight): the bind's name, else its skeleton bone's.
+    auto names = std::string{};
+    for (auto bind = 0u; bind < boneCount; ++bind) {
+        auto boneName = godot::String{};
+        if (skin.is_valid()) {
+            boneName = godot::String(skin->get_bind_name(static_cast<int32_t>(bind)));
+            const auto bone = skin->get_bind_bone(static_cast<int32_t>(bind));
+            if (boneName.is_empty() && bone >= 0 && bone < skeleton->get_bone_count()) boneName = skeleton->get_bone_name(bone);
+        } else boneName = skeleton->get_bone_name(static_cast<int32_t>(bind));
+        names += boneName.utf8().get_data();
+        names.push_back('\0');
+    }
+    result = host.setPointSetMeshSkin(identity.c_str(), bones.data(), weights.data(), static_cast<std::uint32_t>(vertices.size()), boneCount,
+                                      names.data(), static_cast<std::uint32_t>(names.size()));
+    if (result != Result::Ok) return result;
+    pointSetSkins_.push_back(PointSetSkin{sharedName(identity), godot::ObjectID(instance->get_instance_id()), boneCount, morphCount});
+    return Result::Ok;
 }
 
 // #102 Point Texture (docs/design/morph-colors.md): each Engine Texture the Point Attributes read resolves through the
@@ -245,13 +248,9 @@ Result LiberaFxEffect::supplyPointSetTextures(SpawnableHost& host) const
     for (const auto& identity : host.pointSetTextureIdentities()) {
         const auto found = textureBindings_.find(identity);
         auto image = found != textureBindings_.end() && found->second.is_valid() ? found->second->get_image() : godot::Ref<godot::Image>{};
-        if (image.is_null() || image->is_empty()) {
-            godot::UtilityFunctions::push_error(godot::String("Libera: Engine Texture '") + godot::String::utf8(identity.c_str()) +
-                                                "' (Point Texture) needs set_texture_binding to a readable Texture2D before play.");
-            return Result::NodeNotFound;
-        }
+        if (image.is_null() || image->is_empty()) continue;
         image = image->duplicate();
-        if (image->is_compressed() && image->decompress() != godot::OK) return Result::InvalidArgument;
+        if (image->is_compressed() && image->decompress() != godot::OK) continue;
         if (image->has_mipmaps()) image->clear_mipmaps();
         const auto largest = std::max(image->get_width(), image->get_height());
         if (largest > 2048)

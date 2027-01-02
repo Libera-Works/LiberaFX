@@ -151,7 +151,8 @@ Result SpawnableHost::Impl::resetUserInputsForPoolReuse() noexcept
         {
             // A new, empty set with a newer revision: CPU worlds that built from the old one rebuild.
             auto empty = std::make_shared<PointSetMeshes>();
-            empty->revision = host.pointSetMeshes->revision + 1; empty->textureRevision = host.pointSetMeshes->textureRevision + 1;
+            empty->revision = host.pointSetMeshes->revision + 1;
+            empty->textureRevision = host.pointSetMeshes->textureRevision + 1;
             host.pointSetMeshes = std::move(empty);
         }
         catch (const std::bad_alloc&) { return Result::InsufficientWork; }

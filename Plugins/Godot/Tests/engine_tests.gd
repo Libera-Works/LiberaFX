@@ -172,20 +172,7 @@ func play(scene: Dictionary, fixtures: String, record: Dictionary) -> String:
 			if not player.call("_test_set_scene_depth", depth, 64, 64, PackedFloat64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 5]), zoom, zoom):
 				return "Give the depth"
 		for wanted in effect["meshes"]:
-			if wanted["shape"] == "painted":
-				if player.set_mesh_binding(wanted["identity"], painted()) != 0:
-					return "Bind the mesh " + wanted["identity"]
-				continue
-			var shape: PrimitiveMesh = {"cube": BoxMesh, "cone": CylinderMesh, "plane": PlaneMesh}[wanted["shape"]].new()
-			if shape is CylinderMesh:
-				shape.top_radius = 0.0
-				shape.height = 1.0
-			if shape is PlaneMesh:
-				shape.size = Vector2.ONE
-			var white := StandardMaterial3D.new()
-			white.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED   # a model that is flat has no normals for a light
-			shape.material = white
-			if player.set_mesh_binding(wanted["identity"], shape) != 0:
+			if not bind_mesh(player, wanted):
 				return "Bind the mesh " + wanted["identity"]
 		for identity in effect["colored"]:
 			var plain := ShaderMaterial.new()
@@ -250,6 +237,10 @@ void fragment() { ALBEDO = LiberaOutput(Color.rgb); }"
 				var size: Vector3 = vector(step["scale"]) if step["scale"] else places[of].basis.get_scale()
 				places[of] = placed(step) * Transform3D(Basis.from_scale(size.abs()), Vector3())
 				holders[of].transform = places[of]
+			"giveMeshes":
+				for wanted in step["meshes"]:
+					if not bind_mesh(player, wanted):
+						return "Bind the mesh " + wanted["identity"]
 			"reportJump":
 				player.report_owner_jump(int(step["kind"]))
 			"reportDiscontinuity":
@@ -683,6 +674,22 @@ func bring_profile(player: Variant, text: String) -> void:
 
 
 # Two strips of the ground with a vertex colour each.
+func bind_mesh(player: LiberaFxEffect, wanted: Dictionary) -> bool:
+	if wanted["shape"] == "painted":
+		return player.set_mesh_binding(wanted["identity"], painted()) == 0
+	var shape: PrimitiveMesh = {"cube": BoxMesh, "cone": CylinderMesh, "plane": PlaneMesh, "bare": BoxMesh}[wanted["shape"]].new()
+	if shape is CylinderMesh:
+		shape.top_radius = 0.0
+		shape.height = 1.0
+	if shape is PlaneMesh:
+		shape.size = Vector2.ONE
+	var white := StandardMaterial3D.new()
+	white.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED   # a model that is flat has no normals for a light
+	if wanted["shape"] != "bare":
+		shape.material = white
+	return player.set_mesh_binding(wanted["identity"], shape) == 0
+
+
 func painted() -> ArrayMesh:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)

@@ -1023,6 +1023,11 @@ namespace LiberaFx.Unity
             return result;
         }
 
+        internal NativeResult TakePointSetAssetsTurn(out uint now)
+        {
+            return LiberaNative.libera_spawnable_host_take_point_set_assets_turn(Host, out now);
+        }
+
         internal NativeResult PointSetTextureIdentities(out byte[] values, out uint count)
         {
             values = Array.Empty<byte>();
@@ -1308,6 +1313,12 @@ namespace LiberaFx.Unity
         internal NativeResult FluidLeftOut(uint width, uint height, uint depth, ulong cap)
         {
             return LiberaNative.libera_spawnable_host_fluid_left_out(Host, width, height, depth, cap);
+        }
+
+        internal NativeResult ModelWithoutMaterial(string mesh, uint slot)
+        {
+            fixed (byte* meshAt = Text(mesh, stackalloc byte[LiberaFxPackageNames.TextRoom]))
+                return LiberaNative.libera_spawnable_host_model_without_material(Host, meshAt, slot);
         }
     }
 

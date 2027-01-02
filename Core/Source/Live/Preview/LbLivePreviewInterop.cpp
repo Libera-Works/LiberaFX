@@ -25,8 +25,7 @@ template<typename Call> auto guarded(Call&& call) noexcept -> LiberaResult
 auto complete(const LiberaLivePreviewSettings* settings) noexcept -> bool
 {
     if (!settings || settings->structSize < sizeof(*settings) || !settings->engine ||
-        (settings->previewCapability && !*settings->previewCapability) || (settings->capabilityCount && !settings->capabilities) || settings->capabilityCount > 64 ||
-        settings->maximumMessage < 64 * 1024 || settings->maximumMessage > SIZE_MAX / 4) return false;
+        (settings->previewCapability && !*settings->previewCapability) || (settings->capabilityCount && !settings->capabilities) || settings->capabilityCount > 64) return false;
     for (auto letter = settings->previewCapability; letter && *letter; ++letter) // it goes into the address
         if (!((*letter >= 'a' && *letter <= 'z') || (*letter >= 'A' && *letter <= 'Z') || (*letter >= '0' && *letter <= '9'))) return false;
     for (auto index = 0u; index < settings->capabilityCount; ++index)

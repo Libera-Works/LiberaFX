@@ -35,6 +35,10 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaDecalBox {
    of a dead slot, or that has a number that is not finite, gives no box. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_decal_boxes(const LiberaDecalRows* rows, LiberaDecalBox outBoxes[], uint32_t* outCount);
 
+/* Which of two decals on one surface covers the other: the one with the higher number. globalOrder and order: of the draw (LiberaDrawDescription).
+   Give it to your engine as the sort order of the decal. */
+LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_decal_sort_order(int32_t globalOrder, uint32_t order);
+
 #pragma pack(pop)
 
 #ifdef __cplusplus

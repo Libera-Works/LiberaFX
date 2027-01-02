@@ -62,6 +62,14 @@ struct PointSetCurveSlot final {
     NameId id; // the shared name of the slot (#593)
 };
 
+// What a Point Set takes from the engine: a mesh that it is made of, or a texture that its Point Attributes read.
+struct PointSetAsset final {
+    enum class Kind : std::uint8_t { Mesh, SkinnedMesh, Texture };
+    Kind kind = Kind::Mesh;
+    std::string identity;
+    std::string set; // the name of the Point Set
+};
+
 // The CPU particles of a scope as its package has them: what the author set, the programs of each system and their plans. Read
 // once; nothing of it changes, and the worlds of all effects of the package share it (host::EffectPlan::particles), on any threads.
 class LIBERA_RUNTIME_CORE_API CpuParticleProgram final {
@@ -170,12 +178,8 @@ public:
     void useEmitterJump(const bool* jumped, const double* wayShare, const std::uint64_t* step) noexcept;
     // #579 (SpawnableHostOptions::rehearsal): each system has kLbRehearsalBirths at least in its first step, whatever its emission says.
     void rehearse(bool on) noexcept;
-    // Asset identities of this world's Engine Mesh Point Sets, in table order.
-    std::vector<std::string> pointSetMeshIdentities() const;
-    // #102 the Engine Texture identities the Point Sets' Point Attributes read.
-    std::vector<std::string> pointSetTextureIdentities() const;
-    // The Skeletal Mesh ones among them (#103 phase 5).
-    std::vector<std::string> pointSetSkinnedMeshIdentities() const;
+    // The meshes and textures of the engine that this world's Point Sets need, in table order.
+    std::vector<PointSetAsset> pointSetAssets() const;
     // #105: Engine Spline slots (name, most splines) and External Points slots, in table order.
     std::vector<PointSetCurveSlot> pointSetCurveSlots() const;
     std::vector<std::string> pointSetPointSlots() const;

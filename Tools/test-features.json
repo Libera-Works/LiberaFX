@@ -3702,6 +3702,7 @@
       },
       "questions": {
         "point_sets": {},
+        "missing_points": {},
         "gpu_point_set_source": {},
         "painted_mesh": {},
         "engine_mesh_preview": {
@@ -4094,7 +4095,7 @@
         "Plugins/Unity/Runtime/Renderer/LiberaFxRenderScope.cs",
         "Plugins/Unity/Runtime/Renderer/LiberaFxRenderSubmission.cs",
         "Plugins/Unity/Runtime/Renderer/LiberaFxSharedMaterials.cs",
-        "Plugins/Unity/Runtime/LiberaGpuModelUnlit.shader",
+        "Plugins/Unity/Runtime/Resources/LiberaGpuModelUnlit.shader",
         "Tests/RenderGraphTests.cs",
         "Tests/RenderParticleCustomTests.cs",
         "Tests/GpuRibbonValuesTests.cs",
@@ -4521,6 +4522,7 @@
           "open": {"unity": "as many copies of a material as templates"}
         },
         "missing_assets": {},
+        "plain_model": {},
         "models_drawn": {},
         "material_names": {},
         "saved_scene": {
@@ -4906,6 +4908,7 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderCpuDecals.cpp",
         "Plugins/Godot/src/Renderer/Decal/LiberaFxGodotCpuDecals.cpp",
         "Plugins/Godot/src/Renderer/Decal/LiberaFxGodotDecalBox.*",
+        "Plugins/Godot/src/Renderer/Decal/LiberaFxGodotDecalLimit.*",
         "Plugins/Unity/Runtime/Renderer/Decal/LiberaFxCpuDecalRenderer.cs",
         "Tests/DecalFixtures.cs",
         "Tests/GpuDecalRowFixture.cs",
@@ -4929,7 +4932,10 @@
         "decal_far": {},
         "decal_bright": {},
         "decal_glow": {},
-        "decal_mirrored": {}
+        "decal_mirrored": {},
+        "decal_order": {},
+        "decal_view": {},
+        "decals_on_one_mesh": {}
       },
       "smoke": {
         "dotnet": ["--decal-renderer"],
@@ -5522,6 +5528,7 @@
         "Editor/Services/Mcp/DrawOrderMcpTools.cs",
         "Tests/DrawOrderTests.cs",
         "Tests/DrawOrderTests.Ties.cs",
+        "Tests/DrawOrderTests.Decals.cs",
         "Tests/DrawOrderTests.RenderView.cs",
         "Editor/Models/Graph/RenderViews.cs",
         "Editor/Services/Project/ProjectRenderViews.cs",

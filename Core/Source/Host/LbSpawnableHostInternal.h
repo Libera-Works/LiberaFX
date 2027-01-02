@@ -582,6 +582,9 @@ struct SpawnableHost::Impl final : spawnable_host_detail::HostPlay {
   std::unique_ptr<CpuParticleWorld> cpuParticles;
   // #103 Engine Mesh Point Sets: every CPU world of this host reads this slot (usePointSetMeshes).
   std::shared_ptr<const PointSetMeshes> pointSetMeshes = std::make_shared<PointSetMeshes>();
+  // #581, see pointSetAssetsAt.
+  template <class Takes> auto pointSetAssets(const Takes& takes) const -> std::vector<PointSetAsset>;
+  auto lacks(const PointSetAsset& asset) const -> bool;
   std::vector<bone_points::Slot> boneSlots; // #165: External Points slots that bones fill (setPointSetBones)
   std::vector<shared_points::Read> sharedPointReads; // #201: what the package reads, gathered once by initialize
   PointSetMessages pointSetMessages; // #192

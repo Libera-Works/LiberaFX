@@ -40,6 +40,8 @@ public:
     int get_attempt_count() const { return static_cast<int>(status().attemptCount); }
     int64_t get_program_sequence() const { return static_cast<int64_t>(status().programSequence); }
 
+    // The bytes the script's socket must take in one message.
+    int get_maximum_message() const { return LIBERA_LIVE_PREVIEW_MAXIMUM_MESSAGE; }
     int socket_opened(int64_t socket);
     int socket_received(int64_t socket, const godot::PackedByteArray& message, bool is_text);
     int socket_closed(int64_t socket);

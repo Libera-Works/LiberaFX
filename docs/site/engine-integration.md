@@ -826,8 +826,8 @@ to the renderer. Each particle gives its model one colour from the Render Graph
 - **Godot:** models are MultiMesh instances, and the four values are
   `INSTANCE_CUSTOM`. Any material works.
 
-Give every slot of a model a material. With an empty slot the effect does not play in Unity and Unreal, and the log says
-so; Godot draws the slot in its own plain grey, as it does for every mesh without a material.
+Give every slot of a model a material. A slot without one has a plain look: the default material of Unreal and Godot, and
+white in the particle's colour in Unity, which has none for a built game. The effect plays, and the log names the model and the slot, once.
 
 A material that ignores these values draws without that colour. The vertex
 colour is never written: it often carries packed data of your own. Statistics

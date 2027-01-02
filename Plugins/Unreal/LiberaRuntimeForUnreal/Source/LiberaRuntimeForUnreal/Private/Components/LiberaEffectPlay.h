@@ -377,7 +377,7 @@ public:
     void Tick(float deltaTime);
     // #103 phase 5: each Skeletal Mesh Point Set's current pose, before every step; #105 changed Engine Splines and
     // External Points too.
-    liberafx::Result PublishPointSetPoses(liberafx::SpawnableHost& host) const;
+    liberafx::Result PublishPointSetPoses(liberafx::SpawnableHost& host);
 private:
     friend class ULiberaEffectComponent;
     ULiberaEffectComponent& Component;
@@ -442,10 +442,12 @@ private:
     float TimeSourceDelta(float deltaTime) const;
     friend class ULiberaGameTagsLibrary;
     // #103: gives the host every Engine Mesh its Point Sets need (bound mesh, or the baked copy).
-    bool SupplyPointSetMeshes();
-    bool SupplySkeletalPointSet(const FString& identity, const std::string& name);
+    void SupplyPointSetMeshes(liberafx::SpawnableHost& host);
+    void SupplyPointSetAssets(liberafx::SpawnableHost& host); // what its Point Sets still need; again while something is missing (#581)
+    bool SupplySkeletalPointSet(liberafx::SpawnableHost& host, const FString& identity, const std::string& name);
+    bool SupplyStaticPointSet(liberafx::SpawnableHost& host, const FString& identity, const std::string& name);
     // #102: gives the host every Engine Texture its Point Attributes read (bound texture, or the baked copy).
-    bool SupplyPointSetTextures();
+    void SupplyPointSetTextures(liberafx::SpawnableHost& host);
     TArray<FLiberaPointSetSkinBinding> PointSetSkins;
     // #105: the knots last sent for each slot's splines (resent only when they change), and External Points.
     liberafx::Result PublishPointSetCurves(liberafx::SpawnableHost& host) const;

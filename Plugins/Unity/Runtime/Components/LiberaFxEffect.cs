@@ -727,6 +727,7 @@ namespace LiberaFx.Unity
                 if (!ReferenceEquals(restingOf, prepared)) DropRestingScopes();
                 LiberaFxGraphics.WarnOfEmptyValues(candidate, package, this);
                 LiberaFxGraphics.WarnOfPipeline();
+                prepared.TellPlainSlots(candidate);
 
                 host = candidate;
                 playedPackage = package;

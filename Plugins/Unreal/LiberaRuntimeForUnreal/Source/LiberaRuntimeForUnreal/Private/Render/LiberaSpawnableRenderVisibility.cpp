@@ -86,6 +86,11 @@ void FLiberaSpawnableRenderState::GetDrawVisibility(int64& built, int64& skipped
 
 uint64 FLiberaSpawnableRenderState::GpuEventSpawnDrops() const { return Impl->EventSpawnDrops->load(); }
 
+void FLiberaSpawnableRenderState::ReportPlainSlots(liberafx::SpawnableHost& host) const
+{
+    for (const auto& [mesh, slot] : Impl->PlainSlots) host.modelWithoutMaterial(mesh, slot);
+}
+
 void FLiberaSpawnableRenderState::ReportFluidsLeftOut(liberafx::SpawnableHost& host) const
 {
     auto fluid = liberafx::gpu::FluidGridKey{};

@@ -246,7 +246,8 @@ public static partial class CpuParticleCompilation
     // CPU system's 16-byte id), then its World Field tags; an empty blob when nothing in the scope
     // reads or publishes one. After the tags: the Point Set Weight (see below), then the Point Attributes rule.
     // Flags bit 2: the root Owner Matrix rows follow (4 x 16-byte value ids); tagged sets publish through it, and a
-    // Constraint's Field is read through it.
+    // Constraint's Field is read through it. Bit 4: the name of each set follows after the last one (u32 length, UTF-8). Core names the
+    // sets whose mesh or texture a game does not have (#581), so only a table that can need one has them.
     private static readonly Guid PointSetOwnerKey = Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5d01");
 
     // #534: the nodes of the host graphs are lowered before, so the table brings what they read.
@@ -271,7 +272,8 @@ public static partial class CpuParticleCompilation
         {
             table_.Write("LFPS"u8);
             table_.Write(table.Sets.Count);
-            table_.Write((byte)((gpu ? 1 : 0) | (ownerRows.Length == 4 ? 2 : 0)));
+            var named = table.Sets.Any(set => set.EngineMesh is not null || set.AttributeRule is not null);
+            table_.Write((byte)((gpu ? 1 : 0) | (ownerRows.Length == 4 ? 2 : 0) | (named ? 4 : 0)));
             if (ownerRows.Length == 4) foreach (var row in ownerRows) GuidId(table_, row);
             foreach (var set in table.Sets)
             {
@@ -532,6 +534,7 @@ public static partial class CpuParticleCompilation
                 // #193 Constrain Points' settings, or a Constraint Solver's shapes on its first Stretch links.
                 PointSetConstraintCompilation.Write(table_, set.Name, set.Constraint, world);
             }
+            if (named) foreach (var set in table.Sets) WriteText(table_, set.Name);
         }
         RequirePointSetSize(stream.Length);
         writer.Write((int)stream.Length);

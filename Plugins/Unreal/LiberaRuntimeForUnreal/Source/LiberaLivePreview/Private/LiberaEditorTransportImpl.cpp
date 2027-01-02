@@ -181,7 +181,7 @@ int FLiberaEditorTransport::FImpl::Receive(lws* Wsi, void* In, size_t Length)
 		CurrentMessageIsText = lws_frame_is_binary(Wsi) == 0;
 	}
 	if (Length > 0) CurrentMessage.Append(static_cast<const uint8*>(In), static_cast<int32>(Length));
-	if (static_cast<uint64>(CurrentMessage.Num()) > MaximumMessage || (CurrentMessageIsText && CurrentMessage.Num() > 0))
+	if (static_cast<uint64>(CurrentMessage.Num()) > LIBERA_LIVE_PREVIEW_MAXIMUM_MESSAGE || (CurrentMessageIsText && CurrentMessage.Num() > 0))
 	{
 		// The library refuses it and says so; the rest of it is not read.
 		libera_live_preview_socket_received(Preview, Socket, CurrentMessage.GetData(), CurrentMessage.Num(), CurrentMessageIsText ? 1 : 0);

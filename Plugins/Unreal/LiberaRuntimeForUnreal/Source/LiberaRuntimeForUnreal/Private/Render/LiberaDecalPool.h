@@ -13,7 +13,8 @@
 class FLiberaDecalPool final
 {
 public:
-    explicit FLiberaDecalPool(AActor& owner) : Owner(&owner) {}
+    // sortOrder: of the card, Core's (#647); the decal with the higher one covers the other.
+    FLiberaDecalPool(AActor& owner, int32 sortOrder) : SortOrder(sortOrder), Owner(&owner) {}
     FLiberaDecalPool(const FLiberaDecalPool&) = delete;
     FLiberaDecalPool& operator=(const FLiberaDecalPool&) = delete;
     ~FLiberaDecalPool()
@@ -33,6 +34,7 @@ public:
         {
             auto* decal = NewObject<UDecalComponent>(actor, NAME_None, RF_Transient);
             if (!decal) return nullptr;
+            decal->SortOrder = SortOrder;
             decal->FadeScreenSize = 0; // #647: a small one is drawn too, as in every engine
             decal->SetupAttachment(actor->GetRootComponent());
             decal->RegisterComponent();
@@ -84,6 +86,7 @@ private:
 
     FTSTicker::FDelegateHandle Waiting;
     TWeakObjectPtr<UMaterialInterface> Material; // the card's, as At was given it last
+    const int32 SortOrder;
     int32 Shown = 0; // what Show wants to be seen
     TWeakObjectPtr<AActor> Owner;
     TArray<TWeakObjectPtr<UDecalComponent>> Decals;

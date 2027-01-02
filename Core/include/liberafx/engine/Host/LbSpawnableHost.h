@@ -620,6 +620,12 @@ public:
     // The engine's fluid pool had no room for a fluid of this effect under its cap (bytes; fluidMemoryMiB of the profile), so it does not run. Counts
     // it (fluidDrops), and nextPointSetMessage says it, the first one of this playback only. Owner thread.
     void fluidLeftOut(const gpu::FluidGridKey& fluid, std::uint64_t cap);
+    // #647: the mesh that the engine gives for a model has no material in this slot, and the effect gives none. The engine draws the slot
+    // with a plain look of its own and never refuses the effect; nextPointSetMessage says it. Owner thread.
+    void modelWithoutMaterial(std::string_view mesh, std::uint32_t slot);
+    // #546: this mesh of the game has more decals than the renderer of the engine draws on one mesh (most), so some of this effect's are missing.
+    // nextPointSetMessage says it, the first mesh of this playback only. Owner thread.
+    void decalsLeftOut(std::string_view mesh, std::uint32_t most);
     // #110 Bake: the root effect's Simulation Field grid (see CpuParticleWorld::fieldGrid).
     // #110 Bake (Flow Map): samples the root effect's World Field `field` at effect-space positions after the last
     // advance (standalone hosts; NotReady inside an EffectWorld or before the first advance).
@@ -635,20 +641,24 @@ public:
     // order, effect-space position, white, size 1; timings.age = time since
     // captured. Same paging as cpuParticleRead (written < capacity ends).
     // #103 Engine Mesh Point Sets. pointSetMeshIdentities lists the asset identities this
-    // package's Point Sets need (every scope, first use order, no duplicates). The engine
+    // package's Point Sets need and have no mesh for yet (every scope, first use order, no duplicates). The engine
     // supplies each mesh with setPointSetMesh, in host space (the mesh's own units and axes;
     // the coordinate basis converts it to effect space), between steps: vertices as LiberaProceduralModelVertex (position, normal, tangent, uv, uv2,
     // color) and triangles as index triples. vertexCount 0 clears it. The sets update at the
     // next step of every scope.
+    // #581: what the engine does not have it leaves out. The Point Set is empty then, the effect plays, and nextPointSetMessage
+    // names both once. takePointSetAssetsTurn, asked before each step, says when to give what is still missing another try: the
+    // mesh or the texture may have come in the meantime.
+    bool takePointSetAssetsTurn();
     // #593: each call that is for every frame also takes the number of the shared name (sharedName, LbSharedName.h), so it
     // needs no lock. A refused name ("no name") does nothing.
     std::vector<std::string> pointSetMeshIdentities() const;
-    // #192: why a Point Set of this host is empty (its Procedural Model cannot be built with the points it reads), or which
+    // #192: why a Point Set of this host is empty (its Procedural Model cannot be built with the points it reads, or its mesh is missing), or which
     // Field is too large to linger, for the log of the engine: the next text, or false. One is given once, but it stays when it is longer than `most`. Read it after
     // each advance: without a text it costs one atomic load.
     bool nextPointSetMessage(std::string& text, std::size_t most = static_cast<std::size_t>(-1));
     // #102 Engine Textures read by Point Texture (docs/design/morph-colors.md). pointSetTextureIdentities lists the
-    // asset identities this package's Point Attributes read (every scope, first use order, no duplicates). The
+    // asset identities this package's Point Attributes read and have no texture for yet (every scope, first use order, no duplicates). The
     // engine sends each once with setPointSetTexture: width x height RGBA8 texels, row 0 at UV v = 0 of its own
     // meshes; srgb when R, G and B are sRGB-encoded. At most kLbMaxPointTextureSize a side; width or height 0
     // clears it. The sets that read it are rebuilt at the next step of every scope.

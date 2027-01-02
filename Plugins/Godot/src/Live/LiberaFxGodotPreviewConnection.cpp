@@ -12,8 +12,6 @@
 
 namespace liberafx::godot_adapter {
 
-static constexpr uint64_t kLbPreviewMaximumMessage = 16 * 1024 * 1024; // MAX_PACKET_BYTES of the script
-
 static auto textOf(const char* text, uint64_t length) -> godot::String
 {
     return godot::String::utf8(text, static_cast<int64_t>(length));
@@ -210,7 +208,6 @@ bool LiberaPreviewConnection::setup(godot::Object* host, const godot::PackedStri
     settings.previewCapability = "godotPackagePreview";
     settings.capabilities = names.data();
     settings.capabilityCount = static_cast<uint32_t>(names.size());
-    settings.maximumMessage = kLbPreviewMaximumMessage;
     settings.renderer = rendererId.get_data();
     auto engine = LiberaLivePreviewEngine{};
     engine.structSize = sizeof(engine);
@@ -320,6 +317,7 @@ void LiberaPreviewConnection::_bind_methods()
     ClassDB::bind_method(D_METHOD("get_attempt"), &Self::get_attempt);
     ClassDB::bind_method(D_METHOD("get_attempt_count"), &Self::get_attempt_count);
     ClassDB::bind_method(D_METHOD("get_program_sequence"), &Self::get_program_sequence);
+    ClassDB::bind_method(D_METHOD("get_maximum_message"), &Self::get_maximum_message);
     ClassDB::bind_method(D_METHOD("socket_opened", "socket"), &Self::socket_opened);
     ClassDB::bind_method(D_METHOD("socket_received", "socket", "message", "is_text"), &Self::socket_received);
     ClassDB::bind_method(D_METHOD("socket_closed", "socket"), &Self::socket_closed);

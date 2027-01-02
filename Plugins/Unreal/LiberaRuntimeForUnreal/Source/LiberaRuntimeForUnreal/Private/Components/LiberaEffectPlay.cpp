@@ -221,13 +221,14 @@ auto FLiberaEffectPlay::CreateHost() -> ELiberaRuntimeResult
     ++HostGeneration;
     bPlayingAssetOverride = played.Override != nullptr;
     RenderState = MoveTemp(rendering);
-    if (!SupplyPointSetMeshes()) return Refuse(ELiberaRuntimeResult::InvalidArgument); // it has said why
+    SupplyPointSetMeshes(*starting);
     {
         TRACE_CPUPROFILER_EVENT_SCOPE(Libera_Start_SpawnDraws);
         if (!RenderState->Spawn(FGuid{}, 0, 0, starting->instanceSeed())) // #213: the root's GPU programs get its seed
             return Refuse(ELiberaRuntimeResult::UnsupportedBinary);
     }
     RenderState->CountMissingRenderers(FGuid{}, *starting); // #302
+    RenderState->ReportPlainSlots(*starting);
     JoinGlobals(*starting);
     Effect().CheckSignalBindings();
 
