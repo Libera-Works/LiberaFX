@@ -79,11 +79,11 @@ internal static class GpuInstructionHandlers
                     !float.IsFinite(curveTable.TimeMin) || !float.IsFinite(curveTable.StepsPerSecond) || !float.IsFinite(curveTable.Unit) || !float.IsFinite(curveTable.Bias))
                     check.Error(n, "Curve", "Invalid F-Curve table.", "curve");
             }
-            else if (n.Curve is null || n.Curve.Keys is not { Count: >= 1 and <= 64 } ||
+            else if (n.Curve is null || n.Curve.Keys is not { Count: >= 1 } ||
                      n.Curve.Keys.Any(key => key is null || !double.IsFinite(key.Time) || !double.IsFinite(key.Value) ||
                          !double.IsFinite(key.InTangent) || !double.IsFinite(key.OutTangent) ||
                          Math.Abs(key.Time) > 1e6 || Math.Abs(key.Value) > 1e6))
-                check.Error(n, "Curve", "F-Curve requires 1-64 finite keys.", "curve");
+                check.Error(n, "Curve", "F-Curve requires at least one key, and finite keys.", "curve");
         }
     }
 
