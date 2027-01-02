@@ -542,6 +542,8 @@ public static partial class TopologyLayer
             throw new InvalidDataException($"Topology '{name}': {rule.Name} of GPU particles supports systems with a capacity of up to {GpuNeighbourMaxCapacity} ({capacity}).");
         if (route.Rule == "trail" && (long)capacity * route.TrailPoints > GpuTopologyMaxTrailPoints)
             throw new InvalidDataException($"Topology '{name}': capacity × Trail points must be at most {GpuTopologyMaxTrailPoints} on the GPU ({capacity} × {route.TrailPoints}).");
+        if (route.Rule == "chain" && route.TrailPoints > 0 && capacity % route.TrailPoints != 0)
+            throw new InvalidDataException($"Topology '{name}': the lines of {route.TrailPoints} points need GPU particles with a capacity that is a multiple of it, such as {(capacity / route.TrailPoints + 1) * route.TrailPoints} instead of {capacity}.");
         return route;
     }
 
@@ -617,7 +619,11 @@ public static partial class TopologyLayer
         var segment = Number(rule, "maxSegment", 0);
         if (!double.IsFinite(segment) || segment < 0 || segment > 1e15)
             throw new InvalidDataException($"The Chain of topology '{name}' needs a nonnegative break distance.");
-        return new ParticleRoute(Guid.Empty, "chain", 0, 0, segment, capacity, tailWidth, tailAlpha, 0, 1);
+        // The points of one line: 0 joins all into one.
+        var line = Number(rule, "pointsPerLine", 0);
+        if (line is < 0 or 1 or > LIBERA_TOPOLOGY_MAX || line != Math.Floor(line))
+            throw new InvalidDataException($"The Chain of topology '{name}' needs 2 to 65536 points per line, or 0 for one line through all.");
+        return new ParticleRoute(Guid.Empty, "chain", (int)line, 0, segment, capacity, tailWidth, tailAlpha, 0, 1);
     }
 
     private static double[] Vector(GraphNodeSnapshot node, string id) =>

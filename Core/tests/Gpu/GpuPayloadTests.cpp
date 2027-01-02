@@ -842,7 +842,16 @@ void rendererRules()
     rejects(withPrograms(R"("rule":"trail")", R"("rule":"braid")"), "rule");
     rejects(withPrograms(R"("trailPoints":8)", R"("trailPoints":1)"), "trail");
     rejects(withPrograms(R"("tailAlpha":1)", R"("tailAlpha":2)"));
-    rejects(withPrograms(R"("rule":"trail","trailPoints":8)", R"("rule":"chain","trailPoints":8)"), "trail points");
+    rejects(withPrograms(R"("rule":"trail","trailPoints":8)", R"("rule":"radial","trailPoints":8)"), "trail points");
+    // The points of a line of a chain: whole lines in the ring of slots.
+    for (const auto* line : {"1", "8", "200"})
+        rejects(withPrograms(R"("rule":"trail","trailPoints":8)", std::string(R"("rule":"chain","trailPoints":)") + line), "the lines of a chain");
+    for (const auto* line : {"0", "10"})
+    {
+        auto payload = ScopePayload{};
+        require(read(withPrograms(R"("rule":"trail","trailPoints":8)", std::string(R"("rule":"chain","trailPoints":)") + line), payload) == Result::Ok &&
+            std::to_string(payload.programs[0].topologyDraws[0].trailPoints) == line);
+    }
     rejects(withPrograms(R"("rule":"trail","trailPoints":8)", R"("rule":"custom","trailPoints":0)"), "Custom Topology");
     rejects(withPrograms(R"("rule":"trail","trailPoints":8)", R"("rule":"spatial","trailPoints":0)"), "neighbour");
     // #181: a GPU ribbon's look is its Material pin: exactly one engine material, or a procedural material.

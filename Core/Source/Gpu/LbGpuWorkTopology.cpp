@@ -4,6 +4,7 @@
 #include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 #include "liberafx/engine/Host/LbEffectMemory.h"
 #include "liberafx/renderer/Ribbon.h"
+#include <algorithm>
 
 namespace liberafx::gpu_work {
 namespace gpu_work_detail {
@@ -225,7 +226,7 @@ void addTopology(Builder& builder, const TopologyInput& input, const TopologyBuf
     if (input.capacity == 0) return;
     const auto trail = input.rule == TrailRule, neighbours = neighbourRule(input.rule);
     const auto step = input.stage != TopologyStage::Frame;
-    auto constants = TopologyConstants{input.capacity, 0, trail ? input.trailPoints : neighbours ? input.maxNeighbors : 1, input.builtCapacity,
+    auto constants = TopologyConstants{input.capacity, 0, neighbours ? input.maxNeighbors : std::max(input.trailPoints, 1u), input.builtCapacity,
         input.builtCapacity, planesOf(input) | (input.loop ? 256u : 0u) | input.valueRows << 9, input.uvMode, input.reset, input.time, input.maxAge,
         input.minDistance, input.maxSegment, input.tailWidth, input.tailAlpha, input.width, input.particleLayout, {}, {},
         {input.center[0], input.center[1], input.center[2], input.maxLength}, {input.radius, input.maxDistance, input.blendWeight, input.filterLength}};

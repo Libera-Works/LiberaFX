@@ -330,7 +330,9 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_compute_prepare(LiberaRi
         state.pending = false;
         if (state.failed) { *outFallback = state.failure; return LIBERA_OK; }
         // Custom Topology, and the rules that a Point Set decides (#183 Point Order, #479 Surface Edges), have no kernels.
-        if (topology->desc.rule >= LIBERA_RIBBON_TOPOLOGY_CUSTOM)
+        // The lines of a Chain count births, and here the slots hold only who is alive.
+        if (topology->desc.rule >= LIBERA_RIBBON_TOPOLOGY_CUSTOM ||
+            (topology->desc.rule == LIBERA_RIBBON_TOPOLOGY_CHAIN && topology->desc.trailPoints != 0))
         {
             *outFallback = LIBERA_TOPOLOGY_FALLBACK_RULE_NOT_ON_COMPUTE;
             return LIBERA_OK;

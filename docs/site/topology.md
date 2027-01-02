@@ -70,11 +70,14 @@ More: [All rules](particle-topology.md#rules)
 
 Joins the particles into one line, in the order in which they were born.
 
-**Use it for:** ropes, strings of beads, a winding snake, lightning that runs from particle to particle.
+**Use it for:** ropes, strings of beads, a winding snake, lightning that runs from particle to particle; with **Points per line**: many strikes, rays, petals or rings from one system.
 
 | Setting | Small | Large |
 | --- | --- | --- |
+| **Points per line** | Many short lines, each of so many particles in the order of their birth (0: one line through all) | Few long lines |
 | **Break longer than** | The line breaks at small gaps, into short pieces (0: it never breaks) | Even particles far apart stay joined |
+
+**Tip:** for many rings, set **Points per line** to the points of one ring and turn on [Loop](ribbon-renderer.md#loop) on the Ribbon renderer: each line closes as soon as all of its points are there.
 
 **Tip:** for a rope, give the same line to a [Constraint](constraint.md) too. Chain only joins the particles; the Constraint below it corrects their distances, and the ribbon draws the line on the corrected particles.
 

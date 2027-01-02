@@ -109,9 +109,16 @@ auto topologyDraw(const BlockReader& in, const blocks::GpuTopologyDrawRecord& en
             return reader.fail(where, "a trail needs 2..4096 points, a max age above 0 and capacity x points up to 2Mi");
         draw.trailPoints = trailPoints;
     }
+    else if (draw.rule == TopologyRule::Chain && trailPoints != 0)
+    {
+        // The particles lie in a ring of capacity slots: only whole lines keep their places when it starts again.
+        if (trailPoints < 2 || capacity % trailPoints != 0)
+            return reader.fail(where + ".trailPoints", "the lines of a chain need 2 or more points each, and a capacity that is a multiple of them");
+        draw.trailPoints = trailPoints;
+    }
     else if (trailPoints != 0)
     {
-        return reader.fail(where + ".trailPoints", "only a trail has trail points");
+        return reader.fail(where + ".trailPoints", "only a trail has trail points, and a chain the points of a line");
     }
     if (draw.rule != TopologyRule::Trail && draw.maxLength != 0)
         return reader.fail(where + ".maxLength", "only a trail has a max length");

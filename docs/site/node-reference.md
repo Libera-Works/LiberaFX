@@ -6169,12 +6169,13 @@ Each line has attributes: Level (0 for the lines that came in), Width (1 there),
 <span id="node-topologychain"></span>
 #### Chain
 
-`TopologyChain` — Joins the live particles in the order they were born, like a string of beads. Break longer than splits the line where neighbours are farther apart (0 never splits). Use with a CPU particle system or a Field that remembers as the Source (a Field joins in capture order). On a Point Set it makes one line through all strips and all Point Sources; Point Order draws them apart.
+`TopologyChain` — Joins the live particles in the order they were born, like a string of beads. Points per line makes many lines of the same length of them. Break longer than splits the line where neighbours are farther apart (0 never splits). Use with a CPU particle system or a Field that remembers as the Source (a Field joins in capture order). On a Point Set it makes one line through all strips and all Point Sources; Point Order draws them apart.
 
 - **Inputs:** Points `points`: `Topology`
 - **Outputs:** Implicit definition port: `Topology`
 - **Usable in:** Topology
 - **Settings and defaults:**
+  - Points per line (0 one line) `pointsPerLine` (`int`): `0`
   - Break longer than (0 never) `maxSegment` (`float`): `0`
   - Width at the tail `tailWidth` (`float`): `1`
   - Opacity at the tail `tailAlpha` (`float`): `1`

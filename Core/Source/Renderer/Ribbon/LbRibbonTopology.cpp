@@ -223,13 +223,21 @@ void rebuildChain(LiberaRibbonTopology& topology, const std::vector<LiberaCpuPar
     strip.clear();
     ids.clear();
     auto flags = std::uint32_t{}; // #451: the strips of a chain that maxSegment cut stay open with the renderer's Loop
+    // Lines of trailPoints births each: who is not alive leaves a gap and moves nobody into another line. A line that is not
+    // full (still growing, or cut) stays open with Loop.
+    const auto line = topology.desc.trailPoints;
+    const auto lineOf = [&](std::uint64_t id) { return (static_cast<std::uint32_t>(id) - 1u) / line; };
+    const auto add = [&] {
+        addStyledStrip(topology, strip, 0, line == 0 ? flags : strip.size() == line ? 0u : std::uint32_t{LIBERA_RIBBON_STRIP_TORN}, ids.data());
+    };
     for (auto index = std::size_t{}; index < ordered.size(); ++index)
     {
         const auto next = sourced(topology, ordered[index]);
-        if (!strip.empty() && topology.desc.maxSegment > 0 && distance(strip.back(), next) > topology.desc.maxSegment)
+        const auto far = !strip.empty() && topology.desc.maxSegment > 0 && distance(strip.back(), next) > topology.desc.maxSegment;
+        if (far || (!strip.empty() && line != 0 && lineOf(ids.back()) != lineOf(ordered[index].id)))
         {
             flags = LIBERA_RIBBON_STRIP_TORN;
-            addStyledStrip(topology, strip, 0, flags, ids.data());
+            add();
             strip.clear();
             ids.clear();
         }
@@ -237,7 +245,7 @@ void rebuildChain(LiberaRibbonTopology& topology, const std::vector<LiberaCpuPar
         strip.push_back(next);
         ids.push_back(ordered[index].id);
     }
-    addStyledStrip(topology, strip, 0, flags, ids.data());
+    add();
 }
 
 // #183: two points closer than float rounding of their coordinates (a ring's seam is computed twice, at 0 and 2 pi).
@@ -724,7 +732,8 @@ auto validDesc(const LiberaRibbonTopologyDesc& desc) -> bool
         return desc.trailPoints == 0 && desc.maxAge == 0 && desc.minDistance == 0 && desc.maxSegment == 0;
     if (desc.rule == LIBERA_RIBBON_TOPOLOGY_CHAIN || desc.rule == LIBERA_RIBBON_TOPOLOGY_SEQUENTIAL ||
         desc.rule == LIBERA_RIBBON_TOPOLOGY_POINT_ORDER || desc.rule == LIBERA_RIBBON_TOPOLOGY_SURFACE_EDGES)
-        return (desc.rule == LIBERA_RIBBON_TOPOLOGY_CHAIN || desc.maxSegment == 0) && desc.trailPoints == 0 && desc.maxAge == 0 && desc.minDistance == 0 &&
+        return (desc.rule == LIBERA_RIBBON_TOPOLOGY_CHAIN ? desc.trailPoints != 1 && desc.trailPoints <= LIBERA_RIBBON_TOPOLOGY_MAX_PARTICLES
+                : desc.maxSegment == 0 && desc.trailPoints == 0) && desc.maxAge == 0 && desc.minDistance == 0 &&
             std::isfinite(desc.maxSegment) && desc.maxSegment >= 0;
     return desc.rule == LIBERA_RIBBON_TOPOLOGY_TRAIL && desc.trailPoints >= 2 &&
         desc.trailPoints <= LIBERA_RIBBON_MAX_POINTS && std::isfinite(desc.maxAge) && desc.maxAge > 0 &&
