@@ -22,6 +22,7 @@ namespace LiberaFx.Unity.Editor
             LiberaFxAssetOverride.Listen();
             LiberaFxMaterialParameters.BindNone();
             EditorApplication.update += LiberaFxEditModeEffects.ReleaseDestroyed;
+            EditorApplication.update += () => ++updates;
             AssemblyReloadEvents.beforeAssemblyReload += Leave;
             EditorApplication.quitting += Leave;
             EditorApplication.playModeStateChanged += change =>
@@ -36,6 +37,9 @@ namespace LiberaFx.Unity.Editor
             LiberaGpuRetirement.End(); // #549: what waits for the GPU goes now, and what comes after it at once
             LiberaFxEditor.Leave();
         }
+
+        static ulong updates;
+        public ulong Updates => updates;
 
         // ---- Assets ----
 

@@ -1,11 +1,10 @@
 // LiberaFxEffect: the renderers of a play, and what the plays of an effect share of them.
 #include "LiberaFxGodotPlayer.h"
 #include "LiberaFxGodotPreparedDraws.h"
+#include "../Host/LiberaFxGodotEditor.h"
 #include "../Host/LiberaFxGodotGraphics.h"
 #include "../Renderer/LiberaFxGodotDrawOrder.h"
 #include "liberafx/engine/Host/LbEffectPlan.h"
-
-#include <godot_cpp/classes/engine.hpp>
 
 namespace liberafx::godot_adapter {
 
@@ -23,7 +22,7 @@ Result LiberaFxEffect::prepareDraws(const std::shared_ptr<const liberafx::host::
     auto held = Ref<LiberaFxHeldPlan>{};
     // In the editor a shader or a model changes in place.
     if (package_.is_valid() && !candidate.assetOverride && !hasOwnBindings() && !withoutPicture() && !PackageGpuRenderer::withoutRenderingDevice() &&
-        !godot::Engine::get_singleton()->is_editor_hint())
+        !inEditor())
         held = Ref<LiberaFxHeldPlan>(package_->get("plan"));
     if (held.is_valid() && held->plan != plan) held.unref();
 

@@ -13,13 +13,7 @@ namespace LiberaFx.Unity
     /// <summary>#622: the number of the picture for which a fluid steps. Core gives all fluids of a picture one limit of work.</summary>
     internal static class LiberaFluidPictures
     {
-        internal static ulong Now => (ulong)UnityEngine.Time.frameCount + editorTicks + 1;
-        static ulong editorTicks;
-#if UNITY_EDITOR
-        // Outside play mode the editor's own updates play an effect, and frameCount may stand still.
-        [UnityEditor.InitializeOnLoadMethod]
-        static void CountEditorTicks() => UnityEditor.EditorApplication.update += () => ++editorTicks;
-#endif
+        internal static ulong Now => (ulong)UnityEngine.Time.frameCount + (LiberaFxEditor.Current?.Updates ?? 0) + 1;
     }
 
     internal readonly struct LiberaFluidGridKey : IEquatable<LiberaFluidGridKey>
