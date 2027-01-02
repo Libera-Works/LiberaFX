@@ -608,7 +608,6 @@
   "Editor/Services/Preview/PreviewProtocol.cs": 1,
   "Editor/Services/Sprite/ParticleSpriteAuthoring.cs": 1,
   "Editor/ViewModels/Graph/CardReference.cs": 5,
-  "Editor/ViewModels/Graph/GraphNodeViewModel.Ports.cs": 2,
   "Editor/ViewModels/Graph/GraphNodeViewModel.cs": 6,
   "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Availability.cs": 3,
   "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Bake.cs": 7,

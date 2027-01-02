@@ -8,7 +8,7 @@
   "portType": "Matrix", "portCategory": "Parameter",
   "places": { "default": "usable", "gpuRender": "usable", "localField": "usable", "constraint": "usable", "attribute": "usable" },
   "inputPorts": [
-    { "id": "parent", "name": "Parent", "displayNameKey": "TransformOrder.Parent", "portType": "Matrix3x4" },
+    { "id": "parent", "name": "Parent", "hint": "Optional parent matrix. Output is Parent × Local; disconnected uses Local unchanged.", "displayNameKey": "TransformOrder.Parent", "portType": "Matrix3x4" },
     { "id": "position", "name": "Position", "portType": "FloatX3" },
     { "id": "rotation", "name": "Rotation", "portType": "FloatX3" },
     { "id": "scale", "name": "Scale", "portType": "FloatX3" }

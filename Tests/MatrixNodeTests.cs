@@ -506,20 +506,20 @@ internal static class MatrixNodeTests
         var a = workspace.CreateNode(new("Transform"));
         var b = workspace.CreateNode(new("Transform"));
         var localization = LocalizationService.Shared;
-        var previousLanguage = localization.SelectedLanguage;
+        var (previousLanguage, previousNodeLanguage) = (localization.SelectedLanguage, localization.SelectedNodeLanguage);
         try
         {
             foreach (var language in new[] { "en", "ja" })
             {
-                localization.SelectedLanguage = localization.Languages.Single(item => item.Id == language);
+                localization.SelectedLanguage = localization.SelectedNodeLanguage = localization.Languages.Single(item => item.Id == language);
                 var port = b.InputPorts.Single(item => item.Id == "parent");
                 Require(port.Name == localization.Get("TransformOrder.Parent") &&
-                    port.ToolTip == localization.Get("TransformOrder.ParentHelp"), "Parent label and tooltip must be localized.");
+                    port.Hint == localization.Get("TransformOrder.Parent.Hint") && port.ToolTip.Contains(port.Hint, StringComparison.Ordinal), "Parent label and tooltip must be localized.");
             }
         }
         finally
         {
-            localization.SelectedLanguage = previousLanguage;
+            (localization.SelectedLanguage, localization.SelectedNodeLanguage) = (previousLanguage, previousNodeLanguage);
         }
         Require(workspace.TryConnectNodes(a, b, out _, "parent", "value"), "Parent Matrix pin must connect.");
         Require(workspace.History.Undo() && workspace.Connections.Count == 0 &&
