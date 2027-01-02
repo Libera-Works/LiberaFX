@@ -29,6 +29,7 @@ internal static class EffectNodeTests
             Copy(folder);
             Link(folder);
             SaveAndReopen(folder);
+            UnreadableLink(folder);
             UndoWithFields();
             OwnerMatrixInGroups();
             Nested(folder);
@@ -250,6 +251,37 @@ internal static class EffectNodeTests
     }
 
     // #377: Undo checks the whole graph, with the content of the effect files: an effect may have a Field graph of its own.
+    // A link that nobody can read (a file that was changed by hand) keeps no document closed: the node beside it is refreshed, and only a build refuses it.
+    private static void UnreadableLink(string folder)
+    {
+        Write(folder, "good-child.lfxproj", Child(Guid.NewGuid()));
+        var parentPath = Path.Combine(folder, "unreadable.lfxproj");
+        foreach (var text in new[] { "a", "{}", "[1]" })
+        {
+            using var made = new GraphWorkspaceViewModel(new UndoRedoManager()) { ProjectFileKey = new Uri(parentPath).AbsoluteUri };
+            var good = made.AddEffectNode(Path.Combine(folder, "good-child.lfxproj"), 0, 0).Id;
+            var bad = made.AddEffectNode(Path.Combine(folder, "good-child.lfxproj"), 0, 300).Id;
+            var graph = made.CreateSnapshot();
+            graph = graph with { Nodes = [.. graph.Nodes.Select(node => node.Id != bad ? node : node with { Parameters =
+                [.. node.Parameters!.Where(item => item.Id != EffectNodeSchema.ParameterId), new(EffectNodeSchema.ParameterId, "string", JsonSerializer.SerializeToElement(text))] })] };
+
+            using var opened = new GraphWorkspaceViewModel(new UndoRedoManager()) { ProjectFileKey = new Uri(parentPath).AbsoluteUri };
+            opened.InitializeFromSnapshot(graph);
+            opened.RefreshEffectNodes();
+            Require(opened.Nodes.Count == 2 && opened.EffectStatuses().Single().NodeId == good, $"'{text}': the document opens, and the other node has its file.");
+            opened.MoveNode(opened.GetNode(bad), 50, 400);
+            Require(opened.History.Undo() && opened.History.Redo() && opened.GetNode(bad).Y == 400, $"'{text}': it can be edited, and undone.");
+            var refused = false;
+            try { new GroupCompilationResolver([]).Resolve(opened.CreateSnapshot(), parentPath); }
+            catch (Exception error) when (error is InvalidDataException or JsonException) { refused = true; }
+            Require(refused, $"'{text}': it is not built as a group without its effect.");
+            refused = false;
+            try { SpawnableGroupPackage.Compile(opened.CreateSnapshot()); }
+            catch (Exception error) when (error is InvalidDataException or JsonException) { refused = true; }
+            Require(refused, $"'{text}': nor compiled.");
+        }
+    }
+
     private static void UndoWithFields()
     {
         using var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
