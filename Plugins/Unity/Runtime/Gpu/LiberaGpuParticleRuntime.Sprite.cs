@@ -11,7 +11,7 @@ namespace LiberaFx.Unity
     // 4-19 in _LiberaSpriteCustom, the same layout CPU sprites upload. The built-in unit quad is then drawn by
     // procedural instancing with the sprite's material: a Procedural
     // Material (Resources/LiberaSprite.shader) or an Engine Material whose shader includes LiberaSprite.hlsl.
-    // Dead slots write zero rows, so their triangles collapse. No readback.
+    // Dead slots write zero rows, so their triangles collapse. No readback. With any other shader: LiberaGpuParticleRuntime.Copies.cs.
     internal sealed partial class LiberaGpuParticleRuntime
     {
         static readonly int SpritePartsId = Shader.PropertyToID("_LiberaSpriteParts");
@@ -41,6 +41,7 @@ namespace LiberaFx.Unity
             resources?.InvalidateScope();
             spriteMaterial?.Dispose();
             spriteMaterial = next;
+            next.TellUnread();
             spritePrepared = prepared;
             spriteFrameBlend = frameBlend;
             ConfigureParameters(new[] { next.material });
@@ -172,9 +173,13 @@ namespace LiberaFx.Unity
                 ? TransformBounds(new Bounds(Vector3.zero, boundsSize), effectToWorld * drawRows)
                 : new Bounds(emitterPosition, boundsSize);
             LiberaFxLodFade.Apply(properties, material, camera, drawSort, transform); // #285
-            Graphics.DrawMeshInstancedIndirect(presentation.quad, 0, drawSort.Prioritized(material),
-                SortedBounds(drawSort, bounds, camera, material), presentation.args, 0, properties,
-                ShadowCastingMode.Off, true, gameObject.layer, camera);
+            bounds = SortedBounds(drawSort, bounds, camera, material);
+            if (spriteMaterial.ReadsInstances)
+                Graphics.DrawMeshInstancedIndirect(presentation.quad, 0, drawSort.Prioritized(material), bounds, presentation.args, 0, properties,
+                    ShadowCastingMode.Off, true, gameObject.layer, camera);
+            else if (Copies(presentation.quad, spriteInstances, SpriteInstanceCount, material) is { } mesh)
+                DrawCopies(mesh, 0, drawSort.Prioritized(material), bounds, properties, ShadowCastingMode.Off, gameObject.layer, camera);
+            else return;
             DrawCount++;
         }
 
@@ -216,6 +221,7 @@ namespace LiberaFx.Unity
         {
             spriteInstances?.Release();
             spriteInstances = null;
+            ReleaseCopies();
         }
 
         void ReleaseSprite()

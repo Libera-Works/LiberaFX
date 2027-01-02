@@ -4496,6 +4496,7 @@
         "Plugins/Godot/src/Gpu/Shaders/LiberaGpuModelInstances.*",
         "Plugins/Unity/Runtime/LiberaGpuModel.hlsl",
         "Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Model.cs",
+        "Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Copies.cs",
         "Plugins/Unity/Runtime/Resources/LiberaGpuModelInstances.compute",
         "Tests/GpuModelRendererTests.cs",
         "Tests/DrivenModelMaterialTests.cs",

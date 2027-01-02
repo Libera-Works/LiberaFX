@@ -11,6 +11,7 @@ namespace LiberaFx.Unity
     // with no readback. A material's shader reads the instances through LiberaGpuModel.hlsl
     // (instancing_options procedural:LiberaGpuModelSetup); the color is its custom data
     // (LiberaGpuModelCustomData(), the GPU form of _LiberaCustomData). Dead slots are all-zero rows.
+    // A shader that does not read them: LiberaGpuParticleRuntime.Copies.cs.
     internal sealed partial class LiberaGpuParticleRuntime
     {
         static readonly int ModelDrawInstancesId = Shader.PropertyToID("_LiberaGpuModelInstances"),
@@ -190,6 +191,7 @@ namespace LiberaFx.Unity
                 driven.Add(item);
                 drivenProperties.Add(model.materialParameterPropertyNames[input]);
             }
+            modelReads = Array.ConvertAll(modelMaterials, ReadsModelRows);
             ConfigureParameters(modelMaterials); // #300
             modelInputs = driven.ToArray();
             modelInputProperties = drivenProperties.ToArray();
@@ -206,15 +208,26 @@ namespace LiberaFx.Unity
             var bounds = drawTransformConnected
                 ? TransformBounds(new Bounds(Vector3.zero, boundsSize), effectToWorld * drawRows)
                 : new Bounds(emitterPosition, boundsSize);
+            var copied = ModelCopies();
             for (var slot = 0; slot < modelMaterials.Length; ++slot)
             {
                 LiberaFxLodFade.Apply(modelProperties[slot], modelMaterials[slot], camera, drawSort, transform); // #285
-                Graphics.DrawMeshInstancedIndirect(modelMesh, slot, drawSort.Prioritized(modelMaterials[slot]),
-                    SortedBounds(drawSort, bounds, camera, modelMaterials[slot]), modelArgs,
-                    slot * 5 * sizeof(uint), modelProperties[slot], ShadowMode, true, gameObject.layer, camera);
+                var box = SortedBounds(drawSort, bounds, camera, modelMaterials[slot]);
+                if (modelReads[slot])
+                    Graphics.DrawMeshInstancedIndirect(modelMesh, slot, drawSort.Prioritized(modelMaterials[slot]), box, modelArgs,
+                        slot * 5 * sizeof(uint), modelProperties[slot], ShadowMode, true, gameObject.layer, camera);
+                else if (copied)
+                    DrawCopies(copied, slot, drawSort.Prioritized(modelMaterials[slot]), box, modelProperties[slot], ShadowMode, gameObject.layer, camera);
             }
             DrawCount++;
             ModelDrawCount++;
+        }
+
+        // For the slots whose shader does not read the rows; null: every one does, or there can be none.
+        Mesh ModelCopies()
+        {
+            var unread = Array.IndexOf(modelReads, false);
+            return unread < 0 ? null : Copies(modelMesh, modelInstances, program.capacity, modelMaterials[unread]);
         }
 
         // Under a Render Texture target: every submesh into the slot with its slot-blended material (after DispatchModel).
@@ -222,8 +235,11 @@ namespace LiberaFx.Unity
         {
             if (ModelIsEmpty) return;
             for (var slot = 0; slot < modelMaterials.Length; ++slot)
-                commands.DrawMeshInstancedIndirect(modelMesh, slot, draw.Blended(modelMaterials[slot]), draw.Pass(modelMaterials[slot]),
-                    modelArgs, slot * 5 * sizeof(uint), modelProperties[slot]);
+                if (modelReads[slot])
+                    commands.DrawMeshInstancedIndirect(modelMesh, slot, draw.Blended(modelMaterials[slot]), draw.Pass(modelMaterials[slot]),
+                        modelArgs, slot * 5 * sizeof(uint), modelProperties[slot]);
+                else if (slotCopies)
+                    commands.DrawMesh(slotCopies, Matrix4x4.identity, draw.Blended(modelMaterials[slot]), slot, draw.Pass(modelMaterials[slot]), modelProperties[slot]);
             ModelDrawCount++;
         }
 
@@ -277,6 +293,7 @@ namespace LiberaFx.Unity
             modelInstances?.Release();
             modelArgs?.Release();
             modelInstances = modelArgs = null;
+            ReleaseCopies();
             parameterRows?.Dispose();
             parameterRows = null;
             foreach (var material in ownedModelMaterials ?? Array.Empty<Material>())
