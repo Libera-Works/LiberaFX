@@ -40,6 +40,30 @@ internal static class FillNodeTests
         return gpu with { Nodes = [.. gpu.Nodes.Select(node => node.Id == made.Id ? made : node), lines] };
     }
 
+    /// <summary>The plate and the samples that use Solidify, each with hard sides and with the smooth ones: a file a mesh, "v" and "t" lines.</summary>
+    internal static void WriteMeshes(string directory)
+    {
+        Directory.CreateDirectory(directory);
+        foreach (var name in (string[])["Plate", "DirectVine", "HitSlash", "MagicCircle"])
+            foreach (var degrees in (int[])[0, 30])
+            {
+                var graph = name == "Plate" ? Plate(out _) : BundledSamples.Open(name);
+                GraphNodeSnapshot Set(GraphNodeSnapshot node) => node.Kind.Value != "GeometrySolidify"
+                    ? node with { ChildGraph = node.ChildGraph is { } child ? child with { Nodes = [.. child.Nodes.Select(Set)] } : null }
+                    : node with { Parameters = [.. (node.Parameters ?? []).Where(value => value.Id != "smoothBelow"), Value("smoothBelow", "int", degrees)] };
+                var package = SpawnableGroupPackage.Compile(graph with { Nodes = [.. graph.Nodes.Select(Set)] });
+                var models = JsonDocument.Parse(package.RootRenderConfiguration).RootElement.GetProperty("proceduralResources").EnumerateArray().ToArray();
+                for (var index = 0; index < models.Length; index++)
+                {
+                    if (models[index].GetProperty("kind").GetString() != "ProceduralModel") continue;
+                    var (vertices, indices) = ProceduralModelPlayback.Mesh(SpawnableGroupPackageBinary.Serialize(package), package.RootRenderConfiguration, index, "", []);
+                    File.WriteAllLines(Path.Combine(directory, $"{name}.{index}.{degrees}.txt"),
+                        vertices.Select(v => "v " + string.Join(' ', v[..6].Select(number => number.ToString("R", System.Globalization.CultureInfo.InvariantCulture))))
+                            .Concat(indices.Chunk(3).Select(t => "t " + string.Join(' ', t))));
+                }
+            }
+    }
+
     private static NodeParameterSnapshot Value(string id, string type, object value) => new(id, type, JsonSerializer.SerializeToElement(value));
 
     private static GraphNodeSnapshot Node(string kind, string name, params NodeParameterSnapshot[] values)
