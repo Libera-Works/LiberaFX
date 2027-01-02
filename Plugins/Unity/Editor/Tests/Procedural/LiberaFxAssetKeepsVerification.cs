@@ -191,6 +191,7 @@ namespace LiberaFx.Unity.Editor
                 Require(asset.DrawsForTest != null && !ReferenceEquals(asset.DrawsForTest, draws), name + ": imported again, the draws are read again.");
             }
             finally { UnityEditor.AssetDatabase.DeleteAsset(path); }
+            LiberaFxEffectAsset.LetGoOfUnloaded(int.MaxValue); // Unity tells a deleted asset nothing: the next effect that reads its package asks, or a frame of the game
             Require(Quads().Count == others, $"{name}: {Quads().Count - others} quads stay without the file.");
         }
 

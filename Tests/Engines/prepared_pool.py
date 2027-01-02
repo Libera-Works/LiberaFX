@@ -27,11 +27,14 @@ def many(profile: str = '') -> Scene:
     return made.count_pools('pools').play(answer='play').step(2).read('end')
 
 
+ASKED = 240   # frames: Unity tells an asset nothing when it goes, so each frame asks one that holds something whether it is still there
+
+
 def unloaded() -> Scene:
     made = Scene(Effect('direct-sprite.lfxp', plays=False), Effect('wf/gust.lfxp', plays=False))
     made.prepare(2, answer='prepare 0').prepare(2, of=1, answer='prepare 1').count_pools('before')
     made.play(answer='play').step(2).read('plays').stop().step(2).count_pools('after a play')
-    return made.unload().step(1).count_pools('without the first').unload(of=1).step(1).count_pools('without both')
+    return made.unload().step(ASKED).count_pools('without the first').unload(of=1).step(ASKED).count_pools('without both')
 
 
 SCENES = {'a full pool': scene(), 'many pools': many(), 'no memory': many('[limits]\npreparedPoolMemoryMiB = 1\n'), 'unloaded': unloaded()}
