@@ -59,9 +59,9 @@ enum {
     LIBERA_LIVE_PREVIEW_THIS_COMPUTER_ONLY = 2u
 };
 
-/* The longest message of the editor in bytes: a package of 128 MiB (the limit live-preview-size) and its header. The engine's
-   socket must take one of this size; the library refuses a longer one and ends the connection. */
-enum { LIBERA_LIVE_PREVIEW_MAXIMUM_MESSAGE = 128 * 1024 * 1024 + 48 };
+/* The longest message of the editor in bytes. The engine's socket must take one of this size and never needs room for more: what
+   is longer comes in several messages, and the library puts them together. It refuses a longer one and ends the connection. */
+enum { LIBERA_LIVE_PREVIEW_MAXIMUM_MESSAGE = 1024 * 1024 };
 
 /* Texts are UTF-8 with a NUL and are copied. */
 typedef struct LiberaLivePreviewSettings {
@@ -231,7 +231,7 @@ LIBERA_LIVE_PREVIEW_API LiberaResult LIBERA_INTEROP_CALL libera_live_preview_che
 /* The WebSocket is open. INVALID_ARGUMENT, and the connection ends, when no certificate was checked before. */
 LIBERA_LIVE_PREVIEW_API LiberaResult LIBERA_INTEROP_CALL libera_live_preview_socket_opened(LiberaLivePreviewHandle preview,
     uint64_t socket);
-/* One whole message; it is copied. BUSY: the queue is full, give the same message again later and read no further. */
+/* One whole message of the socket; it is copied. BUSY: the queue is full, give the same message again later and read no further. */
 LIBERA_LIVE_PREVIEW_API LiberaResult LIBERA_INTEROP_CALL libera_live_preview_socket_received(LiberaLivePreviewHandle preview,
     uint64_t socket, const uint8_t* bytes, uint64_t byteCount, uint32_t isText);
 /* It could not be opened, or it is over. */

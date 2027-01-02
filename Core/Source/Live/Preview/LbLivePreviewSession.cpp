@@ -16,7 +16,7 @@ constexpr double kStatisticsSeconds = 1;
 constexpr int kMessagesInTick = 8;
 constexpr std::size_t kQueuedMessages = 64;
 constexpr std::size_t kMaximumMessage = LIBERA_LIVE_PREVIEW_MAXIMUM_MESSAGE;
-static_assert(kMaximumMessage == kLbHeaderBytes + kLbMaxProgramBytes);
+constexpr std::size_t kMaximumFrame = kLbHeaderBytes + kLbMaxProgramBytes;
 constexpr double kPauses[] = {1, 2, 4, 8, 16}; // before each attempt to connect again; after the last one it is over
 constexpr auto kAttempts = static_cast<std::uint32_t>(sizeof(kPauses) / sizeof(kPauses[0]));
 
@@ -258,15 +258,26 @@ auto LivePreviewSession::socketReceived(std::uint64_t socket, const std::uint8_t
 {
     const auto lock = std::lock_guard{mutex_};
     if (socket == 0 || socket != socket_.id) return LIBERA_INVALID_HANDLE;
-    if (isText || !socket_.opened || size > kMaximumMessage)
+    // Every piece is a full message, and the last one ends the frame.
+    auto& frame = socket_.unfinished;
+    const auto starts = frame.empty();
+    const auto whole = starts ? frameSize(bytes, size) : socket_.unfinishedSize;
+    if (isText || !socket_.opened || whole > kMaximumFrame || size != std::min(whole - frame.size(), kMaximumMessage))
     {
         socket_.badMessage = true;
         return LIBERA_INVALID_ARGUMENT;
     }
-    if (socket_.messages.size() >= kQueuedMessages ||
-        (!socket_.messages.empty() && socket_.messageBytes + size > 2 * kMaximumMessage)) return LIBERA_BUSY;
-    socket_.messages.emplace_back(bytes, bytes + size);
-    socket_.messageBytes += size;
+    if (starts)
+    {
+        if (socket_.messages.size() >= kQueuedMessages ||
+            (!socket_.messages.empty() && socket_.messageBytes + whole > 2 * kMaximumFrame)) return LIBERA_BUSY;
+        frame.reserve(whole);
+        socket_.unfinishedSize = whole;
+    }
+    frame.insert(frame.end(), bytes, bytes + size);
+    if (frame.size() < whole) return LIBERA_OK;
+    socket_.messages.push_back(std::exchange(frame, {}));
+    socket_.messageBytes += whole;
     return LIBERA_OK;
 }
 

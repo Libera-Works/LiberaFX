@@ -41,7 +41,13 @@ namespace LiberaFx.Unity.Editor
         {
             Sent.Clear();
             foreach (var message in messages)
-                if (Live.SocketReceived(SocketId, message, message.Length, false) != NativeResult.Ok) return false;
+                for (var from = 0; from < message.Length; from += LiberaFxLivePreview.MaximumMessage)
+                {
+                    var size = Math.Min(LiberaFxLivePreview.MaximumMessage, message.Length - from);
+                    var part = new byte[size];
+                    Buffer.BlockCopy(message, from, part, 0, size);
+                    if (Live.SocketReceived(SocketId, part, size, false) != NativeResult.Ok) return false;
+                }
             Live.Tick(0);
             return effect.Error == null && Live.CurrentState == LiberaFxLivePreview.State.Connected;
         }

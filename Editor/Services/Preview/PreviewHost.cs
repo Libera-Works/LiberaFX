@@ -578,7 +578,11 @@ public sealed class PreviewHost : IDisposable
         WebSocketMessageType type, CancellationToken cancellation)
     {
         await client.SendGate.WaitAsync(cancellation);
-        try { await socket.SendAsync(bytes.AsMemory(), type, true, cancellation); }
+        try
+        {
+            foreach (var message in CompiledPreviewProtocol.Messages(bytes))
+                await socket.SendAsync(message, type, true, cancellation);
+        }
         finally { client.SendGate.Release(); }
     }
 

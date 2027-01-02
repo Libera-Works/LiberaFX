@@ -8,6 +8,7 @@
 
 #include "Live/Preview/LbPreviewTrust.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <functional>
@@ -430,13 +431,44 @@ void rules()
     };
     ends({'{', '}'}, true, LIBERA_INVALID_ARGUMENT);
     ends(std::vector<std::uint8_t>(LIBERA_LIVE_PREVIEW_MAXIMUM_MESSAGE + 1), false, LIBERA_INVALID_ARGUMENT);
-    // #647: every engine takes a package of more than 16 MiB; nobody but the library has a size.
+    // #647: a package of any size up to the limit comes in pieces, so no engine reserves memory for the largest one.
     {
+        const auto package = std::string(20u << 20, 'x');
+        const auto whole = frame(1, 1, 0, package);
+        const auto piece = [&](std::size_t index) {
+            const auto from = index * LIBERA_LIVE_PREVIEW_MAXIMUM_MESSAGE;
+            return std::vector<std::uint8_t>(whole.begin() + from,
+                whole.begin() + std::min<std::size_t>(from + LIBERA_LIVE_PREVIEW_MAXIMUM_MESSAGE, whole.size()));
+        };
         auto large = Preview{};
         large.connect();
-        LIBERAFX_CHECK(large.engine.receive(frame(1, 1, 0, std::string(20u << 20, 'x'))) == LIBERA_OK);
-        large.engine.tick();
+        const auto calls = large.engine.calls.size();
+        for (auto index = std::size_t{0}; index < 20; ++index)
+        {
+            LIBERAFX_CHECK(large.engine.receive(piece(index)) == LIBERA_OK);
+            large.engine.tick();
+            LIBERAFX_CHECK(large.engine.calls.size() == calls); // nothing of an unfinished one reaches the engine
+        }
+        LIBERAFX_CHECK(large.engine.receive(piece(20)) == LIBERA_OK);
+        large.engine.take(playback(2, 1));
+        LIBERAFX_CHECK(large.engine.calls.size() == calls + 2);
         LIBERAFX_CHECK(large.engine.status().state == LIBERA_LIVE_PREVIEW_CONNECTED);
+
+        // A piece that is not full does not stand in the middle, and nothing comes between two pieces.
+        for (const auto& wrong : {playback(2, 1), piece(20)})
+        {
+            auto broken = Preview{};
+            broken.connect();
+            LIBERAFX_CHECK(broken.engine.receive(piece(0)) == LIBERA_OK);
+            LIBERAFX_CHECK(broken.engine.receive(wrong) == LIBERA_INVALID_ARGUMENT);
+            broken.engine.tick();
+            LIBERAFX_CHECK(broken.engine.status().problem == LIBERA_LIVE_PREVIEW_BAD_MESSAGE);
+        }
+        // More than the limit is refused with the first piece, before any memory is taken for it.
+        auto tooLarge = piece(0);
+        tooLarge[47] = 0x7f;
+        ends(tooLarge, false, LIBERA_INVALID_ARGUMENT);
+        ends(std::vector<std::uint8_t>(whole.begin(), whole.begin() + 1000), false, LIBERA_INVALID_ARGUMENT);
     }
     ends({1, 2, 3}, false, LIBERA_OK);
     ends({}, false, LIBERA_OK);
